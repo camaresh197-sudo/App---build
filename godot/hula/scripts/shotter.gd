@@ -195,10 +195,15 @@ func _ready() -> void:
 		m.set_process(false)   # the game loop would keep setting the menu mood
 		h.auto_blink = false
 		h.fixed_dt = 1.0 / 24.0   # no wall-clock dt: the face's breathing/twitch channels must be repeatable too
-		h.vp.size = Vector2i(400, 400)
+		# v18 zoom: a[6] = camera distance in m (default 0.82), a[7] = viewport px (default 400), a[8] = "ear" aims at the right ear
+		var dist := float(a[6]) if a.size() > 6 and a[6] != "" else 0.82
+		var px := int(a[7]) if a.size() > 7 and a[7] != "" else 400
+		h.vp.size = Vector2i(px, px)
 		var fyaw := float(a[4]) if a.size() > 4 else 0.0     # orbit the face camera so the profile can be checked too
 		var fc: Vector3 = (h.fr["head"] as Node3D).global_position   # orbit around the head itself (it sits ~10 cm right of the body axis)
-		h.cam.look_at_from_position(fc + Vector3(sin(fyaw), 0.0, cos(fyaw)) * 0.82, fc)
+		if a.size() > 8 and a[8] == "ear":
+			fc = (h.fr["head"] as Node3D).to_global(Vector3(0.0, 0.014, -0.004))   # the ear's centre in head space (see _ear)
+		h.cam.look_at_from_position(fc + Vector3(sin(fyaw), 0.0, cos(fyaw)) * dist, fc)
 		if a.size() > 5 and a[5] == "nohead": h.fr["head"].visible = false
 		h.j.hat.visible = false
 		for nm in a[3].split(","):
