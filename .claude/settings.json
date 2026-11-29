@@ -9,6 +9,15 @@
             "timeout": 30
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo '{\"systemMessage\":\"Memory bank: before ending the turn, write any new finding to docs/findings/WREN.md (CLAUDE.md).\"}'",
+            "timeout": 5
+          }
+        ]
       }
     ]
   }
