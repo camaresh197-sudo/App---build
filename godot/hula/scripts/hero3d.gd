@@ -44,7 +44,13 @@ func mat(col: Color, rough := 0.7, metal := 0.0) -> StandardMaterial3D:
 func put(parent: Node3D, mesh: Mesh, m: Material, pos := Vector3.ZERO, scl := Vector3.ONE, rot := Vector3.ZERO) -> MeshInstance3D:
 	var n := MeshInstance3D.new(); n.mesh = mesh; n.material_override = m; n.position = pos; n.scale = scl; n.rotation = rot
 	n.name = "%s_%d" % [parent.name, parent.get_child_count()]   # stable id: the same code path names the same part the same way, so the Blender round-trip can match it
+	# the rebuilt face: the separate skin blobs are kept in the tree (the expression code drives their bones) but not drawn
+	for bp in HIDDEN_BLOBS:
+		if parent.name.begins_with(bp): n.visible = false
 	parent.add_child(n); return n
+
+# skin blobs hidden in the rebuilt face (bones stay, so the expression code still moves them; only the drawn lumps go)
+const HIDDEN_BLOBS := ["cheek_", "puff_", "mass_", "chin", "bunch", "dimple", "vein_"]
 
 # ---------- the skeleton ----------
 # The rig is declared once, here: [name, parent, rest position, rest rotation]. _rig() builds every bone from this list
@@ -89,7 +95,7 @@ func _declare_bones() -> Array:
 			["pupil_" + side, "iris_" + side, Vector3.ZERO],
 			["lidu_" + side, "head", Vector3(0.04 * s, 0.025, 0.0725)],     # upper lid
 			["lidl_" + side, "head", Vector3(0.04 * s, 0.025, 0.0725)],     # lower lid
-			["brow_" + side, "head", Vector3(0.043 * s, 0.062, 0.081)],     # brow ridge: raise and tilt live on this bone; the three brow pieces are local detail
+			["brow_" + side, "head", Vector3(0.043 * s, 0.062, _skin_z(0.043 * s, 0.062) + 0.003)],     # brow ridge: raise and tilt live on this bone; the three brow pieces are local detail
 		])
 		for f in 4:            # four fingers, two joints each
 			out.append(["fg%d_%s" % [f, side], "hand_" + side, Vector3(-0.03 + f * 0.02, -0.075, 0)])
@@ -224,19 +230,23 @@ func _build() -> void:
 	put(spine, BoxMesh.new(), gold, Vector3(0, 0.02, 0.134), Vector3(0.04, 0.035, 0.012))
 	# head
 	var neck := b("neck")
-	put(neck, CylinderMesh.new(), skin, Vector3(0, 0.07, 0), Vector3(0.125, 0.14, 0.125))      # the neck: runs from inside the collar up under the jaw
+	put(neck, CylinderMesh.new(), skin, Vector3(0, 0.05, 0), Vector3(0.115, 0.11, 0.115))   # shorter and slimmer: its top ends inside the head, so no ring shows at the jaw      # the neck: runs from inside the collar up under the jaw
 	put(neck, sphere(0.085), skin, Vector3(0, -0.02, 0.0), Vector3(1.0, 0.6, 0.85))      # wide base: neck flares into the shoulders
 	var neck2 := b("neck2")       # upper neck: the head turns on this, the neck bends in two places
 	var head := b("head"); head.scale = Vector3(1.22, 1.22, 1.22)
 	fr.head = put(head, _head_mesh(), skin)
 	fr.jaw = put(b("jaw"), sphere(0.058), skin, Vector3(0, -0.06, 0.016) - JAW_P, Vector3(0.86, 0.72, 0.88))       # jaw, on the jaw bone
+	fr.jaw.visible = false       # rebuilt face: the jaw is not a separate sphere any more; the head skin carries the lower face
 	_face(head, skin, white, black)
-	put(head, sphere(0.018), skin, Vector3(-0.100, -0.042, -0.008), Vector3(0.40, 1.05, 0.80)); put(head, sphere(0.018), skin, Vector3(0.100, -0.042, -0.008), Vector3(0.40, 1.05, 0.80))
+	# ears: real geometry, not skin displacement (a displaced skin reads as a painted pattern under light). Each ear is a
+	# continuous rim that stands off the skull, a smaller ridge just inside it, and a solid lobe
+	for ear_side in [-1.0, 1.0]: _ear(head, skin, ear_side)
+	# ears: built into the skin (rim, concha, lobe) in _face_pt, so there are no separate ear parts here
 	# hair: a shell that hugs the skull - high above the brows at the front, down over the nape at the back - with a long
 	# flat lock falling behind each side. The old pair of rounded blobs beside the head read as ears; this reads as hair.
 	var black_nc := mat(Color("120c09"), 0.78); black_nc.cull_mode = BaseMaterial3D.CULL_DISABLED
-	put(head, _hair_cap(0.0977, 0.1155, 0.105, 0.088, -0.012, -0.10), black_nc)
-	for s in [-1, 1]:
+	if HAIR_ON: put(head, _hair_cap(HEAD_A + 0.006, HEAD_B + 0.004, HEAD_C + 0.006, 0.088, -0.012, -0.10), black_nc)   # hair follows the current skull, not the old width
+	for s in ([-1, 1] if HAIR_ON else []):
 		var lock := b("hair_" + ("l" if s < 0 else "r"))      # pivots at the top so the lock can swing
 		put(lock, lathe([Vector2(0.010, 0.04), Vector2(0.030, 0.0), Vector2(0.040, -0.08), Vector2(0.042, -0.16), Vector2(0.036, -0.24), Vector2(0.024, -0.31), Vector2(0.010, -0.36), Vector2(0.001, -0.385)], 24), black_nc, Vector3.ZERO, Vector3(0.88, 1.0, 1.15))
 	# sombrero
@@ -386,6 +396,7 @@ func _load_rig() -> void:
 		if nd is MeshInstance3D:
 			var cm := nd as MeshInstance3D
 			var g := by.get(String(cm.name)) as MeshInstance3D
+			if HEAD_FROM_CODE and cm.get_parent() != null and cm.get_parent().name == "head": g = null   # code head: keep the procedural skull, face skin and ears
 			if g != null:
 				if cm == hoop_node:
 					hoop_glb = g                 # the file's hoop takes the code's fade instead of drawing the control mesh
@@ -414,7 +425,8 @@ func _load_rig() -> void:
 	var hide: Array = [root]
 	while not hide.is_empty():
 		var nd2: Node = hide.pop_back()
-		if nd2 is MeshInstance3D: (nd2 as MeshInstance3D).layers = 0
+		var keep_code := HEAD_FROM_CODE and nd2.get_parent() != null and nd2.get_parent().name == "head"
+		if nd2 is MeshInstance3D and not keep_code: (nd2 as MeshInstance3D).layers = 0
 		for c in nd2.get_children(): hide.append(c)
 	# the file's two tooth rows, bone-parented to head (upper) and jaw (lower)
 	rig_teeth_u = by.get("teeth_u") as MeshInstance3D
@@ -431,6 +443,16 @@ func _load_rig() -> void:
 		for bone in fr.get(nm, []):
 			for c in (bone as Node3D).get_children():
 				if c is MeshInstance3D: (c as MeshInstance3D).layers = 0 if (not TEETH or (rig_teeth_u != null and rig_teeth_l != null)) else 1
+	# no hair for now: the file's own hair meshes (the locks and the cap, hair_* nodes) go to layer 0 and draw nothing
+	if HEAD_FROM_CODE:
+		# the imported head meshes are not used: they sit under the skeleton, not on the code head, so hide them here
+		for hn in vp.find_children("head_*", "MeshInstance3D", true, false):
+			if hn.get_parent() != null and hn.get_parent().name != "head":
+				(hn as MeshInstance3D).layers = 0
+	if not HAIR_ON:
+		for hn in vp.find_children("*", "MeshInstance3D", true, false):
+			if String(hn.name).begins_with("hair_") or String(hn.name) == "head_118":
+				(hn as MeshInstance3D).layers = 0
 	print("hero3d: rig from %s: %d bones, %d parts" % [RIG_GLB, rig_skel.get_bone_count(), rig_parts])
 
 # copy the control rig onto the loaded skeleton, and carry each part's visibility across
@@ -524,9 +546,11 @@ var _clock := 0.0
 const LIP_N := 17
 # the head is an ellipsoid (these are its semi-axes in head space) and the eyes sit in a socket carved out of it, so
 # EYE_R is the ball and EYE_X/Y/Z its centre: the ball is set back into the hollow instead of riding on a bump.
-const HEAD_A := 0.09765
+const HEAD_FROM_CODE := true   # the skull, face skin, ears and jaw are drawn from the code (option B): the imported head meshes are not used
+const HAIR_ON := false      # no hair for now: the bare skull is the face under review (the hair bones stay, so nothing else changes)
+const HEAD_A := 0.0830
 const HEAD_B := 0.1155
-const HEAD_C := 0.105
+const HEAD_C := 0.095          # depth: about 1.1x the width, as in the references (was 0.105)
 const EYE_X := 0.04
 const EYE_Y := 0.025
 const EYE_Z := 0.0725
@@ -634,7 +658,87 @@ func _face_pt(p: Vector3) -> Vector3:
 		p.x *= 1.0 - 0.34 * t * t
 		p.z *= 1.0 - 0.28 * t * t
 		p.y -= 0.006 * t * t
+	# the features are part of the surface: a brow ridge, the lips and the chin are gentle bumps in the same skin, so
+	# the brows, lips and mustache that sit on it (via _skin_z) move with it instead of floating off separate blobs
+	if p.z > 0.0:
+		var bump := 0.004 * exp(-pow(p.x / 0.05, 2.0) - pow((p.y - 0.052) / 0.018, 2.0))                          # brow ridge
+		bump += 0.005 * exp(-pow(p.x / 0.03, 2.0) - pow((p.y - (-0.0635 + MOUTH_DY)) / 0.012, 2.0))                # upper lip
+		bump += 0.005 * exp(-pow(p.x / 0.03, 2.0) - pow((p.y - (-0.0735 + MOUTH_DY)) / 0.012, 2.0))                # lower lip
+		bump += 0.010 * exp(-pow(p.x / 0.03, 2.0) - pow((p.y + 0.10) / 0.022, 2.0))                                 # chin: forward, so the jaw reads in profile
+		bump += 0.020 * exp(-pow(p.x / 0.016, 2.0) - pow((p.y + 0.012) / 0.036, 2.0))                               # nose: the ridge the tip hangs off
+		bump += 0.004 * exp(-pow(p.x / 0.035, 2.0) - pow((p.y + 0.085) / 0.014, 2.0))                  # pad under the lower lip: fills the dent the open mouth leaves
+		p.z += bump * clampf(p.z / 0.05, 0.0, 1.0)
 	return p
+
+# depth of the finished skin at (x, y): the raw ellipsoid pushed through _face_pt, so anything that sits on the face
+# (lips, mustache) can follow the skin instead of floating where the raw ellipsoid would put it
+func _skin_z(x: float, y: float) -> float:
+	return _face_pt(Vector3(x, y, hz(x, y))).z
+
+# where the skull's side is at (y, z): ear parts sit on this, so they touch the skin and do not float off it
+func _ear_x(y: float, z: float) -> float:
+	return HEAD_A * sqrt(maxf(0.02, 1.0 - pow(y / HEAD_B, 2.0) - pow(z / HEAD_C, 2.0)))
+
+# ---- the ear: one continuous surface -------------------------------------------------------------------------------
+# A grid patch laid over the side of the skull. Each vertex is the skull's skin at (y, z) pushed out by a height field
+# h(u, v) in ear coordinates (u: back-to-front, v: bottom-to-top, both about -1..1 over the ear). The height field is a raised
+# flap, an outer rim (helix), an inner ridge (antihelix), a bowl (concha), a tragus and a lobe. The patch starts just under
+# the skin and returns to it at its edge, so there is no seam and no separate part. Vertex colour darkens the bowl.
+func _ear_h(u: float, v: float) -> float:
+	# one teardrop outline: round at the top, stretched and narrowing below, so the lobe is the bottom of the same shape
+	var vv := v if v >= 0.0 else v / 1.45
+	var sw := 1.0 if v >= 0.0 else lerpf(1.0, 0.72, smoothstep(0.0, -1.0, v))
+	var r := sqrt(pow(u / sw, 2.0) + vv * vv)
+	var flap := 1.0 - smoothstep(0.66, 1.0, r)                                                  # the ear plate, lobe included
+	var h := 0.010 * flap
+	h += 0.007 * exp(-pow((r - 0.82) / 0.14, 2.0)) * smoothstep(-0.95, -0.35, v)            # helix: the rim, fading out towards the lobe
+	h += 0.004 * exp(-pow((r - 0.52) / 0.12, 2.0)) * smoothstep(-0.3, 0.2, v)               # antihelix: the fold inside the rim
+	h -= 0.008 * _ear_bowl(u, v)                                                                 # concha: the bowl
+	h += 0.006 * exp(-(pow((u - 0.80) / 0.15, 2.0) + pow((v + 0.05) / 0.18, 2.0))) * flap  # tragus: the small flap in front of the opening
+	h += 0.0015 * exp(-(pow(u / 0.5, 2.0) + pow((v + 1.0) / 0.3, 2.0)))                     # lobe: soft pad
+	return h
+
+func _ear_bowl(u: float, v: float) -> float:
+	return exp(-(pow((u - 0.15) / 0.34, 2.0) + pow((v + 0.1) / 0.40, 2.0)))
+
+func _ear(head: Node3D, skin: StandardMaterial3D, sx: float) -> void:
+	var nu := 61; var nv := 85
+	var u0 := -1.25; var u1 := 1.25; var v0 := -1.55; var v1 := 1.25
+	var yc := 0.014; var ry := 0.034; var zc := -0.004; var rz := 0.017
+	var pts := PackedVector3Array(); var cols := PackedColorArray()
+	for j in nv:
+		for i in nu:
+			var u := lerpf(u0, u1, float(i) / (nu - 1))
+			var v := lerpf(v0, v1, float(j) / (nv - 1))
+			var y := yc + v * ry
+			var z := zc + u * rz
+			var skin_x := _face_pt(Vector3(_ear_x(y, z), y, z)).x       # the skin at this spot, so the patch grows out of it
+			pts.append(Vector3(sx * (skin_x - 0.001 + _ear_h(u, v)), y, z))
+			var dk := 0.55 * _ear_bowl(u, v)
+			cols.append(Color(1.0 - dk, 1.0 - dk * 1.1, 1.0 - dk * 1.2, 1.0))
+	var idx := PackedInt32Array()
+	for j in nv - 1:
+		for i in nu - 1:
+			var a := j * nu + i; var b := a + 1; var c := a + nu; var d := c + 1
+			for tri: Array in [[a, c, b], [b, c, d]]:
+				# Godot's front face is clockwise: with the skull's convention, (c - a) x (b - a) points out of the surface
+				var n := (pts[tri[2]] - pts[tri[0]]).cross(pts[tri[1]] - pts[tri[0]])
+				if sx * n.x < 0.0: idx.append(tri[0]); idx.append(tri[2]); idx.append(tri[1])
+				else: idx.append(tri[0]); idx.append(tri[1]); idx.append(tri[2])
+	var ns := PackedVector3Array(); ns.resize(pts.size())
+	for k in ns.size(): ns[k] = Vector3.ZERO
+	var t := 0
+	while t + 2 < idx.size():
+		var n2 := (pts[idx[t + 2]] - pts[idx[t]]).cross(pts[idx[t + 1]] - pts[idx[t]])
+		ns[idx[t]] += n2; ns[idx[t + 1]] += n2; ns[idx[t + 2]] += n2
+		t += 3
+	for k in ns.size(): ns[k] = ns[k].normalized() if ns[k].length() > 0.000001 else Vector3(sx, 0, 0)
+	var arr := []; arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = pts; arr[Mesh.ARRAY_NORMAL] = ns; arr[Mesh.ARRAY_COLOR] = cols; arr[Mesh.ARRAY_INDEX] = idx
+	var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var ear_m: StandardMaterial3D = skin.duplicate(); ear_m.vertex_color_use_as_albedo = true
+	var mi := MeshInstance3D.new(); mi.mesh = am; mi.material_override = ear_m
+	head.add_child(mi)
 
 func _socket_pt(p: Vector3) -> Vector3:
 	if p.z <= 0.0: return p
@@ -682,11 +786,11 @@ func _face(head: Node3D, skin: StandardMaterial3D, white: StandardMaterial3D, bl
 		put(_fb("cheek_" + csd, head, Vector3(0.046 * s, -0.034, 0.054)), sphere(0.026), muscle_m); fr["cheek_" + csd] = b("cheek_" + csd)
 	# nose
 	put(head, capsule(0.010, 0.05), skin, Vector3(0, 0.0, 0.101), Vector3(1, 1, 1), Vector3(-0.35, 0, 0))
-	put(_fb("nose_tip", head, Vector3(0, -0.019, 0.107)), sphere(0.016), skin, Vector3.ZERO, Vector3(1.05, 0.92, 0.95)); fr.tip = b("nose_tip")
+	put(_fb("nose_tip", head, Vector3(0, -0.019, _skin_z(0, -0.019) + 0.026)), sphere(0.019), skin, Vector3.ZERO, Vector3(1.05, 0.92, 0.95)); fr.tip = b("nose_tip")
 	for s: float in [-1.0, 1.0]:
 		var nsd := "l" if s < 0 else "r"
-		put(_fb("nose_wing_" + nsd, head, Vector3(0.015 * s, -0.022, 0.100)), sphere(0.010), skin); fr["wing_" + nsd] = b("nose_wing_" + nsd)
-		put(_fb("nose_nost_" + nsd, head, Vector3(0.0085 * s, -0.029, 0.104)), sphere(0.0052), skin_d); fr["nost_" + nsd] = b("nose_nost_" + nsd)
+		put(_fb("nose_wing_" + nsd, head, Vector3(0.015 * s, -0.022, _skin_z(0.015 * s, -0.022) + 0.010)), sphere(0.011), skin); fr["wing_" + nsd] = b("nose_wing_" + nsd)
+		put(_fb("nose_nost_" + nsd, head, Vector3(0.0085 * s, -0.029, _skin_z(0.0085 * s, -0.029) + 0.004)), sphere(0.0052), skin_d); fr["nost_" + nsd] = b("nose_nost_" + nsd)
 	# eyes: white, iris + pupil + catchlight, upper lid (moves + stretches), lash line, lower lid, wet band, tear streak and drop
 	for s: float in [-1.0, 1.0]:
 		var sd := "l" if s < 0 else "r"
@@ -732,9 +836,9 @@ func _face(head: Node3D, skin: StandardMaterial3D, white: StandardMaterial3D, bl
 			var t := float(i) / (n - 1)
 			var x := 0.003 + t * 0.048
 			var y := -0.046 + MOUTH_DY - sin(t * PI) * 0.004 + maxf(0.0, t - 0.6) * 0.019
-			var z := hz(x, y) - 0.0002
 			var r := lerpf(0.0130, 0.0050, pow(t, 0.85))
-			var mn := _fb("must_%s_%d" % [msd, i], head, Vector3(x * s, y, z))
+			var sp := _face_pt(Vector3(x * s, y, hz(x, y) - 0.0002))   # same skin the face uses, so the mustache follows the lower face
+			var mn := _fb("must_%s_%d" % [msd, i], head, sp)
 			put(mn, sphere(r), black, Vector3.ZERO, Vector3(1.2, 0.9, 0.9))
 			mn.visible = false
 			mn.scale = Vector3(0.88, 0.88, 0.88)     # slightly thinner tube, tucked against the lip
@@ -1104,8 +1208,8 @@ func _apply_face() -> void:
 		var yu := -0.0635 + MOUTH_DY + A * 0.5 * (t2 - 0.5) + skw + _pose_v("ns") * 0.004 + _pose_v("ul") * 0.008
 		# the lips sit on the face: their depth follows the head surface, so they curve back at the corners instead of
 		# hanging in the air, and the jaw's drop keeps the lower lip on the receding chin
-		var zl := hz(x, yl) + 0.0008 + _pose_v("pu") * 0.006 * (1.0 - 0.5 * t2)
-		var zu := hz(x, yu) + 0.0008
+		var zl := _skin_z(x, yl) + 0.0030 + _pose_v("pu") * 0.006 * (1.0 - 0.5 * t2)
+		var zu := _skin_z(x, yu) + 0.0008
 		(fr.lipL[i] as Node3D).position = Vector3(x, yl + _pose_v("pu") * 0.003, zl) - JAW_P
 		(fr.lipU[i] as Node3D).position = Vector3(x, yu, zu)
 	var cav: Node3D = fr.cav
@@ -1113,9 +1217,9 @@ func _apply_face() -> void:
 	# the lower one). The dark interior, the teeth and the tongue are all sized to that gap, so nothing can spill out
 	# around a lip and the lips stay the thing you read the expression from.
 	var th := JAW_OPEN * mo
-	var zu_c := hz(0.0, -0.0635 + MOUTH_DY - 0.25 * A) + 0.0008
-	var zl_c := hz(0.0, -0.0735 + MOUTH_DY - 0.5 * A) + 0.0008
-	var rl_c := 0.0034 + 0.0042
+	var zu_c := _skin_z(0.0, -0.0635 + MOUTH_DY - 0.25 * A) + 0.0008
+	var zl_c := _skin_z(0.0, -0.0735 + MOUTH_DY - 0.5 * A) + 0.0008
+	var rl_c := 0.0050 + 0.0060
 	var y_top := (-0.0635 + MOUTH_DY - 0.25 * A) - 0.0062 + _pose_v("ul") * 0.008                                    # upper lip's lower edge
 	var y_bot := -0.05 + (-0.0735 + MOUTH_DY - 0.5 * A + 0.05) * cos(th) - (zl_c + 0.045) * sin(th) + rl_c     # lower lip's upper edge, after the jaw swing
 	var h_win := maxf(0.004, y_top - y_bot)
@@ -1161,7 +1265,7 @@ func _apply_face() -> void:
 		if l_on:
 			var ft := (float(k) + 0.5) / TOOTH_L * 2.0 - 1.0
 			var yl := -0.0735 + MOUTH_DY + A * (ft * ft - 0.5) + sk * 0.008 * ft - maxf(0.0, -sm) * 0.008 * ft * ft
-			var rl := 0.0034 + 0.0042 * (1.0 - ft * ft)
+			var rl := 0.0050 + 0.0060 * (1.0 - ft * ft)
 			var ht_l := tth_l * (1.0 - 0.12 * absf(ft))
 			var root_l := 0.0035
 			tl.position = Vector3(ft * spanw, yl + rl + ht_l * 0.5 - root_l * 0.5, zt - 0.001 - 0.0035 * ft * ft) - JAW_P
