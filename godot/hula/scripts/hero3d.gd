@@ -655,7 +655,7 @@ func _head_mesh() -> ArrayMesh:
 func _face_pt(p: Vector3) -> Vector3:
 	var t := smoothstep(0.06, 0.125, -p.y)
 	if t > 0.0:
-		p.x *= 1.0 - 0.34 * t * t
+		p.x *= 1.0 - 0.22 * t * t   # v18: was 0.34; the V-shaped chin came from this lower-face taper
 		p.z *= 1.0 - 0.28 * t * t
 		p.y -= 0.006 * t * t
 	# the features are part of the surface: a brow ridge, the lips and the chin are gentle bumps in the same skin, so
