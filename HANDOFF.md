@@ -26,6 +26,7 @@ Rule (user, 2026-11-23, binds Wren and Greg equally): you may read the other age
 |---|---|---|
 | Wren v18 | `godot/hula/scripts/hero3d.gd` (`_ear_h`, `_ear_bowl`, `_ear`, ear only) | 2026-11-29 |
 | Wren v18 | `godot/hula/scripts/hero3d.gd` (`_socket_pt`, `_head_mesh` seg/rings, new `_ear_dish`; ear dish only) | 2026-11-29 |
+| Wren v18 | `godot/hula/scripts/hero3d.gd` (`_face_pt` lower face / jaw line only) | 2026-11-29 |
 | Wren v18 | `godot/hula/scripts/shotter.gd` (sheet mode zoom args only) | 2026-11-29 |
 
 ## Gotchas
