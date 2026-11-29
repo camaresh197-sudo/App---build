@@ -25,6 +25,7 @@ Rule (user, 2026-11-23, binds Wren and Greg equally): you may read the other age
 | Who | Files | Since |
 |---|---|---|
 | Wren v18 | `godot/hula/scripts/hero3d.gd` (`_ear_h`, `_ear_bowl`, `_ear`, ear only) | 2026-11-29 |
+| Wren v18 | `godot/hula/scripts/shotter.gd` (sheet mode zoom args only) | 2026-11-29 |
 
 ## Gotchas
 - `var x := SOME_CONST_ARRAY[i]` fails to compile (untyped array). Write `var x: String = ...`. A `menu.gd` compile error leaves Android showing only the background.
