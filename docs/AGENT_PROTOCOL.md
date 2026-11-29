@@ -94,6 +94,7 @@ Commits are authored by the name only, and each carries a `<Name>-Version: <N>` 
 
 ### User overrides
 The user can overwrite any rule here by typing the change. A typed instruction from the user wins. Log the change with the user's wording. Entries are in date order; the newest date wins on a conflict. Overrides dated 2026-11-21 to 2026-11-23 are still binding: full wording in `docs/OVERRIDES_ARCHIVE.md`.
+- 2026-11-29: "You don't have to commit after every turn. Change that" (Wren v18). Commit and push only when the user asks or finished work needs saving; a stop-hook reminder alone does not trigger a commit. Generated files (`*.import`, `*.uid`) are never committed.
 - 2026-11-24: "No you are greg. Wren is only claude bots" — this file's roles are fixed by name.
 - 2026-11-24: Sections of the song must be approved as a whole before moving on; line approvals alone don't clear a section.
 - 2026-11-24: Major findings are written to your own bank on the spot (Wren `docs/findings/WREN.md`, Greg `docs/FINDINGS.md`), machine-first per the bank's header. Banks stay per-agent: this does not make `docs/FINDINGS.md` shared.
