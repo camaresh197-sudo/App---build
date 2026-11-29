@@ -691,9 +691,9 @@ func _ear_h(u: float, v: float) -> float:
 	var r := sqrt(pow(u / sw, 2.0) + vv * vv)
 	var flap := 1.0 - smoothstep(0.66, 1.0, r)                                                  # the ear plate, lobe included
 	var h := 0.010 * flap
-	h += 0.007 * exp(-pow((r - 0.82) / 0.14, 2.0)) * smoothstep(-0.95, -0.35, v)            # helix: the rim, fading out towards the lobe
-	h += 0.004 * exp(-pow((r - 0.52) / 0.12, 2.0)) * smoothstep(-0.3, 0.2, v)               # antihelix: the fold inside the rim
-	h -= 0.008 * _ear_bowl(u, v)                                                                 # concha: the bowl
+	h += 0.010 * exp(-pow((r - 0.82) / 0.12, 2.0)) * smoothstep(-0.95, -0.35, v)   # v18: rim 0.007->0.010, narrower            # helix: the rim, fading out towards the lobe
+	h += 0.006 * exp(-pow((r - 0.52) / 0.10, 2.0)) * smoothstep(-0.3, 0.2, v)   # v18: antihelix 0.004->0.006               # antihelix: the fold inside the rim
+	h -= 0.011 * _ear_bowl(u, v)   # v18: concha 0.008->0.011                                                                 # concha: the bowl
 	h += 0.006 * exp(-(pow((u - 0.80) / 0.15, 2.0) + pow((v + 0.05) / 0.18, 2.0))) * flap  # tragus: the small flap in front of the opening
 	h += 0.0015 * exp(-(pow(u / 0.5, 2.0) + pow((v + 1.0) / 0.3, 2.0)))                     # lobe: soft pad
 	return h
