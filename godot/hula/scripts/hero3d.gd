@@ -230,7 +230,7 @@ func _build() -> void:
 	put(spine, BoxMesh.new(), gold, Vector3(0, 0.02, 0.134), Vector3(0.04, 0.035, 0.012))
 	# head
 	var neck := b("neck")
-	put(neck, CylinderMesh.new(), skin, Vector3(0, 0.05, 0), Vector3(0.115, 0.11, 0.115))   # shorter and slimmer: its top ends inside the head, so no ring shows at the jaw      # the neck: runs from inside the collar up under the jaw
+	put(neck, CylinderMesh.new(), skin, Vector3(0, 0.05, -0.012), Vector3(0.100, 0.11, 0.100))   # v18 neck: slimmer (0.115->0.100) and set back 1.2 cm, behind the jaw as in the reference   # shorter and slimmer: its top ends inside the head, so no ring shows at the jaw      # the neck: runs from inside the collar up under the jaw
 	put(neck, sphere(0.085), skin, Vector3(0, -0.02, 0.0), Vector3(1.0, 0.6, 0.85))      # wide base: neck flares into the shoulders
 	var neck2 := b("neck2")       # upper neck: the head turns on this, the neck bends in two places
 	var head := b("head"); head.scale = Vector3(1.22, 1.22, 1.22)
@@ -603,7 +603,7 @@ func hz(x: float, y: float) -> float:
 # The triangle order matches Godot's own primitives (lathe/SphereMesh) and the normals are the negated face cross
 # product, which is the outward direction under that winding - the one convention that survives the glTF round-trip.
 func _head_mesh() -> ArrayMesh:
-	var seg := 48; var rings := 24
+	var seg := 96; var rings := 48   # v18: finer head so the ear dish edge does not show as a scallop
 	var pts := PackedVector3Array(); var idx := PackedInt32Array()
 	pts.append(_face_pt(_socket_pt(Vector3(0, HEAD_B, 0))))             # north pole
 	for r in range(1, rings):
@@ -666,6 +666,7 @@ func _face_pt(p: Vector3) -> Vector3:
 		bump += 0.005 * exp(-pow(p.x / 0.03, 2.0) - pow((p.y - (-0.0735 + MOUTH_DY)) / 0.012, 2.0))                # lower lip
 		bump += 0.010 * exp(-pow(p.x / 0.03, 2.0) - pow((p.y + 0.10) / 0.022, 2.0))                                 # chin: forward, so the jaw reads in profile
 		bump += 0.020 * exp(-pow(p.x / 0.016, 2.0) - pow((p.y + 0.012) / 0.036, 2.0))                               # nose: the ridge the tip hangs off
+		bump += 0.012 * exp(-pow((absf(p.x) - 0.055) / 0.013, 2.0) - pow((p.y + 0.075) / 0.035, 2.0))   # v18 jaw: a ridge on each side of the lower face, from below the ear to the chin
 		bump += 0.004 * exp(-pow(p.x / 0.035, 2.0) - pow((p.y + 0.085) / 0.014, 2.0))                  # pad under the lower lip: fills the dent the open mouth leaves
 		p.z += bump * clampf(p.z / 0.05, 0.0, 1.0)
 	return p
@@ -687,15 +688,21 @@ func _ear_x(y: float, z: float) -> float:
 func _ear_h(u: float, v: float) -> float:
 	# one teardrop outline: round at the top, stretched and narrowing below, so the lobe is the bottom of the same shape
 	var vv := v if v >= 0.0 else v / 1.45
-	var sw := 1.0 if v >= 0.0 else lerpf(1.0, 0.72, smoothstep(0.0, -1.0, v))
+	var sw := 1.0 if v >= 0.0 else lerpf(1.0, 0.82, smoothstep(0.0, -1.0, v))   # v18: lower taper 0.72->0.82, less flare at the lobe
 	var r := sqrt(pow(u / sw, 2.0) + vv * vv)
-	var flap := 1.0 - smoothstep(0.66, 1.0, r)                                                  # the ear plate, lobe included
-	var h := 0.010 * flap
-	h += 0.010 * exp(-pow((r - 0.82) / 0.12, 2.0)) * smoothstep(-0.95, -0.35, v)   # v18: rim 0.007->0.010, narrower            # helix: the rim, fading out towards the lobe
-	h += 0.006 * exp(-pow((r - 0.52) / 0.10, 2.0)) * smoothstep(-0.3, 0.2, v)   # v18: antihelix 0.004->0.006               # antihelix: the fold inside the rim
-	h -= 0.011 * _ear_bowl(u, v)   # v18: concha 0.008->0.011                                                                 # concha: the bowl
-	h += 0.006 * exp(-(pow((u - 0.80) / 0.15, 2.0) + pow((v + 0.05) / 0.18, 2.0))) * flap  # tragus: the small flap in front of the opening
-	h += 0.0015 * exp(-(pow(u / 0.5, 2.0) + pow((v + 1.0) / 0.3, 2.0)))                     # lobe: soft pad
+	var flap := 1.0 - smoothstep(0.7, 1.1, r)   # v18 rim test: plate edge softened (0.66-1.0 gave a sharp bright line)                                                  # the ear plate, lobe included
+	var h := 0.0025 * flap * (1.0 - 0.8 * smoothstep(0.2, 0.9, u))   # v18: the front sinks into the skin (was only in a comment, so inactive)
+	h += 0.0 * exp(-pow((r - 0.82) / 0.12, 2.0)) * smoothstep(-1.15, -0.6, v) * (1.0 - 0.6 * smoothstep(0.1, 0.8, u))   # v18 rim test: old helix ridge off, the curled tube is the rim   # v18 C-shape: front rim (toward the face, +u) drops so the top and bottom curl back   # v18: helix runs down into the lobe (fade moved from -0.95..-0.35 to -1.15..-0.6)            # helix: the rim, fading out towards the lobe
+	# v18 C-shape: the back-top of the rim lifts so it curls back and away from the head
+	h += 0.007 * exp(-(pow((u + 0.75) / 0.35, 2.0) + pow((v - 0.55) / 0.40, 2.0))) * flap
+	h += 0.008 * exp(-pow((r - 0.52) / 0.10, 2.0)) * smoothstep(-0.5, 0.0, v)   # v18: antihelix 0.006->0.008, reaches lower               # antihelix: the fold inside the rim
+	h -= 0.009 * _ear_bowl(u, v)   # v18 test: concha 0.009 (sits inside the 0.012 dish)   # v18: concha 0.002 (the thinner plate would show a disc at deeper bowl)                                                                 # concha: the bowl
+	h += 0.005 * exp(-(pow((u - 0.80) / 0.15, 2.0) + pow((v + 0.05) / 0.18, 2.0))) * flap   # tragus: small flap in front of the opening
+	h += 0.003 * exp(-(pow((u - 0.40) / 0.18, 2.0) + pow((v + 0.60) / 0.20, 2.0))) * flap   # v18: anti-tragus, the ridge below the opening
+	h += 0.003 * exp(-(pow(u / 0.5, 2.0) + pow((v + 1.05) / 0.28, 2.0)))                     # lobe: pad 0.003, lower and narrower (lobe test)
+	# v18 lobe test: a separate soft lobule under a shallow groove, so it reads as its own piece like the reference photo
+	h += 0.0035 * exp(-(pow((u + 0.15) / 0.35, 2.0) + pow((v + 0.92) / 0.20, 2.0))) * smoothstep(-0.7, -0.9, v)   # v18 lobe: pad moved forward (u-0.15) and narrowed: the back edge flared
+	h -= 0.0012 * exp(-pow((v + 0.66) / 0.09, 2.0)) * smoothstep(-0.5, 0.1, u)   # v18 lobe: groove shallower and wider so it blends (was a sharp line)   # v18: groove fades in over a wider span (was a hard start, the notch)
 	return h
 
 func _ear_bowl(u: float, v: float) -> float:
@@ -712,8 +719,10 @@ func _ear(head: Node3D, skin: StandardMaterial3D, sx: float) -> void:
 			var v := lerpf(v0, v1, float(j) / (nv - 1))
 			var y := yc + v * ry
 			var z := zc + u * rz
-			var skin_x := _face_pt(Vector3(_ear_x(y, z), y, z)).x       # the skin at this spot, so the patch grows out of it
-			pts.append(Vector3(sx * (skin_x - 0.001 + _ear_h(u, v)), y, z))
+			var skin_x := _face_pt(Vector3(_ear_x(y, z), y, z)).x
+			var dished_x := _face_pt(_socket_pt(Vector3(_ear_x(y, z), y, z))).x
+			skin_x = lerpf(dished_x, skin_x, smoothstep(0.0, 0.5, _ear_bowl(u, v)))   # v18: base follows the undished skin under the concha, the dished skin at the edges (no halo)       # the skin at this spot, so the patch grows out of it
+			pts.append(Vector3(sx * (skin_x - 0.001 + 0.0015 * _ear_bowl(u, v) + _ear_h(u, v)), y, z))   # v18 rebuild: lift only under the concha, so the edge returns into the skin
 			var dk := 0.55 * _ear_bowl(u, v)
 			cols.append(Color(1.0 - dk, 1.0 - dk * 1.1, 1.0 - dk * 1.2, 1.0))
 	var idx := PackedInt32Array()
@@ -739,8 +748,75 @@ func _ear(head: Node3D, skin: StandardMaterial3D, sx: float) -> void:
 	var ear_m: StandardMaterial3D = skin.duplicate(); ear_m.vertex_color_use_as_albedo = true
 	var mi := MeshInstance3D.new(); mi.mesh = am; mi.material_override = ear_m
 	head.add_child(mi)
+	_ear_rim(head, skin, sx)   # v18: separate curled rim (C-shape)
+
+# v18 C-shape: the outer helix as its own open tube. It runs around the rim from the front (toward the face, +u), round the
+# back and over the top, and stands off the skin: further out at the back-top, so that part curls away from the head.
+# Open at the front (the C faces the face). Tapers to nothing at both ends so it meets nothing abruptly.
+func _ear_rim(head: Node3D, skin: StandardMaterial3D, sx: float) -> void:
+	var yc := 0.014; var ry := 0.034; var zc := -0.004; var rz := 0.017
+	var nth := 90; var nph := 10
+	var a0 := 1.1; var a1 := TAU - 1.0   # v18: start lowered from 0.6 to 1.1 so the open top-front end is gone        # the gap at the front; the tube now stops at the lobe (end moved from TAU-0.6 to TAU-1.0)
+	var cen: Array[Vector3] = []
+	var rad: Array[float] = []
+	for i in nth:
+		var t := float(i) / (nth - 1)
+		var th := lerpf(a0, a1, t)
+		var cs := cos(th); var sn := sin(th)
+		var vv := 0.82 * sn
+		var v := vv if sn >= 0.0 else vv * 1.45
+		var u := 0.82 * cs * lerpf(0.85, 1.0, smoothstep(-0.3, 0.3, sn))   # v18: blended, was a jump at the back (the step)
+		var y := yc + v * ry
+		var z := zc + u * rz
+		var base := _face_pt(_socket_pt(Vector3(_ear_x(y, z), y, z))).x
+		var curl := smoothstep(0.0, 1.0, -u / 0.82) * smoothstep(0.0, 0.8, v)   # back and top (v18 blend: wider, so the curl eases in)
+		var off := 0.0035 + 0.006 * smoothstep(0.0, 1.0, -u / 0.82) - 0.004 * smoothstep(0.2, 0.9, u)   # v18: sticks out at the back, sinks into the skin at the front
+		cen.append(Vector3(sx * (base + off), y, z))
+		rad.append(0.0012 * (1.0 - pow(absf(2.0 * t - 1.0), 6.0)))   # v18 thinner again: tube radius 0.0018 -> 0.0012   # v18 tip: rounded ends that ease in, no sharp tip at either end
+	var pts := PackedVector3Array(); var idx := PackedInt32Array()
+	for i in nth:
+		var pa := cen[maxi(i - 1, 0)]; var pb := cen[mini(i + 1, nth - 1)]
+		var T := (pb - pa).normalized()
+		var ref := Vector3(sx, 0, 0)
+		if absf(T.dot(ref)) > 0.7: ref = Vector3(0, 1, 0)   # v18 frame fix: where the tube runs along x the old reference collapsed and the frame flipped
+		var N := (ref - T * T.dot(ref)).normalized()
+		var B := T.cross(N).normalized()
+		for j in nph:
+			var ph := TAU * float(j) / nph
+			pts.append(cen[i] + rad[i] * (cos(ph) * N + sin(ph) * B))
+	for i in nth - 1:
+		for j in nph:
+			var a := i * nph + j; var b := i * nph + (j + 1) % nph
+			var c := (i + 1) * nph + j; var d := (i + 1) * nph + (j + 1) % nph
+			idx.append(a); idx.append(c); idx.append(b)
+			idx.append(b); idx.append(c); idx.append(d)
+	var ns := PackedVector3Array(); ns.resize(pts.size())
+	for k in ns.size(): ns[k] = Vector3.ZERO
+	var q := 0
+	while q + 2 < idx.size():
+		var n3 := (pts[idx[q + 2]] - pts[idx[q]]).cross(pts[idx[q + 1]] - pts[idx[q]])
+		ns[idx[q]] += n3; ns[idx[q + 1]] += n3; ns[idx[q + 2]] += n3
+		q += 3
+	for k in ns.size(): ns[k] = ns[k].normalized() if ns[k].length() > 0.000001 else Vector3(sx, 0, 0)
+	var arr := []; arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = pts; arr[Mesh.ARRAY_NORMAL] = ns; arr[Mesh.ARRAY_INDEX] = idx
+	var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var rim_m: StandardMaterial3D = skin.duplicate(); rim_m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mi := MeshInstance3D.new(); mi.mesh = am; mi.material_override = rim_m
+	head.add_child(mi)
+
+func _ear_dish(p: Vector3) -> Vector3:
+	# v18: a shallow dish in the skin under each ear, so the concha can sit inside the head without piercing the skin
+	var dx := (absf(p.x) - 0.082) / 0.03
+	var dy := (p.y - 0.014) / 0.04
+	var dz := (p.z + 0.004) / 0.03
+	var dep := 1.0 - smoothstep(0.3, 1.0, sqrt(dx * dx + dy * dy + dz * dz))
+	if dep <= 0.0: return p
+	var n := Vector3(p.x / (HEAD_A * HEAD_A), p.y / (HEAD_B * HEAD_B), p.z / (HEAD_C * HEAD_C)).normalized()
+	return p - n * (0.012 * dep * dep)   # v18 test: dish 0.012 (was 0.006)
 
 func _socket_pt(p: Vector3) -> Vector3:
+	p = _ear_dish(p)
 	if p.z <= 0.0: return p
 	var dep := 0.0
 	for s: float in [-1.0, 1.0]:
