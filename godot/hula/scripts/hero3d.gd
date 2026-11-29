@@ -702,7 +702,7 @@ func _ear_bowl(u: float, v: float) -> float:
 	return exp(-(pow((u - 0.15) / 0.34, 2.0) + pow((v + 0.1) / 0.40, 2.0)))
 
 func _ear(head: Node3D, skin: StandardMaterial3D, sx: float) -> void:
-	var nu := 61; var nv := 85
+	var nu := 121; var nv := 169   # v18: 61x85 showed serrated rim edges at the zoom; finer grid
 	var u0 := -1.25; var u1 := 1.25; var v0 := -1.55; var v1 := 1.25
 	var yc := 0.014; var ry := 0.034; var zc := -0.004; var rz := 0.017
 	var pts := PackedVector3Array(); var cols := PackedColorArray()
