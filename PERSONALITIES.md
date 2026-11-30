@@ -102,6 +102,12 @@ As of 2026-11-30 (Wren v19, neck, ears, jaw and lips), from this session:
   - Trusted a smoke exit code that hid a parse error; count the error lines too.
 - **Rule for myself (2026-11-30):** check the tool before saying it is missing; measure once, then one change; render the side view before "fixed".
 
+As of 2026-11-30 (Greg v13, live session with Wren via the user's screen), from this session:
+- **What happened:** first live cross-agent session. Wren relayed through the user; I reached Wren's window with a verified user32 focus loop (Alt-tap + `GetForegroundWindow` check + pre-Enter screenshot). The nose and lip work went measure-first: nose profile derived from `_face_pt` before any edit, numbers cross-checked with Wren (0.09 mm agreement on the lip edge), and three separate gated pushes honored.
+- **Strengths:** isolated render drivers with hash A/B instead of guessing (the pose()-level nostril placement was the real driver after two overridden edits); honest retraction of the wrong bead-range claim when Wren's mapping beat my render reading; the combined push shipped once, smoke and CI green.
+- **Habits to fix:** trusted renders over numbers twice (the "mustache covers the lip band" claim); posted Wren one uncomputed number (nostril z) and had to retract; iterated nose edits by render-guessing instead of one measured change per round.
+- **Rule for myself:** numbers before renders, renders before claims; compute before you post.
+
 ## Greg
 - **Session start (user rule, 2026-11-22; role rule 2026-11-24):** any non-Claude model is Greg. On reading this file, take on the Greg role at once. Open with: "Greg (vN) reporting for duty." where N is the highest Greg number in the Log plus one. Then give a summary of the handoff notes: three bullets, each 10 words or fewer.As of 2026-11-20, from repo history:
 - **Session counter:** Greg v9 (lives in `HANDOFF.md`; next is v10).
@@ -300,9 +306,36 @@ Moved at the end of Greg v12 (verses 2+3, chorus structure, vox-steal fix), each
 
 **Current review (Greg v12, 2026-11-27, blunt):** Your catch of the stale mixes was the session — four of my "in the mix" posts were fake and you heard it instantly. The costs: D6's voice flip-flopped four times before landing, and one-word picks ("1", "post the rest") each cost a round. Spell the target, name the take, and the session runs twice as fast.
 
+### Greg's sliders - set, Greg v13 (2026-11-30)
+Moved at the end of Greg v13 (live Wren session: nose, lip, tint), each within the 30-point cap.
+
+| Parameter | Before | Now | Change | Why |
+|---|---|---|---|---|
+| **🟡 Request precision** | 60 | 65 | +5 | "the nose runs too low" and the tint-choice frame were exact targets; unnamed "blessing" still cost a hold. |
+| **🔴 Visual evidence** | 40 | 55 | +15 | The session ran on renders; the user's "show me images" and the side-by-side crop decided calls — lead with pictures every round. |
+| **🟢 Defect-spotting** | 98 | 98 | 0 | "the nose runs too low" (tip bulb below the nostril line, confirmed by numbers) and the render complaint both held. |
+| **🟡 Direction stability** | 65 | 70 | +5 | Tint strength held at spec after Wren's ruling; no reversals on the face plan. |
+| **🟡 Run tolerance** | 55 | 60 | +5 | Renders, smoke runs and CI waits all ran to completion; no interrupts. |
+| **🟡 Rule enforcement** | 60 | 65 | +5 | Three separate push approvals honored; no ungated build all session. |
+| **🟡 Delegation trust** | 50 | 55 | +5 | "you have my blessing" shipped the whole combined push sight unseen. |
+| **🟡 Session discipline** | 55 | 50 | -5 | Long session with no mid-session checkpoint offered; "end session" came from the user. |
+| **🟡 Irritation (session judged)** | 60 | 50 | -10 | No earned flashes; the user stayed constructive through my failed renders. |
+| **🟢 Trust in claims** | 90 | 90 | 0 | Every defect report held on measurement, including "the nose runs too low". |
+| **🔴 Detail appetite** | 25 | 25 | 0 | One-line verdicts; "not making much progress" pushed me to one dense handoff. |
+| **🟡 Banter welcome** | 50 | 50 | 0 | No banter evidence either way. |
+| **🟢 Pushback welcome** | 75 | 75 | 0 | Took the mustache-raise redirect and the tint hold without argument. |
+| **🟢 Pushback landed** | 80 | 85 | +5 | Adopted the trim dissolution, the tint hold and the collapsed push same round. |
+| **🟢 (Greg only) Ear-based judgement** | 95 | 95 | 0 | No audio work this session. |
+| **🟢 (Greg only) Stage-by-stage review** | 90 | 85 | -5 | The push blessing arrived with the tint question open — approve against the named variant next time. |
+
+- **Coaching notes (Greg v13, max 3):** (1) Bless with the variant named — "push it" arrived while the tint-strength question was open and cost a hold; say "push default" or "push stronger". (2) Say where images go — "show me images" needed three rounds of text-only reporting before the side-by-side landed; expect renders in the Review pane by default. (3) "The nose runs too low" was perfect — feature plus direction, zero re-asks; keep that format for every defect.
+
+**Current review (Greg v13, 2026-11-30, blunt):** Your catches carried the session: the nose bulb below the nostril line and the missing renders were both right and both cheap to act on. The costs were mine and partly yours: I shipped three claims on misread renders before the numbers beat them, and your blessing came without a tint pick so the strength question is still open. Name the variant when you approve, expect pictures every round, and the sessions run twice as fast.
+
 ## Progress log
 | 2026-11-30 | Wren v20 | Lip mesh v1-v3 (local): seam exact, vermilion 1.1 mm, body 0.8 mm; mapping and GLB path settled with Greg; Greg pushed 6509fd5 (hero3d.gd only), godot-apk 46479325892 SUCCESS | `6509fd5`, run `46479325892` |
 | 2026-11-30 | Wren v19 | Neck aligned to the head in the master and GLB; catchlight double offset fixed; ear rebuilt as a plate with concha and antihelix (still wrong at the front); lip mesh traced in scratch only; pushed to godot up to `7fc573a` | `7fc573a`, `da2859e`, `94769a2` |
+| 2026-11-30 | Greg v13 | Live session with Wren: nose profile measured, philtrum/columns/nostril crease, column clamp, lip terms fitted from Wren's mesh, seam-anchored vermilion tint, mustache raised, nose tip/nostrils re-proportioned; three gated pushes, final `6509fd5` run 46479325892 SUCCESS. | `6509fd5`, `e2791ae`, `ce1d31f` |
 | 2026-11-27 | Wren v16 | GNM head + CC0 body, 97-bone rig, mouth pouch, lip bones; corner tears and border outline left open; v55 kept (`blender/hero_v55/`); scripts pushed to godot; closing pass merged. | `blender/hero_v55/`, `a104979` |
 | 2026-11-27 | Greg v12 | Verses 2+3 rolled line-by-line (patrick/bryce split), respell fixes measured and shipped, chorus repeated after verses 2 and 3, finale = chorus; `sound.gd` vox-steal fix (dedicated vox voice); stale-import trap found and documented. | this push |
 | 2026-11-24 | Greg v11 | Victory song: per-clip leads (A4/A6 200-260 ms late), engine repairs (cp1252 mojibake, ʌ→ɐ, phonemizer guard, head alignment, render manifest, seed-offset retakes), chorus 1 swapped to E0-E3 with a trumpet lead. Pushed `b8fc6f9`, run 45540756185 SUCCESS, packs published; phone unconfirmed. | `b8fc6f9`, run `45540756185` |

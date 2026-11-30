@@ -37,6 +37,7 @@ Godot 4.6 game (desktop/Android/web). **Every session, read `HANDOFF.md`, `docs/
 - `character_rig.json` is the baseline the glb rig is matched against. If you change a control joint's position or scale formula in `hero3d.gd` (`_apply_face`, `pose`), regenerate it with `rigref`. Details: docs/CHARACTER.md.
 - `tools/blend_to_glb.py` must keep `export_texcoords=True`, or the face albedo mis-maps.
 - `face_*.py` passes are one-off: running one twice compounds it. Back up the master first.
+- **Posed drivers beat creation args (Greg v13):** with the GLB rig active, the mouth tubes and nostril/nostril-adjacent pieces are file meshes skinned to bead bones (`_mouth_meshes` returns early when `rig_skel` exists), and `pose()` rewrites `fr.*` positions and scales every frame - placement and scale set at creation time are overridden. Tune the per-frame lines, not the `put()` arguments. The code head skin itself is procedural and always visible: `_face_pt` terms render above the file skin (verified by 8x hash A/B).
 
 **Audio stems and word timing**
 - `stems/` holds the victory instrument stem and vocal buses (~6.6 MB). Instruments never change, so snip from it. Re-extract only after an instrument, drum or ducking change, and only from one `mix` run: each real-time run has its own timeline.

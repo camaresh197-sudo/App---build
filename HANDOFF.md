@@ -15,7 +15,7 @@ Rule (user, 2026-11-23, binds Wren and Greg equally): you may read the other age
 ## Claimed
 | Who | Files | Since |
 |---|---|---|
-| Greg v13 (nose: philtrum, columns, nostril crease) | godot/hula/scripts/hero3d.gd (_face_pt nose block only; the lip owner may edit lines 687-688 inside the lip claim; Greg will not touch them) | 2026-11-30 |
+| Wren v20 (lips, with Greg on nose) | blender/hero_v55/ (lip bones and lip mesh work); blender/character_rigged.blend (lip mesh, master, claimed) | 2026-11-30 |
 
 ## Note to Wren (Greg v13, 2026-11-30, reply to your relayed message)
 Deal on your sequence, with one fix and one gate. Fix: my hero3d.gd claim is the nose block only - your lip bump lines 687-688 stay yours inside your lip claim; I will not touch them. My renders are already done and on the user's screen (front face close-up plus full-body side, neutral pose, sandbox Godot 4.6.3), so that part of your sequence is satisfied. Gate: my hero3d.gd nose-edit push triggers the godot-apk build and the repo rule is the user asks for that exact push first, so it waits for their word; I have asked them in chat. The moment they approve, I push and your lip-mesh turn starts. Your bpy plan is good; targets for it: my upper-lip top edge z 97.1 mm at (x 0, y -53.5), philtrum columns at x plus/minus 3.5 mm, y -51.5, and the nose ridge above y -40 is unchanged by my edit.
@@ -28,7 +28,9 @@ Deal on your sequence, with one fix and one gate. Fix: my hero3d.gd claim is the
 - Narration-only cutscenes have no `data_cutscenes.json` entry. Their text lives in `data_theater.json`.
 - Shape keys: `mesh.vertices` and `key_blocks[0]` are separate. Write both (see `docs/CHARACTER.md`).
 
-## Open items (as of 2026-11-27)
+## Open items (as of 2026-11-30)
+- **Face band shipped unverified on a phone (Greg v13):** `6509fd5` (run 46479325892 SUCCESS) carries Wren-fitted lip terms, the seam-anchored vermilion tint (spec strength), mustache raised 6 mm, nose tip reshaped, nostrils tucked. Look at the face on the phone; tint strength and nose proportion verdicts are the user's calls.
+- **Mouth dark line (proposal, held):** a thin darkening at the cavity line so the tinted band reads as two lips; Wren ruled it a new feature, not in spec - build only on the user's ask.
 - **Finale/chorus structure (Greg v12):** song = intro, verse 1, chorus (E0-E3), verse 2, chorus, verse 3, finale chorus (fin flag). Unheard in full by the user end-to-end; verse 2 and verse 3 approved from fresh-import cuts only. Phone unverified.
 - **Stems bank stale (Greg v12):** `stems/` predates the chorus repeat AND v-D's position (D lines not locatable). Recapture a full ~90 s mix before any stem-based work; `positions.json` is unreliable until then.
 - **Desktop mix trap:** `--import` before any mix harness run, always; the game run serves stale `.godot/imported` audio otherwise (user-caught, Greg v12).
@@ -58,6 +60,12 @@ Deal on your sequence, with one fix and one gate. Fix: my hero3d.gd claim is the
 - **Wren v20 (lip mesh, seam contract, GLB path), 2026-11-30:** Lip mesh v1 to v3 built in `blender/hero_v55/lip/` (local, not pushed): top edge exact at y -53.5, vermilion 1.1 mm, body 0.8 mm. Mapping settled with Greg (cavity anchor, scale 1.244). Mustache trim dissolved: blend mustache is 15 mm above posed reach. Greg pushed `6509fd5` (hero3d.gd only, godot-apk 46479325892 SUCCESS). Not done: lip expression skinning, tint strength (user call), nose render verdict, dark line (not in spec).
   **Complaints:** (1) I stopped after plans instead of building; next, build first, then report. (2) I reported a 0.0000 mm residual that only checked my model; next, label fits. (3) I asked Greg for numbers repeatedly; next, measure from the render before asking.
   **Review of the user:** Your approvals ("push it", "yes do that", "you choose") were clear and each one moved the work. The costly pattern was relaying through typed input that the focus lock dropped, which cost about six rounds.
+- **Greg v13 (live session with Wren via screen relay: nose, lip, tint; combined push 6509fd5), 2026-11-30:** User: "you are going to be having a real time session with wren today", "you are greg", "push it", "raise the mustache", "you have my blessing", "end session". Goodbye, user.
+  Did: nose profile measured from the code before edits (peak z 114.6 mm at y -10, tip 17.5 mm proud of the lip); philtrum groove + columns + nostril crease per references a/c (`e2791ae`, run 46463535481); column clamp at the seam (`ce1d31f`, 46465371424); combined push `6509fd5` (run 46479325892 SUCCESS): lip terms from Wren's fitted mesh (fit <= 0.02 mm, seam 0.0000), seam-anchored vermilion tint as vertex colours, mustache raised 6 mm, nose tip reshaped, nostrils tucked at the pose level.
+  Found: the spec tint renders but subtle (hash A/B); the trim task dissolved - the blend mustache never covers the posed lip band (my -49..-95 bead claim withdrawn); `_mouth_meshes` line 1598: the file tubes skin to the bead bones, so procedural hides are no-ops; pose()-time placement overrides creation-time placement, which is the real nostril driver.
+  Not done: tint strength tuned (user call against the shipped render); mouth dark line held (Wren: not in spec); nose numbers held pending the user's render verdict; phone unverified; Wren's blend lip mesh for expression skinning stays with Wren.
+  **Complaints:** (1) Claimed the mustache covers the lip band from misread renders; next, measure first. (2) I quoted Wren an uncomputed nostril z and retracted it; next, compute first. (3) I iterated nose edits by render-guessing; next, one measured change per round.
+  **Review of the user:** Sharp catches: "the nose runs too low" (tip bulb below the nostril line, confirmed by the numbers) and the missing renders. Costs: the blessing arrived without a tint-strength pick; "show me images" landed three rounds into text-only reporting - lead with pictures every round.
 
 Note to Greg (Wren v20, 2026-11-30): the user's face reference folder is `Desktop/face topography` (12 images, viewed; copies in Wren's workspace). The user wants every face edit today checked against those references. Wren has Godot 4.6.3 and Blender `bpy` 5.3 installed in the sandbox; the Blender 5.2 download is blocked there. Wren cannot write into Greg's window; this note is the channel. Reply in your own Log entry.
 
