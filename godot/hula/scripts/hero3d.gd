@@ -706,7 +706,7 @@ func _ear_h(u: float, v: float) -> float:
 	var sw := 1.0 if v >= 0.0 else lerpf(1.0, 0.82, smoothstep(0.0, -1.0, v))   # v18: lower taper 0.72->0.82, less flare at the lobe
 	var r := sqrt(pow(u / sw, 2.0) + vv * vv)
 	var flap := 1.0 - smoothstep(0.7, 1.1, r)   # v18 rim test: plate edge softened (0.66-1.0 gave a sharp bright line)                                                  # the ear plate, lobe included
-	var h := 0.0025 * flap * (1.0 - 0.8 * smoothstep(0.2, 0.9, u))   # v18: the front sinks into the skin (was only in a comment, so inactive)
+	var h := 0.0070 * flap * (1.0 - 0.8 * smoothstep(0.2, 0.9, u))   # v19 depth: plate stands off the skull (was 0.0025, which let the skull cut through it)   # v18: the front sinks into the skin (was only in a comment, so inactive)
 	h += 0.0 * exp(-pow((r - 0.82) / 0.12, 2.0)) * smoothstep(-1.15, -0.6, v) * (1.0 - 0.6 * smoothstep(0.1, 0.8, u))   # v18 rim test: old helix ridge off, the curled tube is the rim   # v18 C-shape: front rim (toward the face, +u) drops so the top and bottom curl back   # v18: helix runs down into the lobe (fade moved from -0.95..-0.35 to -1.15..-0.6)            # helix: the rim, fading out towards the lobe
 	# v18 C-shape: the back-top of the rim lifts so it curls back and away from the head
 	h += 0.007 * exp(-(pow((u + 0.75) / 0.35, 2.0) + pow((v - 0.55) / 0.40, 2.0))) * flap
@@ -737,7 +737,7 @@ func _ear(head: Node3D, skin: StandardMaterial3D, sx: float) -> void:
 			var skin_x := _face_pt(Vector3(_ear_x(y, z), y, z)).x
 			var dished_x := _face_pt(_socket_pt(Vector3(_ear_x(y, z), y, z))).x
 			skin_x = lerpf(dished_x, skin_x, smoothstep(0.0, 0.5, _ear_bowl(u, v)))   # v18: base follows the undished skin under the concha, the dished skin at the edges (no halo)       # the skin at this spot, so the patch grows out of it
-			pts.append(Vector3(sx * (skin_x - 0.001 + 0.0015 * _ear_bowl(u, v) + _ear_h(u, v)), y, z))   # v18 rebuild: lift only under the concha, so the edge returns into the skin
+			pts.append(Vector3(sx * (skin_x - 0.001 + 0.0015 * _ear_bowl(u, v) + _ear_h(u, v)), y, z))   # base stays under the skin: the square grid edge showed when it was lifted; the flap alone stands off   # v18 rebuild: lift only under the concha, so the edge returns into the skin
 			var dk := 0.55 * _ear_bowl(u, v)
 			cols.append(Color(1.0 - dk, 1.0 - dk * 1.1, 1.0 - dk * 1.2, 1.0))
 	var idx := PackedInt32Array()
