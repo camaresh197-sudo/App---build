@@ -750,7 +750,8 @@ func _ear(head: Node3D, skin: StandardMaterial3D, sx: float) -> void:
 			var vv := v if v >= 0.0 else v / 1.45
 			var sw := 1.0 if v >= 0.0 else lerpf(1.0, 0.82, smoothstep(0.0, -1.0, v))
 			var rr := sqrt(pow(u / sw, 2.0) + vv * vv)
-			var relief := 0.0   # v19: the helix band and antihelix are tubes now (see _ear_tube), not plate relief
+			var relief := 0.006 * exp(-pow((rr - 0.92) / 0.12, 2.0)) * smoothstep(-0.2, 0.2, u)   # v19 back stripe fix: the helix band is only in front (u > -0.2); at the back it made a bright double line
+			relief += 0.007 * exp(-pow((rr - 0.55) / 0.085, 2.0)) * smoothstep(-1.2, -0.4, v)   # v19: runs down into the lobe (fade starts at the lobe, not mid-ear)   # v19 antihelix: a clear ridge (was 4 mm and faint), the back wall of the concha
 			relief -= 0.006 * _ear_bowl(u, v)
 			# v19 lobe: a soft separate lobule at the bottom, set off from the ear by a shallow crease
 			relief += 0.006 * exp(-(pow(u / 0.42, 2.0) + pow((v + 1.12) / 0.26, 2.0))) * smoothstep(-0.55, -0.85, v)
@@ -803,7 +804,6 @@ func _ear(head: Node3D, skin: StandardMaterial3D, sx: float) -> void:
 	var mi := MeshInstance3D.new(); mi.mesh = am; mi.material_override = ear_m
 	head.add_child(mi)
 	_ear_rim(head, skin, sx)   # v18: separate curled rim (C-shape)
-	_ear_tube(head, skin, sx)   # v19: antihelix as its own tube (no grid stepping)
 
 # v19: a point at (y, z) pushed d metres along the skull's outward normal (+x side). Shared by the plate and the rim tube,
 # so they stay in line where the skull curves away.
@@ -814,55 +814,6 @@ func _ear_on_normal(y: float, z: float, d: float) -> Vector3:
 	var fz := (_face_pt(Vector3(_ear_x(y, z + eps), y, z + eps)).x - fx0) / eps
 	var nrm := Vector3(1.0, -fy, -fz).normalized()
 	return Vector3(fx0, y, z) + nrm * d
-
-# v19: the antihelix as its own tube along an ellipse in ear coordinates (u back-to-front, v bottom-to-top). Same method as
-# the rim: centres placed on the skull normal, a frame per point, tapered ends. Not relief on the plate, so it does not step.
-func _ear_tube(head: Node3D, skin: StandardMaterial3D, sx: float) -> void:
-	var yc := 0.002; var ry := 0.0204; var zc := -0.004; var rz := 0.0145
-	var nth := 120; var nph := 16
-	var a0 := -1.4; var a1 := 1.5
-	var cen: Array[Vector3] = []
-	var rad: Array[float] = []
-	for i in nth:
-		var t := float(i) / (nth - 1)
-		var th := lerpf(a0, a1, t)
-		var u := 0.55 * cos(th)
-		var v := 0.9 * sin(th)
-		var y := yc + v * ry
-		var z := zc + u * rz
-		var off := 0.0055 * smoothstep(-0.95, -0.55, v) * (1.0 - smoothstep(0.7, 0.95, v))
-		cen.append(Vector3(sx, 1.0, 1.0) * _ear_on_normal(y, z, off))
-		rad.append(0.0018 * (1.0 - pow(absf(2.0 * t - 1.0), 6.0)))
-	var pts := PackedVector3Array(); var idx := PackedInt32Array()
-	for i in nth:
-		var pa := cen[maxi(i - 1, 0)]; var pb := cen[mini(i + 1, nth - 1)]
-		var T := (pb - pa).normalized()
-		var ref := Vector3(sx, 0, 0)
-		if absf(T.dot(ref)) > 0.7: ref = Vector3(0, 1, 0)
-		var N := (ref - T * T.dot(ref)).normalized()
-		var B := T.cross(N).normalized()
-		for j in nph:
-			var ph := TAU * float(j) / nph
-			pts.append(cen[i] + rad[i] * (cos(ph) * N + sin(ph) * B))
-	for i in nth - 1:
-		for j in nph:
-			var a := i * nph + j; var b := i * nph + (j + 1) % nph
-			var c := (i + 1) * nph + j; var d := (i + 1) * nph + (j + 1) % nph
-			idx.append(a); idx.append(c); idx.append(b)
-			idx.append(b); idx.append(c); idx.append(d)
-	var ns := PackedVector3Array(); ns.resize(pts.size())
-	for k in ns.size(): ns[k] = Vector3.ZERO
-	var q := 0
-	while q + 2 < idx.size():
-		var n2 := (pts[idx[q + 2]] - pts[idx[q]]).cross(pts[idx[q + 1]] - pts[idx[q]])
-		ns[idx[q]] += n2; ns[idx[q + 1]] += n2; ns[idx[q + 2]] += n2
-		q += 3
-	for k in ns.size(): ns[k] = ns[k].normalized() if ns[k].length() > 0.000001 else Vector3(sx, 0, 0)
-	var arr := []; arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = pts; arr[Mesh.ARRAY_NORMAL] = ns; arr[Mesh.ARRAY_INDEX] = idx
-	var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	var mi := MeshInstance3D.new(); mi.mesh = am; mi.material_override = skin
-	head.add_child(mi)
 
 # v18 C-shape: the outer helix as its own open tube. It runs around the rim from the front (toward the face, +u), round the
 # back and over the top, and stands off the skin: further out at the back-top, so that part curls away from the head.
