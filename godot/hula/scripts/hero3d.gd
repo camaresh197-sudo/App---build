@@ -732,6 +732,14 @@ func _ear(head: Node3D, skin: StandardMaterial3D, sx: float) -> void:
 		for i in nu:
 			var u := lerpf(u0, u1, float(i) / (nu - 1))
 			var v := lerpf(v0, v1, float(j) / (nv - 1))
+			# v19 outline: points outside the ear outline are pulled back onto it (rr 1.15), instead of dropping whole quads.
+			# The edge then follows the grid's full resolution, so it is smooth rather than stepped.
+			var vvc := v if v >= 0.0 else v / 1.45
+			var swc := 1.0 if v >= 0.0 else lerpf(1.0, 0.82, smoothstep(0.0, -1.0, v))
+			var rc := sqrt(pow(u / swc, 2.0) + vvc * vvc)
+			if rc > 1.15:
+				u *= 1.15 / rc
+				v *= 1.15 / rc
 			var y := yc + v * ry
 			var z := zc + u * rz
 			var skin_x := _face_pt(Vector3(_ear_x(y, z), y, z)).x
