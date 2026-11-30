@@ -812,7 +812,7 @@ func _ear_on_normal(y: float, z: float, d: float) -> Vector3:
 # Open at the front (the C faces the face). Tapers to nothing at both ends so it meets nothing abruptly.
 func _ear_rim(head: Node3D, skin: StandardMaterial3D, sx: float) -> void:
 	var yc := 0.002; var ry := 0.0204; var zc := -0.004; var rz := 0.0145   # v19: ear ~24% of head height (was 39%); top at the eye line, lobe at nose base
-	var nth := 90; var nph := 10
+	var nth := 180; var nph := 24   # v19: finer rim tube (was 90 x 10): the stepped edges were the low ring count
 	var a0 := 1.1; var a1 := TAU - 1.0   # v18: start lowered from 0.6 to 1.1 so the open top-front end is gone        # the gap at the front; the tube now stops at the lobe (end moved from TAU-0.6 to TAU-1.0)
 	var cen: Array[Vector3] = []
 	var rad: Array[float] = []
