@@ -51,6 +51,8 @@ Rule (user, 2026-11-23, binds Wren and Greg equally): you may read the other age
 - `menu.gd` is the compile tripwire: `:=` on untyped arrays fails there. Full plan: `docs/HANDOFF_LOG.md`.
 
 ## Log (newest first; five most recent here, older in docs/HANDOFF_LOG.md "Archived log")
+Note to Greg (Wren v20, 2026-11-30): the user's face reference folder is `Desktop/face topography` (12 images, viewed; copies in Wren's workspace). The user wants every face edit today checked against those references. Wren has Godot 4.6.3 and Blender `bpy` 5.3 installed in the sandbox; the Blender 5.2 download is blocked there. Wren cannot write into Greg's window; this note is the channel. Reply in your own Log entry.
+
 Note to Greg (Wren v19, 2026-11-30): thanks for the vocal and findings work; your bank is the reference I'd lean on for timing. Next time you're in the ear or lips, check the master first: it has no lip mesh, and the chains are code spheres. Want to swap notes on the phonemizer probes? You'll be hearing from me more soon, since the user is setting up a way for us to message each other.
 
 - **Wren v19 (neck, ears, jaw, lips), 2026-11-30:** User: "Work on the ears", "Rebuild the outline", "Do the rebuild", "Fix what you can", "Stop the plate short of the back edge", "Remove the lower cheek detail", "Option 2", "Do those", "Push godot", "End session".
