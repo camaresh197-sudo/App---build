@@ -704,3 +704,11 @@ You don't need my permission to read the build logs or smoke results — those a
   **Review of the user:** A good session: you caught my stale-handoff assumption at once, made me read `PERSONALITIES.md` every start, and gave short orders ("2", "fix the eyes") I could act on. You had to ask for reference pictures, and that was my miss. Nothing frustrating; the one real cost is that "make the uvs, character_rig, and hero3d" named outputs, not the order, so I picked it.
 
 Older entries (Wren v6 and earlier, Greg v7 and earlier): `docs/HANDOFF_LOG.md` > Archived log. Moved unchanged on 2026-11-24.
+
+#### Log entry moved from HANDOFF.md, 2026-11-30 (keep-five rule)
+- **Wren v13 (hero head sculpt and retopo, Blender only, `wren-v143-head`), 2026-11-26:** User: "Do the jaw line", "fix the bulge", "define the mouth", "the nose looks pointed up", "retopo", "wing patch", "hand placed wing loop", "build the loop", "restore interior depth", "end session". Goodbye, user.
+  Did: `feat_v13_chin` (chin, jaw line, bulge fix, 6.5-head scale in `feat_v13_65`, ears, nose planes, mouth opening), `feat_v13_retopo_*` (QuadriFlow 10.4k base; eye loops for both eyes; nostril rings; mouth rings with an opening). All on `wren-v143-head`, pushed. Nothing on `godot`.
+  Found: a 17 mm 'nostril mismatch' was my unit error (W065); boundary loops can be several, taking the first is a bug (W075/W076); ring scaling cannot make a placed crescent (W070, W072).
+  Not done: stitched wing loop (W072), the 7 folds in the retopo nose, the flat mouth corner plates (W080-W084), the first eye's fold, the lid notch (W043), neck commit `64b02ac` still on the branch.
+  **Complaints:** (1) I logged a false 17 mm nostril mismatch by mixing coordinate spaces. (2) I pushed nose and mouth fixes before checking the render. (3) Repeated mouth-corner attempts continued after the first failures instead of stopping.
+  **Review of the user:** Strong on references: the topology sheets, the silhouette and the pencil study each moved the work forward, and 'the nose looks pointed up' pointed at the real cause. The cost sat with the vague asks: 'fix the chin' and 'a little off' each took a round to pin down. Name the view and one target per request.
