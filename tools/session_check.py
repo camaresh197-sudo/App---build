@@ -174,7 +174,7 @@ def check_full(agent, date, version, res, session_id=None):
                 "update coaching notes (max 3) and mention the version"))
     check_bank(agent, date, res)
     claimed = re.search(r"## Claimed\n\|.*\n\|.*\n((?:\|.*\n?)*)", handoff)
-    rows = [l for l in (claimed.group(1).splitlines() if claimed else []) if l.strip().startswith("|") and name.lower() in l.split("|")[1].lower()]
+    rows = [l for l in (claimed.group(1).splitlines() if claimed else []) if l.strip().startswith("|") and l.split("|")[1].strip().lower().startswith(name.lower())]
     res.append(("Claimed table has no %s row left" % name, not rows, "remove your Claimed row once pushed"))
     dirty = [l for l in git("status", "--porcelain").splitlines() if l.strip() and not l.startswith("??")]
     res.append(("4. No uncommitted tracked changes", not dirty, "commit: %s" % "; ".join(dirty[:3])))
