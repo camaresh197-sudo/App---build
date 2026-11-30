@@ -746,6 +746,9 @@ func _ear(head: Node3D, skin: StandardMaterial3D, sx: float) -> void:
 			var relief := 0.006 * exp(-pow((rr - 0.92) / 0.12, 2.0))
 			relief += 0.007 * exp(-pow((rr - 0.55) / 0.085, 2.0)) * smoothstep(-1.2, -0.4, v)   # v19: runs down into the lobe (fade starts at the lobe, not mid-ear)   # v19 antihelix: a clear ridge (was 4 mm and faint), the back wall of the concha
 			relief -= 0.006 * _ear_bowl(u, v)
+			# v19 lobe: a soft separate lobule at the bottom, set off from the ear by a shallow crease
+			relief += 0.006 * exp(-(pow(u / 0.42, 2.0) + pow((v + 1.12) / 0.26, 2.0))) * smoothstep(-0.55, -0.85, v)
+			relief -= 0.003 * exp(-pow((v + 0.78) / 0.07, 2.0)) * smoothstep(-0.2, 0.3, u + 0.3)
 			relief -= 0.014 * smoothstep(1.0, 1.2, rr)
 			relief -= 0.008 * exp(-(pow((u - 0.5) / 0.16, 2.0) + pow((v + 0.25) / 0.16, 2.0)))   # v19 canal: a real opening, 8 mm deep, down to the skin (the clamp below keeps it outside the skull)
 			# never inside the skull: the plate is held at least 1.5 mm outside the skin
