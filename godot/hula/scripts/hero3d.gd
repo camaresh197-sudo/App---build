@@ -737,8 +737,21 @@ func _ear(head: Node3D, skin: StandardMaterial3D, sx: float) -> void:
 			var skin_x := _face_pt(Vector3(_ear_x(y, z), y, z)).x
 			var dished_x := _face_pt(_socket_pt(Vector3(_ear_x(y, z), y, z))).x
 			skin_x = lerpf(dished_x, skin_x, smoothstep(0.0, 0.5, _ear_bowl(u, v)))   # v18: base follows the undished skin under the concha, the dished skin at the edges (no halo)       # the skin at this spot, so the patch grows out of it
-			pts.append(Vector3(sx * (skin_x - 0.001 + 0.0015 * _ear_bowl(u, v) + _ear_h(u, v)), y, z))   # base stays under the skin: the square grid edge showed when it was lifted; the flap alone stands off   # v18 rebuild: lift only under the concha, so the edge returns into the skin
-			var dk := 0.55 * _ear_bowl(u, v)
+			# v19 rebuild: the ear is a plate on its own plane, standing off the skull, not a height field on the skin.
+			# Relief: a helix band round the outline, an antihelix ridge, a deep concha bowl, and the outline drops back to the skin.
+			var x0 := _face_pt(Vector3(_ear_x(yc, zc), yc, zc)).x + 0.0075
+			var vv := v if v >= 0.0 else v / 1.45
+			var sw := 1.0 if v >= 0.0 else lerpf(1.0, 0.82, smoothstep(0.0, -1.0, v))
+			var rr := sqrt(pow(u / sw, 2.0) + vv * vv)
+			var relief := 0.006 * exp(-pow((rr - 0.92) / 0.12, 2.0))
+			relief += 0.004 * exp(-pow((rr - 0.5) / 0.10, 2.0)) * smoothstep(-0.5, 0.0, v)
+			relief -= 0.006 * _ear_bowl(u, v)
+			relief -= 0.014 * smoothstep(1.0, 1.2, rr)
+			# never inside the skull: the plate is held at least 1.5 mm outside the skin
+			# outside the outline the plate blends onto the skin itself (no square edge where the skull falls away)
+			var t_in := 1.0 - smoothstep(0.9, 1.15, rr)
+			pts.append(Vector3(sx * maxf(lerpf(skin_x, x0 + relief, t_in), skin_x + 0.0015 * t_in - 0.001 * (1.0 - t_in)), y, z))   # outside the outline the edge sinks 1 mm into the skin: no lifted rectangle   # base stays under the skin: the square grid edge showed when it was lifted; the flap alone stands off   # v18 rebuild: lift only under the concha, so the edge returns into the skin
+			var dk := 0.55 * _ear_bowl(u, v) + 0.6 * exp(-(pow((u - 0.5) / 0.14, 2.0) + pow((v + 0.25) / 0.14, 2.0)))   # v19: the ear canal, dark at the front-lower concha
 			cols.append(Color(1.0 - dk, 1.0 - dk * 1.1, 1.0 - dk * 1.2, 1.0))
 	var idx := PackedInt32Array()
 	for j in nv - 1:
