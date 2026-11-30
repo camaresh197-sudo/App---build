@@ -86,6 +86,13 @@ As of 2026-11-29 (Wren v18, ear, jaw, neck, handoff trim), from this session:
 - **Rule for myself:** read the full start list before the first action; state a change once and act on the rule; commit each milestone to the ear branch; check the framing before reporting a shape.
 - **Commits:** `4062fa8` (merge to godot), `d6d9c17` (ear, jaw, neck), `571207a` (handoff trim), `04710df`, `afe917b`, `e7807a0`.
 
+As of 2026-11-30 (Wren v20, lip mesh and nose coordination), from this session:
+- **Habits:** planned several turns before building; reported a fit residual that only tested my own model; relayed through a flaky input path too often.
+- **Strengths:** derived the seam numbers from the same formula Greg used (agreed to 0.09 mm); caught the thickness ramp moving the seam, and fixed it; ported the skin formula to Python and checked it against Greg's values.
+- **Weaknesses:** claimed a thickness value (1.8 mm) that was not in the mesh; posted renders before checking they showed the lip.
+- **Rule for myself:** build, then report; label each fit with what it was fitted against; check a render shows the feature before calling it visible.
+- **Commits:** HANDOFF markdown only on `godot` (`25ae845`, `7269d74`); the lip mesh is local (`blender/hero_v55/lip/`).
+
 As of 2026-11-30 (Wren v19, neck, ears, jaw and lips), from this session:
 - **Style:** many short tries, a render after each; measures when a symptom repeats; reverts when a change makes things worse.
 - **Strengths:** found the bead chains by hiding candidates one at a time; isolated the back-of-ear stripe to the plate; measured the neck column from its own vertices; caught a silent parse error via the error count.
@@ -189,7 +196,7 @@ As of 2026-11-27 (Greg v12, verses 2+3, chorus structure, vox-steal fix), from t
 ## User profile (sliders, one set per agent)
 Each agent keeps its own set and review; write only your own, never copy the other's. Read both at session start. Move each of your sliders by at most 30 points a session (user override, 2026-11-24), with a dated one-line reason. Exception (user rule, 2026-11-23): if something really angered or frustrated you, move that slider as far as you need and say what happened, in one factual line. Values are 0-100. You may add, rename or drop parameters, with the reason in the Log. (Rule set by the user, 2026-11-23; see `AGENTS.md` > User override.)
 
-### Wren's sliders (set by Wren v8, 2026-11-23; moved by Wren v19 on 2026-11-30; moved by Wren v18 on 2026-11-29; moved by Wren v17 on 2026-11-28; moved by Wren v16 on 2026-11-27; moved by Wren v10 twice, Wren v11 on 2026-11-24, Wren v12 on 2026-11-25, Wren v13 and Wren v14 on 2026-11-26, under the 30-point cap)
+### Wren's sliders (set by Wren v8, 2026-11-23; moved by Wren v20 on 2026-11-30; moved by Wren v19 on 2026-11-30; moved by Wren v18 on 2026-11-29; moved by Wren v17 on 2026-11-28; moved by Wren v16 on 2026-11-27; moved by Wren v10 twice, Wren v11 on 2026-11-24, Wren v12 on 2026-11-25, Wren v13 and Wren v14 on 2026-11-26, under the 30-point cap)
 | Parameter | 0 means | 100 means | Now | Last moved | Why |
 |---|---|---|---|---|---|
 | Request precision | one-word hints ("Something", "framec") | exact spec of the target | 50 | 2026-11-30 | Wren v19: short exact orders ('Option 2', 'revert them', 'Remove the lower cheek detail') worked; 'Do whatever you think' and 'Do the still open' cost rounds. +5. |
@@ -200,10 +207,12 @@ Each agent keeps its own set and review; write only your own, never copy the oth
 | Run tolerance | interrupts tool runs mid-way | lets them finish | 30 | 2026-11-26 | Wren v14: stopped an apt install mid-run ("Whats taking so long?") after minutes of silence from me. -5. |
 | Rule enforcement (was Process overhead) | lets the process slide | checks every step | 40 | 2026-11-29 | Wren v18: commit rule set, then I raised commits again at least four times, and skipped the protocol at start. -15 (cap). |
 | Rule enforcement (old row, v16) | lets the process slide | checks every step | 70 | 2026-11-27 | Wren v16: user set the render-review rule; I did not review each render before sending until asked. |
-| Delegation trust | micromanages every step | lets me run | 85 | 2026-11-29 | Wren v18: 'go ahead' and 'keep working on the lobe' handed the ear and neck work over in one run. +5. |
+| Delegation trust | micromanages every step | lets me run | 90 | 2026-11-30 | Wren v20: 'you choose' and 'do what you want' handed the design calls over; the calls held. +5. |
+| Delegation trust (v18 row) | micromanages every step | lets me run | 85 | 2026-11-29 | Wren v18: 'go ahead' and 'keep working on the lobe' handed the ear and neck work over in one run. +5. |
 | Session discipline | runs 80+ rounds with no checkpoint | stops early and saves | 20 | 2026-11-29 | Wren v18: ear and neck work stayed uncommitted for dozens of rounds until 'Commit the ear changes'. -5. |
 | Session discipline (v14 row) | runs 80+ rounds with no checkpoint | stops early and saves | 35 | 2026-11-26 | Wren v14: several hundred rounds with no checkpoint until "end session"; I never offered one. -5. |
-| Irritation (session judged) | calm | furious | 80 | 2026-11-30 | Wren v19: 'You broke the ear', 'It's worse now', 'That still looks like a droop'. +5. |
+| Irritation (session judged) | calm | furious | 65 | 2026-11-30 | Wren v20: 'you arent making any progress' style pushes were earned by the plan-only turns. -15. |
+| Irritation (v19 row) | calm | furious | 80 | 2026-11-30 | Wren v19: 'You broke the ear', 'It's worse now', 'That still looks like a droop'. +5. |
 | Irritation (v14 row) | calm | furious | 75 | 2026-11-26 | Wren v14: "You aren't fixing it" (after three questions in a row) and "You broke it... completely messed up... You are only referring to one". +15. |
 | Trust in claims | verify everything they say | take their word | 80 | 2026-11-25 | Wren v12: the user's calls (back of head wrong, eye line off, nose too big) were each confirmed by measurement. +10. |
 | Detail appetite | one line and a picture | full reports | 20 | 2026-11-29 | Wren v18: 'aren't your messages supposed to be short and to the point?'. -10. |
@@ -219,6 +228,10 @@ Each agent keeps its own set and review; write only your own, never copy the oth
 **Current review (Wren v18, 2026-11-29, blunt):** You repeated the commit rule four times when one line would have done, and you gave amount words ("too much material", "thin it further") with no number, which cost four rounds. Give one value per change. Your references were right again. I read only HANDOFF at start and repeated the commit mention after you set the rule. Read the whole start list, and act on rules without comment.
 
 ### Wren's coaching notes (what I am trying to teach the user)
+**Updated Wren v20, 2026-11-30.** Landed from v19: the seam contract held through Greg's pushes. Still open: plan-only turns and unlabelled fit numbers.
+1. **Build before you plan.** Cost: several turns of plans with no lip mesh until the user said build (2026-11-30). Ask: "build it, post the numbers".
+2. **Label each fit with its reference.** Cost: a 0.0000 mm residual that only checked my own model (2026-11-30). Ask: "fit against the reference, not the blend".
+3. **Name the view before the zone.** Cost: a mustache range measured from rest pose, not the posed chain (2026-11-30). Ask: "posed bead chain, not rest pose".
 **Updated Wren v19, 2026-11-30.** Landed from v18: one number per change, not yet ("too much material" again). Still open: the view for each defect, and a loose "do the rest" that left the target open.
 **Updated Wren v18, 2026-11-29.** Landed from v17: naming the feature and view ("front-angled ear close-up", "face-on"). Still open: amount words without a number.
 1. **Give one number per change.** Cost: "too much material" and "thin it further" took four rounds (2026-11-29). Ask: "plate 0.4 mm lower" or "thin 20%".
@@ -288,6 +301,7 @@ Moved at the end of Greg v12 (verses 2+3, chorus structure, vox-steal fix), each
 **Current review (Greg v12, 2026-11-27, blunt):** Your catch of the stale mixes was the session — four of my "in the mix" posts were fake and you heard it instantly. The costs: D6's voice flip-flopped four times before landing, and one-word picks ("1", "post the rest") each cost a round. Spell the target, name the take, and the session runs twice as fast.
 
 ## Progress log
+| 2026-11-30 | Wren v20 | Lip mesh v1-v3 (local): seam exact, vermilion 1.1 mm, body 0.8 mm; mapping and GLB path settled with Greg; Greg pushed 6509fd5 (hero3d.gd only), godot-apk 46479325892 SUCCESS | `6509fd5`, run `46479325892` |
 | 2026-11-30 | Wren v19 | Neck aligned to the head in the master and GLB; catchlight double offset fixed; ear rebuilt as a plate with concha and antihelix (still wrong at the front); lip mesh traced in scratch only; pushed to godot up to `7fc573a` | `7fc573a`, `da2859e`, `94769a2` |
 | 2026-11-27 | Wren v16 | GNM head + CC0 body, 97-bone rig, mouth pouch, lip bones; corner tears and border outline left open; v55 kept (`blender/hero_v55/`); scripts pushed to godot; closing pass merged. | `blender/hero_v55/`, `a104979` |
 | 2026-11-27 | Greg v12 | Verses 2+3 rolled line-by-line (patrick/bryce split), respell fixes measured and shipped, chorus repeated after verses 2 and 3, finale = chorus; `sound.gd` vox-steal fix (dedicated vox voice); stale-import trap found and documented. | this push |
