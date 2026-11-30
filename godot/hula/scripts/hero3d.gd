@@ -727,7 +727,7 @@ func _ear(head: Node3D, skin: StandardMaterial3D, sx: float) -> void:
 	var nu := 121; var nv := 169   # v18: 61x85 showed serrated rim edges at the zoom; finer grid
 	var u0 := -1.25; var u1 := 1.25; var v0 := -1.55; var v1 := 1.25
 	var yc := 0.002; var ry := 0.0204; var zc := -0.004; var rz := 0.0145   # v19: ear ~24% of head height (was 39%); top at the eye line, lobe at nose base
-	var pts := PackedVector3Array(); var cols := PackedColorArray()
+	var pts := PackedVector3Array(); var cols := PackedColorArray(); var inside: Array[bool] = []
 	for j in nv:
 		for i in nu:
 			var u := lerpf(u0, u1, float(i) / (nu - 1))
@@ -747,16 +747,19 @@ func _ear(head: Node3D, skin: StandardMaterial3D, sx: float) -> void:
 			relief += 0.004 * exp(-pow((rr - 0.5) / 0.10, 2.0)) * smoothstep(-0.5, 0.0, v)
 			relief -= 0.006 * _ear_bowl(u, v)
 			relief -= 0.014 * smoothstep(1.0, 1.2, rr)
+			relief -= 0.004 * exp(-(pow((u - 0.5) / 0.14, 2.0) + pow((v + 0.25) / 0.14, 2.0)))   # v19: the canal is a real dip in the concha floor, not only a colour
 			# never inside the skull: the plate is held at least 1.5 mm outside the skin
 			# outside the outline the plate blends onto the skin itself (no square edge where the skull falls away)
 			var t_in := 1.0 - smoothstep(0.9, 1.15, rr)
-			pts.append(Vector3(sx * maxf(lerpf(skin_x, x0 + relief, t_in), skin_x + 0.0015 * t_in - 0.001 * (1.0 - t_in)), y, z))   # outside the outline the edge sinks 1 mm into the skin: no lifted rectangle   # base stays under the skin: the square grid edge showed when it was lifted; the flap alone stands off   # v18 rebuild: lift only under the concha, so the edge returns into the skin
+			pts.append(Vector3(sx * maxf(lerpf(skin_x, x0 + relief, t_in), skin_x + 0.0015 * t_in - 0.003 * (1.0 - t_in)), y, z))
+			inside.append(rr < 1.2)   # outside the outline the edge sinks 1 mm into the skin: no lifted rectangle   # base stays under the skin: the square grid edge showed when it was lifted; the flap alone stands off   # v18 rebuild: lift only under the concha, so the edge returns into the skin
 			var dk := 0.55 * _ear_bowl(u, v) + 0.6 * exp(-(pow((u - 0.5) / 0.14, 2.0) + pow((v + 0.25) / 0.14, 2.0)))   # v19: the ear canal, dark at the front-lower concha
 			cols.append(Color(1.0 - dk, 1.0 - dk * 1.1, 1.0 - dk * 1.2, 1.0))
 	var idx := PackedInt32Array()
 	for j in nv - 1:
 		for i in nu - 1:
 			var a := j * nu + i; var b := a + 1; var c := a + nu; var d := c + 1
+			if not (inside[a] or inside[b] or inside[c] or inside[d]): continue   # v19: the grid ends at the ear outline (no square patch on the skin)
 			for tri: Array in [[a, c, b], [b, c, d]]:
 				# Godot's front face is clockwise: with the skull's convention, (c - a) x (b - a) points out of the surface
 				var n := (pts[tri[2]] - pts[tri[0]]).cross(pts[tri[1]] - pts[tri[0]])
@@ -773,7 +776,8 @@ func _ear(head: Node3D, skin: StandardMaterial3D, sx: float) -> void:
 	var arr := []; arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = pts; arr[Mesh.ARRAY_NORMAL] = ns; arr[Mesh.ARRAY_COLOR] = cols; arr[Mesh.ARRAY_INDEX] = idx
 	var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	var ear_m: StandardMaterial3D = skin.duplicate(); ear_m.vertex_color_use_as_albedo = true
+	# v19: the ear has no UVs, so it cannot use the skin texture (it sampled one texel and showed a square). Flat skin colour instead.
+	var ear_m: StandardMaterial3D = skin.duplicate(); ear_m.albedo_texture = null; ear_m.albedo_color = Color("a9714b"); ear_m.vertex_color_use_as_albedo = true
 	var mi := MeshInstance3D.new(); mi.mesh = am; mi.material_override = ear_m
 	head.add_child(mi)
 	_ear_rim(head, skin, sx)   # v18: separate curled rim (C-shape)
