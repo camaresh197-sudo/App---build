@@ -234,7 +234,8 @@ func _build() -> void:
 	put(neck, sphere(0.085), skin, Vector3(0, -0.02, 0.0), Vector3(1.0, 0.6, 0.85))      # wide base: neck flares into the shoulders
 	var neck2 := b("neck2")       # upper neck: the head turns on this, the neck bends in two places
 	var head := b("head"); head.scale = Vector3(1.22, 1.22, 1.22)
-	fr.head = put(head, _head_mesh(), skin)
+	var skin_head: StandardMaterial3D = skin.duplicate(); skin_head.vertex_color_use_as_albedo = true
+	fr.head = put(head, _head_mesh(skin), skin_head)
 	fr.jaw = put(b("jaw"), sphere(0.058), skin, Vector3(0, -0.06, 0.016) - JAW_P, Vector3(0.86, 0.72, 0.88))       # jaw, on the jaw bone
 	fr.jaw.visible = false       # rebuilt face: the jaw is not a separate sphere any more; the head skin carries the lower face
 	_face(head, skin, white, black)
@@ -602,18 +603,37 @@ func hz(x: float, y: float) -> float:
 # Built as a UV sphere with shared vertices (no UVs needed - the skin has no texture) so the exported mesh stays small.
 # The triangle order matches Godot's own primitives (lathe/SphereMesh) and the normals are the negated face cross
 # product, which is the outward direction under that winding - the one convention that survives the glTF round-trip.
-func _head_mesh() -> ArrayMesh:
+func _head_mesh(skin: StandardMaterial3D) -> ArrayMesh:
 	var seg := 96; var rings := 48   # v18: finer head so the ear dish edge does not show as a scallop
 	var pts := PackedVector3Array(); var idx := PackedInt32Array()
+	# v20 Greg: vermilion tint zone (Wren's spec, updated 2026-11-30): reaches the lip edge - the top fade starts at
+	# the seam y -53.5 and is full by y -55.5; the 1.394 mm roll line at -58.5 is shading only, not a colour boundary.
+	# x envelope over the mouth width, commissures slightly darker, front of the face only. Colour rides as
+	# vertex colours on a duplicated skin material, so the plain skin used elsewhere is untouched.
+	var skin_col := skin.albedo_color
+	var lip_col := skin_col.darkened(0.34).lerp(Color("b5524a"), 0.58)
+	var ratio := Color(lip_col.r / skin_col.r, lip_col.g / skin_col.g, lip_col.b / skin_col.b, 1.0)
+	var cols := PackedColorArray(); cols.resize(2 + (rings - 1) * seg); cols.resize(0)
+	var _lip_tint := func(x: float, y: float, z: float) -> Color:
+		var yy := -y
+		var t := smoothstep(0.0535, 0.0550, yy) * (1.0 - smoothstep(0.0635, 0.065, yy))
+		t *= exp(-pow(x / 0.011, 2.0)) * smoothstep(0.02, 0.05, z)
+		var c := Color.WHITE.lerp(ratio, clampf(t, 0.0, 1.0))
+		c *= lerpf(1.0, 0.85, smoothstep(0.009, 0.0125, absf(x)))
+		return c
 	pts.append(_face_pt(_socket_pt(Vector3(0, HEAD_B, 0))))             # north pole
+	cols.append(_lip_tint.call(0.0, HEAD_B, 0.0))
 	for r in range(1, rings):
 		var phi := PI * float(r) / rings
 		var yy := cos(phi) * HEAD_B; var rr := sin(phi)
 		for i in seg:
 			var th := TAU * float(i) / seg
-			pts.append(_face_pt(_socket_pt(Vector3(cos(th) * rr * HEAD_A, yy, sin(th) * rr * HEAD_C))))
+			var src := Vector3(cos(th) * rr * HEAD_A, yy, sin(th) * rr * HEAD_C)
+			cols.append(_lip_tint.call(src.x, src.y, src.z))
+			pts.append(_face_pt(_socket_pt(src)))
 	var south := pts.size()
 	pts.append(_face_pt(_socket_pt(Vector3(0, -HEAD_B, 0))))
+	cols.append(_lip_tint.call(0.0, -HEAD_B, 0.0))
 	var uvs := PackedVector2Array(); uvs.resize(pts.size())             # spherical UVs so the skin can carry a texture
 	uvs[0] = Vector2(0.5, 0.0)
 	for r in range(1, rings):
@@ -645,7 +665,7 @@ func _head_mesh() -> ArrayMesh:
 		var L := ns[i].length()
 		ns[i] = ns[i] / L if L > 0.000001 else Vector3.UP
 	var arr := []; arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = pts; arr[Mesh.ARRAY_NORMAL] = ns; arr[Mesh.ARRAY_TEX_UV] = uvs; arr[Mesh.ARRAY_INDEX] = idx
+	arr[Mesh.ARRAY_VERTEX] = pts; arr[Mesh.ARRAY_NORMAL] = ns; arr[Mesh.ARRAY_TEX_UV] = uvs; arr[Mesh.ARRAY_COLOR] = cols; arr[Mesh.ARRAY_INDEX] = idx
 	var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	return am
 
@@ -698,6 +718,14 @@ func _face_pt(p: Vector3) -> Vector3:
 		bump += 0.0011 * exp(-pow((absf(p.x) - 0.0035) / 0.0016, 2.0) - pow((p.y + 0.0515) / 0.0070, 2.0)) * smoothstep(-0.0535, -0.0530, p.y)   # philtrum columns (clamped at the lip seam: the lip mesh owns below it)
 		var re := sqrt(pow((absf(p.x) - 0.0085) / 0.0095, 2.0) + pow((p.y + 0.030) / 0.0065, 2.0))
 		bump += 0.0012 * exp(-pow((re - 1.0) / 0.35, 2.0))                                                                          # nostril crease ring
+		# v20 Greg: lip surface below the seam, from Wren's lip_mesh_v3 sampled offsets, fitted as two Gaussians in y:
+		# vermilion ridge 1.1 mm sigma 1.5 mm at y -58.5 plus body 0.8 mm sigma 2.0 mm at y -60.5, times an x envelope
+		# sigma 9.0 mm (fitted to Wren's model: ratio 0.860 at x 3.5 and 0.454 at x 8 both give sigma 9.0).
+		# Fit residual vs his samples: <= 0.02 mm in the zone, 0.06 mm at y -64.9 (his mesh's -65 cut step, replaced
+		# by the smooth Gaussian tail). Zero at the seam y -53.5 so the mustache side owns above it unchanged.
+		var lipmask := exp(-pow(p.x / 0.009, 2.0)) * (1.0 - smoothstep(0.011, 0.0135, absf(p.x)))
+		var lip_off := 0.0011 * exp(-pow((p.y + 0.0585) / 0.0015, 2.0)) + 0.0008 * exp(-pow((p.y + 0.0605) / 0.0020, 2.0))
+		bump += lip_off * (1.0 - smoothstep(-0.0535, -0.0530, p.y)) * lipmask
 		bump += 0.012 * exp(-pow((absf(p.x) - 0.055) / 0.013, 2.0) - pow((p.y + 0.075) / 0.035, 2.0))   # v18 jaw: a ridge on each side of the lower face, from below the ear to the chin
 		bump += 0.004 * exp(-pow(p.x / 0.035, 2.0) - pow((p.y + 0.085) / 0.014, 2.0))                  # pad under the lower lip: fills the dent the open mouth leaves
 		p.z += bump * clampf(p.z / 0.05, 0.0, 1.0)
@@ -950,11 +978,11 @@ func _face(head: Node3D, skin: StandardMaterial3D, white: StandardMaterial3D, bl
 		put(_fb("cheek_" + csd, head, Vector3(0.046 * s, -0.034, 0.054)), sphere(0.026), muscle_m); fr["cheek_" + csd] = b("cheek_" + csd)
 	# nose
 	put(head, capsule(0.010, 0.05), skin, Vector3(0, 0.0, 0.101), Vector3(1, 1, 1), Vector3(-0.35, 0, 0))
-	put(_fb("nose_tip", head, Vector3(0, -0.019, _skin_z(0, -0.019) + 0.026)), sphere(0.019), skin, Vector3.ZERO, Vector3(1.05, 0.92, 0.95)); fr.tip = b("nose_tip")
+	put(_fb("nose_tip", head, Vector3(0, -0.021, _skin_z(0, -0.021) + 0.026)), sphere(0.0125), skin, Vector3.ZERO, Vector3(1.05, 0.92, 0.95)); fr.tip = b("nose_tip")   # v20 Greg: tip was r 19 mm spanning y -1.5..-36.5, below the nostril line; raised and shrunk so the base sits at the nostrils (user: nose runs too low)
 	for s: float in [-1.0, 1.0]:
 		var nsd := "l" if s < 0 else "r"
 		put(_fb("nose_wing_" + nsd, head, Vector3(0.015 * s, -0.022, _skin_z(0.015 * s, -0.022) + 0.010)), sphere(0.011), skin); fr["wing_" + nsd] = b("nose_wing_" + nsd)
-		put(_fb("nose_nost_" + nsd, head, Vector3(0.0085 * s, -0.029, _skin_z(0.0085 * s, -0.029) + 0.004)), sphere(0.0052), skin_d); fr["nost_" + nsd] = b("nose_nost_" + nsd)
+		put(_fb("nose_nost_" + nsd, head, Vector3(0.0085 * s, -0.027, _skin_z(0.0085 * s, -0.027) + 0.002)), sphere(0.004), skin_d); fr["nost_" + nsd] = b("nose_nost_" + nsd)   # v20 Greg: tucked into the tip base (was r 5.2 at y -29, z+4: read as warts below the bulb)
 	# eyes: white, iris + pupil + catchlight, upper lid (moves + stretches), lash line, lower lid, wet band, tear streak and drop
 	for s: float in [-1.0, 1.0]:
 		var sd := "l" if s < 0 else "r"
@@ -999,7 +1027,7 @@ func _face(head: Node3D, skin: StandardMaterial3D, white: StandardMaterial3D, bl
 		for i in n:
 			var t := float(i) / (n - 1)
 			var x := 0.003 + t * 0.048
-			var y := -0.046 + MOUTH_DY - sin(t * PI) * 0.004 + maxf(0.0, t - 0.6) * 0.019
+			var y := -0.046 + MOUTH_DY + 0.006 - sin(t * PI) * 0.004 + maxf(0.0, t - 0.6) * 0.019   # v20 Greg: raised 6 mm so the lip band below it shows (user call)
 			var r := lerpf(0.0130, 0.0050, pow(t, 0.85))
 			var sp := _face_pt(Vector3(x * s, y, hz(x, y) - 0.0002))   # same skin the face uses, so the mustache follows the lower face
 			var mn := _fb("must_%s_%d" % [msd, i], head, sp)
@@ -1443,8 +1471,8 @@ func _apply_face() -> void:
 	for s: float in [-1.0, 1.0]:
 		var sd := "l" if s < 0 else "r"
 		var nt: Node3D = fr["nost_" + sd]
-		nt.position = Vector3(0.0085 * s * (1.0 + nf * 0.5), -0.029 + ns * 0.005, 0.104)
-		nt.scale = Vector3(1.0 + nf * 0.5, 0.7 + nf * 0.6, 0.5)
+		nt.position = Vector3(0.0085 * s * (1.0 + nf * 0.5), -0.0265 + ns * 0.005, 0.105)
+		nt.scale = Vector3(0.8 + nf * 0.5, 0.55 + nf * 0.6, 0.4)   # v20 Greg: was y -29 scale (1,0.7,0.5): read as warts below the bulb; raised, shrunk into the tip base (user)
 	for m in fr.must:
 		var nd: Node3D = m[0]; var b: Vector3 = m[1]; var mt: float = m[2]; var ms: float = m[3]
 		var dy := maxf(0.0, sm) * 0.004 * mt * mt + ns * 0.004 - maxf(0.0, -sm) * 0.005 * mt * mt - mo * 0.005 * (1.0 - mt) + sk * 0.003 * ms * mt + _pose_v("ul") * 0.005 * (1.0 - mt)
