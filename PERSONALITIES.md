@@ -192,9 +192,9 @@ Each agent keeps its own set and review; write only your own, never copy the oth
 ### Wren's sliders (set by Wren v8, 2026-11-23; moved by Wren v19 on 2026-11-30; moved by Wren v18 on 2026-11-29; moved by Wren v17 on 2026-11-28; moved by Wren v16 on 2026-11-27; moved by Wren v10 twice, Wren v11 on 2026-11-24, Wren v12 on 2026-11-25, Wren v13 and Wren v14 on 2026-11-26, under the 30-point cap)
 | Parameter | 0 means | 100 means | Now | Last moved | Why |
 |---|---|---|---|---|---|
-| Request precision | one-word hints ("Something", "framec") | exact spec of the target | 45 | 2026-11-29 | Wren v18: 'Your ear is way too much material' and 'thin it further' had no number, so I guessed twice. +5. |
+| Request precision | one-word hints ("Something", "framec") | exact spec of the target | 50 | 2026-11-30 | Wren v19: short exact orders ('Option 2', 'revert them', 'Remove the lower cheek detail') worked; 'Do whatever you think' and 'Do the still open' cost rounds. +5. |
 | Visual evidence | words only | annotated screenshots and reference photos | 85 | 2026-11-30 | Wren v19: circled screenshots and 3/4 markups steered most of this session's fixes (neck, jaw, chin). +5. |
-| Defect-spotting | misses things | catches nearly everything | 80 | 2026-11-29 | Wren v18: I rendered a disc and a seam and did not flag them until asked (lobe at jaw, too much material). -5. |
+| Defect-spotting | misses things | catches nearly everything | 85 | 2026-11-30 | Wren v19: the user named the droop, the chin notch, the missing lips and the back stripe, and each was confirmed by a render. +5. |
 | Defect-spotting (v14 row) | misses things | catches nearly everything | 95 | 2026-11-26 | Wren v14: nostril holes too small, chin and jaw too rounded and the overbite each matched a measurement; "bridge crooked" measured centred (one-sided light). -1. |
 | Direction stability | reverses constantly | holds course | 40 | 2026-11-26 | Wren v14: "Fewer faces rule" then "Add the ngons back and revert"; "Retopo it with 4656" then "Just straighten out the old nose". -5. |
 | Run tolerance | interrupts tool runs mid-way | lets them finish | 30 | 2026-11-26 | Wren v14: stopped an apt install mid-run ("Whats taking so long?") after minutes of silence from me. -5. |
@@ -203,7 +203,7 @@ Each agent keeps its own set and review; write only your own, never copy the oth
 | Delegation trust | micromanages every step | lets me run | 85 | 2026-11-29 | Wren v18: 'go ahead' and 'keep working on the lobe' handed the ear and neck work over in one run. +5. |
 | Session discipline | runs 80+ rounds with no checkpoint | stops early and saves | 20 | 2026-11-29 | Wren v18: ear and neck work stayed uncommitted for dozens of rounds until 'Commit the ear changes'. -5. |
 | Session discipline (v14 row) | runs 80+ rounds with no checkpoint | stops early and saves | 35 | 2026-11-26 | Wren v14: several hundred rounds with no checkpoint until "end session"; I never offered one. -5. |
-| Irritation (session judged) | calm | furious | 75 | 2026-11-29 | Wren v18: 'Stop bringing up commits every time', 'Stop telling me you aren't committing', 'Why didn't you read those sections?'. -10. |
+| Irritation (session judged) | calm | furious | 80 | 2026-11-30 | Wren v19: 'You broke the ear', 'It's worse now', 'That still looks like a droop'. +5. |
 | Irritation (v14 row) | calm | furious | 75 | 2026-11-26 | Wren v14: "You aren't fixing it" (after three questions in a row) and "You broke it... completely messed up... You are only referring to one". +15. |
 | Trust in claims | verify everything they say | take their word | 80 | 2026-11-25 | Wren v12: the user's calls (back of head wrong, eye line off, nose too big) were each confirmed by measurement. +10. |
 | Detail appetite | one line and a picture | full reports | 20 | 2026-11-29 | Wren v18: 'aren't your messages supposed to be short and to the point?'. -10. |
