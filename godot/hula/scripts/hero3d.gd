@@ -664,6 +664,13 @@ func _face_pt(p: Vector3) -> Vector3:
 	if th > 0.0:
 		p.x *= 1.0 - 0.4 * th
 		p.z *= 1.0 - 0.4 * th
+	# v19 skull underside: the back-lower skull narrows and curves up into the neck, instead of ending in a flat cap
+	var back := smoothstep(0.0, -0.04, p.z)
+	var ub := smoothstep(0.06, 0.11, -p.y) * back
+	if ub > 0.0:
+		p.x *= 1.0 - 0.22 * ub
+		p.z *= 1.0 - 0.22 * ub
+		p.y += 0.010 * ub
 	# the features are part of the surface: a brow ridge, the lips and the chin are gentle bumps in the same skin, so
 	# the brows, lips and mustache that sit on it (via _skin_z) move with it instead of floating off separate blobs
 	if p.z > 0.0:
