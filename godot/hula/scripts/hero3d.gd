@@ -752,7 +752,7 @@ func _ear(head: Node3D, skin: StandardMaterial3D, sx: float) -> void:
 			relief -= 0.008 * exp(-(pow((u - 0.5) / 0.16, 2.0) + pow((v + 0.25) / 0.16, 2.0)))   # v19 canal: a real opening, 8 mm deep, down to the skin (the clamp below keeps it outside the skull)
 			# never inside the skull: the plate is held at least 1.5 mm outside the skin
 			# outside the outline the plate blends onto the skin itself (no square edge where the skull falls away)
-			var t_in := 1.0 - smoothstep(0.9, 1.15, rr)
+			var t_in := (1.0 - smoothstep(0.9, 1.15, rr)) * smoothstep(-1.0, -0.8, u)   # v19: the plate stops short of the back edge (fades to the skin before u -0.8): no fold there
 			# v19 surface placement: each point sits along the skull's outward normal at its (y, z), not on a flat plane.
 			# The plate follows the curve of the head; the standoff (4.5 mm plus relief) is measured along that normal.
 			var eps := 0.0005
