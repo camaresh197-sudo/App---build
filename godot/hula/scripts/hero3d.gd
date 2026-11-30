@@ -1220,9 +1220,9 @@ func _apply_face() -> void:
 		var rs := EYE_R + 0.0012
 		var p1 := (ic + Vector3(0.0055 * s, 0.0062, 0.0)).normalized() * rs
 		var p2 := (ic + Vector3(-0.005 * s, -0.005, 0.0)).normalized() * rs
-		var sh: Node3D = fr["shine_" + sd]; sh.position = ec + p1
+		var sh: Node3D = fr["shine_" + sd]; sh.position = p1   # its parent node already sits at the eye centre (ec); adding ec again threw the dot 13 cm out
 		sh.visible = asin(clampf(p1.y / rs, -1.0, 1.0)) < au - 0.07 and p1.z > 0.0
-		var sh2: Node3D = fr["shine2_" + sd]; sh2.position = ec + p2
+		var sh2: Node3D = fr["shine2_" + sd]; sh2.position = p2   # same: parent is at ec
 		sh2.visible = asin(clampf(p2.y / rs, -1.0, 1.0)) > al + 0.06 and p2.z > 0.0 and sh.visible
 		var lwy := (EYE_R + 0.0022) * sin(al)
 		var lwz := (EYE_R + 0.0022) * cos(al)
