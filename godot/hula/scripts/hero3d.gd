@@ -671,8 +671,8 @@ func _face_pt(p: Vector3) -> Vector3:
 	var bk := smoothstep(0.0, -0.05, p.z) * smoothstep(0.02, -0.03, p.y) * smoothstep(-0.12, -0.06, p.y)
 	p.z *= 1.0 - 0.10 * bk
 	# v19 side of the jaw: lifted 4 mm at the jaw angle, so the side no longer sits low
-	var sj := exp(-(pow((absf(p.x) - 0.07) / 0.06, 2.0) + pow((p.y + 0.08) / 0.07, 2.0)))   # v19: wider, so the rise is gradual, not a shelf
-	p.y += 0.0025 * sj
+	var sj := exp(-(pow((absf(p.x) - 0.07) / 0.03, 2.0) + pow((p.y + 0.08) / 0.03, 2.0)))
+	p.y += 0.004 * sj
 	# v19 chin: pulled back under the jaw line (the wider underside let the chin hang), a local recession at the midline
 	var chin := exp(-(pow(p.x / 0.04, 2.0) + pow((p.y + 0.10) / 0.03, 2.0)))
 	p.z *= 1.0 - 0.15 * chin
