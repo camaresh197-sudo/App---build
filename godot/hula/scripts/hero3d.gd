@@ -742,7 +742,7 @@ func _ear(head: Node3D, skin: StandardMaterial3D, sx: float) -> void:
 			var vv := v if v >= 0.0 else v / 1.45
 			var sw := 1.0 if v >= 0.0 else lerpf(1.0, 0.82, smoothstep(0.0, -1.0, v))
 			var rr := sqrt(pow(u / sw, 2.0) + vv * vv)
-			var relief := 0.006 * exp(-pow((rr - 0.92) / 0.12, 2.0))
+			var relief := 0.006 * exp(-pow((rr - 0.92) / 0.12, 2.0)) * smoothstep(-0.2, 0.2, u)   # v19 back stripe fix: the helix band is only in front (u > -0.2); at the back it made a bright double line
 			relief += 0.007 * exp(-pow((rr - 0.55) / 0.085, 2.0)) * smoothstep(-1.2, -0.4, v)   # v19: runs down into the lobe (fade starts at the lobe, not mid-ear)   # v19 antihelix: a clear ridge (was 4 mm and faint), the back wall of the concha
 			relief -= 0.006 * _ear_bowl(u, v)
 			# v19 lobe: a soft separate lobule at the bottom, set off from the ear by a shallow crease
