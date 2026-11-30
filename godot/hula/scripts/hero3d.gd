@@ -745,11 +745,6 @@ func _ear(head: Node3D, skin: StandardMaterial3D, sx: float) -> void:
 			var rr := sqrt(pow(u / sw, 2.0) + vv * vv)
 			var relief := 0.006 * exp(-pow((rr - 0.92) / 0.12, 2.0))
 			relief += 0.007 * exp(-pow((rr - 0.55) / 0.085, 2.0)) * smoothstep(-0.7, -0.1, v)   # v19 antihelix: a clear ridge (was 4 mm and faint), the back wall of the concha
-			# v19 crura: the antihelix forks at its top. The superior crus climbs up and forward toward the helix, the inferior
-			# crus runs forward toward the tragus; the triangular fossa sits between them
-			var d_sup := _seg_dist(Vector2(u, v), Vector2(0.0, 0.6), Vector2(0.4, 0.92))
-			var d_inf := _seg_dist(Vector2(u, v), Vector2(0.0, 0.35), Vector2(0.55, 0.25))
-			relief += 0.006 * exp(-pow(d_sup / 0.05, 2.0)) + 0.006 * exp(-pow(d_inf / 0.05, 2.0))
 			relief -= 0.006 * _ear_bowl(u, v)
 			relief -= 0.014 * smoothstep(1.0, 1.2, rr)
 			relief -= 0.008 * exp(-(pow((u - 0.5) / 0.16, 2.0) + pow((v + 0.25) / 0.16, 2.0)))   # v19 canal: a real opening, 8 mm deep, down to the skin (the clamp below keeps it outside the skull)
