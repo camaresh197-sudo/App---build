@@ -744,7 +744,7 @@ func _ear(head: Node3D, skin: StandardMaterial3D, sx: float) -> void:
 			var sw := 1.0 if v >= 0.0 else lerpf(1.0, 0.82, smoothstep(0.0, -1.0, v))
 			var rr := sqrt(pow(u / sw, 2.0) + vv * vv)
 			var relief := 0.006 * exp(-pow((rr - 0.92) / 0.12, 2.0))
-			relief += 0.004 * exp(-pow((rr - 0.5) / 0.10, 2.0)) * smoothstep(-0.5, 0.0, v)
+			relief += 0.007 * exp(-pow((rr - 0.55) / 0.085, 2.0)) * smoothstep(-0.7, -0.1, v)   # v19 antihelix: a clear ridge (was 4 mm and faint), the back wall of the concha
 			relief -= 0.006 * _ear_bowl(u, v)
 			relief -= 0.014 * smoothstep(1.0, 1.2, rr)
 			relief -= 0.008 * exp(-(pow((u - 0.5) / 0.16, 2.0) + pow((v + 0.25) / 0.16, 2.0)))   # v19 canal: a real opening, 8 mm deep, down to the skin (the clamp below keeps it outside the skull)
