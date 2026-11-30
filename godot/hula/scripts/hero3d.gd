@@ -759,7 +759,9 @@ func _ear(head: Node3D, skin: StandardMaterial3D, sx: float) -> void:
 			var dk := 0.55 * _ear_bowl(u, v) + 0.85 * exp(-(pow((u - 0.5) / 0.16, 2.0) + pow((v + 0.25) / 0.16, 2.0)))   # v19 canal: dark opening at the front-lower concha
 			# v19: the concha is its own colour: a deeper, warmer red-brown than the skin, so it reads as a separate bowl
 			var cw := smoothstep(0.2, 0.6, _ear_bowl(u, v))
-			cols.append(Color(1.0 - dk - 0.12 * cw, 1.0 - dk * 1.1 - 0.36 * cw, 1.0 - dk * 1.2 - 0.42 * cw, 1.0))
+			# v19 lobe colour: the lobe sat in shadow and read darker than the skin below it; lift it to match
+			var lw := exp(-pow((v + 1.12) / 0.35, 2.0))
+			cols.append(Color((1.0 - dk - 0.12 * cw) * (1.0 + 0.16 * lw), (1.0 - dk * 1.1 - 0.36 * cw) * (1.0 + 0.16 * lw), (1.0 - dk * 1.2 - 0.42 * cw) * (1.0 + 0.16 * lw), 1.0))
 	var idx := PackedInt32Array()
 	for j in nv - 1:
 		for i in nu - 1:
