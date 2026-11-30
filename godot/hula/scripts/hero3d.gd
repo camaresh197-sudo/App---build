@@ -664,6 +664,9 @@ func _face_pt(p: Vector3) -> Vector3:
 	if th > 0.0:
 		p.x *= 1.0 - 0.4 * th
 		p.z *= 1.0 - 0.4 * th
+	# v19 jaw angle: a crisp corner behind the jaw on each side (the jaw line ridge above only covers the front half)
+	var jang := exp(-(pow((absf(p.x) - 0.078) / 0.014, 2.0) + pow((p.y + 0.065) / 0.02, 2.0) + pow((p.z + 0.01) / 0.02, 2.0)))
+	p.x += signf(p.x) * 0.006 * jang
 	# v19 skull underside: the back-lower skull narrows and curves up into the neck, instead of ending in a flat cap
 	var back := smoothstep(0.0, -0.04, p.z)
 	var ub := smoothstep(0.06, 0.11, -p.y) * back
