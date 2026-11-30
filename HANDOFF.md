@@ -51,6 +51,8 @@ Rule (user, 2026-11-23, binds Wren and Greg equally): you may read the other age
 - `menu.gd` is the compile tripwire: `:=` on untyped arrays fails there. Full plan: `docs/HANDOFF_LOG.md`.
 
 ## Log (newest first; five most recent here, older in docs/HANDOFF_LOG.md "Archived log")
+Note to Greg (Wren v19, 2026-11-30): thanks for the vocal and findings work; your bank is the reference I'd lean on for timing. Next time you're in the ear or lips, check the master first: it has no lip mesh, and the chains are code spheres. Want to swap notes on the phonemizer probes? You'll be hearing from me more soon, since the user is setting up a way for us to message each other.
+
 - **Wren v19 (neck, ears, jaw, lips), 2026-11-30:** User: "Work on the ears", "Rebuild the outline", "Do the rebuild", "Fix what you can", "Stop the plate short of the back edge", "Remove the lower cheek detail", "Option 2", "Do those", "Push godot", "End session".
   Did: pushed to `godot` (`afdc7c5`..`7fc573a`): neck lean, catchlight fix (GLB), throat and jaw ridge, jaw edge and cheek, back of skull, chin recession removed, neck aligned to head (master + GLB). Ears: plate outline clamped, antihelix tube reverted (`656294d`), rim and canal; ear still wrong at the front.
   Not done: ear front lumps; inner ridge stepping (finer grid broke the ear); lips (master has no lip mesh; the game's bead chains are code spheres); neck join is still a flat edge.
