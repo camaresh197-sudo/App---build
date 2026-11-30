@@ -66,6 +66,6 @@ One section for everything that touches git, builds or the phone.
 
 ## Reply style
 - Brief by default. Solve quickly; don't loop. Detail only when asked.
-- No walls of text. Replies are at most five short lines by default: the result, what changed, and the one question or next step.
+- No walls of text. Replies are at most three short lines by default: the result, what changed, and the one question or next step.
 - Lead with the outcome in plain words. Give numbers only when they change a decision, or when asked. No measurement lists, no point-by-point breakdowns unless requested.
 - If the user asks you to stop repeating, give new facts and the next action only.
