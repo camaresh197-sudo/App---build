@@ -748,8 +748,8 @@ func _ear(head: Node3D, skin: StandardMaterial3D, sx: float) -> void:
 			relief -= 0.006 * _ear_bowl(u, v)
 			# v19 lobe: a soft separate lobule at the bottom, set off from the ear by a shallow crease
 			relief += 0.006 * exp(-(pow(u / 0.42, 2.0) + pow((v + 1.12) / 0.26, 2.0))) * smoothstep(-0.55, -0.85, v)
-			relief -= 0.003 * exp(-pow((v + 0.78) / 0.07, 2.0)) * smoothstep(-0.2, 0.3, u + 0.3)
-			relief -= 0.014 * smoothstep(1.0, 1.2, rr)
+			relief -= 0.003 * exp(-pow((v + 0.78) / 0.07, 2.0)) * smoothstep(0.1, 0.6, u) * (1.0 - smoothstep(0.7, 1.0, rr))   # v19: the crease stays on the lobe's outer side, off the antihelix end
+			relief -= 0.008 * smoothstep(0.9, 1.25, rr)   # v19: softer outline falloff (was 0.014 over 1.0-1.2): the steep edge made the dark band
 			relief -= 0.008 * exp(-(pow((u - 0.5) / 0.16, 2.0) + pow((v + 0.25) / 0.16, 2.0)))   # v19 canal: a real opening, 8 mm deep, down to the skin (the clamp below keeps it outside the skull)
 			# never inside the skull: the plate is held at least 1.5 mm outside the skin
 			# outside the outline the plate blends onto the skin itself (no square edge where the skull falls away)
