@@ -739,7 +739,7 @@ func _ear(head: Node3D, skin: StandardMaterial3D, sx: float) -> void:
 			skin_x = lerpf(dished_x, skin_x, smoothstep(0.0, 0.5, _ear_bowl(u, v)))   # v18: base follows the undished skin under the concha, the dished skin at the edges (no halo)       # the skin at this spot, so the patch grows out of it
 			# v19 rebuild: the ear is a plate on its own plane, standing off the skull, not a height field on the skin.
 			# Relief: a helix band round the outline, an antihelix ridge, a deep concha bowl, and the outline drops back to the skin.
-			var x0 := _face_pt(Vector3(_ear_x(yc, zc), yc, zc)).x + 0.0075
+			var x0 := _face_pt(Vector3(_ear_x(yc, zc), yc, zc)).x + 0.0045   # v19: standoff 4.5 mm (was 7.5): from the front the plate read as a fin
 			var vv := v if v >= 0.0 else v / 1.45
 			var sw := 1.0 if v >= 0.0 else lerpf(1.0, 0.82, smoothstep(0.0, -1.0, v))
 			var rr := sqrt(pow(u / sw, 2.0) + vv * vv)
