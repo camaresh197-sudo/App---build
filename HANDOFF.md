@@ -15,7 +15,6 @@ Rule (user, 2026-11-23, binds Wren and Greg equally): you may read the other age
 ## Claimed
 | Who | Files | Since |
 |---|---|---|
-| Wren v19 (local, not pushed) | `blender/character_rigged.blend`, `godot/hula/art/character_skinned.glb` | 2026-11-30 |
 
 ## Gotchas
 - `var x := SOME_CONST_ARRAY[i]` fails to compile (untyped array). Write `var x: String = ...`. A `menu.gd` compile error leaves Android showing only the background.
