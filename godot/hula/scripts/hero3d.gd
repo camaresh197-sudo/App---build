@@ -673,7 +673,7 @@ func _face_pt(p: Vector3) -> Vector3:
 		bump += 0.010 * exp(-pow(p.x / 0.03, 2.0) - pow((p.y + 0.10) / 0.022, 2.0))                                 # chin: forward, so the jaw reads in profile
 		# v19 jaw line: a ridge from the ear base (x 0.075, y -0.03) down to the chin (x 0.02, y -0.105), so the jaw reads in profile
 		var jd := _seg_dist(Vector2(p.x, p.y), Vector2(0.075, -0.03), Vector2(0.02, -0.105))
-		bump += 0.008 * exp(-pow(jd / 0.012, 2.0)) * clampf(-p.y / 0.03, 0.0, 1.0)
+		bump += 0.020 * exp(-pow(jd / 0.014, 2.0)) * clampf(-p.y / 0.03, 0.0, 1.0)
 		bump += 0.020 * exp(-pow(p.x / 0.016, 2.0) - pow((p.y + 0.012) / 0.036, 2.0))                               # nose: the ridge the tip hangs off
 		bump += 0.012 * exp(-pow((absf(p.x) - 0.055) / 0.013, 2.0) - pow((p.y + 0.075) / 0.035, 2.0))   # v18 jaw: a ridge on each side of the lower face, from below the ear to the chin
 		bump += 0.004 * exp(-pow(p.x / 0.035, 2.0) - pow((p.y + 0.085) / 0.014, 2.0))                  # pad under the lower lip: fills the dent the open mouth leaves
