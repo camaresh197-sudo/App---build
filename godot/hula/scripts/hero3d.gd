@@ -726,7 +726,7 @@ func _ear_bowl(u: float, v: float) -> float:
 func _ear(head: Node3D, skin: StandardMaterial3D, sx: float) -> void:
 	var nu := 121; var nv := 169   # v18: 61x85 showed serrated rim edges at the zoom; finer grid
 	var u0 := -1.25; var u1 := 1.25; var v0 := -1.55; var v1 := 1.25
-	var yc := 0.014; var ry := 0.034; var zc := -0.004; var rz := 0.017
+	var yc := 0.002; var ry := 0.0204; var zc := -0.004; var rz := 0.0145   # v19: ear ~24% of head height (was 39%); top at the eye line, lobe at nose base
 	var pts := PackedVector3Array(); var cols := PackedColorArray()
 	for j in nv:
 		for i in nu:
@@ -769,7 +769,7 @@ func _ear(head: Node3D, skin: StandardMaterial3D, sx: float) -> void:
 # back and over the top, and stands off the skin: further out at the back-top, so that part curls away from the head.
 # Open at the front (the C faces the face). Tapers to nothing at both ends so it meets nothing abruptly.
 func _ear_rim(head: Node3D, skin: StandardMaterial3D, sx: float) -> void:
-	var yc := 0.014; var ry := 0.034; var zc := -0.004; var rz := 0.017
+	var yc := 0.002; var ry := 0.0204; var zc := -0.004; var rz := 0.0145   # v19: ear ~24% of head height (was 39%); top at the eye line, lobe at nose base
 	var nth := 90; var nph := 10
 	var a0 := 1.1; var a1 := TAU - 1.0   # v18: start lowered from 0.6 to 1.1 so the open top-front end is gone        # the gap at the front; the tube now stops at the lobe (end moved from TAU-0.6 to TAU-1.0)
 	var cen: Array[Vector3] = []
@@ -785,9 +785,9 @@ func _ear_rim(head: Node3D, skin: StandardMaterial3D, sx: float) -> void:
 		var z := zc + u * rz
 		var base := _face_pt(_socket_pt(Vector3(_ear_x(y, z), y, z))).x
 		var curl := smoothstep(0.0, 1.0, -u / 0.82) * smoothstep(0.0, 0.8, v)   # back and top (v18 blend: wider, so the curl eases in)
-		var off := 0.0035 + 0.006 * smoothstep(0.0, 1.0, -u / 0.82) - 0.004 * smoothstep(0.2, 0.9, u)   # v18: sticks out at the back, sinks into the skin at the front
+		var off := 0.7 * (0.0035 + 0.006 * smoothstep(0.0, 1.0, -u / 0.82) - 0.004 * smoothstep(0.2, 0.9, u))   # v19: rim offsets scaled with the smaller ear (x0.7)   # v18: sticks out at the back, sinks into the skin at the front
 		cen.append(Vector3(sx * (base + off), y, z))
-		rad.append(0.0012 * (1.0 - pow(absf(2.0 * t - 1.0), 6.0)))   # v18 thinner again: tube radius 0.0018 -> 0.0012   # v18 tip: rounded ends that ease in, no sharp tip at either end
+		rad.append(0.7 * 0.0012 * (1.0 - pow(absf(2.0 * t - 1.0), 6.0)))   # v19: tube radius scaled with the ear (x0.7)   # v18 thinner again: tube radius 0.0018 -> 0.0012   # v18 tip: rounded ends that ease in, no sharp tip at either end
 	var pts := PackedVector3Array(); var idx := PackedInt32Array()
 	for i in nth:
 		var pa := cen[maxi(i - 1, 0)]; var pb := cen[mini(i + 1, nth - 1)]
@@ -823,7 +823,7 @@ func _ear_rim(head: Node3D, skin: StandardMaterial3D, sx: float) -> void:
 func _ear_dish(p: Vector3) -> Vector3:
 	# v18: a shallow dish in the skin under each ear, so the concha can sit inside the head without piercing the skin
 	var dx := (absf(p.x) - 0.082) / 0.03
-	var dy := (p.y - 0.014) / 0.04
+	var dy := (p.y - 0.002) / 0.04
 	var dz := (p.z + 0.004) / 0.03
 	var dep := 1.0 - smoothstep(0.3, 1.0, sqrt(dx * dx + dy * dy + dz * dz))
 	if dep <= 0.0: return p
