@@ -662,8 +662,8 @@ func _face_pt(p: Vector3) -> Vector3:
 	# reads as sitting on a column instead of a flat disc
 	var th := smoothstep(0.085, 0.115, -p.y)
 	if th > 0.0:
-		p.x *= 1.0 - 0.1 * th   # v19: softened (was 0.4): the skull bottom must stay about neck width at the join, or the neck reads as a disc under it
-		p.z *= 1.0 - 0.1 * th
+		p.x *= 1.0 - 0.4 * th
+		p.z *= 1.0 - 0.4 * th
 	# v19 jaw angle: a crisp corner behind the jaw on each side (the jaw line ridge above only covers the front half)
 	var jang := exp(-(pow((absf(p.x) - 0.078) / 0.014, 2.0) + pow((p.y + 0.065) / 0.02, 2.0) + pow((p.z + 0.01) / 0.02, 2.0)))
 	p.x += signf(p.x) * 0.006 * jang
@@ -677,8 +677,8 @@ func _face_pt(p: Vector3) -> Vector3:
 	var back := smoothstep(0.0, -0.04, p.z)
 	var ub := smoothstep(0.06, 0.11, -p.y) * back
 	if ub > 0.0:
-		p.x *= 1.0 - 0.08 * ub   # v19: softened (was 0.22), same reason
-		p.z *= 1.0 - 0.08 * ub
+		p.x *= 1.0 - 0.22 * ub
+		p.z *= 1.0 - 0.22 * ub
 		p.y += 0.010 * ub
 	# the features are part of the surface: a brow ridge, the lips and the chin are gentle bumps in the same skin, so
 	# the brows, lips and mustache that sit on it (via _skin_z) move with it instead of floating off separate blobs
