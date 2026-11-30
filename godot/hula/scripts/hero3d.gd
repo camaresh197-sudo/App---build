@@ -658,6 +658,12 @@ func _face_pt(p: Vector3) -> Vector3:
 		p.x *= 1.0 - 0.22 * t * t   # v18: was 0.34; the V-shaped chin came from this lower-face taper
 		p.z *= 1.0 - 0.28 * t * t
 		p.y -= 0.006 * t * t
+	# v19 throat: below the jaw the underside narrows into the neck (about 0.6 of its width at the bottom), so the skull
+	# reads as sitting on a column instead of a flat disc
+	var th := smoothstep(0.085, 0.115, -p.y)
+	if th > 0.0:
+		p.x *= 1.0 - 0.4 * th
+		p.z *= 1.0 - 0.4 * th
 	# the features are part of the surface: a brow ridge, the lips and the chin are gentle bumps in the same skin, so
 	# the brows, lips and mustache that sit on it (via _skin_z) move with it instead of floating off separate blobs
 	if p.z > 0.0:
@@ -665,11 +671,20 @@ func _face_pt(p: Vector3) -> Vector3:
 		bump += 0.005 * exp(-pow(p.x / 0.03, 2.0) - pow((p.y - (-0.0635 + MOUTH_DY)) / 0.012, 2.0))                # upper lip
 		bump += 0.005 * exp(-pow(p.x / 0.03, 2.0) - pow((p.y - (-0.0735 + MOUTH_DY)) / 0.012, 2.0))                # lower lip
 		bump += 0.010 * exp(-pow(p.x / 0.03, 2.0) - pow((p.y + 0.10) / 0.022, 2.0))                                 # chin: forward, so the jaw reads in profile
+		# v19 jaw line: a ridge from the ear base (x 0.075, y -0.03) down to the chin (x 0.02, y -0.105), so the jaw reads in profile
+		var jd := _seg_dist(Vector2(p.x, p.y), Vector2(0.075, -0.03), Vector2(0.02, -0.105))
+		bump += 0.008 * exp(-pow(jd / 0.012, 2.0)) * clampf(-p.y / 0.03, 0.0, 1.0)
 		bump += 0.020 * exp(-pow(p.x / 0.016, 2.0) - pow((p.y + 0.012) / 0.036, 2.0))                               # nose: the ridge the tip hangs off
 		bump += 0.012 * exp(-pow((absf(p.x) - 0.055) / 0.013, 2.0) - pow((p.y + 0.075) / 0.035, 2.0))   # v18 jaw: a ridge on each side of the lower face, from below the ear to the chin
 		bump += 0.004 * exp(-pow(p.x / 0.035, 2.0) - pow((p.y + 0.085) / 0.014, 2.0))                  # pad under the lower lip: fills the dent the open mouth leaves
 		p.z += bump * clampf(p.z / 0.05, 0.0, 1.0)
 	return p
+
+# distance from point p to the segment a-b, in the x/y plane
+func _seg_dist(p: Vector2, a: Vector2, b: Vector2) -> float:
+	var ab := b - a
+	var u := clampf((p - a).dot(ab) / ab.dot(ab), 0.0, 1.0)
+	return (p - (a + ab * u)).length()
 
 # depth of the finished skin at (x, y): the raw ellipsoid pushed through _face_pt, so anything that sits on the face
 # (lips, mustache) can follow the skin instead of floating where the raw ellipsoid would put it
