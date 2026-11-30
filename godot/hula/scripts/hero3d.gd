@@ -230,7 +230,7 @@ func _build() -> void:
 	put(spine, BoxMesh.new(), gold, Vector3(0, 0.02, 0.134), Vector3(0.04, 0.035, 0.012))
 	# head
 	var neck := b("neck")
-	put(neck, CylinderMesh.new(), skin, Vector3(0, 0.05, -0.012), Vector3(0.100, 0.11, 0.100))   # v18 neck: slimmer (0.115->0.100) and set back 1.2 cm, behind the jaw as in the reference   # shorter and slimmer: its top ends inside the head, so no ring shows at the jaw      # the neck: runs from inside the collar up under the jaw
+	put(neck, CylinderMesh.new(), skin, Vector3(0, 0.05, -0.012), Vector3(0.100, 0.11, 0.100), Vector3(deg_to_rad(10.0), 0, 0))   # v19: column leans forward 10 deg about its centre (top moves about 1.9 cm forward); mesh only, bone rest unchanged. v18 neck: slimmer (0.115->0.100) and set back 1.2 cm, behind the jaw as in the reference   # shorter and slimmer: its top ends inside the head, so no ring shows at the jaw      # the neck: runs from inside the collar up under the jaw
 	put(neck, sphere(0.085), skin, Vector3(0, -0.02, 0.0), Vector3(1.0, 0.6, 0.85))      # wide base: neck flares into the shoulders
 	var neck2 := b("neck2")       # upper neck: the head turns on this, the neck bends in two places
 	var head := b("head"); head.scale = Vector3(1.22, 1.22, 1.22)
