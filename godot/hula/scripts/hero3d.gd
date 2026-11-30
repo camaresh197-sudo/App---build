@@ -739,7 +739,6 @@ func _ear(head: Node3D, skin: StandardMaterial3D, sx: float) -> void:
 			skin_x = lerpf(dished_x, skin_x, smoothstep(0.0, 0.5, _ear_bowl(u, v)))   # v18: base follows the undished skin under the concha, the dished skin at the edges (no halo)       # the skin at this spot, so the patch grows out of it
 			# v19 rebuild: the ear is a plate on its own plane, standing off the skull, not a height field on the skin.
 			# Relief: a helix band round the outline, an antihelix ridge, a deep concha bowl, and the outline drops back to the skin.
-			var x0 := _face_pt(Vector3(_ear_x(yc, zc), yc, zc)).x + 0.0045   # v19: standoff 4.5 mm (was 7.5): from the front the plate read as a fin
 			var vv := v if v >= 0.0 else v / 1.45
 			var sw := 1.0 if v >= 0.0 else lerpf(1.0, 0.82, smoothstep(0.0, -1.0, v))
 			var rr := sqrt(pow(u / sw, 2.0) + vv * vv)
@@ -754,7 +753,16 @@ func _ear(head: Node3D, skin: StandardMaterial3D, sx: float) -> void:
 			# never inside the skull: the plate is held at least 1.5 mm outside the skin
 			# outside the outline the plate blends onto the skin itself (no square edge where the skull falls away)
 			var t_in := 1.0 - smoothstep(0.9, 1.15, rr)
-			pts.append(Vector3(sx * maxf(lerpf(skin_x, x0 + relief, t_in), skin_x + 0.0015 * t_in - 0.003 * (1.0 - t_in)), y, z))
+			# v19 surface placement: each point sits along the skull's outward normal at its (y, z), not on a flat plane.
+			# The plate follows the curve of the head; the standoff (4.5 mm plus relief) is measured along that normal.
+			var eps := 0.0005
+			var fx0 := _face_pt(Vector3(_ear_x(y, z), y, z)).x
+			var fy := (_face_pt(Vector3(_ear_x(y + eps, z), y + eps, z)).x - fx0) / eps
+			var fz := (_face_pt(Vector3(_ear_x(y, z + eps), y, z + eps)).x - fx0) / eps
+			var nrm := Vector3(1.0, -fy, -fz).normalized()
+			var dd := lerpf(-0.002, 0.0045 + relief, t_in)
+			var pp := Vector3(fx0, y, z) + nrm * dd
+			pts.append(Vector3(sx * pp.x, pp.y, pp.z))
 			inside.append(rr < 1.2)   # outside the outline the edge sinks 1 mm into the skin: no lifted rectangle   # base stays under the skin: the square grid edge showed when it was lifted; the flap alone stands off   # v18 rebuild: lift only under the concha, so the edge returns into the skin
 			var dk := 0.55 * _ear_bowl(u, v) + 0.85 * exp(-(pow((u - 0.5) / 0.16, 2.0) + pow((v + 0.25) / 0.16, 2.0)))   # v19 canal: dark opening at the front-lower concha
 			# v19: the concha is its own colour: a deeper, warmer red-brown than the skin, so it reads as a separate bowl
