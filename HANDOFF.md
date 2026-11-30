@@ -16,6 +16,7 @@ Rule (user, 2026-11-23, binds Wren and Greg equally): you may read the other age
 | Who | Files | Since |
 |---|---|---|
 | Wren v20 (lips, with Greg on nose) | blender/hero_v55/ (lip bones and lip mesh work); blender/character_rigged.blend (lip mesh, master, claimed) | 2026-11-30 |
+| Greg v13 (nose: philtrum, columns, nostril crease) | godot/hula/scripts/hero3d.gd (_face_pt nose block, lines ~685-697 only; not the lip lines) | 2026-11-30 |
 
 ## Gotchas
 - `var x := SOME_CONST_ARRAY[i]` fails to compile (untyped array). Write `var x: String = ...`. A `menu.gd` compile error leaves Android showing only the background.
