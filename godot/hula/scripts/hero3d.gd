@@ -691,6 +691,13 @@ func _face_pt(p: Vector3) -> Vector3:
 		var jd := _seg_dist(Vector2(p.x, p.y), Vector2(0.075, -0.03), Vector2(0.02, -0.105))
 		bump += 0.016 * exp(-pow(jd / 0.013, 2.0)) * clampf(-p.y / 0.03, 0.0, 1.0)   # v19: softened (was 0.026 over 0.010): the narrow ridge read as a crease
 		bump += 0.020 * exp(-pow(p.x / 0.016, 2.0) - pow((p.y + 0.012) / 0.036, 2.0))                               # nose: the ridge the tip hangs off
+		# v20 Greg: philtrum and nostril crease, per references a/c (a775394d..., 2x2 grid). The groove dies exactly at
+		# y -0.0535 (the upper-lip top edge Wren matched), so the lip edge z is untouched (0.00 mm at x 0).
+		var groovy := 0.0012 * exp(-pow(p.x / 0.0022, 2.0) - pow((p.y + 0.0475) / 0.0040, 2.0))
+		bump -= groovy * smoothstep(-0.0535, -0.0530, p.y)                                                                           # philtrum groove (faded out below the lip edge)
+		bump += 0.0011 * exp(-pow((absf(p.x) - 0.0035) / 0.0016, 2.0) - pow((p.y + 0.0515) / 0.0070, 2.0))          # philtrum columns
+		var re := sqrt(pow((absf(p.x) - 0.0085) / 0.0095, 2.0) + pow((p.y + 0.030) / 0.0065, 2.0))
+		bump += 0.0012 * exp(-pow((re - 1.0) / 0.35, 2.0))                                                                          # nostril crease ring
 		bump += 0.012 * exp(-pow((absf(p.x) - 0.055) / 0.013, 2.0) - pow((p.y + 0.075) / 0.035, 2.0))   # v18 jaw: a ridge on each side of the lower face, from below the ear to the chin
 		bump += 0.004 * exp(-pow(p.x / 0.035, 2.0) - pow((p.y + 0.085) / 0.014, 2.0))                  # pad under the lower lip: fills the dent the open mouth leaves
 		p.z += bump * clampf(p.z / 0.05, 0.0, 1.0)
