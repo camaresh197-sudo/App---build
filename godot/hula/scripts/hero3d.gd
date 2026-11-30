@@ -809,7 +809,7 @@ func _ear_rim(head: Node3D, skin: StandardMaterial3D, sx: float) -> void:
 		var z := zc + u * rz
 		var base := _face_pt(_socket_pt(Vector3(_ear_x(y, z), y, z))).x
 		var curl := smoothstep(0.0, 1.0, -u / 0.82) * smoothstep(0.0, 0.8, v)   # back and top (v18 blend: wider, so the curl eases in)
-		var off := 0.7 * (0.0035 + 0.006 * smoothstep(0.0, 1.0, -u / 0.82) - 0.004 * smoothstep(0.2, 0.9, u))   # v19: rim offsets scaled with the smaller ear (x0.7)   # v18: sticks out at the back, sinks into the skin at the front
+		var off := 0.45 * (0.0035 + 0.006 * smoothstep(0.0, 1.0, -u / 0.82) - 0.004 * smoothstep(0.2, 0.9, u))   # v19: rim offset x0.45 (was x0.7): the rim tube stood off the plate and read as a lump from the front   # v19: rim offsets scaled with the smaller ear (x0.7)   # v18: sticks out at the back, sinks into the skin at the front
 		cen.append(Vector3(sx * (base + off), y, z))
 		rad.append(0.7 * 0.0012 * (1.0 - pow(absf(2.0 * t - 1.0), 6.0)))   # v19: tube radius scaled with the ear (x0.7)   # v18 thinner again: tube radius 0.0018 -> 0.0012   # v18 tip: rounded ends that ease in, no sharp tip at either end
 	var pts := PackedVector3Array(); var idx := PackedInt32Array()
