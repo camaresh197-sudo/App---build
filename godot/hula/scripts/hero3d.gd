@@ -670,6 +670,9 @@ func _face_pt(p: Vector3) -> Vector3:
 	# v19 back of the skull: the bulge behind the ear is pulled in a little, so the back tapers toward the neck
 	var bk := smoothstep(0.0, -0.05, p.z) * smoothstep(0.02, -0.03, p.y) * smoothstep(-0.12, -0.06, p.y)
 	p.z *= 1.0 - 0.10 * bk
+	# v19 jaw corner (the side that drops sharply): a wide, gentle lift that rises into the curve, not a shelf
+	var jc := exp(-(pow((p.x - 0.07) / 0.05, 2.0) + pow((p.y + 0.085) / 0.06, 2.0)))
+	p.y += 0.003 * jc
 	# v19 chin: pulled back under the jaw line (the wider underside let the chin hang), a local recession at the midline
 	var chin := exp(-(pow(p.x / 0.04, 2.0) + pow((p.y + 0.10) / 0.03, 2.0)))
 	p.z *= 1.0 - 0.15 * chin
