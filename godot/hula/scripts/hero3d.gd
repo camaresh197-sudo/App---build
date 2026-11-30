@@ -747,13 +747,13 @@ func _ear(head: Node3D, skin: StandardMaterial3D, sx: float) -> void:
 			relief += 0.004 * exp(-pow((rr - 0.5) / 0.10, 2.0)) * smoothstep(-0.5, 0.0, v)
 			relief -= 0.006 * _ear_bowl(u, v)
 			relief -= 0.014 * smoothstep(1.0, 1.2, rr)
-			relief -= 0.004 * exp(-(pow((u - 0.5) / 0.14, 2.0) + pow((v + 0.25) / 0.14, 2.0)))   # v19: the canal is a real dip in the concha floor, not only a colour
+			relief -= 0.008 * exp(-(pow((u - 0.5) / 0.16, 2.0) + pow((v + 0.25) / 0.16, 2.0)))   # v19 canal: a real opening, 8 mm deep, down to the skin (the clamp below keeps it outside the skull)
 			# never inside the skull: the plate is held at least 1.5 mm outside the skin
 			# outside the outline the plate blends onto the skin itself (no square edge where the skull falls away)
 			var t_in := 1.0 - smoothstep(0.9, 1.15, rr)
 			pts.append(Vector3(sx * maxf(lerpf(skin_x, x0 + relief, t_in), skin_x + 0.0015 * t_in - 0.003 * (1.0 - t_in)), y, z))
 			inside.append(rr < 1.2)   # outside the outline the edge sinks 1 mm into the skin: no lifted rectangle   # base stays under the skin: the square grid edge showed when it was lifted; the flap alone stands off   # v18 rebuild: lift only under the concha, so the edge returns into the skin
-			var dk := 0.55 * _ear_bowl(u, v) + 0.6 * exp(-(pow((u - 0.5) / 0.14, 2.0) + pow((v + 0.25) / 0.14, 2.0)))   # v19: the ear canal, dark at the front-lower concha
+			var dk := 0.55 * _ear_bowl(u, v) + 0.85 * exp(-(pow((u - 0.5) / 0.16, 2.0) + pow((v + 0.25) / 0.16, 2.0)))   # v19 canal: dark opening at the front-lower concha
 			cols.append(Color(1.0 - dk, 1.0 - dk * 1.1, 1.0 - dk * 1.2, 1.0))
 	var idx := PackedInt32Array()
 	for j in nv - 1:
