@@ -193,7 +193,7 @@ Each agent keeps its own set and review; write only your own, never copy the oth
 | Parameter | 0 means | 100 means | Now | Last moved | Why |
 |---|---|---|---|---|---|
 | Request precision | one-word hints ("Something", "framec") | exact spec of the target | 45 | 2026-11-29 | Wren v18: 'Your ear is way too much material' and 'thin it further' had no number, so I guessed twice. +5. |
-| Visual evidence | words only | annotated screenshots and reference photos | 85 | 2026-11-30 | Wren v19: 'the circled screenshot', 'see the defined jaw line' and the 3/4 markups steered most fixes this session; raised 80 to 85 with the first 5 of 5 markup rounds. |
+| Visual evidence | words only | annotated screenshots and reference photos | 85 | 2026-11-30 | Wren v19: circled screenshots and 3/4 markups steered most of this session's fixes (neck, jaw, chin). +5. |
 | Defect-spotting | misses things | catches nearly everything | 80 | 2026-11-29 | Wren v18: I rendered a disc and a seam and did not flag them until asked (lobe at jaw, too much material). -5. |
 | Defect-spotting (v14 row) | misses things | catches nearly everything | 95 | 2026-11-26 | Wren v14: nostril holes too small, chin and jaw too rounded and the overbite each matched a measurement; "bridge crooked" measured centred (one-sided light). -1. |
 | Direction stability | reverses constantly | holds course | 40 | 2026-11-26 | Wren v14: "Fewer faces rule" then "Add the ngons back and revert"; "Retopo it with 4656" then "Just straighten out the old nose". -5. |
