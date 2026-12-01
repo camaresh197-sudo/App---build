@@ -11,6 +11,8 @@ whether a finding is real or a review is honest; it only checks that the pieces 
   python3 tools/session_check.py --hook          # Stop hook (reads JSON on stdin); same for both agents
   python3 tools/session_check.py --sliders       # print your sliders as a chat-ready table (step 6)
   python3 tools/session_check.py --scaffold      # print the Log, Progress row and section skeletons (step 1-2)
+  python3 tools/session_check.py --note KIND "text"   # during the session; KIND = did|complaint|review|progress|slider|coach|section
+  python3 tools/session_check.py --assemble --version N --message "..."   # build Log, rows, sections from notes, then close
   python3 tools/session_check.py --close --message "Wren v22 session close" --version N
                                                   # after the writing: checks, commits the doc files, pushes to godot, prints sliders
 
@@ -22,7 +24,7 @@ Hook rules: a reply containing a line starting "Found:" needs a bank record date
 a last user message that ends the session (end session, write the handoff, goodbye...) needs the full checklist.
 Dates use America/New_York (the user's zone); override with --date YYYY-MM-DD.
 """
-import argparse, json, os, re, subprocess, sys
+import argparse, json, os, pathlib, re, subprocess, sys
 from datetime import datetime
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -221,6 +223,85 @@ def scaffold(agent, date, version):
     ])
 
 
+NOTES = os.path.join(ROOT, ".claude", "session_notes.txt")
+KINDS = ("did", "complaint", "review", "progress", "slider", "coach", "section")
+
+
+def note(agent, kind, text):
+    """Append one line to the session notes during the session, so the close is assembly, not writing."""
+    if kind not in KINDS:
+        print("KIND must be one of: %s" % ", ".join(KINDS))
+        return 1
+    os.makedirs(os.path.dirname(NOTES), exist_ok=True)
+    with open(NOTES, "a", encoding="utf-8") as f:
+        f.write("%s|%s\n" % (kind, text.replace("\n", " ").strip()))
+    print("noted %s: %s" % (kind, text[:70]))
+    return 0
+
+
+def read_notes():
+    out = {k: [] for k in KINDS}
+    try:
+        for line in open(NOTES, encoding="utf-8"):
+            if "|" in line:
+                k, t = line.rstrip("\n").split("|", 1)
+                if k in out:
+                    out[k].append(t)
+    except OSError:
+        pass
+    return out
+
+
+def assemble(agent, date, a):
+    """Write the Log entry, Progress row, section, sliders and coaching block from the notes."""
+    n = read_notes()
+    name = agent.capitalize()
+    v = "%s v%d" % (name, a.version)
+    if len(n["complaint"]) != 3:
+        print("need exactly 3 'complaint' notes, have %d" % len(n["complaint"]))
+        return
+    if not n["review"]:
+        print("need one 'review' note"); return
+    did = " ".join(n["did"]) or "<no did notes>"
+    log = ["- **%s (%s), %s:** %s" % (v, " ".join(n["progress"][:1]) or "session", date, did),
+           "  **Complaints:** " + "; ".join("(%d) %s" % (i + 1, c) for i, c in enumerate(n["complaint"])) + ".",
+           "  **Review of the user:** " + n["review"][0] + "", ""]
+    h = pathlib.Path(ROOT, "HANDOFF.md").read_text(encoding="utf-8")
+    anchor = "## Log (newest first"
+    i = h.index(anchor); j = h.index("\n", i) + 1
+    h = h[:j] + "\n".join(log) + "\n" + h[j:]
+    pathlib.Path(ROOT, "HANDOFF.md").write_text(h, encoding="utf-8")
+
+    p = pathlib.Path(ROOT, "PERSONALITIES.md").read_text(encoding="utf-8")
+    prog = n["progress"][-1] if n["progress"] else ("%s | session notes | see HANDOFF Log" % v)
+    row = "| %s | %s | %s |" % (date, v, prog.replace("|", "/"))
+    k = re.search(r"^\| 20\d\d-", p, re.M).start()
+    p = p[:k] + row + "\n" + p[k:]
+    if n["section"]:
+        sec = "## %s section (%s)\n%s\n\n" % (v, date, "\n".join(n["section"]))
+        k = p.index("## Greg\n"); p = p[:k] + sec + p[k:]
+    if n["coach"]:
+        block = "**Updated %s, %s.** " % (v, date) + " ".join("%d. %s" % (i + 1, c) for i, c in enumerate(n["coach"])) + "\n"
+        k = re.search(r"^\*\*Updated Wren ", p, re.M).start() if agent == "wren" else p.index("\n") + 1
+        p = p[:k] + block + p[k:]
+    heading = "### %s's sliders (set by %s, " % (name, "Wren v8, 2026-11-23") 
+    rep_old = "(set by Wren v8, 2026-11-23; "
+    if rep_old in p:
+        p = p.replace(rep_old, rep_old + "moved by %s on %s; " % (v, date), 1)
+    for sl in n["slider"]:
+        parts = sl.split("|")
+        if len(parts) < 3:
+            print("slider note needs 'Parameter|Now|Why': %s" % sl); continue
+        label, now, why = parts[0].strip(), parts[1].strip(), parts[2].strip()
+        pat = re.compile(r"^\| %s \| (.*?) \| (\d+) \| (\d{4}-\d\d-\d\d) \| (.*) \|$" % re.escape(label), re.M)
+        m = pat.search(p)
+        if not m:
+            print("no sliders row for %r" % label); continue
+        p = p.replace(m.group(0), "| %s | %s | %s | %s | %s |" % (label, m.group(1), now, date, why), 1)
+    pathlib.Path(ROOT, "PERSONALITIES.md").write_text(p, encoding="utf-8")
+    print("assembled: Log entry, Progress row, %d slider move(s), %d coaching note(s)" % (len(n["slider"]), len(n["coach"])))
+    os.remove(NOTES) if os.path.exists(NOTES) else None
+
 CLOSE_FILES = ["HANDOFF.md", "PERSONALITIES.md", "docs/AGENT_PROTOCOL.md", "docs/findings/WREN.md", "docs/FINDINGS.md",
                "AGENTS.md", "CLAUDE.md", "blender/AGENTS.md", "tools/session_check.py", ".claude/settings.json"]
 
@@ -308,6 +389,8 @@ def main():
     ap.add_argument("--sliders", action="store_true")
     ap.add_argument("--scaffold", action="store_true")
     ap.add_argument("--close", action="store_true")
+    ap.add_argument("--assemble", action="store_true")
+    ap.add_argument("--note", nargs=2, metavar=("KIND", "TEXT"))
     ap.add_argument("--message")
     a = ap.parse_args()
     if a.set_agent:
@@ -320,6 +403,11 @@ def main():
     if a.sliders:
         print(sliders_table(agent))
         return 0
+    if a.note:
+        return note(agent, a.note[0], a.note[1])
+    if a.assemble:
+        assemble(agent, date, a)
+        return close(agent, date, a)
     if a.close:
         return close(agent, date, a)
     if a.scaffold:
