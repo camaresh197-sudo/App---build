@@ -1,6 +1,6 @@
 # Hula Vaquero: Sky Ride — AGENTS.md
 
-Godot 4.6 game (desktop/Android/web). **Every session, read `HANDOFF.md`, `docs/AGENT_PROTOCOL.md` (one canonical start list, voice, claims, log, end-of-session checklist) and `PERSONALITIES.md`, in that order, before anything else.** Hero modelling lessons: `blender/AGENTS.md`.
+Godot 4.6 game (desktop/Android/web). **Every session, read `HANDOFF.md`, `docs/AGENT_PROTOCOL.md` (one canonical start list, voice, log, end-of-session checklist) and `PERSONALITIES.md`, in that order, before anything else.** Hero modelling lessons: `blender/AGENTS.md`.
 
 ## Task lookup
 
@@ -21,7 +21,7 @@ Godot 4.6 game (desktop/Android/web). **Every session, read `HANDOFF.md`, `docs/
 | Cutscenes | `scripts/cutscene.gd`, `data/data_cutscenes.json` | — |
 | Legacy HTML5 build (reference) | — | docs/legacy.md |
 | Legacy version tasks | `scripts/legacy.gd` (switch) | docs/legacy_checklist.md |
-| Session protocol: voice, claims, log, end-of-session checklist | `HANDOFF.md` | docs/AGENT_PROTOCOL.md |
+| Session protocol: voice, log, end-of-session checklist | `HANDOFF.md` | docs/AGENT_PROTOCOL.md |
 
 `godot/hula/FILES.md` maps roles to files. `docs/CODEMAP.md` gives line anchors per script.
 

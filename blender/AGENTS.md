@@ -3,7 +3,7 @@ Nested guide for `blender/`; the root `AGENTS.md` points here. Lessons from Wren
 
 **Setup**
 - Godot is not installed by default (see Face and eyes below for running it). Blender runs as pip `bpy` (`python3 -I script.py`); render with Workbench. Scripts that worked are in `tools/hero_rig/` (edit the hard-coded `/home/claude/out` paths). Index: `views_neutral`/`closeup`/`bonevis` renders; `hipsbone`, `rootmove`, `centerlegs`, `straighten2`, `headback` body; `apose_rest`, `rolls2`, `limits4`, `twistbone`, `armposes`, `limrender4` arms; `pen2` penetration test; `bones`, `shoulders`, `bridge` surface detail.
-- Work in copies, one saved file per step (`_hips`, `_torso`, ...); keep the last good one. Claim `blender/character_rigged.blend` before editing the real file.
+- Work in copies, one saved file per step (`_hips`, `_torso`, ...); keep the last good one. Edit the real `blender/character_rigged.blend` only after the copies work.
 - Zero every expression shape key before judging the face or body (the original has them at 1.0).
 
 **Prove it**
@@ -37,7 +37,7 @@ Nested guide for `blender/`; the root `AGENTS.md` points here. Lessons from Wren
 
 **Hero WIP head, hair, brows, eyes (Wren v9, 2026-11-24): read before editing any of these**
 - Latest file: `blender/wip/hero_v66_brows_flat.blend` on branch `wren-hero-wip` (WIP only, not exported to the game, `rigref` not run, not on a phone). Scripts, the generated iris texture and the full findings list: `tools/hero_rig/v9/README.md` on that branch. Open it first; do not re-derive.
-- Do not put a .blend under `godot/hula/`. Fork a new file per change, claim it, and leave the eye session's `hero_v21..v39` alone.
+- Do not put a .blend under `godot/hula/`. Fork a new file per change, and leave the eye session's `hero_v21..v39` alone.
 - Traps that cost hours: the iris texture was never committed (pink iris); the WIP files carry 14 old area lights that overexpose Cycles renders (hide them); Workbench hides textures; the dark "helmet" is `head_118` and `hat_*`, not the hair; a scratch file named `inspect.py` breaks Python; sandbox `rigref` does not reproduce the committed `character_rig.json`.
 
 **Anatomy checklist (the user's rules)**
