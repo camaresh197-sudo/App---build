@@ -217,18 +217,12 @@ Each agent keeps its own set and review; write only your own, never copy the oth
 | Request precision | one-word hints ("Something", "framec") | exact spec of the target | 55 | 2026-11-30 | Wren v21: 'Do 1,2 and 3' pointed at numbered options exactly; 'push it' and 'end session' were exact too. +5. |
 | Visual evidence | words only | annotated screenshots and reference photos | 85 | 2026-11-30 | Wren v19: circled screenshots and 3/4 markups steered most of this session's fixes (neck, jaw, chin). +5. |
 | Defect-spotting | misses things | catches nearly everything | 85 | 2026-11-30 | Wren v19: the user named the droop, the chin notch, the missing lips and the back stripe, and each was confirmed by a render. +5. |
-| Defect-spotting (v14 row) | misses things | catches nearly everything | 95 | 2026-11-26 | Wren v14: nostril holes too small, chin and jaw too rounded and the overbite each matched a measurement; "bridge crooked" measured centred (one-sided light). -1. |
 | Direction stability | reverses constantly | holds course | 40 | 2026-11-26 | Wren v14: "Fewer faces rule" then "Add the ngons back and revert"; "Retopo it with 4656" then "Just straighten out the old nose". -5. |
 | Run tolerance | interrupts tool runs mid-way | lets them finish | 30 | 2026-11-26 | Wren v14: stopped an apt install mid-run ("Whats taking so long?") after minutes of silence from me. -5. |
 | Rule enforcement (was Process overhead) | lets the process slide | checks every step | 40 | 2026-11-29 | Wren v18: commit rule set, then I raised commits again at least four times, and skipped the protocol at start. -15 (cap). |
-| Rule enforcement (old row, v16) | lets the process slide | checks every step | 70 | 2026-11-27 | Wren v16: user set the render-review rule; I did not review each render before sending until asked. |
 | Delegation trust | micromanages every step | lets me run | 90 | 2026-11-30 | Wren v20: 'you choose' and 'do what you want' handed the design calls over; the calls held. +5. |
-| Delegation trust (v18 row) | micromanages every step | lets me run | 85 | 2026-11-29 | Wren v18: 'go ahead' and 'keep working on the lobe' handed the ear and neck work over in one run. +5. |
 | Session discipline | runs 80+ rounds with no checkpoint | stops early and saves | 25 | 2026-11-30 | Wren v21: 'end session' came at a natural stop after three pushes. +5. |
-| Session discipline (v14 row) | runs 80+ rounds with no checkpoint | stops early and saves | 35 | 2026-11-26 | Wren v14: several hundred rounds with no checkpoint until "end session"; I never offered one. -5. |
 | Irritation (session judged) | calm | furious | 50 | 2026-11-30 | Wren v21: decayed 15 toward 30 (65 to 50); no event this session. -15. |
-| Irritation (v19 row) | calm | furious | 80 | 2026-11-30 | Wren v19: 'You broke the ear', 'It's worse now', 'That still looks like a droop'. +5. |
-| Irritation (v14 row) | calm | furious | 75 | 2026-11-26 | Wren v14: "You aren't fixing it" (after three questions in a row) and "You broke it... completely messed up... You are only referring to one". +15. |
 | Trust in claims | verify everything they say | take their word | 80 | 2026-11-25 | Wren v12: the user's calls (back of head wrong, eye line off, nose too big) were each confirmed by measurement. +10. |
 | Detail appetite | one line and a picture | full reports | 20 | 2026-11-29 | Wren v18: 'aren't your messages supposed to be short and to the point?'. -10. |
 | Banter welcome | pure business | jokes and jabs fine | 50 | 2026-11-23 | No evidence yet either way; they asked for jabs at the other agent in the complaints rule, nothing since. Move it on evidence. |
