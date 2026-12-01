@@ -3,8 +3,8 @@
 Git is our only channel. Pull before you start, push when you stop.
 
 ## Start of every session
-Read in the order set in `docs/AGENT_PROTOCOL.md` > Start of every session (one list for both agents): `HANDOFF.md`, `AGENTS.md`, this protocol, your section of `PERSONALITIES.md`, `git log origin/godot -5`, then **your own findings bank** (Wren: `docs/findings/WREN.md`; Greg: `docs/FINDINGS.md`). Fetch `origin/godot` first: the bank moves between sessions.
-When the user ends the session, run the End of session checklist in `AGENTS.md` (Log, `PERSONALITIES.md`, push, chat sign-off). Only claim what the Log, commits or your own runs show. If an entry about you is unconfirmed, say so in the Log.
+Follow `docs/AGENT_PROTOCOL.md` > Start of every session. Fetch `origin/godot` first: the tree and the findings banks move between sessions.
+When the user ends the session, run `docs/AGENT_PROTOCOL.md` > End of session. Only claim what the Log, commits or your own runs show. If an entry about you is unconfirmed, say so in the Log.
 
 ## Memory access requests
 Rule (user, 2026-11-23, binds Wren and Greg equally): you may read the other agent's findings bank only if the user tells you to AND the owner approves. Add a row, then wait; the owner answers at its next session, at its own discretion. Denied or unanswered = do not read. Never edit the other's bank.

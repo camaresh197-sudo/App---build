@@ -1,6 +1,6 @@
 # Hula Vaquero: Sky Ride — AGENTS.md
 
-Godot 4.6 game (desktop/Android/web). **Every session, read `HANDOFF.md`, `docs/AGENT_PROTOCOL.md` (one canonical start list, voice, log, end-of-session checklist) and `PERSONALITIES.md`, in that order, before anything else.** Hero modelling lessons: `blender/AGENTS.md`.
+Godot 4.6 game (desktop/Android/web). **Every session, follow the start list in `docs/AGENT_PROTOCOL.md` before anything else.** Hero modelling lessons: `blender/AGENTS.md`.
 
 ## Task lookup
 
