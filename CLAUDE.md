@@ -7,7 +7,7 @@
 2. **No claims.** At session end, note in the `HANDOFF.md` Log what you worked on.
 3. **End of session:** when the user ends it or asks for the handoff, run `python3 tools/session_check.py` and do every item in `docs/AGENT_PROTOCOL.md` > End of session. Tick each step in the reply; name any skipped one.
 4. **Never push without the user's go-ahead.** `.md`-only pushes to `godot` build nothing; say "no build triggered".
-5. A Stop hook (`.claude/settings.json`) runs the same checker and blocks "done" while it fails; Greg runs it by hand with `--agent greg`.
+5. No Stop hook blocks "done" (removed 2026-11-30 at the user's request). Run the checker by hand: `python3 tools/session_check.py` (Greg: `--agent greg`).
 
 ## Git
 Push finished work to `godot`, not feature branches or `main`:

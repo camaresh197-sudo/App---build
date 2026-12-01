@@ -5,15 +5,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/tools/session_check.py\" --hook || python \"$CLAUDE_PROJECT_DIR/tools/session_check.py\" --hook",
-            "timeout": 30
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
             "command": "echo '{\"systemMessage\":\"Memory bank: before ending the turn, write any new finding to docs/findings/WREN.md (CLAUDE.md).\"}'",
             "timeout": 5
           }

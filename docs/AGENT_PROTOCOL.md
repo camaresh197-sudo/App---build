@@ -4,7 +4,7 @@ Split out of the root `AGENTS.md` to keep per-turn context small. Git and CI rul
 
 ## Start of every session (one list, same for both agents)
 This list is canonical. `HANDOFF.md` and `AGENTS.md` point here instead of repeating it. Read in this order, before anything else:
-0. `python3 tools/session_check.py --set-agent wren` or `--set-agent greg`: one line, writes `.claude/.agent` (gitignored) so the checker and the Stop hook know who is running.
+0. `python3 tools/session_check.py --set-agent wren` or `--set-agent greg`: one line, writes `.claude/.agent` (gitignored) so the checker knows who is running.
 1. `HANDOFF.md`
 2. `AGENTS.md` (rules, complaints, numbering, overrides)
 3. this file
@@ -62,7 +62,7 @@ Git is the only channel between the two agents. Pull before you start; push when
 
 ### End of session (checklist, do all of it before you say you are done)
 Fast path: `python3 tools/session_check.py --scaffold --version N` prints the Log, Progress row and section skeletons to fill in; `--sliders` prints the table for step 6.
-Same checklist for both agents; only the values in the table below change. Run `python3 tools/session_check.py` first (`--bank-only` mid-session). It checks the scriptable parts; the Stop hook in `.claude/settings.json` runs the same command for both agents and blocks "done" while it fails (added Wren v11, 2026-11-24, at the user's request: "you guys keep skipping the rules. how can we fix that?" then "do 1 and 3"). The checker cannot judge honesty or run the manual steps (sheet, chat post, csv, unsaved files); those stay yours.
+Same checklist for both agents; only the values in the table below change. Run `python3 tools/session_check.py` first (`--bank-only` mid-session). It checks the scriptable parts; there is no Stop hook any more (removed 2026-11-30 at the user's request). The checker cannot judge honesty or run the manual steps (sheet, chat post, csv, unsaved files); those stay yours.
 When the user says the session is over, or asks you to write the handoff, do every step. Tick each one in your reply; a step you skipped is named as skipped.
 | Value | Wren | Greg |
 |---|---|---|
