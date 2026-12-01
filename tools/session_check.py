@@ -11,6 +11,8 @@ whether a finding is real or a review is honest; it only checks that the pieces 
   python3 tools/session_check.py --hook          # Stop hook (reads JSON on stdin); same for both agents
   python3 tools/session_check.py --sliders       # print your sliders as a chat-ready table (step 6)
   python3 tools/session_check.py --scaffold      # print the Log, Progress row and section skeletons (step 1-2)
+  python3 tools/session_check.py --close --message "Wren v22 session close" --version N
+                                                  # after the writing: checks, commits the doc files, pushes to godot, prints sliders
 
 Agent resolution (default --agent auto): $AGENT env, then .claude/.agent (written by
 --set-agent, gitignored), then wren. So both agents and the hook run the same command.
@@ -219,6 +221,42 @@ def scaffold(agent, date, version):
     ])
 
 
+CLOSE_FILES = ["HANDOFF.md", "PERSONALITIES.md", "docs/AGENT_PROTOCOL.md", "docs/findings/WREN.md", "docs/FINDINGS.md",
+               "AGENTS.md", "CLAUDE.md", "blender/AGENTS.md", "tools/session_check.py", ".claude/settings.json"]
+
+
+def close(agent, date, a):
+    """Fast close: check, commit only the doc files, push to godot, print sliders. Writing the Log is still yours."""
+    res = []
+    check_full(agent, date, a.version, res)
+    # --close does the commit and push itself, so these two are its job, not a precondition.
+    res = [r for r in res if not r[0].startswith(("4. No uncommitted", "4. Nothing unpushed"))]
+    fails, text = report(res, agent)
+    print(text)
+    if fails:
+        print("\n%d check(s) failed; fix and rerun --close. Nothing committed." % len(fails))
+        return 1
+    changed = [f for f in CLOSE_FILES if git("status", "--porcelain", "--", f).strip()]
+    if changed:
+        if not a.message:
+            print("--message is required to commit %s" % ", ".join(changed))
+            return 1
+        git("add", "--", *changed)
+        trailer = "\n\n%s-Version: %d\nClaude-Session: %s" % (agent.capitalize(), a.version or 0,
+                  os.environ.get("CLAUDE_SESSION_URL", "https://claude.ai/code/session_01AyF4c3tzX568WEa5bYQPvz"))
+        subprocess.run(["git", "-C", ROOT, "commit", "-q", "-m", a.message + trailer], check=True)
+        print("committed: %s" % git("log", "-1", "--format=%h %s").strip())
+    subprocess.run(["git", "-C", ROOT, "fetch", "-q", "origin", "godot"], check=True)
+    behind = git("rev-list", "--count", "HEAD..origin/godot").strip()
+    if behind not in ("", "0"):
+        print("godot is %s commit(s) ahead of this branch; not pushed. Merge or ask." % behind)
+        return 1
+    subprocess.run(["git", "-C", ROOT, "push", "-q", "origin", "HEAD:godot"], check=True)
+    print("pushed: %s (doc-only: no build triggered)" % git("rev-parse", "--short", "HEAD").strip())
+    print("\n" + sliders_table(agent))
+    return 0
+
+
 def manual(agent):
     return [
         "Not checkable by script, do and say them: sheet tabs updated (%s sliders, %s change log), step 3 lessons, step 5 run id or 'no build triggered',"
@@ -269,6 +307,8 @@ def main():
     ap.add_argument("--hook", action="store_true")
     ap.add_argument("--sliders", action="store_true")
     ap.add_argument("--scaffold", action="store_true")
+    ap.add_argument("--close", action="store_true")
+    ap.add_argument("--message")
     a = ap.parse_args()
     if a.set_agent:
         set_agent(a.set_agent)
@@ -280,6 +320,8 @@ def main():
     if a.sliders:
         print(sliders_table(agent))
         return 0
+    if a.close:
+        return close(agent, date, a)
     if a.scaffold:
         entries = log_entries(read("HANDOFF.md"), agent.capitalize())
         version = a.version or session_version(entries, date, os.environ.get("CLAUDE_SESSION_ID", ""))
