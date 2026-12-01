@@ -29,3 +29,5 @@ android/piper/src/main/assets/*.onnx.json
 .gradle/
 .claude/.session_version
 .claude/.agent
+.claude/session_notes.txt
+.claude/.agent
