@@ -9,6 +9,8 @@ whether a finding is real or a review is honest; it only checks that the pieces 
   python3 tools/session_check.py --agent greg    # force one agent (default: auto)
   python3 tools/session_check.py --bank-only     # mid-session: bank has a record dated today
   python3 tools/session_check.py --hook          # Stop hook (reads JSON on stdin); same for both agents
+  python3 tools/session_check.py --sliders       # print your sliders as a chat-ready table (step 6)
+  python3 tools/session_check.py --scaffold      # print the Log, Progress row and section skeletons (step 1-2)
 
 Agent resolution (default --agent auto): $AGENT env, then .claude/.agent (written by
 --set-agent, gitignored), then wren. So both agents and the hook run the same command.
@@ -182,6 +184,41 @@ def check_full(agent, date, version, res, session_id=None):
     res.append(("4. A recent commit carries '%s'" % trailer, trailer in git("log", "-15", "--format=%B"), "add the trailer to your commit"))
 
 
+def sliders_table(agent):
+    """Your sliders table from PERSONALITIES.md: Parameter | Now | Last moved | Why."""
+    p = read("PERSONALITIES.md")
+    m = re.search(r"^### %s's sliders.*\n\n?((?:\|.*\n?)+)" % agent.capitalize(), p, re.M)
+    if not m:
+        return "(no sliders table found for %s)" % agent.capitalize()
+    rows = [l for l in m.group(1).splitlines() if l.startswith("|")]
+    out = ["| Parameter | Now | Last moved | Why |", "|---|---|---|---|"]
+    for r in rows[2:]:  # skip header and separator
+        cells = [c.strip() for c in r.strip().strip("|").split("|")]
+        if len(cells) >= 6:
+            out.append("| %s | %s | %s | %s |" % (cells[0], cells[3], cells[4], cells[5]))
+    return "\n".join(out)
+
+
+def scaffold(agent, date, version):
+    name = agent.capitalize()
+    v = "%s v%d" % (name, version)
+    return "\n".join([
+        "HANDOFF.md Log entry (newest first; fill the <...> parts):",
+        "- **%s (<topic>), %s:** <what you did, files, commits>. Not done: <...>." % (v, date),
+        "  **Complaints:** (1) <10-15 words>; (2) <...>; (3) <...>.",
+        "  **Review of the user:** <one honest, specific line>.",
+        "",
+        "PERSONALITIES.md Progress log row:",
+        "| %s | %s | <observation> | <commit hash> |" % (date, v),
+        "",
+        "PERSONALITIES.md section heading (copy the pattern of the one above):",
+        "## As of %s (%s), from this session:" % (date, v),
+        "",
+        "Sliders heading (keep 'sliders' and the version): ### %s's sliders (set by %s, <date>)" % (name, v),
+        "Coaching notes: mention %s; max 3." % v,
+    ])
+
+
 def manual(agent):
     return [
         "Not checkable by script, do and say them: sheet tabs updated (%s sliders, %s change log), step 3 lessons, step 5 run id or 'no build triggered',"
@@ -230,6 +267,8 @@ def main():
     ap.add_argument("--date")
     ap.add_argument("--bank-only", action="store_true")
     ap.add_argument("--hook", action="store_true")
+    ap.add_argument("--sliders", action="store_true")
+    ap.add_argument("--scaffold", action="store_true")
     a = ap.parse_args()
     if a.set_agent:
         set_agent(a.set_agent)
@@ -237,6 +276,15 @@ def main():
     agent = resolve_agent(a.agent)
     date = today(a.date)
     res = []
+
+    if a.sliders:
+        print(sliders_table(agent))
+        return 0
+    if a.scaffold:
+        entries = log_entries(read("HANDOFF.md"), agent.capitalize())
+        version = a.version or session_version(entries, date, os.environ.get("CLAUDE_SESSION_ID", ""))
+        print(scaffold(agent, date, version))
+        return 0
 
     if a.hook:
         try:
