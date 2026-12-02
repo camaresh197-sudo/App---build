@@ -64,3 +64,6 @@ Nested guide for `blender/`; the root `AGENTS.md` points here. Lessons from Wren
 - Use every reference the user sends, together; one chart set the nose profile right and the mouth width wrong (Wren v14, `tools/hero_rig/v14/README.md`).
 - Profile numbers are not a render: the 70% nose matched the chart and looked lumpy. Render and compare before reporting a shape change (Wren v14).
 - Move shapes along the surface normal, not along y alone, and count folds by angle: 90-135 degrees are creases, over 150 are fold-overs. Smooth without reprojecting onto the old skin, or the terraces come back (Wren v14).
+
+## Suit (Wren v23, 2026-12-02)
+- The suit is two skinned meshes, `suit_jacket` and `suit_trousers`, built by `tools/hero_rig/v23/build_suit.py` from the pre-v23 master (`git show f2b5fef:blender/character_rigged.blend`). The rest pose is an asymmetric dance frame: loft along the bones, never mirror. Traps: flat tube caps poke out where a joint is off-centre (taper the ends); a shrink-wrapped box becomes a slab on a curve (trace a strip); UVs copied from overlapping parts dot the texture (wrap cylindrically); place parts by ray cast.
