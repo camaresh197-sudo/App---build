@@ -352,10 +352,15 @@ var rig_teeth_u: MeshInstance3D = null
 var rig_teeth_l: MeshInstance3D = null
 
 func _load_rig() -> void:
-	if not FileAccess.file_exists(RIG_GLB): return
-	var doc := GLTFDocument.new(); var st := GLTFState.new()
-	if doc.append_from_file(RIG_GLB, st) != OK: return
-	rig_scene = doc.generate_scene(st)
+	if FileAccess.file_exists(RIG_GLB):
+		var doc := GLTFDocument.new(); var st := GLTFState.new()
+		if doc.append_from_file(RIG_GLB, st) != OK: return
+		rig_scene = doc.generate_scene(st)
+	elif ResourceLoader.exists(RIG_GLB):
+		# exported builds (the phone) pack only the imported scene, never the raw .glb: without this branch the
+		# phone silently fell back to the old procedural face (code brows, tube lips, white tooth rods)
+		var ps := load(RIG_GLB) as PackedScene
+		if ps != null: rig_scene = ps.instantiate()
 	if rig_scene == null: return
 	root.get_parent().add_child(rig_scene)
 	var by := {}
@@ -1482,8 +1487,8 @@ func _apply_face() -> void:
 	var tth_l := minf(TOOTH_H * 0.55, h_win * 0.4)                        # the lower row only peeks over the lower lip
 	for k in TOOTH_U:
 		var tu: Node3D = fr.tooth_u[k]
-		tu.visible = t_on
-		if t_on:
+		tu.visible = t_on and TEETH   # TEETH off: the code rows never draw, even when the rig file did not load
+		if t_on and TEETH:
 			var ft := (float(k) + 0.5) / TOOTH_U * 2.0 - 1.0
 			var yu := -0.0635 + MOUTH_DY + A * 0.5 * (ft * ft - 0.5) + sk * 0.008 * ft + _pose_v("ns") * 0.004
 			# hang the row off the upper lip's lower edge (its tube radius tapers towards the corners), so a wide open
@@ -1502,8 +1507,8 @@ func _apply_face() -> void:
 	if rig_teeth_l != null: _set_hide(rig_teeth_l, 0.0 if l_on else 1.0)
 	for k in TOOTH_L:
 		var tl: Node3D = fr.tooth_l[k]
-		tl.visible = l_on
-		if l_on:
+		tl.visible = l_on and TEETH
+		if l_on and TEETH:
 			var ft := (float(k) + 0.5) / TOOTH_L * 2.0 - 1.0
 			var yl := -0.0735 + MOUTH_DY + A * (ft * ft - 0.5) + sk * 0.008 * ft - maxf(0.0, -sm) * 0.008 * ft * ft
 			var rl := 0.0050 + 0.0060 * (1.0 - ft * ft)
