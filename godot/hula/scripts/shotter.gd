@@ -189,6 +189,29 @@ func _ready() -> void:
 		h2.ptex().get_image().save_png(a[0])
 		get_tree().quit()
 		return
+	if a.size() > 5 and a[2] == "dancecam":
+		# title-screen dance, neck close-up: a[0]=out dir, a[3]=yaw, a[4]=frames, a[5]=save every n frames, a[6]=distance (0.6)
+		# The menu keeps running (auto-dance cycles the moves as on the phone); the hat is hidden so the collar shows.
+		var hd = m.hero3d
+		hd.fixed_dt = 1.0 / 30.0
+		hd.vp.size = Vector2i(400, 400)
+		hd.j.hat.visible = false
+		var dyaw := float(a[3]); var nfr := int(a[4]); var every := int(a[5])
+		var ddist := float(a[6]) if a.size() > 6 else 0.6
+		for f in nfr:
+			await get_tree().process_frame
+			var nc: Vector3 = (hd.j.chest as Node3D).to_global(Vector3(0.0, 0.22, 0.0))   # just above the collar
+			hd.cam.look_at_from_position(nc + Vector3(sin(dyaw + hd.root.rotation.y), 0.05, cos(dyaw + hd.root.rotation.y)) * ddist, nc)
+			if f % every == 0:
+				await get_tree().process_frame
+				hd.tex().get_image().save_png("%s/d%04d.png" % [a[0], f])
+			if hd._neck != null:
+				# neck base (bottom ring centre, head space y -0.235) in chest space: how far it leaves its rest spot
+				var nb: Vector3 = (hd.j.chest as Node3D).to_local(hd._neck.to_global(Vector3(0.0, -0.235, -0.022)))
+				var hp: Vector3 = (hd.j.chest as Node3D).to_local((hd.fr.head as Node3D).global_position)
+				print("dancecam %d %s base %.3f %.3f %.3f head %.3f %.3f %.3f" % [f, hd.gest_cur, nb.x, nb.y, nb.z, hp.x, hp.y, hp.z])
+		get_tree().quit()
+		return
 	if a.size() > 3 and a[2] == "sheet":
 		# face sheet: a[0]=out dir, a[3]=comma-separated expression names; one png per expression (hat hidden, face close-up)
 		var h = m.hero3d

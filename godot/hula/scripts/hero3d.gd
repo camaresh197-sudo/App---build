@@ -2001,6 +2001,7 @@ func pose(phase: float, bank := 0.0, wave := 1.0, hurt := 0.0) -> void:
 	hoop_mat.uv1_offset.x = -phase / TAU * 3.0
 	face_update()
 	_rig_sync()
+	_neck_skin_sync()
 
 
 # upper-arm / forearm twist and the fingers. Fingers ripple in the hula (a wave runs across them); gestures set a curl (0 open .. 1 fist).
@@ -2610,6 +2611,86 @@ func _build_neck() -> void:
 		var nmn := String(n.name)
 		if nmn.begins_with("neck_") or nmn.begins_with("brow_") or nmn.begins_with("mustm_"):
 			(n as MeshInstance3D).layers = 0
+	_build_neck_skin()
+
+# ---------- v23 neck skin: the neck bends between the chest and the head ----------
+# The head mesh's skin runs down onto the neck (to y -0.181) and the code neck reaches into the collar (y -0.235), and both
+# rode the head bone rigidly. The head turns about a point at ear level, so every nod or tilt swung the lower neck 5-9 cm
+# against the chest: in flex, power and dance it came out through the collar (Wren v23, title-screen dance). Both meshes are
+# now drawn as skinned copies on a 4-bone skeleton that copies chest, neck, neck2 and head each frame: above the jawline (and
+# the base of the skull at the back) the skin is the head's; below it, the skin blends down through neck2 and neck to the
+# chest, so the bottom of the neck stays inside the collar. The originals stay in place (layer 0) for every lookup of fr.head.
+const NECK_SKIN_DRIVERS := ["chest", "neck", "neck2", "head"]
+const NECK_SKIN_HEAD_PITCH := 0.10   # rest pitch: at the neutral 0.04 the neck base sat 6.9 cm forward and showed under the collar ring; at 0.10 (the dance's usual pitch) it sits 4 cm forward, inside the shirt
+const NECK_SKIN_JAW := 0.05     # head -> neck blend depth below the jawline, metres in head space
+var _nskel: Skeleton3D = null
+var _nskin_rest: Array = []      # per driver: rest transform in chest space (rotations zero)
+
+func _chest_rest(nd: Node3D) -> Transform3D:
+	# the node's rest transform in chest space: positions and scales of the chain up to the chest, no rotations
+	var t := Transform3D.IDENTITY
+	var n := nd
+	while n != null and n != j.chest:
+		var bs := Basis.from_scale(n.scale)
+		if n == j.head: bs = Basis.from_euler(Vector3(NECK_SKIN_HEAD_PITCH, 0.0, 0.0)) * bs   # the head's neutral pitch (pose(): 0.04 + hp)
+		t = Transform3D(bs, n.position) * t
+		n = n.get_parent() as Node3D
+	return t
+
+func _build_neck_skin() -> void:
+	var chest: Node3D = j.chest
+	_nskel = Skeleton3D.new(); _nskel.name = "neck_skin_skel"
+	chest.add_child(_nskel)
+	_nskin_rest.clear()
+	for nm in NECK_SKIN_DRIVERS:
+		_nskel.add_bone(nm)
+		_nskin_rest.append(_chest_rest(j[nm] as Node3D))
+	var ys: Array = []
+	for t in _nskin_rest: ys.append((t as Transform3D).origin.y)   # joint heights in chest space: chest 0, neck, neck2, head
+	var bottom := 0.13                                               # at and below this the skin is the chest's (the collar)
+	for mi in [fr.head as MeshInstance3D, _neck]:
+		var mrest: Transform3D = _chest_rest(mi.get_parent() as Node3D) * mi.transform
+		var arr: Array = (mi.mesh as ArrayMesh).surface_get_arrays(0)
+		var V: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var bones := PackedInt32Array(); bones.resize(V.size() * 4)
+		var wts := PackedFloat32Array(); wts.resize(V.size() * 4)
+		for k in V.size():
+			var v: Vector3 = V[k]
+			var wh := 1.0
+			if v.y < 0.0:
+				wh = 1.0 - smoothstep(0.0, NECK_SKIN_JAW, _jaw_line_xz(v.x, v.z) - v.y)
+			var py: float = (mrest * v).y
+			# the neck's share: chest below the collar line, then neck, then neck2 up to the head joint
+			var wc := 0.0; var wn := 0.0; var wn2 := 0.0
+			if py <= bottom: wc = 1.0
+			elif py < float(ys[1]):
+				var u := (py - bottom) / (float(ys[1]) - bottom); wc = 1.0 - u; wn = u
+			elif py < float(ys[2]):
+				var u2 := (py - float(ys[1])) / (float(ys[2]) - float(ys[1])); wn = 1.0 - u2; wn2 = u2
+			else: wn2 = 1.0
+			var r := 1.0 - wh
+			bones[k * 4] = 0; bones[k * 4 + 1] = 1; bones[k * 4 + 2] = 2; bones[k * 4 + 3] = 3
+			wts[k * 4] = wc * r; wts[k * 4 + 1] = wn * r; wts[k * 4 + 2] = wn2 * r; wts[k * 4 + 3] = wh
+		arr[Mesh.ARRAY_BONES] = bones; arr[Mesh.ARRAY_WEIGHTS] = wts
+		var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		var sk := Skin.new()
+		for bi in NECK_SKIN_DRIVERS.size(): sk.add_bind(bi, mrest)
+		var cp := MeshInstance3D.new(); cp.name = String(mi.name) + "_skinned"; cp.mesh = am
+		cp.material_override = mi.material_override; cp.layers = mi.layers
+		_nskel.add_child(cp)
+		cp.skin = sk; cp.skeleton = NodePath("..")
+		mi.layers = 0
+	_neck_skin_sync()
+
+func _neck_skin_sync() -> void:
+	if _nskel == null: return
+	var cinv: Transform3D = (j.chest as Node3D).global_transform.affine_inverse()
+	for bi in NECK_SKIN_DRIVERS.size():
+		var now: Transform3D = cinv * (j[NECK_SKIN_DRIVERS[bi]] as Node3D).global_transform
+		var p: Transform3D = now * (_nskin_rest[bi] as Transform3D).affine_inverse()
+		_nskel.set_bone_pose_position(bi, p.origin)
+		_nskel.set_bone_pose_rotation(bi, p.basis.get_rotation_quaternion())
+		_nskel.set_bone_pose_scale(bi, p.basis.get_scale())
 
 # depth of the front of the finished skin at (x, y), from the head mesh itself (sampled once on a 1.5 mm grid)
 var _fz := PackedFloat32Array()
