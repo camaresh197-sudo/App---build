@@ -31,6 +31,12 @@ jobs:
         run: |
           echo -n "${{ github.run_number }}" > godot/hula/build.txt
           echo -n "${{ github.run_number }}" > godot/hula/version.txt
+      - name: Export the hero from the Blender master
+        # blender/character_rigged.blend is the master; the phone must follow it, not the committed GLB copy.
+        # Same exporter as tools/blend_to_glb.py (export_texcoords kept). Writes the GLB the import below reads.
+        run: |
+          pip install -q bpy==5.3.0
+          python3 -I tools/blend_to_glb.py -- blender/character_rigged.blend godot/hula/art/character_skinned.glb
       - name: Debug keystore and editor settings
         run: |
           cp godot/debug.keystore debug.keystore   # fixed key, so every new APK installs over the last one
