@@ -175,6 +175,7 @@ def _uv_frames():
         fr["uarm_" + s_] = (a0, a1); fr["fore_" + s_] = (a1, a2)
     return fr
 UVF = _uv_frames()
+SLEEVE_R = 0.15        # v24: a face farther than this from every limb line is torso (sleeves: <=0.10 m)
 def _region(co):
     # the nearest limb segment within its radius band, else the torso
     best = None; bd = 1e9
@@ -182,7 +183,10 @@ def _region(co):
         q, f = intersect_point_line(co, p0, p1)
         if -0.15 <= f <= 1.1:
             d = (co - q).length
-            if d < bd: bd, best = d, (k, p0, p1, max(0.0, min(1.0, f)))
+            # v24: the band was never enforced. With no upper-arm candidate in range, 377 upper-chest faces (0.36-0.68 m
+            # off the line) fell to the forearm wrap, which skips the sleeve test, and drew its vine from the collar to
+            # the shoulder (the "sash"). Real sleeve faces sit within 0.10 m of their line.
+            if d < bd and d <= SLEEVE_R: bd, best = d, (k, p0, p1, max(0.0, min(1.0, f)))
     # a vertex is on a sleeve if it lies past the shoulder joint, away from the torso axis
     if best is not None:
         k, p0, p1, f = best
@@ -195,6 +199,8 @@ from mathutils.geometry import intersect_point_line
 jacket.data.uv_layers.new(name="UVMap")
 uvl = jacket.data.uv_layers["UVMap"].data
 TORSO_C = 1.10         # torso circumference the texture spans once (m)
+YOKE_Z = 1.34          # v24: shoulder joints sit at z 1.341-1.349 in the rest pose
+YOKE_U = 0.52          # a clear red column of _albedo3 (vines occupy u 0.15-0.40 and 0.65-0.90)
 for poly in jacket.data.polygons:
     cen = poly.center
     reg = _region(cen)
@@ -216,6 +222,10 @@ for poly in jacket.data.polygons:
             us.append((ang / math.tau) % 1.0); vs.append(ax / 0.55 + (0.37 if k.startswith("fore") else 0.0))
     if max(us) - min(us) > 0.5:                                # the face straddles the wrap seam
         us = [u + 1.0 if u < 0.5 else u for u in us]
+    if reg is None and cen.z > YOKE_Z:
+        # v24 yoke: above the shoulder joints the torso turns flat, and a vertical vine column of the around-the-axis
+        # wrap lay across the shoulder top as a straight stripe. The side vines stop at the shoulder line.
+        us = [YOKE_U] * len(us)
     for li, u, v in zip(poly.loop_indices, us, vs):
         uvl[li].uv = (u, v)
 trousers.data.uv_layers.new(name="UVMap")
