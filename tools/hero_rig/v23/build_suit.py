@@ -5,7 +5,8 @@ hip, thigh, knee, shin): sausage limbs, a pinch at the hips, no V-taper. The use
 2026-12-02) set the proportions, measured as fractions of body height H (1.80 m here):
     shoulders across the deltoids 0.27 H, chest 0.19 H, waist 0.15 H at 0.36 H from the top, hips 0.19 H.
 
-Pipeline (Blender, headless):  python3 -I build_suit.py -- <in.blend> <out.blend>
+Pipeline (Blender, headless):  python3 -I build_suit.py -- <pre-v23 master.blend> <out.blend>
+(input: git show f2b5fef:blender/character_rigged.blend, the master before this suit; the script refuses a built one)
  1. loft closed tubes in the rig's rest pose: torso along the spine axis (superellipse rings), sleeves along uarm/fore,
     trouser legs along thigh/shin; round caps at the shoulders, elbows and knees
  2. voxel-remesh each garment into one surface, smooth it, decimate it to the phone budget
@@ -21,6 +22,9 @@ from mathutils import Vector
 argv = sys.argv[sys.argv.index("--") + 1:]
 SRC, DST = argv[0], argv[1]
 bpy.ops.wm.open_mainfile(filepath=SRC)
+if "suit_jacket" in bpy.data.objects:
+    sys.exit("build_suit: input already has the v23 suit. Build from the pre-v23 master: "
+             "git show f2b5fef:blender/character_rigged.blend > old_master.blend")
 ARM = [o for o in bpy.data.objects if o.type == "ARMATURE"][0]
 B = ARM.data.bones
 MW = ARM.matrix_world
@@ -34,9 +38,9 @@ AX = Vector((0.0895, -0.020, 0.0))       # torso axis (x, y): midway between the
 # waist 0.32 m, hips 0.38 m: the reference's taper (waist/chest 0.80, hips/chest 0.95) on the old suit's bulk.
 TORSO = [
     (0.70, 0.110, 0.095, 0.000),   # v5: the bottom tapers inside the thighs (a full-width ring and flat cap here stood out
-    (0.76, 0.160, 0.118, 0.000),   #     as a flap over the upper thigh); the hips' width is carried by the thigh tops
-    (0.80, 0.185, 0.126, 0.000),   # hips
-    (0.88, 0.180, 0.122, 0.000),
+    (0.76, 0.150, 0.116, 0.000),   #     as a flap over the upper thigh); the hips' width is carried by the thigh tops
+    (0.80, 0.172, 0.124, 0.000),   # hips (v7: 0.185 overhung the right thigh, which slants inward, as a ledge)
+    (0.88, 0.174, 0.120, 0.000),
     (0.98, 0.160, 0.112, 0.004),   # waist
     (1.06, 0.166, 0.118, 0.008),
     (1.14, 0.182, 0.128, 0.010),   # lats
@@ -142,6 +146,15 @@ def merge(name, parts, voxel, target):
 
 jacket = merge("suit_jacket", parts_j, 0.006, 9000)
 trousers = merge("suit_trousers", parts_t, 0.006, 7000)
+# the hip band (z 0.62-0.90) gets extra smoothing: the torso rings and the thigh tops meet there at different slants
+hipg = trousers.vertex_groups.new(name="_hipband")
+for v in trousers.data.vertices:
+    w = max(0.0, 1.0 - abs(v.co.z - 0.76) / 0.14)
+    if w > 0: hipg.add([v.index], w, "REPLACE")
+m = trousers.modifiers.new("hipsmooth", "LAPLACIANSMOOTH"); m.iterations = 20; m.lambda_factor = 0.8; m.vertex_group = "_hipband"
+bpy.context.view_layer.objects.active = trousers
+bpy.ops.object.modifier_apply(modifier="hipsmooth")
+trousers.vertex_groups.remove(trousers.vertex_groups["_hipband"])   # by name: the handle goes stale after the apply
 
 # materials: the jacket keeps the embroidered red, the trousers the flat dark red
 jacket.data.materials.append(bpy.data.materials["Material_17"])
@@ -151,38 +164,74 @@ OLD_J = ["chest_3", "chest_5", "chest_6", "spine_1", "shoulder_l_1", "shoulder_l
          "uarm_l_1", "uarm_r_1", "elbow_l_1", "elbow_r_1", "fore_l_1", "fore_r_1"]
 OLD_T = ["pelvis_3", "hip_l_1", "hip_r_1", "thigh_l_1", "thigh_r_1", "knee_l_1", "knee_r_1", "shin_l_1", "shin_r_1"]
 
-# jacket UVs from the old pieces (nearest face), so the embroidery texture keeps its scale
-src = None
-if all(n in bpy.data.objects for n in OLD_J):
-    bpy.ops.object.select_all(action="DESELECT")
-    dup = []
-    for n in OLD_J:
-        o = bpy.data.objects[n].copy(); o.data = o.data.copy(); bpy.context.collection.objects.link(o)
-        for m in list(o.modifiers): o.modifiers.remove(m)
-        o.parent = None; o.matrix_world = bpy.data.objects[n].matrix_world.copy()
-        dup.append(o)
-    for o in dup: o.select_set(True)
-    bpy.context.view_layer.objects.active = dup[0]
-    bpy.ops.object.join(); src = bpy.context.active_object; src.name = "uv_src"
-    jacket.data.uv_layers.new(name="UVMap")
-    m = jacket.modifiers.new("uv", "DATA_TRANSFER"); m.object = src
-    m.use_loop_data = True; m.data_types_loops = {"UV"}; m.loop_mapping = "POLYINTERP_LNORPROJ"   # projected along the normal: nearest-face picked overlapping old pieces and dotted the back
-    bpy.context.view_layer.objects.active = jacket
-    bpy.ops.object.modifier_apply(modifier="uv")
-    bpy.data.objects.remove(src)
+# jacket UVs: the embroidery texture (_albedo3) is a tiling strip of vertical vines made to wrap around a tube, so each
+# region gets a cylindrical wrap: the torso around its axis (seam at the centre back, so the two vine pairs land on the
+# sides of the chest and the front stays clear for the buttons), each sleeve around its upper-arm/forearm line (seam at
+# the back of the arm). v2 copied UVs from the overlapping old pieces, which dotted the back with stray vine bits.
+def _uv_frames():
+    fr = {}
+    for s_ in ("l", "r"):
+        a0, a1, a2 = hd("uarm_" + s_), hd("fore_" + s_), tl("fore_" + s_)
+        fr["uarm_" + s_] = (a0, a1); fr["fore_" + s_] = (a1, a2)
+    return fr
+UVF = _uv_frames()
+def _region(co):
+    # the nearest limb segment within its radius band, else the torso
+    best = None; bd = 1e9
+    for k, (p0, p1) in UVF.items():
+        q, f = intersect_point_line(co, p0, p1)
+        if -0.15 <= f <= 1.1:
+            d = (co - q).length
+            if d < bd: bd, best = d, (k, p0, p1, max(0.0, min(1.0, f)))
+    # a vertex is on a sleeve if it lies past the shoulder joint, away from the torso axis
+    if best is not None:
+        k, p0, p1, f = best
+        s_ = k[-1]; sh = hd("uarm_" + s_)
+        out = (sh - Vector((AX.x, AX.y, sh.z))).normalized()
+        if (co - sh).dot(out) > -0.01 or k.startswith("fore"):
+            return best
+    return None
+from mathutils.geometry import intersect_point_line
+jacket.data.uv_layers.new(name="UVMap")
+uvl = jacket.data.uv_layers["UVMap"].data
+TORSO_C = 1.10         # torso circumference the texture spans once (m)
+for poly in jacket.data.polygons:
+    cen = poly.center
+    reg = _region(cen)
+    us, vs = [], []
+    for li in poly.loop_indices:
+        co = jacket.data.vertices[jacket.data.loops[li].vertex_index].co
+        if reg is None:
+            ang = math.atan2(co.x - AX.x, co.y - AX.y)          # 0 at the centre back (+y), pi at the centre front
+            us.append((ang / math.tau) % 1.0); vs.append(co.z / TORSO_C)
+        else:
+            k, p0, p1, _f = reg
+            d = (p1 - p0); L = d.length; d = d / L
+            ref = Vector((0, 1, 0)) - d * d.y
+            if ref.length < 1e-3: ref = Vector((1, 0, 0)) - d * d.x
+            ref.normalize(); side = d.cross(ref)
+            r = co - p0; ax = r.dot(d)
+            pr = r - d * ax
+            ang = math.atan2(pr.dot(side), pr.dot(ref))
+            us.append((ang / math.tau) % 1.0); vs.append(ax / 0.55 + (0.37 if k.startswith("fore") else 0.0))
+    if max(us) - min(us) > 0.5:                                # the face straddles the wrap seam
+        us = [u + 1.0 if u < 0.5 else u for u in us]
+    for li, u, v in zip(poly.loop_indices, us, vs):
+        uvl[li].uv = (u, v)
 trousers.data.uv_layers.new(name="UVMap")
 
-# buttons: onto the new chest front (front = -y)
+# buttons: onto the new chest front (front = -y). A ray from in front of the chest finds the surface; the v1 search
+# window over the decimated mesh sometimes caught only back vertices and moved a button to the back.
 for n in ["spine_2", "spine_3", "spine_4", "spine_5"]:
     if n not in bpy.data.objects: continue
     o = bpy.data.objects[n]
     vs = [o.matrix_world @ v.co for v in o.data.vertices]
     c = sum(vs, Vector()) / len(vs); depth = max(v.y for v in vs) - min(v.y for v in vs)
-    # the jacket's front at this height: smallest y among jacket verts near (c.x, c.z)
-    ys = [v.co.y for v in jacket.data.vertices if abs(v.co.z - c.z) < 0.01 and abs(v.co.x - c.x) < 0.015]
-    if ys:
-        dy = (min(ys) - depth * 0.3) - min(v.y for v in vs)
+    ok, hit, nrm, _ = jacket.ray_cast(Vector((c.x, -1.0, c.z)), Vector((0, 1, 0)))
+    if ok:
+        dy = (hit.y - depth * 0.6) - min(v.y for v in vs)      # 40% of the button sits in the cloth
         o.matrix_world.translation.y += dy
+        print(n, "button front at y %.3f" % hit.y)
 
 # the gold trouser stripes (thigh_*_2) were 8-vertex boxes on the old legs; shrink-wrapped onto a curved leg they became
 # flat slabs across the hip. Each is rebuilt as a strip traced down the outer seam of the new trousers (hip to knee),
@@ -236,7 +285,12 @@ for o in (jacket, trousers):
     bpy.context.view_layer.objects.active = o
     bpy.ops.object.mode_set(mode="WEIGHT_PAINT")
     bpy.ops.object.vertex_group_normalize_all(lock_active=False)
+    if o is trousers:
+        # softer hip blend: the heat solve left a sharp thigh/pelvis split, which showed as a corner when the thigh lifts
+        bpy.ops.object.vertex_group_smooth(group_select_mode="ALL", factor=0.5, repeat=6)
+        bpy.ops.object.vertex_group_normalize_all(lock_active=False)
     bpy.ops.object.vertex_group_limit_total(limit=4)
+    bpy.ops.object.vertex_group_normalize_all(lock_active=False)
     bpy.ops.object.mode_set(mode="OBJECT")
     # a vertex the heat solve missed takes its nearest weighted neighbour's weights (it would collapse to the origin)
     from mathutils.kdtree import KDTree
