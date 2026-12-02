@@ -1,0 +1,270 @@
+"""Wren v23: rebuild the hero's suit as two continuous meshes (jacket, trousers) in place of ~25 rigid primitives.
+
+The old suit was capsules and spheres, each bound 100% to one bone (uarm, elbow, fore, shoulder, chest, spine, pelvis,
+hip, thigh, knee, shin): sausage limbs, a pinch at the hips, no V-taper. The user's references (back view, front view;
+2026-12-02) set the proportions, measured as fractions of body height H (1.80 m here):
+    shoulders across the deltoids 0.27 H, chest 0.19 H, waist 0.15 H at 0.36 H from the top, hips 0.19 H.
+
+Pipeline (Blender, headless):  python3 -I build_suit.py -- <in.blend> <out.blend>
+ 1. loft closed tubes in the rig's rest pose: torso along the spine axis (superellipse rings), sleeves along uarm/fore,
+    trouser legs along thigh/shin; round caps at the shoulders, elbows and knees
+ 2. voxel-remesh each garment into one surface, smooth it, decimate it to the phone budget
+ 3. automatic weights from the armature, limited to the body bones and normalised
+ 4. UVs for the jacket's embroidery texture are copied from the old pieces (nearest face)
+ 5. the old pieces are deleted; buttons are moved onto the new chest front
+The armature is not touched, so character_rig.json and rigref stay valid.
+"""
+import sys, math
+import bpy, bmesh
+from mathutils import Vector
+
+argv = sys.argv[sys.argv.index("--") + 1:]
+SRC, DST = argv[0], argv[1]
+bpy.ops.wm.open_mainfile(filepath=SRC)
+ARM = [o for o in bpy.data.objects if o.type == "ARMATURE"][0]
+B = ARM.data.bones
+MW = ARM.matrix_world
+def hd(n): return MW @ B[n].head_local
+def tl(n): return MW @ B[n].tail_local
+
+AX = Vector((0.0895, -0.020, 0.0))       # torso axis (x, y): midway between the clavicle roots; front is -y
+# torso rings: z, half-width, half-depth, front offset (+ = toward the front)
+# v2: the reference's shape at this character's girth. The game head is ~1.5x a real head (0.23 m skull), and the
+# first pass at real-person girth read as thin under it (limbs were 0.70 of the old pieces' radii). Widths: chest 0.40 m,
+# waist 0.32 m, hips 0.38 m: the reference's taper (waist/chest 0.80, hips/chest 0.95) on the old suit's bulk.
+TORSO = [
+    (0.70, 0.110, 0.095, 0.000),   # v5: the bottom tapers inside the thighs (a full-width ring and flat cap here stood out
+    (0.76, 0.160, 0.118, 0.000),   #     as a flap over the upper thigh); the hips' width is carried by the thigh tops
+    (0.80, 0.185, 0.126, 0.000),   # hips
+    (0.88, 0.180, 0.122, 0.000),
+    (0.98, 0.160, 0.112, 0.004),   # waist
+    (1.06, 0.166, 0.118, 0.008),
+    (1.14, 0.182, 0.128, 0.010),   # lats
+    (1.22, 0.198, 0.134, 0.010),   # chest
+    (1.29, 0.200, 0.128, 0.006),
+    (1.35, 0.178, 0.106, 0.000),   # under the shoulder caps
+    (1.40, 0.115, 0.080, 0.000),   # trapezius slope
+    (1.45, 0.068, 0.062, 0.000),   # neck base, inside the collar
+]
+E = 2.0 / 2.6                             # superellipse exponent: a rounded box, flatter front and back
+
+
+def ring_pts(c, u, v, a, b, n=40):
+    pts = []
+    for i in range(n):
+        t = math.tau * i / n
+        ca, sa = math.cos(t), math.sin(t)
+        pts.append(c + u * (a * math.copysign(abs(ca) ** E, ca)) + v * (b * math.copysign(abs(sa) ** E, sa)))
+    return pts
+
+
+def tube(name, rings):
+    """rings: list of point lists (same count); returns a closed mesh object"""
+    bm = bmesh.new()
+    vs = [[bm.verts.new(p) for p in r] for r in rings]
+    n = len(rings[0])
+    for k in range(len(vs) - 1):
+        for i in range(n):
+            j = (i + 1) % n
+            bm.faces.new((vs[k][i], vs[k][j], vs[k + 1][j], vs[k + 1][i]))
+    bm.faces.new(vs[0][::-1]); bm.faces.new(vs[-1])
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob)
+    return ob
+
+
+def torso(z0, z1):
+    rings = []
+    for z, a, b, f in TORSO:
+        if z0 - 1e-6 <= z <= z1 + 1e-6:
+            c = Vector((AX.x, AX.y - f, z))
+            rings.append(ring_pts(c, Vector((1, 0, 0)), Vector((0, 1, 0)), a, b))
+    return rings
+
+
+def limb(p0, p1, prof, n=28):
+    """rings along p0->p1; prof: list of (t, radius)"""
+    d = (p1 - p0).normalized()
+    u = d.cross(Vector((0, 0, 1)))
+    if u.length < 1e-3: u = d.cross(Vector((1, 0, 0)))
+    u.normalize(); v = d.cross(u).normalized()
+    out = []
+    for t, r in prof:
+        c = p0.lerp(p1, t)
+        out.append([c + (u * math.cos(math.tau * i / n) + v * math.sin(math.tau * i / n)) * r for i in range(n)])
+    return out
+
+
+def ball(name, c, r):
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=r, location=c, segments=24, ring_count=12)
+    o = bpy.context.active_object; o.name = name
+    return o
+
+
+GIRTH = 1.3                       # limbs at this character's bulk (old pieces: uarm 0.094-0.061, thigh 0.104-0.080)
+UARM = [(-0.10, 0.058 * GIRTH), (0.0, 0.062 * GIRTH), (0.25, 0.056 * GIRTH), (0.55, 0.051 * GIRTH), (0.85, 0.044 * GIRTH), (1.0, 0.042 * GIRTH)]
+FORE = [(0.0, 0.044 * GIRTH), (0.2, 0.047 * GIRTH), (0.5, 0.041 * 1.2), (0.8, 0.037), (1.02, 0.034)]   # the wrist stays 0.034: the cuffs fit it
+# the thigh's top tapers into the hip: a full-size flat cap poked 5 cm out of the left hip (its joint is 12 cm off-centre)
+THIGH = [(-0.06, 0.050), (-0.02, 0.085), (0.05, 0.104), (0.25, 0.100), (0.6, 0.088), (0.9, 0.074), (1.0, 0.070)]   # v6: top at the old 0.104 (0.122 stood out of the hips as a drum)
+SHIN = [(0.0, 0.056 * GIRTH), (0.25, 0.060 * GIRTH), (0.6, 0.048 * GIRTH), (0.9, 0.040 * 1.2), (1.03, 0.040)]
+
+parts_j, parts_t = [], []
+STRIPES = []
+parts_j.append(tube("j_torso", torso(0.88, 1.45)))    # the jacket ends at the belt (a charro jacket is short)
+parts_t.append(tube("t_torso", torso(0.70, 1.06)))    # the trousers run up under it
+for s in ("l", "r"):
+    parts_j.append(tube("j_uarm_" + s, limb(hd("uarm_" + s), tl("uarm_" + s), UARM)))
+    parts_j.append(tube("j_fore_" + s, limb(hd("fore_" + s), tl("fore_" + s), FORE)))
+    parts_j.append(ball("j_delt_" + s, hd("uarm_" + s) + (hd("uarm_" + s) - Vector((AX.x, AX.y, hd("uarm_" + s).z))).normalized() * 0.012, 0.064 * GIRTH))
+    parts_j.append(ball("j_elb_" + s, hd("fore_" + s), 0.043 * GIRTH))
+    parts_t.append(tube("t_thigh_" + s, limb(hd("thigh_" + s), tl("thigh_" + s), THIGH)))
+    parts_t.append(tube("t_shin_" + s, limb(hd("shin_" + s), tl("shin_" + s), SHIN)))
+    parts_t.append(ball("t_knee_" + s, hd("shin_" + s), 0.057 * GIRTH))
+
+
+def merge(name, parts, voxel, target):
+    bpy.ops.object.select_all(action="DESELECT")
+    for p in parts: p.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    bpy.ops.object.join()
+    o = bpy.context.active_object; o.name = name; o.data.name = name
+    m = o.modifiers.new("remesh", "REMESH"); m.mode = "VOXEL"; m.voxel_size = voxel; m.use_smooth_shade = True
+    bpy.ops.object.modifier_apply(modifier="remesh")
+    m = o.modifiers.new("smooth", "LAPLACIANSMOOTH"); m.iterations = 6; m.lambda_factor = 0.6
+    bpy.ops.object.modifier_apply(modifier="smooth")
+    n = len(o.data.vertices)
+    if n > target:
+        m = o.modifiers.new("dec", "DECIMATE"); m.ratio = target / n
+        bpy.ops.object.modifier_apply(modifier="dec")
+    for p in o.data.polygons: p.use_smooth = True
+    return o
+
+
+jacket = merge("suit_jacket", parts_j, 0.006, 9000)
+trousers = merge("suit_trousers", parts_t, 0.006, 7000)
+
+# materials: the jacket keeps the embroidered red, the trousers the flat dark red
+jacket.data.materials.append(bpy.data.materials["Material_17"])
+trousers.data.materials.append(bpy.data.materials["Material_23"])
+
+OLD_J = ["chest_3", "chest_5", "chest_6", "spine_1", "shoulder_l_1", "shoulder_l_2", "shoulder_r_1", "shoulder_r_2",
+         "uarm_l_1", "uarm_r_1", "elbow_l_1", "elbow_r_1", "fore_l_1", "fore_r_1"]
+OLD_T = ["pelvis_3", "hip_l_1", "hip_r_1", "thigh_l_1", "thigh_r_1", "knee_l_1", "knee_r_1", "shin_l_1", "shin_r_1"]
+
+# jacket UVs from the old pieces (nearest face), so the embroidery texture keeps its scale
+src = None
+if all(n in bpy.data.objects for n in OLD_J):
+    bpy.ops.object.select_all(action="DESELECT")
+    dup = []
+    for n in OLD_J:
+        o = bpy.data.objects[n].copy(); o.data = o.data.copy(); bpy.context.collection.objects.link(o)
+        for m in list(o.modifiers): o.modifiers.remove(m)
+        o.parent = None; o.matrix_world = bpy.data.objects[n].matrix_world.copy()
+        dup.append(o)
+    for o in dup: o.select_set(True)
+    bpy.context.view_layer.objects.active = dup[0]
+    bpy.ops.object.join(); src = bpy.context.active_object; src.name = "uv_src"
+    jacket.data.uv_layers.new(name="UVMap")
+    m = jacket.modifiers.new("uv", "DATA_TRANSFER"); m.object = src
+    m.use_loop_data = True; m.data_types_loops = {"UV"}; m.loop_mapping = "POLYINTERP_LNORPROJ"   # projected along the normal: nearest-face picked overlapping old pieces and dotted the back
+    bpy.context.view_layer.objects.active = jacket
+    bpy.ops.object.modifier_apply(modifier="uv")
+    bpy.data.objects.remove(src)
+trousers.data.uv_layers.new(name="UVMap")
+
+# buttons: onto the new chest front (front = -y)
+for n in ["spine_2", "spine_3", "spine_4", "spine_5"]:
+    if n not in bpy.data.objects: continue
+    o = bpy.data.objects[n]
+    vs = [o.matrix_world @ v.co for v in o.data.vertices]
+    c = sum(vs, Vector()) / len(vs); depth = max(v.y for v in vs) - min(v.y for v in vs)
+    # the jacket's front at this height: smallest y among jacket verts near (c.x, c.z)
+    ys = [v.co.y for v in jacket.data.vertices if abs(v.co.z - c.z) < 0.01 and abs(v.co.x - c.x) < 0.015]
+    if ys:
+        dy = (min(ys) - depth * 0.3) - min(v.y for v in vs)
+        o.matrix_world.translation.y += dy
+
+# the gold trouser stripes (thigh_*_2) were 8-vertex boxes on the old legs; shrink-wrapped onto a curved leg they became
+# flat slabs across the hip. Each is rebuilt as a strip traced down the outer seam of the new trousers (hip to knee),
+# 9 mm wide, 1.5 mm proud, with the trousers' weights copied onto it.
+for s_, out in (("l", -1.0), ("r", 1.0)):
+    n = "thigh_%s_2" % s_
+    if n not in bpy.data.objects: continue
+    old = bpy.data.objects[n]; mat = old.material_slots[0].material if old.material_slots else None
+    bpy.data.objects.remove(old)
+    h0, h1 = hd("thigh_" + s_), tl("thigh_" + s_)
+    bm = bmesh.new(); rows = []
+    for k in range(25):
+        c = h0.lerp(h1, 0.10 + 0.85 * k / 24)
+        org = Vector((c.x + out * 0.6, c.y, c.z))
+        ok, hit, nrm, _ = trousers.ray_cast(org, (c - org).normalized())
+        if not ok: continue
+        side = nrm.cross(Vector((0, 0, 1))).normalized() * 0.0045
+        p = hit + nrm * 0.0015
+        rows.append((bm.verts.new(p - side), bm.verts.new(p + side)))
+    for k in range(len(rows) - 1):
+        bm.faces.new((rows[k][0], rows[k][1], rows[k + 1][1], rows[k + 1][0]))
+    me = bpy.data.meshes.new(n); bm.to_mesh(me); bm.free()
+    ob = bpy.data.objects.new(n, me); bpy.context.collection.objects.link(ob)
+    if mat: me.materials.append(mat)
+    for pg in me.polygons: pg.use_smooth = True
+    STRIPES.append(ob)
+
+# belt and buckle onto the trousers' waist (they were sized for the old, wider-than-waist torso)
+for n, off in [("spine_6", 0.004), ("spine_7", 0.009), ("spine_8", 0.011)]:
+    if n not in bpy.data.objects: continue
+    o = bpy.data.objects[n]
+    m = o.modifiers.new("wrap", "SHRINKWRAP"); m.target = trousers; m.wrap_method = "NEAREST_SURFACEPOINT"; m.offset = off
+    bpy.context.view_layer.objects.active = o
+    while o.modifiers[0].name != "wrap": bpy.ops.object.modifier_move_up(modifier="wrap")
+    bpy.ops.object.modifier_apply(modifier="wrap")
+
+# delete the old pieces
+for n in OLD_J + OLD_T:
+    if n in bpy.data.objects: bpy.data.objects.remove(bpy.data.objects[n])
+
+# weights: automatic, limited to the body bones, normalised
+KEEP = {"pelvis", "spine", "spine2", "chest", "neck", "hip_l", "hip_r", "thigh_l", "thigh_r", "knee_l", "knee_r",
+        "shin_l", "shin_r", "ankle_l", "ankle_r", "clav_l", "clav_r", "shoulder_l", "shoulder_r", "uarm_l", "uarm_r",
+        "elbow_l", "elbow_r", "fore_l", "fore_r", "hand_l", "hand_r"}
+for o in (jacket, trousers):
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True); ARM.select_set(True); bpy.context.view_layer.objects.active = ARM
+    bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+    for g in list(o.vertex_groups):
+        if g.name not in KEEP: o.vertex_groups.remove(g)
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.mode_set(mode="WEIGHT_PAINT")
+    bpy.ops.object.vertex_group_normalize_all(lock_active=False)
+    bpy.ops.object.vertex_group_limit_total(limit=4)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    # a vertex the heat solve missed takes its nearest weighted neighbour's weights (it would collapse to the origin)
+    from mathutils.kdtree import KDTree
+    good = [v for v in o.data.vertices if v.groups]
+    kd = KDTree(len(good))
+    for i, v in enumerate(good): kd.insert(v.co, i)
+    kd.balance()
+    for v in o.data.vertices:
+        if not v.groups:
+            src_v = good[kd.find(v.co)[1]]
+            for g in src_v.groups: o.vertex_groups[g.group].add([v.index], g.weight, "REPLACE")
+    empty = sum(1 for v in o.data.vertices if not v.groups)
+    print(o.name, "verts", len(o.data.vertices), "groups", len(o.vertex_groups), "unweighted", empty)
+
+for ob in STRIPES:
+    # each strip vertex takes the nearest trouser vertex's weights (the data-transfer modifier left them empty)
+    from mathutils.kdtree import KDTree
+    kd = KDTree(len(trousers.data.vertices))
+    for v in trousers.data.vertices: kd.insert(v.co, v.index)
+    kd.balance()
+    for v in ob.data.vertices:
+        tv = trousers.data.vertices[kd.find(v.co)[1]]
+        for g in tv.groups:
+            gn = trousers.vertex_groups[g.group].name
+            (ob.vertex_groups.get(gn) or ob.vertex_groups.new(name=gn)).add([v.index], g.weight, "REPLACE")
+    ob.parent = ARM
+    am = ob.modifiers.new("Armature", "ARMATURE"); am.object = ARM
+    print(ob.name, "stripe verts", len(ob.data.vertices), "weighted", sum(1 for v in ob.data.vertices if v.groups))
+
+bpy.ops.wm.save_as_mainfile(filepath=DST)
+print("SUIT: wrote", DST)
