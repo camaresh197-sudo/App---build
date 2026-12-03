@@ -3,7 +3,7 @@ Full notes, with the reason behind each rule: `blender/AGENTS_DETAIL.md` (open t
 
 **Tools**
 - New sandbox: `bash tools/wb/setup.sh`, then `python3.13 -I tools/wb/wb.py` (README in `tools/wb/`). Use `wb.py` before writing a bpy script: `info`, `render` (game lights and cameras; 300 px for checks, `--big` to send), `measure`, `edit` (move, push, scale, smooth, mirror, shrinkwrap, decimate, weights; shape-key safe, saves a new file), `export`, `pen`.
-- Faces: judge in Godot, not Blender (the game draws eyes, brows, mustache and lips in code). Godot 4.6.3 from GitHub runs here: `--import`, then `xvfb-run -a godot --path godot/hula --rendering-driver opengl3 -- <out> 0 views <gesture>` or `<out.png> 30 portrait <expr>`.
+- The master has two special collections (Wren v25): `game_face_ref` is the face the game draws from code, captured by `tools/wb/gameface.gd` and merged by `tools/wb/gameface_merge.py`; it is for viewing only, never exported, and edits to it do not reach the phone (change the face in `hero3d.gd`, then re-capture). `archive_unused_in_game` holds the 33 parts the game hides (old head, eyes, brows, mustache, hair, teeth, neck); hidden in Blender but still exported, because the game reads some of them. Faces: judge in Godot. Godot 4.6.3 from GitHub runs here: `--import`, then `xvfb-run -a godot --path godot/hula --rendering-driver opengl3 -- <out> 0 views <gesture>` or `<out.png> 30 portrait <expr>`.
 - Ask which build the user means (phone game, `godot` master, or WIP) before editing.
 
 **Prove it**

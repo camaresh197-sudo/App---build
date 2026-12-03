@@ -18,9 +18,19 @@ SRC, DST = argv[0], argv[1]
 
 bpy.ops.wm.open_mainfile(filepath=SRC)
 
-# select everything (armature + meshes) and export the whole scene
-for o in bpy.data.objects:
-    o.select_set(True)
+# export every object except the reference collection: game_face_ref holds the face the game draws from code
+# (captured by tools/wb/gameface.gd) for viewing in Blender only; exported, the phone would draw it twice.
+# The archive_unused_in_game collection IS exported: the game still reads some of those parts (teeth, head_12).
+SKIP = "game_face_ref"
+if SKIP in bpy.data.collections:
+    ref = bpy.data.collections[SKIP]
+    for o in list(ref.all_objects):
+        bpy.data.objects.remove(o)   # in memory only; the .blend is not saved
+    print("GLB: left out %s" % SKIP)
+# hidden collections are skipped by the depsgraph, and their skinned meshes then export in local space (wrong):
+# show every collection for the export, in memory only
+for c in bpy.data.collections:
+    c.hide_viewport = False; c.hide_render = False
 arm = [o for o in bpy.data.objects if o.type == "ARMATURE"][0]
 bpy.context.view_layer.objects.active = arm
 

@@ -38,3 +38,25 @@ Views are 300 px by default (a 4-view sheet costs about 500 tokens to look at); 
 
 `info`'s inward-normal share is a centre test: trust it on closed, roughly convex parts only (hat brims read high).
 Blender's own log lines (Read blend, Saved as) are silenced. The Draco and MeshOptimizer "not available" errors on export are from the pip build and harmless (not used).
+
+## Checks that cut wrong attempts (Wren v25)
+    $W compare FILE REF.png --view front --frame head --crop-mm 1480,1800   # outline vs a reference picture
+        # prints overlap and the worst 10 mm height bands: how far each edge sticks out or falls short, in mm;
+        # writes an overlay (red model only, green reference only). Self-test: 99%; a 6% wider reference reads
+        # as 8-9 mm per side at the cheeks. Crop both to the same span (chin to crown) or bands at the frame edge mislead.
+    $W edit ...            # now also writes a before/after sheet of the edited area (front and side); --no-pics skips it
+    $W sweep FILE poses.json [--a 'suit_jacket,hand_*'] [--b 'hat_*'] [--render | --show g:k]
+        # the game's dance poses (from posedump.gd) on the Blender rig; pose transfer checked at 0.0 mm per bone;
+        # counts frames where the meshes cross, per dance
+
+## The game's face in the master (Wren v25)
+The game draws the head, eyes, brows, mustache and mouth from code (`hero3d.gd`, `HEAD_FROM_CODE`), so the old face
+parts in the .blend were never what the phone showed. To refresh the Blender copy after a face change in code:
+
+    GAMEFACE=/tmp/gameface.glb xvfb-run -a godot --path godot/hula --rendering-driver opengl3 -s $PWD/tools/wb/gameface.gd
+    python3.13 -I tools/wb/gameface_merge.py -- blender/character_rigged.blend /tmp/gameface.glb OUT.blend
+
+`game_face_ref` is view-only (left out of every export); `archive_unused_in_game` is hidden but exported. Checked:
+the master's export is byte-identical before and after the merge, so the phone build does not change.
+Dance poses for `sweep` come from `tools/wb/posedump.gd` (args in the POSEDUMP environment variable; step at 60 Hz,
+the face springs blow up at 1/12 s steps).

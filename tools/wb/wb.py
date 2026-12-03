@@ -46,9 +46,14 @@ def open_file(path):
         bpy.ops.wm.open_mainfile(filepath=os.path.abspath(path))
 
 
+def renders(o):
+    """Drawn in a render: not hidden itself and not in a collection hidden from render (e.g. the archive)."""
+    return not o.hide_render and not any(c.hide_render for c in o.users_collection)
+
+
 def meshes(visible_render=True):
     return [o for o in bpy.context.scene.objects
-            if o.type == "MESH" and (not visible_render or not o.hide_render)]
+            if o.type == "MESH" and (not visible_render or renders(o))]
 
 
 def world_bounds(objs):
@@ -91,12 +96,16 @@ def cmd_info(a):
         if names:
             log(f"  {label} ({len(names)}): {', '.join(names[:8])}{' ...' if len(names) > 8 else ''}")
     mesh_objs = [o for o in objs if o.type == "MESH"]
+    live = [o for o in mesh_objs if renders(o)]
+    arc = [o.name for o in mesh_objs if any(c.hide_render for c in o.users_collection)]
+    if arc:
+        log(f"  in render-hidden collections ({len(arc)}): " + ", ".join(sorted({c.name for o in mesh_objs for c in o.users_collection if c.hide_render})))
     flag("not rendered", [o.name for o in mesh_objs if o.hide_render])
     flag("hidden in viewport only", [o.name for o in mesh_objs if o.hide_get() and not o.hide_render])
-    flag("shape keys left on", [o.name for o in mesh_objs if o.data.shape_keys
+    flag("shape keys left on", [o.name for o in live if o.data.shape_keys
                                 and any(k.value for k in o.data.shape_keys.key_blocks[1:])])
     flag("mostly inward normals (rough; brims and dishes read high)",
-         [f"{o.name} {inward_share(o):.0%}" for o in mesh_objs if inward_share(o) >= 0.5])
+         [f"{o.name} {inward_share(o):.0%}" for o in live if inward_share(o) >= 0.5])
     flag("lights in file (hidden by render)", [o.name for o in objs if o.type == "LIGHT"])
     if not arms:
         log("  no armature")
@@ -168,7 +177,7 @@ def stage(a):
                 k.value = 0.0
         if o.type == "MESH":
             o.visible_shadow = False  # the game draws no shadows
-    off = sorted(o.name for o in sc.objects if o.type == "MESH" and o.hide_render)
+    off = sorted(o.name for o in sc.objects if o.type == "MESH" and o.hide_render)  # archive collections not listed
     if off:
         log(f"NOT RENDERED ({len(off)}): {', '.join(off[:12])}{' ...' if len(off) > 12 else ''}")
     if not a.keep_lights:
@@ -304,6 +313,12 @@ def cmd_export(a):
     arms = [o for o in bpy.data.objects if o.type == "ARMATURE"]
     if arms:
         bpy.context.view_layer.objects.active = arms[0]
+    if "game_face_ref" in bpy.data.collections:  # same rule as tools/blend_to_glb.py (CI): reference face not exported
+        ref = bpy.data.collections["game_face_ref"]
+        for o in list(ref.all_objects):
+            bpy.data.objects.remove(o)  # in memory only; the file is not saved
+    for c in bpy.data.collections:  # hidden collections export skinned meshes in local space: show all, in memory
+        c.hide_viewport = False; c.hide_render = False
     with quiet():
         bpy.ops.export_scene.gltf(filepath=os.path.abspath(a.out_glb), export_format="GLB", use_selection=False,
                                   export_apply=False, export_skins=True, export_yup=True,
@@ -396,6 +411,7 @@ def cmd_edit(a):
     me = o.data; mw = o.matrix_world
     reg = _region(a.region); fall = (a.falloff or 0) / MM
     world = [mw @ v.co for v in me.vertices]
+    world_c = world
     w = [_weight(p, reg, fall) for p in world]
     sel = [i for i in range(len(world)) if w[i] > 0]
     if not sel:
@@ -430,7 +446,6 @@ def cmd_edit(a):
         ax = "xyz".index(a.axis)
         c = float(a.center) / MM if a.center is not None else (min(p[ax] for p in world) + max(p[ax] for p in world)) / 2
         log(f"mirror plane {a.axis} = {c * MM:.1f} mm" + ("" if a.center is not None else " (mesh centre; set --center to override)"))
-        world_c = world
         world = [p.copy() for p in world_c]
         for p in world:
             p[ax] -= c
@@ -476,13 +491,246 @@ def cmd_edit(a):
         bpy.ops.object.data_transfer(use_reverse_transfer=False, data_type="VGROUP_WEIGHTS",
                                      vert_mapping="POLYINTERP_NEAREST", layers_select_src="ALL", layers_select_dst="NAME")
         log(f"weights {src.name} -> {o.name}: {len(o.vertex_groups)} groups")
+    box = None
     if new:
         moved, mx, nk = _apply(o, new, w)
         log(f"{a.op} {o.name}: {moved}/{len(world)} verts moved, max {mx * MM:.1f} mm"
             + (f", {nk} shape-key blocks kept in step" if nk else ""))
+        pts = [world_c[i] for i in new] + list(new.values())
+        if pts:
+            box = (Vector(map(min, *pts)) if len(pts) > 1 else pts[0], Vector(map(max, *pts)) if len(pts) > 1 else pts[0])
     with quiet():
         bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(a.dst))
     log(f"saved {a.dst}")
+    if not a.no_pics:
+        before_after(a, box)
+
+
+def before_after(a, box):
+    """Front and side of the edited area, before and after, as one 1200x300 sheet (about 500 tokens to look at)."""
+    tiles = []
+    out = a.out; os.makedirs(out, exist_ok=True)
+    stem = os.path.splitext(os.path.basename(a.dst))[0]
+    for tag, path in (("before", a.src), ("after", a.dst)):
+        open_file(path)
+        o = bpy.data.objects[a.obj]
+        lo, hi = box if box else world_bounds([o])
+        cen = (lo + hi) / 2; span = max(max(hi - lo) * 1.6, 0.06)
+        cam = stage(argparse.Namespace(keep_lights=False, keep_keys=False, hide=a.hide, res=300, engine="cycles", samples=16))
+        for v in ("front", "side"):
+            aim(cam, cen, VIEWS[v], span)
+            pth = os.path.join(out, f"{stem}_{tag}_{v}.png")
+            bpy.context.scene.render.filepath = pth
+            with quiet():
+                bpy.ops.render.render(write_still=True)
+            tiles.append(pth)
+    order = [tiles[0], tiles[2], tiles[1], tiles[3]]  # before front, after front, before side, after side
+    sheet = os.path.join(out, f"{stem}_before_after.png"); contact_sheet(order, sheet)
+    log(f"pics   {sheet}  (before|after front, before|after side)")
+
+
+
+# ---------------------------------------------------------------- sweep (game dance poses -> clip count)
+def _overlap_pairs(objs_a, objs_b, dg):
+    def tree(objs):
+        bm = bmesh.new()
+        for o in objs:
+            t = bmesh.new(); t.from_object(o, dg); t.transform(o.matrix_world)
+            me = bpy.data.meshes.new("wb_tmp"); t.to_mesh(me); t.free(); bm.from_mesh(me); bpy.data.meshes.remove(me)
+        return BVHTree.FromBMesh(bm), bm
+    ta, ba = tree(objs_a); tb, bb = tree(objs_b)
+    ba.faces.ensure_lookup_table()
+    pairs = ta.overlap(tb)
+    zs = [ba.faces[i].calc_center_median().z for i, _ in pairs] if pairs else []
+    ba.free(); bb.free()
+    return len(pairs), zs
+
+
+def cmd_sweep(a):
+    import json
+    from mathutils import Matrix
+    open_file(a.file)
+    d = json.load(open(a.poses))
+    arm = next(o for o in bpy.context.scene.objects if o.type == "ARMATURE")
+    for pb in arm.pose.bones:  # the game ignores Blender constraints; so must the sweep
+        for c in pb.constraints:
+            c.mute = True
+        pb.rotation_mode = "QUATERNION"
+    C = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))  # Godot Y-up -> Blender Z-up
+    Ci = C.transposed()
+    idx = {n: i for i, n in enumerate(d["bones"])}
+    order = sorted(arm.pose.bones, key=lambda pb: len(pb.parent_recursive))
+    missing = [pb.name for pb in order if pb.name not in idx]
+    if missing:
+        log(f"sweep: {len(missing)} Blender bones not in the dump (left at rest): {', '.join(missing[:6])}")
+    import fnmatch
+    pick = lambda spec: [o for o in bpy.context.scene.objects if o.type == "MESH" and not o.hide_render
+                         and any(fnmatch.fnmatch(o.name, p) for p in spec.split(","))]
+    A, B = pick(a.a), pick(a.b)
+    log(f"sweep: {len(A)} moving meshes vs {len(B)}; {len(d['bones'])} bones from the game")
+    gests = a.gestures.split(",") if a.gestures else list(d["gestures"])
+
+    def pose_frame(row):
+        D = {}
+        for pb in order:
+            if pb.name not in idx:
+                continue
+            m = row[idx[pb.name]]
+            if any(x is None or not math.isfinite(x) or abs(x) > 100 for x in m):  # the game posed it to NaN: keep it at rest
+                bad.add(pb.name); D[pb.name] = D.get(pb.parent.name, Matrix.Identity(4)) if pb.parent else Matrix.Identity(4)
+                continue
+            Dg = Matrix((m[0:4], m[4:8], m[8:12], (0, 0, 0, 1)))
+            D[pb.name] = C @ Dg @ Ci
+        for pb in order:
+            if pb.name not in D:
+                continue
+            Rb = pb.bone.matrix_local
+            Dp = D.get(pb.parent.name, Matrix.Identity(4)) if pb.parent else Matrix.Identity(4)
+            pb.matrix_basis = Rb.inverted() @ Dp.inverted() @ D[pb.name] @ Rb
+        bpy.context.view_layer.update()
+
+    worst = None
+    bad = set()
+    for g in gests:
+        frames = d["gestures"][g]
+        pose_frame(frames[0])
+        if g in d.get("check", {}):  # proof the pose arrived: bone heads vs the game's, in mm
+            err = max([(arm.matrix_world @ arm.pose.bones[n].head - (C @ Vector(d["check"][g][idx[n]]))).length
+                       for n in idx if n in arm.pose.bones and n not in bad
+                       and all(x is not None and math.isfinite(x) for x in d["check"][g][idx[n]])] or [0])
+        hits, top, zall = 0, (0, -1), []
+        for k, row in enumerate(frames):
+            pose_frame(row)
+            n, zs = _overlap_pairs(A, B, bpy.context.evaluated_depsgraph_get())
+            if n:
+                hits += 1; zall += zs
+                if n > top[0]:
+                    top = (n, k)
+        zt = f", at z {min(zall)*MM:.0f}..{max(zall)*MM:.0f} mm" if zall else ""
+        log(f"{g:6s} {hits:3d}/{len(frames)} frames clip, worst frame {top[1]} ({top[0]} tri pairs){zt}"
+            + (f"  [pose check {err*MM:.1f} mm]" if g in d.get("check", {}) else ""))
+        if top[0] and (worst is None or top[0] > worst[0]):
+            worst = (top[0], g, top[1])
+    if bad:
+        log(f"NaN bones in the game's pose (held at rest, {len(bad)}): {', '.join(sorted(bad)[:8])} ...")
+    if a.show:
+        g, k = a.show.split(":"); worst = (0, g, int(k))
+    if worst and (a.render or a.show):
+        pose_frame(d["gestures"][worst[1]][worst[2]])
+        cam = stage(argparse.Namespace(keep_lights=False, keep_keys=False, hide="", res=a.res, engine="cycles",
+                                       samples=16))
+        aim_game(cam, "game")
+        os.makedirs(a.out, exist_ok=True)
+        path = os.path.join(a.out, f"sweep_{worst[1]}_{worst[2]}.png")
+        bpy.context.scene.render.filepath = path
+        with quiet():
+            bpy.ops.render.render(write_still=True)
+        log(f"worst: {worst[1]} frame {worst[2]} -> {path}")
+
+
+
+# ---------------------------------------------------------------- compare (outline vs a reference picture)
+a_thresh = [0.08]
+
+
+def _mask_from_image(path, crop=None):
+    import numpy as np
+    im = bpy.data.images.load(os.path.abspath(path)); w, h = im.size
+    px = np.array(im.pixels[:], dtype=np.float32).reshape(h, w, 4)[::-1]  # row 0 = top
+    bpy.data.images.remove(im)
+    if crop:
+        x0, y0, x1, y1 = [float(v) for v in crop.split(",")]
+        px = px[int(y0 * h):int(y1 * h), int(x0 * w):int(x1 * w)]
+    if px[..., 3].min() < 0.5:  # transparent background: alpha is the mask
+        return px[..., 3] > 0.5
+    border = np.concatenate([px[0, :, :3], px[-1, :, :3], px[:, 0, :3], px[:, -1, :3]])
+    bg = np.median(border, axis=0)
+    return np.linalg.norm(px[..., :3] - bg, axis=2) > a_thresh[0]
+
+
+def _fill_rows(m):
+    import numpy as np
+    out = np.zeros_like(m)
+    for r in range(m.shape[0]):
+        c = np.nonzero(m[r])[0]
+        if len(c):
+            out[r, c[0]:c[-1] + 1] = True
+    return out
+
+
+def cmd_compare(a):
+    import numpy as np
+    open_file(a.file)
+    sc = bpy.context.scene
+    hide = [p for p in (a.hide or "").split(",") if p]
+    for o in sc.objects:
+        if hide and o.name.startswith(tuple(hide)):
+            o.hide_render = True
+    lo, hi = world_bounds(meshes()); size = hi - lo
+    arm = next((o for o in sc.objects if o.type == "ARMATURE" and "head" in o.data.bones), None)
+    if a.frame == "head" and arm:
+        cen = arm.matrix_world @ arm.data.bones["head"].head_local + Vector((0, 0, 0.02)); span = 0.36
+    else:
+        cen = (lo + hi) / 2; span = max(size)
+    cd = bpy.data.cameras.new("wb_cam"); cam = bpy.data.objects.new("wb_cam", cd); sc.collection.objects.link(cam)
+    sc.camera = cam; aim(cam, cen, VIEWS[a.view], span)  # same framing as `render` (close / full views)
+    r = sc.render; r.engine = "BLENDER_WORKBENCH"; r.film_transparent = True
+    r.resolution_x = r.resolution_y = a.res; r.resolution_percentage = 100
+    sc.display.shading.light = "FLAT"; sc.display.shading.color_type = "SINGLE"
+    tmp = "/tmp/wb_cmp_model.png"; r.filepath = tmp
+    with quiet():
+        bpy.ops.render.render(write_still=True)
+    mm_px = cam.data.ortho_scale * MM / a.res
+    model = _fill_rows(_mask_from_image(tmp))
+    rows = np.nonzero(model.any(1))[0]
+    if a.crop_mm:  # keep model rows between two heights (mm, world z), e.g. chin to crown
+        z0, z1 = [float(v) for v in a.crop_mm.split(",")]
+        ztop = (cen.z * MM) + a.res / 2 * mm_px
+        keep = [rr for rr in rows if z0 <= ztop - rr * mm_px <= z1]
+        model[:], rows = False, np.array(keep)
+        model = _fill_rows(_mask_from_image(tmp)); cut = np.zeros_like(model); cut[keep] = model[keep]; model = cut
+    ref = _fill_rows(_mask_from_image(a.ref, a.ref_crop))
+    if not ref.any() or not model.any():
+        sys.exit("compare: empty outline (check --hide, --frame, or the reference background)")
+    # scale and place the reference so its outline spans the same rows as the model's
+    mr = np.nonzero(model.any(1))[0]; rr = np.nonzero(ref.any(1))[0]
+    k = (mr[-1] - mr[0] + 1) / (rr[-1] - rr[0] + 1)
+    rc = np.nonzero(ref.any(0))[0]; mc = np.nonzero(model.any(0))[0]
+    ref_cx = (rc[0] + rc[-1]) / 2; mod_cx = (mc[0] + mc[-1]) / 2
+    al = np.zeros_like(model)
+    for y in range(mr[0], mr[-1] + 1):
+        sy = int(rr[0] + (y - mr[0]) / k)
+        if 0 <= sy < ref.shape[0]:
+            c = np.nonzero(ref[sy])[0]
+            if len(c):
+                L = int(round(mod_cx + (c[0] - ref_cx) * k)); R = int(round(mod_cx + (c[-1] - ref_cx) * k))
+                al[y, max(L, 0):min(R + 1, al.shape[1])] = True
+    inter = (al & model).sum(); union = (al | model).sum()
+    ztop = cen.z * MM + a.res / 2 * mm_px
+    bands = []
+    step = max(1, int(a.band / mm_px))
+    edge = int(model.shape[0] * 0.08)  # rows cut by the frame edge (shoulders, hat) are not outline: skip them
+    for y0 in range(max(mr[0], edge), min(mr[-1] + 1, model.shape[0] - edge), step):
+        dl, dr = [], []
+        for y in range(y0, min(y0 + step, mr[-1] + 1)):
+            m = np.nonzero(model[y])[0]; f = np.nonzero(al[y])[0]
+            if len(m) and len(f):
+                dl.append((f[0] - m[0]) * mm_px); dr.append((m[-1] - f[-1]) * mm_px)
+        if dl:
+            bands.append((ztop - y0 * mm_px, float(np.mean(dl)), float(np.mean(dr))))
+    log(f"compare {a.view} ({a.frame}): overlap {inter / union:.0%}; height matched, reference scaled x{k:.3f}")
+    worst = sorted(bands, key=lambda b: -max(abs(b[1]), abs(b[2])))[:a.top]
+    side = ("left", "right") if a.view == "front" else ("back", "front")
+    for z, l_, r_ in sorted(worst, key=lambda b: -b[0]):
+        log(f"  z {z:6.0f} mm: model {side[0]} edge {l_:+5.1f} mm, {side[1]} edge {r_:+5.1f} mm  (+ = model sticks out)")
+    img = np.zeros(model.shape + (4,), np.float32); img[..., 3] = 1
+    img[..., 0] = model * 0.9; img[..., 1] = al * 0.9; img[..., 2] = (model & al) * 0.2
+    os.makedirs(a.out, exist_ok=True)
+    out = os.path.join(a.out, f"compare_{a.view}_{a.frame}.png")
+    h_, w_ = model.shape
+    im = bpy.data.images.new("wb_cmp", w_, h_); im.pixels = img[::-1].ravel()
+    im.filepath_raw = out; im.file_format = "PNG"; im.save()
+    log(f"overlay {out}  (red: model only, green: reference only, yellow: both)")
 
 
 # ---------------------------------------------------------------- selftest
@@ -530,6 +778,26 @@ def main():
     q.add_argument("--center", type=float, help="mirror: plane position in mm (default: the mesh's centre)")
     q.add_argument("--target", help="shrinkwrap: surface object; weights: source object")
     q.add_argument("--offset", type=float, default=0, help="shrinkwrap: mm off the surface")
+    q.add_argument("--no-pics", action="store_true", help="skip the before/after sheet")
+    q.add_argument("--hide", default="", help="pics: hide objects by name prefix (e.g. hat_ when editing the face)")
+    q.add_argument("--out", default="/home/claude/out/wb")
+    q = s.add_parser("sweep", help="clip count over the game's dance poses (dump them with tools/wb/posedump.gd)")
+    q.add_argument("file"); q.add_argument("poses")
+    q.add_argument("--a", default="suit_jacket,hand_*,fg*,fh*,thumb_*", help="moving meshes, comma-separated, * allowed")
+    q.add_argument("--b", default="hat_*", help="meshes they must not cross, * allowed")
+    q.add_argument("--gestures"); q.add_argument("--render", action="store_true", help="render the worst frame")
+    q.add_argument("--show", help="gesture:frame to render instead (compare with posedump POSEDUMP_SHOT)")
+    q.add_argument("--res", type=int, default=300); q.add_argument("--out", default="/home/claude/out/wb")
+    q = s.add_parser("compare", help="outline vs a reference picture, in mm per height band")
+    q.add_argument("file"); q.add_argument("ref")
+    q.add_argument("--view", default="front", choices=["front", "side", "back", "right"])
+    q.add_argument("--frame", default="head", choices=["head", "full"])
+    q.add_argument("--hide", default="hat_", help="name prefixes to leave out of the outline (default: the hat)")
+    q.add_argument("--crop-mm", dest="crop_mm", help="model rows to compare: zmin,zmax in mm (e.g. chin to crown)")
+    q.add_argument("--ref-crop", dest="ref_crop", help="reference crop as fractions x0,y0,x1,y1")
+    q.add_argument("--band", type=float, default=10, help="mm per reported band")
+    q.add_argument("--top", type=int, default=4, help="how many worst bands to print")
+    q.add_argument("--res", type=int, default=400); q.add_argument("--out", default="/home/claude/out/wb")
     a = p.parse_args(argv)
     globals()["cmd_" + a.cmd](a)
 
