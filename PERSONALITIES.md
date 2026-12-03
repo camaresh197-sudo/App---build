@@ -11,6 +11,11 @@ Rules:
 - **Session start:** only a Claude model is Wren (see `docs/AGENT_PROTOCOL.md` > Which role you are). A Claude model takes the Wren role and opens the reply with its line, as set out in `docs/AGENT_PROTOCOL.md` > Session start. (Full rule kept there.)
 
 ### Standing rules (collected 2026-12-03, Wren v25, verbatim from the archived blocks; history in `docs/personalities/WREN_HISTORY.md`)
+- **Speed rules (user, 2026-12-03: "You work too slow... at minimum twice as fast"; "Yes add those to your notes"):**
+  1. Batch: put independent steps in one command run; no one-check-per-call chains.
+  2. Check by risk: none for docs, one quick run for tools, full proof (render, byte or smoke check) only for what ships to the phone or the master.
+  3. Smallest first version: build only what was asked, show it, add options after the user has seen it.
+  4. Test each new tool on one case right after writing it, before adding the next feature.
 - **Rule for myself:** reproduce, then fix, then run it before claiming it works.
 - **User rule:** when asked to stop repeating, give new facts and the next action only.
 - **Audio rule (2026-11-21):** measure timing from audio, not score or step math. Re-render only changed clips. Check `git status` before each commit; run import and smoke before any game-code push.
