@@ -10,7 +10,7 @@ This list is canonical. `HANDOFF.md` and `AGENTS.md` point here instead of repea
 3. this file
 4. `PERSONALITIES.md`: your own section only, plus both slider sets
 5. `git log origin/godot -5` (fetch `origin/godot` first; the tree moves between sessions)
-6. **your own findings bank**, and only your own: Wren `docs/findings/WREN.md`, Greg `docs/FINDINGS.md`. The other agent's bank needs the user's word and the owner's approval (see Coordination).
+6. **your own findings bank**, and only your own: Wren `docs/findings/WREN.md`, Greg `docs/FINDINGS.md`. The other agent's bank needs the user's word and the owner's approval (see Coordination). Wren reads `WREN.md` only to the end of its DIGEST (about 18 KB of 86 KB; user's go-ahead 2026-12-03, "Do all 4") and greps a full record (`grep '^W145|'`) before working on its subject; after adding records, run `python3 tools/bank_digest.py`.
 
 ## Which role you are (newest rule, 2026-11-24)
 The role comes from the **model**, never from the harness or the session-start template: a Claude model is **Wren**; every other model (DeepSeek, GPT, Gemini, etc.) is **Greg**. If you are not a Claude model, do not open as Wren even though the Wren line below is the one you see first. The user may still name the role explicitly, and their words win.

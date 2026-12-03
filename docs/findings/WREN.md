@@ -2,76 +2,160 @@
 # schema: id|date|domain|facts(key:val,comma-sep)|note|source
 # rules: append new = next id (W%03d, highest+1). Refine same subject = edit in place, bump date, append fact keys.
 # NEVER delete a record; superseded = status field value 'superseded_by:Wxxx'. One line, no wrapping.
-# do: field = the action to take, read it before starting a task on that subject. Read the do: field of every record in your bank at session start.
+# do: field = the action to take. At session start read only down to the end of the DIGEST (it carries every do: field, shortened); grep the full record before working on its subject. After adding records run python3 tools/bank_digest.py.
 # domains: model|game|tool|process|open. Read this at session start; do NOT read Greg's file (docs/FINDINGS.md).
-# DIGEST (generated 2026-11-24 from the records below; records are the source). Read this first; open only the open items and any record on your subject.
-# format: ID date domain | status | subject (first fact or note). Keep it in step when you add or supersede a record.
-# W001 11-24 game | verified_body_joints_0.0cm,hands_on_wris | never rotate or re-roll bones before comparing code neutral to file re
-# W002 11-24 game | verified_tools_t_0.0cm(white,lid,iris,pu | eyes floated outside sockets because code constants described the old 
-# W003 11-24 model | verified_render | game culls back faces; glTF is single sided
-# W004 11-24 model | unverified_on_phone | next: align face joints (mustache first) to tools_t 0.0cm
-# W005 11-24 tool | - | rerun rigref+tools_t after EVERY glb export
-# W006 11-24 process | - | user: "this is for both you guys to edit. not just you"
-# W007 11-24 process | - | slider labels must describe the user's behaviour, not my lapses
-# W008 11-24 process | - | I told the user it did not exist from a stale worktree
-# W009 11-24 process | script_tested_on_fake_transcripts,hook_n | user: "you guys keep skipping the rules. how can we fix that?" then "d
-# W010 11-24 model | verified_render_Cycles | untextured_iris_renders_pink
-# W011 11-24 tool | verified_render | list_lights_before_any_Cycles_render
-# W012 11-24 tool | verified | Workbench_greys_misled_eye_judgement
-# W013 11-24 model | verified_by_hiding | check_which_mesh_is_visible_before_blaming_hair
-# W014 11-24 game | unshipped | do_not_fix_master_without_rig_data_fix
-# W015 11-24 tool | unresolved | ask_which_Godot_made_character_rig.json_before_regenerating
-# W016 11-24 model | verified_render_partial | top_left_fringe_spikes_not_fixed
-# W017 11-24 model | verified_render | do:build_brows_as_smooth_tapered_crescents_ray-cast_onto_the
-# W018 11-24 process | verified | do:never_name_a_script_after_a_stdlib_module;pattern:scratch
-# W019 11-24 model | - | forgot_frame_conversion_once,measured_nonsense_for_a_whole_pass
-# W020 11-24 model | unverified_in_Godot | needs_rigref+render_in_game_before_trusting_either_target
-# W021 11-24 model | - | a_6cm_stretch_was_real_but_rare
-# W022 11-24 model | - | do:if_a_repair_deletes_most_faces_rebuild_instead;symptom:sp
-# W023 11-24 model | - | measure_from_front_and_side_renders_both
-# W033 11-25 model | verified_render | build_head_shape_from_measured_reference_silhouettes_never_by_eyeballing_ring_values
-# W034 11-25 model | verified_render | densify_rings_with_PCHIP_at_0.004m_before_adding_any_feature
-# W035 11-25 model | verified_render | build_nose_and_nostrils_as_Gaussian_forms_on_a_locally_subdivided_strip; keep strip clear of the eyes
-# W036 11-25 process | - | compare_silhouette_to_reference_before_changing_values; no unasked parts
-# W037 11-25 open | unresolved | blocky_shading_at_inner_eye_corners; nostril_pieces_glossy; no_ears_neck_hair
-# W038 11-25 model | verified_render+measured | measure_silhouette_half_width_per_height_before_blaming_a_feature
-# W039 11-25 model | verified_render | close_a_loft_with_a_blunt_cap_never_a_taper_to_a_pole
-# W040 11-25 model | verified_measured | head_scale_pivot_at_the_crown_to_keep_standing_height;heads_tall=standing_height/crown_to_chin
-# W041 11-25 model | verified_render | build_ears_as_closed_shells_ray_cast_onto_the_skin;standoff_13mm_not_17mm
-# W042 11-25 model | verified_render | blocky_brow_and_inner_corner_shading_was_flat_shading_not_mesh_density;smooth_all_polys
-# W043 11-25 open | unresolved | lower_lid_rim_notch_and_horizontal_band_across_eye_opening_survive_three_fixes
-# W044 11-25 model | verified_render | apply_broad_feature_bumps_after_the_local_subdivision_not_before_(coarse_facets_show_as_tiles)
-# W045 11-25 open | unresolved | tile_artifacts_on_the_upper_lip_either_side_of_the_cupid_bow
-# W046 11-25 model | verified_measured | measure_the_centre_line_profile_(prof_center.py)_before_judging_chin_projection
-# W047 11-25 model | verified_measured | lips_set_by_stacked_forward_terms;nose_tip_should_project_about_18mm_past_the_upper_lip
-# W048 11-25 model | verified_measured | nose_looks_broken_=_dorsal_hump;check_slope_per_4mm_with_prof_nose.py;render_lighting_makes_symmetric_geometry_look_lopsided
-# W049 11-25 model | verified_render | nostril_as_rim_loop_plus_crescent_wing;nasolabial_fold_applied_on_the_finest_mesh;matte_nostril_pieces
-# W050 11-25 model | verified_render | upper_lip_zigzag_was_the_mouth_line_groove_sitting_on_a_density_edge;widened_1.8_to_3mm
-# W051 11-25 open | unresolved | boxy_ledge_above_the_upper_lip_in_34_view_is_shading_at_patch_edges;uniform_strip_experiment_exploded_polycount
-# W052 11-25 model | verified_render | quadriflow_gives_uniform_quads_(no_eye_or_mouth_loops);needs_clean_input_and_no_symmetry
-# W053 11-25 model | verified_wireframe_render | cut_a_hole_in_the_quadriflow_mesh_and_fill_it_with_concentric_rings_stitched_on_the_boundary_verts;relax_after_faces_exist
-# W054 11-25 model | verified_measured+render | slits_in_the_eye_patch_were_non-monotonic_boundary_angles_at_the_ends_of_the_long_axis;use_arc_length_angles
-# W055 11-25 open | unresolved | eye_r_patch_seam_serrated_on_lower_cheek
-# W056 11-25 open | partial | nostril_rings_on_retopo_head_first_pass;20_folds_in_nose_region;bridge_and_between_nostrils_messy
-# W057 11-25 model | verified_render+count | nostril_holes_overlapped_at_the_midline_(10.5mm_half-width_vs_9.2mm_offset)
-# W058 11-25 model | verified_render+count | wing_loop_by_shifting_the_nostril_hole_outward_1.4mm_and_widening_it_outward_only
-# W059 11-25 model | verified_render+profile | deepening_the_mouth_line_or_sharpening_the_vermilion_border_creates_tooth_zigzags_on_the_fine_mouth_patch
-# W060 11-25 model | verified_render+count | cheek_seam_teeth_fixed_by_smoothing_the_hole_boundary_loop_itself
-# W061 11-25 model | verified_measured+render | straighten_a_bridge_by_fitting_a_correction_table_to_the_measured_centre_profile
-# W062 11-25 model | verified_render+profile | nose_as_planes_from_pencil_study:_tip_as_a_soft_block_over_the_tip
-# W063 11-25 model | verified_render | nostrils_sat_below_the_tip_block_bottom_(carve_z_1.4875_vs_tip_bottom_1.4925)
-# W064 11-25 superseded_by:W065 | verified_render+count | sculpt_nostril_carve_z_1.4920_and_visible_nostril_pieces_z_1.5089_are_17mm_apart
-# W119 11-28 game | verified_by_renders | game draws the glb head, not the code head; HEAD_FROM_CODE switch; unmatched glb meshes draw (skull seam)
-# W120 11-28 game | verified_hidden | hair is glb + code; HAIR_ON=false hides both; ask which 'bones' meaning
-# W121 11-28 tool | verified | godot 4.6.3 headless render recipe; shotter camera framing fix
-# W122 11-28 tool | verified | install libegl1+libgl1 before Blender; zero master shape keys
-# W123 11-28 model | verified_render | ear as one height-field mesh patch, not parts
-# W124 11-29 game | verified | ArrayMesh winding: outward normal = (c-a)x(b-a)
-# W125 11-29 open | open_preexisting | eye catchlights float 13cm off the eyes
-# W126 11-29 open | open | skull still open: chin, crown, socket jaggies, back line, nose, lips; scratch only
-# W127 11-29 process | verified | stop after two failed attempts and look at the reference
-# W128 11-29 process | answered | user decisions: code head, expressions in godot, skip hair, PR 6 on main
-# W129 11-29 process | verified | read only my own bank; write records on the spot
+# grep '^Wnnn|' for the full record when you work on its subject.
+# DIGEST (generated 2026-12-03 by tools/bank_digest.py; records below are the source).
+# format: ID mm-dd domain [status] | do: field or first fact. Session start reads to the end of this digest;
+# grep '^Wnnn|' for the full record when you work on its subject.
+# W001 11-24 game [verified body joints 0.0] | before changing a bone rest compare code neutral with file rest
+# W002 11-24 game [verified tools t 0.0cm(w] | face joints ignore character offsets set EYE consts and put bones on same points
+# W003 11-24 model [verified render] | count normals vs part centre before glb export
+# W004 11-24 model [unverified on phone] | check this open list before any face neck or body work
+# W005 11-24 tool | after every glb export run rigref then tools t then smoke
+# W006 11-24 process | edit only your own sliders tabs and show the sheet in chat
+# W007 11-24 process | slider labels describe the users behaviour not your lapses
+# W008 11-24 process | git fetch origin godot before saying a file is missing
+# W009 11-24 process [script tested on fake tr] | run tools/session check.py at end of session before saying checklist is done
+# W010 11-24 model [verified render Cycles] | pack textures into the blend and write PNGs from numpy not generated images
+# W011 11-24 tool [verified render] | list and hide scene lights before any Cycles render
+# W012 11-24 tool [verified] | judge skin eyes and brows in Cycles not Workbench
+# W013 11-24 model [verified by hiding] | hide hat star and head 118 before judging hair
+# W014 11-24 game [unshipped] | do not fix the master head bone without regenerating rig data
+# W015 11-24 tool [unresolved] | do not regenerate character rig.json in the sandbox until the Godot version is known
+# W016 11-24 model [verified render partial] | build hair as tapered strand cards and check strands off face by path
+# W017 11-24 model [verified render] | build brows as smooth tapered crescents ray-cast onto the skin
+# W018 11-24 process [verified] | never name a script after a stdlib module
+# W019 11-24 model | convert the reference from Godot Y-up to Blender before comparing any joint
+# W020 11-24 model [unverified in Godot] | check face bone targets in a game render before trusting reference or mesh
+# W021 11-24 model | calibrate the strand step limit against a good card count before filtering
+# W022 11-24 model | if a repair deletes most faces rebuild instead
+# W023 11-24 model | check a part from front and side renders before calling it visible
+# W024 11-24 game [measured not changed] | before matching clip levels measure RMS per clip first peak is already -1dB everywhere
+# W025 11-24 game | check the bus not the clips before blaming clipping
+# W026 11-24 game [measured hypothesis open] | listen to B5 and D2 quiet gaps before treating them as noise
+# W027 11-24 game [open] | open:tag0 and tag2 are 60% silent by frames
+# W028 11-24 tool [engine only no shipped a] | render a test clip to a scratch folder before changing engine levels
+# W029 11-24 game [measured] | measure stem subtraction per band before changing k
+# W030 11-24 tool [measured not heard] | test time-varying k in scratch only and report residual before after
+# W031 11-24 tool [blocked] | open:vocal variation test blocked
+# W032 11-24 tool [engine tool changed data] | rebuild stems only from a fresh mix capture on the PC
+# W033 11-25 model | build head shape from measured reference silhouettes never by eyeballing ring values
+# W034 11-25 model | densify rings with PCHIP at 0.004m before adding any feature
+# W035 11-25 model | build nose and nostrils as Gaussian forms on a locally subdivided strip,nostrils as separate dark ellipsoid p~
+# W036 11-25 process | when the user says a shape is wrong compare the silhouette to the reference before changing values
+# W037 11-25 open [unresolved] | blocky shading at inner eye corners(coarse mesh at socket dish and lids),nostril pieces glossy seeds,8mm gap~
+# W038 11-25 model [verified measured+front ] | measure silhouette half width per height (tools/hero rig/v13/width prof.py) before blaming a feature
+# W039 11-25 model [verified side and under ] | close the bottom of a ring loft with a short blunt cap (scaled rx ryb ryf) and put the pole vertex <1mm under~
+# W040 11-25 model [verified measured+front ] | scale a head about the crown (not the chin) so standing height stays 1.674 m and heads tall=1.674/crown to ch~
+# W041 11-25 model [verified side front rear] | build each ear as a closed shell (top surface over a thinner back surface joined at the outline) with skin x~
+# W042 11-25 model [verified front and 34 re] | set use smooth on all head polygons (and eyeball spheres) before judging lid or brow density
+# W043 11-25 open [unresolved] | before more lid work find the notch and band by isolating with the lid loop commented out
+# W044 11-25 model [verified front and side ] | evaluate every displacement (including broad volume bumps) on the finest mesh, i.e. after the local subdivisi~
+# W045 11-25 open [unresolved] | try the cupid bow and vermilion border terms one at a time (comment out to isolate) before adding more featur~
+# W046 11-25 model [verified measured+side r] | run tools/hero rig/v13/prof center.py (forward y per height at x 0) before moving the chin
+# W047 11-25 model [verified measured+side r] | check nose tip minus upper lip front (about 18mm) and lower lip minus chin (chin 1-4mm behind) with prof cent~
+# W048 11-25 model [verified measured+side a] | run tools/hero rig/v13/prof nose.py (forward y per 4mm of height) and check the slope rises then eases smooth~
+# W049 11-25 model [verified front 34 and be] | build a nostril as a dent plus a raised elliptical rim (forward ring at rho 1, width 0.38) and wrap the wing~
+# W050 11-25 model [verified close up render] | isolate a surface artifact by switching terms off one at a time (V13 SKIP=term,term in build v13 chin.py) and~
+# W051 11-25 open [unresolved, deferred to ] | do not chase the boxy ledge above the upper lip with more subdivision
+# W052 11-25 model [verified wireframe rende] | before quadriflow merge doubles and triangulate ngons and leave use mesh symmetry off (both made it fail on t~
+# W053 11-25 model [verified front and 34 wi] | to add a loop feature (eye, mouth, nostril) to the quadriflow head cut a hole larger than the feature (bounda~
+# W054 11-25 model [verified front and 34 wi] | parametrise a ring patch by normalised arc length along the hole boundary, never by atan2 of the staircase ve~
+# W055 11-25 open | eye r (-x) patch built with V13 EYE=eye r
+# W056 11-25 open | nostril rings via patch nose v13.py (V13 NOSE=1, V13 EYE=nostril l
+# W057 11-25 model [verified front render an] | keep each nostril hole short of the midline (half-width < nostril offset from x0)
+# W058 11-25 model [verified front render an] | give each nostril a wing by pushing the hole centre outward (V13 NSHIFT=0.0014, away from the midline) and wi~
+# W059 11-25 model [verified render and prof] | do not deepen the mouth line (past -0.0026) or sharpen the upper vermilion border (sigma < 2.2mm or amp > 0.0~
+# W060 11-25 model [verified render and coun] | smooth a hole boundary along its own loop (average with loop neighbours, re-project to the skin, 20 passes) b~
+# W061 11-25 model [verified profile and sid] | to straighten a profile measure the centre line (prof nose.py), fit the gap to the straight line between the~
+# W062 11-25 model | build the nose tip as its own plane (soft-edged block over 
+# W063 11-25 model [verified side render] | keep nostril features (carve, wings, crease, objects) at or above the tip block bottom (z 1.4925)
+# W064 11-25 open [rings sit on the visible] | measure nostril object WORLD centres (matrix world@verts) before placing anything on them
+# W065 11-26 model [verified by arithmetic a] | compare z only in one coordinate space (pre-scale ring values vs post-scale world)
+# W066 11-26 model [verified profile and sid] | when a nose reads pointed up measure apex z against the nostril carve z in the same (pre-scale) space with pr~
+# W067 11-26 model [verified profile and sid] | after moving the tip re-fit the bridge table (refit bridge v13.py) and check the step between z 1.504 and 1.5~
+# W068 11-26 model [verified front and 34 re] | remove bridge side grooves (gbump x+-0.0125, amp -0.0010) and the columella dent on the same line
+# W069 11-26 open [open] | after changing the sculpt rebuild the whole retopo chain (retopo v13, eye l, eye r, nostril l, nostril r) and~
+# W070 11-26 open | wing patch by offsetting the nostril hole outward (V13 NSHIFT 0.005-0.006) with rings out to 2.4x produced sp~
+# W071 11-26 open | place the alar rim as an explicit crescent (24 points, centre x 0.0083+0.0040 outboard, semi-axes 7.0x6.0 mm~
+# W072 11-26 open | the ring-scaled wing (even with boundary smoothing) does not follow the placed alar crescent
+# W074 11-26 open [partial: the interior re] | open the closed mouth with open mouth v13.py (rim = innermost ring, 100 verts
+# W075 11-26 model [verified by component li] | before blaming a gap count boundary components and their position (component size and centre) 
+# W076 11-26 model | select loops by component position not by order
+# W077 11-26 open | relax folded corner vertices plus one ring toward neighbours with re-projection to head quad (relax corner fo~
+# W078 11-26 open | remesh corner bands by deleting faces in x 0.024-0.040, z 1.466-1.490 and refilling with holes fill (sides=0)~
+# W079 11-26 model | triangulate holes fill ngons (BEAUTY) before judging corner shape
+# W080 11-26 open | re-run open mouth v13.py after any corner change (it removes the old fan and rebuilds the rim from the mouth~
+# W081 11-26 open [failed, reverted, nothin] | never re-project a vertex set built from a BMesh by set difference across subdivide edges
+# W082 11-26 open | subdivide with bmesh.ops.subdivide edges and take new verts from res['geom split']
+# W083 11-26 open [failed, reverted, nothin] | do not relax corner vertices by averaging and projecting (4.7mm max move made a forward spike at each corner)
+# W084 11-26 open [failed, reverted, nothin] | a tighter hole alone does not make clean mouth corners
+# W085 11-26 open [placed and rendered only] | place cranium rings as polar rings (6 rings, 12-62 deg from the crown pole) x 16 spokes by ray-casting from t~
+# W086 11-26 open [placed and rendered only] | extend cranium polar rings to 82 deg (temple and occiput at ear height) and check a back view as well as top~
+# W087 11-26 open [failed, reverted, nothin] | to fill a cranium hole shrink the boundary along the surface (rings placed on the skin by their own curvature~
+# W088 11-26 open [partial, not committed t] | cranium fill by polar angle (82 deg to crown) and boundary azimuth, rays cast from the centre
+# W089 11-26 open [diagnosed, not committed] | count before fixing: 0 ray misses from the centre (2520 casts), 3 low-poly verts off the skin (mouth fan only~
+# W090 11-26 model | remesh the cranium cap as its own object (extract high-poly faces above 82 deg, clean, QuadriFlow to 1500 tar~
+# W091 11-26 open [failed, no geometry comm] | both loops matched at 106 verts but the azimuth zipper broke after one triangle
+# W092 11-26 open [joined in test only, not] | the head must be cut first (cranium faces above 82deg) so its rim is open before zipping
+# W093 11-26 open [open, nothing committed] | define the head rim by its own cut (faces removed) not by position filters
+# W094 11-26 open [partial, not committed t] | take the head rim as the edges shared by a removed face and a kept face before deleting
+# W095 11-26 model | zip two rims in their own loop order (oriented and rotated to match), never sorted by azimuth (a folded rim s~
+# W096 11-26 open | measure the seam against the skin first (median 0.00mm, p90 0.01mm, max 2.17mm at the brow)
+# W097 11-26 open [not committed] | set use smooth on every head polygon before judging a seam (2052 flat zip and cap polygons caused part of the~
+# W098 11-26 open [diagnosed, not fixed, no] | before moving seam verts check their distance to the skin (here 0.00mm)
+# W099 11-26 open [failed, script removed, ] | after subdivide edges on a rim re-read the rim from the new verts and check the loop is found before zipping
+# W100 11-26 open [diagnosed, not fixed, no] | when splitting rim edges in bmesh track every boundary endpoint by identity (cap set, new set, other) and cou~
+# W101 11-26 model | split rim edges one at a time with bmesh.utils.edge split (it returns the new vertex) then zip 1:1 in loop or~
+# W102 11-26 open [failed, reverted, nothin] | select the seam by the zip triangles themselves (record their indices when zipping), not by all triangles
+# W103 11-26 open [failed, reverted, nothin] | after to mesh the face order is not guaranteed to match the appended order so index-based flags are wrong
+# W105 11-26 open [diagnosed, nothing chang] | the four-face edge is one long zip triangle spanning the back seam (81mm, faces of 88-164mm2)
+# W106 11-26 open [failed, nothing committe] | a local re-zip at the back needs the neighbouring faces removed too, so the hole has a simple loop before fil~
+# W107 11-26 open [failed, reverted, nothin] | widening a removal by neighbour rings grows fast (2 seed verts -> 376 ring verts -> 668 faces)
+# W108 11-26 process | rule:use every reference the user sends, together
+# W109 11-26 model [verified by before after] | symptom:70pct nose matched chart numbers but rendered lumpy
+# W110 11-26 model | rule:y-only push cannot make a flat nose underside
+# W111 11-26 model | rule:smoothing that reprojects onto the old skin restores terraces
+# W112 11-26 model | fact:chart depth over height at eye level 0.90 (ours 0.88)
+# W113 11-26 model | fact:mouth to nostril gap 24.5mm at 14mm lower was long
+# W114 11-26 model | fact:nostril holes built 6x4mm vs plan 8x5.6 and pieces 9x5
+# W115 11-26 process | case:bridge reported crooked
+# W116 11-26 tool | fact:bpy 5.3 pip works headless
+# W117 11-26 open | v143 state:closed except eye openings
+# W118 11-27 open [open v55 kept] | corner tears at wide mouth come from a weight split between bone families(lip bones on head,corner bone on ja~
+# W119 11-28 game [verified by renders,unve] | when a face edit shows no change check the glb first
+# W120 11-28 game [verified hidden] | hair is in two places
+# W121 11-28 tool [verified] | render faces with the godot headless recipe
+# W122 11-28 tool [verified] | install libegl1 and libgl1 before running blender(user rule)
+# W123 11-28 model [verified render side and] | symptom:ear looks like beads,discs,balls,texture
+# W124 11-29 game [verified] | custom ArrayMesh in godot:front face is clockwise
+# W125 11-29 open [open preexisting] | eye catchlights(shine,shine2) draw about 13cm off the eyes(floating white dots, also on the phone before any~
+# W126 11-29 open [open] | skull still open:pointed V chin from lower face taper in  face pt,egg crown(superellipse),jagged eye socket e~
+# W127 11-29 process [verified] | after two failed attempts on a shape stop and look at the reference before a third
+# W128 11-29 process [answered] | decisions by the user:use the code head not the blender head(option B, stay on it)
+# W129 11-29 process | read only my own bank(docs/findings/WREN.md) at session start
+# W130 11-29 model [verified render, local c] | lower face V chin came from  face pt x taper(0.34)
+# W131 11-29 model [verified render side onl] | ear lobe flare came from the lobule pad (u+0.5, back edge)
+# W132 11-30 game | catchlights on the GLB were built with the eye centre offset applied twice (blender/character rigged.blend,sh~
+# W133 11-30 model [verified render] | GLB material colour:exporter bakes the Mix/texture colour and multiplies it by the factor
+# W134 11-30 model [open, first pass only (8] | ear is a height field on the skull skin( ear h, ear x),not a separate surface
+# W135 11-30 model [open] | concha is a shallow height dish( ear bowl,-0.009) not a bowl that opens into the canal
+# W136 11-30 process [viewed all 12] | user rule today:"always refer to" the 12 images in Desktop/face topography when editing the face (working wit~
+# W137 12-01 model [verified renders+smoke] | symptom:back of head stripe and neck kink and lip shelf
+# W138 12-02 game [verified pack render+smo] | symptom:phone shows white tooth rods,blob brows,tube lips while desktop renders the blender face
+# W139 12-02 game [verified dancecam front+] | symptom:neck clips out through the collar in the title dance(flex,power,dance)
+# W140 12-02 model [verified godot views 4 m] | suit rebuilt as two continuous meshes(suit jacket 9k,suit trousers 7k) in place of 23 rigid primitives each 1~
+# W141 12-02 model [verified godot 5 poses+s] | symptoms:dotted embroidery down the back,ledge at right hip in dance,a button on the back
+# W142 12-02 tool | bpy wheels are pinned to one CPython(5.3=cp313,Requires-Python ==3.13.*)
+# W143 12-02 model [verified godot dancecam ] | symptom:a vine ran diagonally over each shoulder from the collar(read as a sash)
+# W144 12-03 model [verified godot,unverifie] | symptom:belt clips when he dances(brown fragments through the trousers,buckle floating)
+# W145 12-03 game [verified godot,unverifie] | symptom:arms constantly clip into the hat
+# W146 12-03 game | arm array:[sx,sy,sz,ex,ez,hx,hz] right arm, mirror sy/sz/ez/hz by d( arm mir)
+# W147 12-03 game | symptoms:pale rectangles round both eyes,a light vertical streak down each cheek from under the eye to the mu~
+# W148 12-03 game | symptom:lumpy jawline(a shelf from chin to ear in profile,knobs at the jaw corners,a crease across the chin)
+# W149 12-03 tooling | in a new sandbox run bash tools/wb/setup.sh then use tools/wb/wb.py instead of writing bpy scripts
+# W150 12-03 tooling | render with wb.py (game lights and cameras),never an invented rig
 
 W001|2026-11-24|game|do:before_changing_a_bone_rest_compare_code_neutral_with_file_rest;pattern:symptom_cause_fix;symptom:hands_detached,fingers_like_sticks_in_game;cause:code_neutral!=file_rest(joint_swings_by_(R-I)*t,t=code_joint_origin-file_bone_origin,up_to_32cm);fix:rigref_captures_file_A-pose_rest+data/character_offsets.json;check:tools/hero_rig/v8/tools_t.py=0.0cm;ruled_out:bone_roll(world_axes,wasted_hours);status:verified_body_joints_0.0cm,hands_on_wrists_hula+flex_renders|never rotate or re-roll bones before comparing code neutral to file rest|Wren v8
 W002|2026-11-24|game|do:face_joints_ignore_character_offsets_set_EYE_consts_and_put_bones_on_same_points;rule:face_joints_driven_every_frame_ignore_character_offsets.json;fix:set_consts(EYE_X=0.0481,EYE_Y=0.0165,EYE_Z=0.076,EYE_R=0.0305)+put_Blender_bones_on_same_points;catchlights:mesh+bone_at_code_neutral_taken_from_character_rig.json;status:verified_tools_t_0.0cm(white,lid,iris,pupil,shine)+5_expression_renders|eyes floated outside sockets because code constants described the old head sculpt|Wren v8
@@ -138,85 +222,45 @@ W062|2026-11-25|model|do:build_the_nose_tip_as_its_own_plane_(soft-edged_block_o
 W063|2026-11-25|model|do:keep_nostril_features_(carve,_wings,_crease,_objects)_at_or_above_the_tip_block_bottom_(z_1.4925);they_sat_at_1.4875_and_read_as_low;fix:raised_all_nostril_z_terms_by_4.5mm_(carve_1.4875->1.4920,_wing_1.494->1.4985,_crease_1.4975->1.5020,_outer_1.4925->1.4970)_and_the_nostril_objects_and_their_search;status:verified_side_render;retopo_chain_(patch_nose_v13.py)_still_uses_its_own_nostril_centre_1.5048_and_is_not_rebuilt_from_this_sculpt|the_nostril_must_be_checked_against_the_tip_block_in_the_same_build;the_retopo_is_a_separate_build_and_must_be_updated_separately|Wren v13 (Haiku 5.5 session)
 W064|2026-11-25|open|do:measure_nostril_object_WORLD_centres_(matrix_world@verts)_before_placing_anything_on_them;the_location_attribute_reads_0_after_apply;measured_centre_x_+-0.0083_z_1.5089;retopo_nostril_centre_set_to_that_(patch_nose_v13.py,_cx=0.0083,cz=1.5089);retopo_rebuilt_from_current_sculpt_(retopo_v13.py_then_eye_l,_eye_r,_nose_l,_nose_r);counts:head_low_13143_verts_12130_faces,_nose_region_8_folds;status:rings_sit_on_the_visible_nostrils_in_front_render;residual:the_SCULPT_carve_(z_1.4920,_W063)_is_still_17mm_below_the_visible_pieces_(z_1.5089)_so_the_sculpt_wings_and_dent_don't_match_the_openings;next:_align_the_sculpt_carve_to_the_objects_or_move_the_objects|a_location_of_0_means_the_transform_was_applied_so_read_world_space|Wren v13 (Haiku 5.5 session)
 W065|2026-11-26|model|do:compare_z_only_in_one_coordinate_space_(pre-scale_ring_values_vs_post-scale_world);the_sculpt_was_scaled_by_0.907_about_z_1.674,_so_pre-scale_1.4920_maps_to_post-scale_1.5089_(=1.674+0.907*(1.4920-1.674));the_carve_and_the_visible_openings_were_already_aligned;W064_was_my_unit_mix-up;status:verified_by_arithmetic_and_renders_(sculpt_34_and_below)|scale_transforms_move_z_so_check_both_spaces_before_calling_a_mismatch|Wren v13 (Haiku 5.5 session)
-# W066 11-26 model | verified_profile+side_render | nose_looked_pointed_up_because_the_apex_sat_8mm_above_the_nostril_base
 W066|2026-11-26|model|do:when_a_nose_reads_pointed_up_measure_apex_z_against_the_nostril_carve_z_in_the_same_(pre-scale)_space_with_prof_nose.py;the_apex_was_at_z_1.500_and_the_carve_at_1.492,_and_the_underside_fell_8mm_between_1.496_and_1.492;fix:tip_block_and_tip_ridge_lowered_3mm_(block_1.4895-1.5035,_ridge_1.495);numbers:apex_-130_to_-129_mm_at_z_1.496,_underside_no_longer_lifts;status:verified_profile_and_side_render;caveat:bridge_correction_table_was_fitted_to_the_old_apex_(1.500),_re-fit_if_the_bridge_shows_a_kink|tip_height_relative_to_the_base_is_the_pointed-up_cue|Wren v13 (Haiku 5.5 session)
-# W067 11-26 model | verified_profile+side_render | bridge_kink_at_tip_was_the_tip_block_top_edge_falloff_not_the_bridge_table
 W067|2026-11-26|model|do:after_moving_the_tip_re-fit_the_bridge_table_(refit_bridge_v13.py)_and_check_the_step_between_z_1.504_and_1.500_(a_ledge_there_is_the_tip_block_top_edge);fix:tip_block_top_falloff_widened_3.5->7mm_(z_limit_1.5065);numbers:step_at_apex_4.3->2.9mm,_bridge_line_refit_within_~1.5mm;status:verified_profile_and_side_render;residual:still_a_2.9mm_step_at_the_apex|a_block_top_edge_within_a_few_mm_of_the_bridge_reads_as_a_ledge;widen_the_falloff_not_the_gain|Wren v13 (Haiku 5.5 session)
-# W068 11-26 model | verified_render | bridge_shadow_lines_and_columella_dent_made_dark_wedges;wing_bulges_read_as_pads
 W068|2026-11-26|model|do:remove_bridge_side_grooves_(gbump_x+-0.0125,_amp_-0.0010)_and_the_columella_dent_on_the_same_line;soften_wing_bulges_(inner_0.005->0.0035,_outer_0.0035->0.0020);numbers:bridge_profile_unchanged_(apex_-127.3);status:verified_front_and_34_render;residual:dark_blotch_between_the_nostrils_remains_(likely_the_carve_shadow_under_the_tip,_not_checked);wings_still_read_round_not_crescent|removing_side_grooves_cleaned_the_bridge;the_crescent_needs_the_wing_loop_(retopo),_not_more_displacement|Wren v13 (Haiku 5.5 session)
-# W069 11-26 open | partial | retopo_nose_rebuilt_from_current_sculpt_but_folds_rose_3_to_7_and_wing_is_not_a_real_loop
 W069|2026-11-26|open|do:after_changing_the_sculpt_rebuild_the_whole_retopo_chain_(retopo_v13,_eye_l,_eye_r,_nostril_l,_nostril_r)_and_recount_folds;result:eyes_clean_(0_flipped,_worst_sliver_130),_nose_7_folded_(was_3_before_the_tip/bridge/wing_changes);wing_is_only_a_small_ring_so_the_crescent_is_not_yet_a_loop;next:_a_dedicated_wing_patch_(hole_offset_outward,_rings_following_the_alar_rim)_or_hand-placed_loop;status:open|the_retopo_nostril_patch_is_too_small_to_hold_a_wing_loop_at_this_density|Wren v13 (Haiku 5.5 session)
-# W070 11-26 open | tried | dedicated_wing_patch_gave_a_loop_but_12-14_folds_and_outer_spikes;reverted
 W070|2026-11-26|open|do:wing_patch_by_offsetting_the_nostril_hole_outward_(V13_NSHIFT_0.005-0.006)_with_rings_out_to_2.4x_produced_spikes_and_12_folds;trimming_rings_to_1.8x_gave_14_folds;both_reverted_(patch_nose_v13.py_restored_to_its_committed_state);numbers:committed_retopo_nose_stays_at_7_folds;next:_a_hand-placed_wing_loop_(vertices_placed_along_the_alar_rim_then_triangulated)_rather_than_ring_scaling|ring-scaled_wings_fold_when_the_hole_is_offset_past_the_nostril_patch;a_hand_loop_is_the_next_real_step|Wren v13 (Haiku 5.5 session)
-# W071 11-26 open | placed | alar_rim_points_for_nostril_l_placed_and_marked_for_checking;not_built
 W071|2026-11-26|open|do:place_the_alar_rim_as_an_explicit_crescent_(24_points,_centre_x_0.0083+0.0040_outboard,_semi-axes_7.0x6.0_mm_around_the_measured_nostril_centre_z_1.5089,_points_kept_where_|x|>4.5mm)_and_project_each_onto_head_quad_by_ray_cast_before_building;mark_them_as_small_spheres_and_check_in_render_first;status:placed_and_rendered_only;nothing_built_yet|check_the_points_first;the_build_comes_after_the_user_approves_the_placement|Wren v13 (Haiku 5.5 session)
-# W072 11-26 open | tried_reverted | wing_loop_build_with_boundary_smoothing_gave_9_folds_and_an_outer_spike;not_the_placed_crescent
 W072|2026-11-26|open|do:the_ring-scaled_wing_(even_with_boundary_smoothing)_does_not_follow_the_placed_alar_crescent;it_gives_9_folds_and_an_outer_spike_(was_7_committed);reverted;next:_a_true_hand-placed_build_(delete_faces_inside_the_alar_crescent,_stitch_the_crescent_boundary_points_to_the_nostril_patch_boundary_with_triangles,_then_check_folds_per_face)_which_is_a_multi-round_job|ring-scaling_cannot_realise_a_placed_crescent;a_stitch_from_the_crescent_is_needed|Wren v13 (Haiku 5.5 session)
-# W074 11-26 open | partial | mouth_opened_with_a_recessed_fan_but_corners_show_gaps_and_the_fan_reads_flat
 W074|2026-11-26|open|do:open_the_closed_mouth_with_open_mouth_v13.py_(rim_=_innermost_ring,_100_verts;_recess_12mm_behind_the_rim);status:partial:_the_interior_reads_as_a_flat_disc_in_the_shaded_render,_a_small_spike_sits_at_the_top_of_the_fan,_and_both_mouth_corners_show_dark_gaps_where_the_patch_meets_the_grid;next:_stitch_the_corner_seams_(the_patch_ends_at_x_+-0.027,_the_grid_boundary_is_~0.030)_and_use_a_darker_interior_material_or_a_deeper_recess|the_opening_works_topologically_but_the_corner_boundaries_are_not_matched_to_the_grid|Wren v13 (Haiku 5.5 session)
-# W075 11-26 model | verified_measured | mouth_corner_gaps_were_not_skipped_faces;the_open_edges_belonged_to_the_mouth_rim_(66_edges_at_z_1.477)
 W075|2026-11-26|model|do:before_blaming_a_gap_count_boundary_components_and_their_position_(component_size_and_centre)_;the_corner_open_edges_were_the_66-edge_mouth_rim_itself_and_the_skip_counter_read_zero;also_check_which_loop_a_loop-walk_starts_on;status:verified_by_component_listing|boundary_loops_can_be_several_and_taking_the_first_one_is_a_bug|Wren v13 (Haiku 5.5 session)
-# W076 11-26 model | verified_render+count | open_mouth_built_its_fan_on_an_eye_loop_(first_boundary_component);now_selects_the_mouth_rim_by_position;recess_18mm,_dark_interior_material;0_open_edges_in_mouth_zone;4_folded_faces_remain_at_the_corners
 W076|2026-11-26|model|do:select_loops_by_component_position_not_by_order;open_mouth_v13.py_picks_the_66-edge_mouth_rim_(is_mouth:_z_within_4mm_of_1.4777,_x_span_<70mm);fan_recessed_18mm_with_a_dark_material;result:mouth_open_0_open_edges_in_zone,_shaded_render_shows_a_recessed_dark_interior;residual:4_folded_faces_at_x_+-0.030-0.031_(z_1.469-1.486)_read_as_dark_slits;next:relax_those_corner_vertices_or_re-project_them_to_the_skin|the_first_boundary_loop_is_not_the_mouth;check_position_before_building|Wren v13 (Haiku 5.5 session)
-# W077 11-26 open | partial | corner_folds_5_to_3_by_relaxing_the_folded_vertices_and_re-projecting;slits_reduced_not_gone
 W077|2026-11-26|open|do:relax_folded_corner_vertices_plus_one_ring_toward_neighbours_with_re-projection_to_head_quad_(relax_corner_folds_v13.py,_12_passes);result:5_folded_to_3,_slits_reduced;residual:3_folds_at_the_mouth_corners;next:_re-triangulate_the_corner_quads_or_move_the_outer_ring_further_out_so_the_patch_sits_on_flatter_skin|relaxation_alone_stops_helping_at_the_corners;the_corner_geometry_needs_re-meshing|Wren v13 (Haiku 5.5 session)
-# W078 11-26 open | verified_count+render | corner_bands_remeshed_(186_faces_removed,_holes_filled_with_6_ngons):_0_folds,_0_open_edges_in_zone;corners_read_as_flat_wedges_and_the_recessed_interior_shrank
 W078|2026-11-26|open|do:remesh_corner_bands_by_deleting_faces_in_x_0.024-0.040,_z_1.466-1.490_and_refilling_with_holes_fill_(sides=0)_then_re-projecting_and_relaxing_the_new_verts;result:0_folds_0_open_edges,_but_the_fill_is_ngons_(6)_that_shade_as_flat_wedges_and_the_dark_interior_is_smaller;next:_triangulate_the_ngons_and_re-run_the_opening_fan_to_restore_the_interior_depth|holes_fill_with_sides_0_gives_ngons_not_triangles;triangulate_before_judging_shape|Wren v13 (Haiku 5.5 session)
-# W079 11-26 model | verified_render | corner_ngons_triangulated_(2_x_48-gons)_beauty_method;wedges_now_smooth;interior_depth_not_restored
 W079|2026-11-26|model|do:triangulate_holes_fill_ngons_(BEAUTY)_before_judging_corner_shape;result:2_48-gons_split,_corner_wedges_read_smooth;residual:the_recessed_mouth_interior_is_still_a_thin_sliver_(fan_depth_not_re-run);next:_re-run_open_mouth_v13.py_on_this_file_to_restore_the_18mm_recess|a_triangulate_step_is_what_fixes_shading_of_fill_ngons|Wren v13 (Haiku 5.5 session)
-# W080 11-26 open | partial | mouth_fan_recess_restored_(54-vert_rim,_0_open_edges)_but_corner_triangles_read_as_flat_plates
 W080|2026-11-26|open|do:re-run_open_mouth_v13.py_after_any_corner_change_(it_removes_the_old_fan_and_rebuilds_the_rim_from_the_mouth_component);result:recess_back,_rim_now_54_verts;residual:the_large_corner_triangles_from_the_remesh_shade_as_flat_plates_beside_the_lips;next:_subdivide_or_relax_the_corner_triangles_so_they_follow_the_lip_curve|a_recess_restore_after_a_remesh_can_change_the_rim_count;check_the_rim_count_each_time|Wren v13 (Haiku 5.5 session)
-# W081 11-26 open | failed_reverted | subdivide_corner_triangles_shattered_the_whole_face
 W081|2026-11-26|open|do:never_re-project_a_vertex_set_built_from_a_BMesh_by_set_difference_across_subdivide_edges;the_before-set_was_wrong_and_12,591_verts_were_re-projected,_shattering_the_face;verify_by_counting_new_verts_against_the_split_edge_count_(116)_before_relaxing;status:failed,_reverted,_nothing_committed;next:_redo_with_new_verts_taken_from_the_split_edges_only|a_bmesh_set_difference_is_not_a_reliable_way_to_find_new_geometry|Wren v13 (Haiku 5.5 session)
-# W082 11-26 open | partial | corner_subdivision_redone_from_split_edge_verts_with_count_check_(116_=_116):_face_intact;corner_plates_softer_but_still_flat
 W082|2026-11-26|open|do:subdivide_with_bmesh.ops.subdivide_edges_and_take_new_verts_from_res['geom_split'];check_count_equals_split_edges_(116)_before_projecting;result:face_intact_in_render,_corner_plates_softer_but_still_read_flat;residual:corner_triangles_still_form_flat_slabs_next_to_the_lips;next:_relax_the_corner_plates_toward_the_lip_curve_or_re-run_open_mouth_v13.py|the_split-edge_count_check_is_what_made_this_safe|Wren v13 (Haiku 5.5 session)
-# W083 11-26 open | failed_reverted | relaxing_corner_plates_toward_the_lip_curve_pulled_the_corners_into_a_beak
 W083|2026-11-26|open|do:do_not_relax_corner_vertices_by_averaging_and_projecting_(4.7mm_max_move_made_a_forward_spike_at_each_corner);corner_geometry_needs_a_placed_lip_corner_loop_not_relaxation;status:failed,_reverted,_nothing_committed|relaxation_pulls_corners_forward_where_the_skin_slopes_away_from_the_lip|Wren v13 (Haiku 5.5 session)
-# W084 11-26 open | failed_reverted | rebuilding_the_mouth_with_a_tighter_hole_(30x16.5mm)_gave_a_beak_at_one_corner,_a_ragged_gap_at_the_other_and_12_nose_folds
 W084|2026-11-26|open|do:a_tighter_hole_alone_does_not_make_clean_mouth_corners;the_corner_needs_ring_geometry_designed_for_the_corner_(rings_that_pinch_at_the_corner_points),_not_a_smaller_ellipse;status:failed,_reverted,_nothing_committed|the_mouth_corners_are_the_hard_part_of_the_patch;a_real_fix_is_a_designed_corner_ring|Wren v13 (Haiku 5.5 session)
-# W085 11-26 open | placed | radial_cranium_ring_points_96_of_96_on_skin;covers_crown_and_forehead_only;not_built
 W085|2026-11-26|open|do:place_cranium_rings_as_polar_rings_(6_rings,_12-62_deg_from_the_crown_pole)_x_16_spokes_by_ray-casting_from_the_cranium_centre_(0,-0.02,1.58)_onto_head_quad;result:96_of_96_hit_the_skin;coverage:crown_and_forehead_only,_back_of_head_and_temples_uncovered;status:placed_and_rendered_only|a_dome_check_needs_all_sides_before_building|Wren v13 (Haiku 5.5 session)
-# W086 11-26 open | placed_and_rendered | cranium_rings_extended_to_82deg_128_of_128_on_skin;back_view_shows_coverage_to_ear_height
 W086|2026-11-26|open|do:extend_cranium_polar_rings_to_82_deg_(temple_and_occiput_at_ear_height)_and_check_a_back_view_as_well_as_top_and_side;result:8_rings_x_16_spokes,_128_of_128_on_skin;the_82_deg_ring_is_the_proposed_stitch_line;status:placed_and_rendered_only;not_built|the_stitch_line_should_be_the_lowest_ring_not_an_arbitrary_cut|Wren v13 (Haiku 5.5 session)
-# W087 11-26 open | failed_reverted | cranium_dome_filled_with_radially_shrinking_rings_gives_a_cone_not_a_skull
 W087|2026-11-26|open|do:to_fill_a_cranium_hole_shrink_the_boundary_along_the_surface_(rings_placed_on_the_skin_by_their_own_curvature),_not_radially_toward_a_centre;radial_shrink_gave_straight_sides_and_a_point_above_the_crown;the_boundary_loop_itself_was_clean_(186_verts_one_loop);status:failed,_reverted,_nothing_committed_to_the_mesh|a_radial_fill_of_a_domed_hole_makes_a_cone;the_fill_must_follow_the_curvature|Wren v13 (Haiku 5.5 session)
-# W088 11-26 open | partial_not_committed | curvature_following_cranium_fill_follows_the_skull_but_has_crown_spikes_and_nose_folds_13
 W088|2026-11-26|open|do:cranium_fill_by_polar_angle_(82_deg_to_crown)_and_boundary_azimuth,_rays_cast_from_the_centre;the_earlier_distance-shrink_fell_back_onto_the_boundary_rays_(the_cone);result:rounded_dome_but_long_spikes_where_rays_miss_(fallback_C+d*0.07)_and_the_pole_fan_is_off;nose_folds_rose_7_to_13;status:partial,_not_committed_to_the_mesh|a_ray_fallback_must_never_be_used_silently;count_misses_first|Wren v13 (Haiku 5.5 session)
-# W089 11-26 open | diagnosed_not_fixed | cranium_spikes_are_long_quads_from_polar_ring_spacing_not_misplaced_verts
 W089|2026-11-26|open|do:count_before_fixing:_0_ray_misses_from_the_centre_(2520_casts),_3_low-poly_verts_off_the_skin_(mouth_fan_only),_966_edges_over_15mm_with_4_rings_and_8_rings_alike;cause:polar_steps_of_10-16_deg_across_the_wide_back_of_the_skull_give_quads_of_18-36mm;fix_needs_either_dozens_of_rings_matched_to_vertex_counts_or_a_remesh_of_the_cranium_with_its_boundary_held;nose_folds_13_unchanged_by_the_fill_(traced_to_the_cut_region_not_yet);status:diagnosed,_not_committed_to_the_mesh|polar_rings_cannot_give_even_quads_over_a_wide_surface;a_remesh_with_a_held_boundary_is_the_next_real_option|Wren v13 (Haiku 5.5 session)
-# W090 11-26 model | verified_wireframe_render | cranium_cap_remeshed_on_its_own_1706_quads_even_and_round;not_yet_stitched
 W090|2026-11-26|model|do:remesh_the_cranium_cap_as_its_own_object_(extract_high-poly_faces_above_82_deg,_clean,_QuadriFlow_to_1500_target,_preserve_boundary);result:3330_source_faces->1706_quads,_all_quads,_even_and_round_in_wireframe;not_stitched:_joining_needs_a_zipper_from_the_cap_edge_(~3300-face_loop)_to_head_low_boundary_(186_verts)|the_cap_is_good;the_stitch_is_the_only_remaining_risk|Wren v13 (Haiku 5.5 session)
-# W091 11-26 open | failed_not_committed | zipper_stitch_of_cap_to_head_made_1_triangle_and_skipped_211
 W091|2026-11-26|open|do:both_loops_matched_at_106_verts_but_the_azimuth_zipper_broke_after_one_triangle;suspects:_edge_already_has_two_faces_(the_cap_and_head_share_boundary_edges_in_the_combined_bmesh),_or_the_loops_were_sorted_on_different_vertex_identities;next:_check_for_shared_edges_before_zipping,_or_zip_with_new_verts_and_then_weld;status:failed,_no_geometry_committed|a_zipper_must_check_edge_face_counts_before_each_triangle;the_cap_is_good_only_the_join_is_unsolved|Wren v13 (Haiku 5.5 session)
-# W092 11-26 open | joined_not_committed | cap_zipped_onto_a_cut_head_rim_292_triangles_0_skipped_but_12_open_edges_and_75_folds_at_the_seam
 W092|2026-11-26|open|do:the_head_must_be_cut_first_(cranium_faces_above_82deg)_so_its_rim_is_open_before_zipping;the_earlier_zips_joined_the_cap_to_its_own_rim_(the_head_had_no_hole_in_the_committed_file);with_the_cut:_186_head_verts_vs_106_cap_verts,_zip_gives_292_triangles,_0_skipped;result:_cranium_joins_into_one_dome,_but_12_open_edges_at_the_brow_and_75_folded_faces_at_the_seam,_and_the_brow_and_nose_look_distorted_in_shading;status:joined_in_test_only,_not_committed|the_zipper_works_once_the_cut_is_made;the_seam_needs_the_cap_rim_moved_onto_the_head_rim_and_folds_checked|Wren v13 (Haiku 5.5 session)
-# W093 11-26 open | seam_test_failed_reverted | the_joined_test_has_3_open_edges_at_the_back_of_the_seam_and_a_rim_filter_that_drops_the_whole_rim_breaks_the_zip
 W093|2026-11-26|open|do:define_the_head_rim_by_its_own_cut_(faces_removed)_not_by_position_filters;position_filters_(elevation_or_distance)_each_dropped_part_of_the_rim;the_eye_opening_rims_also_show_as_open_edges_near_the_brow_(expected,_not_seam);status:open,_nothing_committed|use_the_cut_face_boundary_directly_for_the_rim|Wren v13 (Haiku 5.5 session)
-# W094 11-26 open | partial_not_committed | rim_taken_from_the_cut_boundary_zip_292_0_skipped_but_8_seam_gaps_remain_(dist>0.10,z>1.55)
 W094|2026-11-26|open|do:take_the_head_rim_as_the_edges_shared_by_a_removed_face_and_a_kept_face_before_deleting;result:zip_is_clean_(292_triangles,_0_skipped)_but_8_boundary_edges_stay_open_at_the_seam;suspects:_the_cap_rim_and_head_rim_are_not_in_one_consistent_order_at_a_seam_point,_or_a_rim_edge_has_no_zip_triangle;status:partial,_not_committed_to_the_mesh|the_zip_count_matching_is_not_enough:_each_rim_edge_must_appear_in_exactly_one_triangle,_checked_per_edge|Wren v13 (Haiku 5.5 session)
-# W095 11-26 verified_count_and_render | cranium_cap_stitched_closed:_0_one-face_edges,_1_four-face_edge,_0_folds_in_seam_band_(117_faces);cause_of_the_back_gap_was_sorting_rims_by_azimuth;zip_along_each_rim's_own_loop_order;brow_step_where_cap_meets_face_remains
 W095|2026-11-26|model|do:zip_two_rims_in_their_own_loop_order_(oriented_and_rotated_to_match),_never_sorted_by_azimuth_(a_folded_rim_scrambles_under_sorting);result:seam_closed,_0_folds_in_seam_band;residual:a_small_brow_step_where_cap_meets_face_and_one_four-face_edge;file:feat_v13_retopo_cranium.blend|a_loop_zip_needs_loop_order_not_coordinate_order|Wren v13 (Haiku 5.5 session)
-# W096 11-26 open | measured_then_reverted | brow_step_is_at_most_2.2mm_geometrically;the_visible_line_is_probably_shading;a_position-selected_brow_band_moved_vertices_up_to_96mm
 W096|2026-11-26|open|do:measure_the_seam_against_the_skin_first_(median_0.00mm,_p90_0.01mm,_max_2.17mm_at_the_brow);a_relax_band_selected_by_position_caught_eye-area_verts_and_their_rays_hit_the_far_skull_(96mm);next:_recompute_normals_across_the_seam_(smooth_shading_from_one_side_only_would_show_a_line)_and_re-check_by_eye|measure_the_geometry_before_treating_a_shading_line_as_a_surface_step|Wren v13 (Haiku 5.5 session)
-# W097 11-26 open | partial_not_committed | smoothing_all_polygons_softens_the_brow_line_but_exposes_a_sawtooth_at_the_temple_seam
 W097|2026-11-26|open|do:set_use_smooth_on_every_head_polygon_before_judging_a_seam_(2052_flat_zip_and_cap_polygons_caused_part_of_the_brow_line);result:brow_softer,_but_the_temple_rim_zigzags_~2mm_against_the_head_(real_geometry);status:not_committed;next:_re-place_the_rim_vertices_at_the_temple_on_the_skin_from_the_head_side_or_add_a_small_transition_ring|shading_fixes_expose_geometry_mismatches;check_geometry_after_smoothing|Wren v13 (Haiku 5.5 session)
-# W098 11-26 open | diagnosed_not_fixed | temple_sawtooth_is_not_vertex_position:_all_2099_temple_band_verts_already_on_the_skin_(max_move_0.00mm)
 W098|2026-11-26|open|do:before_moving_seam_verts_check_their_distance_to_the_skin_(here_0.00mm);the_sawtooth_comes_from_zip_triangles_where_the_cap_rim_and_head_rim_have_different_spacing;fix_is_to_re-space_one_rim_to_match_the_other_(resample_the_cap_rim_to_the_head_rim_count_and_positions)_then_re-zip;status:diagnosed,_not_fixed,_nothing_committed|the_seam_shape_comes_from_rim_spacing_not_from_placement|Wren v13 (Haiku 5.5 session)
-# W099 11-26 open | failed_not_committed | resampling_the_cap_rim_to_186_by_splitting_80_longest_edges_then_re-reading_the_loop_found_no_loop
 W099|2026-11-26|open|do:after_subdivide_edges_on_a_rim_re-read_the_rim_from_the_new_verts_and_check_the_loop_is_found_before_zipping;the_re-read_returned_nothing_so_the_zip_never_ran;status:failed,_script_removed,_nothing_committed;next:_debug_the_re-read_on_a_copy_(print_edge_counts_and_vertex_membership_after_the_split)|a_split_step_needs_an_explicit_check_of_the_resulting_loop|Wren v13 (Haiku 5.5 session)
-# W100 11-26 open | debug_done_not_fixed | after_subdivide_edges_on_the_cap_rim_the_boundary_endpoints_are_not_the_cap_or_the_new_verts_(212_other)
 W100|2026-11-26|open|do:when_splitting_rim_edges_in_bmesh_track_every_boundary_endpoint_by_identity_(cap_set,_new_set,_other)_and_count_before_zipping;result:cap_rim_split_gives_186_boundary_edges_but_212_endpoints_are_unowned_by_the_cap_or_the_new_list;suspect:_subdivide_edges_returns_new_verts_and_edges_whose_identity_my_cap_set_does_not_cover;next:_use_bmesh.utils.edge_split_per_edge_and_collect_the_returned_vertex;status:diagnosed,_not_fixed,_nothing_committed|bmesh_op_results_need_their_identities_checked_before_use|Wren v13 (Haiku 5.5 session)
-# W101 11-26 verified_count_and_render | cranium_seam_closed_by_resampling_the_cap_rim_one_edge_at_a_time_(bmesh.utils.edge_split)_then_1:1_zip:_0_one-face_edges,_0_folds_in_seam_band_(117_faces);residual:_fine_serration_about_1mm_along_the_seam_and_worse_at_the_right_temple
 W101|2026-11-26|model|do:split_rim_edges_one_at_a_time_with_bmesh.utils.edge_split_(it_returns_the_new_vertex)_then_zip_1:1_in_loop_order;result:seam_closed_(186_vs_186,_372_triangles,_0_skipped);residual:_zip_diagonals_leave_a_fine_serration_along_the_seam;file:_feat_v13_retopo_cranium_v3.blend|a_1:1_zip_of_equal_loops_still_shows_its_diagonals;the_serration_needs_the_seam_verts_relaxed_onto_the_skin_(a_tangential_pass)_not_more_splitting|Wren v13 (Haiku 5.5 session)
-# W102 11-26 failed_reverted | tangential_seam_relax_selected_498_triangles_not_the_372_zip_triangles;moved_up_to_6mm;nose_folds_13_to_21
 W102|2026-11-26|open|do:select_the_seam_by_the_zip_triangles_themselves_(record_their_indices_when_zipping),_not_by_all_triangles;a_relax_that_selects_too_much_moves_unrelated_geometry;status:failed,_reverted,_nothing_committed|select_the_edited_region_by_identity_recorded_at_edit_time|Wren v13 (Haiku 5.5 session)
-# W103 11-26 failed_reverted | flagging_zip_faces_by_position_in_the_face_list_selected_687_seam_verts_not_~372;relax_moved_6mm;nose_folds_22
 W103|2026-11-26|open|do:after_to_mesh_the_face_order_is_not_guaranteed_to_match_the_appended_order_so_index-based_flags_are_wrong;record_the_flag_as_a_named_attribute_set_from_the_face_identities_before_to_mesh,_then_check_the_count_is_372;status:failed,_reverted,_nothing_committed|check_the_count_of_a_selection_before_moving_anything|Wren v13 (Haiku 5.5 session)
-# W105 11-26 diagnosed_not_fixed | four-face_edge_is_81mm_long_at_the_back_of_the_seam_shared_by_4_zip-area_triangles
 W105|2026-11-26|open|do:the_four-face_edge_is_one_long_zip_triangle_spanning_the_back_seam_(81mm,_faces_of_88-164mm2);deleting_two_of_the_four_reopens_the_seam;the_fix_is_a_local_re-zip_of_that_span_with_the_neighbours_in_order;status:diagnosed,_nothing_changed|a_long_edge_shared_by_four_faces_is_a_zip_overlap,_not_a_shading_issue|Wren v13 (Haiku 5.5 session)
-# W106 11-26 failed_reverted | removing_the_four_long-edge_faces_leaves_a_pinched_hole_(one_vertex_with_4_open_edges);hole_fill_gave_0_faces_and_triangle_fill_failed
 W106|2026-11-26|open|do:a_local_re-zip_at_the_back_needs_the_neighbouring_faces_removed_too,_so_the_hole_has_a_simple_loop_before_filling;removing_only_the_four_long-edge_faces_pinches_the_boundary;status:failed,_nothing_committed|a_hole_bounded_by_zip_triangles_is_not_simple;widen_the_removed_span_first|Wren v13 (Haiku 5.5 session)
-# W107 11-26 failed_reverted | widening_the_back_span_by_two_rings_removed_668_faces_and_left_a_296-edge_hole_unfilled
 W107|2026-11-26|open|do:widening_a_removal_by_neighbour_rings_grows_fast_(2_seed_verts_->_376_ring_verts_->_668_faces);holes_fill_on_a_296-edge_simple_loop_did_not_fill;a_local_back_fix_needs_a_hand-built_patch_over_a_small_span;status:failed,_reverted,_nothing_committed|removal_by_rings_is_not_a_local_edit;build_the_patch_and_stitch_it|Wren v13 (Haiku 5.5 session)
 W108|2026-11-26|process|rule:use_every_reference_the_user_sends,_together;case:one_chart_gave_a_right_profile_and_a_wrong_mouth_width(40-44mm_vs_about_58mm);refs:Major_Edgeloops,Zbrush_loops,Tom_Parker,pencil_nose,Maya_wireframes|user: "You are only referring to one"|Wren v14
 W109|2026-11-26|model|pattern:symptom_cause_fix;symptom:70pct_nose_matched_chart_numbers_but_rendered_lumpy;cause:displacing_a_dense_irregular_mesh;fix:revert;rule:render_before_reporting_a_shape_change;status:verified_by_before_after_render|numbers_are_not_a_render|Wren v14
@@ -246,7 +290,6 @@ W132|2026-11-30|game|do:catchlights_on_the_GLB_were_built_with_the_eye_centre_of
 W133|2026-11-30|model|do:GLB_material_colour:exporter_bakes_the_Mix/texture_colour_and_multiplies_it_by_the_factor;a_flat_Mix_at_factor_1_then_scaling_looked_too_dark;fix:unlink_the_Mix,set_Principled_base_colour_directly,then_match_by_measuring_render_pixels_(neck_174,131,91_vs_forehead_176,127,97);status:verified_render|measure_pixels_not_material_values|Wren v19
 W134|2026-11-30|model|do:ear_is_a_height_field_on_the_skull_skin(_ear_h,_ear_x),not_a_separate_surface;consequence:ear_merges_into_skull_and_clips_where_the_grid_bends_away;rim_offsets_and_tube_radius_were_absolute_(scaled_x0.7_when_ear_shrank);lifting_the_whole_grid_base_shows_a_square_edge;status:open,_first_pass_only_(8f688cf,9badbcb)|rebuild_ear_as_closed_surface_or_fixed_outline_offset|Wren v19
 W135|2026-11-30|model|do:concha_is_a_shallow_height_dish(_ear_bowl,-0.009)_not_a_bowl_that_opens_into_the_canal;user_feedback:concha_merges_with_skull_instead_of_opening_into_it;reference:concha_deep_under_helix/antihelix,opening_to_external_auditory_meatus_at_front-lower;status:open|build_concha_as_recessed_cavity_with_visible_rim_and_canal_opening|Wren v19
-
 W136|2026-11-30|process|do:user_rule_today:"always refer to" the 12 images in Desktop/face topography when editing the face (working with Greg);copies_in_/home/claude/ref/(png);set:Proper_Topology_Full_Head(loop_names),a775(nose+mouth_a-d),ppw(polygroup_head),images(edgeloops),images1(base_topology_front+side),images2(female_retopo),images3-4(oral_cavity),images5-7(lip_anatomy),images9(quick_face_topology);status:viewed_all_12|check_each_edit_against_the_matching_reference_before_reporting|Wren v20
 W137|2026-12-01|model|pattern:symptom_cause_fix;symptom:back_of_head_stripe_and_neck_kink_and_lip_shelf;cause:lip-tint_envelope_(15%_darkening_off-centre)+hard_jaw_cutoff(p.y<-0.05)+skull_back_table_step;fix:removed_tint_line,smooth_jaw_ramp,resampled_back_profile;check:back_midline_turns<5deg_by_mesh_scan;status:verified_renders+smoke|measure the mesh (ring turns, plane sections) before judging a render; a render can hide a step|Wren v22
 W138|2026-12-02|game|pattern:symptom_cause_fix;symptom:phone_shows_white_tooth_rods,blob_brows,tube_lips_while_desktop_renders_the_blender_face;cause:_load_rig_read_the_raw_res://art/character_skinned.glb_via_FileAccess+GLTFDocument,but_exports_pack_only_the_imported_.scn(include_filter_cannot_add_the_raw_glb),so_on_the_phone_the_rig_never_loaded_and_the_procedural_face_drew;the_code_tooth_rows_were_hidden_only_inside_the_rig_load;fix:fallback_load(RIG_GLB)_as_PackedScene_when_the_raw_file_is_missing,and_gate_code_tooth_rows_on_TEETH;check:export-pack_Android_then_run_--main-pack_sheet;status:verified_pack_render+smoke,unverified_on_phone|render_from_the_exported_pack,_not_the_source_folder,_before_saying_the_phone_shows_a_change|Wren v23
@@ -260,5 +303,5 @@ W145|2026-12-03|game|pattern:symptom_cause_fix;symptom:arms_constantly_clip_into
 W146|2026-12-03|game|pattern:calibration;arm_array:[sx,sy,sz,ex,ez,hx,hz]_right_arm,_mirror_sy/sz/ez/hz_by_d(_arm_mir);sx<0=arm_forward(-1.57_horizontal_fwd);ex<0=forearm_forward;ez*-d=forearm_folds_across_the_belly,ez*+d=curls_up;sy*+d=forearm_swings_out;poses:hand_on_hip[0.2,0,0.6,0,-1.9,0,0.15],salsa_frame[-0.3,0,0.3,-1.5,-0.35],clap_meet[-1.0,0,0.25,-1.55,-0.45],clap_open[-0.88,0,0.5,-1.3,-0.1],crab[-0.72,0,0.5,-1.3,-1.25],double_biceps[-0.2,0,1.4,0,2.0],point_up[-0.25,0,2.35,0,0](clears_brim),point_down_across[-0.6,0,-0.35,-0.1,0];head:+x=chin_down,+y=looks_toward_+x(the_r_side),+z_tilts_top_toward_-x;flex_fix:a_head/torso_tilt_away_from_a_raised_arm_lifts_the_brim_into_it_and__hat_clear_opens_the_elbow_into_a_salute,tilt_toward_the_arm;feet:z+=forward|do:calibrate_with_a_probe_gesture_and_shotter_beats_mode(front+side,exact_beats)_before_posing;keyframe_steps_with__kf_so_they_land_ON_the_beat(an_ease_that_starts_on_the_beat_reads_late)|dance_rework_v25:salsa_8-count,hips,clap,flex,power,new_disco|Wren_v25_7bbd1dd,renders_in_scratchpad
 W147|2026-12-03|game|pattern:symptom_cause_fix;symptoms:pale_rectangles_round_both_eyes,a_light_vertical_streak_down_each_cheek_from_under_the_eye_to_the_mustache,sausage_lips;causes:(1)lidv_m_uses_vertex_colours_as_albedo_without_vertex_color_is_srgb,so_the_skin-coloured_lid_colours_were_read_as_linear_and_drew_lighter_than_the_skin;(2)_nose_h:_smax(0,0,0.002)=k/4=0.5mm_floor_everywhere_inside_its_|x|<0.04_box,dropping_to_0_at_|x|=0.04_(a_0.5mm_step_from_y-0.04_to_0.06);(3)_lip_mat_flat_dark_6e2a24_with_hard_rims;fixes:vertex_color_is_srgb=true(+lid_crease_0.8->0.45,corner_0.5->0.2_or_they_draw_dark_crescents),subtract_the_floor_where_both_shapes_fade,lip_ShaderMaterial_skin->rose_by_N.V;found_by:printing_dz/dx_across_the_cheek_from_a_headless_SceneTree_script_that_loads_hero3d.gd_and_calls__skin_z/_face_pt_raw/_nose_h_(no_scene_needed)|do:when_a_line_shows_on_the_code_skin,print_the_slope_of_each_term_across_it_before_touching_shapes;any_vertex-colour_material_needs_vertex_color_is_srgb|face_v25:EYE_R_0.0221->0.025,IRIS_R_0.0122,cheek_apple+buccal_fill,lower_taper_0.22->0.15,MOUTH_K_0.88,stubble_vertex_tint|Wren_v25,renders_scratchpad_face_r6
 W148|2026-12-03|game|pattern:symptom_cause_fix;symptom:lumpy_jawline(a_shelf_from_chin_to_ear_in_profile,knobs_at_the_jaw_corners,a_crease_across_the_chin);causes:(1)SKULL_LOW_pinched_the_sides_to_0.89_at_y-0.08_then_back_to_1.0_at_-0.105(a_lump_under_the_jaw);(2)CHIN_T_eased_in_over_12mm(-0.06..-0.072)_and_8mm_x_blend;(3)jaw_turn_used_smoothstep(curvature_jumps_where_the_turn_starts=a_crease)_over_JAW_D_0.022;(4)jang_0.006_over_14mm;fixes:SKULL_LOW_monotone_to_0.925,chin_ease_-0.045..-0.085_and_x_0.03..0.085,smootherstep+JAW_D_0.045,jang_0.0035_broader,jd_ridge_0.004|do:any_blend_that_must_not_show_as_a_line_on_skin_uses_smootherstep(C2),not_smoothstep|Wren_v25,renders_scratchpad_face_j3
-W149|2026-12-03|tooling|pattern:symptom_cause_fix;finding:pip_bpy_5.3_on_py3.13_renders_Cycles_CPU_headless_in_the_sandbox(0.16s_test,master_4_views_600px_~10s);the_old_"bpy_aborts_on_any_render,download_5.2"_note_is_stale;Eevee_runs_but_~60s/frame(software_GL);strip:addons_except_cycles+gltf,pxr/MaterialX/openvdb/oslquery_bindings,assets,templates,OIDN_cuda/hip/sycl=918->802MB;trap:libhiprt,libcycles_kernel_oneapi_aot,libsycl_are_NEEDED_by_bpy/__init__.so(deleting_breaks_import);symptom:washed_out_renders;cause:grey_world_at_strength_0.6_lit_every_side_evenly(flat_shading,mean0.71_std0.20);fix:world_0.1,lights_x1.5,AgX_Punchy(std0.29,0%_clipped;Standard_view_clipped_62%);tool:tools/wb/
-W150|2026-12-03|tooling|pattern:symptom_cause_fix;symptom:wb_renders_washed_out_then_still_off;cause:character_rigged.blend_has_no_lights,camera_or_world,and_wb_invented_a_studio_rig(grey_world,3_area_lights,AgX)_checked_against_nothing;AgX_desaturated_the_red_suit_to_salmon;fix:wb_copies_hero3d.gd__world()(sun_1.25_rot(-38,32,0),fill_0.38_ffd7a8_rot(-10,-140,0),ambient_9fb6e8x0.55),Blender_sun=Godot_energy*pi,sRGB->linear_colours,no_shadows(visible_shadow_off),max_bounces_0,Standard_view,game+portrait_cameras(Godot(x,y,z)->Blender(x,-z,y));verified_vs_Godot_4.6.3_views/portrait:body_colours_match;caveat:faces_differ_by_design(code-drawn_eyes/brows/mustache/lips,portrait_hides_hat+hair)->judge_faces_in_Godot
+W149|2026-12-03|tooling|do:in_a_new_sandbox_run_bash_tools/wb/setup.sh_then_use_tools/wb/wb.py_instead_of_writing_bpy_scripts;pattern:symptom_cause_fix;finding:pip_bpy_5.3_on_py3.13_renders_Cycles_CPU_headless_in_the_sandbox(0.16s_test,master_4_views_600px_~10s);the_old_"bpy_aborts_on_any_render,download_5.2"_note_is_stale;Eevee_runs_but_~60s/frame(software_GL);strip:addons_except_cycles+gltf,pxr/MaterialX/openvdb/oslquery_bindings,assets,templates,OIDN_cuda/hip/sycl=918->802MB;trap:libhiprt,libcycles_kernel_oneapi_aot,libsycl_are_NEEDED_by_bpy/__init__.so(deleting_breaks_import);symptom:washed_out_renders;cause:grey_world_at_strength_0.6_lit_every_side_evenly(flat_shading,mean0.71_std0.20);fix:world_0.1,lights_x1.5,AgX_Punchy(std0.29,0%_clipped;Standard_view_clipped_62%);tool:tools/wb/
+W150|2026-12-03|tooling|do:render_with_wb.py_(game_lights_and_cameras),never_an_invented_rig;judge_faces_in_Godot,not_Blender;pattern:symptom_cause_fix;symptom:wb_renders_washed_out_then_still_off;cause:character_rigged.blend_has_no_lights,camera_or_world,and_wb_invented_a_studio_rig(grey_world,3_area_lights,AgX)_checked_against_nothing;AgX_desaturated_the_red_suit_to_salmon;fix:wb_copies_hero3d.gd__world()(sun_1.25_rot(-38,32,0),fill_0.38_ffd7a8_rot(-10,-140,0),ambient_9fb6e8x0.55),Blender_sun=Godot_energy*pi,sRGB->linear_colours,no_shadows(visible_shadow_off),max_bounces_0,Standard_view,game+portrait_cameras(Godot(x,y,z)->Blender(x,-z,y));verified_vs_Godot_4.6.3_views/portrait:body_colours_match;caveat:faces_differ_by_design(code-drawn_eyes/brows/mustache/lips,portrait_hides_hat+hair)->judge_faces_in_Godot
