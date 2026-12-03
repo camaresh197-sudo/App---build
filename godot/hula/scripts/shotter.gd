@@ -162,6 +162,32 @@ func _ready() -> void:
 			hv.tex().get_image().save_png("%s/v%d.png" % [a[0], k]); k += 1
 		get_tree().quit()
 		return
+	if a.size() > 3 and a[2] == "neckpose":
+		# deterministic neck close-ups (posed like "views", framed like "dancecam", hat hidden), for before/after checks:
+		# a[0]=out dir, a[3]=comma-separated gestures, a[4]=comma-separated times, a[5]=comma-separated yaws (default 0,1.57,3.14)
+		var hn = m.hero3d
+		m.set_process(false)
+		hn.fixed_dt = 1.0 / 30.0
+		hn.vp.size = Vector2i(300, 300)
+		hn.j.hat.visible = false
+		var yaws: Array = ["0", "1.57", "3.14"]
+		if a.size() > 5: yaws = Array(a[5].split(","))
+		for g in a[3].split(","):
+			hn.gesture(g); hn.gest_cur = g; hn.gk = 1.0 if g != "hula" else 0.0
+			for tt in a[4].split(","):
+				for yw in yaws:
+					hn.yaw = 0.0
+					hn._clock = float(tt)
+					hn.snap = true; hn.pose(float(tt) * 3.2)
+					await get_tree().process_frame
+					var nc: Vector3 = (hn.j.chest as Node3D).to_global(Vector3(0.0, 0.22, 0.0))
+					var dy: float = float(yw) + hn.root.rotation.y
+					hn.cam.look_at_from_position(nc + Vector3(sin(dy), 0.05, cos(dy)) * 0.6, nc)
+					await get_tree().process_frame
+					await get_tree().process_frame
+					hn.tex().get_image().save_png("%s/%s_%s_%s.png" % [a[0], g, tt, yw])
+		get_tree().quit()
+		return
 	if a.size() > 2 and a[2] == "auto":
 		# menu auto-dance test: simulate the title screen for 12 s, log gesture state
 		var ha = m.hero3d
@@ -212,6 +238,23 @@ func _ready() -> void:
 		for i in n:
 			await get_tree().process_frame
 		h2.ptex().get_image().save_png(a[0])
+		get_tree().quit()
+		return
+	if a.size() > 2 and a[2] == "headdims":
+		# head and neck vertices in head space, for proportion checks against anthropometric data (tools/neck_dims.py):
+		# a[0]=out file; one line per vertex "part x y z". Waits for the code head and neck to be built.
+		var hh = m.hero3d
+		for i in 30:
+			await get_tree().process_frame
+		var f := FileAccess.open(a[0], FileAccess.WRITE)
+		for part in [["head", hh.fr.head], ["neck", hh._neck]]:
+			var mi := part[1] as MeshInstance3D
+			if mi == null or mi.mesh == null: continue
+			for s in mi.mesh.get_surface_count():
+				for v in (mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+					f.store_line("%s %.5f %.5f %.5f" % [part[0], v.x, v.y, v.z])
+		f.close()
+		print("headdims written")
 		get_tree().quit()
 		return
 	if a.size() > 5 and a[2] == "dancecam":
