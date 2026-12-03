@@ -107,8 +107,8 @@ def stage(a):
     if off:
         log(f"NOT RENDERED ({len(off)}): {', '.join(off[:12])}{' ...' if len(off) > 12 else ''}")
     if not a.keep_lights:
-        for name, loc, e in (("wb_key", (1.5, -3, 3), 1200), ("wb_fill", (-2.5, -2, 1.5), 400),
-                             ("wb_rim", (0, 3, 3), 600)):
+        for name, loc, e in (("wb_key", (1.5, -3, 3), 1800), ("wb_fill", (-2.5, -2, 1.5), 600),
+                             ("wb_rim", (0, 3, 3), 900)):
             ld = bpy.data.lights.new(name, "AREA"); ld.energy = e; ld.size = 2.5
             lo = bpy.data.objects.new(name, ld); lo.location = loc; sc.collection.objects.link(lo)
             lo.rotation_euler = (Vector((0, 0, 1)) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
@@ -116,7 +116,10 @@ def stage(a):
     w.use_nodes = True
     bg = w.node_tree.nodes.get("Background")
     if bg:
-        bg.inputs[0].default_value = (0.8, 0.8, 0.8, 1); bg.inputs[1].default_value = 0.6
+        bg.inputs[0].default_value = (0.8, 0.8, 0.8, 1)
+        # dim ambient: at 0.6 the grey world lit every side evenly and flattened the shading (v25)
+        bg.inputs[1].default_value = 0.1
+    sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Punchy"
     r = sc.render
     r.resolution_x = r.resolution_y = a.res; r.resolution_percentage = 100
     r.image_settings.file_format = "PNG"
