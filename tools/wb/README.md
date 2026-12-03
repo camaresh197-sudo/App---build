@@ -18,9 +18,13 @@ libraries (linked into bpy itself; removing them breaks `import bpy`), fonts, co
     W="python3.13 -I tools/wb/wb.py"
     $W info    blender/character_rigged.blend     # one-line totals + only what needs a look (~320 chars); --full lists every object (~9,000)
     $W render  blender/character_rigged.blend     # game, portrait, side, back + one sheet PNG, Cycles 16 spp, 600 px
-    $W measure blender/character_rigged.blend --bones uarm_l,uarm_r   # mm, with left/right mirror error
+    $W measure blender/character_rigged.blend --bones uarm_l,uarm_r   # mm; L/R pairs show dy, dz and their mid-x
     $W export  blender/character_rigged.blend out.glb                 # byte-identical to tools/blend_to_glb.py
     $W pen     blender/character_rigged.blend INNER OUTER             # BVH ray-parity penetration count
+    $W edit move IN.blend OUT.blend head_12 --region=-200,200,-300,0,1650,1800 --falloff 20 --by 0,-3,0
+        # one change per call, saved to a new file; ops: move, push (mm along normals), scale, smooth,
+        # mirror (--axis, --side, --center), shrinkwrap (--target, --offset), decimate (--by ratio), weights (--target)
+        # region is a world box in mm; Basis and every shape key move together (checked: key offsets unchanged)
 
 Lighting is the game's, copied from `scripts/hero3d.gd` `_world()`: sun 1.25, warm fill 0.38, blue ambient 0.55,
 no shadows, linear tonemap (Blender "Standard"), direct light only. `game` and `portrait` use the game's two cameras.
@@ -30,7 +34,7 @@ the game draws eyes, brows, mustache and lips in code and hides the hat and hair
 Render defaults come from `blender/AGENTS.md`: shape keys zeroed (`--keep-keys` to keep), the file's own lights
 hidden and a fixed three-light rig added (`--keep-lights`), every prop rendered and anything hidden named in a
 `NOT RENDERED` line (v24 missed the hat clip because renders hid the hat). `close` frames the `head` bone.
-Master, 4 views at 600 px on 2 cores: about 10 s. Eevee works but takes about 60 s per frame (software GL): skip it.
+Views are 300 px by default (a 4-view sheet costs about 500 tokens to look at); `--big` gives 600 px for pictures sent to the user. Eevee works but takes about 60 s per frame (software GL): skip it.
 
 `info`'s inward-normal share is a centre test: trust it on closed, roughly convex parts only (hat brims read high).
-The Draco and MeshOptimizer "not available" errors on export are from the pip build and harmless (not used).
+Blender's own log lines (Read blend, Saved as) are silenced. The Draco and MeshOptimizer "not available" errors on export are from the pip build and harmless (not used).

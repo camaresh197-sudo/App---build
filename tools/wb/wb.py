@@ -4,11 +4,13 @@ copy-paste scripts in tools/hero_rig/ for the jobs that repeat every session.
     python3.13 -I tools/wb/wb.py selftest
     python3.13 -I tools/wb/wb.py info    FILE.blend [--full]
     python3.13 -I tools/wb/wb.py render  FILE.blend [--views front,side,back,close] [--engine cycles|workbench]
-                                         [--samples 16] [--res 600] [--out DIR] [--keep-lights] [--keep-keys]
+                                         [--samples 16] [--res 300 | --big] [--out DIR] [--keep-lights] [--keep-keys]
                                          [--hide PREFIX,PREFIX]
     python3.13 -I tools/wb/wb.py measure FILE.blend [--bones NAME,NAME] [--objects NAME,NAME]
     python3.13 -I tools/wb/wb.py export  FILE.blend OUT.glb
     python3.13 -I tools/wb/wb.py pen     FILE.blend INNER_OBJ OUTER_OBJ
+    python3.13 -I tools/wb/wb.py edit OP IN.blend OUT.blend OBJ [--region mm box] [--falloff mm] [--by ...]
+        OP: move | push | scale | smooth | mirror | shrinkwrap | decimate | weights  (shape-key safe)
 
 Lighting and the "game" and "portrait" cameras are copied from scripts/hero3d.gd, so a
 render previews the phone (Cycles, direct light only, no shadows, Standard view).
@@ -17,7 +19,8 @@ Defaults follow blender/AGENTS.md: shape keys zeroed, the file's own lights hidd
 the hat missed the arm clip in v24), numbers in mm, left vs right printed together.
 Units: Blender metres in, millimetres out. Front = camera at -Y looking +Y, Z up.
 """
-import argparse, math, os, sys, time
+import argparse, math, os, sys, time, warnings
+warnings.filterwarnings("ignore", category=DeprecationWarning)
 import bpy, bmesh
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
@@ -29,8 +32,18 @@ def log(*a):
     print(*a, flush=True)
 
 
+class quiet:
+    """Silence Blender's own C-level prints (Read blend, Saved as, ...) for one call: they cost tokens every run."""
+    def __enter__(self):
+        sys.stdout.flush(); self.fd = os.dup(1); nul = os.open(os.devnull, os.O_WRONLY); os.dup2(nul, 1); os.close(nul)
+
+    def __exit__(self, *e):
+        sys.stdout.flush(); os.dup2(self.fd, 1); os.close(self.fd)
+
+
 def open_file(path):
-    bpy.ops.wm.open_mainfile(filepath=os.path.abspath(path))
+    with quiet():
+        bpy.ops.wm.open_mainfile(filepath=os.path.abspath(path))
 
 
 def meshes(visible_render=True):
@@ -222,6 +235,8 @@ def contact_sheet(paths, out):
 
 
 def cmd_render(a):
+    if getattr(a, "big", False):
+        a.res = 600
     open_file(a.file)
     cam = stage(a)
     lo, hi = world_bounds(meshes())
@@ -245,7 +260,8 @@ def cmd_render(a):
             aim(cam, cen, VIEWS[v], max(size.z, size.x, size.y))
         path = os.path.join(a.out, f"{stem}_{v}.png")
         bpy.context.scene.render.filepath = path
-        bpy.ops.render.render(write_still=True)
+        with quiet():
+            bpy.ops.render.render(write_still=True)
         done.append(path); log(f"{v:6s} {time.time() - t:5.1f}s {path}")
     if len(done) > 1:
         sheet = os.path.join(a.out, f"{stem}_sheet.png"); contact_sheet(done, sheet); log(f"sheet  {sheet}")
@@ -272,9 +288,11 @@ def cmd_measure(a):
             m = mirror(b.name)
             if m and m in arm.data.bones:
                 mh = arm.matrix_world @ arm.data.bones[m].head_local
-                line += f"  |L-R| mirror err {(h - Vector((-mh.x, mh.y, mh.z))).length*MM:5.1f}"
+                line += f"  vs {m}: dy {(h.y-mh.y)*MM:+.1f} dz {(h.z-mh.z)*MM:+.1f} mid-x {(h.x+mh.x)/2*MM:.1f}"
             log(line)
     want = list(filter(None, (a.objects or "").split(",")))
+    if a.bones and not want:
+        return
     for o in (bpy.data.objects[n] for n in want) if want else meshes():
         lo, hi = world_bounds([o])
         log(f"mesh {o.name:24s} min {f(lo)} max {f(hi)} size {f(hi - lo)}")
@@ -286,9 +304,10 @@ def cmd_export(a):
     arms = [o for o in bpy.data.objects if o.type == "ARMATURE"]
     if arms:
         bpy.context.view_layer.objects.active = arms[0]
-    bpy.ops.export_scene.gltf(filepath=os.path.abspath(a.out_glb), export_format="GLB", use_selection=False,
-                              export_apply=False, export_skins=True, export_yup=True,
-                              export_animations=False, export_texcoords=True)
+    with quiet():
+        bpy.ops.export_scene.gltf(filepath=os.path.abspath(a.out_glb), export_format="GLB", use_selection=False,
+                                  export_apply=False, export_skins=True, export_yup=True,
+                                  export_animations=False, export_texcoords=True)
     log(f"GLB {a.out_glb} {os.path.getsize(a.out_glb)/1e6:.1f} MB")
 
 
@@ -317,6 +336,155 @@ def cmd_pen(a):
     log(f"pen {a.inner} in {a.outer}: {inside}/{len(pts)} verts inside ({inside/max(1,len(pts)):.1%})")
 
 
+
+# ---------------------------------------------------------------- edit (one change per call, saved to a new file)
+def _region(spec):
+    if not spec:
+        return None
+    v = [float(x) / MM for x in spec.split(",")]
+    return Vector((v[0], v[2], v[4])), Vector((v[1], v[3], v[5]))
+
+
+def _weight(p, reg, fall):
+    """1 inside the box, easing to 0 over `fall` metres outside it."""
+    if reg is None:
+        return 1.0
+    lo, hi = reg
+    d = Vector((max(lo.x - p.x, 0, p.x - hi.x), max(lo.y - p.y, 0, p.y - hi.y), max(lo.z - p.z, 0, p.z - hi.z))).length
+    if d == 0:
+        return 1.0
+    if fall <= 0 or d >= fall:
+        return 0.0
+    t = 1 - d / fall
+    return t * t * (3 - 2 * t)
+
+
+def _vec(spec, n=3):
+    v = [float(x) for x in spec.split(",")]
+    return v * n if len(v) == 1 else v
+
+
+def _apply(o, new_world, w):
+    """Write world positions for the weighted verts into the mesh and every shape key (keys keep their offsets)."""
+    me = o.data; mw = o.matrix_world; inv = mw.inverted()
+    base = [v.co.copy() for v in me.vertices]
+    moved, mx = 0, 0.0
+    deltas = {}
+    for i, p in new_world.items():
+        if w[i] <= 0:
+            continue
+        local = inv @ p
+        d = local - base[i]
+        if d.length < 1e-9:
+            continue
+        deltas[i] = d; moved += 1; mx = max(mx, (mw.to_3x3() @ d).length)
+    for i, d in deltas.items():
+        me.vertices[i].co = base[i] + d
+    keys = me.shape_keys.key_blocks if me.shape_keys else []
+    for kb in keys:  # Basis and every key: mesh.vertices and key_blocks are separate (blender/AGENTS.md)
+        for i, d in deltas.items():
+            kb.data[i].co = kb.data[i].co + d
+    me.update()
+    return moved, mx, len(keys)
+
+
+def cmd_edit(a):
+    if os.path.abspath(a.src) == os.path.abspath(a.dst):
+        sys.exit("edit: write to a new file (one saved file per step); OUT must differ from IN")
+    open_file(a.src)
+    o = bpy.data.objects[a.obj]
+    me = o.data; mw = o.matrix_world
+    reg = _region(a.region); fall = (a.falloff or 0) / MM
+    world = [mw @ v.co for v in me.vertices]
+    w = [_weight(p, reg, fall) for p in world]
+    sel = [i for i in range(len(world)) if w[i] > 0]
+    if not sel:
+        sys.exit(f"edit: no vertices of {a.obj} in the region")
+    new = {}
+    if a.op == "move":
+        d = Vector(_vec(a.by)) / MM
+        new = {i: world[i] + d * w[i] for i in sel}
+    elif a.op == "push":
+        n3 = mw.to_3x3()
+        dist = float(a.by) / MM
+        new = {i: world[i] + (n3 @ me.vertices[i].normal).normalized() * dist * w[i] for i in sel}
+    elif a.op == "scale":
+        k = Vector(_vec(a.by))
+        c = sum((world[i] for i in sel), Vector()) / len(sel) if not a.pivot else Vector(_vec(a.pivot)) / MM
+        new = {i: c + Vector(((world[i] - c).x * (1 + (k.x - 1) * w[i]), (world[i] - c).y * (1 + (k.y - 1) * w[i]),
+                              (world[i] - c).z * (1 + (k.z - 1) * w[i]))) for i in sel}
+    elif a.op == "smooth":
+        nb = [[] for _ in world]
+        for e in me.edges:
+            i, j = e.vertices; nb[i].append(j); nb[j].append(i)
+        cur = list(world)
+        for _ in range(a.iter):
+            nxt = list(cur)
+            for i in sel:
+                if nb[i]:
+                    avg = sum((cur[j] for j in nb[i]), Vector()) / len(nb[i])
+                    nxt[i] = cur[i].lerp(avg, a.factor * w[i])
+            cur = nxt
+        new = {i: cur[i] for i in sel}
+    elif a.op == "mirror":
+        ax = "xyz".index(a.axis)
+        c = float(a.center) / MM if a.center is not None else (min(p[ax] for p in world) + max(p[ax] for p in world)) / 2
+        log(f"mirror plane {a.axis} = {c * MM:.1f} mm" + ("" if a.center is not None else " (mesh centre; set --center to override)"))
+        world_c = world
+        world = [p.copy() for p in world_c]
+        for p in world:
+            p[ax] -= c
+        src = [i for i in range(len(world)) if world[i][ax] * a.side > 1e-6]
+        from mathutils.kdtree import KDTree
+        kd = KDTree(len(src))
+        for k, i in enumerate(src):
+            m = world[i].copy(); m[ax] = -m[ax]; kd.insert(m, k)
+        kd.balance()
+        tol = a.tol / MM; miss = 0
+        for i in sel:
+            if world[i][ax] * a.side < -1e-6:
+                co, k, dist = kd.find(world[i])
+                if dist <= tol:
+                    t = world[i].lerp(co, w[i]); t[ax] += c; new[i] = t
+                else:
+                    miss += 1
+        if miss:
+            log(f"mirror: {miss} verts had no partner within {a.tol} mm (left as they were)")
+    elif a.op == "shrinkwrap":
+        tgt = bpy.data.objects[a.target]
+        tree, _ = bvh(tgt)
+        off = (a.offset or 0) / MM
+        for i in sel:
+            hit = tree.find_nearest(world[i])
+            if hit[0] is not None:
+                new[i] = world[i].lerp(hit[0] + hit[1].normalized() * off, w[i])
+    elif a.op == "decimate":
+        if me.shape_keys:
+            sys.exit("decimate: mesh has shape keys; decimating would destroy them (blender/AGENTS.md)")
+        before = len(me.polygons)
+        m = o.modifiers.new("wb_dec", "DECIMATE"); m.ratio = float(a.by)
+        bpy.context.view_layer.objects.active = o
+        bpy.ops.object.modifier_move_to_index(modifier=m.name, index=0)
+        with quiet():
+            bpy.ops.object.modifier_apply(modifier=m.name)
+        log(f"decimate {o.name}: {before} -> {len(o.data.polygons)} faces")
+    elif a.op == "weights":
+        src = bpy.data.objects[a.target]
+        for x in bpy.context.selected_objects:
+            x.select_set(False)
+        src.select_set(True); o.select_set(True); bpy.context.view_layer.objects.active = src
+        bpy.ops.object.data_transfer(use_reverse_transfer=False, data_type="VGROUP_WEIGHTS",
+                                     vert_mapping="POLYINTERP_NEAREST", layers_select_src="ALL", layers_select_dst="NAME")
+        log(f"weights {src.name} -> {o.name}: {len(o.vertex_groups)} groups")
+    if new:
+        moved, mx, nk = _apply(o, new, w)
+        log(f"{a.op} {o.name}: {moved}/{len(world)} verts moved, max {mx * MM:.1f} mm"
+            + (f", {nk} shape-key blocks kept in step" if nk else ""))
+    with quiet():
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(a.dst))
+    log(f"saved {a.dst}")
+
+
 # ---------------------------------------------------------------- selftest
 def cmd_selftest(a):
     t = time.time()
@@ -340,12 +508,28 @@ def main():
     q = s.add_parser("render"); q.add_argument("file")
     q.add_argument("--views", default="game,portrait,side,back"); q.add_argument("--engine", default="cycles",
                                                                            choices=["cycles", "workbench"])
-    q.add_argument("--samples", type=int, default=16); q.add_argument("--res", type=int, default=600)
+    q.add_argument("--samples", type=int, default=16)
+    q.add_argument("--res", type=int, default=300, help="300 px for my own checks; --big for pictures sent to the user")
+    q.add_argument("--big", action="store_true", help="600 px")
     q.add_argument("--out", default="/home/claude/out/wb"); q.add_argument("--keep-lights", action="store_true")
     q.add_argument("--keep-keys", action="store_true"); q.add_argument("--hide", default="")
     q = s.add_parser("measure"); q.add_argument("file"); q.add_argument("--bones"); q.add_argument("--objects")
     q = s.add_parser("export"); q.add_argument("file"); q.add_argument("out_glb")
     q = s.add_parser("pen"); q.add_argument("file"); q.add_argument("inner"); q.add_argument("outer")
+    q = s.add_parser("edit", help="one change, saved to a new file")
+    q.add_argument("op", choices=["move", "push", "scale", "smooth", "mirror", "shrinkwrap", "decimate", "weights"])
+    q.add_argument("src"); q.add_argument("dst"); q.add_argument("obj")
+    q.add_argument("--region", help="xmin,xmax,ymin,ymax,zmin,zmax in mm, world; omit for the whole mesh")
+    q.add_argument("--falloff", type=float, default=0, help="mm of soft edge outside the region")
+    q.add_argument("--by", help="move: dx,dy,dz mm; push: mm along normals; scale: s or sx,sy,sz; decimate: ratio")
+    q.add_argument("--pivot", help="scale pivot x,y,z mm (default: centre of the moved verts)")
+    q.add_argument("--iter", type=int, default=5); q.add_argument("--factor", type=float, default=0.5)
+    q.add_argument("--axis", default="x", choices=["x", "y", "z"])
+    q.add_argument("--side", type=int, default=1, choices=[1, -1], help="mirror: copy this side onto the other")
+    q.add_argument("--tol", type=float, default=2.0, help="mirror: max mm to a partner vert")
+    q.add_argument("--center", type=float, help="mirror: plane position in mm (default: the mesh's centre)")
+    q.add_argument("--target", help="shrinkwrap: surface object; weights: source object")
+    q.add_argument("--offset", type=float, default=0, help="shrinkwrap: mm off the surface")
     a = p.parse_args(argv)
     globals()["cmd_" + a.cmd](a)
 
