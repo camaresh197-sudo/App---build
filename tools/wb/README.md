@@ -16,7 +16,7 @@ libraries (linked into bpy itself; removing them breaks `import bpy`), fonts, co
 
 ## Use
     W="python3.13 -I tools/wb/wb.py"
-    $W info    blender/character_rigged.blend     # objects, hidden flags, faces, shape keys on, normals, lights
+    $W info    blender/character_rigged.blend     # one-line totals + only what needs a look (~320 chars); --full lists every object (~9,000)
     $W render  blender/character_rigged.blend     # game, portrait, side, back + one sheet PNG, Cycles 16 spp, 600 px
     $W measure blender/character_rigged.blend --bones uarm_l,uarm_r   # mm, with left/right mirror error
     $W export  blender/character_rigged.blend out.glb                 # byte-identical to tools/blend_to_glb.py

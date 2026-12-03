@@ -21,6 +21,12 @@ if [ "${1:-}" != "--no-strip" ]; then
   for a in "$V"/scripts/addons_core/*/; do
     case "$(basename "$a")" in cycles|io_scene_gltf2) ;; *) rm -rf "$a";; esac
   done
+  # Blender's factory prefs still enable these; empty stubs stop six "Add-on not loaded"
+  # lines on every run (output Wren would otherwise read each time).
+  for n in bl_pkg io_anim_bvh io_curve_svg io_mesh_uv_layout io_scene_fbx pose_library; do
+    mkdir -p "$V/scripts/addons_core/$n"
+    printf 'bl_info = {"name": "%s (removed)", "blender": (5, 3, 0), "category": "System"}\ndef register(): pass\ndef unregister(): pass\n' "$n" > "$V/scripts/addons_core/$n/__init__.py"
+  done
   # UI-only data: brush/node asset library, script templates, preset menus.
   rm -rf "$V"/datafiles/assets "$V"/scripts/templates_py "$V"/scripts/templates_osl
   find "$BP" -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true

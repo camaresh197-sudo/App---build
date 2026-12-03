@@ -2,7 +2,7 @@
 copy-paste scripts in tools/hero_rig/ for the jobs that repeat every session.
 
     python3.13 -I tools/wb/wb.py selftest
-    python3.13 -I tools/wb/wb.py info    FILE.blend
+    python3.13 -I tools/wb/wb.py info    FILE.blend [--full]
     python3.13 -I tools/wb/wb.py render  FILE.blend [--views front,side,back,close] [--engine cycles|workbench]
                                          [--samples 16] [--res 600] [--out DIR] [--keep-lights] [--keep-keys]
                                          [--hide PREFIX,PREFIX]
@@ -59,31 +59,49 @@ def inward_share(o):
 
 # ---------------------------------------------------------------- info
 def cmd_info(a):
+    """Short by default: totals plus only what needs a look. --full lists every object."""
     open_file(a.file)
     sc = bpy.context.scene
-    log(f"file {a.file}  scene {sc.name}  engine {sc.render.engine}  frame {sc.frame_current}")
-    rows = []
-    for o in sorted(sc.objects, key=lambda o: o.name):
+    objs = sorted(sc.objects, key=lambda o: o.name)
+    m = meshes()
+    lo, hi = world_bounds(m)
+    kinds = {}
+    for o in objs:
+        kinds[o.type] = kinds.get(o.type, 0) + 1
+    arms = [o for o in objs if o.type == "ARMATURE"]
+    log(f"{os.path.basename(a.file)}: " + ", ".join(f"{n} {k.lower()}" for k, n in sorted(kinds.items()))
+        + f"; {sum(len(o.data.polygons) for o in m)} faces rendered"
+        + (f"; {sum(len(x.data.bones) for x in arms)} bones" if arms else "")
+        + f"; height {(hi.z - lo.z) * MM:.0f} mm")
+
+    def flag(label, names):
+        if names:
+            log(f"  {label} ({len(names)}): {', '.join(names[:8])}{' ...' if len(names) > 8 else ''}")
+    mesh_objs = [o for o in objs if o.type == "MESH"]
+    flag("not rendered", [o.name for o in mesh_objs if o.hide_render])
+    flag("hidden in viewport only", [o.name for o in mesh_objs if o.hide_get() and not o.hide_render])
+    flag("shape keys left on", [o.name for o in mesh_objs if o.data.shape_keys
+                                and any(k.value for k in o.data.shape_keys.key_blocks[1:])])
+    flag("mostly inward normals (rough; brims and dishes read high)",
+         [f"{o.name} {inward_share(o):.0%}" for o in mesh_objs if inward_share(o) >= 0.5])
+    flag("lights in file (hidden by render)", [o.name for o in objs if o.type == "LIGHT"])
+    if not arms:
+        log("  no armature")
+    if not getattr(a, "full", False):
+        return
+    for o in objs:
         flags = ("H" if o.hide_get() else "-") + ("R" if o.hide_render else "-")
         extra = ""
         if o.type == "MESH":
             sk = o.data.shape_keys
-            on = [k.name for k in sk.key_blocks[1:] if k.value] if sk else []
             extra = (f"faces {len(o.data.polygons):6d}  keys {len(sk.key_blocks) - 1 if sk else 0:3d}"
-                     f"{'  ON:' + ','.join(on[:4]) if on else ''}  inward {inward_share(o):4.0%}"
-                     f"{'  CUSTOM-NORMALS' if o.data.has_custom_normals else ''}")
+                     f"  inward {inward_share(o):4.0%}{'  custom-normals' if o.data.has_custom_normals else ''}")
         elif o.type == "ARMATURE":
             extra = f"bones {len(o.data.bones)}"
         elif o.type == "LIGHT":
             extra = f"{o.data.type} {o.data.energy:.0f}W"
-        rows.append(f"{flags} {o.type:8s} {o.name:32s} {extra}")
-    log("\n".join(rows))
-    m = meshes()
-    lo, hi = world_bounds(m)
-    log(f"render-visible meshes {len(m)}  faces {sum(len(o.data.polygons) for o in m)}"
-        f"  bounds mm x {lo.x*MM:.0f}..{hi.x*MM:.0f} y {lo.y*MM:.0f}..{hi.y*MM:.0f} z {lo.z*MM:.0f}..{hi.z*MM:.0f}")
-    log(f"lights {sum(o.type == 'LIGHT' for o in sc.objects)}  cameras {sum(o.type == 'CAMERA' for o in sc.objects)}"
-        "  flags: H hidden in viewport, R hidden in render")
+        log(f"{flags} {o.type:8s} {o.name:32s} {extra}")
+    log("flags: H hidden in viewport, R hidden in render")
 
 
 # ---------------------------------------------------------------- render
@@ -318,7 +336,7 @@ def main():
         argv = argv[argv.index("--") + 1:]
     p = argparse.ArgumentParser(prog="wb"); s = p.add_subparsers(dest="cmd", required=True)
     s.add_parser("selftest")
-    q = s.add_parser("info"); q.add_argument("file")
+    q = s.add_parser("info"); q.add_argument("file"); q.add_argument("--full", action="store_true")
     q = s.add_parser("render"); q.add_argument("file")
     q.add_argument("--views", default="game,portrait,side,back"); q.add_argument("--engine", default="cycles",
                                                                            choices=["cycles", "workbench"])
