@@ -120,6 +120,28 @@ func _ready() -> void:
 			hs.tex().get_image().save_png("%s/f%04d.png" % [a[0], f])
 		get_tree().quit()
 		return
+	if a.size() > 6 and a[2] == "beats":
+		# exact poses of a gesture on the beat grid: a[3]=gesture, a[4]=first beat, a[5]=last beat, a[6]=step,
+		# a[7]=yaws (comma list, default "0"). Muscle lag off (snap), hat clearance on. One png per (yaw, beat): y<k>_<i>.png
+		var hb2 = m.hero3d
+		m.set_process(false)
+		hb2.fixed_dt = 1.0 / 30.0
+		hb2.vp.size = Vector2i(420, 570)
+		hb2.gesture(a[3]); hb2.gest_cur = a[3]; hb2.gk = 1.0
+		hb2.beat_on = true
+		var yws: PackedStringArray = (a[7] if a.size() > 7 else "0").split(",")
+		for k in yws.size():
+			hb2.yaw = float(yws[k])
+			var bb := float(a[4]); var i := 0
+			while bb <= float(a[5]) + 0.0001:
+				hb2._phrase0 = 0.0; hb2.beat = bb; hb2._clock = 2.0
+				hb2.snap = true; hb2.pose(0.0)
+				await get_tree().process_frame
+				await get_tree().process_frame
+				hb2.tex().get_image().save_png("%s/y%d_%03d.png" % [a[0], k, i])
+				bb += float(a[6]); i += 1
+		get_tree().quit()
+		return
 	if a.size() > 3 and a[2] == "views":
 		# a[3] = gesture; renders front / side / back / three-quarter at time a[4]
 		var hv = m.hero3d

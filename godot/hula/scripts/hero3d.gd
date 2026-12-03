@@ -1706,7 +1706,15 @@ const BPS := 2.0            # dance tempo: beats per second (120 bpm). The fallb
 const BAR := 4.0            # beats per bar (the menu theme is 4/4): gesture phrases lock to this grid when the music gives no bar feed
 const SALSA_BEATS := 16.0   # the salsa phrase: 16 beats (4 bars of 4/4), with the turn at beats 12.15-14.9 of it
 const FLEX_BEATS := 8.0     # flex: one full left/right show-off cycle every 8 beats (2 bars)
-const POWER_BEATS := 6.0    # power: swell, then the shout, every 6 beats
+const POWER_BEATS := 6.0
+const SAL_ZL := [0.17, 0.17, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]       # salsa basic, landing positions per beat (forward = +z): left forward on 1
+const SAL_ZR := [0.0, 0.0, 0.0, 0.0, -0.17, -0.17, 0.0, 0.0]     # ...right back on 5
+const SAL_W := [-1.0, 1.0, -1.0, -1.0, 1.0, -1.0, 1.0, 1.0]      # which foot carries the weight on each beat (-1 left, +1 right)
+const CLAP_XL := [-0.195, 0.01, -0.195, -0.195]                  # step-touch (4 beats): step R, touch L, step L, touch R
+const CLAP_XR := [0.195, 0.195, 0.195, -0.01]
+const CLAP_W := [1.0, 1.0, -1.0, -1.0]
+const DISCO_A := [1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0]   # disco point, right arm (bars 1-2, freeze on 15)
+const DISCO_C := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 1.0]   # ...left arm (bar 4)    # power: swell, then the shout, every 6 beats
 var snap := false           # tests: no muscle trail at all (the bones' pose, nothing on top)
 var _snap := false
 var _sm := {}
@@ -1755,6 +1763,18 @@ func _move_hula(phase: float, bank: float) -> Dictionary:
 	M.fr = Vector3(FOOT_X + 0.035 * fr, FOOT_Y + 0.04 * fr, 0.02 * fr); M.fpr = 0.55 * fr
 	return M
 
+func _kf(v: Array, b: float, tr: float) -> float:      # keyframes on whole beats (cyclic): the move to v[i+1] takes the last tr of beat i and lands on the beat
+	var n := v.size(); var i := posmod(int(floorf(b)), n); var f := b - floorf(b)
+	return lerpf(v[i], v[(i + 1) % n], smoothstep(1.0 - tr, 1.0, f))
+
+func _kl(v: Array, b: float, tr: float) -> float:      # 0..1 lift of a foot travelling between _kf keyframes; 0 while it is planted
+	var n := v.size(); var i := posmod(int(floorf(b)), n); var f := b - floorf(b)
+	if absf(float(v[(i + 1) % n]) - float(v[i])) < 0.001: return 0.0
+	return sin(PI * clampf((f - (1.0 - tr)) / tr, 0.0, 1.0))
+
+func _arm_mir(a: Array, d: float) -> Array:            # right-arm values [sx, sy, sz, ex, ez, hx, hz] -> side d (the y and z terms mirror)
+	return [a[0], d * a[1], d * a[2], a[3], d * a[4], a[5], d * a[6]]
+
 func _sd(i: int) -> float:       # alternating side per beat
 	return 1.0 if posmod(i, 2) == 0 else -1.0
 
@@ -1767,7 +1787,7 @@ func _ft(d: float, lift := 0.0, out := 0.0, wide := 0.0, fwd := 0.0) -> Vector3:
 	return Vector3(d * (FOOT_X + wide + out), FOOT_Y + lift, fwd)
 
 # ---------- gestures: dance moves ----------
-# gesture("dance"|"hips"|"clap"|"flex"|"power"|"hula"). The move is blended over the hula (out, then in). auto_dance cycles them like the title screen.
+# gesture("dance"|"hips"|"clap"|"flex"|"power"|"disco"|"hula"). The move is blended over the hula (out, then in). auto_dance cycles them like the title screen.
 var gest := "hula"          # what we want
 var gest_cur := "hula"      # what is on screen
 var gest_t := 0.0           # local time of the current move, in seconds: the fallback clock when no external beat drives the dance
@@ -1778,13 +1798,13 @@ var beat_on := false        # true when an external beat source is driving the d
 var _phrase0 := 0.0         # beat where the current gesture's phrase is anchored (snapped to a bar line when beat_on)
 var gk := 0.0               # blend 0..1
 var auto_dance := false
-const GMOOD := {"hula": "grin", "dance": "joy", "hips": "smug", "clap": "delight", "flex": "proud", "power": "battle_cry"}
+const GMOOD := {"hula": "grin", "dance": "joy", "hips": "smug", "clap": "delight", "flex": "proud", "power": "battle_cry", "disco": "cocky"}
 var _G := {}
 var _cyclic := false
 var _cyc_i := 0
 var _cyc_t := 0.0
 # [move, arm kick, seconds to hold]: each move is held for its whole phrase, so the title screen sees complete choreography
-const CYC := [["dance", "", 8.2], ["hips", "", 3.2], ["clap", "", 3.2], ["flex", "", 3.8], ["hula", "cheer", 3.2], ["power", "", 3.0], ["dance", "", 8.2], ["hula", "", 3.2]]
+const CYC := [["dance", "", 8.2], ["hips", "", 4.2], ["clap", "", 4.2], ["flex", "", 4.2], ["hula", "cheer", 3.2], ["power", "", 3.2], ["disco", "", 8.2], ["hula", "", 3.2]]
 func gesture(n: String) -> void:
 	gest = n
 
@@ -1794,7 +1814,7 @@ func gesture(n: String) -> void:
 func _phrase_origin() -> float:
 	var bar := maxf(0.0, beat_bar)                        # the producer may leave the feed at 0: clamp it
 	var o := (beat - bar) if (beat_on and bar > 0.0) else floorf(beat / BAR) * BAR
-	return o - fmod(o, SALSA_BEATS) if gest_cur == "dance" else o
+	return o - fmod(o, SALSA_BEATS) if gest_cur in ["dance", "disco"] else o
 
 func _gstep() -> void:
 	var now := Time.get_ticks_msec()
@@ -1847,85 +1867,161 @@ func _move(n: String, b: float) -> Dictionary:       # b = the move's local beat
 	var bi := int(floorf(b)); var bf := b - bi
 	var up := sin(PI * bf)
 	match n:
-		"dance":       # salsa. Basic: weight rocks side to side on the beat with hip action (hips and chest counter-rotate), the free foot taps out between beats,
-			           # one arm styles high while the other holds low, swapping every two beats. Every 16 beats: a full right turn with both arms up.
-			var bp := fmod(b, 16.0)
-			var hit := 1.0 - pow(1.0 - bf, 3.0)
+		"dance":       # salsa, on1. The basic is the real 8-count: 1 left steps forward, 2 rock back onto the right, 3 left closes, 4 hold;
+			           # 5 right steps back, 6 rock onto the left, 7 right closes, 8 hold. Each step lands on the beat and carries the weight;
+			           # the hip settles over the straightening leg (Cuban motion), the knees soften through each transfer and the chest
+			           # counter-turns. Arms hold a loose frame at the waist; the hands flick on the holds while the shoulders shimmy.
+			           # Bar 3 opens the right arm out to the side; beats 12-15 are a right turn with the arms tucked in to the chest.
+			var bp := fmod(b, SALSA_BEATS)
 			var spk := smoothstep(11.0, 12.0, bp) * (1.0 - smoothstep(15.0, 15.8, bp))
 			var prep := smoothstep(10.4, 11.8, bp) * (1.0 - smoothstep(12.0, 12.6, bp))       # wind-up: the chest coils against the turn
 			var land := smoothstep(15.1, 15.5, bp) * (1.0 - smoothstep(15.5, 16.0, bp))       # the last beat sinks into the knees
 			var te := smoothstep(12.0, 12.3, bp) * (1.0 - smoothstep(15.0, 15.4, bp))         # the feet only leave the floor while the turn is moving
-			var wp := lerpf(_sd(bi - 1), _sd(bi), hit) * (1.0 - spk)
 			M.spin = smoothstep(12.15, 14.9, bp) * TAU
 			var pv := sin((bp - 12.0) * PI * 3.0) * te                                        # three quick pivot steps through the turn
 			var nl := 0.05 * maxf(0.0, pv); var nr := 0.05 * maxf(0.0, -pv)
-			var pi_ := int(floorf(b / 2.0)); var af := b / 2.0 - pi_
-			var ap := lerpf(_sd(pi_ - 1), _sd(pi_), smoothstep(0.65, 1.0, af))       # the styling arm leads the beat: it arrives as the beat lands
-			var pump := pow(1.0 - bf, 2.0)
-			M.pel = Vector3(wp * 0.07, 0.775 + 0.032 * up - 0.02 * spk - 0.02 * prep - 0.03 * land, 0)
-			M.pr = Vector3(0, -wp * 0.14, wp * 0.1)
-			M.sp = Vector3(0.05, wp * 0.08, -wp * 0.04)
-			M.ch = Vector3(0, wp * 0.26 - 0.18 * prep, wp * 0.03)
-			M.nk = Vector3(0.04 * pump, wp * 0.1, -wp * 0.06)
-			var hy := -wp * 0.2 + 0.35 * (1.0 - spk) * sin(b * 0.45) - 0.35 * prep
+			var bs := 1.0 - spk                                                               # the basic fades out under the turn
+			var zl := _kf(SAL_ZL, bp, 0.55) * bs; var zr := _kf(SAL_ZR, bp, 0.55) * bs
+			var ll := 0.035 * _kl(SAL_ZL, bp, 0.55) * bs; var lr := 0.035 * _kl(SAL_ZR, bp, 0.55) * bs
+			var ww := _kf(SAL_W, bp, 0.6) * bs                                                # -1 all weight on the left .. +1 on the right
+			var ul := maxf(0.0, ww); var ur := maxf(0.0, -ww)                                 # how unweighted each foot is: its heel peels
+			var hold := sin(PI * bf) if (bi % 4 == 3) else 0.0                               # 4 and 8: the hold
+			var flo := smoothstep(8.5, 9.3, bp) * (1.0 - smoothstep(10.3, 11.1, bp))          # bar 3 styling: the right arm opens
+			var dip := (1.0 - absf(ww)) * bs                                                  # mid-transfer both knees bend
+			M.pel = Vector3(ww * 0.055, 0.772 - 0.022 * dip - 0.02 * spk - 0.02 * prep - 0.03 * land, lerpf(zl, zr, 0.5 + 0.5 * ww) * 0.7)
+			M.pr = Vector3(0.0, -ww * 0.16, ww * 0.11)
+			M.sp = Vector3(0.05 + 0.25 * (zl + zr), ww * 0.06, -ww * 0.04)
+			M.ch = Vector3(0, ww * 0.22 - 0.18 * prep, -ww * 0.05)
+			M.nk = Vector3(0.03 + 0.03 * dip, ww * 0.08, -ww * 0.04)
+			var hy := -ww * 0.15 + 0.3 * flo - 0.35 * prep
 			if spk > 0.001: hy += clampf(wrapf(-M.spin, -PI, PI), -1.15, 1.15) * spk       # spotting: the face holds to the front, then whips round with the body
-			M.hd = Vector3(0.07 * pump + 0.05 * up + 0.05 * land, hy, -wp * 0.08)       # chin leads the beat, the head tilts into the shift and scans the room
-			M.shr = maxf(0.0, wp) * 0.15; M.shl = maxf(0.0, -wp) * 0.15
-			M.fyl = 0.08 + 0.34 * te; M.fyr = M.fyl                                            # the feet turn out onto the balls for the turn
-			var fL := maxf(0.0, wp); var fR := maxf(0.0, -wp)
-			M.fl = _ft(-1.0, 0.05 * fL * up + nl, 0.12 * fL * up, -0.01 * te, 0.035 * te + 0.03 * fL * up); M.fpl = 0.45 * fL * up + nl * 6.0
-			M.fr = _ft(1.0, 0.05 * fR * up + nr, 0.12 * fR * up, -0.01 * te, -0.035 * te + 0.03 * fR * up); M.fpr = 0.45 * fR * up + nr * 6.0
-			var mr0 := 0.5 + 0.5 * ap
+			M.hd = Vector3(0.05 * dip + 0.05 * land - 0.07, hy, -ww * 0.07)       # chin up: he dances to the room, not the floor
+			var shim := 0.07 * sin(TAU * 2.0 * bp) * hold
+			M.shl = maxf(0.0, shim); M.shr = maxf(0.0, -shim)
+			M.fyl = 0.1 + 0.3 * te; M.fyr = M.fyl
+			M.fl = Vector3(-FOOT_X * 0.92 - 0.01 * te, FOOT_Y + ll + 0.015 * ul + nl, zl + 0.035 * te); M.fpl = 0.4 * ul + 4.0 * ll + nl * 6.0
+			M.fr = Vector3(FOOT_X * 0.92 + 0.01 * te, FOOT_Y + lr + 0.015 * ur + nr, zr - 0.035 * te); M.fpr = 0.4 * ur + 4.0 * lr + nr * 6.0
 			for sd in ["l", "r"]:
 				var d := -1.0 if sd == "l" else 1.0
-				var m := lerpf(mr0 if sd == "r" else 1.0 - mr0, 1.0, spk)
-				M["arm_" + sd] = _al([-0.5 + 0.12 * pump, 0, d * 0.5, 0, -d * 0.95, 0.2, 0], [-0.15, 0, d * (2.3 + 0.12 * pump), 0, d * 0.55, 0, d * 0.5 * (1.0 - bf)], m)
-			M.fing_l = 0.12 + 0.1 * sin(4.5 * b); M.fing_r = 0.12 + 0.1 * sin(4.5 * b + 1.5)
-		"hips":        # sassy: the hip pops out on every two beats (one slow beat) and holds, the free foot touches out, hands on hips
-			var bh := b * 0.5; var bj := int(floorf(bh)); var fh := bh - bj       # half the beat rate: the pop lasts a half-note
-			var hit := 1.0 - pow(1.0 - fh, 4.0)
+				var fr0 := [-0.48 + 0.2 * ww * d, 0, 0.28, -1.6 + 0.15 * dip - 0.12 * ww * d, -0.35, 0, 0.1 + 0.35 * hold]      # the arm on the unweighted side swings forward
+				var a := _al(fr0, [-0.35, 0.3, 1.25, -0.35, 0.35, 0, -0.2], flo if sd == "r" else 0.0)
+				M["arm_" + sd] = _arm_mir(_al(a, [-0.85, 0, 0.3, -1.75, -0.55, 0, 0], spk), d)
+			M.fing_l = 0.42; M.fing_r = 0.42 * (1.0 - flo)
+		"hips":        # sassy hip pops, one per two beats, held. The weight goes onto the popping side's leg, which locks straight; the other knee
+			           # bends in on its heel-up toe. Hands sit on the hips and ride the pop, shoulders tilt against it, the chin flicks on the hit.
+			           # Every fourth pop is a double bump (bump-bump on the and).
+			var bh := b * 0.5; var bj := int(floorf(bh)); var fh := bh - bj
+			var hit := 1.0 - pow(1.0 - minf(1.0, fh * 1.6), 4.0)
 			var wp := lerpf(_sd(bj - 1), _sd(bj), hit)
-			var tap := sin(PI * minf(1.0, fh * 2.0))
-			M.pel = Vector3(wp * 0.06, 0.785 - 0.014 * hit, 0); M.pr = Vector3(0, wp * 0.06, wp * 0.13)       # sink into the pop, then settle
-			M.sp = Vector3(0.03, 0, -wp * 0.06); M.ch = Vector3(0, -wp * 0.1, -wp * 0.05); M.hd = Vector3(0, -wp * 0.22, -wp * 0.08)
-			M.fl = _ft(-1.0, 0.03 * maxf(0.0, wp) * tap, 0.1 * maxf(0.0, wp) * tap); M.fr = _ft(1.0, 0.03 * maxf(0.0, -wp) * tap, 0.1 * maxf(0.0, -wp) * tap)
+			if posmod(bj, 4) == 3: wp *= 1.0 - 0.35 * sin(PI * clampf((fh - 0.45) * 3.0, 0.0, 1.0))      # the double bump: pull back and pop again
+			var kick := pow(1.0 - fh, 3.0)
+			var fL := maxf(0.0, wp); var fR := maxf(0.0, -wp)
+			M.pel = Vector3(wp * 0.065, 0.778 - 0.018 * kick, 0); M.pr = Vector3(0, wp * 0.08, wp * 0.16)
+			M.sp = Vector3(0.03, wp * 0.03, -wp * 0.06); M.ch = Vector3(0, -wp * 0.1, -wp * 0.09)
+			M.nk = Vector3(0, -wp * 0.06, wp * 0.04); M.hd = Vector3(-0.08 * kick, -wp * 0.22, wp * 0.08)
+			M.shl = 0.05 * fR; M.shr = 0.05 * fL
+			M.fl = Vector3(-FOOT_X + 0.035 * fL, FOOT_Y + 0.025 * fL, 0.045 * fL); M.fpl = 0.6 * fL
+			M.fr = Vector3(FOOT_X - 0.035 * fR, FOOT_Y + 0.025 * fR, 0.045 * fR); M.fpr = 0.6 * fR
+			M.fyl = 0.15; M.fyr = 0.15
 			for sd in ["l", "r"]:
 				var d := -1.0 if sd == "l" else 1.0
-				M["arm_" + sd] = [0.1, 0, d * (0.75 + 0.1 * maxf(0.0, d * wp)), 0, -d * 1.3, 0, 0]
-			M.fing_l = 0.3; M.fing_r = 0.3
-		"clap":        # front claps on the beat with little hops, head nods along
-			var c1 := absf(sin(PI * b)); var hop := 1.0 - c1     # the hands are the pose now, so the contact is the beat with no lead
-			M.pel = Vector3(0, 0.765 + 0.035 * hop, 0)
-			M.sp = Vector3(0.08 + 0.1 * hop, 0, 0); M.hd = Vector3(0.05 + 0.1 * hop, sin(1.5 * b) * 0.3, 0)
-			M.shl = 0.06 + 0.1 * hop; M.shr = M.shl
-			M.fl = _ft(-1.0, 0.07 * hop); M.fr = _ft(1.0, 0.07 * hop)
+				var hu := maxf(0.0, d * wp)                                   # this side's hip is the one popping out
+				M["arm_" + sd] = _arm_mir([0.2 - 0.05 * hu, 0, 0.6 + 0.08 * hu, 0, -1.9, 0, 0.15], d)
+			M.fing_l = 0.45; M.fing_r = 0.45
+		"clap":        # step-touch with a clap on every beat: step right, touch left, step left, touch right. The knees give on each beat,
+			           # the hands meet at the chest on the beat and open between, the head nods with it and the chest turns into the step.
+			var q := fmod(b, 4.0)
+			var xl := _kf(CLAP_XL, q, 0.5); var xr := _kf(CLAP_XR, q, 0.5)
+			var ww := _kf(CLAP_W, q, 0.55)
+			var ul := maxf(0.0, ww); var ur := maxf(0.0, -ww)
+			var give := pow(1.0 - bf, 2.0)
+			var op := sin(PI * bf)                       # 0 at the clap (on the beat), open between
+			M.pel = Vector3(ww * 0.07, 0.775 - 0.03 * give, 0); M.pr = Vector3(0, -ww * 0.08, ww * 0.06)
+			M.sp = Vector3(0.04 + 0.03 * give, ww * 0.05, -ww * 0.03); M.ch = Vector3(0, ww * 0.12, -ww * 0.03)
+			M.hd = Vector3(0.04 * give - 0.06, -ww * 0.12, ww * 0.05)
+			M.shl = 0.04 + 0.05 * op; M.shr = M.shl
+			M.fl = Vector3(xl, FOOT_Y + 0.04 * _kl(CLAP_XL, q, 0.5) + 0.015 * ul, 0.02 * ul); M.fpl = 0.55 * ul
+			M.fr = Vector3(xr, FOOT_Y + 0.04 * _kl(CLAP_XR, q, 0.5) + 0.015 * ur, 0.02 * ur); M.fpr = 0.55 * ur
 			for sd in ["l", "r"]:
 				var d := -1.0 if sd == "l" else 1.0
-				M["arm_" + sd] = [-0.9 - 0.2 * hop, 0, d * (0.9 - 0.3 * hop), 0, -d * (1.6 + 0.2 * hop), 0, 0]       # hands open shoulder-width, elbows flared, then snap together in front of the sternum
-			M.fing_l = 0.0; M.fing_r = 0.0
-		"flex":        # alternates showing each bicep in a wide squat, torso turns into it, head turns to admire: one side per 4 beats
+				M["arm_" + sd] = _arm_mir(_al([-1.0, 0, 0.25, -1.55, -0.45, 0, 0], [-0.88, 0, 0.5, -1.3, -0.1, 0, 0.15], op), d)
+			M.fing_l = 0.05; M.fing_r = 0.05
+		"flex":        # alternating front biceps, one side per 4 beats. The working arm comes up elbow-first (hand off the hip, forearm forward,
+			           # then curl up), the upper arm level, and squeezes on every beat; the other hand stays on the hip. The torso turns
+			           # into the flex and leans away to present it, the weight shifts onto that leg, the head turns to admire it.
 			var u := sin(TAU * b / FLEX_BEATS)
-			var mr := smoothstep(0.05, 0.4, u); var ml := smoothstep(0.05, 0.4, -u); var dd := mr - ml
-			M.pel = Vector3(0, 0.765, 0); M.pr = Vector3(0, -dd * 0.08, 0)
-			M.sp = Vector3(0.0, -dd * 0.1, dd * 0.03); M.ch = Vector3(0, -dd * 0.25, dd * 0.04); M.hd = Vector3(-0.05, dd * 0.5, -dd * 0.1)
-			M.shr = mr * 0.25; M.shl = ml * 0.25
-			M.fl = _ft(-1.0, 0.0, 0.0, 0.09); M.fr = _ft(1.0, 0.0, 0.0, 0.09); M.fyl = 0.35; M.fyr = 0.35
+			var mr := smoothstep(0.05, 0.45, u); var ml := smoothstep(0.05, 0.45, -u); var dd := mr - ml
+			var sq := pow(1.0 - bf, 3.0)                 # the squeeze on each beat
+			M.pel = Vector3(dd * 0.03, 0.762 - 0.01 * sq, 0); M.pr = Vector3(0, -dd * 0.08, dd * 0.05)
+			M.sp = Vector3(-0.02, -dd * 0.1, -dd * 0.05); M.ch = Vector3(-0.04 * sq * absf(dd), -dd * 0.28, dd * 0.04)
+			M.hd = Vector3(0.06 * absf(dd), dd * 0.45, -dd * 0.14)
+			M.shr = mr * (0.18 + 0.08 * sq); M.shl = ml * (0.18 + 0.08 * sq)
+			M.fl = _ft(-1.0, 0.012 * mr, 0.0, 0.09); M.fr = _ft(1.0, 0.012 * ml, 0.0, 0.09); M.fyl = 0.35; M.fyr = 0.35
+			M.fpl = 0.3 * mr; M.fpr = 0.3 * ml
 			for sd in ["l", "r"]:
 				var d := -1.0 if sd == "l" else 1.0
 				var m := mr if sd == "r" else ml
-				M["arm_" + sd] = _al([0.1, 0, d * 0.5, 0, -d * 0.5, 0, 0], [-0.1, 0, d * 1.57, 0, d * 1.75, 0, 0], m)
-			M.fing_r = lerpf(0.3, 1.0, mr); M.fing_l = lerpf(0.3, 1.0, ml)
-		"power":       # wide squat, chest swells, then fists tight at the chest and shaking: one swell+shout every 6 beats
+				var hip := [0.2, 0, 0.6, 0, -1.9, 0, 0.15]
+				var mid := [-0.45, 0, 1.0, -1.3, 0.3, 0, 0]
+				var bic := [-0.2, 0, 1.4, 0, 2.0 + 0.2 * sq * m, 0, 0.25]
+				M["arm_" + sd] = _arm_mir(_al(hip, mid, clampf(m * 2.0, 0.0, 1.0)) if m < 0.5 else _al(mid, bic, m * 2.0 - 1.0), d)
+			M.fing_r = lerpf(0.45, 1.0, mr); M.fing_l = lerpf(0.45, 1.0, ml)
+		"power":       # a bodybuilder's routine every 6 beats: sink and gather, rise into a double biceps with the chest high and the back
+			           # arched, then crash down into the crab (most muscular): fists meet at the belly, shoulders roll forward, deep squat, trembling.
 			var u := fmod(b / POWER_BEATS, 1.0)
-			var ex := clampf((u - 0.6) / 0.1, 0.0, 1.0) * (1.0 - clampf((u - 0.9) / 0.1, 0.0, 1.0)); var sw := 0.5 - 0.5 * cos(u * TAU)
-			var shk := sin(19.0 * b) * 0.04 * ex
-			M.pel = Vector3(0, 0.755 - 0.03 * ex, 0); M.sp = Vector3(-0.1 - 0.05 * sw + shk * 0.4, 0, 0)       # the shout drives him down into the stance
-			M.shl = 0.1 + 0.15 * sw + 0.12 * ex; M.shr = M.shl; M.hd = Vector3(-0.15, 0, 0)
+			var sw := smoothstep(0.18, 0.38, u) * (1.0 - smoothstep(0.55, 0.64, u))
+			var ex := smoothstep(0.55, 0.64, u) * (1.0 - smoothstep(0.9, 0.99, u))
+			var shk := sin(19.0 * b) * 0.035 * ex
+			M.pel = Vector3(0, 0.758 + 0.022 * sw - 0.035 * ex, 0)
+			M.sp = Vector3(-0.02 - 0.12 * sw + 0.14 * ex + shk * 0.4, 0, 0); M.ch = Vector3(-0.06 * sw + 0.06 * ex, 0, 0)
+			M.nk = Vector3(-0.05 * ex, 0, 0); M.hd = Vector3(-0.12 * sw - 0.22 * ex + shk * 0.3, 0, 0)
+			M.shl = 0.06 + 0.14 * sw + 0.22 * ex; M.shr = M.shl
 			M.fl = _ft(-1.0, 0.0, 0.0, 0.1); M.fr = _ft(1.0, 0.0, 0.0, 0.1); M.fyl = 0.4; M.fyr = 0.4
 			for sd in ["l", "r"]:
 				var d := -1.0 if sd == "l" else 1.0
-				M["arm_" + sd] = [-0.7 + shk, 0, d * (0.85 + 0.1 * ex), 0, d * (1.9 + 0.1 * ex), 0, shk]
+				var a := _al([0.05, 0, 0.45, -0.35, -0.25, 0, 0], [-0.2, 0, 1.4, 0, 2.0, 0, 0.25], sw)
+				a = _al(a, [-0.72 + shk, 0, 0.5, -1.3, -1.25, 0, shk], ex)
+				M["arm_" + sd] = _arm_mir(a, d)
 			M.fing_l = 1.0; M.fing_r = 1.0
+		"disco":       # 16 beats, 4 bars. Bars 1-2: the Saturday-night point, the right arm up-and-out to the sky on the beat, then down across
+			           # the body on the next, left hand on the hip; the weight and the hip go with the arm and the free knee bends in.
+			           # Bar 3: a forearm roll in front of the chest over a step-touch. Bar 4: the point mirrored on the left arm,
+			           # and on beat 16 a freeze: right arm high, hip out, chin up to the hand.
+			var bp := fmod(b, 16.0)
+			var wB := smoothstep(7.55, 8.0, bp) * (1.0 - smoothstep(11.55, 12.0, bp))
+			var wC := smoothstep(11.55, 12.0, bp) * (1.0 - smoothstep(14.55, 15.0, bp))
+			var wA := 1.0 - wB - wC
+			var pA := _kf(DISCO_A, bp, 0.3)                                  # 1 = arm up, 0 = down across: it snaps there in the last third of the beat and lands on it
+			var pC := _kf(DISCO_C, bp, 0.3)
+			var q := fmod(bp, 4.0)
+			var wwB := _kf(CLAP_W, q, 0.55)
+			var ww := wA * (pA * 2.0 - 1.0) + wC * -(pC * 2.0 - 1.0) + wB * wwB      # the weight goes with the pointing arm
+			var ul := maxf(0.0, ww); var ur := maxf(0.0, -ww)
+			var give := pow(1.0 - bf, 2.0)
+			var fz := smoothstep(15.0, 15.4, bp)
+			M.pel = Vector3(ww * 0.06, 0.782 - 0.02 * give * (1.0 - fz), 0); M.pr = Vector3(0, -ww * 0.1, ww * 0.13)
+			M.sp = Vector3(0.04 + 0.06 * wB, ww * 0.05, -ww * 0.05); M.ch = Vector3(0, ww * 0.16, -ww * 0.06)
+			M.nk = Vector3(0.04 * give * wB, 0, 0)
+			var lx := wA * (-0.14 * pA + 0.03 * (1.0 - pA)) + wC * (-0.14 * pC + 0.03 * (1.0 - pC))     # the head follows the pointing hand: up at the sky, down at the floor
+			var ly := wA * (0.35 * pA - 0.2 * (1.0 - pA)) - wC * (0.35 * pC - 0.2 * (1.0 - pC))
+			M.hd = Vector3(lx + 0.06 * give * wB - 0.08 * fz, ly, 0.06 * ww)
+			var xl := lerpf(-FOOT_X + 0.03 * ul, _kf(CLAP_XL, q, 0.5), wB); var xr := lerpf(FOOT_X - 0.03 * ur, _kf(CLAP_XR, q, 0.5), wB)
+			M.fl = Vector3(xl, FOOT_Y + 0.02 * ul + 0.04 * _kl(CLAP_XL, q, 0.5) * wB, 0.04 * ul * (1.0 - wB)); M.fpl = 0.55 * ul
+			M.fr = Vector3(xr, FOOT_Y + 0.02 * ur + 0.04 * _kl(CLAP_XR, q, 0.5) * wB, 0.04 * ur * (1.0 - wB)); M.fpr = 0.55 * ur
+			M.fyl = 0.15; M.fyr = 0.15
+			var PT_UP := [-0.25, 0, 2.35, 0, 0, 0, 0]
+			var PT_DN := [-0.6, 0, -0.35, -0.1, 0, 0, 0]
+			var HIP := [0.2, 0, 0.6, 0, -1.9, 0, 0.15]
+			for sd in ["l", "r"]:
+				var d := -1.0 if sd == "l" else 1.0
+				var ph := 0.0 if sd == "r" else PI
+				var th := TAU * bp + ph
+				var roll := [-0.95 + 0.2 * sin(th), 0, 0.35, -1.55 + 0.3 * cos(th), -0.5, 0, 0]
+				var aA: Array = _al(PT_DN, PT_UP, pA) if sd == "r" else HIP
+				var aC: Array = _al(PT_DN, PT_UP, pC) if sd == "l" else HIP
+				var a := _al(_al(aA, roll, wB / maxf(0.001, wA + wB)), aC, wC)
+				M["arm_" + sd] = _arm_mir(a, d)
+			M.fing_r = 0.75 * (wA + wB) + 0.45 * wC; M.fing_l = 0.45 * wA + 0.75 * (wB + wC)
 		_:
 			pass
 	return M
