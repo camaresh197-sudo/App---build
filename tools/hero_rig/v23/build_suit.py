@@ -269,14 +269,7 @@ for s_, out in (("l", -1.0), ("r", 1.0)):
     for pg in me.polygons: pg.use_smooth = True
     STRIPES.append(ob)
 
-# belt and buckle onto the trousers' waist (they were sized for the old, wider-than-waist torso)
-for n, off in [("spine_6", 0.004), ("spine_7", 0.009), ("spine_8", 0.011)]:
-    if n not in bpy.data.objects: continue
-    o = bpy.data.objects[n]
-    m = o.modifiers.new("wrap", "SHRINKWRAP"); m.target = trousers; m.wrap_method = "NEAREST_SURFACEPOINT"; m.offset = off
-    bpy.context.view_layer.objects.active = o
-    while o.modifiers[0].name != "wrap": bpy.ops.object.modifier_move_up(modifier="wrap")
-    bpy.ops.object.modifier_apply(modifier="wrap")
+# belt and buckle: rebuilt after the trouser weights (see BELT below)
 
 # delete the old pieces
 for n in OLD_J + OLD_T:
@@ -314,6 +307,102 @@ for o in (jacket, trousers):
             for g in src_v.groups: o.vertex_groups[g.group].add([v.index], g.weight, "REPLACE")
     empty = sum(1 for v in o.data.vertices if not v.groups)
     print(o.name, "verts", len(o.data.vertices), "groups", len(o.vertex_groups), "unweighted", empty)
+
+# belt and buckle (v24). v23 shrink-wrapped the old belt (a flattened ellipsoid, rigid on `spine`) to the nearest
+# trouser point with a 4 mm offset. The shell started inside the new trousers, so it kept that side: all 194 vertices
+# ended 4 mm UNDER the cloth, inner and outer faces collapsed onto one surface, and the buckle sat half in. And being
+# rigid on `spine` while the cloth rides pelvis/hip/thigh, any hip move cut the two apart. Now the band is traced round
+# the trouser waist by ray casts (outer face BELT_OUT proud, inner face BELT_IN proud, closed top and bottom), and every
+# belt vertex takes the trousers' weights interpolated over the face under it, so it moves with the cloth. The buckle
+# keeps its size and x, is centred on the band and seated on its front, and takes one weight set (the cloth under its centre) so it
+# moves as a rigid plate with the belt.
+from mathutils.interpolate import poly_3d_calc
+from mathutils.kdtree import KDTree
+BELT_OUT, BELT_IN = 0.005, 0.0015
+BUCKLE = ["spine_7", "spine_8"]
+_bk = [bpy.data.objects[n] for n in BUCKLE if n in bpy.data.objects]
+_bkv = [o.matrix_world @ v.co for o in _bk for v in o.data.vertices]
+BELT_H = 0.044
+# the band hangs just under the jacket hem: v24 first centred it on the buckle (z 0.865-0.909), and the hem, which
+# rides the spine while the belt rides the trousers, cut red flecks through its top half in the dance
+BELT_TOP = min((jacket.matrix_world @ v.co).z for v in jacket.data.vertices) - 0.002
+BELT_ZC = BELT_TOP - BELT_H / 2
+_tm = trousers.data
+_tinv = trousers.matrix_world.inverted()
+
+
+def _cloth_weights(p):
+    """trouser bone weights at world point p, interpolated over the closest face"""
+    ok, loc, nrm, fi = trousers.closest_point_on_mesh(_tinv @ p)
+    poly = _tm.polygons[fi]
+    cos = [_tm.vertices[i].co for i in poly.vertices]
+    bw = poly_3d_calc(cos, loc)
+    acc = {}
+    for i, b in zip(poly.vertices, bw):
+        for g in _tm.vertices[i].groups:
+            n = trousers.vertex_groups[g.group].name
+            acc[n] = acc.get(n, 0.0) + b * g.weight
+    top = sorted(acc.items(), key=lambda kv: -kv[1])[:4]
+    t = sum(w for _, w in top) or 1.0
+    return {n: w / t for n, w in top}
+
+
+def _skin(ob, weights_of):
+    for v in ob.data.vertices:
+        for n, w in weights_of(v).items():
+            (ob.vertex_groups.get(n) or ob.vertex_groups.new(name=n)).add([v.index], w, "REPLACE")
+    ob.parent = ARM
+    ob.matrix_parent_inverse = ARM.matrix_world.inverted()
+    for m in list(ob.modifiers):
+        if m.type == "ARMATURE": ob.modifiers.remove(m)
+    am = ob.modifiers.new("Armature", "ARMATURE"); am.object = ARM
+
+
+if "spine_6" in bpy.data.objects:
+    old = bpy.data.objects["spine_6"]; bmat = old.material_slots[0].material if old.material_slots else None
+    bpy.data.objects.remove(old)
+    NA = 96; zs = [BELT_ZC - BELT_H / 2, BELT_ZC + BELT_H / 2]
+    bm = bmesh.new(); rings = {}
+    for zi, z in enumerate(zs):
+        for k in range(NA):
+            t = math.tau * k / NA
+            d = Vector((math.sin(t), math.cos(t), 0.0))
+            org = Vector((AX.x, AX.y, z)) + d * 0.6
+            ok, hit, nrm, _ = trousers.ray_cast(_tinv @ org, -d)
+            hit = trousers.matrix_world @ hit
+            nh = Vector((nrm.x, nrm.y, 0.0)).normalized() if Vector((nrm.x, nrm.y)).length > 0.2 else d
+            rings[(zi, k, 1)] = bm.verts.new(hit + nh * BELT_OUT)
+            rings[(zi, k, 0)] = bm.verts.new(hit + nh * BELT_IN)
+    for k in range(NA):
+        j = (k + 1) % NA
+        lo, hi = 0, 1
+        bm.faces.new((rings[(lo, k, 1)], rings[(lo, j, 1)], rings[(hi, j, 1)], rings[(hi, k, 1)]))   # outer
+        bm.faces.new((rings[(hi, k, 0)], rings[(hi, j, 0)], rings[(lo, j, 0)], rings[(lo, k, 0)]))   # inner
+        bm.faces.new((rings[(hi, k, 1)], rings[(hi, j, 1)], rings[(hi, j, 0)], rings[(hi, k, 0)]))   # top
+        bm.faces.new((rings[(lo, k, 0)], rings[(lo, j, 0)], rings[(lo, j, 1)], rings[(lo, k, 1)]))   # bottom
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new("spine_6"); bm.to_mesh(me); bm.free()
+    belt = bpy.data.objects.new("spine_6", me); bpy.context.collection.objects.link(belt)
+    if bmat: me.materials.append(bmat)
+    for pg in me.polygons: pg.use_smooth = False
+    me.uv_layers.new(name="UVMap")
+    _skin(belt, lambda v: _cloth_weights(v.co))
+    print("belt verts", len(me.vertices), "z %.3f-%.3f" % (zs[0], zs[1]))
+    # buckle: one rigid plate on the band's front, in front of the cloth under its centre
+    if _bkv:
+        c = sum(_bkv, Vector()) / len(_bkv)
+        ok, hit, nrm, _ = belt.ray_cast(Vector((c.x, -1.0, BELT_ZC)) - belt.location, Vector((0, 1, 0)))
+        cw = _cloth_weights(Vector((c.x, hit.y if ok else c.y, BELT_ZC)))
+        front = hit.y if ok else c.y
+        # one shift for frame and plate, so the plate keeps its place in front of the frame
+        _fr = bpy.data.objects.get("spine_7") or _bk[0]
+        dy = (front - 0.0005) - max((_fr.matrix_world @ v.co).y for v in _fr.data.vertices)
+        dz = BELT_ZC - c.z
+        for o in _bk:
+            o.matrix_world.translation += Vector((0.0, dy, dz))
+            for g in list(o.vertex_groups): o.vertex_groups.remove(g)
+            _skin(o, lambda v, cw=cw: cw)
+            print(o.name, "buckle moved dy %.4f dz %.4f" % (dy, dz), "weights", {k: round(w, 2) for k, w in cw.items()})
 
 for ob in STRIPES:
     # each strip vertex takes the nearest trouser vertex's weights (the data-transfer modifier left them empty)
