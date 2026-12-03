@@ -53,10 +53,10 @@ Blender's own log lines (Read blend, Saved as) are silenced. The Draco and MeshO
 The game draws the head, eyes, brows, mustache and mouth from code (`hero3d.gd`, `HEAD_FROM_CODE`), so the old face
 parts in the .blend were never what the phone showed. To refresh the Blender copy after a face change in code:
 
-    GAMEFACE=/tmp/gameface.glb xvfb-run -a godot --path godot/hula --rendering-driver opengl3 -s $PWD/tools/wb/gameface.gd
+    python3 tools/gd/gd.py gameface /tmp/gameface.glb
     python3.13 -I tools/wb/gameface_merge.py -- blender/character_rigged.blend /tmp/gameface.glb OUT.blend
 
 `game_face_ref` is view-only (left out of every export); `archive_unused_in_game` is hidden but exported. Checked:
 the master's export is byte-identical before and after the merge, so the phone build does not change.
-Dance poses for `sweep` come from `tools/wb/posedump.gd` (args in the POSEDUMP environment variable; step at 60 Hz,
+Dance poses for `sweep`: `python3 tools/gd/gd.py poses /tmp/poses.json` (runs `tools/wb/posedump.gd`, stepping at 60 Hz:
 the face springs blow up at 1/12 s steps).
