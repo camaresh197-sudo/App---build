@@ -17,11 +17,16 @@ libraries (linked into bpy itself; removing them breaks `import bpy`), fonts, co
 ## Use
     W="python3.13 -I tools/wb/wb.py"
     $W info    blender/character_rigged.blend     # objects, hidden flags, faces, shape keys on, normals, lights
-    $W render  blender/character_rigged.blend     # front, side, back, close + one sheet PNG, Cycles 16 spp, 600 px
+    $W render  blender/character_rigged.blend     # game, portrait, side, back + one sheet PNG, Cycles 16 spp, 600 px
     $W measure blender/character_rigged.blend --bones uarm_l,uarm_r   # mm, with left/right mirror error
     $W export  blender/character_rigged.blend out.glb                 # byte-identical to tools/blend_to_glb.py
     $W pen     blender/character_rigged.blend INNER OUTER             # BVH ray-parity penetration count
 
+Lighting is the game's, copied from `scripts/hero3d.gd` `_world()`: sun 1.25, warm fill 0.38, blue ambient 0.55,
+no shadows, linear tonemap (Blender "Standard"), direct light only. `game` and `portrait` use the game's two cameras.
+Checked against a Godot 4.6.3 render (`images` in the v25 log): suit, skin and hat colours match. The face does NOT:
+the game draws eyes, brows, mustache and lips in code and hides the hat and hair in the portrait, so judge faces in Godot.
+(v25 first used an invented studio rig with AgX; it washed the colours out. Don't reintroduce one.)
 Render defaults come from `blender/AGENTS.md`: shape keys zeroed (`--keep-keys` to keep), the file's own lights
 hidden and a fixed three-light rig added (`--keep-lights`), every prop rendered and anything hidden named in a
 `NOT RENDERED` line (v24 missed the hat clip because renders hid the hat). `close` frames the `head` bone.

@@ -10,6 +10,8 @@ copy-paste scripts in tools/hero_rig/ for the jobs that repeat every session.
     python3.13 -I tools/wb/wb.py export  FILE.blend OUT.glb
     python3.13 -I tools/wb/wb.py pen     FILE.blend INNER_OBJ OUTER_OBJ
 
+Lighting and the "game" and "portrait" cameras are copied from scripts/hero3d.gd, so a
+render previews the phone (Cycles, direct light only, no shadows, Standard view).
 Defaults follow blender/AGENTS.md: shape keys zeroed, the file's own lights hidden
 (the WIP files carry 14 stray area lights), every prop rendered (renders that hid
 the hat missed the arm clip in v24), numbers in mm, left vs right printed together.
@@ -92,6 +94,36 @@ VIEWS = {  # direction from target to camera
 }
 
 
+# The game's own lighting, copied from scripts/hero3d.gd _world() (lines 33-37), so a
+# render here previews the phone: sun 1.25 at rot (-38, 32, 0), no shadow; fill 0.38
+# colour ffd7a8 at rot (-10, -140, 0); ambient 9fb6e8 x 0.55 (flat colour, no occlusion);
+# tonemap linear (Godot default) = Blender "Standard"; no GI, no shadows anywhere.
+GODOT_SUN = (1.25, (-38, 32, 0), "ffffff")
+GODOT_FILL = (0.38, (-10, -140, 0), "ffd7a8")
+GODOT_AMBIENT = ("9fb6e8", 0.55)
+# Game cameras (Godot coords, metres): main view and the portrait inset.
+GODOT_CAMS = {"game": ((0, 2.5, 5.6), (0, 0.82, 0), 26.0), "portrait": ((0, 1.61, 1.12), (0, 1.54, 0), 21.0)}
+
+
+def g2b(v):
+    """Godot (x, y up, z toward camera) -> Blender (x, y, z up); the glTF export uses +Y up."""
+    return Vector((v[0], -v[2], v[1]))
+
+
+def godot_light_dir(rot_deg):
+    """Direction a Godot DirectionalLight3D shines (its -Z), Euler order YXZ, in Blender axes."""
+    x, y = math.radians(rot_deg[0]), math.radians(rot_deg[1])
+    d = Vector((0, math.sin(x), -math.cos(x)))              # Rx
+    d = Vector((d.x * math.cos(y) + d.z * math.sin(y), d.y,  # Ry
+                -d.x * math.sin(y) + d.z * math.cos(y)))
+    return g2b(d).normalized()
+
+
+def srgb_lin(hexs):
+    c = [int(hexs[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    return tuple(v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c)
+
+
 def stage(a):
     sc = bpy.context.scene
     hide = [p for p in (a.hide or "").split(",") if p]
@@ -103,29 +135,36 @@ def stage(a):
         if o.type == "MESH" and o.data.shape_keys and not a.keep_keys:
             for k in o.data.shape_keys.key_blocks[1:]:
                 k.value = 0.0
+        if o.type == "MESH":
+            o.visible_shadow = False  # the game draws no shadows
     off = sorted(o.name for o in sc.objects if o.type == "MESH" and o.hide_render)
     if off:
         log(f"NOT RENDERED ({len(off)}): {', '.join(off[:12])}{' ...' if len(off) > 12 else ''}")
     if not a.keep_lights:
-        for name, loc, e in (("wb_key", (1.5, -3, 3), 1800), ("wb_fill", (-2.5, -2, 1.5), 600),
-                             ("wb_rim", (0, 3, 3), 900)):
-            ld = bpy.data.lights.new(name, "AREA"); ld.energy = e; ld.size = 2.5
-            lo = bpy.data.objects.new(name, ld); lo.location = loc; sc.collection.objects.link(lo)
-            lo.rotation_euler = (Vector((0, 0, 1)) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
-    w = sc.world or bpy.data.worlds.new("wb"); sc.world = w
-    w.use_nodes = True
-    bg = w.node_tree.nodes.get("Background")
-    if bg:
-        bg.inputs[0].default_value = (0.8, 0.8, 0.8, 1)
-        # dim ambient: at 0.6 the grey world lit every side evenly and flattened the shading (v25)
-        bg.inputs[1].default_value = 0.1
-    sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Punchy"
+        for name, (energy, rot, col) in (("wb_sun", GODOT_SUN), ("wb_fill", GODOT_FILL)):
+            ld = bpy.data.lights.new(name, "SUN")
+            ld.energy = energy * math.pi  # Godot light energy 1 = Blender sun strength pi (Lambert 1/pi)
+            ld.color = srgb_lin(col); ld.angle = 0.0; ld.use_shadow = False
+            lo = bpy.data.objects.new(name, ld); sc.collection.objects.link(lo)
+            lo.rotation_euler = godot_light_dir(rot).to_track_quat("-Z", "Y").to_euler()
+    # world: lights with the game's ambient colour, but the camera sees a plain grey backdrop
+    w = bpy.data.worlds.new("wb_world"); sc.world = w; w.use_nodes = True
+    nt = w.node_tree; nt.nodes.clear()
+    amb = nt.nodes.new("ShaderNodeBackground"); amb.inputs[0].default_value = (*srgb_lin(GODOT_AMBIENT[0]), 1)
+    amb.inputs[1].default_value = GODOT_AMBIENT[1]
+    bgc = nt.nodes.new("ShaderNodeBackground"); bgc.inputs[0].default_value = (*srgb_lin("4d4d4d"), 1)
+    lp = nt.nodes.new("ShaderNodeLightPath"); mix = nt.nodes.new("ShaderNodeMixShader")
+    out = nt.nodes.new("ShaderNodeOutputWorld")
+    nt.links.new(lp.outputs["Is Camera Ray"], mix.inputs[0]); nt.links.new(amb.outputs[0], mix.inputs[1])
+    nt.links.new(bgc.outputs[0], mix.inputs[2]); nt.links.new(mix.outputs[0], out.inputs[0])
+    sc.view_settings.view_transform = "Standard"; sc.view_settings.look = "None"; sc.view_settings.exposure = 0
     r = sc.render
     r.resolution_x = r.resolution_y = a.res; r.resolution_percentage = 100
     r.image_settings.file_format = "PNG"
     if a.engine == "cycles":
         r.engine = "CYCLES"; sc.cycles.device = "CPU"; sc.cycles.samples = a.samples
-        sc.cycles.use_denoising = True; sc.cycles.max_bounces = 4
+        sc.cycles.use_denoising = True
+        sc.cycles.max_bounces = 0  # direct light only, like the game's forward shading
         r.threads_mode = "AUTO"
     else:
         r.engine = "BLENDER_WORKBENCH"
@@ -135,8 +174,15 @@ def stage(a):
     return cam
 
 
+def aim_game(cam, which):
+    pos, tgt, fov = GODOT_CAMS[which]
+    cam.data.type = "PERSP"; cam.data.sensor_fit = "VERTICAL"; cam.data.angle = math.radians(fov)
+    cam.location = g2b(pos); cam.rotation_euler = (g2b(tgt) - g2b(pos)).to_track_quat("-Z", "Y").to_euler()
+    cam.data.clip_end = 40
+
+
 def aim(cam, target, direction, span):
-    cam.data.ortho_scale = span * 1.1
+    cam.data.type = "ORTHO"; cam.data.ortho_scale = span * 1.1
     cam.location = target + direction.normalized() * 10
     cam.rotation_euler = (-direction).to_track_quat("-Z", "Y").to_euler()
     cam.data.clip_end = 40
@@ -167,7 +213,9 @@ def cmd_render(a):
     done = []
     for v in a.views.split(","):
         t = time.time()
-        if v == "close":  # face, from the front: framed on the "head" bone, else the top of the figure
+        if v in GODOT_CAMS:
+            aim_game(cam, v)
+        elif v == "close":  # face, from the front: framed on the "head" bone, else the top of the figure
             arm = next((o for o in bpy.context.scene.objects
                         if o.type == "ARMATURE" and "head" in o.data.bones), None)
             if arm:
@@ -272,7 +320,7 @@ def main():
     s.add_parser("selftest")
     q = s.add_parser("info"); q.add_argument("file")
     q = s.add_parser("render"); q.add_argument("file")
-    q.add_argument("--views", default="front,side,back,close"); q.add_argument("--engine", default="cycles",
+    q.add_argument("--views", default="game,portrait,side,back"); q.add_argument("--engine", default="cycles",
                                                                            choices=["cycles", "workbench"])
     q.add_argument("--samples", type=int, default=16); q.add_argument("--res", type=int, default=600)
     q.add_argument("--out", default="/home/claude/out/wb"); q.add_argument("--keep-lights", action="store_true")
