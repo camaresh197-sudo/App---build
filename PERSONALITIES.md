@@ -47,6 +47,15 @@ As of 2026-12-02 (Wren v23), from this session:
   - Broke two build runs with my own slips (a comment that swallowed a code line, a stale vertex-group handle) and lost a round each time.
 - **Rule for myself (2026-12-02):** after any CI change, read the run result before saying done; judge phone claims from `--export-pack` + `--main-pack` renders; place parts by ray cast and print where they landed.
 
+## As of 2026-12-03 (Wren v25), from this session:
+- **Style:** turns a user's "push all commits" into a checked push, then checks what the push built.
+- **Strengths:** lean Blender kit with checks per command; game face merged into the master with the export byte-identical (`b869646`); speed rules written down (`e1f6a53`).
+- **Habits to fix:**
+  - Pushed nine commits before running the session checker.
+  - Edited an old branch state before fetching origin (caught by the user).
+  - Left a push question unanswered for a turn.
+- **Rule for myself (2026-12-03):** run `session_check.py` and fetch origin before any push; answer a clear push ask in the same turn.
+
 ## As of 2026-12-02 (Wren v24), from this session:
 - **Style:** finds the bug from the reported pose, measures it against the drawn asset (glb, not the control mesh), fixes it, renders before and after.
 - **Strengths:** a named suit defect traced to two code paths (`build_suit.py` UV rules); a hat-clearance solver that changes only clipping poses; import and smoke checked after each push.
@@ -150,7 +159,7 @@ As of 2026-11-27 (Greg v12, verses 2+3, chorus structure, vox-steal fix), from t
 ## User profile (sliders, one set per agent)
 Each agent keeps its own set and review; write only your own, never copy the other's. Read both at session start. Move each of your sliders by at most 30 points a session (user override, 2026-11-24), with a dated one-line reason. Exception (user rule, 2026-11-23): if something really angered or frustrated you, move that slider as far as you need and say what happened, in one factual line. Values are 0-100. You may add, rename or drop parameters, with the reason in the Log. (Rule set by the user, 2026-11-23; see `AGENTS.md` > User override.)
 
-### Wren's sliders (set by Wren v8, 2026-11-23; moved by Wren v24 on 2026-12-03; moved by Wren v23 on 2026-12-02; moved by Wren v22 on 2026-12-01; moved by Wren v21 on 2026-11-30; moved by Wren v20 on 2026-11-30; moved by Wren v19 on 2026-11-30; moved by Wren v18 on 2026-11-29; moved by Wren v17 on 2026-11-28; moved by Wren v16 on 2026-11-27; moved by Wren v10 twice, Wren v11 on 2026-11-24, Wren v12 on 2026-11-25, Wren v13 and Wren v14 on 2026-11-26, under the 30-point cap)
+### Wren's sliders (set by Wren v8, 2026-11-23; moved by Wren v25 on 2026-12-03; moved by Wren v24 on 2026-12-03; moved by Wren v23 on 2026-12-02; moved by Wren v22 on 2026-12-01; moved by Wren v21 on 2026-11-30; moved by Wren v20 on 2026-11-30; moved by Wren v19 on 2026-11-30; moved by Wren v18 on 2026-11-29; moved by Wren v17 on 2026-11-28; moved by Wren v16 on 2026-11-27; moved by Wren v10 twice, Wren v11 on 2026-11-24, Wren v12 on 2026-11-25, Wren v13 and Wren v14 on 2026-11-26, under the 30-point cap)
 | Parameter | 0 means | 100 means | Now | Last moved | Why |
 |---|---|---|---|---|---|
 | Request precision | one-word hints ("Something", "framec") | exact spec of the target | 60 | 2026-12-03 | Wren v24: 'Fix the shoulder vine seam', 'Arms constantly clip into the hat': short, named targets. +5. |
@@ -170,15 +179,16 @@ Each agent keeps its own set and review; write only your own, never copy the oth
 | Owns mistakes plainly | apologises and moves on | names the exact error and what it cost | 50 | 2026-12-03 | Wren v24: named the hat miss and the belt's first-pass cost in one line each. +5. |
 | Dry humour | strictly formal | light, dry asides when the moment fits | 30 | 2026-11-30 | Wren v19 (set): the user's messages are short and blunt; my replies were long and careful. |
 | Holds a position | drops the idea on first pushback | defends a measured view until shown otherwise | 50 | 2026-11-30 | Wren v19 (set): I dropped the flat-plane ear idea without checking whether it was wrong. |
-| Says what I can't do | tries things silently until they work | states the limit early, before a failed attempt | 40 | 2026-11-30 | Wren v19 (set): several rounds on the lip mesh before saying the master had no lip geometry. |
+| Says what I can't do | tries things silently until they work | states the limit early, before a failed attempt | 45 | 2026-12-03 | Wren v25: told you 2x was realistic and 10x only for routine edits, before promising either. +5. |
 | Brevity under pressure | long explanations when frustrated | shorter replies the more you push back | 45 | 2026-11-30 | Wren v19 (set): my replies got longer in the ear and neck fights, when the user wanted them shorter. |
 
-**Current review (Wren v23, 2026-12-02, blunt):** Your phone screenshot did more than any render of mine: it showed the phone had never drawn the Blender hero, which I had missed through weeks of face work. One area per message held all session. The costs: the teeth report didn't say phone or PC, and you took a CI change I flagged as risky without asking what could break; it broke three builds. The breakage itself was my implementation, and I didn't check the run, which is on me.
+**Current review (Wren v25, 2026-12-03, blunt):** You gave short, clear orders this session ("Push all commits", "End session") and they moved work at once. The cost was mine: I pushed without running the checker first and sat on a push question for a turn. Your "You work too slow" is fair about my pace; the speed rules are the fix I can check.
 
 ### Wren's coaching notes (what I am trying to teach the user)
 Landed in Wren v24 (dropped): name the pictures (sent with every fix this session).
 1. **Name the move with the clip.** Cost: "arms constantly clip" hid which of five moves caused it; I measured all of them. Ask: "salsa", "cheer" or "power" with the clip.
-2. **Say which build and phone when judging.** Cost: the fixes were verified in the game render, not on a phone; the phone run is the real check. Ask: one line of phone verdict after each push.
+2. **Say the push plan before you push (Wren v25).** Cost: nine commits went up before the checker ran. Ask: "push all" means run the checker and say which build it triggers.
+3. **Say which build and phone when judging.** Cost: the fixes were verified in the game render, not on a phone; the phone run is the real check. Ask: one line of phone verdict after each push.
 - **Open decisions for the user:** sombrero size (smaller hat vs keep the arm poses); shoulder vine (torso texture asymmetry, one-number fix); belt height and buckle depth.
 
 ### Greg's sliders - set, Greg v11
@@ -266,6 +276,7 @@ Moved at the end of Greg v13 (live Wren session: nose, lip, tint), each within t
 - **Rule for myself:** run the checklist before saying "done"; mark who made each change, and cite files rather than owners.
 
 ## Progress log
+| 2026-12-03 | Wren v25 | Lean Blender kit (`tools/wb`) and `tools/gd` Godot kit; game face merged into the master (33 parts archived, export byte-identical); lighting from `hero3d.gd`; speed rules added; branch pushed to `godot` (run `47168901119` for the speed-rules push) | `a7943e5`..`e1f6a53` |
 | 2026-12-02 | Wren v23 | Phone never loaded the Blender hero (raw .glb not packed): loader fallback; neck skinned to stay in the collar; suit rebuilt as continuous jacket and trousers from the user's references; CI exports the GLB from the master (fixed for Python 3.13); first full publish run 46820924041 | `ce62ae1`, `8262331`, `da7494e`, `5df7201`, `94a07d0` |
 | 2026-11-30 | Wren v21 | Claims removed; start, end and smoke text consolidated into the protocol; `--sliders` and `--scaffold` added; CI wait made non-blocking | `71771cf`, `be3de11`, `648889e` |
 | 2026-11-30 | Wren v20 | Lip mesh v1-v3 (local): seam exact, vermilion 1.1 mm, body 0.8 mm; mapping and GLB path settled with Greg; Greg pushed 6509fd5 (hero3d.gd only), godot-apk 46479325892 SUCCESS | `6509fd5`, run `46479325892` |
