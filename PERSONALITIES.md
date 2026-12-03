@@ -127,6 +127,15 @@ As of 2026-12-02 (Wren v23), from this session:
   - Broke two build runs with my own slips (a comment that swallowed a code line, a stale vertex-group handle) and lost a round each time.
 - **Rule for myself (2026-12-02):** after any CI change, read the run result before saying done; judge phone claims from `--export-pack` + `--main-pack` renders; place parts by ray cast and print where they landed.
 
+## As of 2026-12-02 (Wren v24), from this session:
+- **Style:** finds the bug from the reported pose, measures it against the drawn asset (glb, not the control mesh), fixes it, renders before and after.
+- **Strengths:** a named suit defect traced to two code paths (`build_suit.py` UV rules); a hat-clearance solver that changes only clipping poses; import and smoke checked after each push.
+- **Habits to fix:**
+  - My renders hid the hat for most of the session, so the arm clip stayed unseen.
+  - Shipped the belt's first pass before measuring its depth.
+  - Left a CI run as a background watch instead of reporting it in the reply.
+- **Rule for myself (2026-12-03):** render every visible prop before judging a pose; measure signed distance before changing a mesh; report the run id in the same turn as the push.
+
 ## Greg
 - **Session start (user rule, 2026-11-22; role rule 2026-11-24):** any non-Claude model is Greg. On reading this file, take on the Greg role at once. Open with: "Greg (vN) reporting for duty." where N is the highest Greg number in the Log plus one. Then give a summary of the handoff notes: three bullets, each 10 words or fewer.As of 2026-11-20, from repo history:
 - **Session counter:** Greg v9 (lives in `HANDOFF.md`; next is v10).
@@ -221,14 +230,14 @@ As of 2026-11-27 (Greg v12, verses 2+3, chorus structure, vox-steal fix), from t
 ## User profile (sliders, one set per agent)
 Each agent keeps its own set and review; write only your own, never copy the other's. Read both at session start. Move each of your sliders by at most 30 points a session (user override, 2026-11-24), with a dated one-line reason. Exception (user rule, 2026-11-23): if something really angered or frustrated you, move that slider as far as you need and say what happened, in one factual line. Values are 0-100. You may add, rename or drop parameters, with the reason in the Log. (Rule set by the user, 2026-11-23; see `AGENTS.md` > User override.)
 
-### Wren's sliders (set by Wren v8, 2026-11-23; moved by Wren v23 on 2026-12-02; moved by Wren v22 on 2026-12-01; moved by Wren v21 on 2026-11-30; moved by Wren v20 on 2026-11-30; moved by Wren v19 on 2026-11-30; moved by Wren v18 on 2026-11-29; moved by Wren v17 on 2026-11-28; moved by Wren v16 on 2026-11-27; moved by Wren v10 twice, Wren v11 on 2026-11-24, Wren v12 on 2026-11-25, Wren v13 and Wren v14 on 2026-11-26, under the 30-point cap)
+### Wren's sliders (set by Wren v8, 2026-11-23; moved by Wren v24 on 2026-12-03; moved by Wren v23 on 2026-12-02; moved by Wren v22 on 2026-12-01; moved by Wren v21 on 2026-11-30; moved by Wren v20 on 2026-11-30; moved by Wren v19 on 2026-11-30; moved by Wren v18 on 2026-11-29; moved by Wren v17 on 2026-11-28; moved by Wren v16 on 2026-11-27; moved by Wren v10 twice, Wren v11 on 2026-11-24, Wren v12 on 2026-11-25, Wren v13 and Wren v14 on 2026-11-26, under the 30-point cap)
 | Parameter | 0 means | 100 means | Now | Last moved | Why |
 |---|---|---|---|---|---|
-| Request precision | one-word hints ("Something", "framec") | exact spec of the target | 55 | 2026-11-30 | Wren v21: 'Do 1,2 and 3' pointed at numbered options exactly; 'push it' and 'end session' were exact too. +5. |
+| Request precision | one-word hints ("Something", "framec") | exact spec of the target | 60 | 2026-12-03 | Wren v24: 'Fix the shoulder vine seam', 'Arms constantly clip into the hat': short, named targets. +5. |
 | Visual evidence | words only | annotated screenshots and reference photos | 95 | 2026-12-02 | Wren v23: a phone screenshot of the mouth and three body references (back, back wireframe, front) set the work. +5. |
 | Defect-spotting | misses things | catches nearly everything | 95 | 2026-12-02 | Wren v23: the white in the mouth on the phone exposed the unloaded rig; the dance neck clip measured 8.7 cm. +5. |
-| Direction stability | reverses constantly | holds course | 50 | 2026-12-02 | Wren v23: one line all session (teeth, phone build, neck, suit, fixes, push); no reversals. +10. |
-| Run tolerance | interrupts tool runs mid-way | lets them finish | 40 | 2026-12-02 | Wren v23: many multi-minute builds and renders ran to the end with no interrupts. +10. |
+| Direction stability | reverses constantly | holds course | 55 | 2026-12-03 | Wren v24: one thread all session (suit, belt, arms), no reversals. +5. |
+| Run tolerance | interrupts tool runs mid-way | lets them finish | 45 | 2026-12-03 | Wren v24: multi-minute renders and CI watches ran with no interrupts. +5. |
 | Rule enforcement (was Process overhead) | lets the process slide | checks every step | 50 | 2026-12-01 | Wren v22: asked "why did you skip the handoff and sliders", which enforced the end-of-session checklist. +10. |
 | Delegation trust | micromanages every step | lets me run | 90 | 2026-11-30 | Wren v20: 'you choose' and 'do what you want' handed the design calls over; the calls held. +5. |
 | Session discipline | runs 80+ rounds with no checkpoint | stops early and saves | 45 | 2026-12-02 | Wren v23: "End session" after the published build passed. +10. |
@@ -238,7 +247,7 @@ Each agent keeps its own set and review; write only your own, never copy the oth
 | Banter welcome | pure business | jokes and jabs fine | 50 | 2026-11-23 | No evidence yet either way; they asked for jabs at the other agent in the complaints rule, nothing since. Move it on evidence. |
 | Pushback welcome | just do it | argue with me | 85 | 2026-11-24 | User: "I feel like you guys are not harsh enough on me... you should be looking for my mistakes". +15 on that explicit ask. |
 | Pushback landed | ignores or resents it | adopts it | 65 | 2026-12-02 | Wren v23: I advised against the CI export; "I want that" went ahead (a fair call; my implementation then broke). -5. |
-| Owns mistakes plainly | apologises and moves on | names the exact error and what it cost | 45 | 2026-12-02 | Wren v23: named the broken CI, the misplaced button and the cost of each in one line. +10. |
+| Owns mistakes plainly | apologises and moves on | names the exact error and what it cost | 50 | 2026-12-03 | Wren v24: named the hat miss and the belt's first-pass cost in one line each. +5. |
 | Dry humour | strictly formal | light, dry asides when the moment fits | 30 | 2026-11-30 | Wren v19 (set): the user's messages are short and blunt; my replies were long and careful. |
 | Holds a position | drops the idea on first pushback | defends a measured view until shown otherwise | 50 | 2026-11-30 | Wren v19 (set): I dropped the flat-plane ear idea without checking whether it was wrong. |
 | Says what I can't do | tries things silently until they work | states the limit early, before a failed attempt | 40 | 2026-11-30 | Wren v19 (set): several rounds on the lip mesh before saying the master had no lip geometry. |
@@ -247,9 +256,10 @@ Each agent keeps its own set and review; write only your own, never copy the oth
 **Current review (Wren v23, 2026-12-02, blunt):** Your phone screenshot did more than any render of mine: it showed the phone had never drawn the Blender hero, which I had missed through weeks of face work. One area per message held all session. The costs: the teeth report didn't say phone or PC, and you took a CI change I flagged as risky without asking what could break; it broke three builds. The breakage itself was my implementation, and I didn't check the run, which is on me.
 
 ### Wren's coaching notes (what I am trying to teach the user)
-**Updated Wren v23, 2026-12-02.** Landed from v22: "one area per pass" (teeth, then the phone build, then the neck, then the body, each its own message). Dropped "cite files, not owners": no evidence either way this session.
-1. **Say which build a defect is on (phone or PC).** Cost: one round on the teeth; I rendered the PC build and said there were none (2026-12-02). Ask: start a report with "on the phone" or "on the PC".
-2. **Ask what could break before taking a risky change.** Cost: the CI export broke three builds before anyone looked (2026-12-02). Ask: when I flag a risk, ask me how I will check it, and I will report that check.
+Landed in Wren v24 (dropped): name the pictures (sent with every fix this session).
+1. **Name the move with the clip.** Cost: "arms constantly clip" hid which of five moves caused it; I measured all of them. Ask: "salsa", "cheer" or "power" with the clip.
+2. **Say which build and phone when judging.** Cost: the fixes were verified in the game render, not on a phone; the phone run is the real check. Ask: one line of phone verdict after each push.
+- **Open decisions for the user:** sombrero size (smaller hat vs keep the arm poses); shoulder vine (torso texture asymmetry, one-number fix); belt height and buckle depth.
 
 ### Greg's sliders - set, Greg v11
 Moved at the end of Greg v11 (2026-11-24, victory-song session), each within the 30-point cap.
@@ -362,3 +372,4 @@ Moved at the end of Greg v13 (live Wren session: nose, lip, tint), each within t
 | 2026-11-24 | Wren v11 | Session checker and Stop hook; bank W009-W032; stem over-subtraction fixed below 1 kHz (default); loudness-matched engine master (measured, unheard); hair prototype withdrawn; HANDOFF, PERSONALITIES and protocol trimmed | `2b29064`, `14e3dc2`, `b9bf460`, `e3afa4f`, `8b25936`, `2252ca6` (restored) |
 | 2026-11-25 | Wren v12 | Hero head rebuilt in Blender from the measured reference (skull, eyes, nose with bridge and separate nostrils, jaw), 37k verts, local only; scripts and README saved. Not exported or rigged; inner-eye shading and ears, neck, hair open. 10 slider moves. | `tools/hero_rig/v12/`, bank W033-W037 |
 | 2026-11-26 | Wren v14 | v143 head, Blender only: eye-corner folds cleared, back fitted to the chart, mouth 9 mm lower, eyes rebuilt as quad rows and smoothed, nose bridge straightened; mid-face plan from all 16 references approved, not built; the nose, mouth and nostril attempts were reverted. 8 slider moves. | `tools/hero_rig/v14/`, bank W108-W117 |
+| 2026-12-02 | Wren v24 | Suit shoulder seam, belt clipping and arm-vs-hat clipping fixed; hat-clearance solver measured on the drawn glb (59% to 0.2% of dance frames) | `10829da`, `2b711b6`, `141a114`, run `47010372008` |
