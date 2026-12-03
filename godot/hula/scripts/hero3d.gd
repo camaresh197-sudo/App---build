@@ -2077,15 +2077,94 @@ func _arm(side: String, d: float, phase: float, bank: float, wave: float, hurt: 
 		sz = lerpf(sz, kz, arm_k); sx = lerpf(sx, k[1] + sx * sway, arm_k); sy = lerpf(sy, d * k[2] + sy * sway, arm_k)
 		ez = lerpf(ez, d * k[3], arm_k); ex = lerpf(ex, k[4] + ex * sway, arm_k)
 		hz = lerpf(hz, d * k[5] + hz * sway, arm_k); hx = lerpf(hx, k[6] + hx * sway, arm_k)
-	# scapulohumeral rhythm: the collarbone rises with the arm (about a third of the lift past 30 degrees), swings forward when the arm reaches ahead and back when it pulls behind,
-	# and the whole girdle breathes. The shoulder joint rides on it, so arm and shoulder blade move as one chain.
+	if HAT_CLEAR and j.hat.visible:
+		var sol := _hat_clear(side, d, sx, sy, sz, ex, ez, hx, hz)
+		sz = sol.x; ez = sol.y
+	_arm_set(side, d, sx, sy, sz, ex, ez, hx, hz, true)
+
+# scapulohumeral rhythm: the collarbone rises with the arm (about a third of the lift past 30 degrees), swings forward when the arm reaches ahead and back when it pulls behind,
+# and the whole girdle breathes. The shoulder joint rides on it, so arm and shoulder blade move as one chain.
+# smooth = false sets the exact pose with no muscle lag (the hat-clearance search tries poses this way).
+func _arm_set(side: String, d: float, sx: float, sy: float, sz: float, ex: float, ez: float, hx: float, hz: float, smooth: bool) -> void:
 	var elev := clampf(absf(sz) - 0.5, 0.0, 2.4)
 	var cl := Vector3(clampf(-absf(sx) * 0.0 - sx * 0.0, -1.0, 1.0), -d * clampf(-sx * 0.28 - absf(sy) * 0.08, -0.25, 0.3), d * (_shb[side] * 2.0 + elev * 0.27 + sin(_clock * 1.7) * 0.012))
 	cl.x = clampf(-sx * 0.06, -0.08, 0.08)
+	if not smooth:
+		(j["clav_" + side] as Node3D).rotation = cl
+		(j["shoulder_" + side] as Node3D).rotation = Vector3(sx, sy, sz)
+		(j["elbow_" + side] as Node3D).rotation = Vector3(ex, 0, ez)
+		(j["hand_" + side] as Node3D).rotation = Vector3(hx, 0, hz)
+		return
 	(j["clav_" + side] as Node3D).rotation = _muscle("cl" + side, "clav", cl)
 	(j["shoulder_" + side] as Node3D).rotation = _muscle("as" + side, "shoulder", Vector3(sx, sy, sz))
 	(j["elbow_" + side] as Node3D).rotation = _muscle("ae" + side, "elbow", Vector3(ex, 0, ez))
 	(j["hand_" + side] as Node3D).rotation = _muscle("ah" + side, "hand", Vector3(hx, 0, hz))
+
+# ---------- the arms go round the sombrero, not through it ----------
+# v24: the brim is ~0.9 m across at forehead height, so every raised arm (salsa styling arm and turn, cheer, flex,
+# power) went through it: 59% of title-screen frames clipped, up to 6.8 cm deep (measured on the drawn glb hat).
+# The hat is a solid here. After a pose is chosen, the sleeve (shoulder -> elbow -> hand -> fingertips) is tested
+# against the brim and crown in the hat's own frame (the glb hat matches the code lathe profile there). If it would go
+# in, the smallest change that clears is found by bisection along one path: first the elbow opens (the forearm stops
+# folding back over the brim), then the shoulder lowers toward HC_SZ. Poses that already clear are not touched.
+const HAT_CLEAR := true
+const HC_SZ := 1.35                   # the lowest shoulder raise the search goes to (~13 deg below horizontal); the brim edge
+                                      # tilts with the hat's sway, so 1.75 still caught it in the salsa
+const HC_EZ := 0.15                   # the open elbow the search goes to (the A-pose's soft bend)
+const HC_R := [0.072, 0.052, 0.038]   # sleeve radii in metres: upper arm, forearm, hand (build_suit: 0.081-0.055, 0.061-0.034)
+const HC_BRIM_R := 0.294              # brim outer radius, hat-local (code lathe 0.43 x 0.68; glb measured 0.29)
+const HC_BRIM_FLAT := 0.204           # the brim is flat to here, then turns up to HC_BRIM_UP at the edge
+const HC_BRIM_UP := 0.066
+const HC_BRIM_T := 0.009              # brim half-thickness, hat-local
+const HC_CROWN_R := 0.09
+const HC_CROWN_H := 0.206
+
+# signed clearance of world point p (sleeve radius r, metres) from the hat, in hat-local units: < 0 = inside
+func _hat_gap(hn: Node3D, sc: float, p: Vector3, r: float) -> float:
+	var q := hn.to_local(p)
+	var m := r / sc
+	var rr := Vector2(q.x, q.z).length()
+	var ym := 0.0 if rr <= HC_BRIM_FLAT else HC_BRIM_UP * clampf((rr - HC_BRIM_FLAT) / (HC_BRIM_R - HC_BRIM_FLAT), 0.0, 1.0)
+	var brim := maxf(absf(q.y - ym) - HC_BRIM_T, rr - HC_BRIM_R)
+	var crown := maxf(maxf(rr - HC_CROWN_R, q.y - HC_CROWN_H), -q.y)
+	return minf(brim, crown) - m
+
+func _arm_gap(side: String, hn: Node3D, sc: float) -> float:
+	var p0 := (j["shoulder_" + side] as Node3D).global_position
+	var p1 := (j["elbow_" + side] as Node3D).global_position
+	var p2 := (j["hand_" + side] as Node3D).global_position
+	var pk := (j["fh1_" + side] as Node3D).global_position
+	var p3 := p2 + (pk - p2) * 1.8                        # the fingertips (or a fist's knuckles), along the middle finger
+	var g := 1e9
+	for k in 3:
+		var a: Vector3 = [p0, p1, p2][k]; var b: Vector3 = [p1, p2, p3][k]
+		var n := 8 if k < 2 else 4
+		for i in n + 1:
+			g = minf(g, _hat_gap(hn, sc, a.lerp(b, float(i) / n), HC_R[k]))
+	return g
+
+func _hat_clear(side: String, d: float, sx: float, sy: float, sz: float, ex: float, ez: float, hx: float, hz: float) -> Vector2:
+	var hn := j.hat as Node3D
+	var bs := hn.global_basis.get_scale()
+	var sc := minf(bs.x, minf(bs.y, bs.z))
+	var ez_o := d * HC_EZ
+	var sz_lo := d * minf(absf(sz), HC_SZ)
+	var lo := 0.0; var hi := 1.0
+	var out := Vector2(sz, ez)
+	for it in 9:
+		var t := 0.0 if it == 0 else (lo + hi) * 0.5
+		var e2 := lerpf(ez, ez_o, clampf(t * 2.0, 0.0, 1.0)) if d * ez > HC_EZ else ez     # only an inward fold is opened
+		var s2 := lerpf(sz, sz_lo, clampf(t * 2.0 - 1.0, 0.0, 1.0))
+		_arm_set(side, d, sx, sy, s2, ex, e2, hx, hz, false)
+		var ok := _arm_gap(side, hn, sc) >= 0.0
+		if it == 0:
+			if ok: return out
+			continue
+		if ok: hi = t; out = Vector2(s2, e2)
+		else: lo = t
+	if hi >= 1.0:                    # nothing on the path cleared: take its end
+		out = Vector2(sz_lo, ez_o if d * ez > HC_EZ else ez)
+	return out
 
 # ---------- secondary motion: the hat and the hair lag behind the body and get thrown by the arms ----------
 var _hs := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]    # spring positions: hat x, hat z, hair l, hair r, hat lift, (spare)
