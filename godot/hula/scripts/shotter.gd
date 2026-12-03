@@ -98,12 +98,15 @@ func _ready() -> void:
 		hf.pvp.size = Vector2i(640, 640)
 		hf.auto_blink = false
 		hf.gesture("hula")
+		var fyaws: PackedStringArray = (a[4] if a.size() > 4 else "0").split(",")   # a[4] optional: yaw list (front 0, three-quarter 0.6, side 1.57)
 		for nm in a[3].split(","):
 			hf.set_expr(nm, false)
-			for f in 24:
-				hf.pose(f / 24.0)
-				await get_tree().process_frame
-			hf.ptex().get_image().save_png("%s/%s.png" % [a[0], nm])
+			for k in fyaws.size():
+				hf.yaw = float(fyaws[k])
+				for f in 24:
+					hf.pose(f / 24.0)
+					await get_tree().process_frame
+				hf.ptex().get_image().save_png("%s/%s%s.png" % [a[0], nm, "" if fyaws.size() == 1 else "_y%d" % k])
 		get_tree().quit()
 		return
 	if a.size() > 4 and a[2] == "seq":

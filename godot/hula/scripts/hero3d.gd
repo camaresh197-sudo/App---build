@@ -571,12 +571,15 @@ const HAIR_ON := false      # no hair for now: the bare skull is the face under 
 const HEAD_A := 0.0940
 const HEAD_B := 0.1755
 const HEAD_C := 0.095          # depth: about 1.1x the width, as in the references (was 0.105)
-const EYE_X := 0.04
+const EYE_X := 0.0415        # v25: a touch wider for the larger balls
 const EYE_Y := 0.045
-const EYE_Z := 0.0650         # v23: set back so the lid domes sit at the skin, not 6 mm proud of it (side reference: cornea behind the brow line)
-const EYE_R := 0.0221         # v23: opening width = ball diameter = 0.51 E (front reference 0.52 E; was 0.59 E)
-const IRIS_R := 0.0100        # v23: iris diameter 0.23 E (reference 0.2 E; was 0.35 E)
-const PUPIL_R := 0.0037
+const EYE_Z := 0.0626         # v23: set back so the lid domes sit at the skin, not 6 mm proud of it (side reference: cornea behind the brow line)
+const EYE_R := 0.0250         # v25: bigger, rounder eyes (stylised reference: the eyes carry the face); was 0.0221
+const EYE_R0 := 0.0221        # the v23 ball size the socket and lid constants were tuned at
+#        # v23: opening width = ball diameter = 0.51 E (front reference 0.52 E; was 0.59 E)
+const IRIS_R := 0.0122        # v25: iris 0.49 of the ball radius, as in the stylised reference (was 0.0100)
+#       # v23: iris diameter 0.23 E (reference 0.2 E; was 0.35 E)
+const PUPIL_R := 0.0045
 const TOOTH_U := 5            # upper teeth in the visible row
 const TOOTH_L := 5            # lower teeth (only shown when the mouth is really open)
 const TOOTH_H := 0.0130       # tooth height: the row has to fill the opening, not sit in it
@@ -590,6 +593,7 @@ const JAW_OPEN := 0.23
 # The mouth sits too low on the head: lift the whole lip/teeth/mustache assembly so the chin has room
 # below it. The jaw hinge (JAW_P) stays put; only the mouth's rest line moves.
 const MOUTH_DY := 0.010
+const MOUTH_K := 0.88          # v25: the lips were too wide for the stylised face; the bead bones (and the skinned lips on them) sit 12% narrower
 
 func _load_expr() -> void:
 	var f := FileAccess.open("res://data/data_expr.json", FileAccess.READ)
@@ -641,6 +645,10 @@ func _head_mesh(skin: StandardMaterial3D) -> ArrayMesh:
 		t *= exp(-pow(x / 0.011, 2.0)) * smoothstep(0.02, 0.05, z)
 		var c := Color.WHITE.lerp(ratio, clampf(t, 0.0, 1.0))
 		c *= 1.0 - 0.75 * _nostril(x, y) * smoothstep(0.05, 0.08, z)   # v23: dark nostrils (front of the face only)
+		# v25 stubble: a faint shave shadow over the upper lip, chin and jaw (a man in his thirties), clear of the cheeks
+		var stb := smoothstep(-0.022, -0.040, y) * smoothstep(-0.150, -0.120, y) * smoothstep(-0.03, 0.02, z)
+		stb *= 1.0 - smoothstep(0.050, 0.085, absf(x)) * smoothstep(-0.075, -0.05, y)      # the cheek above the jawline stays clean
+		c = c.lerp(Color(0.66, 0.66, 0.71), 0.6 * stb)
 		return c
 	pts.append(_face_pt(_socket_pt(Vector3(0, HEAD_B, 0))))             # north pole
 	cols.append(_lip_tint.call(0.0, HEAD_B, 0.0))
@@ -701,7 +709,7 @@ func _face_pt(p: Vector3) -> Vector3:
 func _face_pt_raw(p: Vector3) -> Vector3:
 	var t := smoothstep(0.06, 0.125, -p.y)
 	if t > 0.0:
-		p.x *= 1.0 - 0.22 * t * t   # v18: was 0.34; the V-shaped chin came from this lower-face taper
+		p.x *= 1.0 - 0.15 * t * t   # v25: was 0.22 (gaunt, V-shaped lower face); v18: was 0.34; the V-shaped chin came from this lower-face taper
 		p.z *= 1.0 - 0.28 * t * t
 		p.y -= 0.006 * t * t
 	# v19 throat: below the jaw the underside narrows into the neck (about 0.6 of its width at the bottom), so the skull
@@ -733,13 +741,20 @@ func _face_pt_raw(p: Vector3) -> Vector3:
 		bump += 0.010 * exp(-pow(p.x / 0.03, 2.0) - pow((p.y + 0.10) / 0.022, 2.0))                                 # chin: forward, so the jaw reads in profile
 		# v19 jaw line: a ridge from the ear base (x 0.075, y -0.03) down to the chin (x 0.02, y -0.105), so the jaw reads in profile
 		var jd := _seg_dist(Vector2(p.x, p.y), Vector2(0.075, -0.03), Vector2(0.02, -0.105))
-		bump += 0.016 * exp(-pow(jd / 0.013, 2.0)) * clampf(-p.y / 0.03, 0.0, 1.0)   # v19: softened (was 0.026 over 0.010): the narrow ridge read as a crease
+		bump += 0.008 * exp(-pow(jd / 0.02, 2.0)) * clampf(-p.y / 0.03, 0.0, 1.0)   # v25: 0.016 over 0.013 drew a crease down each cheek
+		#  # v19: softened (was 0.026 over 0.010): the narrow ridge read as a crease
 		bump += _nose_h(p.x, p.y)   # v23: the nose (dorsum, tip, alar wings, nostrils), matched to the side and front references
 		# nose tip and wings: part of the skin now (were stuck-on spheres at +26 mm and +10 mm), so they follow the grid
 		# v23: the old philtrum groove and columns sat at the old lip line (y -0.0535); removed with the lip rebuild
 		# v23: the fitted lip surface (old lip line) removed: the lips are meshes now (lip_upper / lip_lower)
-		bump += 0.012 * exp(-pow((absf(p.x) - 0.055) / 0.013, 2.0) - pow((p.y + 0.075) / 0.035, 2.0))   # v18 jaw: a ridge on each side of the lower face, from below the ear to the chin
+		bump += 0.005 * exp(-pow((absf(p.x) - 0.055) / 0.026, 2.0) - pow((p.y + 0.075) / 0.035, 2.0))   # v25: wider and lower (was 0.012 over 0.013: a vertical line)
+		#  # v18 jaw: a ridge on each side of the lower face, from below the ear to the chin
 		bump += 0.004 * exp(-pow(p.x / 0.035, 2.0) - pow((p.y + 0.085) / 0.014, 2.0))                  # pad under the lower lip: fills the dent the open mouth leaves
+		# v25 cheeks: soft apples under the eyes and a full pad over the cheekbone, so the mid-face is round (stylised
+		# reference) instead of hollow; the hollow below the cheekbone is filled for a man in his thirties, not gaunt
+		var ax := absf(p.x)
+		bump += 0.0105 * exp(-pow((ax - 0.047) / 0.021, 2.0) - pow((p.y + 0.016) / 0.021, 2.0))       # cheek apple
+		bump += 0.0060 * exp(-pow((ax - 0.062) / 0.022, 2.0) - pow((p.y + 0.042) / 0.026, 2.0))       # buccal fill
 		p.z += bump * clampf(p.z / 0.05, 0.0, 1.0)
 	return p
 
@@ -991,8 +1006,8 @@ func _socket_pt(p: Vector3) -> Vector3:
 	if p.z <= 0.0: return p
 	var dep := 0.0
 	for s: float in [-1.0, 1.0]:
-		var dx := (p.x - EYE_X * s) / 0.028   # v23: tighter socket round the smaller ball, so the skin hugs the lids
-		var dy := (p.y - EYE_Y) / 0.0205
+		var dx := (p.x - EYE_X * s) / (0.028 * EYE_R / EYE_R0)   # v23: tighter socket round the smaller ball, so the skin hugs the lids
+		var dy := (p.y - EYE_Y) / (0.0205 * EYE_R / EYE_R0)
 		dep = maxf(dep, 1.0 - smoothstep(0.25, 1.0, sqrt(dx * dx + dy * dy)))
 	if dep <= 0.0: return p
 	var n := Vector3(p.x / (HEAD_A * HEAD_A), p.y / (HEAD_B * HEAD_B), p.z / (HEAD_C * HEAD_C)).normalized()
@@ -1005,7 +1020,7 @@ func _face(head: Node3D, skin: StandardMaterial3D, white: StandardMaterial3D, bl
 	iris_m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var black_nc2 := mat(Color("050303"), 0.25); black_nc2.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var lid_base := skin.albedo_color   # v23: same as the skin, so the lids blend into it
-	var lidv_m := mat(Color.WHITE, 0.85); lidv_m.vertex_color_use_as_albedo = true; lidv_m.cull_mode = BaseMaterial3D.CULL_DISABLED; lidv_m.metallic_specular = 0.08
+	var lidv_m := mat(Color.WHITE, 0.62); lidv_m.vertex_color_use_as_albedo = true; lidv_m.vertex_color_is_srgb = true; lidv_m.cull_mode = BaseMaterial3D.CULL_DISABLED; lidv_m.metallic_specular = 0.08   # v25: vertex_color_is_srgb: the lid colours are sRGB like the skin; read as linear they drew as pale patches round the eyes
 	var sclera_m := mat(Color("e8e3d8"), 0.45); sclera_m.metallic_specular = 0.06
 	var lid_m := mat(skin.albedo_color.lightened(0.04), 0.9); lid_m.metallic_specular = 0.05
 	var shine := mat(Color.WHITE, 0.1); shine.emission_enabled = true; shine.emission = Color.WHITE; shine.emission_energy_multiplier = 0.8
@@ -1218,10 +1233,10 @@ func _lidmesh(r: float, upper: bool, base: Color, shade: Color) -> ArrayMesh:
 			var c := base
 			if upper:
 				c = base.lerp(Color("140b07"), 1.0 - smoothstep(0.05, 0.115, al))               # lash line
-				c = c.lerp(shade, smoothstep(0.4, 0.46, al) * (1.0 - smoothstep(0.5, 0.58, al)) * 0.8)        # lid crease
+				c = c.lerp(shade, smoothstep(0.4, 0.46, al) * (1.0 - smoothstep(0.5, 0.58, al)) * 0.45)       # lid crease (v25: 0.8 drew a dark band once the colours were read as sRGB)
 			else:
 				c = base.lerp(Color("d98d88"), 1.0 - smoothstep(0.03, 0.075, al))              # waterline
-			c = c.lerp(shade, smoothstep(1.0, 1.4, absf(th)) * 0.5)                           # darker towards the eye corners
+			c = c.lerp(shade, smoothstep(1.0, 1.4, absf(th)) * 0.2)                           # darker towards the eye corners (v25: was 0.5, read as dark crescents)
 			cs.append(c)
 	for li in nla:
 		for ti in nth:
@@ -1439,7 +1454,7 @@ func _apply_face() -> void:
 	var jb: Node3D = b("jaw")
 	jb.rotation = Vector3(JAW_OPEN * mo, 0, 0)
 	_skin_jaw(JAW_OPEN * mo)   # v23: the skin below the mouth follows the jaw
-	var w := 0.036 * (1.0 + 0.5 * _pose_v("mw")) * (1.0 - 0.45 * _pose_v("pu"))
+	var w := 0.036 * MOUTH_K * (1.0 + 0.5 * _pose_v("mw")) * (1.0 - 0.45 * _pose_v("pu"))
 	var A := 0.010 + sm * (0.016 if sm > 0.0 else 0.022)
 	var sk := _pose_v("sk")
 	for i in LIP_N:
@@ -2324,13 +2339,18 @@ func _lip_slab_meshes() -> Array:
 	return _lip_slab_cache
 
 var _lip_mat_cache: StandardMaterial3D = null
-func _lip_mat() -> StandardMaterial3D:
-	if _lip_mat_cache == null:
-		_lip_mat_cache = StandardMaterial3D.new()
-		_lip_mat_cache.albedo_color = Color("6e2a24")   # v23: darker lip colour (the GLB's own colour is not used)
-		_lip_mat_cache.roughness = 0.55
-		_lip_mat_cache.cull_mode = BaseMaterial3D.CULL_DISABLED   # v23: the lower lip faces the other way; draw both sides
-	return _lip_mat_cache
+var _lip_sm: ShaderMaterial = null
+func _lip_mat() -> Material:
+	# v25: the lips were a flat dark red with hard rims (two sausages). Now the colour runs from the skin at the rim
+	# to a muted rose-brown at the middle of each lip, so they read as part of the face; slightly glossy in the middle.
+	if _lip_sm == null:
+		var sh := Shader.new()
+		sh.code = "shader_type spatial;\nrender_mode cull_disabled;\nuniform vec4 skin : source_color;\nuniform vec4 lip : source_color;\nvoid fragment() {\n\tfloat f = clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0);\n\tfloat k = smoothstep(0.15, 0.75, f);\n\tALBEDO = mix(skin.rgb, lip.rgb, k);\n\tROUGHNESS = mix(0.62, 0.42, k);\n\tSPECULAR = 0.35;\n}\n"
+		_lip_sm = ShaderMaterial.new(); _lip_sm.shader = sh
+		var sk: Color = (mats.get("skin") as StandardMaterial3D).albedo_color if mats.has("skin") else Color("a9714b")
+		_lip_sm.set_shader_parameter("skin", sk.darkened(0.06))
+		_lip_sm.set_shader_parameter("lip", sk.darkened(0.26).lerp(Color("9a463f"), 0.55))
+	return _lip_sm
 
 # ---------- v23 mouth: lips, skin and interior share one jaw-weight rule ----------
 # The mouth line, centre and corner half-width come from the lip mesh itself (_mouth_capture), so nothing here is guessed.
@@ -2641,7 +2661,7 @@ func _skull_warp(p: Vector3) -> Vector3:
 	var s := _skull_s(y0, y1)
 	# below the eye sockets the mask is narrower, so the cheek in front of the ear widens with the skull (it keeps hiding the ear canal)
 	var ey := smoothstep(-0.01, 0.02, y0)
-	var face := smoothstep(0.0, 0.04, p.z) * (1.0 - smoothstep(lerpf(0.05, 0.06, ey), lerpf(0.072, 0.10, ey), absf(p.x))) * (1.0 - smoothstep(0.08, 0.14, y0))
+	var face := smoothstep(0.0, 0.04, p.z) * (1.0 - smoothstep(lerpf(0.035, 0.05, ey), lerpf(0.098, 0.105, ey), absf(p.x))) * (1.0 - smoothstep(0.08, 0.14, y0))   # v25: wider x blend (was 0.05-0.072 below the eyes: a ridge down each cheek)
 	p.x *= 1.0 + (s - 1.0) * (1.0 - face)                                        # width, except the front of the face
 	# behind the ears the lower skull narrows into the neck (back view), clear of the ear plate (z > -0.02)
 	p.x *= 1.0 - 0.16 * smoothstep(0.0, -0.07, y0) * smoothstep(-0.03, -0.07, p.z)
@@ -2719,7 +2739,7 @@ func _nose_h(x: float, y: float) -> float:
 	var wx := (ax - ALA_C.x) / ALA_R.x; var wy := (y - ALA_C.y) / ALA_R.y
 	var rw := sqrt(wx * wx + wy * wy)
 	var ala := 0.0075 * pow(maxf(0.0, 1.0 - rw * rw), 1.1)
-	var h := _smax(dors, ala, 0.002)
+	var h := _smax(dors, ala, 0.002) - 0.0005 * (1.0 - smoothstep(0.0, 0.002, maxf(dors, ala)))   # v25: _smax(0, 0, k) is k/4: that 0.5 mm floor ran out to |x| 0.04 and dropped off there as a step (a light streak down each cheek)
 	# alar crease: the groove round the top and back of each wing, where it meets the cheek and the side of the nose
 	h -= 0.0013 * exp(-pow((rw - 1.0) / 0.22, 2.0)) * smoothstep(-0.3, 0.4, wy + 0.4 * wx)
 	# supratip: the small dip above the tip lobule
