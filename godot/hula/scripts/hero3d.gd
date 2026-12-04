@@ -639,7 +639,7 @@ func _head_mesh(skin: StandardMaterial3D) -> ArrayMesh:
 	var lip_col := skin_col.darkened(0.34).lerp(Color("b5524a"), 0.58)
 	var ratio := Color(lip_col.r / skin_col.r, lip_col.g / skin_col.g, lip_col.b / skin_col.b, 1.0)
 	var cols := PackedColorArray(); cols.resize(2 + (rings - 1) * seg); cols.resize(0)
-	var _lip_tint := func(x: float, y: float, z: float) -> Color:
+	var _lip_tint := func(x: float, y: float, z: float, w: Vector3 = Vector3(0, 1, 0)) -> Color:
 		var yy := -y
 		var t := 0.0 * yy   # v23: no skin tint: the lips are meshes with their own colour
 		t *= exp(-pow(x / 0.011, 2.0)) * smoothstep(0.02, 0.05, z)
@@ -648,6 +648,9 @@ func _head_mesh(skin: StandardMaterial3D) -> ArrayMesh:
 		# v25 stubble: a faint shave shadow over the upper lip, chin and jaw (a man in his thirties), clear of the cheeks
 		var stb := smoothstep(-0.022, -0.040, y) * smoothstep(-0.150, -0.120, y) * smoothstep(-0.03, 0.02, z)
 		stb *= 1.0 - smoothstep(0.050, 0.085, absf(x)) * smoothstep(-0.075, -0.05, y)      # the cheek above the jawline stays clean
+		# v26: none below the jawline (w = the finished skin point). Under the jaw and down the throat it drew a dark patch
+		# hanging from the chin between the pale sides of the neck: with the shadow there it read as a turkey neck (user, 2026-12-04)
+		if w.y < 0.0: stb *= 1.0 - smoothstep(0.002, 0.012, _jaw_line_xz(w.x, w.z) - w.y)
 		c = c.lerp(Color(0.66, 0.66, 0.71), 0.6 * stb)
 		return c
 	pts.append(_face_pt(_socket_pt(Vector3(0, HEAD_B, 0))))             # north pole
@@ -659,8 +662,9 @@ func _head_mesh(skin: StandardMaterial3D) -> ArrayMesh:
 		for i in seg:
 			var th := _seg_th(i, seg)
 			var src := Vector3(cos(th) * rr * HEAD_A, yy, sin(th) * rr * HEAD_C)
-			cols.append(_lip_tint.call(src.x, src.y, src.z))
-			pts.append(_face_pt(_socket_pt(src)))
+			var wp := _face_pt(_socket_pt(src))
+			cols.append(_lip_tint.call(src.x, src.y, src.z, wp))
+			pts.append(wp)
 	var south := pts.size()
 	pts.append(_face_pt(_socket_pt(Vector3(0, -HEAD_B, 0))))
 	cols.append(_lip_tint.call(0.0, -HEAD_B, 0.0))
