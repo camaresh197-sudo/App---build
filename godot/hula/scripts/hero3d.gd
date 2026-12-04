@@ -629,7 +629,7 @@ func hz(x: float, y: float) -> float:
 # The triangle order matches Godot's own primitives (lathe/SphereMesh) and the normals are the negated face cross
 # product, which is the outward direction under that winding - the one convention that survives the glTF round-trip.
 func _head_mesh(skin: StandardMaterial3D) -> ArrayMesh:
-	var seg := 256; var rings := 172   # v26 i: 216 x 140 -> 256 x 172 for the lip band, the rest of the head keeps its row spacing   # v23: 216 x 120 with the density packed at the face (about 1 x 1.8 mm there), so the nose and eyes resolve   # v23: 144 x 72 (was 96 x 48) so the crisp jawline is not cut into teeth by the grid   # v23: 72 rings (was 48) so the jaw edge and the taller crown do not facet   # v18: finer head so the ear dish edge does not show as a scallop
+	var seg := 256; var rings := 188   # Wren v26 nose: 172 -> 188 so the nose band adds rows without thinning the mouth or crown   # v26 i: 216 x 140 -> 256 x 172 for the lip band, the rest of the head keeps its row spacing   # v23: 216 x 120 with the density packed at the face (about 1 x 1.8 mm there), so the nose and eyes resolve   # v23: 144 x 72 (was 96 x 48) so the crisp jawline is not cut into teeth by the grid   # v23: 72 rings (was 48) so the jaw edge and the taller crown do not facet   # v18: finer head so the ear dish edge does not show as a scallop
 	var pts := PackedVector3Array(); var idx := PackedInt32Array()
 	# v20 Greg: vermilion tint zone (Wren's spec, updated 2026-11-30): reaches the lip edge - the top fade starts at
 	# the seam y -53.5 and is full by y -55.5; the 1.394 mm roll line at -58.5 is shading only, not a colour boundary.
@@ -2567,7 +2567,7 @@ func _ring_phi(r: int, rings: int) -> float:
 		var M := 2000; var cum := PackedFloat32Array(); cum.resize(M + 1); cum[0] = 0.0
 		for k in M:
 			var ph := PI * (float(k) + 0.5) / M
-			cum[k + 1] = cum[k] + 1.0 + 2.6 * exp(-pow((ph - 2.15) / 0.22, 2.0)) + 3.0 * exp(-pow((ph - 1.48) / 0.26, 2.0)) + 6.0 * exp(-pow((ph - 1.833) / 0.055, 2.0))   # jaw band, the face (eyes to mouth), v26 i: the lips (rows 0.8 mm apart at the mouth line, were 3.7)
+			cum[k + 1] = cum[k] + 1.0 + 2.6 * exp(-pow((ph - 2.15) / 0.22, 2.0)) + 3.0 * exp(-pow((ph - 1.48) / 0.26, 2.0)) + 6.0 * exp(-pow((ph - 1.833) / 0.055, 2.0)) + 2.5 * exp(-pow((ph - 1.65) / 0.12, 2.0))   # Wren v26 nose: + the nose tip and wings (rows 1.1-1.4 mm, were 1.7-2.5);  jaw band, the face (eyes to mouth), v26 i: the lips (rows 0.8 mm apart at the mouth line, were 3.7)
 		var j := 0
 		for i in rings + 1:
 			var target := cum[M] * float(i) / rings
@@ -2743,9 +2743,9 @@ func _skull_warp(p: Vector3) -> Vector3:
 # dorsum, the tip 21.5 mm proud at y -0.010, and the underside running back to the subnasale at y -0.025 (so the nose no longer
 # spills over the upper lip). The front reference sets the widths: bridge 0.27 E, alar wings 0.52 E across.
 const NOSE_P := [[-0.0275, 0.0], [-0.024, 0.0028], [-0.021, 0.0092], [-0.017, 0.0172], [-0.0125, 0.0212], [-0.008, 0.0218], [-0.0014, 0.0204], [0.0089, 0.0162], [0.0192, 0.0114], [0.0295, 0.0072], [0.040, 0.0022], [0.052, 0.0]]
-const NOSE_W := [[-0.026, 0.0090], [-0.016, 0.0118], [-0.008, 0.0122], [0.004, 0.0108], [0.020, 0.0086], [0.036, 0.0092], [0.052, 0.0140]]
-const ALA_C := Vector2(0.0150, -0.0172)    # alar wing centre (x, y)
-const ALA_R := Vector2(0.0068, 0.0062)
+const NOSE_W := [[-0.026, 0.0105], [-0.016, 0.0135], [-0.008, 0.0135], [0.004, 0.0108], [0.020, 0.0080], [0.036, 0.0074], [0.052, 0.0110]]   # Wren v26 nose: lower third wider, bridge narrower between the eyes (topology refs); was [-0.026,0.0090],[-0.016,0.0118],[-0.008,0.0122],...,[0.020,0.0086],[0.036,0.0092],[0.052,0.0140]
+const ALA_C := Vector2(0.0150, -0.0168)    # alar wing centre (x, y). Wren v26 nose: was (0.0150, -0.0172)
+const ALA_R := Vector2(0.0115, 0.0068)     # Wren v26 nose: broader wings that merge into the tip (were 6.8 x 6.2 mm beads)
 
 func _smax(a: float, b: float, k: float) -> float:
 	var h := clampf(0.5 + 0.5 * (a - b) / k, 0.0, 1.0)
@@ -2783,7 +2783,7 @@ func _lip_mask(x: float, y: float) -> float:
 func _lip_h(x: float, y: float) -> float:
 	var dx := x - LIP_XC
 	var d := y - LIP_Y
-	if absf(dx) > 0.08 or d > 0.03 or d < -0.04: return 0.0
+	if absf(dx) > 0.08 or d > 0.055 or d < -0.06: return 0.0   # Wren v26: was d > 0.03 / < -0.04, where the mouth mound was still 0.3 / 0.1 mm high: a step line across the face at y -0.0155
 	var u := dx / LIP_CW
 	var au := absf(u)
 	# the mouth mound: the muzzle the lips sit on stands forward of the cheeks
@@ -2823,14 +2823,14 @@ func _nose_h(x: float, y: float) -> float:
 	var t := ax / w
 	var dors := _cr_table(NOSE_P, y) * pow(maxf(0.0, 1.0 - t * t), 1.6)
 	# the tip lobule reads as its own rounded mass: a little fuller across at the tip
-	dors += 0.0018 * exp(-pow(x / 0.0075, 2.0) - pow((y + 0.0115) / 0.0045, 2.0))
+	dors += 0.0030 * exp(-pow(x / 0.0110, 2.0) - pow((y + 0.0120) / 0.0050, 2.0))   # Wren v26 nose: fuller, broader lobule (was 0.0018, 7.5 x 4.5 mm)
 	# alar wings: rounded lobes either side of the tip, 7.5 mm proud of the cheek
 	var wx := (ax - ALA_C.x) / ALA_R.x; var wy := (y - ALA_C.y) / ALA_R.y
 	var rw := sqrt(wx * wx + wy * wy)
-	var ala := 0.0075 * pow(maxf(0.0, 1.0 - rw * rw), 1.1)
-	var h := _smax(dors, ala, 0.002) - 0.0005 * (1.0 - smoothstep(0.0, 0.002, maxf(dors, ala)))   # v25: _smax(0, 0, k) is k/4: that 0.5 mm floor ran out to |x| 0.04 and dropped off there as a step (a light streak down each cheek)
+	var ala := 0.0066 * pow(maxf(0.0, 1.0 - rw * rw), 1.3)   # Wren v26 nose: softer shoulder so the wing reads as part of the nose, not a bead (was 0.0075, ^1.1)
+	var h := _smax(dors, ala, 0.0035) - 0.000875 * (1.0 - smoothstep(0.0, 0.002, maxf(dors, ala)))   # Wren v26: cancels the k/4 floor of _smax (k 0.0035)   # v25: _smax(0, 0, k) is k/4: that 0.5 mm floor ran out to |x| 0.04 and dropped off there as a step (a light streak down each cheek)
 	# alar crease: the groove round the top and back of each wing, where it meets the cheek and the side of the nose
-	h -= 0.0013 * exp(-pow((rw - 1.0) / 0.22, 2.0)) * smoothstep(-0.3, 0.4, wy + 0.4 * wx)
+	h -= 0.0013 * exp(-pow((rw - 1.0) / 0.22, 2.0)) * smoothstep(-0.3, 0.4, wy + 0.4 * wx) * smoothstep(-0.2, 0.5, wx)   # Wren v26: outer and back only, so the wing joins the tip at the front
 	# supratip: the small dip above the tip lobule
 	h -= 0.0008 * exp(-pow(x / 0.006, 2.0) - pow((y + 0.0045) / 0.003, 2.0))
 	# nostrils: openings on the underside, either side of the columella
