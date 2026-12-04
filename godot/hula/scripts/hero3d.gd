@@ -2535,6 +2535,7 @@ const JAW_G := Vector2(-0.020, -0.071)   # v23 side reference: the jaw angle (go
 const JAW_C := Vector2(0.076, -0.118)   # v23 side reference: the underside of the chin (menton)
 const NAPE_Y := -0.048                   # the base of the skull at the back
 const JAW_D := 0.045          # v25: a rounder turn under the jaw (was 0.022)
+const JAW_D_CHIN := 0.022     # v26: under the chin and throat (|x| < 1.5 cm, blending to JAW_D by 5 cm) the turn is tight again: at 0.045 the skin under the chin stayed half-pulled to the neck for 4.5 cm and hung as a wattle (user: "massive turkey neck"); 0.025 everywhere brought back the jawline crease at the sides
 #                    # depth of the jaw's underside plane (jawline to neck)
 const NAPE_D := 0.055                    # the softer turn at the base of the skull
 
@@ -2696,7 +2697,7 @@ func _skull_warp(p: Vector3) -> Vector3:
 		var dj := _jaw_line_xz(p.x, p.z) - p.y
 		if dj > 0.0:
 			var jw := smoothstep(JAW_G.x - 0.05, JAW_G.x + 0.02, p.z)           # 1 along the jaw, 0 behind it (nape)
-			var tj := clampf(dj / JAW_D, 0.0, 1.0)
+			var tj := clampf(dj / lerpf(JAW_D_CHIN, JAW_D, smoothstep(0.015, 0.05, absf(p.x))), 0.0, 1.0)
 			var tn := clampf(dj / NAPE_D, 0.0, 1.0)
 			var k := lerpf(tn * tn * tn * (tn * (6.0 * tn - 15.0) + 10.0), tj * tj * tj * (tj * (6.0 * tj - 15.0) + 10.0), jw)   # v25: smootherstep (no curvature jump where the turn starts: that jump drew the jawline as a crease)
 			#   # v23: rounded at the jaw too (a hard corner shaded as steps across the triangles)   # crisp under the jaw, soft at the nape

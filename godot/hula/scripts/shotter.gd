@@ -168,10 +168,14 @@ func _ready() -> void:
 		var hn = m.hero3d
 		m.set_process(false)
 		hn.fixed_dt = 1.0 / 30.0
-		hn.vp.size = Vector2i(300, 300)
+		# a[6]=image px (default 300), a[7]=comma-separated node names to hide (e.g. neck_code_skinned), for finding which mesh shows
+		var npx := int(a[6]) if a.size() > 6 and a[6] != "" else 300
+		hn.vp.size = Vector2i(npx, npx)
 		hn.j.hat.visible = false
 		var yaws: Array = ["0", "1.57", "3.14"]
-		if a.size() > 5: yaws = Array(a[5].split(","))
+		if a.size() > 5 and a[5] != "": yaws = Array(a[5].split(","))
+		var hide_names: Array = []
+		if a.size() > 7: hide_names = Array(a[7].split(","))
 		for g in a[3].split(","):
 			hn.gesture(g); hn.gest_cur = g; hn.gk = 1.0 if g != "hula" else 0.0
 			for tt in a[4].split(","):
@@ -179,6 +183,10 @@ func _ready() -> void:
 					hn.yaw = 0.0
 					hn._clock = float(tt)
 					hn.snap = true; hn.pose(float(tt) * 3.2)
+					for hname in hide_names:
+						var found: Array = hn.find_children(String(hname), "Node3D", true, false)
+						for hnode in found: (hnode as Node3D).visible = false
+						if found.is_empty(): print("neckpose: no node ", hname)
 					await get_tree().process_frame
 					var nc: Vector3 = (hn.j.chest as Node3D).to_global(Vector3(0.0, 0.22, 0.0))
 					var dy: float = float(yw) + hn.root.rotation.y
@@ -254,6 +262,8 @@ func _ready() -> void:
 				for v in (mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
 					f.store_line("%s %.5f %.5f %.5f" % [part[0], v.x, v.y, v.z])
 		f.close()
+		for mn in hh.find_children("*", "MeshInstance3D", true, false):
+			if (mn as MeshInstance3D).is_visible_in_tree(): print("mesh ", mn.name)
 		print("headdims written")
 		get_tree().quit()
 		return
