@@ -2546,10 +2546,10 @@ const JAW_C := Vector2(0.070, -0.118)   # v23 side reference: the underside of t
 # v26 c: the jaw's lower border, [angle round the face in degrees, y], after anatomy plates (user, 2026-12-04): flat under the
 # chin (+-20 deg), rising about 25 deg in profile to the angle (gonion, 105 deg, 2 cm under the lobe), then the ramus edge climbs to
 # the lobe and the neck runs up to the skull behind it. v26 b's line (angle at -0.090, low behind it) left head hanging under the ear
-const JAW_ANG_T := [[0.0, -0.118], [20.0, -0.117], [35.0, -0.112], [50.0, -0.104], [65.0, -0.095], [80.0, -0.086], [95.0, -0.077], [105.0, -0.071], [115.0, -0.062], [125.0, -0.054], [140.0, -0.048], [180.0, -0.047]]
+const JAW_ANG_T := [[0.0, -0.100], [20.0, -0.099], [35.0, -0.096], [50.0, -0.093], [65.0, -0.089], [80.0, -0.084], [95.0, -0.077], [105.0, -0.071], [115.0, -0.062], [125.0, -0.054], [140.0, -0.048], [180.0, -0.047]]   # v26 d: under the chin the border is cut up to y -0.100 (was -0.118): the user boxed the lower chin hanging below the face and said remove it
 const NAPE_Y := -0.048                   # the base of the skull at the back
-const JAW_D := 0.014          # v26 c: depth of the taut turn under the jaw (was 0.045 with a slow start: the underside hung, "turkey neck")
-const JAW_D_CHIN := 0.020     # under the chin: the submental plane slopes 2 cm down to the throat
+const JAW_D := 0.012          # v26 c: depth of the taut turn under the jaw (was 0.045 with a slow start: the underside hung, "turkey neck")
+const JAW_D_CHIN := 0.010     # v26 d: under the chin the skin goes straight back to the throat (0.020 dropped it 2 cm: a pale lobe under the chin, user boxed it)
 #                    # depth of the jaw's underside plane (jawline to neck)
 const NAPE_D := 0.055                    # the softer turn at the base of the skull
 
@@ -2771,7 +2771,9 @@ func _nose_h(x: float, y: float) -> float:
 # running straight down from the skull and curving forward into the collar). It rides the head bone, so the head-neck join
 # never opens; its bottom ends inside the shirt collar. The file's neck meshes are hidden.
 # Rows: [y, centre x, centre z, half width, half depth] in head space.
-const NECK_T := [[-0.040, 0.003, -0.036, 0.052, 0.064], [-0.080, 0.003, -0.038, 0.060, 0.068], [-0.100, 0.003, -0.036, 0.062, 0.068], [-0.120, 0.001, -0.034, 0.063, 0.066], [-0.135, -0.001, -0.034, 0.063, 0.064], [-0.150, -0.003, -0.0325, 0.063, 0.0635], [-0.170, -0.005, -0.030, 0.063, 0.061], [-0.200, -0.006, -0.027, 0.060, 0.057], [-0.235, -0.006, -0.0245, 0.052, 0.0525], [-0.265, -0.006, -0.0245, 0.050, 0.0525]]   # v23: the neck rises straight out of the collar (head moved forward by HEAD_FWD). v26: one row lower (-0.265) for HEAD_LIFT, so the base stays in the collar; the throat front is straight (z 0.031 to 0.028) where it now shows above the collar, back surface unchanged
+const NECK_T := [[-0.04, 0.003, -0.025, 0.052, 0.075], [-0.08, 0.003, -0.026, 0.06, 0.08], [-0.1, 0.003, -0.026, 0.062, 0.078], [-0.12, 0.001, -0.0275, 0.063, 0.0725], [-0.135, -0.001, -0.03, 0.063, 0.068], [-0.15, -0.003, -0.0325, 0.063, 0.0635], [-0.17, -0.005, -0.03, 0.063, 0.061], [-0.2, -0.006, -0.027, 0.06, 0.057], [-0.235, -0.006, -0.0245, 0.052, 0.0525], [-0.265, -0.006, -0.0245, 0.05, 0.0525]]   # v23: the neck rises straight out of the collar (head moved forward by HEAD_FWD). v26: one row lower (-0.265) for HEAD_LIFT, so the base stays in the collar; the throat front is straight (z 0.031 to 0.028) where it now shows above the collar, back surface unchanged
+#   v26 d: the throat front leans forward in a straight line from the collar (z 0.031 at y -0.15) to under the chin (0.045 at -0.12),
+#   about 25 deg, as the neck does in the anatomy plates; the back is unchanged. A vertical throat 6 cm behind the chin left a lobe under it
 var _neck: MeshInstance3D = null
 
 func _neck_row(y: float, col: int) -> float:
