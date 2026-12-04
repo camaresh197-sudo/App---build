@@ -2546,10 +2546,10 @@ const JAW_C := Vector2(0.070, -0.118)   # v23 side reference: the underside of t
 # v26 c: the jaw's lower border, [angle round the face in degrees, y], after anatomy plates (user, 2026-12-04): flat under the
 # chin (+-20 deg), rising about 25 deg in profile to the angle (gonion, 105 deg, 2 cm under the lobe), then the ramus edge climbs to
 # the lobe and the neck runs up to the skull behind it. v26 b's line (angle at -0.090, low behind it) left head hanging under the ear
-const JAW_ANG_T := [[0.0, -0.118], [20.0, -0.117], [35.0, -0.112], [50.0, -0.104], [65.0, -0.095], [80.0, -0.086], [95.0, -0.077], [105.0, -0.071], [115.0, -0.062], [125.0, -0.054], [140.0, -0.048], [180.0, -0.047]]
+const JAW_ANG_T := [[0.0, -0.092], [20.0, -0.092], [35.0, -0.092], [50.0, -0.091], [65.0, -0.089], [80.0, -0.084], [95.0, -0.077], [105.0, -0.071], [115.0, -0.062], [125.0, -0.054], [140.0, -0.048], [180.0, -0.047]]   # v26 e: under the chin the border is cut level with the jaw line the user traced (-0.092, was -0.118 then -0.100): the chin bottom sagged below it (user circled it twice: "remove it")
 const NAPE_Y := -0.048                   # the base of the skull at the back
 const JAW_D := 0.012          # v26 c: depth of the taut turn under the jaw (was 0.045 with a slow start: the underside hung, "turkey neck")
-const JAW_D_CHIN := 0.010     # v26 d: under the chin the skin goes straight back to the throat (0.020 dropped it 2 cm: a pale lobe under the chin, user boxed it)
+const JAW_D_CHIN := 0.005     # v26 e: a sharp turn under the chin, nothing rounds down below the cut (0.010 left a stub, user circled it)
 #                    # depth of the jaw's underside plane (jawline to neck)
 const NAPE_D := 0.055                    # the softer turn at the base of the skull
 
@@ -2698,12 +2698,6 @@ func _skull_warp(p: Vector3) -> Vector3:
 	else:
 		p.z = z_low
 	p.y = y1
-	# v26 d: a square jaw. Below the mouth the egg-shaped head curved in toward its bottom before reaching the jaw border (at z 6 cm
-	# the half-width fell from 63 mm at y -0.08 to 37 mm at -0.10), so the sides of the lower face sloped away facing down (a dark
-	# band) and the chin hung below them as a ball (user boxed it as the turkey neck). The front half widens back out there, so
-	# the face keeps its width down to the jaw border and turns in at it (user picked this over cutting the chin off, 2026-12-04)
-	if p.y < -0.08 and p.z > -0.03:
-		p.x *= 1.0 + 0.6 * smoothstep(-0.08, -0.115, p.y) * smoothstep(-0.03, 0.02, p.z)   # x1.12 at y -0.09, x1.38 at -0.10: straight sides, no flare (0.6 from -0.07 flared out: a pale ledge)
 	# jaw: below the jawline the skin turns under, along a sloped underside plane, into the neck. At the jaw the turn starts
 	# with a corner (ease-out over JAW_D: a crisp jawline); toward the nape it is a soft curve (smoothstep over NAPE_D)
 	if p.y < 0.0:
