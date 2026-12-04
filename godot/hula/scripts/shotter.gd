@@ -194,6 +194,13 @@ func _ready() -> void:
 					await get_tree().process_frame
 					await get_tree().process_frame
 					hn.tex().get_image().save_png("%s/%s_%s_%s.png" % [a[0], g, tt, yw])
+					# head-space heights on the throat front (z 0.03) and the chin (z 0.07), as image rows: to read off the collar
+					var hxf: Transform3D = (hn.fr.head as Node3D).global_transform
+					var rows_s := ""
+					for hy in [-0.10, -0.118, -0.13, -0.14, -0.15, -0.16, -0.17, -0.18, -0.20]:
+						var pz := 0.07 if hy > -0.125 else 0.031
+						rows_s += " %.3f:%d" % [hy, int(hn.cam.unproject_position(hxf * Vector3(0.0, hy, pz)).y)]
+					print("neckrows %s_%s_%s%s" % [g, tt, yw, rows_s])
 		get_tree().quit()
 		return
 	if a.size() > 2 and a[2] == "auto":
@@ -259,8 +266,29 @@ func _ready() -> void:
 			var mi := part[1] as MeshInstance3D
 			if mi == null or mi.mesh == null: continue
 			for s in mi.mesh.get_surface_count():
-				for v in (mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
-					f.store_line("%s %.5f %.5f %.5f" % [part[0], v.x, v.y, v.z])
+				var sa: Array = mi.mesh.surface_get_arrays(s)
+				var vv: PackedVector3Array = sa[Mesh.ARRAY_VERTEX]
+				var nn: PackedVector3Array = sa[Mesh.ARRAY_NORMAL] if sa[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
+				var cc: PackedColorArray = sa[Mesh.ARRAY_COLOR] if sa[Mesh.ARRAY_COLOR] != null else PackedColorArray()
+				for k in vv.size():
+					var v: Vector3 = vv[k]
+					var nv: Vector3 = nn[k] if k < nn.size() else Vector3.ZERO
+					var cv: Color = cc[k] if k < cc.size() else Color.WHITE
+					# columns 5-10 (normal, colour) are ignored by tools/neck_dims.py
+					f.store_line("%s %.5f %.5f %.5f %.3f %.3f %.3f %.3f %.3f %.3f" % [part[0], v.x, v.y, v.z, nv.x, nv.y, nv.z, cv.r, cv.g, cv.b])
+		# a[3]="suit": also the suit jacket's bind-pose vertices in head space, posed at rest (no dance), for collar height checks
+		if a.size() > 3 and a[3] == "suit":
+			m.set_process(false); hh.snap = true; hh.pose(0.0)
+			await get_tree().process_frame
+			var hinv: Transform3D = (hh.fr.head as Node3D).global_transform.affine_inverse()
+			for jm in hh.find_children("suit_jacket", "MeshInstance3D", true, false):
+				var jmi := jm as MeshInstance3D
+				if not jmi.is_visible_in_tree(): continue
+				var xf: Transform3D = hinv * jmi.global_transform
+				for s2 in jmi.mesh.get_surface_count():
+					for v2 in (jmi.mesh.surface_get_arrays(s2)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+						var q2: Vector3 = xf * v2
+						f.store_line("suit %.5f %.5f %.5f" % [q2.x, q2.y, q2.z])
 		f.close()
 		for mn in hh.find_children("*", "MeshInstance3D", true, false):
 			if (mn as MeshInstance3D).is_visible_in_tree(): print("mesh ", mn.name)

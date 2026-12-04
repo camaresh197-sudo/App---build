@@ -60,7 +60,7 @@ def ansur(path):
 
 
 def main():
-    head = [tuple(map(float, l.split()[1:])) for l in open(sys.argv[1]) if l.startswith("head ")]
+    head = [tuple(map(float, l.split()[1:4])) for l in open(sys.argv[1]) if l.startswith("head ")]
     ref = ansur(sys.argv[2]) if len(sys.argv) > 2 else ANSUR_FALLBACK
     breadth = max(w for _, w, _ in slices(head, 0.04, 0.08))
     hcirc = max(c for _, _, c in slices(head, 0.02, 0.07))

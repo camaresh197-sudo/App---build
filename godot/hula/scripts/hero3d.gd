@@ -67,7 +67,7 @@ func _declare_bones() -> Array:
 		["chest", "spine2", Vector3(0, 0.15, 0)],           # upper body twists on this, above the waist joint
 		["neck", "chest", Vector3(0, 0.2, 0)],
 		["neck2", "neck", Vector3(0, 0.1, 0)],              # upper neck: the head turns on this, the neck bends in two places
-		["head", "neck2", Vector3(0, 0.1, HEAD_FWD)],   # v23: the head sits forward over the neck (the longer skull put its back 7 cm behind the shoulders)
+		["head", "neck2", Vector3(0, 0.1 + HEAD_LIFT, HEAD_FWD)],   # v23: the head sits forward over the neck (the longer skull put its back 7 cm behind the shoulders)
 		["jaw", "head", Vector3(0, -0.05, -0.045)],         # the jaw hinge: the mouth opens by turning this bone, not by moving the lips
 		["hat", "head", Vector3(0, 0.07, -0.012)],
 	]
@@ -2517,6 +2517,9 @@ const HAT_FIT := Vector3(1.24, 1.24, 1.40)   # the sombrero is sized to the resh
 const HAT_BACK := -0.037     # hat bone z (was -0.012)
 const HAT_LIFT := 0.010      # hat bone raised
 const HEAD_FWD := 0.04          # head forward on the neck, metres (0.033 in head space)
+const HEAD_LIFT := 0.03         # v26: head raised on the neck, metres (about 0.025 in head space). The shirt's front edge sat 1.7 cm under the chin, so
+#   only the dark underside of the jaw showed above the collar: a turkey neck (user, 2026-12-03/04). ANSUR 1988 men: top of head to the
+#   sternal notch = 2.61 +- 0.17 face lengths (menton to nasal root); before 2.36, now about 2.54, the collar about 4.2 cm under the chin
 # the chin at the midline (side reference 26363c1e): [y, front z]; the groove under the lower lip, the chin forward, the menton
 const CHIN_T := [[-0.135, 0.050], [-0.125, 0.060], [-0.120, 0.070], [-0.116, 0.080], [-0.111, 0.088], [-0.104, 0.095], [-0.096, 0.098], [-0.088, 0.096], [-0.080, 0.092], [-0.072, 0.088], [-0.062, 0.088]]
 const SKULL_TOP := 0.1906      # crown height (head space): eye line + 1.82 E
@@ -2756,7 +2759,7 @@ func _nose_h(x: float, y: float) -> float:
 # running straight down from the skull and curving forward into the collar). It rides the head bone, so the head-neck join
 # never opens; its bottom ends inside the shirt collar. The file's neck meshes are hidden.
 # Rows: [y, centre x, centre z, half width, half depth] in head space.
-const NECK_T := [[-0.040, 0.003, -0.036, 0.052, 0.064], [-0.080, 0.003, -0.038, 0.060, 0.068], [-0.100, 0.003, -0.036, 0.062, 0.068], [-0.120, 0.001, -0.034, 0.063, 0.066], [-0.135, -0.001, -0.034, 0.063, 0.064], [-0.150, -0.003, -0.032, 0.063, 0.064], [-0.170, -0.005, -0.025, 0.063, 0.066], [-0.200, -0.006, -0.022, 0.060, 0.062], [-0.235, -0.006, -0.022, 0.052, 0.055]]   # v23: the neck rises straight out of the collar (head moved forward by HEAD_FWD)
+const NECK_T := [[-0.040, 0.003, -0.036, 0.052, 0.064], [-0.080, 0.003, -0.038, 0.060, 0.068], [-0.100, 0.003, -0.036, 0.062, 0.068], [-0.120, 0.001, -0.034, 0.063, 0.066], [-0.135, -0.001, -0.034, 0.063, 0.064], [-0.150, -0.003, -0.0325, 0.063, 0.0635], [-0.170, -0.005, -0.030, 0.063, 0.061], [-0.200, -0.006, -0.027, 0.060, 0.057], [-0.235, -0.006, -0.0245, 0.052, 0.0525], [-0.265, -0.006, -0.0245, 0.050, 0.0525]]   # v23: the neck rises straight out of the collar (head moved forward by HEAD_FWD). v26: one row lower (-0.265) for HEAD_LIFT, so the base stays in the collar; the throat front is straight (z 0.031 to 0.028) where it now shows above the collar, back surface unchanged
 var _neck: MeshInstance3D = null
 
 func _neck_row(y: float, col: int) -> float:
