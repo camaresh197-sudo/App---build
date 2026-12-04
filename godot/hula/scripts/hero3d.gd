@@ -2721,7 +2721,7 @@ func _skull_warp(p: Vector3) -> Vector3:
 			var r := q.length()
 			if r > 0.0001:
 				var dn := q / r
-				var rn := 1.0 / pow(pow(absf(dn.x) / hw, 2.4) + pow(absf(dn.y) / hd, 2.4), 1.0 / 2.4) + 0.001
+				var rn := 1.0 / pow(pow(absf(dn.x) / hw, 2.4) + pow(absf(dn.y) / hd, 2.4), 1.0 / 2.4) + 0.001 + _neck_relief(p.y, dn)
 				if rn > r:
 					# v26 b: skin inside the neck (behind the jaw angle the skull base is narrower than the neck) eases OUT onto it
 					# from 3 cm above the jawline to 1 cm below, so the side of the neck runs up into the skull behind the ear. A
@@ -2781,6 +2781,20 @@ const NECK_T := [[-0.04, 0.003, -0.025, 0.052, 0.075], [-0.08, 0.003, -0.026, 0.
 #   v26 d: the throat front leans forward in a straight line from the collar (z 0.031 at y -0.15) to under the chin (0.045 at -0.12),
 #   about 25 deg, as the neck does in the anatomy plates; the back is unchanged. A vertical throat 6 cm behind the chin left a lobe under it
 var _neck: MeshInstance3D = null
+
+# v26 h: the neck's surface forms (anatomy plates and reference head meshes, user 2026-12-04: "That neck needs some work"). Was a
+# plain tube. dn = direction from the neck axis (x, z); angle 0 = front, 90 = side. Faded out by y -0.16, under the shirt collar.
+#  - sternomastoid: a ridge either side running from behind the ear (110 deg at y -0.07) to the front of the collarbone (25 deg at
+#    y -0.20), so the neck reads as the V of two muscles from the front and a diagonal cord from the side
+#  - Adam's apple: a bump on the throat 3 cm under the chin cut, with a shallow groove each side of the windpipe
+func _neck_relief(y: float, dn: Vector2) -> float:
+	var a := rad_to_deg(atan2(absf(dn.x), dn.y))
+	var fade := smoothstep(-0.165, -0.145, y) * (1.0 - smoothstep(-0.085, -0.065, y))
+	var sa := lerpf(110.0, 25.0, clampf((-0.07 - y) / 0.13, 0.0, 1.0))
+	var scm := 0.0055 * exp(-pow((a - sa) / 18.0, 2.0))
+	var lar := 0.005 * exp(-pow(a / 12.0, 2.0) - pow((y + 0.122) / 0.010, 2.0))
+	var grv := -0.0025 * exp(-pow((a - 30.0) / 10.0, 2.0)) * smoothstep(-0.10, -0.12, y)
+	return (scm + lar + grv) * fade
 
 func _neck_row(y: float, col: int) -> float:
 	var tab: Array = []
