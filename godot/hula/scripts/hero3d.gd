@@ -1100,7 +1100,10 @@ func _face(head: Node3D, skin: StandardMaterial3D, white: StandardMaterial3D, bl
 		for i in n:
 			var t := float(i) / (n - 1)
 			var x := 0.003 + t * 0.048
-			var y := -0.046 + MOUTH_DY + 0.006 - sin(t * PI) * 0.004 + maxf(0.0, t - 0.6) * 0.019   # v20 Greg: raised 6 mm so the lip band below it shows (user call)
+			# Wren v26: the mustache follows the upper lip's top edge at its own x (same curve as _lip_up_h, cupid's bow included),
+			# so it sits on the lip instead of floating above it; the charro tips still turn up past the lip corners
+			var u := (x - LIP_XC) / LIP_CW
+			var y := LIP_Y + _lip_up_h(u) + MUST_OFF + MUST_TIP * pow(smoothstep(0.35, 1.0, t), 1.6)   # smooth upturn (was a linear ramp from t 0.6: a corner)
 			var r := lerpf(0.0130, 0.0050, pow(t, 0.85))
 			var sp := _face_pt(Vector3(x * s, y, hz(x, y) - 0.0002))   # same skin the face uses, so the mustache follows the lower face
 			var mn := _fb("must_%s_%d" % [msd, i], head, sp)
@@ -2756,6 +2759,8 @@ func _smax(a: float, b: float, k: float) -> float:
 const LIP_Y := -0.0455
 const LIP_XC := 0.0032
 const LIP_CW := 0.0307
+const MUST_TIP := 0.013   # Wren v26: how far the charro tips turn up
+const MUST_OFF := 0.005   # Wren v26: mustache height above the upper lip's top edge (tuned by render)
 
 # the vermilion's top (upper lip) and bottom (lower lip) edges at u = (x - LIP_XC) / LIP_CW, as heights from the mouth line
 func _lip_up_h(u: float) -> float:
@@ -3102,7 +3107,7 @@ func _hair_meshes() -> void:
 		for m in fr.must:
 			if (m[3] < 0.0) == (side == 0): pts.append((m[0] as Node3D).position)
 		if pts.size() < 3: continue
-		var mid: Vector3 = pts[0]; mid.x = 0.0
+		var mid: Vector3 = pts[0]; mid.x = -0.0025 * signf((pts[0] as Vector3).x)   # Wren v26: each half crosses the midline, so no crack between them
 		pts.push_front(mid)
 		var sm := _cr_pts(pts, 28)
 		var hh: Array = []
