@@ -629,7 +629,7 @@ func hz(x: float, y: float) -> float:
 # The triangle order matches Godot's own primitives (lathe/SphereMesh) and the normals are the negated face cross
 # product, which is the outward direction under that winding - the one convention that survives the glTF round-trip.
 func _head_mesh(skin: StandardMaterial3D) -> ArrayMesh:
-	var seg := 216; var rings := 140   # v23: 216 x 120 with the density packed at the face (about 1 x 1.8 mm there), so the nose and eyes resolve   # v23: 144 x 72 (was 96 x 48) so the crisp jawline is not cut into teeth by the grid   # v23: 72 rings (was 48) so the jaw edge and the taller crown do not facet   # v18: finer head so the ear dish edge does not show as a scallop
+	var seg := 256; var rings := 172   # v26 i: 216 x 140 -> 256 x 172 for the lip band, the rest of the head keeps its row spacing   # v23: 216 x 120 with the density packed at the face (about 1 x 1.8 mm there), so the nose and eyes resolve   # v23: 144 x 72 (was 96 x 48) so the crisp jawline is not cut into teeth by the grid   # v23: 72 rings (was 48) so the jaw edge and the taller crown do not facet   # v18: finer head so the ear dish edge does not show as a scallop
 	var pts := PackedVector3Array(); var idx := PackedInt32Array()
 	# v20 Greg: vermilion tint zone (Wren's spec, updated 2026-11-30): reaches the lip edge - the top fade starts at
 	# the seam y -53.5 and is full by y -55.5; the 1.394 mm roll line at -58.5 is shading only, not a colour boundary.
@@ -641,8 +641,8 @@ func _head_mesh(skin: StandardMaterial3D) -> ArrayMesh:
 	var cols := PackedColorArray(); cols.resize(2 + (rings - 1) * seg); cols.resize(0)
 	var _lip_tint := func(x: float, y: float, z: float, w: Vector3 = Vector3(0, 1, 0)) -> Color:
 		var yy := -y
-		var t := 0.0 * yy   # v23: no skin tint: the lips are meshes with their own colour
-		t *= exp(-pow(x / 0.011, 2.0)) * smoothstep(0.02, 0.05, z)
+		var lm := _lip_mask(w.x, w.y) * smoothstep(0.03, 0.06, w.z)
+		var t := 0.0 * yy + lm   # v26 i: the red of the lips is painted on the skin that carries them (w = the finished point)
 		var c := Color.WHITE.lerp(ratio, clampf(t, 0.0, 1.0))
 		c *= 1.0 - 0.75 * _nostril(x, y) * smoothstep(0.05, 0.08, z)   # v23: dark nostrils (front of the face only)
 		# v25 stubble: a faint shave shadow over the upper lip, chin and jaw (a man in his thirties), clear of the cheeks
@@ -651,6 +651,7 @@ func _head_mesh(skin: StandardMaterial3D) -> ArrayMesh:
 		# v26: none below the jawline (w = the finished skin point). Under the jaw and down the throat it drew a dark patch
 		# hanging from the chin between the pale sides of the neck: with the shadow there it read as a turkey neck (user, 2026-12-04)
 		if w.y < 0.0: stb *= 1.0 - smoothstep(0.002, 0.012, _jaw_line_xz(w.x, w.z) - w.y)
+		stb *= 1.0 - lm   # v26 i: no shave shadow on the red of the lips (it greyed them)
 		c = c.lerp(Color(0.66, 0.66, 0.71), 0.6 * stb)
 		return c
 	pts.append(_face_pt(_socket_pt(Vector3(0, HEAD_B, 0))))             # north pole
@@ -747,6 +748,7 @@ func _face_pt_raw(p: Vector3) -> Vector3:
 		var jd := _seg_dist(Vector2(p.x, p.y), Vector2(0.075, -0.03), Vector2(0.02, -0.105))
 		bump += 0.004 * exp(-pow(jd / 0.024, 2.0)) * clampf(-p.y / 0.03, 0.0, 1.0)   # v25: 0.016 over 0.013 drew a crease down each cheek
 		#  # v19: softened (was 0.026 over 0.010): the narrow ridge read as a crease
+		bump += _lip_h(p.x, p.y)    # v26 i: the lips, part of the skin (were pads laid on a flat face)
 		bump += _nose_h(p.x, p.y)   # v23: the nose (dorsum, tip, alar wings, nostrils), matched to the side and front references
 		# nose tip and wings: part of the skin now (were stuck-on spheres at +26 mm and +10 mm), so they follow the grid
 		# v23: the old philtrum groove and columns sat at the old lip line (y -0.0535); removed with the lip rebuild
@@ -1549,8 +1551,7 @@ func _apply_face() -> void:
 	for _lm in _lip_bead_meshes():   # lip bead meshes: hidden (they drew as the red line); lips to be rebuilt
 		_lm.visible = false
 	for _lp in _lip_slab_meshes():   # v23: the rebuilt lips (GLB lip_upper / lip_lower) are kept visible, in a darker lip colour
-		_lp.visible = true
-		(_lp as MeshInstance3D).material_override = _lip_mat()
+		_lp.visible = false   # v26 i: the lips are part of the head skin now (_lip_h); the pads stay loaded for _mouth_capture
 	_mouth_meshes()
 	var jaw: Node3D = fr.jaw
 	jaw.position = Vector3(0, -0.06 + ch * 0.004, 0.02) - JAW_P
@@ -2563,7 +2564,7 @@ func _ring_phi(r: int, rings: int) -> float:
 		var M := 2000; var cum := PackedFloat32Array(); cum.resize(M + 1); cum[0] = 0.0
 		for k in M:
 			var ph := PI * (float(k) + 0.5) / M
-			cum[k + 1] = cum[k] + 1.0 + 2.6 * exp(-pow((ph - 2.15) / 0.22, 2.0)) + 3.0 * exp(-pow((ph - 1.48) / 0.26, 2.0))   # jaw band, and the face (eyes to mouth)
+			cum[k + 1] = cum[k] + 1.0 + 2.6 * exp(-pow((ph - 2.15) / 0.22, 2.0)) + 3.0 * exp(-pow((ph - 1.48) / 0.26, 2.0)) + 6.0 * exp(-pow((ph - 1.833) / 0.055, 2.0))   # jaw band, the face (eyes to mouth), v26 i: the lips (rows 0.8 mm apart at the mouth line, were 3.7)
 		var j := 0
 		for i in rings + 1:
 			var target := cum[M] * float(i) / rings
@@ -2580,7 +2581,7 @@ func _seg_th(i: int, seg: int) -> float:
 		var M := 4000; var cum := PackedFloat32Array(); cum.resize(M + 1); cum[0] = 0.0
 		for k in M:
 			var th := TAU * (float(k) + 0.5) / M
-			cum[k + 1] = cum[k] + 1.0 + 2.5 * exp(-pow((th - PI * 0.5) / 0.36, 2.0))
+			cum[k + 1] = cum[k] + 1.0 + 2.5 * exp(-pow((th - PI * 0.5) / 0.36, 2.0)) + 1.5 * exp(-pow((th - PI * 0.5) / 0.42, 4.0))   # v26 i: + a flat-topped band over the mouth, corners included
 		var j := 0
 		for n in seg + 1:
 			var target := cum[M] * float(n) / seg
@@ -2746,6 +2747,65 @@ const ALA_R := Vector2(0.0068, 0.0062)
 func _smax(a: float, b: float, k: float) -> float:
 	var h := clampf(0.5 + 0.5 * (a - b) / k, 0.0, 1.0)
 	return lerpf(b, a, h) + k * h * (1.0 - h)
+
+# ---------- v26 i lips: sculpted into the head skin (user, 2026-12-04: "The lips suck too", with reference face meshes) ----------
+# Were two pad meshes (GLB lip_upper / lip_lower) laid flat on a face with no mouth shape: hard outlines, square-cut corners,
+# nothing standing out in profile. Now the skin carries them, as in the references: the mouth mound (orbicularis), the upper
+# lip with a cupid's bow and philtrum, a fuller lower lip, the lips rolling in to a mouth-line crease, and the corners tucked
+# into small pits. Mesh space; the mouth line, centre and corner half-width are the captured ones (_mouth_capture prints them).
+const LIP_Y := -0.0455
+const LIP_XC := 0.0032
+const LIP_CW := 0.0307
+
+# the vermilion's top (upper lip) and bottom (lower lip) edges at u = (x - LIP_XC) / LIP_CW, as heights from the mouth line
+func _lip_up_h(u: float) -> float:
+	var au := absf(u)
+	var h := 0.0060 * pow(maxf(0.0, 1.0 - au * au), 0.55)
+	h += 0.0013 * exp(-pow((au - 0.20) / 0.10, 2.0)) - 0.0011 * exp(-pow(u / 0.075, 2.0))   # cupid's bow: two peaks, a dip at the middle
+	return h
+
+func _lip_lo_h(u: float) -> float:
+	return 0.0090 * pow(maxf(0.0, 1.0 - u * u), 0.65)
+
+# 0..1: how far inside the red of the lips (x, y) is; soft over 1.3 mm at the border
+func _lip_mask(x: float, y: float) -> float:
+	var u := (x - LIP_XC) / LIP_CW
+	if absf(u) > 1.05: return 0.0
+	var d := y - LIP_Y
+	var e := (_lip_up_h(u) - d) if d >= 0.0 else (d + _lip_lo_h(u))
+	return smoothstep(-0.0007, 0.0006, e)
+
+func _lip_h(x: float, y: float) -> float:
+	var dx := x - LIP_XC
+	var d := y - LIP_Y
+	if absf(dx) > 0.08 or d > 0.03 or d < -0.04: return 0.0
+	var u := dx / LIP_CW
+	var au := absf(u)
+	# the mouth mound: the muzzle the lips sit on stands forward of the cheeks
+	var h := 0.0055 * exp(-pow(dx / 0.036, 2.0) - pow((d + 0.002) / 0.019, 2.0))
+	if au < 1.15:
+		var fall := 1.0 - smoothstep(0.82, 1.12, au)        # the lips thin out into the corners
+		if d >= 0.0:
+			var hu := maxf(0.0012, _lip_up_h(u))
+			var v := d / hu                                  # 0 at the mouth line, 1 at the vermilion border
+			var body := smoothstep(0.0, 0.55, v) * (1.0 - smoothstep(0.85, 1.9, v))   # rolls in at the line, full at the border, eases into the philtrum (no edge for the grid to step)
+			h += 0.0045 * body * fall
+			h += 0.0007 * exp(-pow((v - 1.0) / 0.18, 2.0)) * fall   # the white roll along the vermilion border
+		else:
+			var hl := maxf(0.0015, _lip_lo_h(u))
+			var v := -d / hl
+			var body := smoothstep(0.0, 0.4, v) * (1.0 - smoothstep(0.55, 1.55, v))   # full just below the line, rounds off into the sulcus
+			h += 0.0058 * body * fall
+		# the crease where the lips meet, deepest at the corners
+		h -= (0.0022 + 0.0018 * smoothstep(0.6, 1.0, au)) * exp(-pow(d / 0.0011, 2.0)) * (1.0 - smoothstep(1.0, 1.15, au))
+	# the corner pits (commissures)
+	h -= 0.0024 * exp(-pow((au - 1.02) / 0.10, 2.0) - pow(d / 0.0035, 2.0))
+	# the groove under the lower lip (mentolabial sulcus), so the lip and the chin read as two forms in profile
+	h -= 0.0018 * exp(-pow(dx / 0.022, 2.0) - pow((d + 0.0155) / 0.0035, 2.0))
+	# philtrum: two columns from the nose down to the bow's peaks, a shallow groove between
+	var ph := smoothstep(0.004, 0.009, d) * (1.0 - smoothstep(0.018, 0.024, d))
+	h += ph * (0.0010 * exp(-pow((absf(dx) - 0.0055) / 0.0022, 2.0)) - 0.0006 * exp(-pow(dx / 0.0028, 2.0)))
+	return h
 
 func _nostril(x: float, y: float) -> float:
 	return exp(-pow((absf(x) - 0.0060) / 0.0026, 2.0) - pow((y + 0.0215) / 0.0019, 2.0))

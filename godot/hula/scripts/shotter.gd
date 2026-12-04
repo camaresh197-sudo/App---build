@@ -332,6 +332,9 @@ func _ready() -> void:
 		var fc: Vector3 = (h.fr["head"] as Node3D).global_position   # orbit around the head itself (it sits ~10 cm right of the body axis)
 		if a.size() > 8 and a[8] == "ear":
 			fc = (h.fr["head"] as Node3D).to_global(Vector3(0.0, 0.002, -0.004))   # the ear's centre in head space (see _ear)
+		elif a.size() > 8 and a[8].begins_with("aim:"):
+			var av := a[8].substr(4).split(",")   # aim at a head-space point, e.g. aim:0,-0.06,0.08 for the mouth
+			fc = (h.fr["head"] as Node3D).to_global(Vector3(float(av[0]), float(av[1]), float(av[2])))
 		h.cam.look_at_from_position(fc + Vector3(sin(fyaw), 0.0, cos(fyaw)) * dist, fc)
 		if a.size() > 5 and a[5] == "nohead": h.fr["head"].visible = false
 		h.j.hat.visible = false
