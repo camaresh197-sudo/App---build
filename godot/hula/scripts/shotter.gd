@@ -343,6 +343,15 @@ func _ready() -> void:
 			await get_tree().process_frame
 			await get_tree().process_frame
 			h.tex().get_image().save_png(a[0] + "/" + nm + ".png")
+		if a.size() > 9 and a[9] != "":
+			# a[9] = comma-separated head-space x planes to project: prints "proj y z px py" so marks on a render map back to head space
+			var hn := h.fr["head"] as Node3D
+			for xs in a[9].split(","):
+				for iy in 41:
+					for iz in 53:
+						var hp := Vector3(float(xs), -0.16 + 0.005 * iy, -0.14 + 0.005 * iz)
+						var sp: Vector2 = h.cam.unproject_position(hn.to_global(hp))
+						print("proj %.3f %.3f %.3f %.1f %.1f" % [hp.x, hp.y, hp.z, sp.x, sp.y])
 		get_tree().quit()
 		return
 	if a.size() > 5 and a[2] == "beat":

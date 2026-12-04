@@ -2525,7 +2525,10 @@ const HEAD_LIFT := 0.03         # v26: head raised on the neck, metres (about 0.
 #   only the dark underside of the jaw showed above the collar: a turkey neck (user, 2026-12-03/04). ANSUR 1988 men: top of head to the
 #   sternal notch = 2.61 +- 0.17 face lengths (menton to nasal root); before 2.36, now about 2.54, the collar about 4.2 cm under the chin
 # the chin at the midline (side reference 26363c1e): [y, front z]; the groove under the lower lip, the chin forward, the menton
-const CHIN_T := [[-0.135, 0.050], [-0.125, 0.060], [-0.120, 0.070], [-0.116, 0.080], [-0.111, 0.088], [-0.104, 0.095], [-0.096, 0.098], [-0.088, 0.096], [-0.080, 0.092], [-0.072, 0.088], [-0.062, 0.088]]
+# v26 b: pulled back up to 8 mm and rounded under: the chin stood 7 mm proud of the lower lip and, with the flat underside behind
+# it, read as a beak (user markup 2026-12-04). Now the chin sits on the lip line, as in a male profile. Was
+# [[-0.135, 0.050], [-0.125, 0.060], [-0.120, 0.070], [-0.116, 0.080], [-0.111, 0.088], [-0.104, 0.095], [-0.096, 0.098], [-0.088, 0.096], [-0.080, 0.092], [-0.072, 0.088], [-0.062, 0.088]]
+const CHIN_T := [[-0.135, 0.048], [-0.125, 0.057], [-0.120, 0.065], [-0.116, 0.073], [-0.111, 0.080], [-0.104, 0.087], [-0.096, 0.090], [-0.088, 0.0895], [-0.080, 0.088], [-0.072, 0.0865], [-0.062, 0.088]]
 const SKULL_TOP := 0.1906      # crown height (head space): eye line + 1.82 E
 const SKULL_W := 0.100         # half width at the eye line: 1.25 E
 # width ratio (new / old) below the equator: constant over the ear plate (y -0.040 .. 0.029; a changing ratio there tears
@@ -2538,11 +2541,16 @@ const SKULL_FRONT_T := [[0.0954, 0.0858], [0.1045, 0.0858], [0.1137, 0.0844], [0
 # the reference's front half widths (E at E above the eye line), kept as the record of the width fit
 const SKULL_UP := [[0.0, 1.25], [0.28, 1.27], [0.57, 1.25], [0.87, 1.20], [1.07, 1.17], [1.26, 1.06], [1.46, 0.92], [1.66, 0.58], [1.82, 0.0]]
 # jaw: the jaw angle (gonion) below the ear and the underside of the chin, as [z, y] in the side view; the neck it tucks into
-const JAW_G := Vector2(-0.020, -0.071)   # v23 side reference: the jaw angle (gonion), just below and behind the lobe   # the jaw angle, below and just in front of the lobe
-const JAW_C := Vector2(0.076, -0.118)   # v23 side reference: the underside of the chin (menton)
+const JAW_G := Vector2(-0.020, -0.090)   # v26 b: the jaw angle under the ear, lowered from -0.071 to the user's drawn jawline (see JAW_SIDE_T)
+const JAW_C := Vector2(0.070, -0.118)   # v23 side reference: the underside of the chin (menton)
+# v26 b: the jawline in the side view, [z, y]: the user's own line drawn on the profile render (2026-12-04, mapped onto the skin
+# with the camera's projection, then smoothed): from the chin nearly level back to a corner under the ear, up behind the jaw to
+# the nape. Was a straight chin-to-angle slope of 26 deg ending 1.2-1.7 cm higher, with the underside hanging below it.
+const JAW_SIDE_T := [[-0.16, -0.047], [-0.10, -0.048], [-0.08, -0.062], [-0.06, -0.076], [-0.04, -0.085], [-0.02, -0.090], [0.0, -0.094], [0.03, -0.100], [0.055, -0.110], [0.070, -0.118], [0.12, -0.118]]
 const NAPE_Y := -0.048                   # the base of the skull at the back
-const JAW_D := 0.045          # v25: a rounder turn under the jaw (was 0.022)
-const JAW_D_CHIN := 0.022     # v26: under the chin and throat (|x| < 1.5 cm, blending to JAW_D by 5 cm) the turn is tight again: at 0.045 the skin under the chin stayed half-pulled to the neck for 4.5 cm and hung as a wattle (user: "massive turkey neck"); 0.025 everywhere brought back the jawline crease at the sides
+const JAW_D := 0.009          # v26: the skin turns straight in under the jaw edge (was 0.045: the underside hung 2-4.5 cm below the
+#   jawline while it pulled in, a bulge under the jaw that also read as a V jaw from the front; user, 2026-12-04: "No bulge down")
+const JAW_D_CHIN := 0.012     # v26 b: 0.022 -> v26: under the chin and throat (|x| < 1.5 cm, blending to JAW_D by 5 cm) the turn is tight again: at 0.045 the skin under the chin stayed half-pulled to the neck for 4.5 cm and hung as a wattle (user: "massive turkey neck"); 0.025 everywhere brought back the jawline crease at the sides
 #                    # depth of the jaw's underside plane (jawline to neck)
 const NAPE_D := 0.055                    # the softer turn at the base of the skull
 
@@ -2648,20 +2656,11 @@ func _skull_s(y_old: float, y_new: float) -> float:
 # The front half of the head uses this; the sides and back use the profile line (_jaw_line), blended between them.
 func _jaw_line_xz(x: float, z: float) -> float:
 	var ax := absf(x - 0.0033)
-	var lx := JAW_C.y + (JAW_G.y - JAW_C.y) * pow(smoothstep(0.018, 0.078, ax), 1.15)
+	var lx := JAW_C.y + (JAW_G.y - JAW_C.y) * pow(smoothstep(0.018, 0.072, ax), 1.15)   # v26 b: the angle 1.9 cm lower (JAW_G), so the lower border is flatter: a square jaw from the front
 	return lerpf(_jaw_line(z), lx, smoothstep(0.0, 0.035, z))
 
 func _jaw_line(z: float) -> float:
-	# chin to the jaw angle (the jaw's lower border), and behind the angle the base of the skull rising toward the nape.
-	# The two meet in a rounded corner (8 mm smooth max), so the angle reads without a crease in the mesh.
-	var front := lerpf(JAW_G.y, JAW_C.y, clampf((z - JAW_G.x) / (JAW_C.x - JAW_G.x), 0.0, 1.0)) if z <= JAW_C.x else JAW_C.y
-	if z > JAW_G.x: front = lerpf(JAW_G.y, JAW_C.y, clampf((z - JAW_G.x) / (JAW_C.x - JAW_G.x), 0.0, 1.0))
-	else: front = JAW_G.y + (z - JAW_G.x) * (JAW_C.y - JAW_G.y) / (JAW_C.x - JAW_G.x)
-	var a := JAW_G.y + (JAW_G.x - z) * 0.45
-	var h := clampf(0.5 + 0.5 * (NAPE_Y - a) / 0.012, 0.0, 1.0)              # smooth min: the nape levels off
-	var back := lerpf(NAPE_Y, a, h) - 0.012 * h * (1.0 - h)
-	var g := clampf(0.5 + 0.5 * (front - back) / 0.008, 0.0, 1.0)          # smooth max of the two: the rounded jaw angle
-	return lerpf(back, front, g) + 0.008 * g * (1.0 - g)
+	return _cr_table(JAW_SIDE_T, z)
 
 func _skull_warp(p: Vector3) -> Vector3:
 	_skull_tabs()
@@ -2702,7 +2701,7 @@ func _skull_warp(p: Vector3) -> Vector3:
 	# with a corner (ease-out over JAW_D: a crisp jawline); toward the nape it is a soft curve (smoothstep over NAPE_D)
 	if p.y < 0.0:
 		var dj := _jaw_line_xz(p.x, p.z) - p.y
-		if dj > 0.0:
+		if dj > -0.03:
 			var jw := smoothstep(JAW_G.x - 0.05, JAW_G.x + 0.02, p.z)           # 1 along the jaw, 0 behind it (nape)
 			var tj := clampf(dj / lerpf(JAW_D_CHIN, JAW_D, smoothstep(0.015, 0.05, absf(p.x))), 0.0, 1.0)
 			var tn := clampf(dj / NAPE_D, 0.0, 1.0)
@@ -2716,6 +2715,14 @@ func _skull_warp(p: Vector3) -> Vector3:
 			if r > 0.0001:
 				var dn := q / r
 				var rn := 1.0 / pow(pow(absf(dn.x) / hw, 2.4) + pow(absf(dn.y) / hd, 2.4), 1.0 / 2.4) + 0.001
+				if rn > r:
+					# v26 b: skin inside the neck (behind the jaw angle the skull base is narrower than the neck) eases OUT onto it
+					# from 3 cm above the jawline to 1 cm below, so the side of the neck runs up into the skull behind the ear. A
+					# crisp turn there was an outward step, and the code neck's open top showed as a cup behind the jaw
+					var to := clampf((dj + 0.03) / 0.04, 0.0, 1.0)
+					k = to * to * to * (to * (6.0 * to - 15.0) + 10.0)
+				elif dj <= 0.0:
+					k = 0.0
 				q = q * lerpf(1.0, rn / r, k)
 				p.x = cx + q.x; p.z = cz + q.y
 	return p
@@ -2763,7 +2770,9 @@ func _nose_h(x: float, y: float) -> float:
 # running straight down from the skull and curving forward into the collar). It rides the head bone, so the head-neck join
 # never opens; its bottom ends inside the shirt collar. The file's neck meshes are hidden.
 # Rows: [y, centre x, centre z, half width, half depth] in head space.
-const NECK_T := [[-0.040, 0.003, -0.036, 0.052, 0.064], [-0.080, 0.003, -0.038, 0.060, 0.068], [-0.100, 0.003, -0.036, 0.062, 0.068], [-0.120, 0.001, -0.034, 0.063, 0.066], [-0.135, -0.001, -0.034, 0.063, 0.064], [-0.150, -0.003, -0.0325, 0.063, 0.0635], [-0.170, -0.005, -0.030, 0.063, 0.061], [-0.200, -0.006, -0.027, 0.060, 0.057], [-0.235, -0.006, -0.0245, 0.052, 0.0525], [-0.265, -0.006, -0.0245, 0.050, 0.0525]]   # v23: the neck rises straight out of the collar (head moved forward by HEAD_FWD). v26: one row lower (-0.265) for HEAD_LIFT, so the base stays in the collar; the throat front is straight (z 0.031 to 0.028) where it now shows above the collar, back surface unchanged
+const NECK_T := [[-0.04, 0.003, -0.025, 0.052, 0.075], [-0.08, 0.003, -0.027, 0.06, 0.079], [-0.1, 0.003, -0.0255, 0.062, 0.0785], [-0.12, 0.001, -0.0245, 0.063, 0.0755], [-0.135, -0.001, -0.031, 0.063, 0.068], [-0.15, -0.003, -0.0325, 0.063, 0.0635], [-0.17, -0.005, -0.030, 0.063, 0.061], [-0.2, -0.006, -0.027, 0.06, 0.057], [-0.235, -0.006, -0.0245, 0.052, 0.0525], [-0.265, -0.006, -0.0245, 0.05, 0.0525]]   # v23: the neck rises straight out of the collar (head moved forward by HEAD_FWD). v26: one row lower (-0.265) for HEAD_LIFT, so the base stays in the collar; the throat front is straight (z 0.031 to 0.028) where it now shows above the collar, back surface unchanged
+#   v26 b: the throat front comes forward under the chin (+2.1 cm down to y -0.10, +1.9 at -0.12, +0.8 at -0.135, none from -0.15 where the shirt neckline is: more there showed through it; back unchanged): the chin
+#   overhung a throat 6 cm behind it, and the underside between was a long dark shelf (user markup 2026-12-04). Now it slopes back to the throat
 var _neck: MeshInstance3D = null
 
 func _neck_row(y: float, col: int) -> float:
