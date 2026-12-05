@@ -594,6 +594,7 @@ const JAW_OPEN := 0.23
 # The mouth sits too low on the head: lift the whole lip/teeth/mustache assembly so the chin has room
 # below it. The jaw hinge (JAW_P) stays put; only the mouth's rest line moves.
 const MOUTH_DY := 0.010
+const BROW_IN_MIN := 0.026     # inner-piece centres stay this far off the midline (neutral 0.028): each piece is a 36 mm capsule, so at 0.017 they still met (unibrow)
 const MOUTH_K := 0.88          # v25: the lips were too wide for the stylised face; the bead bones (and the skinned lips on them) sit 12% narrower
 
 func _load_expr() -> void:
@@ -1442,7 +1443,9 @@ func _apply_face() -> void:
 		var brp := Vector3(0.043 * s, bry, 0.081 + 0.004 * glare)
 		var br: Node3D = fr["brow_" + sd]
 		br.rotation.z = bz; br.position = brp
-		var biw := Vector3(0.028 * s - 0.012 * pf * s - 0.006 * bdrop * s, 0.063 + 0.02 * bis - 0.012 * pf, 0.087 + 0.004 * glare)
+		# the inner end pinches toward the nose on a scowl, but never past BROW_IN_MIN: a hard pinch plus a deep drop
+		# (the thrust's strain: pf ~1.2, drop ~1.5) brought both ends to 4 mm off the midline and they met as one brow
+		var biw := Vector3(maxf(BROW_IN_MIN, 0.028 - 0.012 * pf - 0.006 * bdrop) * s, 0.063 + 0.02 * bis - 0.012 * pf, 0.087 + 0.004 * glare)
 		var bo_w := Vector3(0.058 * s - 0.005 * pf * s, 0.059 + 0.016 * bos - 0.006 * pf - 0.006 * bdrop, 0.074 + 0.003 * glare)
 		var arch := 0.003 + 0.004 * clampf((bos + bis) * 0.5, -0.5, 1.0) - 0.004 * glare       # the brow arches when raised and flattens when scowling
 		var bi_z := PI / 2 + s * clampf(0.1 + 0.6 * (bos - bis) + 0.4 * pf, -0.85, 0.95)
@@ -1662,7 +1665,7 @@ func face_update() -> void:
 	_shut = shut
 	# The mouth closes and presses (the teeth are off, so an open clench reads as a gasp): mo cancels the mood's opening.
 	# The squint only goes deep once the lids are shut (a deep squint on open eyes draws dark patches under them).
-	fo["sq"] = 0.12 * stn + 0.5 * stn * shut; fo["ns"] = 0.85 * stn; fo["nf"] = 0.4 * stn; fo["pf"] = 0.9 * stn; fo["sm"] = -0.4 * stn
+	fo["sq"] = 0.12 * stn + 0.5 * stn * shut; fo["ns"] = 0.85 * stn; fo["nf"] = 0.4 * stn; fo["pf"] = 0.6 * stn; fo["sm"] = -0.4 * stn
 	fo["lid"] = 0.25 * wide * (1.0 - stn); fo["ew"] = 0.3 * wide * (1.0 - stn)
 	fo["mw"] += 0.6 * stn; fo["bi"] -= 0.75 * stn; fo["bo"] -= 0.3 * stn; fo["mo"] -= 0.3 * stn; fo["ch"] += 0.6 * stn
 	_couple(dt)
