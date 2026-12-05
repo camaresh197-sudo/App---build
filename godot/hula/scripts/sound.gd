@@ -10,7 +10,7 @@ const TRIM := {"guitar": 1.0, "bass": 1.0, "trumpet": 1.0, "violin": 1.0, "accor
 const SFX_LVL := {"shoot": 0.5, "hit": 0.43, "pop": 0.25, "coin": 0.38, "click": 0.37, "hurt": 0.38, "beat": 0.35, "buy": 0.42, "power": 0.39, "level": 0.4, "trophy": 0.42, "trumpet": 0.4, "shield": 0.41, "boss": 0.4}
 # melodic instruments: [lowest root, highest root], roots every 2 semitones; each root has a second take "_2"
 const RANGE := {"guitar": [40, 88], "bass": [28, 64], "trumpet": [52, 88], "violin": [55, 99], "accordion": [48, 84], "pad": [40, 80], "choir": [48, 84], "bell": [60, 100], "grunt": [40, 50]}
-const NVOICE := 40
+const NVOICE := 64             # 40 left the dense title sections one strum away from stealing; 64 keeps every tail
 const VOX_VOICE := NVOICE - 1   # dedicated: instruments never steal it (a section-boundary
 								# burst fills all 40 and the fallback stole the vox clip mid-"Jeff")
 
@@ -19,6 +19,7 @@ var vstop: Array = []         # per voice: time to release (0 = none)
 var vbase: Array = []         # per voice: base volume db
 var vstart: Array = []        # per voice: start time
 var vatt: Array = []          # per voice: attack (fade-in) seconds
+var vend: Array = []          # per voice: time it falls silent (the sample's end, or its hold): the steal order
 var vname: Array = []         # per voice: the name it last played ("vox/..." gets its own steal pool)
 var cache := {}
 var later: Array = []         # [time, Callable]
@@ -43,13 +44,14 @@ var loop_from := 0
 var vol_music := 0.8
 var vol_sfx := 0.8
 var have := false
+var _early := 0.008          # half a frame: a queued note fires on the frame nearest its time (set each frame)
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	process_priority = -1   # run our clock before main reads beat_pos()
 	_buses()
 	for i in NVOICE:
-		var p := AudioStreamPlayer.new(); add_child(p); voices.append(p); vstop.append(0.0); vbase.append(0.0); vstart.append(0.0); vatt.append(0.0); vname.append("")
+		var p := AudioStreamPlayer.new(); add_child(p); voices.append(p); vstop.append(0.0); vbase.append(0.0); vstart.append(0.0); vatt.append(0.0); vname.append(""); vend.append(0.0)
 	var f := FileAccess.open("res://data/data_song.json", FileAccess.READ)
 	if f: song = JSON.parse_string(f.get_as_text())
 	var f4 := FileAccess.open("res://data/data_vox.json", FileAccess.READ)
@@ -159,6 +161,36 @@ func _buses() -> void:
 		var uc := AudioEffectCompressor.new()
 		uc.threshold = -12.0; uc.ratio = 5.0; uc.attack_us = 5000.0; uc.release_ms = 100.0; uc.gain = 2.0
 		AudioServer.add_bus_effect(ub, uc)
+	_menu_buses()
+
+# ---------- menu mix: the title song's instrument groups ----------
+# Every instrument used to sum in the centre of one bus, so the band read as one flat wall. In the menu each group has
+# its own bus feeding Music: a seat in the stereo field, a high-pass so only the bass and kick own the low end, and
+# extra room on the sustained layers so they sit behind the lead. Music's compressor, room, volume and mute still apply.
+const MENU_BUS := {"kick": "M_Drums", "snare": "M_Drums", "clap": "M_Drums", "cymbal": "M_Drums", "tom": "M_Drums", "impact": "M_Drums",
+	"hat": "M_Hat", "shaker": "M_Shaker", "bass": "M_Bass", "guitar": "M_Gtr", "trumpet": "M_Brass", "violin": "M_Strings",
+	"choir": "M_Choir", "accordion": "M_Accordion", "pad": "M_Pad", "bell": "M_Bell"}
+# [bus, pan -1..1, high-pass Hz (0 = none), own room wet (0 = Music's room only), stereo widen (1 = as recorded)]
+const MENU_GROUPS := [["M_Drums", 0.0, 0, 0.0, 1.0], ["M_Hat", 0.22, 300, 0.0, 1.0], ["M_Shaker", -0.3, 300, 0.0, 1.0],
+	["M_Bass", 0.0, 0, 0.0, 1.0], ["M_Gtr", -0.32, 110, 0.0, 1.0], ["M_Brass", 0.18, 160, 0.0, 1.0],
+	["M_Strings", 0.34, 180, 0.12, 1.0], ["M_Choir", 0.0, 180, 0.18, 1.6], ["M_Accordion", -0.14, 150, 0.04, 1.0],
+	["M_Pad", 0.0, 130, 0.15, 1.6], ["M_Bell", -0.42, 400, 0.08, 1.0]]
+func _menu_buses() -> void:
+	for g in MENU_GROUPS:
+		var nm: String = g[0]
+		if AudioServer.get_bus_index(nm) >= 0: continue
+		AudioServer.add_bus(); var bi := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(bi, nm); AudioServer.set_bus_send(bi, "Music")
+		if float(g[2]) > 0.0:
+			var hp := AudioEffectHighPassFilter.new(); hp.cutoff_hz = float(g[2]); AudioServer.add_bus_effect(bi, hp)
+		if float(g[4]) != 1.0:
+			var se := AudioEffectStereoEnhance.new(); se.pan_pullout = float(g[4]); AudioServer.add_bus_effect(bi, se)
+		if float(g[1]) != 0.0:
+			var pn := AudioEffectPanner.new(); pn.pan = float(g[1]); AudioServer.add_bus_effect(bi, pn)
+		if float(g[3]) > 0.0:
+			var rv := AudioEffectReverb.new()
+			rv.room_size = 0.7; rv.damping = 0.45; rv.spread = 1.0; rv.hipass = 0.2; rv.dry = 1.0; rv.wet = float(g[3])
+			AudioServer.add_bus_effect(bi, rv)
 
 func set_volumes(music10: int, sfx10: int) -> void:
 	vol_music = music10 / 10.0; vol_sfx = sfx10 / 10.0
@@ -206,7 +238,7 @@ func play(name: String, o := {}) -> void:
 	if duck_gain != 1.0 and not o.has("duck") and (name == "bass" or name == "guitar" or name == "bell"):
 		o = o.merged({"duck": duck_gain}, true)
 	var dl: float = o.get("dl", 0.0)
-	if dl > 0.0:
+	if dl > _early:
 		later.append([now + dl, play.bind(name, o.merged({"dl": 0.0}, true))]); return
 	var midi: int = o.get("midi", -1)
 	var pk := _pick(name, midi if midi >= 0 else 60)
@@ -219,12 +251,9 @@ func play(name: String, o := {}) -> void:
 	if want_vox:
 		p = voices[VOX_VOICE]; oi = VOX_VOICE   # one vox line at a time; never stolen
 	else:
-		for same_kind in 2:
-			oldest = 1e9
-			for i in VOX_VOICE:
-				if not voices[i].playing: p = voices[i]; oi = i; break
-				if vstop[i] < oldest: oldest = vstop[i]; oi = i
-			if p != null: break
+		for i in VOX_VOICE:
+			if not voices[i].playing: p = voices[i]; oi = i; break
+			if vend[i] < oldest: oldest = vend[i]; oi = i
 	if p == null: p = voices[oi]
 	vname[oi] = name
 	p.stream = pk[0]
@@ -234,9 +263,12 @@ func play(name: String, o := {}) -> void:
 	p.bus = o.get("bus", "Music")
 	if name.begins_with("vox/"): p.bus = "Vox"
 	if p.bus == "Music" or p.bus == "Vox" or p.bus == "VoxGrunt": v *= boost
+	if p.bus == "Music" and cur == "menu" and playing: p.bus = MENU_BUS.get(name, "Music")   # the title song's stereo mix (group buses feed Music)
 	vbase[oi] = linear_to_db(maxf(0.0001, v)); p.volume_db = vbase[oi]
 	var dur: float = o.get("dur", 0.0)
 	vstop[oi] = (now + dur) if dur > 0.0 else 0.0
+	var ln: float = (pk[0] as AudioStream).get_length() / maxf(0.01, p.pitch_scale)
+	vend[oi] = now + (minf(dur, ln) if dur > 0.0 else ln)
 	vstart[oi] = now; vatt[oi] = o.get("att", 0.0)
 	if vatt[oi] > 0.0: p.volume_db = vbase[oi] - 40.0
 	p.play(float(o.get("from", 0.0)))   # "from": start offset into the clip (word-level playback)
@@ -251,9 +283,10 @@ func play_stream(stream: AudioStream, o := {}) -> void:
 	oldest = 1e9
 	for i in VOX_VOICE:
 		if not voices[i].playing: p = voices[i]; oi = i; break
-		if vstop[i] < oldest: oldest = vstop[i]; oi = i
+		if vend[i] < oldest: oldest = vend[i]; oi = i
 	if p == null: p = voices[oi]
 	vname[oi] = "vox/stream"
+	vend[oi] = now + stream.get_length()
 	p.stream = stream
 	p.pitch_scale = o.get("rate", 1.0)
 	var v: float = o.get("v", 1.0)
@@ -371,7 +404,7 @@ func start_victory_at(row: int, step_off: int = 0) -> void:
 func stop_music() -> void:
 	playing = false
 	for i in voices.size():
-		if voices[i].bus == "Music": vstop[i] = now + 0.01
+		if voices[i].bus == "Music" or String(voices[i].bus).begins_with("M_"): vstop[i] = now + 0.01
 
 # beats elapsed in the current track since beat 0, from the wall clock so it stays continuous and monotonic
 # even when the sequencer skips (victory step += 8) or the lag guard resets next_t.
@@ -399,9 +432,10 @@ func is_playing() -> bool:
 
 func _process(dt: float) -> void:
 	now += dt
+	_early = clampf(dt * 0.5, 0.002, 0.02)   # fire each queued note on the frame nearest its time, not always the frame after
 	var i := 0
 	while i < later.size():
-		if later[i][0] <= now: later[i][1].call(); later.remove_at(i)
+		if later[i][0] <= now + _early: later[i][1].call(); later.remove_at(i)
 		else: i += 1
 	for k in voices.size():   # short release so held notes end without a click
 		var p: AudioStreamPlayer = voices[k]
@@ -576,6 +610,22 @@ func _tstep(st: int, dl: float) -> void:
 		note("bell", int(cv[((s >> 1) + bar * 2) % cv.size()]) + (24 if hy >= 2 else 12), TE * 2.2, 0.02 * (0.85 + hy * 0.1), 0.02, dd)
 	if s == 15 and not is_end and nxr != r: note("bass", nxr + (-1 if nxr > r else 1), TE * 0.9, 0.1 * hv, 0.17, dd)
 	if first and s == 0 and hy >= 2: play("impact", {"v": 0.1 / 0.1 * SMP_MUS, "dl": dd})
+	# depth layers: supporting parts only, the melody and its lead are untouched
+	# accordion: the polka "pah" on beats 2 and 4 under the horn and duet sections; a held bellows chord under the violin and the break
+	if sec == "t-A" or sec == "t-A2" or sec == "t-C":
+		if s == 4 or s == 12:
+			for x in cv: note("accordion", int(x), TE * 1.5, (0.03 if hy < 3 else 0.035) * hv, 0.05, dd)
+	elif (sec == "t-B" or sec == "t-break") and s == 0:
+		for x in cv: note("accordion", int(x), TE * 15.0, 0.02, 0.05, dd, 0.3)
+	# choir: an open "aah" under the two big sections, and a swell out of the intro into the first A
+	if (hy >= 2 and s == 0) or (sec == "t-intro" and bar == 3 and s == 0):
+		var cg := 0.009 if sec == "t-intro" else (0.014 if hy >= 3 else 0.011)
+		for x in cv: note("choir", int(x), TE * 15.5, cg, 0.05, dd, TE * 4.0)
+	# shaker on the off sixteenths in the duet sections: a second, lighter groove layer opposite the hats
+	if hy >= 2 and s % 2 == 1: hit("shaker", dd, 0.02 + (0.01 if s % 4 == 3 else 0.0), 0.05)
+	# tom fill out of the guitar break into the key change: four hits, each lower and louder
+	if sec == "t-break" and bar == 3 and s >= 12:
+		play("tom", {"v": (0.07 + 0.015 * (s - 12)) / 0.14 * SMP_MUS, "rate": 1.25 - 0.1 * (s - 12), "dl": dd})
 
 # ---------- victory fanfare (instrumental: the tune is carried by the lead instruments) ----------
 const VE := 0.105
