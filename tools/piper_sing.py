@@ -13,11 +13,14 @@ data/data_vox.json, words from data/data_lyrics.json "victory_vocals"):
   5. WORLD resynthesize -> normalize -> 44.1 kHz mono Ogg, same name.
 
 The original clips are copied to tools/vox_backup/originals/ once; pass
---restore to put them back. --force regenerates; otherwise clips that
-already carry a Ryan marker are skipped.
+--restore to put them back. A clip re-renders only when something that shapes
+it changed (text, phonics entries, song data, word timing, engine settings or
+code); --force re-renders anyway but keeps the speech cache, and
+--fresh-speech also re-runs Piper. --jobs N renders N clips at once.
 
 Usage:
-    python piper_sing.py [--voice en_US-ryan-high] [--force] [--restore] [--dry-run]
+    python piper_sing.py [--voice en_US-ryan-high] [--force] [--fresh-speech]
+                         [--jobs N] [--sp-warp log|linear] [--restore] [--dry-run]
 
 --voice is one model by default. Comma-separated voices render one take per
 model and mix them into the clip, but independently-spoken takes smear like a
@@ -27,6 +30,7 @@ chorus, so prefer a single model unless you want that effect.
 import argparse
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -222,11 +226,35 @@ def save_ogg(path: Path, samples: np.ndarray, rate: int) -> None:
                                    "-c:a", "libvorbis", "-q:a", "4", str(path)])
 
 
+WORLD_CACHE = CACHE / "world"
+
+
 def analyze(x: np.ndarray):
-    """WORLD analysis -> (f0, sp, ap)."""
+    """WORLD analysis -> (f0, sp, ap), cached on disk by the audio's content.
+
+    Harvest/CheapTrick/D4C is the slowest step of a render, and most retakes only
+    change the F0 (vibrato, punches, glides), so the same speech is analysed again
+    and again. The key is the audio bytes plus the analysis settings and pyworld
+    version, so a cached result can never belong to different audio. sp and ap are
+    stored as float32 (about -140 dB of difference: inaudible, half the disk).
+    """
+    x = np.ascontiguousarray(x, dtype=np.float64)
+    tag = f"{FS}|{FRAME_MS}|{getattr(pyworld, '__version__', '?')}".encode("utf-8")
+    key = hashlib.sha1(x.tobytes() + tag).hexdigest()[:24]
+    path = WORLD_CACHE / f"{key}.npz"
+    if path.exists():
+        try:
+            with np.load(path) as z:
+                return z["f0"], z["sp"].astype(np.float64), z["ap"].astype(np.float64)
+        except (OSError, ValueError, KeyError):
+            pass                                   # a broken entry: recompute it below
     f0, t = pyworld.harvest(x, FS, frame_period=FRAME_MS)
     sp = pyworld.cheaptrick(x, f0, t, FS)
     ap = pyworld.d4c(x, f0, t, FS)
+    WORLD_CACHE.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f"{key}.{os.getpid()}.tmp.npz")   # parallel jobs: write, then rename
+    np.savez(tmp, f0=f0, sp=sp.astype(np.float32), ap=ap.astype(np.float32))
+    os.replace(tmp, path)
     return f0, sp, ap
 
 
@@ -292,9 +320,9 @@ def shape_melody(f0: np.ndarray, win: int = 9, max_step: float = 50.0, max_dev: 
     cents = 1200.0 * np.log2(np.maximum(curve, 1e-6) / ref)
 
     def medfilt(v: np.ndarray, w: int) -> np.ndarray:
-        r = w // 2
-        pad = np.pad(v, r, mode="edge")
-        return np.array([np.median(pad[i:i + w]) for i in range(len(v))])
+        # same result as the old edge-padded sliding median, without the Python loop
+        from scipy.ndimage import median_filter
+        return median_filter(v, size=w, mode="nearest")
 
     cents = medfilt(cents, win)                           # octave glitches out
     slow = medfilt(cents, 41)                             # the note line (~205 ms)
@@ -387,6 +415,27 @@ def warp_along(mat: np.ndarray, src_idx: np.ndarray) -> np.ndarray:
     frac = (src_idx - i)[..., None]
     j = np.minimum(i + 1, mat.shape[0] - 1)
     return mat[i] * (1.0 - frac) + mat[j] * frac
+
+
+# How the spectral envelope is stretched between analysis frames. "log" blends
+# neighbouring frames in log power, so a held vowel keeps its formant peaks;
+# "linear" (the engine before Wren v29) averages raw power, which smears
+# formants on long holds. --sp-warp linear brings the old sound back.
+SP_WARP = "log"
+
+
+def warp_sp(sp: np.ndarray, src_idx: np.ndarray) -> np.ndarray:
+    """warp_along for the spectral envelope, in the domain SP_WARP names."""
+    if SP_WARP == "log":
+        return np.exp(warp_along(np.log(np.maximum(sp, 1e-16)), src_idx))
+    return warp_along(sp, src_idx)
+
+
+def warp_sp_frames(sp: np.ndarray, n_out: int) -> np.ndarray:
+    """warp_frames for the spectral envelope (an even stretch to n_out frames)."""
+    if sp.shape[0] == n_out:
+        return sp
+    return warp_sp(sp, np.linspace(0.0, sp.shape[0] - 1.0, n_out))
 
 
 def syllable_count(text: str) -> int:
@@ -745,6 +794,41 @@ def _add_at(out: np.ndarray, y: np.ndarray, s: int, fade: int) -> None:
     out[s:s + len(y)] += y
 
 
+# The game's vowel list for syllables (menu.gd VOWELS). Kept identical so a syllable
+# here is the same syllable the TIMING tab shows and stores "st" on.
+GAME_VOWELS = "aeiouɪʊɛæʌəɜɔɐɑɒɚɝ"
+
+
+def syllable_shifts(phs: list) -> list:
+    """Per-phone pitch multiplier from the TIMING tab's per-syllable "st" (semitones).
+
+    Mirrors menu.gd: a syllable starts at a vowel that follows a non-vowel (a word
+    with no vowel is one syllable); "st" sits on the syllable's first phone and
+    covers every phone up to the next syllable start. Phones before the first
+    vowel belong to syllable 0, as _timing_syllable_at does.
+    """
+    starts, prev_vowel = [], False
+    for k, ph in enumerate(phs):
+        p = str(ph.get("p", "")) if isinstance(ph, dict) else str(ph)
+        v = p != "" and p in GAME_VOWELS
+        if v and not prev_vowel:
+            starts.append(k)
+        prev_vowel = v
+    if not starts:
+        starts = [0]
+    out = []
+    for k in range(len(phs)):
+        si = 0
+        for j, s in enumerate(starts):
+            if s <= k:
+                si = j
+        head = phs[starts[si]] if starts[si] < len(phs) else {}
+        st = int(head.get("st", 0)) if isinstance(head, dict) else 0
+        st = max(-12, min(12, st))
+        out.append(float(2.0 ** (st / 12.0)))
+    return out
+
+
 def render_phones(line: dict, grid, voice: str, use_cache: bool = True) -> np.ndarray:
     """Sing the edited IPA: the whole line is synthesized in one pass (Piper pad layout, stress kept),
     then each phone's real span in that render is warped to its edited length and put at its word's onset.
@@ -766,17 +850,16 @@ def render_phones(line: dict, grid, voice: str, use_cache: bool = True) -> np.nd
     x, bounds = line_audio(voice, words, use_cache)
     if x.size < 32:
         return out
-    f0, tt = pyworld.harvest(x, FS, frame_period=FRAME_MS)
+    f0, sp, ap = analyze(x)
     if len(f0) < 3:
         return out
-    sp = pyworld.cheaptrick(x, f0, tt, FS)
-    ap = pyworld.d4c(x, f0, tt, FS)
     nr = len(f0)
     per_frame = FS * FRAME_MS / 1000.0
     for wi, phs in enumerate(words):
         hz = float(spans[wi][2]) if wi < len(spans) else 220.0
         seq = [str(ph.get("p", "ə")) for ph in phs]
         targets = [max(2, int(round(float(ph.get("d", 0.12)) * 1000.0 / FRAME_MS))) for ph in phs]
+        shift = syllable_shifts(phs)
         t_cum = 0
         pieces_sp, pieces_ap, pieces_f0 = [], [], []
         for j, p in enumerate(seq):
@@ -785,11 +868,11 @@ def render_phones(line: dict, grid, voice: str, use_cache: bool = True) -> np.nd
             s1 = max(s0 + 1, min(int(round(hi / per_frame)), nr - 1))
             d = targets[j]
             idx = np.linspace(float(s0), float(s1), d)
-            pieces_sp.append(warp_along(sp[s0:s1 + 1], idx - s0))
+            pieces_sp.append(warp_sp(sp[s0:s1 + 1], idx - s0))
             pieces_ap.append(warp_along(ap[s0:s1 + 1], idx - s0))
             fsrc = warp_along(f0[s0:s1 + 1].reshape(-1, 1), idx - s0).ravel()
             carry = p in SONORANT or p in VOICED_OBSTRUENT
-            pieces_f0.append(np.where((fsrc > 0.0) & carry, hz, 0.0))
+            pieces_f0.append(np.where((fsrc > 0.0) & carry, hz * shift[j], 0.0))
             t_cum += d
         if not pieces_sp:
             continue
@@ -931,11 +1014,6 @@ def sing_clip(clip_id: str, text: str, voices: list, args_mix_weights, vib: floa
                 f0_r, sp_r, ap_r = analyze(audio)
                 nr = len(f0_r)
                 nuc = word_spans(phonemes)
-                fr = int(FS * FRAME_MS / 1000.0)
-                e_src = np.array([np.sqrt((audio[i * fr:(i + 1) * fr] ** 2).mean())
-                                  for i in range(len(audio) // fr)]) if len(audio) >= fr else np.zeros(1)
-                if len(e_src) > 7:
-                    e_src = np.convolve(e_src, np.ones(7) / 7.0, mode="same")
                 if len(nuc) == len(spans):
                     # per-word anchors: each word's voiced span maps onto its note span.
                     # (A runs-based flow mapping was tried and garbled words whenever the
@@ -961,7 +1039,7 @@ def sing_clip(clip_id: str, text: str, voices: list, args_mix_weights, vib: floa
                     anchors_out.append(float(nc))
                     src_idx = np.interp(np.arange(nc), anchors_out, anchors_src)
                     src_idx = np.clip(src_idx, 0.0, float(nr - 1))
-                    sp = warp_along(sp_r, src_idx)
+                    sp = warp_sp(sp_r, src_idx)
                     ap = warp_along(ap_r, src_idx)
                     f0_rw = warp_along(f0_r.reshape(-1, 1), src_idx).ravel()
 
@@ -1183,7 +1261,7 @@ def sing_clip(clip_id: str, text: str, voices: list, args_mix_weights, vib: floa
                         src_pts[p] = src_pts[p - 1] + 1e-3
                 src_idx = np.interp(np.arange(nc), out_pts, src_pts)
                 src_idx = np.clip(src_idx, 0.0, float(nr - 1))
-                sp = warp_along(sp_r, src_idx)
+                sp = warp_sp(sp_r, src_idx)
                 ap = warp_along(ap_r, src_idx)
                 f0_rw = warp_along(f0_r.reshape(-1, 1), src_idx).ravel()
 
@@ -1262,7 +1340,7 @@ def sing_clip(clip_id: str, text: str, voices: list, args_mix_weights, vib: floa
                 new_f0 = new_f0 * np.power(2.0, (np.clip(drift, -7.0, 7.0) + jit) / 1200.0)
             else:
                 # fallback: the old contour path (linear warp + shaped melody)
-                sp = warp_frames(sp_r, nc)
+                sp = warp_sp_frames(sp_r, nc)
                 ap = warp_frames(ap_r, nc)
                 f0_rw = warp_frames(f0_r.reshape(-1, 1), nc).ravel()
                 voiced_r = f0_rw > 0
@@ -1306,7 +1384,48 @@ def sing_clip(clip_id: str, text: str, voices: list, args_mix_weights, vib: floa
     }
 
 
+def _file_sha(path: Path) -> str:
+    return hashlib.sha1(path.read_bytes()).hexdigest()[:16] if path.exists() else ""
+
+
+def render_key(clip_id: str, text: str, voices: list, weights: list, vib: float, flow: str,
+               grid, engine_src: str, victory_sha: str) -> str:
+    """Everything that shapes a clip's audio. A clip re-renders when this changes.
+
+    Before Wren v29 the key missed data_phonics.json (a respelling), data_victory.json
+    (a melody note) and the line's edited phones, so those edits were skipped as
+    "unchanged" and the old take stayed in the bank.
+    """
+    table = phonics()
+    src = BACKUP / f"{clip_id}.ogg"
+    return hashlib.sha1(json.dumps({
+        "engine": engine_src, "clip": clip_id, "text": text, "voices": voices,
+        "weights": weights, "vib": vib, "flow": flow,
+        "grid": [list(g) if isinstance(g, (list, tuple)) else g for g in grid] if grid else None,
+        "master": [MASTER, MASTER_TARGET_DB, MASTER_CEILING, MASTER_GATE_DB, MASTER_HP_HZ, LEAD_S],
+        "seed": SEED_OFFSET,
+        "sp_warp": SP_WARP,
+        "phonics": {w.lower(): table.get(w.lower()) for w in words_of(text)},
+        "victory": victory_sha,
+        "word_line": WORD_LINES.get(clip_id),
+        "melody_src": "" if grid else _file_sha(src),
+    }, sort_keys=True, default=str, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def _init_worker(seed_offset: int, sp_warp: str) -> None:
+    """Parallel jobs re-import this module (spawn on Windows): carry the CLI globals over."""
+    global SEED_OFFSET, SP_WARP
+    SEED_OFFSET = seed_offset
+    SP_WARP = sp_warp
+
+
+def _render_job(job: tuple) -> dict:
+    clip_id, text, voices, weights, vib, flow, grid, use_cache = job
+    return sing_clip(clip_id, text, voices, weights, vib, flow, grid=grid, use_cache=use_cache)
+
+
 def main() -> int:
+    global SEED_OFFSET, SP_WARP
     ap = argparse.ArgumentParser()
     ap.add_argument("--voice", default="en_US-bryce-medium",
                     help="one voice; comma-separated renders one take per voice and mixes them (chorus-style, can smear)")
@@ -1319,7 +1438,14 @@ def main() -> int:
                          "contour: the old path (speech rhythm, melody painted over it)")
     ap.add_argument("--seed-offset", type=int, default=0,
                     help="retake: shift the take's random seed (vibrato, detune) without touching the data")
-    ap.add_argument("--force", action="store_true")
+    ap.add_argument("--force", action="store_true",
+                    help="re-render even if nothing changed (keeps the speech and analysis caches)")
+    ap.add_argument("--fresh-speech", action="store_true",
+                    help="also re-run Piper instead of reading cached speech")
+    ap.add_argument("--jobs", type=int, default=min(4, os.cpu_count() or 1),
+                    help="clips rendered at once (each job loads its own Piper voice)")
+    ap.add_argument("--sp-warp", choices=["log", "linear"], default=SP_WARP,
+                    help="spectral envelope stretch: log keeps formants on holds; linear is the pre-v29 sound")
     ap.add_argument("--only", default="",
                     help="comma-separated clip ids to render (testing; default: every used clip)")
     ap.add_argument("--restore", action="store_true", help="put the original clips back")
@@ -1329,8 +1455,8 @@ def main() -> int:
     weights = [float(x) for x in args.mix.split(",")]
     ps_vib = args.vibrato
     ps_flow = args.flow
-    global SEED_OFFSET
     SEED_OFFSET = args.seed_offset
+    SP_WARP = args.sp_warp
 
     vox_map = json.loads(DATA_VOX.read_text(encoding="utf-8"))
     lyrics = json.loads(LYRICS.read_text(encoding="utf-8"))["victory_vocals"]
@@ -1361,13 +1487,14 @@ def main() -> int:
     # change detection: a clip re-renders only when something that shapes it moved
     # (text, grid, voices, mix, master settings, engine code). Saves a full 23-clip
     # Piper+WORLD pass when one line changes, and stops accidental take churn.
-    import hashlib as _h
-    engine_src = _h.sha1(Path(__file__).read_bytes()).hexdigest()[:12]
+    engine_src = hashlib.sha1(Path(__file__).read_bytes()).hexdigest()[:12]
+    victory_sha = _file_sha(DATA_VICTORY)
     manifest_path = CACHE / "render_manifest.json"
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         manifest = {}
+    jobs, keys = [], {}
     for clip_id in ids:
         text = lyrics[clip_id]
         if args.dry_run:
@@ -1375,24 +1502,34 @@ def main() -> int:
             continue
         grid = CHORUS_GRID.get(clip_id)
         clip_voices = [VOICE_BY_LINE[clip_id]] if clip_id in VOICE_BY_LINE else voices
-        key = _h.sha1(json.dumps({
-            "engine": engine_src, "clip": clip_id, "text": text, "voices": clip_voices,
-            "weights": weights, "vib": ps_vib, "flow": ps_flow,
-            "grid": [list(g) if isinstance(g, (list, tuple)) else g for g in grid] if grid else None,
-            "master": [MASTER, MASTER_TARGET_DB, MASTER_CEILING, MASTER_GATE_DB, MASTER_HP_HZ, LEAD_S],
-            "seed": SEED_OFFSET,
-        }, sort_keys=True, default=str).encode("utf-8")).hexdigest()
+        key = render_key(clip_id, text, clip_voices, weights, ps_vib, ps_flow, grid, engine_src, victory_sha)
         if not args.force and manifest.get(clip_id) == key and (VOX / f"{clip_id}.ogg").exists():
             print(f"  {clip_id}: unchanged, skip")
             continue
-        info = sing_clip(clip_id, text, clip_voices, weights, ps_vib, ps_flow,
-                         grid=grid, use_cache=not args.force)
-        manifest[clip_id] = key
+        keys[clip_id] = key
+        jobs.append((clip_id, text, clip_voices, weights, ps_vib, ps_flow, grid, not args.fresh_speech))
+
+    def done(info: dict) -> None:
+        cid = info["clip"]
+        manifest[cid] = keys[cid]
         manifest_path.parent.mkdir(parents=True, exist_ok=True)
         manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
         report.append(info)
-        print(f"  {clip_id}: '{text}'  melody {info['melody_hz']} Hz, "
+        print(f"  {cid}: '{lyrics[cid]}'  melody {info['melody_hz']} Hz, "
               f"Ryan base {info['ryan_hz']} Hz, {info['dur']} s, {info['takes']} takes")
+
+    n_jobs = max(1, min(args.jobs, len(jobs)))
+    if n_jobs == 1:
+        for job in jobs:
+            done(_render_job(job))
+    else:
+        from concurrent.futures import ProcessPoolExecutor, as_completed
+        print(f"rendering {len(jobs)} clips, {n_jobs} at a time")
+        with ProcessPoolExecutor(max_workers=n_jobs, initializer=_init_worker,
+                                 initargs=(SEED_OFFSET, SP_WARP)) as pool:
+            futures = {pool.submit(_render_job, job): job[0] for job in jobs}
+            for fut in as_completed(futures):
+                done(fut.result())    # a failed clip raises here, after the finished ones are saved
     print(f"done: {len(report)} clips re-sung with {'+'.join(voices)}")
     return 0
 

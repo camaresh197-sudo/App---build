@@ -45,11 +45,24 @@ song's beat.
 6. **Output**: WORLD resynthesis, ~0.89 peak, 6 ms fades, 44.1 kHz mono Ogg.
 
 ```
-py tools\piper_sing.py                 # re-sing clips missing a render
-py tools\piper_sing.py --force         # redo all 22 (bypasses the speech cache)
+py tools\piper_sing.py                 # re-sing clips whose inputs changed
+py tools\piper_sing.py --force         # redo every clip (keeps the speech and analysis caches)
+py tools\piper_sing.py --force --fresh-speech   # also re-run Piper
 py tools\piper_sing.py --only B0,B3    # one or two clips
+py tools\piper_sing.py --jobs 1        # one clip at a time (default: up to 4 at once)
+py tools\piper_sing.py --sp-warp linear   # the pre-Wren-v29 spectral stretch, for an A/B
 py tools\piper_sing.py --restore       # put the pre-Ryan clips back
 ```
+
+**What re-renders a clip (Wren v29):** the lyric text, its words' entries in
+`data_phonics.json`, `data_victory.json`, the line's entry in
+`data_word_timing.json` (onsets, glides, punches, phones and their `st`), the
+voice, mix, master and warp settings, and the engine code. Before v29 the
+phonics, song and phones edits were skipped as "unchanged".
+
+**Per-syllable pitch (`st`, Wren v29):** a line with edited phones sings each
+syllable `st` semitones off its note (clamped to ±12), using the same syllable
+rule and vowel list as the TIMING tab, so the PC clip follows the phone preview.
 
 ## Chorus timing (two-bar lines)
 
@@ -89,8 +102,10 @@ word:
 
 Piper output and its phoneme alignments are cached in `tools/.cache/speech/`
 (keyed by voice + text). A second render reads the wav and alignment JSON instead
-of running Piper again. `--force` deliberately bypasses it; the cache is
-gitignored. Alignment entries must be plain `int` — `numpy.int64` is not JSON
+of running Piper again. `--fresh-speech` deliberately bypasses it; the cache is
+gitignored. WORLD analyses (f0, sp, ap) are cached in `tools/.cache/speech/world/`,
+keyed by the audio's bytes, so a retake that only changes pitch skips the
+slowest step; delete the folder to reclaim disk. Alignment entries must be plain `int` — `numpy.int64` is not JSON
 serialisable (that bug is fixed here).
 
 ## Checks
