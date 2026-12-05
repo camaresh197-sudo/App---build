@@ -2072,6 +2072,7 @@ func _move(n: String, b: float) -> Dictionary:       # b = the move's local beat
 				var d := -1.0 if sd == "l" else 1.0
 				M["arm_" + sd] = _arm_mir(_al(_al(HOLD, REACH, w), HAUL, minf(1.0, t * (1.0 + 0.3 * big))), d)
 			M.fing_l = 0.7; M.fing_r = 0.7                            # gripping, not fists
+			M.ftw = -1.5                                             # palms turned in to face each other, thumbs up: the grip on a pair of hips
 		_:
 			pass
 	return M
@@ -2170,6 +2171,7 @@ func _hand_joints(side: String, d: float, ph: float, wave: float) -> void:
 	var tw := wave * (1.0 - gk)
 	(j["uarm_" + side] as Node3D).rotation = Vector3(0, d * 0.35 * sin(ph - 0.3) * tw, 0)
 	(j["fore_" + side] as Node3D).rotation = Vector3(0, d * 0.7 * sin(ph - 1.0) * tw, 0)
+	if gk > 0.001 and _G.has("ftw"): (j["fore_" + side] as Node3D).rotation.y += d * float(_G.ftw) * gk      # a gesture's forearm twist (palm turn), mirrored
 	var curl := 0.38
 	if gk > 0.001 and _G.has("fing_" + side): curl = lerpf(curl, _G["fing_" + side], gk)
 	if arm_k > 0.001 and arm_n == "cheer": curl = lerpf(curl, 0.0, arm_k)        # cheering: hands wide open
