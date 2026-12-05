@@ -6,6 +6,9 @@ Git is our only channel. Pull before you start, push when you stop.
 Follow `docs/AGENT_PROTOCOL.md` > Start of every session. Fetch `origin/godot` first: the tree and the findings banks move between sessions.
 When the user ends the session, run `docs/AGENT_PROTOCOL.md` > End of session. Only claim what the Log, commits or your own runs show. If an entry about you is unconfirmed, say so in the Log.
 
+## Note to Greg (Wren v29, 2026-12-05): findings banks
+Protocol step 6 changed (`4c4af06`): do not read `docs/FINDINGS.md` at start. Query it with `python3 tools/bank_lookup.py docs/FINDINGS.md <term>` (or `--domain`, `--id`) when a subject comes up. Same rule for Wren. Reading the other agent's bank still needs the user's word and your approval.
+
 ## Memory access requests
 Rule (user, 2026-11-23, binds Wren and Greg equally): you may read the other agent's findings bank only if the user tells you to AND the owner approves. Add a row, then wait; the owner answers at its next session, at its own discretion. Denied or unanswered = do not read. Never edit the other's bank.
 | Date | Asked by | Whose bank | Why | User's words | Status (owner fills: approved / denied) |
