@@ -1653,6 +1653,12 @@ func face_update() -> void:
 	fo["bo"] += talk * 0.12 * maxf(0.0, sin(_clock * 5.0)); fo["bi"] += talk * 0.08 * maxf(0.0, sin(_clock * 5.0 + 0.6))   # speech punctuates with the brows
 	fo["ch"] = talk * 0.25 * absf(sin(_clock * 11.0 + 0.5))                                                                  # and the chin bobs behind the jaw
 	fo["bo"] -= _blink_k * 0.05; fo["bi"] -= _blink_k * 0.04          # brows dip with each blink
+	# strain (a move's "strain", 0..1, e.g. the thrust at full extension): eyes squeezed, nose wrinkled, teeth clenched
+	# behind stretched lips, brows hauled down, jaw set. Keys nothing else writes are assigned, so they fall back to 0.
+	var stn := clampf(float(_G.get("strain", 0.0)) * gk, 0.0, 1.0)
+	# The mouth closes and presses (the teeth are off, so an open clench reads as a gasp): mo cancels the mood's opening.
+	fo["sq"] = 0.12 * stn; fo["ns"] = 0.6 * stn; fo["nf"] = 0.35 * stn; fo["pf"] = 0.8 * stn; fo["lid"] = -0.22 * stn; fo["sm"] = -0.35 * stn
+	fo["mw"] += 0.5 * stn; fo["bi"] -= 0.55 * stn; fo["bo"] -= 0.25 * stn; fo["mo"] -= 0.3 * stn; fo["ch"] += 0.45 * stn
 	_couple(dt)
 	# blinking: gap and length depend on the feeling (fear flutters, tiredness drags)
 	if auto_blink:
@@ -2052,16 +2058,19 @@ func _move(n: String, b: float) -> Dictionary:       # b = the move's local beat
 			           # the hands haul the hips in, the chest leans away and the chin comes up.
 			var bp := fmod(b, THRUST_BEATS)
 			var tw := _thrust_tw(bp)
-			var t: float = tw[0]; var w: float = tw[1]; var big: float = tw[2]
+			var t: float = tw[0]; var w: float = tw[1]; var big: float = tw[2]; var sn: float = tw[3]
+			M.strain = sn                                            # read by the face (_life: squint, clench, nose)
+			var trem := sin(31.0 * b) * 0.006 * sn * sn              # straining muscles shake, more the harder he pushes
 			var a := 1.0 + 0.35 * big                              # the held one goes further
-			var shk := sin(23.0 * b) * 0.012 * t * big              # it trembles at the end of its reach
+			var shk := sin(23.0 * b) * 0.012 * t * big + trem       # it trembles at the end of its reach
 			M.pel = Vector3(0, 0.765 + 0.02 * t - 0.03 * w, -0.045 * w + 0.095 * t * a + shk)
 			M.pr = Vector3(-0.26 * t * a + 0.2 * w, 0, 0)            # posterior tilt on the hit (pubis forward), cocked forward on the wind-up
 			M.sp = Vector3(0.04 + 0.2 * w + 0.06 * t * (1.0 - big), 0, 0)      # the spine takes back part of the pelvis tilt: the hips drive, the chest stays over them
 			M.ch = Vector3(0.06 * w - 0.04 * t - 0.06 * t * big, 0, 0)
 			M.nk = Vector3(0.04 * w - 0.03 * t, 0, 0)
-			M.hd = Vector3(0.06 * w - 0.08 * t - 0.1 * big * t, 0, 0)      # chin up on every hit, head back on the big one
-			M.shl = 0.04 + 0.1 * t; M.shr = M.shl
+			M.hd = Vector3(0.06 * w - 0.08 * t + 0.36 * sn + trem * 2.0, trem * 1.5, 0)      # the strain tucks the chin down into the neck (it outweighs the hit's lift at the peak)
+			M.shl = 0.04 + 0.1 * t + 0.1 * sn; M.shr = M.shl            # shoulders hunch up into the strain
+			M.ch.x += trem * 1.5
 			M.fl = _ft(-1.0, 0.0, 0.0, 0.1); M.fr = _ft(1.0, 0.0, 0.0, 0.1); M.fyl = 0.4; M.fyr = 0.4
 			# hands hold an imaginary partner's hips out in front at belt height, palms in, fingers curled round them: they
 			# reach out with the wind-up and haul the hips in on each hit (less than the pelvis travels, so the gap closes)
@@ -2071,13 +2080,13 @@ func _move(n: String, b: float) -> Dictionary:       # b = the move's local beat
 			for sd in ["l", "r"]:
 				var d := -1.0 if sd == "l" else 1.0
 				M["arm_" + sd] = _arm_mir(_al(_al(HOLD, REACH, w), HAUL, minf(1.0, t * (1.0 + 0.3 * big))), d)
-			M.fing_l = 0.7; M.fing_r = 0.7                            # gripping, not fists
+			M.fing_l = 0.7 + 0.2 * sn; M.fing_r = M.fing_l            # gripping, not fists; the grip tightens with the strain
 			M.ftw = -1.5                                             # palms turned in to face each other, thumbs up: the grip on a pair of hips
 		_:
 			pass
 	return M
 
-# thrust timing over its 8-beat phrase -> [t thrust 0..1, w wind-up 0..1, big 0..1]. Each hit lands on its beat: the hips
+# thrust timing over its 8-beat phrase -> [t thrust 0..1, w wind-up 0..1, big 0..1, s strain 0..1]. Each hit lands on its beat: the hips
 # cock back over the last part of the gap, snap through in 0.1 beat, then ease out. Beats 0-3 one per beat, 4-5.5 two per
 # beat (8ths), 6 the big one held to 7.3, then the wind-up into the next phrase's first hit.
 func _thrust_tw(bp: float) -> Array:
@@ -2085,12 +2094,14 @@ func _thrust_tw(bp: float) -> Array:
 	if bp >= 6.0:
 		var tb := smoothstep(5.9, 6.0, bp) * (1.0 - smoothstep(7.2, 7.75, bp))
 		var wb := smoothstep(7.4, 7.9, bp) * (1.0 - smoothstep(7.9, 8.0, bp))
-		return [maxf(tb, smoothstep(7.9, 8.0, bp)), wb, 1.0 - smoothstep(7.2, 7.75, bp)]
+		var sb := tb * (0.55 + 0.45 * smoothstep(6.0, 7.15, bp))        # the held one: strain builds all through the hold, peaks at its end
+		return [maxf(tb, smoothstep(7.9, 8.0, bp)), wb, 1.0 - smoothstep(7.2, 7.75, bp), sb]
 	if bp >= 4.0: x = (bp - 4.0) * 2.0; amp = 0.8
 	var f := fposmod(x + 0.1, 1.0) - 0.1                      # -0.1 .. 0.9, the hit at 0
 	var t := smoothstep(-0.1, 0.0, f) * (1.0 - smoothstep(0.05, 0.7, f))
 	var w := (1.0 - smoothstep(-0.1, 0.0, f)) if f < 0.0 else smoothstep(0.4, 0.9, f)      # cocked until the snap
-	return [t * amp, w * amp, 0.0]
+	var st := smoothstep(-0.1, 0.02, f) * (1.0 - smoothstep(0.06, 0.45, f))      # peaks as the hips arrive (the end of the thrust), then lets go
+	return [t * amp, w * amp, 0.0, st * amp]
 
 func _spine_set(r: Vector3) -> void:       # the bend is shared between the lumbar and the mid-spine
 	(j.spine as Node3D).rotation = r * 0.5
