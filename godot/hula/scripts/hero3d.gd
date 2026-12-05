@@ -594,6 +594,7 @@ const JAW_OPEN := 0.23
 # The mouth sits too low on the head: lift the whole lip/teeth/mustache assembly so the chin has room
 # below it. The jaw hinge (JAW_P) stays put; only the mouth's rest line moves.
 const MOUTH_DY := 0.010
+const BROW_LOW := -0.9        # the lowest brow value the brow pose uses (bi / bo): below this the brows sank under the eyes
 const BROW_IN_MIN := 0.026     # inner-piece centres stay this far off the midline (neutral 0.028): each piece is a 36 mm capsule, so at 0.017 they still met (unibrow)
 const MOUTH_K := 0.88          # v25: the lips were too wide for the stylised face; the bead bones (and the skinned lips on them) sit 12% narrower
 
@@ -1440,6 +1441,9 @@ func _apply_face() -> void:
 			drop.scale = Vector3(1, 1.5, 1) * (0.7 + te * 0.5) * (1.0 - ph * 0.4)
 		# brows: the ridge bone carries the raise and the tilt - those are the pose. The three pieces keep only their
 		# shape, pinch (pf) and scowl overhang: small local offsets riding on the bone, never the thing that moves it.
+		# a brow can only come down so far: stacked scowls (mood + a move's strain + the glare coupling) reached bi -1.65
+		# and put the brows below the eyes. BROW_LOW caps the drop and the tilt at a strong scowl's worth.
+		bis = maxf(bis, BROW_LOW); bos = maxf(bos, BROW_LOW)
 		var bdrop := maxf(0.0, -bis)
 		var bz := s * (-0.16 + 0.5 * (bos - bis) + 0.375 * pf)
 		var bry := 0.062 + 0.018 * bis + 0.014 * bos
@@ -1670,7 +1674,7 @@ func face_update() -> void:
 	# The squint only goes deep once the lids are shut (a deep squint on open eyes draws dark patches under them).
 	fo["sq"] = 0.12 * stn + 0.5 * stn * shut; fo["ns"] = 0.85 * stn; fo["nf"] = 0.4 * stn; fo["pf"] = 0.6 * stn; fo["sm"] = -0.4 * stn
 	fo["lid"] = 0.25 * wide * (1.0 - stn); fo["ew"] = 0.3 * wide * (1.0 - stn)
-	fo["mw"] += 0.6 * stn; fo["bi"] -= 0.75 * stn; fo["bo"] -= 0.3 * stn; fo["mo"] -= 0.3 * stn; fo["ch"] += 0.6 * stn
+	fo["mw"] += 0.6 * stn; fo["bi"] -= 0.3 * stn; fo["bo"] -= 0.15 * stn; fo["mo"] -= 0.3 * stn; fo["ch"] += 0.6 * stn
 	_couple(dt)
 	# blinking: gap and length depend on the feeling (fear flutters, tiredness drags)
 	if auto_blink:
