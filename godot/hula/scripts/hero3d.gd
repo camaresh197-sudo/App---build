@@ -2743,7 +2743,7 @@ func _skull_warp(p: Vector3) -> Vector3:
 # dorsum, the tip 21.5 mm proud at y -0.010, and the underside running back to the subnasale at y -0.025 (so the nose no longer
 # spills over the upper lip). The front reference sets the widths: bridge 0.27 E, alar wings 0.52 E across.
 const NOSE_P := [[-0.0275, 0.0], [-0.024, 0.0028], [-0.021, 0.0092], [-0.017, 0.0172], [-0.0125, 0.0212], [-0.008, 0.0218], [-0.0014, 0.0204], [0.0089, 0.0162], [0.0192, 0.0114], [0.0295, 0.0072], [0.040, 0.0022], [0.052, 0.0]]
-const NOSE_W := [[-0.026, 0.0140], [-0.016, 0.0170], [-0.008, 0.0172], [0.004, 0.0155], [0.020, 0.0128], [0.036, 0.0118], [0.052, 0.0140]]   # Wren v26 (user: "That nose is so thin"): about 1.3-1.6x wider along its length. Was (8d37ffa) [-0.026,0.0105],[-0.016,0.0135],[-0.008,0.0135],[0.004,0.0108],[0.020,0.0080],[0.036,0.0074],[0.052,0.0110]; before that [-0.026,0.0090],[-0.016,0.0118],[-0.008,0.0122],...,[0.020,0.0086],[0.036,0.0092],[0.052,0.0140]
+const NOSE_W := [[-0.026, 0.0060], [-0.016, 0.0125], [-0.008, 0.0172], [0.004, 0.0155], [0.020, 0.0128], [0.036, 0.0118], [0.052, 0.0140]]   # Wren v26 (user: "That nose is so thin"): about 1.3-1.6x wider along its length, down to the tip; below the tip (y < -0.008) it narrows to the columella, so the ridge's steep underside does not spread a dark plane across the wings (the lower nose shape carries the bottom). Was (8d37ffa) [-0.026,0.0105],[-0.016,0.0135],[-0.008,0.0135],[0.004,0.0108],[0.020,0.0080],[0.036,0.0074],[0.052,0.0110]; before that [-0.026,0.0090],[-0.016,0.0118],[-0.008,0.0122],...,[0.020,0.0086],[0.036,0.0092],[0.052,0.0140]
 
 func _smax(a: float, b: float, k: float) -> float:
 	var h := clampf(0.5 + 0.5 * (a - b) / k, 0.0, 1.0)
@@ -2819,10 +2819,11 @@ const NB_Y := -0.0245     # floor height at the columella and the alar base (hea
 const NB_K := 0.30        # floor slope: it rises 0.30 mm for every mm toward the tip
 const NB_D0 := 0.0175     # depth of the lower nose at the midline (seen from below)
 const NB_FW := 0.0205     # half-width of the lower nose at the alar base (was 0.0175: no flare once the dorsum was widened)
-const NB_HT := 0.0145     # top of the wing dome above the floor
-const NB_WC := 0.0050     # dome centre above the floor (rounds the bottom corners of the wings)
+const NB_HT := 0.0190     # top of the wing dome above the floor (was 0.0145: the dome ended in a 2-3 mm trench under the side of the nose, whose upper side read as a dark band, user markup)
+const NB_WC := 0.0070     # dome centre above the floor (was 0.0050) (rounds the bottom corners of the wings)
 const NB_GULL := 0.0018   # the nostril rims sit a little higher than the columella and the alar base
-const NB_KU := 0.0025     # smooth union of the lower nose with the dorsum
+const NB_KU := 0.0025     # rounds the floor into the lower nose
+const NB_KUN := 0.006     # smooth union of the lower nose with the ridge (was 0.0025: the seam made a dark valley from the side of the nose down under the tip, user markup)
 const NOST_X := 0.0072    # nostril centre (was 0.0063): across, and depth on the floor
 const NOST_Z := 0.0080
 const NOST_A := 0.0050    # half-length (front to back) and half-width
@@ -2833,7 +2834,7 @@ const ALAR_CREASE := 0.0012
 
 # floor slope: steep under the tip and columella, gentler toward the outer wing so the alar base curves into the cheek
 func _nb_k(ax: float) -> float:
-	return NB_K + 0.5 * smoothstep(0.010, 0.019, ax)
+	return NB_K + 0.2 * smoothstep(0.010, 0.019, ax)   # was + 0.5: the outer floor tilted toward the camera and read as a dark plane under the tip (user markup)
 
 func _nb_floor(ax: float) -> float:
 	return NB_Y + NB_GULL * exp(-pow((ax - 0.008) / 0.0055, 2.0))
@@ -2870,10 +2871,11 @@ func _nose_h(x: float, y: float) -> float:
 		if ax < W:
 			var dep := NB_D0 * pow(maxf(0.0, 1.0 - pow(ax / W, 2.2)), 1.5)   # ^1.5: the wing eases into the cheek at its outline (^1 left a hard, stair-stepped edge)
 			low = maxf(0.0, -_smax(-dep, -eta / _nb_k(ax), NB_KU))
-	var h := _smax(dors, low, NB_KU) - NB_KU * 0.25 * (1.0 - smoothstep(0.0, 0.002, maxf(dors, low)))   # cancels _smax's k/4 floor
+	var h := _smax(dors, low, NB_KUN) - NB_KUN * 0.25 * (1.0 - smoothstep(0.0, 0.002, maxf(dors, low)))   # cancels _smax's k/4 floor
 	# alar groove: round the top and outer edge of each wing
 	if eta > 0.0:
-		h -= ALAR_CREASE * exp(-pow((ax - _nb_w(eta)) / 0.0016, 2.0)) * smoothstep(0.002, 0.005, eta) * smoothstep(0.008, 0.012, ax)
+		var top := (eta - NB_WC) / (NB_HT - NB_WC)   # 0 at the dome's widest, 1 at its top
+		h -= ALAR_CREASE * exp(-pow((ax - _nb_w(eta)) / 0.0016, 2.0)) * smoothstep(0.002, 0.005, eta) * smoothstep(0.008, 0.012, ax) * (1.0 - smoothstep(0.35, 0.75, top))   # round the outer side and back only: across the top it cut a dark stripe where the wing meets the side of the nose (user markup)
 	# supratip: the small dip above the tip lobule
 	h -= 0.0008 * exp(-pow(x / 0.006, 2.0) - pow((y + 0.0045) / 0.003, 2.0))
 	# nostrils: recessed into the floor
