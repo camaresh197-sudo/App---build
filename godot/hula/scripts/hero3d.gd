@@ -222,6 +222,10 @@ func _build() -> void:
 	put(chest, capsule(0.2, 0.3), cloth, Vector3(0, 0.03, 0), Vector3(1.08, 0.8, 0.72))
 	# collar & buttons
 	put(chest, TorusMesh.new(), gold, Vector3(0, 0.2, 0), Vector3(0.1, 0.1, 0.1))
+	# thrust prop: a 12 in cylinder, 2 in across, held level at the chest. It spawns in when the thrust move starts (_thrust_prop_update)
+	# and is hidden in every other move. CylinderMesh is 2 m tall and 1 m across by default, so the scale is half the length and the radius.
+	_thrust_prop = put(chest, CylinderMesh.new(), silver, Vector3(0, 0.03, 0.2), THRUST_PROP_FULL, Vector3(PI * 0.5, 0, 0))
+	_thrust_prop.visible = false
 	for k in 4: put(spine, sphere(0.013), silver, Vector3(0, 0.4 - k * 0.07, 0.13))
 	# belt + buckle
 	var belt := put(spine, CylinderMesh.new(), leather, Vector3(0, 0.02, 0), Vector3(0.175, 0.045, 0.125))
@@ -1892,6 +1896,7 @@ func _gstep() -> void:
 	elif gest_cur != "hula": gk = minf(1.0, gk + dt * 5.0)
 	else: gk = 0.0
 	if gest_cur != "hula": gest_t += dt
+	_thrust_prop_update()
 
 var _micro_t := 2.5
 const MICRO := ["wink", "cheeky", "playful", "big_grin", "laugh", "smirk", "tongue_out", "charming", "flirt", "mischief"]
@@ -2103,6 +2108,17 @@ func _move(n: String, b: float) -> Dictionary:       # b = the move's local beat
 		_:
 			pass
 	return M
+
+# thrust prop (see the chest build): full size is 12 in long (0.3048 m) and 2 in across (0.0254 m radius), so the mesh scale is
+# 0.3048 / 2 along its axis and 0.0254 / 0.5 across it. It pops in over THRUST_PROP_SPAWN seconds from the start of the move.
+const THRUST_PROP_FULL := Vector3(0.0508, 0.1524, 0.0508)
+const THRUST_PROP_SPAWN := 0.25   # seconds for the spawn-in at the start of the thrust move
+var _thrust_prop: MeshInstance3D = null
+func _thrust_prop_update() -> void:
+	if _thrust_prop == null: return
+	var s := smoothstep(0.0, THRUST_PROP_SPAWN, gest_t) if gest_cur == "thrust" else 0.0      # gest_t restarts when the thrust takes over
+	_thrust_prop.visible = s > 0.0
+	_thrust_prop.scale = THRUST_PROP_FULL * s
 
 # thrust timing over its 8-beat phrase -> [t thrust 0..1, w wind-up 0..1, big 0..1, s strain 0..1]. Each hit lands on its beat: the hips
 # cock back over the last part of the gap, snap through in 0.1 beat, then ease out. Beats 0-3 one per beat, 4-5.5 two per
