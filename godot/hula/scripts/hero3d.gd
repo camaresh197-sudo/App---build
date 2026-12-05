@@ -227,6 +227,9 @@ func _build() -> void:
 	# the back end sits at chest z 0.16, y 0; the centre is half the 0.1524 m length along the 45-degree direction. CylinderMesh is 2 m tall and 1 m across by default, so the scale is half the length and the radius.
 	_thrust_prop = put(spine, capsule(0.5, 2.0), skin, Vector3(0, 0.02, 0.268), THRUST_PROP_FULL, Vector3(PI * 0.25, 0, 0))   # capsule: rounded ends, 2 m overall height, skin colour. Parented to the spine, the belt's bone, so it moves with the hips. Centre at spine y 0.02 m (world about 0.87 m, just above the belt)
 	_thrust_prop.visible = false
+	# the squirt: a thin white stream from the tip, after the big held thrust. Parented to the spine (not the scaled prop) so its size is its own
+	_squirt = put(spine, capsule(0.5, 2.0), mat(Color.WHITE, 0.6), Vector3.ZERO, Vector3(0.05, 0.001, 0.05), Vector3(PI * 0.25, 0, 0))
+	_squirt.visible = false
 	for k in 4: put(spine, sphere(0.013), silver, Vector3(0, 0.4 - k * 0.07, 0.13))
 	# belt + buckle
 	var belt := put(spine, CylinderMesh.new(), leather, Vector3(0, 0.02, 0), Vector3(0.175, 0.045, 0.125))
@@ -442,6 +445,7 @@ func _load_rig() -> void:
 		if nd2 is MeshInstance3D and not keep_code: (nd2 as MeshInstance3D).layers = 0
 		for c in nd2.get_children(): hide.append(c)
 	if _thrust_prop != null: _thrust_prop.layers = 1   # a prop, not body: the rig pass above hides every procedural mesh, so draw it again
+	if _squirt != null: _squirt.layers = 1
 	# the file's two tooth rows, bone-parented to head (upper) and jaw (lower)
 	rig_teeth_u = by.get("teeth_u") as MeshInstance3D
 	rig_teeth_l = by.get("teeth_l") as MeshInstance3D
@@ -2116,8 +2120,22 @@ func _move(n: String, b: float) -> Dictionary:       # b = the move's local beat
 const THRUST_PROP_FULL := Vector3(0.1016, 0.1524, 0.1016)
 const THRUST_PROP_SPAWN := 0.25   # seconds for the spawn-in at the start of the thrust move
 var _thrust_prop: MeshInstance3D = null
+var _squirt: MeshInstance3D = null
+const SQUIRT_LEN := 0.25   # metres: the stream's longest length
 func _thrust_prop_update() -> void:
 	if _thrust_prop == null: return
+	# squirt: starts as the big held thrust (beat 6 to 7.3 of the 8-beat phrase) lets go, grows out of the tip, then thins away
+	var gb := (beat - _phrase0) if beat_on else gest_t * BPS
+	var q := fmod(gb, THRUST_BEATS) - 7.3
+	var L := 0.0
+	if gest_cur == "thrust" and q > 0.0 and q < 1.2:
+		L = SQUIRT_LEN * clampf(q / 0.3, 0.0, 1.0) * (1.0 - clampf((q - 0.6) / 0.6, 0.0, 1.0))
+	if _squirt != null:
+		_squirt.visible = L > 0.001
+		var dir := Vector3(0, 0.7071, 0.7071)                       # the prop's axis: 45 degrees up and out
+		var tip := Vector3(0, 0.02, 0.268) + dir * 0.1524            # the prop's far end, in spine space
+		_squirt.position = tip + dir * (L * 0.5)
+		_squirt.scale = Vector3(0.05, maxf(L, 0.001) * 0.5, 0.05)
 	var s := smoothstep(0.0, THRUST_PROP_SPAWN, gest_t) if gest_cur == "thrust" else 0.0      # gest_t restarts when the thrust takes over
 	_thrust_prop.visible = s > 0.0
 	_thrust_prop.scale = THRUST_PROP_FULL * s
