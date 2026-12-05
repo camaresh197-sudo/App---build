@@ -230,6 +230,13 @@ func _build() -> void:
 	# the squirt: a thin white stream from the tip, after the big held thrust. Parented to the spine (not the scaled prop) so its size is its own
 	_squirt = put(spine, capsule(0.5, 2.0), mat(Color.WHITE, 0.6), Vector3.ZERO, Vector3(0.05, 0.001, 0.05), Vector3(PI * 0.25, 0, 0))
 	_squirt.visible = false
+	# the spray: a pool of white drops. They launch from the tip while the squirt runs, then gravity takes them down out of frame
+	_drop_mat = mat(Color.WHITE, 0.6)
+	for k in DROP_POOL:
+		var dn := put(spine, sphere(0.035), _drop_mat, Vector3.ZERO)
+		dn.top_level = true; dn.visible = false
+		_drops.append(dn)
+		_drop_vel.append(Vector3.ZERO); _drop_life.append(99.0)
 	for k in 4: put(spine, sphere(0.013), silver, Vector3(0, 0.4 - k * 0.07, 0.13))
 	# belt + buckle
 	var belt := put(spine, CylinderMesh.new(), leather, Vector3(0, 0.02, 0), Vector3(0.175, 0.045, 0.125))
@@ -446,6 +453,7 @@ func _load_rig() -> void:
 		for c in nd2.get_children(): hide.append(c)
 	if _thrust_prop != null: _thrust_prop.layers = 1   # a prop, not body: the rig pass above hides every procedural mesh, so draw it again
 	if _squirt != null: _squirt.layers = 1
+	for dn in _drops: (dn as MeshInstance3D).layers = 1
 	# the file's two tooth rows, bone-parented to head (upper) and jaw (lower)
 	rig_teeth_u = by.get("teeth_u") as MeshInstance3D
 	rig_teeth_l = by.get("teeth_l") as MeshInstance3D
@@ -2121,12 +2129,20 @@ const THRUST_PROP_FULL := Vector3(0.1016, 0.1524, 0.1016)
 const THRUST_PROP_SPAWN := 0.25   # seconds for the spawn-in at the start of the thrust move
 var _thrust_prop: MeshInstance3D = null
 var _squirt: MeshInstance3D = null
+const DROP_POOL := 60
+const TIP_LOCAL := Vector3(0, 0.128, 0.376)   # the prop's far end, in spine space
+var _drop_mat: StandardMaterial3D
+var _drops: Array = []
+var _drop_vel: Array = []
+var _drop_life: Array = []
+var _drop_next := 0
 const SQUIRT_LEN := 0.25   # metres: the stream's longest length
 func _thrust_prop_update() -> void:
 	if _thrust_prop == null: return
 	# squirt: starts as the big held thrust (beat 6 to 7.3 of the 8-beat phrase) lets go, grows out of the tip, then thins away
 	var gb := (beat - _phrase0) if beat_on else gest_t * BPS
 	var q := fmod(gb, THRUST_BEATS) - 7.3
+	_drops_update(q)
 	var L := 0.0
 	if gest_cur == "thrust" and q > 0.0 and q < 1.2:
 		L = SQUIRT_LEN * clampf(q / 0.3, 0.0, 1.0) * (1.0 - clampf((q - 0.6) / 0.6, 0.0, 1.0))
@@ -2139,6 +2155,32 @@ func _thrust_prop_update() -> void:
 	var s := smoothstep(0.0, THRUST_PROP_SPAWN, gest_t) if gest_cur == "thrust" else 0.0      # gest_t restarts when the thrust takes over
 	_thrust_prop.visible = s > 0.0
 	_thrust_prop.scale = THRUST_PROP_FULL * s
+
+# drops: while the squirt runs, emit two drops a frame from the tip; every drop falls under gravity and is hidden once it is below the feet
+func _drops_update(q: float) -> void:
+	var dt := _pdt
+	var sp := j.spine as Node3D
+	if gest_cur == "thrust" and q > 0.0 and q < 0.7:
+		for e in 2:
+			var k := _drop_next
+			_drop_next = (_drop_next + 1) % DROP_POOL
+			var jit := Vector3(sin(float(k) * 12.9) * 0.4, cos(float(k) * 7.3) * 0.2, sin(float(k) * 3.1) * 0.3)
+			var dirW := sp.global_transform.basis * Vector3(0, 0.7071, 0.7071)
+			_drop_vel[k] = dirW * 1.8 + sp.global_transform.basis * jit * 0.6
+			_drop_life[k] = 0.0
+			(_drops[k] as Node3D).global_position = sp.global_transform * TIP_LOCAL
+	for k in DROP_POOL:
+		var dn := _drops[k] as MeshInstance3D
+		var life := float(_drop_life[k]) + dt
+		_drop_life[k] = life
+		if life > 2.5:
+			dn.visible = false
+			continue
+		var v: Vector3 = _drop_vel[k]
+		v.y -= 9.8 * dt
+		_drop_vel[k] = v
+		dn.global_position += v * dt
+		dn.visible = dn.global_position.y > -0.3 and life > 0.0 and life < 2.5   # off the bottom of the frame: hidden
 
 # thrust timing over its 8-beat phrase -> [t thrust 0..1, w wind-up 0..1, big 0..1, s strain 0..1]. Each hit lands on its beat: the hips
 # cock back over the last part of the gap, snap through in 0.1 beat, then ease out. Beats 0-3 one per beat, 4-5.5 two per
