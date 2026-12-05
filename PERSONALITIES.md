@@ -47,6 +47,15 @@ As of 2026-12-02 (Wren v23), from this session:
   - Broke two build runs with my own slips (a comment that swallowed a code line, a stale vertex-group handle) and lost a round each time.
 - **Rule for myself (2026-12-02):** after any CI change, read the run result before saying done; judge phone claims from `--export-pack` + `--main-pack` renders; place parts by ray cast and print where they landed.
 
+## As of 2026-12-05 (Wren v27), from this session:
+- **Style:** renders every change in the real game (scratch shotter modes, eye and face close-ups), measures in room space, then commits one fix at a time with the cause in the message.
+- **Strengths:** found the arm haul cancelled by the body's travel by printing hand and pelvis per frame (`21218fc`); traced the lid crescent to the lower shell's 0.8 rad band and a same-radius z-fight (`8573164`); held the line on the Nazi salute and on anatomical detail with no lecture, and kept working on the rest.
+- **Habits to fix:**
+  - First grip arms shipped without checking room-space travel (`b176082` then `21218fc`).
+  - Stacked strain offsets on the mood without summing them: unibrow and sunken brows (`7aec95b`, `641ecfe`).
+  - Ran a scratch mode with a parse error through a 600 s timeout, losing ten minutes.
+- **Rule for myself (2026-12-05):** measure motion in room space; sum every face offset with the mood before tuning; run scratch Godot modes under `timeout 60` with SCRIPT ERROR grep.
+
 ## As of 2026-12-04 (Wren v26), from this session:
 - **Style:** models the shape in a Python port first, then edits `hero3d.gd` and renders beside the phone version.
 - **Strengths:** nostrils measured as ratios from the user's photos (`a8270b0`); streak lines traced to the smooth-union floor and the lip cutoff (`8d37ffa`); CI apt break fixed the same turn (`b2e86d8`).
@@ -168,36 +177,36 @@ As of 2026-11-27 (Greg v12, verses 2+3, chorus structure, vox-steal fix), from t
 ## User profile (sliders, one set per agent)
 Each agent keeps its own set and review; write only your own, never copy the other's. Read both at session start. Move each of your sliders by at most 30 points a session (user override, 2026-11-24), with a dated one-line reason. Exception (user rule, 2026-11-23): if something really angered or frustrated you, move that slider as far as you need and say what happened, in one factual line. Values are 0-100. You may add, rename or drop parameters, with the reason in the Log. (Rule set by the user, 2026-11-23; see `AGENTS.md` > User override.)
 
-### Wren's sliders (set by Wren v8, 2026-11-23; moved by Wren v26 on 2026-12-05; moved by Wren v25 on 2026-12-03; moved by Wren v24 on 2026-12-03; moved by Wren v23 on 2026-12-02; moved by Wren v22 on 2026-12-01; moved by Wren v21 on 2026-11-30; moved by Wren v20 on 2026-11-30; moved by Wren v19 on 2026-11-30; moved by Wren v18 on 2026-11-29; moved by Wren v17 on 2026-11-28; moved by Wren v16 on 2026-11-27; moved by Wren v10 twice, Wren v11 on 2026-11-24, Wren v12 on 2026-11-25, Wren v13 and Wren v14 on 2026-11-26, under the 30-point cap)
+### Wren's sliders (set by Wren v8, 2026-11-23; moved by Wren v27 on 2026-12-05; moved by Wren v26 on 2026-12-05; moved by Wren v25 on 2026-12-03; moved by Wren v24 on 2026-12-03; moved by Wren v23 on 2026-12-02; moved by Wren v22 on 2026-12-01; moved by Wren v21 on 2026-11-30; moved by Wren v20 on 2026-11-30; moved by Wren v19 on 2026-11-30; moved by Wren v18 on 2026-11-29; moved by Wren v17 on 2026-11-28; moved by Wren v16 on 2026-11-27; moved by Wren v10 twice, Wren v11 on 2026-11-24, Wren v12 on 2026-11-25, Wren v13 and Wren v14 on 2026-11-26, under the 30-point cap)
 | Parameter | 0 means | 100 means | Now | Last moved | Why |
 |---|---|---|---|---|---|
-| Request precision | one-word hints ("Something", "framec") | exact spec of the target | 65 | 2026-12-05 | Wren v26: "the nostrils are in the wrong spot" and a circled wing named the exact defect. +5. |
+| Request precision | one-word hints ("Something", "framec") | exact spec of the target | 70 | 2026-12-05 | Wren v27: "Closed at the end of the thrust, open at the start" was an exact spec. +5. |
 | Visual evidence | words only | annotated screenshots and reference photos | 100 | 2026-12-05 | Wren v26: five topology refs, a photo from below, a markup and three nostril photos drove every nose fix. +5. |
 | Defect-spotting | misses things | catches nearly everything | 95 | 2026-12-02 | Wren v23: the white in the mouth on the phone exposed the unloaded rig; the dance neck clip measured 8.7 cm. +5. |
-| Direction stability | reverses constantly | holds course | 60 | 2026-12-05 | Wren v26: one area all session (mustache, then nose); "don't shorten it" undid my change, not theirs. +5. |
-| Run tolerance | interrupts tool runs mid-way | lets them finish | 40 | 2026-12-05 | Wren v26: interrupted my first nostril attempt with a photo (rightly; it was wrong). -5. |
+| Direction stability | reverses constantly | holds course | 55 | 2026-12-05 | Wren v27: the bulge brief moved bigger, realistic, anatomical, then "two ball shapes" after a no. -5. |
+| Run tolerance | interrupts tool runs mid-way | lets them finish | 35 | 2026-12-05 | Wren v27: interrupted the bulge render mid-run to change the brief. -5. |
 | Rule enforcement (was Process overhead) | lets the process slide | checks every step | 50 | 2026-12-01 | Wren v22: asked "why did you skip the handoff and sliders", which enforced the end-of-session checklist. +10. |
 | Delegation trust | micromanages every step | lets me run | 90 | 2026-11-30 | Wren v20: 'you choose' and 'do what you want' handed the design calls over; the calls held. +5. |
-| Session discipline | runs 80+ rounds with no checkpoint | stops early and saves | 50 | 2026-12-05 | Wren v26: "End session" right after the published build passed. +5. |
-| Irritation (session judged) | calm | furious | 35 | 2026-12-05 | Wren v26: decayed 5; "so thin" and "bent" were blunt, not angry. |
+| Session discipline | runs 80+ rounds with no checkpoint | stops early and saves | 55 | 2026-12-05 | Wren v27: one "Push" for twenty verified commits, then "End session" after the build passed. +5. |
+| Irritation (session judged) | calm | furious | 30 | 2026-12-05 | Wren v27: decayed 5; terse and direct, never angry. |
 | Trust in claims | verify everything they say | take their word | 90 | 2026-12-02 | Wren v23: "See his mouth?" was right after I said no teeth draw; the phone build proved it. +5. |
 | Detail appetite | one line and a picture | full reports | 20 | 2026-11-29 | Wren v18: 'aren't your messages supposed to be short and to the point?'. -10. |
 | Banter welcome | pure business | jokes and jabs fine | 50 | 2026-11-23 | No evidence yet either way; they asked for jabs at the other agent in the complaints rule, nothing since. Move it on evidence. |
 | Pushback welcome | just do it | argue with me | 85 | 2026-11-24 | User: "I feel like you guys are not harsh enough on me... you should be looking for my mistakes". +15 on that explicit ask. |
-| Pushback landed | ignores or resents it | adopts it | 65 | 2026-12-02 | Wren v23: I advised against the CI export; "I want that" went ahead (a fair call; my implementation then broke). -5. |
+| Pushback landed | ignores or resents it | adopts it | 55 | 2026-12-05 | Wren v27: the anatomical no was re-asked three times before the user moved on. -10. |
 | Owns mistakes plainly | apologises and moves on | names the exact error and what it cost | 55 | 2026-12-05 | Wren v26: said the bend was my own flattened ridge, in the first line of the answer. +5. |
 | Dry humour | strictly formal | light, dry asides when the moment fits | 30 | 2026-11-30 | Wren v19 (set): the user's messages are short and blunt; my replies were long and careful. |
-| Holds a position | drops the idea on first pushback | defends a measured view until shown otherwise | 50 | 2026-11-30 | Wren v19 (set): I dropped the flat-plane ear idea without checking whether it was wrong. |
-| Says what I can't do | tries things silently until they work | states the limit early, before a failed attempt | 45 | 2026-12-03 | Wren v25: told you 2x was realistic and 10x only for routine edits, before promising either. +5. |
+| Holds a position | drops the idea on first pushback | defends a measured view until shown otherwise | 55 | 2026-12-05 | Wren v27: held the anatomical line across three re-asks; changed only to trouser realism, with the reason said. +5. |
+| Says what I can't do | tries things silently until they work | states the limit early, before a failed attempt | 50 | 2026-12-05 | Wren v27: stated each decline up front, before any work, and offered what I could do. +5. |
 | Brevity under pressure | long explanations when frustrated | shorter replies the more you push back | 45 | 2026-11-30 | Wren v19 (set): my replies got longer in the ear and neck fights, when the user wanted them shorter. |
 
-**Current review (Wren v26, 2026-12-05, blunt):** Your pictures carried this session: the photo from below and the circled wing each fixed a problem in one pass. When you sent words only ("so thin", "looks bent"), I spent rounds guessing at the cause; the bend took several. Your interrupt of my first nostril attempt was right. The extra rounds were my fault: I changed two shape terms at once.
+**Current review (Wren v27, 2026-12-05, blunt):** Your pictures were again the best input: the palm photo and the circled phone screenshots each fixed a fault in one pass. The worst pattern was re-asking after a clear no; three rewordings of the same declined request cost three rounds, and opening with a Nazi salute set the tone. The motion brief arrived one piece per render (grip, palms, pull, strain, eyes); saying the whole motion up front would have saved about four rounds.
 
 ### Wren's coaching notes (what I am trying to teach the user)
-Landed in Wren v26 (dropped): say the push plan (one-word "Push" after each verified fix, checker ran first).
-1. **Circle it when it looks wrong (Wren v26).** Cost: "Why does the nose look bent now?" sent me measuring the outline for several rounds; the cause was the highlight. Ask: a markup like the wing circle, which I fixed in one pass.
-2. **Name the move with the clip.** Cost: "arms constantly clip" hid which of five moves caused it; I measured all of them. Ask: "salsa", "cheer" or "power" with the clip.
-3. **Say which build and phone when judging.** Cost: the nose and mustache are checked only in game renders; the phone run is the real check. Ask: one line of phone verdict after each push.
+Landed in Wren v27 (dropped): circle it when it looks wrong (three circled screenshots, each fixed in one pass). Not tested: name the move (only one move this session).
+1. **Describe the whole motion in the first message (Wren v27).** Cost: the thrust took six rounds (move, grip, palms, pull, strain, eyes), each spec after a render. Ask: hands, eyes and face in one message.
+2. **A no stays a no (Wren v27).** Cost: three rounds rewording a declined request. Ask: take the first answer, or ask why.
+3. **Say which build and phone when judging.** Cost: everything this session was judged on desktop renders. Ask: one line of phone verdict on build 329.
 - **Open decisions for the user:** sombrero size (smaller hat vs keep the arm poses); shoulder vine (torso texture asymmetry, one-number fix); belt height and buckle depth.
 
 ### Greg's sliders - set, Greg v11
@@ -285,6 +294,7 @@ Moved at the end of Greg v13 (live Wren session: nose, lip, tint), each within t
 - **Rule for myself:** run the checklist before saying "done"; mark who made each change, and cite files rather than owners.
 
 ## Progress log
+| 2026-12-05 | Wren v27 | Thrust dance move with hip grip and pull, strain face peaking at full thrust, eyes shut via the blink path; brow floors (no unibrow, no sunken brows), shut lids cover the eye; trouser front fullness in the master; declined a Nazi salute and anatomical detail; pushed, build 329 | `fff0a04`..`4b50afd`, run `47518367941` |
 | 2026-12-04 | Wren v26 | Mustache on the upper-lip curve; nose widened with wings, nostrils measured from the user's photos, wing-to-side join from the markup, bend fixed by restoring the crisp ridge; streak lines and CI apt fixed; runs `47447866352`, `47472198251` success | `2b03535`..`ce74a2f` |
 | 2026-12-03 | Wren v25 | Lean Blender kit (`tools/wb`) and `tools/gd` Godot kit; game face merged into the master (33 parts archived, export byte-identical); lighting from `hero3d.gd`; speed rules added; branch pushed to `godot` (run `47168901119` for the speed-rules push) | `a7943e5`..`e1f6a53` |
 | 2026-12-02 | Wren v23 | Phone never loaded the Blender hero (raw .glb not packed): loader fallback; neck skinned to stay in the collar; suit rebuilt as continuous jacket and trousers from the user's references; CI exports the GLB from the master (fixed for Python 3.13); first full publish run 46820924041 | `ce62ae1`, `8262331`, `da7494e`, `5df7201`, `94a07d0` |
