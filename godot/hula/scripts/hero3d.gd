@@ -222,7 +222,7 @@ func _build() -> void:
 	put(chest, capsule(0.2, 0.3), cloth, Vector3(0, 0.03, 0), Vector3(1.08, 0.8, 0.72))
 	# collar & buttons
 	put(chest, TorusMesh.new(), gold, Vector3(0, 0.2, 0), Vector3(0.1, 0.1, 0.1))
-	# thrust prop: a 12 in cylinder, 2 in across, held level at the chest. It spawns in when the thrust move starts (_thrust_prop_update)
+	# thrust prop: a 12 in cylinder, 4 in across, held level at the chest. It spawns in when the thrust move starts (_thrust_prop_update)
 	# and is hidden in every other move. CylinderMesh is 2 m tall and 1 m across by default, so the scale is half the length and the radius.
 	_thrust_prop = put(chest, CylinderMesh.new(), silver, Vector3(0, 0.03, 0.2), THRUST_PROP_FULL, Vector3(PI * 0.5, 0, 0))
 	_thrust_prop.visible = false
@@ -2109,9 +2109,9 @@ func _move(n: String, b: float) -> Dictionary:       # b = the move's local beat
 			pass
 	return M
 
-# thrust prop (see the chest build): full size is 12 in long (0.3048 m) and 2 in across (0.0254 m radius), so the mesh scale is
-# 0.3048 / 2 along its axis and 0.0254 / 0.5 across it. It pops in over THRUST_PROP_SPAWN seconds from the start of the move.
-const THRUST_PROP_FULL := Vector3(0.0508, 0.1524, 0.0508)
+# thrust prop (see the chest build): full size is 12 in long (0.3048 m) and 4 in across (0.0508 m radius), so the mesh scale is
+# 0.3048 / 2 along its axis and 0.0508 / 0.5 across it. It pops in over THRUST_PROP_SPAWN seconds from the start of the move.
+const THRUST_PROP_FULL := Vector3(0.1016, 0.1524, 0.1016)
 const THRUST_PROP_SPAWN := 0.25   # seconds for the spawn-in at the start of the thrust move
 var _thrust_prop: MeshInstance3D = null
 func _thrust_prop_update() -> void:
