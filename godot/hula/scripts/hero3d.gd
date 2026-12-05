@@ -530,6 +530,7 @@ var _sac := Vector2.ZERO
 var _sac_t := 1.0
 var _brow_t := 2.0
 var _brow_k := 0.0
+var _shut := 0.0              # 0..1 eyes held shut by the current move (gesture key "shut"), applied like a blink
 const BLINK := {"joy": 3.2, "smug": 4.2, "anger": 5.2, "fear": 1.6, "sad": 2.6, "disgust": 2.8, "surprise": 6.5, "thought": 3.6, "fatigue": 2.4, "pain": 2.2, "calm": 3.4}
 
 func mood(n: String) -> void:
@@ -1375,7 +1376,7 @@ func _couple(dt: float) -> void:
 # shapes every face part from the current parameters
 func _apply_face() -> void:
 	if fr.is_empty() or fx.is_empty(): return
-	var blink := _blink_k
+	var blink := maxf(_blink_k, _shut)       # a move can hold the eyes shut (the thrust's strain) through the same smooth path as a blink
 	for s: float in [-1.0, 1.0]:
 		var sd := "l" if s < 0 else "r"
 		var ex: float = fr["ex_" + sd]
@@ -1656,9 +1657,14 @@ func face_update() -> void:
 	# strain (a move's "strain", 0..1, e.g. the thrust at full extension): eyes squeezed, nose wrinkled, teeth clenched
 	# behind stretched lips, brows hauled down, jaw set. Keys nothing else writes are assigned, so they fall back to 0.
 	var stn := clampf(float(_G.get("strain", 0.0)) * gk, 0.0, 1.0)
+	var shut := clampf(float(_G.get("shut", 0.0)) * gk, 0.0, 1.0)
+	var wide := clampf(float(_G.get("wide", 0.0)) * gk, 0.0, 1.0)
+	_shut = shut
 	# The mouth closes and presses (the teeth are off, so an open clench reads as a gasp): mo cancels the mood's opening.
-	fo["sq"] = 0.12 * stn; fo["ns"] = 0.6 * stn; fo["nf"] = 0.35 * stn; fo["pf"] = 0.8 * stn; fo["lid"] = -0.22 * stn; fo["sm"] = -0.35 * stn
-	fo["mw"] += 0.5 * stn; fo["bi"] -= 0.55 * stn; fo["bo"] -= 0.25 * stn; fo["mo"] -= 0.3 * stn; fo["ch"] += 0.45 * stn
+	# The squint only goes deep once the lids are shut (a deep squint on open eyes draws dark patches under them).
+	fo["sq"] = 0.12 * stn + 0.5 * stn * shut; fo["ns"] = 0.85 * stn; fo["nf"] = 0.4 * stn; fo["pf"] = 0.9 * stn; fo["sm"] = -0.4 * stn
+	fo["lid"] = 0.25 * wide * (1.0 - stn); fo["ew"] = 0.3 * wide * (1.0 - stn)
+	fo["mw"] += 0.6 * stn; fo["bi"] -= 0.75 * stn; fo["bo"] -= 0.3 * stn; fo["mo"] -= 0.3 * stn; fo["ch"] += 0.6 * stn
 	_couple(dt)
 	# blinking: gap and length depend on the feeling (fear flutters, tiredness drags)
 	if auto_blink:
@@ -2060,6 +2066,8 @@ func _move(n: String, b: float) -> Dictionary:       # b = the move's local beat
 			var tw := _thrust_tw(bp)
 			var t: float = tw[0]; var w: float = tw[1]; var big: float = tw[2]; var sn: float = tw[3]
 			M.strain = sn                                            # read by the face (_life: squint, clench, nose)
+			M.shut = smoothstep(0.2, 0.85, t)                        # eyes: shut at full thrust, open again as the hips draw back
+			M.wide = w                                               # ...and wide open while the hips are cocked back
 			var trem := sin(31.0 * b) * 0.006 * sn * sn              # straining muscles shake, more the harder he pushes
 			var a := 1.0 + 0.35 * big                              # the held one goes further
 			var shk := sin(23.0 * b) * 0.012 * t * big + trem       # it trembles at the end of its reach
@@ -2100,8 +2108,7 @@ func _thrust_tw(bp: float) -> Array:
 	var f := fposmod(x + 0.1, 1.0) - 0.1                      # -0.1 .. 0.9, the hit at 0
 	var t := smoothstep(-0.1, 0.0, f) * (1.0 - smoothstep(0.05, 0.7, f))
 	var w := (1.0 - smoothstep(-0.1, 0.0, f)) if f < 0.0 else smoothstep(0.4, 0.9, f)      # cocked until the snap
-	var st := smoothstep(-0.1, 0.02, f) * (1.0 - smoothstep(0.06, 0.45, f))      # peaks as the hips arrive (the end of the thrust), then lets go
-	return [t * amp, w * amp, 0.0, st * amp]
+	return [t * amp, w * amp, 0.0, t * amp]                    # strain follows the hips: most at full thrust, easing as they draw back
 
 func _spine_set(r: Vector3) -> void:       # the bend is shared between the lumbar and the mid-spine
 	(j.spine as Node3D).rotation = r * 0.5
