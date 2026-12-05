@@ -33,6 +33,7 @@
 # grep '^Wnnn|' for the full record when you work on its subject.
 # grep '^Wnnn|' for the full record when you work on its subject.
 # grep '^Wnnn|' for the full record when you work on its subject.
+# grep '^Wnnn|' for the full record when you work on its subject.
 # DIGEST (generated 2026-12-05 by tools/bank_digest.py; records below are the source).
 # format: ID mm-dd domain [status] | do: field or first fact. Session start reads to the end of this digest;
 # grep '^Wnnn|' for the full record when you work on its subject.
@@ -213,6 +214,7 @@
 # W177 12-05 game | to close eyes smoothly from code,feed the blink path( shut into blink=max( blink k, shut)),never ramp lid
 # W178 12-05 game | keep BROW IN MIN(0.026)as the floor for the inner brow piece
 # W179 12-05 game | on a shut eye cap the lower lid at au+0.1 and give it the upper lids tilt
+# W180 12-05 game | clamp bi/bo to BROW LOW(-0.9) in the brow pose
 
 W001|2026-11-24|game|do:before_changing_a_bone_rest_compare_code_neutral_with_file_rest;pattern:symptom_cause_fix;symptom:hands_detached,fingers_like_sticks_in_game;cause:code_neutral!=file_rest(joint_swings_by_(R-I)*t,t=code_joint_origin-file_bone_origin,up_to_32cm);fix:rigref_captures_file_A-pose_rest+data/character_offsets.json;check:tools/hero_rig/v8/tools_t.py=0.0cm;ruled_out:bone_roll(world_axes,wasted_hours);status:verified_body_joints_0.0cm,hands_on_wrists_hula+flex_renders|never rotate or re-roll bones before comparing code neutral to file rest|Wren v8
 W002|2026-11-24|game|do:face_joints_ignore_character_offsets_set_EYE_consts_and_put_bones_on_same_points;rule:face_joints_driven_every_frame_ignore_character_offsets.json;fix:set_consts(EYE_X=0.0481,EYE_Y=0.0165,EYE_Z=0.076,EYE_R=0.0305)+put_Blender_bones_on_same_points;catchlights:mesh+bone_at_code_neutral_taken_from_character_rig.json;status:verified_tools_t_0.0cm(white,lid,iris,pupil,shine)+5_expression_renders|eyes floated outside sockets because code constants described the old head sculpt|Wren v8
@@ -391,3 +393,4 @@ W176|2026-12-05|game|do:drive_a_move-timed_face_through_a_gesture_key_read_in__l
 W177|2026-12-05|game|do:to_close_eyes_smoothly_from_code,feed_the_blink_path(_shut_into_blink=max(_blink_k,_shut)),never_ramp_lid;pattern:symptom_cause_fix;ask:eyes_shut_at_full_thrust,open_at_the_start,face_most_scrunched_at_full_thrust;found:_apply_face_holds_lidv>=0.34_once_it_is_above_0.12(half-lidded_rule),so_a_gradual_lid_drop_pops;blink_scales_the_upper_lid_and_raises_the_lower(al+0.55*blink)smoothly;thrust:shut=smoothstep(0.2,0.85,t),wide=w,strain=t(follows_hip_extension,not_a_spike);deep_squint_only_while_shut
 W178|2026-12-05|game|do:keep_BROW_IN_MIN(0.026)as_the_floor_for_the_inner_brow_piece;pattern:symptom_cause_fix;symptom:unibrow_at_the_thrust_strain_peak;cause:biw.x=0.028-0.012*pf-0.006*drop_reached_4mm(pf~1.2,drop~1.55),and_the_inner_piece_is_a_36mm_capsule_r8.5mm,so_the_floor_must_be_near_neutral(0.017_still_joined);result:separate_brows_at_every_peak;side_effect:all_scowls_pinch_less_in_x
 W179|2026-12-05|game|do:on_a_shut_eye_cap_the_lower_lid_at_au+0.1_and_give_it_the_upper_lids_tilt;pattern:symptom_cause_fix;symptom:shut_eyes_showed_a_crescent_of_iris/white_below_the_lid(user_phone_screenshots),plus_dark_stripes_on_the_shut_lid;causes:(1)lower_lid_shell_covers_0.8rad_below_its_top,blink*0.55+sq*0.36_raised_it_to_+0.17..+0.4,baring_the_ball_bottom;(2)both_shells_r=EYE_R+0.0022_z-fought_where_they_overlap;(3)upper_tilt_full,lower_0.35:a_shut_scowl_opened_a_corner_wedge;fix:au-=0.12*blink,al=lerp(al,min(al,au+0.1),blink),lower_tilt_lerp(0.35,1,blink),lower_shell_r+0.0026;check_tool:scratch_eyecam_mode(500px,camera_0.16m_on_white_r,hide_a_part_by_name)
+W180|2026-12-05|game|do:clamp_bi/bo_to_BROW_LOW(-0.9)_in_the_brow_pose;stack_face_offsets_knowing_the_mood_already_adds;pattern:symptom_cause_fix;symptom:brows_below_the_eyes_at_the_thrust_strain_peak;cause:no_floor_on_the_brow_drop(bone_0.018*bi+0.014*bo,inner_0.02*bi);fierce_mood_-0.8+strain_-0.75+glare_coupling_stacked_to_bi~-1.65;fix:BROW_LOW_clamp+strain_bi_-0.3,bo_-0.15;result:brows_stay_a_full_line_above_shut_eyes
