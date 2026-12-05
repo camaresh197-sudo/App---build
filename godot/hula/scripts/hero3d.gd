@@ -225,7 +225,7 @@ func _build() -> void:
 	# thrust prop: a 12 in cylinder, 4 in across, held level at the chest. It spawns in when the thrust move starts (_thrust_prop_update)
 	# and is hidden in every other move. It is tilted 45 degrees up and out from the chest front so its length shows from the front view:
 	# the back end sits at chest z 0.16, y 0; the centre is half the 0.1524 m length along the 45-degree direction. CylinderMesh is 2 m tall and 1 m across by default, so the scale is half the length and the radius.
-	_thrust_prop = put(chest, capsule(0.5, 2.0), skin, Vector3(0, -0.30, 0.268), THRUST_PROP_FULL, Vector3(PI * 0.25, 0, 0))   # capsule: rounded ends, 2 m overall height, skin colour. Centre at world y ~0.85 m: at the belt line (spine y 0.85 m)
+	_thrust_prop = put(chest, capsule(0.5, 2.0), skin, Vector3(0, -0.28, 0.268), THRUST_PROP_FULL, Vector3(PI * 0.25, 0, 0))   # capsule: rounded ends, 2 m overall height, skin colour. Centre at world y ~0.87 m: just above the belt line (spine y 0.85 m)
 	_thrust_prop.visible = false
 	for k in 4: put(spine, sphere(0.013), silver, Vector3(0, 0.4 - k * 0.07, 0.13))
 	# belt + buckle
