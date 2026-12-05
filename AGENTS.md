@@ -34,6 +34,7 @@ Godot 4.6 game (desktop/Android/web). **Every session, follow the start list in 
 - The web build source is archived in the separate `legacy` repo, not yet on GitHub. Legacy files (`docs/legacy*.md`, `scripts/legacy.gd`) stay here. The Godot build doesn't depend on the web build.
 
 **Character rig**
+- **Code face shading (Wren v26):** a height-field feature needs a crisp ridge profile; a flat, round top has no single highlight line, the lit band wanders with light and yaw and the nose reads bent. Widen the base, not the top; for "looks X", compare shading before geometry.
 - `character_rig.json` is the baseline the glb rig is matched against. If you change a control joint's position or scale formula in `hero3d.gd` (`_apply_face`, `pose`), regenerate it with `rigref`. Details: docs/CHARACTER.md.
 - `tools/blend_to_glb.py` must keep `export_texcoords=True`, or the face albedo mis-maps.
 - `face_*.py` passes are one-off: running one twice compounds it. Back up the master first.
