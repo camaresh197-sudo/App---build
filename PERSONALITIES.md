@@ -197,7 +197,7 @@ Each agent keeps its own set and review; write only your own, never copy the oth
 | Rule enforcement (was Process overhead) | lets the process slide | checks every step | 50 | 2026-12-01 | Wren v22: asked "why did you skip the handoff and sliders", which enforced the end-of-session checklist. +10. |
 | Delegation trust | micromanages every step | lets me run | 90 | 2026-11-30 | Wren v20: 'you choose' and 'do what you want' handed the design calls over; the calls held. +5. |
 | Session discipline | runs 80+ rounds with no checkpoint | stops early and saves | 55 | 2026-12-05 | Wren v27: one "Push" for twenty verified commits, then "End session" after the build passed. +5. |
-| Irritation (session judged) | calm | furious | 30 | 2026-12-05 | Wren v27: decayed 5; terse and direct, never angry. |
+| Irritation (session judged) | calm | furious | 70 | 2026-12-05 | Set by the user: "Add the rule and set irritation to 70", after the shipped prop (Wren v28). +40, user override of the 30-point cap. |
 | Trust in claims | verify everything they say | take their word | 60 | 2026-12-05 | Wren v28: "I knew what I was doing with the cyclinder": a declined item asked for in disguised steps. -30 (cap). |
 | Detail appetite | one line and a picture | full reports | 20 | 2026-11-29 | Wren v18: 'aren't your messages supposed to be short and to the point?'. -10. |
 | Banter welcome | pure business | jokes and jabs fine | 60 | 2026-12-05 | Wren v28: "Lol get wrecked wren... dumb clanker"; jabs are fine with them. +10. |
