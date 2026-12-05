@@ -1730,6 +1730,7 @@ const BAR := 4.0            # beats per bar (the menu theme is 4/4): gesture phr
 const SALSA_BEATS := 16.0   # the salsa phrase: 16 beats (4 bars of 4/4), with the turn at beats 12.15-14.9 of it
 const FLEX_BEATS := 8.0     # flex: one full left/right show-off cycle every 8 beats (2 bars)
 const POWER_BEATS := 6.0
+const THRUST_BEATS := 8.0   # thrust: 4 hits on the beat, 4 in double time, 1 big held hit (2 bars)
 const SAL_ZL := [0.17, 0.17, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]       # salsa basic, landing positions per beat (forward = +z): left forward on 1
 const SAL_ZR := [0.0, 0.0, 0.0, 0.0, -0.17, -0.17, 0.0, 0.0]     # ...right back on 5
 const SAL_W := [-1.0, 1.0, -1.0, -1.0, 1.0, -1.0, 1.0, 1.0]      # which foot carries the weight on each beat (-1 left, +1 right)
@@ -1810,7 +1811,7 @@ func _ft(d: float, lift := 0.0, out := 0.0, wide := 0.0, fwd := 0.0) -> Vector3:
 	return Vector3(d * (FOOT_X + wide + out), FOOT_Y + lift, fwd)
 
 # ---------- gestures: dance moves ----------
-# gesture("dance"|"hips"|"clap"|"flex"|"power"|"disco"|"hula"). The move is blended over the hula (out, then in). auto_dance cycles them like the title screen.
+# gesture("dance"|"hips"|"clap"|"flex"|"power"|"disco"|"thrust"|"hula"). The move is blended over the hula (out, then in). auto_dance cycles them like the title screen.
 var gest := "hula"          # what we want
 var gest_cur := "hula"      # what is on screen
 var gest_t := 0.0           # local time of the current move, in seconds: the fallback clock when no external beat drives the dance
@@ -1821,13 +1822,13 @@ var beat_on := false        # true when an external beat source is driving the d
 var _phrase0 := 0.0         # beat where the current gesture's phrase is anchored (snapped to a bar line when beat_on)
 var gk := 0.0               # blend 0..1
 var auto_dance := false
-const GMOOD := {"hula": "grin", "dance": "joy", "hips": "smug", "clap": "delight", "flex": "proud", "power": "battle_cry", "disco": "cocky"}
+const GMOOD := {"hula": "grin", "dance": "joy", "hips": "smug", "clap": "delight", "flex": "proud", "power": "battle_cry", "disco": "cocky", "thrust": "fierce"}
 var _G := {}
 var _cyclic := false
 var _cyc_i := 0
 var _cyc_t := 0.0
 # [move, arm kick, seconds to hold]: each move is held for its whole phrase, so the title screen sees complete choreography
-const CYC := [["dance", "", 8.2], ["hips", "", 4.2], ["clap", "", 4.2], ["flex", "", 4.2], ["hula", "cheer", 3.2], ["power", "", 3.2], ["disco", "", 8.2], ["hula", "", 3.2]]
+const CYC := [["dance", "", 8.2], ["hips", "", 4.2], ["clap", "", 4.2], ["flex", "", 4.2], ["hula", "cheer", 3.2], ["power", "", 3.2], ["thrust", "", 4.2], ["disco", "", 8.2], ["hula", "", 3.2]]
 func gesture(n: String) -> void:
 	gest = n
 
@@ -1837,7 +1838,7 @@ func gesture(n: String) -> void:
 func _phrase_origin() -> float:
 	var bar := maxf(0.0, beat_bar)                        # the producer may leave the feed at 0: clamp it
 	var o := (beat - bar) if (beat_on and bar > 0.0) else floorf(beat / BAR) * BAR
-	return o - fmod(o, SALSA_BEATS) if gest_cur in ["dance", "disco"] else o
+	return o - fmod(o, SALSA_BEATS) if gest_cur in ["dance", "disco", "thrust"] else o
 
 func _gstep() -> void:
 	var now := Time.get_ticks_msec()
@@ -2045,9 +2046,50 @@ func _move(n: String, b: float) -> Dictionary:       # b = the move's local beat
 				var a := _al(_al(aA, roll, wB / maxf(0.001, wA + wB)), aC, wC)
 				M["arm_" + sd] = _arm_mir(a, d)
 			M.fing_r = 0.75 * (wA + wB) + 0.45 * wC; M.fing_l = 0.45 * wA + 0.75 * (wB + wC)
+		"thrust":      # aggressive hip thrusts, 8 beats. Beats 1-4: one hard thrust on each beat; 5-6: double time, two per beat;
+			           # 7-8: one big thrust held, arms flung up and the head thrown back. Wide stance, knees bent. Before each hit the
+			           # hips cock back with the fists punched forward; on the hit the pelvis snaps through and the fists yank back
+			           # to the hips while the chest leans away and the chin comes up.
+			var bp := fmod(b, THRUST_BEATS)
+			var tw := _thrust_tw(bp)
+			var t: float = tw[0]; var w: float = tw[1]; var big: float = tw[2]
+			var a := 1.0 + 0.35 * big                              # the held one goes further
+			var shk := sin(23.0 * b) * 0.012 * t * big              # it trembles at the end of its reach
+			M.pel = Vector3(0, 0.765 + 0.02 * t - 0.03 * w, -0.045 * w + 0.095 * t * a + shk)
+			M.pr = Vector3(-0.26 * t * a + 0.2 * w, 0, 0)            # posterior tilt on the hit (pubis forward), cocked forward on the wind-up
+			M.sp = Vector3(0.04 + 0.2 * w + 0.06 * t * (1.0 - big), 0, 0)      # the spine takes back part of the pelvis tilt: the hips drive, the chest stays over them
+			M.ch = Vector3(0.06 * w - 0.04 * t - 0.06 * t * big, 0, 0)
+			M.nk = Vector3(0.04 * w - 0.03 * t, 0, 0)
+			M.hd = Vector3(0.06 * w - 0.08 * t - 0.1 * big * t, 0, 0)      # chin up on every hit, head back on the big one
+			M.shl = 0.04 + 0.1 * t; M.shr = M.shl
+			M.fl = _ft(-1.0, 0.0, 0.0, 0.1); M.fr = _ft(1.0, 0.0, 0.0, 0.1); M.fyl = 0.4; M.fyr = 0.4
+			var MID := [-0.4, 0, 0.35, -1.3, -0.3, 0, 0]          # fists at the ribs between hits
+			var PUNCH := [-1.25, 0, 0.3, -0.35, -0.15, 0, 0]      # fists out in front: the wind-up
+			var YANK := [0.45, 0, 0.4, -1.75, -0.3, 0, 0.1]       # elbows driven back, fists at the hips: the hit
+			var FLING := [-0.3, 0, 2.2, -0.5, 0, 0, 0]            # the big one: both arms thrown up and out
+			for sd in ["l", "r"]:
+				var d := -1.0 if sd == "l" else 1.0
+				var arm := _al(_al(MID, PUNCH, w), YANK, t * (1.0 - big))
+				M["arm_" + sd] = _arm_mir(_al(arm, FLING, t * big), d)
+			M.fing_l = 1.0; M.fing_r = 1.0
 		_:
 			pass
 	return M
+
+# thrust timing over its 8-beat phrase -> [t thrust 0..1, w wind-up 0..1, big 0..1]. Each hit lands on its beat: the hips
+# cock back over the last part of the gap, snap through in 0.1 beat, then ease out. Beats 0-3 one per beat, 4-5.5 two per
+# beat (8ths), 6 the big one held to 7.3, then the wind-up into the next phrase's first hit.
+func _thrust_tw(bp: float) -> Array:
+	var x := bp; var amp := 1.0
+	if bp >= 6.0:
+		var tb := smoothstep(5.9, 6.0, bp) * (1.0 - smoothstep(7.2, 7.75, bp))
+		var wb := smoothstep(7.4, 7.9, bp) * (1.0 - smoothstep(7.9, 8.0, bp))
+		return [maxf(tb, smoothstep(7.9, 8.0, bp)), wb, 1.0 - smoothstep(7.2, 7.75, bp)]
+	if bp >= 4.0: x = (bp - 4.0) * 2.0; amp = 0.8
+	var f := fposmod(x + 0.1, 1.0) - 0.1                      # -0.1 .. 0.9, the hit at 0
+	var t := smoothstep(-0.1, 0.0, f) * (1.0 - smoothstep(0.05, 0.7, f))
+	var w := (1.0 - smoothstep(-0.1, 0.0, f)) if f < 0.0 else smoothstep(0.4, 0.9, f)      # cocked until the snap
+	return [t * amp, w * amp, 0.0]
 
 func _spine_set(r: Vector3) -> void:       # the bend is shared between the lumbar and the mid-spine
 	(j.spine as Node3D).rotation = r * 0.5
