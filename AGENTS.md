@@ -35,6 +35,7 @@ Godot 4.6 game (desktop/Android/web). **Every session, follow the start list in 
 
 **Character rig**
 - **Code face shading (Wren v26):** a height-field feature needs a crisp ridge profile; a flat, round top has no single highlight line, the lit band wanders with light and yaw and the nose reads bent. Widen the base, not the top; for "looks X", compare shading before geometry.
+- **Code props (Wren v28):** the rig pass sets `layers = 0` on every procedural mesh (the GLB is the only geometry), so a new prop under a bone draws nothing; set `layers = 1` after that pass, as `_thrust_prop` does.
 - `character_rig.json` is the baseline the glb rig is matched against. If you change a control joint's position or scale formula in `hero3d.gd` (`_apply_face`, `pose`), regenerate it with `rigref`. Details: docs/CHARACTER.md.
 - `tools/blend_to_glb.py` must keep `export_texcoords=True`, or the face albedo mis-maps.
 - `face_*.py` passes are one-off: running one twice compounds it. Back up the master first.
@@ -45,6 +46,7 @@ Godot 4.6 game (desktop/Android/web). **Every session, follow the start list in 
 - `positions.json` in `stems/` is a local, uncommitted cache; it rebuilds when a clip or stem changes.
 - The game stores word timing but cannot re-sing. Audio changes need `tools/retime.py` on the PC, then a game update.
 - A sung line missing from a run is a dropout. `snip_from_stem.py` warns and estimates it; check warnings before trusting a mix.
+- **Mix harness in the cloud sandbox (Wren v28):** run it `--headless`. Under xvfb the 3D menu renders at ~225 ms a frame, Godot caps each process step at 0.133 s, and the sequencer runs at 0.59x while the capture runs in real time. Time the sound clock against wall time before judging any render.
 - Word onsets exist only for B0–B2 in `data/data_word_timing.json`. The other 13 sung lines (`SUNG` in `tools/snip_from_stem.py`) have lyrics but no onsets.
 
 ## Git and CI

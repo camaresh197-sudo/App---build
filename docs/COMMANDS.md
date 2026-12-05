@@ -39,7 +39,7 @@ Format: `godot --path godot/hula -- <out> <frames> [mode] [args]`
 `glb` (legacy GLB writer) is frozen; use Blender for mesh edits. Add `seed=NNN` for repeatable output.
 
 ### Mix and stem
-The mix needs a display even though audio is offline. Run under Xvfb:
+On a PC with a GPU, run it under Xvfb as below. In the cloud sandbox run it `--headless` instead (Wren v28): under Xvfb the menu renders in software, Godot caps the frame step, and the music plays at about 0.6x speed.
 
 ```bash
 xvfb-run -a -s "-screen 0 1600x900x24" godot --path godot/hula -- /abs/out/victory.wav 1 mix victory 30
