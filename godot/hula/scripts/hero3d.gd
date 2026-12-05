@@ -2860,7 +2860,7 @@ func _nose_h(x: float, y: float) -> float:
 	# dorsum and tip: a rounded ridge (1 - t^2)^1.6 across, the reference profile along
 	var w := _cr_table(NOSE_W, y)
 	var t := ax / w
-	var dors := _cr_table(NOSE_P, y) * pow(maxf(0.0, 1.0 - t * t), 1.25)   # Wren v26: ^1.25 (was ^1.6) gives a broader, rounder ridge top
+	var dors := _cr_table(NOSE_P, y) * pow(maxf(0.0, 1.0 - t * t), 1.6)   # Wren v26: ^1.6 kept (a ^1.25 round top made a soft, wandering highlight that read as a bent nose, user 2026-12-05)
 	# the tip lobule reads as its own rounded mass: a little fuller across at the tip
 	dors += 0.0030 * exp(-pow(x / 0.0135, 2.0) - pow((y + 0.0120) / 0.0050, 2.0))
 	# the lower nose (tip lobule and wings, one mass on a sloped floor)
