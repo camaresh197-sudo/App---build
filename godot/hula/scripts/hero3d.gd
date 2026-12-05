@@ -2047,9 +2047,9 @@ func _move(n: String, b: float) -> Dictionary:       # b = the move's local beat
 				M["arm_" + sd] = _arm_mir(a, d)
 			M.fing_r = 0.75 * (wA + wB) + 0.45 * wC; M.fing_l = 0.45 * wA + 0.75 * (wB + wC)
 		"thrust":      # aggressive hip thrusts, 8 beats. Beats 1-4: one hard thrust on each beat; 5-6: double time, two per beat;
-			           # 7-8: one big thrust held, arms flung up and the head thrown back. Wide stance, knees bent. Before each hit the
-			           # hips cock back with the fists punched forward; on the hit the pelvis snaps through and the fists yank back
-			           # to the hips while the chest leans away and the chin comes up.
+			           # 7-8: one big thrust held, the head thrown back. Wide stance, knees bent, both hands gripping a partner's hips
+			           # in front of him. Before each hit the hips cock back and the arms reach; on the hit the pelvis snaps through,
+			           # the hands haul the hips in, the chest leans away and the chin comes up.
 			var bp := fmod(b, THRUST_BEATS)
 			var tw := _thrust_tw(bp)
 			var t: float = tw[0]; var w: float = tw[1]; var big: float = tw[2]
@@ -2063,15 +2063,15 @@ func _move(n: String, b: float) -> Dictionary:       # b = the move's local beat
 			M.hd = Vector3(0.06 * w - 0.08 * t - 0.1 * big * t, 0, 0)      # chin up on every hit, head back on the big one
 			M.shl = 0.04 + 0.1 * t; M.shr = M.shl
 			M.fl = _ft(-1.0, 0.0, 0.0, 0.1); M.fr = _ft(1.0, 0.0, 0.0, 0.1); M.fyl = 0.4; M.fyr = 0.4
-			var MID := [-0.4, 0, 0.35, -1.3, -0.3, 0, 0]          # fists at the ribs between hits
-			var PUNCH := [-1.25, 0, 0.3, -0.35, -0.15, 0, 0]      # fists out in front: the wind-up
-			var YANK := [0.45, 0, 0.4, -1.75, -0.3, 0, 0.1]       # elbows driven back, fists at the hips: the hit
-			var FLING := [-0.3, 0, 2.2, -0.5, 0, 0, 0]            # the big one: both arms thrown up and out
+			# hands hold an imaginary partner's hips out in front at belt height, palms in, fingers curled round them: they
+			# reach out with the wind-up and haul the hips in on each hit (less than the pelvis travels, so the gap closes)
+			var HOLD := [-0.5, 0, 0.36, -0.7, -0.2, 0, -0.35]       # forearms level, hands ~shoulder width apart in front of the belt
+			var REACH := [-0.62, 0, 0.32, -0.35, -0.15, 0, -0.3]       # wind-up: arms longer as the hips cock back
+			var HAUL := [-0.15, 0, 0.4, -1.1, -0.3, 0, -0.4]          # the hit: elbows back past the ribs, the grip pulled in
 			for sd in ["l", "r"]:
 				var d := -1.0 if sd == "l" else 1.0
-				var arm := _al(_al(MID, PUNCH, w), YANK, t * (1.0 - big))
-				M["arm_" + sd] = _arm_mir(_al(arm, FLING, t * big), d)
-			M.fing_l = 1.0; M.fing_r = 1.0
+				M["arm_" + sd] = _arm_mir(_al(_al(HOLD, REACH, w), HAUL, minf(1.0, t * (1.0 + 0.3 * big))), d)
+			M.fing_l = 0.7; M.fing_r = 0.7                            # gripping, not fists
 		_:
 			pass
 	return M
