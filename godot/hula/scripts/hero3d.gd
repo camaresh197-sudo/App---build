@@ -1081,7 +1081,7 @@ func _face(head: Node3D, skin: StandardMaterial3D, white: StandardMaterial3D, bl
 		var lu := b("lidu_" + sd); fr["lid_" + sd] = lu
 		put(lu, _lidmesh(EYE_R + 0.0022, true, lid_base, skin_d.albedo_color), lidv_m)
 		var ll := b("lidl_" + sd); fr["low_" + sd] = ll
-		put(ll, _lidmesh(EYE_R + 0.0022, false, lid_base, skin_d.albedo_color), lidv_m)
+		put(ll, _lidmesh(EYE_R + 0.0026, false, lid_base, skin_d.albedo_color), lidv_m)   # 0.4 mm outside the upper lid: where they overlap on a shut eye it sits in front (same radius z-fought into stripes)
 		put(_fb("wet_" + sd, head, Vector3(ex, 0.006, 0.0945)), sphere(0.02), wet_m); fr["wet_" + sd] = b("wet_" + sd)
 		put(_fb("streak_" + sd, head, Vector3(ex * 1.12, -0.025, hz(ex * 1.12, -0.025) + 0.0015)), capsule(0.0024, 0.04), wet_m); fr["streak_" + sd] = b("streak_" + sd)
 		put(_fb("drop_" + sd, head, Vector3(ex * 1.12, -0.03, hz(ex * 1.12, -0.03) + 0.003)), sphere(0.0048), drop_m); fr["drop_" + sd] = b("drop_" + sd)
@@ -1396,11 +1396,14 @@ func _apply_face() -> void:
 		var ew := _pose_v("ew")
 		var gxv := clampf(_pose_v("gx"), -1.2, 1.2); var gyv := clampf(_pose_v("gy"), -1.2, 1.2)
 		# upper lid edge: elevation above the middle of the eye (radians). The lid rides down a little when he looks down.
-		var au := lerpf(-0.16, 0.72, pow(lidv, 0.8)) + gyv * 0.15 + ew * 0.16   # v23: almond opening (was up to 0.82: a round, staring eye)
+		var au := lerpf(-0.16, 0.72, pow(lidv, 0.8)) + gyv * 0.15 + ew * 0.16 - blink * 0.12   # v23: almond opening (was up to 0.82: a round, staring eye); shut, it comes further down
 		var al := -0.38 + sq * 0.36 + _pose_v("wet") * 0.08 + blink * 0.55 - maxf(0.0, gyv) * 0.06
+		# shut eyes: the lower lid only rises to just over the upper lid's edge. Its shell covers 0.8 rad below its top,
+		# so raising it further (blink + squint put it at +0.17..+0.4) slid the whole band up and bared the bottom of the ball
+		al = lerpf(al, minf(al, au + 0.1), blink)
 		var ec: Vector3 = fr["ec_" + sd]
 		(fr["lid_" + sd] as Node3D).rotation = Vector3(-au, 0, s * tilt)
-		(fr["low_" + sd] as Node3D).rotation = Vector3(-al, 0, s * tilt * 0.35)
+		(fr["low_" + sd] as Node3D).rotation = Vector3(-al, 0, s * tilt * lerpf(0.35, 1.0, blink))   # shut, it takes the upper lid's tilt, or a scowl opens a wedge at one corner
 		var ball: Node3D = fr["white_" + sd]
 		ball.rotation = Vector3(-clampf(gyv * 0.4, -0.5, 0.5), clampf(gxv * 0.5, -0.65, 0.65) + s * 0.02, 0)
 		ball.scale = Vector3.ONE * (1.0 + ew * 0.05)
