@@ -223,8 +223,9 @@ func _build() -> void:
 	# collar & buttons
 	put(chest, TorusMesh.new(), gold, Vector3(0, 0.2, 0), Vector3(0.1, 0.1, 0.1))
 	# thrust prop: a 12 in cylinder, 4 in across, held level at the chest. It spawns in when the thrust move starts (_thrust_prop_update)
-	# and is hidden in every other move. CylinderMesh is 2 m tall and 1 m across by default, so the scale is half the length and the radius.
-	_thrust_prop = put(chest, CylinderMesh.new(), silver, Vector3(0, 0.03, 0.2), THRUST_PROP_FULL, Vector3(PI * 0.5, 0, 0))
+	# and is hidden in every other move. Its axis points forward from the chest; the centre is 0.31 m out so the back end sits on the chest front
+	# (chest front is about z 0.16 in chest space, half the 0.1524 m half-length added). CylinderMesh is 2 m tall and 1 m across by default, so the scale is half the length and the radius.
+	_thrust_prop = put(chest, CylinderMesh.new(), silver, Vector3(0, 0.03, 0.31), THRUST_PROP_FULL, Vector3(PI * 0.5, 0, 0))
 	_thrust_prop.visible = false
 	for k in 4: put(spine, sphere(0.013), silver, Vector3(0, 0.4 - k * 0.07, 0.13))
 	# belt + buckle
