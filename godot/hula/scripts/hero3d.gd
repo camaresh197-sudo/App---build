@@ -2065,9 +2065,9 @@ func _move(n: String, b: float) -> Dictionary:       # b = the move's local beat
 			M.fl = _ft(-1.0, 0.0, 0.0, 0.1); M.fr = _ft(1.0, 0.0, 0.0, 0.1); M.fyl = 0.4; M.fyr = 0.4
 			# hands hold an imaginary partner's hips out in front at belt height, palms in, fingers curled round them: they
 			# reach out with the wind-up and haul the hips in on each hit (less than the pelvis travels, so the gap closes)
-			var HOLD := [-0.5, 0, 0.36, -0.7, -0.2, 0, -0.35]       # forearms level, hands ~shoulder width apart in front of the belt
-			var REACH := [-0.62, 0, 0.32, -0.35, -0.15, 0, -0.3]       # wind-up: arms longer as the hips cock back
-			var HAUL := [-0.15, 0, 0.4, -1.1, -0.3, 0, -0.4]          # the hit: elbows back past the ribs, the grip pulled in
+			var HOLD := [-0.55, 0, 0.3, -1.15, -0.25, 0, -0.35]       # forearms level, hands ~shoulder width apart in front of the belt
+			var REACH := [-1.4, 0, 0.28, -0.25, -0.15, 0, -0.3]       # wind-up: arms longer as the hips cock back
+			var HAUL := [0.3, 0, 0.32, -1.85, -0.3, 0, -0.4]          # the hit: elbows back past the ribs, the grip pulled in
 			for sd in ["l", "r"]:
 				var d := -1.0 if sd == "l" else 1.0
 				M["arm_" + sd] = _arm_mir(_al(_al(HOLD, REACH, w), HAUL, minf(1.0, t * (1.0 + 0.3 * big))), d)
