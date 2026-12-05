@@ -644,7 +644,7 @@ func _head_mesh(skin: StandardMaterial3D) -> ArrayMesh:
 		var lm := _lip_mask(w.x, w.y) * smoothstep(0.03, 0.06, w.z)
 		var t := 0.0 * yy + lm   # v26 i: the red of the lips is painted on the skin that carries them (w = the finished point)
 		var c := Color.WHITE.lerp(ratio, clampf(t, 0.0, 1.0))
-		c *= 1.0 - 0.75 * _nostril(x, y) * smoothstep(0.05, 0.08, z)   # v23: dark nostrils (front of the face only)
+		c *= 1.0 - 0.85 * _nostril(x, y) * smoothstep(0.05, 0.08, z)   # v23: dark nostrils (front of the face only)
 		# v25 stubble: a faint shave shadow over the upper lip, chin and jaw (a man in his thirties), clear of the cheeks
 		var stb := smoothstep(-0.022, -0.040, y) * smoothstep(-0.150, -0.120, y) * smoothstep(-0.03, 0.02, z)
 		stb *= 1.0 - smoothstep(0.050, 0.085, absf(x)) * smoothstep(-0.075, -0.05, y)      # the cheek above the jawline stays clean
@@ -2821,20 +2821,20 @@ const NB_D0 := 0.0175     # depth of the lower nose at the midline (seen from be
 const NB_FW := 0.0205     # half-width of the lower nose at the alar base (was 0.0175: no flare once the dorsum was widened)
 const NB_HT := 0.0190     # top of the wing dome above the floor (was 0.0145: the dome ended in a 2-3 mm trench under the side of the nose, whose upper side read as a dark band, user markup)
 const NB_WC := 0.0070     # dome centre above the floor (was 0.0050) (rounds the bottom corners of the wings)
-const NB_GULL := 0.0018   # the nostril rims sit a little higher than the columella and the alar base
+const NB_GULL := 0.0030   # the nostril rims sit higher than the columella and the alar base, so the openings show from the front (user photos; was 0.0018)
 const NB_KU := 0.0025     # rounds the floor into the lower nose
 const NB_KUN := 0.006     # smooth union of the lower nose with the ridge (was 0.0025: the seam made a dark valley from the side of the nose down under the tip, user markup)
-const NOST_X := 0.0072    # nostril centre (was 0.0063): across, and depth on the floor
+const NOST_X := 0.0090    # nostril centre: about half way out to the wing edge, as in the user's front photo (was 0.0072): across, and depth on the floor
 const NOST_Z := 0.0080
-const NOST_A := 0.0050    # half-length (front to back) and half-width
-const NOST_B := 0.0029
-const NOST_ROT := 0.35    # the front ends lean in toward the midline
+const NOST_A := 0.0036    # half-depth (front to back) and half-width: wider than deep, as in the user's photos (were 5.0 / 2.9 mm)
+const NOST_B := 0.0045
+const NOST_ROT := 0.45    # the front ends lean in toward the midline (was 0.35)
 const NOST_AMP := 0.0016  # how far the nostril floor is recessed
 const ALAR_CREASE := 0.0012
 
 # floor slope: steep under the tip and columella, gentler toward the outer wing so the alar base curves into the cheek
 func _nb_k(ax: float) -> float:
-	return NB_K + 0.2 * smoothstep(0.010, 0.019, ax)   # was + 0.5: the outer floor tilted toward the camera and read as a dark plane under the tip (user markup)
+	return NB_K + 0.30 * exp(-pow((ax - NOST_X) / 0.0045, 2.0)) * (1.0 - smoothstep(0.010, 0.019, ax)) + 0.2 * smoothstep(0.010, 0.019, ax)   # + the floor tilts toward the camera under each nostril, so the opening shows from the front (user photos)   # was + 0.5: the outer floor tilted toward the camera and read as a dark plane under the tip (user markup)
 
 func _nb_floor(ax: float) -> float:
 	return NB_Y + NB_GULL * exp(-pow((ax - 0.008) / 0.0055, 2.0))
@@ -2852,7 +2852,7 @@ func _nostril(x: float, y: float) -> float:
 	var dx := ax - NOST_X; var dz := zb - NOST_Z
 	var c := cos(NOST_ROT); var s := sin(NOST_ROT)
 	var u := (c * dz + s * dx) / NOST_A; var v := (-s * dz + c * dx) / NOST_B
-	return (1.0 - smoothstep(0.55, 1.0, u * u + v * v)) * on_floor
+	return (1.0 - smoothstep(0.35, 1.25, u * u + v * v)) * on_floor   # soft edge: a 0.55-1.0 edge drew ragged on the ~1.2 mm grid
 
 func _nose_h(x: float, y: float) -> float:
 	if y < -0.04 or y > 0.06 or absf(x) > 0.04: return 0.0
