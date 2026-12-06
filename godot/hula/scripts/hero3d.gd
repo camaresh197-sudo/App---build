@@ -2344,7 +2344,7 @@ func _hand_joints(side: String, d: float, ph: float, wave: float) -> void:
 		(j["fh%d_%s" % [f, side]] as Node3D).rotation = Vector3(a * 1.15, 0, 0)
 	(j["thumb_" + side] as Node3D).rotation = Vector3(-curl * 0.6, 0, 0.7 * d * (1.0 - curl * 0.4))
 
-# The thumb web: a thin skin sheet from the thumb's root and middle to the index knuckle, re-fitted each frame so it
+# The thumb web: a thin skin edge low in the fork, from a third up the thumb to the index knuckle's base, re-fitted each frame so it
 # stretches when the thumb opens (a C grip) and folds when it closes. Without it the thumb reads as a separate stick.
 var _web := {}
 func _hand_web(side: String) -> void:
@@ -2352,17 +2352,17 @@ func _hand_web(side: String) -> void:
 	if w == null: return
 	var th := j["thumb_" + side] as Node3D
 	var ix := j["fg%d_%s" % [3 if side == "r" else 0, side]] as Node3D      # the index finger is the one on the thumb's side
-	var A := th.transform * Vector3(0, -0.034, 0)       # halfway up the thumb
-	var B := ix.transform * Vector3(0, -0.01, 0)        # the index knuckle
+	var A := th.transform * Vector3(0, -0.022, 0)       # a third up the thumb
+	var B := ix.transform * Vector3(0, 0.012, 0)        # just behind the index knuckle, in the palm's edge
 	var C := th.transform * Vector3(0, 0.004, 0)        # the thumb's root
-	var O := (A + B) * 0.5 * 0.75 + C * 0.25
+	var O := (A + B) * 0.5 * 0.55 + C * 0.45            # low in the fork: the web is a thin edge, the gap above it stays open
 	var u := B - A
 	if u.length() < 0.001: return
 	var ux := u.normalized()
 	var vy := (C - O) - ux * (C - O).dot(ux)
 	if vy.length() < 0.001: vy = ux.cross(Vector3(0, 0, 1))
 	var uy := vy.normalized()
-	w.transform = Transform3D(Basis(ux * (u.length() * 0.55), uy * maxf(vy.length() * 1.25, 0.012), ux.cross(uy).normalized() * 0.008), O)
+	w.transform = Transform3D(Basis(ux * (u.length() * 0.55), uy * maxf(vy.length() * 0.9, 0.008), ux.cross(uy).normalized() * 0.006), O)
 
 # ---------- arms ----------
 # The A-pose: the stance every animation is built from. The arms hang about 40 degrees out from the body with a
