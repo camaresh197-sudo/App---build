@@ -822,7 +822,7 @@ func _hg_cost(hg, side: String, d: float, p: Array, curl: float, part: int, rep:
 			pen += _hg_inside(_hg_pinv * (hg.j["fh%d_%s" % [f, side]] as Node3D).global_position, 0.011)
 		for q in [Vector3(0, -0.045, 0.012), Vector3(0.025, -0.06, 0.012), Vector3(-0.025, -0.06, 0.012), Vector3(0, -0.02, 0.012)]:
 			pen += _hg_inside(_hg_pinv * hand.to_global(q), 0.008)      # the palm itself stays off the cloth
-		var e_pen := 20000.0 * pen * pen + 200.0 * pen
+		var e_pen := 200000.0 * pen * pen + 2000.0 * pen      # as strong as the touch terms: the fingers press ON the cloth, not into it
 		var e_touch := 0.0   # fingertips lie on the cloth (gap under 8 mm), the middle joints near it: the fingers wrap the hip
 		for f in 4:
 			var tip := _hg_pinv * (hg.j["fh%d_%s" % [f, side]] as Node3D).to_global(Vector3(0, -0.035, 0))
