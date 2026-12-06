@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# setup-render.sh: fetch the Lem DiffSinger voicebank and vocoder for offline vocal renders.
+#
+# Safe to re-run: every step is skipped when its output is already present and
+# its checksum matches. Nothing here is committed to the repo; files go to CACHE.
+#
+# Environment overrides (optional):
+#   HULA_RENDER_CACHE   where downloads and extracts go     (default: $HOME/.cache/hula-render)
+#   LEM_BANK_URL        direct download URL of the Lem DS archive (.7z)
+#   LEM_BANK_SHA256     expected SHA-256 of that archive
+#   VOCODER_URL         direct download URL of the DiffSinger community vocoder archive
+#   VOCODER_SHA256      expected SHA-256 of that archive
+#
+# The bank's own terms (Lem TOS) require the name "Lem" in any published work.
+# The vocoder weights are CC BY-NC-SA 4.0: do not redistribute them.
+
+set -euo pipefail
+
+CACHE="${HULA_RENDER_CACHE:-$HOME/.cache/hula-render}"
+mkdir -p "$CACHE"
+
+log() { printf '[setup-render] %s\n' "$*"; }
+
+# Download $1 to $2 and check SHA-256 $3 (skipped if $2 already matches).
+fetch() {
+    local url="$1" dest="$2" sum="$3"
+    if [ -f "$dest" ] && [ -n "$sum" ] && echo "$sum  $dest" | sha256sum -c --status 2>/dev/null; then
+        log "present and verified: $(basename "$dest")"
+        return 0
+    fi
+    log "downloading $(basename "$dest")"
+    curl -fL --retry 4 --retry-delay 5 -o "$dest.part" "$url"
+    if [ -n "$sum" ] && ! echo "$sum  $dest.part" | sha256sum -c --status; then
+        rm -f "$dest.part"
+        log "checksum mismatch for $(basename "$dest"); not installed"
+        return 1
+    fi
+    mv "$dest.part" "$dest"
+}
+
+# 1. Lem DiffSinger bank (DS 2.5)
+BANK_ARCHIVE="$CACHE/Lem-the-Shapeshifter-DS-2.5-dur26.7z"
+BANK_DIR="$CACHE/lem_v2_5"
+if [ -n "${LEM_BANK_URL:-}" ]; then
+    fetch "$LEM_BANK_URL" "$BANK_ARCHIVE" "${LEM_BANK_SHA256:-}"
+    if [ ! -d "$BANK_DIR" ]; then
+        if command -v 7z >/dev/null 2>&1; then
+            7z x -y -o"$CACHE" "$BANK_ARCHIVE" >/dev/null
+        else
+            python3 -m pip install -q --user py7zr
+            python3 -c "import sys, py7zr; py7zr.SevenZipFile(sys.argv[1]).extractall(sys.argv[2])" \
+                "$BANK_ARCHIVE" "$CACHE"
+        fi
+        mv "$CACHE/Lem-the-Shapeshifter-DS-2.5-dur26/lem_v2_5" "$BANK_DIR"
+        rm -rf "$CACHE/Lem-the-Shapeshifter-DS-2.5-dur26"
+    fi
+    log "bank ready: $BANK_DIR"
+else
+    log "LEM_BANK_URL not set: skipping bank download"
+fi
+
+# 2. DiffSinger community vocoder (weights are not redistributable)
+if [ -n "${VOCODER_URL:-}" ]; then
+    VOCODER_ARCHIVE="$CACHE/$(basename "$VOCODER_URL")"
+    fetch "$VOCODER_URL" "$VOCODER_ARCHIVE" "${VOCODER_SHA256:-}"
+    log "vocoder ready: $VOCODER_ARCHIVE"
+else
+    log "VOCODER_URL not set: skipping vocoder download"
+fi
+
+# 3. Renderer. OpenUtau is a Windows-first editor; the open DiffSinger
+#    inference scripts (openvpi/DiffSinger) run headless on Linux.
+#    Not installed here yet: see the TODO in the Log entry for this branch.
+log "renderer not installed (TODO: choose OpenUtau CLI or openvpi DiffSinger inference)"
+
+log "done"
