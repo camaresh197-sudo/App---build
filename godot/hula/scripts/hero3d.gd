@@ -2091,7 +2091,10 @@ func _move(n: String, b: float) -> Dictionary:       # b = the move's local beat
 				# + forearm twist and wrist: the palms face each other and meet, fingers up and forward (CLAP_ON / CLAP_OFF), thumb at rest
 				var meet := _al(CLAP_OFF, CLAP_ON, clampf((1.0 + d * ww) * 0.5, 0.0, 1.0))      # the body leans onto the step: each arm fits its side of the lean
 				M["arm_" + sd] = _arm_mir(_al(meet, [-0.88, 0, 0.5, -1.3, -0.1, 0, 0.15, -1.1, -0.03, 0, 0.686, 0.05], op), d)
-			M.fing_l = 0.05; M.fing_r = 0.05
+			# the impact cups the hands: the fingers curl in a little and close together just after contact, then let go as the hands part
+			var cup := smoothstep(0.0, 0.05, bf) * (1.0 - smoothstep(0.12, 0.4, bf))
+			M.fing_l = 0.05 + 0.28 * cup; M.fing_r = M.fing_l
+			M.fspr_l = 1.0 - 0.6 * cup; M.fspr_r = M.fspr_l
 		"flex":        # alternating front biceps, one side per 4 beats. The working arm comes up elbow-first (hand off the hip, forearm forward,
 			           # then curl up), the upper arm level, and squeezes on every beat; the other hand stays on the hip. The torso turns
 			           # into the flex and leans away to present it, the weight shifts onto that leg, the head turns to admire it.
