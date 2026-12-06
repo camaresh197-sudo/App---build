@@ -720,6 +720,7 @@ func _audio_wav(path: String, x: PackedVector2Array, sr: int) -> void:
 
 # ---------- hipgrip: solve a hand-on-hip grip against the posed suit ----------
 const HG_PALM_ANG := 88.0  # palm target angle round the hip, degrees from the front (90 = the side line)
+const HG_PALM_OFF := 0.022  # the palm surface this far off the cloth: the fingers and thumb squeeze, the palm arches clear, m
 const HG_FING_Z := 0.015   # every finger joint and tip at least this far in front of the side line, m
 const HG_THUMB_Z := -0.04   # the thumb tip at least this far behind it, m
 const HG_ABIN := 10.0      # degrees per angle bin round the pelvis axis
@@ -802,7 +803,7 @@ func _hg_cost(hg, side: String, d: float, p: Array, curl: float, part: int, rep:
 		var h := _hg_belt + 0.01
 		var ang := deg_to_rad(HG_PALM_ANG)      # the palm sits on the front-side corner: the thumb web on the side, the fingers round the front
 		var R := _hg_r(h, HG_PALM_ANG * d)
-		var T := Vector3(d * sin(ang) * (R + 0.004), h, cos(ang) * (R + 0.004))
+		var T := Vector3(d * sin(ang) * (R + HG_PALM_OFF), h, cos(ang) * (R + HG_PALM_OFF))      # the palm floats off the hip: a hand smaller than what it squeezes grips with the fingers and the thumb
 		var F := (hb * Vector3(0, -1, 0)).normalized()
 		var N := (hb * Vector3(0, 0, 1)).normalized()
 		var E := _hg_pinv * (hg.j["elbow_" + side] as Node3D).global_position
@@ -816,15 +817,18 @@ func _hg_cost(hg, side: String, d: float, p: Array, curl: float, part: int, rep:
 			pen += _hg_inside(E.lerp(Wr, i / 6.0), 0.045 if i < 5 else 0.035)
 		for f in 4:
 			pen += _hg_inside(_hg_pinv * (hg.j["fh%d_%s" % [f, side]] as Node3D).to_global(Vector3(0, -0.035, 0)), 0.01)
+			pen += _hg_inside(_hg_pinv * (hg.j["fh%d_%s" % [f, side]] as Node3D).global_position, 0.011)
+		for q in [Vector3(0, -0.045, 0.012), Vector3(0.025, -0.06, 0.012), Vector3(-0.025, -0.06, 0.012), Vector3(0, -0.02, 0.012)]:
+			pen += _hg_inside(_hg_pinv * hand.to_global(q), 0.008)      # the palm itself stays off the cloth
 		var e_pen := 20000.0 * pen * pen + 200.0 * pen
 		var e_touch := 0.0   # fingertips lie on the cloth (gap under 8 mm), the middle joints near it: the fingers wrap the hip
 		for f in 4:
 			var tip := _hg_pinv * (hg.j["fh%d_%s" % [f, side]] as Node3D).to_global(Vector3(0, -0.035, 0))
 			var Rt := _hg_r(tip.y, rad_to_deg(atan2(tip.x, tip.z)))
-			if Rt > 0.0: e_touch += 20000.0 * pow(maxf(0.0, Vector2(tip.x, tip.z).length() - Rt - 0.01 - 0.008), 2.0)
+			if Rt > 0.0: e_touch += 20000.0 * pow(maxf(0.0, Vector2(tip.x, tip.z).length() - Rt - 0.01 - 0.004), 2.0)
 			var mj := _hg_pinv * (hg.j["fh%d_%s" % [f, side]] as Node3D).global_position
 			var Rm := _hg_r(mj.y, rad_to_deg(atan2(mj.x, mj.z)))
-			if Rm > 0.0: e_touch += 5000.0 * pow(maxf(0.0, Vector2(mj.x, mj.z).length() - Rm - 0.012 - 0.015), 2.0)
+			if Rm > 0.0: e_touch += 5000.0 * pow(maxf(0.0, Vector2(mj.x, mj.z).length() - Rm - 0.012 - 0.006), 2.0)
 		var e_fz := 0.0      # every finger joint and tip in front of the side line: only the thumb goes behind
 		for f in 4:
 			var g1 := hg.j["fg%d_%s" % [f, side]] as Node3D; var g2 := hg.j["fh%d_%s" % [f, side]] as Node3D
@@ -855,7 +859,7 @@ func _hg_cost(hg, side: String, d: float, p: Array, curl: float, part: int, rep:
 		var R := _hg_r(tt.y, rad_to_deg(atan2(tt.x, tt.z)))
 		var gap := Vector2(tt.x, tt.z).length() - R
 		var pen := _hg_inside(tt, 0.012)
-		c = 40.0 * (1.0 - Td.dot(tgt)) + 20000.0 * pen * pen + 20000.0 * pow(maxf(0.0, gap - 0.012), 2.0) + 20000.0 * pow(maxf(0.0, tt.z - HG_THUMB_Z), 2.0)
+		c = 40.0 * (1.0 - Td.dot(tgt)) + 20000.0 * pen * pen + 20000.0 * pow(maxf(0.0, gap - 0.0155), 2.0) + 20000.0 * pow(maxf(0.0, tt.z - HG_THUMB_Z), 2.0)
 		rep.merge({"thumb_deg": snappedf(rad_to_deg(acos(clampf(Td.dot(tgt), -1, 1))), 0.1), "thumb_gap_mm": snappedf(gap * 1000.0, 0.1), "thumb_tip": tt}, true)
 	return c
 
@@ -877,8 +881,8 @@ func _hg_descend(hg, side: String, d: float, p0: Array, idx: Array, lo: Array, h
 func _hg_solve(hg, side: String, d: float, eval_only: bool, vals: String) -> Dictionary:
 	_hg_measure(hg)
 	var curl := 0.3
-	var lo := [-0.9, -0.9, 0.1, -1.3, -2.6, -1.2, -1.2, -1.7, -3.1, -3.1, -3.1, 0.1]
-	var hi := [1.2, 0.9, 1.5, 1.3, 2.6, 1.2, 1.2, 0.3, 3.1, 3.1, 3.1, 0.55]
+	var lo := [-0.9, -0.9, 0.1, -1.3, -2.6, -1.2, -1.2, -1.7, -3.1, -3.1, -3.1, 0.35]
+	var hi := [1.2, 0.9, 1.5, 1.3, 2.6, 1.2, 1.2, 0.3, 3.1, 3.1, 3.1, 0.95]
 	var p: Array = [0.2, 0.0, 0.6, 0.0, -1.9, 0.0, 0.15, 0.0, -0.27, 0.0, -0.76, 0.3]
 	if not eval_only and vals != "":      # a start for the search (a[6] = "from", a[7] = the 12 values)
 		p = Array(vals.split(",")).map(func(x): return float(x))
