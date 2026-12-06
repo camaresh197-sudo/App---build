@@ -176,9 +176,9 @@ func _ready() -> void:
 			hh._clock = float(a[4]) if a.size() > 4 else 2.4
 			hh.snap = true; hh.pose(float(a[4]) * 3.2 if a.size() > 4 else 1.0)
 			await get_tree().process_frame
-			var pc: Vector3 = (hh.j.pelvis as Node3D).global_position + Vector3(0.0, 0.0, 0.0)
+			var pc: Vector3 = ((hh.j["hand_l"] as Node3D).global_position + (hh.j["hand_r"] as Node3D).global_position) * 0.5
 			var dh: float = float(yw) + hh.root.rotation.y
-			hh.cam.look_at_from_position(pc + Vector3(sin(dh), 0.1, cos(dh)) * 0.6, pc + Vector3(0.0, -0.05, 0.0))
+			hh.cam.look_at_from_position(pc + Vector3(sin(dh), 0.05, cos(dh)) * 0.35, pc)
 			await get_tree().process_frame
 			await get_tree().process_frame
 			hh.tex().get_image().save_png("%s/h%d.png" % [a[0], kh]); kh += 1
