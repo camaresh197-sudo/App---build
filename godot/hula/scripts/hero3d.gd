@@ -1817,6 +1817,12 @@ const SAL_W := [-1.0, 1.0, -1.0, -1.0, 1.0, -1.0, 1.0, 1.0]      # which foot ca
 const CLAP_XL := [-0.195, 0.01, -0.195, -0.195]                  # step-touch (4 beats): step R, touch L, step L, touch R
 const CLAP_XR := [0.195, 0.195, 0.195, -0.01]
 const CLAP_W := [1.0, 1.0, -1.0, -1.0]
+# the clap itself (12 values, as GRIP_*): palms facing, each palm centre 1.3 cm off the midline (0.8 cm into the other palm when
+# held still: the arm's lag stops it ~0.8 cm short at speed, so in play the palms just meet). The hands cross as real ones do
+# (user's video): the weight-side hand's fingers point forward (28 deg up), the other's up (75 deg), thumbs up. Solved with
+# shotter clapfit at beat 0, where the weight is on the right: ON = the arm on the weight side (r), OFF = the other (l).
+const CLAP_ON := [-1.022, -0.019, 0.05, -1.497, -0.444, 0.631, -0.381, -1.65, -0.03, 0.0, 0.686, 0.05]
+const CLAP_OFF := [-0.95, 0.0, 0.253, -1.566, -0.447, 0.732, 0.459, -1.556, -0.03, 0.0, 0.686, 0.05]
 const DISCO_A := [1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0]   # disco point, right arm (bars 1-2, freeze on 15)
 const DISCO_C := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 1.0]   # ...left arm (bar 4)    # power: swell, then the shout, every 6 beats
 var snap := false           # tests: no muscle trail at all (the bones' pose, nothing on top)
@@ -2073,7 +2079,7 @@ func _move(n: String, b: float) -> Dictionary:       # b = the move's local beat
 			var ww := _kf(CLAP_W, q, 0.55)
 			var ul := maxf(0.0, ww); var ur := maxf(0.0, -ww)
 			var give := pow(1.0 - bf, 2.0)
-			var op := sin(PI * bf)                       # 0 at the clap (on the beat), open between
+			var op := sin(PI * smoothstep(0.07, 0.5, minf(bf, 1.0 - bf)) * 0.5)      # 0 at the clap: the palms hold together ~70 ms round the beat (the arm's lag would stop them short), open between
 			M.pel = Vector3(ww * 0.07, 0.775 - 0.03 * give, 0); M.pr = Vector3(0, -ww * 0.08, ww * 0.06)
 			M.sp = Vector3(0.04 + 0.03 * give, ww * 0.05, -ww * 0.03); M.ch = Vector3(0, ww * 0.12, -ww * 0.03)
 			M.hd = Vector3(0.04 * give - 0.06, -ww * 0.12, ww * 0.05)
@@ -2082,7 +2088,9 @@ func _move(n: String, b: float) -> Dictionary:       # b = the move's local beat
 			M.fr = Vector3(xr, FOOT_Y + 0.04 * _kl(CLAP_XR, q, 0.5) + 0.015 * ur, 0.02 * ur); M.fpr = 0.55 * ur
 			for sd in ["l", "r"]:
 				var d := -1.0 if sd == "l" else 1.0
-				M["arm_" + sd] = _arm_mir(_al([-1.0, 0, 0.25, -1.55, -0.45, 0, 0], [-0.88, 0, 0.5, -1.3, -0.1, 0, 0.15], op), d)
+				# + forearm twist and wrist: the palms face each other and meet, fingers up and forward (CLAP_ON / CLAP_OFF), thumb at rest
+				var meet := _al(CLAP_OFF, CLAP_ON, clampf((1.0 + d * ww) * 0.5, 0.0, 1.0))      # the body leans onto the step: each arm fits its side of the lean
+				M["arm_" + sd] = _arm_mir(_al(meet, [-0.88, 0, 0.5, -1.3, -0.1, 0, 0.15, -1.1, -0.03, 0, 0.686, 0.05], op), d)
 			M.fing_l = 0.05; M.fing_r = 0.05
 		"flex":        # alternating front biceps, one side per 4 beats. The working arm comes up elbow-first (hand off the hip, forearm forward,
 			           # then curl up), the upper arm level, and squeezes on every beat; the other hand stays on the hip. The torso turns

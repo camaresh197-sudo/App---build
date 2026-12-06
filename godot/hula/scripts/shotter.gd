@@ -163,6 +163,104 @@ func _ready() -> void:
 			hv.tex().get_image().save_png("%s/v%d.png" % [a[0], k]); k += 1
 		get_tree().quit()
 		return
+	if a.size() > 4 and a[2] == "clapsim":
+		# a[3] gesture, a[4] beats: run the game's frames (60 fps, muscle lag on) and print the palm-to-palm gap per frame,
+		# the gap being the distance between the two palm centres minus the two palms' thickness (3.4 cm): <= 0 is a touch
+		var cs2 = m.hero3d
+		m.set_process(false)
+		cs2.fixed_dt = 1.0 / 60.0
+		cs2.gesture(a[3]); cs2.gest_cur = a[3]; cs2.gk = 1.0
+		cs2.yaw = 0.0; cs2.beat_on = false; cs2.snap = false; cs2.gest_t = 0.0
+		var nf := int(float(a[4]) * 60.0 / cs2.BPS)
+		var lh2 := cs2.j.hand_l as Node3D; var rh2 := cs2.j.hand_r as Node3D
+		for f in nf + 120:
+			cs2.pose(0.0)
+			if f >= 120:
+				var g := (lh2.to_global(Vector3(0, -0.045, 0)) - rh2.to_global(Vector3(0, -0.045, 0))).length() - 0.034
+				print("clapsim b=%.3f gap_cm %.1f" % [cs2.gest_t * cs2.BPS, g * 100.0])
+		get_tree().quit()
+		return
+	if a.size() > 5 and a[2] == "clapfit":
+		# a[3] gesture, a[4] beat, a[5] side, a[6] start (12 values, right-arm convention, as GRIP_*): fit the arm so the palm
+		# faces the midline, its centre 1.7 cm off it (two palms touch), at the start's height and depth, fingers up and forward
+		var cf = m.hero3d
+		m.set_process(false)
+		cf.fixed_dt = 1.0 / 30.0
+		cf.gesture(a[3]); cf.gest_cur = a[3]; cf.gk = 1.0
+		cf.yaw = 0.0; cf.beat_on = false; cf.gest_t = float(a[4]) / cf.BPS; cf.snap = true; cf.pose(0.0)
+		await get_tree().process_frame
+		var cs: String = a[5]; var cd := -1.0 if cs == "l" else 1.0
+		var rinv := (cf.root as Node3D).global_transform.affine_inverse()
+		var mid: float = (rinv * (cf.j.chest as Node3D).global_position).x
+		if a[6] == "live":      # measure the game's own pose: each palm centre's distance from the midline, and its normal
+			cf.gest_t = float(a[4]) / cf.BPS - cf.fixed_dt; cf.pose(0.0)      # pose() steps the clock one frame before posing: land on the beat itself
+			mid = (rinv * (cf.j.chest as Node3D).global_position).x
+			for ls in ["l", "r"]:
+				var lh := cf.j["hand_" + ls] as Node3D
+				print("clapfit live %s t=%s %s palm_cm %s (mid %.1f) N %s" % [a[3], a[4], ls, (rinv * lh.to_global(Vector3(0, -0.045, 0))) * 100.0, mid * 100.0, (rinv.basis * (lh.global_basis * Vector3(0, 0, 1))).normalized()])
+			if a.size() > 7:      # debug: the game's joint angles, then the fit's (_hg_set with the given values) on side a[5]
+				for jn in ["clav_", "shoulder_", "elbow_", "fore_", "hand_"]: print("dbg game ", jn, (cf.j[jn + cs] as Node3D).rotation)
+				var pd: Array = Array(a[7].split(",")).map(func(x): return float(x))
+				_hg_set(cf, cs, cd, pd, pd[11])
+				for jn in ["clav_", "shoulder_", "elbow_", "fore_", "hand_"]: print("dbg fit  ", jn, (cf.j[jn + cs] as Node3D).rotation)
+			get_tree().quit()
+			return
+		var p0: Array = Array(a[6].split(",")).map(func(x): return float(x))
+		# a[7] (optional) finger elevation in degrees: the hands cross at contact (one hand's fingers forward, the other's up)
+		var el := deg_to_rad(float(a[7]) if a.size() > 7 else 53.0)
+		var FT := Vector3(0, sin(el), cos(el))
+		var os := "r" if cs == "l" else "l"
+		_hg_set(cf, os, -cd, p0, p0[11]); _hg_set(cf, cs, cd, p0, p0[11])
+		var hn := cf.j["hand_" + cs] as Node3D
+		var T0 := (rinv * hn.to_global(Vector3(0, -0.045, 0)) + rinv * (cf.j["hand_" + os] as Node3D).to_global(Vector3(0, -0.045, 0))) * 0.5      # both palms meet at one point
+		var T := Vector3(mid + cd * (float(a[8]) if a.size() > 8 else 0.017), T0.y, T0.z)      # a[8]: palm centre's distance off the midline (m)
+		var cost := func(p: Array) -> float:
+			_hg_set(cf, cs, cd, p, p[11])
+			var pc := rinv * hn.to_global(Vector3(0, -0.045, 0))
+			var N := (rinv.basis * (hn.global_basis * Vector3(0, 0, 1))).normalized(); var F := (rinv.basis * (hn.global_basis * Vector3(0, -1, 0))).normalized()
+			return (pc - T).length_squared() / 0.0001 + 60.0 * (1.0 - N.dot(Vector3(-cd, 0, 0))) + 20.0 * (1.0 - F.dot(FT)) + 30.0 * (pow(maxf(0.0, absf(p[5]) - 0.8), 2.0) + pow(maxf(0.0, absf(p[6]) - 0.5), 2.0))
+		var p := p0.duplicate(); var best: float = cost.call(p); var st := 0.2
+		while st > 0.002:
+			var moved := false
+			for i in [0, 1, 2, 3, 4, 5, 6, 7]:
+				for sg in [1.0, -1.0]:
+					var q := p.duplicate(); q[i] = q[i] + sg * st
+					var cq: float = cost.call(q)
+					if cq < best: best = cq; p = q; moved = true
+			if not moved: st *= 0.5
+		cost.call(p)
+		var pc2 := rinv * hn.to_global(Vector3(0, -0.045, 0))
+		var N2 := (rinv.basis * (hn.global_basis * Vector3(0, 0, 1))).normalized(); var F2 := (rinv.basis * (hn.global_basis * Vector3(0, -1, 0))).normalized()
+		print("clapfit %s t=%s %s cost %.2f palm_off_mid_cm %.1f N %s F %s p %s" % [a[3], a[4], cs, best, (pc2.x - mid) * 100.0 * cd, N2, F2, p.map(func(x): return snappedf(x, 0.001))])
+		get_tree().quit()
+		return
+	if a.size() > 5 and a[2] == "palmface":
+		# a[3] gesture, a[4] beat, a[5] side: sweep the forearm twist (right-arm convention, as GRIP_* index 7) on top of the
+		# posed arm and print the palm normal and finger direction in the body frame, and the twist that turns the palm to the midline
+		var pf = m.hero3d
+		m.set_process(false)
+		pf.fixed_dt = 1.0 / 30.0
+		pf.gesture(a[3]); pf.gest_cur = a[3]; pf.gk = 1.0
+		pf.yaw = 0.0; pf.beat_on = false; pf.gest_t = float(a[4]) / pf.BPS; pf.snap = true; pf.pose(0.0)
+		await get_tree().process_frame
+		var ps: String = a[5]; var pd := -1.0 if ps == "l" else 1.0
+		var fo := pf.j["fore_" + ps] as Node3D; var hn := pf.j["hand_" + ps] as Node3D
+		var ry0: float = fo.rotation.y
+		var rb := (pf.root as Node3D).global_basis.inverse()
+		var best := -2.0; var bt := 0.0
+		for k in 125:
+			var tw := -3.1 + k * 0.05
+			fo.rotation.y = ry0 + pd * tw
+			var N := (rb * (hn.global_basis * Vector3(0, 0, 1))).normalized(); var F := (rb * (hn.global_basis * Vector3(0, -1, 0))).normalized()
+			var sc := N.dot(Vector3(-pd, 0, 0))
+			if sc > best: best = sc; bt = tw
+		fo.rotation.y = ry0
+		var N0 := (rb * (hn.global_basis * Vector3(0, 0, 1))).normalized()
+		fo.rotation.y = ry0 + pd * bt
+		var N1 := (rb * (hn.global_basis * Vector3(0, 0, 1))).normalized(); var F1 := (rb * (hn.global_basis * Vector3(0, -1, 0))).normalized()
+		print("palmface %s t=%s %s  now N=%s  best twist %.2f -> N=%s F=%s dot %.3f" % [a[3], a[4], ps, N0, bt, N1, F1, best])
+		get_tree().quit()
+		return
 	if a.size() > 5 and a[2] == "hipgrip":
 		# hand-on-hip solver. a[3] gesture, a[4] beat of the move, a[5] side (l|r), a[6] optional "eval" + a[7] comma list of the 11 grip values
 		# (right-arm convention: sx,sy,sz,ex,ez,hx,hz,twist,thumb x,y,z,curl) to measure instead of solve.
