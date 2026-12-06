@@ -631,7 +631,9 @@ func _tstep(st: int, dl: float) -> void:
 		for x in cv: note("accordion", int(x), TE * 15.0, 0.02, 0.05, dd, 0.3)
 	# choir: an open "aah" under the two big sections, and a swell out of the intro into the first A
 	if (hy >= 2 and s == 0) or (sec == "t-intro" and bar == 3 and s == 0):
-		var cg := 0.009 if sec == "t-intro" else (0.014 if hy >= 3 else 0.011)
+		# +10 dB (Wren v29, user: "You can't hear the choir at all"): measured headless, the choir sat 15.5 dB under
+		# the band in stereo and 19 dB under in a mono sum (a phone speaker); the samples are so wide that mono loses 4 dB
+		var cg := 0.028 if sec == "t-intro" else (0.044 if hy >= 3 else 0.035)
 		for x in cv: note("choir", int(x), TE * 15.5, cg, 0.05, dd, TE * 4.0)
 	# shaker on the off sixteenths in the duet sections: a second, lighter groove layer opposite the hats
 	if hy >= 2 and s % 2 == 1: hit("shaker", dd, 0.02 + (0.01 if s % 4 == 3 else 0.0), 0.05)
