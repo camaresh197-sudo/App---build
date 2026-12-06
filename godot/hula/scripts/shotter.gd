@@ -162,6 +162,28 @@ func _ready() -> void:
 			hv.tex().get_image().save_png("%s/v%d.png" % [a[0], k]); k += 1
 		get_tree().quit()
 		return
+	if a.size() > 3 and a[2] == "hands":
+		# hand close-up: same pose as "views" (a[3] gesture, a[4] time), framed on the pelvis from 0.6 m. Four yaws -> h0..h3.png
+		var hh = m.hero3d
+		m.set_process(false)
+		hh.fixed_dt = 1.0 / 30.0
+		hh.vp.size = Vector2i(600, 600)
+		hh.j.hat.visible = false
+		hh.gesture(a[3]); hh.gest_cur = a[3]; hh.gk = 1.0 if a[3] != "hula" else 0.0
+		var kh := 0
+		for yw in [0.0, 1.57, 3.14, -0.8]:
+			hh.yaw = yw
+			hh._clock = float(a[4]) if a.size() > 4 else 2.4
+			hh.snap = true; hh.pose(float(a[4]) * 3.2 if a.size() > 4 else 1.0)
+			await get_tree().process_frame
+			var pc: Vector3 = (hh.j.pelvis as Node3D).global_position + Vector3(0.0, 0.0, 0.0)
+			var dh: float = float(yw) + hh.root.rotation.y
+			hh.cam.look_at_from_position(pc + Vector3(sin(dh), 0.1, cos(dh)) * 0.6, pc + Vector3(0.0, -0.05, 0.0))
+			await get_tree().process_frame
+			await get_tree().process_frame
+			hh.tex().get_image().save_png("%s/h%d.png" % [a[0], kh]); kh += 1
+		get_tree().quit()
+		return
 	if a.size() > 3 and a[2] == "neckpose":
 		# deterministic neck close-ups (posed like "views", framed like "dancecam", hat hidden), for before/after checks:
 		# a[0]=out dir, a[3]=comma-separated gestures, a[4]=comma-separated times, a[5]=comma-separated yaws (default 0,1.57,3.14)
