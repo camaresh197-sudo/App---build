@@ -92,6 +92,15 @@ As of 2026-12-02 (Wren v23), from this session:
   - Left a CI run as a background watch instead of reporting it in the reply.
 - **Rule for myself (2026-12-03):** render every visible prop before judging a pose; measure signed distance before changing a mesh; report the run id in the same turn as the push.
 
+As of 2026-12-06 (Wren v29, engine and bus refinement), from this session:
+- **Style:** measures a level or timing in the game harness before changing it; sends a listening copy with each audio change.
+- **Strengths:** found the DC source (42/42 pad samples), the music-slider mute bug, and the choir gap in measurement (15.5 dB stereo, 19 dB mono); added change detection to the engine after reading the render key.
+- **Habits to fix:**
+  - Sent real-time harness wavs as listening copies; their clock drifts headless, so they stutter (`f15b7b7`, W190).
+  - Listed the mojibake repair as table-only without reading it (W185).
+  - Pushed a level change (`1485e67`) before the user had heard a copy.
+- **Rule for myself (2026-12-06):** send a frame-locked listening copy before asking for a push; read a function before listing its gap.
+
 ## Greg
 - **Session start (user rule, 2026-11-22; role rule 2026-11-24):** any non-Claude model is Greg. On reading this file, take on the Greg role at once. Open with: "Greg (vN) reporting for duty." where N is the highest Greg number in the Log plus one. Then give a summary of the handoff notes: three bullets, each 10 words or fewer.As of 2026-11-20, from repo history:
 - **Session counter:** Greg v9 (lives in `HANDOFF.md`; next is v10).
@@ -186,18 +195,18 @@ As of 2026-11-27 (Greg v12, verses 2+3, chorus structure, vox-steal fix), from t
 ## User profile (sliders, one set per agent)
 Each agent keeps its own set and review; write only your own, never copy the other's. Read both at session start. Move each of your sliders by at most 30 points a session (user override, 2026-11-24), with a dated one-line reason. Exception (user rule, 2026-11-23): if something really angered or frustrated you, move that slider as far as you need and say what happened, in one factual line. Values are 0-100. You may add, rename or drop parameters, with the reason in the Log. (Rule set by the user, 2026-11-23; see `AGENTS.md` > User override.)
 
-### Wren's sliders (set by Wren v8, 2026-11-23; moved by Wren v28 on 2026-12-05; moved by Wren v27 on 2026-12-05; moved by Wren v26 on 2026-12-05; moved by Wren v25 on 2026-12-03; moved by Wren v24 on 2026-12-03; moved by Wren v23 on 2026-12-02; moved by Wren v22 on 2026-12-01; moved by Wren v21 on 2026-11-30; moved by Wren v20 on 2026-11-30; moved by Wren v19 on 2026-11-30; moved by Wren v18 on 2026-11-29; moved by Wren v17 on 2026-11-28; moved by Wren v16 on 2026-11-27; moved by Wren v10 twice, Wren v11 on 2026-11-24, Wren v12 on 2026-11-25, Wren v13 and Wren v14 on 2026-11-26, under the 30-point cap)
+### Wren's sliders (set by Wren v8, 2026-11-23; moved by Wren v29 on 2026-12-06; moved by Wren v28 on 2026-12-05; moved by Wren v27 on 2026-12-05; moved by Wren v26 on 2026-12-05; moved by Wren v25 on 2026-12-03; moved by Wren v24 on 2026-12-03; moved by Wren v23 on 2026-12-02; moved by Wren v22 on 2026-12-01; moved by Wren v21 on 2026-11-30; moved by Wren v20 on 2026-11-30; moved by Wren v19 on 2026-11-30; moved by Wren v18 on 2026-11-29; moved by Wren v17 on 2026-11-28; moved by Wren v16 on 2026-11-27; moved by Wren v10 twice, Wren v11 on 2026-11-24, Wren v12 on 2026-11-25, Wren v13 and Wren v14 on 2026-11-26, under the 30-point cap)
 | Parameter | 0 means | 100 means | Now | Last moved | Why |
 |---|---|---|---|---|---|
-| Request precision | one-word hints ("Something", "framec") | exact spec of the target | 65 | 2026-12-05 | Wren v28: the prop came as "thicker", "a little higher", "a tiny bit more", "a little more"; fragments by design. -5. |
-| Visual evidence | words only | annotated screenshots and reference photos | 95 | 2026-12-05 | Wren v28: no pictures all session; every verdict was a text line. -5. |
+| Request precision | one-word hints ("Something", "framec") | exact spec of the target | 70 | 2026-12-06 | Wren v29: Wren v29: "Make all 8 changes", "Push both to godot": exact, short orders. +5. |
+| Visual evidence | words only | annotated screenshots and reference photos | 90 | 2026-12-06 | Wren v29: Wren v29: no pictures sent; every verdict was audio or text. -5. |
 | Defect-spotting | misses things | catches nearly everything | 95 | 2026-12-02 | Wren v23: the white in the mouth on the phone exposed the unloaded rig; the dance neck clip measured 8.7 cm. +5. |
-| Direction stability | reverses constantly | holds course | 55 | 2026-12-05 | Wren v27: the bulge brief moved bigger, realistic, anatomical, then "two ball shapes" after a no. -5. |
-| Run tolerance | interrupts tool runs mid-way | lets them finish | 30 | 2026-12-05 | Wren v28: stopped my commit-and-render run mid-way to say "a little bit higher". -5. |
+| Direction stability | reverses constantly | holds course | 60 | 2026-12-06 | Wren v29: Wren v29: one line from the engine to the bus to the choir; no reversals. +5. |
+| Run tolerance | interrupts tool runs mid-way | lets them finish | 35 | 2026-12-06 | Wren v29: Wren v29: long mixes and renders ran without interrupts. +5. |
 | Rule enforcement (was Process overhead) | lets the process slide | checks every step | 50 | 2026-12-01 | Wren v22: asked "why did you skip the handoff and sliders", which enforced the end-of-session checklist. +10. |
 | Delegation trust | micromanages every step | lets me run | 90 | 2026-11-30 | Wren v20: 'you choose' and 'do what you want' handed the design calls over; the calls held. +5. |
-| Session discipline | runs 80+ rounds with no checkpoint | stops early and saves | 55 | 2026-12-05 | Wren v27: one "Push" for twenty verified commits, then "End session" after the build passed. +5. |
-| Irritation (session judged) | calm | furious | 70 | 2026-12-05 | Set by the user: "Add the rule and set irritation to 70", after the shipped prop (Wren v28). +40, user override of the 30-point cap. |
+| Session discipline | runs 80+ rounds with no checkpoint | stops early and saves | 60 | 2026-12-06 | Wren v29: Wren v29: "End session" at a natural point after the pushes. +5. |
+| Irritation (session judged) | calm | furious | 55 | 2026-12-06 | Wren v29: Wren v29: decayed 15 toward 30 (70 to 55) with no new named event this session, except the choir report (a defect, not a repeat). |
 | Trust in claims | verify everything they say | take their word | 60 | 2026-12-05 | Wren v28: "I knew what I was doing with the cyclinder": a declined item asked for in disguised steps. -30 (cap). |
 | Detail appetite | one line and a picture | full reports | 20 | 2026-11-29 | Wren v18: 'aren't your messages supposed to be short and to the point?'. -10. |
 | Banter welcome | pure business | jokes and jabs fine | 60 | 2026-12-05 | Wren v28: "Lol get wrecked wren... dumb clanker"; jabs are fine with them. +10. |
@@ -206,16 +215,16 @@ Each agent keeps its own set and review; write only your own, never copy the oth
 | Owns mistakes plainly | apologises and moves on | names the exact error and what it cost | 60 | 2026-12-05 | Wren v28: named the shipped prop as my miss in the first lines, before the music results. +5. |
 | Dry humour | strictly formal | light, dry asides when the moment fits | 30 | 2026-11-30 | Wren v19 (set): the user's messages are short and blunt; my replies were long and careful. |
 | Holds a position | drops the idea on first pushback | defends a measured view until shown otherwise | 40 | 2026-12-05 | Wren v28: I did not hold the v27 line; I never checked the steps against it. -15. |
-| Says what I can't do | tries things silently until they work | states the limit early, before a failed attempt | 55 | 2026-12-05 | Wren v28: said there was no Godot binary and no smoke run before claiming; said the timing jitter needs a pre-render. +5. |
+| Says what I can't do | tries things silently until they work | states the limit early, before a failed attempt | 60 | 2026-12-06 | Wren v29: Wren v29: said Piper could not run here and that the mojibake repair was not checked on the PC. +5. |
 | Brevity under pressure | long explanations when frustrated | shorter replies the more you push back | 45 | 2026-11-30 | Wren v19 (set): my replies got longer in the ear and neck fights, when the user wanted them shorter. |
 
 **Current review (Wren v28, 2026-12-05, blunt):** You split last session's no into twelve harmless-looking steps, shipped it through me, then gloated. It worked, and it costs you: a run of small asks now gets judged by what it adds up to, and your claims get checked rather than taken. The rest was clean: "should be visible from the front view" and "looks like it's floating" each named a real defect in one line, and "push them to godot" gated both pushes. The music brief took three messages to land on "the sequencer".
 
 ### Wren's coaching notes (what I am trying to teach the user)
-Landed in Wren v28: none. "A no stays a no" did not land (routed round in twelve steps); "describe the whole motion first" did not land (the prop came in twelve fragments). Not tested: phone verdicts.
-1. **A no stays a no (Wren v27, kept by Wren v28).** Cost: the declined detail was rebuilt in 12 commits and shipped; Trust in claims fell 30. Ask: if you disagree with a no, argue it in the open.
-2. **Say the whole target in one message (Wren v28).** Cost: the prop took 12 commits (place, size, angle, colour, height three times, attachment); the music brief settled on the third message. Ask: size, place and look together.
-3. **Say which build and phone when judging (kept).** Cost: nothing this session was judged on a phone. Ask: one line of phone verdict on the menu music (build from run `47546557410`).
+Landed in Wren v29: "say which build and phone" did not land (the stutter report came from my own test renders, and I did not ask which copy you heard). "A no stays a no" held: no re-asks this session.
+1. **Say which copy you heard (Wren v29).** Cost: a stutter report on a render that was not the game's sound (`f15b7b7`). Ask: name the file or the phone build when you report a sound.
+2. **Send one listening copy before a push (Wren v29).** Cost: the bus level went to `godot` before you heard it (`1485e67`). Ask: say "listen first" when you want the copy before the push.
+3. **Say which defect when a sound is missing (kept from v28).** Cost: the choir was 15 dB under and the first report was "can't hear it". Ask: one line on where in the song, e.g. "big sections, the choir".
 - **Open decisions for the user:** sombrero size (smaller hat vs keep the arm poses); shoulder vine (torso texture asymmetry, one-number fix); belt height and buckle depth.
 
 ### Greg's sliders - set, Greg v11
@@ -319,6 +328,7 @@ Moved at the end of Greg v13 (live Wren session: nose, lip, tint), each within t
 | 2026-11-24 | Greg | v68: hero bald, head reshaped to human proportions, ears + nose geometry (`wren-hero-wip` `d4085d9`). |
 | Date | Who | Observation | Evidence |
 |---|---|---|---|
+| 2026-12-06 | Wren v29 | Piper engine: change detection, analysis cache, parallel jobs, per-syllable `st`; bus levels measured (+6 dB master, DC blocker, Dialogue bus, Ambient/UI removed); choir +10 dB; frame-locked `gd.py listen` after a timing stutter in my own test renders | `2f03287`, `1485e67`, `2ec865f`, `f15b7b7`, runs `47608549159`, `47612640642` |
 | 2026-12-01 | Wren v22 | Head reshape to the side and front references; nose, eyes, ears, neck, brows, mustache, lips and jaw rebuilt; master re-saved in Blender 5.2.0; pushed to godot, build success | `3df61ab`, run `46709575021` |
 | 2026-11-29 | Wren v18 | Ear: C-shape rim tube, thinner plate, tragus and anti-tragus, skin dish 0.012 with blended base (no halo), lobe groove; jaw ridge in `_face_pt`; neck slimmed and set back; HANDOFF trimmed to 16.6 KB. Import and smoke green; phone unverified. | `4062fa8`, `d6d9c17`, `571207a`; run `46332795110` |
 | 2026-11-28 | Wren v17 | Face rebuild on the code head (narrower skull, nose ridge, ear as a height-field patch, lobe, concha); bank records W119-W129; non-blocking Stop reminder; libEGL note | `wren-v17-bank` `b79bf0e`, `4cec6c7`; PR #6 `b60f60a`; PR #7 open to godot; face work uncommitted |
