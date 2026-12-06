@@ -133,6 +133,23 @@ func capsule(r: float, h: float) -> CapsuleMesh:
 func sphere(r: float, sx := 1.0, sy := 1.0, sz := 1.0) -> SphereMesh:
 	var s := SphereMesh.new(); s.radius = r; s.height = r * 2.0; s.radial_segments = 28; s.rings = 14; return s
 
+# A rounded slab (a superellipsoid): rx, ry the outline half-sizes, rz the half-thickness; e_out < 1 squares the outline,
+# e_th < 1 flattens the faces and rounds the edges. taper narrows +y (the wrist end) by that fraction. Used for the palm.
+func slab(rx: float, ry: float, rz: float, e_out := 0.45, e_th := 0.6, taper := 0.0, seg := 32, rings := 12) -> ArrayMesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_smooth_group(0)
+	var P := func(u: float, v: float) -> Vector3:
+		var cu := signf(cos(u)) * pow(absf(cos(u)), e_th); var su := signf(sin(u)) * pow(absf(sin(u)), e_th)
+		var cv := signf(cos(v)) * pow(absf(cos(v)), e_out); var sv := signf(sin(v)) * pow(absf(sin(v)), e_out)
+		var y := ry * cu * sv
+		return Vector3(rx * cu * cv * (1.0 - taper * clampf(y / ry, 0.0, 1.0)), y, rz * su)
+	for i in rings:
+		var u0 := -PI / 2 + PI * i / rings; var u1 := -PI / 2 + PI * (i + 1) / rings
+		for k in seg:
+			var v0 := TAU * k / seg; var v1 := TAU * (k + 1) / seg
+			var a: Vector3 = P.call(u0, v0); var b: Vector3 = P.call(u0, v1); var c: Vector3 = P.call(u1, v1); var dd: Vector3 = P.call(u1, v0)
+			for q in [a, c, b, a, dd, c]: st.add_vertex(q)
+	st.generate_normals(); return st.commit()
+
 # surface of revolution from [radius, y] points
 func lathe(prof: Array, seg := 40, smooth := true) -> ArrayMesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -295,8 +312,8 @@ func _build() -> void:
 		put(fo_, CylinderMesh.new(), white, Vector3(0, -0.27, 0), Vector3(0.062, 0.04, 0.062))
 		put(fo_, CylinderMesh.new(), gold, Vector3(0, -0.245, 0), Vector3(0.066, 0.012, 0.066))
 		var hd := b("hand_" + side)      # wrist
-		# a flat palm (about 9.4 wide, 10 long, 3.4 thick), a knuckle ridge the fingers grow from, and the thumb's mound
-		put(hd, sphere(1.0), skin, Vector3(0, -0.04, 0.002), Vector3(0.047, 0.05, 0.017))
+		# a flat palm (about 9.2 wide, 9.2 long, 3.2 thick, a rounded rectangle), a knuckle ridge the fingers grow from, and the thumb's mound
+		put(hd, slab(0.046, 0.046, 0.016, 0.45, 0.6, 0.25), skin, Vector3(0, -0.04, 0.002))      # a rounded rectangle, narrower at the wrist
 		put(hd, capsule(0.015, 0.09), skin, Vector3(0, -0.072, 0), Vector3.ONE, Vector3(0, 0, PI / 2))
 		put(hd, sphere(1.0), skin, Vector3(0.022 * s, -0.03, 0.007), Vector3(0.02, 0.03, 0.014))
 		_web[side] = put(hd, sphere(1.0), skin)      # the web between the thumb and the index knuckle: stretched every frame by _hand_web
