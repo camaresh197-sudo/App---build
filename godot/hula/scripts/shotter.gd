@@ -794,7 +794,8 @@ func _hg_set(hg, side: String, d: float, p: Array, curl: float) -> void:
 		(hg.j["fh%d_%s" % [f, side]] as Node3D).rotation = Vector3(aa * 1.15, 0, 0)
 
 func _hg_cost(hg, side: String, d: float, p: Array, curl: float, part: int, rep: Dictionary) -> float:
-	# part 0 = arm terms, 1 = thumb terms. An empty p measures the pose as the game set it (live).
+	# part 0 = arm terms, 1 = thumb terms, 2 = both (the arm placed so the thumb can reach). An empty p measures the pose as the game set it (live).
+	if part == 2: return _hg_cost(hg, side, d, p, curl, 0, rep) + _hg_cost(hg, side, d, p, curl, 1, rep)
 	if not p.is_empty(): _hg_set(hg, side, d, p, curl)
 	var hand := hg.j["hand_" + side] as Node3D
 	var hb := _hg_pinv.basis * hand.global_basis
@@ -826,15 +827,16 @@ func _hg_cost(hg, side: String, d: float, p: Array, curl: float, part: int, rep:
 		for f in 4:
 			var tip := _hg_pinv * (hg.j["fh%d_%s" % [f, side]] as Node3D).to_global(Vector3(0, -0.035, 0))
 			var Rt := _hg_r(tip.y, rad_to_deg(atan2(tip.x, tip.z)))
-			if Rt > 0.0: e_touch += 20000.0 * pow(maxf(0.0, Vector2(tip.x, tip.z).length() - Rt - 0.01 - 0.004), 2.0)
+			if Rt > 0.0: e_touch += 200000.0 * pow(maxf(0.0, Vector2(tip.x, tip.z).length() - Rt - 0.01 - 0.004), 2.0)
 			var mj := _hg_pinv * (hg.j["fh%d_%s" % [f, side]] as Node3D).global_position
 			var Rm := _hg_r(mj.y, rad_to_deg(atan2(mj.x, mj.z)))
-			if Rm > 0.0: e_touch += 5000.0 * pow(maxf(0.0, Vector2(mj.x, mj.z).length() - Rm - 0.012 - 0.006), 2.0)
+			if Rm > 0.0: e_touch += 50000.0 * pow(maxf(0.0, Vector2(mj.x, mj.z).length() - Rm - 0.012 - 0.006), 2.0)
 		var e_fz := 0.0      # every finger joint and tip in front of the side line: only the thumb goes behind
 		for f in 4:
 			var g1 := hg.j["fg%d_%s" % [f, side]] as Node3D; var g2 := hg.j["fh%d_%s" % [f, side]] as Node3D
 			for q in [g1.global_position, g2.global_position, g2.to_global(Vector3(0, -0.04, 0))]:
 				e_fz += 20000.0 * pow(maxf(0.0, HG_FING_Z - (_hg_pinv * q).z), 2.0)
+			e_fz += 200000.0 * pow(maxf(0.0, (_hg_pinv * g2.global_position).z - (_hg_pinv * g2.to_global(Vector3(0, -0.04, 0))).z - 0.01), 2.0)      # no hook: the tip never turns back toward the side line
 		var e_w: float = 0.0 if p.is_empty() else 200.0 * (pow(maxf(0.0, absf(p[5]) - 1.0), 2.0) + pow(maxf(0.0, absf(p[6]) - 0.5), 2.0)) + 12.0 * (p[5] * p[5] + p[6] * p[6])      # wrist: flexion to ~57 deg, side bend to ~29 deg, and kept near straight: the forearm turns the palm onto the hip, not the wrist
 		c = e_pos + e_f + e_n + e_el + e_pen + e_w + e_fz + e_touch
 		rep.merge({"pos_cm": snappedf((pc - T).length() * 100.0, 0.1), "fing_deg": snappedf(rad_to_deg(acos(clampf(F.dot(Vector3(0, -0.45, 1).normalized()), -1, 1))), 0.1),
@@ -860,7 +862,7 @@ func _hg_cost(hg, side: String, d: float, p: Array, curl: float, part: int, rep:
 		var R := _hg_r(tt.y, rad_to_deg(atan2(tt.x, tt.z)))
 		var gap := Vector2(tt.x, tt.z).length() - R
 		var pen := _hg_inside(tt, 0.012)
-		c = 40.0 * (1.0 - Td.dot(tgt)) + 20000.0 * pen * pen + 20000.0 * pow(maxf(0.0, gap - 0.0155), 2.0) + 20000.0 * pow(maxf(0.0, tt.z - HG_THUMB_Z), 2.0)
+		c = 40.0 * (1.0 - Td.dot(tgt)) + 20000.0 * pen * pen + 200000.0 * pow(maxf(0.0, gap - 0.0155), 2.0) + 200000.0 * pow(maxf(0.0, tt.z - HG_THUMB_Z), 2.0)
 		rep.merge({"thumb_deg": snappedf(rad_to_deg(acos(clampf(Td.dot(tgt), -1, 1))), 0.1), "thumb_gap_mm": snappedf(gap * 1000.0, 0.1), "thumb_tip": tt}, true)
 	return c
 
@@ -893,13 +895,13 @@ func _hg_solve(hg, side: String, d: float, eval_only: bool, vals: String) -> Dic
 		p = Array(vals.split(",")).map(func(x): return float(x))
 	else:
 		var rng := RandomNumberGenerator.new(); rng.seed = 7
-		var arm_idx := [0, 1, 2, 3, 4, 5, 6, 7, 11]
+		var arm_idx := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
 		var bestc := INF; var bestp: Array = p
-		for r in 80:
+		for r in 40:
 			var s0: Array = p.duplicate()
 			if r > 0:
-				for i in arm_idx: s0[i] = rng.randf_range(lo[i], hi[i])
-			var out := _hg_descend(hg, side, d, s0, arm_idx, lo, hi, curl, 0)
+				for i in [0, 1, 2, 3, 4, 5, 6, 7, 11]: s0[i] = rng.randf_range(lo[i], hi[i])      # the thumb keeps its seed: random Euler thumbs only waste restarts
+			var out := _hg_descend(hg, side, d, s0, arm_idx, lo, hi, curl, 2)
 			if out[0] < bestc: bestc = out[0]; bestp = out[1]
 		p = bestp
 		var tb := INF; var tp: Array = p
