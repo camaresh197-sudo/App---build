@@ -14,4 +14,6 @@ Check pictures are 300 px wide (four views about 500 tokens); `--big` keeps full
     $G poses /tmp/poses.json        # dance poses for `wb.py sweep` (tools/wb/posedump.gd)
     $G gameface /tmp/gameface.glb   # the code-drawn face for `tools/wb/gameface_merge.py`
     $G run -- OUT 0 arms            # any shotter mode, filtered (--headless, --show REGEX)
+    $G listen victory 30 /tmp/v.ogg  # a song as .ogg, frame-locked (movie mode): send THIS to the user, never a
+                                    # real-time `mix` wav (headless its clock drifts: 16ths at 111-158 ms, W190)
     $G --log ...                    # everything Godot printed, when a run fails oddly

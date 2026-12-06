@@ -45,6 +45,7 @@ Godot 4.6 game (desktop/Android/web). **Every session, follow the start list in 
 - `stems/` holds the victory instrument stem and vocal buses (~6.6 MB). Instruments never change, so snip from it. Re-extract only after an instrument, drum or ducking change, and only from one `mix` run: each real-time run has its own timeline.
 - `positions.json` in `stems/` is a local, uncommitted cache; it rebuilds when a clip or stem changes.
 - The game stores word timing but cannot re-sing. Audio changes need `tools/retime.py` on the PC, then a game update.
+- Listening copies for the user come from `python3 tools/gd/gd.py listen <track> <secs> <out.ogg>` (movie mode, frame-locked). A real-time `mix` wav drifts headless (16ths at 111-158 ms, not 125) and sounds like stuttering; use it for levels only (W190).
 - A sung line missing from a run is a dropout. `snip_from_stem.py` warns and estimates it; check warnings before trusting a mix.
 - **Mix harness in the cloud sandbox (Wren v28):** run it `--headless`. Under xvfb the 3D menu renders at ~225 ms a frame, Godot caps each process step at 0.133 s, and the sequencer runs at 0.59x while the capture runs in real time. Time the sound clock against wall time before judging any render.
 - Word onsets exist only for B0–B2 in `data/data_word_timing.json`. The other 13 sung lines (`SUNG` in `tools/snip_from_stem.py`) have lyrics but no onsets.
