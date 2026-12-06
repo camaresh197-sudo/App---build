@@ -509,6 +509,9 @@ func _code_part(n: Node) -> bool:
 		if pn.begins_with(pre): return true
 	return false
 
+# The file's forearm (sleeve and shirt cuff) was 10-12 cm thick, wider than the 9.4 cm code palm: a wrist is ~6 cm.
+# The sleeve and cuff are skinned to fore_*, so _rig_sync scales that bone across (x, z) by this; the code hand is not scaled.
+const SLEEVE_K := 0.72
 # copy the control rig onto the loaded skeleton, and carry each part's visibility across
 func _rig_sync() -> void:
 	if rig_skel == null or rig_c.is_empty(): return
@@ -516,7 +519,9 @@ func _rig_sync() -> void:
 		var nd: Node3D = j.get(name)
 		if nd == null: continue
 		var i: int = rig_bone[name]
-		var pose: Transform3D = (rig_pre.get(name, Transform3D.IDENTITY) as Transform3D) * nd.transform * (rig_c.get(name, Transform3D.IDENTITY) as Transform3D)
+		var nt: Transform3D = nd.transform
+		if name.begins_with("fore_"): nt = nt.scaled_local(Vector3(SLEEVE_K, 1.0, SLEEVE_K))      # the file's forearm sleeve and cuff, slimmed across (the bone runs along the arm)
+		var pose: Transform3D = (rig_pre.get(name, Transform3D.IDENTITY) as Transform3D) * nt * (rig_c.get(name, Transform3D.IDENTITY) as Transform3D)
 		rig_skel.set_bone_pose_position(i, pose.origin)
 		rig_skel.set_bone_pose_rotation(i, pose.basis.get_rotation_quaternion())
 		rig_skel.set_bone_pose_scale(i, pose.basis.get_scale())
@@ -1881,20 +1886,20 @@ func _al(a: Array, b: Array, m: float) -> Array:      # blends two arm arrays; a
 # body. One solve per side: the posed suit is not symmetric (the right waist sits 1-2 cm wider).
 const ARM_X_REST := [0.0, -0.27, 0.0, 0.59, 0.38]       # the extras for a plain arm: no twist, the thumb at rest, the rest curl
 const GRIP_HIPS_OUT := {       # hips: the popping side (r at beat 1.6, l at beat 3.6)
-	"r": [-0.129, 0.893, 0.901, -0.905, -2.008, 0.958, 0.513, -1.653, -2.222, -1.625, 0.229, 0.389],
-	"l": [-0.168, 0.787, 0.85, -0.9, -2.087, 1.005, 0.237, -1.611, 2.938, -3.1, 1.008, 0.35]}
+	"r": [-0.129, 0.827, 0.901, -0.933, -2.008, 0.958, 0.548, -1.475, -2.14, -1.571, 0.257, 0.35],
+	"l": [-0.17, 0.811, 0.85, -0.825, -2.087, 1.0, -0.234, -1.7, 3.009, -3.095, 1.271, 0.35]}
 const GRIP_HIPS_IN := {        # hips: the other side (r at beat 3.6, l at beat 1.6)
-	"r": [0.009, 0.9, 0.738, -0.959, -1.716, 0.314, 0.403, -1.304, 0.749, -2.009, 2.666, 0.591],
-	"l": [0.003, 0.787, 0.693, -0.967, -1.78, 0.5, 0.467, -1.684, -2.919, -2.754, 0.935, 0.35]}
+	"r": [0.009, 0.806, 0.738, -0.989, -1.716, 0.52, 0.551, -1.428, -2.112, -1.616, 0.229, 0.497],
+	"l": [0.003, 0.785, 0.686, -0.997, -1.78, 0.584, 0.744, -1.7, -2.485, -1.382, 0.229, 0.35]}
 const GRIP_FLEX := {           # flex: the resting arm (r at beat 6, l at beat 2)
-	"r": [-0.299, 0.64, 0.745, -1.148, -1.905, 0.599, 0.211, -1.487, 0.547, -1.712, 2.544, 0.584],
-	"l": [0.038, 0.735, 0.606, -1.127, -1.483, 0.029, 0.549, -1.7, -2.412, -1.417, 0.229, 0.35]}
+	"r": [-0.299, 0.64, 0.745, -0.923, -1.905, 0.599, 0.281, -1.546, -2.091, -1.435, 0.211, 0.509],
+	"l": [0.038, 0.735, 0.606, -1.127, -1.483, 0.05, 0.708, -1.7, 0.095, -1.988, 2.666, 0.35]}
 const GRIP_DISCO_W := {        # disco: the weight away from the hip hand (l at beat 0.3, r at beat 12.3)
-	"l": [0.062, 0.9, 0.813, -1.023, -1.865, 0.907, 0.197, -1.407, -1.686, -1.557, 0.229, 0.527],
-	"r": [-0.074, 0.757, 0.866, -1.011, -1.956, 0.816, 0.304, -1.202, 0.681, -1.903, 2.366, 0.6]}
+	"l": [0.062, 0.888, 0.804, -1.051, -1.865, 0.916, 0.525, -1.292, 0.859, -1.331, -3.1, 0.499],
+	"r": [-0.074, 0.9, 0.866, -1.244, -1.956, 0.807, 0.503, -1.026, 0.704, -1.816, 2.401, 0.558]}
 const GRIP_DISCO_A := {        # disco: the weight onto the hip hand (l at beat 1.3, r at beat 13.3)
-	"l": [-0.182, 0.804, 0.836, -0.628, -1.928, 0.486, 0.649, -1.7, 0.435, -2.021, 2.581, 0.546],
-	"r": [-0.19, 0.399, 0.879, -0.565, -1.896, 0.903, 0.528, -1.7, -3.091, 0.348, -0.881, 0.35]}
+	"l": [-0.238, 0.438, 0.79, -1.011, -1.867, 0.888, 0.696, -1.311, -3.1, 0.587, -0.717, 0.35],
+	"r": [-0.19, 0.399, 0.879, -0.565, -1.896, 0.903, 0.582, -1.644, -3.095, 0.329, -0.869, 0.35]}
 
 func _ft(d: float, lift := 0.0, out := 0.0, wide := 0.0, fwd := 0.0) -> Vector3:      # a foot target: lift = height, out = sideways, fwd = forward
 	return Vector3(d * (FOOT_X + wide + out), FOOT_Y + lift, fwd)
