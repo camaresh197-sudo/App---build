@@ -165,7 +165,7 @@ func _ready() -> void:
 		return
 	if a.size() > 5 and a[2] == "hipgrip":
 		# hand-on-hip solver. a[3] gesture, a[4] beat of the move, a[5] side (l|r), a[6] optional "eval" + a[7] comma list of the 11 grip values
-		# (right-arm convention: sx,sy,sz,ex,ez,hx,hz,twist,thumb x,y,z) to measure instead of solve.
+		# (right-arm convention: sx,sy,sz,ex,ez,hx,hz,twist,thumb x,y,z,curl) to measure instead of solve.
 		# Torso = the skinned suit in the posed frame (CPU skinning), as radius per (height, angle) round the pelvis axis.
 		var hg = m.hero3d
 		m.set_process(false)
@@ -719,6 +719,9 @@ func _audio_wav(path: String, x: PackedVector2Array, sr: int) -> void:
 	print("wav: %s err=%d frames=%d" % [path, w.save_to_wav(path), x.size()])
 
 # ---------- hipgrip: solve a hand-on-hip grip against the posed suit ----------
+const HG_PALM_ANG := 88.0  # palm target angle round the hip, degrees from the front (90 = the side line)
+const HG_FING_Z := 0.015   # every finger joint and tip at least this far in front of the side line, m
+const HG_THUMB_Z := -0.04   # the thumb tip at least this far behind it, m
 const HG_ABIN := 10.0      # degrees per angle bin round the pelvis axis
 var _hg_prof := {}         # Vector2i(height cm, angle bin) -> max radius (m), pelvis frame
 var _hg_belt := 0.0
@@ -778,13 +781,14 @@ func _hg_inside(p: Vector3, rad: float) -> float:     # how far a sphere at p (p
 	return maxf(0.0, R + rad - Vector2(p.x, p.z).length())
 
 func _hg_set(hg, side: String, d: float, p: Array, curl: float) -> void:
+	if p.size() > 11: curl = p[11]      # the grip's own finger curl: as much as lies the fingers on the hip
 	hg._arm_set(side, d, p[0], d * p[1], d * p[2], p[3], d * p[4], p[5], d * p[6], false)
 	(hg.j["uarm_" + side] as Node3D).rotation = Vector3.ZERO
 	(hg.j["fore_" + side] as Node3D).rotation = Vector3(0, d * p[7], 0)
 	(hg.j["thumb_" + side] as Node3D).rotation = Vector3(p[8], d * p[9], d * p[10])
 	for f in 4:
 		var aa := -(curl * 1.45)
-		(hg.j["fg%d_%s" % [f, side]] as Node3D).rotation = Vector3(aa, 0, (f - 1.5) * 0.12 * (1.0 + (1.0 - curl) * 0.8))
+		(hg.j["fg%d_%s" % [f, side]] as Node3D).rotation = Vector3(aa, 0, (f - 1.5) * 0.12 * (1.0 + (1.0 - curl) * 0.8) * 0.25)      # fingers together (fspr 0.25)
 		(hg.j["fh%d_%s" % [f, side]] as Node3D).rotation = Vector3(aa * 1.15, 0, 0)
 
 func _hg_cost(hg, side: String, d: float, p: Array, curl: float, part: int, rep: Dictionary) -> float:
@@ -794,16 +798,17 @@ func _hg_cost(hg, side: String, d: float, p: Array, curl: float, part: int, rep:
 	var hb := _hg_pinv.basis * hand.global_basis
 	var c := 0.0
 	if part == 0:
-		var pc := _hg_pinv * hand.to_global(Vector3(0, -0.05, 0.036))      # the palm surface
+		var pc := _hg_pinv * hand.to_global(Vector3(0, -0.045, 0.019))      # the palm surface (the flat code palm)
 		var h := _hg_belt + 0.01
-		var R := _hg_r(h, 90.0 * d)
-		var T := Vector3(d * (R + 0.004), h, 0.0)
+		var ang := deg_to_rad(HG_PALM_ANG)      # the palm sits on the front-side corner: the thumb web on the side, the fingers round the front
+		var R := _hg_r(h, HG_PALM_ANG * d)
+		var T := Vector3(d * sin(ang) * (R + 0.004), h, cos(ang) * (R + 0.004))
 		var F := (hb * Vector3(0, -1, 0)).normalized()
 		var N := (hb * Vector3(0, 0, 1)).normalized()
 		var E := _hg_pinv * (hg.j["elbow_" + side] as Node3D).global_position
 		var Wr := _hg_pinv * hand.global_position
 		var e_pos := (pc - T).length_squared() / 0.0001
-		var e_f := 40.0 * (1.0 - F.dot(Vector3(0, -0.45, 1).normalized()))
+		var e_f := 8.0 * (1.0 - F.dot(Vector3(0, -0.45, 1).normalized()))      # weak: the fingers' line is set by lying on the hip
 		var e_n := 40.0 * (1.0 - N.dot(Vector3(-d, 0, 0)))
 		var e_el := 2000.0 * pow(maxf(0.0, (pc.x * d + 0.10) - E.x * d), 2.0) + 2000.0 * pow(maxf(0.0, E.z - 0.03), 2.0)
 		var pen := 0.0
@@ -812,21 +817,45 @@ func _hg_cost(hg, side: String, d: float, p: Array, curl: float, part: int, rep:
 		for f in 4:
 			pen += _hg_inside(_hg_pinv * (hg.j["fh%d_%s" % [f, side]] as Node3D).to_global(Vector3(0, -0.035, 0)), 0.01)
 		var e_pen := 20000.0 * pen * pen + 200.0 * pen
-		var e_w := 0.0 if p.is_empty() else 200.0 * (pow(maxf(0.0, absf(p[5]) - 1.0), 2.0) + pow(maxf(0.0, absf(p[6]) - 0.5), 2.0))      # wrist: flexion to ~57 deg, side bend to ~29 deg
-		c = e_pos + e_f + e_n + e_el + e_pen + e_w
+		var e_touch := 0.0   # fingertips lie on the cloth (gap under 8 mm), the middle joints near it: the fingers wrap the hip
+		for f in 4:
+			var tip := _hg_pinv * (hg.j["fh%d_%s" % [f, side]] as Node3D).to_global(Vector3(0, -0.035, 0))
+			var Rt := _hg_r(tip.y, rad_to_deg(atan2(tip.x, tip.z)))
+			if Rt > 0.0: e_touch += 20000.0 * pow(maxf(0.0, Vector2(tip.x, tip.z).length() - Rt - 0.01 - 0.008), 2.0)
+			var mj := _hg_pinv * (hg.j["fh%d_%s" % [f, side]] as Node3D).global_position
+			var Rm := _hg_r(mj.y, rad_to_deg(atan2(mj.x, mj.z)))
+			if Rm > 0.0: e_touch += 5000.0 * pow(maxf(0.0, Vector2(mj.x, mj.z).length() - Rm - 0.012 - 0.015), 2.0)
+		var e_fz := 0.0      # every finger joint and tip in front of the side line: only the thumb goes behind
+		for f in 4:
+			var g1 := hg.j["fg%d_%s" % [f, side]] as Node3D; var g2 := hg.j["fh%d_%s" % [f, side]] as Node3D
+			for q in [g1.global_position, g2.global_position, g2.to_global(Vector3(0, -0.04, 0))]:
+				e_fz += 20000.0 * pow(maxf(0.0, HG_FING_Z - (_hg_pinv * q).z), 2.0)
+		var e_w := 0.0 if p.is_empty() else 200.0 * (pow(maxf(0.0, absf(p[5]) - 1.0), 2.0) + pow(maxf(0.0, absf(p[6]) - 0.5), 2.0)) + 12.0 * (p[5] * p[5] + p[6] * p[6])      # wrist: flexion to ~57 deg, side bend to ~29 deg, and kept near straight: the forearm turns the palm onto the hip, not the wrist
+		c = e_pos + e_f + e_n + e_el + e_pen + e_w + e_fz + e_touch
 		rep.merge({"pos_cm": snappedf((pc - T).length() * 100.0, 0.1), "fing_deg": snappedf(rad_to_deg(acos(clampf(F.dot(Vector3(0, -0.45, 1).normalized()), -1, 1))), 0.1),
 			"palm_deg": snappedf(rad_to_deg(acos(clampf(N.dot(Vector3(-d, 0, 0)), -1, 1))), 0.1), "pen_mm": snappedf(pen * 1000.0, 0.1),
 			"palm": pc, "target": T, "elbow": E, "wrist": Wr}, true)
+		var fz := []      # per finger: z (cm, + = in front of the side line) of knuckle, middle joint, tip
+		for f in 4:
+			var g1 := hg.j["fg%d_%s" % [f, side]] as Node3D; var g2 := hg.j["fh%d_%s" % [f, side]] as Node3D
+			fz.append([snappedf((_hg_pinv * g1.global_position).z * 100.0, 0.1), snappedf((_hg_pinv * g2.global_position).z * 100.0, 0.1), snappedf((_hg_pinv * g2.to_global(Vector3(0, -0.04, 0))).z * 100.0, 0.1)])
+		rep["finger_z_cm"] = fz
+		var tg := []      # fingertip gap to the cloth, mm (negative = pressed in)
+		for f in 4:
+			var tq := _hg_pinv * (hg.j["fh%d_%s" % [f, side]] as Node3D).to_global(Vector3(0, -0.035, 0))
+			tg.append(snappedf((Vector2(tq.x, tq.z).length() - _hg_r(tq.y, rad_to_deg(atan2(tq.x, tq.z))) - 0.01) * 1000.0, 1.0))
+		rep["tip_gap_mm"] = tg
+		rep["thumb_z_cm"] = snappedf((_hg_pinv * (hg.j["thumb_" + side] as Node3D).to_global(Vector3(0, -0.066, 0))).z * 100.0, 0.1)
 	else:
 		var thumb := hg.j["thumb_" + side] as Node3D
 		var tb := _hg_pinv * thumb.global_position
-		var tt := _hg_pinv * thumb.to_global(Vector3(0, -0.05, 0))
+		var tt := _hg_pinv * thumb.to_global(Vector3(0, -0.066, 0))
 		var Td := (tt - tb).normalized()
 		var tgt := Vector3(0, -0.4, -1).normalized()
 		var R := _hg_r(tt.y, rad_to_deg(atan2(tt.x, tt.z)))
 		var gap := Vector2(tt.x, tt.z).length() - R
 		var pen := _hg_inside(tt, 0.012)
-		c = 40.0 * (1.0 - Td.dot(tgt)) + 20000.0 * pen * pen + 20000.0 * pow(maxf(0.0, gap - 0.012), 2.0)
+		c = 40.0 * (1.0 - Td.dot(tgt)) + 20000.0 * pen * pen + 20000.0 * pow(maxf(0.0, gap - 0.012), 2.0) + 20000.0 * pow(maxf(0.0, tt.z - HG_THUMB_Z), 2.0)
 		rep.merge({"thumb_deg": snappedf(rad_to_deg(acos(clampf(Td.dot(tgt), -1, 1))), 0.1), "thumb_gap_mm": snappedf(gap * 1000.0, 0.1), "thumb_tip": tt}, true)
 	return c
 
@@ -847,19 +876,21 @@ func _hg_descend(hg, side: String, d: float, p0: Array, idx: Array, lo: Array, h
 
 func _hg_solve(hg, side: String, d: float, eval_only: bool, vals: String) -> Dictionary:
 	_hg_measure(hg)
-	var curl := 0.7
-	var lo := [-0.9, -0.9, 0.1, -1.3, -2.6, -1.2, -1.2, -1.7, -3.1, -3.1, -3.1]
-	var hi := [1.2, 0.9, 1.5, 1.3, 2.6, 1.2, 1.2, 0.3, 3.1, 3.1, 3.1]
-	var p: Array = [0.2, 0.0, 0.6, 0.0, -1.9, 0.0, 0.15, 0.0, -0.27, 0.0, -0.76]
+	var curl := 0.3
+	var lo := [-0.9, -0.9, 0.1, -1.3, -2.6, -1.2, -1.2, -1.7, -3.1, -3.1, -3.1, 0.1]
+	var hi := [1.2, 0.9, 1.5, 1.3, 2.6, 1.2, 1.2, 0.3, 3.1, 3.1, 3.1, 0.55]
+	var p: Array = [0.2, 0.0, 0.6, 0.0, -1.9, 0.0, 0.15, 0.0, -0.27, 0.0, -0.76, 0.3]
+	if not eval_only and vals != "":      # a start for the search (a[6] = "from", a[7] = the 12 values)
+		p = Array(vals.split(",")).map(func(x): return float(x))
 	if eval_only and vals == "live":
 		p = []
 	elif eval_only:
 		p = Array(vals.split(",")).map(func(x): return float(x))
 	else:
 		var rng := RandomNumberGenerator.new(); rng.seed = 7
-		var arm_idx := [0, 1, 2, 3, 4, 5, 6, 7]
+		var arm_idx := [0, 1, 2, 3, 4, 5, 6, 7, 11]
 		var bestc := INF; var bestp: Array = p
-		for r in 40:
+		for r in 80:
 			var s0: Array = p.duplicate()
 			if r > 0:
 				for i in arm_idx: s0[i] = rng.randf_range(lo[i], hi[i])

@@ -87,7 +87,7 @@ func _declare_bones() -> Array:
 			["elbow_" + side, "uarm_" + side, Vector3(0, -0.3, 0)],
 			["fore_" + side, "elbow_" + side, Vector3.ZERO],         # forearm twist (palm turns)
 			["hand_" + side, "fore_" + side, Vector3(0, -0.3, 0)],   # wrist
-			["thumb_" + side, "hand_" + side, Vector3(0.04 * s, -0.045, 0.012), Vector3(0, 0, -0.9 * s)],
+			["thumb_" + side, "hand_" + side, Vector3(0.03 * s, -0.02, 0.01), Vector3(0, 0, 0.7 * s)],   # the thumb roots low on the palm, near the wrist
 			["hair_" + side, "head", Vector3(0.068 * s, 0.03, -0.055), Vector3(0, 0, 0.08 * s)],   # pivots at the top so the lock can swing
 			# eyes: a real ball that turns inside two lids, so the iris can never slide off the eye
 			["white_" + side, "head", Vector3(0.04 * s, EYE_Y, EYE_Z)],
@@ -294,7 +294,10 @@ func _build() -> void:
 		put(fo_, CylinderMesh.new(), white, Vector3(0, -0.27, 0), Vector3(0.062, 0.04, 0.062))
 		put(fo_, CylinderMesh.new(), gold, Vector3(0, -0.245, 0), Vector3(0.066, 0.012, 0.066))
 		var hd := b("hand_" + side)      # wrist
-		put(hd, sphere(0.052), skin, Vector3(0, -0.04, 0), Vector3(1.0, 1.15, 0.7))
+		# a flat palm (about 9.4 wide, 10 long, 3.4 thick), a knuckle ridge the fingers grow from, and the thumb's mound
+		put(hd, sphere(1.0), skin, Vector3(0, -0.04, 0.002), Vector3(0.047, 0.05, 0.017))
+		put(hd, capsule(0.015, 0.09), skin, Vector3(0, -0.072, 0), Vector3.ONE, Vector3(0, 0, PI / 2))
+		put(hd, sphere(1.0), skin, Vector3(0.022 * s, -0.03, 0.007), Vector3(0.02, 0.03, 0.014))
 		for f in 4:            # four fingers, two joints each
 			var f1 := b("fg%d_%s" % [f, side])
 			f1.rotation = Vector3(0, 0, (f - 1.5) * 0.12)
@@ -302,8 +305,8 @@ func _build() -> void:
 			var f2 := b("fh%d_%s" % [f, side])
 			put(f2, capsule(0.011, 0.04), skin, Vector3(0, -0.02, 0))
 		var tb := b("thumb_" + side)   # thumb
-		tb.rotation = Vector3(0, 0, -0.9 * s)
-		put(tb, capsule(0.013, 0.05), skin, Vector3(0, -0.026, 0))
+		tb.rotation = Vector3(0, 0, 0.7 * s)
+		put(tb, capsule(0.0125, 0.07), skin, Vector3(0, -0.033, 0))      # long enough to reach past the palm: the thumb opposes the fingers
 	# hoop
 	hoop_mat = mat(Color.WHITE, 0.35, 0.05)
 	hoop_mat.albedo_texture = stripe_tex(Color("1e8449"), Color("58d68d"))
@@ -334,7 +337,7 @@ func _apply_glb() -> void:
 	var walk: Array = [root]
 	while not walk.is_empty():
 		var nd: Node = walk.pop_back()
-		if nd is MeshInstance3D and by.has(String(nd.name)):
+		if nd is MeshInstance3D and by.has(String(nd.name)) and not (HANDS_FROM_CODE and _hand_part(String(nd.get_parent().name) + "_")):
 			(nd as MeshInstance3D).mesh = by[String(nd.name)]
 			glb_parts += 1
 		for c in nd.get_children(): walk.append(c)
@@ -451,6 +454,9 @@ func _load_rig() -> void:
 		var keep_code := _code_part(nd2)
 		if nd2 is MeshInstance3D and not keep_code: (nd2 as MeshInstance3D).layers = 0
 		for c in nd2.get_children(): hide.append(c)
+	if HANDS_FROM_CODE:      # the file's ball hands are replaced by the code's flat hands
+		for nm in by:
+			if _hand_part(String(nm)): (by[nm] as MeshInstance3D).layers = 0
 	if _thrust_prop != null: _thrust_prop.layers = 1   # a prop, not body: the rig pass above hides every procedural mesh, so draw it again
 	if _squirt != null: _squirt.layers = 1
 	for dn in _drops: (dn as MeshInstance3D).layers = 1
@@ -481,11 +487,20 @@ func _load_rig() -> void:
 				(hn as MeshInstance3D).layers = 0
 	print("hero3d: rig from %s: %d bones, %d parts" % [RIG_GLB, rig_skel.get_bone_count(), rig_parts])
 
+# The hands are drawn by the code (Wren v30): the file's hands were a ball palm 7 cm thick with the fingers buried in it
+# and the thumb sticking out of mid-palm. The code's hand is flat, the fingers start at the knuckles and the thumb
+# roots near the wrist, so it can open into a C and grip. Flip to false to draw the file's hands again.
+const HANDS_FROM_CODE := true
+func _hand_part(nm: String) -> bool:      # a mesh name or bone name + "_" under a hand bone: hand_*, thumb_*, fg*, fh*
+	return nm.begins_with("hand_") or nm.begins_with("thumb_") or (nm.length() > 3 and (nm.begins_with("fg") or nm.begins_with("fh")) and nm[2].is_valid_int())
+
 # parts drawn by the code instead of the file: the skull, face skin and ears (parented to head) and, since v23, the eyes
 # (the file's eye meshes were exported at the old eye size)
 func _code_part(n: Node) -> bool:
-	if not HEAD_FROM_CODE or n.get_parent() == null: return false
+	if n.get_parent() == null: return false
 	var pn := String(n.get_parent().name)
+	if HANDS_FROM_CODE and n is MeshInstance3D and _hand_part(pn + "_"): return true
+	if not HEAD_FROM_CODE: return false
 	if pn == "head": return true
 	for pre in ["white_", "iris_", "pupil_", "lidu_", "lidl_", "shine_", "shine2_"]:
 		if pn.begins_with(pre): return true
@@ -1839,6 +1854,7 @@ func _kl(v: Array, b: float, tr: float) -> float:      # 0..1 lift of a foot tra
 func _arm_mir(a: Array, d: float) -> Array:            # right-arm values [sx, sy, sz, ex, ez, hx, hz (, twist, thumb x, y, z)] -> side d (the y and z terms mirror)
 	var o := [a[0], d * a[1], d * a[2], a[3], d * a[4], a[5], d * a[6]]
 	if a.size() > 7: o.append_array([d * a[7], a[8], d * a[9], d * a[10]])
+	if a.size() > 11: o.append(a[11])
 	return o
 
 func _sd(i: int) -> float:       # alternating side per beat
@@ -1850,29 +1866,32 @@ func _al(a: Array, b: Array, m: float) -> Array:      # blends two arm arrays; a
 		else: b = b + ARM_X_REST
 	var o := []
 	for i in a.size(): o.append(lerpf(a[i], b[i], m))
+	if a.size() > 10:      # the thumb is a rotation: slerp it (two solves can sit far apart in angles and still be near as turns)
+		var q := Quaternion.from_euler(Vector3(a[8], a[9], a[10])).slerp(Quaternion.from_euler(Vector3(b[8], b[9], b[10])), m).get_euler()
+		o[8] = q.x; o[9] = q.y; o[10] = q.z
 	return o
 
-# Hand on the hip, right-arm values [sx, sy, sz, ex, ez, hx, hz, forearm twist, thumb x, y, z] (fed through _arm_mir). Solved, not typed:
-# `shotter hipgrip <move> <beat> <side>` skins the suit in that frame and searches for the palm on the side of the hip at
-# belt height, palm in, fingers forward and down round the front, thumb back, elbow out, nothing inside the body.
-# One solve per side: the posed suit is not symmetric (the right waist sits 1-2 cm wider), so a mirrored grip sinks into
-# one hip and floats off the other. Palms land within 1-3 cm of the hip in every frame named.
-const ARM_X_REST := [0.0, -0.27, 0.0, -0.74]       # the extra four for a plain arm: no twist, the thumb's rest angle at curl 0.45
+# Hand on the hip, right-arm values [sx, sy, sz, ex, ez, hx, hz, forearm twist, thumb x, y, z, finger curl] (fed through
+# _arm_mir). Solved, not typed: `shotter hipgrip <move> <beat> <side>` skins the suit in that frame and searches for the
+# open C of a grip: the palm on the side of the hip at belt height, the fingers together and curved onto the front of it
+# (every finger joint in front of the side line, tips on the cloth), the thumb behind, the elbow out, nothing inside the
+# body. One solve per side: the posed suit is not symmetric (the right waist sits 1-2 cm wider).
+const ARM_X_REST := [0.0, -0.27, 0.0, 0.59, 0.38]       # the extras for a plain arm: no twist, the thumb at rest, the rest curl
 const GRIP_HIPS_OUT := {       # hips: the popping side (r at beat 1.6, l at beat 3.6)
-	"r": [-0.111, 0.9, 0.99, -0.77, -1.922, 0.571, 0.517, -1.7, -2.139, -0.078, -0.621],
-	"l": [-0.092, 0.9, 0.932, -0.857, -1.976, 0.778, 0.513, -1.7, -2.342, -1.682, 0.629]}
+	"r": [-0.14, 0.898, 0.938, -0.88, -1.997, 0.733, 0.508, -1.686, 2.751, -3.072, 0.834, 0.298],
+	"l": [-0.187, 0.629, 0.857, -0.949, -2.087, 0.873, 0.508, -1.281, -0.63, 3.077, 2.314, 0.198]}
 const GRIP_HIPS_IN := {        # hips: the other side (r at beat 3.6, l at beat 1.6)
-	"r": [0.001, 0.9, 0.777, -1.124, -1.69, 0.3, 0.504, -1.445, -2.165, -0.639, -0.321],
-	"l": [-0.088, 0.9, 0.768, -1.021, -1.953, 0.745, 0.195, -1.576, -2.965, 0.366, -1.135]}
+	"r": [0.009, 0.839, 0.743, -1.255, -1.716, 0.403, 0.509, -1.459, 2.927, 0.521, -0.783, 0.291],
+	"l": [-0.002, 0.813, 0.731, -0.995, -1.78, 0.456, 0.362, -1.686, 0.579, -2.023, 2.452, 0.3]}
 const GRIP_FLEX := {           # flex: the resting arm (r at beat 6, l at beat 2)
-	"r": [-0.167, 0.673, 0.756, -0.92, -1.747, 0.426, 0.51, -1.664, -2.657, -0.078, -0.621],
-	"l": [-0.147, 0.463, 0.75, -0.805, -1.818, 0.832, 0.506, -1.7, 0.581, -1.712, 2.703]}
+	"r": [-0.299, 0.373, 0.754, -1.15, -1.907, 0.627, 0.532, -1.162, -0.342, 3.1, 2.401, 0.257],
+	"l": [-0.25, 0.584, 0.721, -1.096, -1.932, 0.542, 0.487, -1.368, 2.685, 3.1, 0.872, 0.241]}
 const GRIP_DISCO_W := {        # disco: the weight away from the hip hand (l at beat 0.3, r at beat 12.3)
-	"l": [-0.025, 0.9, 0.856, -1.262, -1.905, 0.628, 0.562, -1.169, -2.09, -1.532, 0.704],
-	"r": [0.095, 0.775, 0.854, -1.072, -1.746, 0.761, 0.571, -1.316, -2.683, -2.351, 0.922]}
+	"l": [0.057, 0.9, 0.836, -1.135, -1.865, 0.694, 0.497, -1.466, 2.643, -3.1, 0.811, 0.27],
+	"r": [-0.088, 0.821, 0.845, -1.3, -1.951, 0.448, 0.59, -1.12, 3.088, 0.616, -1.014, 0.17]}
 const GRIP_DISCO_A := {        # disco: the weight onto the hip hand (l at beat 1.3, r at beat 13.3)
-	"l": [-0.169, 0.43, 0.895, -0.573, -1.94, 1.003, 0.521, -1.7, -2.749, -2.353, 0.847],
-	"r": [-0.357, 0.9, 0.892, -0.901, -1.948, 0.396, 0.509, -1.695, -2.545, -2.057, 1.042]}
+	"l": [-0.834, 0.87, 0.682, -1.138, -2.6, 0.919, 0.503, -0.872, -2.691, -2.374, 1.05, 0.3],
+	"r": [-0.188, 0.385, 0.903, -0.563, -1.894, 0.806, 0.516, -1.7, -0.408, 3.1, 2.239, 0.269]}
 
 func _ft(d: float, lift := 0.0, out := 0.0, wide := 0.0, fwd := 0.0) -> Vector3:      # a foot target: lift = height, out = sideways, fwd = forward
 	return Vector3(d * (FOOT_X + wide + out), FOOT_Y + lift, fwd)
@@ -2018,8 +2037,10 @@ func _move(n: String, b: float) -> Dictionary:       # b = the move's local beat
 			for sd in ["l", "r"]:
 				var d := -1.0 if sd == "l" else 1.0
 				var hu := maxf(0.0, d * wp)                                   # this side's hip is the one popping out
-				M["arm_" + sd] = _arm_mir(_al(GRIP_HIPS_IN[sd], GRIP_HIPS_OUT[sd], hu), d)
-			M.fing_l = 0.7; M.fing_r = 0.7      # fingers wrap the front of the hip
+				var g := _al(GRIP_HIPS_IN[sd], GRIP_HIPS_OUT[sd], hu)
+				M["arm_" + sd] = _arm_mir(g, d)
+				M["fing_" + sd] = g[11]
+			M.fspr_l = 0.25; M.fspr_r = 0.25      # the open C of a grip: fingers together, curved onto the front of the hip
 		"clap":        # step-touch with a clap on every beat: step right, touch left, step left, touch right. The knees give on each beat,
 			           # the hands meet at the chest on the beat and open between, the head nods with it and the chest turns into the step.
 			var q := fmod(b, 4.0)
@@ -2057,7 +2078,8 @@ func _move(n: String, b: float) -> Dictionary:       # b = the move's local beat
 				var mid := [-0.45, 0, 1.0, -1.3, 0.3, 0, 0]
 				var bic := [-0.2, 0, 1.4, 0, 2.0 + 0.2 * sq * m, 0, 0.25]
 				M["arm_" + sd] = _arm_mir(_al(hip, mid, clampf(m * 2.0, 0.0, 1.0)) if m < 0.5 else _al(mid, bic, m * 2.0 - 1.0), d)
-			M.fing_r = lerpf(0.7, 1.0, mr); M.fing_l = lerpf(0.7, 1.0, ml)      # 0.7: the resting hand grips the hip
+			M.fing_r = lerpf(GRIP_FLEX.r[11], 1.0, mr); M.fing_l = lerpf(GRIP_FLEX.l[11], 1.0, ml)      # the resting hand grips the hip: an open C, fingers together
+			M.fspr_r = lerpf(0.25, 1.0, mr); M.fspr_l = lerpf(0.25, 1.0, ml)
 		"power":       # a bodybuilder's routine every 6 beats: sink and gather, rise into a double biceps with the chest high and the back
 			           # arched, then crash down into the crab (most muscular): fists meet at the belly, shoulders roll forward, deep squat, trembling.
 			var u := fmod(b / POWER_BEATS, 1.0)
@@ -2103,17 +2125,20 @@ func _move(n: String, b: float) -> Dictionary:       # b = the move's local beat
 			M.fyl = 0.15; M.fyr = 0.15
 			var PT_UP := [-0.25, 0, 2.35, 0, 0, 0, 0]
 			var PT_DN := [-0.6, 0, -0.35, -0.1, 0, 0, 0]
+			var hc := {}
 			for sd in ["l", "r"]:
 				var d := -1.0 if sd == "l" else 1.0
 				var HIP := _al(GRIP_DISCO_W[sd], GRIP_DISCO_A[sd], clampf((1.0 + d * ww) * 0.5, 0.0, 1.0))     # the hand on the hip follows the weight: away from that hip (d*ww = -1) or onto it (+1)
 				var ph := 0.0 if sd == "r" else PI
 				var th := TAU * bp + ph
 				var roll := [-0.95 + 0.2 * sin(th), 0, 0.35, -1.55 + 0.3 * cos(th), -0.5, 0, 0]
+				hc[sd] = HIP[11]
 				var aA: Array = _al(PT_DN, PT_UP, pA) if sd == "r" else HIP
 				var aC: Array = _al(PT_DN, PT_UP, pC) if sd == "l" else HIP
 				var a := _al(_al(aA, roll, wB / maxf(0.001, wA + wB)), aC, wC)
 				M["arm_" + sd] = _arm_mir(a, d)
-			M.fing_r = 0.75 * (wA + wB) + 0.7 * wC; M.fing_l = 0.7 * wA + 0.75 * (wB + wC)      # 0.7: the hand on the hip grips it
+			M.fing_r = 0.75 * (wA + wB) + float(hc.r) * wC; M.fing_l = float(hc.l) * wA + 0.75 * (wB + wC)      # the hand on the hip: an open C, fingers together
+			M.fspr_r = wA + wB + 0.25 * wC; M.fspr_l = 0.25 * wA + wB + wC
 		"thrust":      # aggressive hip thrusts, 8 beats. Beats 1-4: one hard thrust on each beat; 5-6: double time, two per beat;
 			           # 7-8: one big thrust held, the head thrown back. Wide stance, knees bent, both hands gripping a partner's hips
 			           # in front of him. Before each hit the hips cock back and the arms reach; on the hit the pelvis snaps through,
@@ -2307,14 +2332,16 @@ func _hand_joints(side: String, d: float, ph: float, wave: float) -> void:
 	if gk > 0.001 and _G.has("ftw"): (j["fore_" + side] as Node3D).rotation.y += d * float(_G.ftw) * gk      # a gesture's forearm twist (palm turn), mirrored
 	var curl := 0.38
 	if gk > 0.001 and _G.has("fing_" + side): curl = lerpf(curl, _G["fing_" + side], gk)
+	var spr := 1.0         # finger spread: a gesture's grip holds the fingers together (fspr_l / fspr_r)
+	if gk > 0.001 and _G.has("fspr_" + side): spr = lerpf(1.0, _G["fspr_" + side], gk)
 	if arm_k > 0.001 and arm_n == "cheer": curl = lerpf(curl, 0.0, arm_k)        # cheering: hands wide open
 	elif arm_k > 0.001 and arm_n == "flinch": curl = lerpf(curl, 0.7, arm_k)
 	for f in 4:
 		var rip := (sin(ph * 2.0 - f * 0.55) * 0.5 + 0.5) * (1.0 - curl) * 0.5 * (1.0 - gk * 0.5) if wave > 0.01 else 0.0
 		var a := -(curl * 1.45 + rip)       # negative x curls toward the front
-		(j["fg%d_%s" % [f, side]] as Node3D).rotation = Vector3(a, 0, (f - 1.5) * 0.12 * (1.0 + (1.0 - curl) * 0.8))
+		(j["fg%d_%s" % [f, side]] as Node3D).rotation = Vector3(a, 0, (f - 1.5) * 0.12 * (1.0 + (1.0 - curl) * 0.8) * spr)
 		(j["fh%d_%s" % [f, side]] as Node3D).rotation = Vector3(a * 1.15, 0, 0)
-	(j["thumb_" + side] as Node3D).rotation = Vector3(-curl * 0.6, 0, -0.9 * d * (1.0 - curl * 0.4))
+	(j["thumb_" + side] as Node3D).rotation = Vector3(-curl * 0.6, 0, 0.7 * d * (1.0 - curl * 0.4))
 
 # ---------- arms ----------
 # The A-pose: the stance every animation is built from. The arms hang about 40 degrees out from the body with a
@@ -2363,7 +2390,7 @@ func _arm(side: String, d: float, phase: float, bank: float, wave: float, hurt: 
 		var gx: Array = _G["arm_" + side]
 		(j["fore_" + side] as Node3D).rotation.y += float(gx[7]) * gk
 		var th := j["thumb_" + side] as Node3D
-		th.rotation = th.rotation.lerp(Vector3(gx[8], gx[9], gx[10]), gk)
+		th.quaternion = th.quaternion.slerp(Quaternion.from_euler(Vector3(gx[8], gx[9], gx[10])), gk)
 	# reaction blend
 	var dt := clampf(fixed_dt if fixed_dt > 0.0 else 0.016, 0.001, 0.1)
 	if side == "l":                     # advance once per frame
