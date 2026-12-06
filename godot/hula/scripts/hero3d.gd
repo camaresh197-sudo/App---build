@@ -1993,6 +1993,7 @@ func _move(n: String, b: float) -> Dictionary:       # b = the move's local beat
 				var hu := maxf(0.0, d * wp)                                   # this side's hip is the one popping out
 				M["arm_" + sd] = _arm_mir([0.2 - 0.05 * hu, 0, 0.6 + 0.08 * hu, 0.35, -1.5, 0, 0.15], d)
 			M.fing_l = 0.45; M.fing_r = 0.45
+			M.ftw = -1.5      # palms turned in: thumb back on the hip, fingers wrapping the front
 		"clap":        # step-touch with a clap on every beat: step right, touch left, step left, touch right. The knees give on each beat,
 			           # the hands meet at the chest on the beat and open between, the head nods with it and the chest turns into the step.
 			var q := fmod(b, 4.0)
