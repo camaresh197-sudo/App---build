@@ -88,6 +88,7 @@ func _declare_bones() -> Array:
 			["fore_" + side, "elbow_" + side, Vector3.ZERO],         # forearm twist (palm turns)
 			["hand_" + side, "fore_" + side, Vector3(0, -0.3, 0)],   # wrist
 			["thumb_" + side, "hand_" + side, Vector3(0.03 * s, -0.02, 0.01), Vector3(0, 0, 0.7 * s)],   # the thumb roots low on the palm, near the wrist
+			["thtip_" + side, "thumb_" + side, Vector3(0, -0.036, 0)],      # the thumb's middle joint: the tip curls to lie along what it grips
 			["hair_" + side, "head", Vector3(0.068 * s, 0.03, -0.055), Vector3(0, 0, 0.08 * s)],   # pivots at the top so the lock can swing
 			# eyes: a real ball that turns inside two lids, so the iris can never slide off the eye
 			["white_" + side, "head", Vector3(0.04 * s, EYE_Y, EYE_Z)],
@@ -307,7 +308,8 @@ func _build() -> void:
 			put(f2, capsule(0.011, 0.04), skin, Vector3(0, -0.02, 0))
 		var tb := b("thumb_" + side)   # thumb
 		tb.rotation = Vector3(0, 0, 0.7 * s)
-		put(tb, capsule(0.0125, 0.07), skin, Vector3(0, -0.033, 0))      # long enough to reach past the palm: the thumb opposes the fingers
+		put(tb, capsule(0.0125, 0.045), skin, Vector3(0, -0.02, 0))      # two segments, long enough to reach past the palm: the thumb opposes the fingers
+		put(b("thtip_" + side), capsule(0.0118, 0.036), skin, Vector3(0, -0.016, 0))
 	# hoop
 	hoop_mat = mat(Color.WHITE, 0.35, 0.05)
 	hoop_mat.albedo_texture = stripe_tex(Color("1e8449"), Color("58d68d"))
@@ -493,7 +495,7 @@ func _load_rig() -> void:
 # roots near the wrist, so it can open into a C and grip. Flip to false to draw the file's hands again.
 const HANDS_FROM_CODE := true
 func _hand_part(nm: String) -> bool:      # a mesh name or bone name + "_" under a hand bone: hand_*, thumb_*, fg*, fh*
-	return nm.begins_with("hand_") or nm.begins_with("thumb_") or (nm.length() > 3 and (nm.begins_with("fg") or nm.begins_with("fh")) and nm[2].is_valid_int())
+	return nm.begins_with("hand_") or nm.begins_with("thumb_") or nm.begins_with("thtip_") or (nm.length() > 3 and (nm.begins_with("fg") or nm.begins_with("fh")) and nm[2].is_valid_int())
 
 # parts drawn by the code instead of the file: the skull, face skin and ears (parented to head) and, since v23, the eyes
 # (the file's eye meshes were exported at the old eye size)
@@ -2343,6 +2345,7 @@ func _hand_joints(side: String, d: float, ph: float, wave: float) -> void:
 		(j["fg%d_%s" % [f, side]] as Node3D).rotation = Vector3(a, 0, (f - 1.5) * 0.12 * (1.0 + (1.0 - curl) * 0.8) * spr)
 		(j["fh%d_%s" % [f, side]] as Node3D).rotation = Vector3(a * 1.15, 0, 0)
 	(j["thumb_" + side] as Node3D).rotation = Vector3(-curl * 0.6, 0, 0.7 * d * (1.0 - curl * 0.4))
+	(j["thtip_" + side] as Node3D).rotation = Vector3(-curl * 0.8, 0, 0)      # the tip bends with the grip, toward the palm side
 
 # The thumb web: a thin skin edge low in the fork, from a third up the thumb to the index knuckle's base, re-fitted each frame so it
 # stretches when the thumb opens (a C grip) and folds when it closes. Without it the thumb reads as a separate stick.

@@ -787,6 +787,7 @@ func _hg_set(hg, side: String, d: float, p: Array, curl: float) -> void:
 	(hg.j["uarm_" + side] as Node3D).rotation = Vector3.ZERO
 	(hg.j["fore_" + side] as Node3D).rotation = Vector3(0, d * p[7], 0)
 	(hg.j["thumb_" + side] as Node3D).rotation = Vector3(p[8], d * p[9], d * p[10])
+	(hg.j["thtip_" + side] as Node3D).rotation = Vector3(-curl * 0.8, 0, 0)      # as _hand_joints bends it
 	for f in 4:
 		var aa := -(curl * 1.45)
 		(hg.j["fg%d_%s" % [f, side]] as Node3D).rotation = Vector3(aa, 0, (f - 1.5) * 0.12 * (1.0 + (1.0 - curl) * 0.8) * 0.25)      # fingers together (fspr 0.25)
@@ -849,11 +850,11 @@ func _hg_cost(hg, side: String, d: float, p: Array, curl: float, part: int, rep:
 			var tq := _hg_pinv * (hg.j["fh%d_%s" % [f, side]] as Node3D).to_global(Vector3(0, -0.035, 0))
 			tg.append(snappedf((Vector2(tq.x, tq.z).length() - _hg_r(tq.y, rad_to_deg(atan2(tq.x, tq.z))) - 0.01) * 1000.0, 1.0))
 		rep["tip_gap_mm"] = tg
-		rep["thumb_z_cm"] = snappedf((_hg_pinv * (hg.j["thumb_" + side] as Node3D).to_global(Vector3(0, -0.066, 0))).z * 100.0, 0.1)
+		rep["thumb_z_cm"] = snappedf((_hg_pinv * (hg.j["thtip_" + side] as Node3D).to_global(Vector3(0, -0.03, 0))).z * 100.0, 0.1)
 	else:
 		var thumb := hg.j["thumb_" + side] as Node3D
 		var tb := _hg_pinv * thumb.global_position
-		var tt := _hg_pinv * thumb.to_global(Vector3(0, -0.066, 0))
+		var tt := _hg_pinv * (hg.j["thtip_" + side] as Node3D).to_global(Vector3(0, -0.03, 0))
 		var Td := (tt - tb).normalized()
 		var tgt := Vector3(0, -0.4, -1).normalized()
 		var R := _hg_r(tt.y, rad_to_deg(atan2(tt.x, tt.z)))
