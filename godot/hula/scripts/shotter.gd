@@ -830,7 +830,7 @@ func _hg_cost(hg, side: String, d: float, p: Array, curl: float, part: int, rep:
 			var g1 := hg.j["fg%d_%s" % [f, side]] as Node3D; var g2 := hg.j["fh%d_%s" % [f, side]] as Node3D
 			for q in [g1.global_position, g2.global_position, g2.to_global(Vector3(0, -0.04, 0))]:
 				e_fz += 20000.0 * pow(maxf(0.0, HG_FING_Z - (_hg_pinv * q).z), 2.0)
-		var e_w := 0.0 if p.is_empty() else 200.0 * (pow(maxf(0.0, absf(p[5]) - 1.0), 2.0) + pow(maxf(0.0, absf(p[6]) - 0.5), 2.0)) + 12.0 * (p[5] * p[5] + p[6] * p[6])      # wrist: flexion to ~57 deg, side bend to ~29 deg, and kept near straight: the forearm turns the palm onto the hip, not the wrist
+		var e_w: float = 0.0 if p.is_empty() else 200.0 * (pow(maxf(0.0, absf(p[5]) - 1.0), 2.0) + pow(maxf(0.0, absf(p[6]) - 0.5), 2.0)) + 12.0 * (p[5] * p[5] + p[6] * p[6])      # wrist: flexion to ~57 deg, side bend to ~29 deg, and kept near straight: the forearm turns the palm onto the hip, not the wrist
 		c = e_pos + e_f + e_n + e_el + e_pen + e_w + e_fz + e_touch
 		rep.merge({"pos_cm": snappedf((pc - T).length() * 100.0, 0.1), "fing_deg": snappedf(rad_to_deg(acos(clampf(F.dot(Vector3(0, -0.45, 1).normalized()), -1, 1))), 0.1),
 			"palm_deg": snappedf(rad_to_deg(acos(clampf(N.dot(Vector3(-d, 0, 0)), -1, 1))), 0.1), "pen_mm": snappedf(pen * 1000.0, 0.1),

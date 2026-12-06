@@ -298,6 +298,7 @@ func _build() -> void:
 		put(hd, sphere(1.0), skin, Vector3(0, -0.04, 0.002), Vector3(0.047, 0.05, 0.017))
 		put(hd, capsule(0.015, 0.09), skin, Vector3(0, -0.072, 0), Vector3.ONE, Vector3(0, 0, PI / 2))
 		put(hd, sphere(1.0), skin, Vector3(0.022 * s, -0.03, 0.007), Vector3(0.02, 0.03, 0.014))
+		_web[side] = put(hd, sphere(1.0), skin)      # the web between the thumb and the index knuckle: stretched every frame by _hand_web
 		for f in 4:            # four fingers, two joints each
 			var f1 := b("fg%d_%s" % [f, side])
 			f1.rotation = Vector3(0, 0, (f - 1.5) * 0.12)
@@ -2343,6 +2344,26 @@ func _hand_joints(side: String, d: float, ph: float, wave: float) -> void:
 		(j["fh%d_%s" % [f, side]] as Node3D).rotation = Vector3(a * 1.15, 0, 0)
 	(j["thumb_" + side] as Node3D).rotation = Vector3(-curl * 0.6, 0, 0.7 * d * (1.0 - curl * 0.4))
 
+# The thumb web: a thin skin sheet from the thumb's root and middle to the index knuckle, re-fitted each frame so it
+# stretches when the thumb opens (a C grip) and folds when it closes. Without it the thumb reads as a separate stick.
+var _web := {}
+func _hand_web(side: String) -> void:
+	var w := _web.get(side) as MeshInstance3D
+	if w == null: return
+	var th := j["thumb_" + side] as Node3D
+	var ix := j["fg%d_%s" % [3 if side == "r" else 0, side]] as Node3D      # the index finger is the one on the thumb's side
+	var A := th.transform * Vector3(0, -0.034, 0)       # halfway up the thumb
+	var B := ix.transform * Vector3(0, -0.01, 0)        # the index knuckle
+	var C := th.transform * Vector3(0, 0.004, 0)        # the thumb's root
+	var O := (A + B) * 0.5 * 0.75 + C * 0.25
+	var u := B - A
+	if u.length() < 0.001: return
+	var ux := u.normalized()
+	var vy := (C - O) - ux * (C - O).dot(ux)
+	if vy.length() < 0.001: vy = ux.cross(Vector3(0, 0, 1))
+	var uy := vy.normalized()
+	w.transform = Transform3D(Basis(ux * (u.length() * 0.55), uy * maxf(vy.length() * 1.25, 0.012), ux.cross(uy).normalized() * 0.008), O)
+
 # ---------- arms ----------
 # The A-pose: the stance every animation is built from. The arms hang about 40 degrees out from the body with a
 # soft elbow and the palms in; the hula and every gesture are deviations from this, so nothing starts from a T and
@@ -2391,6 +2412,7 @@ func _arm(side: String, d: float, phase: float, bank: float, wave: float, hurt: 
 		(j["fore_" + side] as Node3D).rotation.y += float(gx[7]) * gk
 		var th := j["thumb_" + side] as Node3D
 		th.quaternion = th.quaternion.slerp(Quaternion.from_euler(Vector3(gx[8], gx[9], gx[10])), gk)
+	_hand_web(side)
 	# reaction blend
 	var dt := clampf(fixed_dt if fixed_dt > 0.0 else 0.016, 0.001, 0.1)
 	if side == "l":                     # advance once per frame
