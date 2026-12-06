@@ -156,32 +156,59 @@ func _ready() -> void:
 		for yw in [0.0, 1.57, 3.14, -0.8]:
 			hv.yaw = yw
 			hv._clock = float(a[4]) if a.size() > 4 else 2.4
+			hv.beat_on = false; hv.gest_t = (float(a[4]) if a.size() > 4 else 0.0) / hv.BPS      # a gesture runs on gest_t: a[4] is its beat (it was ignored before)
 			hv.snap = true; hv.pose(float(a[4]) * 3.2 if a.size() > 4 else 1.0)
 			await get_tree().process_frame
 			await get_tree().process_frame
 			hv.tex().get_image().save_png("%s/v%d.png" % [a[0], k]); k += 1
 		get_tree().quit()
 		return
+	if a.size() > 5 and a[2] == "hipgrip":
+		# hand-on-hip solver. a[3] gesture, a[4] beat of the move, a[5] side (l|r), a[6] optional "eval" + a[7] comma list of the 11 grip values
+		# (right-arm convention: sx,sy,sz,ex,ez,hx,hz,twist,thumb x,y,z) to measure instead of solve.
+		# Torso = the skinned suit in the posed frame (CPU skinning), as radius per (height, angle) round the pelvis axis.
+		var hg = m.hero3d
+		m.set_process(false)
+		hg.fixed_dt = 1.0 / 30.0
+		hg.gesture(a[3]); hg.gest_cur = a[3]; hg.gk = 1.0
+		hg.yaw = 0.0; hg.beat_on = false; hg.gest_t = float(a[4]) / hg.BPS; hg.snap = true; hg.pose(0.0)      # a[4] = the move's beat
+		await get_tree().process_frame
+		var gs: String = a[5]
+		var gd: float = -1.0 if gs == "l" else 1.0
+		var res := _hg_solve(hg, gs, gd, a[6] == "eval" if a.size() > 6 else false, a[7] if a.size() > 7 else "")
+		print("hipgrip ", a[3], " t=", a[4], " side=", gs, " ", res)
+		get_tree().quit()
+		return
 	if a.size() > 3 and a[2] == "hands":
-		# hand close-up: same pose as "views" (a[3] gesture, a[4] time), framed on the pelvis from 0.6 m. Four yaws -> h0..h3.png
+		# hand close-ups: a[3] gesture at beat a[4] of the move (views ignores time; this does not). Each hand from front, its own
+		# outer side, back and three-quarter front, 0.45 m from the wrist, hat hidden -> <side><k>.png (l0..l3, r0..r3)
 		var hh = m.hero3d
 		m.set_process(false)
 		hh.fixed_dt = 1.0 / 30.0
-		hh.vp.size = Vector2i(600, 600)
+		hh.vp.size = Vector2i(500, 500)
 		hh.j.hat.visible = false
 		hh.gesture(a[3]); hh.gest_cur = a[3]; hh.gk = 1.0 if a[3] != "hula" else 0.0
-		var kh := 0
-		for yw in [0.0, 1.57, 3.14, -0.8]:
-			hh.yaw = yw
-			hh._clock = float(a[4]) if a.size() > 4 else 2.4
-			hh.snap = true; hh.pose(float(a[4]) * 3.2 if a.size() > 4 else 1.0)
+		hh.yaw = 0.0; hh.beat_on = false; hh.gest_t = (float(a[4]) if a.size() > 4 else 0.0) / hh.BPS
+		hh.snap = true; hh.pose(0.0)
+		await get_tree().process_frame
+		for hs in ["l", "r"]:
+			var dd := -1.0 if hs == "l" else 1.0
+			var kh := 0
+			for yw in [0.0, dd * 1.57, 3.14, dd * 0.7]:
+				var pc: Vector3 = (hh.j["hand_" + hs] as Node3D).global_position
+				var dh: float = float(yw) + hh.root.rotation.y
+				hh.cam.look_at_from_position(pc + Vector3(sin(dh), 0.12, cos(dh)) * 0.45, pc)
+				await get_tree().process_frame
+				await get_tree().process_frame
+				hh.tex().get_image().save_png("%s/%s%d.png" % [a[0], hs, kh]); kh += 1
+		var wc: Vector3 = ((hh.j["hand_l"] as Node3D).global_position + (hh.j["hand_r"] as Node3D).global_position) * 0.5
+		var kw := 0
+		for yw in [0.0, 1.57, 3.14, -0.8]:       # waist shots: both hands and both hips -> w0..w3.png
+			var dw: float = float(yw) + hh.root.rotation.y
+			hh.cam.look_at_from_position(wc + Vector3(sin(dw), 0.15, cos(dw)) * 1.0, wc)
 			await get_tree().process_frame
-			var pc: Vector3 = ((hh.j["hand_l"] as Node3D).global_position + (hh.j["hand_r"] as Node3D).global_position) * 0.5
-			var dh: float = float(yw) + hh.root.rotation.y
-			hh.cam.look_at_from_position(pc + Vector3(sin(dh), 0.05, cos(dh)) * 0.35, pc)
 			await get_tree().process_frame
-			await get_tree().process_frame
-			hh.tex().get_image().save_png("%s/h%d.png" % [a[0], kh]); kh += 1
+			hh.tex().get_image().save_png("%s/w%d.png" % [a[0], kw]); kw += 1
 		get_tree().quit()
 		return
 	if a.size() > 3 and a[2] == "neckpose":
@@ -690,3 +717,169 @@ func _audio_wav(path: String, x: PackedVector2Array, sr: int) -> void:
 	w.stereo = true
 	w.data = b
 	print("wav: %s err=%d frames=%d" % [path, w.save_to_wav(path), x.size()])
+
+# ---------- hipgrip: solve a hand-on-hip grip against the posed suit ----------
+const HG_ABIN := 10.0      # degrees per angle bin round the pelvis axis
+var _hg_prof := {}         # Vector2i(height cm, angle bin) -> max radius (m), pelvis frame
+var _hg_belt := 0.0
+var _hg_pinv := Transform3D.IDENTITY
+
+func _hg_measure(hg) -> void:
+	var skel: Skeleton3D = hg.rig_skel
+	_hg_pinv = (hg.j.pelvis as Node3D).global_transform.affine_inverse()
+	_hg_prof.clear()
+	var sg := skel.global_transform
+	for n in skel.get_parent().find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.skin == null or mi.mesh == null or not (String(mi.name) in ["suit_jacket", "suit_trousers"]): continue
+		var sk := mi.skin
+		var bx: Array = []        # per bind: [transform, torso?]
+		for bi in sk.get_bind_count():
+			var bone := sk.get_bind_bone(bi)
+			if bone < 0: bone = skel.find_bone(sk.get_bind_name(bi))
+			if bone < 0: bx.append([Transform3D.IDENTITY, false]); continue
+			bx.append([sg * skel.get_bone_global_pose(bone) * sk.get_bind_pose(bi), not skel.get_bone_name(bone).begins_with("clav") and not skel.get_bone_name(bone).begins_with("shoulder") and not skel.get_bone_name(bone).begins_with("uarm") and not skel.get_bone_name(bone).begins_with("elbow") and not skel.get_bone_name(bone).begins_with("fore")])
+		for s in mi.mesh.get_surface_count():
+			var arr: Array = mi.mesh.surface_get_arrays(s)
+			var V: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var B: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+			var W: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+			if V.size() == 0 or B.size() == 0: continue
+			var k := B.size() / V.size()
+			for vi in V.size():
+				var p := Vector3.ZERO; var best := 0.0; var torso := false
+				for q in k:
+					var w := W[vi * k + q]
+					if w <= 0.0: continue
+					var bb: Array = bx[B[vi * k + q]]
+					p += (bb[0] as Transform3D) * V[vi] * w
+					if w > best: best = w; torso = bb[1]
+				if not torso: continue
+				var lp := _hg_pinv * p
+				var key := Vector2i(int(floor(lp.y * 100.0)), int(floor(fposmod(rad_to_deg(atan2(lp.x, lp.z)), 360.0) / HG_ABIN)))
+				var r := Vector2(lp.x, lp.z).length()
+				if r > float(_hg_prof.get(key, 0.0)): _hg_prof[key] = r
+	_hg_belt = (_hg_pinv * (hg.j.spine as Node3D).to_global(Vector3(0, 0.02, 0))).y
+	print("hipgrip: torso bins %d, belt y %.3f" % [_hg_prof.size(), _hg_belt])
+	for yy in [-0.10, -0.05, 0.0, 0.05, 0.10, 0.15, 0.20, 0.25]:
+		print("  y %.2f  front %.3f  right %.3f  back %.3f  left %.3f" % [yy, _hg_r(yy, 0), _hg_r(yy, 90), _hg_r(yy, 180), _hg_r(yy, 270)])
+
+func _hg_r(y: float, ang_deg: float) -> float:      # torso radius at pelvis-frame height y and angle (0 = front, +90 = +x); -1 = no cloth there
+	var yb := int(floor(y * 100.0)); var ab := int(floor(fposmod(ang_deg, 360.0) / HG_ABIN))
+	var r := -1.0
+	for dy in [-1, 0, 1]:
+		for da in [-1, 0, 1]:
+			r = maxf(r, float(_hg_prof.get(Vector2i(yb + dy, posmod(ab + da, int(360.0 / HG_ABIN))), -1.0)))
+	return r
+
+func _hg_inside(p: Vector3, rad: float) -> float:     # how far a sphere at p (pelvis frame) sinks into the torso, m
+	var R := _hg_r(p.y, rad_to_deg(atan2(p.x, p.z)))
+	if R < 0.0: return 0.0
+	return maxf(0.0, R + rad - Vector2(p.x, p.z).length())
+
+func _hg_set(hg, side: String, d: float, p: Array, curl: float) -> void:
+	hg._arm_set(side, d, p[0], d * p[1], d * p[2], p[3], d * p[4], p[5], d * p[6], false)
+	(hg.j["uarm_" + side] as Node3D).rotation = Vector3.ZERO
+	(hg.j["fore_" + side] as Node3D).rotation = Vector3(0, d * p[7], 0)
+	(hg.j["thumb_" + side] as Node3D).rotation = Vector3(p[8], d * p[9], d * p[10])
+	for f in 4:
+		var aa := -(curl * 1.45)
+		(hg.j["fg%d_%s" % [f, side]] as Node3D).rotation = Vector3(aa, 0, (f - 1.5) * 0.12 * (1.0 + (1.0 - curl) * 0.8))
+		(hg.j["fh%d_%s" % [f, side]] as Node3D).rotation = Vector3(aa * 1.15, 0, 0)
+
+func _hg_cost(hg, side: String, d: float, p: Array, curl: float, part: int, rep: Dictionary) -> float:
+	# part 0 = arm terms, 1 = thumb terms. An empty p measures the pose as the game set it (live).
+	if not p.is_empty(): _hg_set(hg, side, d, p, curl)
+	var hand := hg.j["hand_" + side] as Node3D
+	var hb := _hg_pinv.basis * hand.global_basis
+	var c := 0.0
+	if part == 0:
+		var pc := _hg_pinv * hand.to_global(Vector3(0, -0.05, 0.036))      # the palm surface
+		var h := _hg_belt + 0.01
+		var R := _hg_r(h, 90.0 * d)
+		var T := Vector3(d * (R + 0.004), h, 0.0)
+		var F := (hb * Vector3(0, -1, 0)).normalized()
+		var N := (hb * Vector3(0, 0, 1)).normalized()
+		var E := _hg_pinv * (hg.j["elbow_" + side] as Node3D).global_position
+		var Wr := _hg_pinv * hand.global_position
+		var e_pos := (pc - T).length_squared() / 0.0001
+		var e_f := 40.0 * (1.0 - F.dot(Vector3(0, -0.45, 1).normalized()))
+		var e_n := 40.0 * (1.0 - N.dot(Vector3(-d, 0, 0)))
+		var e_el := 2000.0 * pow(maxf(0.0, (pc.x * d + 0.10) - E.x * d), 2.0) + 2000.0 * pow(maxf(0.0, E.z - 0.03), 2.0)
+		var pen := 0.0
+		for i in 7:
+			pen += _hg_inside(E.lerp(Wr, i / 6.0), 0.045 if i < 5 else 0.035)
+		for f in 4:
+			pen += _hg_inside(_hg_pinv * (hg.j["fh%d_%s" % [f, side]] as Node3D).to_global(Vector3(0, -0.035, 0)), 0.01)
+		var e_pen := 20000.0 * pen * pen + 200.0 * pen
+		var e_w := 0.0 if p.is_empty() else 200.0 * (pow(maxf(0.0, absf(p[5]) - 1.0), 2.0) + pow(maxf(0.0, absf(p[6]) - 0.5), 2.0))      # wrist: flexion to ~57 deg, side bend to ~29 deg
+		c = e_pos + e_f + e_n + e_el + e_pen + e_w
+		rep.merge({"pos_cm": snappedf((pc - T).length() * 100.0, 0.1), "fing_deg": snappedf(rad_to_deg(acos(clampf(F.dot(Vector3(0, -0.45, 1).normalized()), -1, 1))), 0.1),
+			"palm_deg": snappedf(rad_to_deg(acos(clampf(N.dot(Vector3(-d, 0, 0)), -1, 1))), 0.1), "pen_mm": snappedf(pen * 1000.0, 0.1),
+			"palm": pc, "target": T, "elbow": E, "wrist": Wr}, true)
+	else:
+		var thumb := hg.j["thumb_" + side] as Node3D
+		var tb := _hg_pinv * thumb.global_position
+		var tt := _hg_pinv * thumb.to_global(Vector3(0, -0.05, 0))
+		var Td := (tt - tb).normalized()
+		var tgt := Vector3(0, -0.4, -1).normalized()
+		var R := _hg_r(tt.y, rad_to_deg(atan2(tt.x, tt.z)))
+		var gap := Vector2(tt.x, tt.z).length() - R
+		var pen := _hg_inside(tt, 0.012)
+		c = 40.0 * (1.0 - Td.dot(tgt)) + 20000.0 * pen * pen + 20000.0 * pow(maxf(0.0, gap - 0.012), 2.0)
+		rep.merge({"thumb_deg": snappedf(rad_to_deg(acos(clampf(Td.dot(tgt), -1, 1))), 0.1), "thumb_gap_mm": snappedf(gap * 1000.0, 0.1), "thumb_tip": tt}, true)
+	return c
+
+func _hg_descend(hg, side: String, d: float, p0: Array, idx: Array, lo: Array, hi: Array, curl: float, part: int) -> Array:
+	var p := p0.duplicate()
+	var best := _hg_cost(hg, side, d, p, curl, part, {})
+	var st := 0.3
+	while st > 0.002:
+		var moved := false
+		for i in idx:
+			for sg in [1.0, -1.0]:
+				var q := p.duplicate()
+				q[i] = clampf(q[i] + sg * st, lo[i], hi[i])
+				var cq := _hg_cost(hg, side, d, q, curl, part, {})
+				if cq < best: best = cq; p = q; moved = true
+		if not moved: st *= 0.5
+	return [best, p]
+
+func _hg_solve(hg, side: String, d: float, eval_only: bool, vals: String) -> Dictionary:
+	_hg_measure(hg)
+	var curl := 0.7
+	var lo := [-0.9, -0.9, 0.1, -1.3, -2.6, -1.2, -1.2, -1.7, -3.1, -3.1, -3.1]
+	var hi := [1.2, 0.9, 1.5, 1.3, 2.6, 1.2, 1.2, 0.3, 3.1, 3.1, 3.1]
+	var p: Array = [0.2, 0.0, 0.6, 0.0, -1.9, 0.0, 0.15, 0.0, -0.27, 0.0, -0.76]
+	if eval_only and vals == "live":
+		p = []
+	elif eval_only:
+		p = Array(vals.split(",")).map(func(x): return float(x))
+	else:
+		var rng := RandomNumberGenerator.new(); rng.seed = 7
+		var arm_idx := [0, 1, 2, 3, 4, 5, 6, 7]
+		var bestc := INF; var bestp: Array = p
+		for r in 40:
+			var s0: Array = p.duplicate()
+			if r > 0:
+				for i in arm_idx: s0[i] = rng.randf_range(lo[i], hi[i])
+			var out := _hg_descend(hg, side, d, s0, arm_idx, lo, hi, curl, 0)
+			if out[0] < bestc: bestc = out[0]; bestp = out[1]
+		p = bestp
+		var tb := INF; var tp: Array = p
+		for r in 12:
+			var s1: Array = p.duplicate()
+			if r > 0:
+				for i in [8, 9, 10]: s1[i] = rng.randf_range(lo[i], hi[i])
+			var o2 := _hg_descend(hg, side, d, s1, [8, 9, 10], lo, hi, curl, 1)
+			if o2[0] < tb: tb = o2[0]; tp = o2[1]
+		p = tp
+	var rep := {}
+	var ca := _hg_cost(hg, side, d, p, curl, 0, rep)
+	var ct := _hg_cost(hg, side, d, p, curl, 1, rep)
+	rep["cost"] = [snappedf(ca, 0.01), snappedf(ct, 0.01)]
+	rep["p"] = p.map(func(x): return snappedf(x, 0.001))
+	rep["pelvis_x"] = snappedf((hg.root as Node3D).to_local((hg.j.pelvis as Node3D).global_position).x, 0.001)
+	rep["R_side"] = snappedf(_hg_r(_hg_belt + 0.01, 90.0 * d), 0.001)
+	rep["G"] = [hg._G.get("pel"), hg._G.get("ch"), hg._G.get("shl"), hg._G.get("shr")]
+	return rep

@@ -1836,16 +1836,43 @@ func _kl(v: Array, b: float, tr: float) -> float:      # 0..1 lift of a foot tra
 	if absf(float(v[(i + 1) % n]) - float(v[i])) < 0.001: return 0.0
 	return sin(PI * clampf((f - (1.0 - tr)) / tr, 0.0, 1.0))
 
-func _arm_mir(a: Array, d: float) -> Array:            # right-arm values [sx, sy, sz, ex, ez, hx, hz] -> side d (the y and z terms mirror)
-	return [a[0], d * a[1], d * a[2], a[3], d * a[4], a[5], d * a[6]]
+func _arm_mir(a: Array, d: float) -> Array:            # right-arm values [sx, sy, sz, ex, ez, hx, hz (, twist, thumb x, y, z)] -> side d (the y and z terms mirror)
+	var o := [a[0], d * a[1], d * a[2], a[3], d * a[4], a[5], d * a[6]]
+	if a.size() > 7: o.append_array([d * a[7], a[8], d * a[9], d * a[10]])
+	return o
 
 func _sd(i: int) -> float:       # alternating side per beat
 	return 1.0 if posmod(i, 2) == 0 else -1.0
 
-func _al(a: Array, b: Array, m: float) -> Array:
+func _al(a: Array, b: Array, m: float) -> Array:      # blends two arm arrays; a 7-value arm meets an 11-value grip at the plain hand (no twist, rest thumb)
+	if a.size() != b.size():
+		if a.size() < b.size(): a = a + ARM_X_REST
+		else: b = b + ARM_X_REST
 	var o := []
 	for i in a.size(): o.append(lerpf(a[i], b[i], m))
 	return o
+
+# Hand on the hip, right-arm values [sx, sy, sz, ex, ez, hx, hz, forearm twist, thumb x, y, z] (fed through _arm_mir). Solved, not typed:
+# `shotter hipgrip <move> <beat> <side>` skins the suit in that frame and searches for the palm on the side of the hip at
+# belt height, palm in, fingers forward and down round the front, thumb back, elbow out, nothing inside the body.
+# One solve per side: the posed suit is not symmetric (the right waist sits 1-2 cm wider), so a mirrored grip sinks into
+# one hip and floats off the other. Palms land within 1-3 cm of the hip in every frame named.
+const ARM_X_REST := [0.0, -0.27, 0.0, -0.74]       # the extra four for a plain arm: no twist, the thumb's rest angle at curl 0.45
+const GRIP_HIPS_OUT := {       # hips: the popping side (r at beat 1.6, l at beat 3.6)
+	"r": [-0.111, 0.9, 0.99, -0.77, -1.922, 0.571, 0.517, -1.7, -2.139, -0.078, -0.621],
+	"l": [-0.092, 0.9, 0.932, -0.857, -1.976, 0.778, 0.513, -1.7, -2.342, -1.682, 0.629]}
+const GRIP_HIPS_IN := {        # hips: the other side (r at beat 3.6, l at beat 1.6)
+	"r": [0.001, 0.9, 0.777, -1.124, -1.69, 0.3, 0.504, -1.445, -2.165, -0.639, -0.321],
+	"l": [-0.088, 0.9, 0.768, -1.021, -1.953, 0.745, 0.195, -1.576, -2.965, 0.366, -1.135]}
+const GRIP_FLEX := {           # flex: the resting arm (r at beat 6, l at beat 2)
+	"r": [-0.167, 0.673, 0.756, -0.92, -1.747, 0.426, 0.51, -1.664, -2.657, -0.078, -0.621],
+	"l": [-0.147, 0.463, 0.75, -0.805, -1.818, 0.832, 0.506, -1.7, 0.581, -1.712, 2.703]}
+const GRIP_DISCO_W := {        # disco: the weight away from the hip hand (l at beat 0.3, r at beat 12.3)
+	"l": [-0.025, 0.9, 0.856, -1.262, -1.905, 0.628, 0.562, -1.169, -2.09, -1.532, 0.704],
+	"r": [0.095, 0.775, 0.854, -1.072, -1.746, 0.761, 0.571, -1.316, -2.683, -2.351, 0.922]}
+const GRIP_DISCO_A := {        # disco: the weight onto the hip hand (l at beat 1.3, r at beat 13.3)
+	"l": [-0.169, 0.43, 0.895, -0.573, -1.94, 1.003, 0.521, -1.7, -2.749, -2.353, 0.847],
+	"r": [-0.357, 0.9, 0.892, -0.901, -1.948, 0.396, 0.509, -1.695, -2.545, -2.057, 1.042]}
 
 func _ft(d: float, lift := 0.0, out := 0.0, wide := 0.0, fwd := 0.0) -> Vector3:      # a foot target: lift = height, out = sideways, fwd = forward
 	return Vector3(d * (FOOT_X + wide + out), FOOT_Y + lift, fwd)
@@ -1991,9 +2018,8 @@ func _move(n: String, b: float) -> Dictionary:       # b = the move's local beat
 			for sd in ["l", "r"]:
 				var d := -1.0 if sd == "l" else 1.0
 				var hu := maxf(0.0, d * wp)                                   # this side's hip is the one popping out
-				M["arm_" + sd] = _arm_mir([0.4 - 0.05 * hu, 0, 0.6 + 0.08 * hu, 0.35, -1.5, 0, 0.15], d)
-			M.fing_l = 0.45; M.fing_r = 0.45
-			M.ftw = -1.5      # palms turned in: thumb back on the hip, fingers wrapping the front
+				M["arm_" + sd] = _arm_mir(_al(GRIP_HIPS_IN[sd], GRIP_HIPS_OUT[sd], hu), d)
+			M.fing_l = 0.7; M.fing_r = 0.7      # fingers wrap the front of the hip
 		"clap":        # step-touch with a clap on every beat: step right, touch left, step left, touch right. The knees give on each beat,
 			           # the hands meet at the chest on the beat and open between, the head nods with it and the chest turns into the step.
 			var q := fmod(b, 4.0)
@@ -2027,11 +2053,11 @@ func _move(n: String, b: float) -> Dictionary:       # b = the move's local beat
 			for sd in ["l", "r"]:
 				var d := -1.0 if sd == "l" else 1.0
 				var m := mr if sd == "r" else ml
-				var hip := [0.2, 0, 0.6, 0, -1.9, 0, 0.15]
+				var hip: Array = GRIP_FLEX[sd]
 				var mid := [-0.45, 0, 1.0, -1.3, 0.3, 0, 0]
 				var bic := [-0.2, 0, 1.4, 0, 2.0 + 0.2 * sq * m, 0, 0.25]
 				M["arm_" + sd] = _arm_mir(_al(hip, mid, clampf(m * 2.0, 0.0, 1.0)) if m < 0.5 else _al(mid, bic, m * 2.0 - 1.0), d)
-			M.fing_r = lerpf(0.45, 1.0, mr); M.fing_l = lerpf(0.45, 1.0, ml)
+			M.fing_r = lerpf(0.7, 1.0, mr); M.fing_l = lerpf(0.7, 1.0, ml)      # 0.7: the resting hand grips the hip
 		"power":       # a bodybuilder's routine every 6 beats: sink and gather, rise into a double biceps with the chest high and the back
 			           # arched, then crash down into the crab (most muscular): fists meet at the belly, shoulders roll forward, deep squat, trembling.
 			var u := fmod(b / POWER_BEATS, 1.0)
@@ -2077,9 +2103,9 @@ func _move(n: String, b: float) -> Dictionary:       # b = the move's local beat
 			M.fyl = 0.15; M.fyr = 0.15
 			var PT_UP := [-0.25, 0, 2.35, 0, 0, 0, 0]
 			var PT_DN := [-0.6, 0, -0.35, -0.1, 0, 0, 0]
-			var HIP := [0.2, 0, 0.6, 0, -1.9, 0, 0.15]
 			for sd in ["l", "r"]:
 				var d := -1.0 if sd == "l" else 1.0
+				var HIP := _al(GRIP_DISCO_W[sd], GRIP_DISCO_A[sd], clampf((1.0 + d * ww) * 0.5, 0.0, 1.0))     # the hand on the hip follows the weight: away from that hip (d*ww = -1) or onto it (+1)
 				var ph := 0.0 if sd == "r" else PI
 				var th := TAU * bp + ph
 				var roll := [-0.95 + 0.2 * sin(th), 0, 0.35, -1.55 + 0.3 * cos(th), -0.5, 0, 0]
@@ -2087,7 +2113,7 @@ func _move(n: String, b: float) -> Dictionary:       # b = the move's local beat
 				var aC: Array = _al(PT_DN, PT_UP, pC) if sd == "l" else HIP
 				var a := _al(_al(aA, roll, wB / maxf(0.001, wA + wB)), aC, wC)
 				M["arm_" + sd] = _arm_mir(a, d)
-			M.fing_r = 0.75 * (wA + wB) + 0.45 * wC; M.fing_l = 0.45 * wA + 0.75 * (wB + wC)
+			M.fing_r = 0.75 * (wA + wB) + 0.7 * wC; M.fing_l = 0.7 * wA + 0.75 * (wB + wC)      # 0.7: the hand on the hip grips it
 		"thrust":      # aggressive hip thrusts, 8 beats. Beats 1-4: one hard thrust on each beat; 5-6: double time, two per beat;
 			           # 7-8: one big thrust held, the head thrown back. Wide stance, knees bent, both hands gripping a partner's hips
 			           # in front of him. Before each hit the hips cock back and the arms reach; on the hit the pelvis snaps through,
@@ -2330,9 +2356,14 @@ func _arm(side: String, d: float, phase: float, bank: float, wave: float, hurt: 
 	var hz := d * (A_HDZ + 0.18 * a_hd * wave)
 	var hx := 0.12 * sin(ph - 2.0) * wave
 	if gk > 0.001 and _G.has("arm_" + side):       # gesture arms
-		var ga: Array = _G["arm_" + side]       # [shoulder x, y, z, elbow x, z, hand x, z]
+		var ga: Array = _G["arm_" + side]       # [shoulder x, y, z, elbow x, z, hand x, z (, forearm twist, thumb x, y, z)]
 		sx = lerpf(sx, ga[0], gk); sy = lerpf(sy, ga[1], gk); sz = lerpf(sz, ga[2], gk); ex = lerpf(ex, ga[3], gk); ez = lerpf(ez, ga[4], gk); hx = lerpf(hx, ga[5], gk); hz = lerpf(hz, ga[6], gk)
 	_hand_joints(side, d, ph, wave)
+	if gk > 0.001 and _G.has("arm_" + side) and (_G["arm_" + side] as Array).size() > 7:      # a grip: the forearm turns the palm onto the body, the thumb takes its own angle
+		var gx: Array = _G["arm_" + side]
+		(j["fore_" + side] as Node3D).rotation.y += float(gx[7]) * gk
+		var th := j["thumb_" + side] as Node3D
+		th.rotation = th.rotation.lerp(Vector3(gx[8], gx[9], gx[10]), gk)
 	# reaction blend
 	var dt := clampf(fixed_dt if fixed_dt > 0.0 else 0.016, 0.001, 0.1)
 	if side == "l":                     # advance once per frame
