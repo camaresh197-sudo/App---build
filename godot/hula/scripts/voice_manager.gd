@@ -14,7 +14,7 @@ func _setup_voice_players() -> void:
 	var speakers = ["hero", "baron", "abuela", "kid", "guitar", "chorus"]
 	for speaker in speakers:
 		var player = AudioStreamPlayer.new()
-		player.bus = "Vox"
+		player.bus = "Dialogue"   # own bus: the music slider must not mute speech
 		add_child(player)
 		voices[speaker] = player
 

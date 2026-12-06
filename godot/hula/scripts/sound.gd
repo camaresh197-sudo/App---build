@@ -46,6 +46,12 @@ var vol_sfx := 0.8
 var have := false
 var _early := 0.008          # half a frame: a queued note fires on the frame nearest its time (set each frame)
 
+const MASTER_GAIN_DB := 6.0   # into the Master limiter (ceiling -0.5 dB); see _buses()
+const DIALOGUE_DB := -5.04     # Dialogue bus: linear_to_db(0.56), Vox's level at the default music setting
+# victory was 6 dB louder (RMS) than the menu and game songs at 0.6, measured headless over 30 s each; boost
+# exists to make the three songs equally loud
+const VICTORY_BOOST := 0.3
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	process_priority = -1   # run our clock before main reads beat_pos()
@@ -70,8 +76,9 @@ func _ready() -> void:
 	have = ResourceLoader.exists("res://audio/kick.ogg")
 
 func _buses() -> void:
-	# Create all buses if they don't exist
-	var bus_names = ["Music", "SFX", "Vox", "VoxGrunt", "Cutscene", "Ambient", "UI"]
+	# Create all buses if they don't exist. Ambient and UI were created with effects but nothing ever routed to
+	# them (Wren v29); they are gone. Dialogue is spoken cutscene lines, kept apart from the sung Vox bus.
+	var bus_names = ["Music", "SFX", "Vox", "VoxGrunt", "Dialogue", "Cutscene"]
 	for nm in bus_names:
 		if AudioServer.get_bus_index(nm) < 0:
 			AudioServer.add_bus(); var i := AudioServer.bus_count - 1
@@ -81,13 +88,21 @@ func _buses() -> void:
 	if AudioServer.get_bus_effect_count(0) == 0:
 		if ClassDB.class_exists("AudioEffectHardLimiter"):
 			var lim = ClassDB.instantiate("AudioEffectHardLimiter")
-			lim.pre_gain_db = 0.0
+			# +6 dB into the limiter (Wren v29): measured headless at music/sfx 8, the songs sat at -29 dBFS RMS with
+			# peaks -6 to -13 dBFS and the limiter never engaged; this lifts everything 6 dB and lets the limiter
+			# catch the SFX-on-music peaks (gameplay peaked at -4.1 dBFS before).
+			lim.pre_gain_db = MASTER_GAIN_DB
 			lim.ceiling_db = -0.5
 			AudioServer.add_bus_effect(0, lim)
 
 	# MUSIC BUS - Warm room with musical reverb
 	var mb := AudioServer.get_bus_index("Music")
 	if AudioServer.get_bus_effect_count(mb) == 0:
+		# DC blocker first (Wren v29): all 42 pad samples carry a DC offset of 0.8-0.9 x their RMS, which put
+		# 0.0086 DC on this bus in the victory song and fed the compressor's detector. 18 Hz at 12 dB/oct removes DC
+		# and sub-rumble and costs under 1 dB at the bass's lowest note (41 Hz).
+		var mdc := AudioEffectHighPassFilter.new(); mdc.cutoff_hz = 18.0; mdc.db = AudioEffectFilter.FILTER_12DB
+		AudioServer.add_bus_effect(mb, mdc)
 		# Compression for consistent levels
 		var mc := AudioEffectCompressor.new()
 		mc.threshold = -20.0; mc.ratio = 2.0; mc.attack_us = 50000.0; mc.release_ms = 300.0; mc.gain = 0.0
@@ -130,6 +145,19 @@ func _buses() -> void:
 		gr.room_size = 0.3; gr.damping = 0.75; gr.wet = 0.04; gr.dry = 1.0
 		AudioServer.add_bus_effect(gb, gr)
 
+	# DIALOGUE BUS - spoken cutscene lines (VoiceManager). They used to play on Vox, so the music slider at 0
+	# muted every spoken line. Same compressor and near-dry room as Vox; a fixed level that matches Vox at the
+	# default music setting (8 x 0.7 = 0.56, -5 dB), not tied to either slider.
+	var db := AudioServer.get_bus_index("Dialogue")
+	if AudioServer.get_bus_effect_count(db) == 0:
+		var dc := AudioEffectCompressor.new()
+		dc.threshold = -10.0; dc.ratio = 1.5; dc.attack_us = 12000.0; dc.release_ms = 180.0; dc.gain = 0.0
+		AudioServer.add_bus_effect(db, dc)
+		var dr := AudioEffectReverb.new()
+		dr.room_size = 0.3; dr.damping = 0.75; dr.wet = 0.05; dr.dry = 1.0
+		AudioServer.add_bus_effect(db, dr)
+		AudioServer.set_bus_volume_db(db, DIALOGUE_DB)
+
 	# CUTSCENE BUS - Clean, tight, minimal effects
 	var csb := AudioServer.get_bus_index("Cutscene")
 	if AudioServer.get_bus_effect_count(csb) == 0:
@@ -142,25 +170,6 @@ func _buses() -> void:
 		cr.room_size = 0.2; cr.damping = 0.8; cr.wet = 0.05; cr.dry = 0.95; cr.hipass = 0.3
 		AudioServer.add_bus_effect(csb, cr)
 
-	# AMBIENT BUS - Warm, wide atmosphere
-	var ab := AudioServer.get_bus_index("Ambient")
-	if AudioServer.get_bus_effect_count(ab) == 0:
-		# Light compression
-		var ac := AudioEffectCompressor.new()
-		ac.threshold = -25.0; ac.ratio = 1.2; ac.attack_us = 100000.0; ac.release_ms = 500.0; ac.gain = 0.0
-		AudioServer.add_bus_effect(ab, ac)
-		# Large room for ambient
-		var ar := AudioEffectReverb.new()
-		ar.room_size = 0.8; ar.damping = 0.3; ar.wet = 0.25; ar.dry = 0.85; ar.hipass = 0.05
-		AudioServer.add_bus_effect(ab, ar)
-
-	# UI BUS - Tight, dry, punchy
-	var ub := AudioServer.get_bus_index("UI")
-	if AudioServer.get_bus_effect_count(ub) == 0:
-		# Heavy compression for consistent UI feedback
-		var uc := AudioEffectCompressor.new()
-		uc.threshold = -12.0; uc.ratio = 5.0; uc.attack_us = 5000.0; uc.release_ms = 100.0; uc.gain = 2.0
-		AudioServer.add_bus_effect(ub, uc)
 	_menu_buses()
 
 # ---------- menu mix: the title song's instrument groups ----------
@@ -202,6 +211,9 @@ func set_volumes(music10: int, sfx10: int) -> void:
 	AudioServer.set_bus_mute(AudioServer.get_bus_index("VoxGrunt"), music10 <= 0)
 	AudioServer.set_bus_mute(AudioServer.get_bus_index("Music"), music10 <= 0)
 	AudioServer.set_bus_mute(AudioServer.get_bus_index("SFX"), sfx10 <= 0)
+	# cutscene beds are music: follow the music slider, at today's level (0 dB) when it sits at the default 8
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Cutscene"), linear_to_db(maxf(0.0001, vol_music / 0.8)))
+	AudioServer.set_bus_mute(AudioServer.get_bus_index("Cutscene"), music10 <= 0)
 
 # ---------- sample bank ----------
 func _stream(key: String) -> AudioStream:
@@ -380,7 +392,7 @@ func start_music(track := "game") -> void:
 	if playing and cur == track: return
 	if playing: stop_music()
 	duck_gain = 1.0
-	cur = track; boost = 1.8 if track == "menu" else (0.6 if track == "victory" else 1.15); playing = true; step = 0; next_t = now + 0.08; beat_t = next_t; bar_t = beat_t
+	cur = track; boost = 1.8 if track == "menu" else (VICTORY_BOOST if track == "victory" else 1.15); playing = true; step = 0; next_t = now + 0.08; beat_t = next_t; bar_t = beat_t
 
 # word-timing preview: the victory track starts at a row of vic (its bar starts at next_t)
 func victory_row_of(sec: String, bar: int) -> int:
