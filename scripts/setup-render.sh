@@ -60,6 +60,8 @@ else
 fi
 
 # 2. DiffSinger community vocoder (weights are not redistributable)
+VOCODER_URL="${VOCODER_URL:-https://github.com/openvpi/vocoders/releases/download/pc-nsf-hifigan-44.1k-hop512-128bin-2025.02/pc_nsf_hifigan_44.1k_hop512_128bin_2025.02.oudep}"
+VOCODER_SHA256="${VOCODER_SHA256:-ba7d43142d41f6900c8264b5662ca7125a50feb8760bb8b9615c61a8f5e6902e}"
 if [ -n "${VOCODER_URL:-}" ]; then
     VOCODER_ARCHIVE="$CACHE/$(basename "$VOCODER_URL")"
     fetch "$VOCODER_URL" "$VOCODER_ARCHIVE" "${VOCODER_SHA256:-}"
