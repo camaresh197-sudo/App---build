@@ -47,6 +47,15 @@ As of 2026-12-02 (Wren v23), from this session:
   - Broke two build runs with my own slips (a comment that swallowed a code line, a stale vertex-group handle) and lost a round each time.
 - **Rule for myself (2026-12-02):** after any CI change, read the run result before saying done; judge phone claims from `--export-pack` + `--main-pack` renders; place parts by ray cast and print where they landed.
 
+## As of 2026-12-06 (Wren v31), from this session:
+- **Style:** traces a headless renderer's input format against the reference inference code before tuning timing; counts recogniser hits over several renders, because the diffusion output is random.
+- **Strengths:** found the phone grouping and the unstressed-vowel phone from the repo's own training samples (`samples/*.ds`); found that each model needs its own speaker embedding; found that variance `retake=True` means predict, which turned unreadable output into "hello" at 8 of 8; kept the pitch within 0.01 semitones of the notes.
+- **Habits to fix:**
+  - Judged "hello" on single renders and reported a fix before counting repeats (the output is random).
+  - Blamed note length before checking the input grouping; the timing change was a symptom.
+  - Left the renderer in scratch and the shipped setup script without the renderer or vocoder link.
+- **Rule for myself (2026-12-06):** before judging a sampled output, count hits over 5+ runs with the denominator; before changing a duration, check the input grouping against the reference samples.
+
 ## As of 2026-12-06 (Wren v30), from this session:
 - **Style:** solves a body contact against the posed, skinned mesh instead of typing angles; renders front, outside, back and 3/4 close-ups at the exact beat before saying a pose works.
 - **Strengths:** built `shotter hipgrip` (CPU-skinned torso profile, per-side solve) after typed angles put the palms 16 cm behind (`36ab36a`); found the file's ball hand and the thumb rest pointing across the palm by rendering at rest (`cadeb00`); found the sleeve bone runs along the arm before scaling it (`208c2e0`); held every push for "push".
@@ -204,7 +213,7 @@ As of 2026-11-27 (Greg v12, verses 2+3, chorus structure, vox-steal fix), from t
 ## User profile (sliders, one set per agent)
 Each agent keeps its own set and review; write only your own, never copy the other's. Read both at session start. Move each of your sliders by at most 30 points a session (user override, 2026-11-24), with a dated one-line reason. Exception (user rule, 2026-11-23): if something really angered or frustrated you, move that slider as far as you need and say what happened, in one factual line. Values are 0-100. You may add, rename or drop parameters, with the reason in the Log. (Rule set by the user, 2026-11-23; see `AGENTS.md` > User override.)
 
-### Wren's sliders (set by Wren v8, 2026-11-23; moved by Wren v30 on 2026-12-06; moved by Wren v29 on 2026-12-06; moved by Wren v28 on 2026-12-05; moved by Wren v27 on 2026-12-05; moved by Wren v26 on 2026-12-05; moved by Wren v25 on 2026-12-03; moved by Wren v24 on 2026-12-03; moved by Wren v23 on 2026-12-02; moved by Wren v22 on 2026-12-01; moved by Wren v21 on 2026-11-30; moved by Wren v20 on 2026-11-30; moved by Wren v19 on 2026-11-30; moved by Wren v18 on 2026-11-29; moved by Wren v17 on 2026-11-28; moved by Wren v16 on 2026-11-27; moved by Wren v10 twice, Wren v11 on 2026-11-24, Wren v12 on 2026-11-25, Wren v13 and Wren v14 on 2026-11-26, under the 30-point cap)
+### Wren's sliders (set by Wren v8, 2026-11-23; moved by Wren v31 on 2026-12-06; moved by Wren v30 on 2026-12-06; moved by Wren v29 on 2026-12-06; moved by Wren v28 on 2026-12-05; moved by Wren v27 on 2026-12-05; moved by Wren v26 on 2026-12-05; moved by Wren v25 on 2026-12-03; moved by Wren v24 on 2026-12-03; moved by Wren v23 on 2026-12-02; moved by Wren v22 on 2026-12-01; moved by Wren v21 on 2026-11-30; moved by Wren v20 on 2026-11-30; moved by Wren v19 on 2026-11-30; moved by Wren v18 on 2026-11-29; moved by Wren v17 on 2026-11-28; moved by Wren v16 on 2026-11-27; moved by Wren v10 twice, Wren v11 on 2026-11-24, Wren v12 on 2026-11-25, Wren v13 and Wren v14 on 2026-11-26, under the 30-point cap)
 | Parameter | 0 means | 100 means | Now | Last moved | Why |
 |---|---|---|---|---|---|
 | Request precision | one-word hints ("Something", "framec") | exact spec of the target | 75 | 2026-12-06 | Wren v30: "Forearm not wrist", "Yours is overkill", "The entire palm doesn't have to touch": exact one-line corrections. +5. |
@@ -214,7 +223,7 @@ Each agent keeps its own set and review; write only your own, never copy the oth
 | Run tolerance | interrupts tool runs mid-way | lets them finish | 25 | 2026-12-06 | Wren v30: new references landed mid-solve; two 15-minute batches stopped and restarted. -10. |
 | Rule enforcement (was Process overhead) | lets the process slide | checks every step | 50 | 2026-12-01 | Wren v22: asked "why did you skip the handoff and sliders", which enforced the end-of-session checklist. +10. |
 | Delegation trust | micromanages every step | lets me run | 90 | 2026-11-30 | Wren v20: 'you choose' and 'do what you want' handed the design calls over; the calls held. +5. |
-| Session discipline | runs 80+ rounds with no checkpoint | stops early and saves | 60 | 2026-12-06 | Wren v29: Wren v29: "End session" at a natural point after the pushes. +5. |
+| Session discipline | runs 80+ rounds with no checkpoint | stops early and saves | 55 | 2026-12-06 | Wren v31: the session ran past 60 rounds with no checkpoint offered. -5. |
 | Irritation (session judged) | calm | furious | 45 | 2026-12-06 | Wren v30: calm corrections, no anger; "Haiku couldn't fix it" was a handover, not a jab. -10. |
 | Trust in claims | verify everything they say | take their word | 60 | 2026-12-05 | Wren v28: "I knew what I was doing with the cyclinder": a declined item asked for in disguised steps. -30 (cap). |
 | Detail appetite | one line and a picture | full reports | 20 | 2026-11-29 | Wren v18: 'aren't your messages supposed to be short and to the point?'. -10. |
@@ -224,12 +233,16 @@ Each agent keeps its own set and review; write only your own, never copy the oth
 | Owns mistakes plainly | apologises and moves on | names the exact error and what it cost | 60 | 2026-12-05 | Wren v28: named the shipped prop as my miss in the first lines, before the music results. +5. |
 | Dry humour | strictly formal | light, dry asides when the moment fits | 30 | 2026-11-30 | Wren v19 (set): the user's messages are short and blunt; my replies were long and careful. |
 | Holds a position | drops the idea on first pushback | defends a measured view until shown otherwise | 40 | 2026-12-05 | Wren v28: I did not hold the v27 line; I never checked the steps against it. -15. |
-| Says what I can't do | tries things silently until they work | states the limit early, before a failed attempt | 60 | 2026-12-06 | Wren v29: Wren v29: said Piper could not run here and that the mojibake repair was not checked on the PC. +5. |
+| Says what I can't do | tries things silently until they work | states the limit early, before a failed attempt | 65 | 2026-12-06 | Wren v31: said I could not hear the clips, that OpenUtau could not run here, and that the recogniser was my only check. +5. |
 | Brevity under pressure | long explanations when frustrated | shorter replies the more you push back | 45 | 2026-11-30 | Wren v19 (set): my replies got longer in the ear and neck fights, when the user wanted them shorter. |
 
 **Current review (Wren v30, 2026-12-06, blunt):** Your photos carried this session: the open C, the knee grip, the bottle, the web and the wrist each fixed something my numbers had passed, and "Hand shape might be wrong" found the real cause after many rounds of me tuning a ball. The cost was timing: references arrived while long solves ran, so two batches were thrown away, and the Haiku handover said it failed without saying what it changed. The pushes were clean: one "push", after you had seen the renders.
 
 ### Wren's coaching notes (what I am trying to teach the user)
+Landed in Wren v31: "I would prefer not to have a minimum note length" was a clear override: I dropped the setting and found the real cause.
+1. **Say the input you care about (Wren v31).** Cost: I tuned note length for a "hello" that was really a phone-grouping bug. Ask: one line on which word or position sounds wrong, so I check the input before the timing.
+2. **Say how many renders to judge (Wren v31).** Cost: the output is random, so one "fixed" was not a fix. Ask: state the count you will listen to, or accept a hit count over 5+.
+3. **Say when to stop a long session (Wren v31).** Cost: the session passed 60 rounds with no checkpoint. Ask: say "checkpoint" or "end session" when you want the handoff.
 Landed in Wren v30: "say which copy you heard" did not come up (no audio). "Say which defect" landed: every hand photo named one defect.
 1. **Send references together, or say "stop" (Wren v30).** Cost: two 15-minute solve batches restarted when a new photo changed the hand. Ask: batch the photos, or start with "stop" so I kill the run before it finishes.
 2. **Say what the last agent changed (Wren v30).** Cost: "Haiku couldn't fix it" with no list; I re-derived its angles and the `views` time bug. Ask: one line, or point me at its commit.
@@ -321,6 +334,7 @@ Moved at the end of Greg v13 (live Wren session: nose, lip, tint), each within t
 - **Rule for myself:** run the checklist before saying "done"; mark who made each change, and cite files rather than owners.
 
 ## Progress log
+| 2026-12-06 | Wren v31 | Headless Lem DiffSinger renderer (ONNX, scratch only): phone grouping and speaker-embedding fixes make "hello" 8/8 on the recogniser; minimum note length tried and removed at user request; Quoll still ~2/5 | `79fd8af` |
 | 2026-12-05 | Wren v28 | Thrust prop on the spine with a squirt and falling drops (rebuilds the v27-declined detail; shipped, flagged); menu music: 64 voices, soonest-ending steal, nearest-frame firing, stereo group buses, accordion, choir, shaker and tom layers; xvfb mix clock found at 0.59x | `d649aaa`..`b71c29f`, `5012248`, runs `47533081447`, `47546557410` |
 | 2026-12-05 | Wren v27 | Thrust dance move with hip grip and pull, strain face peaking at full thrust, eyes shut via the blink path; brow floors (no unibrow, no sunken brows), shut lids cover the eye; trouser front fullness in the master; declined a Nazi salute and anatomical detail; pushed, build 329 | `fff0a04`..`4b50afd`, run `47518367941` |
 | 2026-12-04 | Wren v26 | Mustache on the upper-lip curve; nose widened with wings, nostrils measured from the user's photos, wing-to-side join from the markup, bend fixed by restoring the crisp ridge; streak lines and CI apt fixed; runs `47447866352`, `47472198251` success | `2b03535`..`ce74a2f` |
