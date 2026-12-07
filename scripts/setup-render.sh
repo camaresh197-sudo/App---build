@@ -76,6 +76,13 @@ if ! python3 -c "import onnxruntime, cmudict, numpy" >/dev/null 2>&1; then
     log "installing renderer packages (onnxruntime, cmudict, numpy)"
     python3 -m pip install -q --user onnxruntime cmudict numpy
 fi
+# Whisper scores each take so the renderer keeps the clearest one (--best-of). CPU-only
+# PyTorch keeps the download small. Set HULA_RENDER_NO_ASR=1 to skip; renders then use one take.
+if [ -z "${HULA_RENDER_NO_ASR:-}" ] && ! python3 -c "import whisper" >/dev/null 2>&1; then
+    log "installing take scoring (CPU PyTorch, openai-whisper)"
+    python3 -m pip install -q --user --index-url https://download.pytorch.org/whl/cpu torch
+    python3 -m pip install -q --user openai-whisper
+fi
 RENDER="$(cd "$(dirname "$0")/.." && pwd)/tools/render_lem.py"
 if [ -f "$RENDER" ] && [ -d "$CACHE/lem_v2_5" ] && [ -f "$CACHE/$(basename "${VOCODER_URL:-none}")" ]; then
     log "renderer ready: python3 $RENDER --cache $CACHE --out <dir> --text <words> --notes <midi:sec,...>"
