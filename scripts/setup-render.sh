@@ -70,9 +70,17 @@ else
     log "VOCODER_URL not set: skipping vocoder download"
 fi
 
-# 3. Renderer. OpenUtau is a Windows-first editor; the open DiffSinger
-#    inference scripts (openvpi/DiffSinger) run headless on Linux.
-#    Not installed here yet: see the TODO in the Log entry for this branch.
-log "renderer not installed (TODO: choose OpenUtau CLI or openvpi DiffSinger inference)"
+# 3. Renderer: tools/render_lem.py (headless ONNX pipeline, CPU only).
+#    Python packages it needs; installed once, skipped when present.
+if ! python3 -c "import onnxruntime, cmudict, numpy" >/dev/null 2>&1; then
+    log "installing renderer packages (onnxruntime, cmudict, numpy)"
+    python3 -m pip install -q --user onnxruntime cmudict numpy
+fi
+RENDER="$(cd "$(dirname "$0")/.." && pwd)/tools/render_lem.py"
+if [ -f "$RENDER" ] && [ -d "$CACHE/lem_v2_5" ] && [ -f "$CACHE/$(basename "${VOCODER_URL:-none}")" ]; then
+    log "renderer ready: python3 $RENDER --cache $CACHE --out <dir> --text <words> --notes <midi:sec,...>"
+else
+    log "renderer not ready: need the bank in $CACHE/lem_v2_5 and the vocoder archive in $CACHE"
+fi
 
 log "done"
