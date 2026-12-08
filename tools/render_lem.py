@@ -40,8 +40,8 @@ FADE_S = 0.005       # fade at both ends of the output
 SPEAKER = "Quoll"    # each model folder has its own embedding file for this name
 DEPTH = 0.6          # acoustic depth; the bank's max_depth is 0.6
 STEPS = 20           # sampling steps for the variance and acoustic models (see VARIANCE_STEPS, ACOUSTIC_STEPS)
-VARIANCE_STEPS = None  # None = STEPS
-ACOUSTIC_STEPS = None  # None = STEPS
+VARIANCE_STEPS = 20    # None = STEPS
+ACOUSTIC_STEPS = 10    # halved: on CHiAKi 20/10 cost no measurable clarity and saved ~20% (W209, W210); untested on Lem
 VOC_NAME = "pc_nsf_hifigan_44.1k_hop512_128bin_2025.02"
 RANGE_MIDI = (45, 74)  # bank readme: realistic range A2-D5 (usable E2-F#5)
 
