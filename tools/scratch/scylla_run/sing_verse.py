@@ -1,15 +1,15 @@
 """Scratch: verse 1 with a Scylla's Band voice (Python engine, ONNX bundle).
 Usage: python3 -I sing_verse.py VOICE OUT.wav [TAKES]   Lyric text never printed."""
 import json, os, re, sys, wave
-sys.path.insert(0, "/home/user/lowkeytea/scyllasband")
-sys.path.insert(0, "/tmp/claude-0/s/737407623511/scratchpad/chiaki_render")
-sys.path.insert(0, "/home/user/render_lem")
+sys.path.insert(0, __import__("os").path.join(__import__("os").environ.get("HULA_RENDER_CACHE", __import__("os").path.expanduser("~/.cache/hula-render")), "scyllasband"))
+sys.path.insert(0, __import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "..", "chiaki_render"))
+sys.path.insert(0, __import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "..", "render_lem_helpers"))
 sys.path.insert(0, os.path.expanduser("~/.local/lib/python3.13/site-packages"))
 import numpy as np
 import verse
 from scyllasband.runtime import ScyllasBandRuntime
 R = verse.R
-BUNDLE = "/tmp/claude-0/s/737407623511/scratchpad/scylla/bundle/onnx"
+BUNDLE = __import__("os").path.join(__import__("os").environ.get("HULA_RENDER_CACHE", __import__("os").path.expanduser("~/.cache/hula-render")), "scylla", "bundle", "onnx")
 QUARTER = 4 * verse.VE  # seconds per beat
 NAMES = "C C# D D# E F F# G G# A A# B".split()
 

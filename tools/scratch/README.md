@@ -1,11 +1,29 @@
 # Scratch scripts (saved from the Wren v32 renderer session)
 
-Not part of the game build. Kept so the voice tests can be re-run or audited.
+These scripts are not part of the game build. They are kept so the voice tests can be re-run or audited.
 
 - `chiaki_render/`: renderer adapters for CHiAKi and Hoshino Hanami, step and best-of-N tests, timing and profiling.
-- `scylla_run/`: Scylla's Band voice tests, decoder (BigVGAN vs Vocos) comparison, blind-label key.
+- `scylla_run/`: Scylla's Band voice tests, the decoder comparison (BigVGAN vs Vocos), and the blind-label key.
+- `render_lem_helpers/`: the earlier Lem helpers (`verse.py` verse-1 score, Whisper scoring, sweeps). Several scripts above import `verse` from here.
 
-Caveats:
-- Paths are hard-coded to the session scratchpad (`/tmp/claude-0/s/.../scratchpad`) and to downloaded voice banks that are not in the repo. Re-point them before running.
-- Voice banks and the Scylla ONNX bundle (about 1 GB) are not saved here.
-- Scripts import `tools/render_lem.py` from the repo.
+## Getting the voice banks (any fresh session)
+
+```bash
+bash tools/fetch_banks.sh                 # all banks, about 2.5 GB
+bash tools/fetch_banks.sh chiaki scylla   # or only some: lem, chiaki, hanami, scylla
+```
+
+The script downloads each bank from its original source and checks it against a pinned SHA-256 (Scylla against its own pinned `SHA256SUMS.json`). It then extracts everything into the render cache, `HULA_RENDER_CACHE`, which defaults to `~/.cache/hula-render`. A bank that is already there is skipped. The scripts here read the banks from that same cache, so nothing points at a session scratchpad any more.
+
+| Bank | Source | Cache folder |
+|---|---|---|
+| Lem DS 2.5 and vocoder | Google Drive file (via `scripts/setup-render.sh`), openvpi GitHub release | `lem_v2_5/`, `voc/` |
+| CHiAKi v1.7 | Hugging Face `chiakic/chiaki-diffsinger` | `chiaki/Chiaki/` |
+| Hoshino Hanami v1.0 | MediaFire (the direct link is read from the file page each time) | `hanami/bank/` |
+| Scylla's Band v4 | Hugging Face `spybyscript/scyllasband` at revision `cb0f338c`; runtime from GitHub `lowkeytea/scyllasband` at commit `0541ca64` | `scylla/bundle/`, `scyllasband/` |
+
+If a source changes its file, the checksum fails and that bank is not installed: find the new file, check it, and update the hash in `tools/fetch_banks.sh`.
+
+Rendered output from the sweeps goes to `~/render_lem/`. `sweep2.py` compares against `~/render_lem/verse1/v3_default.wav`, a rendered clip that is not saved here.
+
+Licences: Lem requires "Lem" credited; CHiAKi and Hanami are free for commercial use with credit; Scylla's Band is Apache-2.0 per its model card. Never commit the bank files to this repo.

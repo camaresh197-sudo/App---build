@@ -10,10 +10,10 @@ import sys
 
 import numpy as np
 
-sys.path.insert(0, "/home/user/App---build/tools")
+sys.path.insert(0, __import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "..", ".."))
 import render_lem as R  # noqa: E402
 
-BANK = "/tmp/claude-0/s/737407623511/scratchpad/chiaki/Chiaki"
+BANK = __import__("os").path.join(__import__("os").environ.get("HULA_RENDER_CACHE", __import__("os").path.expanduser("~/.cache/hula-render")), "chiaki", "Chiaki")
 EMB = 384
 PITCH_MODEL = True       # False: hand-drawn pitch (smoothed notes + R.expression)
 EXPR = 1.0               # pitch model expressiveness 0..1

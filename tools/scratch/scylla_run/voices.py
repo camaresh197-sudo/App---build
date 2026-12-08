@@ -1,9 +1,9 @@
 """Scratch: sing one example phrase with every Scylla's Band voice; report median sung F0."""
 import json, sys, time, wave
-sys.path.insert(0, "/home/user/lowkeytea/scyllasband")
+sys.path.insert(0, __import__("os").path.join(__import__("os").environ.get("HULA_RENDER_CACHE", __import__("os").path.expanduser("~/.cache/hula-render")), "scyllasband"))
 import numpy as np
 from scyllasband.runtime import ScyllasBandRuntime
-B = "/tmp/claude-0/s/737407623511/scratchpad/scylla/bundle"
+B = __import__("os").path.join(__import__("os").environ.get("HULA_RENDER_CACHE", __import__("os").path.expanduser("~/.cache/hula-render")), "scylla", "bundle")
 rt = ScyllasBandRuntime.from_bundle(B + "/onnx")
 score = json.load(open(B + "/melodies/phrase_pop_00.json"))
 def f0_median(a, sr):

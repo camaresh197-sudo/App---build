@@ -1,7 +1,7 @@
 """Scratch: where the time goes in one CHiAKi line render + Whisper scoring (one process, warm and cold)."""
 import json, os, sys, time
-sys.path.insert(0, "/tmp/claude-0/s/737407623511/scratchpad/chiaki_render")
-sys.path.insert(0, "/home/user/render_lem")
+sys.path.insert(0, __import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "..", "chiaki_render"))
+sys.path.insert(0, __import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "..", "render_lem_helpers"))
 sys.path.insert(0, os.path.expanduser("~/.local/lib/python3.13/site-packages"))
 import numpy as np
 import verse

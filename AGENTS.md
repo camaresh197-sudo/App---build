@@ -22,6 +22,7 @@ Godot 4.6 game (desktop/Android/web). **Every session, follow the start list in 
 | Legacy HTML5 build (reference) | — | docs/legacy.md |
 | Legacy version tasks | `scripts/legacy.gd` (switch) | docs/legacy_checklist.md |
 | Session protocol: voice, log, end-of-session checklist | `HANDOFF.md` | docs/AGENT_PROTOCOL.md |
+| Headless singing renders (Lem, CHiAKi, Hanami, Scylla) | `bash tools/fetch_banks.sh` first (banks to `~/.cache/hula-render`), then `tools/render_lem.py`, `tools/scratch/` | tools/scratch/README.md |
 
 `godot/hula/FILES.md` maps roles to files. `docs/CODEMAP.md` gives line anchors per script.
 

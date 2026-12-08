@@ -2,8 +2,8 @@
 Renders 16 takes per line per setting, scores each take (Whisper + name hint + sound-alike),
 then bootstraps best-of-N picks from the 16 takes. Lyric text is never printed."""
 import json, os, re, sys, time, difflib
-sys.path.insert(0, "/tmp/claude-0/s/737407623511/scratchpad/chiaki_render")
-sys.path.insert(0, "/home/user/render_lem")
+sys.path.insert(0, __import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "..", "chiaki_render"))
+sys.path.insert(0, __import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "..", "render_lem_helpers"))
 sys.path.insert(0, os.path.expanduser("~/.local/lib/python3.13/site-packages"))
 import numpy as np
 import verse

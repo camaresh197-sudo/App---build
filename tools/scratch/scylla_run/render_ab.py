@@ -1,9 +1,9 @@
 import json, os, sys, wave
-sys.path.insert(0, "/home/user/lowkeytea/scyllasband")
+sys.path.insert(0, __import__("os").path.join(__import__("os").environ.get("HULA_RENDER_CACHE", __import__("os").path.expanduser("~/.cache/hula-render")), "scyllasband"))
 sys.path.insert(0, os.path.expanduser("~/.local/lib/python3.13/site-packages"))
 import numpy as np
 from scyllasband.runtime import ScyllasBandRuntime
-B = "/tmp/claude-0/s/737407623511/scratchpad/scylla/bundle"
+B = __import__("os").path.join(__import__("os").environ.get("HULA_RENDER_CACHE", __import__("os").path.expanduser("~/.cache/hula-render")), "scylla", "bundle")
 rt = ScyllasBandRuntime.from_bundle(B + "/onnx")
 score = json.load(open(B + "/melodies/phrase_pop_00.json"))
 for dec in ("bigvgan", "vocos"):

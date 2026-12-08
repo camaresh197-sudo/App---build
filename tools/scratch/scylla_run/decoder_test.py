@@ -1,14 +1,14 @@
 """Scratch: Scylla's Band singing with BigVGAN (default) vs Vocos decoder. Whisper word hits and periodicity.
 Phrase lyrics are never printed."""
 import difflib, json, sys, time
-sys.path.insert(0, "/home/user/lowkeytea/scyllasband")
+sys.path.insert(0, __import__("os").path.join(__import__("os").environ.get("HULA_RENDER_CACHE", __import__("os").path.expanduser("~/.cache/hula-render")), "scyllasband"))
 import os
 sys.path.insert(0, os.path.expanduser("~/.local/lib/python3.13/site-packages"))
-sys.path.insert(0, "/home/user/render_lem")
-sys.path.insert(0, "/tmp/claude-0/s/737407623511/scratchpad/chiaki_render")
+sys.path.insert(0, __import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "..", "render_lem_helpers"))
+sys.path.insert(0, __import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "..", "chiaki_render"))
 import numpy as np, whisper
 from scyllasband.runtime import ScyllasBandRuntime
-B = "/tmp/claude-0/s/737407623511/scratchpad/scylla/bundle"
+B = __import__("os").path.join(__import__("os").environ.get("HULA_RENDER_CACHE", __import__("os").path.expanduser("~/.cache/hula-render")), "scylla", "bundle")
 rt = ScyllasBandRuntime.from_bundle(B + "/onnx")
 asr = whisper.load_model("small.en")
 PHRASES = [f"phrase_pop_0{i}" for i in range(4)]

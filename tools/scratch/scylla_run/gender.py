@@ -1,9 +1,9 @@
 """Scratch: same written melody for every voice with register off; median F0 (octave-safe) and spectral centroid."""
 import json, sys
-sys.path.insert(0, "/home/user/lowkeytea/scyllasband")
+sys.path.insert(0, __import__("os").path.join(__import__("os").environ.get("HULA_RENDER_CACHE", __import__("os").path.expanduser("~/.cache/hula-render")), "scyllasband"))
 import numpy as np
 from scyllasband.runtime import ScyllasBandRuntime
-B = "/tmp/claude-0/s/737407623511/scratchpad/scylla/bundle"
+B = __import__("os").path.join(__import__("os").environ.get("HULA_RENDER_CACHE", __import__("os").path.expanduser("~/.cache/hula-render")), "scylla", "bundle")
 rt = ScyllasBandRuntime.from_bundle(B + "/onnx")
 score = json.load(open(B + "/melodies/phrase_pop_00.json"))
 def measure(a, sr):

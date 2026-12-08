@@ -9,11 +9,11 @@ import sys
 
 import numpy as np
 
-sys.path.insert(0, "/tmp/claude-0/s/737407623511/scratchpad/chiaki_render")
+sys.path.insert(0, __import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "..", "chiaki_render"))
 import render_chiaki as C  # noqa: E402
 
 R = C.R
-BANK = "/tmp/claude-0/s/737407623511/scratchpad/hanami/bank"
+BANK = __import__("os").path.join(__import__("os").environ.get("HULA_RENDER_CACHE", __import__("os").path.expanduser("~/.cache/hula-render")), "hanami", "bank")
 EMB = 256
 SPEAKER = "Root"
 EXPR = 1.0

@@ -1,6 +1,6 @@
 """Scratch: properties of verse words by position (no text printed): capitalised in source, whisper BPE tokens, cmudict prons."""
 import json, os, re, sys
-sys.path.insert(0, "/home/user/render_lem")
+sys.path.insert(0, __import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "..", "render_lem_helpers"))
 sys.path.insert(0, os.path.expanduser("~/.local/lib/python3.13/site-packages"))
 import verse
 from whisper.tokenizer import get_tokenizer
