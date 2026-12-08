@@ -33,6 +33,8 @@ Godot 4.6 game (desktop/Android/web). **Every session, follow the start list in 
 - **Stale-import trap (Greg v12):** a direct game run (mix harness, desktop play) serves `.godot/imported` audio and never reimports changed oggs — run `--import` before ANY mix review, not only before pushes. CI is safe (it imports fresh).
 - The web build source is archived in the separate `legacy` repo, not yet on GitHub. Legacy files (`docs/legacy*.md`, `scripts/legacy.gd`) stay here. The Godot build doesn't depend on the web build.
 
+**Renderer processes (Wren v32):** a forked multiprocessing worker hung in libgomp once torch or onnxruntime had run in the parent; use the `spawn` context with a per-worker thread limit.
+
 **Character rig**
 - **Code face shading (Wren v26):** a height-field feature needs a crisp ridge profile; a flat, round top has no single highlight line, the lit band wanders with light and yaw and the nose reads bent. Widen the base, not the top; for "looks X", compare shading before geometry.
 - **Code props (Wren v28):** the rig pass sets `layers = 0` on every procedural mesh (the GLB is the only geometry), so a new prop under a bone draws nothing; set `layers = 1` after that pass, as `_thrust_prop` does.
