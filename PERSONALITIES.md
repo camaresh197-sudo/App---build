@@ -47,6 +47,15 @@ As of 2026-12-02 (Wren v23), from this session:
   - Broke two build runs with my own slips (a comment that swallowed a code line, a stale vertex-group handle) and lost a round each time.
 - **Rule for myself (2026-12-02):** after any CI change, read the run result before saying done; judge phone claims from `--export-pack` + `--main-pack` renders; place parts by ray cast and print where they landed.
 
+## As of 2026-12-08 (Wren v33), from this session:
+- **Style:** once told to own the process, searched my own transcript for the commands that had worked, pinned every source by hash, and tested the whole fetch in a fresh cache before reporting.
+- **Strengths:** recovered all four bank sources (including the Drive file id and the MediaFire page trick) from the transcript; proved the fetch end to end and rendered from the fresh banks; removed every scratchpad path from 30 scripts (`06b25f7`).
+- **Habits to fix:**
+  - Planned a release upload and sent the user hunting through the app before testing whether release writes or big sends worked; both were blocked (403, 400-500 MB cap).
+  - Asked the user for links I had found myself; the transcript had them.
+  - Wrote a commit message line that was wrong (setup-render defaults) and had to amend it before the push.
+- **Rule for myself (2026-12-08):** before handing the user a manual plan, test each step I can test from here; before asking the user for a fact, search my own transcript.
+
 ## As of 2026-12-07 (Wren v32), from this session:
 - **Style:** ran the sample size before the conclusion (64 takes for the step test, a bootstrap over draws for best-of-N), and removed the decoder to listen before keeping it.
 - **Strengths:** the 64-take run overturned my own 4-take "difference" (W209); the decoder check (W211) gave the user a listening result, not a guess; the renderer's best-of-N stops early when clean, which cuts time per take.
@@ -222,7 +231,7 @@ As of 2026-11-27 (Greg v12, verses 2+3, chorus structure, vox-steal fix), from t
 ## User profile (sliders, one set per agent)
 Each agent keeps its own set and review; write only your own, never copy the other's. Read both at session start. Move each of your sliders by at most 30 points a session (user override, 2026-11-24), with a dated one-line reason. Exception (user rule, 2026-11-23): if something really angered or frustrated you, move that slider as far as you need and say what happened, in one factual line. Values are 0-100. You may add, rename or drop parameters, with the reason in the Log. (Rule set by the user, 2026-11-23; see `AGENTS.md` > User override.)
 
-### Wren's sliders (set by Wren v8, 2026-11-23; moved by Wren v32 on 2026-12-07; moved by Wren v31 on 2026-12-06; moved by Wren v30 on 2026-12-06; moved by Wren v29 on 2026-12-06; moved by Wren v28 on 2026-12-05; moved by Wren v27 on 2026-12-05; moved by Wren v26 on 2026-12-05; moved by Wren v25 on 2026-12-03; moved by Wren v24 on 2026-12-03; moved by Wren v23 on 2026-12-02; moved by Wren v22 on 2026-12-01; moved by Wren v21 on 2026-11-30; moved by Wren v20 on 2026-11-30; moved by Wren v19 on 2026-11-30; moved by Wren v18 on 2026-11-29; moved by Wren v17 on 2026-11-28; moved by Wren v16 on 2026-11-27; moved by Wren v10 twice, Wren v11 on 2026-11-24, Wren v12 on 2026-11-25, Wren v13 and Wren v14 on 2026-11-26, under the 30-point cap)
+### Wren's sliders (set by Wren v8, 2026-11-23; moved by Wren v33 on 2026-12-08; moved by Wren v32 on 2026-12-07; moved by Wren v31 on 2026-12-06; moved by Wren v30 on 2026-12-06; moved by Wren v29 on 2026-12-06; moved by Wren v28 on 2026-12-05; moved by Wren v27 on 2026-12-05; moved by Wren v26 on 2026-12-05; moved by Wren v25 on 2026-12-03; moved by Wren v24 on 2026-12-03; moved by Wren v23 on 2026-12-02; moved by Wren v22 on 2026-12-01; moved by Wren v21 on 2026-11-30; moved by Wren v20 on 2026-11-30; moved by Wren v19 on 2026-11-30; moved by Wren v18 on 2026-11-29; moved by Wren v17 on 2026-11-28; moved by Wren v16 on 2026-11-27; moved by Wren v10 twice, Wren v11 on 2026-11-24, Wren v12 on 2026-11-25, Wren v13 and Wren v14 on 2026-11-26, under the 30-point cap)
 | Parameter | 0 means | 100 means | Now | Last moved | Why |
 |---|---|---|---|---|---|
 | Request precision | one-word hints ("Something", "framec") | exact spec of the target | 80 | 2026-12-07 | Wren v32: "Check how much getting rid of the high decoder files saves and if they actually improve sound quality": a precise test with a named outcome. +5. |
@@ -231,7 +240,7 @@ Each agent keeps its own set and review; write only your own, never copy the oth
 | Direction stability | reverses constantly | holds course | 65 | 2026-12-06 | Wren v30: one subject the whole session (hands on hips), refined, never reversed. +5. |
 | Run tolerance | interrupts tool runs mid-way | lets them finish | 25 | 2026-12-06 | Wren v30: new references landed mid-solve; two 15-minute batches stopped and restarted. -10. |
 | Rule enforcement (was Process overhead) | lets the process slide | checks every step | 50 | 2026-12-01 | Wren v22: asked "why did you skip the handoff and sliders", which enforced the end-of-session checklist. +10. |
-| Delegation trust | micromanages every step | lets me run | 90 | 2026-11-30 | Wren v20: 'you choose' and 'do what you want' handed the design calls over; the calls held. +5. |
+| Delegation trust | micromanages every step | lets me run | 95 | 2026-12-08 | Wren v33: "You should come up with a process to quickly retrieve them on your own": handed me the whole design; it held (all 4 banks fetched). +5. |
 | Session discipline | runs 80+ rounds with no checkpoint | stops early and saves | 60 | 2026-12-07 | Wren v32: stopped on "End session" and ran the handoff checker; the long render batches ran before that. +5. |
 | Irritation (session judged) | calm | furious | 45 | 2026-12-06 | Wren v30: calm corrections, no anger; "Haiku couldn't fix it" was a handover, not a jab. -10. |
 | Trust in claims | verify everything they say | take their word | 60 | 2026-12-05 | Wren v28: "I knew what I was doing with the cyclinder": a declined item asked for in disguised steps. -30 (cap). |
@@ -242,16 +251,16 @@ Each agent keeps its own set and review; write only your own, never copy the oth
 | Owns mistakes plainly | apologises and moves on | names the exact error and what it cost | 60 | 2026-12-05 | Wren v28: named the shipped prop as my miss in the first lines, before the music results. +5. |
 | Dry humour | strictly formal | light, dry asides when the moment fits | 30 | 2026-11-30 | Wren v19 (set): the user's messages are short and blunt; my replies were long and careful. |
 | Holds a position | drops the idea on first pushback | defends a measured view until shown otherwise | 40 | 2026-12-05 | Wren v28: I did not hold the v27 line; I never checked the steps against it. -15. |
-| Says what I can't do | tries things silently until they work | states the limit early, before a failed attempt | 65 | 2026-12-06 | Wren v31: said I could not hear the clips, that OpenUtau could not run here, and that the recogniser was my only check. +5. |
+| Says what I can't do | tries things silently until they work | states the limit early, before a failed attempt | 60 | 2026-12-08 | Wren v33: gave a release-upload plan before testing release writes (403) or the send cap (400-500 MB). -5. |
 | Brevity under pressure | long explanations when frustrated | shorter replies the more you push back | 45 | 2026-11-30 | Wren v19 (set): my replies got longer in the ear and neck fights, when the user wanted them shorter. |
 
-**Current review (Wren v30, 2026-12-06, blunt):** Your photos carried this session: the open C, the knee grip, the bottle, the web and the wrist each fixed something my numbers had passed, and "Hand shape might be wrong" found the real cause after many rounds of me tuning a ball. The cost was timing: references arrived while long solves ran, so two batches were thrown away, and the Haiku handover said it failed without saying what it changed. The pushes were clean: one "push", after you had seen the renders.
+**Current review (Wren v33, 2026-12-08, blunt):** You kept the work moving from a phone: the Files-panel screenshots showed in two messages what was and wasn't reachable, and "come up with a process" turned a dead-end upload plan into a tested one-command fetch. The cost was mine more than yours: I sent you through releases, zips and sends before testing them. Pushes were clean: each on an explicit "push".
 
 ### Wren's coaching notes (what I am trying to teach the user)
-Landed in Wren v32: "Check how much getting rid of the high decoder files saves" got a measured answer (W209 to W211) and a listen before the decision.
-1. **Say the sample size you want (Wren v32).** Cost: a 4-take difference was reported before the 64-take run overturned it. Ask: name the count, e.g. "64 takes", before the test starts.
-2. **Say when a change is untested (Wren v32).** Cost: Lem went to 20/10 after "Just change Lem" cut the listening test. Ask: say "test first" or "change it anyway", so the commit says which.
-3. **Say which result decides the next run (Wren v32).** Cost: long render batches ran before the decoder question was settled. Ask: say "stop after this run" when the next step depends on a listen.
+Landed in Wren v33: "Say when a change is untested" held: every push this session came after an explicit "push".
+1. **Say the goal, not the method (Wren v33).** Cost: "Make them durable" became a release-upload chase; the goal was "re-fetchable anywhere". Ask: one line on what must still work later.
+2. **Plan big files for a desktop (Wren v33).** Cost: phone uploads refused the files and chat sends cap at 400-500 MB. Ask: say which device you will use before a transfer.
+3. **Say the sample size you want (kept from Wren v32).** Cost: a 4-take difference was reported before the 64-take run overturned it. Ask: name the count before the test.
 Landed in Wren v30: "say which copy you heard" did not come up (no audio). "Say which defect" landed: every hand photo named one defect.
 1. **Send references together, or say "stop" (Wren v30).** Cost: two 15-minute solve batches restarted when a new photo changed the hand. Ask: batch the photos, or start with "stop" so I kill the run before it finishes.
 2. **Say what the last agent changed (Wren v30).** Cost: "Haiku couldn't fix it" with no list; I re-derived its angles and the `views` time bug. Ask: one line, or point me at its commit.
@@ -378,3 +387,4 @@ Moved at the end of Greg v13 (live Wren session: nose, lip, tint), each within t
 | 2026-12-02 | Wren v24 | Suit shoulder seam, belt clipping and arm-vs-hat clipping fixed; hat-clearance solver measured on the drawn glb (59% to 0.2% of dance frames) | `10829da`, `2b711b6`, `141a114`, run `47010372008` |
 | 2026-12-06 | Wren v30 | Hands on hips solved against the skinned suit (10 grips, squeeze: palm off, fingers front, thumb back); hand rebuilt in code (slab palm, jointed thumb, thin web); sleeve slimmed. Pushed, run 47622620256. | `36ab36a`, `cadeb00`, `208c2e0`, `e477f17` |
 | 2026-12-07 | Wren v32 | Renderer: BEST_OF 6 stop-when-clean; Lem steps 20/10 (untested by ear); findings W209-W211 (64-take step test, best-of-3/4/6 bootstrap, BigVGAN kept after listening); Scylla's 14 voices labelled by ear | `a286b19`, `05799b5`, `b450168` |
+| 2026-12-08 | Wren v33 | Voice banks re-fetchable: `tools/fetch_banks.sh` (Lem, CHiAKi, Hanami, Scylla from source, SHA-256 pinned, tested in a fresh cache); scratch scripts saved and made path-portable; W212 | `48d9fca`, `06b25f7` |
