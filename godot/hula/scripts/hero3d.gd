@@ -255,7 +255,7 @@ func _build() -> void:
 		var dn := put(spine, sphere(0.035), _drop_mat, Vector3.ZERO)
 		dn.top_level = true; dn.visible = false
 		_drops.append(dn)
-		_drop_vel.append(Vector3.ZERO); _drop_life.append(99.0)
+		_drop_vel.append(Vector3.ZERO); _drop_life.append(99.0); _drop_size.append(1.0)
 	for k in 4: put(spine, sphere(0.013), silver, Vector3(0, 0.4 - k * 0.07, 0.13))
 	# belt + buckle
 	var belt := put(spine, CylinderMesh.new(), leather, Vector3(0, 0.02, 0), Vector3(0.175, 0.045, 0.125))
@@ -1946,7 +1946,9 @@ var _cyclic := false
 var _cyc_i := 0
 var _cyc_t := 0.0
 # [move, arm kick, seconds to hold]: each move is held for its whole phrase, so the title screen sees complete choreography
-const CYC := [["dance", "", 8.2], ["hips", "", 4.2], ["clap", "", 4.2], ["flex", "", 4.2], ["hula", "cheer", 3.2], ["power", "", 3.2], ["thrust", "", 4.2], ["disco", "", 8.2], ["hula", "", 3.2]]
+# the thrust comes round twice a cycle (user: "make the hip thrust happen twice as often"), and runs 4.6 s so its squirt (phrase beats
+# 7.2-7.95) always finishes inside it
+const CYC := [["dance", "", 8.2], ["hips", "", 4.2], ["thrust", "", 4.6], ["clap", "", 4.2], ["flex", "", 4.2], ["hula", "cheer", 3.2], ["power", "", 3.2], ["thrust", "", 4.6], ["disco", "", 8.2], ["hula", "", 3.2]]
 func gesture(n: String) -> void:
 	gest = n
 
@@ -1981,7 +1983,7 @@ func _gstep() -> void:
 	if gest_cur != gest:
 		gk -= dt * 5.0
 		if gk <= 0.0:
-			gk = 0.0; gest_cur = gest; gest_t = 0.0
+			gk = 0.0; gest_cur = gest; gest_t = 0.0; _gest_serial += 1
 			# phrase lock: anchor the new phrase to the bar (the salsa to its 16-beat hypermeasure), so its beats land on the
 			# music instead of mid-bar. The move clock is beat - _phrase0 (see pose).
 			_phrase0 = _phrase_origin()
@@ -2218,46 +2220,83 @@ const THRUST_PROP_FULL := Vector3(0.1016, 0.1524, 0.1016)
 const THRUST_PROP_SPAWN := 0.25   # seconds for the spawn-in at the start of the thrust move
 var _thrust_prop: MeshInstance3D = null
 var _squirt: MeshInstance3D = null
-const DROP_POOL := 60
+const DROP_POOL := 90
 const TIP_LOCAL := Vector3(0, 0.128, 0.376)   # the prop's far end, in spine space
 var _drop_mat: StandardMaterial3D
 var _drops: Array = []
 var _drop_vel: Array = []
 var _drop_life: Array = []
 var _drop_next := 0
+var _drop_size: Array = []
+# every squirt is different (user: "Squirt size, amount, squirt pathing and length can also vary ... It should be random ... And it
+# always should go straight"): one plan is rolled per thrust phrase. The stream always leaves straight along the prop (no scatter);
+# its speed (so how high and far it arcs), drop size, drops a second, how long it runs and the stream's length are random. It only
+# fires if the whole squirt fits inside the thrust move (the prop fully out, and done before the next move takes over).
+var _sq := {"ok": false}
+var _sq_key := ""
+var _sq_acc := 0.0
+var _gest_serial := 0
+func _bps() -> float:
+	return beat_bpm / 60.0 if beat_on else BPS
+func _thrust_gb() -> float:
+	return (beat - _phrase0) if beat_on else gest_t * BPS
+func _squirt_roll(gb: float) -> void:
+	var key := "%d:%d" % [_gest_serial, int(floor(gb / THRUST_BEATS))]
+	if key == _sq_key: return
+	_sq_key = key
+	var s0 := randf_range(7.2, 7.45)                            # just as the big held hit lets go
+	var dur := randf_range(0.2, 7.95 - s0)                      # and done before the phrase ends
+	_sq = {"s0": s0, "dur": dur, "spd": randf_range(1.3, 2.5), "size": randf_range(0.6, 1.5), "rate": randf_range(35.0, 120.0),
+		"len": randf_range(0.5, 1.5), "ok": true}
+	var bp := fposmod(gb, THRUST_BEATS)
+	var start := (s0 - bp) / _bps()                             # seconds from now
+	var end := start + dur / _bps()
+	if start < 0.0 or gest_t + start < THRUST_PROP_SPAWN + 0.3: _sq.ok = false          # the prop is not out yet (or it is already past)
+	if auto_dance and gest == "thrust" and end + 0.1 > float(CYC[_cyc_i][2]) - _cyc_t: _sq.ok = false   # the next move would cut it off
 const SQUIRT_LEN := 0.25   # metres: the stream's longest length
 func _thrust_prop_update() -> void:
 	if _thrust_prop == null: return
-	# squirt: starts as the big held thrust (beat 6 to 7.3 of the 8-beat phrase) lets go, grows out of the tip, then thins away
-	var gb := (beat - _phrase0) if beat_on else gest_t * BPS
-	var q := fmod(gb, THRUST_BEATS) - 7.3
-	_drops_update(q)
+	# squirt: starts as the big held thrust (beat 6 to 7.3 of the 8-beat phrase) lets go, grows out of the tip, then thins away.
+	# u runs 0..1 over this squirt's own window (see _squirt_roll)
+	var gb := _thrust_gb()
+	var u := -1.0
+	if gest_cur == "thrust" and gest == "thrust":
+		_squirt_roll(gb)
+		if _sq.ok:
+			u = (fposmod(gb, THRUST_BEATS) - float(_sq.s0)) / float(_sq.dur)
+	var on := u >= 0.0 and u <= 1.0
+	_drops_update(on)
 	var L := 0.0
-	if gest_cur == "thrust" and q > 0.0 and q < 1.2:
-		L = SQUIRT_LEN * clampf(q / 0.3, 0.0, 1.0) * (1.0 - clampf((q - 0.6) / 0.6, 0.0, 1.0))
+	if on: L = SQUIRT_LEN * float(_sq.len) * clampf(u / 0.3, 0.0, 1.0) * (1.0 - clampf((u - 0.6) / 0.4, 0.0, 1.0))
 	if _squirt != null:
 		_squirt.visible = L > 0.001
 		var dir := Vector3(0, 0.7071, 0.7071)                       # the prop's axis: 45 degrees up and out
 		var tip := Vector3(0, 0.02, 0.268) + dir * 0.1524            # the prop's far end, in spine space
+		var th := 0.04 * (float(_sq.size) if _sq.has("size") else 1.0)
 		_squirt.position = tip + dir * (L * 0.5)
-		_squirt.scale = Vector3(0.05, maxf(L, 0.001) * 0.5, 0.05)
+		_squirt.scale = Vector3(th, maxf(L, 0.001) * 0.5, th)
 	var s := smoothstep(0.0, THRUST_PROP_SPAWN, gest_t) if gest_cur == "thrust" else 0.0      # gest_t restarts when the thrust takes over
 	_thrust_prop.visible = s > 0.0
 	_thrust_prop.scale = THRUST_PROP_FULL * s
 
-# drops: while the squirt runs, emit two drops a frame from the tip; every drop falls under gravity and is hidden once it is below the feet
-func _drops_update(q: float) -> void:
+# drops: while the squirt runs, emit its planned number a second from the tip, straight along the prop at its planned speed; every
+# drop falls under gravity and is hidden once it is below the feet
+func _drops_update(on: bool) -> void:
 	var dt := _pdt
 	var sp := j.spine as Node3D
-	if gest_cur == "thrust" and q > 0.0 and q < 0.7:
-		for e in 2:
+	if on:
+		_sq_acc += float(_sq.rate) * dt
+		var dirW := (sp.global_transform.basis * Vector3(0, 0.7071, 0.7071)).normalized()
+		while _sq_acc >= 1.0:
+			_sq_acc -= 1.0
 			var k := _drop_next
 			_drop_next = (_drop_next + 1) % DROP_POOL
-			var jit := Vector3(sin(float(k) * 12.9) * 0.4, cos(float(k) * 7.3) * 0.2, sin(float(k) * 3.1) * 0.3)
-			var dirW := sp.global_transform.basis * Vector3(0, 0.7071, 0.7071)
-			_drop_vel[k] = dirW * 1.8 + sp.global_transform.basis * jit * 0.6
+			_drop_vel[k] = dirW * float(_sq.spd) * randf_range(0.97, 1.03)     # a hair of speed spread so the rope is not one bead
 			_drop_life[k] = 0.0
+			_drop_size[k] = float(_sq.size) * randf_range(0.8, 1.2)
 			(_drops[k] as Node3D).global_position = sp.global_transform * TIP_LOCAL
+	else:
+		_sq_acc = 0.0
 	for k in DROP_POOL:
 		var dn := _drops[k] as MeshInstance3D
 		var life := float(_drop_life[k]) + dt
@@ -2271,7 +2310,7 @@ func _drops_update(q: float) -> void:
 		var pos := dn.global_position + v * dt
 		# stretched along its flight (fast drops are long streaks that overlap into a rope; slow ones near the top of the arc round up),
 		# and no two the same size
-		var sz := 0.5 + 0.7 * fposmod(sin(float(k) * 12.9898) * 43758.5453, 1.0)
+		var sz := float(_drop_size[k])
 		var spd := v.length()
 		var st := 1.0 + clampf(spd * 0.55, 0.0, 2.2)
 		var b := Basis(Quaternion(Vector3.UP, v / spd)) if spd > 0.01 else Basis()
@@ -2288,13 +2327,26 @@ func live_drops() -> Array:
 		out.append([k, cam.unproject_position(dn.global_position)])
 	return out
 
-# seconds from now until the squirt starts (negative once it has started), or INF when no squirt is coming in this thrust
-# phrase; the title screen times its orbiting ships by it so one is passing in front of him when the drops come down
-func squirt_eta() -> float:
-	if gest_cur != "thrust": return INF
-	var gb := (beat - _phrase0) if beat_on else gest_t * BPS
-	var q := fmod(gb, THRUST_BEATS) - 7.3
-	return -q / BPS if q < 1.2 else INF
+# when and where this phrase's squirt comes down past a given height in the viewport: [seconds from now, viewport x] for the middle of
+# the stream, or [] when no squirt is coming. The title screen times its orbiting ships by it so one is passing in front of him then.
+func squirt_land(vp_y: float) -> Array:
+	if gest_cur != "thrust" or gest != "thrust" or cam == null: return []
+	var gb := _thrust_gb()
+	_squirt_roll(gb)
+	if not _sq.ok: return []
+	var mid := (float(_sq.s0) + float(_sq.dur) * 0.5 - fposmod(gb, THRUST_BEATS)) / _bps()   # the middle drop leaves the tip then
+	if mid < -2.0: return []
+	var sp := j.spine as Node3D
+	var tip := sp.global_transform * TIP_LOCAL
+	var v0 := (sp.global_transform.basis * Vector3(0, 0.7071, 0.7071)).normalized() * float(_sq.spd)
+	var t := 0.0
+	while t < 2.5:
+		t += 1.0 / 60.0
+		var pos := tip + v0 * t + Vector3(0, -4.9 * t * t, 0)
+		if v0.y - 9.8 * t < 0.0:                                   # coming down
+			var px := cam.unproject_position(pos)
+			if px.y >= vp_y: return [mid + t, px.x]
+	return []
 
 # a drop that has stuck to a ship leaves the hero
 func consume_drop(k: int) -> void:

@@ -141,8 +141,7 @@ func title(R: float, t: float, hero: Callable, ship_tex: Array) -> void:
 # legs. The orbit is timed so a ship is passing through that column when they come down: during the thrust its speed is nudged
 # (0.25..0.8 rad/s, normally 0.5) to put the nearest ship there on time. A drop that meets a near-side ship sticks for 10 seconds,
 # then slides down and fades once it drips off the bottom.
-const GOO_COL := -8.0       # the drops' column, field units from the hero's centre (measured from the projected stream)
-const GOO_LAND := 0.62      # seconds from the squirt's start until the drops come down through ship height
+const GOO_HIT_Y := 262.0   # field y where the stream should meet a ship passing in front (the top of a front ship's ball)
 const ORB_W := 0.5
 func _goo_catch(hx: float) -> void:
 	_goo_hx = hx
@@ -165,9 +164,14 @@ func _goo_update(t: float) -> void:
 	var dt := clampf(t - _goo_t, 0.0, 0.1) if _goo_t >= 0.0 else 0.0
 	_goo_t = t
 	var w := ORB_W
-	var T: float = c.hero3d.squirt_eta() + GOO_LAND                   # seconds until the drops reach ship height
+	var h3 = c.hero3d
+	var hh := 118.0 * 1.75; var ww: float = hh * float(h3.VW) / float(h3.VH)
+	var tl := Vector2(_goo_hx, 214) - Vector2(ww / 2.0, hh * 0.52)
+	var land: Array = h3.squirt_land((GOO_HIT_Y - tl.y) / hh * float(h3.VH))   # [seconds until the stream comes down at ship height, viewport x]
+	var T: float = float(land[0]) if land.size() > 0 else INF
 	if T > -0.4 and T < 20.0:
-		var want := acos(GOO_COL / 130.0)                                # orbit angle that puts a ship in the drops' column
+		var colx: float = tl.x + float(land[1]) / float(h3.VW) * ww - _goo_hx
+		var want := acos(clampf(colx / 130.0, -1.0, 1.0))               # orbit angle that puts a ship where the stream comes down
 		var e := fposmod(want - (_orb + ORB_W * maxf(T, 0.0)) + PI / 6.0, TAU / 6.0) - PI / 6.0   # to the nearest of the 6 ships
 		w = clampf(ORB_W + e / maxf(T, 0.4), 0.25, 0.8)
 	_orb = fmod(_orb + w * dt, TAU)
