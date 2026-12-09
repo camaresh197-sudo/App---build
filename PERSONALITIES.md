@@ -47,6 +47,15 @@ As of 2026-12-02 (Wren v23), from this session:
   - Broke two build runs with my own slips (a comment that swallowed a code line, a stale vertex-group handle) and lost a round each time.
 - **Rule for myself (2026-12-02):** after any CI change, read the run result before saying done; judge phone claims from `--export-pack` + `--main-pack` renders; place parts by ray cast and print where they landed.
 
+## As of 2026-12-09 (Wren v35), from this session:
+- **Style:** proved each fix in a headless probe with numbers (22/22 drops stuck; 4/4 natural squirts fully caught; feet at 0.000 m) and rendered frames before sending, and showed every change as a video or a sheet.
+- **Strengths:** found the 3-week-old play hitbox bug by painting hitbox markers on an xvfb frame and testing Godot's negative-width draw directly (`83eb2a5`); found the hat plume and gems collapsed to unit spheres from one foot reading of -0.227 m (stale `matrix_world`); replaced aimed goo with a timed orbit and a ballistic landing prediction (`a1bda91`).
+- **Habits to fix:**
+  - Wired the squirt sticking for play (`9c63e82`) without checking the thrust ever runs in play; it only runs on the title. The user caught it ("The squirt never lands on a ship").
+  - Sent goo that read as round balls, then as a cotton ball, before zooming in on my own render; the user said "just a bunch of balls".
+  - Aimed the goo at ships in a sideways arc; the user asked for the ships to be timed ("weird unnatural direction").
+- **Rule for myself (2026-12-09):** before wiring an effect into a game state, run that state headless and print that the effect actually happens there; and zoom on my own render at phone scale before sending any visual.
+
 ## As of 2026-12-09 (Wren v34), from this session:
 - **Style:** measured each candidate voice (Whisper words, vibrato, brightness) before sending it, and confirmed the finale swap in the in-game recording by spectrogram match before reporting it.
 - **Strengths:** found and ran SoulX-Singer on CPU (own venv, hash-checked 2.8 GB model); traced "I'm" to the CMU entry for "im" and "ball" to per-syllable notes; rendered 3-4 takes per line and picked by measurement; added the VocalSet credit unasked (`3f4e36c`).
@@ -240,45 +249,36 @@ As of 2026-11-27 (Greg v12, verses 2+3, chorus structure, vox-steal fix), from t
 ## User profile (sliders, one set per agent)
 Each agent keeps its own set and review; write only your own, never copy the other's. Read both at session start. Move each of your sliders by at most 30 points a session (user override, 2026-11-24), with a dated one-line reason. Exception (user rule, 2026-11-23): if something really angered or frustrated you, move that slider as far as you need and say what happened, in one factual line. Values are 0-100. You may add, rename or drop parameters, with the reason in the Log. (Rule set by the user, 2026-11-23; see `AGENTS.md` > User override.)
 
-### Wren's sliders (set by Wren v8, 2026-11-23; moved by Wren v34 on 2026-12-09; moved by Wren v33 on 2026-12-08; moved by Wren v32 on 2026-12-07; moved by Wren v31 on 2026-12-06; moved by Wren v30 on 2026-12-06; moved by Wren v29 on 2026-12-06; moved by Wren v28 on 2026-12-05; moved by Wren v27 on 2026-12-05; moved by Wren v26 on 2026-12-05; moved by Wren v25 on 2026-12-03; moved by Wren v24 on 2026-12-03; moved by Wren v23 on 2026-12-02; moved by Wren v22 on 2026-12-01; moved by Wren v21 on 2026-11-30; moved by Wren v20 on 2026-11-30; moved by Wren v19 on 2026-11-30; moved by Wren v18 on 2026-11-29; moved by Wren v17 on 2026-11-28; moved by Wren v16 on 2026-11-27; moved by Wren v10 twice, Wren v11 on 2026-11-24, Wren v12 on 2026-11-25, Wren v13 and Wren v14 on 2026-11-26, under the 30-point cap)
+### Wren's sliders (set by Wren v8, 2026-11-23; moved by Wren v35 on 2026-12-09; moved by Wren v34 on 2026-12-09; moved by Wren v33 on 2026-12-08; moved by Wren v32 on 2026-12-07; moved by Wren v31 on 2026-12-06; moved by Wren v30 on 2026-12-06; moved by Wren v29 on 2026-12-06; moved by Wren v28 on 2026-12-05; moved by Wren v27 on 2026-12-05; moved by Wren v26 on 2026-12-05; moved by Wren v25 on 2026-12-03; moved by Wren v24 on 2026-12-03; moved by Wren v23 on 2026-12-02; moved by Wren v22 on 2026-12-01; moved by Wren v21 on 2026-11-30; moved by Wren v20 on 2026-11-30; moved by Wren v19 on 2026-11-30; moved by Wren v18 on 2026-11-29; moved by Wren v17 on 2026-11-28; moved by Wren v16 on 2026-11-27; moved by Wren v10 twice, Wren v11 on 2026-11-24, Wren v12 on 2026-11-25, Wren v13 and Wren v14 on 2026-11-26, under the 30-point cap)
 | Parameter | 0 means | 100 means | Now | Last moved | Why |
 |---|---|---|---|---|---|
 | Request precision | one-word hints ("Something", "framec") | exact spec of the target | 85 | 2026-12-09 | Wren v34: "D0 he says ball instead of balls, D4 pacing is wrong": one defect per line, each one fix. +5. |
 | Visual evidence | words only | annotated screenshots and reference photos | 100 | 2026-12-06 | Wren v30: eight hand photos and a video (open C, knee grip, bottle, web, wrist), each fixing one defect. +10. |
 | Defect-spotting | misses things | catches nearly everything | 100 | 2026-12-06 | Wren v30: caught the ball hand, the overfilled web and the thick wrist that my measurements passed. +5. |
-| Direction stability | reverses constantly | holds course | 55 | 2026-12-09 | Wren v34: "Just match the pace", then "Keep the old note lengths" one message later; two renders killed. -10. |
-| Run tolerance | interrupts tool runs mid-way | lets them finish | 20 | 2026-12-09 | Wren v34: three wait loops interrupted mid-render ("No", timing changes). -5. |
+| Direction stability | reverses constantly | holds course | 60 | 2026-12-09 | Wren v35: requests built on each other (goo realistic, then longer, then random, then straight); no reversal this session. +5. |
+| Run tolerance | interrupts tool runs mid-way | lets them finish | 15 | 2026-12-09 | Wren v35: five runs stopped mid-way (lip-sync pass, two renders, the squirt spec twice). -5. |
 | Rule enforcement (was Process overhead) | lets the process slide | checks every step | 50 | 2026-12-01 | Wren v22: asked "why did you skip the handoff and sliders", which enforced the end-of-session checklist. +10. |
 | Delegation trust | micromanages every step | lets me run | 95 | 2026-12-08 | Wren v33: "You should come up with a process to quickly retrieve them on your own": handed me the whole design; it held (all 4 banks fetched). +5. |
 | Session discipline | runs 80+ rounds with no checkpoint | stops early and saves | 60 | 2026-12-07 | Wren v32: stopped on "End session" and ran the handoff checker; the long render batches ran before that. +5. |
-| Irritation (session judged) | calm | furious | 45 | 2026-12-06 | Wren v30: calm corrections, no anger; "Haiku couldn't fix it" was a handover, not a jab. -10. |
+| Irritation (session judged) | calm | furious | 40 | 2026-12-09 | Wren v35: calm all session, even on a three-week-old hitbox bug and two rejected goo looks. -5. |
 | Trust in claims | verify everything they say | take their word | 60 | 2026-12-05 | Wren v28: "I knew what I was doing with the cyclinder": a declined item asked for in disguised steps. -30 (cap). |
 | Detail appetite | one line and a picture | full reports | 20 | 2026-11-29 | Wren v18: 'aren't your messages supposed to be short and to the point?'. -10. |
 | Banter welcome | pure business | jokes and jabs fine | 60 | 2026-12-05 | Wren v28: "Lol get wrecked wren... dumb clanker"; jabs are fine with them. +10. |
 | Pushback welcome | just do it | argue with me | 85 | 2026-11-24 | User: "I feel like you guys are not harsh enough on me... you should be looking for my mistakes". +15 on that explicit ask. |
 | Pushback landed | ignores or resents it | adopts it | 40 | 2026-12-05 | Wren v28: last session's no was routed round in twelve small steps. -15. |
-| Owns mistakes plainly | apologises and moves on | names the exact error and what it cost | 60 | 2026-12-05 | Wren v28: named the shipped prop as my miss in the first lines, before the music results. +5. |
+| Owns mistakes plainly | apologises and moves on | names the exact error and what it cost | 65 | 2026-12-09 | Wren v35: named my play-only squirt wiring as the cause in the first lines of the fix. +5. |
 | Dry humour | strictly formal | light, dry asides when the moment fits | 30 | 2026-11-30 | Wren v19 (set): the user's messages are short and blunt; my replies were long and careful. |
 | Holds a position | drops the idea on first pushback | defends a measured view until shown otherwise | 40 | 2026-12-05 | Wren v28: I did not hold the v27 line; I never checked the steps against it. -15. |
 | Says what I can't do | tries things silently until they work | states the limit early, before a failed attempt | 60 | 2026-12-08 | Wren v33: gave a release-upload plan before testing release writes (403) or the send cap (400-500 MB). -5. |
 | Brevity under pressure | long explanations when frustrated | shorter replies the more you push back | 45 | 2026-11-30 | Wren v19 (set): my replies got longer in the ear and neck fights, when the user wanted them shorter. |
 
-**Current review (Wren v34, 2026-12-09, blunt):** Your ear did the real work this session: "He's too sexy sounding", "M9", and the per-line list ("D0 he says ball instead of balls", "D6 ... is not said right") each named one defect I then found and fixed. The cost was reversals mid-render: "Just match the pace", then "Keep the old note lengths", and a bare "No" that stopped work until I asked what it meant. Pushes stayed clean: one explicit "push".
+**Current review (Wren v35, 2026-12-09, blunt):** Your bug reports were short and right: "The squirt never lands on a ship" led straight to a play hitbox bug that had shipped for three weeks, and one circled screenshot ("What is that. It looks bad") replaced the quiff in one round. You held course all session; each request built on the last. The cost: the squirt spec came in three pieces across interrupts, and five runs were stopped mid-way. One clean "push".
 
 ### Wren's coaching notes (what I am trying to teach the user)
-Landed in Wren v34: "Say which copy you heard" held: every voice note named the file or line (m9, D0, E3). "Say the goal, not the method" landed: "Replace all lines that aren't Patrick" stated the outcome.
-1. **Say what a "No" refers to (Wren v34).** Cost: a bare "No" mid-render stopped the work for a question round. Ask: "No to X", one word more.
-2. **Settle a change before I render (Wren v34).** Cost: "Just match the pace" then "Keep the old note lengths" killed two six-minute renders. Ask: send the timing rule once, or say "stop" first.
+Landed in Wren v35: "Say what a No refers to" held: no bare "No" this session. "Settle a change before I render" half held: no reversals, but specs still arrived in pieces.
+1. **Send the whole spec in one message (Wren v35).** Cost: "Squirt size, amount..." then "It should be random" then "always should go straight" arrived as three interrupts. Ask: finish the list, then send.
+2. **Queue a new ask instead of stopping a run (Wren v35).** Cost: five runs stopped mid-way and restarted. Ask: send it as a message; I pick it up when the run ends.
 3. **Plan big files for a desktop (kept from Wren v33).** Cost: phone uploads refused the files and chat sends cap at 400-500 MB. Ask: say which device you will use before a transfer.
-Landed in Wren v33: "Say when a change is untested" held: every push this session came after an explicit "push".
-1. **Say the goal, not the method (Wren v33).** Cost: "Make them durable" became a release-upload chase; the goal was "re-fetchable anywhere". Ask: one line on what must still work later.
-2. **Plan big files for a desktop (Wren v33).** Cost: phone uploads refused the files and chat sends cap at 400-500 MB. Ask: say which device you will use before a transfer.
-3. **Say the sample size you want (kept from Wren v32).** Cost: a 4-take difference was reported before the 64-take run overturned it. Ask: name the count before the test.
-Landed in Wren v30: "say which copy you heard" did not come up (no audio). "Say which defect" landed: every hand photo named one defect.
-1. **Send references together, or say "stop" (Wren v30).** Cost: two 15-minute solve batches restarted when a new photo changed the hand. Ask: batch the photos, or start with "stop" so I kill the run before it finishes.
-2. **Say what the last agent changed (Wren v30).** Cost: "Haiku couldn't fix it" with no list; I re-derived its angles and the `views` time bug. Ask: one line, or point me at its commit.
-3. **Say which copy you heard (kept from Wren v29).** Cost: a stutter report on my test render (`f15b7b7`). Ask: name the file or phone build.
-- **Open decisions for the user:** sombrero size (smaller hat vs keep the arm poses); shoulder vine (torso texture asymmetry, one-number fix); belt height and buckle depth.
 
 ### Greg's sliders - set, Greg v11
 Moved at the end of Greg v11 (2026-11-24, victory-song session), each within the 30-point cap.
@@ -402,3 +402,4 @@ Moved at the end of Greg v13 (live Wren session: nose, lip, tint), each within t
 | 2026-12-07 | Wren v32 | Renderer: BEST_OF 6 stop-when-clean; Lem steps 20/10 (untested by ear); findings W209-W211 (64-take step test, best-of-3/4/6 bootstrap, BigVGAN kept after listening); Scylla's 14 voices labelled by ear | `a286b19`, `05799b5`, `b450168` |
 | 2026-12-08 | Wren v33 | Voice banks re-fetchable: `tools/fetch_banks.sh` (Lem, CHiAKi, Hanami, Scylla from source, SHA-256 pinned, tested in a fresh cache); scratch scripts saved and made path-portable; W212 | `48d9fca`, `06b25f7` |
 | 2026-12-09 | Wren v34 | Victory vocals: m9 (SoulX-Singer, VocalSet ref, CC BY credited) on the non-Patrick lines at the old 0.42 s word pace; E2 new lyric; finale-only E3fin; Scylla removed, SemBridge deleted; W213-W228 | `3f4e36c`, run `48332223712` success |
+| 2026-12-09 | Wren v35 | Jeff boss built headless in bpy (rig, visemes, expressions, lip sync for his lines only; WIP branch); play ship sprites put back on their hitboxes (96 units off since 11-17); title squirt: timed orbit, wet dripping stacking goo, random straight squirts, thrust twice a cycle; W230-W239 | `a94359d`, `83eb2a5`, `a1bda91`, run `48372766802` |
