@@ -382,7 +382,7 @@ func _ship(sh: Dictionary) -> void:
 	var sz := 96.0
 	var r := Rect2(sh.p - Vector2(sz, sz) / 2.0, Vector2(sz, sz))
 	if d.x < 0.0:
-		draw_texture_rect(tex, Rect2(r.position + Vector2(sz, 0), Vector2(-sz, sz)), false)
+		draw_texture_rect(tex, Rect2(r.position, Vector2(-sz, sz)), false)   # mirrors in place (it was drawn one width right of the hitbox)
 	else:
 		draw_texture_rect(tex, r, false)
 

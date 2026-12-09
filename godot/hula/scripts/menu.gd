@@ -12,6 +12,10 @@ var song_test := ""
 var sec_taps := 0
 var sec_t := 0.0
 var sec_msg := ""
+var title_goo := [[], [], [], [], [], []]   # per orbit ship: squirt drops stuck to it ({o offset, t life, d wait, v slide speed})
+var _goo_t := -1.0
+var _goo_hx := 0.0
+var title_spray := []   # droplets in flight from the hero to a ship ({p, v, life})
 
 func _init(main: Node2D) -> void:
 	c = main
@@ -99,8 +103,11 @@ func title(R: float, t: float, hero: Callable, ship_tex: Array) -> void:
 	ctxt(hx, 112, "SKY RIDE · DELUXE", 15, Color.WHITE)
 	# hero and orbiting ships
 	# ships on the far side of their orbit (sin(a) < 0) draw behind the hero; the near side draws in front
+	_goo_update(t)
 	for pass_front in [false, true]:
-		if pass_front: hero.call(Vector2(hx, 214), t, 1.75)
+		if pass_front:
+			hero.call(Vector2(hx, 214), t, 1.75)
+			_goo_catch(hx, t)
 		for k in 6:
 			var a := t * 0.5 + k * TAU / 6.0
 			if (sin(a) > 0.0) != pass_front: continue
@@ -110,8 +117,10 @@ func title(R: float, t: float, hero: Callable, ship_tex: Array) -> void:
 			var sz := 56.0 + sin(a) * 10.0
 			var mod := Color.from_hsv(fmod(0.0 + k * 0.17, 1.0), 0.0 if k == 0 else 0.55, 1.0)
 			var r := Rect2(p - Vector2(sz, sz) / 2.0, Vector2(sz, sz))
-			if d.x < 0.0: r = Rect2(r.position + Vector2(sz, 0), Vector2(-sz, sz))
+			if d.x < 0.0: r = Rect2(r.position, Vector2(-sz, sz))   # a negative width mirrors in place: Godot still draws from position rightward
 			c.draw_texture_rect(ship_tex[fi], r, false, mod)
+			for g in title_goo[k]: c.draw_circle(p + g["o"] * (sz / 56.0), 4.0 * sz / 56.0, Color(1, 1, 1, minf(1.0, g["t"])))
+	for sp in title_spray: c.draw_circle(sp["p"], 3.5, Color(1, 1, 1, 0.95))
 	# buttons column
 	var bxr := R - 250.0
 	button(Rect2(bxr, 64, 224, 60), "RIDE!", Color("2ecc71"), c.open_map, 30, "world map · 4 acts")
@@ -126,6 +135,61 @@ func title(R: float, t: float, hero: Callable, ship_tex: Array) -> void:
 	txt(Vector2(8, 352), "update " + (vf.get_as_text() if vf else "dev"), 11, Color(1, 1, 1, 0.55))
 
 # ---------- hub ----------
+
+# thrust squirt on the title: the stream in the hero's viewport points at the camera, so on screen it only rises and falls in front of
+# his legs and the orbiting ships never cross it. Each drop leaves the hero instead as a 2D droplet thrown in an arc at a ship on the
+# near side of the orbit (where that ship will be), sticks to it for 10 seconds, then slides off.
+const GOO_G := 600.0        # px/s^2
+const GOO_FLIGHT := 0.55    # seconds from the tip to the target ship
+func _orbit(hx: float, t: float, k: int) -> Vector2:
+	var a := t * 0.5 + k * TAU / 6.0
+	return Vector2(hx + cos(a) * 130, 230 + sin(a) * 38)
+
+func _goo_catch(hx: float, t: float) -> void:
+	_goo_hx = hx
+	var h3 = c.hero3d
+	var hh := 118.0 * 1.75; var ww: float = hh * float(h3.VW) / float(h3.VH)
+	var tl := Vector2(hx, 214) - Vector2(ww / 2.0, hh * 0.52)
+	for d in h3.live_drops():
+		var q: Vector2 = tl + Vector2(d[1].x / float(h3.VW) * ww, d[1].y / float(h3.VH) * hh)
+		h3.consume_drop(d[0])
+		var tk := -1; var best := 1e9
+		for k in 6:                                                  # the near-side ship that will be closest in front of him
+			var a := (t + GOO_FLIGHT) * 0.5 + k * TAU / 6.0
+			if sin(a) <= 0.2: continue
+			var dist := absf(cos(a))
+			if dist < best: best = dist; tk = k
+		if tk < 0: continue
+		var tgt := _orbit(hx, t + GOO_FLIGHT, tk) + Vector2(randf_range(-9, 9), randf_range(-8, 4))
+		var v := (tgt - q) / GOO_FLIGHT - Vector2(0, 0.5 * GOO_G * GOO_FLIGHT)
+		title_spray.append({"p": q, "v": v, "life": 0.0})
+
+func _goo_update(t: float) -> void:
+	var dt := clampf(t - _goo_t, 0.0, 0.1) if _goo_t >= 0.0 else 0.0
+	_goo_t = t
+	for s in title_spray:
+		s["life"] += dt
+		s["v"] += Vector2(0, GOO_G * dt)
+		s["p"] += s["v"] * dt
+		for k in 6:
+			var a := t * 0.5 + k * TAU / 6.0
+			if sin(a) <= 0.0 or title_goo[k].size() >= 40: continue          # the far side is behind the hero, out of the stream
+			var p := _orbit(_goo_hx, t, k)
+			var sz := 56.0 + sin(a) * 10.0
+			if p.distance_to(s["p"]) < sz * 0.3:                          # the ball, not the sprite's square
+				title_goo[k].append({"o": ((s["p"] - p) * 56.0 / sz).limit_length(13.0), "t": 10.0, "d": randf() * 4.0, "v": 0.0})
+				s["life"] = 99.0
+				break
+	title_spray = title_spray.filter(func(s): return s["life"] < 2.0 and s["p"].y < 380.0)
+	for k in 6:
+		for g in title_goo[k]:
+			g["t"] -= dt
+			if 10.0 - g["t"] > g["d"]:   # after its wait, each drop slides down slowly, then faster, off the ship
+				g["v"] = minf(g["v"] + 30.0 * dt, 70.0)
+				g["o"] += Vector2(0, g["v"] * dt)
+				if g["o"].y > 20.0: g["t"] = minf(g["t"], 0.35)   # dripped off the bottom of the ball: fade, don't fall to the street
+		title_goo[k] = title_goo[k].filter(func(g): return g["t"] > 0.0)
+
 func hub(R: float, t: float, hero: Callable) -> void:
 	var ox := (R - 640.0) / 2.0
 	c.draw_rect(Rect2(0, 0, R, 360), Color(0.03, 0.03, 0.08, 0.8))
