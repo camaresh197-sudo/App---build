@@ -149,6 +149,7 @@ def cmd_listen(a):
         display=True, show=r"SCRIPT ERROR", timeout=max(600, int(float(a.secs) * 6)))
     out = os.path.abspath(a.out_ogg)
     r = subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", tmp, "-vn", "-c:a", "libvorbis", "-q:a", "5", out])
+    shutil.rmtree(os.path.dirname(tmp), ignore_errors=True)  # the movie is ~110 MB a minute; it used to pile up in /tmp
     print(f"listen: {out}" if r.returncode == 0 and os.path.exists(out) else "listen: no audio written")
 
 
