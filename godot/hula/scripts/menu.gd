@@ -12,7 +12,7 @@ var song_test := ""
 var sec_taps := 0
 var sec_t := 0.0
 var sec_msg := ""
-var title_goo := [[], [], [], [], [], []]   # per orbit ship: goo blobs stuck to it ({o centre, r radius, t life, dd wait to drip, L strand, Lmax, rb bulb, rec recoil}), in 56-px-ship units
+var title_goo := [[], [], [], [], [], []]   # per orbit ship: goo blobs stuck to it ({o centre, r radius, dd wait to drip, L strand, Lmax, rb bulb, rec recoil, sd shape seed}), in 56-px-ship units. No timer: a blob lasts until it has dripped away, and squirts stack
 var title_fall := []   # drips that let go of a ship, in screen space ({p, v, r, front}), and their splats on the street ({p, r, t, g})
 var _goo_hx := 256.0
 var _goo_t := -1.0
@@ -153,11 +153,11 @@ func _goo_catch(hx: float) -> void:
 		var q: Vector2 = tl + Vector2(d[1].x / float(h3.VW) * ww, d[1].y / float(h3.VH) * hh)
 		for k in 6:
 			var a := _orb + k * TAU / 6.0
-			if sin(a) <= 0.0 or title_goo[k].size() >= 40: continue          # the far side is behind the hero, out of the stream
+			if sin(a) <= 0.0: continue          # the far side is behind the hero, out of the stream
 			var p := Vector2(hx + cos(a) * 130, 230 + sin(a) * 38)
 			var sz := 56.0 + sin(a) * 10.0
 			if p.distance_to(q) < sz * 0.32:                                 # the ball, not the sprite's square
-				_goo_add(k, ((q - p) * 56.0 / sz).limit_length(13.0))
+				_goo_add(k, ((q - p) * 56.0 / sz).limit_length(14.0))
 				h3.consume_drop(d[0])
 				break
 
@@ -175,23 +175,22 @@ func _goo_update(t: float) -> void:
 		var a := _orb + k * TAU / 6.0
 		var sp := Vector2(_goo_hx + cos(a) * 130, 230 + sin(a) * 38); var sc := (56.0 + sin(a) * 10.0) / 56.0
 		for g in title_goo[k]:
-			g["t"] -= dt
-			if g["t"] < 1.5: g["r"] = maxf(0.0, g["r"] - 2.2 * dt)          # the last of it thins away
+			if g["r"] < 1.4: g["r"] -= 0.07 * dt                               # a last smear too thin to drip slowly dries away
 			if g["rec"]:                                                       # the strand snaps back up after a drip lets go
 				g["L"] = maxf(0.0, g["L"] - 45.0 * dt); g["rb"] = maxf(0.0, g["rb"] - 4.0 * dt)
-				if g["L"] <= 0.0: g["rec"] = false; g["dd"] = randf_range(0.6, 2.2); g["Lmax"] = randf_range(8.0, 15.0)
+				if g["L"] <= 0.0: g["rec"] = false; g["dd"] = randf_range(1.5, 5.0); g["Lmax"] = randf_range(7.0, 13.0)
 				continue
 			g["dd"] -= dt
-			if g["dd"] > 0.0 or g["r"] < 2.0: continue
+			if g["dd"] > 0.0 or g["r"] < 1.4: continue
 			# a strand sags out of the bottom of the blob, slowly, then faster as the bulb on its end fills
-			g["L"] += (2.0 + g["L"] * 0.9) * dt
-			g["rb"] = minf(g["r"] * 0.62, 1.0 + g["L"] * 0.13)
+			g["L"] += (1.3 + g["L"] * 0.6) * dt                             # ~3 s from the first sag to letting go
+			g["rb"] = minf(g["r"] * 0.45, 0.7 + g["L"] * 0.09)
 			if g["L"] > g["Lmax"]:                                             # the bulb lets go: a drip falls to the street
 				var bot: Vector2 = sp + (g["o"] + Vector2(0, g["r"] * 0.85 + g["L"])) * sc
 				title_fall.append({"p": bot, "v": Vector2(0, 25.0), "r": g["rb"] * sc, "front": sin(a) > 0.0})
 				g["r"] = sqrt(maxf(0.0, g["r"] * g["r"] - g["rb"] * g["rb"] * 1.3))
 				g["rec"] = true
-		title_goo[k] = title_goo[k].filter(func(g): return g["t"] > 0.0 and g["r"] > 0.4)
+		title_goo[k] = title_goo[k].filter(func(g): return g["r"] > 0.4)
 	for f in title_fall:
 		if f.has("g"):                                                         # a splat on the street, spreading as it fades
 			f["t"] -= dt
@@ -202,15 +201,19 @@ func _goo_update(t: float) -> void:
 			f["g"] = true; f["t"] = 1.0; f["p"].y = floor_y
 	title_fall = title_fall.filter(func(f): return not f.has("g") or f["t"] > 0.0)
 
+const GOO_R_MAX := 6.5   # a blob's largest radius (56-px-ship units); more goo starts a new blob beside it
 # a landing drop joins a blob it touches (the blob swells and lives on) or starts a new one
 func _goo_add(k: int, o: Vector2) -> void:
 	for g in title_goo[k]:
 		if (g["o"] as Vector2).distance_to(o) < g["r"] * 0.6:
-			g["r"] = minf(sqrt(g["r"] * g["r"] + 3.0), 5.5); g["t"] = maxf(g["t"], 10.0)
-			g["o"] = (g["o"] as Vector2).lerp(o, 0.12)
-			return
-	if title_goo[k].size() < 14:
-		title_goo[k].append({"o": o, "r": randf_range(2.2, 3.2), "t": 10.0, "dd": randf_range(1.0, 3.5), "L": 0.0,
+			if g["r"] < GOO_R_MAX:
+				g["r"] = minf(sqrt(g["r"] * g["r"] + 3.0), GOO_R_MAX)
+				g["o"] = (g["o"] as Vector2).lerp(o, 0.12)
+				return
+			o = (g["o"] as Vector2) + Vector2.from_angle(randf() * TAU) * g["r"] * 0.9   # this one is full: the new goo piles on beside it
+			break
+	if title_goo[k].size() < 40:
+		title_goo[k].append({"o": o.limit_length(18.0), "r": randf_range(2.2, 3.2), "dd": randf_range(2.0, 5.0), "L": 0.0,
 			"Lmax": randf_range(8.0, 15.0), "rb": 0.0, "rec": false, "sd": randf() * TAU})
 
 const GOO_EDGE := Color(0.66, 0.68, 0.70)
