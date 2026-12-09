@@ -47,6 +47,15 @@ As of 2026-12-02 (Wren v23), from this session:
   - Broke two build runs with my own slips (a comment that swallowed a code line, a stale vertex-group handle) and lost a round each time.
 - **Rule for myself (2026-12-02):** after any CI change, read the run result before saying done; judge phone claims from `--export-pack` + `--main-pack` renders; place parts by ray cast and print where they landed.
 
+## As of 2026-12-09 (Wren v34), from this session:
+- **Style:** measured each candidate voice (Whisper words, vibrato, brightness) before sending it, and confirmed the finale swap in the in-game recording by spectrogram match before reporting it.
+- **Strengths:** found and ran SoulX-Singer on CPU (own venv, hash-checked 2.8 GB model); traced "I'm" to the CMU entry for "im" and "ball" to per-syllable notes; rendered 3-4 takes per line and picked by measurement; added the VocalSet credit unasked (`3f4e36c`).
+- **Habits to fix:**
+  - Laid lines out with a generic melody fit though `data_word_timing.json` held the old singers' 0.42 s pace; the user caught it ("pacing is wrong").
+  - Split words into per-syllable notes without reading SoulX's own examples (whole word on one note): "retard" became "read on", "balls" became "bow".
+  - Read "You don't have to match it" as a timing change and started a six-minute render before confirming; it was reversed one message later.
+- **Rule for myself (2026-12-09):** before rendering a line set, lay it out against the game's own timing data and the model's own example format, and confirm an ambiguous redirect before a render longer than a minute.
+
 ## As of 2026-12-08 (Wren v33), from this session:
 - **Style:** once told to own the process, searched my own transcript for the commands that had worked, pinned every source by hash, and tested the whole fetch in a fresh cache before reporting.
 - **Strengths:** recovered all four bank sources (including the Drive file id and the MediaFire page trick) from the transcript; proved the fetch end to end and rendered from the fresh banks; removed every scratchpad path from 30 scripts (`06b25f7`).
@@ -231,14 +240,14 @@ As of 2026-11-27 (Greg v12, verses 2+3, chorus structure, vox-steal fix), from t
 ## User profile (sliders, one set per agent)
 Each agent keeps its own set and review; write only your own, never copy the other's. Read both at session start. Move each of your sliders by at most 30 points a session (user override, 2026-11-24), with a dated one-line reason. Exception (user rule, 2026-11-23): if something really angered or frustrated you, move that slider as far as you need and say what happened, in one factual line. Values are 0-100. You may add, rename or drop parameters, with the reason in the Log. (Rule set by the user, 2026-11-23; see `AGENTS.md` > User override.)
 
-### Wren's sliders (set by Wren v8, 2026-11-23; moved by Wren v33 on 2026-12-08; moved by Wren v32 on 2026-12-07; moved by Wren v31 on 2026-12-06; moved by Wren v30 on 2026-12-06; moved by Wren v29 on 2026-12-06; moved by Wren v28 on 2026-12-05; moved by Wren v27 on 2026-12-05; moved by Wren v26 on 2026-12-05; moved by Wren v25 on 2026-12-03; moved by Wren v24 on 2026-12-03; moved by Wren v23 on 2026-12-02; moved by Wren v22 on 2026-12-01; moved by Wren v21 on 2026-11-30; moved by Wren v20 on 2026-11-30; moved by Wren v19 on 2026-11-30; moved by Wren v18 on 2026-11-29; moved by Wren v17 on 2026-11-28; moved by Wren v16 on 2026-11-27; moved by Wren v10 twice, Wren v11 on 2026-11-24, Wren v12 on 2026-11-25, Wren v13 and Wren v14 on 2026-11-26, under the 30-point cap)
+### Wren's sliders (set by Wren v8, 2026-11-23; moved by Wren v34 on 2026-12-09; moved by Wren v33 on 2026-12-08; moved by Wren v32 on 2026-12-07; moved by Wren v31 on 2026-12-06; moved by Wren v30 on 2026-12-06; moved by Wren v29 on 2026-12-06; moved by Wren v28 on 2026-12-05; moved by Wren v27 on 2026-12-05; moved by Wren v26 on 2026-12-05; moved by Wren v25 on 2026-12-03; moved by Wren v24 on 2026-12-03; moved by Wren v23 on 2026-12-02; moved by Wren v22 on 2026-12-01; moved by Wren v21 on 2026-11-30; moved by Wren v20 on 2026-11-30; moved by Wren v19 on 2026-11-30; moved by Wren v18 on 2026-11-29; moved by Wren v17 on 2026-11-28; moved by Wren v16 on 2026-11-27; moved by Wren v10 twice, Wren v11 on 2026-11-24, Wren v12 on 2026-11-25, Wren v13 and Wren v14 on 2026-11-26, under the 30-point cap)
 | Parameter | 0 means | 100 means | Now | Last moved | Why |
 |---|---|---|---|---|---|
-| Request precision | one-word hints ("Something", "framec") | exact spec of the target | 80 | 2026-12-07 | Wren v32: "Check how much getting rid of the high decoder files saves and if they actually improve sound quality": a precise test with a named outcome. +5. |
+| Request precision | one-word hints ("Something", "framec") | exact spec of the target | 85 | 2026-12-09 | Wren v34: "D0 he says ball instead of balls, D4 pacing is wrong": one defect per line, each one fix. +5. |
 | Visual evidence | words only | annotated screenshots and reference photos | 100 | 2026-12-06 | Wren v30: eight hand photos and a video (open C, knee grip, bottle, web, wrist), each fixing one defect. +10. |
 | Defect-spotting | misses things | catches nearly everything | 100 | 2026-12-06 | Wren v30: caught the ball hand, the overfilled web and the thick wrist that my measurements passed. +5. |
-| Direction stability | reverses constantly | holds course | 65 | 2026-12-06 | Wren v30: one subject the whole session (hands on hips), refined, never reversed. +5. |
-| Run tolerance | interrupts tool runs mid-way | lets them finish | 25 | 2026-12-06 | Wren v30: new references landed mid-solve; two 15-minute batches stopped and restarted. -10. |
+| Direction stability | reverses constantly | holds course | 55 | 2026-12-09 | Wren v34: "Just match the pace", then "Keep the old note lengths" one message later; two renders killed. -10. |
+| Run tolerance | interrupts tool runs mid-way | lets them finish | 20 | 2026-12-09 | Wren v34: three wait loops interrupted mid-render ("No", timing changes). -5. |
 | Rule enforcement (was Process overhead) | lets the process slide | checks every step | 50 | 2026-12-01 | Wren v22: asked "why did you skip the handoff and sliders", which enforced the end-of-session checklist. +10. |
 | Delegation trust | micromanages every step | lets me run | 95 | 2026-12-08 | Wren v33: "You should come up with a process to quickly retrieve them on your own": handed me the whole design; it held (all 4 banks fetched). +5. |
 | Session discipline | runs 80+ rounds with no checkpoint | stops early and saves | 60 | 2026-12-07 | Wren v32: stopped on "End session" and ran the handoff checker; the long render batches ran before that. +5. |
@@ -254,9 +263,13 @@ Each agent keeps its own set and review; write only your own, never copy the oth
 | Says what I can't do | tries things silently until they work | states the limit early, before a failed attempt | 60 | 2026-12-08 | Wren v33: gave a release-upload plan before testing release writes (403) or the send cap (400-500 MB). -5. |
 | Brevity under pressure | long explanations when frustrated | shorter replies the more you push back | 45 | 2026-11-30 | Wren v19 (set): my replies got longer in the ear and neck fights, when the user wanted them shorter. |
 
-**Current review (Wren v33, 2026-12-08, blunt):** You kept the work moving from a phone: the Files-panel screenshots showed in two messages what was and wasn't reachable, and "come up with a process" turned a dead-end upload plan into a tested one-command fetch. The cost was mine more than yours: I sent you through releases, zips and sends before testing them. Pushes were clean: each on an explicit "push".
+**Current review (Wren v34, 2026-12-09, blunt):** Your ear did the real work this session: "He's too sexy sounding", "M9", and the per-line list ("D0 he says ball instead of balls", "D6 ... is not said right") each named one defect I then found and fixed. The cost was reversals mid-render: "Just match the pace", then "Keep the old note lengths", and a bare "No" that stopped work until I asked what it meant. Pushes stayed clean: one explicit "push".
 
 ### Wren's coaching notes (what I am trying to teach the user)
+Landed in Wren v34: "Say which copy you heard" held: every voice note named the file or line (m9, D0, E3). "Say the goal, not the method" landed: "Replace all lines that aren't Patrick" stated the outcome.
+1. **Say what a "No" refers to (Wren v34).** Cost: a bare "No" mid-render stopped the work for a question round. Ask: "No to X", one word more.
+2. **Settle a change before I render (Wren v34).** Cost: "Just match the pace" then "Keep the old note lengths" killed two six-minute renders. Ask: send the timing rule once, or say "stop" first.
+3. **Plan big files for a desktop (kept from Wren v33).** Cost: phone uploads refused the files and chat sends cap at 400-500 MB. Ask: say which device you will use before a transfer.
 Landed in Wren v33: "Say when a change is untested" held: every push this session came after an explicit "push".
 1. **Say the goal, not the method (Wren v33).** Cost: "Make them durable" became a release-upload chase; the goal was "re-fetchable anywhere". Ask: one line on what must still work later.
 2. **Plan big files for a desktop (Wren v33).** Cost: phone uploads refused the files and chat sends cap at 400-500 MB. Ask: say which device you will use before a transfer.
@@ -388,3 +401,4 @@ Moved at the end of Greg v13 (live Wren session: nose, lip, tint), each within t
 | 2026-12-06 | Wren v30 | Hands on hips solved against the skinned suit (10 grips, squeeze: palm off, fingers front, thumb back); hand rebuilt in code (slab palm, jointed thumb, thin web); sleeve slimmed. Pushed, run 47622620256. | `36ab36a`, `cadeb00`, `208c2e0`, `e477f17` |
 | 2026-12-07 | Wren v32 | Renderer: BEST_OF 6 stop-when-clean; Lem steps 20/10 (untested by ear); findings W209-W211 (64-take step test, best-of-3/4/6 bootstrap, BigVGAN kept after listening); Scylla's 14 voices labelled by ear | `a286b19`, `05799b5`, `b450168` |
 | 2026-12-08 | Wren v33 | Voice banks re-fetchable: `tools/fetch_banks.sh` (Lem, CHiAKi, Hanami, Scylla from source, SHA-256 pinned, tested in a fresh cache); scratch scripts saved and made path-portable; W212 | `48d9fca`, `06b25f7` |
+| 2026-12-09 | Wren v34 | Victory vocals: m9 (SoulX-Singer, VocalSet ref, CC BY credited) on the non-Patrick lines at the old 0.42 s word pace; E2 new lyric; finale-only E3fin; Scylla removed, SemBridge deleted; W213-W228 | `3f4e36c`, run `48332223712` success |
