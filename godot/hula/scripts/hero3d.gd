@@ -2280,6 +2280,14 @@ func live_drops() -> Array:
 		out.append([k, cam.unproject_position(dn.global_position)])
 	return out
 
+# seconds from now until the squirt starts (negative once it has started), or INF when no squirt is coming in this thrust
+# phrase; the title screen times its orbiting ships by it so one is passing in front of him when the drops come down
+func squirt_eta() -> float:
+	if gest_cur != "thrust": return INF
+	var gb := (beat - _phrase0) if beat_on else gest_t * BPS
+	var q := fmod(gb, THRUST_BEATS) - 7.3
+	return -q / BPS if q < 1.2 else INF
+
 # a drop that has stuck to a ship leaves the hero
 func consume_drop(k: int) -> void:
 	_drop_life[k] = 99.0
