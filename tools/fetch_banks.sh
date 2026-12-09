@@ -1,21 +1,20 @@
 #!/usr/bin/env bash
 # fetch_banks.sh: download every voice bank the headless renderers use, verify, extract.
 #
-# Usage:  bash tools/fetch_banks.sh [lem] [chiaki] [hanami] [scylla]   (no args = all)
+# Usage:  bash tools/fetch_banks.sh [lem] [chiaki] [hanami]   (no args = all)
 #
 # Everything goes to the render cache (HULA_RENDER_CACHE, default ~/.cache/hula-render):
 #   lem_v2_5/          Lem DS 2.5 bank + vocoder   (via scripts/setup-render.sh)
 #   chiaki/Chiaki/     CHiAKi v1.7 DiffSinger bank (Hugging Face)
 #   hanami/bank/       Hoshino Hanami ~AI<3dol~ v1.0 (MediaFire)
-#   scylla/bundle/     Scylla's Band ONNX bundle   (Hugging Face, pinned revision)
-#   scyllasband/       Scylla's Band Python runtime (GitHub, pinned commit)
 # Safe to re-run: a bank whose folder exists is skipped. Archives are checked by SHA-256
 # before extraction; a mismatch stops that bank and leaves nothing half-installed.
 # Downloads are deleted after extraction (set HULA_KEEP_ARCHIVES=1 to keep them).
 #
 # Licences (check before publishing anything): Lem needs the name "Lem" credited;
-# CHiAKi and Hanami are free for commercial use with credit; Scylla's Band is
-# Apache-2.0 per its model card. None of these files may be committed to this repo.
+# CHiAKi and Hanami are free for commercial use with credit. (Scylla's Band was removed
+# 2026-12-09 at the user's request; its fetch code is in git history before that date.)
+# None of these files may be committed to this repo.
 
 set -euo pipefail
 
@@ -90,69 +89,12 @@ fetch_hanami() {
     tidy "$DL/hanami.zip"
     log "hanami: ready ($dir)"
 }
-
-SCYLLA_REV=cb0f338cd85ce3aa86fe00da186cf0b8725407fb        # model files, release v4-20261106
-SCYLLA_SUMS_SHA256=4605bc9b872b40cab91b6baffd557d873d9c890887928fcf0da409ea8cb2e36d
-SCYLLA_RUNTIME_COMMIT=0541ca64424cf8e30d6b539d440ef3675a262a28
-
-fetch_scylla() {
-    local dir="$CACHE/scylla/bundle" tmp="$CACHE/scylla/bundle.tmp"
-    local base="https://huggingface.co/spybyscript/scyllasband/resolve/$SCYLLA_REV"
-    if [ -d "$dir" ]; then
-        log "scylla: bundle present ($dir)"
-    else
-        mkdir -p "$tmp"
-        # The bundle's own SHA256SUMS.json is pinned by hash, then checks every other file.
-        get "$base/SHA256SUMS.json" "$tmp/SHA256SUMS.json" "$SCYLLA_SUMS_SHA256"
-        curl -fsSL "https://huggingface.co/api/models/spybyscript/scyllasband/tree/$SCYLLA_REV?recursive=true" \
-          | python3 -I -c '
-import sys, json
-for f in json.load(sys.stdin):
-    p = f["path"]
-    if f["type"] == "file" and (p.startswith(("onnx/", "melodies/")) or p == "LICENSE"):
-        print(p)' > "$tmp/files.txt"
-        log "scylla: $(wc -l < "$tmp/files.txt") files"
-        while read -r p; do
-            [ -s "$tmp/$p" ] && continue
-            mkdir -p "$tmp/$(dirname "$p")"
-            curl -fsSL --retry 5 --retry-delay 5 -o "$tmp/$p.part" "$base/$p" && mv "$tmp/$p.part" "$tmp/$p"
-        done < "$tmp/files.txt"
-        (cd "$tmp" && python3 -I - <<'EOF'
-import hashlib, json, os, sys
-s = json.load(open("SHA256SUMS.json"))
-s = s.get("files", s) if isinstance(s, dict) else s
-bad = missing = n = 0
-for p, h in s.items():
-    h = h if isinstance(h, str) else h.get("sha256")
-    if not os.path.exists(p):
-        missing += 1; continue
-    d = hashlib.sha256()
-    with open(p, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            d.update(chunk)
-    n += 1
-    if d.hexdigest() != h:
-        bad += 1; print("BAD", p)
-print(f"[fetch-banks] scylla: checked {n}, bad {bad}, not downloaded {missing}")
-sys.exit(1 if bad or n == 0 else 0)
-EOF
-        )
-        mv "$tmp" "$dir"
-        log "scylla: bundle ready ($dir)"
-    fi
-    if [ ! -d "$CACHE/scyllasband/.git" ]; then
-        git clone -q https://github.com/lowkeytea/scyllasband "$CACHE/scyllasband"
-    fi
-    git -C "$CACHE/scyllasband" -c advice.detachedHead=false checkout -q "$SCYLLA_RUNTIME_COMMIT"
-    log "scylla: runtime ready ($CACHE/scyllasband @ ${SCYLLA_RUNTIME_COMMIT:0:8})"
-}
-
-want=("$@"); [ ${#want[@]} -eq 0 ] && want=(lem chiaki hanami scylla)
+want=("$@"); [ ${#want[@]} -eq 0 ] && want=(lem chiaki hanami)
 fail=0
 for b in "${want[@]}"; do
     case "$b" in
-        lem|chiaki|hanami|scylla) "fetch_$b" || { log "$b: FAILED"; fail=1; } ;;
-        *) log "unknown bank: $b (use lem, chiaki, hanami, scylla)"; fail=1 ;;
+        lem|chiaki|hanami) "fetch_$b" || { log "$b: FAILED"; fail=1; } ;;
+        *) log "unknown bank: $b (use lem, chiaki, hanami)"; fail=1 ;;
     esac
 done
 du -sh "$CACHE" 2>/dev/null | sed 's/^/[fetch-banks] cache size: /'

@@ -22,6 +22,8 @@ VARIANCE_STEPS = 20       # halved from the readme's 40: no measurable loss (W20
 ACOUSTIC_STEPS = 10
 DEPTH = 0.3              # bank max_depth
 GENDER = 0.0
+VOC_F0 = 1.0             # f0 factor at the vocoder only (0.5 = an octave down after the acoustic model)
+MEL_WARP = 1.0           # <1 moves the spectral envelope (formants) down by this factor before the vocoder; f0 untouched
 VELOCITY = 1.0
 TENSION_OFFSET = 0.0
 BREATH_OFFSET = 0.0
@@ -141,15 +143,28 @@ def render(cache, text, notes, seed=0, cmu=None):
         "spk_embed": np.broadcast_to(emb("."), (1, n_frames, EMB)),
         "depth": np.array(DEPTH), "steps": np.array(ACOUSTIC_STEPS)})[0]
 
+    if MEL_WARP != 1.0:
+        mel = warp_mel(mel, MEL_WARP)
+
     # 5. vocoder
     voc = R.session(os.path.join(BANK, "dsvocoder", "chiaki_vocoder_2026.11.1.onnx"))
-    wav = R.run(voc, {"mel": mel, "f0": f0})[0].reshape(-1).astype(np.float64)
+    wav = R.run(voc, {"mel": mel, "f0": f0 * VOC_F0})[0].reshape(-1).astype(np.float64)
     fade = int(R.FADE_S * R.SR)
     ramp = np.linspace(0.0, 1.0, fade)
     wav[:fade] *= ramp
     wav[-fade:] *= ramp[::-1]
     peak = float(np.max(np.abs(wav))) or 1.0
     return (wav / peak * 0.8 * 32767).astype(np.int16), names, n_frames
+
+
+def warp_mel(mel, k):
+    """Formant shift on the mel (dsconfig: 128 slaney bins, 40-21000 Hz): output bin at f takes the input at f / k."""
+    import librosa
+    hz = librosa.mel_frequencies(n_mels=mel.shape[-1], fmin=40, fmax=21000, htk=False)
+    src = np.clip(hz / k, hz[0], hz[-1])
+    m = mel.reshape(-1, mel.shape[-1])
+    out = np.stack([np.interp(src, hz, row) for row in m])
+    return out.reshape(mel.shape).astype(mel.dtype)
 
 
 def install():

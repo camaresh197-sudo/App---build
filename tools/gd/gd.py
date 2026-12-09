@@ -145,7 +145,7 @@ def cmd_listen(a):
     """A song as an .ogg you can play: frame-locked (movie mode), so the timing is the game's, not the harness's."""
     tmp = os.path.join(tempfile.mkdtemp(), "listen.avi")
     run(["--resolution", "64x64", "--write-movie", tmp, "--fixed-fps", "60",
-         "--script", os.path.join(ROOT, "tools/gd/listen.gd"), "--", a.track, a.secs],
+         "--script", os.path.join(ROOT, "tools/gd/listen.gd"), "--", a.track, a.secs] + (["novox"] if a.novox else []),
         display=True, show=r"SCRIPT ERROR", timeout=max(600, int(float(a.secs) * 6)))
     out = os.path.abspath(a.out_ogg)
     r = subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", tmp, "-vn", "-c:a", "libvorbis", "-q:a", "5", out])
@@ -170,6 +170,7 @@ def main():
     q.add_argument("frames", nargs="?"); q.add_argument("fps", nargs="?")
     q = s.add_parser("gameface"); q.add_argument("out_glb")
     q = s.add_parser("listen"); q.add_argument("track"); q.add_argument("secs"); q.add_argument("out_ogg")
+    q.add_argument("--novox", action="store_true", help="mute the sung vocals (backing track only)")
     q = s.add_parser("run"); q.add_argument("--headless", action="store_true"); q.add_argument("--show")
     q.add_argument("rest", nargs=argparse.REMAINDER)
     argv = sys.argv[1:]

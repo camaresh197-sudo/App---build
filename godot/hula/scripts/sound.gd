@@ -739,6 +739,8 @@ func _vstep(st: int, dl: float) -> void:
 	# --- the sung line (one clip per lyric line, starting on the line's first bar) ---
 	if s == 0 and not hold and have_vox:
 		var vk := _vox_key(sec, bar)
+		# the finale chorus ends on its own last line (E3fin); the earlier choruses keep E3
+		if fin and vk == "E3" and vox.has("E3fin"): vk = "E3fin"
 		if vk != "" and vox.has(vk):
 			# one clip per line: each clip is pre-rendered as a small detuned ensemble (choir), so a separate
 			# unison double is no longer played here (two takes at the same pitch comb-filtered into a metallic edge).
