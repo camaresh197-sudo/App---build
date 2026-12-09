@@ -2270,6 +2270,21 @@ func _drops_update(q: float) -> void:
 		dn.global_position += v * dt
 		dn.visible = dn.global_position.y > -0.3 and life > 0.0 and life < 2.5   # off the bottom of the frame: hidden
 
+# where the live drops sit in the hero viewport's pixels, as [index, Vector2]; main.gd sticks them to ships
+func live_drops() -> Array:
+	var out: Array = []
+	if cam == null: return out
+	for k in DROP_POOL:
+		var dn := _drops[k] as MeshInstance3D
+		if not dn.visible or cam.is_position_behind(dn.global_position): continue
+		out.append([k, cam.unproject_position(dn.global_position)])
+	return out
+
+# a drop that has stuck to a ship leaves the hero
+func consume_drop(k: int) -> void:
+	_drop_life[k] = 99.0
+	(_drops[k] as MeshInstance3D).visible = false
+
 # thrust timing over its 8-beat phrase -> [t thrust 0..1, w wind-up 0..1, big 0..1, s strain 0..1]. Each hit lands on its beat: the hips
 # cock back over the last part of the gap, snap through in 0.1 beat, then ease out. Beats 0-3 one per beat, 4-5.5 two per
 # beat (8ths), 6 the big one held to 7.3, then the wind-up into the next phrase's first hit.

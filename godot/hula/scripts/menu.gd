@@ -98,17 +98,20 @@ func title(R: float, t: float, hero: Callable, ship_tex: Array) -> void:
 	rrect(Rect2(rx, 92, 224, 30), Color("c0182f"), 4); rframe(Rect2(rx, 92, 224, 30), Color("ffd32a"), 1.5, 4)
 	ctxt(hx, 112, "SKY RIDE · DELUXE", 15, Color.WHITE)
 	# hero and orbiting ships
-	hero.call(Vector2(hx, 214), t, 1.75)
-	for k in 6:
-		var a := t * 0.5 + k * TAU / 6.0
-		var p := Vector2(hx + cos(a) * 130, 230 + sin(a) * 38)
-		var d := Vector2(-sin(a), cos(a) * 0.3).normalized() * (1 if k % 2 == 0 else 1)
-		var fi := clampi(int(round(rad_to_deg(acos(clamp(d.y, -1.0, 1.0))) / 5.0)), 0, 36)
-		var sz := 56.0 + sin(a) * 10.0
-		var mod := Color.from_hsv(fmod(0.0 + k * 0.17, 1.0), 0.0 if k == 0 else 0.55, 1.0)
-		var r := Rect2(p - Vector2(sz, sz) / 2.0, Vector2(sz, sz))
-		if d.x < 0.0: r = Rect2(r.position + Vector2(sz, 0), Vector2(-sz, sz))
-		c.draw_texture_rect(ship_tex[fi], r, false, mod)
+	# ships on the far side of their orbit (sin(a) < 0) draw behind the hero; the near side draws in front
+	for pass_front in [false, true]:
+		if pass_front: hero.call(Vector2(hx, 214), t, 1.75)
+		for k in 6:
+			var a := t * 0.5 + k * TAU / 6.0
+			if (sin(a) > 0.0) != pass_front: continue
+			var p := Vector2(hx + cos(a) * 130, 230 + sin(a) * 38)
+			var d := Vector2(-sin(a), cos(a) * 0.3).normalized() * (1 if k % 2 == 0 else 1)
+			var fi := clampi(int(round(rad_to_deg(acos(clamp(d.y, -1.0, 1.0))) / 5.0)), 0, 36)
+			var sz := 56.0 + sin(a) * 10.0
+			var mod := Color.from_hsv(fmod(0.0 + k * 0.17, 1.0), 0.0 if k == 0 else 0.55, 1.0)
+			var r := Rect2(p - Vector2(sz, sz) / 2.0, Vector2(sz, sz))
+			if d.x < 0.0: r = Rect2(r.position + Vector2(sz, 0), Vector2(-sz, sz))
+			c.draw_texture_rect(ship_tex[fi], r, false, mod)
 	# buttons column
 	var bxr := R - 250.0
 	button(Rect2(bxr, 64, 224, 60), "RIDE!", Color("2ecc71"), c.open_map, 30, "world map · 4 acts")

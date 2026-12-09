@@ -149,7 +149,7 @@ func _process(dt: float) -> void:
 		spawn_cd -= dt
 		if spawn_cd <= 0.0:
 			spawn_cd = max(0.45, 1.3 - t * 0.012) / max(0.1, run_spawn)
-			ships.append({"p": Vector2(_right() + 40, randf_range(40, FH - 40)), "v": Vector2(-randf_range(70, 130) * run_speed, 0), "hp": 3, "ph": randf() * 6.0})
+			ships.append({"p": Vector2(_right() + 40, randf_range(40, FH - 40)), "v": Vector2(-randf_range(70, 130) * run_speed, 0), "hp": 3, "ph": randf() * 6.0, "goo": []})
 		for s in shots: s.p += s.v * dt
 		shots = shots.filter(func(s): return s.p.x < _right() + 20)
 		for sh in ships:
@@ -195,6 +195,13 @@ func _process(dt: float) -> void:
 			_open_pick()
 	for p in pops:
 		p.p += p.v * dt; p.life -= dt
+	for sh in ships:
+		for g in sh.goo:
+			g["t"] -= dt
+			if 10.0 - g["t"] > g["d"]:   # after its wait, each drop slides down slowly, then faster, off the ship
+				g["v"] = minf(g["v"] + 30.0 * dt, 70.0)
+				g["o"] += Vector2(0, g["v"] * dt)
+		sh.goo = sh.goo.filter(func(g): return g["t"] > 0.0)
 	pops = pops.filter(func(p): return p.life > 0)
 	shake = max(0.0, shake - dt)
 	# a downloaded update is waiting: close the app once the player is safely at the title screen, so the
@@ -309,6 +316,8 @@ func _draw() -> void:
 		for s in shots: draw_rect(Rect2(s.p - Vector2(8, 2), Vector2(16, 4)), Color(1, 0.9, 0.3))
 		for sh in ships: _ship(sh)
 		_hero(player, t)
+		for sh in ships:
+			for g in sh.goo: draw_circle(sh.p + g["o"], 4.0, Color(1, 1, 1, minf(1.0, g["t"])))
 		for p in pops: draw_circle(p.p, 3.0 * p.life * 2.0, Color(0.6, 0.9, 0.3, p.life * 2.0))
 		if state == S.OVER: draw_rect(Rect2(0, 0, R, _vis_h()), Color(0.03, 0.03, 0.08, 0.7))   # dim the field, but the HUD below stays bright
 		_hud(R)
@@ -353,6 +362,17 @@ func _hero(p: Vector2, tm: float, k := 1.0) -> void:
 	var hh := 118.0 * k; var ww: float = hh * float(hero3d.VW) / float(hero3d.VH)
 	draw_circle(p + Vector2(0, 38 * k), 15 * k, Color(0, 0, 0, 0.16))
 	draw_texture_rect(th, Rect2(p - Vector2(ww / 2.0, hh * 0.52), Vector2(ww, hh)), false)
+	if state == S.PLAY and k == 1.0: _sticky_drops(p - Vector2(ww / 2.0, hh * 0.52), ww, hh)
+
+# thrust squirt: a drop that reaches a ship sticks to it for 10 seconds. Drops come from the hero viewport and are mapped onto the field
+func _sticky_drops(top_left: Vector2, ww: float, hh: float) -> void:
+	for d in hero3d.live_drops():
+		var q: Vector2 = top_left + Vector2(d[1].x / float(hero3d.VW) * ww, d[1].y / float(hero3d.VH) * hh)
+		for sh in ships:
+			if sh.hp > 0.0 and sh.goo.size() < 40 and sh.p.distance_to(q) < 40.0:
+				sh.goo.append({"o": q - sh.p, "t": 10.0, "d": randf() * 4.0, "v": 0.0})
+				hero3d.consume_drop(d[0])
+				break
 
 func _ship(sh: Dictionary) -> void:
 	var d: Vector2 = sh.v.normalized()
