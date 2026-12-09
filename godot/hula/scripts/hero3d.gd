@@ -246,10 +246,11 @@ func _build() -> void:
 	_thrust_prop = put(spine, capsule(0.5, 2.0), skin, Vector3(0, 0.02, 0.268), THRUST_PROP_FULL, Vector3(PI * 0.25, 0, 0))   # capsule: rounded ends, 2 m overall height, skin colour. Parented to the spine, the belt's bone, so it moves with the hips. Centre at spine y 0.02 m (world about 0.87 m, just above the belt)
 	_thrust_prop.visible = false
 	# the squirt: a thin white stream from the tip, after the big held thrust. Parented to the spine (not the scaled prop) so its size is its own
-	_squirt = put(spine, capsule(0.5, 2.0), mat(Color.WHITE, 0.6), Vector3.ZERO, Vector3(0.05, 0.001, 0.05), Vector3(PI * 0.25, 0, 0))
+	_drop_mat = mat(Color(0.97, 0.96, 0.91), 0.12)      # wet: creamy off-white, glossy
+	_drop_mat.metallic_specular = 0.9
+	_squirt = put(spine, capsule(0.5, 2.0), _drop_mat, Vector3.ZERO, Vector3(0.05, 0.001, 0.05), Vector3(PI * 0.25, 0, 0))
 	_squirt.visible = false
 	# the spray: a pool of white drops. They launch from the tip while the squirt runs, then gravity takes them down out of frame
-	_drop_mat = mat(Color.WHITE, 0.6)
 	for k in DROP_POOL:
 		var dn := put(spine, sphere(0.035), _drop_mat, Vector3.ZERO)
 		dn.top_level = true; dn.visible = false
@@ -2267,8 +2268,15 @@ func _drops_update(q: float) -> void:
 		var v: Vector3 = _drop_vel[k]
 		v.y -= 9.8 * dt
 		_drop_vel[k] = v
-		dn.global_position += v * dt
-		dn.visible = dn.global_position.y > -0.3 and life > 0.0 and life < 2.5   # off the bottom of the frame: hidden
+		var pos := dn.global_position + v * dt
+		# stretched along its flight (fast drops are long streaks that overlap into a rope; slow ones near the top of the arc round up),
+		# and no two the same size
+		var sz := 0.5 + 0.7 * fposmod(sin(float(k) * 12.9898) * 43758.5453, 1.0)
+		var spd := v.length()
+		var st := 1.0 + clampf(spd * 0.55, 0.0, 2.2)
+		var b := Basis(Quaternion(Vector3.UP, v / spd)) if spd > 0.01 else Basis()
+		dn.global_transform = Transform3D(b * Basis.from_scale(Vector3(sz / sqrt(st), sz * st, sz / sqrt(st))), pos)
+		dn.visible = pos.y > -0.3 and life > 0.0 and life < 2.5   # off the bottom of the frame: hidden
 
 # where the live drops sit in the hero viewport's pixels, as [index, Vector2]; main.gd sticks them to ships
 func live_drops() -> Array:

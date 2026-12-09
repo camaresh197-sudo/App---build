@@ -12,7 +12,9 @@ var song_test := ""
 var sec_taps := 0
 var sec_t := 0.0
 var sec_msg := ""
-var title_goo := [[], [], [], [], [], []]   # per orbit ship: squirt drops stuck to it ({o offset, t life, d wait, v slide speed})
+var title_goo := [[], [], [], [], [], []]   # per orbit ship: goo blobs stuck to it ({o centre, r radius, t life, dd wait to drip, L strand, Lmax, rb bulb, rec recoil}), in 56-px-ship units
+var title_fall := []   # drips that let go of a ship, in screen space ({p, v, r, front}), and their splats on the street ({p, r, t, g})
+var _goo_hx := 256.0
 var _goo_t := -1.0
 var _orb := 0.0   # title orbit phase (radians): 0.5 rad/s, nudged during the thrust so a ship is in front of him when the squirt lands
 
@@ -107,6 +109,7 @@ func title(R: float, t: float, hero: Callable, ship_tex: Array) -> void:
 		if pass_front:
 			hero.call(Vector2(hx, 214), t, 1.75)
 			_goo_catch(hx)
+		_goo_fall_draw(pass_front)
 		for k in 6:
 			var a := _orb + k * TAU / 6.0
 			if (sin(a) > 0.0) != pass_front: continue
@@ -118,7 +121,7 @@ func title(R: float, t: float, hero: Callable, ship_tex: Array) -> void:
 			var r := Rect2(p - Vector2(sz, sz) / 2.0, Vector2(sz, sz))
 			if d.x < 0.0: r = Rect2(r.position, Vector2(-sz, sz))   # a negative width mirrors in place: Godot still draws from position rightward
 			c.draw_texture_rect(ship_tex[fi], r, false, mod)
-			for g in title_goo[k]: c.draw_circle(p + g["o"] * (sz / 56.0), 4.0 * sz / 56.0, Color(1, 1, 1, minf(1.0, g["t"])))
+			_goo_draw(p, sz / 56.0, k)
 	# buttons column
 	var bxr := R - 250.0
 	button(Rect2(bxr, 64, 224, 60), "RIDE!", Color("2ecc71"), c.open_map, 30, "world map · 4 acts")
@@ -142,6 +145,7 @@ const GOO_COL := -8.0       # the drops' column, field units from the hero's cen
 const GOO_LAND := 0.62      # seconds from the squirt's start until the drops come down through ship height
 const ORB_W := 0.5
 func _goo_catch(hx: float) -> void:
+	_goo_hx = hx
 	var h3 = c.hero3d
 	var hh := 118.0 * 1.75; var ww: float = hh * float(h3.VW) / float(h3.VH)
 	var tl := Vector2(hx, 214) - Vector2(ww / 2.0, hh * 0.52)
@@ -153,7 +157,7 @@ func _goo_catch(hx: float) -> void:
 			var p := Vector2(hx + cos(a) * 130, 230 + sin(a) * 38)
 			var sz := 56.0 + sin(a) * 10.0
 			if p.distance_to(q) < sz * 0.32:                                 # the ball, not the sprite's square
-				title_goo[k].append({"o": ((q - p) * 56.0 / sz).limit_length(13.0), "t": 10.0, "d": randf() * 4.0, "v": 0.0})
+				_goo_add(k, ((q - p) * 56.0 / sz).limit_length(13.0))
 				h3.consume_drop(d[0])
 				break
 
@@ -168,13 +172,119 @@ func _goo_update(t: float) -> void:
 		w = clampf(ORB_W + e / maxf(T, 0.4), 0.25, 0.8)
 	_orb = fmod(_orb + w * dt, TAU)
 	for k in 6:
+		var a := _orb + k * TAU / 6.0
+		var sp := Vector2(_goo_hx + cos(a) * 130, 230 + sin(a) * 38); var sc := (56.0 + sin(a) * 10.0) / 56.0
 		for g in title_goo[k]:
 			g["t"] -= dt
-			if 10.0 - g["t"] > g["d"]:   # after its wait, each drop slides down slowly, then faster, off the ship
-				g["v"] = minf(g["v"] + 30.0 * dt, 70.0)
-				g["o"] += Vector2(0, g["v"] * dt)
-				if g["o"].y > 20.0: g["t"] = minf(g["t"], 0.35)   # dripped off the bottom of the ball: fade, don't fall to the street
-		title_goo[k] = title_goo[k].filter(func(g): return g["t"] > 0.0)
+			if g["t"] < 1.5: g["r"] = maxf(0.0, g["r"] - 2.2 * dt)          # the last of it thins away
+			if g["rec"]:                                                       # the strand snaps back up after a drip lets go
+				g["L"] = maxf(0.0, g["L"] - 45.0 * dt); g["rb"] = maxf(0.0, g["rb"] - 4.0 * dt)
+				if g["L"] <= 0.0: g["rec"] = false; g["dd"] = randf_range(0.6, 2.2); g["Lmax"] = randf_range(8.0, 15.0)
+				continue
+			g["dd"] -= dt
+			if g["dd"] > 0.0 or g["r"] < 2.0: continue
+			# a strand sags out of the bottom of the blob, slowly, then faster as the bulb on its end fills
+			g["L"] += (2.0 + g["L"] * 0.9) * dt
+			g["rb"] = minf(g["r"] * 0.62, 1.0 + g["L"] * 0.13)
+			if g["L"] > g["Lmax"]:                                             # the bulb lets go: a drip falls to the street
+				var bot: Vector2 = sp + (g["o"] + Vector2(0, g["r"] * 0.85 + g["L"])) * sc
+				title_fall.append({"p": bot, "v": Vector2(0, 25.0), "r": g["rb"] * sc, "front": sin(a) > 0.0})
+				g["r"] = sqrt(maxf(0.0, g["r"] * g["r"] - g["rb"] * g["rb"] * 1.3))
+				g["rec"] = true
+		title_goo[k] = title_goo[k].filter(func(g): return g["t"] > 0.0 and g["r"] > 0.4)
+	for f in title_fall:
+		if f.has("g"):                                                         # a splat on the street, spreading as it fades
+			f["t"] -= dt
+			continue
+		f["v"] += Vector2(0, 420.0 * dt); f["p"] += f["v"] * dt
+		var floor_y := 300.0 + 14.0 * (1.0 if f["front"] else 0.4)
+		if f["p"].y >= floor_y:
+			f["g"] = true; f["t"] = 1.0; f["p"].y = floor_y
+	title_fall = title_fall.filter(func(f): return not f.has("g") or f["t"] > 0.0)
+
+# a landing drop joins a blob it touches (the blob swells and lives on) or starts a new one
+func _goo_add(k: int, o: Vector2) -> void:
+	for g in title_goo[k]:
+		if (g["o"] as Vector2).distance_to(o) < g["r"] * 0.6:
+			g["r"] = minf(sqrt(g["r"] * g["r"] + 3.0), 5.5); g["t"] = maxf(g["t"], 10.0)
+			g["o"] = (g["o"] as Vector2).lerp(o, 0.12)
+			return
+	if title_goo[k].size() < 14:
+		title_goo[k].append({"o": o, "r": randf_range(2.2, 3.2), "t": 10.0, "dd": randf_range(1.0, 3.5), "L": 0.0,
+			"Lmax": randf_range(8.0, 15.0), "rb": 0.0, "rec": false, "sd": randf() * TAU})
+
+const GOO_EDGE := Color(0.66, 0.68, 0.70)
+const GOO_BODY := Color(0.96, 0.95, 0.89)
+const GOO_SHINE := Color(1, 1, 1, 0.85)
+# the blobs on one ship, drawn as one wet mass: every outline first, then every body over them (so touching splats merge with no
+# seam), then a streak of shine on each. Each splat is a flattened, lumpy shape that sags a little at the bottom, not a circle
+func _goo_draw(p: Vector2, s: float, k: int) -> void:
+	var gs: Array = title_goo[k]
+	if gs.is_empty(): return
+	for layer in 3:
+		for g in gs:
+			var cp: Vector2 = p + g["o"] * s
+			var r: float = g["r"] * s
+			match layer:
+				0: _goo_shape(cp, r, g, s, GOO_EDGE, 0.9)
+				1: _goo_shape(cp, r, g, s, GOO_BODY, 0.0)
+				2:
+					_ellipse(cp + Vector2(-0.38, -0.3) * r, Vector2(0.38, 0.12) * r, -0.35, GOO_SHINE)
+					c.draw_circle(cp + Vector2(0.42, -0.12) * r, r * 0.07, GOO_SHINE)
+					if g["rb"] > 0.6:
+						var bc := cp + Vector2(0, (g["r"] * 0.85 + g["L"]) * s)
+						c.draw_circle(bc + Vector2(-0.35, -0.3) * g["rb"] * s, g["rb"] * s * 0.25, GOO_SHINE)
+
+func _ellipse(cp: Vector2, rad: Vector2, rot: float, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 12: pts.append(cp + Vector2(cos(i * TAU / 12.0) * rad.x, sin(i * TAU / 12.0) * rad.y).rotated(rot))
+	c.draw_colored_polygon(pts, col)
+
+# one splat with its hanging strand: a lumpy flattened outline, then the strand tapering from its underside to a thin neck and the bulb
+func _goo_shape(cp: Vector2, r: float, g: Dictionary, s: float, col: Color, grow: float) -> void:
+	var sd: float = g["sd"]
+	var pts := PackedVector2Array()
+	for i in 20:
+		var an := i * TAU / 20.0
+		var rr := r * (1.0 + 0.17 * sin(3.0 * an + sd) + 0.09 * sin(5.0 * an + sd * 1.7))
+		if sin(an) > 0.0: rr *= 1.0 + 0.14 * sin(an)                      # heavier at the bottom: it is sliding
+		pts.append(cp + Vector2(cos(an) * (rr * 1.22 + grow), sin(an) * (rr * 0.78 + grow)))
+	c.draw_colored_polygon(pts, col)
+	var L: float = g["L"] * s
+	if L < 0.4: return
+	var rb: float = g["rb"] * s
+	var y0 := cp.y + r * 0.45
+	var yb := cp.y + r * 0.85 + L
+	var wt := r * 0.55; var wn := maxf(0.45 * s, rb * 0.38)
+	var left := PackedVector2Array(); var right := PackedVector2Array()
+	for i in 7:
+		var u := i / 6.0
+		var y := lerpf(y0, yb - rb * 0.4, u)
+		var w := wn + (wt - wn) * pow(1.0 - u, 2.2) + grow
+		left.append(Vector2(cp.x - w, y)); right.append(Vector2(cp.x + w, y))
+	right.reverse()
+	c.draw_colored_polygon(left + right, col)
+	if rb > 0.2: c.draw_circle(Vector2(cp.x, yb), rb + grow, col)
+
+# drips in the air are teardrops stretched by their speed; on the street they spread into a flat splat and fade
+func _goo_fall_draw(front: bool) -> void:
+	for f in title_fall:
+		if f["front"] != front: continue
+		var p: Vector2 = f["p"]; var r: float = maxf(f["r"], 1.0)
+		if f.has("g"):
+			var a: float = clampf(f["t"], 0.0, 1.0)
+			var rx := r * (2.0 + (1.0 - a) * 0.8); var ry := r * 0.5
+			var pts := PackedVector2Array()
+			for i in 14: pts.append(p + Vector2(cos(i * TAU / 14.0) * rx, sin(i * TAU / 14.0) * ry))
+			c.draw_colored_polygon(pts, Color(GOO_BODY, 0.85 * a))
+			continue
+		var tail := r * 1.2 + clampf(f["v"].y * 0.025, 0.0, 9.0)
+		for layer in 2:
+			var col := GOO_EDGE if layer == 0 else GOO_BODY
+			var gr := 0.8 if layer == 0 else 0.0
+			c.draw_colored_polygon(PackedVector2Array([Vector2(p.x - r * 0.72 - gr, p.y - r * 0.55), Vector2(p.x, p.y - tail - gr), Vector2(p.x + r * 0.72 + gr, p.y - r * 0.55)]), col)
+			c.draw_circle(p, r + gr, col)
+		c.draw_circle(p + Vector2(-0.3, -0.3) * r, r * 0.3, GOO_SHINE)
 
 func hub(R: float, t: float, hero: Callable) -> void:
 	var ox := (R - 640.0) / 2.0
