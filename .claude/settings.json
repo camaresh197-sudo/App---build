@@ -11,5 +11,16 @@
         ]
       }
     ]
+  },
+  "permissions": {
+    "deny": [
+      "Read(./**/*.wav)",
+      "Read(./**/*.ogg)",
+      "Read(./**/*.mp3)",
+      "Read(./**/*.blend)",
+      "Read(./**/*.glb)",
+      "Read(./**/*.import)",
+      "Read(./**/*.keystore)"
+    ]
   }
 }

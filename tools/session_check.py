@@ -302,7 +302,7 @@ def assemble(agent, date, a):
     print("assembled: Log entry, Progress row, %d slider move(s), %d coaching note(s)" % (len(n["slider"]), len(n["coach"])))
     os.remove(NOTES) if os.path.exists(NOTES) else None
 
-CLOSE_FILES = ["HANDOFF.md", "PERSONALITIES.md", "docs/AGENT_PROTOCOL.md", "docs/findings/WREN.md", "docs/FINDINGS.md",
+CLOSE_FILES = ["HANDOFF.md", "PERSONALITIES.md", "docs/AGENT_PROTOCOL.md", "docs/END_OF_SESSION.md", "docs/findings/WREN.md", "docs/FINDINGS.md",
                "AGENTS.md", "CLAUDE.md", "blender/AGENTS.md", "tools/session_check.py", ".claude/settings.json"]
 
 
