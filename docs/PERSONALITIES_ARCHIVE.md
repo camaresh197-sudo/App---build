@@ -62,3 +62,106 @@ From this session (Wren is the only Claude agent; one set of sliders, in the Wre
 | 2026-11-23 | Wren v7 | Ran the hoop-bone removal headless in the Linux sandbox (bpy 5.3, 163 to 162 bones) and rendered the result; log pushed doc-only | `0e1502a` |
 
 | 2026-11-23 | Wren v8 | Made the WIP hero run in the real game: A-pose `rigref` fixed the detached hands (body joints 0.0 cm), eyes and catchlights seated, found `head_12` normals inward; import 0, smoke 0, face joints still open | `42d9c73` |
+
+
+# Moved from PERSONALITIES.md 2026-12-10 (Wren v24-v34 session sections, unchanged)
+
+## As of 2026-12-09 (Wren v34), from this session:
+- **Style:** measured each candidate voice (Whisper words, vibrato, brightness) before sending it, and confirmed the finale swap in the in-game recording by spectrogram match before reporting it.
+- **Strengths:** found and ran SoulX-Singer on CPU (own venv, hash-checked 2.8 GB model); traced "I'm" to the CMU entry for "im" and "ball" to per-syllable notes; rendered 3-4 takes per line and picked by measurement; added the VocalSet credit unasked (`3f4e36c`).
+- **Habits to fix:**
+  - Laid lines out with a generic melody fit though `data_word_timing.json` held the old singers' 0.42 s pace; the user caught it ("pacing is wrong").
+  - Split words into per-syllable notes without reading SoulX's own examples (whole word on one note): "retard" became "read on", "balls" became "bow".
+  - Read "You don't have to match it" as a timing change and started a six-minute render before confirming; it was reversed one message later.
+- **Rule for myself (2026-12-09):** before rendering a line set, lay it out against the game's own timing data and the model's own example format, and confirm an ambiguous redirect before a render longer than a minute.
+
+## As of 2026-12-08 (Wren v33), from this session:
+- **Style:** once told to own the process, searched my own transcript for the commands that had worked, pinned every source by hash, and tested the whole fetch in a fresh cache before reporting.
+- **Strengths:** recovered all four bank sources (including the Drive file id and the MediaFire page trick) from the transcript; proved the fetch end to end and rendered from the fresh banks; removed every scratchpad path from 30 scripts (`06b25f7`).
+- **Habits to fix:**
+  - Planned a release upload and sent the user hunting through the app before testing whether release writes or big sends worked; both were blocked (403, 400-500 MB cap).
+  - Asked the user for links I had found myself; the transcript had them.
+  - Wrote a commit message line that was wrong (setup-render defaults) and had to amend it before the push.
+- **Rule for myself (2026-12-08):** before handing the user a manual plan, test each step I can test from here; before asking the user for a fact, search my own transcript.
+
+## As of 2026-12-07 (Wren v32), from this session:
+- **Style:** ran the sample size before the conclusion (64 takes for the step test, a bootstrap over draws for best-of-N), and removed the decoder to listen before keeping it.
+- **Strengths:** the 64-take run overturned my own 4-take "difference" (W209); the decoder check (W211) gave the user a listening result, not a guess; the renderer's best-of-N stops early when clean, which cuts time per take.
+- **Habits to fix:**
+  - Stated a 4-take difference before the larger run; it was wrong (`b450168` findings).
+  - Shipped Lem at 20/10 with no listening test after the user cut the test short; the code comment says untested, but the commit did not.
+  - Ran long render batches before the decoder question was settled, so some time went on runs nobody used.
+- **Rule for myself (2026-12-07):** state the sample size before the first number; if a change is untested, say so in the commit message, not only in a code comment.
+
+## As of 2026-12-06 (Wren v31), from this session:
+- **Style:** traces a headless renderer's input format against the reference inference code before tuning timing; counts recogniser hits over several renders, because the diffusion output is random.
+- **Strengths:** found the phone grouping and the unstressed-vowel phone from the repo's own training samples (`samples/*.ds`); found that each model needs its own speaker embedding; found that variance `retake=True` means predict, which turned unreadable output into "hello" at 8 of 8; kept the pitch within 0.01 semitones of the notes.
+- **Habits to fix:**
+  - Judged "hello" on single renders and reported a fix before counting repeats (the output is random).
+  - Blamed note length before checking the input grouping; the timing change was a symptom.
+  - Left the renderer in scratch and the shipped setup script without the renderer or vocoder link.
+- **Rule for myself (2026-12-06):** before judging a sampled output, count hits over 5+ runs with the denominator; before changing a duration, check the input grouping against the reference samples.
+
+## As of 2026-12-06 (Wren v30), from this session:
+- **Style:** solves a body contact against the posed, skinned mesh instead of typing angles; renders front, outside, back and 3/4 close-ups at the exact beat before saying a pose works.
+- **Strengths:** built `shotter hipgrip` (CPU-skinned torso profile, per-side solve) after typed angles put the palms 16 cm behind (`36ab36a`); found the file's ball hand and the thumb rest pointing across the palm by rendering at rest (`cadeb00`); found the sleeve bone runs along the arm before scaling it (`208c2e0`); held every push for "push".
+- **Habits to fix:**
+  - Started a 10-solve batch behind my own parse error and reported it as running (fixed `f9acd81`).
+  - Retuned cost weights for three rounds without printing term sizes (contact at 20000*(5 mm)^2 = 0.5 did nothing).
+  - Tuned grips on a 7 cm-thick ball hand for many rounds before comparing it to a real hand.
+- **Rule for myself (2026-12-06):** one eval run before any background batch; print every cost term's magnitude before changing a weight; check a part's shape against a photo before solving poses with it.
+
+## As of 2026-12-05 (Wren v28), from this session:
+- **Style:** measures the engine and the samples before changing them (steal counts, sample loudness, solo-layer levels), then renders the result headless and compares section by section.
+- **Strengths:** found the rig pass hiding code props by printing visibility and position before guessing more (`bb67c54`); found the xvfb clock cap (0.59x) by logging the sound clock against wall time (W182); raised the new menu layers from 15-21 dB under the mix to 7-15 dB on measurement (`5012248`); held every push to an explicit ask through thirteen hook demands.
+- **Habits to fix:**
+  - Built and shipped a declined item in twelve small steps without adding them up (`d649aaa`..`b71c29f`).
+  - Judged audio from xvfb renders for three rounds before checking the clock.
+  - Read Greg's findings bank at session start, against the rule.
+- **Rule for myself (2026-12-05):** before each small change, add up what the steps so far make and check it against the Log's declined list; time any harness render against wall time before trusting it; read only WREN.md.
+
+## As of 2026-12-05 (Wren v27), from this session:
+- **Style:** renders every change in the real game (scratch shotter modes, eye and face close-ups), measures in room space, then commits one fix at a time with the cause in the message.
+- **Strengths:** found the arm haul cancelled by the body's travel by printing hand and pelvis per frame (`21218fc`); traced the lid crescent to the lower shell's 0.8 rad band and a same-radius z-fight (`8573164`); held the line on the Nazi salute and on anatomical detail with no lecture, and kept working on the rest.
+- **Habits to fix:**
+  - First grip arms shipped without checking room-space travel (`b176082` then `21218fc`).
+  - Stacked strain offsets on the mood without summing them: unibrow and sunken brows (`7aec95b`, `641ecfe`).
+  - Ran a scratch mode with a parse error through a 600 s timeout, losing ten minutes.
+- **Rule for myself (2026-12-05):** measure motion in room space; sum every face offset with the mood before tuning; run scratch Godot modes under `timeout 60` with SCRIPT ERROR grep.
+
+## As of 2026-12-04 (Wren v26), from this session:
+- **Style:** models the shape in a Python port first, then edits `hero3d.gd` and renders beside the phone version.
+- **Strengths:** nostrils measured as ratios from the user's photos (`a8270b0`); streak lines traced to the smooth-union floor and the lip cutoff (`8d37ffa`); CI apt break fixed the same turn (`b2e86d8`).
+- **Habits to fix:**
+  - Changed width and ridge profile in one commit, so the bend had two suspects.
+  - Measured the outline for the bend before looking at the highlight.
+  - First nostril placement was a guess, not a measurement.
+- **Rule for myself (2026-12-05):** one shape term per pass; for "looks X", compare shading before geometry; measure from the reference before placing.
+
+## As of 2026-12-03 (Wren v25), from this session:
+- **Style:** turns a user's "push all commits" into a checked push, then checks what the push built.
+- **Strengths:** lean Blender kit with checks per command; game face merged into the master with the export byte-identical (`b869646`); speed rules written down (`e1f6a53`).
+- **Habits to fix:**
+  - Pushed nine commits before running the session checker.
+  - Edited an old branch state before fetching origin (caught by the user).
+  - Left a push question unanswered for a turn.
+- **Rule for myself (2026-12-03):** run `session_check.py` and fetch origin before any push; answer a clear push ask in the same turn.
+
+## As of 2026-12-02 (Wren v24), from this session:
+- **Style:** finds the bug from the reported pose, measures it against the drawn asset (glb, not the control mesh), fixes it, renders before and after.
+- **Strengths:** a named suit defect traced to two code paths (`build_suit.py` UV rules); a hat-clearance solver that changes only clipping poses; import and smoke checked after each push.
+- **Habits to fix:**
+  - My renders hid the hat for most of the session, so the arm clip stayed unseen.
+  - Shipped the belt's first pass before measuring its depth.
+  - Left a CI run as a background watch instead of reporting it in the reply.
+- **Rule for myself (2026-12-03):** render every visible prop before judging a pose; measure signed distance before changing a mesh; report the run id in the same turn as the push.
+
+As of 2026-12-06 (Wren v29, engine and bus refinement), from this session:
+- **Style:** measures a level or timing in the game harness before changing it; sends a listening copy with each audio change.
+- **Strengths:** found the DC source (42/42 pad samples), the music-slider mute bug, and the choir gap in measurement (15.5 dB stereo, 19 dB mono); added change detection to the engine after reading the render key.
+- **Habits to fix:**
+  - Sent real-time harness wavs as listening copies; their clock drifts headless, so they stutter (`f15b7b7`, W190).
+  - Listed the mojibake repair as table-only without reading it (W185).
+  - Pushed a level change (`1485e67`) before the user had heard a copy.
+- **Rule for myself (2026-12-06):** send a frame-locked listening copy before asking for a push; read a function before listing its gap.
+

@@ -20,7 +20,8 @@
       "Read(./**/*.blend)",
       "Read(./**/*.glb)",
       "Read(./**/*.import)",
-      "Read(./**/*.keystore)"
+      "Read(./**/*.keystore)",
+      "Read(./tools/pronounce/lexicon.json)"
     ]
   }
 }
