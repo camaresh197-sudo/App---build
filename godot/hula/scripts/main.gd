@@ -336,8 +336,7 @@ func _draw() -> void:
 	elif boss:
 		boss.draw_field(R)
 		if state == S.OVER: draw_rect(Rect2(0, 0, R, _vis_h()), Color(0.03, 0.03, 0.08, 0.7))
-		_hud(R); boss.draw_hud(R)
-		_portrait_hud()
+		_hud(R); boss.draw_hud(R)   # no face close-up in the boss fight (user: "remove the portrait view of the hero")
 		if state == S.OVER: _over(R)
 	else:
 		for s in shots: draw_rect(Rect2(s.p - Vector2(8, 2), Vector2(16, 4)), Color(1, 0.9, 0.3))
