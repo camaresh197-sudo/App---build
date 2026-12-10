@@ -4,7 +4,8 @@
 # Flat-shaded, one colour per material, A-pose arms. Z up, metres. 6'6" (1.98 m) to the top of his hair (measured from the
 # built mesh, Wren v37; the old "~2.1 m" here was wrong), 2.25 m to the top of the hat: a head taller than the hero.
 # Rig (Wren v37): 24 bones (Root, hat, a 3-bone cape chain added), joint balls at elbows, wrists and knees, and
-# 9 actions exported as glTF animations: idle, walk, dance, sing, wave, hat_tip, double_take, hit, knockout.
+# 16 actions exported as glTF animations: idle, walk, dance, sing, wave, hat_tip, double_take, hit, knockout, and for
+# the boss fight duet: point, blow_kiss, slap, slapped, wilt, woe, groin_hit.
 #
 # Run:  <python with bpy> tools/boss_jeff/build_jeff.py [--out DIR] [--render]
 #   writes DIR/jeff_boss.blend, DIR/jeff_boss.glb and, with --render, DIR/jeff_{front,34,back}.png
@@ -595,7 +596,7 @@ def merge(*ps):
 def posed(bone, p_rest):
     """where a rest-pose point carried by `bone` is now (armature space = world: the rig sits at the origin)"""
     return rig.pose.bones[bone].matrix @ rig.data.bones[bone].matrix_local.inverted() @ Vector(p_rest)
-def solve_reach(base, side, hand_pt, target_bone, target_pt, sign_y, near=None, low_elbow=None, out=0.3, front=0.05):
+def solve_reach(base, side, hand_pt, target_bone, target_pt, sign_y, near=None, low_elbow=None, out=0.3, front=0.05, low=False):
     """grid search the upper arm (Y, X) and forearm (Y, X) so the hand's point lands on a point carried by target_bone;
     the elbow and the forearm keep 0.2 m clear of the head's centre; the elbow stays 0.3 m out to the side and not
     more than 5 cm in front of the body. near = an earlier solution (uy, ux, fy, fx) to stay
@@ -616,9 +617,9 @@ def solve_reach(base, side, hand_pt, target_bone, target_pt, sign_y, near=None, 
         return e
     best = None
     rng = lambda lo, hi, k: range(near[k] - 40, near[k] + 41, 10) if near else range(lo, hi + 1, 15)
-    for uy in rng(30, 180, 0):
-        for ux in rng(-75, 15, 1):
-            for fy in rng(0, 150, 2):
+    for uy in rng(-45 if low else 30, 180, 0):           # low = the hand goes down (a slap, a crotch): the arm may hang
+        for ux in rng(-90 if low else -75, 45 if low else 15, 1):
+            for fy in rng(-30 if low else 0, 150, 2):
                 for fx in rng(-135, 45, 3):
                     e = err(uy, ux, fy, fx)
                     if best is None or e < best[0]: best = (e, uy, ux, fy, fx)
@@ -779,6 +780,74 @@ make_action("knockout", [(0, blend(HIT, 0)), (4, HIT), (14, FALL), (22, DOWNED),
                          (26, merge(DOWNED, {"Root": [("X", 86)]})), (30, DOWNED),
                          (38, merge(DOWNED, {"shin.R": [("X", 95)]})), (46, DOWNED), (56, DOWNED)],
             ground_opts={"lift": lambda f: 0.05 * max(0.0, 1 - abs(f - 26) / 4)})   # the bounce off the floor
+
+# ---------------------------------------------------------------- duet moves for the boss fight (Wren v37)
+# In the fight Jeff stands on the screen's left and Patrick on the right, so Patrick is on Jeff's LEFT (+X). Slap targets
+# are Patrick's body: his butt is at about z 0.62, 0.1 behind his centre (build_patrick.py: hips 0.648 after the 0.72
+# squash); the game puts the two DUET_GAP metres apart for a slap or a punch. The face (blush, surprise, pain) is driven by
+# the game through shape keys; these actions move bones only.
+DUET_GAP = 0.55
+MOUTH_PT = (0.0, -0.15, 1.715)                       # in front of his lips, carried by the head
+FOREHEAD = (-0.04, -0.15, 1.87)
+CROTCH = (0.0, -0.17, 0.9)                           # in front of the shorts, carried by the hips
+
+# point: left arm straight out at Patrick, head turned to him
+POINT = merge({"upperarm.L": [("Y", -82), ("X", -12)], "forearm.L": [("Y", -6)], "hand.L": [("Y", -8)], "head": [("Z", 25)],
+               "chest": [("Z", 8)], "cape.0": [("Y", -4)]})
+make_action("point", [(0, CAPE0), (7, POINT), (24, merge(POINT, {"head": [("Z", 30), ("Y", 5)]})), (34, CAPE0)])
+
+# blow_kiss: left hand to his lips (solved), then thrown open toward Patrick
+KISS_BASE = {"head": [("Z", 18), ("X", 4)], "chest": [("Z", 6)]}
+KISS_MOUTH, _ = solve_reach(KISS_BASE, "L", HAND_PT["L"], "head", MOUTH_PT, -1, out=0.12, front=0.4)
+KISS_THROW = merge(KISS_BASE, {"upperarm.L": [("Y", -105), ("X", -25)], "forearm.L": [("Y", -8)], "hand.L": [("X", 25)],
+                               "head": [("Z", 28), ("Y", 6)], "chest": [("Z", 10)], "cape.0": [("Y", -8)]})
+make_action("blow_kiss", [(0, CAPE0), (8, KISS_MOUTH), (13, KISS_MOUTH), (19, KISS_THROW), (32, KISS_THROW), (42, CAPE0)])
+
+# slap: leans to his left, winds up, swats Patrick's butt (solved to the point), follows through
+SLAP_TGT = (DUET_GAP, 0.1, 0.62)                    # Patrick's butt, in Jeff's rest space (target bone Root: the floor)
+SLAP_BASE = {"spine": [("Y", 18), ("X", 8)], "chest": [("Y", 16), ("Z", 14)], "neck": [("Y", -14)], "head": [("Z", 35), ("Y", -10)],
+             "thigh.R": [("X", -24), ("Y", -6)], "shin.R": [("X", 44)], "foot.R": [("X", -18)],
+             "thigh.L": [("X", -24), ("Y", -14)], "shin.L": [("X", 44)], "foot.L": [("X", -18)], "_root": (0.08, 0, 0)}   # crouch and lean: he is a head taller
+SLAP_HIT, _ = solve_reach(SLAP_BASE, "L", HAND_PT["L"], "Root", SLAP_TGT, -1, out=0.15, front=0.6, low=True)
+SLAP_WIND = merge(SLAP_BASE, {"upperarm.L": [("Y", -95), ("X", -30)], "forearm.L": [("Y", -60)], "hand.L": [("X", -20)]})
+make_action("slap", [(0, CAPE0), (6, SLAP_WIND), (9, SLAP_HIT), (12, merge(SLAP_HIT, {"hand.L": [("X", 30)]})),
+                     (20, blend(SLAP_HIT, 0.5)), (30, CAPE0)])
+
+# slapped: Patrick swats his butt from his left: hips jolt forward, back arches, hands fly to his cheeks, heel pops up,
+# he looks back over his left shoulder, delighted
+CHEEKS_BASE = {"Root": [], "spine": [("X", -8)], "chest": [("X", -6)], "head": [("Z", 40), ("X", -6)], "_root": (0, 0, -0.04),
+               "shin.L": [("X", 55)], "foot.L": [("X", 30)], "thigh.L": [("X", -10)], "cape.0": [("X", 10)], "cape.1": [("X", 6)], "hat": [("X", -8)]}
+CHEEK_L, cheek_sol = solve_reach(CHEEKS_BASE, "L", HAND_PT["L"], "head", (0.12, -0.11, 1.74), -1, out=0.12, front=0.4)
+CHEEKS, _ = solve_reach(CHEEK_L, "R", HAND_PT["R"], "head", (-0.12, -0.11, 1.74), 1, out=0.12, front=0.4)
+make_action("slapped", [(0, CAPE0), (3, CHEEKS), (10, merge(CHEEKS, {"head": [("Z", 46), ("Y", 8)]})), (18, blend(CHEEKS, 0.6)), (28, CAPE0)])
+
+# wilt ("I lost my limp dick and balls"): everything droops, a long sigh, then he straightens
+WILT = {"spine": [("X", 10)], "chest": [("X", 12)], "neck": [("X", 18)], "head": [("X", 8), ("Y", -6)],
+        "shoulder.L": [("Y", 10)], "shoulder.R": [("Y", -10)], "upperarm.L": [("Y", 18), ("X", -8)], "upperarm.R": [("Y", -18), ("X", -8)],
+        "forearm.L": [("X", -10)], "forearm.R": [("X", -10)], "thigh.L": [("X", -10)], "thigh.R": [("X", -10)], "shin.L": [("X", 18)], "shin.R": [("X", 18)],
+        "hat": [("X", 14)], "cape.0": [("X", -4)], "_root": (0, 0, 0)}
+make_action("wilt", [(0, CAPE0), (14, WILT), (40, merge(WILT, {"neck": [("X", 24)], "chest": [("X", 16)]})), (70, WILT), (90, WILT), (100, CAPE0)])
+
+# woe ("Oh woah is me"): back of the right hand to his forehead (solved), leaning back, the other arm flung out
+WOE_BASE = {"spine": [("X", -8)], "chest": [("X", -6)], "neck": [("X", -8)], "head": [("Z", -15), ("X", -6)],
+            "upperarm.L": [("Y", -55), ("X", -20)], "forearm.L": [("Y", -25)], "hand.L": [("X", -30)], "hips": [("Y", -4)], "thigh.R": [("X", -12)], "shin.R": [("X", 20)], "foot.R": [("X", 25)]}
+WOE, _ = solve_reach(WOE_BASE, "R", HAND_PT["R"], "head", FOREHEAD, 1, out=0.15, front=0.4)
+make_action("woe", [(0, CAPE0), (12, WOE), (50, merge(WOE, {"spine": [("X", -11)], "head": [("Z", -20), ("X", -9)]})), (80, WOE), (100, CAPE0)])
+
+# groin_hit (the finale): Patrick's punch lands, he jolts, hands clamp to his crotch (solved), knees in, folds over,
+# drops to his knees and falls on his face; the game fades him out from here
+GH_BASE = {"hips": [("X", -10)], "spine": [("X", 22)], "chest": [("X", 18)], "neck": [("X", -14)], "head": [("X", -8)],
+           "thigh.L": [("Y", 10), ("X", -10)], "thigh.R": [("Y", -10), ("X", -10)], "shin.L": [("X", 20)], "shin.R": [("X", 20)],
+           "hat": [("X", -16)], "cape.0": [("X", 14)], "_root": (0, 0, 0.05)}
+GH_L, _ = solve_reach(GH_BASE, "L", HAND_PT["L"], "hips", (0.04, -0.17, 0.92), -1, out=0.12, front=0.5, low=True)
+GH, _ = solve_reach(GH_L, "R", HAND_PT["R"], "hips", (-0.04, -0.17, 0.92), 1, out=0.12, front=0.5, low=True)
+GH_JOLT = merge(GH, {"spine": [("X", 8)], "chest": [("X", 6)], "neck": [("X", -22)], "_root": (0, 0, 0.08)})
+KNEEL = merge(GH, {"thigh.L": [("Y", 6), ("X", -55)], "thigh.R": [("Y", -6), ("X", -55)], "shin.L": [("X", 120)], "shin.R": [("X", 120)],
+                   "foot.L": [("X", 40)], "foot.R": [("X", 40)], "spine": [("X", 30)], "chest": [("X", 20)]})
+FACEDOWN = merge(KNEEL, {"Root": [("X", 75)], "neck": [("X", -30)], "head": [("Z", 60)], "hat": [("X", 40), ("Y", 20)],
+                         "cape.0": [("X", -15)], "cape.1": [("X", -12)], "_root": (0, 0, -0.1)})
+make_action("groin_hit", [(0, CAPE0), (3, GH_JOLT), (10, GH), (22, KNEEL), (30, merge(KNEEL, {"spine": [("X", 36)]})),
+                          (42, FACEDOWN), (48, merge(FACEDOWN, {"Root": [("X", 72)]})), (60, FACEDOWN)])
 
 tris = sum(len(p.vertices) - 2 for p in jeff.data.polygons)
 unweighted = sum(1 for v in jeff.data.vertices if not v.groups)

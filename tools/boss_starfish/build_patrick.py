@@ -787,6 +787,107 @@ make_action("knockout", [(0, blend(HIT, 0)), (4, HIT), (14, FALL), (22, DOWNED),
                          (46, {**DOWNED, "tail": [("Z", 75), ("X", -45)], "tail_tip": [("X", -30)]}), (56, DOWNED)],
             ground_opts={"lift": lambda f: 0.05 * max(0.0, 1 - abs(f - 26) / 4)})   # the bounce off the floor
 
+
+# ---------------------------------------------------------------- duet moves for the boss fight (Wren v37)
+# In the fight Patrick stands on the screen's right, so Jeff is on Patrick's RIGHT (-X), DUET_GAP metres away for a slap;
+# for the finale punch the game turns Patrick to face Jeff. Targets are Jeff's body (tools/boss_jeff/build_jeff.py: butt
+# z 0.92, 0.13 behind; crotch z 0.9). Hands that reach a point are solved by grid search on the bones, never typed.
+DUET_GAP = 0.55
+def apply_pose(pose):
+    pose_reset()
+    for b, rots in pose.items():
+        if b == "_root": continue
+        for a, d in rots: turn(b, AX[a], d)
+    dx, dz, dback = pose.get("_root", (0, 0, 0))
+    rig.pose.bones["Root"].location = Vector((dx, dz, -dback))
+    bpy.context.view_layer.update()
+def merge(*ps):
+    out = {}
+    for p in ps: out.update(p)
+    return out
+def posed(bone, p_rest):
+    return rig.pose.bones[bone].matrix @ rig.data.bones[bone].matrix_local.inverted() @ Vector(p_rest)
+HAND_PT = {s: tuple(BONES["hand." + s][1]) for s in ("L", "R")}     # the starfish arm's tip
+def solve_reach(base, side, target_bone, target_pt, sign_y, out=0.12, front=0.5, low=True):
+    """grid search upper arm (Y, X) and forearm (Y, X) so the arm tip lands on a point carried by target_bone"""
+    def err(uy, ux, fy, fx):
+        apply_pose(merge(base, {"upperarm." + side: [("Y", uy * sign_y), ("X", ux)], "forearm." + side: [("Y", fy * sign_y), ("X", fx)]}))
+        e = (posed("hand." + side, HAND_PT[side]) - posed(target_bone, target_pt)).length
+        el = rig.pose.bones["forearm." + side].head
+        el = rig.data.bones["chest"].matrix_local @ rig.pose.bones["chest"].matrix.inverted() @ el
+        e += 4 * max(0.0, out - el.x * (1 if side == "L" else -1)) + 4 * max(0.0, -front - el.y)
+        return e
+    best = None
+    for uy in range(-45 if low else 30, 181, 15):
+        for ux in range(-90, 46, 15):
+            for fy in range(-30, 151, 15):
+                for fx in range(-135, 46, 15):
+                    e = err(uy, ux, fy, fx)
+                    if best is None or e < best[0]: best = (e, uy, ux, fy, fx)
+    for step in (5, 2):
+        e0, a0, b0, c0, d0 = best
+        for uy in (a0 - step, a0, a0 + step):
+            for ux in (b0 - step, b0, b0 + step):
+                for fy in (c0 - step, c0, c0 + step):
+                    for fx in (d0 - step, d0, d0 + step):
+                        e = err(uy, ux, fy, fx)
+                        if e < best[0]: best = (e, uy, ux, fy, fx)
+    e, uy, ux, fy, fx = best
+    print("REACH hand.%s -> %s: miss %.3f m" % (side, target_bone, e))
+    return merge(base, {"upperarm." + side: [("Y", uy * sign_y), ("X", ux)], "forearm." + side: [("Y", fy * sign_y), ("X", fx)]})
+REST = {"tail": [], "tail_tip": []}
+
+# point: right arm straight out at Jeff, head turned to him, the fifth arm pointing too
+POINT = {"upperarm.R": [("Y", 82), ("X", -10)], "forearm.R": [("Y", 6)], "head": [("Z", -25)], "chest": [("Z", -8)], "tail": [("Z", -30)]}
+make_action("point", [(0, REST), (7, POINT), (24, merge(POINT, {"head": [("Z", -30), ("Y", -5)]})), (34, REST)])
+
+# blow_kiss: right arm tip to his lips (solved), thrown open toward Jeff
+MOUTH_PT = tuple(MOUTH_C + Vector((0, -0.04, 0)))
+KISS_BASE = {"head": [("Z", -18), ("X", 4)], "chest": [("Z", -6)]}
+KISS_MOUTH = solve_reach(KISS_BASE, "R", "head", MOUTH_PT, 1, out=0.1, front=0.4, low=False)
+KISS_THROW = merge(KISS_BASE, {"upperarm.R": [("Y", 105), ("X", -25)], "forearm.R": [("Y", 8)], "head": [("Z", -28), ("Y", -6)],
+                               "chest": [("Z", -10)], "tail": [("Z", -25), ("X", -20)]})
+make_action("blow_kiss", [(0, REST), (8, KISS_MOUTH), (13, KISS_MOUTH), (19, KISS_THROW), (32, KISS_THROW), (42, REST)])
+
+# slap: winds up and swats Jeff's butt (solved), follows through, the fifth arm wagging
+SLAP_TGT = (-DUET_GAP, 0.13, 0.92)
+SLAP_BASE = {"spine": [("Y", -8)], "chest": [("Y", -8), ("Z", -14)], "head": [("Z", -35)], "thigh.L": [("Y", 8)], "_root": (-0.04, 0, 0)}
+SLAP_HIT = solve_reach(SLAP_BASE, "R", "Root", SLAP_TGT, 1)
+SLAP_WIND = merge(SLAP_BASE, {"upperarm.R": [("Y", 95), ("X", -30)], "forearm.R": [("Y", 60)], "tail": [("Z", 30)]})
+make_action("slap", [(0, REST), (6, SLAP_WIND), (9, merge(SLAP_HIT, {"tail": [("Z", -30)]})), (12, SLAP_HIT),
+                     (20, blend(SLAP_HIT, 0.5)), (30, REST)])
+
+# slapped: Jeff swats his butt from his right: hips jolt forward, arms fling up, heel pops, he looks back over his right
+# shoulder, the fifth arm shoots straight up
+SLAPPED = {"spine": [("X", -10)], "chest": [("X", -6)], "head": [("Z", -40), ("X", -6)], "_root": (0, 0, -0.04),
+           "upperarm.L": [("Y", -120)], "forearm.L": [("Y", -40)], "upperarm.R": [("Y", 120)], "forearm.R": [("Y", 40)],
+           "shin.R": [("X", 55)], "foot.R": [("X", 30)], "thigh.R": [("X", -10)], "tail": [("X", -60)], "tail_tip": [("X", -30)]}
+make_action("slapped", [(0, REST), (3, SLAPPED), (10, merge(SLAPPED, {"head": [("Z", -46), ("Y", -8)]})), (18, blend(SLAPPED, 0.6)), (28, REST)])
+
+# punch (the finale): the game turns him to face Jeff; he winds up, lunges and drives his fist into Jeff's crotch
+# (solved: Jeff's crotch sits DUET_GAP ahead, minus Jeff's 0.17 belly), holds, then straightens up, smug
+PUNCH_BASE = {"spine": [("X", 10)], "chest": [("X", 6), ("Z", 15)], "thigh.R": [("X", -25)], "shin.R": [("X", 20)],
+              "thigh.L": [("X", 15)], "foot.L": [("X", 20)], "tail": [("Z", 40)], "_root": (0, 0, -0.1)}
+PUNCH = solve_reach(PUNCH_BASE, "R", "Root", (-0.02, -(DUET_GAP - 0.17), 0.9), 1, out=0.05, front=0.8)
+WIND = {"chest": [("Z", -25), ("X", -4)], "upperarm.R": [("X", 45), ("Y", 25)], "forearm.R": [("X", -100)], "upperarm.L": [("X", -30), ("Y", -30)],
+        "tail": [("Z", -30)], "head": [("X", 6)]}
+make_action("punch", [(0, REST), (8, WIND), (12, PUNCH), (22, PUNCH), (34, merge(REST, {"chest": [("X", -6)], "head": [("Y", 8)]})), (44, REST)])
+
+# self_punch (the finale): turns back to face front, punches his own crotch (solved), jolts, folds, drops to his knees
+# and falls on his face; the game fades him out from here
+CROTCH_SELF = (-0.02, -0.13, 0.6)
+SP_BASE = {"hips": [("X", -10)], "spine": [("X", 22)], "chest": [("X", 18)], "neck": [("X", -14)],
+           "thigh.L": [("Y", 10), ("X", -10)], "thigh.R": [("Y", -10), ("X", -10)], "shin.L": [("X", 20)], "shin.R": [("X", 20)],
+           "tail": [("X", -40)], "_root": (0, 0, 0.05)}
+SP = solve_reach(SP_BASE, "R", "hips", CROTCH_SELF, 1, out=0.08, front=0.5)
+SP_WIND = merge(REST, {"upperarm.R": [("Y", 70), ("X", -40)], "forearm.R": [("Y", 80)], "chest": [("X", -6)], "head": [("X", 8)]})
+SP_JOLT = merge(SP, {"neck": [("X", -24)], "tail": [("X", -70)], "_root": (0, 0, 0.08)})
+SP_KNEEL = merge(SP, {"thigh.L": [("Y", 6), ("X", -55)], "thigh.R": [("Y", -6), ("X", -55)], "shin.L": [("X", 120)], "shin.R": [("X", 120)],
+                      "foot.L": [("X", 40)], "foot.R": [("X", 40)], "spine": [("X", 30)]})
+SP_DOWN = merge(SP_KNEEL, {"Root": [("X", 75)], "neck": [("X", -30)], "head": [("Z", 60)], "tail": [("X", 30), ("Z", 40)], "_root": (0, 0, -0.1)})
+make_action("self_punch", [(0, REST), (8, SP_WIND), (12, SP), (14, SP_JOLT), (22, SP), (34, SP_KNEEL),
+                           (46, SP_DOWN), (52, merge(SP_DOWN, {"Root": [("X", 72)]})), (64, SP_DOWN)])
+
 tris = sum(len(p.vertices) - 2 for p in pat.data.polygons)
 unweighted = sum(1 for v in pat.data.vertices if not v.groups)
 top = max(v.co.z for v in pat.data.vertices)
