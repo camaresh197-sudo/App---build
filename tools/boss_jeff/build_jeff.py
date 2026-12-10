@@ -374,7 +374,7 @@ ico("cape_clasp_R", GOLD, (-0.2, -0.1, 1.5), (0.025, 0.012, 0.025), 1)
 # drop in front of his chest. The stain is a brown seat (the cape hides it until he turns or it blows up), a patch under
 # the shorts the low game camera sees, and drips that run down the inside of his thighs from the hem as the key grows.
 DROOL_M = mat("drool", "d8f4ff", 0.04)
-POO = mat("poo", "6a3d10", 0.4)
+POO = mat("poo", "4a2608", 0.85)              # dark and matte: a lighter, shinier brown read as olive on the gold shorts under the stage light
 HIDE_AT = {}                                   # part name -> function(rest point) -> collapsed point
 DX0, DZ0 = 0.042, 1.703
 DY0 = face_y(DX0, DZ0) - 0.003
@@ -412,7 +412,10 @@ obj_from_bm("stain_under", bm, POO)
 HIDE_AT["stain_under"] = lambda p: Vector((0, 0.06, 0.858))
 def leg_r(z): return 0.068 + (0.085 - 0.068) * (z - 0.5) / 0.4
 for s, sx in (("L", 1), ("R", -1)):
-    for k, (a_in, z_end, w) in enumerate(((0.55, 0.63, 0.032), (0.95, 0.71, 0.026), (0.2, 0.68, 0.028))):
+    # inside-front drips, then three down the back of the thigh (negative a_in: round the inside to the back), seen
+    # when he turns his seat to us
+    for k, (a_in, z_end, w) in enumerate(((0.55, 0.63, 0.045), (0.95, 0.71, 0.036), (0.2, 0.68, 0.04),
+                                          (-0.6, 0.6, 0.05), (-1.2, 0.66, 0.044), (-1.9, 0.62, 0.05))):
         a = math.pi - a_in if sx > 0 else a_in          # from the inside of the leg (toward the other leg) round to the front
         a = -a                                          # front is -Y
         bm = bmesh.new()
@@ -428,7 +431,7 @@ for s, sx in (("L", 1), ("R", -1)):
         name = "stain_drip_%s%d" % (s, k)
         obj_from_bm(name, bm, POO)
         r_e = leg_r(z_end) + 0.006
-        ico(name + "_blob", POO, (0.12 * sx + math.cos(a) * r_e, math.sin(a) * r_e, z_end - 0.008), (0.012, 0.012, 0.016), 1)
+        ico(name + "_blob", POO, (0.12 * sx + math.cos(a) * r_e, math.sin(a) * r_e, z_end - 0.01), (0.017, 0.017, 0.022), 1)
         top_pt = Vector((0.12 * sx + math.cos(a) * (leg_r(top) + 0.004), math.sin(a) * (leg_r(top) + 0.004), top))
         HIDE_AT[name] = HIDE_AT[name + "_blob"] = (lambda tp: (lambda p: tp.copy()))(top_pt)
 
