@@ -24,4 +24,4 @@ Structure, file locations and task lookup: `AGENTS.md`.
 Victory vocals, lyrics, clips and the re-import step: `docs/AUDIO.md` > Victory vocals.
 
 ## Compact instructions
-When compacting, keep: the start list in `docs/AGENT_PROTOCOL.md` (including your own findings bank and `git log origin/godot -5`); `godot` as the source of truth (no pushes to `main` or `ccr-*` without go-ahead); claimed files; every user override in exact wording; the current task, branch, and any unpushed or unverified work.
+Keep the summary short. Keep only: the current task and branch; unpushed commits, uncommitted files and pending run ids; every user override from this session in exact wording; decisions the user made this session; the next step. Drop tool output, file contents, finished work already committed, and anything already in RESUME.md, START.md or the rule files (they are re-read from disk). After compacting, re-read RESUME.md and START.md before the next action.
