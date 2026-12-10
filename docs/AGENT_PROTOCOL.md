@@ -8,7 +8,7 @@ This list is canonical. `HANDOFF.md` and `AGENTS.md` point here instead of repea
 1. `HANDOFF.md`
 2. `AGENTS.md` (rules, complaints, numbering, overrides)
 3. this file
-4. `PERSONALITIES.md`: your own section only, plus both slider sets
+4. `python3 tools/start_read.py wren` (or `greg`): prints only your own `PERSONALITIES.md` section, coaching notes and the newest slider set of each agent. Do not read the whole file at start (50 KB).
 5. `git log origin/godot -5` (fetch `origin/godot` first; the tree moves between sessions)
 6. **Your own findings bank, looked up on demand, never read whole.** Do not read the bank at start. Before working on a subject, query your bank with `tools/bank_lookup.py`: `python3 tools/bank_lookup.py <bank> <term> [<term>...]` (AND of terms), `--domain <game|model|tool|process|open|...>`, or `--id <ID>`. Wren `docs/findings/WREN.md`, Greg `docs/FINDINGS.md`. Both agents use the same rule (user, 2026-12-05: "update the protocol to use it... Greg automatically uses it too" and "Too"). The other agent's bank needs the user's word and the owner's approval (see Coordination); a lookup of it counts as a read.
 
