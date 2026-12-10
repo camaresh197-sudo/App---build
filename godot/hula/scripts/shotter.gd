@@ -48,6 +48,10 @@ func _ready() -> void:
 		m.open_map()   # a[3]=act, a[4]=node (both optional) so a locked node can be reviewed too
 		if a.size() > 3: m.map.act = int(a[3])
 		if a.size() > 4: m.map.sel = int(a[4])
+	if a.size() > 2 and a[2] == "boss":
+		await _boss_run(a, m)
+		get_tree().quit()
+		return
 	var n := int(a[1])
 	if a.size() > 2 and a[2] == "anim":
 		# record the face: a[0]=out dir, a[3]=fps. Timeline of expressions below; one png per frame.
@@ -774,6 +778,73 @@ func _ready() -> void:
 	else:
 		get_viewport().get_texture().get_image().save_png(a[0])
 	get_tree().quit()
+
+# ---------- boss fight QA: args out_dir 0 boss <times|-> [god] [bot]
+# times: comma-separated song times (s) to save frames at (needs a display: xvfb-run ... --rendering-driver opengl3; headless
+# never draws, so pass "-" there); god keeps the hero alive; bot steers the hero with a dodger, human is a slower one;
+# full keeps running to the song's end after the last frame. Prints each model's missing lip shapes and the hit log.
+func _boss_run(a: Array, m) -> void:
+	var times: Array = []
+	if a.size() > 3 and a[3] != "-":
+		for s in String(a[3]).split(","): times.append(float(s))
+	var god := "god" in a
+	var bot := "bot" in a or "human" in a
+	var human := "human" in a   # a slower bot: re-plans every 0.15 s and cannot see a bullet in its first 0.2 s
+	var plan_cd := 0.0
+	m.start_run("a4_6", 0)
+	await get_tree().process_frame
+	var b = m.boss
+	for c in [b.J, b.P]:
+		var mi: MeshInstance3D = c.mesh
+		var miss: Array = []
+		for k in b.lips:
+			if not is_same(b.lips[k].c, c): continue
+			for sh in b.lips[k].shapes:
+				if mi.find_blend_shape_by_name(sh) < 0 and not sh in miss: miss.append(sh)
+		var anims: Array = c.ap.get_animation_list() if c.ap else []
+		print("boss: %s shapes=%d missing=%s anims=%s" % [c.who, mi.mesh.get_blend_shape_count(), miss, anims])
+	var ti := 0
+	var min_hp := 1e9
+	var died_t := -1.0
+	if god: b.set_meta("god", true)
+	while m.boss and m.state == m.S.PLAY:
+		await get_tree().process_frame
+		if bot:
+			plan_cd -= 1.0 / 60.0
+			if plan_cd <= 0.0 or not human:
+				plan_cd = 0.15; _boss_bot(m, b, 0.2 if human else 0.0)
+		min_hp = minf(min_hp, m.hp)
+		if m.hp <= 0.0 and died_t < 0.0: died_t = b.t
+		while ti < times.size() and b.t >= float(times[ti]):
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s/t%05.1f.png" % [a[0], float(times[ti])])
+			ti += 1
+		if b.t > 95.0 or (times.size() > 0 and ti >= times.size() and not "full" in a): break
+	print("boss: hits ", b.hit_log)
+	print("boss: end t=%.2f state=%s hits=%d dmg=%.0f min_hp=%.0f max_hp=%.0f died_t=%.2f dmg_j=%.0f dmg_p=%.0f" % [b.t, m.state, b.hits_taken, b.dmg_taken, min_hp, float(m.deck.st.max_hp), died_t, b.dmg_j, b.dmg_p])
+
+# a dodger with full knowledge: picks the nearby spot that stays clearest of the bullets over the next 0.4 s
+func _boss_bot(m, b, blind := 0.0) -> void:
+	var R: float = m._right()
+	var best: Vector2 = m.player
+	var best_cost := 1e18
+	for gx in range(-7, 8):
+		for gy in range(-5, 6):
+			var p: Vector2 = m.player + Vector2(gx * 15.0, gy * 13.0)
+			p = p.clamp(Vector2(24, b.HERO_TOP), Vector2(R - 24, m.FH - 16))
+			var cost := absf(p.x - R * 0.5) * 0.02 + absf(p.y - 300.0) * 0.01 + p.distance_to(m.player) * 0.01
+			for bl in b.bullets:
+				if bl.p.distance_to(m.player) > 260.0 or float(bl.life) > 12.0 - blind: continue
+				for k in [0.05, 0.12, 0.2, 0.3, 0.42, 0.56]:
+					var q: Vector2 = bl.p + bl.v * k
+					if bl.has("g"): q.y += 0.5 * float(bl.g) * k * k
+					var rr: float = (bl.r + 18.0 if bl.k == "tape" else bl.r * 0.8) + b.HERO_R + 5.0
+					var c: Vector2 = m.player.lerp(p, 1.0 - pow(0.00001, k)) + Vector2(0, 4)   # where the hero will be (main.gd's lerp)
+					var d := q.distance_to(c)
+					if d < rr: cost += 1000.0 / (1.0 + k * 4.0)
+					elif d < rr + 14.0: cost += (rr + 14.0 - d) * 2.0
+			if cost < best_cost: best_cost = cost; best = p
+	m.target = best
 
 # ---------- audio QA helpers (used by the "mix" mode) ----------
 func _db(x: float) -> float:

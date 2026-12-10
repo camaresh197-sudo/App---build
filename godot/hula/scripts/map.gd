@@ -14,14 +14,18 @@ var loaded := false
 func _init(main: Node2D) -> void:
 	c = main
 
+func _load() -> void:
+	if loaded:
+		return
+	loaded = true
+	var f := FileAccess.open(DATA, FileAccess.READ)
+	if f:
+		var j = JSON.parse_string(f.get_as_text())
+		if j is Dictionary:
+			data = j
+
 func open() -> void:
-	if not loaded:
-		var f := FileAccess.open(DATA, FileAccess.READ)
-		if f:
-			var j = JSON.parse_string(f.get_as_text())
-			if j is Dictionary:
-				data = j
-		loaded = true
+	_load()
 	in_map = true
 	act = 0
 	sel = 0
@@ -43,6 +47,7 @@ func close() -> void:
 
 # ---------- data ----------
 func acts() -> Array:
+	_load()   # a run can start before the map was ever opened (--boss, the test harness)
 	return data.get("acts", [])
 
 func node_list(a: int) -> Array:
@@ -114,6 +119,7 @@ func node_by_flat(k: int) -> Dictionary:
 	return {}
 
 func is_unlocked(a: int, i: int) -> bool:
+	if node(a, i).get("open", false): return true   # a node marked open is playable from the start (the boss, for testing)
 	var k := flat_index(a, i)
 	if k <= 0:
 		return true
@@ -188,7 +194,7 @@ func draw(R: float, _t: float) -> void:
 	var ctarget := int(cur.get("target", 0))
 	var open2 := is_unlocked(act, sel)
 	text(Vector2(pr.position.x + 14, pr.position.y + 24), str(cur.get("name", "?")), 16, Color.WHITE)
-	text(Vector2(pr.position.x + 14, pr.position.y + 46), "TARGET %d" % ctarget, 12, Color("9aa3c7"))
+	text(Vector2(pr.position.x + 14, pr.position.y + 46), "BOSS: SURVIVE THE SONG" if cur.has("boss") else "TARGET %d" % ctarget, 12, Color("ff5fae") if cur.has("boss") else Color("9aa3c7"))
 	var st2 := stars(cid)
 	for s in 3:
 		c.draw_circle(Vector2(pr.position.x + 300 + s * 18, pr.position.y + 30), 5.0, Color("ffd32a") if s < st2 else Color(1, 1, 1, 0.18))

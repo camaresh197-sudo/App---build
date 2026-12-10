@@ -413,6 +413,10 @@ func start_victory_at(row: int, step_off: int = 0) -> void:
 	step = victory_row_step(row) + maxi(0, step_off)
 	next_t = now + 0.08; beat_t = next_t; bar_t = beat_t
 
+# the boss fight plays the victory song once: stop the sequencer at its end but let the last notes ring out
+func end_song() -> void:
+	playing = false
+
 func stop_music() -> void:
 	playing = false
 	for i in voices.size():

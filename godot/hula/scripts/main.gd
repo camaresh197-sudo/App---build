@@ -38,6 +38,7 @@ var touch_id := -1
 var buttons: Array = []   # [Rect2, Callable]
 var shake := 0.0
 var _restart_t := 0.0         # seconds spent at the title screen while a downloaded update waits
+var boss: Node = null         # the Jeff and Patrick fight (scripts/boss.gd), while a boss node runs
 
 func _ready() -> void:
 	for i in 37:
@@ -49,6 +50,7 @@ func _ready() -> void:
 	hero3d = preload("res://scripts/hero3d.gd").new(); add_child(hero3d)
 	snd = preload("res://scripts/sound.gd").new(); add_child(snd)
 	cutscene = preload("res://scripts/cutscene.gd").new(); add_child(cutscene)
+	if "--boss" in OS.get_cmdline_user_args(): start_run.call_deferred("a4_6", 0)   # test: straight into the boss fight
 
 var snd: Node
 var cutscene: Node
@@ -97,13 +99,24 @@ func start_run(level_id := "", goal := 0) -> void:
 		nd = map.node_by_id(level_id)
 	run_spawn = float(nd.get("spawn", 1.0))
 	run_speed = float(nd.get("speed", 1.0))
+	_end_boss()
 	hero3d.arm_clear(); hero3d.mood("grin"); hero3d.gaze = Vector2.ZERO
 	deck.reset(); level = 1; xp = 0.0; pending_picks = 0; picks = []
 	state = S.PLAY; hp = deck.st.max_hp; score = 0; ships.clear(); shots.clear(); pops.clear()
 	player = Vector2(120, 180); target = player; t = 0.0; touch_id = -1
+	if nd.has("boss"):
+		# the boss fight: a fixed arena, the hero at the bottom, the victory song played once
+		boss = preload("res://scripts/boss.gd").new(); boss.m = self; add_child(boss)
+		player = Vector2(_right() * 0.5, 300); target = player
+		_want = "boss"; snd.stop_music(); snd.start_music("victory")
+		return
 	snd.start_music()
 
+func _end_boss() -> void:
+	if boss: boss.queue_free(); boss = null
+
 func open_map() -> void:
+	_end_boss()
 	menu.close_hub()
 	map.open()
 	state = S.MENU
@@ -115,10 +128,11 @@ func _process(dt: float) -> void:
 	hero3d.auto_dance = state == S.MENU or state == S.SECRET
 	fps_s = lerpf(fps_s, 1.0 / maxf(dt, 0.0001), 0.08)
 	var want: String = "menu" if state == S.MENU else ("game" if state == S.PLAY else (menu.song_test if state == S.SECRET else ""))
+	if boss and state == S.PLAY: want = "boss"   # the fight runs its own song
 	if want != _want:
 		_want = want
 		if want == "": snd.stop_music()
-		else: snd.start_music(want)
+		elif want != "boss": snd.start_music(want)
 	# beat feed for the hero's dance, phase-locked to the music. after the track switch above, so is_playing() is
 	# already true on the frame the music starts (the hero never sees a stale first frame). Object.set() on a
 	# property hero3d.gd has not declared yet is a silent no-op; guard the nodes in case _process runs before _ready.
@@ -130,10 +144,13 @@ func _process(dt: float) -> void:
 	var vm: int = int(Save.data.opt.music) * 100 + int(Save.data.opt.sfx)
 	if vm != _vm: _vm = vm; snd.set_volumes(int(Save.data.opt.music), int(Save.data.opt.sfx))
 	if cutscene: cutscene.update(dt)
+	if state == S.PLAY and boss:
+		boss.tick(dt)
+		if hp <= 0 and state == S.PLAY: _finish(false)
 	# confirm as soon as the game is really up. a long wait turns "opened it for a second to check" into a failed start.
 	if not _confirmed and Time.get_ticks_msec() > 2000:
 		_confirmed = true; Updater.confirm_good()
-	if state == S.PLAY:
+	if state == S.PLAY and not boss:
 		player = player.lerp(target, 1.0 - pow(0.00001, dt))
 		player = player.clamp(Vector2(24, 24), Vector2(_right() - 24, FH - 24))
 		hp = minf(hp + float(deck.st.regen) * dt, float(deck.st.max_hp))
@@ -279,6 +296,7 @@ func _finish(win: bool) -> void:
 	Save.save()
 
 func _back_to_map() -> void:
+	_end_boss()
 	map.open()
 	state = S.MENU
 
@@ -299,7 +317,8 @@ func _draw() -> void:
 	var R := _right()
 	var off := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 10.0
 	draw_set_transform(off)
-	_sky(R)
+	if boss and (state == S.PLAY or state == S.OVER or state == S.PICK): boss.draw_bg(R)
+	else: _sky(R)
 	if state == S.SECRET:
 		_hero(Vector2(FW / 2, 160), t)
 		if not (cutscene and cutscene.is_active()):
@@ -312,6 +331,12 @@ func _draw() -> void:
 			menu.hub(R, t, Callable(self, "_hero")); _below(R, Color(0.03, 0.03, 0.08, 0.8))
 		else:
 			menu.title(R, t, Callable(self, "_hero"), ship_tex); _below(R, Color("4a2a3e"))
+	elif boss:
+		boss.draw_field(R)
+		if state == S.OVER: draw_rect(Rect2(0, 0, R, _vis_h()), Color(0.03, 0.03, 0.08, 0.7))
+		_hud(R); boss.draw_hud(R)
+		_portrait_hud()
+		if state == S.OVER: _over(R)
 	else:
 		for s in shots: draw_rect(Rect2(s.p - Vector2(8, 2), Vector2(16, 4)), Color(1, 0.9, 0.3))
 		for sh in ships: _ship(sh)
@@ -418,12 +443,12 @@ func _hud(R: float) -> void:
 	draw_rect(Rect2(10, 8, 160, 16), Color(0, 0, 0, 0.4))
 	draw_rect(Rect2(10, 8, 160 * clamp(hp / mx, 0, 1), 16), Color("2ecc71"))
 	draw_string(f, Vector2(14, 21), "HP %d/%d" % [int(max(hp, 0)), int(mx)], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
-	if Legacy.on():
+	if Legacy.on() and not boss:   # no XP in the boss fight
 		draw_rect(Rect2(10, 27, 160, 6), Color(0, 0, 0, 0.4))
 		draw_rect(Rect2(10, 27, 160 * clamp(xp / _xp_need(), 0, 1), 6), Color("9b59b6"))
 		draw_string(f, Vector2(176, 34), "LV %d" % level, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
 	draw_string(f, Vector2(R - 130, 24), "SCORE %d" % score, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffd32a"))
-	if run_target > 0:
+	if run_target > 0 and not boss:
 		draw_string(f, Vector2(R - 130, 42), "TARGET %d" % run_target, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("9aa3c7"))
 
 func _portrait_hud() -> void:
@@ -467,7 +492,7 @@ func _wrap(text: String, f: Font, fs: int, w: float) -> Array:
 
 func _over(R: float) -> void:
 	var f := ThemeDB.fallback_font
-	var title := "LEVEL CLEAR!" if won else "KNOCKED OUT!"
+	var title := ("SURVIVED THE SONG!" if boss else "LEVEL CLEAR!") if won else "KNOCKED OUT!"
 	var col := Color("2ecc71") if won else Color("ff4757")
 	draw_string(f, Vector2(R / 2 - 150, 145), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, col)
 	draw_string(f, Vector2(R / 2 - 60, 178), "Score %d" % score, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE)
