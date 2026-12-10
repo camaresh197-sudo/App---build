@@ -32,3 +32,6 @@ Commits are authored by the name only, and each carries a `<Name>-Version: <N>` 
 
 ## Update RESUME.md (every session end)
 Rewrite RESUME.md (keep it under 1.5 KB): last session and version, branch, unpushed commits or pending run ids, open decisions for the user, and the next step. Check it against `git status` and `git log origin/godot..HEAD` before saving.
+
+## Quick restart
+For a pause or a clear mid-project, run `/restart` (`.claude/commands/restart.md`): it saves RESUME.md and the push state only. The full checklist above is for finishing the session.
