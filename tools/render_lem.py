@@ -255,6 +255,25 @@ def run(sess, feeds):
 
 
 def render(cache, text, notes, seed=0, cmu=None):
+    """Cached render(): identical input and identical renderer source give the stored output.
+    The key covers this file's source, so any code or constant change re-renders. HULA_NO_RENDER_CACHE=1 skips it."""
+    if os.environ.get("HULA_NO_RENDER_CACHE"):
+        return _render(cache, text, notes, seed, cmu)
+    import hashlib
+    src = open(os.path.abspath(__file__), "rb").read()
+    knobs = sorted((k, v) for k, v in globals().items() if k.isupper() and isinstance(v, (int, float, str, bool, tuple, type(None))))
+    key = hashlib.sha1(src + repr((text, [(int(m), float(d)) for m, d in notes], seed, knobs)).encode()).hexdigest()[:24]
+    path = os.path.join(cache, "out", key + ".npz")
+    if os.path.exists(path):
+        z = np.load(path, allow_pickle=False)
+        return z["pcm"], [str(x) for x in z["names"]], int(z["frames"])
+    pcm, names, frames = _render(cache, text, notes, seed, cmu)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    np.savez(path, pcm=pcm, names=np.array(names, dtype=str), frames=frames)
+    return pcm, names, frames
+
+
+def _render(cache, text, notes, seed=0, cmu=None):
     """Render one line. notes: [(midi, seconds)], one per syllable. Returns (int16 pcm, token names, frames)."""
     bank = os.path.join(cache, "lem_v2_5")
     bad = sorted({m for m, _ in notes if not RANGE_MIDI[0] <= m <= RANGE_MIDI[1]})

@@ -798,7 +798,7 @@ print("CLIP SUMMARY", {k: len(v) for k, v in CLIPS.items()})
 
 if RENDER:                     # contact sheets: each move at a few frames, from the game's side (front) and from above
     import math as _m
-    scn.render.engine = "CYCLES"; scn.cycles.samples = 10; scn.cycles.device = "CPU"
+    scn.render.engine = "CYCLES"; scn.cycles.samples = 10; scn.cycles.device = "CPU"; scn.render.use_persistent_data = True
     scn.render.resolution_x, scn.render.resolution_y = 300, 340
     w = bpy.data.worlds.new("w"); scn.world = w; w.use_nodes = True
     w.node_tree.nodes["Background"].inputs["Color"].default_value = (0.42, 0.38, 0.48, 1)

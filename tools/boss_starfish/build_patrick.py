@@ -268,7 +268,7 @@ def look_at(cam, loc, target):
     cam.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
 
 scn.render.engine = "CYCLES"
-scn.cycles.device = "CPU"
+scn.cycles.device = "CPU"; scn.render.use_persistent_data = True
 w = bpy.data.worlds.new("w"); scn.world = w
 bg = w.node_tree.nodes["Background"] if w.node_tree else None
 if bg is None:

@@ -12,7 +12,7 @@ os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.open_mainfile(filepath=BLEND)
 scn = bpy.context.scene
 rig = bpy.data.objects["JeffRig"]
-scn.render.engine = "CYCLES"; scn.cycles.device = "CPU"; scn.cycles.samples = 16; scn.cycles.use_denoising = True; scn.cycles.denoiser = "OPENIMAGEDENOISE"
+scn.render.engine = "CYCLES"; scn.cycles.device = "CPU"; scn.render.use_persistent_data = True; scn.cycles.samples = 16; scn.cycles.use_denoising = True; scn.cycles.denoiser = "OPENIMAGEDENOISE"
 scn.render.resolution_x, scn.render.resolution_y = 300, 380
 w = bpy.data.worlds.new("w"); scn.world = w; w.use_nodes = True
 w.node_tree.nodes["Background"].inputs["Color"].default_value = (0.32, 0.26, 0.38, 1)

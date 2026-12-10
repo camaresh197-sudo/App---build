@@ -963,7 +963,7 @@ bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "jeff_boss.glb"), export_fo
 if RENDER:
     scn.render.engine = "CYCLES"
     scn.cycles.samples = 48
-    scn.cycles.device = "CPU"
+    scn.cycles.device = "CPU"; scn.render.use_persistent_data = True
     scn.render.resolution_x, scn.render.resolution_y = 760, 860
     scn.render.film_transparent = False
     w = bpy.data.worlds.new("w"); scn.world = w; w.use_nodes = True
