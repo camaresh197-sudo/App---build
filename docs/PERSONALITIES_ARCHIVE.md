@@ -202,3 +202,4 @@ As of 2026-12-02 (Wren v23), from this session:
   - Placed buttons with a vertex search window that moved one to his back; caught only when a back render showed it.
   - Broke two build runs with my own slips (a comment that swallowed a code line, a stale vertex-group handle) and lost a round each time.
 - **Rule for myself (2026-12-02):** after any CI change, read the run result before saying done; judge phone claims from `--export-pack` + `--main-pack` renders; place parts by ray cast and print where they landed.
+
