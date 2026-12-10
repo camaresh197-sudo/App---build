@@ -30,8 +30,5 @@ Wren is always Claude. Greg is the other agent. Use the name the user gives.
 Sign every Log entry with name and version, for example "Wren v4" or "Greg v5". N is your highest number already in the Log plus one, computed when you write the entry, not when you read. If your newest entry carries this session's `Claude-Session` ID, reuse its number. Reading never edits a file.
 Commits are authored by the name only, and each carries a `<Name>-Version: <N>` trailer.
 
-## Update RESUME.md (every session end)
-Rewrite RESUME.md (keep it under 1.5 KB): last session and version, branch, unpushed commits or pending run ids, open decisions for the user, and the next step. Check it against `git status` and `git log origin/godot..HEAD` before saving.
-
 ## Quick restart
-For a pause or a clear mid-project, run `/restart` (`.claude/commands/restart.md`): it saves RESUME.md and the push state only. The full checklist above is for finishing the session.
+For a pause or a clear mid-project, run `/restart` (`.claude/commands/restart.md`): it commits work in progress with the next step in the message; the commit log is the memory. The full checklist above is for finishing the session.

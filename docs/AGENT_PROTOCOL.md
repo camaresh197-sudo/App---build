@@ -5,7 +5,7 @@ Split out of the root `AGENTS.md` to keep per-turn context small. Git and CI rul
 ## Start of every session (one list, same for both agents)
 This list is canonical. `HANDOFF.md` and `AGENTS.md` point here instead of repeating it. Read in this order, before anything else:
 0. `python3 tools/session_check.py --set-agent wren` or `--set-agent greg`: one line, writes `.claude/.agent` (gitignored) so the checker knows who is running.
-1. `RESUME.md`, then `START.md`. Read `HANDOFF.md` only if the task needs the Log.
+1. `START.md` and the last 5 commit titles (the SessionStart hook prints both). Read `HANDOFF.md` only if the task needs the Log.
 2. `AGENTS.md` (rules, complaints, numbering, overrides)
 3. this file
 4. `python3 tools/start_read.py wren` (or `greg`): prints only your own `PERSONALITIES.md` section, coaching notes and the newest slider set of each agent. Do not read the whole file at start (50 KB).
@@ -23,7 +23,7 @@ Rules and handoff live in files, not in the chat, so a cleared chat loses nothin
 - **Mid-work reset: suggest `/compact`** (one step, keeps the sandbox and the task; CLAUDE.md > Compact instructions sets what it keeps). End of a work day: `/restart`, then `/clear`.
 - **Suggest `/clear` (one line)** when the task is finished and pushed, or when the next job is unrelated, or after about 40 rounds on one job. Say what is saved first.
 - **Before suggesting it:** finish the end-of-session steps that apply, write the `HANDOFF.md` Log entry, and list any unpushed commit or pending check in that entry.
-- **After a clear or compact:** the SessionStart hook (`tools/hooks/resume_context.sh`) already put RESUME.md, START.md and git state in context; do not re-read them. Read other files only as the task needs.
+- **After a clear or compact:** the SessionStart hook (`tools/hooks/resume_context.sh`) already put START.md, git state and the last 5 commit titles in context; do not re-read them. Read other files only as the task needs.
 - Never claim a clear saved anything you did not write to a file.
 
 ## Voice (driven by your sliders)
