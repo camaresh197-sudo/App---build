@@ -146,6 +146,9 @@ def check_bank(agent, date, res):
                 any(d == date for _, d in recs),
                 "write one now (next id W%03d); one dense record per major finding, never delete" % ((max(ids) if ids else 0) + 1)))
     res.append(("Findings bank ids unique and ascending", ids == sorted(set(ids)), "fix duplicate or out-of-order ids"))
+    subprocess.run([sys.executable, os.path.join(ROOT, "tools", "codemap.py")], capture_output=True)
+    stale = git("status", "--porcelain", "docs/CODEMAP.md", "docs/CODEMAP_PY.md").strip()
+    res.append(("CODEMAP current (regenerated just now)", not stale, "commit the regenerated docs/CODEMAP*.md"))
 
 
 def check_full(agent, date, version, res, session_id=None):
