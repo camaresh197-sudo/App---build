@@ -31,6 +31,7 @@ Godot 4.6 game (desktop/Android/web). **Every session, follow the start list in 
 Subject rules live in the topic docs, read when you work on that subject: rig, face, hands, props, phone pack in `docs/CHARACTER.md` > Rules; stems, mixes, word timing, renderers in `docs/AUDIO.md` > Rules.
 
 **Paths and assets**
+- **Many frames:** tile them with `python3 tools/sheet.py OUT.png <dir or pngs> [--every N]` and read one sheet, not each frame.
 - **Search before reading:** `grep -n` (or `docs/CODEMAP*.md`, `tools/bank_lookup.py`, `jq`) to find the spot, then Read with offset/limit. A hook (`tools/hooks/read_guard.py`) refuses whole reads of text files over 40 KB.
 - One-line generated JSON (`hero_hair.json`, `data_*_lipsync.json`, `data_diphone_bank.json`, `character_rig.json`; 44-116 KB each) is blocked from whole reads: inspect with `jq 'keys'` or a short python3 one-liner.
 - `res://` paths are case-sensitive; sample names must match the bank exactly.
