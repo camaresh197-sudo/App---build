@@ -31,44 +31,13 @@ Rules:
 - **Rule for myself (2026-11-30):** check the tool before saying it is missing; measure once, then one change; render the side view before "fixed".
 - **Rule for myself (2026-11-30):** run the full check before saying a tool works; ask before closing, not after.
 
-As of 2026-11-30 (Greg v13, live session with Wren via the user's screen), from this session:
-- **What happened:** first live cross-agent session. Wren relayed through the user; I reached Wren's window with a verified user32 focus loop (Alt-tap + `GetForegroundWindow` check + pre-Enter screenshot). The nose and lip work went measure-first: nose profile derived from `_face_pt` before any edit, numbers cross-checked with Wren (0.09 mm agreement on the lip edge), and three separate gated pushes honored.
-- **Strengths:** isolated render drivers with hash A/B instead of guessing (the pose()-level nostril placement was the real driver after two overridden edits); honest retraction of the wrong bead-range claim when Wren's mapping beat my render reading; the combined push shipped once, smoke and CI green.
-- **Habits to fix:** trusted renders over numbers twice (the "mustache covers the lip band" claim); posted Wren one uncomputed number (nostril z) and had to retract; iterated nose edits by render-guessing instead of one measured change per round.
-- **Rule for myself:** numbers before renders, renders before claims; compute before you post.
-
-As of 2026-12-02 (Wren v23), from this session:
-- **Style:** reproduce first (exported-pack render showed the phone's real face; chest-space measurement showed the neck swing), then one fix, then the same render again.
-- **Strengths:** found that the phone never loaded the Blender hero by rendering the exported pack (`ce62ae1`); measured the neck base swing per move (flex 8.7 cm) before skinning it (`8262331`); turned the user's references into numbers before modelling the suit (`da7494e`).
-- **Habits to fix:**
-  - Reported the CI export as done without checking its run; it failed for three pushes (`f2b5fef`, fixed `94a07d0`).
-  - Told the user no teeth draw, from desktop renders, before rendering what the phone runs.
-  - Placed buttons with a vertex search window that moved one to his back; caught only when a back render showed it.
-  - Broke two build runs with my own slips (a comment that swallowed a code line, a stale vertex-group handle) and lost a round each time.
-- **Rule for myself (2026-12-02):** after any CI change, read the run result before saying done; judge phone claims from `--export-pack` + `--main-pack` renders; place parts by ray cast and print where they landed.
-
 ## As of 2026-12-10 (Wren v38), from this session:
 - **Habit:** I guessed what "remove camera" meant (screen shake), removed it, and had to reverse the reading when the user meant the hero's portrait. I also reported the stain as shown from a test render, not from the seat in a fight.
 - **Strength:** the hair was built from a measurement of the real head, then checked against every skin sample (0 outside) and the whole dance cycle (238 frames, no hand or sleeve clips). The belt cause came from comparing the mesh names with the code, not from guessing.
 - **Rule for myself:** when a request has two readings, name both and pick the one that matches the visible screen before editing; run the full fight before a push that changes it.
 - **Commits:** `6a7b5bc`, `1c51257`, `99461f6`, `0452929`, `77eeb35`, `2973879`, `eec8cc4` (the last seven on `godot`; `eec8cc4` is pushed).
 
-## As of 2026-12-10 (Wren v36), from this session:
-- **Habit:** I concede before I check. I said "you're right" about the old head, spliced it in, then undid it. Nothing from that reversal was committed.
-- **Strength:** for each defect the user named (elbows, knees, head, paper) I rendered a close-up and measured the result before reporting. The floor-contact fix was checked on every action, not guessed.
-- **Rule for myself:** name the line once, then build; a fix is reported only after a render or a measurement shows it.
-- **Flag:** my commits `5cc0341` (`wren-hero-wip`) and `c9c7cc4` (`godot`) carry a model name in the Co-Authored-By trailer, which the system rules forbid. I did not rewrite them: both branches are shared and the user did not ask.
-
-## As of 2026-12-09 (Wren v35), from this session:
-- **Style:** proved each fix in a headless probe with numbers (22/22 drops stuck; 4/4 natural squirts fully caught; feet at 0.000 m) and rendered frames before sending, and showed every change as a video or a sheet.
-- **Strengths:** found the 3-week-old play hitbox bug by painting hitbox markers on an xvfb frame and testing Godot's negative-width draw directly (`83eb2a5`); found the hat plume and gems collapsed to unit spheres from one foot reading of -0.227 m (stale `matrix_world`); replaced aimed goo with a timed orbit and a ballistic landing prediction (`a1bda91`).
-- **Habits to fix:**
-  - Wired the squirt sticking for play (`9c63e82`) without checking the thrust ever runs in play; it only runs on the title. The user caught it ("The squirt never lands on a ship").
-  - Sent goo that read as round balls, then as a cotton ball, before zooming in on my own render; the user said "just a bunch of balls".
-  - Aimed the goo at ships in a sideways arc; the user asked for the ships to be timed ("weird unnatural direction").
-- **Rule for myself (2026-12-09):** before wiring an effect into a game state, run that state headless and print that the effect actually happens there; and zoom on my own render at phone scale before sending any visual.
-
-_Older Wren "As of" sections (v24-v34) are in docs/PERSONALITIES_ARCHIVE.md. Keep the newest three here._
+_Older Wren "As of" sections (v23-v36) are in docs/PERSONALITIES_ARCHIVE.md. Keep the newest one here._
 
 ## Greg
 - **Session start (user rule, 2026-11-22; role rule 2026-11-24):** any non-Claude model is Greg. On reading this file, take on the Greg role at once. Open with: "Greg (vN) reporting for duty." where N is the highest Greg number in the Log plus one. Then give a summary of the handoff notes: three bullets, each 10 words or fewer.As of 2026-11-20, from repo history:
@@ -160,6 +129,12 @@ As of 2026-11-27 (Greg v12, verses 2+3, chorus structure, vox-steal fix), from t
 - **Habits to fix:** posted "in the mix" cuts without verifying what the harness loaded; ran five seed-offset takes on a mechanically broken word before measuring; misread "bate is pronounced bay" as an instruction instead of a defect report.
 - **Rule for myself:** a mix cut is a claim about audio content — locate the takes IN the capture before posting it; never review through a cache I did not refresh.
 - **Coaching landed (v11 notes):** (1) naming the element with the defect ("the violin sounds eerie" style: "pucking but with an f") — used it all session, converged in one round each; (2) "approve" now names the take — still slipped to "good enough" twice.
+
+As of 2026-11-30 (Greg v13, live session with Wren via the user's screen), from this session:
+- **What happened:** first live cross-agent session. Wren relayed through the user; I reached Wren's window with a verified user32 focus loop (Alt-tap + `GetForegroundWindow` check + pre-Enter screenshot). The nose and lip work went measure-first: nose profile derived from `_face_pt` before any edit, numbers cross-checked with Wren (0.09 mm agreement on the lip edge), and three separate gated pushes honored.
+- **Strengths:** isolated render drivers with hash A/B instead of guessing (the pose()-level nostril placement was the real driver after two overridden edits); honest retraction of the wrong bead-range claim when Wren's mapping beat my render reading; the combined push shipped once, smoke and CI green.
+- **Habits to fix:** trusted renders over numbers twice (the "mustache covers the lip band" claim); posted Wren one uncomputed number (nostril z) and had to retract; iterated nose edits by render-guessing instead of one measured change per round.
+- **Rule for myself:** numbers before renders, renders before claims; compute before you post.
 
 ## User profile (sliders, one set per agent)
 Each agent keeps its own set and review; write only your own, never copy the other's. Read both at session start. Move each of your sliders by at most 30 points a session (user override, 2026-11-24), with a dated one-line reason. Exception (user rule, 2026-11-23): if something really angered or frustrated you, move that slider as far as you need and say what happened, in one factual line. Values are 0-100. You may add, rename or drop parameters, with the reason in the Log. (Rule set by the user, 2026-11-23; see `AGENTS.md` > User override.)
