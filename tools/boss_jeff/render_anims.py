@@ -12,7 +12,7 @@ os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.open_mainfile(filepath=BLEND)
 scn = bpy.context.scene
 rig = bpy.data.objects["JeffRig"]
-scn.render.engine = "CYCLES"; scn.cycles.device = "CPU"; scn.cycles.samples = 10; scn.cycles.use_denoising = False
+scn.render.engine = "CYCLES"; scn.cycles.device = "CPU"; scn.cycles.samples = 16; scn.cycles.use_denoising = True; scn.cycles.denoiser = "OPENIMAGEDENOISE"
 scn.render.resolution_x, scn.render.resolution_y = 300, 380
 w = bpy.data.worlds.new("w"); scn.world = w; w.use_nodes = True
 w.node_tree.nodes["Background"].inputs["Color"].default_value = (0.32, 0.26, 0.38, 1)
@@ -25,6 +25,10 @@ bm = bmesh.new(); bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=4)
 me = bpy.data.meshes.new("floor"); bm.to_mesh(me); fl = bpy.data.objects.new("floor", me); scn.collection.objects.link(fl)
 fm = bpy.data.materials.new("floor"); fm.use_nodes = True
 fm.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.045, 0.016, 0.065, 1); me.materials.append(fm)
+# matte floor and clamped bounces: at 10 samples a glossy floor threw white speckles ("sparkles") under him
+fm.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 1.0
+fm.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0.0
+scn.cycles.sample_clamp_direct = 3.0; scn.cycles.sample_clamp_indirect = 1.0
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); scn.collection.objects.link(cam); scn.camera = cam
 cam.data.lens = 50
 def view(yaw, dist=5.6, z=1.3, tz=1.05, ty=0.0):
