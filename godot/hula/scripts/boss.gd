@@ -847,8 +847,6 @@ func draw_field(R: float) -> void:
 		m._hero(m.player, m.t)
 		m.hero3d.back = false
 	if stuck > 0.0: m.draw_rect(Rect2(m.player - Vector2(26, 6), Vector2(52, 12)), Color(0.85, 0.95, 1.0, 0.45))
-	m.draw_circle(core(), HERO_R + 1.5, Color(0, 0, 0, 0.5))
-	m.draw_circle(core(), HERO_R - 1.0, Color("7dffb0"))
 
 func draw_hud(R: float) -> void:
 	var f := ThemeDB.fallback_font
