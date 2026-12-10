@@ -193,7 +193,7 @@ func _timeline() -> void:
 			at(clip_t0(r) + 0.2, func(): _star_spin(rt(rr + 2) - 0.3, 3 if rr >= 19 else 2))
 	# intro: Jeff drops onto the stage, lands with a STILETTO STOMP and tips his hat
 	at(0.0, func(): _move(J, Vector2(home_j.x, -60.0), home_j, 0.0, 1.45, true); _call("JEFF"))
-	at(1.45, func(): m.shake = 0.3; _stomp(J, 18, 90.0); _shot(J, "hat_tip"))
+	at(1.45, func(): _stomp(J, 18, 90.0); _shot(J, "hat_tip"))
 	# A0 "I am Jeff and I'm so gay": he vogues (hands framing his face, then the strike) and strikes on "gay"
 	at(word_t(1, 6) - hit_of("vogue", 0), func(): _shot(J, "vogue", 0.1))
 	at(word_t(1, 6), func(): _cape_fan(7, 110.0); _blush(J, 1.5))
@@ -231,7 +231,7 @@ func _timeline() -> void:
 	at(word_t(23, 6), func(): _kiss(J))
 	# "What a shame hes so straight": Jeff's double take lands on "straight"
 	at(word_t(25, 5) - 0.9, func(): _shot(J, "double_take"))
-	at(word_t(25, 5) + 0.15, func(): _surprise(J, 1.5); _stomp(J, 24, 105.0); m.shake = 0.25)
+	at(word_t(25, 5) + 0.15, func(): _surprise(J, 1.5); _stomp(J, 24, 105.0))
 	_chorus(27, duo_j, duo_p, false)
 	# verse D: they stay close, in the groove
 	at(rt(36), func(): _move(J, J.pos, duo_j, rt(36), rt(37) - 0.1); _move(P, P.pos, duo_p, rt(36), rt(37) - 0.1); J.yaw = 0.0; P.yaw = 0.0)
@@ -252,7 +252,7 @@ func _timeline() -> void:
 	at(rt(43), func(): _face(J, "brow_angry", 0.9, 1.2))
 	_duo_at(word_t(43, 3), "duo_spank_jp")
 	at(word_t(43, 3), func(): _booty(P); _blush(J, 2.0); _hearts_at(J, 6))
-	at(word_t(43, 4), func(): _stomp(J, 24, 105.0); m.shake = 0.2)
+	at(word_t(43, 4), func(): _stomp(J, 24, 105.0))
 	# final chorus: everything faster
 	at(rt(44) + 0.8, func(): finale = true)
 	_chorus(44, duo_j, duo_p, true)
@@ -274,13 +274,13 @@ func _timeline() -> void:
 	# then he turns to the front and does the same to himself on the song's last hit
 	at(rt(53) - 1.0, func(): P.yaw = 0.0; P.hold = false; _base(P, "idle"))
 	at(rt(53) - 0.4, func(): _shot(P, "self_punch", 0.1, 1.0, 0.0, 0.0, true))
-	at(rt(53), func(): _face(P, "surprised", 1.0, 9.0); _face(P, "tongue_out", 0.8, 9.0); m.shake = 0.5; _stars_burst(P.pos + Vector2(0, -40)))
+	at(rt(53), func(): _face(P, "surprised", 1.0, 9.0); _face(P, "tongue_out", 0.8, 9.0); _stars_burst(P.pos + Vector2(0, -40)))
 	at(rt(53) + 0.8, func(): _fade(P, 1.0, 0.0, 1.6); dead_p = true)
 	at(rt(53) + 3.0, func(): won_t = t)
 	tl.sort_custom(func(a, b): return a[0] < b[0])
 
 func _groin_hit() -> void:
-	_call("GROIN PUNCH!"); m.shake = 0.5; _face(P, "smile", 1.0, 2.5)   # Jeff is already folding in duo_punch
+	_call("GROIN PUNCH!"); _face(P, "smile", 1.0, 2.5)   # Jeff is already folding in duo_punch
 	_face(J, "peek", 1.0, 9.0); _face(J, "open", 0.7, 9.0); _face(J, "brow_sad", 1.0, 9.0); _stars_burst(J.pos + Vector2(0, -60))
 func _come_together(dj: Vector2, dp: Vector2, t0: float, t1: float) -> void:
 	_move(J, J.pos, dj, t0, t1); _move(P, P.pos, dp, t0, t1)
@@ -310,7 +310,7 @@ func _duo_bumps(r: int, w: int) -> void:
 func _duo_bumps_from(t0: float) -> void:
 	at(t0, func(): _duo("duo_hipbump"); _call("HIP BUMP"))
 	for i in 3:
-		at(t0 + hit_of("duo_hipbump", i), func(): _bump_ring(); m.shake = 0.12)
+		at(t0 + hit_of("duo_hipbump", i), func(): _bump_ring())
 
 # one chorus: the hold row before it brings them together; 8 bars, a line every two. Patrick sings E0, E1; Jeff E2, E3.
 func _chorus(hold_row: int, duo_j: Vector2, duo_p: Vector2, fin: bool) -> void:
@@ -630,7 +630,7 @@ func _jdrool_tick() -> void:
 # Jeff lets go (E1 "shit"): the fart and the plop, and the first TURD DROP
 func _poop(big: bool) -> void:
 	if dead_j: return
-	m.snd.sfx("fart", 1.0); m.snd.sfx("plop", 0.9); m.shake = 0.2
+	m.snd.sfx("fart", 1.0); m.snd.sfx("plop", 0.9)
 	_turds(4 if big else 2)
 # TURD DROP (Jeff): turds tumble out of his shorts and fall under gravity; they splat at the bottom
 func _turds(n: int) -> void:
@@ -772,7 +772,7 @@ func _hurt(d: float) -> void:
 		m.deck.st.shield -= 1; inv = IFRAMES; return
 	m.hp -= d; inv = IFRAMES; hits_taken += 1; dmg_taken += d
 	if has_meta("god"): m.hp = maxf(m.hp, 1.0)   # test harness: count the hits, never die
-	m.shake = 0.25; m.hero3d.react("pain", 0.6); m.hero3d.arm_kick("flinch", 0.5)
+	m.hero3d.react("pain", 0.6); m.hero3d.arm_kick("flinch", 0.5)
 
 # the bars: your hits drain them, but never past a floor that follows the song (they cannot really be hurt)
 func _bars() -> void:
