@@ -118,10 +118,11 @@ func _char(path: String, who: String, h: float) -> Dictionary:
 	var aps := n.find_children("*", "AnimationPlayer", true, false)
 	c.ap = aps[0] if aps.size() > 0 else null
 	var meshes := n.find_children("*", "MeshInstance3D", true, false)
-	c.mesh = null
+	# every mesh with blend shapes is driven by name (Jeff's stain is a second mesh, W253); c.mesh is the first of them
+	c.meshes = []
 	for mi in meshes:
-		if (mi as MeshInstance3D).mesh and (mi as MeshInstance3D).mesh.get_blend_shape_count() > 0: c.mesh = mi
-	if c.mesh == null and meshes.size() > 0: c.mesh = meshes[0]
+		if (mi as MeshInstance3D).mesh and (mi as MeshInstance3D).mesh.get_blend_shape_count() > 0: c.meshes.append(mi)
+	c.mesh = c.meshes[0] if c.meshes.size() > 0 else (meshes[0] if meshes.size() > 0 else null)
 	if c.ap:
 		for nm in LOOPS:
 			if c.ap.has_animation(nm): c.ap.get_animation(nm).loop_mode = Animation.LOOP_LINEAR
@@ -495,10 +496,8 @@ func _surprise(c: Dictionary, secs: float) -> void:
 	else: _face(P, "surprised", 1.0, secs)
 
 func _face_update(c: Dictionary) -> void:
-	var mi: MeshInstance3D = c.mesh
-	if mi == null or mi.mesh == null: return
-	var n: int = mi.mesh.get_blend_shape_count()
-	var w := PackedFloat32Array(); w.resize(n)
+	if c.meshes.is_empty(): return
+	var w := {}                       # shape name -> weight, shared by every mesh of the character
 	# lips: the clip's frame, interpolated
 	if c.clip != "" and lips.has(c.clip):
 		var L: Dictionary = lips[c.clip]
@@ -508,8 +507,7 @@ func _face_update(c: Dictionary) -> void:
 			var i := int(ft); var f := ft - i
 			var a: Array = fr[i]; var bb: Array = fr[i + 1]
 			for s in L.shapes.size():
-				var idx := mi.find_blend_shape_by_name(L.shapes[s])
-				if idx >= 0: w[idx] = lerpf(float(a[s]), float(bb[s]), f)
+				w[L.shapes[s]] = lerpf(float(a[s]), float(bb[s]), f)
 		elif ft >= fr.size() - 1:
 			c.clip = ""
 			if c.get("sang", false):
@@ -521,15 +519,15 @@ func _face_update(c: Dictionary) -> void:
 		if t > float(v[1]): c.face.erase(k); continue
 		if k == "look":
 			var nm := "look_right" if int(v[0]) < 0 else "look_left"
-			var li := mi.find_blend_shape_by_name(nm)
-			if li >= 0: w[li] = maxf(w[li], 0.7)
+			w[nm] = maxf(float(w.get(nm, 0.0)), 0.7)
 			continue
-		var idx2 := mi.find_blend_shape_by_name(k)
-		if idx2 >= 0:
-			var ww := float(v[0]) * clampf((float(v[1]) - t) / 0.3, 0.0, 1.0)
-			if v.size() >= 4: ww *= clampf((t - float(v[2])) / maxf(0.01, float(v[3]) - float(v[2])), 0.0, 1.0)
-			w[idx2] = maxf(w[idx2], ww)
-	for i2 in n: mi.set_blend_shape_value(i2, w[i2])
+		var ww := float(v[0]) * clampf((float(v[1]) - t) / 0.3, 0.0, 1.0)
+		if v.size() >= 4: ww *= clampf((t - float(v[2])) / maxf(0.01, float(v[3]) - float(v[2])), 0.0, 1.0)
+		w[k] = maxf(float(w.get(k, 0.0)), ww)
+	for mi in c.meshes:
+		var msh: MeshInstance3D = mi
+		for i2 in msh.mesh.get_blend_shape_count():
+			msh.set_blend_shape_value(i2, float(w.get(String(msh.mesh.get_blend_shape_name(i2)), 0.0)))
 
 # fading: every surface gets a transparent copy of its material while the fade runs
 func _fade(c: Dictionary, a0: float, a1: float, secs: float) -> void:
@@ -718,14 +716,7 @@ func _hero(dt: float) -> void:
 	inv = maxf(0.0, inv - dt)
 	m.hp = minf(m.hp + float(m.deck.st.regen) * dt, float(m.deck.st.max_hp))
 	m.deck.tick_shield(dt)
-	fire_cd -= dt
-	if fire_cd <= 0.0 and m.state == m.S.PLAY:
-		fire_cd = 0.22
-		var n: int = 1 + int(m.deck.st.extra)
-		for i in n:
-			var off: float = (i - (n - 1) / 2.0) * 9.0
-			m.shots.append({"p": m.player + Vector2(off, -30), "v": Vector2(0, -560), "d": float(m.deck.st.dmg)})
-		m.snd.sfx("shoot", 0.6)
+	# the hero does not shoot in the boss fight (user: "stop shooting"); the dodge is the game
 
 func _bullets(dt: float) -> void:
 	var R: float = m._right()
@@ -851,7 +842,10 @@ func draw_field(R: float) -> void:
 			_:
 				m.draw_circle(bl.p, bl.r + 1.5, Color(bl.c, 0.35)); m.draw_circle(bl.p, bl.r, bl.c); m.draw_circle(bl.p, bl.r * 0.45, Color(1, 1, 1, 0.9))
 	var blink := inv > 0.0 and int(t * 20.0) % 2 == 0
-	if not blink: m._hero(m.player, m.t)
+	if not blink:
+		m.hero3d.back = true          # facing away from the camera for the boss fight
+		m._hero(m.player, m.t)
+		m.hero3d.back = false
 	if stuck > 0.0: m.draw_rect(Rect2(m.player - Vector2(26, 6), Vector2(52, 12)), Color(0.85, 0.95, 1.0, 0.45))
 	m.draw_circle(core(), HERO_R + 1.5, Color(0, 0, 0, 0.5))
 	m.draw_circle(core(), HERO_R - 1.0, Color("7dffb0"))

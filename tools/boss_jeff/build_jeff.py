@@ -542,9 +542,12 @@ def expression(key, tag, co, cen):
         if tag == "lash": return co + Vector((0, 0, -0.006))
     return None
 
-EXPRESSIONS = ["smile", "frown", "brow_up_L", "brow_up_R", "brow_angry", "brow_sad", "peek", "blink", "bite", "blush", "drool", "stain"]
+# Godot's Compatibility renderer applies only a mesh's first 16 blend shapes (W253): the body mesh keeps the 5 mouth
+# shapes and these 11 (16 in all); "stain" lives on its own mesh, Jeff_stain, with the seat and the shorts.
+EXPRESSIONS = ["smile", "frown", "brow_up_L", "brow_up_R", "brow_angry", "brow_sad", "peek", "blink", "bite", "blush", "drool"]
+STAIN_EXPRESSIONS = ["stain"]
 
-def add_visemes(ob):
+def add_visemes(ob, visemes=True, expressions=EXPRESSIONS):
     ob.shape_key_add(name="Basis", from_mix=False)
     gidx = {g.index: g.name[4:] for g in ob.vertex_groups if g.name.startswith("tag_")}
     part_of = {}
@@ -572,14 +575,14 @@ def add_visemes(ob):
             hidden = HIDE_AT[part](ob.data.vertices[vi].co)
             ob.data.vertices[vi].co = hidden
             ob.data.shape_keys.key_blocks["Basis"].data[vi].co = hidden
-    for key, parts in VISEMES.items():
+    for key, parts in (VISEMES.items() if visemes else []):
         sk = ob.shape_key_add(name=key, from_mix=False)
         for vi, part in part_of.items():
             if part not in parts: continue
             mv, sc = parts[part]
             co = sk.data[vi].co - MOUTH_C
             sk.data[vi].co = MOUTH_C + Vector((co.x * sc[0], co.y * sc[1], co.z * sc[2])) + Vector(mv)
-    for key in EXPRESSIONS:
+    for key in expressions:
         sk = ob.shape_key_add(name=key, from_mix=False)
         for vi, part in part_of.items():
             co = sk.data[vi].co.copy()
@@ -614,12 +617,24 @@ for o in parts:
         tot = sum(ws)
         for n, w in zip(names, ws):
             if w / tot > 0.02: groups[n].add([v.index], w / tot, "REPLACE")
-bpy.ops.object.select_all(action="SELECT")
+# two skinned meshes (W253): the stain parts and the shorts it sits on are joined apart from the body
+STAIN_PARTS = [o for o in parts if o.name.startswith("stain_") or o.name == "shorts"]
+BODY_PARTS = [o for o in parts if o not in STAIN_PARTS]
+bpy.ops.object.select_all(action="DESELECT")
+for o in STAIN_PARTS: o.select_set(True)
+bpy.context.view_layer.objects.active = STAIN_PARTS[0]
+bpy.ops.object.join()
+stain = bpy.context.view_layer.objects.active
+stain.name = "Jeff_stain"; stain.data.name = "Jeff_stain"
+bpy.ops.object.select_all(action="DESELECT")
+for o in BODY_PARTS: o.select_set(True)
 bpy.context.view_layer.objects.active = bpy.data.objects["torso"]
 bpy.ops.object.join()
 jeff = bpy.context.view_layer.objects.active
 jeff.name = "Jeff"; jeff.data.name = "Jeff"
-bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+for o in (jeff, stain):
+    bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.context.view_layer.objects.active = o
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
 arm_data = bpy.data.armatures.new("JeffRig")
 rig = bpy.data.objects.new("JeffRig", arm_data); scn.collection.objects.link(rig)
@@ -634,6 +649,9 @@ bpy.ops.object.mode_set(mode="OBJECT")
 add_visemes(jeff)
 jeff.parent = rig
 jeff.modifiers.new("rig", "ARMATURE").object = rig
+add_visemes(stain, visemes=False, expressions=STAIN_EXPRESSIONS)
+stain.parent = rig
+stain.modifiers.new("rig", "ARMATURE").object = rig
 
 # ---------------------------------------------------------------- animations (Wren v37), one action each, exported as glTF animations
 # Same machinery as tools/boss_starfish/build_patrick.py so the game can drive both bosses alike. Rotations are about world

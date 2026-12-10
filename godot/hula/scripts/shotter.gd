@@ -801,7 +801,9 @@ func _boss_run(a: Array, m) -> void:
 		for k in b.lips:
 			if not is_same(b.lips[k].c, c): continue
 			for sh in b.lips[k].shapes:
-				if mi.find_blend_shape_by_name(sh) < 0 and not sh in miss: miss.append(sh)
+				var found := false
+				for mm in c.meshes: if (mm as MeshInstance3D).find_blend_shape_by_name(sh) >= 0: found = true
+				if not found and not sh in miss: miss.append(sh)
 		var anims: Array = c.ap.get_animation_list() if c.ap else []
 		print("boss: %s shapes=%d missing=%s anims=%s" % [c.who, mi.mesh.get_blend_shape_count(), miss, anims])
 	var ti := 0

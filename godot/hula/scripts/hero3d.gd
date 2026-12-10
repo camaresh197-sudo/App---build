@@ -14,6 +14,7 @@ var hoop_bone: Node3D          # the hoop rides this bone, so the mesh can live 
 var hoop_glb: MeshInstance3D   # the file's hoop, which takes the code's fade
 var hat_mats: Array = []
 var yaw := -0.18
+var back := false   # the boss fight: the hero faces away from the camera (turned half a turn)
 var look := Vector2.ZERO
 
 func _ready() -> void:
@@ -2407,7 +2408,7 @@ func pose(phase: float, bank := 0.0, wave := 1.0, hurt := 0.0) -> void:
 		_G = _move(gest_cur, gb)
 		M = _mix(M, _G, gk)
 	else: _G = {}
-	root.rotation.y = yaw + bank * 0.35 + float(M.spin)
+	root.rotation.y = yaw + bank * 0.35 + float(M.spin) + (PI if back else 0.0)
 	var pel: Node3D = j.pelvis
 	var pp: Vector3 = _muscle("pel", "pelvis", M.pel)
 	pel.position = pp

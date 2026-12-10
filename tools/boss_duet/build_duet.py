@@ -48,19 +48,21 @@ for o in dst.objects: scn.collection.objects.link(o)
 def upd(): bpy.context.view_layer.update()
 
 class Char:
-    def __init__(s, tag, rig, mesh, x, hand_pt, hand_off, arm_r):
+    def __init__(s, tag, rig, mesh, x, hand_pt, hand_off, arm_r, extra=()):
         s.tag, s.rig, s.mesh = tag, rig, mesh
+        s.meshes = [mesh, *extra]          # every skinned mesh of the body (Jeff's stain is its own mesh, W253)
         rig.location = (x, 0, 0)
         s.bones = [b.name for b in rig.data.bones]
         s.hand_pt, s.hand_off, s.arm_r = hand_pt, hand_off, arm_r
-        names = {g.index: g.name for g in mesh.vertex_groups}
         s.poly_bone = []                     # each polygon's main bone: overlaps are reported by body part
-        for p in mesh.data.polygons:
-            w = Counter()
-            for vi in p.vertices:
-                for g in mesh.data.vertices[vi].groups:
-                    if names.get(g.group) in s.bones: w[names[g.group]] += g.weight
-            s.poly_bone.append(w.most_common(1)[0][0] if w else "?")
+        for m in s.meshes:
+            names = {g.index: g.name for g in m.vertex_groups}
+            for p in m.data.polygons:
+                w = Counter()
+                for vi in p.vertices:
+                    for g in m.data.vertices[vi].groups:
+                        if names.get(g.group) in s.bones: w[names[g.group]] += g.weight
+                s.poly_bone.append(w.most_common(1)[0][0] if w else "?")
         s.acts = {}
     def reset(s):
         for b in s.rig.pose.bones:
@@ -81,10 +83,12 @@ class Char:
         """where a rest-pose point (rig space) carried by `bone` is now, in world space"""
         return s.rig.matrix_world @ s.rig.pose.bones[bone].matrix @ s.rig.data.bones[bone].matrix_local.inverted() @ Vector(p_rest)
     def mesh_world(s):
-        dg = bpy.context.evaluated_depsgraph_get(); ev = s.mesh.evaluated_get(dg); me = ev.to_mesh()
-        mw = s.mesh.matrix_world
-        vs = [mw @ v.co for v in me.vertices]; ps = [tuple(p.vertices) for p in me.polygons]
-        ev.to_mesh_clear()
+        dg = bpy.context.evaluated_depsgraph_get(); vs = []; ps = []
+        for m in s.meshes:                   # polygons in the order poly_bone lists them
+            ev = m.evaluated_get(dg); me = ev.to_mesh(); off = len(vs)
+            mw = m.matrix_world
+            vs += [mw @ v.co for v in me.vertices]; ps += [tuple(i + off for i in p.vertices) for p in me.polygons]
+            ev.to_mesh_clear()
         return vs, ps
     def bvh(s, keep=None):
         """BVH of the posed mesh in world space; keep(bone) picks polygons by their main bone. Returns (tree, index map)"""
@@ -97,7 +101,8 @@ class Char:
 jb = bpy.data.objects["JeffRig"].data.bones
 pbn = bpy.data.objects["PatrickRig"].data.bones
 J = Char("J", bpy.data.objects["JeffRig"], bpy.data.objects["Jeff"], -GAP / 2,
-         {"L": (0.68, -0.035, 0.93), "R": (-0.68, -0.035, 0.93)}, 0.032, 0.06)          # middle of the mitten
+         {"L": (0.68, -0.035, 0.93), "R": (-0.68, -0.035, 0.93)}, 0.032, 0.06,          # middle of the mitten
+         extra=[bpy.data.objects["Jeff_stain"]])
 P = Char("P", bpy.data.objects["PatrickRig"], bpy.data.objects["Patrick"], GAP / 2,
          {s: tuple(pbn["hand." + s].tail_local) for s in "LR"}, 0.012, 0.07)            # the starfish arm's tip
 print("DUET Jeff %d polys, Patrick %d polys" % (len(J.poly_bone), len(P.poly_bone)))
