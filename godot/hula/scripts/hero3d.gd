@@ -241,6 +241,14 @@ func _build() -> void:
 	put(chest, capsule(0.2, 0.3), cloth, Vector3(0, 0.03, 0), Vector3(1.08, 0.8, 0.72))
 	# collar & buttons
 	put(chest, TorusMesh.new(), gold, Vector3(0, 0.2, 0), Vector3(0.1, 0.1, 0.1))
+	# NOTE: the buttons, belt and buckle must stay the first meshes on the spine after the jacket: the suit file's spine_2..8 are matched to
+	# these by name (spine_<child count>), so a put(spine, ...) placed before them shifts the names and hides the belt (it did, 12-05 to 12-10).
+	for k in 4: put(spine, sphere(0.013), silver, Vector3(0, 0.4 - k * 0.07, 0.13))
+	# belt + buckle
+	var belt := put(spine, CylinderMesh.new(), leather, Vector3(0, 0.02, 0), Vector3(0.175, 0.045, 0.125))
+	belt.mesh = (belt.mesh as CylinderMesh); (belt.mesh as CylinderMesh).radial_segments = 32
+	put(spine, BoxMesh.new(), silver, Vector3(0, 0.02, 0.122), Vector3(0.07, 0.06, 0.02))
+	put(spine, BoxMesh.new(), gold, Vector3(0, 0.02, 0.134), Vector3(0.04, 0.035, 0.012))
 	# thrust prop: a 12 in cylinder, 4 in across, held level at the chest. It spawns in when the thrust move starts (_thrust_prop_update)
 	# and is hidden in every other move. It is tilted 45 degrees up and out from the chest front so its length shows from the front view:
 	# the back end sits at chest z 0.16, y 0; the centre is half the 0.1524 m length along the 45-degree direction. CylinderMesh is 2 m tall and 1 m across by default, so the scale is half the length and the radius.
@@ -257,12 +265,6 @@ func _build() -> void:
 		dn.top_level = true; dn.visible = false
 		_drops.append(dn)
 		_drop_vel.append(Vector3.ZERO); _drop_life.append(99.0); _drop_size.append(1.0)
-	for k in 4: put(spine, sphere(0.013), silver, Vector3(0, 0.4 - k * 0.07, 0.13))
-	# belt + buckle
-	var belt := put(spine, CylinderMesh.new(), leather, Vector3(0, 0.02, 0), Vector3(0.175, 0.045, 0.125))
-	belt.mesh = (belt.mesh as CylinderMesh); (belt.mesh as CylinderMesh).radial_segments = 32
-	put(spine, BoxMesh.new(), silver, Vector3(0, 0.02, 0.122), Vector3(0.07, 0.06, 0.02))
-	put(spine, BoxMesh.new(), gold, Vector3(0, 0.02, 0.134), Vector3(0.04, 0.035, 0.012))
 	# head
 	var neck := b("neck")
 	put(neck, CylinderMesh.new(), skin, Vector3(0, 0.05, -0.012), Vector3(0.100, 0.11, 0.100))   # v18 neck: slimmer (0.115->0.100) and set back 1.2 cm, behind the jaw as in the reference   # shorter and slimmer: its top ends inside the head, so no ring shows at the jaw      # the neck: runs from inside the collar up under the jaw
