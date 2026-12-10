@@ -792,7 +792,7 @@ func _boss_run(a: Array, m) -> void:
 	var human := "human" in a or "slow" in a   # a slower bot: re-plans every 0.15 s and cannot see a bullet in its first 0.2 s
 	var slow := "slow" in a     # slower still: every 0.25 s, blind for 0.35 s
 	var plan_cd := 0.0
-	m.start_run("a4_6", 0)
+	m.start_run("a3_4", 0)
 	await get_tree().process_frame
 	var b = m.boss
 	for c in [b.J, b.P]:

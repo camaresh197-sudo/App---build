@@ -50,7 +50,7 @@ func _ready() -> void:
 	hero3d = preload("res://scripts/hero3d.gd").new(); add_child(hero3d)
 	snd = preload("res://scripts/sound.gd").new(); add_child(snd)
 	cutscene = preload("res://scripts/cutscene.gd").new(); add_child(cutscene)
-	if "--boss" in OS.get_cmdline_user_args(): start_run.call_deferred("a4_6", 0)   # test: straight into the boss fight
+	if "--boss" in OS.get_cmdline_user_args(): start_run.call_deferred("a3_4", 0)   # test: straight into the boss fight
 
 var snd: Node
 var cutscene: Node
