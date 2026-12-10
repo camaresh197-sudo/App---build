@@ -758,7 +758,7 @@ func _bullets(dt: float) -> void:
 		if bl.k == "tape":
 			var lp: Vector2 = (c - bl.p).rotated(-float(bl.ang))
 			if absf(lp.x) < bl.r + HERO_R and absf(lp.y) < 5.0 + HERO_R:
-				if stuck <= 0.0: m.snd.sfx("hurt", 0.5); _call("STUCK!")
+				if stuck <= 0.0: _call("STUCK!")
 				stuck = 1.4; bl.life = 0.0
 			continue
 		if inv <= 0.0 and bl.p.distance_to(c) < bl.r * 0.8 + HERO_R:
@@ -772,7 +772,7 @@ func _hurt(d: float) -> void:
 		m.deck.st.shield -= 1; inv = IFRAMES; return
 	m.hp -= d; inv = IFRAMES; hits_taken += 1; dmg_taken += d
 	if has_meta("god"): m.hp = maxf(m.hp, 1.0)   # test harness: count the hits, never die
-	m.shake = 0.25; m.snd.sfx("hurt"); m.hero3d.react("pain", 0.6); m.hero3d.arm_kick("flinch", 0.5)
+	m.shake = 0.25; m.hero3d.react("pain", 0.6); m.hero3d.arm_kick("flinch", 0.5)
 
 # the bars: your hits drain them, but never past a floor that follows the song (they cannot really be hurt)
 func _bars() -> void:
