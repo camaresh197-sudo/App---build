@@ -35,7 +35,7 @@ def main():
     for ln in lines:
         if REC.match(ln):
             recs.append(ln)
-        elif re.match(r"^# W\d+ ", ln) or ln.startswith(("# DIGEST", "# format: ID")) or not ln.strip():
+        elif re.match(r"^# W\d+ ", ln) or ln.startswith(("# DIGEST", "# format: ID", "# grep '^Wnnn")) or not ln.strip():
             continue  # old digest lines and blanks: regenerated below
         elif not recs:
             head.append(ln)
@@ -43,7 +43,7 @@ def main():
         print(f"{len(recs)} records"); return
     out = head + [
         f"# DIGEST (generated {datetime.date.today()} by tools/bank_digest.py; records below are the source).",
-        "# format: ID mm-dd domain [status] | do: field or first fact. Session start reads to the end of this digest;",
+        "# format: ID mm-dd domain [status] | do: field or first fact. Do not read the bank at start: query it with tools/bank_lookup.py;",
         "# grep '^Wnnn|' for the full record when you work on its subject.",
     ] + [digest_line(r) for r in recs] + [""] + recs
     BANK.write_text("\n".join(out) + "\n", encoding="utf-8")

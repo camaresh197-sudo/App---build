@@ -2,86 +2,10 @@
 # schema: id|date|domain|facts(key:val,comma-sep)|note|source
 # rules: append new = next id (W%03d, highest+1). Refine same subject = edit in place, bump date, append fact keys.
 # NEVER delete a record; superseded = status field value 'superseded_by:Wxxx'. One line, no wrapping.
-# do: field = the action to take. At session start read only down to the end of the DIGEST (it carries every do: field, shortened); grep the full record before working on its subject. After adding records run python3 tools/bank_digest.py.
-# domains: model|game|tool|process|open. Read this at session start; do NOT read Greg's file (docs/FINDINGS.md).
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
-# grep '^Wnnn|' for the full record when you work on its subject.
+# do: field = the action to take. Do not read this file at start: query it with tools/bank_lookup.py before working on a subject. After adding records run python3 tools/bank_digest.py.
+# domains: model|game|tool|process|open. Do NOT read Greg's file (docs/FINDINGS.md).
 # DIGEST (generated 2026-12-10 by tools/bank_digest.py; records below are the source).
-# format: ID mm-dd domain [status] | do: field or first fact. Session start reads to the end of this digest;
+# format: ID mm-dd domain [status] | do: field or first fact. Do not read the bank at start: query it with tools/bank_lookup.py;
 # grep '^Wnnn|' for the full record when you work on its subject.
 # W001 11-24 game [verified body joints 0.0] | before changing a bone rest compare code neutral with file rest
 # W002 11-24 game [verified tools t 0.0cm(w] | face joints ignore character offsets set EYE consts and put bones on same points
@@ -326,6 +250,17 @@
 # W243 12-10 model | keep him off pink skin with the star head,no shorts,no thick brows,no big open grin at rest,no star-shaped bo~
 # W244 12-10 model | put a ball of the limb's radius at every joint of a tube limb,weighted to both bones)
 # W245 12-10 model | Object.ray cast takes and returns OBJECT-space coords:convert origin/direction with matrix world.inverted() a~
+# W246 12-10 model | solve hand reaches(hat brim,ear) by grid search on bone positions(view layer.update(),~6k poses,seconds),then~
+# W247 12-10 tool | boss fight QA:shotter.gd mode "boss"(args:out dir 0 boss <song times
+# W248 12-10 bug | PRE-EXISTING on origin/godot:every rendered (non-headless) run floods "Out of bounds get index -9223372036854~
+# W249 12-10 research | boss anim rework(user:"lots of clipping,like the spanking their hands go through each other"):CAUSE=each rig'~
+# W250 12-10 measure | boss duet distance:GAP 0.55 m(old boss.gd)clips even at REST(Jeff's A-pose arm through Patrick's head)
+# W251 12-10 tool | boss duet line moves:(1)quaternion keys interpolate component-wise:a turn from Z+90 to Z-160 has negative dot~
+# W252 12-10 measure | boss finale punch:the old solo "punch"(Patrick yawed -90 and stepped to 0.55 m)vs Jeff idle/groin hit clipped~
+# W253 12-10 bug | boss jeff stain invisible in game:Godot gl compatibility applies ONLY THE FIRST 16 BLEND SHAPES of a mesh
+# W254 12-10 fix | boss jeff stain shows:split the stain parts+shorts into a second skinned mesh(Jeff stain,key"stain"only)and J~
+# W255 12-10 bug | hero belt buckle buttons invisible since 12-05(user:"The heros belt is missing"):CAUSE=the suit file's spine~
+# W256 12-10 model | hero hair(user:"Give the hero medium length black hair. Nothing super fancy. Just no clipping and don't make~
 
 W001|2026-11-24|game|do:before_changing_a_bone_rest_compare_code_neutral_with_file_rest;pattern:symptom_cause_fix;symptom:hands_detached,fingers_like_sticks_in_game;cause:code_neutral!=file_rest(joint_swings_by_(R-I)*t,t=code_joint_origin-file_bone_origin,up_to_32cm);fix:rigref_captures_file_A-pose_rest+data/character_offsets.json;check:tools/hero_rig/v8/tools_t.py=0.0cm;ruled_out:bone_roll(world_axes,wasted_hours);status:verified_body_joints_0.0cm,hands_on_wrists_hula+flex_renders|never rotate or re-roll bones before comparing code neutral to file rest|Wren v8
 W002|2026-11-24|game|do:face_joints_ignore_character_offsets_set_EYE_consts_and_put_bones_on_same_points;rule:face_joints_driven_every_frame_ignore_character_offsets.json;fix:set_consts(EYE_X=0.0481,EYE_Y=0.0165,EYE_Z=0.076,EYE_R=0.0305)+put_Blender_bones_on_same_points;catchlights:mesh+bone_at_code_neutral_taken_from_character_rig.json;status:verified_tools_t_0.0cm(white,lid,iris,pupil,shine)+5_expression_renders|eyes floated outside sockets because code constants described the old head sculpt|Wren v8
