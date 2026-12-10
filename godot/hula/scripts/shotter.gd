@@ -788,8 +788,9 @@ func _boss_run(a: Array, m) -> void:
 	if a.size() > 3 and a[3] != "-":
 		for s in String(a[3]).split(","): times.append(float(s))
 	var god := "god" in a
-	var bot := "bot" in a or "human" in a
-	var human := "human" in a   # a slower bot: re-plans every 0.15 s and cannot see a bullet in its first 0.2 s
+	var bot := "bot" in a or "human" in a or "slow" in a
+	var human := "human" in a or "slow" in a   # a slower bot: re-plans every 0.15 s and cannot see a bullet in its first 0.2 s
+	var slow := "slow" in a     # slower still: every 0.25 s, blind for 0.35 s
 	var plan_cd := 0.0
 	m.start_run("a4_6", 0)
 	await get_tree().process_frame
@@ -812,7 +813,7 @@ func _boss_run(a: Array, m) -> void:
 		if bot:
 			plan_cd -= 1.0 / 60.0
 			if plan_cd <= 0.0 or not human:
-				plan_cd = 0.15; _boss_bot(m, b, 0.2 if human else 0.0)
+				plan_cd = 0.25 if slow else 0.15; _boss_bot(m, b, (0.35 if slow else 0.2) if human else 0.0)
 		min_hp = minf(min_hp, m.hp)
 		if m.hp <= 0.0 and died_t < 0.0: died_t = b.t
 		while ti < times.size() and b.t >= float(times[ti]):
