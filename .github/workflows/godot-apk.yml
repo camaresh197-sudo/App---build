@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, godot, 'ccr-*']
-    paths-ignore: ['*.md', '**/*.md', 'tools/**', 'stems/**', 'android/**', 'godot/hula/addons/**']   # docs/tool/plugin-only pushes don't build
+    paths-ignore: ['*.md', '**/*.md', 'tools/**', 'stems/**', 'android/**', 'godot/hula/addons/**', '.claude/**']   # docs/tool/plugin-only pushes don't build
 jobs:
   apk:
     runs-on: ubuntu-latest
