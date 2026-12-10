@@ -7,7 +7,7 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
 
 | File | Lines | ~Tokens |
 |---|---:|---:|
-| `scripts/boss.gd` | 895 | 11145 |
+| `scripts/boss.gd` | 893 | 11117 |
 | `scripts/card_deck.gd` | 112 | 890 |
 | `scripts/cutscene.gd` | 298 | 2492 |
 | `scripts/cutscene_scene.gd` | 79 | 576 |
@@ -120,10 +120,10 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
  778  func _bars() -> void
  787  func draw_bg(R: float) -> void
  811  func draw_field(R: float) -> void
- 853  func draw_hud(R: float) -> void
- 879  func _bar(p: Vector2, w: float, v: float, label: String, col: Color) -> void
- 886  func _heart(p: Vector2, r: float, col: Color) -> void
- 890  func _star(p: Vector2, r: float, rot: float, col: Color) -> void
+ 851  func draw_hud(R: float) -> void
+ 877  func _bar(p: Vector2, w: float, v: float, label: String, col: Color) -> void
+ 884  func _heart(p: Vector2, r: float, col: Color) -> void
+ 888  func _star(p: Vector2, r: float, rot: float, col: Color) -> void
 ```
 
 ## `scripts/card_deck.gd`

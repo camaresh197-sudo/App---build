@@ -24,6 +24,18 @@ Godot 4.6 game (desktop/Android/web). **Every session, follow the start list in 
 | Session protocol: voice, log, end-of-session checklist | `HANDOFF.md` | docs/AGENT_PROTOCOL.md |
 | Headless singing renders (Lem, CHiAKi, Hanami) | `bash tools/fetch_banks.sh` first (banks to `~/.cache/hula-render`), then `tools/render_lem.py`, `tools/scratch/` | tools/scratch/README.md |
 
+**Cheapest route first** (pick the row, don't read whole files):
+
+| Need | Use |
+|---|---|
+| A GDScript function or section | `grep -n "func name" godot/hula/scripts/x.gd`, then `docs/CODEMAP.md` line slice |
+| A Python tool function | `docs/CODEMAP_PY.md`, then a line slice |
+| A finding or past fix | `python3 tools/bank_lookup.py docs/findings/WREN.md <term>` (`--id` for one record) |
+| A value in a JSON file | `jq` on the key, not a whole read |
+| Many frames or renders | `python3 tools/sheet.py OUT.png <dir>` |
+| Which file holds a subject | the task table above, then `godot/hula/FILES.md` |
+| Anything else over 40 KB | `grep -n` first, then Read with offset and limit |
+
 `godot/hula/FILES.md` maps roles to files. `docs/CODEMAP.md` gives line anchors per script.
 
 ## Rules
