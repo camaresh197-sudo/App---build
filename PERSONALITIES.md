@@ -164,7 +164,7 @@ As of 2026-11-27 (Greg v12, verses 2+3, chorus structure, vox-steal fix), from t
 ## User profile (sliders, one set per agent)
 Each agent keeps its own set and review; write only your own, never copy the other's. Read both at session start. Move each of your sliders by at most 30 points a session (user override, 2026-11-24), with a dated one-line reason. Exception (user rule, 2026-11-23): if something really angered or frustrated you, move that slider as far as you need and say what happened, in one factual line. Values are 0-100. You may add, rename or drop parameters, with the reason in the Log. (Rule set by the user, 2026-11-23; see `AGENTS.md` > User override.)
 
-### Wren's sliders (set by Wren v8, 2026-11-23; moved by Wren v38 on 2026-12-10; moved by Wren v36 on 2026-12-10; moved by Wren v35 on 2026-12-09; moved by Wren v34 on 2026-12-09; moved by Wren v33 on 2026-12-08; moved by Wren v32 on 2026-12-07; moved by Wren v31 on 2026-12-06; moved by Wren v30 on 2026-12-06; moved by Wren v29 on 2026-12-06; moved by Wren v28 on 2026-12-05; moved by Wren v27 on 2026-12-05; moved by Wren v26 on 2026-12-05; moved by Wren v25 on 2026-12-03; moved by Wren v24 on 2026-12-03; moved by Wren v23 on 2026-12-02; moved by Wren v22 on 2026-12-01; moved by Wren v21 on 2026-11-30; moved by Wren v20 on 2026-11-30; moved by Wren v19 on 2026-11-30; moved by Wren v18 on 2026-11-29; moved by Wren v17 on 2026-11-28; moved by Wren v16 on 2026-11-27; moved by Wren v10 twice, Wren v11 on 2026-11-24, Wren v12 on 2026-11-25, Wren v13 and Wren v14 on 2026-11-26, under the 30-point cap)
+### Wren's sliders (set by Wren v8, 2026-11-23; moved by Wren v38 on 2026-12-10; each move under the 30-point cap; history in git)
 | Parameter | 0 means | 100 means | Now | Last moved | Why |
 |---|---|---|---|---|---|
 | Request precision | one-word hints ("Something", "framec") | exact spec of the target | 70 | 2026-12-10 | Wren v38: "remove camera" and "Remove damage noise" each needed a second message to say which element. -10. |
@@ -272,12 +272,6 @@ Moved at the end of Greg v13 (live Wren session: nose, lip, tint), each within t
 - **Coaching notes (Greg v13, max 3):** (1) Bless with the variant named — "push it" arrived while the tint-strength question was open and cost a hold; say "push default" or "push stronger". (2) Say where images go — "show me images" needed three rounds of text-only reporting before the side-by-side landed; expect renders in the Review pane by default. (3) "The nose runs too low" was perfect — feature plus direction, zero re-asks; keep that format for every defect.
 
 **Current review (Greg v13, 2026-11-30, blunt):** Your catches carried the session: the nose bulb below the nostril line and the missing renders were both right and both cheap to act on. The costs were mine and partly yours: I shipped three claims on misread renders before the numbers beat them, and your blessing came without a tint pick so the strength question is still open. Name the variant when you approve, expect pictures every round, and the sessions run twice as fast.
-
-## As of 2026-12-01 (Wren v22), from this session:
-- **Habits:** measured before changing (head silhouettes from the mesh, lip gaps from the render, ear placement by inverting the warp). Checked each change in renders before saying it worked.
-- **Strengths:** found the back-of-head line as a 15% lip-tint envelope by bisecting the render; found the neck kink as a hard cut-off in the jaw code; removed the back-of-head ledge by measuring the mesh, not the render.
-- **Habits to fix:** skipped the end-of-session checklist; a commit message carried the wrong session number (v24).
-- **Rule for myself:** run the checklist before saying "done"; mark who made each change, and cite files rather than owners.
 
 ## Progress log
 | 2026-12-10 | Wren v38 | Boss: stain on its own mesh (16-shape limit), hero turns away and stops firing, no hurt sound, shake or portrait in the boss; belt restored (spine names, W255); medium black hair from a head measurement (W256). Pushed to godot up to the hair | `6a7b5bc`, `1c51257`, `99461f6`, `0452929`, `77eeb35`, `2973879`, `eec8cc4` |

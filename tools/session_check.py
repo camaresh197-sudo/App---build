@@ -163,6 +163,8 @@ def check_full(agent, date, version, res, session_id=None):
                 bool(mine) and mine[0]["date"] == date, "add the entry (newest first, max 10 lines) with the date"))
     if mine:
         t = mine[0]["text"]
+        res.append(("1. Log entry is at most 2000 chars (rule: 10 lines, ~200 each)", len(t) <= 2000,
+                    "cut it to %d chars or less; detail goes to docs/HANDOFF_LOG.md" % 2000))
         m = re.search(r"\*\*Complaints:\*\*(.*?)(\*\*Review of the user:\*\*|\Z)", t, re.S)
         items = re.findall(r"\((\d)\)\s*(.+?)(?=\s*\(\d\)\s|\Z)", re.sub(r"\s+", " ", m.group(1)).strip()) if m else []
         res.append(("1. Log entry has exactly three complaints", len(items) == 3, "end the entry with (1) (2) (3) complaints"))
@@ -290,7 +292,9 @@ def assemble(agent, date, a):
     heading = "### %s's sliders (set by %s, " % (name, "Wren v8, 2026-11-23") 
     rep_old = "(set by Wren v8, 2026-11-23; "
     if rep_old in p:
-        p = p.replace(rep_old, rep_old + "moved by %s on %s; " % (v, date), 1)
+        # keep only the latest "moved by" (the history is in git and the Progress log)
+        p = re.sub(r"(\(set by Wren v8, 2026-11-23; )(?:moved by [^;]+ on \d{4}-\d\d-\d\d; )*",
+                   lambda m: m.group(1) + "moved by %s on %s; " % (v, date), p, count=1)
     for sl in n["slider"]:
         parts = sl.split("|")
         if len(parts) < 3:

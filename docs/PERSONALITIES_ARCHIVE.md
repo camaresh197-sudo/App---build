@@ -165,3 +165,12 @@ As of 2026-12-06 (Wren v29, engine and bus refinement), from this session:
   - Pushed a level change (`1485e67`) before the user had heard a copy.
 - **Rule for myself (2026-12-06):** send a frame-locked listening copy before asking for a push; read a function before listing its gap.
 
+
+
+# Moved from PERSONALITIES.md 2026-12-10 (Wren v22 section, unchanged)
+
+## As of 2026-12-01 (Wren v22), from this session:
+- **Habits:** measured before changing (head silhouettes from the mesh, lip gaps from the render, ear placement by inverting the warp). Checked each change in renders before saying it worked.
+- **Strengths:** found the back-of-head line as a 15% lip-tint envelope by bisecting the render; found the neck kink as a hard cut-off in the jaw code; removed the back-of-head ledge by measuring the mesh, not the render.
+- **Habits to fix:** skipped the end-of-session checklist; a commit message carried the wrong session number (v24).
+- **Rule for myself:** run the checklist before saying "done"; mark who made each change, and cite files rather than owners.

@@ -31,6 +31,7 @@ Godot 4.6 game (desktop/Android/web). **Every session, follow the start list in 
 Subject rules live in the topic docs, read when you work on that subject: rig, face, hands, props, phone pack in `docs/CHARACTER.md` > Rules; stems, mixes, word timing, renderers in `docs/AUDIO.md` > Rules.
 
 **Paths and assets**
+- One-line generated JSON (`hero_hair.json`, `data_*_lipsync.json`, `data_diphone_bank.json`, `character_rig.json`; 44-116 KB each) is blocked from whole reads: inspect with `jq 'keys'` or a short python3 one-liner.
 - `res://` paths are case-sensitive; sample names must match the bank exactly.
 - Never hand-edit `*.import` or `*.uid`; rerun `--import`. A fresh import rewrites many tracked `.import` files with no real change: don't commit that churn (`git checkout -- '*.import'`).
 - **Stale-import trap (Greg v12):** a direct game run (mix harness, desktop play) serves `.godot/imported` audio and never reimports changed oggs — run `--import` before ANY mix review, not only before pushes. CI is safe (it imports fresh).

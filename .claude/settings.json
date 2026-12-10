@@ -21,7 +21,12 @@
       "Read(./**/*.glb)",
       "Read(./**/*.import)",
       "Read(./**/*.keystore)",
-      "Read(./tools/pronounce/lexicon.json)"
+      "Read(./tools/pronounce/lexicon.json)",
+      "Read(./godot/hula/data/hero_hair.json)",
+      "Read(./godot/hula/data/data_patrick_lipsync.json)",
+      "Read(./godot/hula/data/data_jeff_lipsync.json)",
+      "Read(./godot/hula/data/data_diphone_bank.json)",
+      "Read(./godot/hula/data/character_rig.json)"
     ]
   }
 }
