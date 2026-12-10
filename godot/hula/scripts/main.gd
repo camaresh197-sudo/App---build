@@ -38,6 +38,7 @@ var touch_id := -1
 var buttons: Array = []   # [Rect2, Callable]
 var shake := 0.0
 var _restart_t := 0.0         # seconds spent at the title screen while a downloaded update waits
+var cheat := false             # the title cheat (6 taps on the title): all levels open, infinite health
 var boss: Node = null         # the Jeff and Patrick fight (scripts/boss.gd), while a boss node runs
 
 func _ready() -> void:
@@ -144,6 +145,7 @@ func _process(dt: float) -> void:
 	var vm: int = int(Save.data.opt.music) * 100 + int(Save.data.opt.sfx)
 	if vm != _vm: _vm = vm; snd.set_volumes(int(Save.data.opt.music), int(Save.data.opt.sfx))
 	if cutscene: cutscene.update(dt)
+	if cheat and state == S.PLAY: hp = float(deck.st.max_hp)
 	if state == S.PLAY and boss:
 		boss.tick(dt)
 		if hp <= 0 and state == S.PLAY: _finish(false)

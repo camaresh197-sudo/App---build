@@ -119,6 +119,7 @@ func node_by_flat(k: int) -> Dictionary:
 	return {}
 
 func is_unlocked(a: int, i: int) -> bool:
+	if c.cheat: return true   # the title cheat
 	if node(a, i).get("open", false): return true   # a node marked open is playable from the start (the boss, for testing)
 	var k := flat_index(a, i)
 	if k <= 0:

@@ -10,6 +10,10 @@ var in_hub := false
 var set_flash := 0.0
 var song_test := ""
 var sec_taps := 0
+var cheat_taps := 0
+var cheat_t := 0.0
+var cheat_msg := ""
+var cheat_msg_t := -99.0
 var sec_t := 0.0
 var sec_msg := ""
 var title_goo := [[], [], [], [], [], []]   # per orbit ship: goo blobs stuck to it ({o centre, r radius, dd wait to drip, L strand, Lmax, rb bulb, rec recoil, sd shape seed}), in 56-px-ship units. No timer: a blob lasts until it has dripped away, and squirts stack
@@ -102,6 +106,8 @@ func title(R: float, t: float, hero: Callable, ship_tex: Array) -> void:
 	c.draw_colored_polygon(PackedVector2Array([Vector2(rx + 214, 100), Vector2(rx + 248, 100), Vector2(rx + 236, 114), Vector2(rx + 248, 128), Vector2(rx + 214, 128)]), Color("7d1020"))
 	rrect(Rect2(rx, 92, 224, 30), Color("c0182f"), 4); rframe(Rect2(rx, 92, 224, 30), Color("ffd32a"), 1.5, 4)
 	ctxt(hx, 112, "SKY RIDE · DELUXE", 15, Color.WHITE)
+	c.buttons.append([Rect2(hx - 230, 60, 460, 90), _cheat_tap])
+	if t - cheat_msg_t < 3.0 and cheat_msg != "": ctxt(hx, 140, cheat_msg, 13, Color("ffd32a"))
 	# hero and orbiting ships
 	# ships on the far side of their orbit (sin(a) < 0) draw behind the hero; the near side draws in front
 	_goo_update(t)
@@ -482,6 +488,16 @@ var timing_playhead := 0.0        # seconds into the selected line (graph click)
 var timing_show_vox := true
 var timing_show_inst := true
 var timing_show_notes := true
+
+# six taps on the title words toggle the cheat (every level unlocked, infinite health; the bosses stay immortal)
+func _cheat_tap() -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	cheat_taps = cheat_taps + 1 if now - cheat_t < 1.5 else 1
+	cheat_t = now
+	if cheat_taps >= 6:
+		cheat_taps = 0; c.cheat = not c.cheat
+		cheat_msg = "CHEAT ON: ALL LEVELS, INFINITE HEALTH" if c.cheat else "CHEAT OFF"
+		cheat_msg_t = c.t; c.snd.sfx("level")
 
 func _secret_tap() -> void:
 	var now := Time.get_ticks_msec() / 1000.0
