@@ -498,6 +498,9 @@ func _cheat_tap() -> void:
 		cheat_taps = 0; c.cheat = not c.cheat
 		cheat_msg = "CHEAT ON: ALL LEVELS, INFINITE HEALTH" if c.cheat else "CHEAT OFF"
 		cheat_msg_t = c.t; c.snd.sfx("level")
+		if c.cheat:   # Jeff, spoken: a flat-note take of the line (audio/vox/cheater.ogg)
+			var jv := AudioStreamPlayer.new(); jv.stream = load("res://audio/vox/cheater.ogg"); c.add_child(jv)
+			jv.play(); jv.finished.connect(jv.queue_free)
 
 func _secret_tap() -> void:
 	var now := Time.get_ticks_msec() / 1000.0
