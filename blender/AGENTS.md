@@ -30,3 +30,4 @@ Full notes, with the reason behind each rule: `blender/AGENTS_DETAIL.md` (open t
 **With the user**
 - Short instructions, many rounds; answer with the fix and new images. Ask only when a choice changes the look; one question for ambiguous words.
 - **Lesson (Wren v35, headless bpy):** call `bpy.context.view_layer.update()` before any `matrix_world` math on objects you just placed (a stale identity turned Jeff's plume and gems into unit spheres at the origin), and zero every new shape key: `shape_key_add` creates them at value 1.0 in bpy 5.3.
+- **Patrick rig (Wren v36, bank W242-W245):** a Blender ray_cast takes object-space coordinates, so convert the ray in and the hit out with matrix_world; keep a ball at every joint of a tube limb, weighted to both bones, or bends open a gap; key every bone in every action and run a ground pass.
