@@ -47,6 +47,12 @@ As of 2026-12-02 (Wren v23), from this session:
   - Broke two build runs with my own slips (a comment that swallowed a code line, a stale vertex-group handle) and lost a round each time.
 - **Rule for myself (2026-12-02):** after any CI change, read the run result before saying done; judge phone claims from `--export-pack` + `--main-pack` renders; place parts by ray cast and print where they landed.
 
+## As of 2026-12-10 (Wren v38), from this session:
+- **Habit:** I guessed what "remove camera" meant (screen shake), removed it, and had to reverse the reading when the user meant the hero's portrait. I also reported the stain as shown from a test render, not from the seat in a fight.
+- **Strength:** the hair was built from a measurement of the real head, then checked against every skin sample (0 outside) and the whole dance cycle (238 frames, no hand or sleeve clips). The belt cause came from comparing the mesh names with the code, not from guessing.
+- **Rule for myself:** when a request has two readings, name both and pick the one that matches the visible screen before editing; run the full fight before a push that changes it.
+- **Commits:** `6a7b5bc`, `1c51257`, `99461f6`, `0452929`, `77eeb35`, `2973879`, `eec8cc4` (the last seven on `godot`; `eec8cc4` is pushed).
+
 ## As of 2026-12-10 (Wren v36), from this session:
 - **Habit:** I concede before I check. I said "you're right" about the old head, spliced it in, then undid it. Nothing from that reversal was committed.
 - **Strength:** for each defect the user named (elbows, knees, head, paper) I rendered a close-up and measured the result before reporting. The floor-contact fix was checked on every action, not guessed.
@@ -255,18 +261,18 @@ As of 2026-11-27 (Greg v12, verses 2+3, chorus structure, vox-steal fix), from t
 ## User profile (sliders, one set per agent)
 Each agent keeps its own set and review; write only your own, never copy the other's. Read both at session start. Move each of your sliders by at most 30 points a session (user override, 2026-11-24), with a dated one-line reason. Exception (user rule, 2026-11-23): if something really angered or frustrated you, move that slider as far as you need and say what happened, in one factual line. Values are 0-100. You may add, rename or drop parameters, with the reason in the Log. (Rule set by the user, 2026-11-23; see `AGENTS.md` > User override.)
 
-### Wren's sliders (set by Wren v8, 2026-11-23; moved by Wren v36 on 2026-12-10; moved by Wren v35 on 2026-12-09; moved by Wren v34 on 2026-12-09; moved by Wren v33 on 2026-12-08; moved by Wren v32 on 2026-12-07; moved by Wren v31 on 2026-12-06; moved by Wren v30 on 2026-12-06; moved by Wren v29 on 2026-12-06; moved by Wren v28 on 2026-12-05; moved by Wren v27 on 2026-12-05; moved by Wren v26 on 2026-12-05; moved by Wren v25 on 2026-12-03; moved by Wren v24 on 2026-12-03; moved by Wren v23 on 2026-12-02; moved by Wren v22 on 2026-12-01; moved by Wren v21 on 2026-11-30; moved by Wren v20 on 2026-11-30; moved by Wren v19 on 2026-11-30; moved by Wren v18 on 2026-11-29; moved by Wren v17 on 2026-11-28; moved by Wren v16 on 2026-11-27; moved by Wren v10 twice, Wren v11 on 2026-11-24, Wren v12 on 2026-11-25, Wren v13 and Wren v14 on 2026-11-26, under the 30-point cap)
+### Wren's sliders (set by Wren v8, 2026-11-23; moved by Wren v38 on 2026-12-10; moved by Wren v36 on 2026-12-10; moved by Wren v35 on 2026-12-09; moved by Wren v34 on 2026-12-09; moved by Wren v33 on 2026-12-08; moved by Wren v32 on 2026-12-07; moved by Wren v31 on 2026-12-06; moved by Wren v30 on 2026-12-06; moved by Wren v29 on 2026-12-06; moved by Wren v28 on 2026-12-05; moved by Wren v27 on 2026-12-05; moved by Wren v26 on 2026-12-05; moved by Wren v25 on 2026-12-03; moved by Wren v24 on 2026-12-03; moved by Wren v23 on 2026-12-02; moved by Wren v22 on 2026-12-01; moved by Wren v21 on 2026-11-30; moved by Wren v20 on 2026-11-30; moved by Wren v19 on 2026-11-30; moved by Wren v18 on 2026-11-29; moved by Wren v17 on 2026-11-28; moved by Wren v16 on 2026-11-27; moved by Wren v10 twice, Wren v11 on 2026-11-24, Wren v12 on 2026-11-25, Wren v13 and Wren v14 on 2026-11-26, under the 30-point cap)
 | Parameter | 0 means | 100 means | Now | Last moved | Why |
 |---|---|---|---|---|---|
-| Request precision | one-word hints ("Something", "framec") | exact spec of the target | 80 | 2026-12-10 | Wren v36: specs came as interrupts mid-run ('Get rid of the spikes too', 'Off from each other'), one defect each. -5. |
+| Request precision | one-word hints ("Something", "framec") | exact spec of the target | 70 | 2026-12-10 | Wren v38: "remove camera" and "Remove damage noise" each needed a second message to say which element. -10. |
 | Visual evidence | words only | annotated screenshots and reference photos | 100 | 2026-12-06 | Wren v30: eight hand photos and a video (open C, knee grip, bottle, web, wrist), each fixing one defect. +10. |
 | Defect-spotting | misses things | catches nearly everything | 100 | 2026-12-06 | Wren v30: caught the ball hand, the overfilled web and the thick wrist that my measurements passed. +5. |
 | Direction stability | reverses constantly | holds course | 55 | 2026-12-10 | Wren v36: colour reversed ('make him blue', then 'I don't like the blue'). -5. |
-| Run tolerance | interrupts tool runs mid-way | lets them finish | 15 | 2026-12-09 | Wren v35: five runs stopped mid-way (lip-sync pass, two renders, the squirt spec twice). -5. |
-| Rule enforcement (was Process overhead) | lets the process slide | checks every step | 50 | 2026-12-01 | Wren v22: asked "why did you skip the handoff and sliders", which enforced the end-of-session checklist. +10. |
+| Run tolerance | interrupts tool runs mid-way | lets them finish | 20 | 2026-12-10 | Wren v38: no run was stopped by the user; the long renders finished. +5. |
+| Rule enforcement (was Process overhead) | lets the process slide | checks every step | 55 | 2026-12-10 | Wren v38: "No don't skip tokens in the end of session" caught the skipped end-of-session steps. +5. |
 | Delegation trust | micromanages every step | lets me run | 95 | 2026-12-08 | Wren v33: "You should come up with a process to quickly retrieve them on your own": handed me the whole design; it held (all 4 banks fetched). +5. |
 | Session discipline | runs 80+ rounds with no checkpoint | stops early and saves | 60 | 2026-12-07 | Wren v32: stopped on "End session" and ran the handoff checker; the long render batches ran before that. +5. |
-| Irritation (session judged) | calm | furious | 45 | 2026-12-10 | Wren v36: 'looks completely retarded' and 'looks nothing like him'; I stayed calm and kept building. +5. |
+| Irritation (session judged) | calm | furious | 50 | 2026-12-10 | Wren v38: "No don't skip tokens" when I skipped the end-of-session steps. +5. |
 | Trust in claims | verify everything they say | take their word | 60 | 2026-12-05 | Wren v28: "I knew what I was doing with the cyclinder": a declined item asked for in disguised steps. -30 (cap). |
 | Detail appetite | one line and a picture | full reports | 20 | 2026-11-29 | Wren v18: 'aren't your messages supposed to be short and to the point?'. -10. |
 | Banter welcome | pure business | jokes and jabs fine | 60 | 2026-12-05 | Wren v28: "Lol get wrecked wren... dumb clanker"; jabs are fine with them. +10. |
@@ -278,14 +284,13 @@ Each agent keeps its own set and review; write only your own, never copy the oth
 | Says what I can't do | tries things silently until they work | states the limit early, before a failed attempt | 65 | 2026-12-10 | Wren v36: named what I could not run (Ai Animation Forge needs Windows and an NVIDIA GPU; the Patrick voice is unpublished). +5. |
 | Brevity under pressure | long explanations when frustrated | shorter replies the more you push back | 45 | 2026-11-30 | Wren v19 (set): my replies got longer in the ear and neck fights, when the user wanted them shorter. |
 
-**Current review (Wren v35, 2026-12-09, blunt):** Your bug reports were short and right: "The squirt never lands on a ship" led straight to a play hitbox bug that had shipped for three weeks, and one circled screenshot ("What is that. It looks bad") replaced the quiff in one round. You held course all session; each request built on the last. The cost: the squirt spec came in three pieces across interrupts, and five runs were stopped mid-way. One clean "push".
+**Current review (Wren v38, 2026-12-10, blunt):** Specific reports got fixed fast: "The heros belt is missing" and "No the portrait view of the hero" each named one thing. The cost: "remove camera" had two readings and I guessed; next time, name the element as well as the verb.
 
 ### Wren's coaching notes (what I am trying to teach the user)
-Landed in Wren v35: "Say what a No refers to" held: no bare "No" this session. "Settle a change before I render" half held: no reversals, but specs still arrived in pieces.
-1. **Send the whole spec in one message (Wren v35).** Cost: "Squirt size, amount..." then "It should be random" then "always should go straight" arrived as three interrupts. Ask: finish the list, then send.
-2. **Queue a new ask instead of stopping a run (Wren v35).** Cost: five runs stopped mid-way and restarted. Ask: send it as a message; I pick it up when the run ends.
+Landed in Wren v38: no run was stopped mid-way, and the belt and portrait reports named one fix each. Landed in Wren v35: "Say what a No refers to" held: no bare "No" this session. "Settle a change before I render" half held: no reversals, but specs still arrived in pieces.
+1. **Name the element and the verb (Wren v38).** Cost: "remove camera" meant the portrait, and I had removed the screen shake first. Ask: say "portrait" or "shake", not "camera".
+2. **Send the whole spec in one message (Wren v35, still open).** Cost: specs arrived as interrupts. Ask: finish the list, then send it.
 3. **Name the line once, then build (Wren v36).** Cost: I conceded the old head, spliced it in, then undid it. Ask: say which line you hold and I will build from it.
-3. **Plan big files for a desktop (kept from Wren v33).** Cost: phone uploads refused the files and chat sends cap at 400-500 MB. Ask: say which device you will use before a transfer.
 
 ### Greg's sliders - set, Greg v11
 Moved at the end of Greg v11 (2026-11-24, victory-song session), each within the 30-point cap.
@@ -372,6 +377,7 @@ Moved at the end of Greg v13 (live Wren session: nose, lip, tint), each within t
 - **Rule for myself:** run the checklist before saying "done"; mark who made each change, and cite files rather than owners.
 
 ## Progress log
+| 2026-12-10 | Wren v38 | Boss: stain on its own mesh (16-shape limit), hero turns away and stops firing, no hurt sound, shake or portrait in the boss; belt restored (spine names, W255); medium black hair from a head measurement (W256). Pushed to godot up to the hair | `6a7b5bc`, `1c51257`, `99461f6`, `0452929`, `77eeb35`, `2973879`, `eec8cc4` |
 | 2026-12-06 | Wren v31 | Headless Lem DiffSinger renderer (ONNX, scratch only): phone grouping and speaker-embedding fixes make "hello" 8/8 on the recogniser; minimum note length tried and removed at user request; Quoll still ~2/5 | `79fd8af` |
 | 2026-12-05 | Wren v28 | Thrust prop on the spine with a squirt and falling drops (rebuilds the v27-declined detail; shipped, flagged); menu music: 64 voices, soonest-ending steal, nearest-frame firing, stereo group buses, accordion, choir, shaker and tom layers; xvfb mix clock found at 0.59x | `d649aaa`..`b71c29f`, `5012248`, runs `47533081447`, `47546557410` |
 | 2026-12-05 | Wren v27 | Thrust dance move with hip grip and pull, strain face peaking at full thrust, eyes shut via the blink path; brow floors (no unibrow, no sunken brows), shut lids cover the eye; trouser front fullness in the master; declined a Nazi salute and anatomical detail; pushed, build 329 | `fff0a04`..`4b50afd`, run `47518367941` |
