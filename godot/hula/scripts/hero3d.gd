@@ -25,7 +25,7 @@ func _ready() -> void:
 	vp.world_3d = World3D.new()   # explicit, so the portrait camera can share it
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(vp)
-	_world(); _rig(); _build(); _layer(j.hat, 2); _load_rig(); _portrait(); _load_expr()
+	_world(); _rig(); _build(); _layer(j.hat, 2); _load_rig(); _med_hair(); _portrait(); _load_expr()
 
 func tex() -> Texture2D: return vp.get_texture()
 
@@ -1263,6 +1263,25 @@ func _cap(r: float, ang: float, with_uv: bool, rings := 10, seg := 32) -> ArrayM
 	arr[Mesh.ARRAY_VERTEX] = vs; arr[Mesh.ARRAY_NORMAL] = ns; arr[Mesh.ARRAY_TEX_UV] = uvs; arr[Mesh.ARRAY_INDEX] = idx
 	var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	return am
+
+# Medium-length black hair (Wren v37, user: "Give the hero medium length black hair. Nothing super fancy. Just no clipping
+# and don't make it raise face count an extremely high amount"): ~3.8k triangles built offline from the real head skin by
+# tools/hero_hair/build_hair.py (the ellipsoid cap below cut through the skin: the skull sits 3.5 cm behind the head bone).
+# Added after _load_rig, so its hide pass leaves it drawn and no put(head, ...) name after it shifts (see the belt, W255).
+const HAIR_MED := true
+func _med_hair() -> void:
+	if not HAIR_MED: return
+	var f := FileAccess.open("res://data/hero_hair.json", FileAccess.READ)
+	if f == null: return
+	var d = JSON.parse_string(f.get_as_text())
+	if typeof(d) != TYPE_DICTIONARY: return
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_smooth_group(0)
+	for v in d.v: st.add_vertex(Vector3(float(v[0]), float(v[1]), float(v[2])))
+	for i in d.t: st.add_index(int(i))
+	st.generate_normals()
+	var m := mat(Color("15100d"), 0.72); m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mi := MeshInstance3D.new(); mi.name = "medhair"; mi.mesh = st.commit(); mi.material_override = m
+	(j.head as Node3D).add_child(mi)
 
 # a hair shell that hugs the skull: it follows the head ellipsoid (A, B, C), growing a little thicker towards the crown,
 # and its lower edge sits high above the brows at the front, sweeps down at the sides and runs furthest down the nape.
