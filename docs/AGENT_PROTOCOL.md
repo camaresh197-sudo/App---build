@@ -72,6 +72,7 @@ Moved to `docs/END_OF_SESSION.md`. Read it only when the user ends the session o
 - Keep your section of `PERSONALITIES.md` current, with dated, evidence-based notes (commit hashes).
 
 ### User overrides
+- 2026-12-10 (newest): asked "Push commits that only change docs, tools or settings to godot right after committing them, without asking each time?", the user said "Yes change that". Push such commits at once when every changed path is in the godot-apk paths-ignore list (`*.md`, `tools/**`, `stems/**`, `android/**`, `godot/hula/addons/**`), so no build runs. Anything else still needs the go-ahead.
 - 2026-12-10 (newest): "You word vomit at me. Only tell me about uncommits if I ask." Do not report unpushed or uncommitted work, or answer the unpushed-commit hook, unless the user asks. Keep replies short.
 The user can overwrite any rule here by typing the change. A typed instruction from the user wins. Log the change with the user's wording. Entries are in date order; the newest date wins on a conflict. Overrides dated 2026-11-21 to 2026-11-23 are still binding: full wording in `docs/OVERRIDES_ARCHIVE.md`.
 - 2026-11-29: "You don't have to commit after every turn. Change that" (Wren v18). Commit and push only when the user asks or finished work needs saving; a stop-hook reminder alone does not trigger a commit. Generated files (`*.import`, `*.uid`) are never committed.
