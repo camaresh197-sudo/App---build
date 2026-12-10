@@ -23,7 +23,7 @@ Rules and handoff live in files, not in the chat, so a cleared chat loses nothin
 - **Mid-work reset: suggest `/compact`** (one step, keeps the sandbox and the task; CLAUDE.md > Compact instructions sets what it keeps). End of a work day: `/restart`, then `/clear`.
 - **Suggest `/clear` (one line)** when the task is finished and pushed, or when the next job is unrelated, or after about 40 rounds on one job. Say what is saved first.
 - **Before suggesting it:** finish the end-of-session steps that apply, write the `HANDOFF.md` Log entry, and list any unpushed commit or pending check in that entry.
-- **After a clear:** re-read the start list (`HANDOFF.md`, `AGENTS.md`, this file, `tools/start_read.py`) before the first action, as at any session start.
+- **After a clear or compact:** the SessionStart hook (`tools/hooks/resume_context.sh`) already put RESUME.md, START.md and git state in context; do not re-read them. Read other files only as the task needs.
 - Never claim a clear saved anything you did not write to a file.
 
 ## Voice (driven by your sliders)
