@@ -21,7 +21,7 @@ GitHub Actions and deploys watch `godot`.
 Structure, file locations and task lookup: `AGENTS.md`.
 
 ## Audio
-Victory vocals: Patrick's lines (A4, A6, E0, E1, C0-C6, D2) are Piper speech; the rest (A0, A2, E2, E3, E3fin = the finale's last line, D0, D4, D6) are SoulX-Singer with a VocalSet reference (`CREDITS.md`, `tools/scratch/soulx/`). The Piper path: WORLD re-pitches each syllable to the melody (-24 semitones) and stretches vowels onto the beat. Lyrics: `godot/hula/data/data_lyrics.json` (clip id → text). Clips: `godot/hula/audio/vox/`; lead-in 0.15 s in `data_vox.json`. After pulling, run `godot --headless --import`.
+Victory vocals, lyrics, clips and the re-import step: `docs/AUDIO.md` > Victory vocals.
 
 ## Compact instructions
 When compacting, keep: the start list in `docs/AGENT_PROTOCOL.md` (including your own findings bank and `git log origin/godot -5`); `godot` as the source of truth (no pushes to `main` or `ccr-*` without go-ahead); claimed files; every user override in exact wording; the current task, branch, and any unpushed or unverified work.

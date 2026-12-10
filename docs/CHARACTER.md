@@ -108,3 +108,18 @@ joint in question tracks correctly again.
 - `tools/blend_to_glb.py` must pass `export_texcoords=True` explicitly: at least one
   Blender version's glTF exporter drops the head's UVs (`TEXCOORD_0`) without it, which
   mis-maps the face albedo into a visible grid.
+
+
+## Rules (moved from AGENTS.md 2026-12-10, unchanged)
+
+**Character rig**
+- **Code face shading (Wren v26):** a height-field feature needs a crisp ridge profile; a flat, round top has no single highlight line, the lit band wanders with light and yaw and the nose reads bent. Widen the base, not the top; for "looks X", compare shading before geometry.
+- **Code props (Wren v28):** the rig pass sets `layers = 0` on every procedural mesh (the GLB is the only geometry), so a new prop under a bone draws nothing; set `layers = 1` after that pass, as `_thrust_prop` does.
+- `character_rig.json` is the baseline the glb rig is matched against. If you change a control joint's position or scale formula in `hero3d.gd` (`_apply_face`, `pose`), regenerate it with `rigref`. Details: docs/CHARACTER.md.
+- `tools/blend_to_glb.py` must keep `export_texcoords=True`, or the face albedo mis-maps.
+- `face_*.py` passes are one-off: running one twice compounds it. Back up the master first.
+- **Posed drivers beat creation args (Greg v13):** with the GLB rig active, the mouth tubes and nostril/nostril-adjacent pieces are file meshes skinned to bead bones (`_mouth_meshes` returns early when `rig_skel` exists), and `pose()` rewrites `fr.*` positions and scales every frame - placement and scale set at creation time are overridden. Tune the per-frame lines, not the `put()` arguments. The code head skin itself is procedural and always visible: `_face_pt` terms render above the file skin (verified by 8x hash A/B).
+- **Lesson (Wren v38):** `hero3d.gd` names suit parts by parent and child count (`spine_<n>`), and the suit file's `spine_2..8` are matched to those names. A `put(spine, ...)` created before the belt and buttons shifts every name, so the belt disappears without an error (W255). Add new meshes after the belt. Compatibility renders only the first 16 blend shapes of a mesh, so split a character's extra keys into a second mesh (W253-W254).
+- **Lesson (Wren v27, updated v30):** a gesture runs on `gest_t`, not the time argument. `gd views GESTURE BEAT` and `shotter hands GESTURE BEAT` now set it (the number is the move's beat); before v30 `views` ignored it, so two "different" frames were one. Run scratch shotter modes under `timeout 60` and grep `SCRIPT ERROR` (a parse error never quits, so `gd run` sits to its 600 s timeout).
+- **Hands on the body (Wren v30):** solve, don't type. `shotter hipgrip <move> <beat> <l|r>` skins the suit in that frame and searches the arm for a palm-on-hip grip (`eval live` measures the game's own pose). The posed suit is not symmetric, so solve each side; the results are the `GRIP_*` tables in `hero3d.gd`. A grip on something bigger than the hand is a squeeze: palm off (`HG_PALM_OFF`), fingertips and thumb on the cloth. Contact penalties are in metres, so weight them ~2e5; solve arm and thumb together. The hands draw from code (`HANDS_FROM_CODE`): change their shape in `hero3d.gd`, not in Blender (Wren v30).
+- **Phone = exported pack (Wren v23):** exports pack only the imported `.scn` of a `.glb`, never the raw file; load it with `ResourceLoader`. Before saying the phone shows a change, render from the pack: `godot --headless --export-pack Android x.pck`, then `godot --main-pack x.pck -- <shotter args>`. After a CI change, read the run result before saying done.

@@ -288,3 +288,24 @@ real time and prints PRE/POST peak/RMS/crest/clip plus music-bus levels, and wri
   +2.4 dBFS and clipped 2852 samples in a 70 s mix; 1.8 puts it at −0.1 dBFS with 0
   clipped. The victory grunt ad-libs are removed (they read as pops); the VoxGrunt bus
   and `audio/grunt_r*` stay for other uses.
+
+
+## Rules (moved from AGENTS.md 2026-12-10, unchanged)
+
+**Audio stems and word timing**
+- `stems/` holds the victory instrument stem and vocal buses (~6.6 MB). Instruments never change, so snip from it. Re-extract only after an instrument, drum or ducking change, and only from one `mix` run: each real-time run has its own timeline.
+- `positions.json` in `stems/` is a local, uncommitted cache; it rebuilds when a clip or stem changes.
+- The game stores word timing but cannot re-sing. Audio changes need `tools/retime.py` on the PC, then a game update.
+- Listening copies for the user come from `python3 tools/gd/gd.py listen <track> <secs> <out.ogg>` (movie mode, frame-locked). A real-time `mix` wav drifts headless (16ths at 111-158 ms, not 125) and sounds like stuttering; use it for levels only (W190).
+- `gd.py listen` OUT must end in `.ogg`: a `.wav` name writes Vorbis inside a WAV container that nothing decodes. The victory song loops at 86.6 s; cut there. `--novox` gives the backing only (W226).
+- The m9 victory lines (A0, A2, E2, E3, E3fin, D0, D4, D6) are SoulX-Singer, not Piper: never re-run `tools/piper_sing.py` on them, it would overwrite them. Re-render with `tools/scratch/soulx/` on the 0.42 s word grid, one note per word (W227, W228).
+- A sung line missing from a run is a dropout. `snip_from_stem.py` warns and estimates it; check warnings before trusting a mix.
+- **Mix harness in the cloud sandbox (Wren v28):** run it `--headless`. Under xvfb the 3D menu renders at ~225 ms a frame, Godot caps each process step at 0.133 s, and the sequencer runs at 0.59x while the capture runs in real time. Time the sound clock against wall time before judging any render.
+- Headless DiffSinger (Lem ONNX bank, scratch renderer, Wren v31): sampling is random, so judge a render only over 5+ runs with the hit count. Group phones at vowel onsets (the consonants before a vowel belong to the previous note), use `en/ax` for unstressed schwa, and give each model its own speaker embedding.
+- Word onsets exist only for B0–B2 in `data/data_word_timing.json`. The other 13 sung lines (`SUNG` in `tools/snip_from_stem.py`) have lyrics but no onsets.
+**Renderer processes (Wren v32):** a forked multiprocessing worker hung in libgomp once torch or onnxruntime had run in the parent; use the `spawn` context with a per-worker thread limit.
+- **Mix checks (Greg v11):** the real-time `mix` harness renders from the imported bank and the current `data_victory.json`; re-run `--import` after any clip re-render, and after each mix log the vocal onset positions (or a one-line debug print of `_vox_key`) before judging what you hear. A capture can drop out (-12 dB) and a JSON string bar plays no vox at all.
+
+## Victory vocals (moved from CLAUDE.md 2026-12-10)
+Victory vocals: Patrick's lines (A4, A6, E0, E1, C0-C6, D2) are Piper speech; the rest (A0, A2, E2, E3, E3fin = the finale's last line, D0, D4, D6) are SoulX-Singer with a VocalSet reference (`CREDITS.md`, `tools/scratch/soulx/`). The Piper path: WORLD re-pitches each syllable to the melody (-24 semitones) and stretches vowels onto the beat. Lyrics: `godot/hula/data/data_lyrics.json` (clip id → text). Clips: `godot/hula/audio/vox/`; lead-in 0.15 s in `data_vox.json`. After pulling, run `godot --headless --import`.
+

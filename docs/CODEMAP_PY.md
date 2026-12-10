@@ -7,9 +7,9 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
 | File | Lines | ~Tokens |
 |---|---:|---:|
 | `tools/piper_sing.py` | 1538 | 18711 |
-| `tools/boss_duet/build_duet.py` | 857 | 16837 |
-| `tools/boss_jeff/build_jeff.py` | 1034 | 17130 |
-| `tools/boss_starfish/build_patrick.py` | 956 | 15043 |
+| `tools/boss_duet/build_duet.py` | 857 | 16846 |
+| `tools/boss_jeff/build_jeff.py` | 1034 | 17139 |
+| `tools/boss_starfish/build_patrick.py` | 956 | 15053 |
 
 ## `tools/piper_sing.py`
 
