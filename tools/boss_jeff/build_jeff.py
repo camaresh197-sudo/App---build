@@ -1,8 +1,10 @@
 # build_jeff.py: low-poly Jeff, the future boss (Wren v35, 2026-12-09).
 # Jeff from the victory song: "I am Jeff and I'm so gay", "To make Jeff feel proud and gay".
 # Proud, loud, fabulous: pink cowboy hat with a rainbow band, heart shades, pride cape, heart buckle.
-# Flat-shaded, one colour per material, A-pose arms so it can be rigged later. Z up, metres, ~2.1 m tall
-# (a head taller than the hero: he is a boss).
+# Flat-shaded, one colour per material, A-pose arms. Z up, metres. 6'6" (1.98 m) to the top of his hair (measured from the
+# built mesh, Wren v37; the old "~2.1 m" here was wrong), 2.25 m to the top of the hat: a head taller than the hero.
+# Rig (Wren v37): 24 bones (Root, hat, a 3-bone cape chain added), joint balls at elbows, wrists and knees, and
+# 9 actions exported as glTF animations: idle, walk, dance, sing, wave, hat_tip, double_take, hit, knockout.
 #
 # Run:  <python with bpy> tools/boss_jeff/build_jeff.py [--out DIR] [--render]
 #   writes DIR/jeff_boss.blend, DIR/jeff_boss.glb and, with --render, DIR/jeff_{front,34,back}.png
@@ -155,6 +157,7 @@ for s, sx in (("L", 1), ("R", -1)):
     frustum("leg_" + s, SKIN, 0.5, 0.9, 0.068, 0.085, 7, x=x)
     frustum("boot_" + s, BOOT, 0.12, 0.56, 0.075, 0.072, 7, x=x)            # knee-high, on a platform
     frustum("boot_cuff_" + s, BOOT_TRIM, 0.53, 0.57, 0.08, 0.08, 7, x=x)
+    ico("knee_" + s, SKIN, (x, 0, 0.53), (0.07, 0.07, 0.07), 1)      # knee ball (Wren v37), on the shin bone
     box("boot_toe_" + s, BOOT, (x, -0.085, 0.13), (0.075, 0.1, 0.045))
     box("boot_platform_" + s, BOOT_TRIM, (x, -0.075, 0.045), (0.085, 0.12, 0.045))   # chunky platform under the toe
     frustum("boot_stiletto_" + s, BOOT_TRIM, 0.0, 0.14, 0.014, 0.03, 6, x=x, y=0.06)  # tall heel
@@ -185,6 +188,9 @@ for s, sx in (("L", 1), ("R", -1)):
     ico("deltoid_" + s, SKIN, (0.265 * sx, 0.0, 1.495), (0.072, 0.068, 0.072), 1)   # round shoulder over the joint
     limb("forearm_" + s, SKIN, el, wr, 0.052, 0.042)
     ico("hand_" + s, SKIN, (0.68 * sx, -0.035, 0.91), (0.045, 0.03, 0.065), 1)
+    # joint balls (Wren v37), weighted to the child bone: they fill the gap the square-ended tubes open at a bend
+    ico("elbow_" + s, SKIN, el, (0.056, 0.056, 0.056), 1)
+    ico("wristball_" + s, SKIN, wr, (0.044, 0.044, 0.044), 1)
     frustum("wristband_" + s, PRIDE[4 if sx > 0 else 1], 0.0, 0.04, 0.048, 0.048, 6).matrix_world = \
         Matrix.Translation(Vector(wr) - (Vector(wr) - Vector(el)).normalized() * 0.06) @ (Vector(wr) - Vector(el)).to_track_quat("Z", "Y").to_matrix().to_4x4()
 
@@ -362,13 +368,19 @@ ico("cape_clasp_L", GOLD, (0.2, -0.1, 1.5), (0.025, 0.012, 0.025), 1)
 ico("cape_clasp_R", GOLD, (-0.2, -0.1, 1.5), (0.025, 0.012, 0.025), 1)
 
 # ---- skeleton (Wren v35): 19 bones, a simple humanoid chain; .L is his left (+X) ----
+HAT_UP = Matrix.Rotation(HAT_TIP, 3, "X") @ Vector((0, 0, 0.2))
+CAPE_CHAIN = [Vector((0, 0.24, 1.52)), Vector((0, 0.31, 1.17)), Vector((0, 0.37, 0.82)), Vector((0, 0.43, 0.47))]
 BONES = {   # name: (head, tail, parent)
-    "hips": ((0, 0, 0.93), (0, 0, 1.06), None),
+    "Root": ((0, 0, 0), (0, 0, 0.2), None),        # Wren v37: Godot's humanoid profile wants Root above Hips; carries bounce and falls
+    "hips": ((0, 0, 0.93), (0, 0, 1.06), "Root"),
     "spine": ((0, 0, 1.06), (0, 0, 1.26), "hips"),
     "chest": ((0, 0, 1.26), (0, 0, 1.5), "spine"),
     "neck": ((0, 0, 1.5), (0, 0, 1.66), "chest"),
     "head": ((0, 0, 1.66), (0, 0, 2.0), "neck"),
+    "hat": (tuple(hat_pivot), tuple(hat_pivot + HAT_UP), "head"),      # tips, wobbles and gets knocked crooked
 }
+for i in range(3):   # the cape swings and trails on its own chain down his back
+    BONES["cape.%d" % i] = (tuple(CAPE_CHAIN[i]), tuple(CAPE_CHAIN[i + 1]), "chest" if i == 0 else "cape.%d" % (i - 1))
 for s_, sx in (("L", 1), ("R", -1)):
     BONES["shoulder." + s_] = ((0.05 * sx, 0, 1.47), (0.27 * sx, 0, 1.5), "chest")
     BONES["upperarm." + s_] = ((0.27 * sx, 0, 1.5), (0.47 * sx, 0, 1.22), "shoulder." + s_)
@@ -392,7 +404,11 @@ def part_bones(name):
     if name.startswith("shoulders"): return ["chest"]
     if name.startswith("deltoid_"): return ["upperarm." + side]
     if name.startswith("cape_clasp"): return ["chest"]
-    if name.startswith("cape_"): return ["chest", "spine", "hips"]
+    if name.startswith("cape_"): return ["cape.0", "cape.1", "cape.2"]   # weighted by height, see cape_weights
+    if name.startswith("hat_"): return ["hat"]
+    if name.startswith("elbow_"): return ["forearm." + side]
+    if name.startswith("wristball_"): return ["hand." + side]
+    if name.startswith("knee_"): return ["shin." + side]
     if name.startswith("neck"): return ["neck"]
     if name.startswith("upperarm_"): return ["upperarm." + side, "forearm." + side]
     if name.startswith("forearm_"): return ["forearm." + side, "upperarm." + side]
@@ -504,7 +520,11 @@ for o in parts:
     mw = o.matrix_world
     for v in o.data.vertices:
         p = mw @ v.co
-        ws = [1.0 / (seg_dist(p, Vector(BONES[n][0]), Vector(BONES[n][1])) ** 4 + 1e-6) for n in names]
+        if names[0] == "cape.0":   # by height down the chain, not by distance: the cape's sides are far from its centre line
+            t = min(2.5, max(0.5, (1.52 - p.z) / 1.05 * 3))
+            ws = [max(0.0, 1 - abs(t - (i + 0.5))) for i in range(3)]
+        else:
+            ws = [1.0 / (seg_dist(p, Vector(BONES[n][0]), Vector(BONES[n][1])) ** 4 + 1e-6) for n in names]
         tot = sum(ws)
         for n, w in zip(names, ws):
             if w / tot > 0.02: groups[n].add([v.index], w / tot, "REPLACE")
@@ -529,12 +549,244 @@ add_visemes(jeff)
 jeff.parent = rig
 jeff.modifiers.new("rig", "ARMATURE").object = rig
 
+# ---------------------------------------------------------------- animations (Wren v37), one action each, exported as glTF animations
+# Same machinery as tools/boss_starfish/build_patrick.py so the game can drive both bosses alike. Rotations are about world
+# axes from the rest pose: for a bone hanging down, X+ swings its tip backward (front is -Y) and Y+ toward his right (-X);
+# for a bone pointing up (Root, hips, spine, chest, neck, head), X+ tips it FORWARD and Y+ toward his left. Z twists.
+# References (web, 2026-12-10): walk = contact, down, passing, up (Williams' Animator's Survival Kit; Wikipedia "Walk
+# cycle"); gait ranges: hip ~30 deg flexion / ~10 extension, knee ~20 in stance and ~60 in swing, ankle +-10 (Wikipedia
+# "Lower-limb walking pattern"; PMC555760 table 3). Catwalk: feet cross onto one line, hips sway, light arm swing, gaze
+# level. Hands that must reach a point (hat brim, ear) are solved by search against that point, never typed.
+# Dance and sing loop on the victory song's beat (0.42 s = 12.6 frames at 30 fps; 4 beats = 50 frames).
+FPS_A = 30
+scn.render.fps = FPS_A
+AX = {"X": (1, 0, 0), "Y": (0, 1, 0), "Z": (0, 0, 1)}
+def pose_reset():
+    for b in rig.pose.bones:
+        b.rotation_mode = "QUATERNION"; b.rotation_quaternion = Quaternion(); b.location = Vector()
+def turn(bone, axis, deg):
+    pbn = rig.pose.bones[bone]
+    local = rig.data.bones[bone].matrix_local.to_3x3().inverted() @ Vector(axis)
+    pbn.rotation_quaternion = Quaternion(local, math.radians(deg)) @ pbn.rotation_quaternion
+def apply_pose(pose):
+    pose_reset()
+    for b, rots in pose.items():
+        if b == "_root": continue
+        for a, d in rots: turn(b, AX[a], d)
+    dx, dz, dback = pose.get("_root", (0, 0, 0))
+    rig.pose.bones["Root"].location = Vector((dx, dz, -dback))   # Root's local axes: X = world X, Y = up
+    bpy.context.view_layer.update()
+def mirror(pose):
+    """left-right mirror of a pose dict {bone: [(axis, deg)], "_root": (dx, dz, dback)}"""
+    out = {}
+    for b, v in pose.items():
+        if b == "_root":
+            out[b] = (-v[0], v[1], v[2]); continue
+        nb = b[:-1] + ("R" if b.endswith(".L") else "L") if b.endswith((".L", ".R")) else b
+        out[nb] = [(a, d if a == "X" else -d) for a, d in v]
+    return out
+def blend(p, k):
+    """a pose scaled toward rest by k (0 = rest)"""
+    return {b: ((v[0] * k, v[1] * k, v[2] * k) if b == "_root" else [(a, d * k) for a, d in v]) for b, v in p.items()}
+def merge(*ps):
+    out = {}
+    for p in ps: out.update(p)
+    return out
+def posed(bone, p_rest):
+    """where a rest-pose point carried by `bone` is now (armature space = world: the rig sits at the origin)"""
+    return rig.pose.bones[bone].matrix @ rig.data.bones[bone].matrix_local.inverted() @ Vector(p_rest)
+def solve_reach(base, side, hand_pt, target_bone, target_pt, sign_y, near=None, low_elbow=None, out=0.3, front=0.05):
+    """grid search the upper arm (Y, X) and forearm (Y, X) so the hand's point lands on a point carried by target_bone;
+    the elbow and the forearm keep 0.2 m clear of the head's centre; the elbow stays 0.3 m out to the side and not
+    more than 5 cm in front of the body. near = an earlier solution (uy, ux, fy, fx) to stay
+    within 30 deg of, (+-40 deg) so two keys of one move don't flip between different arm shapes. Returns (pose, solution)."""
+    def err(uy, ux, fy, fx):
+        p = merge(base, {"upperarm." + side: [("Y", uy * sign_y), ("X", ux)], "forearm." + side: [("Y", fy * sign_y), ("X", fx)]})
+        apply_pose(p)
+        tgt = posed(target_bone, target_pt)
+        e = (posed("hand." + side, hand_pt) - tgt).length
+        hc = posed("head", (0, 0, 1.8))
+        for q in (rig.pose.bones["forearm." + side].head, (rig.pose.bones["forearm." + side].head + rig.pose.bones["forearm." + side].tail) / 2):
+            e += 4 * max(0.0, 0.2 - (q - hc).length)
+        el = rig.pose.bones["forearm." + side].head                 # elbow out to his side and not in front of the face,
+        el = rig.data.bones["chest"].matrix_local @ rig.pose.bones["chest"].matrix.inverted() @ el   # in the chest's frame (he leans)
+        e += 4 * max(0.0, out - el.x * (1 if side == "L" else -1))  # a forearm across the mouth read as wiping it (v37 render)
+        e += 4 * max(0.0, -front - el.y)
+        if low_elbow: e += 4 * max(0.0, el.z - low_elbow)   # forearm upright (ear cup): a level one hid his face
+        return e
+    best = None
+    rng = lambda lo, hi, k: range(near[k] - 40, near[k] + 41, 10) if near else range(lo, hi + 1, 15)
+    for uy in rng(30, 180, 0):
+        for ux in rng(-75, 15, 1):
+            for fy in rng(0, 150, 2):
+                for fx in rng(-135, 45, 3):
+                    e = err(uy, ux, fy, fx)
+                    if best is None or e < best[0]: best = (e, uy, ux, fy, fx)
+    for step in (5, 2):                     # refine around the best
+        e0, uy0, ux0, fy0, fx0 = best
+        for uy in (uy0 - step, uy0, uy0 + step):
+            for ux in (ux0 - step, ux0, ux0 + step):
+                for fy in (fy0 - step, fy0, fy0 + step):
+                    for fx in (fx0 - step, fx0, fx0 + step):
+                        e = err(uy, ux, fy, fx)
+                        if e < best[0]: best = (e, uy, ux, fy, fx)
+    e, uy, ux, fy, fx = best
+    print("REACH hand.%s -> %s: miss %.3f m (upperarm Y %d X %d, forearm Y %d X %d)" % (side, target_bone, e, uy * sign_y, ux, fy * sign_y, fx))
+    return merge(base, {"upperarm." + side: [("Y", uy * sign_y), ("X", ux)], "forearm." + side: [("Y", fy * sign_y), ("X", fx)]}), best[1:]
+def lowest_z():
+    dg = bpy.context.evaluated_depsgraph_get(); ev = jeff.evaluated_get(dg); me = ev.to_mesh()
+    z = min((jeff.matrix_world @ v.co).z for v in me.vertices); ev.to_mesh_clear(); return z
+def ground(act, lift=None):
+    """bake Root's height per frame so the skinned mesh's lowest point touches the floor (plus lift(frame))"""
+    s, e = map(int, act.frame_range)
+    fix = {}
+    for f in range(s, e + 1):
+        scn.frame_set(f)
+        fix[f] = rig.pose.bones["Root"].location.y - lowest_z() + (lift(f) if lift else 0.0)
+    cb = act.layers[0].strips[0].channelbag(act.slots[0])   # Blender 4.4+ layered actions
+    fc = next(c for c in cb.fcurves if c.data_path == 'pose.bones["Root"].location' and c.array_index == 1)
+    for f, v in fix.items(): fc.keyframe_points.insert(f, v, options={"FAST"})
+    fc.update()
+    scn.frame_set(s)
+    print("GROUND %-11s root dz %+.3f..%+.3f" % (act.name, min(fix.values()), max(fix.values())))
+def make_action(name, keys, ground_opts=None):
+    """keys: [(frame, pose)]; every bone keyed at every key, so no pose leaks in from the previous animation"""
+    rig.animation_data_create()
+    act = bpy.data.actions.new(name); act.use_fake_user = True
+    rig.animation_data.action = act
+    for f, pose in keys:
+        apply_pose(pose)
+        for b in BONES:
+            rig.pose.bones[b].keyframe_insert("rotation_quaternion", frame=f)
+        rig.pose.bones["Root"].keyframe_insert("location", frame=f)
+    ground(act, **(ground_opts or {}))
+    rig.animation_data.action = None
+    pose_reset()
+    print("ACTION %-11s frames %3d-%-3d keys %2d" % (name, keys[0][0], keys[-1][0], len(keys)))
+    return act
+
+HAND_PT = {"L": (0.68, -0.035, 0.93), "R": (-0.68, -0.035, 0.93)}        # middle of each hand, rest pose
+HIP_HAND_L = {"upperarm.L": [("Y", -10), ("X", -15)], "forearm.L": [("Y", 75)]}   # left fist on the hip (v35 test pose)
+CAPE0 = {"cape.0": [], "cape.1": [], "cape.2": []}
+
+# idle (2 s loop): weight shifts onto one hip and back, breath, left hand on the hip, a slow hat and cape drift
+IDLE_A = merge(HIP_HAND_L, {"hips": [("Y", -5)], "thigh.L": [("Y", 5)], "thigh.R": [("Y", 5)], "chest": [("Y", 3), ("X", -2)],
+                            "head": [("Y", 4)], "hat": [("Y", 2)], "cape.0": [("Y", -3)], "cape.1": [("X", 3)], "_root": (0.02, 0, 0)})
+IDLE_B = merge(HIP_HAND_L, {"hips": [("Y", -2)], "thigh.L": [("Y", 2)], "thigh.R": [("Y", 2)], "chest": [("Y", 1), ("X", 1)],
+                            "head": [("Y", -2), ("X", 2)], "hat": [("Y", -1)], "cape.0": [("Y", 2)], "cape.2": [("X", -3)], "_root": (0.008, 0, 0)})
+make_action("idle", [(0, IDLE_A), (15, IDLE_B), (30, merge(IDLE_A, {"head": [("Y", 6), ("Z", -8)]})), (45, IDLE_B), (60, IDLE_A)])
+
+# walk: 24-frame catwalk cycle, right foot forward at frame 0. Leg angles from the gait ranges above; each foot lands on
+# the centre line (net leg roll +-4 deg after undoing the hip tilt), the pelvis drops on the swing side and twists with
+# the forward leg, the chest twists against it, the head stays level, the cape trails and flutters.
+def walk_pose(p, H, T):
+    """add hip tilt H (deg, + drops his left hip) and pelvis twist T; legs roll to cross the centre line"""
+    q = dict(p)
+    q["hips"] = [("Y", H), ("Z", T)]
+    q["thigh.R"] = p.get("thigh.R", []) + [("Y", -4 - H)]
+    q["thigh.L"] = p.get("thigh.L", []) + [("Y", 4 - H)]
+    q["chest"] = [("Z", -1.4 * T), ("Y", -0.7 * H)]
+    q["neck"] = [("Z", 0.4 * T), ("Y", -0.3 * H)]
+    return q
+CONTACT = walk_pose({"thigh.R": [("X", -28)], "shin.R": [("X", 4)], "foot.R": [("X", -8)],
+                     "thigh.L": [("X", 12)], "shin.L": [("X", 18)], "foot.L": [("X", 28)],
+                     "upperarm.L": [("X", -18)], "forearm.L": [("X", -15)], "upperarm.R": [("X", 14)], "forearm.R": [("X", -8)],
+                     "hand.L": [("X", 15)], "cape.0": [("X", 12)], "cape.1": [("X", 6)], "cape.2": [("X", -4)], "_root": (0, 0, 0)}, 0, 6)
+DOWN = walk_pose({"thigh.R": [("X", -20)], "shin.R": [("X", 18)], "foot.R": [("X", 0)],
+                  "thigh.L": [("X", 6)], "shin.L": [("X", 40)], "foot.L": [("X", 30)],
+                  "upperarm.L": [("X", -12)], "forearm.L": [("X", -15)], "upperarm.R": [("X", 10)], "forearm.R": [("X", -8)],
+                  "cape.0": [("X", 15)], "cape.1": [("X", 10)], "cape.2": [("X", 6)], "hat": [("X", 3)], "_root": (-0.02, 0, 0)}, 5, 4)
+PASSING = walk_pose({"thigh.R": [("X", -2)], "shin.R": [("X", 6)], "foot.R": [("X", 4)],
+                     "thigh.L": [("X", -20)], "shin.L": [("X", 60)], "foot.L": [("X", 10)],
+                     "upperarm.L": [("X", -2)], "forearm.L": [("X", -12)], "upperarm.R": [("X", 2)], "forearm.R": [("X", -10)],
+                     "cape.0": [("X", 16)], "cape.1": [("X", 8)], "cape.2": [("X", 10)], "_root": (-0.035, 0, 0)}, 8, 0)
+UP = walk_pose({"thigh.R": [("X", 10)], "shin.R": [("X", 6)], "foot.R": [("X", 22)],
+                "thigh.L": [("X", -32)], "shin.L": [("X", 22)], "foot.L": [("X", -4)],
+                "upperarm.L": [("X", 12)], "forearm.L": [("X", -10)], "upperarm.R": [("X", -12)], "forearm.R": [("X", -15)],
+                "cape.0": [("X", 10)], "cape.1": [("X", 12)], "cape.2": [("X", 4)], "hat": [("X", -2)], "_root": (-0.02, 0, 0)}, 4, -3)
+make_action("walk", [(0, CONTACT), (3, DOWN), (6, PASSING), (9, UP),
+                     (12, mirror(CONTACT)), (15, mirror(DOWN)), (18, mirror(PASSING)), (21, mirror(UP)), (24, CONTACT)])
+
+# dance: vogue hip pops on each beat. Hip out to one side, the arm on that side framing the face over the head, the
+# other fist on the hip, the free knee popped onto its toe, the cape swinging the other way; mirrored on the next beat.
+POP = {"hips": [("Y", -10)], "thigh.L": [("Y", 10)], "chest": [("Y", 8)], "neck": [("Y", -3)], "head": [("Y", 6), ("Z", -12)],
+       "upperarm.L": [("Y", -130)], "forearm.L": [("Y", -70)], "hand.L": [("X", -30)],
+       "upperarm.R": [("Y", 10), ("X", -15)], "forearm.R": [("Y", -75)],
+       "thigh.R": [("X", -14), ("Y", 10)], "shin.R": [("X", 30)], "foot.R": [("X", 25)],
+       "cape.0": [("Y", 14)], "cape.1": [("Y", 6)], "cape.2": [("X", 8)], "hat": [("Y", -5)], "_root": (0.05, 0, 0)}
+make_action("dance", [(0, POP), (6, blend(POP, 0.3)), (13, mirror(POP)), (19, blend(mirror(POP), 0.3)),
+                      (25, POP), (31, blend(POP, 0.3)), (38, mirror(POP)), (44, blend(mirror(POP), 0.3)), (50, POP)])
+
+# sing: a nod on every beat, head tilts alternating, an open-hand gesture out to the side, the other hand on his heart;
+# hands swap at the half
+SING_R = {"neck": [("X", 7)], "head": [("Y", -6)], "chest": [("X", -3)],
+          "upperarm.R": [("Y", 38)], "forearm.R": [("X", -50)], "hand.R": [("Y", 20)],
+          "upperarm.L": [("X", -18)], "forearm.L": [("X", -75), ("Z", -20)], "cape.0": [("X", 4)]}
+SING_UP = {"neck": [("X", -2)], "head": [("Y", 0)], "chest": [("X", -1)]}
+make_action("sing", [(0, SING_R), (6, merge(SING_R, SING_UP)), (13, merge(SING_R, {"head": [("Y", 6)]})),
+                     (19, merge(SING_R, SING_UP)), (25, mirror(SING_R)), (31, merge(mirror(SING_R), SING_UP)),
+                     (38, merge(mirror(SING_R), {"head": [("Y", -6)]})), (44, merge(mirror(SING_R), SING_UP)), (50, SING_R)])
+
+# wave: right arm up, waving from the elbow, left fist on the hip, head tilted; back to rest
+REST_WAVE = merge(CAPE0, {"upperarm.R": [], "forearm.R": [], "head": [], "neck": []})
+ARM_UP = merge(HIP_HAND_L, {"upperarm.R": [("Y", 100)], "forearm.R": [("Y", 12)], "head": [("Y", 8)], "neck": [("X", -3)], "cape.0": [("Y", -4)]})
+WAVE_OUT = merge(ARM_UP, {"forearm.R": [("Y", 52)], "hand.R": [("Y", 15)], "cape.0": [("Y", 3)]})
+make_action("wave", [(0, REST_WAVE), (8, ARM_UP), (14, WAVE_OUT), (20, ARM_UP), (26, WAVE_OUT), (32, ARM_UP), (40, REST_WAVE)])
+
+# hat_tip: the right hand goes to the front of the brim (solved), tips the hat forward with a slow nod, sets it back
+BRIM_FR = Matrix.Translation(hat_pivot) @ Matrix.Rotation(HAT_TIP, 4, "X") @ Matrix.Translation(-hat_pivot) @ Vector((-0.13, -0.19, hat_z - 0.02))
+TIP_BASE = merge(HIP_HAND_L, {"chest": [("X", 2)]})
+TIP_REACH, tip_sol = solve_reach(TIP_BASE, "R", HAND_PT["R"], "hat", BRIM_FR, 1)
+TIP_DOWN_BASE = merge(TIP_BASE, {"neck": [("X", 10)], "head": [("X", 8), ("Y", -5)], "hat": [("X", 18)], "chest": [("X", 6)]})
+TIP_DOWN, _ = solve_reach(TIP_DOWN_BASE, "R", HAND_PT["R"], "hat", BRIM_FR, 1, near=tip_sol)
+make_action("hat_tip", [(0, merge(HIP_HAND_L, CAPE0)), (10, TIP_REACH), (18, TIP_DOWN),
+                        (28, merge(TIP_DOWN, {"cape.0": [("X", 4)]})), (36, TIP_REACH), (46, merge(HIP_HAND_L, CAPE0))])
+
+# double_take ("6'6"? Did you say 6'6"?"): he half hears it, leans in with his left hand cupped to his ear (solved),
+# gets it, snaps upright with both hands up and the hat jumping, then settles, flattered, a hand on his chest
+LEAN = {"spine": [("X", 8)], "chest": [("X", 6)], "neck": [("X", 6)], "head": [("Z", -25), ("Y", 10)], "cape.0": [("X", -6)],
+        "hips": [("Y", 4)], "thigh.R": [("Y", -4)], "thigh.L": [("Y", -4)], "_root": (0, 0, 0)}
+EAR_L = (0.17, -0.01, 1.74)                 # just off his left ear, rest pose, carried by the head
+CUP, _ = solve_reach(LEAN, "L", HAND_PT["L"], "head", EAR_L, -1, low_elbow=1.6, out=0.2, front=0.3)
+CUP_HOLD = merge(CUP, {"head": [("Z", -28), ("Y", 14)], "neck": [("X", 8)]})
+SNAP = {"spine": [("X", -10)], "chest": [("X", -8)], "neck": [("X", -10)], "head": [("Y", 4)],
+        "upperarm.L": [("Y", -70), ("X", -30)], "forearm.L": [("X", -70)], "hand.L": [("X", -40)],
+        "upperarm.R": [("Y", 70), ("X", -30)], "forearm.R": [("X", -70)], "hand.R": [("X", -40)],
+        "hat": [("X", -14)], "cape.0": [("X", 18)], "cape.1": [("X", 10)], "_root": (0, 0, 0.03)}
+FLATTERED = merge(HIP_HAND_L, {"upperarm.R": [("X", -25), ("Y", -10)], "forearm.R": [("X", -95), ("Z", -25)],
+                               "head": [("Y", -8)], "chest": [("X", -2)], "hips": [("Y", -6)], "thigh.L": [("Y", 6)], "thigh.R": [("Y", 6)]})
+make_action("double_take", [(0, merge(CAPE0, {"head": []})), (5, {"head": [("Z", -8)], "neck": [("X", 2)]}),
+                            (14, CUP), (24, CUP_HOLD), (28, CUP), (32, SNAP), (36, merge(SNAP, {"hat": [("X", -6)]})),
+                            (44, blend(SNAP, 0.5)), (54, FLATTERED), (66, FLATTERED)])
+
+# hit: knocked back (snap at frame 3), arms fling out, hat knocked crooked, recovers by frame 18
+HIT = {"spine": [("X", -14)], "chest": [("X", -10)], "neck": [("X", -16)], "head": [("Y", -12)],
+       "upperarm.L": [("Y", -45)], "upperarm.R": [("Y", 45)], "forearm.L": [("Y", -20)], "forearm.R": [("Y", 20)],
+       "thigh.L": [("X", -8)], "shin.L": [("X", 14)], "hat": [("Y", 12), ("X", -8)], "cape.0": [("X", -12)], "cape.1": [("X", -8)],
+       "_root": (0, 0, 0.07)}
+make_action("hit", [(0, blend(HIT, 0)), (3, HIT), (8, blend(HIT, 0.45)), (18, blend(HIT, 0))])
+
+# knockout: the hit, then he topples FORWARD (Root pivots at his feet) so the cape drapes over his back instead of
+# propping him off the floor; face turned to one side, a bounce, one heel kicks up and drops, the hat slides askew
+FALL = merge(HIT, {"Root": [("X", 50)], "spine": [("X", 10)], "neck": [("X", -10)],
+                   "upperarm.L": [("X", -70), ("Y", -20)], "upperarm.R": [("X", -70), ("Y", 20)], "forearm.L": [("X", -30)], "forearm.R": [("X", -30)],
+                   "thigh.L": [("X", -10)], "thigh.R": [("X", 5)], "hat": [("X", 20)], "cape.0": [("X", -10)], "_root": (0, 0, -0.1)})
+DOWNED = {"Root": [("X", 90)], "neck": [("X", -20)], "head": [("Z", 70)],
+          "upperarm.L": [("Y", -85)], "upperarm.R": [("Y", 90)], "forearm.L": [("Y", -20)], "forearm.R": [("Y", 35)],
+          "thigh.L": [("Y", 12)], "thigh.R": [("Y", -8)], "shin.L": [("X", 25)],
+          "hat": [("X", 35), ("Y", 15)], "cape.0": [("X", -14)], "cape.1": [("X", -12)], "cape.2": [("X", -10)], "_root": (0, 0, -0.12)}
+make_action("knockout", [(0, blend(HIT, 0)), (4, HIT), (14, FALL), (22, DOWNED),
+                         (26, merge(DOWNED, {"Root": [("X", 86)]})), (30, DOWNED),
+                         (38, merge(DOWNED, {"shin.R": [("X", 95)]})), (46, DOWNED), (56, DOWNED)],
+            ground_opts={"lift": lambda f: 0.05 * max(0.0, 1 - abs(f - 26) / 4)})   # the bounce off the floor
+
 tris = sum(len(p.vertices) - 2 for p in jeff.data.polygons)
 unweighted = sum(1 for v in jeff.data.vertices if not v.groups)
 print("JEFF tris %d verts %d mats %d bones %d unweighted %d" % (tris, len(jeff.data.vertices), len(jeff.data.materials), len(BONES), unweighted))
 
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "jeff_boss.blend"))
-bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "jeff_boss.glb"), export_format="GLB", use_selection=False)
+bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "jeff_boss.glb"), export_format="GLB", use_selection=False,
+                          export_animation_mode="ACTIONS")
 
 if RENDER:
     scn.render.engine = "CYCLES"
