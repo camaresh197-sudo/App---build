@@ -12,3 +12,8 @@ SoulX-Singer (Soul-AILab, Apache-2.0), voiced from a reference recording in Voca
 
 The other lines (A4, A6, E0, E1, C0-C6, D2) are Piper TTS (en_US-patrick-medium) re-pitched with WORLD.
 Scripts: `tools/scratch/soulx/` (make_meta.py, cut_takes.py, install_takes.py).
+
+## Boss fight sound effects
+
+`godot/hula/audio/sfx_fart.ogg`, `sfx_plop.ogg` and `sfx_splat.ogg` (Jeff shitting his pants in the boss fight) are
+synthesised from scratch by `tools/boss_duet/make_sfx.py` (no samples or recordings used).

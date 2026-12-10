@@ -1,0 +1,105 @@
+{
+ "_note": "Boss moves from tools/boss_duet/build_duet.py: who plays it (J, P, or JP = both at once, standing GAP apart), its length and the times of its touches, in seconds from its start.",
+ "duo_cuddle": {
+  "hit": [
+   0.4
+  ],
+  "len": 3.333,
+  "who": "JP"
+ },
+ "duo_dream": {
+  "hit": [
+   0.567,
+   1.4,
+   2.233
+  ],
+  "len": 3.333,
+  "who": "JP"
+ },
+ "duo_groove": {
+  "hit": [],
+  "len": 1.667,
+  "who": "JP"
+ },
+ "duo_grope_jp": {
+  "hit": [
+   0.533,
+   0.8,
+   1.067
+  ],
+  "len": 1.6,
+  "who": "JP"
+ },
+ "duo_grope_pj": {
+  "hit": [
+   0.467,
+   0.733,
+   1.0
+  ],
+  "len": 1.533,
+  "who": "JP"
+ },
+ "duo_hipbump": {
+  "hit": [
+   0.6,
+   1.033,
+   1.433
+  ],
+  "len": 2.133,
+  "who": "JP"
+ },
+ "duo_pat_pj": {
+  "hit": [
+   0.467,
+   1.3
+  ],
+  "len": 2.333,
+  "who": "JP"
+ },
+ "duo_punch": {
+  "hit": [
+   0.6
+  ],
+  "len": 2.567,
+  "who": "JP"
+ },
+ "duo_shit": {
+  "hit": [
+   0.733,
+   1.8
+  ],
+  "len": 3.333,
+  "who": "JP"
+ },
+ "duo_spank_jp": {
+  "hit": [
+   0.467
+  ],
+  "len": 1.467,
+  "who": "JP"
+ },
+ "duo_spank_pj": {
+  "hit": [
+   0.467
+  ],
+  "len": 1.4,
+  "who": "JP"
+ },
+ "thrust": {
+  "hit": [
+   0.3,
+   0.5,
+   0.7,
+   0.9
+  ],
+  "len": 1.333,
+  "who": "J"
+ },
+ "vogue": {
+  "hit": [
+   0.533
+  ],
+  "len": 1.533,
+  "who": "J"
+ }
+}

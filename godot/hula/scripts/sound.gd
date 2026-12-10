@@ -7,7 +7,8 @@ const TRIM := {"guitar": 1.0, "bass": 1.0, "trumpet": 1.0, "violin": 1.0, "accor
 # one-shot output gain (linear), independent of the instrument TRIM so the drums the SFX borrow do not set their level.
 # Measured so every SFX lands near the same peak; the old per-sample TRIM values spanned ~27 dB, which buried
 # shoot/coin/click under the music while hurt blared.
-const SFX_LVL := {"shoot": 0.5, "hit": 0.43, "pop": 0.25, "coin": 0.38, "click": 0.37, "hurt": 0.38, "beat": 0.35, "buy": 0.42, "power": 0.39, "level": 0.4, "trophy": 0.42, "trumpet": 0.4, "shield": 0.41, "boss": 0.4}
+const SFX_LVL := {"shoot": 0.5, "hit": 0.43, "pop": 0.25, "coin": 0.38, "click": 0.37, "hurt": 0.38, "beat": 0.35, "buy": 0.42, "power": 0.39, "level": 0.4, "trophy": 0.42, "trumpet": 0.4, "shield": 0.41, "boss": 0.4,
+	"fart": 0.6, "plop": 0.5, "splat": 0.32}   # boss.gd: Jeff shits his pants (tools/boss_duet/make_sfx.py)
 # melodic instruments: [lowest root, highest root], roots every 2 semitones; each root has a second take "_2"
 const RANGE := {"guitar": [40, 88], "bass": [28, 64], "trumpet": [52, 88], "violin": [55, 99], "accordion": [48, 84], "pad": [40, 80], "choir": [48, 84], "bell": [60, 100], "grunt": [40, 50]}
 const NVOICE := 64             # 40 left the dense title sections one strum away from stealing; 64 keeps every tail

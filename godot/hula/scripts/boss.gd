@@ -7,6 +7,9 @@ extends Node
 # himself (and fades away). Survive the song to win.
 #
 # Models: art/jeff_boss.glb (tools/boss_jeff/build_jeff.py), art/patrick.glb (tools/boss_starfish/build_patrick.py).
+# Paired moves ("duo_*": both play the same-named animation, standing GAP apart, yaw 0) and the newer solo moves come from
+# tools/boss_duet/build_duet.py, which solves every touch against the partner's posed mesh and checks each frame for
+# clipping; data/data_boss_moves.json lists each move's length and its touch times, so the touches land on the words.
 # Lip sync: data/data_jeff_lipsync.json, data/data_patrick_lipsync.json (frames from each clip file's start).
 # QA: shotter.gd "boss" mode runs the whole song with a dodging bot and saves frames (see _boss_run there).
 # Field coordinates (main.gd, 772 x 360 logical) map onto the world plane z = 0: U field units per metre, y up.
@@ -17,7 +20,7 @@ const CAM_D := 12.0                    # camera distance; the fov is set so the 
 const VS := 2.0                        # viewport pixels per field unit
 const FOOT_Y := 168.0                  # the stage: bosses' feet
 const HERO_TOP := 200.0                # the hero stays below this
-const GAP := 0.55                      # metres between the two when they slap or punch (the builders' DUET_GAP)
+const GAP := 0.75                      # metres between the two up close (build_duet.py GAP: the paired moves are solved there)
 const BEAT := 0.42                     # the victory song's beat (sound.gd VE * 4)
 const SONG_END := 86.52                # the last row's end; the song is stopped here instead of looping
 # difficulty (very hard, doable): a small hitbox, short invulnerability after a hit
@@ -28,8 +31,9 @@ const IFRAMES := 0.75
 const HP_J := 260.0                    # hits for Jeff's bar to reach its floor
 const HP_P := 200.0
 const JEFF_LINES := ["A0", "A2", "E2", "E3", "E3fin", "D0", "D4", "D6"]
-const BEAT_LOOPS := ["dance", "sing"]  # 50 frames, stretched onto 4 beats
-const LOOPS := ["idle", "dance", "sing", "walk", "wilt"]
+const BEAT_LOOPS := ["dance", "sing", "duo_groove"]  # 50 frames, stretched onto 4 beats
+const LOOPS := ["idle", "dance", "sing", "walk", "wilt", "duo_groove"]
+const BROWN := Color("7a4a1c")
 const RAINBOW := [Color("ff3b3b"), Color("ff9f1a"), Color("ffe234"), Color("3ddc55"), Color("3b8bff"), Color("a64dff")]
 
 var vp: SubViewport
@@ -67,6 +71,7 @@ var peace := false                     # from the finale's punch on: no attacks
 var hits_taken := 0                    # test stats (shotter boss mode)
 var dmg_taken := 0.0
 var hit_log: Array = []                # [song time, bullet kind]
+var moves := {}                        # data_boss_moves.json: move -> {who, len, hit: [touch times, s]}
 
 # ---------------------------------------------------------------- setup
 func _ready() -> void:
@@ -90,6 +95,10 @@ func _ready() -> void:
 	P = _char("res://art/patrick.glb", "patrick", 1.6)
 	_load_lips("res://data/data_jeff_lipsync.json", J)
 	_load_lips("res://data/data_patrick_lipsync.json", P)
+	var mf := FileAccess.open("res://data/data_boss_moves.json", FileAccess.READ)
+	if mf:
+		var md = JSON.parse_string(mf.get_as_text())
+		if typeof(md) == TYPE_DICTIONARY: moves = md
 	_resize()
 	var R: float = m._right()
 	J.pos = Vector2(R * 0.5 - 115.0, -60.0)
@@ -184,25 +193,38 @@ func _timeline() -> void:
 	# intro: Jeff drops onto the stage, lands with a STILETTO STOMP and tips his hat
 	at(0.0, func(): _move(J, Vector2(home_j.x, -60.0), home_j, 0.0, 1.45, true); _call("JEFF"))
 	at(1.45, func(): m.shake = 0.3; _stomp(J, 18, 90.0); _shot(J, "hat_tip"))
-	# A0 "I am Jeff and I'm so gay": a vogue on "gay"
-	at(word_t(1, 6), func(): _shot(J, "dance", 0.1, 1.0, 0.0, 1.2); _cape_fan(7, 110.0))
+	# A0 "I am Jeff and I'm so gay": he vogues (hands framing his face, then the strike) and strikes on "gay"
+	at(word_t(1, 6) - hit_of("vogue", 0), func(): _shot(J, "vogue", 0.1))
+	at(word_t(1, 6), func(): _cape_fan(7, 110.0); _blush(J, 1.5))
 	# A2 "I like Jake's mom, cuz of Jake": hat tip on "mom", RAINBOW CAPE on the beats
 	at(word_t(3, 3), func(): _shot(J, "hat_tip"))
-	# Patrick materializes over the two bars before his first word, whole as he starts to sing
-	at(clip_t0(5) - 2.4, func(): P.node.visible = true; _fade(P, 0.0, 1.0, 2.35); _hearts_at(P, 6); _call("PATRICK"))
-	# A4 "Jake's mom plays with Jeff all day": points at Jeff on "Jeff"; Jeff blushes and waves back
-	at(word_t(5, 4) - 0.2, func(): _shot(P, "point"); _look(P, -1))
-	at(word_t(5, 4) + 0.1, func(): _blush(J, 2.5); _shot(J, "wave"); _hearts_at(J, 5))
-	# A6 "To make Jeff feel proud and gay": Jeff struts on "proud", vogues on "gay"
-	at(word_t(7, 4), func(): _base(J, "dance"); _blush(J, 2.0))
-	at(word_t(7, 6), func(): _cape_fan(9, 120.0); _call("RAINBOW CAPE"))
+	# Patrick materializes over the two bars before his first word, right where he will stand beside Jeff, while Jeff
+	# struts over to him; they fall into step (the groove: arm in arm, hips swaying) as Jeff arrives
+	var t_in := clip_t0(5) - 2.4
+	at(t_in, func():
+		P.pos = duo_p; P.node.visible = true; _fade(P, 0.0, 1.0, 2.35); _hearts_at(P, 6); _call("PATRICK")
+		_base(J, "walk"); _move(J, J.pos, duo_j, t_in, t_in + 1.5)
+	)
+	at(t_in + 1.5, func(): _duo_base())
+	# A4 "Jake's mom plays with Jeff all day": Patrick cups Jeff's crotch on "Jeff" and gives it three squeezes
+	_duo_at(word_t(5, 4), "duo_grope_pj")
+	for i in 3:
+		at(word_t(5, 4) + hit_of("duo_grope_pj", i) - hit_of("duo_grope_pj", 0), func(): _hearts_at(J, 3); _blush(J, 1.2); _face(J, "peek", 0.8, 0.4))
+	at(word_t(5, 4), func(): _call("SQUEEZE"))
+	# A6 "To make Jeff feel proud and gay": three hip bumps, the last on "gay", each one throwing a ring of hearts
+	_duo_bumps(7, 6)
 	# hold: they come together for the chorus
 	_chorus(9, duo_j, duo_p, false)
-	at(rt(18), func(): _move(J, J.pos, home_j, rt(18), rt(19)); _move(P, P.pos, home_p, rt(18), rt(19)); _base(J, "idle"); _base(P, "idle"))
+	# apart again for verse C (once the chorus's last honk has let go)
+	at(rt(18) + 0.25, func(): _move(J, J.pos, home_j, rt(18) + 0.25, rt(19)); _move(P, P.pos, home_p, rt(18) + 0.25, rt(19)); _base(J, "idle"); _base(P, "idle"))
 	# verse C, Patrick's: TAPE TRAP at each line, STAR SPIN; Jeff reacts
 	for r in [19, 21, 23, 25]:
 		at(rt(r), func(): _tape(3))
-	at(word_t(19, 3) - 0.2, func(): _shot(J, "hat_tip"); _blush(J, 2.0))
+	# "Jake is baked, Jeff wants to bate": Jeff blushes on "Jeff", hands behind his head, and thrusts; the last on "bate"
+	at(word_t(19, 3), func(): _blush(J, 2.6))
+	at(word_t(19, 6) - hit_of("thrust", 3), func(): _shot(J, "thrust", 0.12))
+	for i in 4:
+		at(word_t(19, 6) - hit_of("thrust", 3) + hit_of("thrust", i), func(): _stomp(J, 10, 85.0))
 	at(rt(21), func(): _stomp(J, 20, 95.0))
 	at(word_t(23, 6) - 0.65, func(): _shot(J, "blow_kiss"))
 	at(word_t(23, 6), func(): _kiss(J))
@@ -210,30 +232,42 @@ func _timeline() -> void:
 	at(word_t(25, 5) - 0.9, func(): _shot(J, "double_take"))
 	at(word_t(25, 5) + 0.15, func(): _surprise(J, 1.5); _stomp(J, 24, 105.0); m.shake = 0.25)
 	_chorus(27, duo_j, duo_p, false)
-	# verse D: they stay close
-	at(rt(36), func(): _move(J, J.pos, duo_j + Vector2(-14, 0), rt(36), rt(37)); _move(P, P.pos, duo_p + Vector2(14, 0), rt(36), rt(37)); _base(J, "idle"); _base(P, "idle"))
-	# D0 "I lost my limp dick and balls": Jeff wilts, his hearts go limp and drop
-	at(rt(37), func(): _shot(J, "wilt", 0.25, 1.0, 0.0, 0.0, true); _sad(J, 3.2))
-	at(word_t(37, 3), func(): _limp_hearts(10))
-	at(word_t(37, 6), func(): _limp_hearts(10); J.hold = false)
-	# D2 "Stuck deep in Jakes ass": Patrick slides in and slaps Jeff's ass on "ass"
-	at(rt(39), func(): _move(J, J.pos, duo_j, rt(39), rt(39) + 0.5); _move(P, P.pos, duo_p, rt(39), rt(39) + 0.5); _tape(2))
-	at(word_t(39, 4) - 0.3, func(): _slap(P, J))
-	# D4 "Oh woah is me": Jeff swoons, tears rain; Patrick blows him a kiss
-	at(rt(41), func(): _shot(J, "woe", 0.2, 1.0, 0.0, 0.0, true); _sad(J, 3.3); _tears(3.2))
-	at(word_t(41, 2), func(): _shot(P, "blow_kiss"); _look(P, -1))
-	at(word_t(41, 2) + 0.65, func(): _kiss(P); _hearts_at(J, 6); J.hold = false)
-	# D6 "Fucking retard im gay Jeff": angry, then points at Patrick on "gay", stomps on "Jeff"
+	# verse D: they stay close, in the groove
+	at(rt(36), func(): _move(J, J.pos, duo_j, rt(36), rt(37) - 0.1); _move(P, P.pos, duo_p, rt(36), rt(37) - 0.1); J.yaw = 0.0; P.yaw = 0.0)
+	at(rt(37) - 0.1, func(): _duo_base())
+	# D0 "I lost my limp dick and balls": Jeff wilts; Patrick pats his crotch in sympathy on "dick" and on "balls"
+	_duo_at(word_t(37, 4), "duo_pat_pj")
+	at(rt(37), func(): _sad(J, 3.2))
+	at(word_t(37, 4), func(): _limp_hearts(10))
+	at(word_t(37, 6), func(): _limp_hearts(10))
+	# D2 "Stuck deep in Jakes ass": Patrick spanks Jeff's bent-over butt on "ass"
+	at(rt(39), func(): _tape(2))
+	_duo_at(word_t(39, 4), "duo_spank_pj")
+	at(word_t(39, 4), func(): _booty(J))
+	# D4 "Oh woah is me": Jeff swoons onto Patrick, hand to his forehead; Patrick strokes his hip; tears rain
+	at(clip_t0(41), func(): _duo("duo_cuddle"); _sad(J, 3.3); _tears(3.2))
+	at(word_t(41, 2), func(): _kiss(P); _hearts_at(J, 6); _blush(P, 2.0))
+	# D6 "Fucking retard im gay Jeff": angry, Jeff spanks Patrick on "gay", stomps on "Jeff"
 	at(rt(43), func(): _face(J, "brow_angry", 0.9, 1.2))
-	at(word_t(43, 3) - 0.2, func(): _shot(J, "point"); _blush(J, 2.0); _hearts_at(J, 6))
+	_duo_at(word_t(43, 3), "duo_spank_jp")
+	at(word_t(43, 3), func(): _booty(P); _blush(J, 2.0); _hearts_at(J, 6))
 	at(word_t(43, 4), func(): _stomp(J, 24, 105.0); m.shake = 0.2)
 	# final chorus: everything faster
 	at(rt(44) + 0.8, func(): finale = true)
 	_chorus(44, duo_j, duo_p, true)
-	# "I'm dead from dick on this day": Patrick turns to Jeff and punches him in the groin on "dick"
+	# "I'm dead from dick on this day": Jeff poses for what he thinks is another grope; Patrick winds up and punches him in
+	# the groin on "dick" (duo_punch, a paired move from their duet spots: the old side-on punch at 0.55 m sank Patrick's
+	# head into Jeff's chest); Jeff folds, kneels and falls on his face, Patrick hops back and stands there smug
 	var hit_t := word_t(51, 3)
-	at(word_t(51, 1), func(): _clear_bullets(); _base(J, "idle"); _base(P, "idle"); P.yaw = -PI * 0.5)
-	at(hit_t - 0.4, func(): _shot(P, "punch", 0.12, 1.0, 0.0, 0.0, true))
+	var t_punch := hit_t - hit_of("duo_punch", 0)
+	at(minf(word_t(51, 1), t_punch - 0.05), func():
+		_clear_bullets(); J.hold = false; P.hold = false; _base(J, "idle"); _base(P, "idle")
+		_move(J, J.pos, duo_j, t, t_punch); _move(P, P.pos, duo_p, t, t_punch)
+	)
+	at(t_punch, func():
+		J.yaw = 0.0; P.yaw = 0.0
+		_shot(J, "duo_punch", 0.12, 1.0, 0.0, 0.0, true); _shot(P, "duo_punch", 0.12, 1.0, 0.0, 0.0, true)
+	)
 	at(hit_t, _groin_hit)
 	at(hit_t + 0.9, func(): _fade(J, 1.0, 0.0, 1.6); dead_j = true)
 	# then he turns to the front and does the same to himself on the song's last hit
@@ -245,34 +279,91 @@ func _timeline() -> void:
 	tl.sort_custom(func(a, b): return a[0] < b[0])
 
 func _groin_hit() -> void:
-	_shot(J, "groin_hit", 0.05, 1.0, 0.0, 0.0, true); _call("GROIN PUNCH!"); m.shake = 0.5
+	_call("GROIN PUNCH!"); m.shake = 0.5; _face(P, "smile", 1.0, 2.5)   # Jeff is already folding in duo_punch
 	_face(J, "peek", 1.0, 9.0); _face(J, "open", 0.7, 9.0); _face(J, "brow_sad", 1.0, 9.0); _stars_burst(J.pos + Vector2(0, -60))
 func _come_together(dj: Vector2, dp: Vector2, t0: float, t1: float) -> void:
 	_move(J, J.pos, dj, t0, t1); _move(P, P.pos, dp, t0, t1)
-	_look(J, 1); _look(P, -1); _hearts_at(J, 4); _hearts_at(P, 4)
+	J.yaw = 0.0; P.yaw = 0.0; J.face["look"] = [1, t + 1.6]; P.face["look"] = [-1, t + 1.6]
+	_hearts_at(J, 4); _hearts_at(P, 4)
+
+# ---------------------------------------------------------------- paired moves
+# a move's touch time i (s from its start), from data_boss_moves.json
+func hit_of(name: String, i: int) -> float:
+	var h: Array = moves.get(name, {}).get("hit", [])
+	return float(h[clampi(i, 0, h.size() - 1)]) if h.size() > 0 else 0.0
+# both start the same-named paired move together, side by side and facing front (as it was solved)
+func _duo(name: String) -> void:
+	if dead_j or dead_p: return
+	J.yaw = 0.0; P.yaw = 0.0
+	_shot(J, name, 0.12); _shot(P, name, 0.12)
+# schedule a paired move so its touch i lands at time tc
+func _duo_at(tc: float, name: String, i := 0) -> void:
+	at(tc - hit_of(name, i), func(): _duo(name))
+# up close, both sway in the groove between moves (never the solo dance/sing loops: their arms reach through each other)
+func _duo_base() -> void:
+	J.yaw = 0.0; P.yaw = 0.0
+	_base(J, "duo_groove"); _base(P, "duo_groove")
+# three hip bumps on row r, the last on word w; a ring of hearts from between their hips on each
+func _duo_bumps(r: int, w: int) -> void:
+	_duo_bumps_from(word_t(r, w) - hit_of("duo_hipbump", 2))
+func _duo_bumps_from(t0: float) -> void:
+	at(t0, func(): _duo("duo_hipbump"); _call("HIP BUMP"))
+	for i in 3:
+		at(t0 + hit_of("duo_hipbump", i), func(): _bump_ring(); m.shake = 0.12)
 
 # one chorus: the hold row before it brings them together; 8 bars, a line every two. Patrick sings E0, E1; Jeff E2, E3.
 func _chorus(hold_row: int, duo_j: Vector2, duo_p: Vector2, fin: bool) -> void:
 	var r0 := hold_row + 1
-	at(rt(hold_row), _come_together.bind(duo_j, duo_p, rt(hold_row), rt(r0)))
-	at(rt(r0), func(): _base(J, "dance"); _base(P, "dance"); _call("BOOTY SLAP"))
-	# E0 "Jeff is gay so gay": Patrick slaps Jeff's ass on both "gay"s
-	for i in [2, 4]:
-		at(word_t(r0, i) - 0.3, func(): _slap(P, J))
-	# E1 "Jeff shit his pants today": Patrick points at him, Jeff does a double take; DROOL RAIN
-	at(word_t(r0 + 2, 1) - 0.2, func(): _shot(P, "point"))
-	at(word_t(r0 + 2, 2) - 0.5, func(): _shot(J, "double_take"))
-	at(rt(r0 + 2), func(): _drool(rt(r0 + 4) - 0.2, 0.21 if fin else 0.3); _call("DROOL RAIN"))
-	# E2 "I suck on dick all day": Jeff blows Patrick a kiss on "suck", Patrick throws one back on "day"
-	at(word_t(r0 + 4, 1) - 0.65, func(): _shot(J, "blow_kiss"))
-	at(word_t(r0 + 4, 1), func(): _kiss(J); _blush(P, 2.5); _call("BLOWN KISS"))
-	at(word_t(r0 + 4, 5) - 0.65, func(): _shot(P, "blow_kiss"))
-	at(word_t(r0 + 4, 5), func(): _kiss(P); _blush(J, 2.5))
-	# E3 "Gay gay gay fuck im so gay" (fin: E3fin, handled by the finale): Jeff slaps Patrick on each "gay", Patrick slaps back
+	at(rt(hold_row), _come_together.bind(duo_j, duo_p, rt(hold_row), rt(r0) - 0.1))
+	at(rt(r0) - 0.1, func(): _duo_base())
+	# E0 "Jeff is gay so gay": Jeff bends over, Patrick spanks him on the first "gay"; BOOTY SLAP rings on both
+	_duo_at(word_t(r0, 2), "duo_spank_pj")
+	at(word_t(r0, 2), func(): _booty(J); _call("BOOTY SLAP"))
+	at(word_t(r0, 4), func(): _booty(J))
+	# E1 "Jeff shit his pants today": Jeff holds it in, lets go on "shit" (a fart, the stain spreading down his legs, TURD
+	# DROP), looks back on "pants", turns his stained seat to us on "today" and wiggles it (STINK CLOUD); Patrick points,
+	# recoils, laughs himself double and fans the smell away
+	var c1 := clip_t0(r0 + 2)
+	var t_shit := word_t(r0 + 2, 1)
+	at(c1, func(): _duo("duo_shit"); _face(J, "brow_up_L", 1.0, 0.7); _face(J, "brow_up_R", 1.0, 0.7); _face(J, "bite", 0.7, 0.7))
+	at(t_shit, func():
+		_poop(true); _face(J, "peek", 1.0, 0.9); _face(J, "open", 0.8, 0.6)
+		_face_grow(J, "stain", 1.0, t_shit, t_shit + 1.0, rt(r0 + 8))
+		_face(P, "surprised", 0.8, 0.5); _face(P, "tongue_out", 0.7, 0.8); _call("TURD DROP"))
+	at(word_t(r0 + 2, 2), func(): _turds(3 if not fin else 4))
+	at(word_t(r0 + 2, 3), func():
+		_turds(3 if not fin else 4); m.snd.sfx("plop", 0.8); _face(J, "brow_sad", 1.0, 1.0)
+		_face(P, "smile", 1.0, 2.0); _face(P, "derp", 0.6, 2.0)
+	)
+	at(c1 + 55.0 / 30.0, func(): m.snd.sfx("fart", 0.6); _blush(J, 1.6); _call("STINK CLOUD"))
+	for i in 3:                                                   # from frame 64: the stained seat shows bare for a moment first
+		at(c1 + (64.0 + 6.0 * i) / 30.0, func(): _stink(2 if not fin else 3))
+	# E2 "I suck on dick all day": Jeff daydreams, hands under his chin; he starts drooling on "suck" (DROOL RAIN off his
+	# lip) and bites his lip on "dick"; Patrick bounces up and down beside him, so excited, STARFISH STOMP on each landing
+	var c2 := clip_t0(r0 + 4)
+	at(c2, func():
+		_duo("duo_dream"); _face(J, "brow_up_L", 0.8, 3.3); _face(J, "brow_up_R", 0.8, 3.3)
+		_face(P, "smile", 1.0, 3.3); _face(P, "surprised", 0.55, 3.3); _face(P, "open", 0.5, 3.3)
+	)
+	at(word_t(r0 + 4, 1), func():
+		_face_grow(J, "drool", 1.0, t, word_t(r0 + 4, 3), rt(r0 + 6) + 0.3)
+		_jdrool(rt(r0 + 6) - 0.2, 0.21 if fin else 0.3); _call("DROOL RAIN")
+	)
+	at(word_t(r0 + 4, 3), func(): _face(J, "bite", 0.9, 0.6); _blush(J, 2.0); _hearts_at(J, 5))
+	for i in 3:
+		at(c2 + hit_of("duo_dream", i), func(): _hearts_at(P, 8))
+		at(c2 + hit_of("duo_dream", i) + 6.0 / 30.0, func(): _stomp(P, 12 if not fin else 14, 85.0))
+	# E3 "Gay gay gay fuck im so gay" (fin: E3fin, handled by the finale): hip bumps on the beat ("gay gay fuck": started
+	# with the line, not before it, so the daydream ends whole), then Jeff leans over and honks Patrick's crotch on the
+	# last "gay" (Patrick squeals, far hand in the air)
 	if not fin:
-		for i in [0, 1, 2]:
-			at(word_t(r0 + 6, i) - 0.3, func(): _slap(J, P))
-		at(word_t(r0 + 6, 6) - 0.3, func(): _slap(P, J))
+		var c3 := clip_t0(r0 + 6)
+		_duo_bumps_from(c3)
+		var tq := c3 + float(moves.get("duo_hipbump", {}).get("len", 2.13))
+		at(tq, func(): _duo("duo_grope_jp"); _call("HONK"))
+		at(word_t(r0 + 6, 3), func(): _face(P, "surprised", 1.0, 0.6))
+		for i in 3:
+			at(tq + hit_of("duo_grope_jp", i), func(): _hearts_at(P, 4); _face(P, "smile", 1.0, 0.5); _face(P, "tongue_out", 0.6, 0.4))
 
 # ---------------------------------------------------------------- per-frame
 func tick(dt: float) -> void:
@@ -372,7 +463,7 @@ func _shot(c: Dictionary, name: String, blend := 0.12, speed := 1.0, from := 0.0
 	c.shot = name
 	c.shot_end = t + (dur if dur > 0.0 else (ln - from) / speed)
 	c.hold = hold
-	if name in ["groin_hit", "self_punch"]: c.dead_anim = true
+	if name in ["groin_hit", "self_punch"] or (name == "duo_punch" and is_same(c, J)): c.dead_anim = true
 
 func _sing(c: Dictionary, r: int) -> void:
 	var k := clip_of(r)
@@ -390,6 +481,9 @@ func _look(c: Dictionary, side: int) -> void:
 
 func _face(c: Dictionary, shape: String, w: float, secs: float) -> void:
 	c.face[shape] = [w, t + secs]
+# a shape key that grows from 0 at g0 to w at g1 and stays until t_end (Jeff's drool and the stain running down his legs)
+func _face_grow(c: Dictionary, shape: String, w: float, g0: float, g1: float, t_end: float) -> void:
+	c.face[shape] = [w, t_end, g0, g1]
 func _blush(c: Dictionary, secs: float) -> void:
 	if is_same(c, J): _face(J, "blush", 1.0, secs); _face(J, "smile", 0.8, secs)
 	else: _face(P, "smile", 1.0, secs); _face(P, "derp", 0.4, secs)
@@ -431,7 +525,10 @@ func _face_update(c: Dictionary) -> void:
 			if li >= 0: w[li] = maxf(w[li], 0.7)
 			continue
 		var idx2 := mi.find_blend_shape_by_name(k)
-		if idx2 >= 0: w[idx2] = maxf(w[idx2], float(v[0]) * clampf((float(v[1]) - t) / 0.3, 0.0, 1.0))
+		if idx2 >= 0:
+			var ww := float(v[0]) * clampf((float(v[1]) - t) / 0.3, 0.0, 1.0)
+			if v.size() >= 4: ww *= clampf((t - float(v[2])) / maxf(0.01, float(v[3]) - float(v[2])), 0.0, 1.0)
+			w[idx2] = maxf(w[idx2], ww)
 	for i2 in n: mi.set_blend_shape_value(i2, w[i2])
 
 # fading: every surface gets a transparent copy of its material while the fade runs
@@ -525,31 +622,56 @@ func _tape(n: int) -> void:
 		var x := randf_range(60.0, R - 60.0)
 		_b(Vector2(x, FOOT_Y - 10 - randf() * 30.0), Vector2(randf_range(-12, 12), randf_range(48, 64)), "tape", 18.0, Color(0.85, 0.95, 1.0, 0.55), {"ang": randf_range(-0.4, 0.4)})
 	_call("TAPE TRAP")
-# DROOL RAIN (Patrick): drops off his buck teeth, falling under gravity
-func _drool(until: float, every: float) -> void:
-	emit.append({"t1": until, "every": every, "next": t, "fn": _drool_tick})
-func _drool_tick() -> void:
-	if dead_p: return
+# DROOL RAIN (Jeff, daydreaming on "I suck on dick all day"): drops off his lip, falling under gravity
+func _jdrool(until: float, every: float) -> void:
+	emit.append({"t1": until, "every": every, "next": t, "fn": _jdrool_tick})
+func _jdrool_tick() -> void:
+	if dead_j: return
 	for k in 2:
-		_b(mouth(P), Vector2(randf_range(-110, 110), randf_range(-60, 10)), "drop", 4.5, Color("bfefff"), {"g": 160.0})
+		_b(mouth(J) + Vector2(3, 4), Vector2(randf_range(-110, 110), randf_range(-60, 10)), "drop", 4.5, Color("d8f4ff"), {"g": 160.0})
+# Jeff lets go (E1 "shit"): the fart and the plop, and the first TURD DROP
+func _poop(big: bool) -> void:
+	if dead_j: return
+	m.snd.sfx("fart", 1.0); m.snd.sfx("plop", 0.9); m.shake = 0.2
+	_turds(4 if big else 2)
+# TURD DROP (Jeff): turds tumble out of his shorts and fall under gravity; they splat at the bottom
+func _turds(n: int) -> void:
+	if dead_j or peace: return
+	var o := butt(J)
+	for i in n:
+		_b(o + Vector2(randf_range(-6, 6), 0), Vector2(randf_range(-95, 95), randf_range(-70, -20)), "turd", 6.0, BROWN, {"g": 170.0 * (1.1 if finale else 1.0)})
+# STINK CLOUD (Jeff): slow green clouds puffing out either side of his stained seat (not over it, so the stain shows),
+# drifting after the hero
+func _stink(n: int) -> void:
+	if dead_j or peace: return
+	for i in n:
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var o := butt(J) + Vector2(side * randf_range(16.0, 20.0), randf_range(-6.0, 2.0))
+		var a := (core() - o).angle() + randf_range(-0.5, 0.5)
+		_b(o, Vector2.from_angle(a) * randf_range(38.0, 52.0) * (1.15 if finale else 1.0), "stink", 11.0, Color(0.55, 0.75, 0.2, 0.55), {"home": 1.2})
 # BLOWN KISS (either): a big slow heart that homes on the hero; shoot it 6 times to pop it
 func _kiss(c: Dictionary) -> void:
 	var o := mouth(c)
 	_b(o, (core() - o).normalized() * 70.0, "kiss", 12.0, Color("ff2e88"), {"hp": 6.0, "home": 2.6, "dmg": KISS_DMG})
 	_hearts_at(c, 3)
-# BOOTY SLAP (duet): one slaps the other's butt; a ring of hearts bursts from the slap
-func _slap(who: Dictionary, on: Dictionary) -> void:
-	if peace or (is_same(who, J) and dead_j) or (is_same(who, P) and dead_p): return
-	_shot(who, "slap", 0.08, 1.0, 0.1)
-	at_now(0.3, _slap_land.bind(on))
-func _slap_land(on: Dictionary) -> void:
-	if peace: return
-	_shot(on, "slapped", 0.06); _blush(on, 2.0); _hearts_at(on, 4)
+# BOOTY SLAP (duet, on the paired spank's touch): a ring of hearts bursts from the spanked butt
+func _booty(on: Dictionary) -> void:
+	if peace or dead_j or dead_p: return
+	_blush(on, 2.0); _hearts_at(on, 4); m.snd.sfx("hit", 0.9)
 	var o := butt(on)
 	var n := 22 if finale else 18
 	var off := randf() * TAU
 	for i in n:
 		_b(o, Vector2.from_angle(off + TAU * i / n) * (115.0 if finale else 100.0), "heart", 5.5, RAINBOW[i % RAINBOW.size()])
+# HIP BUMP (duet): a smaller ring of hearts from between their hips on each bump
+func _bump_ring() -> void:
+	if peace or dead_j or dead_p: return
+	var o: Vector2 = (J.pos + P.pos) * 0.5 + Vector2(0, -0.9 * U)
+	var n := 12 if finale else 10
+	var off := randf() * TAU
+	for i in n:
+		_b(o, Vector2.from_angle(off + TAU * i / n) * (105.0 if finale else 92.0), "heart", 5.0, RAINBOW[(i + 2) % RAINBOW.size()])
+	_hearts(o, 3); m.snd.sfx("hit", 0.7)
 # limp hearts (D0): hearts that fall out of his shades and drop
 func _limp_hearts(n: int) -> void:
 	for i in n:
@@ -638,6 +760,10 @@ func _bullets(dt: float) -> void:
 		if bl.has("g"): bl.v.y += float(bl.g) * dt
 		bl.p += bl.v * dt
 		bl.spin += dt * 3.0
+		if bl.k == "turd" and bl.p.y > m.FH - 12.0:
+			bl.life = 0.0; m.snd.sfx("splat", 0.45)
+			for k in 5: sparks.append({"p": bl.p, "v": Vector2(randf_range(-50, 50), randf_range(-60, -10)), "life": 0.4, "k": "spark", "c": BROWN})
+			continue
 		if bl.k == "tape":
 			var lp: Vector2 = (c - bl.p).rotated(-float(bl.ang))
 			if absf(lp.x) < bl.r + HERO_R and absf(lp.y) < 5.0 + HERO_R:
@@ -705,6 +831,17 @@ func draw_field(R: float) -> void:
 			"kiss":
 				_heart(bl.p, bl.r + 2.0 + sin(t * 10.0), Color(1, 1, 1, 0.8)); _heart(bl.p, bl.r, bl.c)
 			"star": _star(bl.p, bl.r + 1.0, bl.spin, bl.c)
+			"turd":
+				m.draw_circle(bl.p, bl.r + 3.0, Color(1, 0.85, 0.5, 0.28))
+				m.draw_circle(bl.p + Vector2(0, 2), bl.r, BROWN.darkened(0.25))
+				m.draw_circle(bl.p + Vector2(0, -1.5), bl.r * 0.72, BROWN)
+				m.draw_circle(bl.p + Vector2(0, -4.5), bl.r * 0.45, BROWN.lightened(0.15))
+				m.draw_circle(bl.p + Vector2(-bl.r * 0.3, -2), 1.3, Color(1, 1, 1, 0.55))
+			"stink":
+				for k in 3:
+					var o2: Vector2 = Vector2.from_angle(float(bl.spin) + TAU * k / 3.0) * float(bl.r) * 0.45
+					m.draw_circle(bl.p + o2, bl.r * 0.75, Color(0.5, 0.72, 0.18, 0.42))
+				m.draw_circle(bl.p, bl.r * 0.5, Color(0.72, 0.88, 0.3, 0.6))
 			"tape":
 				var xf := Transform2D(float(bl.ang), bl.p)
 				m.draw_set_transform_matrix(xf)
@@ -727,9 +864,11 @@ func draw_hud(R: float) -> void:
 	if P.node.visible or dead_p: _bar(Vector2(R * 0.5 + 8, y), w, bar_p, "PATRICK", Color("b44dff"))
 	if call_t > 0.0:
 		var a := clampf(call_t, 0.0, 1.0)
-		var tw := f.get_string_size(call_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
-		m.draw_string(f, Vector2(R * 0.5 - tw * 0.5 + 2, 72), call_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(0, 0, 0, a * 0.6))
-		m.draw_string(f, Vector2(R * 0.5 - tw * 0.5, 70), call_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(1, 0.85, 0.3, a))
+		# under the stage line, between the bosses' feet and the hero's zone: at y 70 it sat across their faces (Wren v37)
+		var tw := f.get_string_size(call_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+		var cy := FOOT_Y + 26.0
+		m.draw_string(f, Vector2(R * 0.5 - tw * 0.5 + 2, cy + 2), call_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(0, 0, 0, a * 0.6))
+		m.draw_string(f, Vector2(R * 0.5 - tw * 0.5, cy), call_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 0.85, 0.3, a))
 	# the line being sung, word by word, at the foot of the screen
 	if lyric != "" and t - lyric_t0 < 3.6:
 		var x := 0.0

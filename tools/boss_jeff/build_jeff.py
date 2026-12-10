@@ -368,6 +368,70 @@ cape()
 ico("cape_clasp_L", GOLD, (0.2, -0.1, 1.5), (0.025, 0.012, 0.025), 1)
 ico("cape_clasp_R", GOLD, (-0.2, -0.1, 1.5), (0.025, 0.012, 0.025), 1)
 
+# ---- drool and a load in his pants (Wren v37; user: '"I suck on dick all day" make Jeff start drooling', '"Jeff shit his
+# pants today" have Jeff actually shit'). Hidden at rest: each part collapses onto a point (HIDE_AT) where it vanishes,
+# and its shape key ("drool", "stain") grows it back out. The drool runs from his left mouth corner past the goatee to a
+# drop in front of his chest. The stain is a brown seat (the cape hides it until he turns or it blows up), a patch under
+# the shorts the low game camera sees, and drips that run down the inside of his thighs from the hem as the key grows.
+DROOL_M = mat("drool", "d8f4ff", 0.04)
+POO = mat("poo", "6a3d10", 0.4)
+HIDE_AT = {}                                   # part name -> function(rest point) -> collapsed point
+DX0, DZ0 = 0.042, 1.703
+DY0 = face_y(DX0, DZ0) - 0.003
+DROOL_PTS = [Vector((DX0, DY0, DZ0)), Vector((DX0 + 0.004, DY0 - 0.024, 1.672)), Vector((DX0 + 0.006, -0.172, 1.6)),
+             Vector((DX0 + 0.007, -0.182, 1.53))]
+for k in range(3):
+    limb("drool_%d" % k, DROOL_M, DROOL_PTS[k], DROOL_PTS[k + 1], 0.0065 - 0.0012 * k, 0.0055 - 0.0012 * k, 5)
+    HIDE_AT["drool_%d" % k] = lambda p: Vector((DX0 * 0.7, DY0 + 0.012, DZ0))
+ico("drool_drop", DROOL_M, DROOL_PTS[3] + Vector((0, 0, -0.012)), (0.011, 0.011, 0.016), 1)
+HIDE_AT["drool_drop"] = lambda p: Vector((DX0 * 0.7, DY0 + 0.012, DZ0))
+def shorts_r(z): return 0.205 + (0.195 - 0.205) * (z - 0.86) / 0.14
+def seat_sag(a, z):
+    """the load: how far the seat of the shorts sags back and down at frustum angle a (radians), height z"""
+    k = max(0.0, math.sin(a)) ** 2 * max(0.0, min(1.0, (1.0 - z) / 0.14))
+    return Vector((0, 0.03 * k, -0.012 * k))
+bm = bmesh.new()                               # the seat: a curved patch over the back of the shorts
+grid = []
+for i in range(7):
+    z = 0.862 + 0.11 * i / 6
+    row = []
+    for j in range(9):
+        a = math.radians(32 + 116 * j / 8)
+        r = shorts_r(z) + 0.004
+        row.append(bm.verts.new((math.cos(a) * r, math.sin(a) * r * 0.7, z)))
+    grid.append(row)
+for i in range(6):
+    for j in range(8):
+        bm.faces.new((grid[i][j], grid[i][j + 1], grid[i + 1][j + 1], grid[i + 1][j]))
+obj_from_bm("stain_seat", bm, POO)
+HIDE_AT["stain_seat"] = lambda p: Vector((0, 0.155, 0.89))
+bm = bmesh.new()                               # under the shorts, back half: the low camera sees it between his legs
+ring = [bm.verts.new((math.cos(math.radians(a)) * 0.19, 0.01 + math.sin(math.radians(a)) * 0.13, 0.857)) for a in range(0, 181, 20)]
+bm.faces.new(list(reversed(ring)))
+obj_from_bm("stain_under", bm, POO)
+HIDE_AT["stain_under"] = lambda p: Vector((0, 0.06, 0.858))
+def leg_r(z): return 0.068 + (0.085 - 0.068) * (z - 0.5) / 0.4
+for s, sx in (("L", 1), ("R", -1)):
+    for k, (a_in, z_end, w) in enumerate(((0.55, 0.63, 0.032), (0.95, 0.71, 0.026), (0.2, 0.68, 0.028))):
+        a = math.pi - a_in if sx > 0 else a_in          # from the inside of the leg (toward the other leg) round to the front
+        a = -a                                          # front is -Y
+        bm = bmesh.new()
+        rows, top = 8, 0.875
+        vs = []
+        for i in range(rows + 1):
+            z = top + (z_end - top) * i / rows
+            r = leg_r(z) + 0.004
+            ww = w * (1 - 0.45 * i / rows) / r
+            vs.append([bm.verts.new((0.12 * sx + math.cos(a + d) * r, math.sin(a + d) * r, z)) for d in (-ww / 2, ww / 2)])
+        for i in range(rows):                       # wound so the faces point out of the leg
+            bm.faces.new((vs[i][1], vs[i][0], vs[i + 1][0], vs[i + 1][1]))
+        name = "stain_drip_%s%d" % (s, k)
+        obj_from_bm(name, bm, POO)
+        r_e = leg_r(z_end) + 0.006
+        ico(name + "_blob", POO, (0.12 * sx + math.cos(a) * r_e, math.sin(a) * r_e, z_end - 0.008), (0.012, 0.012, 0.016), 1)
+        top_pt = Vector((0.12 * sx + math.cos(a) * (leg_r(top) + 0.004), math.sin(a) * (leg_r(top) + 0.004), top))
+        HIDE_AT[name] = HIDE_AT[name + "_blob"] = (lambda tp: (lambda p: tp.copy()))(top_pt)
+
 # ---- skeleton (Wren v35): 19 bones, a simple humanoid chain; .L is his left (+X) ----
 HAT_UP = Matrix.Rotation(HAT_TIP, 3, "X") @ Vector((0, 0, 0.2))
 CAPE_CHAIN = [Vector((0, 0.24, 1.52)), Vector((0, 0.31, 1.17)), Vector((0, 0.37, 0.82)), Vector((0, 0.43, 0.47))]
@@ -394,6 +458,8 @@ for s_, sx in (("L", 1), ("R", -1)):
 def part_bones(name):
     """which bones may move a part; the weights blend between them by distance"""
     side = "L" if name.endswith("_L") or "_L" in name[-4:] else ("R" if name.endswith("_R") or "_R" in name[-4:] else "")
+    if name.startswith("stain_drip_"): return ["thigh." + name[11], "shin." + name[11]]
+    if name.startswith("stain_"): return ["hips", "thigh.L", "thigh.R"]
     if name.startswith(("boot_toe", "boot_platform", "boot_stiletto")): return ["foot." + side]
     if name == "boot_" + side: return ["shin." + side, "foot." + side]
     if name.startswith(("boot_", "boot")): return ["shin." + side]
@@ -441,6 +507,7 @@ VISEMES = {
 # ---- expressions (Wren v35, user: "add more expression to his face"): eight shapes on top of the mouth ones ----
 def face_tag(name):
     if name in MOUTH_PARTS: return name
+    if name.startswith(("drool", "stain_")) or name == "shorts": return name   # the hidden parts and the seat that sags
     if name.startswith(("brow_", "eye_", "pupil_", "cheek_")): return name
     if name.startswith("shade_"): return "shades"
     if name.startswith("lash_"): return "lash"
@@ -472,7 +539,7 @@ def expression(key, tag, co, cen):
         if tag == "lash": return co + Vector((0, 0, -0.006))
     return None
 
-EXPRESSIONS = ["smile", "frown", "brow_up_L", "brow_up_R", "brow_angry", "brow_sad", "peek", "blink", "bite", "blush"]
+EXPRESSIONS = ["smile", "frown", "brow_up_L", "brow_up_R", "brow_angry", "brow_sad", "peek", "blink", "bite", "blush", "drool", "stain"]
 
 def add_visemes(ob):
     ob.shape_key_add(name="Basis", from_mix=False)
@@ -492,6 +559,16 @@ def add_visemes(ob):
             hidden = cen[part] - BLUSH_N[part] * 0.008
             ob.data.vertices[vi].co = hidden
             ob.data.shape_keys.key_blocks["Basis"].data[vi].co = hidden
+    # drool and stain parts: the same, collapsed onto their HIDE_AT points in the basis; the seat of the shorts sags in "stain"
+    hide_full = {}
+    for vi, part in part_of.items():
+        if part in HIDE_AT:
+            full = ob.data.vertices[vi].co.copy()
+            if part == "stain_seat": full += seat_sag(math.atan2(full.y / 0.7, full.x), full.z)
+            hide_full[vi] = full
+            hidden = HIDE_AT[part](ob.data.vertices[vi].co)
+            ob.data.vertices[vi].co = hidden
+            ob.data.shape_keys.key_blocks["Basis"].data[vi].co = hidden
     for key, parts in VISEMES.items():
         sk = ob.shape_key_add(name=key, from_mix=False)
         for vi, part in part_of.items():
@@ -502,7 +579,12 @@ def add_visemes(ob):
     for key in EXPRESSIONS:
         sk = ob.shape_key_add(name=key, from_mix=False)
         for vi, part in part_of.items():
-            new = blush_full[vi] if (key == "blush" and vi in blush_full) else expression(key, part, sk.data[vi].co.copy(), cen[part])
+            co = sk.data[vi].co.copy()
+            if key == "blush" and vi in blush_full: new = blush_full[vi]
+            elif key in ("drool", "stain"):
+                new = hide_full[vi] if (vi in hide_full and part.startswith(key)) else None
+                if key == "stain" and part == "shorts": new = co + seat_sag(math.atan2(co.y / 0.7, co.x), co.z)
+            else: new = expression(key, part, co, cen[part])
             if new is not None: sk.data[vi].co = new
     for g in [g for g in ob.vertex_groups if g.name.startswith("tag_")]: ob.vertex_groups.remove(g)
     for k in ob.data.shape_keys.key_blocks[1:]: k.value = 0.0   # new keys come in at 1.0: all 15 were on at once, also in the GLB
