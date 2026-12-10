@@ -6,3 +6,6 @@ Full handoff: HANDOFF.md. Rules: START.md. Update this file at session end.
 **Unpushed:** none at last write.
 **Open decisions for the user:** Jeff/Patrick face bones (jaw, eyes, mouth corners); whether to build the shared character kit.
 **Next:** see the newest Log entry's "next" line in HANDOFF.md.
+
+**Recent:**
+- (none yet; /restart adds the last three here)
