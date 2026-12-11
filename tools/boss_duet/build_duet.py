@@ -594,12 +594,16 @@ if want("duo_cuddle"):
 # checked as a pair (they stand GAP apart while they do it)
 
 # ---- duo_shit (E1, Patrick sings "Jeff shit his pants today"; frames from the clip's start: Jeff 5, shit 22, his 32,
-# pants 38, today 48). Jeff: holds it in (knees together, up on his toes, a hand on his belly and one over his mouth),
-# lets go on "shit" (knees apart in a half squat, cape blown up: the game grows the "stain" shape key and farts), looks
-# back at his seat on "pants", turns his back to the camera on "today" (away from Patrick, cape flung aside) and wiggles
-# the stained seat, then turns back, embarrassed. Patrick points at him, recoils from the smell, doubles over laughing,
-# then points at the stain and fans his face.
+# pants 38, today 48). v39 (user: "It should come out of where his anus would be like a normal shit. Patrick should be
+# spreading his ass cheeks as he shits and then slap his ass once when Jeff is done shitting and then kiss his butt"):
+# Jeff clutches his belly, then turns his back to Patrick (side-on to us) and bends over, hands on his knees; he pushes
+# on "shit", "his" and "pants" (the game drops a turd from his seat, MOVES["duo_shit"]["anus"], on each) while Patrick,
+# behind him, holds his cheeks and pulls them apart; done by "today", Patrick slaps the near cheek (hit 1) and kisses
+# the middle of his seat (hit 2), then steps back as Jeff turns round, embarrassed.
+import os as _os; KISS_OFF, KISS_HZ = float(_os.environ.get("KO", "0.05")), float(_os.environ.get("KZ", "0.94"))
+ANUS = (0.0, 0.075, 0.87)                     # Jeff's rest rig space: the underside of the seat, between the cheeks
 if want("duo_shit"):
+    import math as _m
     def jhands(p, l=None, r=None, **kw):
         if l is not None: p, _, _ = solve_arm(J, p, "L", l, **kw)
         if r is not None: p, _, _ = solve_arm(J, p, "R", r, **kw)
@@ -611,76 +615,103 @@ if want("duo_shit"):
     J_CLENCH = jhands(J_CLENCH, l=lambda: touch(J, "spine", (0.06, 0, 1.12), (0, 1, 0), J.hand_off)[0],
                       r=lambda: J.posed("head", jh(-0.0, -0.17, 1.705)), out=0.1, front=0.45)
     J_CLENCH2 = grounded(J, add(J_CLENCH, {"thigh.L": [("Y", 3)], "thigh.R": [("Y", -3)], "hips": [("Y", 4)], "head": [("Y", 5)]}))
-    J_REL = grounded(J, {"hips": [("X", 16)], "spine": [("X", 10)], "chest": [("X", 2)], "neck": [("X", -10)], "head": [("X", -10)],
-                         "thigh.L": [("X", -38), ("Y", -14)], "thigh.R": [("X", -38), ("Y", 14)], "shin.L": [("X", 55)], "shin.R": [("X", 55)],
-                         "foot.L": [("X", -14)], "foot.R": [("X", -14)], "cape.0": [("X", 55)], "cape.1": [("X", 15)], "cape.2": [("X", 10)]})
-    # v38: his left hand stays clutching his belly (cramps); sweeping it down to his knee crossed Patrick's pointing arm
-    J_REL = jhands(J_REL, l=lambda: touch(J, "spine", (0.06, 0, 1.12), (0, 1, 0), J.hand_off)[0], out=0.1, front=0.45)
-    J_REL = jhands(J_REL, r=lambda: knee_touch(J, "R", J.hand_off), out=0.08)
-    J_REL2 = grounded(J, add(J_REL, {"shin.L": [("X", 8)], "shin.R": [("X", 8)], "chest": [("X", 6)], "head": [("X", 8)], "cape.0": [("X", 12)]}))
-    # looking back over his right shoulder (away from Patrick), his right hand feeling the seat
-    J_LOOK = grounded(J, merge(J_REL, {"chest": [("Z", -18)], "neck": [("Z", -25)], "head": [("Z", -45), ("X", 12)], "cape.0": [("X", 25)]}))
-    J_LOOK = jhands(J_LOOK, r=lambda: J.posed("hips", (-0.1, 0.26, 0.86)), out=0.1, wide=True)
-    # he spins toward Patrick (front first): turning the other way swung his seat and cape through Patrick
-    J_TURN90 = grounded(J, {"Root": [("Z", 90)], "hips": [("X", 10)], "spine": [("X", 6)], "thigh.L": [("X", -25), ("Y", -8)], "thigh.R": [("X", -25), ("Y", 8)],
-                            "shin.L": [("X", 40)], "shin.R": [("X", 40)], "head": [("Z", -40)], "neck": [("Z", -20)]})
-    J_TURN90 = jhands(J_TURN90, l=lambda: knee_touch(J, "L", J.hand_off), r=lambda: knee_touch(J, "R", J.hand_off), out=0.08)
-    # back to the camera, bent over, the seat out; head round over his left shoulder to look at us; cape flung to his left
-    J_TURNED = grounded(J, {"Root": [("Z", 200)], "hips": [("X", 22)], "spine": [("X", 12)], "chest": [("Z", 20)], "neck": [("Z", 35)], "head": [("Z", 55), ("X", -6)],
-                            "thigh.L": [("X", -40), ("Y", -10)], "thigh.R": [("X", -40), ("Y", 10)], "shin.L": [("X", 45)], "shin.R": [("X", 45)],
-                            "foot.L": [("X", -10)], "foot.R": [("X", -10)], "cape.0": [("Y", -105), ("X", 30)], "cape.1": [("Y", -20)], "cape.2": [("Y", -15)]})
-    J_TURNED = jhands(J_TURNED, l=lambda: knee_touch(J, "L", J.hand_off), r=lambda: knee_touch(J, "R", J.hand_off), out=0.08)
-    J_T150 = grounded(J, merge(J_TURNED, {"Root": [("Z", 150)], "cape.0": [("Y", -30)], "cape.1": [], "cape.2": []}))   # the cape goes over once he's round
-    J_WIG_A = grounded(J, add(J_TURNED, {"hips": [("Y", 12)], "spine": [("Y", -7)]}))
-    J_WIG_B = grounded(J, add(J_TURNED, {"hips": [("Y", -12)], "spine": [("Y", 7)]}))
-    J_TURN_BACK = grounded(J, {"Root": [("Z", 100)], "thigh.L": [("Y", 6)], "thigh.R": [("Y", -6)], "hips": [("X", -4)], "head": [("Z", -30), ("X", 10)]})
+    # back to Patrick, side-on to us (turned 100 deg clockwise: his seat a little toward us), bent over, hands on his
+    # knees, head turned to look at us over his left shoulder; the cape flung forward over his right shoulder, off the seat
+    JB = {"Root": [("Z", -100)], "hips": [("X", 30)], "spine": [("X", 14)], "chest": [("X", 4), ("Z", -14)], "neck": [("X", -10), ("Z", -24)],
+          "head": [("Z", -36), ("X", -10)], "thigh.L": [("X", -42), ("Y", -10)], "thigh.R": [("X", -42), ("Y", 10)], "shin.L": [("X", 48)], "shin.R": [("X", 48)],
+          "foot.L": [("X", -10)], "foot.R": [("X", -10)], "cape.0": [("Y", 105), ("X", 40)], "cape.1": [("Y", 20)], "cape.2": [("Y", 15)]}
+    def jbent(extra=None, root=None):
+        p = add(JB, extra or {})
+        if root is not None: p = merge(p, {"Root": [("Z", root)]})
+        p = grounded(J, p)
+        return jhands(p, l=lambda: knee_touch(J, "L", J.hand_off), r=lambda: knee_touch(J, "R", J.hand_off), out=0.08)
+    J_T50 = jbent({"hips": [("X", -16)], "spine": [("X", -6)], "cape.0": [("Y", -50)]}, root=-50)     # on the way round, half bent
+    J_BENT = jbent()
+    J_PUSH = jbent({"hips": [("X", 4)], "chest": [("X", 6)], "neck": [("X", 6)], "head": [("X", 10)], "shin.L": [("X", 6)], "shin.R": [("X", 6)]})   # straining
+    J_DONE = jbent({"hips": [("X", -6)], "chest": [("X", -4)], "head": [("X", -12), ("Z", -6)]})         # relief, head up
+    J_JOLT = jbent({"hips": [("X", -14)], "spine": [("X", -8)], "chest": [("X", -6)], "head": [("X", -16)], "shin.R": [("X", 14)]})   # slapped
+    J_KISSED = jbent({"hips": [("X", -4)], "head": [("X", -14), ("Z", -14)], "neck": [("Z", -8)]})        # looking back, wide-eyed
+    J_TURN_BACK = grounded(J, {"Root": [("Z", -40)], "thigh.L": [("Y", 6)], "thigh.R": [("Y", -6)], "hips": [("X", -4)], "head": [("Z", 20), ("X", 10)]})
     J_TURN_BACK = jhands(J_TURN_BACK, r=lambda: J.posed("hips", (-0.1, 0.26, 0.86)), out=0.1, wide=True)
     # front again, knees together, a hand over the front of his shorts and one over his eyes, head hung toward Patrick
     J_EMB = grounded(J, {"Root": [("Z", 10)], "thigh.L": [("Y", 7)], "thigh.R": [("Y", -7)], "shin.L": [("Y", -5)], "shin.R": [("Y", 5)],
                          "spine": [("X", 6)], "chest": [("X", 6)], "neck": [("X", 12)], "head": [("X", 10), ("Z", 18), ("Y", 8)]})
     J_EMB = jhands(J_EMB, l=lambda: J.posed("head", jh(0.02, -0.17, 1.8)), r=lambda: touch(J, "hips", (-0.03, 0, 0.88), (0, 1, 0), J.hand_off)[0], out=0.08)
 
-    J.apply(J_CLENCH)
-    PSH = grounded(P, {"_root": (-0.02, 0, 0), "Root": [("Z", -14)], "head": [("Z", -16), ("X", -6)], "tail": [("Z", 15)],
-                       "upperarm.L": [("Y", -20)], "forearm.L": [("Y", -30)]})
-    P_POINT, _, _ = solve_arm(P, PSH, "R", J.posed("spine", (0.05, -0.5, 1.3)), avoid_of((J, None), (P, "R")), back=0.0)   # v38: 1.3, was 1.18 (his shoulder is higher)
-    J.apply(J_REL)
-    PRC = grounded(P, {"_root": (0.12, 0, 0), "Root": [("Z", -14)], "spine": [("X", -6)], "neck": [("X", -10)], "head": [("X", -14), ("Z", -10)],
-                       "tail": [("X", 40)], "tail_tip": [("X", 30)]})
-    P_RECOIL, _, _ = solve_arm(P, PRC, "R", J.posed("hips", (0.05, -0.5, 0.95)), avoid_of((J, None), (P, "R")), back=0.0)
-    P_RECOIL, _, _ = solve_arm(P, P_RECOIL, "L", lambda: P.posed("head", pat_pt("head", 0.06, -0.35, 1.32)), out=0.1)       # fanning his face
-    P_RECOIL2 = add(P_RECOIL, {"forearm.L": [("Y", -35)]})
-    # doubled over laughing, stepped well back, his left hand slapping his knee, his right pointing at Jeff
-    PLB = {"_root": (0.16, 0, 0), "Root": [("Z", -18)], "spine": [("X", 18)], "chest": [("X", 14)], "neck": [("X", -4)], "head": [("Z", -18), ("X", -4)],
-           "thigh.L": [("X", -15)], "shin.L": [("X", 25)], "thigh.R": [("X", -15)], "shin.R": [("X", 25)], "tail": [("Z", 25)], "tail_tip": [("Z", 20)]}
-    J.apply(J_LOOK)
-    def laugh(k, j_pose, aim, fan, belly=False, back=0.16):
-        P.apply(PSH); J.apply(j_pose)
-        p = grounded(P, add(merge(PLB, {"_root": (back, 0, 0)}), {"chest": [("X", 7 * k)], "head": [("X", 6 * k)], "hips": [("Y", 4 * k)], "tail_tip": [("Z", 20 * k)]}))
-        if belly: p, _, _ = solve_arm(P, p, "R", lambda: touch(P, "spine", pat_pt("spine", -0.06, 0, 0.84), (0, 1, 0), P.hand_off)[0], out=0.1)
-        else: p, _, _ = solve_arm(P, p, "R", aim, avoid_of((J, None), (P, "R")), back=0.05)
-        if fan: p, _, _ = solve_arm(P, p, "L", lambda: P.posed("head", pat_pt("head", 0.05 + 0.06 * k, -0.33, 1.3)), out=0.1)
-        else: p, _, _ = solve_arm(P, p, "L", lambda: knee_touch(P, "L", P.hand_off, z=pz(0.42 + 0.05 * k)))
-        return p
-    P_LAUGH_A = laugh(1, J_LOOK, J.posed("hips", (0.0, -0.45, 0.95)), False)
-    P_LAUGH_B = laugh(-1, J_LOOK, J.posed("hips", (0.0, -0.45, 0.95)), False)
-    # well back while Jeff turns: his back, seat and cape swing round toward Patrick on the way
-    P_LAUGH_C = laugh(1, J_LOOK, J.posed("hips", (0.0, -0.45, 0.95)), False, back=0.36)   # v38: 0.36, was 0.3 (bigger hands)
-    P_LAUGH_D = laugh(-1, J_LOOK, J.posed("hips", (0.0, -0.45, 0.95)), False, back=0.36)
-    J.apply(J_TURNED); butt = J.posed("hips", (0.0, 0.5, 0.92))          # behind the seat (toward us, now he has turned)
-    P_FAN_A = laugh(1, J_TURNED, butt, True, back=0.3)
-    P_FAN_B = laugh(-1, J_TURNED, butt, True, back=0.3)
-    P_HOLD_A = laugh(1, J_TURN_BACK, butt, False, belly=True, back=0.3)
-    P_HOLD_B = laugh(-1, J_TURN_BACK, butt, False, belly=True, back=0.3)
-    P_HOLD_C = laugh(1, J_EMB, butt, False, belly=True)
+    # Patrick behind him, facing his seat (turned 80 deg: his face a little toward us), leaning in, knees soft
+    P.apply({}); P_MOUTH = (0.017, -0.13, 1.347)               # front of his lips, rest rig space (build_patrick.py MOUTH_C)
+    J.apply(J_BENT)
+    D_IN = Vector((-_m.cos(_m.radians(10)), _m.sin(_m.radians(10)), -0.15))   # from Patrick toward Jeff's seat
+    def cheek(x, z=0.92, off=0.0):
+        return touch(J, "hips", (x, 0.12, z), D_IN, P.hand_off + off)
+    print("   shit cheeks", tuple(round(v, 3) for v in cheek(0.06)[1]), tuple(round(v, 3) for v in cheek(-0.06)[1]),
+          "anus", tuple(round(v, 3) for v in J.posed("hips", ANUS)))
+    PB = {"_root": (-0.2, 0, 0.0), "Root": [("Z", -80)], "spine": [("X", 14)], "chest": [("X", 8)], "neck": [("X", -4)], "head": [("X", -8)],
+          "thigh.L": [("X", -18)], "thigh.R": [("X", -18)], "shin.L": [("X", 28)], "shin.R": [("X", 28)], "tail": [("Z", 20)]}
+    def phands(base, xl, xr, z=0.92, near=(None, None)):
+        """both hands on Jeff's cheeks: Patrick's left (our side) on Jeff's left cheek, his right on the far one"""
+        P.apply(base)
+        p, sl, _ = solve_arm(P, base, "L", cheek(xl, z)[0], avoid_of((J, None), (P, "L")), near=near[0])
+        P.apply(p)
+        p, sr, _ = solve_arm(P, p, "R", cheek(-xr, z)[0], avoid_of((J, None), (P, "R")), near=near[1])
+        return p, (sl, sr)
+    P_BASE = grounded(P, PB)
+    P_GRAB, GSOL = phands(P_BASE, 0.05, 0.05)
+    P_SPREAD, _ = phands(grounded(P, add(PB, {"chest": [("X", 3)]})), 0.13, 0.13, z=0.91, near=GSOL)    # pulled apart
+    P_BACK = grounded(P, add(GP_PULL[1], {"_root": (0.08, 0, 0)}))                                   # out of the way of Jeff's arms first
+    P_STEP = grounded(P, merge(P_DOWN, {"_root": (-0.06, 0, 0.0), "Root": [("Z", -45)], "spine": [("X", 6)], "chest": [("X", 2)],
+                                        "thigh.L": [("X", -25)], "shin.L": [("X", 30)]}))
+    # the slap: his near (left) hand up and back, then flat on Jeff's left cheek, then a little lower
+    J.apply(J_DONE)
+    P_GRAB2, _ = phands(P_BASE, 0.05, 0.05, near=GSOL)
+    up = cheek(0.06)[1] + Vector((0.22, -0.12, 0.32))
+    P_WIND, _, _ = solve_arm(P, P_GRAB2, "L", up, avoid_of((J, None), (P, "L")))
+    J.apply(J_JOLT)
+    P_SLAP, ssol, _ = solve_arm(P, P_GRAB2, "L", cheek(0.07, 0.93)[0], avoid_of((J, None), (P, "L")))
+    P_SLAP2, _, _ = solve_arm(P, P_GRAB2, "L", cheek(0.07, 0.89, 0.03)[0], avoid_of((J, None), (P, "L")), near=ssol)
+    # the kiss: bend and crouch until his lips are at the middle of the seat's height, then step in to it; hands on the cheeks
+    J.apply(J_KISSED)
+    lips_at = touch(J, "hips", (0.0, 0.12, 0.895), D_IN, KISS_OFF)[0]     # low on the seat: higher, his star's top point met Jeff's back
+    best = None
+    for s in range(10, 62, 2):
+        k = s / 60.0
+        q = add(PB, {"spine": [("X", s * 0.6)], "chest": [("X", s * 0.4)], "neck": [("X", -s * 0.3)], "head": [("X", -s * 0.35)],
+                     "thigh.L": [("X", -30 * k)], "thigh.R": [("X", -30 * k)], "shin.L": [("X", 50 * k)], "shin.R": [("X", 50 * k)]})
+        q = grounded(P, q)
+        mz = P.posed("head", P_MOUTH).z
+        if best is None or abs(mz - lips_at.z) < best[0]: best = (abs(mz - lips_at.z), s, q)
+    q = best[2]
+    m = P.apply(q) or P.posed("head", P_MOUTH)
+    r = q["_root"]; q["_root"] = (r[0] + lips_at.x - m.x, r[1], r[2] + (lips_at.y - m.y))     # _root[2] is world +Y (Char.apply)
+    print("   shit kiss bend", best[1], "miss z %.3f" % best[0])
+    P_KISS_B = grounded(P, q)
+    P_KISS, _ = phands(P_KISS_B, 0.07, 0.07, z=KISS_HZ, near=GSOL)
+    P_LEAN, _ = phands(grounded(P, add(P_KISS_B, {"_root": (0.06, 0, 0), "head": [("X", -6)]})), 0.07, 0.07, z=KISS_HZ, near=GSOL)
+    P_KISS2 = add(P_KISS, {"head": [("X", 4)], "neck": [("X", 2)]})                                     # the smooch pressed in
+    # stepped well back, arms down, before Jeff turns round (his seat and hand swing past where Patrick was)
+    P_BACKOFF = grounded(P, merge(P_DOWN, {"_root": (0.14, 0, 0), "Root": [("Z", -20)], "head": [("Z", -10), ("X", -6)], "tail": [("Z", 25)]}))
+    P_BACKOFF2 = grounded(P, merge(P_DOWN, {"_root": (0.14, 0, 0), "head": [("Z", -10), ("X", -6)], "tail": [("Z", 25)]}))     # facing front again,
+    P_BACKOFF2, _, _ = solve_arm(P, P_BACKOFF2, "R", lambda: touch(P, "spine", pat_pt("spine", -0.06, 0, 0.84), (0, 1, 0), P.hand_off)[0], out=0.1)   # hand on his belly
     J.apply(GJ)
     pair("duo_shit",
-         j_in() + [(11, J_CLENCH), (15, J_CLENCH2), (19, J_CLENCH), (22, J_REL), (25, J_REL2), (29, J_REL), (33, J_REL2), (38, J_LOOK), (46, J_TURN90),
-                   (50, J_T150), (55, J_TURNED), (60, J_WIG_A), (66, J_WIG_B), (72, J_WIG_A), (77, J_TURNED), (84, J_TURN_BACK), (90, J_EMB)] + j_out(100),
-         [(0, GP), (2, GP_PULL[0]), (4, GP_PULL[1]), (9, grounded(P, add(GP_PULL[1], {"_root": (0.06, 0, 0)}))), (13, P_POINT), (18, P_POINT), (22, P_RECOIL),   # v38: steps back, points once Jeff's hand is on his belly (25, P_RECOIL2), (28, P_RECOIL),
-          (32, P_LAUGH_A), (36, P_LAUGH_B), (40, P_LAUGH_C), (45, P_LAUGH_D), (50, P_FAN_A), (55, P_FAN_B), (60, P_FAN_A), (65, P_FAN_B),
-          (70, P_FAN_A), (75, P_FAN_B), (79, P_HOLD_A), (84, P_HOLD_B), (88, P_HOLD_C), (92, P_HOLD_C), (95, P_LIFT), (97, GP_PULL[1]), (98, GP_PULL[0]), (100, GP)],   # v38: steps in once Jeff's hand is off his eyes
-         hits=[22, 54])
+         j_in() + [(10, J_CLENCH), (13, J_CLENCH2), (16, J_T50), (20, J_BENT), (22, J_PUSH), (26, J_BENT), (32, J_PUSH), (35, J_BENT), (38, J_PUSH),
+                   (43, J_BENT), (48, J_DONE), (51, J_DONE), (54, J_JOLT), (58, J_DONE), (64, J_KISSED), (76, J_KISSED), (80, J_DONE),
+                   (85, J_TURN_BACK), (90, J_EMB)] + j_out(100),
+         [(0, GP), (2, GP_PULL[0]), (4, GP_PULL[1]), (9, P_BACK), (15, P_STEP), (20, P_GRAB), (22, P_SPREAD), (26, P_GRAB), (32, P_SPREAD), (35, P_GRAB), (38, P_SPREAD), (45, P_SPREAD),
+                   (48, P_GRAB2), (51, P_WIND), (54, P_SLAP), (56, P_SLAP2), (59, P_GRAB2), (62, P_LEAN), (66, P_KISS), (70, P_KISS2), (74, P_KISS),
+                   (77, P_LEAN), (81, P_BACKOFF), (87, P_BACKOFF2), (92, P_BACKOFF2),
+                   (95, P_LIFT), (97, GP_PULL[1]), (98, GP_PULL[0]), (100, GP)],     # back in once Jeff's hand is off his eyes (as before v39)
+         hits=[22, 54, 66], allow=[("hips", "hand"), ("hips", "forearm"), ("thigh", "hand"), ("hips", "head")])
+    # where his seat is on every frame (m from his rig origin, which is the game's J.pos): the turds drop from here
+    act = bpy.data.actions["J__duo_shit"]
+    J.rig.animation_data.action = act; J.rig.animation_data.action_slot = act.slots[0]
+    track = []
+    for f in range(0, 101):
+        scn.frame_set(f); a = J.posed("hips", ANUS)
+        track.append([round(a.x + GAP / 2, 3), round(a.z, 3)])
+    MOVES["duo_shit"]["anus"] = track
+    print("   shit anus f22", track[22], "f32", track[32], "f38", track[38])
+    finish(J)
 
 # ---- duo_dream (E2, Jeff sings "I suck on dick all day"; suck 17, dick 42, all 55, day 67, the beats 4 + 12.6 n). Jeff
 # daydreams: hands clasped under his chin, head tilted, one heel popped, swaying on the beat; a shiver and knees together

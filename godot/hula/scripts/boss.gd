@@ -109,7 +109,7 @@ func _ready() -> void:
 	_timeline()
 
 func _char(path: String, who: String, h: float) -> Dictionary:
-	var c := {"who": who, "h": h, "pos": Vector2.ZERO, "mv": [], "alpha": 1.0, "mats": [], "base": "", "shot": "", "shot_end": 0.0,
+	var c := {"who": who, "h": h, "pos": Vector2.ZERO, "mv": [], "alpha": 1.0, "mats": [], "base": "", "shot": "", "shot_t0": 0.0, "shot_end": 0.0,
 			  "hold": false, "yaw": 0.0, "face": {}, "clip": "", "clip_t0": 0.0, "fade": [], "flash": 0.0}
 	var ps: PackedScene = ResourceLoader.load(path)
 	var n: Node3D = ps.instantiate()
@@ -321,9 +321,9 @@ func _chorus(hold_row: int, duo_j: Vector2, duo_p: Vector2, fin: bool) -> void:
 	_duo_at(word_t(r0, 2), "duo_spank_pj")
 	at(word_t(r0, 2), func(): _booty(J); _call("BOOTY SLAP"))
 	at(word_t(r0, 4), func(): _booty(J))
-	# E1 "Jeff shit his pants today": Jeff holds it in, lets go on "shit" (a fart, the stain spreading down his legs, TURD
-	# DROP), looks back on "pants", turns his stained seat to us on "today" and wiggles it (STINK CLOUD); Patrick points,
-	# recoils, laughs himself double and fans the smell away
+	# E1 "Jeff shit his pants today" (v39): Jeff holds it in, turns his back to Patrick and bends over; Patrick spreads his
+	# cheeks and Jeff pushes on "shit", "his" and "pants" (a fart, the stain spreading, TURD DROP out of his seat each time);
+	# done by "today" (STINK CLOUD), Patrick slaps his seat once (BOOTY SLAP) and kisses it (BUTT KISS)
 	var c1 := clip_t0(r0 + 2)
 	var t_shit := word_t(r0 + 2, 1)
 	at(c1, func(): _duo("duo_shit"); _face(J, "brow_up_L", 1.0, 0.7); _face(J, "brow_up_R", 1.0, 0.7); _face(J, "bite", 0.7, 0.7))
@@ -336,9 +336,15 @@ func _chorus(hold_row: int, duo_j: Vector2, duo_p: Vector2, fin: bool) -> void:
 		_turds(3 if not fin else 4); m.snd.sfx("plop", 0.8); _face(J, "brow_sad", 1.0, 1.0)
 		_face(P, "smile", 1.0, 2.0); _face(P, "derp", 0.6, 2.0)
 	)
-	at(c1 + 55.0 / 30.0, func(): m.snd.sfx("fart", 0.6); _blush(J, 1.6); _call("STINK CLOUD"))
-	for i in 3:                                                   # from frame 64: the stained seat shows bare for a moment first
-		at(c1 + (64.0 + 6.0 * i) / 30.0, func(): _stink(2 if not fin else 3))
+	at(c1 + 46.0 / 30.0, func(): m.snd.sfx("fart", 0.6); _call("STINK CLOUD"); _stink(2 if not fin else 3))
+	at(c1 + hit_of("duo_shit", 1), func(): _booty(J); _call("BOOTY SLAP"); _face(J, "peek", 1.0, 0.6))
+	at(c1 + hit_of("duo_shit", 2), func():
+		if dead_j or dead_p: return
+		m.snd.sfx("pop", 0.8); _hearts(anus(J), 6); _blush(J, 2.0); _call("BUTT KISS")
+		_face(J, "brow_up_L", 1.0, 1.0); _face(J, "brow_up_R", 1.0, 1.0); _face(J, "smile", 0.6, 1.2)
+	)
+	for i in 2:                                                   # the smell lingers round the kiss
+		at(c1 + (72.0 + 8.0 * i) / 30.0, func(): _stink(2 if not fin else 3))
 	# E2 "I suck on dick all day": Jeff daydreams, hands under his chin; he starts drooling on "suck" (DROOL RAIN off his
 	# lip) and bites his lip on "dick"; Patrick bounces up and down beside him, so excited, STARFISH STOMP on each landing
 	var c2 := clip_t0(r0 + 4)
@@ -462,6 +468,7 @@ func _shot(c: Dictionary, name: String, blend := 0.12, speed := 1.0, from := 0.0
 	if from > 0.0: c.ap.seek(from, true)
 	var ln: float = c.ap.get_animation(name).length
 	c.shot = name
+	c.shot_t0 = t - from / speed
 	c.shot_end = t + (dur if dur > 0.0 else (ln - from) / speed)
 	c.hold = hold
 	if name in ["groin_hit", "self_punch"] or (name == "duo_punch" and is_same(c, J)): c.dead_anim = true
@@ -566,6 +573,13 @@ func mouth(c: Dictionary) -> Vector2:
 	return c.pos + Vector2(0, -(1.7 if is_same(c, J) else 1.3) * U)
 func butt(c: Dictionary) -> Vector2:
 	return c.pos + Vector2(0, -(0.92 if is_same(c, J) else 0.62) * U)
+# where Jeff's seat is now, if the move playing has a track of it (data_boss_moves.json "anus": [x, z] m per frame
+# from his origin, build_duet.py duo_shit); else his butt
+func anus(c: Dictionary) -> Vector2:
+	var tr: Array = moves.get(c.shot, {}).get("anus", []) if c.shot != "" else []
+	if tr.is_empty(): return butt(c)
+	var f := clampi(int(round((t - float(c.get("shot_t0", t))) * 30.0)), 0, tr.size() - 1)
+	return c.pos + Vector2(float(tr[f][0]), -float(tr[f][1])) * U
 func core() -> Vector2:
 	return m.player + Vector2(0, 4)
 
@@ -635,16 +649,22 @@ func _poop(big: bool) -> void:
 # TURD DROP (Jeff): turds tumble out of his shorts and fall under gravity; they splat at the bottom
 func _turds(n: int) -> void:
 	if dead_j or peace: return
+	if J.shot == "duo_shit":                                     # v39: bent over, they come out of his seat one after another
+		for i in n: at_now(0.09 * i, _turd_out)
+		return
 	var o := butt(J)
 	for i in n:
 		_b(o + Vector2(randf_range(-6, 6), 0), Vector2(randf_range(-95, 95), randf_range(-70, -20)), "turd", 6.0, BROWN, {"g": 170.0 * (1.1 if finale else 1.0)})
+func _turd_out() -> void:
+	if dead_j or peace: return
+	_b(anus(J), Vector2(randf_range(8, 40), randf_range(0, 25)), "turd", 6.0, BROWN, {"g": 170.0 * (1.1 if finale else 1.0)})
 # STINK CLOUD (Jeff): slow green clouds puffing out either side of his stained seat (not over it, so the stain shows),
 # drifting after the hero
 func _stink(n: int) -> void:
 	if dead_j or peace: return
 	for i in n:
 		var side := -1.0 if i % 2 == 0 else 1.0
-		var o := butt(J) + Vector2(side * randf_range(16.0, 20.0), randf_range(-6.0, 2.0))
+		var o := anus(J) + Vector2(side * randf_range(16.0, 20.0), randf_range(-6.0, 2.0))
 		var a := (core() - o).angle() + randf_range(-0.5, 0.5)
 		_b(o, Vector2.from_angle(a) * randf_range(38.0, 52.0) * (1.15 if finale else 1.0), "stink", 11.0, Color(0.55, 0.75, 0.2, 0.55), {"home": 1.2})
 # BLOWN KISS (either): a big slow heart that homes on the hero; shoot it 6 times to pop it
