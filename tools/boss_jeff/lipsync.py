@@ -10,10 +10,11 @@ For each clip it:
      drift by up to 0.3 s on these sung clips, and its first word always starts at 0.00),
   2. splits each word into phones from its IPA (data_phonics.json, with a small table for words it lacks),
      consonants short and the vowel holding the note,
-  3. turns phones into weights for the five shape keys on jeff_boss.glb (open, wide, round, closed, fv),
+  3. turns phones into weights for the seven viseme shape keys on jeff_boss.glb (v39: AI, E, O, U, MBP, FV, LN;
+     they were five: open, wide, round, closed, fv),
      opens the mouth with the clip's loudness and closes it in silence, and smooths it (coarticulation).
 Writes godot/hula/data/data_jeff_lipsync.json: 30 fps frames from the start of the clip file (the clip's
-own lead-in included), one [open, wide, round, closed, fv] row per frame.
+own lead-in included), one [AI, E, O, U, MBP, FV, LN] + face-expression row per frame.
 
 Run:  python3 tools/boss_jeff/lipsync.py [--clips A0,E2] [--whisper]
 """
@@ -25,7 +26,7 @@ HULA = os.path.join(ROOT, "godot", "hula")
 OUT = os.path.join(HULA, "data", "data_jeff_lipsync.json")
 FPS = 30
 SR = 16000
-SHAPES = ["open", "wide", "round", "closed", "fv"]
+SHAPES = ["AI", "E", "O", "U", "MBP", "FV", "LN"]   # Jeff_face's visemes (tools/boss_jeff/build_jeff.py VISEMES)
 FACE = ["smile", "frown", "brow_up_L", "brow_up_R", "brow_angry", "brow_sad", "peek", "blink", "bite", "blush"]
 # the performance (user: "add more expression to his face"): a mood for each line, and looks on particular words.
 # Proud and sassy by default; sorry for himself in D0/D4 and the finale; spiky on the swears; he peeks over his
@@ -59,21 +60,25 @@ EXTRA_IPA = {"suck": "sʌk", "dick": "dɪk", "fuck": "fʌk", "dead": "dɛd", "fr
              "my": "maɪ", "limp": "lɪmp", "balls": "bɔlz", "oh": "oʊ", "woah": "woʊ", "me": "mi",
              "shit": "ʃɪt", "his": "hɪz", "pants": "pænts", "today": "tədeɪ", "fucking": "fʌkɪŋ"}
 
-# phone -> (open, wide, round, closed, fv)
+# phone -> (AI, E, O, U, MBP, FV, LN). v39: U (the tight pucker of oo, w, sh) and LN (the tongue tip up behind the
+# teeth: l n t d, and th) split out of round and the consonant default.
 VIS = {
-    "m": (0, 0, 0, 1, 0), "b": (0, 0, 0, 1, 0), "p": (0, 0, 0, 1, 0),
-    "f": (0, 0, 0, 0, 1), "v": (0, 0, 0, 0, 1),
-    "w": (0.1, 0, 0.9, 0, 0),
-    "u": (0.25, 0, 0.8, 0, 0), "ʊ": (0.2, 0, 0.75, 0, 0), "o": (0.5, 0, 0.6, 0, 0),
-    "ɔ": (0.6, 0, 0.5, 0, 0), "ɒ": (0.7, 0, 0.4, 0, 0),
-    "ɑ": (1.0, 0, 0, 0, 0), "a": (1.0, 0.1, 0, 0, 0), "æ": (0.75, 0.4, 0, 0, 0),
-    "ʌ": (0.6, 0.1, 0, 0, 0), "ə": (0.4, 0.1, 0, 0, 0), "ɚ": (0.35, 0, 0.3, 0, 0),
-    "ɛ": (0.55, 0.5, 0, 0, 0), "e": (0.5, 0.55, 0, 0, 0),
-    "ɪ": (0.25, 0.75, 0, 0, 0), "i": (0.2, 0.85, 0, 0, 0),
-    "ʃ": (0.15, 0.2, 0.55, 0, 0), "ʒ": (0.15, 0.2, 0.55, 0, 0), "tʃ": (0.15, 0.2, 0.5, 0, 0), "dʒ": (0.15, 0.2, 0.5, 0, 0),
-    "ɹ": (0.15, 0, 0.35, 0, 0), "r": (0.15, 0, 0.35, 0, 0),
+    "m": (0, 0, 0, 0, 1, 0, 0), "b": (0, 0, 0, 0, 1, 0, 0), "p": (0, 0, 0, 0, 1, 0, 0),
+    "f": (0, 0, 0, 0, 0, 1, 0), "v": (0, 0, 0, 0, 0, 1, 0),
+    "w": (0.1, 0, 0, 0.9, 0, 0, 0),
+    "u": (0.2, 0, 0.2, 0.8, 0, 0, 0), "ʊ": (0.2, 0, 0.3, 0.65, 0, 0, 0), "o": (0.45, 0, 0.75, 0, 0, 0, 0),
+    "ɔ": (0.6, 0, 0.55, 0, 0, 0, 0), "ɒ": (0.7, 0, 0.4, 0, 0, 0, 0),
+    "ɑ": (1.0, 0, 0, 0, 0, 0, 0), "a": (1.0, 0.1, 0, 0, 0, 0, 0), "æ": (0.75, 0.4, 0, 0, 0, 0, 0),
+    "ʌ": (0.6, 0.1, 0, 0, 0, 0, 0), "ə": (0.4, 0.1, 0, 0, 0, 0, 0), "ɚ": (0.3, 0, 0.3, 0.15, 0, 0, 0),
+    "ɛ": (0.55, 0.5, 0, 0, 0, 0, 0), "e": (0.45, 0.6, 0, 0, 0, 0, 0),
+    "ɪ": (0.25, 0.75, 0, 0, 0, 0, 0), "i": (0.15, 0.9, 0, 0, 0, 0, 0),
+    "ʃ": (0.15, 0.2, 0, 0.5, 0, 0, 0), "ʒ": (0.15, 0.2, 0, 0.5, 0, 0, 0), "tʃ": (0.15, 0.2, 0, 0.45, 0, 0, 0),
+    "dʒ": (0.15, 0.2, 0, 0.45, 0, 0, 0),
+    "ɹ": (0.15, 0, 0.2, 0.25, 0, 0, 0), "r": (0.15, 0, 0.2, 0.25, 0, 0, 0),
+    "l": (0.1, 0, 0, 0, 0, 0, 0.85), "n": (0.1, 0, 0, 0, 0, 0, 0.85), "t": (0.1, 0.1, 0, 0, 0, 0, 0.7),
+    "d": (0.1, 0.1, 0, 0, 0, 0, 0.7), "θ": (0.1, 0.2, 0, 0, 0, 0, 0.6), "ð": (0.1, 0.2, 0, 0, 0, 0, 0.6),
 }
-CONS_DEFAULT = (0.15, 0.3, 0, 0, 0)        # s z t d n l θ ð k g ŋ j h: teeth nearly together
+CONS_DEFAULT = (0.15, 0.3, 0, 0, 0, 0, 0)  # s z k g ŋ j h: teeth nearly together
 VOWELS = set("aeiouæɑɒɔəɚɛɪʊʌ")
 CONS_LEN = 0.06                              # seconds per consonant
 
@@ -133,7 +138,7 @@ def word_times(clip, words, audio, env, use_whisper, model, timing):
 
 def track(words, times, env, dur, table):
     n = int(dur * FPS) + 1
-    tgt = np.zeros((n, 5))
+    tgt = np.zeros((n, len(SHAPES)))
     for w, (t0, t1) in zip(words, times):
         ph = phones(word_ipa(w, table))
         nv = sum(1 for p in ph if p in VOWELS) or 1

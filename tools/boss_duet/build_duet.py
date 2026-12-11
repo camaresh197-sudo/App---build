@@ -102,7 +102,7 @@ jb = bpy.data.objects["JeffRig"].data.bones
 pbn = bpy.data.objects["PatrickRig"].data.bones
 J = Char("J", bpy.data.objects["JeffRig"], bpy.data.objects["Jeff"], -GAP / 2,
          {"L": (0.68, -0.035, 0.93), "R": (-0.68, -0.035, 0.93)}, 0.032, 0.06,          # middle of the mitten
-         extra=[bpy.data.objects["Jeff_stain"]])
+         extra=[bpy.data.objects["Jeff_stain"], bpy.data.objects["Jeff_face"]])
 P = Char("P", bpy.data.objects["PatrickRig"], bpy.data.objects["Patrick"], GAP / 2,
          {s: tuple(pbn["hand." + s].head_local.lerp(pbn["hand." + s].tail_local, 0.42)) for s in "LR"}, 0.036, 0.07)
                                                     # middle of the palm (Wren v38: hands with fingers, was the arm's tip)
@@ -424,7 +424,7 @@ if want("duo_spank_pj"):
 def j_in(f=0): return [(f, GJ), (f + 3, GJ_OUT), (f + 6, GJ_SIDE)]
 def j_out(e): return [(e - 6, GJ_SIDE), (e - 3, GJ_OUT), (e, GJ)]
 def p_in(f=0): return [(f, GP), (f + 2, GP_PULL[0]), (f + 4, GP_PULL[1]), (f + 6, P_LIFT)]
-def p_out(e): return [(e - 7, P_LIFT), (e - 5, GP_PULL[1]), (e - 3, GP_PULL[0]), (e, GP)]
+def p_out(e): return [(e - 6, P_LIFT), (e - 4, GP_PULL[1]), (e - 2, GP_PULL[0]), (e, GP)]     # v39: the exact mirror of p_in (was a frame earlier, his arm met Jeff's rounder shoulder at e-4)
 def jarm(p): return {k: v for k, v in GJ_SIDE.items() if k.endswith(".L") and k.startswith(("upperarm", "forearm"))} | p
 
 # ---- duo_spank_jp: Patrick turns his back to Jeff, bends over with his hands on his knees and wags his butt and tail;
@@ -578,7 +578,7 @@ if want("duo_cuddle"):
     P.apply(GP)
     JC, jsol, _ = solve_arm(J, JC, "L", touch(P, "chest", pat_pt("chest", -0.12, 0.1, 0.97), (0.5, -0.85, 0), J.hand_off)[0], avoid_of((P, None), (J, "L")), near=GJ_SOL)
     J.apply(JC)
-    PC = grounded(P, merge(no_arm(GP, "R"), {"head": [("Y", -6), ("Z", -14)], "neck": [("Y", -4)]}))
+    PC = grounded(P, merge(no_arm(GP, "R"), {"head": [("Y", -6), ("Z", -20)], "neck": [("Y", -4)]}))   # v39: -20, was -14 (his head turns on past Jeff's higher left shoulder)
     t1, _ = touch(J, "hips", (0.16, 0.05, 0.92), (-1, 0.3, 0), P.hand_off)
     PC_A, psol, _ = solve_arm(P, PC, "R", t1, avoid_of((J, None), (P, "R")))
     t2, _ = touch(J, "hips", (0.16, 0.02, 0.86), (-1, 0.3, 0), P.hand_off)

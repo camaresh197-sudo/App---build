@@ -19,7 +19,8 @@ FPS = LS["fps"]
 bpy.ops.wm.open_mainfile(filepath=arg("--blend"))
 scn = bpy.context.scene
 jeff = bpy.data.objects["Jeff"]
-keys = jeff.data.shape_keys.key_blocks
+# v39: the shapes are split over Jeff (brows, eyes, drool) and Jeff_face (visemes, mouth expressions)
+keys = {k.name: k for o in ("Jeff", "Jeff_face") for k in bpy.data.objects[o].data.shape_keys.key_blocks[1:]}
 
 # shape keys, clip after clip
 f0 = 1

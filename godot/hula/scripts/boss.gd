@@ -281,7 +281,7 @@ func _timeline() -> void:
 
 func _groin_hit() -> void:
 	_call("GROIN PUNCH!"); _face(P, "smile", 1.0, 2.5)   # Jeff is already folding in duo_punch
-	_face(J, "peek", 1.0, 9.0); _face(J, "open", 0.7, 9.0); _face(J, "brow_sad", 1.0, 9.0); _stars_burst(J.pos + Vector2(0, -60))
+	_face(J, "peek", 1.0, 9.0); _face(J, "AI", 0.7, 9.0); _face(J, "brow_sad", 1.0, 9.0); _stars_burst(J.pos + Vector2(0, -60))
 func _come_together(dj: Vector2, dp: Vector2, t0: float, t1: float) -> void:
 	_move(J, J.pos, dj, t0, t1); _move(P, P.pos, dp, t0, t1)
 	J.yaw = 0.0; P.yaw = 0.0; J.face["look"] = [1, t + 1.6]; P.face["look"] = [-1, t + 1.6]
@@ -328,7 +328,7 @@ func _chorus(hold_row: int, duo_j: Vector2, duo_p: Vector2, fin: bool) -> void:
 	var t_shit := word_t(r0 + 2, 1)
 	at(c1, func(): _duo("duo_shit"); _face(J, "brow_up_L", 1.0, 0.7); _face(J, "brow_up_R", 1.0, 0.7); _face(J, "bite", 0.7, 0.7))
 	at(t_shit, func():
-		_poop(true); _face(J, "peek", 1.0, 0.9); _face(J, "open", 0.8, 0.6)
+		_poop(true); _face(J, "peek", 1.0, 0.9); _face(J, "AI", 0.8, 0.6)
 		_face_grow(J, "stain", 1.0, t_shit, t_shit + 1.0, rt(r0 + 8))
 		_face(P, "surprised", 0.8, 0.5); _face(P, "tongue_out", 0.7, 0.8); _call("TURD DROP"))
 	at(word_t(r0 + 2, 2), func(): _turds(3 if not fin else 4))

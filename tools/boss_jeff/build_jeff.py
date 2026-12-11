@@ -1,7 +1,8 @@
 # build_jeff.py: low-poly Jeff, the future boss (Wren v35, 2026-12-09).
 # Jeff from the victory song: "I am Jeff and I'm so gay", "To make Jeff feel proud and gay".
 # Proud, loud, fabulous: pink cowboy hat with a rainbow band, heart shades, pride cape, heart buckle.
-# Flat-shaded, one colour per material, A-pose arms. Z up, metres. 6'6" (1.98 m) to the top of his hair (measured from the
+# v39: a mouth cavity with lip loops, 7 visemes on a separate Jeff_face mesh, smooth shading with marked sharp edges,
+# matched shoulder weights, a folded one-piece cape. One colour per material, A-pose arms. Z up, metres. 6'6" (1.98 m) to the top of his hair (measured from the
 # built mesh, Wren v37; the old "~2.1 m" here was wrong), 2.25 m to the top of the hat: a head taller than the hero.
 # Rig (Wren v37): 24 bones (Root, hat, a 3-bone cape chain added), joint balls at elbows, wrists and knees, and
 # 16 actions exported as glTF animations: idle, walk, dance, sing, wave, hat_tip, double_take, hit, knockout, and for
@@ -40,7 +41,7 @@ def mat(name, hexcol, rough=0.6, metal=0.0, emit=0.0):
 SKIN = mat("skin", "e8b48f")
 TOP = mat("crop_top", "ff1f8e", 0.18, 0.75)   # hot pink sequin crop top (metallic sheen)
 SHORTS = mat("hot_pants", "ffd24a", 0.2, 0.85)  # gold lame hot pants
-BOOT = mat("boots", "ff3fa4", 0.12)            # pink patent knee-high platform boots
+BOOT = mat("boots", "ff3fa4", 0.15)            # pink patent knee-high platform boots (user: glossy, roughness 0.15)
 BOOT_TRIM = mat("boot_trim", "fdf6ff", 0.3)     # white platform soles and heels
 LIPS = mat("lips", "ff2d8a", 0.15)
 BLOND = mat("hair_blond", "f6ecc8", 0.45)      # platinum
@@ -51,8 +52,9 @@ HAT = mat("hat", "ff5fb4", 0.5)
 GOLD = mat("gold", "ffcc33", 0.25, 1.0)
 LENS = mat("lens", "ff2d8a", 0.1)
 HAIR = mat("hair", "5a3a22", 0.8)
-MOUTH = mat("mouth", "7a1030", 0.5)
+MOUTH = mat("mouth", "3e0716", 0.7)          # v39: the inside of the mouth cavity, dark so it reads as depth
 TEETH = mat("teeth", "ffffff", 0.3)
+TONGUE = mat("tongue", "e8607e", 0.35)
 PRIDE = [mat("pride_%d" % i, h, 0.55) for i, h in enumerate(["e40303", "ff8c00", "ffed00", "008026", "004dff", "750787"])]
 
 def obj_from_bm(name, bm, m):
@@ -280,28 +282,39 @@ for s, sx in (("L", 1), ("R", -1)):
 TORSO = [(0.86, 0.15, 0.15, 0.08, 0.09), (0.92, 0.19, 0.19, 0.104, 0.13), (0.99, 0.188, 0.188, 0.104, 0.118),
          (1.05, 0.174, 0.174, 0.104, 0.104), (1.12, 0.18, 0.18, 0.11, 0.104), (1.2, 0.203, 0.203, 0.124, 0.113),
          (1.28, 0.224, 0.224, 0.143, 0.12), (1.36, 0.236, 0.236, 0.152, 0.125), (1.43, 0.232, 0.232, 0.143, 0.13),
-         (1.48, 0.21, 0.21, 0.128, 0.128), (1.52, 0.19, 0.19, 0.106, 0.116), (1.56, 0.148, 0.148, 0.086, 0.1),
-         (1.595, 0.1, 0.1, 0.074, 0.085), (1.63, 0.066, 0.066, 0.06, 0.068), (1.7, 0.06, 0.06, 0.054, 0.062)]   # neck ~0.6 of the head's width
-vloft("torso", SKIN, TORSO, 16)
-# collarbones (user: "The shoulders don't look right. I think you need a collar bone to connect them"): a ridge from
-# the pit of the neck out and up over the top of the chest to the shoulder point, where the deltoid rounds over
+         (1.5, 0.215, 0.215, 0.12, 0.126), (1.517, 0.2077, 0.2077, 0.1113, 0.1211), (1.535, 0.2, 0.2, 0.102, 0.116), (1.55, 0.17, 0.17, 0.094, 0.11),
+         (1.565, 0.125, 0.125, 0.086, 0.104), (1.58, 0.094, 0.094, 0.078, 0.092), (1.6, 0.075, 0.075, 0.068, 0.078),
+         (1.64, 0.066, 0.066, 0.06, 0.068), (1.7, 0.06, 0.06, 0.054, 0.062)]   # neck ~half the head's width
+# v39 (user circled the neck, collarbones, shoulders and top: "It looks really odd"; Haiku research, bank W272): the
+# neck-to-shoulder line was one straight cone (a tent from the jaw to the arms) that met the deltoids below their top,
+# a notch. Now it is concave like a real trapezius: the neck rises near-vertical to ~1.58, then the traps flare out
+# nearly flat (~25 deg) and reach the shoulder at the arm tube's top (~1.54 at x 0.2), so neck, traps and deltoids
+# read as one line.
+TORSO_OBJ = vloft("torso", SKIN, TORSO, 16)
+# collarbones (user: "The shoulders don't look right. I think you need a collar bone to connect them"). v39 (research:
+# separate bars laid on the skin read as stuck-on sticks, with a seam line along each): shaped into the torso itself.
+# The ring at 1.517 (added for this; it changes nothing else) rises from the pit of the neck toward each shoulder and
+# its front vertices over the collarbones stand 5 mm forward, a soft ridge; the middle pair sinks back, the pit.
 def torso_front(x, z, out=0.0):
     rx, rf = ring_at(TORSO, z, 1), ring_at(TORSO, z, 3)
     return -(rf * math.sqrt(max(0.0, 1 - (x / rx) ** 2)) + out) * math.cos(math.pi / 16)
-for s, sx in (("L", 1), ("R", -1)):
-    cl = [(0.02, 1.5), (0.06, 1.512), (0.1, 1.522), (0.14, 1.527), (0.18, 1.53)]
-    pts = [(x * sx, torso_front(x, z, 0.002), z) for x, z in cl] + [(0.2 * sx, -0.056, 1.526)]   # the tip tucks into the deltoid
-    path_loft("clavicle_" + s, SKIN, pts, [(0.0, 0.006, 0.006, 0.007, 0.006), (0.05, 0.009, 0.009, 0.01, 0.008),
-              (0.13, 0.01, 0.01, 0.011, 0.009), (0.2, 0.012, 0.012, 0.012, 0.01), (0.235, 0.01, 0.01, 0.01, 0.01)],
-              6, fwd=(0, -0.5, 1), sx=sx)
+for v in TORSO_OBJ.data.vertices:
+    if abs(v.co.z - 1.517) > 1e-4 or v.co.y >= 0: continue
+    ax = abs(v.co.x)
+    v.co.z = 1.509 + 0.022 * min(1.0, ax / 0.18)
+    if ax < 0.06: v.co.y += 0.003                                              # the pit of the neck
+    else: v.co.y -= 0.005 * max(0.0, min(1.0, (0.205 - ax) / 0.04))          # the collarbone, fading out at the shoulder
 
 # ---- gold hot pants, slim belt with heart buckle ----
 # skin-tight (Wren v38; user: "his pants should be super tight but only show a very very small bulge"): shells 4 mm
 # over the hips and the tops of the thighs, and a tiny smooth bulge at the front
-SH_Z0, SH_Z1, SH_OFF = 0.88, 1.0, 0.004
+# v39 (user: "his pants come completely off"): the shorts began at 0.88 and their leg bands stopped at 0.95, so the
+# torso's bottom (crotch, 0.86) and the tops of the thigh tubes (to 0.97, wider than the hips) showed through as skin
+# even at rest; now they cover the torso from its bottom and the thighs to their tops, 6 mm over the skin
+SH_Z0, SH_Z1, SH_OFF = 0.86, 1.0, 0.006
 vloft("shorts", SHORTS, TORSO, 16, off=SH_OFF, z0=SH_Z0, z1=SH_Z1)
 for s_, sx in (("L", 1), ("R", -1)):
-    vloft("shorts_leg_" + s_, SHORTS, LEG, 12, x=0.12 * sx, sx=sx, off=SH_OFF, z0=0.865, z1=0.95)   # hem 4 mm over the thigh
+    vloft("shorts_leg_" + s_, SHORTS, LEG, 12, x=0.12 * sx, sx=sx, off=SH_OFF, z0=0.865, z1=0.99)   # hem over the thigh, up to its top
 _bz = 0.918
 _by = front_y(TORSO, _bz, 16, SH_OFF)
 for pg in ico("shorts_bulge", SHORTS, (0, _by + 0.0075, _bz), (0.026, 0.0115, 0.024), 2).data.polygons:
@@ -326,7 +339,50 @@ for i, z in enumerate((1.062, 1.108)):
     for c in (-1, 1):
         ab_line("ab_%d_%d" % (i, c), (0.006 * c, z - 0.002), (0.046 * c, z + 0.001))
 ico("navel", LASH, (0, mid_y(1.02) + 0.002, 1.02), (0.006, 0.004, 0.008), 1)
-vloft("torso_top", TOP, TORSO, 16, off=0.005, z0=1.19, z1=1.465)             # skin-tight over the pecs
+top = vloft("torso_top", TOP, TORSO, 16, off=0.005, z0=1.19, z1=1.465)       # skin-tight over the pecs
+# v39 (research: a strapless top cut straight round a cylinder reads as a tube): a sweetheart neckline, low between
+# the pecs, swelling up over each one, dropping under the arms and across the back; the top ring is moved to
+# those heights and set back on the skin there. A rolled hem (a thin closed tube) along the edge gives it thickness.
+def neckline_z(u):
+    """the top edge's height at angle u round the body (0 = centre front, +-pi = centre back)"""
+    a = abs(u)
+    front = -0.024 * math.exp(-(a / 0.3) ** 2) + 0.008 * math.exp(-((a - 0.62) / 0.25) ** 2)   # the dip, the pec swell
+    # v39: low under the arms (1.42) and across the back: an edge high under the arm sat in the welded armpit, and the
+    # skin folded through it when an arm went up; across the back it showed past the cape's edge
+    return 1.455 + front - 0.035 * math.sin(min(a, math.pi / 2)) ** 4 + 0.015 * max(0.0, -math.cos(a))
+TOP_OFF = 0.005
+def on_torso(ca, sa, z, off):
+    return Vector((ca * (ring_at(TORSO, z, 1) + off), -sa * (ring_at(TORSO, z, 3 if sa > 0 else 4) + off), z))
+edge = []
+for v in top.data.vertices:
+    if abs(v.co.z - 1.465) > 1e-4 or math.hypot(v.co.x, v.co.y) < 0.05: continue    # the top ring (not its cap's middle)
+    ca = v.co.x / (ring_at(TORSO, 1.465, 1) + TOP_OFF)
+    sa = -v.co.y / (ring_at(TORSO, 1.465, 3 if v.co.y < 0 else 4) + TOP_OFF)
+    u = math.atan2(v.co.x, -v.co.y)
+    v.co = on_torso(ca, sa, neckline_z(u), TOP_OFF)
+    edge.append((u, ca, sa))
+edge.sort()
+bm = bmesh.new()                                   # the rolled hem: 32 points round the edge, a 6-sided tube
+HN, HS, HR = 32, 6, 0.0045
+ring_pts = []
+for i in range(HN):
+    ang = 2 * math.pi * (i + 0.5) / HN               # loft angle: x = cos(ang), front (-y) = sin(ang)
+    p_ = on_torso(math.cos(ang), math.sin(ang), 1.465, TOP_OFF + 0.001)
+    u = math.atan2(p_.x, -p_.y)                       # its real angle round the body, as the top ring used
+    ring_pts.append(on_torso(math.cos(ang), math.sin(ang), neckline_z(u) - 0.001, TOP_OFF + 0.001))
+rings = []
+for i, c in enumerate(ring_pts):
+    t = (ring_pts[(i + 1) % HN] - ring_pts[i - 1]).normalized()
+    out = Vector((c.x, c.y, 0)).normalized()
+    out = (out - t * out.dot(t)).normalized()
+    up = t.cross(out).normalized()
+    rings.append([bm.verts.new(c + out * math.cos(2 * math.pi * k / HS) * HR + up * math.sin(2 * math.pi * k / HS) * HR)
+                  for k in range(HS)])
+for i in range(HN):
+    for k in range(HS):
+        bm.faces.new((rings[i][k], rings[i][(k + 1) % HS], rings[(i + 1) % HN][(k + 1) % HS], rings[(i + 1) % HN][k]))
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+obj_from_bm("torso_top_hem", bm, TOP)
 heart("chest_heart", GOLD, (0, front_y(TORSO, 1.34, 16, 0.005) - 0.008, 1.34), 0.075, 0.01, rot=(math.pi / 2 - 0.1, 0, 0))
 
 # ---- arms, A-pose (about 35 degrees down), hands ----
@@ -345,7 +401,10 @@ for s, sx in (("L", 1), ("R", -1)):
     wr = (0.64 * sx, -0.03, 0.97)
     # bend 0.09: the rings turn gradually through the shoulder (a 54 deg corner); at 0.03 they crossed there, pinching
     # a dark fold and a stepped block on top of the shoulder (seen in the presentation renders, Wren v38)
-    path_loft("arm_" + s, SKIN, [(0.16 * sx, 0, 1.49), sh, el, wr, (0.7 * sx, -0.04, 0.85)], ARM, 12, sx=sx, bend=0.09)
+    # v39: the path rounds the shoulder in three small turns, not one 54 deg corner at sh (the deltoid's top-outer
+    # edge came to a point, a shoulder pad, in every front view)
+    path_loft("arm_" + s, SKIN, [(0.16 * sx, 0, 1.49), (0.23 * sx, 0, 1.505), (0.27 * sx, 0, 1.495), (0.3 * sx, 0, 1.46), el, wr,
+                                 (0.7 * sx, -0.04, 0.85)], ARM, 12, sx=sx, bend=0.09)
     ico("hand_" + s, SKIN, (0.68 * sx, -0.035, 0.91), (0.041, 0.028, 0.055), 2)   # the palm; fingers below
     frustum("wristband_" + s, PRIDE[4 if sx > 0 else 1], 0.0, 0.04, 0.046, 0.046, 10).matrix_world = \
         Matrix.Translation(Vector(wr) - (Vector(wr) - Vector(el)).normalized() * 0.06) @ (Vector(wr) - Vector(el)).to_track_quat("Z", "Y").to_matrix().to_4x4()
@@ -394,11 +453,13 @@ for s_, sx in (("L", 1), ("R", -1)):
     o.rotation_euler = (0, 0, math.atan2(nrm.x, -nrm.y))
     BLUSH_N["cheek_" + s_] = nrm.copy()
 FACE_Y0 = face_y(0.0, 1.716)              # the face at the middle of the mouth (measured, ~2.5 cm behind the old guess)
-mouth_in = ico("mouth", MOUTH, (0, FACE_Y0 + 0.004, 1.716), (0.044, 0.011, 0.0075), 2)   # rounded, set back: the inside of the mouth
-for pg in mouth_in.data.polygons: pg.use_smooth = True
 lip("lip_top", True)
 lip("lip_bottom", False)
 box("teeth", TEETH, (0, FACE_Y0 + 0.003, 1.7215), (0.042, 0.011, 0.007), (0.25, 0, 0))   # behind the lips' front, seen in the parting
+# v39 (user: lip sync needs a real mouth): lower teeth and a tongue in the new mouth cavity, hidden behind the lower lip
+# at rest; the jaw shapes drop them, and "LN" lifts the tongue's tip behind the top teeth
+box("teeth_low", TEETH, (0, FACE_Y0 + 0.006, 1.7075), (0.038, 0.009, 0.006), (-0.2, 0, 0))
+ico("tongue", TONGUE, (0, FACE_Y0 + 0.021, 1.7045), (0.022, 0.019, 0.0055), 1)
 ico("goatee", HAIR, (0, face_y(0.0, 1.668) - 0.006, 1.668), (0.033, 0.022, 0.038), 1)   # on the chin, not in front of it
 # a nose: the shades' bridge rests on it (they hovered over a flat face)
 bm = bmesh.new()
@@ -445,7 +506,14 @@ frustum("hat_crown", HAT, hat_z + 0.02, hat_z + 0.17, 0.13, 0.105, 10, sy=0.9)
 for i, pm in enumerate(PRIDE):
     frustum("hat_band_%d" % i, pm, hat_z + 0.02 + i * 0.008, hat_z + 0.028 + i * 0.008, 0.133 - i * 0.0015, 0.133 - i * 0.0015, 10, sy=0.9)
 
-ico("hat_plume", HAT, (0.115, 0.04, hat_z + 0.2), (0.025, 0.02, 0.13), 1).rotation_euler = (0.3, -0.5, 0)   # big pink feather off the band
+# big pink feather (v39, user: "Feather floats": it was an egg hanging in the air beside the crown): a flat curved vane
+# whose quill tucks into the band on his left, sweeping up the side of the crown and curling back over it
+plume = path_loft("hat_plume", HAT, [(0.112, 0.045, hat_z + 0.035), (0.128, 0.055, hat_z + 0.1), (0.14, 0.075, hat_z + 0.17),
+                                     (0.142, 0.11, hat_z + 0.235), (0.128, 0.16, hat_z + 0.28)],
+                  [(0.0, 0.004, 0.004, 0.004, 0.004), (0.03, 0.008, 0.008, 0.003, 0.003), (0.09, 0.022, 0.022, 0.004, 0.004),
+                   (0.17, 0.028, 0.028, 0.004, 0.004), (0.24, 0.022, 0.022, 0.0035, 0.0035), (0.29, 0.008, 0.008, 0.002, 0.002),
+                   (0.305, 0.002, 0.002, 0.001, 0.001)], 8, fwd=(1, -0.2, 0))
+for pg in plume.data.polygons: pg.use_smooth = True
 for k in range(5):
     ico("hat_gem_%d" % k, TEETH, (math.sin(-0.8 + k * 0.4) * 0.135, -math.cos(-0.8 + k * 0.4) * 0.122, hat_z + 0.06), (0.009, 0.009, 0.009), 1)
 
@@ -539,31 +607,59 @@ hat_pivot = hs(hat_pivot)
 bpy.context.view_layer.update()
 
 # ---- pride cape: six vertical stripes hanging from the shoulders down the back ----
+# v39 (user: "Select every other vertical edge loop ... move them slightly backward ... Shade Smooth"): one connected
+# sheet (it was six loose strips, so the smooth shading broke at every stripe edge), a material per stripe; the stripe
+# middles sit back and the stripe edges forward, a fold per stripe that deepens toward the hem. No faces added.
+CLASP_XY = (0.205, 0.045)          # v39: the gold studs on top of the shoulders; the cape's top corners tuck in behind them
+def down_z(x, y, objs):
+    """the highest skin under (x, y), from the given objects (the torso and arms: not the hair or hat)"""
+    for k in range(12):                       # in the notch behind a shoulder nothing may be under it: step inward
+        zs = []
+        for ob in objs:
+            hit, loc, _, _ = ob.ray_cast(Vector((x, y * (1 - 0.06 * k), 2.2)), Vector((0, 0, -1)))
+            if hit: zs.append(loc.z)
+        if zs: return max(zs)
+    raise AssertionError("nothing under %.3f %.3f" % (x, y))
 def cape():
-    cols, rows = 12, 5
-    a0, a1 = math.radians(-72), math.radians(72)    # arc behind him (+Y); v38: was 80, its front edges poked out past the deltoids
-    for i, pm in enumerate(PRIDE):
-        bm = bmesh.new()
-        grid = []
-        for r in range(rows + 1):
-            v = r / rows
-            z = 1.52 - v * 1.05
-            rad = 0.26 + v * 0.22                      # flares out toward the hem
-            row = []
-            for c in range(3):
-                u = (i * 2 + c) / cols
-                a = a0 + (a1 - a0) * u
-                wave = 0.022 * math.sin(u * math.pi * 6 + 0.7) * v ** 1.3    # soft folds, none at the shoulders (v38: was linear in v)
-                row.append(bm.verts.new((math.sin(a) * (rad + wave), 0.05 + math.cos(a) * (rad + wave) * 0.8, z)))
-            grid.append(row)
-        for r in range(rows):
-            for c in range(2):
-                bm.faces.new((grid[r][c], grid[r][c + 1], grid[r + 1][c + 1], grid[r + 1][c]))
-        o = obj_from_bm("cape_%d" % i, bm, pm)
-        sol = o.modifiers.new("thick", "SOLIDIFY"); sol.thickness = 0.012
+    """v39 (user: "Cape isn't attached": its top hung 14 cm behind his back, the clasps on his chest): the top edge
+    now lies across the upper back on the skin, from the back of one shoulder to the other, under the studs; below it
+    the cape hangs close behind him and widens to the hem, its sides behind the arms (an extra row 9 cm down carries
+    the edge round the back of each deltoid). Rows: (v, corner x, corner y, centre-back y); z = 1.52 - 1.05 v."""
+    ROWS = [(0.0, 0.205, 0.06, None), (0.08, 0.24, 0.13, 0.155), (0.22, 0.275, 0.13, 0.163), (0.4, 0.33, 0.135, 0.172),
+            (0.6, 0.38, 0.14, 0.18), (0.8, 0.42, 0.148, 0.19), (1.0, 0.46, 0.155, 0.2)]   # clears the top's back and hem
+    cols = 12
+    skin = [bpy.data.objects[n] for n in ("torso", "arm_L", "arm_R")]
+    bpy.context.view_layer.update()                       # ray_cast reads the evaluated meshes
+    bm = bmesh.new()
+    grid = []
+    for r, (v, xe, ye, yc) in enumerate(ROWS):
+        fold = 0.022 * v                                   # none on the shoulders, deepening to the hem
+        row = []
+        for c in range(cols + 1):
+            u = -1 + 2 * c / cols
+            if r == 0:                                     # on the skin: an arc over the upper back, cast down
+                x, y = xe * math.sin(u * math.pi / 2), ye + (0.111 - ye) * math.cos(u * math.pi / 2)
+                row.append(bm.verts.new((x, y, down_z(x, y, skin) + 0.01)))
+                continue
+            x, y = xe * math.sin(u * math.pi / 2), ye + (yc - ye) * math.cos(u * math.pi / 2)
+            n = Vector((x, y - 0.02, 0)).normalized()        # out from the body: the stripe middles back, edges forward
+            p = Vector((x, y, 1.52 - 1.05 * v)) + n * fold * (1.0 if c % 2 else -0.4)
+            row.append(bm.verts.new(p))
+        grid.append(row)
+    for r in range(len(ROWS) - 1):
+        for c in range(cols):
+            f = bm.faces.new((grid[r][c], grid[r][c + 1], grid[r + 1][c + 1], grid[r + 1][c]))
+            f.material_index = c // 2
+    o = obj_from_bm("cape_cloth", bm, PRIDE[0])
+    for pm in PRIDE[1:]: o.data.materials.append(pm)
+    sol = o.modifiers.new("thick", "SOLIDIFY"); sol.thickness = 0.01; sol.offset = 0.0
 cape()
-ico("cape_clasp_L", GOLD, (0.17, -0.088, 1.49), (0.025, 0.012, 0.025), 1)   # v38: on the reshaped chest's slope
-ico("cape_clasp_R", GOLD, (-0.17, -0.088, 1.49), (0.025, 0.012, 0.025), 1)
+# v39 (research: clasps sitting on no particular surface confuse the shoulder): a gold stud seated on top of each
+# shoulder where the trap meets the deltoid, cast down onto the skin, the cape hanging behind it
+for s_, sx in (("L", 1), ("R", -1)):
+    cx, cy = CLASP_XY[0] * sx, CLASP_XY[1]
+    ico("cape_clasp_" + s_, GOLD, (cx, cy, down_z(cx, cy, [bpy.data.objects["torso"], bpy.data.objects["arm_" + s_]]) + 0.004),
+        (0.022, 0.022, 0.009), 1)
 
 # ---- drool and a load in his pants (Wren v37; user: '"I suck on dick all day" make Jeff start drooling', '"Jeff shit his
 # pants today" have Jeff actually shit'). Hidden at rest: each part collapses onto a point (HIDE_AT) where it vanishes,
@@ -582,6 +678,109 @@ for k in range(3):
     HIDE_AT["drool_%d" % k] = lambda p: Vector((DX0 * 0.7, DY0 + 0.012, DZ0))
 ico("drool_drop", DROOL_M, DROOL_PTS[3] + Vector((0, 0, -0.012)), (0.011, 0.011, 0.016), 1)
 HIDE_AT["drool_drop"] = lambda p: Vector((DX0 * 0.7, DY0 + 0.012, DZ0))
+
+# ---- mouth cavity and lip loops (Wren v39; user: "Select the faces where the lips meet ... extrude ... inward ... a
+# mouth bag", "at least two circular edge loops radiating around the lips"). The head's facets over the mouth are cut
+# away and the hole is rebuilt as rings welded to its edge: the cut edge, two loops round the lips (ring 1 halfway, ring 2
+# hugging the lips' outline) and a rim in the lips' parting; from the rim a dark pocket runs back into the head and closes.
+# Each new vertex carries how far it follows the lips (fw_mouth), whether it is upper or lower (fw_up) and how far it
+# follows the jaw (fw_jaw); add_visemes reads them, so the skin round the mouth stretches with every shape and the
+# pocket opens when the jaw drops. ~130 faces.
+from mathutils.bvhtree import BVHTree
+def mouth_cavity():
+    K = HEAD_K
+    cz = hs((0, 0, 1.716)).z
+    HEAD.data.transform(HEAD.matrix_world); HEAD.matrix_world = Matrix.Identity(4)
+    HEAD.data.materials.append(MOUTH)
+    g_fw, g_up, g_jaw = (HEAD.vertex_groups.new(name=n) for n in ("fw_mouth", "fw_up", "fw_jaw"))
+    bm = bmesh.new(); bm.from_mesh(HEAD.data)
+    dl = bm.verts.layers.deform.verify()               # first: adding a layer later would invalidate the vertex refs
+    bvh = BVHTree.FromBMesh(bm)
+    def surf_y(x, z):
+        hit = bvh.ray_cast(Vector((x, -0.5, z)), Vector((0, 1, 0)))
+        assert hit[0] is not None, "mouth ray missed at %.3f %.3f" % (x, z)
+        return hit[0].y
+    RX, RZ = 0.072 * K, 0.036 * K                      # the cut: facets whose middle falls inside this front ellipse
+    cut = [f for f in bm.faces if f.calc_center_median().y < 0
+           and (f.calc_center_median().x / RX) ** 2 + ((f.calc_center_median().z - cz) / RZ) ** 2 < 1]
+    bmesh.ops.delete(bm, geom=cut, context="FACES")
+    def ang(p): return math.atan2((p.z - cz) / RZ, p.x / RX)
+    def rad(p): return math.hypot(p.x / RX, (p.z - cz) / RZ)
+    # the cut's edge zigzags along the facets: split each edge once (more vertices round the mouth: 28, not 14) and set
+    # every edge vertex on one ellipse, cast back onto the face, so the rings inside it are clean concentric loops
+    bmesh.ops.subdivide_edges(bm, edges=[e for e in bm.edges if e.is_boundary], cuts=1)
+    edge_vs = [v for v in bm.verts if v.is_boundary]
+    rr = [rad(v.co) for v in edge_vs]
+    RB = sum(rr) / len(rr)
+    for v in edge_vs:
+        t = ang(v.co)
+        x, z = RX * RB * math.cos(t), cz + RZ * RB * math.sin(t)
+        v.co = Vector((x, surf_y(x, z), z))
+    print("MOUTH cut edge radius %.2f..%.2f, set to %.2f" % (min(rr), max(rr), RB))
+    bnd = [min((v for v in bm.verts if v.is_boundary), key=lambda v: abs(ang(v.co)))]   # walk the cut's edge as a loop
+    prev = None
+    while True:
+        nxt = [e.other_vert(bnd[-1]) for e in bnd[-1].link_edges if e.is_boundary and e.other_vert(bnd[-1]) is not prev]
+        prev = bnd[-1]
+        if nxt[0] is bnd[0]: break
+        bnd.append(nxt[0])
+    assert len(bnd) == sum(1 for v in bm.verts if v.is_boundary), "the cut is not one loop"
+    if ang(bnd[1].co) < ang(bnd[0].co): bnd = [bnd[0]] + bnd[:0:-1]  # counter-clockwise, like the angles
+    N = len(bnd)
+    def ell(t, rx, rzt, rzb, lift=0.0):              # a point on an ellipse round the mouth, taller above or below
+        x = rx * math.cos(t) * K
+        z = cz + (rzt if math.sin(t) > 0 else rzb) * math.sin(t) * K + lift * (math.cos(t) ** 2) * K
+        return x, z
+    def put(v, fw, up, jaw):
+        if fw > 0: v[dl][g_fw.index] = fw
+        if up > 0: v[dl][g_up.index] = up
+        if jaw > 0: v[dl][g_jaw.index] = jaw
+    def upness(t): return max(0.0, min(1.0, 0.5 + math.sin(t) / 0.5))   # 1 above the parting, 0 below, blended at the corners
+    rings = [bnd]
+    for v in bnd: put(v, 0.0, upness(ang(v.co)), 0.0)
+    ts = [ang(v.co) for v in bnd]
+    lip_ring = [ell(t, 0.058, 0.021, 0.024) for t in ts]           # ring 2: just outside the lips' outline
+    for k, (fw, mix) in enumerate(((0.28, 0.5), (0.8, 1.0))):      # ring 1 halfway from the cut, ring 2 on the outline
+        ring = []
+        for i, v in enumerate(bnd):
+            x = v.co.x + (lip_ring[i][0] - v.co.x) * mix
+            z = v.co.z + (lip_ring[i][1] - v.co.z) * mix
+            nv = bm.verts.new((x, surf_y(x, z) + 0.0005 * k, z)); put(nv, fw, upness(ts[i]), 0.0)
+            ring.append(nv)
+        rings.append(ring)
+    y0 = FACE_Y0
+    ring = []                                                      # the rim, in the parting behind the lips
+    for i, t in enumerate(ts):
+        x, z = ell(t, 0.047, 0.0025, 0.0025, lift=0.003)
+        nv = bm.verts.new((x, y0 + 0.007 * K, z)); put(nv, 1.0, upness(t), 0.0)
+        ring.append(nv)
+    rings.append(ring)
+    # the pocket narrows with the lips (a pucker pulled the rim in past it, and its sides showed past the lip corners)
+    for k, (rx, rzt, rzb, dy, fw, jaw) in enumerate(((0.044, 0.006, 0.012, 0.016, 0.6, 0.4), (0.036, 0.011, 0.018, 0.03, 0.3, 0.7))):
+        ring = []                                                  # the pocket, back into the head
+        for i, t in enumerate(ts):
+            x, z = ell(t, rx, rzt, rzb)
+            up = upness(t)
+            nv = bm.verts.new((x, y0 + dy * K, z)); put(nv, fw, up, jaw * (1 - up))
+            ring.append(nv)
+        rings.append(ring)
+    back = bm.verts.new((0, y0 + 0.038 * K, cz - 0.004 * K)); put(back, 0.0, 0.0, 0.5)
+    new_faces = []
+    for r in range(len(rings) - 1):
+        for i in range(N):
+            j = (i + 1) % N
+            f = bm.faces.new((rings[r][i], rings[r][j], rings[r + 1][j], rings[r + 1][i]))
+            f.material_index = 1 if r >= 3 else 0                  # skin to the rim, dark mouth inside
+            new_faces.append(f)
+    for i in range(N):
+        f = bm.faces.new((rings[-1][i], rings[-1][(i + 1) % N], back)); f.material_index = 1
+        new_faces.append(f)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    holes = [e for e in bm.edges if e.is_boundary]
+    assert not holes, "mouth cavity left %d open edges" % len(holes)
+    bm.to_mesh(HEAD.data); bm.free()
+    print("MOUTH cut %d facets, %d-vertex rings, %d new faces" % (len(cut), N, len(new_faces)))
+mouth_cavity()
 def shorts_xy(a, z, out=0.0):
     """a point on the shorts' back half at angle a (radians from +X round the back), height z"""
     k = math.cos(math.pi / 16)
@@ -640,7 +839,7 @@ for s, sx in (("L", 1), ("R", -1)):
 
 # ---- skeleton (Wren v35): 19 bones, a simple humanoid chain; .L is his left (+X) ----
 HAT_UP = Matrix.Rotation(HAT_TIP, 3, "X") @ Vector((0, 0, 0.2))
-CAPE_CHAIN = [Vector((0, 0.24, 1.52)), Vector((0, 0.31, 1.17)), Vector((0, 0.37, 0.82)), Vector((0, 0.43, 0.47))]
+CAPE_CHAIN = [Vector((0, 0.13, 1.5)), Vector((0, 0.16, 1.17)), Vector((0, 0.185, 0.82)), Vector((0, 0.205, 0.47))]   # v39: on the cape, which now hangs close
 BONES = {   # name: (head, tail, parent)
     "Root": ((0, 0, 0), (0, 0, 0.2), None),        # Wren v37: Godot's humanoid profile wants Root above Hips; carries bounce and falls
     "hips": ((0, 0, 0.93), (0, 0, 1.06), "Root"),
@@ -676,14 +875,14 @@ def part_bones(name):
     if name.startswith("shorts"): return ["hips", "thigh.L", "thigh.R"]
     if name.startswith(("belt", "buckle")): return ["hips"]
     if name.startswith(("midriff", "ab_", "navel")): return ["hips", "spine"]
-    if name in ("torso", "torso_top"): return ["hips", "spine", "chest", "neck"]   # by height, see torso_w; no arm bones
+    if name in ("torso", "torso_top", "torso_top_hem"): return ["hips", "spine", "chest", "neck"]   # by height, see torso_w; no arm bones
     if name.startswith("chest_heart"): return ["spine", "chest"]
     if name.startswith("clavicle_"): return ["chest", "shoulder." + side]
     if name.startswith("arm_"): return ["shoulder." + side, "upperarm." + side, "forearm." + side, "hand." + side]
     if name.startswith("shoulders"): return ["chest"]
     if name.startswith("deltoid_"): return ["upperarm." + side]
-    if name.startswith("cape_clasp"): return ["chest"]
-    if name.startswith("cape_"): return ["cape.0", "cape.1", "cape.2"]   # weighted by height, see cape_weights
+    if name.startswith("cape_clasp"): return ["chest", "shoulder." + side]   # v39: they sit on the shoulder tops
+    if name.startswith("cape_"): return ["cape.0", "cape.1", "cape.2", "chest"]   # by height; the top edge stays on the chest
     if name.startswith("hat_"): return ["hat"]
     if name.startswith("elbow_"): return ["forearm." + side]
     if name.startswith("wristball_"): return ["hand." + side]
@@ -708,25 +907,62 @@ def seg_dist(p, a, b):
     t = max(0.0, min(1.0, (p - a).dot(ab) / ab.length_squared))
     return (p - (a + ab * t)).length
 
-# ---- lip sync (Wren v35): five mouth shapes, exported as glTF morph targets for tools/boss_jeff/lipsync.py ----
-MOUTH_PARTS = ("lip_top", "lip_bottom", "mouth", "teeth", "goatee")
+# ---- lip sync (Wren v35; v39 seven visemes, user: "A/I, E, O, U, M/B/P (closed lips), F/V (lip bite), and L/N"),
+# exported as glTF morph targets for tools/boss_jeff/lipsync.py ----
+MOUTH_PARTS = ("lip_top", "lip_bottom", "teeth", "teeth_low", "tongue", "goatee")
 MOUTH_C = hs((0, -0.12, 1.715))                    # the middle of the lips
 # per shape, per part: (move xyz in metres, scale xyz about the lip centre)
 VISEMES = {
-    "open":   {"lip_top": ((0, 0, 0.004), (1, 1, 1)), "lip_bottom": ((0, 0.004, -0.03), (0.95, 1, 1)),
-               "mouth": ((0, 0, -0.013), (1, 1, 3.2)), "goatee": ((0, 0.004, -0.026), (1, 1, 1))},
-    "wide":   {"lip_top": ((0, 0, 0.002), (1.3, 1, 1)), "lip_bottom": ((0, 0, -0.008), (1.3, 1, 1)),
-               "mouth": ((0, 0, -0.003), (1.3, 1, 1.5)), "teeth": ((0, 0, 0), (1.2, 1, 1)), "goatee": ((0, 0, -0.006), (1, 1, 1))},
-    "round":  {"lip_top": ((0, -0.014, 0.002), (0.6, 1, 1.2)), "lip_bottom": ((0, -0.014, -0.012), (0.6, 1, 1.2)),
-               "mouth": ((0, -0.004, -0.006), (0.5, 1, 1.9)), "teeth": ((0, 0.01, 0), (0.6, 1, 1)), "goatee": ((0, -0.004, -0.01), (1, 1, 1))},
-    "closed": {"lip_top": ((0, 0, -0.004), (1, 1, 1)), "lip_bottom": ((0, 0, 0.012), (1, 1, 1)),
-               "mouth": ((0, 0.01, 0), (1, 1, 0.05)), "teeth": ((0, 0.012, 0), (1, 1, 0.3))},
-    "fv":     {"lip_bottom": ((0, 0.008, 0.009), (1, 1, 0.8)), "mouth": ((0, 0.006, 0), (1, 1, 0.5))},
+    "AI":  {"lip_top": ((0, 0, 0.004), (1, 1, 1)), "lip_bottom": ((0, 0.004, -0.03), (0.95, 1, 1)),
+            "goatee": ((0, 0.004, -0.026), (1, 1, 1))},
+    "E":   {"lip_top": ((0, 0.003, 0.002), (1.2, 1, 1)), "lip_bottom": ((0, 0.003, -0.008), (1.2, 1, 1)),   # v39: 1.3 wide
+            "teeth": ((0, 0, 0), (1.15, 1, 1)), "teeth_low": ((0, 0, 0), (1.15, 1, 1)), "goatee": ((0, 0, -0.006), (1, 1, 1))},  # poked out past the cheeks
+    "O":   {"lip_top": ((0, -0.014, 0.003), (0.6, 1, 1.2)), "lip_bottom": ((0, -0.014, -0.016), (0.6, 1, 1.2)),
+            "teeth": ((0, 0.01, 0), (0.6, 1, 1)), "teeth_low": ((0, 0.006, 0), (0.7, 1, 1)), "goatee": ((0, -0.004, -0.014), (1, 1, 1))},
+    "U":   {"lip_top": ((0, -0.02, 0.0), (0.42, 1, 1.35)), "lip_bottom": ((0, -0.02, -0.004), (0.42, 1, 1.35)),
+            "teeth": ((0, 0.01, 0), (0.5, 1, 1)), "teeth_low": ((0, 0.008, 0), (0.6, 1, 1)), "goatee": ((0, -0.006, -0.005), (1, 1, 1))},
+    "MBP": {"lip_top": ((0, 0, -0.004), (1, 1, 1)), "lip_bottom": ((0, 0, 0.012), (1, 1, 1)),
+            "teeth": ((0, 0.012, 0), (1, 1, 0.3)), "teeth_low": ((0, 0.008, 0), (1, 1, 1))},
+    "FV":  {"lip_bottom": ((0, 0.008, 0.009), (1, 1, 0.8)), "teeth": ((0, -0.002, -0.001), (1, 1, 1)),
+            "teeth_low": ((0, 0.012, 0), (1, 1, 1)), "tongue": ((0, 0.01, -0.003), (1, 1, 1))},   # lower lip tucked: teeth, tongue back
+    "LN":  {"lip_top": ((0, 0, 0.002), (1.05, 1, 1)), "lip_bottom": ((0, 0.002, -0.014), (1.05, 1, 1)),
+            "goatee": ((0, 0.002, -0.012), (1, 1, 1))},
 }
+VISEME_NAMES = list(VISEMES)
+JAW = {"AI": -0.026, "E": -0.006, "O": -0.014, "U": -0.005, "MBP": 0.006, "FV": 0.0, "LN": -0.012}   # lower teeth, tongue, pocket floor
+
+def part_move(tab, part, co):
+    """where a vertex of `part` at co goes under a (move, scale) table entry"""
+    if part not in tab: return co.copy()
+    mv, sc = tab[part]
+    r = co - MOUTH_C
+    return MOUTH_C + Vector((r.x * sc[0], r.y * sc[1], r.z * sc[2])) + Vector(mv)
+
+def viseme_pos(key, part, co):
+    if part in ("teeth_low", "tongue"):
+        new = part_move(VISEMES[key], part, co) + Vector((0, 0, JAW[key]))
+        if part == "tongue" and key == "LN":                       # the tip curls up behind the top teeth
+            front = max(0.0, min(1.0, (FACE_Y0 + 0.03 - co.y) / 0.03))
+            new += Vector((0, 0.004 * front, (0.012 - JAW[key]) * front ** 1.5))
+        return new
+    return part_move(VISEMES[key], part, co)
+
+def skin_follow(pos_fn, co, fw, up, jaw, jaw_dz):
+    """the move of a vertex of the skin round the mouth (or of the cavity): it follows the top lip above the parting and
+    the bottom lip below, by fw, and the jaw by jaw; pos_fn(part, co) gives a lip's rule at co (None: no move)"""
+    d = Vector()
+    if fw > 0:
+        c = Vector((max(-0.055, min(0.055, co.x)), co.y, co.z))    # corner-based rules: no runaway beyond the lips' ends
+        for part, k in (("lip_top", up), ("lip_bottom", 1 - up)):
+            if k <= 0: continue
+            n = pos_fn(part, c)
+            if n is not None: d += (n - c) * k * fw
+    if jaw > 0: d += Vector((0, 0, jaw_dz * jaw))
+    return d
 
 # ---- expressions (Wren v35, user: "add more expression to his face"): eight shapes on top of the mouth ones ----
 def face_tag(name):
-    if name in MOUTH_PARTS: return name
+    if name in MOUTH_PARTS or name == "head": return name
     if name.startswith(("drool", "stain_")) or name == "shorts": return name   # the hidden parts and the seat that sags
     if name.startswith(("brow_", "eye_", "pupil_", "cheek_")): return name
     if name.startswith("shade_"): return "shades"
@@ -752,6 +988,8 @@ def expression(key, tag, co, cen):
     if key == "bite":                                             # lower lip drawn up under the top teeth, corners up a touch
         if tag == "lip_bottom": return Vector((co.x * 0.9, co.y + 0.007, co.z + 0.012 + 0.004 * corner))
         if tag == "teeth": return co + Vector((0, -0.003, -0.005))
+        if tag == "teeth_low": return co + Vector((0, 0.012, 0))     # v39: they showed in front of the tucked lip
+        if tag == "tongue": return co + Vector((0, 0.01, -0.004))
         if tag == "mouth": return Vector((co.x, co.y + 0.006, MOUTH_C.z + (co.z - MOUTH_C.z) * 0.3))
         if tag == "lip_top": return co + Vector((0, 0, 0.004 * corner))
     if key == "blink":
@@ -759,13 +997,23 @@ def expression(key, tag, co, cen):
         if tag == "lash": return co + Vector((0, 0, -0.006))
     return None
 
-# Godot's Compatibility renderer applies only a mesh's first 16 blend shapes (W253): the body mesh keeps the 5 mouth
-# shapes and these 11 (16 in all); "stain" lives on its own mesh, Jeff_stain, with the seat and the shorts.
-EXPRESSIONS = ["smile", "frown", "brow_up_L", "brow_up_R", "brow_angry", "brow_sad", "peek", "blink", "bite", "blush", "drool"]
+# Godot's Compatibility renderer applies only a mesh's first 16 blend shapes (W253). v39: 7 visemes + 11 expressions is
+# 18, so the face is its own mesh, Jeff_face (head, lips, teeth, tongue, goatee, cheeks): the 7 visemes and the 4
+# expressions that move the mouth or cheeks (11). The body mesh keeps the brows, shades, eyes and drool (7); "stain"
+# lives on Jeff_stain with the seat and the shorts. The game sets a shape by name on every mesh that has it.
+FACE_EXPRESSIONS = ["smile", "frown", "bite", "blush"]
+EXPRESSIONS = ["brow_up_L", "brow_up_R", "brow_angry", "brow_sad", "peek", "blink", "drool"]
 STAIN_EXPRESSIONS = ["stain"]
+FACE_PARTS = ("head", "lip_top", "lip_bottom", "teeth", "teeth_low", "tongue", "goatee", "cheek_L", "cheek_R")
 
 def add_visemes(ob, visemes=True, expressions=EXPRESSIONS):
     ob.shape_key_add(name="Basis", from_mix=False)
+    fgi = {g.name: g.index for g in ob.vertex_groups if g.name.startswith("fw_")}
+    fwv = {}                                                   # vertex -> (follow lips, upper, follow jaw), the mouth's skin
+    for v in ob.data.vertices:
+        ws = {g.group: g.weight for g in v.groups}
+        f = tuple(ws.get(fgi.get(n, -1), 0.0) for n in ("fw_mouth", "fw_up", "fw_jaw"))
+        if f[0] > 0 or f[2] > 0: fwv[v.index] = f
     gidx = {g.index: g.name[4:] for g in ob.vertex_groups if g.name.startswith("tag_")}
     part_of = {}
     for v in ob.data.vertices:
@@ -792,24 +1040,31 @@ def add_visemes(ob, visemes=True, expressions=EXPRESSIONS):
             hidden = HIDE_AT[part](ob.data.vertices[vi].co)
             ob.data.vertices[vi].co = hidden
             ob.data.shape_keys.key_blocks["Basis"].data[vi].co = hidden
-    for key, parts in (VISEMES.items() if visemes else []):
+    for key in (VISEME_NAMES if visemes else []):
         sk = ob.shape_key_add(name=key, from_mix=False)
         for vi, part in part_of.items():
-            if part not in parts: continue
-            mv, sc = parts[part]
-            co = sk.data[vi].co - MOUTH_C
-            sk.data[vi].co = MOUTH_C + Vector((co.x * sc[0], co.y * sc[1], co.z * sc[2])) + Vector(mv)
+            co = sk.data[vi].co.copy()
+            if part == "head":
+                if vi in fwv:
+                    sk.data[vi].co = co + skin_follow(lambda pt, c: viseme_pos(key, pt, c), co, *fwv[vi], JAW[key])
+            elif part in MOUTH_PARTS:
+                sk.data[vi].co = viseme_pos(key, part, co)
     for key in expressions:
         sk = ob.shape_key_add(name=key, from_mix=False)
         for vi, part in part_of.items():
             co = sk.data[vi].co.copy()
+            if part == "head":
+                if vi in fwv:
+                    sk.data[vi].co = co + skin_follow(lambda pt, c: expression(key, pt, c, cen[pt]) if pt in cen else None,
+                                                      co, fwv[vi][0], fwv[vi][1], 0.0, 0.0)
+                continue
             if key == "blush" and vi in blush_full: new = blush_full[vi]
             elif key in ("drool", "stain"):
                 new = hide_full[vi] if (vi in hide_full and part.startswith(key)) else None
                 if key == "stain" and part == "shorts": new = co + seat_sag(math.atan2(co.y / 0.65, co.x), co.z)
             else: new = expression(key, part, co, cen[part])
             if new is not None: sk.data[vi].co = new
-    for g in [g for g in ob.vertex_groups if g.name.startswith("tag_")]: ob.vertex_groups.remove(g)
+    for g in [g for g in ob.vertex_groups if g.name.startswith(("tag_", "fw_"))]: ob.vertex_groups.remove(g)
     for k in ob.data.shape_keys.key_blocks[1:]: k.value = 0.0   # new keys come in at 1.0: all 15 were on at once, also in the GLB
     print("JEFF shape keys", [k.name for k in ob.data.shape_keys.key_blocks])
 
@@ -826,19 +1081,228 @@ for o in parts:
     mw = o.matrix_world
     for v in o.data.vertices:
         p = mw @ v.co
-        if o.name in ("torso", "torso_top"):   # v38: one tube crotch to skull, weighted by height (by distance the
+        if o.name in ("torso", "torso_top", "torso_top_hem"):   # v38: one tube crotch to skull, weighted by height (by distance the
             ws = torso_w(p)                      # traps would follow the neck and the glutes a thigh)
         elif names[0] == "cape.0":   # by height down the chain, not by distance: the cape's sides are far from its centre line
             t = min(2.5, max(0.5, (1.52 - p.z) / 1.05 * 3))
             ws = [max(0.0, 1 - abs(t - (i + 0.5))) for i in range(3)]
+            c = max(0.0, min(1.0, (p.z - 1.4) / 0.1))   # v39: the top edge lies on his back: it moves with the chest
+            ws = [w * (1 - c) for w in ws] + [c]
         else:
             ws = [1.0 / (seg_dist(p, Vector(BONES[n][0]), Vector(BONES[n][1])) ** 4 + 1e-6) for n in names]
         tot = sum(ws)
         for n, w in zip(names, ws):
             if w / tot > 0.02: groups[n].add([v.index], w / tot, "REPLACE")
-# two skinned meshes (W253): the stain parts and the shorts it sits on are joined apart from the body
+# ---- matched weights where the arm tube and the torso overlap (v39, user: "The vertices on the arm and the vertices on
+# the torso that occupy the exact same space must have the exact same weight values"): like a Data Transfer modifier,
+# each torso, crop-top and deltoid vertex inside or within 3.5 cm of an arm tube takes that tube's weights there (blended
+# out with distance, and below the armpit so the flanks stay on the spine), so raising an arm moves both alike.
+def match_arm_weights():
+    bpy.context.view_layer.update()
+    for s_ in ("L", "R"):
+        arm = bpy.data.objects["arm_" + s_]
+        mw = arm.matrix_world
+        bm = bmesh.new(); bm.from_mesh(arm.data); bm.transform(mw)
+        bm.verts.ensure_lookup_table(); bm.faces.ensure_lookup_table()
+        bvh = BVHTree.FromBMesh(bm)
+        aw = {}                                                   # arm vertex -> {bone: weight}
+        gn = {g.index: g.name for g in arm.vertex_groups}
+        for v in arm.data.vertices: aw[v.index] = {gn[g.group]: g.weight for g in v.groups}
+        moved = 0
+        for name in ("torso", "torso_top", "torso_top_hem", "deltoid_" + s_):
+            o = bpy.data.objects.get(name)
+            if o is None: continue
+            omw = o.matrix_world
+            for v in o.data.vertices:
+                p = omw @ v.co
+                if p.x * (1 if s_ == "L" else -1) < 0.05: continue
+                loc, nrm, fi, d = bvh.find_nearest(p)
+                if loc is None: continue
+                inside = (p - loc).dot(nrm) < 0
+                t = 1.0 if inside else max(0.0, 1 - d / 0.035)
+                t *= max(0.0, min(1.0, (p.z - 1.24) / 0.1)) if not name.startswith("deltoid") else 1.0
+                if t <= 0: continue
+                f = bm.faces[fi]
+                vs = sorted(f.verts, key=lambda q: (q.co - loc).length)
+                tw = aw[vs[0].index]
+                cur = {o.vertex_groups[g.group].name: g.weight for g in v.groups}
+                tot = sum(cur.values()) or 1.0
+                mix = {}
+                for k in set(cur) | set(tw):
+                    mix[k] = (1 - t) * cur.get(k, 0.0) / tot + t * tw.get(k, 0.0)
+                for k, w in mix.items():
+                    g = o.vertex_groups.get(k) or o.vertex_groups.new(name=k)
+                    if w > 0.01: g.add([v.index], w, "REPLACE")
+                    else: g.remove([v.index])
+                moved += 1
+        bm.free()
+        print("ARM WEIGHTS %s: %d torso/deltoid vertices matched to the arm tube" % (s_, moved))
+match_arm_weights()
+
+# ---- the arms welded to the torso (v39; user: "Why cant you seem to get his arms right?"). Each arm was a loose tube
+# pushed into the torso: whatever the shoulder's shape, the joint showed as a seam with a corner on top, and its buried
+# inner end folded out of the armpit when the arm went up (research, bank W272: weld the arm to the torso at one seam).
+# An exact boolean union makes torso and arms one surface; the buried part of each arm is gone. Both sides already
+# carry matched weights (match_arm_weights), so the seam deforms as one. The seam and the skin within 2.5 cm of it are
+# relaxed into a soft fillet and kept smooth-shaded (vertex group "seam_soft", read by the shading pass).
+def weld_arms():
+    torso = bpy.data.objects["torso"]
+    bpy.context.view_layer.update()
+    bm0 = bmesh.new(); bm0.from_mesh(torso.data); bvh_t = BVHTree.FromBMesh(bm0)
+    arm_bvh = []
+    # the exact boolean carries the arm's vertex groups over by slot, not by name (the wrists came out weighted to
+    # "chest", Wren v39): snapshot every vertex's weights by name, torso and arms, and put them back after the union
+    from mathutils.kdtree import KDTree
+    snap = []                                             # (position, {bone: weight})
+    for ob in [torso] + [bpy.data.objects["arm_" + s_] for s_ in ("L", "R")]:
+        gn = {g.index: g.name for g in ob.vertex_groups}
+        snap += [(v.co.copy(), {gn[g.group]: g.weight for g in v.groups}) for v in ob.data.vertices]
+    kd = KDTree(len(snap))
+    for i, (co, _) in enumerate(snap): kd.insert(co, i)
+    kd.balance()
+    for s_ in ("L", "R"):
+        arm = bpy.data.objects["arm_" + s_]
+        b = bmesh.new(); b.from_mesh(arm.data); arm_bvh.append(BVHTree.FromBMesh(b)); b.free()
+        for g in arm.vertex_groups:
+            if torso.vertex_groups.get(g.name) is None: torso.vertex_groups.new(name=g.name)
+        mod = torso.modifiers.new("weld_" + s_, "BOOLEAN")
+        mod.operation, mod.solver, mod.object = "UNION", "EXACT", arm
+        mod.use_self, mod.use_hole_tolerant = True, True  # the arm tube's bent shoulder rings touch: a plain union came out empty
+        bpy.ops.object.select_all(action="DESELECT"); torso.select_set(True)
+        bpy.context.view_layer.objects.active = torso
+        n0 = len(torso.data.polygons)
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+        print("WELD %s: torso %d -> %d faces" % (s_, n0, len(torso.data.polygons)))
+        bpy.data.objects.remove(arm)
+    bm0.free()
+    me = torso.data
+    gi = {g.name: g.index for g in torso.vertex_groups}
+    W = []
+    for v in me.vertices:
+        co, i, d = kd.find(v.co)
+        W.append({gi[k]: x for k, x in snap[i][1].items()} if d < 1e-5 else {})
+        for g in list(v.groups): torso.vertex_groups[g.group].remove([v.index])
+        for k, x in W[-1].items(): torso.vertex_groups[k].add([v.index], x, "REPLACE")
+    # the boolean's new seam vertices: give each the mean of its weighted neighbours, ring by ring
+    adj = [[] for _ in me.vertices]
+    for e in me.edges:
+        a_, b_ = e.vertices; adj[a_].append(b_); adj[b_].append(a_)
+    todo = [i for i, w in enumerate(W) if not w]
+    n_fill = len(todo)
+    for _ in range(20):
+        left, new = [], {}
+        for i in todo:
+            nb = [W[j] for j in adj[i] if W[j]]
+            if not nb: left.append(i); continue
+            acc = {}
+            for w in nb:
+                for k, x in w.items(): acc[k] = acc.get(k, 0.0) + x / len(nb)
+            new[i] = acc
+        for i, w in new.items():
+            W[i] = w
+            for k, x in w.items(): torso.vertex_groups[k].add([i], x, "REPLACE")
+        todo = left
+        if not todo: break
+    assert not todo, "%d welded vertices left without weights" % len(todo)
+    soft = torso.vertex_groups.new(name="seam_soft")
+    bm = bmesh.new(); bm.from_mesh(torso.data)
+    dd = [(bvh_t.find_nearest(v.co)[3], min(b.find_nearest(v.co)[3] for b in arm_bvh)) for v in bm.verts]
+    print("WELD dist stats: min torso-and-arm max(dt,da) = %.6f" % min(max(a_, b_) for a_, b_ in dd))
+    seam = [v for v, (dt, da) in zip(bm.verts, dd) if dt < 1e-4 and da < 1e-4]
+    near = set()
+    for v in bm.verts:
+        if min((v.co - q.co).length for q in seam) < 0.025: near.add(v)
+    for _ in range(3):
+        bmesh.ops.smooth_vert(bm, verts=list(near), factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    near_i = [v.index for v in near]
+    bm.to_mesh(torso.data); bm.free()
+    soft.add(near_i, 1.0, "REPLACE")
+    print("WELD arms into the torso: %d seam vertices (%d weighted from neighbours), %d relaxed; torso now %d faces"
+          % (len(seam), n_fill, len(near), len(torso.data.polygons)))
+weld_arms()
+parts = [o for o in scn.objects if o.type == "MESH"]
+
+# ---- shells take the welded skin's weights (v39): the crop top, its hem and the shoulder studs copy, per vertex, the
+# weights of the nearest point of the torso-and-arms skin under them (a Data Transfer), so they ride it exactly when an
+# arm goes up (with their own weights the top's edge peeled off the raised shoulder and the stud floated above it)
+def skin_source(names):
+    """BVHs and per-vertex weights (by bone name) of the skin objects given"""
+    out = []
+    bpy.context.view_layer.update()
+    for n in names:
+        o = bpy.data.objects[n]
+        bm = bmesh.new(); bm.from_mesh(o.data); bm.transform(o.matrix_world); bm.faces.ensure_lookup_table()
+        gname = {g.index: g.name for g in o.vertex_groups}
+        out.append((bm, BVHTree.FromBMesh(bm),
+                    [{gname[g.group]: g.weight for g in v.groups if gname[g.group] != "seam_soft"} for v in o.data.vertices]))
+    return out
+
+def skin_weights_at(src, p):
+    """(distance, {bone: weight}, inside) of the nearest skin point to p, blended over that face's corners"""
+    best = None
+    for bm, bvh, TW in src:
+        loc, nrm, fi, d = bvh.find_nearest(p)
+        if loc is not None and (best is None or d < best[0]): best = (d, bm, fi, loc, nrm, TW)
+    d, bm, fi, loc, nrm, TW = best
+    ws, tot = {}, 0.0
+    for q in bm.faces[fi].verts:
+        k = 1.0 / ((q.co - loc).length + 1e-5); tot += k
+        for g, x in TW[q.index].items(): ws[g] = ws.get(g, 0.0) + k * x
+    return d, {g: x / tot for g, x in ws.items()}, (p - loc).dot(nrm) < 0
+
+def copy_skin_weights(names, skin=("torso",)):
+    src = skin_source(skin)
+    for n in names:
+        o = bpy.data.objects[n]
+        for g in [g for g in o.vertex_groups if not g.name.startswith(("tag_", "fw_"))]: o.vertex_groups.remove(g)
+        mw = o.matrix_world
+        for v in o.data.vertices:
+            _, ws, _ = skin_weights_at(src, mw @ v.co)
+            for g, x in ws.items():
+                if x > 0.01: (o.vertex_groups.get(g) or o.vertex_groups.new(name=g)).add([v.index], x, "REPLACE")
+    for bm, _, _ in src: bm.free()
+
+# ---- the hips (v39, user: "In a lot of animations his pants come completely off and he's naked on his bottom half"):
+# the torso's bottom followed only the hips while the thigh tubes swung inside it, and the shorts had weights of their
+# own, so thigh and crotch skin pushed out through them. Torso vertices inside or within 3 cm of a thigh tube now take
+# that tube's weights (below the belt), and the shorts, belt, buckle and stain pieces copy the skin under them.
+def match_leg_weights():
+    src_by_side = {s_: skin_source(["leg_" + s_]) for s_ in ("L", "R")}
+    torso = bpy.data.objects["torso"]
+    moved = 0
+    for v in torso.data.vertices:
+        p = v.co
+        if p.z > 1.02: continue
+        s_ = "L" if p.x > 0 else "R"
+        d, tw, inside = skin_weights_at(src_by_side[s_], p)
+        t = 1.0 if inside else max(0.0, 1 - d / 0.03)
+        t *= max(0.0, min(1.0, (1.0 - p.z) / 0.08))
+        if t <= 0: continue
+        cur = {torso.vertex_groups[g.group].name: g.weight for g in v.groups if torso.vertex_groups[g.group].name != "seam_soft"}
+        tot = sum(cur.values()) or 1.0
+        mix = {k: (1 - t) * cur.get(k, 0.0) / tot + t * tw.get(k, 0.0) for k in set(cur) | set(tw)}
+        for k, w in mix.items():
+            g = torso.vertex_groups.get(k) or torso.vertex_groups.new(name=k)
+            if w > 0.01: g.add([v.index], w, "REPLACE")
+            else: g.remove([v.index])
+        moved += 1
+    for src in src_by_side.values():
+        for bm, _, _ in src: bm.free()
+    print("LEG WEIGHTS: %d torso vertices matched to the thigh tubes" % moved)
+match_leg_weights()
+copy_skin_weights(["torso_top", "torso_top_hem", "cape_clasp_L", "cape_clasp_R"])
+copy_skin_weights([o.name for o in parts if o.name.startswith(("shorts", "belt", "buckle", "stain_"))], ("torso", "leg_L", "leg_R"))
+
+# three skinned meshes (W253): the stain parts and the shorts it sits on, the face (v39) and the body
 STAIN_PARTS = [o for o in parts if o.name.startswith("stain_") or o.name == "shorts"]
-BODY_PARTS = [o for o in parts if o not in STAIN_PARTS]
+FACE_OBJS = [o for o in parts if o.name in FACE_PARTS]
+BODY_PARTS = [o for o in parts if o not in STAIN_PARTS and o not in FACE_OBJS]
+bpy.ops.object.select_all(action="DESELECT")
+for o in FACE_OBJS: o.select_set(True)
+bpy.context.view_layer.objects.active = HEAD
+bpy.ops.object.join()
+face = bpy.context.view_layer.objects.active
+face.name = "Jeff_face"; face.data.name = "Jeff_face"
 bpy.ops.object.select_all(action="DESELECT")
 for o in STAIN_PARTS: o.select_set(True)
 bpy.context.view_layer.objects.active = STAIN_PARTS[0]
@@ -851,18 +1315,33 @@ bpy.context.view_layer.objects.active = bpy.data.objects["torso"]
 bpy.ops.object.join()
 jeff = bpy.context.view_layer.objects.active
 jeff.name = "Jeff"; jeff.data.name = "Jeff"
-for o in (jeff, stain):
+for o in (jeff, stain, face):
     bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.context.view_layer.objects.active = o
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-# smooth shading (Wren v38; user: "rely on clever shading ... Shade Auto Smooth"): skin, hair, cloth, boots and hat
-# shade smooth, creases over 40 deg stay sharp; the glasses, gold, white boot trim, abs lines, lashes and teeth stay
-# flat. No faces added (glTF exports the split normals)
-SMOOTH_MATS = {"skin", "lips", "blush", "mouth", "drool", "hair", "hair_blond", "hair_tips", "boots", "crop_top",
-               "hot_pants", "hat", "poo"} | {"pride_%d" % i for i in range(6)}
-for o in (jeff, stain):
-    for p in o.data.polygons:
-        p.use_smooth = o.data.materials[p.material_index].name in SMOOTH_MATS
-    o.data.set_sharp_from_angle(angle=math.radians(40))
+# shading (Wren v38 smooth by angle; v39, user: "Mark Sharp ... the organic parts look high-poly and smooth, while the
+# accessories retain their crisp, stylized geometric edges"): every face shades smooth, and an edge is marked sharp where
+# two materials meet or where it bends more than 40 deg (skin, cloth, hair) or 30 deg (the hard parts: gold hearts and
+# trim, the heart shades, the white boot cuffs, platforms and hearts, teeth, lashes). No faces added (glTF exports the
+# split normals). No seams: Jeff has no textures, one colour per material.
+HARD_MATS = {"gold", "lens", "boot_trim", "teeth", "lash", "abs_line"}
+for o in (jeff, stain, face):
+    for p in o.data.polygons: p.use_smooth = True
+    hard = [m.name in HARD_MATS for m in o.data.materials]
+    sg = o.vertex_groups.get("seam_soft")
+    soft = {v.index for v in o.data.vertices if sg and any(g.group == sg.index for g in v.groups)}
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    n_sharp = 0
+    for e in bm.edges:
+        if len(e.link_faces) != 2: continue
+        if e.verts[0].index in soft and e.verts[1].index in soft:
+            e.smooth = True; continue                      # the welded shoulder seam: always smooth
+        f0, f1 = e.link_faces
+        lim = math.radians(30 if (hard[f0.material_index] or hard[f1.material_index]) else 40)
+        e.smooth = not (f0.material_index != f1.material_index or e.calc_face_angle(0.0) > lim)
+        n_sharp += not e.smooth
+    bm.to_mesh(o.data); bm.free()
+    if sg: o.vertex_groups.remove(sg)
+    print("SHADE %s: %d sharp edges" % (o.name, n_sharp))
 
 arm_data = bpy.data.armatures.new("JeffRig")
 rig = bpy.data.objects.new("JeffRig", arm_data); scn.collection.objects.link(rig)
@@ -874,12 +1353,15 @@ for n, (h, t, par) in BONES.items():
 for n, (h, t, par) in BONES.items():
     if par: arm_data.edit_bones[n].parent = arm_data.edit_bones[par]; arm_data.edit_bones[n].use_connect = False
 bpy.ops.object.mode_set(mode="OBJECT")
-add_visemes(jeff)
+add_visemes(jeff, visemes=False)
 jeff.parent = rig
 jeff.modifiers.new("rig", "ARMATURE").object = rig
 add_visemes(stain, visemes=False, expressions=STAIN_EXPRESSIONS)
 stain.parent = rig
 stain.modifiers.new("rig", "ARMATURE").object = rig
+add_visemes(face, visemes=True, expressions=FACE_EXPRESSIONS)
+face.parent = rig
+face.modifiers.new("rig", "ARMATURE").object = rig
 
 # ---------------------------------------------------------------- animations (Wren v37), one action each, exported as glTF animations
 # Same machinery as tools/boss_starfish/build_patrick.py so the game can drive both bosses alike. Rotations are about world
@@ -1081,7 +1563,8 @@ make_action("sing", [(0, SING_R), (6, merge(SING_R, SING_UP)), (13, merge(SING_R
 
 # wave: right arm up, waving from the elbow, left fist on the hip, head tilted; back to rest
 REST_WAVE = merge(CAPE0, {"upperarm.R": [], "forearm.R": [], "head": [], "neck": []})
-ARM_UP = merge(HIP_HAND_L, {"upperarm.R": [("Y", 100)], "forearm.R": [("Y", 12)], "head": [("Y", 8)], "neck": [("X", -3)], "cape.0": [("Y", -4)]})
+# v39: the shoulder shrugs a fifth of the raise (at 100 deg in the upper arm alone the armpit folded through)
+ARM_UP = merge(HIP_HAND_L, {"shoulder.R": [("Y", 18)], "upperarm.R": [("Y", 82)], "forearm.R": [("Y", 12)], "head": [("Y", 8)], "neck": [("X", -3)], "cape.0": [("Y", -4)]})
 WAVE_OUT = merge(ARM_UP, {"forearm.R": [("Y", 52)], "hand.R": [("Y", 15)], "cape.0": [("Y", 3)]})
 make_action("wave", [(0, REST_WAVE), (8, ARM_UP), (14, WAVE_OUT), (20, ARM_UP), (26, WAVE_OUT), (32, ARM_UP), (40, REST_WAVE)])
 
@@ -1200,9 +1683,9 @@ FACEDOWN = merge(KNEEL, {"Root": [("X", 75)], "neck": [("X", -30)], "head": [("Z
 make_action("groin_hit", [(0, CAPE0), (3, GH_JOLT), (10, GH), (22, KNEEL), (30, merge(KNEEL, {"spine": [("X", 36)]})),
                           (42, FACEDOWN), (48, merge(FACEDOWN, {"Root": [("X", 72)]})), (60, FACEDOWN)])
 
-tris = sum(len(p.vertices) - 2 for p in jeff.data.polygons)
-unweighted = sum(1 for v in jeff.data.vertices if not v.groups)
-print("JEFF tris %d verts %d mats %d bones %d unweighted %d" % (tris, len(jeff.data.vertices), len(jeff.data.materials), len(BONES), unweighted))
+tris = sum(len(p.vertices) - 2 for o in (jeff, face, stain) for p in o.data.polygons)
+unweighted = sum(1 for o in (jeff, face) for v in o.data.vertices if not v.groups)
+print("JEFF (body+face+stain) tris %d verts %d mats %d bones %d unweighted %d" % (tris, sum(len(o.data.vertices) for o in (jeff, face, stain)), len(jeff.data.materials), len(BONES), unweighted))
 
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "jeff_boss.blend"))
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "jeff_boss.glb"), export_format="GLB", use_selection=False,
