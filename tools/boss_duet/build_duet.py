@@ -149,7 +149,8 @@ def touch(T, bone, p_rest, d, off):
         loc, n, _, _ = tree.find_nearest(c)
         print("   touch ray missed %s %s at %s: nearest surface %s" % (T.tag, bone, tuple(round(x, 3) for x in c), tuple(round(x, 3) for x in loc)))
     if n.dot(d) > 0: n = -n
-    return loc + n * off, loc
+    if T is J and bone == "hips": off += J_TIGHT     # Wren v38: Jeff's shorts are skin-tight now (about 2.5 cm in at the
+    return loc + n * off, loc                        # crotch); a hand on them keeps clear so the arm stays out of his body
 
 def solve_arm(C, base, side, target, avoid=(), near=None, out=None, front=None, back=None, elbow_z=None, wide=False):
     """grid search the upper arm (Y, X) and forearm (Y, X) of C so its hand point lands on world point `target`
@@ -243,6 +244,8 @@ def knee_touch(C, side, off, z=0.7):
 
 # ---------------------------------------------------------------- actions
 MOVES = {}                                    # name -> {"len": s, "hit": [s], "who": "J"/"P"/"JP"}
+J_LOOPS = {"duo_groove", "wilt"}             # the duet loops (boss.gd LOOPS), both characters
+J_TIGHT = 0.015                               # extra clearance for a hand on Jeff's hips (see touch)
 def key_action(C, name, keys):
     rig = C.rig; rig.animation_data_create()
     full = C.tag + "__" + name
@@ -253,6 +256,11 @@ def key_action(C, name, keys):
         C.apply(pose)
         for b in C.bones: rig.pose.bones[b].keyframe_insert("rotation_quaternion", frame=f)
         rig.pose.bones["Root"].keyframe_insert("location", frame=f)
+    act.use_frame_range = True; act.frame_start = keys[0][0]; act.frame_end = keys[-1][0]
+    if name in J_LOOPS:                           # Wren v38: cyclic handles, no stop at the loop seam (build_jeff smooth_action)
+        act.use_cyclic = True
+        for fc in act.layers[0].strips[0].channelbag(act.slots[0]).fcurves:
+            fc.modifiers.new("CYCLES"); fc.update()
     C.acts[name] = act
     return act
 def ground_action(C, act, lift=None):
@@ -393,7 +401,7 @@ if want("duo_spank_pj"):
     pair("duo_spank_pj",
          [(0, GJ), (3, GJ_OUT), (6, GJ_SIDE), (9, J_POP), (14, J_POP), (16, J_JOLT), (20, J_WIG_A), (24, J_WIG_B), (28, J_WIG_A),
           (32, J_POP), (36, GJ_SIDE), (39, GJ_OUT), (42, GJ)],
-         [(0, GP), (2, GP_PULL[0]), (4, GP_PULL[1]), (7, P_DOWN), (9, P_DOWN), (12, P_WIND), (14, P_HIT), (17, P_FOLLOW), (24, P_YES), (30, P_YES), (33, GP_PULL[1]), (35, GP_PULL[0]), (37, GP), (42, GP)],
+         [(0, GP), (2, GP_PULL[0]), (4, GP_PULL[1]), (7, P_DOWN), (9, P_DOWN), (12, P_WIND), (14, P_HIT), (17, P_FOLLOW), (24, P_YES), (30, P_YES), (34, P_YES), (37, GP_PULL[1]), (39, GP_PULL[0]), (42, GP)],   # v38: 3 frames later
          hits=[14], allow=[("hips", "hand.R"), ("thigh", "hand.R"), ("hips", "forearm.R")])
 
 # ---- shared ways in and out of the hold (learnt on the spank): Jeff's arm comes off Patrick's back and down to his side;
@@ -496,8 +504,12 @@ if want("duo_hipbump"):
         if k:                                   # slide them together until the hips just touch
             for i in range(30):
                 J.apply(jp); P.apply(pp)
-                hip = lambda b: b in ("hips", "spine") or b.startswith("thigh")
-                if len(J.bvh(hip)[0].overlap(P.bvh(hip)[0])) > 0: break
+                hip = lambda b: b in ("hips", "spine", "chest") or b.startswith("thigh")   # v38: + chest (Jeff's thigh met it)
+                if len(J.bvh(hip)[0].overlap(P.bvh(hip)[0])) > 0:
+                    if i:                       # v38: back off the step that overlapped, so they just touch
+                        jp["_root"] = (jp["_root"][0] - 0.01, jp["_root"][1], jp["_root"][2])
+                        pp["_root"] = (pp["_root"][0] + 0.01, pp["_root"][1], pp["_root"][2])
+                    break
                 jp["_root"] = (jp["_root"][0] + 0.01, jp["_root"][1], jp["_root"][2])
                 pp["_root"] = (pp["_root"][0] - 0.01, pp["_root"][1], pp["_root"][2])
             print("   hipbump contact after", i, "cm each")
@@ -586,7 +598,9 @@ if want("duo_shit"):
     J_REL = grounded(J, {"hips": [("X", 16)], "spine": [("X", 10)], "chest": [("X", 2)], "neck": [("X", -10)], "head": [("X", -10)],
                          "thigh.L": [("X", -38), ("Y", -14)], "thigh.R": [("X", -38), ("Y", 14)], "shin.L": [("X", 55)], "shin.R": [("X", 55)],
                          "foot.L": [("X", -14)], "foot.R": [("X", -14)], "cape.0": [("X", 55)], "cape.1": [("X", 15)], "cape.2": [("X", 10)]})
-    J_REL = jhands(J_REL, l=lambda: knee_touch(J, "L", J.hand_off), r=lambda: knee_touch(J, "R", J.hand_off), out=0.08)
+    # v38: his left hand stays clutching his belly (cramps); sweeping it down to his knee crossed Patrick's pointing arm
+    J_REL = jhands(J_REL, l=lambda: touch(J, "spine", (0.06, 0, 1.12), (0, 1, 0), J.hand_off)[0], out=0.1, front=0.45)
+    J_REL = jhands(J_REL, r=lambda: knee_touch(J, "R", J.hand_off), out=0.08)
     J_REL2 = grounded(J, add(J_REL, {"shin.L": [("X", 8)], "shin.R": [("X", 8)], "chest": [("X", 6)], "head": [("X", 8)], "cape.0": [("X", 12)]}))
     # looking back over his right shoulder (away from Patrick), his right hand feeling the seat
     J_LOOK = grounded(J, merge(J_REL, {"chest": [("Z", -18)], "neck": [("Z", -25)], "head": [("Z", -45), ("X", 12)], "cape.0": [("X", 25)]}))
@@ -719,7 +733,7 @@ if want("duo_punch"):
                                          "thigh.R": [("X", -12)], "shin.R": [("X", 60)], "foot.R": [("X", 25)], "cape.0": [("Y", -6)]}))
     JP_PIN, _, _ = solve_arm(J, JP_PIN, "L", lambda: J.posed("head", (0.09, 0.13, 1.8)), avoid_of((P, None), (J, "L")), out=0.32)
     J.apply(JP_PIN)
-    tgt, surf = touch(J, "hips", (0.0, -0.08, 0.88), (0.15, 1, -0.1), P.hand_off)         # the front of his crotch
+    tgt, surf = touch(J, "hips", (0.0, -0.08, 0.88), (0.15, 1, -0.1), P.hand_off + 0.02)  # the front of his crotch (v38: +2 cm)
     print("   punch target", tuple(round(x, 3) for x in surf))
     # the fist is solved clear of Jeff; clear of Patrick's own body too left no room (each alone did), so his own legs,
     # head and tail are measured instead: the shallowest lunge whose fist lands without the arm through them
@@ -737,6 +751,8 @@ if want("duo_punch"):
         if best is None or score < best[0] - 0.005: best = (score, base, pose, sol)
         if miss < 0.025 and self_hit == 0: break
     _, PU_HIT_B, PU_HIT, psol = best
+    # v38: the fist comes in straight from the front for the last 2 frames (the swing from the hip crossed his thigh)
+    PU_PRE, _, _ = solve_arm(P, PU_HIT_B, "R", touch(J, "hips", (0.0, -0.08, 0.88), (0.15, 1, -0.1), P.hand_off + 0.1)[0], avoid_of((J, None)), back=0.1)
     PU_WIND_B = grounded(P, merge(PU_HIT_B, {"_root": (-0.04, 0, -0.06), "Root": [("Z", -10)], "chest": [("Z", 18)], "spine": [("X", 2)],
                                              "thigh.R": [("X", -10)], "shin.R": [("X", 12)], "tail": [("Z", -15)]}))   # winds up on the spot, then lunges
     PU_WIND, _, _ = solve_arm(P, PU_WIND_B, "R", lambda: P.posed("hips", (-0.14, -0.2, 0.8)), avoid_of((J, None)))   # fist drawn in front of his hip
@@ -765,7 +781,7 @@ if want("duo_punch"):
     E = H + 59
     pair("duo_punch",
          j_in() + [(11, JP_PIN), (H, JP_PIN), (H + 3, JH_JOLT), (H + 8, JH_DROP), (H + 12, JH), (H + 22, JH_KNEEL), (H + 30, JH_KNEEL2), (H + 42, JH_DOWN), (H + 48, JH_DOWN2), (E, JH_DOWN)],
-         [(0, GP), (2, GP_PULL[0]), (4, GP_PULL[1]), (7, P_DOWN), (12, PU_WIND), (14, PU_WIND), (H, PU_HIT), (H + 2, PU_HIT), (H + 6, PU_HOP), (H + 12, PU_SMUG), (E, PU_SMUG)],
+         [(0, GP), (2, GP_PULL[0]), (4, GP_PULL[1]), (7, P_DOWN), (12, PU_WIND), (14, PU_WIND), (H - 2, PU_PRE), (H, PU_HIT), (H + 1, PU_HIT), (H + 3, PU_WIND), (H + 7, PU_HOP), (H + 12, PU_SMUG), (E, PU_SMUG)],   # v38: out before Jeff's jolt
          hits=[H], allow=[("hips", "hand.R"), ("thigh", "hand.R")])
 
 # ---- Jeff alone (no partner near): vogue (A0 "gay") and thrust (C0 "wants to bate")

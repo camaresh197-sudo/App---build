@@ -64,8 +64,13 @@ def obj_from_bm(name, bm, m):
     o.data.materials.append(m)
     return o
 
-def frustum(name, m, z0, z1, r0, r1, sides=8, sy=1.0, x=0.0, y=0.0, cap=True):
-    """tapered prism from z0 (radius r0) to z1 (radius r1), squashed in y by sy"""
+def frustum(name, m, z0, z1, r0, r1, sides=8, sy=1.0, x=0.0, y=0.0, cap=True, was=None):
+    """tapered prism from z0 (radius r0) to z1 (radius r1), squashed in y by sy. was = the side count the radii were
+    tuned for (Wren v38 added sides): the radii shrink so the new corners sit on the old prism's flat faces, so the
+    rounder part fits inside the old one (the duet's touches and clip checks were solved against the old size; keeping
+    only the faces in place let the extra corners clip Patrick in 10 of 11 paired moves)"""
+    if was:
+        k = math.cos(math.pi / was); r0 *= k; r1 *= k
     bm = bmesh.new()
     lo, hi = [], []
     for k in range(sides):
@@ -79,11 +84,45 @@ def frustum(name, m, z0, z1, r0, r1, sides=8, sy=1.0, x=0.0, y=0.0, cap=True):
         bm.faces.new(list(reversed(lo))); bm.faces.new(hi)
     return obj_from_bm(name, bm, m)
 
-def limb(name, m, p0, p1, r0, r1, sides=6):
+def limb(name, m, p0, p1, r0, r1, sides=10, was=6):
     """a frustum laid along p0 -> p1"""
     p0, p1 = Vector(p0), Vector(p1)
     L = (p1 - p0).length
-    o = frustum(name, m, 0.0, L, r0, r1, sides)
+    o = frustum(name, m, 0.0, L, r0, r1, sides, was=was)
+    o.matrix_world = Matrix.Translation(p0) @ (p1 - p0).to_track_quat("Z", "Y").to_matrix().to_4x4()
+    return o
+
+def loft(name, m, rings, sides=12, x=0.0, y=0.0):
+    """a shaped tube (Wren v38, user: "Jeff's figure is terrible ... keeping it low poly"): rings = [(z, rx, ryf, ryb)],
+    each an ellipse rx wide with ryf to the front (-Y) and ryb to the back, so a calf, a bicep or a pec bulges one way"""
+    bm = bmesh.new()
+    rs = []
+    for z, rx, ryf, ryb in rings:
+        ring = []
+        for k in range(sides):
+            a = 2 * math.pi * k / sides + math.pi / sides
+            sa = math.sin(a)
+            ring.append(bm.verts.new((x + math.cos(a) * rx, y + sa * (ryb if sa > 0 else ryf), z)))
+        rs.append(ring)
+    for lo, hi in zip(rs, rs[1:]):
+        for k in range(sides):
+            n = (k + 1) % sides
+            bm.faces.new((lo[k], lo[n], hi[n], hi[k]))
+    bm.faces.new(list(reversed(rs[0]))); bm.faces.new(rs[-1])
+    return obj_from_bm(name, bm, m)
+
+def ring_at(rings, z, i):
+    """rings[...][i] interpolated at height z"""
+    for a, b in zip(rings, rings[1:]):
+        if a[0] <= z <= b[0]:
+            t = (z - a[0]) / (b[0] - a[0]); return a[i] + (b[i] - a[i]) * t
+    return rings[0][i] if z < rings[0][0] else rings[-1][i]
+
+def limb_loft(name, m, p0, p1, rings, sides=10):
+    """a loft laid along p0 -> p1; ring z is a fraction of the length. Local -Y stays near world front."""
+    p0, p1 = Vector(p0), Vector(p1)
+    L = (p1 - p0).length
+    o = loft(name, m, [(t * L, rx, rf, rb) for t, rx, rf, rb in rings], sides)
     o.matrix_world = Matrix.Translation(p0) @ (p1 - p0).to_track_quat("Z", "Y").to_matrix().to_4x4()
     return o
 
@@ -153,50 +192,111 @@ def heart(name, m, loc, size, depth, rot=(math.pi / 2, 0, 0), n=14):
     return o
 
 # ---- legs and boots (front is -Y) ----
+# Shaped, not straight tubes (Wren v38; user: "Jeff's figure is terrible"; proportions from Haiku's web research, 7.5-8
+# heads canon, Proko and lifedrawing.academy): the thigh tapers to a slim knee with the quad forward; the boot has a slim
+# ankle and a calf that bulges BACK about half a head under the knee. Kept inside the old tubes where Patrick touches.
+THIGH = [(0.5, 0.05, 0.05, 0.05), (0.6, 0.055, 0.058, 0.054), (0.7, 0.064, 0.069, 0.062),
+         (0.8, 0.071, 0.074, 0.07), (0.9, 0.074, 0.074, 0.074)]
+CALF = [(0.12, 0.05, 0.062, 0.056), (0.18, 0.043, 0.05, 0.047), (0.3, 0.052, 0.054, 0.062),
+        (0.4, 0.061, 0.058, 0.074), (0.48, 0.062, 0.059, 0.068), (0.56, 0.06, 0.06, 0.062)]
 for s, sx in (("L", 1), ("R", -1)):
     x = 0.12 * sx
-    frustum("leg_" + s, SKIN, 0.5, 0.9, 0.068, 0.085, 7, x=x)
-    frustum("boot_" + s, BOOT, 0.12, 0.56, 0.075, 0.072, 7, x=x)            # knee-high, on a platform
-    frustum("boot_cuff_" + s, BOOT_TRIM, 0.53, 0.57, 0.08, 0.08, 7, x=x)
-    ico("knee_" + s, SKIN, (x, 0, 0.53), (0.07, 0.07, 0.07), 1)      # knee ball (Wren v37), on the shin bone
+    loft("leg_" + s, SKIN, THIGH, 12, x=x)
+    loft("boot_" + s, BOOT, CALF, 12, x=x)                                         # knee-high, on a platform
+    frustum("boot_cuff_" + s, BOOT_TRIM, 0.53, 0.57, 0.074, 0.074, 12, x=x, was=7)
+    ico("knee_" + s, SKIN, (x, -0.004, 0.53), (0.054, 0.056, 0.056), 2)      # knee ball (Wren v37), on the shin bone; slimmer v38
     box("boot_toe_" + s, BOOT, (x, -0.085, 0.13), (0.075, 0.1, 0.045))
     box("boot_platform_" + s, BOOT_TRIM, (x, -0.075, 0.045), (0.085, 0.12, 0.045))   # chunky platform under the toe
-    frustum("boot_stiletto_" + s, BOOT_TRIM, 0.0, 0.14, 0.014, 0.03, 6, x=x, y=0.06)  # tall heel
-    heart("boot_heart_" + s, BOOT_TRIM, (x, -0.075, 0.36), 0.045, 0.006)
+    frustum("boot_stiletto_" + s, BOOT_TRIM, 0.0, 0.14, 0.014, 0.03, 8, x=x, y=0.06, was=6)  # tall heel
+    heart("boot_heart_" + s, BOOT_TRIM, (x, -ring_at(CALF, 0.36, 2) * math.cos(math.pi / 12) - 0.004, 0.36), 0.045, 0.006)
 
 # ---- gold hot pants, slim belt with heart buckle ----
-frustum("shorts", SHORTS, 0.86, 1.0, 0.205, 0.195, 10, sy=0.7)
-frustum("belt", PRIDE[5], 0.985, 1.01, 0.198, 0.198, 10, sy=0.71)
+# skin-tight (Wren v38; user: "his pants should be super tight but only show a very very small bulge"): the seat hugs
+# the hips at the midriff's depth, two short legs hug the thighs, and a tiny smooth bulge sits at the front
+SH_Z0, SH_Z1, SH_R0, SH_R1, SH_SY = 0.9, 1.0, 0.2, 0.196, 0.62   # r0 just covers the thighs
+frustum("shorts", SHORTS, SH_Z0, SH_Z1, SH_R0, SH_R1, 16, sy=SH_SY)
+for s_, sx in (("L", 1), ("R", -1)):
+    frustum("shorts_leg_" + s_, SHORTS, 0.865, 0.935, 0.08, 0.081, 12, x=0.12 * sx)     # hem 3 mm over the thigh
+_bz = 0.918
+_by = -(SH_R0 + (SH_R1 - SH_R0) * (_bz - SH_Z0) / (SH_Z1 - SH_Z0)) * math.cos(math.pi / 16) * SH_SY
+for pg in ico("shorts_bulge", SHORTS, (0, _by + 0.0075, _bz), (0.026, 0.0115, 0.024), 2).data.polygons:
+    pg.use_smooth = True                                 # stands 4 mm proud of the front
+frustum("belt", PRIDE[5], 0.985, 1.01, 0.198, 0.198, 16, sy=0.71, was=10)
 heart("buckle", GOLD, (0, -0.145, 0.995), 0.05, 0.012)
 
 # ---- torso: bare midriff with abs, sequin crop top, gold heart ----
-frustum("midriff", SKIN, 0.99, 1.2, 0.195, 0.235, 10, sy=0.62)
-for r in range(3):
+# V-taper (Wren v38): a narrow waist over the hips, the ribcage widening into a deep chest with the pecs forward, a
+# trapezius slope up to a thicker neck. Shoulder span about 2 heads, hips 1.5 (Proko); chest depth ~0.6 of its width.
+MID = [(0.99, 0.185, 0.115, 0.115), (1.07, 0.176, 0.11, 0.11), (1.2, 0.214, 0.128, 0.128)]
+loft("midriff", SKIN, MID, 16)
+# abs (Wren v38; user: "His abs look stupid and like Legos", on six boxes; round pads then read as six bubbles): no
+# bumps, drawn lines instead, the cartoon way: a groove down the middle and two shallow V lines across, in a shade a
+# little darker than the skin, flush with the midriff's flat front face
+ABS_LINE = mat("abs_line", "d6a07e", 0.7)
+def mid_y(z):
+    """y of the midriff's flat front face at height z (the 16-sided loft)"""
+    return -ring_at(MID, z, 2) * math.cos(math.pi / 16)
+def ab_line(name, p0, p1, w=0.0055):
+    """a thin flat strip from p0 to p1 (x, z) on the midriff's front, standing 0.6 mm proud"""
+    (x0, z0), (x1, z1) = p0, p1
+    c = Vector(((x0 + x1) / 2, 0, (z0 + z1) / 2)); L = math.hypot(x1 - x0, z1 - z0)
+    o = box(name, ABS_LINE, (c.x, mid_y(c.z) - 0.0006, c.z), (L, 0.0016, w), (0, -math.atan2(z1 - z0, x1 - x0), 0))
+    return o
+ab_line("ab_mid", (0, 1.035), (0, 1.15))
+for i, z in enumerate((1.062, 1.108)):
     for c in (-1, 1):
-        box("ab_%d_%d" % (r, c), SKIN, (0.035 * c, -0.128 - r * 0.004, 1.04 + r * 0.05), (0.03, 0.01, 0.02))
-ico("navel", LASH, (0, -0.125, 1.02), (0.006, 0.004, 0.008), 1)
-frustum("torso", TOP, 1.2, 1.5, 0.24, 0.27, 10, sy=0.62)
+        ab_line("ab_%d_%d" % (i, c), (0.006 * c, z - 0.002), (0.046 * c, z + 0.001))
+ico("navel", LASH, (0, mid_y(1.02) + 0.002, 1.02), (0.006, 0.004, 0.008), 1)
+loft("torso", TOP, [(1.2, 0.221, 0.135, 0.133), (1.3, 0.238, 0.15, 0.139), (1.38, 0.252, 0.158, 0.144),
+                    (1.46, 0.258, 0.152, 0.144), (1.5, 0.254, 0.146, 0.14)], 16)
 heart("chest_heart", GOLD, (0, -0.17, 1.36), 0.075, 0.01, rot=(math.pi / 2 - 0.25, 0, 0))
-frustum("shoulders", SKIN, 1.5, 1.56, 0.27, 0.17, 10, sy=0.62)
-frustum("neck", SKIN, 1.55, 1.66, 0.065, 0.06, 7)
+loft("shoulders", SKIN, [(1.49, 0.252, 0.144, 0.138), (1.53, 0.222, 0.122, 0.124), (1.575, 0.12, 0.075, 0.085)], 16)
+loft("neck", SKIN, [(1.54, 0.07, 0.066, 0.074), (1.61, 0.061, 0.058, 0.065), (1.67, 0.057, 0.055, 0.062)], 12)
 
 # ---- arms, A-pose (about 35 degrees down), hands ----
 for s, sx in (("L", 1), ("R", -1)):
     sh = (0.27 * sx, 0.0, 1.5)
     el = (0.47 * sx, 0.0, 1.22)
     wr = (0.64 * sx, -0.03, 0.97)
-    limb("upperarm_" + s, SKIN, sh, el, 0.065, 0.055)
-    ico("deltoid_" + s, SKIN, (0.265 * sx, 0.0, 1.495), (0.072, 0.068, 0.072), 1)   # round shoulder over the joint
-    limb("forearm_" + s, SKIN, el, wr, 0.052, 0.042)
-    ico("hand_" + s, SKIN, (0.68 * sx, -0.035, 0.91), (0.045, 0.03, 0.065), 1)
+    # bicep forward, forearm swelling just below the elbow and flattening to a slim wrist (Wren v38)
+    limb_loft("upperarm_" + s, SKIN, sh, el, [(0, 0.056, 0.056, 0.056), (0.3, 0.054, 0.06, 0.054), (0.55, 0.05, 0.058, 0.052),
+                                             (0.85, 0.044, 0.046, 0.047), (1, 0.043, 0.044, 0.046)])
+    ico("deltoid_" + s, SKIN, (0.265 * sx, 0.0, 1.495), (0.0691, 0.0653, 0.0691), 2)   # round shoulder over the joint
+    limb_loft("forearm_" + s, SKIN, el, wr, [(0, 0.045, 0.046, 0.046), (0.2, 0.05, 0.051, 0.05), (0.6, 0.042, 0.039, 0.039),
+                                            (1, 0.035, 0.029, 0.029)])
+    ico("hand_" + s, SKIN, (0.68 * sx, -0.035, 0.91), (0.041, 0.028, 0.055), 2)   # the palm; fingers below
     # joint balls (Wren v37), weighted to the child bone: they fill the gap the square-ended tubes open at a bend
-    ico("elbow_" + s, SKIN, el, (0.056, 0.056, 0.056), 1)
-    ico("wristball_" + s, SKIN, wr, (0.044, 0.044, 0.044), 1)
-    frustum("wristband_" + s, PRIDE[4 if sx > 0 else 1], 0.0, 0.04, 0.048, 0.048, 6).matrix_world = \
+    ico("elbow_" + s, SKIN, el, (0.046, 0.046, 0.046), 2)              # v38: no bigger than the arm, no "ball joint" look
+    ico("wristball_" + s, SKIN, wr, (0.032, 0.03, 0.032), 2)
+    frustum("wristband_" + s, PRIDE[4 if sx > 0 else 1], 0.0, 0.04, 0.048, 0.048, 10, was=6).matrix_world = \
         Matrix.Translation(Vector(wr) - (Vector(wr) - Vector(el)).normalized() * 0.06) @ (Vector(wr) - Vector(el)).to_track_quat("Z", "Y").to_matrix().to_4x4()
+    # fingers (user, Wren v38: "Make Jeff more detailed"): four relaxed fingers and a thumb, each a tapered tube in two
+    # segments with a slight curl toward the palm; weighted to the hand bone. The palm is flat in y (faces back).
+    d = (Vector((0.7 * sx, -0.04, 0.85)) - Vector(wr)).normalized()            # along the hand bone
+    w = d.cross(Vector((0, 1, 0))).normalized()                                 # across the palm, in the hand's plane
+    curl = Vector((0, 0.6, 0))                                                  # bend toward the palm (+y)
+    pc = Vector((0.68 * sx, -0.035, 0.91)) + d * 0.03                          # tips end about where the old hand blob did
+    for i, ln in enumerate((0.032, 0.038, 0.036, 0.029)):
+        b0 = pc + w * (i - 1.5) * 0.0155
+        b1 = b0 + d * ln * 0.55
+        b2 = b1 + (d + curl).normalized() * ln * 0.5
+        limb("hand_f%d_a_%s" % (i, s), SKIN, b0, b1, 0.0095, 0.0085, 6)
+        limb("hand_f%d_b_%s" % (i, s), SKIN, b1, b2, 0.0085, 0.006, 6)
+    t0 = Vector((0.68 * sx - 0.02 * sx, -0.042, 0.91))                       # the thumb: front, inner edge of the palm
+    t1 = t0 + (d * 0.7 + Vector((-0.45 * sx, -0.25, 0))).normalized() * 0.026
+    t2 = t1 + (d + Vector((-0.2 * sx, -0.2, 0))).normalized() * 0.025
+    limb("hand_th_a_" + s, SKIN, t0, t1, 0.011, 0.0095, 6)
+    limb("hand_th_b_" + s, SKIN, t1, t2, 0.0095, 0.0065, 6)
 
 # ---- head: face, grin, goatee, sideburns, heart shades ----
-HEAD = ico("head", SKIN, (0, 0, 1.8), (0.13, 0.135, 0.16), 2)   # 320 facets (user: "add more surfaces to the head. Everything floats")
+HEAD = ico("head", SKIN, (0, 0, 1.8), (0.13, 0.135, 0.16), 3)   # 1280 facets (Wren v38; was 320. User: "add more surfaces to the head. Everything floats")
+# a jaw (Wren v38, user: "Jeff's figure is terrible"): below the cheekbones the egg narrows to a jawline and chin, and
+# the back of the skull tucks in to the neck; a touch wider at the cheekbones. Face parts are cast on afterwards.
+for v in HEAD.data.vertices:
+    lz = v.co.z
+    t = min(1.0, max(0.0, (-0.2 - lz) / 0.8))
+    v.co.x *= (1 - 0.26 * t) * (1 + 0.035 * max(0.0, 1 - abs(lz + 0.1) / 0.25))
+    if v.co.y > 0: v.co.y *= 1 - 0.14 * t
 def face_y(x, z):
     """y of the faceted head's front surface at (x, z): parts sit on this, not on the ideal ellipsoid"""
     inv = HEAD.matrix_world.inverted()
@@ -385,32 +485,32 @@ for k in range(3):
     HIDE_AT["drool_%d" % k] = lambda p: Vector((DX0 * 0.7, DY0 + 0.012, DZ0))
 ico("drool_drop", DROOL_M, DROOL_PTS[3] + Vector((0, 0, -0.012)), (0.011, 0.011, 0.016), 1)
 HIDE_AT["drool_drop"] = lambda p: Vector((DX0 * 0.7, DY0 + 0.012, DZ0))
-def shorts_r(z): return 0.205 + (0.195 - 0.205) * (z - 0.86) / 0.14
+def shorts_r(z): return (SH_R0 + (SH_R1 - SH_R0) * (z - SH_Z0) / (SH_Z1 - SH_Z0)) * math.cos(math.pi / 16)
 def seat_sag(a, z):
     """the load: how far the seat of the shorts sags back and down at frustum angle a (radians), height z"""
-    k = max(0.0, math.sin(a)) ** 2 * max(0.0, min(1.0, (1.0 - z) / 0.14))
+    k = max(0.0, math.sin(a)) ** 2 * max(0.0, min(1.0, (1.0 - z) / 0.1))
     return Vector((0, 0.03 * k, -0.012 * k))
 bm = bmesh.new()                               # the seat: a curved patch over the back of the shorts
 grid = []
 for i in range(7):
-    z = 0.862 + 0.11 * i / 6
+    z = SH_Z0 + 0.002 + 0.085 * i / 6
     row = []
     for j in range(9):
         a = math.radians(32 + 116 * j / 8)
         r = shorts_r(z) + 0.004
-        row.append(bm.verts.new((math.cos(a) * r, math.sin(a) * r * 0.7, z)))
+        row.append(bm.verts.new((math.cos(a) * r, math.sin(a) * r * SH_SY, z)))
     grid.append(row)
 for i in range(6):
     for j in range(8):
         bm.faces.new((grid[i][j], grid[i][j + 1], grid[i + 1][j + 1], grid[i + 1][j]))
 obj_from_bm("stain_seat", bm, POO)
-HIDE_AT["stain_seat"] = lambda p: Vector((0, 0.155, 0.89))
+HIDE_AT["stain_seat"] = lambda p: Vector((0, 0.11, 0.93))
 bm = bmesh.new()                               # under the shorts, back half: the low camera sees it between his legs
-ring = [bm.verts.new((math.cos(math.radians(a)) * 0.19, 0.01 + math.sin(math.radians(a)) * 0.13, 0.857)) for a in range(0, 181, 20)]
+ring = [bm.verts.new((math.cos(math.radians(a)) * 0.18, 0.01 + math.sin(math.radians(a)) * 0.11, SH_Z0 - 0.003)) for a in range(0, 181, 20)]
 bm.faces.new(list(reversed(ring)))
 obj_from_bm("stain_under", bm, POO)
-HIDE_AT["stain_under"] = lambda p: Vector((0, 0.06, 0.858))
-def leg_r(z): return 0.068 + (0.085 - 0.068) * (z - 0.5) / 0.4
+HIDE_AT["stain_under"] = lambda p: Vector((0, 0.05, SH_Z0 - 0.002))
+def leg_r(z): return ring_at(THIGH, z, 1) * math.cos(math.pi / 12)   # v38: the shaped thigh's side faces
 for s, sx in (("L", 1), ("R", -1)):
     # inside-front drips, then three down the back of the thigh (negative a_in: round the inside to the back), seen
     # when he turns his seat to us
@@ -467,6 +567,8 @@ def part_bones(name):
     if name == "boot_" + side: return ["shin." + side, "foot." + side]
     if name.startswith(("boot_", "boot")): return ["shin." + side]
     if name.startswith("leg_"): return ["thigh." + side, "shin." + side]
+    if name == "shorts_bulge": return ["hips"]
+    if name.startswith("shorts_leg_"): return ["thigh." + name[-1], "hips"]
     if name.startswith("shorts"): return ["hips", "thigh.L", "thigh.R"]
     if name.startswith(("belt", "buckle")): return ["hips"]
     if name.startswith(("midriff", "ab_", "navel")): return ["hips", "spine"]
@@ -589,7 +691,7 @@ def add_visemes(ob, visemes=True, expressions=EXPRESSIONS):
             if key == "blush" and vi in blush_full: new = blush_full[vi]
             elif key in ("drool", "stain"):
                 new = hide_full[vi] if (vi in hide_full and part.startswith(key)) else None
-                if key == "stain" and part == "shorts": new = co + seat_sag(math.atan2(co.y / 0.7, co.x), co.z)
+                if key == "stain" and part == "shorts": new = co + seat_sag(math.atan2(co.y / SH_SY, co.x), co.z)
             else: new = expression(key, part, co, cen[part])
             if new is not None: sk.data[vi].co = new
     for g in [g for g in ob.vertex_groups if g.name.startswith("tag_")]: ob.vertex_groups.remove(g)
@@ -753,6 +855,25 @@ def ground(act, lift=None):
     fc.update()
     scn.frame_set(s)
     print("GROUND %-11s root dz %+.3f..%+.3f" % (act.name, min(fix.values()), max(fix.values())))
+# Smoothing (Wren v38, user: "have smoother animations"):
+# - loops get a Cycles modifier on every curve, so Blender computes the end keys' handles cyclically: no ease-out and
+#   ease-in (a stop) at the loop seam. The glTF export samples every frame, so the modifier is baked in.
+# - follow-through: the cape chain and the hat trail the body by a few frames (overlapping action), more down the chain.
+LOOP_ACTS = {"idle", "walk", "dance", "sing"}
+LAG = {"cape.0": 2, "cape.1": 3, "cape.2": 4, "hat": 2}
+NO_LAG = {"hat_tip": {"hat"}}                      # the hand holds the brim: the hat must not trail it
+def smooth_action(act, name, s, e):
+    act.use_frame_range = True; act.frame_start = s; act.frame_end = e; act.use_cyclic = name in LOOP_ACTS
+    cb = act.layers[0].strips[0].channelbag(act.slots[0])
+    for fc in cb.fcurves:
+        bone = fc.data_path.split('"')[1] if fc.data_path.startswith("pose.bones") else ""
+        d = 0 if bone in NO_LAG.get(name, ()) else LAG.get(bone, 0)
+        if d:
+            for kp in fc.keyframe_points:
+                kp.co.x += d; kp.handle_left.x += d; kp.handle_right.x += d
+        if name in LOOP_ACTS:
+            fc.modifiers.new("CYCLES")
+        fc.update()
 def make_action(name, keys, ground_opts=None):
     """keys: [(frame, pose)]; every bone keyed at every key, so no pose leaks in from the previous animation"""
     rig.animation_data_create()
@@ -763,6 +884,7 @@ def make_action(name, keys, ground_opts=None):
         for b in BONES:
             rig.pose.bones[b].keyframe_insert("rotation_quaternion", frame=f)
         rig.pose.bones["Root"].keyframe_insert("location", frame=f)
+    smooth_action(act, name, keys[0][0], keys[-1][0])
     ground(act, **(ground_opts or {}))
     rig.animation_data.action = None
     pose_reset()

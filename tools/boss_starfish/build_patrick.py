@@ -320,6 +320,11 @@ for s, sx in (("L", 1), ("R", -1)):
 
 # pelvis, studded belt
 frustum("pelvis", JEANS, 0.86, 0.99, 0.175, 0.185, 8, sy=0.7)
+# the bulge (Wren v38; user: "Patrick and his massive short bulge"; Jeff's is very very small): a big smooth lump in the
+# front of his jeans, low on the pelvis between the legs. Placed before the body's 72% squash, so tall here.
+_py = -0.175 * math.cos(math.pi / 8) * 0.7                       # the pelvis's flat front face
+for pg in ico("pelvis_bulge", JEANS, (0, _py + 0.012, 0.865), (0.062, 0.05, 0.085), 2).data.polygons:
+    pg.use_smooth = True                                         # stands about 4 cm proud of the jeans
 frustum("belt", BLACK, 0.965, 0.995, 0.188, 0.188, 8, sy=0.71)
 for k in range(5):
     x = -0.06 + 0.03 * k
@@ -511,6 +516,7 @@ def part_bones(name):
     if name.startswith("boot_"): return ["shin." + s, "foot." + s]
     if name.startswith("thigh_"): return ["thigh." + s, "shin." + s]
     if name.startswith(("shin_", "knee_rip_", "knee_tape_")): return ["shin." + s, "thigh." + s]
+    if name == "pelvis_bulge": return ["hips"]
     if name.startswith(("pelvis",)): return ["hips", "thigh.L", "thigh.R"]
     if name.startswith(("belt", "belly", "navel")): return ["hips", "spine"]
     if name.startswith(("tee", "vest", "pin_", "pride_")): return ["spine", "chest"]
@@ -689,6 +695,23 @@ def ground(act, lift=None):
     fc.update()
     scn.frame_set(s)
     print("GROUND %-9s root dz %+.3f..%+.3f" % (act.name, min(fix.values()), max(fix.values())))
+# Smoothing (Wren v38, user: "animation clean up"; same as build_jeff.py smooth_action): loops get a Cycles modifier on
+# every curve so the seam keys get cyclic handles (they stopped dead at the seam), and the fifth arm trails the body by a
+# few frames (follow-through), more at its tip.
+LOOP_ACTS = {"idle", "walk", "dance", "sing"}
+LAG = {"tail": 2, "tail_tip": 4}
+def smooth_action(act, name, s, e):
+    act.use_frame_range = True; act.frame_start = s; act.frame_end = e; act.use_cyclic = name in LOOP_ACTS
+    cb = act.layers[0].strips[0].channelbag(act.slots[0])
+    for fc in cb.fcurves:
+        bone = fc.data_path.split('"')[1] if fc.data_path.startswith("pose.bones") else ""
+        d = LAG.get(bone, 0)
+        if d:
+            for kp in fc.keyframe_points:
+                kp.co.x += d; kp.handle_left.x += d; kp.handle_right.x += d
+        if name in LOOP_ACTS:
+            fc.modifiers.new("CYCLES")
+        fc.update()
 def make_action(name, keys, ground_opts=None):
     """keys: [(frame, pose)]; every bone is keyed at every key frame"""
     rig.animation_data_create()
@@ -705,6 +728,7 @@ def make_action(name, keys, ground_opts=None):
         for b in used:
             rig.pose.bones[b].keyframe_insert("rotation_quaternion", frame=f)
         rig.pose.bones["Root"].keyframe_insert("location", frame=f)
+    smooth_action(act, name, keys[0][0], keys[-1][0])
     ground(act, **(ground_opts or {}))
     rig.animation_data.action = None
     pose_reset()
