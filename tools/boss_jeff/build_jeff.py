@@ -191,51 +191,125 @@ def heart(name, m, loc, size, depth, rot=(math.pi / 2, 0, 0), n=14):
     o.location = loc; o.rotation_euler = rot
     return o
 
-# ---- legs and boots (front is -Y) ----
-# Shaped, not straight tubes (Wren v38; user: "Jeff's figure is terrible"; proportions from Haiku's web research, 7.5-8
-# heads canon, Proko and lifedrawing.academy): the thigh tapers to a slim knee with the quad forward; the boot has a slim
-# ankle and a calf that bulges BACK about half a head under the knee. Kept inside the old tubes where Patrick touches.
-THIGH = [(0.5, 0.05, 0.05, 0.05), (0.6, 0.055, 0.058, 0.054), (0.7, 0.064, 0.069, 0.062),
-         (0.8, 0.071, 0.074, 0.07), (0.9, 0.074, 0.074, 0.074)]
-CALF = [(0.12, 0.05, 0.062, 0.056), (0.18, 0.043, 0.05, 0.047), (0.3, 0.052, 0.054, 0.062),
-        (0.4, 0.061, 0.058, 0.074), (0.48, 0.062, 0.059, 0.068), (0.56, 0.06, 0.06, 0.062)]
+# ---- body (Wren v38 rebuild; user: "Jeff's figure is terrible", then "His upper and lower body shape, his neck, his
+# boots, his arms, his legs"). The old body was a stack of straight tubes with balls at the joints. Now each limb is ONE
+# continuous shaped tube along its bones (path_loft), and the torso one tube from the crotch up through the trapezius
+# into the neck, each ring an ellipse with its own inner/outer half-widths and front/back depths, so the calves, biceps,
+# forearms, pecs, glutes and traps bulge the way muscles do. Clothes are tight shells over that skin. Rings come from a
+# 7.5-8 head canon (Proko, lifedrawing.academy via a Haiku web search): shoulder span ~2 heads, hips 1.5, waist
+# narrower than both, knee slimmer than the calf, calf widest half a head below the knee, chest depth ~0.6 of width.
+def path_loft(name, m, pts, rings, sides=12, fwd=(0, -1, 0), sx=1, off=0.0):
+    """a closed tube along the polyline pts; rings = [(s, r_out, r_in, r_front, r_back)] with s the distance along
+    the path; 'out' is the side away from the body's centre (+X for sx=1), 'front' is fwd. off grows every radius."""
+    pts = [Vector(q) for q in pts]; fwd = Vector(fwd)
+    segs = [(pts[i], pts[i + 1], (pts[i + 1] - pts[i]).length) for i in range(len(pts) - 1)]
+    def where(u):
+        for p0, p1, L in segs:
+            if u <= L or (p0, p1, L) == segs[-1]:
+                return p0 + (p1 - p0) * (u / L), (p1 - p0).normalized()
+            u -= L
+    bm = bmesh.new(); rs = []
+    for s_, ro, ri, rf, rb in rings:
+        c, _ = where(s_)
+        t = (where(max(0.0, s_ - 0.03))[1] + where(s_ + 0.03)[1]).normalized()
+        f = (fwd - t * fwd.dot(t)).normalized()
+        side = f.cross(t).normalized()
+        if side.x * sx < 0: side = -side
+        ring = []
+        for k in range(sides):
+            ang = 2 * math.pi * k / sides + math.pi / sides
+            ca, sa = math.cos(ang), math.sin(ang)
+            ring.append(bm.verts.new(c + side * ca * ((ro if ca > 0 else ri) + off) + f * sa * ((rf if sa > 0 else rb) + off)))
+        rs.append(ring)
+    for lo, hi in zip(rs, rs[1:]):
+        for k in range(sides):
+            n = (k + 1) % sides
+            bm.faces.new((lo[k], lo[n], hi[n], hi[k]))
+    bm.faces.new(list(reversed(rs[0]))); bm.faces.new(rs[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return obj_from_bm(name, bm, m)
+
+def vloft(name, m, rings, sides, x=0.0, sx=1, off=0.0, z0=-9.0, z1=9.0):
+    """a vertical path_loft from rings by height [(z, r_out, r_in, r_front, r_back)], cut to z0..z1"""
+    rr = [r for r in rings if z0 < r[0] < z1]
+    zs = sorted({max(z0, rings[0][0]), min(z1, rings[-1][0])} | {r[0] for r in rr})
+    rr = [(z,) + tuple(ring_at(rings, z, i) for i in range(1, 5)) for z in zs]
+    top = zs[-1]
+    return path_loft(name, m, [(x, 0, top), (x, 0, zs[0])], [(top - z, ro, ri, rf, rb) for z, ro, ri, rf, rb in reversed(rr)],
+                     sides, sx=sx, off=off)
+
+def front_y(rings, z, sides, off=0.0):
+    """y of a vloft's flat front face (at x = 0 / the loft's centre line)"""
+    return -(ring_at(rings, z, 3) + off) * math.cos(math.pi / sides)
+
+# legs, hip to ankle: (z, outer, inner, front, back). The inner thigh fills toward the crotch, the quad leads at the
+# front, the knee is slim, the calf bulges back and inward, the ankle is slim.
+LEG = [(0.16, 0.034, 0.034, 0.04, 0.042), (0.21, 0.039, 0.04, 0.042, 0.046), (0.28, 0.049, 0.051, 0.045, 0.058),
+       (0.36, 0.056, 0.061, 0.048, 0.07), (0.42, 0.058, 0.061, 0.05, 0.072), (0.48, 0.054, 0.053, 0.05, 0.06),
+       (0.53, 0.05, 0.05, 0.055, 0.05), (0.59, 0.056, 0.055, 0.061, 0.054), (0.66, 0.066, 0.064, 0.072, 0.063),
+       (0.74, 0.079, 0.077, 0.084, 0.075), (0.82, 0.086, 0.086, 0.089, 0.083), (0.9, 0.089, 0.094, 0.09, 0.09),
+       (0.97, 0.089, 0.097, 0.09, 0.094)]
+BOOT_OFF = 0.007
 for s, sx in (("L", 1), ("R", -1)):
     x = 0.12 * sx
-    loft("leg_" + s, SKIN, THIGH, 12, x=x)
-    loft("boot_" + s, BOOT, CALF, 12, x=x)                                         # knee-high, on a platform
-    frustum("boot_cuff_" + s, BOOT_TRIM, 0.53, 0.57, 0.074, 0.074, 12, x=x, was=7)
-    ico("knee_" + s, SKIN, (x, -0.004, 0.53), (0.054, 0.056, 0.056), 2)      # knee ball (Wren v37), on the shin bone; slimmer v38
-    box("boot_toe_" + s, BOOT, (x, -0.085, 0.13), (0.075, 0.1, 0.045))
-    box("boot_platform_" + s, BOOT_TRIM, (x, -0.075, 0.045), (0.085, 0.12, 0.045))   # chunky platform under the toe
-    frustum("boot_stiletto_" + s, BOOT_TRIM, 0.0, 0.14, 0.014, 0.03, 8, x=x, y=0.06, was=6)  # tall heel
-    heart("boot_heart_" + s, BOOT_TRIM, (x, -ring_at(CALF, 0.36, 2) * math.cos(math.pi / 12) - 0.004, 0.36), 0.045, 0.006)
+    vloft("leg_" + s, SKIN, LEG, 12, x=x, sx=sx, z0=0.5)
+    vloft("boot_" + s, BOOT, LEG, 16, x=x, sx=sx, off=BOOT_OFF, z1=0.565)            # knee-high, skin-tight shaft
+    vloft("boot_cuff_" + s, BOOT_TRIM, LEG, 16, x=x, sx=sx, off=BOOT_OFF + 0.005, z0=0.545, z1=0.572)
+    # the foot: heel over the stiletto, down the arch to the ball on the platform, a rounded toe (fwd = up: the top)
+    path_loft("boot_toe_" + s, BOOT, [(x, 0.045, 0.17), (x, -0.105, 0.072), (x, -0.185, 0.058)],
+              [(0.0, 0.036, 0.036, 0.03, 0.03), (0.04, 0.043, 0.043, 0.045, 0.034), (0.11, 0.046, 0.046, 0.038, 0.024),
+               (0.18, 0.047, 0.047, 0.03, 0.02), (0.215, 0.043, 0.043, 0.026, 0.018), (0.24, 0.033, 0.033, 0.02, 0.015),
+               (0.257, 0.02, 0.02, 0.013, 0.01), (0.264, 0.008, 0.008, 0.006, 0.005)],
+              14, fwd=(0, 0, 1), sx=sx)
+    # the platform: a rounded sole under the ball and toe, its front edge rounded up (was a box)
+    path_loft("boot_platform_" + s, BOOT_TRIM, [(x, -0.07, 0.028), (x, -0.2, 0.03)],
+              [(0.0, 0.03, 0.03, 0.02, 0.02), (0.012, 0.044, 0.044, 0.027, 0.027), (0.06, 0.05, 0.05, 0.028, 0.028),
+               (0.1, 0.048, 0.048, 0.028, 0.028), (0.118, 0.038, 0.038, 0.026, 0.024), (0.13, 0.016, 0.016, 0.014, 0.012)],
+              12, fwd=(0, 0, 1), sx=sx)
+    frustum("boot_stiletto_" + s, BOOT_TRIM, 0.0, 0.15, 0.011, 0.026, 10, x=x, y=0.05)  # tall heel
+    heart("boot_heart_" + s, BOOT_TRIM, (x, front_y(LEG, 0.36, 12, BOOT_OFF) - 0.004, 0.36), 0.045, 0.006)
+
+# torso, crotch to the base of the skull: (z, half-width, half-width, front, back). Glutes and hips, a waist narrower
+# than both, the ribcage widening into pecs (front) and lats (sides), the trapezius sloping up into a solid neck. The
+# top narrows inside the deltoids (a wider top poked out at the armpit as a corner).
+TORSO = [(0.86, 0.15, 0.15, 0.08, 0.09), (0.92, 0.19, 0.19, 0.104, 0.13), (0.99, 0.188, 0.188, 0.104, 0.118),
+         (1.05, 0.174, 0.174, 0.104, 0.104), (1.12, 0.18, 0.18, 0.11, 0.104), (1.2, 0.203, 0.203, 0.124, 0.113),
+         (1.28, 0.224, 0.224, 0.143, 0.12), (1.36, 0.236, 0.236, 0.152, 0.125), (1.43, 0.232, 0.232, 0.143, 0.13),
+         (1.48, 0.21, 0.21, 0.128, 0.128), (1.52, 0.175, 0.175, 0.104, 0.113), (1.56, 0.125, 0.125, 0.08, 0.092),
+         (1.59, 0.084, 0.084, 0.07, 0.08), (1.63, 0.066, 0.066, 0.06, 0.068), (1.7, 0.06, 0.06, 0.054, 0.062)]   # neck ~0.6 of the head's width
+vloft("torso", SKIN, TORSO, 16)
+# collarbones (user: "The shoulders don't look right. I think you need a collar bone to connect them"): a ridge from
+# the pit of the neck out and up over the top of the chest to the shoulder point, where the deltoid rounds over
+def torso_front(x, z, out=0.0):
+    rx, rf = ring_at(TORSO, z, 1), ring_at(TORSO, z, 3)
+    return -(rf * math.sqrt(max(0.0, 1 - (x / rx) ** 2)) + out) * math.cos(math.pi / 16)
+for s, sx in (("L", 1), ("R", -1)):
+    cl = [(0.02, 1.5), (0.06, 1.512), (0.1, 1.522), (0.14, 1.527), (0.18, 1.53)]
+    pts = [(x * sx, torso_front(x, z, 0.002), z) for x, z in cl] + [(0.215 * sx, -0.058, 1.53)]
+    path_loft("clavicle_" + s, SKIN, pts, [(0.0, 0.006, 0.006, 0.007, 0.006), (0.05, 0.009, 0.009, 0.01, 0.008),
+              (0.13, 0.01, 0.01, 0.011, 0.009), (0.2, 0.012, 0.012, 0.012, 0.01), (0.235, 0.01, 0.01, 0.01, 0.01)],
+              6, fwd=(0, -0.5, 1), sx=sx)
 
 # ---- gold hot pants, slim belt with heart buckle ----
-# skin-tight (Wren v38; user: "his pants should be super tight but only show a very very small bulge"): the seat hugs
-# the hips at the midriff's depth, two short legs hug the thighs, and a tiny smooth bulge sits at the front
-SH_Z0, SH_Z1, SH_R0, SH_R1, SH_SY = 0.9, 1.0, 0.2, 0.196, 0.62   # r0 just covers the thighs
-frustum("shorts", SHORTS, SH_Z0, SH_Z1, SH_R0, SH_R1, 16, sy=SH_SY)
+# skin-tight (Wren v38; user: "his pants should be super tight but only show a very very small bulge"): shells 4 mm
+# over the hips and the tops of the thighs, and a tiny smooth bulge at the front
+SH_Z0, SH_Z1, SH_OFF = 0.88, 1.0, 0.004
+vloft("shorts", SHORTS, TORSO, 16, off=SH_OFF, z0=SH_Z0, z1=SH_Z1)
 for s_, sx in (("L", 1), ("R", -1)):
-    frustum("shorts_leg_" + s_, SHORTS, 0.865, 0.935, 0.08, 0.081, 12, x=0.12 * sx)     # hem 3 mm over the thigh
+    vloft("shorts_leg_" + s_, SHORTS, LEG, 12, x=0.12 * sx, sx=sx, off=SH_OFF, z0=0.865, z1=0.95)   # hem 4 mm over the thigh
 _bz = 0.918
-_by = -(SH_R0 + (SH_R1 - SH_R0) * (_bz - SH_Z0) / (SH_Z1 - SH_Z0)) * math.cos(math.pi / 16) * SH_SY
+_by = front_y(TORSO, _bz, 16, SH_OFF)
 for pg in ico("shorts_bulge", SHORTS, (0, _by + 0.0075, _bz), (0.026, 0.0115, 0.024), 2).data.polygons:
     pg.use_smooth = True                                 # stands 4 mm proud of the front
-frustum("belt", PRIDE[5], 0.985, 1.01, 0.198, 0.198, 16, sy=0.71, was=10)
-heart("buckle", GOLD, (0, -0.145, 0.995), 0.05, 0.012)
+vloft("belt", PRIDE[5], TORSO, 16, off=0.009, z0=0.985, z1=1.012)
+heart("buckle", GOLD, (0, front_y(TORSO, 0.997, 16, 0.009) - 0.004, 0.997), 0.05, 0.012)
 
-# ---- torso: bare midriff with abs, sequin crop top, gold heart ----
-# V-taper (Wren v38): a narrow waist over the hips, the ribcage widening into a deep chest with the pecs forward, a
-# trapezius slope up to a thicker neck. Shoulder span about 2 heads, hips 1.5 (Proko); chest depth ~0.6 of its width.
-MID = [(0.99, 0.185, 0.115, 0.115), (1.07, 0.176, 0.11, 0.11), (1.2, 0.214, 0.128, 0.128)]
-loft("midriff", SKIN, MID, 16)
+# ---- bare midriff with abs, sequin tube top, gold heart ----
 # abs (Wren v38; user: "His abs look stupid and like Legos", on six boxes; round pads then read as six bubbles): no
 # bumps, drawn lines instead, the cartoon way: a groove down the middle and two shallow V lines across, in a shade a
-# little darker than the skin, flush with the midriff's flat front face
+# little darker than the skin, flush with the torso's flat front face
 ABS_LINE = mat("abs_line", "d6a07e", 0.7)
-def mid_y(z):
-    """y of the midriff's flat front face at height z (the 16-sided loft)"""
-    return -ring_at(MID, z, 2) * math.cos(math.pi / 16)
+def mid_y(z): return front_y(TORSO, z, 16)
 def ab_line(name, p0, p1, w=0.0055):
     """a thin flat strip from p0 to p1 (x, z) on the midriff's front, standing 0.6 mm proud"""
     (x0, z0), (x1, z1) = p0, p1
@@ -247,28 +321,26 @@ for i, z in enumerate((1.062, 1.108)):
     for c in (-1, 1):
         ab_line("ab_%d_%d" % (i, c), (0.006 * c, z - 0.002), (0.046 * c, z + 0.001))
 ico("navel", LASH, (0, mid_y(1.02) + 0.002, 1.02), (0.006, 0.004, 0.008), 1)
-loft("torso", TOP, [(1.2, 0.221, 0.135, 0.133), (1.3, 0.238, 0.15, 0.139), (1.38, 0.252, 0.158, 0.144),
-                    (1.46, 0.258, 0.152, 0.144), (1.5, 0.254, 0.146, 0.14)], 16)
-heart("chest_heart", GOLD, (0, -0.17, 1.36), 0.075, 0.01, rot=(math.pi / 2 - 0.25, 0, 0))
-loft("shoulders", SKIN, [(1.49, 0.252, 0.144, 0.138), (1.53, 0.222, 0.122, 0.124), (1.575, 0.12, 0.075, 0.085)], 16)
-loft("neck", SKIN, [(1.54, 0.07, 0.066, 0.074), (1.61, 0.061, 0.058, 0.065), (1.67, 0.057, 0.055, 0.062)], 12)
+vloft("torso_top", TOP, TORSO, 16, off=0.005, z0=1.19, z1=1.465)             # skin-tight over the pecs
+heart("chest_heart", GOLD, (0, front_y(TORSO, 1.34, 16, 0.005) - 0.008, 1.34), 0.075, 0.01, rot=(math.pi / 2 - 0.1, 0, 0))
 
 # ---- arms, A-pose (about 35 degrees down), hands ----
+# one tube from inside the chest out through a round deltoid cap, the bicep forward, a slim elbow, the forearm
+# swelling just below it on the outside, flattening to a slim wrist: (s along the arm, outer, inner, front, back)
+# Where the tube runs sideways into the chest its 'out' side is the TOP, so it stays low there (the trap slope shows)
+# and rounds over into the deltoid cap; a flat-topped start read as a shoulder pad.
+ARM = [(0.0, 0.03, 0.055, 0.06, 0.06), (0.05, 0.046, 0.064, 0.072, 0.07), (0.1, 0.064, 0.07, 0.078, 0.076),
+       (0.15, 0.076, 0.068, 0.078, 0.076), (0.2, 0.072, 0.062, 0.072, 0.07), (0.26, 0.062, 0.059, 0.07, 0.064),
+       (0.33, 0.059, 0.058, 0.072, 0.063), (0.395, 0.054, 0.053, 0.06, 0.059), (0.445, 0.05, 0.05, 0.05, 0.055),
+       (0.49, 0.057, 0.054, 0.054, 0.054), (0.55, 0.059, 0.053, 0.052, 0.05), (0.63, 0.05, 0.045, 0.043, 0.043),
+       (0.71, 0.04, 0.038, 0.033, 0.033), (0.749, 0.036, 0.035, 0.028, 0.028), (0.775, 0.034, 0.034, 0.027, 0.027)]
 for s, sx in (("L", 1), ("R", -1)):
     sh = (0.27 * sx, 0.0, 1.5)
     el = (0.47 * sx, 0.0, 1.22)
     wr = (0.64 * sx, -0.03, 0.97)
-    # bicep forward, forearm swelling just below the elbow and flattening to a slim wrist (Wren v38)
-    limb_loft("upperarm_" + s, SKIN, sh, el, [(0, 0.056, 0.056, 0.056), (0.3, 0.054, 0.06, 0.054), (0.55, 0.05, 0.058, 0.052),
-                                             (0.85, 0.044, 0.046, 0.047), (1, 0.043, 0.044, 0.046)])
-    ico("deltoid_" + s, SKIN, (0.265 * sx, 0.0, 1.495), (0.0691, 0.0653, 0.0691), 2)   # round shoulder over the joint
-    limb_loft("forearm_" + s, SKIN, el, wr, [(0, 0.045, 0.046, 0.046), (0.2, 0.05, 0.051, 0.05), (0.6, 0.042, 0.039, 0.039),
-                                            (1, 0.035, 0.029, 0.029)])
+    path_loft("arm_" + s, SKIN, [(0.16 * sx, 0, 1.49), sh, el, wr, (0.7 * sx, -0.04, 0.85)], ARM, 12, sx=sx)
     ico("hand_" + s, SKIN, (0.68 * sx, -0.035, 0.91), (0.041, 0.028, 0.055), 2)   # the palm; fingers below
-    # joint balls (Wren v37), weighted to the child bone: they fill the gap the square-ended tubes open at a bend
-    ico("elbow_" + s, SKIN, el, (0.046, 0.046, 0.046), 2)              # v38: no bigger than the arm, no "ball joint" look
-    ico("wristball_" + s, SKIN, wr, (0.032, 0.03, 0.032), 2)
-    frustum("wristband_" + s, PRIDE[4 if sx > 0 else 1], 0.0, 0.04, 0.048, 0.048, 10, was=6).matrix_world = \
+    frustum("wristband_" + s, PRIDE[4 if sx > 0 else 1], 0.0, 0.04, 0.046, 0.046, 10).matrix_world = \
         Matrix.Translation(Vector(wr) - (Vector(wr) - Vector(el)).normalized() * 0.06) @ (Vector(wr) - Vector(el)).to_track_quat("Z", "Y").to_matrix().to_4x4()
     # fingers (user, Wren v38: "Make Jeff more detailed"): four relaxed fingers and a thumb, each a tapered tube in two
     # segments with a slight curl toward the palm; weighted to the hand bone. The palm is flat in y (faces back).
@@ -288,6 +360,7 @@ for s, sx in (("L", 1), ("R", -1)):
     limb("hand_th_a_" + s, SKIN, t0, t1, 0.011, 0.0095, 6)
     limb("hand_th_b_" + s, SKIN, t1, t2, 0.0095, 0.0065, 6)
 
+_pre_head = set(scn.objects)                     # everything made from here to the hair is scaled as the head (HEAD_K)
 # ---- head: face, grin, goatee, sideburns, heart shades ----
 HEAD = ico("head", SKIN, (0, 0, 1.8), (0.13, 0.135, 0.16), 3)   # 1280 facets (Wren v38; was 320. User: "add more surfaces to the head. Everything floats")
 # a jaw (Wren v38, user: "Jeff's figure is terrible"): below the cheekbones the egg narrows to a jawline and chin, and
@@ -343,10 +416,12 @@ box("shade_bridge", GOLD, (0, -0.13, 1.84), (0.02, 0.006, 0.006))
 for s, sx in (("L", 1), ("R", -1)):
     for k in range(4):                                       # long lashes fanned over the heart shades
         bx = 0.055 * sx + (k - 1.5) * 0.017 * sx
-        limb("lash_%s%d" % (s, k), LASH, (bx, -0.124, 1.862), (bx + (k - 1.5) * 0.01 * sx, -0.14, 1.892), 0.004, 0.002, 4)
+        limb("lash_%s%d" % (s, k), LASH, (bx, -0.124, 1.86), (bx + (k - 1.5) * 0.009 * sx, -0.136, 1.879), 0.004, 0.002, 4)
     ico("eye_" + s, TEETH, (0.055 * sx, -0.114, 1.834), (0.02, 0.012, 0.016), 1)      # inside the lens until he peeks
     ico("pupil_" + s, LASH, (0.052 * sx, -0.125, 1.832), (0.009, 0.004, 0.009), 1)
-    limb("brow_" + s, LASH, (0.02 * sx, -0.142, 1.902), (0.094 * sx, -0.128, 1.912), 0.009, 0.006, 4)   # dark, thick: they carry the mood
+    # dark, thick: they carry the mood. On the brow ridge (Wren v38; user: "Eyebrow look like they are floating in the
+    # hair": they stood 2.5 cm off the forehead, up in the quiff)
+    limb("brow_" + s, LASH, (0.02 * sx, face_y(0.02, 1.888) - 0.004, 1.888), (0.094 * sx, face_y(0.094, 1.896) - 0.003, 1.896), 0.008, 0.0055, 4)
     hoop = Vector((0.138 * sx, -0.005, 1.72))                # gold hoop earrings
     pts = [hoop + Vector((0, math.sin(2 * math.pi * k / 8) * 0.032, -math.cos(2 * math.pi * k / 8) * 0.032 + 0.032)) for k in range(8)]
     for k in range(8):
@@ -355,7 +430,7 @@ for s, sx in (("L", 1), ("R", -1)):
     limb("shade_arm_" + s, GOLD, (0.1 * sx, -0.125, 1.84), (0.128 * sx, 0.04, 1.82), 0.005, 0.005, 4)
 
 # ---- pink cowboy hat with a rainbow band ----
-hat_z = 1.92
+hat_z = 1.885                             # Wren v38 (user: "Bring down the hat. The hair pushed it up and makes it float"): on the skull at the brow line, was 1.92
 brim = frustum("hat_brim", HAT, hat_z, hat_z + 0.02, 0.27, 0.26, 12, sy=0.85)
 hc = Vector((0, 0, hat_z))                # tip it back a touch about the hat's own centre, not the world origin: proud
 brim.matrix_world = Matrix.Translation(hc) @ Matrix.Rotation(0.12, 4, "X") @ Matrix.Translation(-hc)
@@ -379,18 +454,20 @@ bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0)
 bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.y < -0.15 or v.co.z < -0.55], context="VERTS")
 shell = obj_from_bm("hair_back", bm, BLOND); shell.location = (0, 0.012, 1.81); shell.scale = (0.142, 0.15, 0.15)
 # the pompadour, rising off the forehead and rolling forward, pink at the roll; the hat is tipped back to show it
-HAT_TIP = -0.35                    # radians about X at the back of the head: front of the brim up
-hat_pivot = Vector((0, 0.1, 1.93))
+HAT_TIP = -0.12                    # radians about X at the back of the head: front of the brim up (was -0.35: it floated)
+hat_pivot = Vector((0, 0.1, 1.895))
 bpy.context.view_layer.update()   # else the plume and gems still hold a stale identity matrix_world and collapse to unit spheres at the origin
 for o in [o for o in scn.objects if o.name.startswith("hat_")]:
     o.matrix_world = Matrix.Translation(hat_pivot) @ Matrix.Rotation(HAT_TIP, 4, "X") @ Matrix.Translation(-hat_pivot) @ o.matrix_world
 # One solid swept mass, not separate strands (user, on the strand version: "What is that. It looks bad": seven thin
 # locks read as a row of pegs). A side profile of the roll is swept across the forehead; toward the temples it
 # shrinks, drops and tucks back into the head, and the front of the roll is pink.
-PROFILE = [(0.05, 1.97), (-0.02, 1.982), (-0.09, 1.978), (-0.15, 1.966), (-0.19, 1.952),    # over the top, from the crown
-           (-0.207, 1.938), (-0.203, 1.926), (-0.186, 1.921),                                 # the roll, under the brim
-           (-0.16, 1.922), (-0.13, 1.917), (-0.105, 1.906), (-0.085, 1.893),                  # underside, above the brows
-           (-0.07, 1.9), (-0.03, 1.94), (0.03, 1.958)]                                        # on the scalp (hidden)
+# Wren v38 (user: "Hair isn't that strong"): 1.5-3 cm over the skull, a small roll over the forehead under the brim
+# (it stood 7 cm proud and held the hat up off his head)
+PROFILE = [(0.05, 1.972), (-0.02, 1.976), (-0.06, 1.963), (-0.095, 1.945), (-0.122, 1.93),   # over the top, from the crown
+           (-0.14, 1.922), (-0.142, 1.912), (-0.133, 1.905),                                  # the roll, under the brim
+           (-0.12, 1.904), (-0.108, 1.908), (-0.095, 1.916),                                  # underside, above the brows
+           (-0.07, 1.932), (-0.03, 1.95), (0.03, 1.954)]                                      # on the scalp (hidden)
 PINK_EDGES = {5, 6}                # pink only at the tips of the roll; the rest is platinum
 def pompadour(cols=11, half=0.115):
     bm = bmesh.new()
@@ -398,7 +475,7 @@ def pompadour(cols=11, half=0.115):
     for c in range(cols):
         u = -1 + 2 * c / (cols - 1)
         k = max(0.3, (1 - u * u) ** 0.5)                             # profile size: full at the middle, small at the temples
-        ay, az = -0.06, 1.93                                         # shrink toward a point inside the head
+        ay, az = -0.06, 1.91                                         # shrink toward a point inside the head
         sweep = 0.014 * (1 - u * u)                                  # the roll leans a touch to his left
         ring = []
         for py, pz in PROFILE:
@@ -441,10 +518,23 @@ def hem(cols=17):
     o.modifiers.new("thick", "SOLIDIFY").thickness = 0.012
 hem()
 
+# ---- head size (Wren v38; user: "Fix the head proportions"): the head was a third of a metre tall, ~6 heads to his
+# 1.98 m; a heroic figure is 8-9 heads (Haiku web research: Wikipedia "Body proportion", makingcomics). Everything
+# built above for the head (face, hair, shades, hat) is scaled about the chin by HEAD_K, and every head point the
+# rest of the build names is mapped with hs(), so the drool, the mouth shapes, the hat bone and the solved reaches follow.
+HEAD_K = 0.86
+HEAD_PIV = Vector((0, 0, 1.655))
+def hs(v): return HEAD_PIV + (Vector(v) - HEAD_PIV) * HEAD_K
+bpy.context.view_layer.update()
+for o in [o for o in scn.objects if o.type == "MESH" and o not in _pre_head]:
+    o.matrix_world = Matrix.Translation(HEAD_PIV) @ Matrix.Scale(HEAD_K, 4) @ Matrix.Translation(-HEAD_PIV) @ o.matrix_world
+hat_pivot = hs(hat_pivot)
+bpy.context.view_layer.update()
+
 # ---- pride cape: six vertical stripes hanging from the shoulders down the back ----
 def cape():
     cols, rows = 12, 5
-    a0, a1 = math.radians(-80), math.radians(80)    # arc behind him (+Y)
+    a0, a1 = math.radians(-72), math.radians(72)    # arc behind him (+Y); v38: was 80, its front edges poked out past the deltoids
     for i, pm in enumerate(PRIDE):
         bm = bmesh.new()
         grid = []
@@ -465,8 +555,8 @@ def cape():
         o = obj_from_bm("cape_%d" % i, bm, pm)
         sol = o.modifiers.new("thick", "SOLIDIFY"); sol.thickness = 0.012
 cape()
-ico("cape_clasp_L", GOLD, (0.2, -0.1, 1.5), (0.025, 0.012, 0.025), 1)
-ico("cape_clasp_R", GOLD, (-0.2, -0.1, 1.5), (0.025, 0.012, 0.025), 1)
+ico("cape_clasp_L", GOLD, (0.17, -0.088, 1.49), (0.025, 0.012, 0.025), 1)   # v38: on the reshaped chest's slope
+ico("cape_clasp_R", GOLD, (-0.17, -0.088, 1.49), (0.025, 0.012, 0.025), 1)
 
 # ---- drool and a load in his pants (Wren v37; user: '"I suck on dick all day" make Jeff start drooling', '"Jeff shit his
 # pants today" have Jeff actually shit'). Hidden at rest: each part collapses onto a point (HIDE_AT) where it vanishes,
@@ -476,16 +566,19 @@ ico("cape_clasp_R", GOLD, (-0.2, -0.1, 1.5), (0.025, 0.012, 0.025), 1)
 DROOL_M = mat("drool", "d8f4ff", 0.04)
 POO = mat("poo", "4a2608", 0.85)              # dark and matte: a lighter, shinier brown read as olive on the gold shorts under the stage light
 HIDE_AT = {}                                   # part name -> function(rest point) -> collapsed point
-DX0, DZ0 = 0.042, 1.703
+DX0, DZ0 = 0.042 * HEAD_K, hs((0, 0, 1.703)).z
 DY0 = face_y(DX0, DZ0) - 0.003
-DROOL_PTS = [Vector((DX0, DY0, DZ0)), Vector((DX0 + 0.004, DY0 - 0.024, 1.672)), Vector((DX0 + 0.006, -0.172, 1.6)),
+DROOL_PTS = [Vector((DX0, DY0, DZ0)), Vector((DX0 + 0.004, DY0 - 0.024, hs((0, 0, 1.672)).z)), Vector((DX0 + 0.006, -0.172, 1.6)),
              Vector((DX0 + 0.007, -0.182, 1.53))]
 for k in range(3):
     limb("drool_%d" % k, DROOL_M, DROOL_PTS[k], DROOL_PTS[k + 1], 0.0065 - 0.0012 * k, 0.0055 - 0.0012 * k, 5)
     HIDE_AT["drool_%d" % k] = lambda p: Vector((DX0 * 0.7, DY0 + 0.012, DZ0))
 ico("drool_drop", DROOL_M, DROOL_PTS[3] + Vector((0, 0, -0.012)), (0.011, 0.011, 0.016), 1)
 HIDE_AT["drool_drop"] = lambda p: Vector((DX0 * 0.7, DY0 + 0.012, DZ0))
-def shorts_r(z): return (SH_R0 + (SH_R1 - SH_R0) * (z - SH_Z0) / (SH_Z1 - SH_Z0)) * math.cos(math.pi / 16)
+def shorts_xy(a, z, out=0.0):
+    """a point on the shorts' back half at angle a (radians from +X round the back), height z"""
+    k = math.cos(math.pi / 16)
+    return (math.cos(a) * (ring_at(TORSO, z, 1) + SH_OFF + out) * k, math.sin(a) * (ring_at(TORSO, z, 4) + SH_OFF + out) * k)
 def seat_sag(a, z):
     """the load: how far the seat of the shorts sags back and down at frustum angle a (radians), height z"""
     k = max(0.0, math.sin(a)) ** 2 * max(0.0, min(1.0, (1.0 - z) / 0.1))
@@ -497,8 +590,7 @@ for i in range(7):
     row = []
     for j in range(9):
         a = math.radians(32 + 116 * j / 8)
-        r = shorts_r(z) + 0.004
-        row.append(bm.verts.new((math.cos(a) * r, math.sin(a) * r * SH_SY, z)))
+        row.append(bm.verts.new(shorts_xy(a, z, 0.004) + (z,)))
     grid.append(row)
 for i in range(6):
     for j in range(8):
@@ -510,7 +602,13 @@ ring = [bm.verts.new((math.cos(math.radians(a)) * 0.18, 0.01 + math.sin(math.rad
 bm.faces.new(list(reversed(ring)))
 obj_from_bm("stain_under", bm, POO)
 HIDE_AT["stain_under"] = lambda p: Vector((0, 0.05, SH_Z0 - 0.002))
-def leg_r(z): return ring_at(THIGH, z, 1) * math.cos(math.pi / 12)   # v38: the shaped thigh's side faces
+def leg_pt(sx, a, z, out):
+    """a point on the thigh's surface at angle a (cos a > 0 toward +X), height z, out metres proud"""
+    ca, sa = math.cos(a), math.sin(a)
+    rx = ring_at(LEG, z, 1 if ca * sx > 0 else 2) + out
+    ry = ring_at(LEG, z, 4 if sa > 0 else 3) + out
+    k = math.cos(math.pi / 12)
+    return Vector((0.12 * sx + ca * rx * k, sa * ry * k, z))
 for s, sx in (("L", 1), ("R", -1)):
     # inside-front drips, then three down the back of the thigh (negative a_in: round the inside to the back), seen
     # when he turns his seat to us
@@ -523,16 +621,14 @@ for s, sx in (("L", 1), ("R", -1)):
         vs = []
         for i in range(rows + 1):
             z = top + (z_end - top) * i / rows
-            r = leg_r(z) + 0.004
-            ww = w * (1 - 0.45 * i / rows) / r
-            vs.append([bm.verts.new((0.12 * sx + math.cos(a + d) * r, math.sin(a + d) * r, z)) for d in (-ww / 2, ww / 2)])
+            ww = w * (1 - 0.45 * i / rows) / ring_at(LEG, z, 2)
+            vs.append([bm.verts.new(leg_pt(sx, a + d, z, 0.004)) for d in (-ww / 2, ww / 2)])
         for i in range(rows):                       # wound so the faces point out of the leg
             bm.faces.new((vs[i][1], vs[i][0], vs[i + 1][0], vs[i + 1][1]))
         name = "stain_drip_%s%d" % (s, k)
         obj_from_bm(name, bm, POO)
-        r_e = leg_r(z_end) + 0.006
-        ico(name + "_blob", POO, (0.12 * sx + math.cos(a) * r_e, math.sin(a) * r_e, z_end - 0.01), (0.017, 0.017, 0.022), 1)
-        top_pt = Vector((0.12 * sx + math.cos(a) * (leg_r(top) + 0.004), math.sin(a) * (leg_r(top) + 0.004), top))
+        ico(name + "_blob", POO, leg_pt(sx, a, z_end - 0.01, 0.006), (0.017, 0.017, 0.022), 1)
+        top_pt = leg_pt(sx, a, top, 0.004)
         HIDE_AT[name] = HIDE_AT[name + "_blob"] = (lambda tp: (lambda p: tp.copy()))(top_pt)
 
 # ---- skeleton (Wren v35): 19 bones, a simple humanoid chain; .L is his left (+X) ----
@@ -563,8 +659,9 @@ def part_bones(name):
     side = "L" if name.endswith("_L") or "_L" in name[-4:] else ("R" if name.endswith("_R") or "_R" in name[-4:] else "")
     if name.startswith("stain_drip_"): return ["thigh." + name[11], "shin." + name[11]]
     if name.startswith("stain_"): return ["hips", "thigh.L", "thigh.R"]
-    if name.startswith(("boot_toe", "boot_platform", "boot_stiletto")): return ["foot." + side]
-    if name == "boot_" + side: return ["shin." + side, "foot." + side]
+    if name.startswith(("boot_platform", "boot_stiletto")): return ["foot." + side]
+    if name == "boot_" + side: return ["thigh." + side, "shin." + side, "foot." + side]
+    if name.startswith("boot_toe"): return ["foot." + side, "shin." + side]
     if name.startswith(("boot_", "boot")): return ["shin." + side]
     if name.startswith("leg_"): return ["thigh." + side, "shin." + side]
     if name == "shorts_bulge": return ["hips"]
@@ -572,7 +669,10 @@ def part_bones(name):
     if name.startswith("shorts"): return ["hips", "thigh.L", "thigh.R"]
     if name.startswith(("belt", "buckle")): return ["hips"]
     if name.startswith(("midriff", "ab_", "navel")): return ["hips", "spine"]
-    if name.startswith(("torso", "chest_heart")): return ["spine", "chest"]   # no arm bones: the top's edge must not follow a raised arm
+    if name in ("torso", "torso_top"): return ["hips", "spine", "chest", "neck"]   # by height, see torso_w; no arm bones
+    if name.startswith("chest_heart"): return ["spine", "chest"]
+    if name.startswith("clavicle_"): return ["chest", "shoulder." + side]
+    if name.startswith("arm_"): return ["shoulder." + side, "upperarm." + side, "forearm." + side, "hand." + side]
     if name.startswith("shoulders"): return ["chest"]
     if name.startswith("deltoid_"): return ["upperarm." + side]
     if name.startswith("cape_clasp"): return ["chest"]
@@ -588,6 +688,14 @@ def part_bones(name):
     if name.startswith("hand_"): return ["hand." + side]
     return ["head"]   # head, face, shades, lashes, hoops, hat
 
+def torso_w(p):
+    """hips, spine, chest, neck weights for the torso tube by height; only the neck itself (not the traps) is neck"""
+    def ramp(z, z0, z1): return max(0.0, min(1.0, (z - z0) / (z1 - z0)))
+    sp, ch = ramp(p.z, 1.01, 1.11), ramp(p.z, 1.2, 1.32)
+    nk = ramp(p.z, 1.55, 1.62) * ramp(-math.hypot(p.x, p.y), -0.12, -0.085)
+    w = [1 - sp, sp * (1 - ch), ch, 0.0]
+    return [x * (1 - nk) for x in w[:3]] + [nk]
+
 def seg_dist(p, a, b):
     ab = b - a
     t = max(0.0, min(1.0, (p - a).dot(ab) / ab.length_squared))
@@ -595,7 +703,7 @@ def seg_dist(p, a, b):
 
 # ---- lip sync (Wren v35): five mouth shapes, exported as glTF morph targets for tools/boss_jeff/lipsync.py ----
 MOUTH_PARTS = ("lip_top", "lip_bottom", "mouth", "teeth", "goatee")
-MOUTH_C = Vector((0, -0.12, 1.715))                # the middle of the lips
+MOUTH_C = hs((0, -0.12, 1.715))                    # the middle of the lips
 # per shape, per part: (move xyz in metres, scale xyz about the lip centre)
 VISEMES = {
     "open":   {"lip_top": ((0, 0, 0.004), (1, 1, 1)), "lip_bottom": ((0, 0.004, -0.03), (0.95, 1, 1)),
@@ -691,7 +799,7 @@ def add_visemes(ob, visemes=True, expressions=EXPRESSIONS):
             if key == "blush" and vi in blush_full: new = blush_full[vi]
             elif key in ("drool", "stain"):
                 new = hide_full[vi] if (vi in hide_full and part.startswith(key)) else None
-                if key == "stain" and part == "shorts": new = co + seat_sag(math.atan2(co.y / SH_SY, co.x), co.z)
+                if key == "stain" and part == "shorts": new = co + seat_sag(math.atan2(co.y / 0.65, co.x), co.z)
             else: new = expression(key, part, co, cen[part])
             if new is not None: sk.data[vi].co = new
     for g in [g for g in ob.vertex_groups if g.name.startswith("tag_")]: ob.vertex_groups.remove(g)
@@ -711,7 +819,9 @@ for o in parts:
     mw = o.matrix_world
     for v in o.data.vertices:
         p = mw @ v.co
-        if names[0] == "cape.0":   # by height down the chain, not by distance: the cape's sides are far from its centre line
+        if o.name in ("torso", "torso_top"):   # v38: one tube crotch to skull, weighted by height (by distance the
+            ws = torso_w(p)                      # traps would follow the neck and the glutes a thigh)
+        elif names[0] == "cape.0":   # by height down the chain, not by distance: the cape's sides are far from its centre line
             t = min(2.5, max(0.5, (1.52 - p.z) / 1.05 * 3))
             ws = [max(0.0, 1 - abs(t - (i + 0.5))) for i in range(3)]
         else:
@@ -960,7 +1070,7 @@ WAVE_OUT = merge(ARM_UP, {"forearm.R": [("Y", 52)], "hand.R": [("Y", 15)], "cape
 make_action("wave", [(0, REST_WAVE), (8, ARM_UP), (14, WAVE_OUT), (20, ARM_UP), (26, WAVE_OUT), (32, ARM_UP), (40, REST_WAVE)])
 
 # hat_tip: the right hand goes to the front of the brim (solved), tips the hat forward with a slow nod, sets it back
-BRIM_FR = Matrix.Translation(hat_pivot) @ Matrix.Rotation(HAT_TIP, 4, "X") @ Matrix.Translation(-hat_pivot) @ Vector((-0.13, -0.19, hat_z - 0.02))
+BRIM_FR = Matrix.Translation(hat_pivot) @ Matrix.Rotation(HAT_TIP, 4, "X") @ Matrix.Translation(-hat_pivot) @ hs((-0.13, -0.19, hat_z - 0.02))
 TIP_BASE = merge(HIP_HAND_L, {"chest": [("X", 2)]})
 TIP_REACH, tip_sol = solve_reach(TIP_BASE, "R", HAND_PT["R"], "hat", BRIM_FR, 1)
 TIP_DOWN_BASE = merge(TIP_BASE, {"neck": [("X", 10)], "head": [("X", 8), ("Y", -5)], "hat": [("X", 18)], "chest": [("X", 6)]})
@@ -972,7 +1082,7 @@ make_action("hat_tip", [(0, merge(HIP_HAND_L, CAPE0)), (10, TIP_REACH), (18, TIP
 # gets it, snaps upright with both hands up and the hat jumping, then settles, flattered, a hand on his chest
 LEAN = {"spine": [("X", 8)], "chest": [("X", 6)], "neck": [("X", 6)], "head": [("Z", -25), ("Y", 10)], "cape.0": [("X", -6)],
         "hips": [("Y", 4)], "thigh.R": [("Y", -4)], "thigh.L": [("Y", -4)], "_root": (0, 0, 0)}
-EAR_L = (0.17, -0.01, 1.74)                 # just off his left ear, rest pose, carried by the head
+EAR_L = tuple(hs((0.17, -0.01, 1.74)))                 # just off his left ear, rest pose, carried by the head
 CUP, _ = solve_reach(LEAN, "L", HAND_PT["L"], "head", EAR_L, -1, low_elbow=1.6, out=0.2, front=0.3)
 CUP_HOLD = merge(CUP, {"head": [("Z", -28), ("Y", 14)], "neck": [("X", 8)]})
 SNAP = {"spine": [("X", -10)], "chest": [("X", -8)], "neck": [("X", -10)], "head": [("Y", 4)],
@@ -1012,8 +1122,8 @@ make_action("knockout", [(0, blend(HIT, 0)), (4, HIT), (14, FALL), (22, DOWNED),
 # squash); the game puts the two DUET_GAP metres apart for a slap or a punch. The face (blush, surprise, pain) is driven by
 # the game through shape keys; these actions move bones only.
 DUET_GAP = 0.55
-MOUTH_PT = (0.0, -0.15, 1.715)                       # in front of his lips, carried by the head
-FOREHEAD = (-0.04, -0.15, 1.87)
+MOUTH_PT = tuple(hs((0.0, -0.15, 1.715)))                       # in front of his lips, carried by the head
+FOREHEAD = tuple(hs((-0.04, -0.15, 1.87)))
 CROTCH = (0.0, -0.17, 0.9)                           # in front of the shorts, carried by the hips
 
 # point: left arm straight out at Patrick, head turned to him
@@ -1042,8 +1152,8 @@ make_action("slap", [(0, CAPE0), (6, SLAP_WIND), (9, SLAP_HIT), (12, merge(SLAP_
 # he looks back over his left shoulder, delighted
 CHEEKS_BASE = {"Root": [], "spine": [("X", -8)], "chest": [("X", -6)], "head": [("Z", 40), ("X", -6)], "_root": (0, 0, -0.04),
                "shin.L": [("X", 55)], "foot.L": [("X", 30)], "thigh.L": [("X", -10)], "cape.0": [("X", 10)], "cape.1": [("X", 6)], "hat": [("X", -8)]}
-CHEEK_L, cheek_sol = solve_reach(CHEEKS_BASE, "L", HAND_PT["L"], "head", (0.12, -0.11, 1.74), -1, out=0.12, front=0.4)
-CHEEKS, _ = solve_reach(CHEEK_L, "R", HAND_PT["R"], "head", (-0.12, -0.11, 1.74), 1, out=0.12, front=0.4)
+CHEEK_L, cheek_sol = solve_reach(CHEEKS_BASE, "L", HAND_PT["L"], "head", tuple(hs((0.12, -0.11, 1.74))), -1, out=0.12, front=0.4)
+CHEEKS, _ = solve_reach(CHEEK_L, "R", HAND_PT["R"], "head", tuple(hs((-0.12, -0.11, 1.74))), 1, out=0.12, front=0.4)
 make_action("slapped", [(0, CAPE0), (3, CHEEKS), (10, merge(CHEEKS, {"head": [("Z", 46), ("Y", 8)]})), (18, blend(CHEEKS, 0.6)), (28, CAPE0)])
 
 # wilt ("I lost my limp dick and balls"): everything droops, a long sigh, then he straightens

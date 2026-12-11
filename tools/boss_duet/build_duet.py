@@ -245,6 +245,9 @@ def knee_touch(C, side, off, z=0.7):
 # ---------------------------------------------------------------- actions
 MOVES = {}                                    # name -> {"len": s, "hit": [s], "who": "J"/"P"/"JP"}
 J_LOOPS = {"duo_groove", "wilt"}             # the duet loops (boss.gd LOOPS), both characters
+def jh(*v):
+    """a point on Jeff's head from before it was scaled 0.86 about his chin (Wren v38, build_jeff.py HEAD_K, HEAD_PIV)"""
+    return (v[0] * 0.86, v[1] * 0.86, 1.655 + (v[2] - 1.655) * 0.86)
 J_TIGHT = 0.015                               # extra clearance for a hand on Jeff's hips (see touch)
 def key_action(C, name, keys):
     rig = C.rig; rig.animation_data_create()
@@ -448,7 +451,7 @@ if want("duo_grope_pj"):
     JG = grounded(J, merge({"Root": [("Z", 22)], "chest": [("X", -9)], "neck": [("X", 4)], "head": [("Z", 22), ("X", 14)],
                             "thigh.L": [("Y", 6)], "thigh.R": [("Y", -6)], "shin.L": [("Y", -8)], "shin.R": [("Y", 8)], "foot.L": [("X", 10)], "foot.R": [("X", 10)],
                             "upperarm.L": [("Y", -70), ("X", -10)], "forearm.L": [("Y", -30)], "cape.0": [("Y", -5)]}))
-    JG, _, _ = solve_arm(J, JG, "R", lambda: J.posed("head", (-0.0, -0.17, 1.705)), out=0.12, front=0.4)      # hand over his mouth
+    JG, _, _ = solve_arm(J, JG, "R", lambda: J.posed("head", jh(-0.0, -0.17, 1.705)), out=0.12, front=0.4)      # hand over his mouth
     J.apply(JG)
     PG = p_grope_base()
     tgt, surf = touch(J, "hips", (0.0, -0.08, 0.88), (0.35, 1, -0.15), P.hand_off)
@@ -558,7 +561,7 @@ if want("duo_grope_jp"):
 if want("duo_cuddle"):
     JC = grounded(J, merge(no_arm(GJ, "R"), {"spine": [("Y", 8), ("X", -6)], "chest": [("Y", 4), ("X", -6)], "neck": [("X", -10)],
                                              "head": [("Z", 10), ("X", -10), ("Y", 6)], "cape.0": [("Y", 35)], "cape.1": [("Y", 10)]}))
-    JC, _, _ = solve_arm(J, JC, "R", lambda: J.posed("head", (-0.04, -0.15, 1.87)), out=0.15, front=0.4)      # woe: hand to forehead
+    JC, _, _ = solve_arm(J, JC, "R", lambda: J.posed("head", jh(-0.04, -0.15, 1.87)), out=0.15, front=0.4)      # woe: hand to forehead
     P.apply(GP)
     JC, jsol, _ = solve_arm(J, JC, "L", touch(P, "chest", (-0.12, 0.1, 0.97), (0.5, -0.85, 0), J.hand_off)[0], avoid_of((P, None), (J, "L")), near=GJ_SOL)
     J.apply(JC)
@@ -593,7 +596,7 @@ if want("duo_shit"):
                             "thigh.L": [("Y", 7)], "thigh.R": [("Y", -7)], "shin.L": [("Y", -5)], "shin.R": [("Y", 5)],
                             "foot.L": [("X", 28)], "foot.R": [("X", 28)], "cape.0": [("X", -4)]})
     J_CLENCH = jhands(J_CLENCH, l=lambda: touch(J, "spine", (0.06, 0, 1.12), (0, 1, 0), J.hand_off)[0],
-                      r=lambda: J.posed("head", (-0.0, -0.17, 1.705)), out=0.1, front=0.45)
+                      r=lambda: J.posed("head", jh(-0.0, -0.17, 1.705)), out=0.1, front=0.45)
     J_CLENCH2 = grounded(J, add(J_CLENCH, {"thigh.L": [("Y", 3)], "thigh.R": [("Y", -3)], "hips": [("Y", 4)], "head": [("Y", 5)]}))
     J_REL = grounded(J, {"hips": [("X", 16)], "spine": [("X", 10)], "chest": [("X", 2)], "neck": [("X", -10)], "head": [("X", -10)],
                          "thigh.L": [("X", -38), ("Y", -14)], "thigh.R": [("X", -38), ("Y", 14)], "shin.L": [("X", 55)], "shin.R": [("X", 55)],
@@ -622,7 +625,7 @@ if want("duo_shit"):
     # front again, knees together, a hand over the front of his shorts and one over his eyes, head hung toward Patrick
     J_EMB = grounded(J, {"Root": [("Z", 10)], "thigh.L": [("Y", 7)], "thigh.R": [("Y", -7)], "shin.L": [("Y", -5)], "shin.R": [("Y", 5)],
                          "spine": [("X", 6)], "chest": [("X", 6)], "neck": [("X", 12)], "head": [("X", 10), ("Z", 18), ("Y", 8)]})
-    J_EMB = jhands(J_EMB, l=lambda: J.posed("head", (0.02, -0.17, 1.8)), r=lambda: touch(J, "hips", (-0.03, 0, 0.88), (0, 1, 0), J.hand_off)[0], out=0.08)
+    J_EMB = jhands(J_EMB, l=lambda: J.posed("head", jh(0.02, -0.17, 1.8)), r=lambda: touch(J, "hips", (-0.03, 0, 0.88), (0, 1, 0), J.hand_off)[0], out=0.08)
 
     J.apply(J_CLENCH)
     PSH = grounded(P, {"_root": (-0.02, 0, 0), "Root": [("Z", -14)], "head": [("Z", -16), ("X", -6)], "tail": [("Z", 15)],
@@ -679,8 +682,8 @@ if want("duo_dream"):
     JD = grounded(J, {"Root": [("Z", -8)], "hips": [("Y", -6)], "spine": [("Y", 4)], "neck": [("Y", 8)], "head": [("Y", 12), ("X", -10), ("Z", 14)],
                       "thigh.R": [("X", -12)], "shin.R": [("X", 65)], "foot.R": [("X", 25)], "cape.0": [("Y", 14)], "cape.1": [("Y", 6)]})
     def clasp(p):
-        p, _, _ = solve_arm(J, p, "L", lambda: J.posed("head", (0.04, -0.16, 1.58)), out=0.06, front=0.45)
-        p, _, _ = solve_arm(J, p, "R", lambda: J.posed("head", (-0.04, -0.16, 1.58)), out=0.06, front=0.45)
+        p, _, _ = solve_arm(J, p, "L", lambda: J.posed("head", jh(0.04, -0.16, 1.58)), out=0.06, front=0.45)
+        p, _, _ = solve_arm(J, p, "R", lambda: J.posed("head", jh(-0.04, -0.16, 1.58)), out=0.06, front=0.45)
         return p
     JD_A = clasp(JD)
     JD_B = clasp(grounded(J, add(JD, {"hips": [("Y", 12)], "spine": [("Y", -6)], "head": [("Y", -6)], "cape.0": [("Y", 6)]})))
@@ -715,7 +718,8 @@ if want("duo_dream"):
     pair("duo_dream",
          j_in() + [(12, JD_A), (17, JD_B), (23, JD_A), (29, JD_B), (35, JD_A), (42, JD_BITE), (46, JD_BITE2), (50, JD_BITE), (55, JD_B), (61, JD_A),
                    (67, JD_SWOON), (74, JD_SWOON_B), (81, JD_SWOON), (85, JD_LOW), (89, GJ_SIDE), (91, GJ_SIDE), (96, GJ_OUT), (100, GJ)],
-         [(0, GP), (2, GP_PULL[0]), (4, GP_PULL[1]), (7, P_DOWN)] + jumps + [(86, PX_OPEN), (92, GP_PULL[1]), (95, GP_PULL[1]), (97, GP_PULL[0]), (100, GP)],
+         # v38: Patrick steps off to his spot by frame 9, before Jeff's left arm swings up past his head to the clasp
+         [(0, GP), (2, GP_PULL[0]), (4, GP_PULL[1]), (6, P_DOWN), (9, grounded(P, PX))] + jumps + [(86, PX_OPEN), (92, GP_PULL[1]), (95, GP_PULL[1]), (97, GP_PULL[0]), (100, GP)],
          hits=list(mid_jumps), plift=dream_lift)
 
 # ---- duo_punch (the finale, "I'm dead from DICK on this day"): the old solo punch had Patrick turn side-on and step in
@@ -731,7 +735,7 @@ if want("duo_punch"):
     P.apply(P_DOWN)
     JP_PIN = grounded(J, merge(J_HIP_R, {"Root": [("Z", 16)], "hips": [("Y", -8)], "spine": [("Y", 4)], "head": [("Z", 14), ("Y", 10), ("X", -6)],
                                          "thigh.R": [("X", -12)], "shin.R": [("X", 60)], "foot.R": [("X", 25)], "cape.0": [("Y", -6)]}))
-    JP_PIN, _, _ = solve_arm(J, JP_PIN, "L", lambda: J.posed("head", (0.09, 0.13, 1.8)), avoid_of((P, None), (J, "L")), out=0.32)
+    JP_PIN, _, _ = solve_arm(J, JP_PIN, "L", lambda: J.posed("head", jh(0.09, 0.13, 1.8)), avoid_of((P, None), (J, "L")), out=0.32)
     J.apply(JP_PIN)
     tgt, surf = touch(J, "hips", (0.0, -0.08, 0.88), (0.15, 1, -0.1), P.hand_off + 0.02)  # the front of his crotch (v38: +2 cm)
     print("   punch target", tuple(round(x, 3) for x in surf))
@@ -787,8 +791,8 @@ if want("duo_punch"):
 # ---- Jeff alone (no partner near): vogue (A0 "gay") and thrust (C0 "wants to bate")
 if want("vogue"):
     V_HANDS = grounded(J, {"hips": [("Y", 8)], "spine": [("Y", -4)], "thigh.R": [("Y", -6)], "shin.R": [("X", 25)], "head": [("Z", -15), ("X", -8)]})
-    V_HANDS, _, _ = solve_arm(J, V_HANDS, "L", lambda: J.posed("head", (0.17, -0.06, 1.76)), out=0.2)        # framing his face
-    V_HANDS, _, _ = solve_arm(J, V_HANDS, "R", lambda: J.posed("head", (-0.03, -0.17, 1.58)), out=0.15)      # under his chin
+    V_HANDS, _, _ = solve_arm(J, V_HANDS, "L", lambda: J.posed("head", jh(0.17, -0.06, 1.76)), out=0.2)        # framing his face
+    V_HANDS, _, _ = solve_arm(J, V_HANDS, "R", lambda: J.posed("head", jh(-0.03, -0.17, 1.58)), out=0.15)      # under his chin
     V_HANDS2 = grounded(J, add(V_HANDS, {"head": [("Z", 25)], "hips": [("Y", -14)], "spine": [("Y", 8)]}))
     V_STRIKE = grounded(J, merge(J_HIP_R, {"upperarm.L": [("Y", -165)], "forearm.L": [("Y", -10)], "head": [("Z", 22), ("X", -10)],
                                            "hips": [("Y", -10)], "spine": [("Y", 6)], "thigh.R": [("Y", -10), ("X", -8)], "shin.R": [("X", 40)], "foot.R": [("X", 25)],
@@ -800,8 +804,8 @@ if want("vogue"):
 if want("thrust"):
     T_BASE = grounded(J, {"thigh.L": [("X", -15), ("Y", -6)], "thigh.R": [("X", -15), ("Y", 6)], "shin.L": [("X", 25)], "shin.R": [("X", 25)],
                           "head": [("X", -8)], "cape.0": [("X", 6)]})
-    T_BASE, _, _ = solve_arm(J, T_BASE, "L", lambda: J.posed("head", (0.09, 0.13, 1.8)), out=0.32)          # hands behind his head
-    T_BASE, _, _ = solve_arm(J, T_BASE, "R", lambda: J.posed("head", (-0.09, 0.13, 1.8)), out=0.32)
+    T_BASE, _, _ = solve_arm(J, T_BASE, "L", lambda: J.posed("head", jh(0.09, 0.13, 1.8)), out=0.32)          # hands behind his head
+    T_BASE, _, _ = solve_arm(J, T_BASE, "R", lambda: J.posed("head", jh(-0.09, 0.13, 1.8)), out=0.32)
     T_IN = grounded(J, add(T_BASE, {"_root": (0, 0, -0.09), "hips": [("X", -10)], "spine": [("X", -8)], "chest": [("X", -5)], "thigh.L": [("X", 8)], "thigh.R": [("X", 8)],
                                     "cape.0": [("X", 14)]}))
     T_OUT = grounded(J, add(T_BASE, {"_root": (0, 0, 0.03), "hips": [("X", 8)], "spine": [("X", 4)]}))
