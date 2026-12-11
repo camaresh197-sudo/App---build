@@ -23,6 +23,9 @@
 # thin magenta eyeshadow lids (pink skin lids read as heavy brows), two eyebrow studs and a silver lip ring.
 # v7 (user: "I want the old head back", then "make him blue"): the v5 star head is back and his skin is blue, after the
 # blue sea star (Linckia laevigata); the vest, eyeshadow and mohawk keep their colours.
+# v8 (Wren v38, the user's STARBOT concept sheet: "Here is improvements to Patrick"): long lanky legs under a short boxy
+# torso (zmap), hands with four fingers and a thumb instead of pointed arm tips, tall platform boots with pink straps and
+# buckles, a studded choker with an O-ring. The fifth arm stays.
 # Flat-shaded, one colour per material, A-pose arms. Z up, metres, about 2.05 m to the top point.
 #
 # Run:  <python with bpy> tools/boss_starfish/build_patrick.py [--out DIR] [--render]
@@ -312,11 +315,7 @@ for s, sx in (("L", 1), ("R", -1)):
     legs = [bpy.data.objects["thigh_" + s], bpy.data.objects["shin_" + s], bpy.data.objects["knee_rip_" + s]]
     tape_on_surface("knee_tape_0_" + s, legs, knee[0] + 0.004 * sx, knee[2] + 0.004, 52 * sx, 0.06, 0.016, lift=0.005)
     tape_on_surface("knee_tape_1_" + s, legs, knee[0] - 0.003 * sx, knee[2] - 0.002, -37 * sx, 0.056, 0.015, lift=0.0058)
-    frustum("boot_" + s, BLACK, 0.04, 0.22, 0.06, 0.056, 7, x=ank[0])
-    box("boot_toe_" + s, BLACK, (ank[0] - 0.025 * sx, -0.075, 0.075), (0.085, 0.13, 0.07), rot=(0, 0, -0.4 * sx))   # pigeon-toed
-    box("boot_sole_" + s, BLACK, (ank[0] - 0.02 * sx, -0.04, 0.02), (0.095, 0.2, 0.04), rot=(0, 0, -0.4 * sx))
-    for k in range(3):
-        box("lace_%d_%s" % (k, s), LACE, (ank[0], -0.06 - 0.012 * (k == 0), 0.11 + 0.035 * k), (0.05, 0.006, 0.008))
+    # boots: built after the body remap (see "boots and hands" below)
 
 # pelvis, studded belt
 frustum("pelvis", JEANS, 0.86, 0.99, 0.175, 0.185, 8, sy=0.7)
@@ -345,15 +344,22 @@ def tee_front_y(z):
 # the picture: a sheet of paper clear-taped to the tee, a little crooked (user: "look like it's a piece of paper that he
 # clear taped to his shirt"); one strip of tape across each edge, each off the edge's centre by a different amount and
 # at a different angle, so no two line up and none is straight. Laid out in final (post-squash) units: the body below
-# the neck is squashed to SZ_FINAL in z later, so z is divided by it here and the paper and tape keep their shapes.
-SZ_FINAL = 0.72
-PAPER_C = (0.004, 0.928)                 # (x, z) of the paper's centre, final units
+# the neck is remapped in z later (zmap), so z is mapped back here (zinv) and the paper and tape keep their shapes.
+# Proportions (Wren v38, the user's STARBOT concept sheet, "Here is improvements to Patrick"): long lanky legs under a
+# short boxy torso. Below the neck the body is remapped in z: the legs (under the hip, z 0.9) to LEG_K, the torso to
+# TORSO_K, the arms about the shoulder to ARM_K. It was one 72% squash (user, v4: "And shorter").
+HIP_Z, HIP_F, TORSO_K, ARM_K, SH_Z = 0.9, 0.8, 0.64, 0.72, 1.45
+LEG_K = HIP_F / HIP_Z
+def zmap(z): return z * LEG_K if z <= HIP_Z else HIP_F + (z - HIP_Z) * TORSO_K
+def zinv(zf): return zf / LEG_K if zf <= HIP_F else HIP_Z + (zf - HIP_F) / TORSO_K
+def armz(z): return zmap(SH_Z) + (z - SH_Z) * ARM_K
+PAPER_C = (0.004, zmap(0.928 / 0.72))    # (x, z) of the paper's centre, final units (same place on the tee as before)
 PAPER_ROT = math.radians(-4.5)           # in the shirt's plane; + turns it counter-clockwise as you face him
 def on_tee(u, v, rot, lift, c=PAPER_C):
     """point (u, v) in a frame centred on c and turned by rot, on the tee front, lifted lift metres off it"""
     x = c[0] + u * math.cos(rot) - v * math.sin(rot)
     zf = c[1] + u * math.sin(rot) + v * math.cos(rot)
-    z = zf / SZ_FINAL
+    z = zinv(zf)
     return Vector((x, tee_front_y(z) - lift, z))
 def flat_quad(name, material, pts, uvs=None):
     bm = bmesh.new()
@@ -419,13 +425,18 @@ for s, sx in (("L", 1), ("R", -1)):
     for k in range(3):
         cone("spike_%d_%s" % (k, s), METAL, (sx * (0.14 + 0.035 * k), -0.01 + 0.01 * k, 1.5 - 0.012 * k), (sx * 0.4, 0, 1), 0.05, 0.014, 5)
 
-# neck, spiked choker
+# neck, studded choker with an O-ring at the front (concept sheet; it was spiked)
 frustum("neck", SKIN, 1.5, 1.62, 0.06, 0.055, 7)
 frustum("choker", BLACK, 1.55, 1.585, 0.061, 0.061, 7)
-for k in range(7):
-    a = 2 * math.pi * k / 7 + math.pi / 2 + math.pi
-    d = Vector((math.cos(a), math.sin(a), 0))
-    cone("choker_spike_%d" % k, METAL, Vector((0, 0, 1.567)) + d * 0.058, d, 0.028, 0.009, 4)
+for k in range(8):
+    a = -math.pi / 2 + (k - 3.5) * 0.36
+    if k in (3, 4): continue                          # the ring hangs there
+    ico("choker_stud_%d" % k, METAL, (math.cos(a) * 0.063, math.sin(a) * 0.063, 1.567), (0.007, 0.007, 0.007), 1)
+bpy.ops.mesh.primitive_torus_add(major_radius=0.012, minor_radius=0.0028, major_segments=10, minor_segments=5,
+                                 location=(0, -0.066, 1.552), rotation=(math.pi / 2, 0, 0))
+ring = bpy.context.active_object
+ring.name = "choker_ring"; ring.data.materials.append(METAL)
+for pg in ring.data.polygons: pg.use_smooth = False
 
 # starfish arms, A-pose: thick at the shoulder, tapering to a blunt point where a hand would be (no hands), yellow
 # spots down the front, a studded pink band at the wrist
@@ -434,19 +445,17 @@ for s, sx in (("L", 1), ("R", -1)):
     limb("sleeve_" + s, TEE, sh, (0.27 * sx, 0.0, 1.37), 0.075, 0.068, 7)
     limb("upperarm_" + s, SKIN, sh, el, 0.062, 0.05, 7)
     limb("forearm_" + s, SKIN, el, wr, 0.05, 0.03, 7)
-    limb("hand_" + s, SKIN, wr, tip, 0.03, 0.008, 7)                  # the pointed tip of the arm
     # joint balls: the segments are separate tubes with square ends, so a bent (and z-squashed) arm opened a wedge-shaped
     # gap on the outside of each joint (user: "Why are the second parts of his arms floating?"); the spines used to hide it
     ico("elbow_" + s, SKIN, el, (0.05, 0.05, 0.05), 2)
     ico("wrist_" + s, SKIN, wr, (0.031, 0.031, 0.031), 2)
     q = (Vector(wr) - Vector(el)).normalized()
     limb("wristband_" + s, VEST, Vector(wr) - q * 0.08, Vector(wr) - q * 0.035, 0.041, 0.038, 7)
-    for k, (a, b, t, r) in enumerate(((sh, el, 0.55, 0.056), (el, wr, 0.25, 0.046), (el, wr, 0.55, 0.04), (wr, tip, 0.35, 0.024))):
+    for k, (a, b, t, r) in enumerate(((sh, el, 0.55, 0.056), (el, wr, 0.25, 0.046), (el, wr, 0.55, 0.04))):
         p = Vector(a).lerp(Vector(b), t)
         ico("armspot_%d_%s" % (k, s), SPOT, (p.x, p.y - r * 0.92, p.z), (r * 0.36, r * 0.14, r * 0.36), 1)
     # tube feet down the inside of the arm (toward the body); one bone per segment
-    for g, (a, b, r0, r1, ts) in enumerate(((sh, el, 0.062, 0.05, (0.45, 0.7, 0.92)), (el, wr, 0.05, 0.03, (0.15, 0.38, 0.6, 0.82)),
-                                            (wr, tip, 0.03, 0.008, (0.2, 0.5)))):
+    for g, (a, b, r0, r1, ts) in enumerate(((sh, el, 0.062, 0.05, (0.45, 0.7, 0.92)), (el, wr, 0.05, 0.03, (0.15, 0.38, 0.6, 0.82)))):
         a, b = Vector(a), Vector(b)
         d = (b - a).normalized()
         n_in = d.cross(Vector((0, 1, 0))).normalized()
@@ -471,16 +480,58 @@ for k, (g, t) in enumerate(((0, 0.6), (1, 0.3))):
     ico("tail_%d_spot%d" % (g, k), SPOT, p + up * r * 0.92, (r * 0.38, r * 0.38, r * 0.14), 1, rot=up.to_track_quat("Z", "Y").to_euler())
     ico("tail_%d_sucker%d" % (g, k), SUCKER, p - up * r * 0.92, (r * 0.26, r * 0.26, r * 0.1), 1, rot=up.to_track_quat("Z", "Y").to_euler())
 
-# shorter: everything below the neck squashed to SZ of its height; the head keeps its size and drops onto the neck
-SZ = 0.72
-HEAD_DROP = NECK_TOP * (1 - SZ)
-def body_pt(p): return Vector((p[0], p[1], p[2] * SZ))
+# below the neck remapped in z (zmap: long legs, short torso; armz: arms about the shoulder); the head keeps its size
+# and drops onto the neck
+ARM_PARTS = ("sleeve_", "upperarm_", "forearm_", "elbow_", "wrist_", "wristband_", "armspot_", "sucker_", "bump_")
+HEAD_DROP = NECK_TOP - zmap(NECK_TOP)
+def body_pt(p, arm=False): return Vector((p[0], p[1], armz(p[2]) if arm else zmap(p[2])))
 def head_pt(p): return Vector((p[0], p[1], p[2] - HEAD_DROP))
 bpy.context.view_layer.update()   # matrix_world is stale for objects placed by location/scale until this runs
 for o in list(scn.objects):
     if o.type != "MESH": continue
-    if o.name in HEAD_PARTS: o.matrix_world = Matrix.Translation((0, 0, -HEAD_DROP)) @ o.matrix_world
-    else: o.matrix_world = Matrix.Diagonal((1, 1, SZ, 1)) @ o.matrix_world
+    if o.name in HEAD_PARTS: o.matrix_world = Matrix.Translation((0, 0, -HEAD_DROP)) @ o.matrix_world; continue
+    o.data.transform(o.matrix_world); o.matrix_world = Matrix.Identity(4)
+    f = armz if o.name.startswith(ARM_PARTS) else zmap
+    for v in o.data.vertices: v.co.z = f(v.co.z)
+
+# ---------------------------------------------------------------- boots and hands, in final units (concept sheet)
+# Tall black platform boots with four pink straps and a silver buckle on each; chunky hands with four fingers and a
+# thumb, relaxed and a little curled, palms to the thighs (the starfish arms used to end in a point).
+HAND_LEN = 0.15 * 1.3
+HANDS = {}
+for s, sx in (("L", 1), ("R", -1)):
+    ax, az = 0.12 * sx, zmap(0.16)
+    frustum("boot_" + s, BLACK, 0.06, 0.32, 0.072, 0.066, 8, x=ax)
+    box("boot_sole_" + s, BLACK, (ax - 0.008 * sx, -0.035, 0.035), (0.118, 0.25, 0.07), rot=(0, 0, -0.15 * sx))
+    box("boot_toe_" + s, BLACK, (ax - 0.014 * sx, -0.098, 0.1), (0.1, 0.13, 0.064), rot=(0, 0, -0.15 * sx))
+    for k, z in enumerate((0.1, 0.165, 0.23, 0.295)):
+        r = 0.072 + (0.066 - 0.072) * (z - 0.06) / 0.26 + 0.004
+        frustum("strap_%d_%s" % (k, s), LACE, z, z + 0.017, r, r, 8, x=ax)
+        box("buckle_%d_%s" % (k, s), METAL, (ax + sx * (r + 0.003), 0, z + 0.0085), (0.006, 0.02, 0.022))
+    # hand frame: d down the hand, n palm normal (toward the body), a across it (toward the front, thumb side)
+    w0 = Vector((0.48 * sx, -0.03, armz(0.9))); d = (Vector((0.52 * sx, -0.04, armz(0.8))) - w0).normalized()
+    n = Vector((-sx, 0, 0)); n = (n - d * n.dot(d)).normalized()
+    a = d.cross(n).normalized()
+    if a.y > 0: a = -a
+    HANDS[s] = (w0, w0 + d * HAND_LEN)
+    rot = Matrix((a, n, d)).transposed().to_euler()
+    ico("hand_palm_" + s, SKIN, w0 + d * 0.052, (0.044, 0.022, 0.056), 1, rot=rot)
+    ico("hand_spot_" + s, SPOT, w0 + d * 0.055 - n * 0.02, (0.013, 0.013, 0.004), 1, rot=(-n).to_track_quat("Z", "Y").to_euler())
+    for k, (off, ln) in enumerate(((0.027, 0.05), (0.009, 0.056), (-0.009, 0.053), (-0.026, 0.043))):
+        p0 = w0 + d * 0.092 + a * off
+        c1, c2 = math.radians(14 + 3 * k), math.radians(38 + 4 * k)       # each finger a little more curled
+        d1 = (d * math.cos(c1) + n * math.sin(c1)); d2 = (d * math.cos(c2) + n * math.sin(c2))
+        p1 = p0 + d1 * ln * 0.55
+        limb("hand_f%da_%s" % (k, s), SKIN, p0 - d1 * 0.012, p1 + d1 * 0.004, 0.0135, 0.012, 6)
+        limb("hand_f%db_%s" % (k, s), SKIN, p1 - d2 * 0.004, p1 + d2 * ln * 0.45, 0.012, 0.0095, 6)
+    tb = w0 + d * 0.035 + a * 0.027 + n * 0.008
+    t1 = (d * 0.7 + a * 0.42 + n * 0.4).normalized(); t2 = (d * 0.85 + a * 0.05 + n * 0.5).normalized()
+    limb("hand_t0_" + s, SKIN, tb, tb + t1 * 0.034, 0.016, 0.0135, 6)
+    limb("hand_t1_" + s, SKIN, tb + t1 * 0.03, tb + t1 * 0.03 + t2 * 0.03, 0.0135, 0.011, 6)
+    bpy.context.view_layer.update()                   # then all of it 1.3x about the wrist: chunky cartoon hands
+    HS = Matrix.Translation(w0) @ Matrix.Scale(1.3, 4) @ Matrix.Translation(-w0)
+    for o in scn.objects:
+        if o.name.startswith("hand_") and o.name.endswith("_" + s): o.matrix_world = HS @ o.matrix_world
 EYE_L, EYE_R, MOUTH_C, TONGUE_C = head_pt(EYE_L), head_pt(EYE_R), head_pt(MOUTH_C), head_pt(TONGUE_C)
 for e in EYES.values(): e[0] = head_pt(e[0])
 
@@ -504,8 +555,11 @@ for s_, sx in (("L", 1), ("R", -1)):
     BONES["shin." + s_] = ((0.11 * sx, -0.02, 0.5), (0.12 * sx, 0, 0.16), "thigh." + s_)
     BONES["foot." + s_] = ((0.12 * sx, 0, 0.16), (0.07 * sx, -0.16, 0.04), "shin." + s_)
 
-BONES = {n: (tuple((head_pt if n == "head" else body_pt)(h)), tuple((head_pt if n == "head" else body_pt)(t)), par)
-         for n, (h, t, par) in BONES.items()}
+def _map(n, p):
+    if n == "head": return head_pt(p)
+    return body_pt(p, arm=n.startswith(("upperarm.", "forearm.", "hand.")))
+BONES = {n: (tuple(_map(n, h)), tuple(_map(n, t)), par) for n, (h, t, par) in BONES.items()}
+for s_ in "LR": BONES["hand." + s_] = (tuple(HANDS[s_][0]), tuple(HANDS[s_][1]), "forearm." + s_)
 
 def side_of(name):
     return "L" if name.endswith("_L") else ("R" if name.endswith("_R") else "")
@@ -513,7 +567,7 @@ def side_of(name):
 def part_bones(name):
     s = side_of(name)
     if name.startswith(("boot_toe", "boot_sole", "lace_")): return ["foot." + s]
-    if name.startswith("boot_"): return ["shin." + s, "foot." + s]
+    if name.startswith(("boot_", "strap_", "buckle_")): return ["shin." + s, "foot." + s]
     if name.startswith("thigh_"): return ["thigh." + s, "shin." + s]
     if name.startswith(("shin_", "knee_rip_", "knee_tape_")): return ["shin." + s, "thigh." + s]
     if name == "pelvis_bulge": return ["hips"]
@@ -532,7 +586,8 @@ def part_bones(name):
     if name.startswith("tail_"): return ["tail" if name.startswith("tail_0") else "tail_tip"]
     if name.startswith("armspot_"):                  # one bone each, or the spots drift off a bent arm
         return [("upperarm.", "forearm.", "forearm.", "hand.")[int(name.split("_")[1])] + s]
-    if name.startswith("hand_"): return ["hand." + s, "forearm." + s]
+    if name.startswith("hand_palm_"): return ["hand." + s, "forearm." + s]
+    if name.startswith("hand_"): return ["hand." + s]
     return ["head"]
 
 def seg_dist(p, a, b):
