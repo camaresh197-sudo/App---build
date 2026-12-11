@@ -247,7 +247,8 @@ MOVES = {}                                    # name -> {"len": s, "hit": [s], "
 J_LOOPS = {"duo_groove", "wilt"}             # the duet loops (boss.gd LOOPS), both characters
 def jh(*v):
     """a point on Jeff's head from before it was scaled 0.86 about his chin (Wren v38, build_jeff.py HEAD_K, HEAD_PIV)"""
-    return (v[0] * 0.86, v[1] * 0.86, 1.655 + (v[2] - 1.655) * 0.86)
+    k = 1.0                                   # keep equal to build_jeff.py HEAD_K
+    return (v[0] * k, v[1] * k, 1.655 + (v[2] - 1.655) * k)
 J_TIGHT = 0.015                               # extra clearance for a hand on Jeff's hips (see touch)
 def key_action(C, name, keys):
     rig = C.rig; rig.animation_data_create()

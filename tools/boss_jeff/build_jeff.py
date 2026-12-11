@@ -274,13 +274,14 @@ for s, sx in (("L", 1), ("R", -1)):
     heart("boot_heart_" + s, BOOT_TRIM, (x, front_y(LEG, 0.36, 12, BOOT_OFF) - 0.004, 0.36), 0.045, 0.006)
 
 # torso, crotch to the base of the skull: (z, half-width, half-width, front, back). Glutes and hips, a waist narrower
-# than both, the ribcage widening into pecs (front) and lats (sides), the trapezius sloping up into a solid neck. The
+# than both, the ribcage widening into pecs (front) and lats (sides), the trapezius sloping up into a solid neck (raised
+# v38, user: "Gap" between the neck and the deltoids, where the slope dipped). The
 # top narrows inside the deltoids (a wider top poked out at the armpit as a corner).
 TORSO = [(0.86, 0.15, 0.15, 0.08, 0.09), (0.92, 0.19, 0.19, 0.104, 0.13), (0.99, 0.188, 0.188, 0.104, 0.118),
          (1.05, 0.174, 0.174, 0.104, 0.104), (1.12, 0.18, 0.18, 0.11, 0.104), (1.2, 0.203, 0.203, 0.124, 0.113),
          (1.28, 0.224, 0.224, 0.143, 0.12), (1.36, 0.236, 0.236, 0.152, 0.125), (1.43, 0.232, 0.232, 0.143, 0.13),
-         (1.48, 0.21, 0.21, 0.128, 0.128), (1.52, 0.175, 0.175, 0.104, 0.113), (1.56, 0.125, 0.125, 0.08, 0.092),
-         (1.59, 0.084, 0.084, 0.07, 0.08), (1.63, 0.066, 0.066, 0.06, 0.068), (1.7, 0.06, 0.06, 0.054, 0.062)]   # neck ~0.6 of the head's width
+         (1.48, 0.21, 0.21, 0.128, 0.128), (1.52, 0.19, 0.19, 0.106, 0.116), (1.56, 0.148, 0.148, 0.086, 0.1),
+         (1.595, 0.1, 0.1, 0.074, 0.085), (1.63, 0.066, 0.066, 0.06, 0.068), (1.7, 0.06, 0.06, 0.054, 0.062)]   # neck ~0.6 of the head's width
 vloft("torso", SKIN, TORSO, 16)
 # collarbones (user: "The shoulders don't look right. I think you need a collar bone to connect them"): a ridge from
 # the pit of the neck out and up over the top of the chest to the shoulder point, where the deltoid rounds over
@@ -333,7 +334,7 @@ heart("chest_heart", GOLD, (0, front_y(TORSO, 1.34, 16, 0.005) - 0.008, 1.34), 0
 # swelling just below it on the outside, flattening to a slim wrist: (s along the arm, outer, inner, front, back)
 # Where the tube runs sideways into the chest its 'out' side is the TOP, so it stays low there (the trap slope shows)
 # and rounds over into the deltoid cap; a flat-topped start read as a shoulder pad.
-ARM = [(0.0, 0.03, 0.055, 0.06, 0.06), (0.05, 0.046, 0.064, 0.072, 0.07), (0.1, 0.064, 0.07, 0.078, 0.076),
+ARM = [(0.0, 0.05, 0.055, 0.06, 0.06), (0.05, 0.06, 0.064, 0.072, 0.07), (0.1, 0.064, 0.07, 0.078, 0.076),
        (0.15, 0.076, 0.068, 0.078, 0.076), (0.2, 0.072, 0.062, 0.072, 0.07), (0.26, 0.062, 0.059, 0.07, 0.064),
        (0.33, 0.059, 0.058, 0.072, 0.063), (0.395, 0.054, 0.053, 0.06, 0.059), (0.445, 0.05, 0.05, 0.05, 0.055),
        (0.49, 0.057, 0.054, 0.054, 0.054), (0.55, 0.059, 0.053, 0.052, 0.05), (0.63, 0.05, 0.045, 0.043, 0.043),
@@ -528,7 +529,7 @@ hem()
 # 1.98 m; a heroic figure is 8-9 heads (Haiku web research: Wikipedia "Body proportion", makingcomics). Everything
 # built above for the head (face, hair, shades, hat) is scaled about the chin by HEAD_K, and every head point the
 # rest of the build names is mapped with hs(), so the drool, the mouth shapes, the hat bone and the solved reaches follow.
-HEAD_K = 0.86
+HEAD_K = 1.0                     # user, on 0.86: "Head too small. You won't be able to see the lips moving in the boss battle"
 HEAD_PIV = Vector((0, 0, 1.655))
 def hs(v): return HEAD_PIV + (Vector(v) - HEAD_PIV) * HEAD_K
 bpy.context.view_layer.update()
@@ -552,7 +553,7 @@ def cape():
             for c in range(3):
                 u = (i * 2 + c) / cols
                 a = a0 + (a1 - a0) * u
-                wave = 0.025 * math.sin(u * math.pi * 6) * v
+                wave = 0.022 * math.sin(u * math.pi * 6 + 0.7) * v ** 1.3    # soft folds, none at the shoulders (v38: was linear in v)
                 row.append(bm.verts.new((math.sin(a) * (rad + wave), 0.05 + math.cos(a) * (rad + wave) * 0.8, z)))
             grid.append(row)
         for r in range(rows):
@@ -853,6 +854,15 @@ jeff.name = "Jeff"; jeff.data.name = "Jeff"
 for o in (jeff, stain):
     bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.context.view_layer.objects.active = o
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+# smooth shading (Wren v38; user: "rely on clever shading ... Shade Auto Smooth"): skin, hair, cloth, boots and hat
+# shade smooth, creases over 40 deg stay sharp; the glasses, gold, white boot trim, abs lines, lashes and teeth stay
+# flat. No faces added (glTF exports the split normals)
+SMOOTH_MATS = {"skin", "lips", "blush", "mouth", "drool", "hair", "hair_blond", "hair_tips", "boots", "crop_top",
+               "hot_pants", "hat", "poo"} | {"pride_%d" % i for i in range(6)}
+for o in (jeff, stain):
+    for p in o.data.polygons:
+        p.use_smooth = o.data.materials[p.material_index].name in SMOOTH_MATS
+    o.data.set_sharp_from_angle(angle=math.radians(40))
 
 arm_data = bpy.data.armatures.new("JeffRig")
 rig = bpy.data.objects.new("JeffRig", arm_data); scn.collection.objects.link(rig)
