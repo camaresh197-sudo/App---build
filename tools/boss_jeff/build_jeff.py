@@ -198,7 +198,7 @@ def heart(name, m, loc, size, depth, rot=(math.pi / 2, 0, 0), n=14):
 # forearms, pecs, glutes and traps bulge the way muscles do. Clothes are tight shells over that skin. Rings come from a
 # 7.5-8 head canon (Proko, lifedrawing.academy via a Haiku web search): shoulder span ~2 heads, hips 1.5, waist
 # narrower than both, knee slimmer than the calf, calf widest half a head below the knee, chest depth ~0.6 of width.
-def path_loft(name, m, pts, rings, sides=12, fwd=(0, -1, 0), sx=1, off=0.0):
+def path_loft(name, m, pts, rings, sides=12, fwd=(0, -1, 0), sx=1, off=0.0, bend=0.03):
     """a closed tube along the polyline pts; rings = [(s, r_out, r_in, r_front, r_back)] with s the distance along
     the path; 'out' is the side away from the body's centre (+X for sx=1), 'front' is fwd. off grows every radius."""
     pts = [Vector(q) for q in pts]; fwd = Vector(fwd)
@@ -211,7 +211,7 @@ def path_loft(name, m, pts, rings, sides=12, fwd=(0, -1, 0), sx=1, off=0.0):
     bm = bmesh.new(); rs = []
     for s_, ro, ri, rf, rb in rings:
         c, _ = where(s_)
-        t = (where(max(0.0, s_ - 0.03))[1] + where(s_ + 0.03)[1]).normalized()
+        t = (where(max(0.0, s_ - bend))[1] + where(s_ + bend)[1]).normalized()   # bend: how far round a corner rings turn
         f = (fwd - t * fwd.dot(t)).normalized()
         side = f.cross(t).normalized()
         if side.x * sx < 0: side = -side
@@ -227,6 +227,10 @@ def path_loft(name, m, pts, rings, sides=12, fwd=(0, -1, 0), sx=1, off=0.0):
             bm.faces.new((lo[k], lo[n], hi[n], hi[k]))
     bm.faces.new(list(reversed(rs[0]))); bm.faces.new(rs[-1])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    # recalc can still pick inward on a thin bent tube (the collarbones came out inside out, Wren v38): check the
+    # signed volume and reverse the whole tube if it faces in
+    if sum(f.calc_center_median().dot(f.normal) * f.calc_area() for f in bm.faces) < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
     return obj_from_bm(name, bm, m)
 
 def vloft(name, m, rings, sides, x=0.0, sx=1, off=0.0, z0=-9.0, z1=9.0):
@@ -285,7 +289,7 @@ def torso_front(x, z, out=0.0):
     return -(rf * math.sqrt(max(0.0, 1 - (x / rx) ** 2)) + out) * math.cos(math.pi / 16)
 for s, sx in (("L", 1), ("R", -1)):
     cl = [(0.02, 1.5), (0.06, 1.512), (0.1, 1.522), (0.14, 1.527), (0.18, 1.53)]
-    pts = [(x * sx, torso_front(x, z, 0.002), z) for x, z in cl] + [(0.215 * sx, -0.058, 1.53)]
+    pts = [(x * sx, torso_front(x, z, 0.002), z) for x, z in cl] + [(0.2 * sx, -0.056, 1.526)]   # the tip tucks into the deltoid
     path_loft("clavicle_" + s, SKIN, pts, [(0.0, 0.006, 0.006, 0.007, 0.006), (0.05, 0.009, 0.009, 0.01, 0.008),
               (0.13, 0.01, 0.01, 0.011, 0.009), (0.2, 0.012, 0.012, 0.012, 0.01), (0.235, 0.01, 0.01, 0.01, 0.01)],
               6, fwd=(0, -0.5, 1), sx=sx)
@@ -338,7 +342,9 @@ for s, sx in (("L", 1), ("R", -1)):
     sh = (0.27 * sx, 0.0, 1.5)
     el = (0.47 * sx, 0.0, 1.22)
     wr = (0.64 * sx, -0.03, 0.97)
-    path_loft("arm_" + s, SKIN, [(0.16 * sx, 0, 1.49), sh, el, wr, (0.7 * sx, -0.04, 0.85)], ARM, 12, sx=sx)
+    # bend 0.09: the rings turn gradually through the shoulder (a 54 deg corner); at 0.03 they crossed there, pinching
+    # a dark fold and a stepped block on top of the shoulder (seen in the presentation renders, Wren v38)
+    path_loft("arm_" + s, SKIN, [(0.16 * sx, 0, 1.49), sh, el, wr, (0.7 * sx, -0.04, 0.85)], ARM, 12, sx=sx, bend=0.09)
     ico("hand_" + s, SKIN, (0.68 * sx, -0.035, 0.91), (0.041, 0.028, 0.055), 2)   # the palm; fingers below
     frustum("wristband_" + s, PRIDE[4 if sx > 0 else 1], 0.0, 0.04, 0.046, 0.046, 10).matrix_world = \
         Matrix.Translation(Vector(wr) - (Vector(wr) - Vector(el)).normalized() * 0.06) @ (Vector(wr) - Vector(el)).to_track_quat("Z", "Y").to_matrix().to_4x4()
