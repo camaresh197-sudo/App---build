@@ -42,6 +42,10 @@ Godot 4.6 game (desktop/Android/web). **Every session, follow the start list in 
 
 Subject rules live in the topic docs, read when you work on that subject: rig, face, hands, props, phone pack in `docs/CHARACTER.md` > Rules; stems, mixes, word timing, renderers in `docs/AUDIO.md` > Rules.
 
+**Blender (user rule, 2026-12-10)**
+- Run Blender headless by default (`blender --background <file> --python <script.py>`), driven by scripts; open the Blender window only when the user asks for it.
+- On the user's Windows PC, Blender 5.2.4 LTS is at `sandbox\blender\blender-5.2.4-windows-x64\blender.exe`, in the project folder one level above this repo.
+
 **Paths and assets**
 - **Many frames:** tile them with `python3 tools/sheet.py OUT.png <dir or pngs> [--every N]` and read one sheet, not each frame.
 - **Search before reading:** `grep -n` (or `docs/CODEMAP*.md`, `tools/bank_lookup.py`, `jq`) to find the spot, then Read with offset/limit. A hook (`tools/hooks/read_guard.py`) refuses whole reads of text files over 40 KB.
