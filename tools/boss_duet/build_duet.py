@@ -506,41 +506,58 @@ if want("duo_pat_pj"):
 # ---- duo_hipbump (E3 "Gay gay gay"): hands in the air, three bumps on the beat; Jeff bends his knees to meet Patrick's hip.
 # Jeff's hands go up first and come down last, so their near arms never pass each other
 if want("duo_hipbump"):
-    def bump(k):
-        """k = 1 at a bump, 0 between"""
+    # v40 (user: "the hip bump does not land"): each bump now has a wind-up (hips swing away, k < 0), a fast snap in to
+    # hip-on-hip contact, and a recoil (they bounce apart a little, heads jolt), and both lean their upper bodies well
+    # away from each other so only the hips meet (reference: line-dance bumps scoop the knees, then the hip pushes out
+    # sideways; keep the chest quiet; a bump on the thighs or belly reads as a miss)
+    def bump(k, u=None):
+        """k = 1 at a bump, 0 between, < 0 wind-up (legs swing the hips away); u = upper-body lean away (default k: in a
+        wind-up the chest stays leaning away, or Jeff's raised arm swings into Patrick's head)"""
+        u = k if u is None else u
         jp = grounded(J, {"thigh.L": [("Y", 22 * k), ("X", -30 - 10 * k)], "thigh.R": [("Y", 16 * k), ("X", -30 - 10 * k)], "shin.L": [("X", 50 + 15 * k)], "shin.R": [("X", 50 + 15 * k)],
-                          "foot.L": [("X", -10)], "foot.R": [("X", -10)], "hips": [("Y", -16 * k)], "spine": [("Y", -10 * k)], "chest": [("Y", -6 * k)],
-                          "head": [("Z", 25), ("Y", 8 * k)], "upperarm.L": [("X", -165)], "forearm.L": [("Y", -20)], "upperarm.R": [("Y", 150)], "forearm.R": [("Y", 20)],
+                          "foot.L": [("X", -10)], "foot.R": [("X", -10)], "hips": [("Y", -18 * u)], "spine": [("Y", -16 * u)], "chest": [("Y", -10 * u)],
+                          "head": [("Z", 25), ("Y", 10 * u)], "upperarm.L": [("X", -165)], "forearm.L": [("Y", -20)], "upperarm.R": [("Y", 150)], "forearm.R": [("Y", 20)],
                           "cape.0": [("Y", 30)], "cape.1": [("Y", 15)], "cape.2": [("Y", 15)], "_root": (0.1 * k, 0, 0)})
-        pp = grounded(P, {"hips": [("Y", 16 * k)], "spine": [("Y", 12 * k)], "head": [("Z", -25), ("Y", -10 * k)],
+        pp = grounded(P, {"hips": [("Y", 18 * u)], "spine": [("Y", 18 * u)], "chest": [("Y", 8 * u)], "head": [("Z", -25), ("Y", -12 * u)],
                           "thigh.L": [("Y", -16 * k), ("X", -10)], "shin.L": [("X", 15)], "thigh.R": [("Y", -22 * k)],
                           "upperarm.L": [("Y", -150)], "forearm.L": [("Y", -25)], "upperarm.R": [("Y", 172), ("X", -20)], "forearm.R": [("Y", 15)],
                           "tail": [("Z", 30 * k)], "_root": (-0.1 * k, 0, 0)})
-        if k:                                   # slide them together until the hips just touch
-            for i in range(30):
+        if k > 0:                               # slide them together until the hips just touch
+            for i in range(40):
                 J.apply(jp); P.apply(pp)
                 hip = lambda b: b in ("hips", "spine", "chest") or b.startswith("thigh")   # v38: + chest (Jeff's thigh met it)
-                if len(J.bvh(hip)[0].overlap(P.bvh(hip)[0])) > 0:
+                hit = J.bvh(hip)[0].overlap(P.bvh(hip)[0])
+                if len(hit) > 0:
                     if i:                       # v38: back off the step that overlapped, so they just touch
-                        jp["_root"] = (jp["_root"][0] - 0.01, jp["_root"][1], jp["_root"][2])
-                        pp["_root"] = (pp["_root"][0] + 0.01, pp["_root"][1], pp["_root"][2])
+                        jp["_root"] = (jp["_root"][0] - 0.005, jp["_root"][1], jp["_root"][2])
+                        pp["_root"] = (pp["_root"][0] + 0.005, pp["_root"][1], pp["_root"][2])
                     break
-                jp["_root"] = (jp["_root"][0] + 0.01, jp["_root"][1], jp["_root"][2])
-                pp["_root"] = (pp["_root"][0] - 0.01, pp["_root"][1], pp["_root"][2])
-            print("   hipbump contact after", i, "cm each")
+                jp["_root"] = (jp["_root"][0] + 0.005, jp["_root"][1], jp["_root"][2])
+                pp["_root"] = (pp["_root"][0] - 0.005, pp["_root"][1], pp["_root"][2])
+            print("   hipbump contact after", i * 0.5, "cm each")
         return jp, pp
     JB1, PB1 = bump(1)
     JB0, PB0 = bump(0)
+    JBW, PBW = bump(-0.6, 0.15)                 # wind-up
+    JBR, PBR = bump(0.6)                        # recoil: part way back, bounced 3 cm further apart, heads jolt
+    JBR["_root"] = (JB1["_root"][0] * 0.6 - 0.03, JB1["_root"][1], JB1["_root"][2])
+    PBR["_root"] = (PB1["_root"][0] * 0.6 + 0.03, PB1["_root"][1], PB1["_root"][2])
+    JBR = add(JBR, {"head": [("Y", -8)], "forearm.L": [("Y", -10)], "forearm.R": [("Y", 10)]})
+    PBR = add(PBR, {"head": [("Y", 8)], "forearm.L": [("Y", -12)], "forearm.R": [("Y", 12)]})
     # Patrick's near arm goes up (and comes down) through the front, after Jeff's arms are up: from P_DOWN straight to
     # PB0 the shortest turn swings it back through Jeff's cape
     P_RAISE = grounded(P, merge(PB0, {"upperarm.R": [("Y", -25), ("X", -125)], "forearm.R": [("Y", 10)]}))
     # and Jeff's: from down-and-back to straight up is a 190 deg turn, whose short way round goes up behind him and
     # sideways through Patrick, so it passes forward first. Both pass across their own chests, away from each other
     J_RAISE = grounded(J, merge(JB0, {"upperarm.L": [("Y", 30), ("X", -80)], "forearm.L": [("Y", -10)]}))
+    def bumps(B0, BW, B1, BR):
+        out = []
+        for h in (18, 31, 43): out += [(h - 3, BW), (h, B1), (h + 2, BR)]
+        return out
     pair("duo_hipbump",
-         j_in() + [(8, GJ_SIDE), (10, J_RAISE), (12, JB0), (18, JB1), (24, JB0), (31, JB1), (37, JB0), (43, JB1), (49, JB0), (54, JB0), (56, J_RAISE), (58, GJ_SIDE), (61, GJ_OUT), (64, GJ)],
-         [(0, GP), (2, GP_PULL[0]), (4, GP_PULL[1]), (8, P_DOWN), (12, P_DOWN), (14, P_RAISE), (16, PB0), (18, PB1), (24, PB0), (31, PB1), (37, PB0), (43, PB1),
-          (49, PB0), (51, P_RAISE), (53, P_DOWN), (60, P_DOWN), (62, GP_PULL[1]), (63, GP_PULL[0]), (64, GP)],
+         j_in() + [(8, GJ_SIDE), (10, J_RAISE), (12, JB0)] + bumps(JB0, JBW, JB1, JBR) + [(49, JB0), (54, JB0), (56, J_RAISE), (58, GJ_SIDE), (61, GJ_OUT), (64, GJ)],
+         [(0, GP), (2, GP_PULL[0]), (4, GP_PULL[1]), (8, P_DOWN), (11, P_DOWN), (13, P_RAISE)] + bumps(PB0, PBW, PB1, PBR) +
+         [(49, PB0), (51, P_RAISE), (53, P_DOWN), (60, P_DOWN), (62, GP_PULL[1]), (63, GP_PULL[0]), (64, GP)],
          hits=[18, 31, 43], allow=[("hips", "hips"), ("hips", "thigh"), ("thigh", "hips"), ("thigh", "thigh"), ("hips", "spine"), ("thigh", "spine")])
 
 # ---- duo_grope_jp ("fuck"): Jeff leans over and honks Patrick's crotch with a long arm from the side; Patrick throws his
@@ -600,7 +617,7 @@ if want("duo_cuddle"):
 # on "shit", "his" and "pants" (the game drops a turd from his seat, MOVES["duo_shit"]["anus"], on each) while Patrick,
 # behind him, holds his cheeks and pulls them apart; done by "today", Patrick slaps the near cheek (hit 1) and kisses
 # the middle of his seat (hit 2), then steps back as Jeff turns round, embarrassed.
-import os as _os; KISS_OFF, KISS_HZ = float(_os.environ.get("KO", "0.05")), float(_os.environ.get("KZ", "0.94"))
+KISS_OFF, KISS_HZ = 0.08, 0.94   # v40: 0.08 (was 0.05) with the seat turned, or his head met Jeff's back
 ANUS = (0.0, 0.075, 0.87)                     # Jeff's rest rig space: the underside of the seat, between the cheeks
 if want("duo_shit"):
     import math as _m
@@ -617,15 +634,19 @@ if want("duo_shit"):
     J_CLENCH2 = grounded(J, add(J_CLENCH, {"thigh.L": [("Y", 3)], "thigh.R": [("Y", -3)], "hips": [("Y", 4)], "head": [("Y", 5)]}))
     # back to Patrick, side-on to us (turned 100 deg clockwise: his seat a little toward us), bent over, hands on his
     # knees, head turned to look at us over his left shoulder; the cape flung forward over his right shoulder, off the seat
-    JB = {"Root": [("Z", -100)], "hips": [("X", 30)], "spine": [("X", 14)], "chest": [("X", 4), ("Z", -14)], "neck": [("X", -10), ("Z", -24)],
-          "head": [("Z", -36), ("X", -10)], "thigh.L": [("X", -42), ("Y", -10)], "thigh.R": [("X", -42), ("Y", 10)], "shin.L": [("X", 48)], "shin.R": [("X", 48)],
+    # v40 (user: "You can barely see Patrick spreading Jeff's butt cheeks apart"): at Root Z -100 the cheeks spread along
+    # the camera's depth axis, so his hands only moved toward and away from us. The seat now turns 16 deg toward the
+    # camera, Jeff's right foot comes in under him (_TR 0, was 10: it met Patrick's) and Patrick stands 5 cm further back
+    SEAT_Z, _TR, _PX = -116, 0, -0.15
+    JB = {"Root": [("Z", SEAT_Z)], "hips": [("X", 30)], "spine": [("X", 14)], "chest": [("X", 4), ("Z", -14)], "neck": [("X", -10), ("Z", -24)],
+          "head": [("Z", -36), ("X", -10)], "thigh.L": [("X", -42), ("Y", -10)], "thigh.R": [("X", -42), ("Y", _TR)], "shin.L": [("X", 48)], "shin.R": [("X", 48)],
           "foot.L": [("X", -10)], "foot.R": [("X", -10)], "cape.0": [("Y", 105), ("X", 40)], "cape.1": [("Y", 20)], "cape.2": [("Y", 15)]}
     def jbent(extra=None, root=None):
         p = add(JB, extra or {})
         if root is not None: p = merge(p, {"Root": [("Z", root)]})
         p = grounded(J, p)
         return jhands(p, l=lambda: knee_touch(J, "L", J.hand_off), r=lambda: knee_touch(J, "R", J.hand_off), out=0.08)
-    J_T50 = jbent({"hips": [("X", -16)], "spine": [("X", -6)], "cape.0": [("Y", -50)]}, root=-50)     # on the way round, half bent
+    J_T50 = jbent({"hips": [("X", -16)], "spine": [("X", -6)], "cape.0": [("Y", -50)]}, root=SEAT_Z / 2)     # on the way round, half bent
     J_BENT = jbent()
     J_PUSH = jbent({"hips": [("X", 4)], "chest": [("X", 6)], "neck": [("X", 6)], "head": [("X", 10)], "shin.L": [("X", 6)], "shin.R": [("X", 6)]})   # straining
     J_DONE = jbent({"hips": [("X", -6)], "chest": [("X", -4)], "head": [("X", -12), ("Z", -6)]})         # relief, head up
@@ -641,12 +662,12 @@ if want("duo_shit"):
     # Patrick behind him, facing his seat (turned 80 deg: his face a little toward us), leaning in, knees soft
     P.apply({}); P_MOUTH = (0.017, -0.13, 1.347)               # front of his lips, rest rig space (build_patrick.py MOUTH_C)
     J.apply(J_BENT)
-    D_IN = Vector((-_m.cos(_m.radians(10)), _m.sin(_m.radians(10)), -0.15))   # from Patrick toward Jeff's seat
+    D_IN = Vector((_m.sin(_m.radians(SEAT_Z)), -_m.cos(_m.radians(SEAT_Z)), -0.15))   # from Patrick toward Jeff's seat
     def cheek(x, z=0.92, off=0.0):
         return touch(J, "hips", (x, 0.12, z), D_IN, P.hand_off + off)
     print("   shit cheeks", tuple(round(v, 3) for v in cheek(0.06)[1]), tuple(round(v, 3) for v in cheek(-0.06)[1]),
           "anus", tuple(round(v, 3) for v in J.posed("hips", ANUS)))
-    PB = {"_root": (-0.2, 0, 0.0), "Root": [("Z", -80)], "spine": [("X", 14)], "chest": [("X", 8)], "neck": [("X", -4)], "head": [("X", -8)],
+    PB = {"_root": (_PX, 0, 0.0), "Root": [("Z", -80)], "spine": [("X", 14)], "chest": [("X", 8)], "neck": [("X", -4)], "head": [("X", -8)],
           "thigh.L": [("X", -18)], "thigh.R": [("X", -18)], "shin.L": [("X", 28)], "shin.R": [("X", 28)], "tail": [("Z", 20)]}
     def phands(base, xl, xr, z=0.92, near=(None, None)):
         """both hands on Jeff's cheeks: Patrick's left (our side) on Jeff's left cheek, his right on the far one"""
@@ -657,7 +678,7 @@ if want("duo_shit"):
         return p, (sl, sr)
     P_BASE = grounded(P, PB)
     P_GRAB, GSOL = phands(P_BASE, 0.05, 0.05)
-    P_SPREAD, _ = phands(grounded(P, add(PB, {"chest": [("X", 3)]})), 0.13, 0.13, z=0.91, near=GSOL)    # pulled apart
+    P_SPREAD, _ = phands(grounded(P, add(PB, {"chest": [("X", 3)]})), 0.20, 0.20, z=0.91, near=GSOL)    # pulled apart (v40: 20 cm out, was 13)
     P_BACK = grounded(P, add(GP_PULL[1], {"_root": (0.08, 0, 0)}))                                   # out of the way of Jeff's arms first
     P_STEP = grounded(P, merge(P_DOWN, {"_root": (-0.06, 0, 0.0), "Root": [("Z", -45)], "spine": [("X", 6)], "chest": [("X", 2)],
                                         "thigh.L": [("X", -25)], "shin.L": [("X", 30)]}))

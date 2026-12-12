@@ -310,7 +310,7 @@ func _duo_bumps(r: int, w: int) -> void:
 func _duo_bumps_from(t0: float) -> void:
 	at(t0, func(): _duo("duo_hipbump"); _call("HIP BUMP"))
 	for i in 3:
-		at(t0 + hit_of("duo_hipbump", i), func(): _bump_ring())
+		at(t0 + hit_of("duo_hipbump", i), func(): _bump_ring(); m.snd.sfx("hit", 0.8); m.shake = maxf(m.shake, 0.12))   # v40: a thump and a jolt on contact
 
 # one chorus: the hold row before it brings them together; 8 bars, a line every two. Patrick sings E0, E1; Jeff E2, E3.
 func _chorus(hold_row: int, duo_j: Vector2, duo_p: Vector2, fin: bool) -> void:
@@ -589,6 +589,30 @@ func _b(p: Vector2, v: Vector2, kind: String, r := 5.0, col := Color.WHITE, extr
 	d.merge(extra)
 	bullets.append(d)
 
+# a filled ellipse
+func _ell(c: Vector2, rx: float, ry: float, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 16: pts.append(c + Vector2(cos(TAU * i / 16.0) * rx, sin(TAU * i / 16.0) * ry))
+	m.draw_colored_polygon(pts, col)
+# TURD (v40, user: "the shits need to be higher quality"): a three-coil swirl with a curled tip, dark outline, a shadow
+# under each coil and a wet highlight on top, tilted by ang (it wobbles as it falls)
+func _turd(p: Vector2, r: float, ang: float) -> void:
+	m.draw_set_transform(p, ang, Vector2.ONE)
+	var u := r / 6.0
+	var coils := [[Vector2(0, 3.2) * u, 7.4 * u, 3.6 * u], [Vector2(0.8, -1.4) * u, 5.6 * u, 3.0 * u], [Vector2(-0.4, -5.2) * u, 3.8 * u, 2.5 * u]]
+	var line := BROWN.darkened(0.6)
+	var tip := PackedVector2Array([Vector2(-2.4, -6.4) * u, Vector2(2.2, -6.6) * u, Vector2(2.6, -10.2) * u, Vector2(0.6, -9.4) * u])
+	m.draw_colored_polygon(PackedVector2Array([tip[0] + Vector2(-0.8, 0.6), tip[1] + Vector2(0.8, 0.6), tip[2] + Vector2(0.9, -0.9), tip[3] + Vector2(-0.9, -0.4)]), line)
+	for c in coils: _ell(c[0], c[1] + 1.1, c[2] + 1.1, line)
+	m.draw_colored_polygon(tip, BROWN.lightened(0.08))
+	for i in coils.size():
+		var c: Array = coils[i]
+		var base := BROWN.darkened(0.12 - 0.1 * i)
+		_ell(c[0], c[1], c[2], base)
+		_ell(c[0] + Vector2(0, c[2] * 0.42), c[1] * 0.92, c[2] * 0.55, base.darkened(0.3))      # shadow under the coil
+		_ell(c[0] + Vector2(-c[1] * 0.35, -c[2] * 0.4), c[1] * 0.28, c[2] * 0.22, Color(1, 0.95, 0.85, 0.5))   # wet highlight
+	m.draw_set_transform(Vector2.ZERO)
+
 # HEART SHADES (Jeff): two hearts from his heart shades, aimed at the hero, on every word he sings
 func _heart_shades(spd := 1.0) -> void:
 	if dead_j: return
@@ -650,6 +674,7 @@ func _poop(big: bool) -> void:
 func _turds(n: int) -> void:
 	if dead_j or peace: return
 	if J.shot == "duo_shit":                                     # v39: bent over, they come out of his seat one after another
+		m.snd.sfx("moan", 1.0)                                   # v40: a soft strained moan (SFX_LVL keeps it under the song)
 		for i in n: at_now(0.09 * i, _turd_out)
 		return
 	var o := butt(J)
@@ -773,7 +798,8 @@ func _bullets(dt: float) -> void:
 		bl.spin += dt * 3.0
 		if bl.k == "turd" and bl.p.y > m.FH - 12.0:
 			bl.life = 0.0; m.snd.sfx("splat", 0.45)
-			for k in 5: sparks.append({"p": bl.p, "v": Vector2(randf_range(-50, 50), randf_range(-60, -10)), "life": 0.4, "k": "spark", "c": BROWN})
+			for k in 5: sparks.append({"p": bl.p, "v": Vector2(randf_range(-50, 50), randf_range(-60, -10)), "life": 0.4, "k": "spark", "c": BROWN, "g": 260.0})
+			sparks.append({"p": Vector2(bl.p.x, m.FH - 9.0), "v": Vector2.ZERO, "life": 0.9, "k": "splat", "c": BROWN})
 			continue
 		if bl.k == "tape":
 			var lp: Vector2 = (c - bl.p).rotated(-float(bl.ang))
@@ -834,6 +860,9 @@ func draw_field(R: float) -> void:
 		var a := clampf(s.life * 2.0, 0.0, 1.0)
 		if s.k == "heart": _heart(s.p, 5.0, Color(s.c, a))
 		elif s.k == "star": _star(s.p, 5.0, s.life * 6.0, Color(s.c, a))
+		elif s.k == "splat":                     # v40: a flattened puddle where a turd landed
+			_ell(s.p, 9.0 + (1.0 - a) * 3.0, 2.6, Color(BROWN.darkened(0.35), a * 0.9))
+			_ell(s.p + Vector2(-1.5, -0.6), 5.5, 1.4, Color(BROWN, a))
 		else: m.draw_circle(s.p, 2.0, Color(s.c, a))
 	for s in m.shots: m.draw_rect(Rect2(s.p - Vector2(2, 8), Vector2(4, 16)), Color(1, 0.9, 0.3))
 	for bl in bullets:
@@ -843,11 +872,8 @@ func draw_field(R: float) -> void:
 				_heart(bl.p, bl.r + 2.0 + sin(t * 10.0), Color(1, 1, 1, 0.8)); _heart(bl.p, bl.r, bl.c)
 			"star": _star(bl.p, bl.r + 1.0, bl.spin, bl.c)
 			"turd":
-				m.draw_circle(bl.p, bl.r + 3.0, Color(1, 0.85, 0.5, 0.28))
-				m.draw_circle(bl.p + Vector2(0, 2), bl.r, BROWN.darkened(0.25))
-				m.draw_circle(bl.p + Vector2(0, -1.5), bl.r * 0.72, BROWN)
-				m.draw_circle(bl.p + Vector2(0, -4.5), bl.r * 0.45, BROWN.lightened(0.15))
-				m.draw_circle(bl.p + Vector2(-bl.r * 0.3, -2), 1.3, Color(1, 1, 1, 0.55))
+				m.draw_circle(bl.p, bl.r * 1.6, Color(1, 0.85, 0.5, 0.22))
+				_turd(bl.p, bl.r, sin(float(bl.spin)) * 0.45)
 			"stink":
 				for k in 3:
 					var o2: Vector2 = Vector2.from_angle(float(bl.spin) + TAU * k / 3.0) * float(bl.r) * 0.45
