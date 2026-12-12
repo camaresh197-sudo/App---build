@@ -11,6 +11,8 @@ extends Node
 # tools/boss_duet/build_duet.py, which solves every touch against the partner's posed mesh and checks each frame for
 # clipping; data/data_boss_moves.json lists each move's length and its touch times, so the touches land on the words.
 # Lip sync: data/data_jeff_lipsync.json, data/data_patrick_lipsync.json (frames from each clip file's start).
+# DDR mode (2026-12-12, DDR true): the bullets are off and the fight is a dance-arrow rhythm game (scripts/boss_ddr.gd);
+# set DDR false for the old dodge fight.
 # QA: shotter.gd "boss" mode runs the whole song with a dodging bot and saves frames (see _boss_run there).
 # Field coordinates (main.gd, 772 x 360 logical) map onto the world plane z = 0: U field units per metre, y up.
 
@@ -71,6 +73,8 @@ var peace := false                     # from the finale's punch on: no attacks
 var hits_taken := 0                    # test stats (shotter boss mode)
 var dmg_taken := 0.0
 var hit_log: Array = []                # [song time, bullet kind]
+const DDR := true                      # the fight as a rhythm game (boss_ddr.gd); false = the old bullet dodge
+var ddr = null
 var moves := {}                        # data_boss_moves.json: move -> {who, len, hit: [touch times, s]}
 
 # ---------------------------------------------------------------- setup
@@ -107,6 +111,8 @@ func _ready() -> void:
 	_base(J, "idle"); _base(P, "idle")
 	_rows()
 	_timeline()
+	if DDR:
+		ddr = preload("res://scripts/boss_ddr.gd").new(self); ddr.build()
 
 func _char(path: String, who: String, h: float) -> Dictionary:
 	var c := {"who": who, "h": h, "pos": Vector2.ZERO, "mv": [], "alpha": 1.0, "mats": [], "base": "", "shot": "", "shot_t0": 0.0, "shot_end": 0.0,
@@ -373,6 +379,9 @@ func _chorus(hold_row: int, duo_j: Vector2, duo_p: Vector2, fin: bool) -> void:
 			at(tq + hit_of("duo_grope_jp", i), func(): _hearts_at(P, 4); _face(P, "smile", 1.0, 0.5); _face(P, "tongue_out", 0.6, 0.4))
 
 # ---------------------------------------------------------------- per-frame
+func _input(e: InputEvent) -> void:
+	if ddr and e is InputEventKey and m.state == m.S.PLAY: ddr.key(e)
+
 func tick(dt: float) -> void:
 	_resize()
 	if not started:
@@ -392,6 +401,7 @@ func tick(dt: float) -> void:
 	emit = emit.filter(func(e): return e.next < e.t1)
 	_hero(dt)
 	_bullets(dt)
+	if ddr: ddr.tick(dt)
 	for c in [J, P]: _update_char(c, dt)
 	for s in sparks:
 		s.p += s.v * dt; s.life -= dt; s.v.y += s.get("g", 0.0) * dt
@@ -584,7 +594,7 @@ func core() -> Vector2:
 	return m.player + Vector2(0, 4)
 
 func _b(p: Vector2, v: Vector2, kind: String, r := 5.0, col := Color.WHITE, extra := {}) -> void:
-	if peace: return
+	if peace or ddr: return
 	var d := {"p": p, "v": v, "k": kind, "r": r, "c": col, "life": 12.0, "spin": randf() * TAU}
 	d.merge(extra)
 	bullets.append(d)
@@ -755,6 +765,7 @@ func _stars_burst(p: Vector2) -> void:
 func _hero(dt: float) -> void:
 	var R: float = m._right()
 	var k := 1.0 - pow(0.00001 if stuck <= 0.0 else 0.2, dt)
+	if ddr: m.target = Vector2(R * 0.5 - 175.0, 292.0)   # DDR: the hero dances beside the arrows
 	m.player = m.player.lerp(m.target, k)
 	m.player = m.player.clamp(Vector2(24, HERO_TOP), Vector2(R - 24, m.FH - 16))
 	stuck = maxf(0.0, stuck - dt)
@@ -887,9 +898,10 @@ func draw_field(R: float) -> void:
 				m.draw_set_transform(Vector2.ZERO)
 			_:
 				m.draw_circle(bl.p, bl.r + 1.5, Color(bl.c, 0.35)); m.draw_circle(bl.p, bl.r, bl.c); m.draw_circle(bl.p, bl.r * 0.45, Color(1, 1, 1, 0.9))
+	if ddr: ddr.draw(R)
 	var blink := inv > 0.0 and int(t * 20.0) % 2 == 0
 	if not blink:
-		m.hero3d.back = true          # facing away from the camera for the boss fight
+		m.hero3d.back = ddr == null   # facing away from the camera for the dodge fight; facing us when dancing
 		m._hero(m.player, m.t)
 		m.hero3d.back = false
 	if stuck > 0.0: m.draw_rect(Rect2(m.player - Vector2(26, 6), Vector2(52, 12)), Color(0.85, 0.95, 1.0, 0.45))
@@ -907,7 +919,8 @@ func draw_hud(R: float) -> void:
 		var cy := FOOT_Y + 26.0
 		m.draw_string(f, Vector2(R * 0.5 - tw * 0.5 + 2, cy + 2), call_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(0, 0, 0, a * 0.6))
 		m.draw_string(f, Vector2(R * 0.5 - tw * 0.5, cy), call_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 0.85, 0.3, a))
-	# the line being sung, word by word, at the foot of the screen
+	if ddr: ddr.draw_hud(R)
+	# the line being sung, word by word, at the foot of the screen (DDR: right of the arrows)
 	if lyric != "" and t - lyric_t0 < 3.6:
 		var x := 0.0
 		var widths: Array = []
@@ -915,9 +928,11 @@ func draw_hud(R: float) -> void:
 		var tot := 0.0
 		for v in widths: tot += v
 		x = R * 0.5 - tot * 0.5
+		var ly: float = m.FH - 6
+		if ddr: x = R * 0.5 + 100.0 + maxf(0.0, (R * 0.5 - 110.0 - tot) * 0.5); ly = 300.0
 		for i in lyric_words.size():
 			var on := t - lyric_t0 >= float(lyric_words[i][1])
-			m.draw_string(f, Vector2(x, m.FH - 6), String(lyric_words[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("ffd32a") if on else Color(1, 1, 1, 0.45))
+			m.draw_string(f, Vector2(x, ly), String(lyric_words[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("ffd32a") if on else Color(1, 1, 1, 0.45))
 			x += widths[i]
 
 func _bar(p: Vector2, w: float, v: float, label: String, col: Color) -> void:

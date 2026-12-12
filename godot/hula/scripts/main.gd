@@ -75,10 +75,14 @@ func _input(e: InputEvent) -> void:
 			for b in buttons:
 				if (b[0] as Rect2).has_point(pos):
 					snd.sfx("click"); (b[1] as Callable).call(); return
+			if state == S.PLAY and boss and boss.ddr:   # DDR boss fight: a tap is an arrow, the hero stays put
+				boss.ddr.touch(pos, e.index, true); return
 			if state == S.PLAY and touch_id == -1:
 				touch_id = e.index; touch_start = pos; player_start = player; target = player
 		elif e.index == menu.timing_drag_index and menu.timing_drag_index >= 0:
 			menu.timing_release()
+		elif boss and boss.ddr:
+			boss.ddr.touch(pos, e.index, false)
 		elif e.index == touch_id:
 			touch_id = -1; target = player
 	elif e is InputEventScreenDrag and menu.timing_drag_index >= 0 and e.index == menu.timing_drag_index:
@@ -497,6 +501,9 @@ func _over(R: float) -> void:
 	var col := Color("2ecc71") if won else Color("ff4757")
 	draw_string(f, Vector2(R / 2 - 150, 145), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, col)
 	draw_string(f, Vector2(R / 2 - 60, 178), "Score %d" % score, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE)
+	if boss and boss.ddr:   # the rhythm fight's grade, between the stars and the buttons
+		var gs: String = boss.ddr.summary()
+		draw_string(f, Vector2(R / 2 - f.get_string_size(gs, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x / 2, 220), gs, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("ffd32a"))
 	if won:
 		for i in 3:
 			draw_circle(Vector2(R / 2 - 24 + i * 24, 202), 8, Color("ffd32a") if i < run_stars else Color(1, 1, 1, 0.18))

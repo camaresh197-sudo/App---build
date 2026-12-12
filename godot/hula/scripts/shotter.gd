@@ -812,7 +812,9 @@ func _boss_run(a: Array, m) -> void:
 	if god: b.set_meta("god", true)
 	while m.boss and m.state == m.S.PLAY:
 		await get_tree().process_frame
-		if bot:
+		if bot and b.ddr:
+			b.ddr.auto = true                 # DDR fight: the bot hits every arrow on time
+		elif bot:
 			plan_cd -= 1.0 / 60.0
 			if plan_cd <= 0.0 or not human:
 				plan_cd = 0.25 if slow else 0.15; _boss_bot(m, b, (0.35 if slow else 0.2) if human else 0.0)
@@ -824,6 +826,7 @@ func _boss_run(a: Array, m) -> void:
 			ti += 1
 		if b.t > 95.0 or (times.size() > 0 and ti >= times.size() and not "full" in a): break
 	print("boss: hits ", b.hit_log)
+	if b.ddr: print("boss: ddr notes=%d %s" % [b.ddr.notes.size(), b.ddr.summary()])
 	print("boss: end t=%.2f state=%s hits=%d dmg=%.0f min_hp=%.0f max_hp=%.0f died_t=%.2f dmg_j=%.0f dmg_p=%.0f" % [b.t, m.state, b.hits_taken, b.dmg_taken, min_hp, float(m.deck.st.max_hp), died_t, b.dmg_j, b.dmg_p])
 
 # a dodger with full knowledge: picks the nearby spot that stays clearest of the bullets over the next 0.4 s
