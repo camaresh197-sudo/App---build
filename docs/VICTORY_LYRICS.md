@@ -46,8 +46,8 @@ Song order: Verse 1 → Chorus → Verse 2 → Chorus → Bridge → Chorus. Eve
 | | | | IPA | dʒˈeɪk | ɪz | bˈeɪkt | dʒˈɛf | wˈɔnts | /tuː/ | bˈeɪt | |
 | **C2** | 2 | 7 | words | He | has | done | that | most | the | day | 0:G5 3:C6 6:G5 10:C6 |
 | | | | IPA | hiː | hˈæz | dˈʌn | ðˈæt | mˈoʊst | ðə | dˈeɪ | |
-| **C4** | 4 | 7 | words | I'd | suck | Jake | off | all | the | day | 0:G5 3:B5 6:D6 10:B5 |
-| | | | IPA | I'd | suck | dʒˈeɪk | off | ˈɔːl | ðə | dˈeɪ | |
+| **C4** | 4 | 9 | words | I | won't | eat | a | vinegar | sandwich |  | 0:G5 3:B5 6:D6 10:B5 |
+| | | | IPA | ˈaɪ | won't | eat | ˈeɪ | vinegar | sandwich |  | |
 | **C6** | 6 | 6 | words | What | a | shame | hes | so | straight |  | 0:E5 2:E5 4:A5 7:C6 10:A5 |
 | | | | IPA | wˌʌt | ˈeɪ | ʃˈeɪm | hes | sˈoʊ | straight |  | |
 

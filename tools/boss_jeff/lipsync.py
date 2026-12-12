@@ -59,7 +59,8 @@ LAST_END = 3.10       # the last note stops by here in the 3.36 s clips (make_me
 EXTRA_IPA = {"suck": "sʌk", "dick": "dɪk", "fuck": "fʌk", "dead": "dɛd", "from": "fɹʌm", "this": "ðɪs",
              "my": "maɪ", "limp": "lɪmp", "balls": "bɔlz", "oh": "oʊ", "woah": "woʊ", "me": "mi",
              "shit": "ʃɪt", "his": "hɪz", "pants": "pænts", "today": "tədeɪ", "fucking": "fʌkɪŋ",
-             "i'd": "aɪd", "off": "ɔf", "any": "ɛni", "hes": "hiz", "straight": "stɹeɪt"}
+             "i'd": "aɪd", "off": "ɔf", "any": "ɛni", "hes": "hiz", "straight": "stɹeɪt",
+             "won't": "woʊnt", "vinegar": "vɪnɪgɚ", "sandwich": "sæntwɪtʃ", "eat": "it", "a": "ə", "i": "aɪ"}
 
 # phone -> (AI, E, O, U, MBP, FV, LN). v39: U (the tight pucker of oo, w, sh) and LN (the tongue tip up behind the
 # teeth: l n t d, and th) split out of round and the consonant default.

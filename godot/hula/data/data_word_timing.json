@@ -249,13 +249,12 @@
       "bar": 4,
       "bars": 2,
       "words": [
-        "I'd",
-        "suck",
-        "Jake",
-        "off",
-        "all",
-        "the",
-        "day"
+        "I",
+        "won't",
+        "eat",
+        "a",
+        "vinegar",
+        "sandwich"
       ],
       "onsets": [
         0.0,
@@ -263,8 +262,7 @@
         0.84,
         1.26,
         1.68,
-        2.1,
-        2.52
+        2.1
       ]
     },
     "C6": {
