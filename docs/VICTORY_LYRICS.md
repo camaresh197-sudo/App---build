@@ -6,7 +6,9 @@ is two rows: the words, then the sound directly beneath them.
 Step = sixteenth slot (0.105 s, 16 per bar); four steps = one beat.
 Excel copies: `docs/victory_lines.csv`, `docs/victory_chorus.csv`.
 
-Sections, in song order: Verse 1 (`v-A`) → Chorus (`v-B`) → Verse 2 (`v-C`) → Tag (`v-tag`) → Finale (`v-F`).
+Sections in this sheet: Verse 1 (`v-A`) → Chorus (`v-B`) → Verse 2 (`v-C`) → Bridge (`v-D`).
+
+Song order: Verse 1 → Chorus → Verse 2 → Chorus → Bridge → Chorus. Every chorus sings E0–E3; E3fin replaces E3 in the last one. The old B, tag and F lines are retired and never play.
 
 ## Verse 1 (`v-A`)
 
@@ -25,14 +27,16 @@ Sections, in song order: Verse 1 (`v-A`) → Chorus (`v-B`) → Verse 2 (`v-C`) 
 
 | Line | Bars | Syll. | Row | 1 | 2 | 3 | 4 | 5 | 6 | 7 | Notes (step:note) |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| **B0** | 0–1 | 5 | words | Jeff | is | gay | so | gay |  |  | 0:G5 4:C6 8:G5 12:E5 16:B5 (last held) |
+| **E0** | 0–1 | 5 | words | Jeff | is | gay | so | gay |  |  | 0:G5 4:C6 8:G5 12:E5 16:B5 (last held) |
 | | | | IPA | dʒˈɛf | ɪz | /ɡeɪ/ | sˈoʊ | /ɡeɪ/ |  |  | |
-| **B1** | 2–3 | 5 | words | Jeff | is | gay | so | gay |  |  | 0:A5 4:C6 8:B5 12:A5 16:A5 (last held) |
-| | | | IPA | dʒˈɛf | ɪz | /ɡeɪ/ | sˈoʊ | /ɡeɪ/ |  |  | |
-| **B2** | 4–5 | 5 | words | Jeff | is | gay | so | gay |  |  | 0:G5 4:C6 8:G5 12:E5 16:B5 (last held) |
-| | | | IPA | dʒˈɛf | ɪz | /ɡeɪ/ | sˈoʊ | /ɡeɪ/ |  |  | |
-| **B3** | 6–7 | 7 | words | Gay | gay | gay | fuck | im | so | gay | 0:A5 4:D6 8:D6 12:F#5 16:G5 20:B5 24:D6 (last held) |
+| **E1** | 2–3 | 6 | words | Jeff | shit | his | pants | today |  |  | 0:A5 4:C6 8:B5 12:A5 16:A5 (last held) |
+| | | | IPA | dʒˈɛf | shit | his | pants | today |  |  | |
+| **E2** | 4–5 | 6 | words | I | suck | on | dick | all | day |  | 0:G5 4:C6 8:G5 12:E5 16:B5 20:B5 (last held) |
+| | | | IPA | ˈaɪ | suck | ˈɔn | dick | ˈɔːl | dˈeɪ |  | |
+| **E3** | 6–7 | 7 | words | Gay | gay | gay | fuck | im | so | gay | 0:A5 4:D6 8:D6 12:F#5 16:G5 20:B5 24:D6 (last held) |
 | | | | IPA | /ɡeɪ/ | /ɡeɪ/ | /ɡeɪ/ | fuck | aɪm | sˈoʊ | /ɡeɪ/ | |
+| **E3fin** | 6–7 | 7 | words | I'm | dead | from | dick | on | this | day | 0:A5 4:D6 8:D6 12:F#5 16:G5 20:B5 24:D6 (last held) |
+| | | | IPA | aɪm | dead | from | dick | ˈɔn | this | dˈeɪ | |
 
 ## Verse 2 (`v-C`)
 
@@ -42,70 +46,60 @@ Sections, in song order: Verse 1 (`v-A`) → Chorus (`v-B`) → Verse 2 (`v-C`) 
 | | | | IPA | dʒˈeɪk | ɪz | bˈeɪkt | dʒˈɛf | wˈɔnts | /tuː/ | bˈeɪt | |
 | **C2** | 2 | 7 | words | He | has | done | that | most | the | day | 0:G5 3:C6 6:G5 10:C6 |
 | | | | IPA | hiː | hˈæz | dˈʌn | ðˈæt | mˈoʊst | ðə | dˈeɪ | |
-| **C4** | 4 | 7 | words | He'll | suck | Jake | on | their | next | date | 0:G5 3:B5 6:D6 10:B5 |
-| | | | IPA | hiːl | suck | dʒˈeɪk | ˈɔn | ðɛɹ | nˈɛkst | dˈeɪt | |
+| **C4** | 4 | 7 | words | I'd | suck | Jake | off | all | the | day | 0:G5 3:B5 6:D6 10:B5 |
+| | | | IPA | I'd | suck | dʒˈeɪk | off | ˈɔːl | ðə | dˈeɪ | |
 | **C6** | 6 | 6 | words | What | a | shame | hes | so | straight |  | 0:E5 2:E5 4:A5 7:C6 10:A5 |
 | | | | IPA | wˌʌt | ˈeɪ | ʃˈeɪm | hes | sˈoʊ | straight |  | |
 
-## Tag (`v-tag`)
+## Bridge (`v-D`)
 
 | Line | Bars | Syll. | Row | 1 | 2 | 3 | 4 | 5 | 6 | 7 | Notes (step:note) |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| **tag0** | 0 | 5 | words | Jeff | is | gay | so | gay |  |  |  |
-| | | | IPA | dʒˈɛf | ɪz | /ɡeɪ/ | sˈoʊ | /ɡeɪ/ |  |  | |
-| **tag1** | 1 | 5 | words | Jeff | is | gay | so | gay |  |  |  |
-| | | | IPA | dʒˈɛf | ɪz | /ɡeɪ/ | sˈoʊ | /ɡeɪ/ |  |  | |
-| **tag2** | 2 | 5 | words | Jeff | is | gay | so | gay |  |  |  |
-| | | | IPA | dʒˈɛf | ɪz | /ɡeɪ/ | sˈoʊ | /ɡeɪ/ |  |  | |
-| **tag3** | 3 | 7 | words | Gay | gay | gay | fuck | im | so | gay |  |
-| | | | IPA | /ɡeɪ/ | /ɡeɪ/ | /ɡeɪ/ | fuck | aɪm | sˈoʊ | /ɡeɪ/ | |
-
-## Finale (`v-F`)
-
-| Line | Bars | Syll. | Row | 1 | 2 | 3 | 4 | 5 | Notes (step:note) |
-|---|---|---|---|---|---|---|---|---|---|
-| **F0** | 0 | 5 | words | Jeff | is | gay | So | gay | 0:G5 2:G5 4:C6 8:G5 10:E5 |
-| | | | IPA | dʒˈɛf | ɪz | /ɡeɪ/ | sˈoʊ | /ɡeɪ/ | |
-| **F1** | 1 | 4 | words | Fun | for | all | hey |  | 0:B5 2:B5 4:D6 8:D6 10:G5 |
-| | | | IPA | fˈʌn | fɔːɹ | ˈɔːl | hˈeɪ |  | |
-| **B6** | 2 | 5 | words | Jeff | is | gay | so | gay | 0:A5 2:A5 4:D6 8:D6 10:F#5 |
-| | | | IPA | dʒˈɛf | ɪz | /ɡeɪ/ | sˈoʊ | /ɡeɪ/ | |
+| **D0** | 0 | 7 | words | I | lost | my | limp | dick | and | balls | 0:G5 3:B5 6:D6 12:B5 |
+| | | | IPA | ˈaɪ | lˈɔst | my | limp | dick | ænd | balls | |
+| **D2** | 2 | 5 | words | Stuck | deep | in | Jakes | ass |  |  | 0:G5 3:C6 6:G5 10:C6 |
+| | | | IPA | Stuck | dˈiːp | in | Jakes | ass |  |  | |
+| **D4** | 4 | 4 | words | Oh | woah | is | me |  |  |  | 0:G5 3:B5 6:D6 10:B5 |
+| | | | IPA | Oh | woah | ɪz | me |  |  |  | |
+| **D6** | 6 | 7 | words | Fucking | retard | im | gay | Jeff |  |  | 0:E5 2:E5 4:A5 7:C6 10:A5 |
+| | | | IPA | fˈʌkɪŋ | ɹˈiːtɑːɹd | aɪm | /ɡeɪ/ | dʒˈɛf |  |  | |
 
 
 ## Chorus sheet — one word per beat
 
-`v-B` is four two-bar lines (bars 0–1, 2–3, 4–5, 6–7); one syllable per
-beat, last held. Bars 6–7 (`B3`) use seven beats.
+`v-B` is four two-bar lines (bars 0–1, 2–3, 4–5, 6–7); one word per beat
+(the 0.42 s word grid), last held. `E3fin` replaces `E3` in the last chorus.
 
 | Line | Bars | Row | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| **B0** | 0–1 | words | Jeff | is | gay | so | gay |  |  |  |
+| **E0** | 0–1 | words | Jeff | is | gay | so | gay |  |  |  |
 | | | IPA | dʒˈɛf | ɪz | /ɡeɪ/ | sˈoʊ | /ɡeɪ/ |  |  |  |
 | | | note | G5 | C6 | G5 | E5 | B5 |  |  |  |
-| **B1** | 2–3 | words | Jeff | is | gay | so | gay |  |  |  |
-| | | IPA | dʒˈɛf | ɪz | /ɡeɪ/ | sˈoʊ | /ɡeɪ/ |  |  |  |
+| **E1** | 2–3 | words | Jeff | shit | his | pants | today |  |  |  |
+| | | IPA | dʒˈɛf | shit | his | pants | today |  |  |  |
 | | | note | A5 | C6 | B5 | A5 | A5 |  |  |  |
-| **B2** | 4–5 | words | Jeff | is | gay | so | gay |  |  |  |
-| | | IPA | dʒˈɛf | ɪz | /ɡeɪ/ | sˈoʊ | /ɡeɪ/ |  |  |  |
-| | | note | G5 | C6 | G5 | E5 | B5 |  |  |  |
-| **B3** | 6–7 | words | Gay | gay | gay | fuck | im | so | gay |  |
+| **E2** | 4–5 | words | I | suck | on | dick | all | day |  |  |
+| | | IPA | ˈaɪ | suck | ˈɔn | dick | ˈɔːl | dˈeɪ |  |  |
+| | | note | G5 | C6 | G5 | E5 | B5 | B5 |  |  |
+| **E3** | 6–7 | words | Gay | gay | gay | fuck | im | so | gay |  |
 | | | IPA | /ɡeɪ/ | /ɡeɪ/ | /ɡeɪ/ | fuck | aɪm | sˈoʊ | /ɡeɪ/ |  |
+| | | note | A5 | D6 | D6 | F#5 | G5 | B5 | D6 |  |
+| **E3fin** | 6–7 | words | I'm | dead | from | dick | on | this | day |  |
+| | | IPA | aɪm | dead | from | dick | ˈɔn | this | dˈeɪ |  |
 | | | note | A5 | D6 | D6 | F#5 | G5 | B5 | D6 |  |
 
 ### Chorus notes on the grid
 
-| Beat | Step | B0 | B1 | B2 | B3 |
-|---|---|---|---|---|---|
-| 1 | 0 | G5 | A5 | G5 | A5 |
-| 2 | 4 | C6 | C6 | C6 | D6 |
-| 3 | 8 | G5 | B5 | G5 | D6 |
-| 4 | 12 | E5 | A5 | E5 | F#5 |
-| 5 | 16 | B5 | A5 | B5 | G5 |
-| 6 | 20 | · | · | · | B5 |
-| 7 | 24 | · | · | · | D6 |
-| 8 | 28 | · | · | · | · |
-
-`B4`–`B7` are the old one-bar chorus clips and are no longer triggered.
+| Beat | Step | E0 | E1 | E2 | E3 | E3fin |
+|---|---|---|---|---|---|---|
+| 1 | 0 | G5 | A5 | G5 | A5 | A5 |
+| 2 | 4 | C6 | C6 | C6 | D6 | D6 |
+| 3 | 8 | G5 | B5 | G5 | D6 | D6 |
+| 4 | 12 | E5 | A5 | E5 | F#5 | F#5 |
+| 5 | 16 | B5 | A5 | B5 | G5 | G5 |
+| 6 | 20 | · | · | B5 | B5 | B5 |
+| 7 | 24 | · | · | · | D6 | D6 |
+| 8 | 28 | · | · | · | · | · |
 
 ## Phonics breakdown
 

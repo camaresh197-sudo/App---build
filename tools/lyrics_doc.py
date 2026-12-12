@@ -77,10 +77,10 @@ def ipa_of(text, table):
 def spec():
     return [
         ("A", "v-A", [("A0", 0), ("A2", 2), ("A4", 4), ("A6", 6)], 1),
-        ("B", "v-B", [("B0", 0), ("B1", 2), ("B2", 4), ("B3", 6)], 2),
+        # every chorus sings E0-E3 (sound.gd _vox_key); E3fin replaces E3 in the last one
+        ("B", "v-B", [("E0", 0), ("E1", 2), ("E2", 4), ("E3", 6), ("E3fin", 6)], 2),
         ("C", "v-C", [("C0", 0), ("C2", 2), ("C4", 4), ("C6", 6)], 1),
-        ("tag", "v-tag", [("tag0", 0), ("tag1", 1), ("tag2", 2), ("tag3", 3)], 1),
-        ("F", "v-F", [("F0", 0), ("F1", 1), ("F2", 2), ("F3", 3)], 1),
+        ("D", "v-D", [("D0", 0), ("D2", 2), ("D4", 4), ("D6", 6)], 1),
     ]
 
 
@@ -89,7 +89,8 @@ def main():
     phonics = load_phonics()
     lines, chorus_rows = [], []
 
-    for group, sec_name, entries, span in spec():
+    for group, sec_name, entries, span, *key in spec():
+        key = key[0] if key else sec_name
         for cid, start in entries:
             clip = vox.get(cid, [cid])[0]
             text = lyr.get(clip)
@@ -108,7 +109,7 @@ def main():
                     if m > 0:
                         cur = m
                     pitch.append(cur)
-                k = ps.syllable_count(text)
+                k = len(words)                     # one word per beat (the 0.42 s word grid)
                 nts = [(b * 4, pitch[b * 4]) for b in range(k)]
                 note_s = " ".join(f"{s}:{nn(m)}" for s, m in nts) + " (last held)"
                 chorus_rows.append({
@@ -121,7 +122,7 @@ def main():
                 if len(nts) > 16:
                     note_s += " ..."
             lines.append({
-                "line": clip, "section": sec_name, "bars": bars_s,
+                "line": clip, "section": key, "bars": bars_s,
                 "syllables": ps.syllable_count(text), "lyric": text,
                 "words": words, "ipa": ipa, "note_s": note_s,
                 "notes": [note_s], "nts": nts,
@@ -132,8 +133,7 @@ def main():
         "v-A": "Verse 1",
         "v-B": "Chorus",
         "v-C": "Verse 2",
-        "v-tag": "Tag",
-        "v-F": "Finale",
+        "v-D": "Bridge",
     }
     by_section = {}
     for r in lines:
@@ -149,8 +149,15 @@ def main():
     add("Step = sixteenth slot (0.105 s, 16 per bar); four steps = one beat.")
     add("Excel copies: `docs/victory_lines.csv`, `docs/victory_chorus.csv`.")
     add("")
-    add("Sections, in song order: " + " → ".join(
+    add("Sections in this sheet: " + " → ".join(
         f"{titles[s]} (`{s}`)" for s in by_section if s in titles) + ".")
+    order = []
+    for bar in v:                                  # the song as data_victory.json plays it (intro and holds left out)
+        if bar[6] not in ("v-intro", "v-hold") and (not order or order[-1] != bar[6]):
+            order.append(bar[6])
+    add("")
+    add("Song order: " + " → ".join(titles.get(s, s) for s in order) + ". Every chorus sings E0–E3; E3fin replaces E3 in"
+        " the last one. The old B, tag and F lines are retired and never play.")
     add("")
 
     for sec, rows_in in by_section.items():
@@ -171,8 +178,8 @@ def main():
     add("")
     add("## Chorus sheet — one word per beat")
     add("")
-    add("`v-B` is four two-bar lines (bars 0–1, 2–3, 4–5, 6–7); one syllable per")
-    add("beat, last held. Bars 6–7 (`B3`) use seven beats.")
+    add("`v-B` is four two-bar lines (bars 0–1, 2–3, 4–5, 6–7); one word per beat")
+    add("(the 0.42 s word grid), last held. `E3fin` replaces `E3` in the last chorus.")
     add("")
     add("| Line | Bars | Row | " + " | ".join(str(i + 1) for i in range(8)) + " |")
     add("|---|---|---|" + "---|" * 8)
@@ -195,8 +202,6 @@ def main():
             d = dict(r["notes"])
             cells.append(nn(d[step]) if step in d else "·")
         add(f"| {beat + 1} | {step} | " + " | ".join(cells) + " |")
-    add("")
-    add("`B4`–`B7` are the old one-bar chorus clips and are no longer triggered.")
     add("")
     add("## Phonics breakdown")
     add("")

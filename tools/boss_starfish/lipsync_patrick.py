@@ -26,7 +26,24 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "boss_jeff"))
 import lipsync as jl                                   # Jeff's mouth pipeline, reused as-is
 
 OUT = os.path.join(jl.HULA, "data", "data_patrick_lipsync.json")
-CLIPS = ["A4", "A6", "C0", "C2", "C4", "C6", "D2", "E0", "E1"]        # song order
+# Patrick keeps the five mouth shapes of patrick.glb (open, wide, round, closed, fv): Jeff's tool went to seven visemes
+# in v39 (tools/boss_jeff/lipsync.py), so his old phone table lives here now
+P_SHAPES = ["open", "wide", "round", "closed", "fv"]
+P_VIS = {
+    "m": (0, 0, 0, 1, 0), "b": (0, 0, 0, 1, 0), "p": (0, 0, 0, 1, 0),
+    "f": (0, 0, 0, 0, 1), "v": (0, 0, 0, 0, 1),
+    "w": (0.1, 0, 0.9, 0, 0),
+    "u": (0.25, 0, 0.8, 0, 0), "ʊ": (0.2, 0, 0.75, 0, 0), "o": (0.5, 0, 0.6, 0, 0),
+    "ɔ": (0.6, 0, 0.5, 0, 0), "ɒ": (0.7, 0, 0.4, 0, 0),
+    "ɑ": (1.0, 0, 0, 0, 0), "a": (1.0, 0.1, 0, 0, 0), "æ": (0.75, 0.4, 0, 0, 0),
+    "ʌ": (0.6, 0.1, 0, 0, 0), "ə": (0.4, 0.1, 0, 0, 0), "ɚ": (0.35, 0, 0.3, 0, 0),
+    "ɛ": (0.55, 0.5, 0, 0, 0), "e": (0.5, 0.55, 0, 0, 0),
+    "ɪ": (0.25, 0.75, 0, 0, 0), "i": (0.2, 0.85, 0, 0, 0),
+    "ʃ": (0.15, 0.2, 0.55, 0, 0), "ʒ": (0.15, 0.2, 0.55, 0, 0), "tʃ": (0.15, 0.2, 0.5, 0, 0), "dʒ": (0.15, 0.2, 0.5, 0, 0),
+    "ɹ": (0.15, 0, 0.35, 0, 0), "r": (0.15, 0, 0.35, 0, 0),
+}
+P_CONS = (0.15, 0.3, 0, 0, 0)        # s z t d n l θ ð k g ŋ j h: teeth nearly together
+CLIPS = ["A4", "A6", "C0", "C2", "D2", "E0", "E1"]        # song order (C4, C6 are Jeff's since v39: the m9 voice)
 FACE = ["blink", "look_left", "look_right", "look_up", "look_down", "smile", "frown", "surprised", "tongue_out", "derp"]
 
 MOOD = {"happy": {"smile": 0.35}, "smug": {"smile": 0.55, "look_left": 0.25},
@@ -87,7 +104,7 @@ def layout(words, times, n, table):
         t, tot = t0, sum(wts)
         for p, wt in zip(ph, wts):
             L = (t1 - t0) * wt / tot
-            v = np.array(jl.VIS.get(p, jl.CONS_DEFAULT), float)
+            v = np.array(P_VIS.get(p, P_CONS), float)
             for f in range(int(t * jl.FPS), min(n, int((t + L) * jl.FPS) + 1)): tgt[f] = v
             t += L
     return tgt
@@ -184,8 +201,10 @@ def main():
     data = json.load(open(OUT)) if os.path.exists(OUT) else {}
     data.update({"_note": "Patrick's mouth and face tracks for his sung lines (tools/boss_starfish/lipsync_patrick.py). Frames at fps "
                           "from the start of the clip file; each row is the blend-shape weights in 'shapes' order for patrick.glb.",
-                 "fps": jl.FPS, "shapes": jl.SHAPES + FACE})
+                 "fps": jl.FPS, "shapes": P_SHAPES + FACE})
     data.setdefault("clips", {})
+    for c in list(data["clips"]):                # drop lines that are not Patrick's any more (boss.gd loads his file after Jeff's)
+        if c not in CLIPS: del data["clips"][c]
     stats = []
     wmodel = _w.load_model("base.en") if check else None
     for c in clips:

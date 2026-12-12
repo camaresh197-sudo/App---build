@@ -2,7 +2,7 @@
 
 ## Victory song vocals
 
-The non-Patrick lines (`godot/hula/audio/vox/` A0, A2, E2, E3, E3fin, D0, D4, D6) are sung by
+The non-Patrick lines (`godot/hula/audio/vox/` A0, A2, E2, E3, E3fin, D0, D4, D6, C4, C6) are sung by
 SoulX-Singer (Soul-AILab, Apache-2.0), voiced from a reference recording in VocalSet:
 
 > Julia Wilkins, Prem Seetharaman, Alison Wahl, Bryan Pardo. "VocalSet: A Singing Voice Dataset."
@@ -10,7 +10,7 @@ SoulX-Singer (Soul-AILab, Apache-2.0), voiced from a reference recording in Voca
 > (https://creativecommons.org/licenses/by/4.0/). Used: male9, excerpts/straight, "row" (first 6.45 s),
 > as the voice reference only; the game's lines are new performances generated from it.
 
-The other lines (A4, A6, E0, E1, C0-C6, D2) are Piper TTS (en_US-patrick-medium) re-pitched with WORLD.
+The other lines (A4, A6, E0, E1, C0, C2, D2) are Piper TTS (en_US-patrick-medium) re-pitched with WORLD.
 Scripts: `tools/scratch/soulx/` (make_meta.py, cut_takes.py, install_takes.py).
 
 ## Boss fight sound effects

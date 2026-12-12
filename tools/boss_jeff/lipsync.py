@@ -37,7 +37,7 @@ MOOD = {"proud": {"smile": 0.6, "brow_up_L": 0.25, "brow_up_R": 0.25},
         # user: "He should look horny when talking about Jake": shades half down over heavy lids, blushing, sly smile
         "horny": {"smile": 0.55, "peek": 0.55, "blink": 0.5, "blush": 1.0, "brow_up_L": 0.4, "brow_up_R": 0.4}}
 JAKE = {"jake", "jake's", "jakes"}        # from the first Jake word to the end of the line he is "horny"
-LINE_MOOD = {"A0": "proud", "A2": "proud", "E2": "proud", "E3": "proud", "D0": "sad", "D4": "sad", "D6": "spite", "E3fin": "sad"}
+LINE_MOOD = {"A0": "proud", "A2": "proud", "E2": "proud", "E3": "proud", "D0": "sad", "D4": "sad", "D6": "spite", "E3fin": "sad", "C4": "proud", "C6": "sad"}
 WORD_LOOK = {"gay": {"smile": 1.0, "brow_up_L": 0.8, "brow_up_R": 0.8},
              "jeff": {"smile": 0.9, "brow_up_L": 0.6, "brow_up_R": 0.6},
              "dick": {"smile": 0.8, "brow_up_R": 1.0, "peek": 1.0, "frown": 0.0, "brow_sad": 0.0},
@@ -49,8 +49,8 @@ WORD_LOOK = {"gay": {"smile": 1.0, "brow_up_L": 0.8, "brow_up_R": 0.8},
 BLINK_EVERY = 1.9     # seconds between blinks (seen only when he peeks over the shades)
 # his lines, in song order: verse A0 A2, chorus E2 E3, verse D0 D4 D6, the finale's last line E3fin.
 # Patrick sings A4, A6, C0-C6, D2 and the chorus's E0, E1 (CLAUDE.md > Audio): never key Jeff's mouth to those.
-CLIPS = ["A0", "A2", "E2", "E3", "D0", "D4", "D6", "E3fin"]
-PATRICK = {"A4", "A6", "C0", "C2", "C4", "C6", "D2", "E0", "E1"}
+CLIPS = ["A0", "A2", "E2", "E3", "C4", "C6", "D0", "D4", "D6", "E3fin"]     # C4, C6: m9 voice since v39 (user)
+PATRICK = {"A4", "A6", "C0", "C2", "D2", "E0", "E1"}
 GRID = 0.42           # seconds per word on the victory song's word grid
 LEAD = 0.15           # the clip starts this long before its first word (data_vox.json)
 LAST_END = 3.10       # the last note stops by here in the 3.36 s clips (make_meta.py)
@@ -58,7 +58,8 @@ LAST_END = 3.10       # the last note stops by here in the 3.36 s clips (make_me
 # IPA for lyric words data_phonics.json lacks (General American)
 EXTRA_IPA = {"suck": "sʌk", "dick": "dɪk", "fuck": "fʌk", "dead": "dɛd", "from": "fɹʌm", "this": "ðɪs",
              "my": "maɪ", "limp": "lɪmp", "balls": "bɔlz", "oh": "oʊ", "woah": "woʊ", "me": "mi",
-             "shit": "ʃɪt", "his": "hɪz", "pants": "pænts", "today": "tədeɪ", "fucking": "fʌkɪŋ"}
+             "shit": "ʃɪt", "his": "hɪz", "pants": "pænts", "today": "tədeɪ", "fucking": "fʌkɪŋ",
+             "i'd": "aɪd", "off": "ɔf", "any": "ɛni", "hes": "hiz", "straight": "stɹeɪt"}
 
 # phone -> (AI, E, O, U, MBP, FV, LN). v39: U (the tight pucker of oo, w, sh) and LN (the tongue tip up behind the
 # teeth: l n t d, and th) split out of round and the consonant default.

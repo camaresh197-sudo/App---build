@@ -123,8 +123,9 @@ GAY_LAST = 0.35
 VOICE_BY_LINE = {"A4": "en_US-patrick-medium", "A6": "en_US-patrick-medium",
                  "E0": "en_US-patrick-medium", "E1": "en_US-patrick-medium",
                  "C0": "en_US-patrick-medium", "C2": "en_US-patrick-medium",
-                 "C4": "en_US-patrick-medium", "C6": "en_US-patrick-medium",
                  "D2": "en_US-patrick-medium"}
+# SoulX-Singer lines (the m9 voice, tools/scratch/soulx/, docs/AUDIO.md): a Piper run skips them, it would overwrite them
+SOULX_LINES = {"A0", "A2", "E2", "E3", "E3fin", "D0", "D4", "D6", "C4", "C6"}
 CHORUS_GRID = {"B0": ("v-B", 0, 2, 7.6, GAY_WORD, None, [], [], {'keep_last_pitch': True}),
                "B1": ("v-B", 2, 2, 7.6, GAY_WORD, None, [], [], {'keep_last_pitch': True}),
                "B2": ("v-B", 4, 2, 7.6, GAY_WORD, None, [], [], {'keep_last_pitch': True}),
@@ -1464,6 +1465,10 @@ def main() -> int:
     # unique source clips only (F2/F3 alias B6/B7 in the song data)
     used = {v[0] for v in vox_map.values()}
     ids = sorted(k for k in used if k in lyrics)
+    skipped = [k for k in ids if k in SOULX_LINES]
+    ids = [k for k in ids if k not in SOULX_LINES]
+    if skipped:
+        print("  SoulX lines, not Piper (tools/scratch/soulx/):", ",".join(skipped))
     if args.only:
         want = {x.strip() for x in args.only.split(",") if x.strip()}
         ids = [k for k in ids if k in want]
