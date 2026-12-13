@@ -6,10 +6,10 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
 
 | File | Lines | ~Tokens |
 |---|---:|---:|
-| `tools/piper_sing.py` | 1538 | 18711 |
-| `tools/boss_duet/build_duet.py` | 857 | 16846 |
-| `tools/boss_jeff/build_jeff.py` | 1034 | 17139 |
-| `tools/boss_starfish/build_patrick.py` | 956 | 15053 |
+| `tools/piper_sing.py` | 1543 | 18793 |
+| `tools/boss_duet/build_duet.py` | 1142 | 22902 |
+| `tools/boss_jeff/build_jeff.py` | 1750 | 29848 |
+| `tools/boss_starfish/build_patrick.py` | 1165 | 19482 |
 
 ## `tools/piper_sing.py`
 
@@ -18,179 +18,231 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
   98  def spoken
  101    def swap
  111  def words_of
- 187  def find_ffmpeg
- 198  def run_ffmpeg
- 204  def load_wav_mono
- 215  def save_ogg
- 232  def analyze
- 261  def warp_frames
- 273  def fill_gaps
- 300  def shape_melody
- 322    def medfilt
- 339  def runs_of
- 350  def equalize_runs
- 374  def melody_segments
- 412  def warp_along
- 427  def warp_sp
- 434  def warp_sp_frames
- 441  def syllable_count
- 455  def grid_melody
- 541  def _fix_mojibake
- 562  def aligned_voice
- 592  def _fit
- 600  def _key
- 604  def synth_audio
- 620  def synth_aligned
- 650  def word_spans
- 666  def nuclei_spans
- 692  def _chars
- 698  def phone_ids
- 727  def line_audio
- 780  def _add_at
- 802  def syllable_shifts
- 832  def render_phones
- 899  def align_head
- 925  def master_level
- 956  def _declick
- 978  def sing_clip
-1387  def _file_sha
-1391  def render_key
-1415  def _init_worker
-1422  def _render_job
-1427  def main
-1512    def done
+ 188  def find_ffmpeg
+ 199  def run_ffmpeg
+ 205  def load_wav_mono
+ 216  def save_ogg
+ 233  def analyze
+ 262  def warp_frames
+ 274  def fill_gaps
+ 301  def shape_melody
+ 323    def medfilt
+ 340  def runs_of
+ 351  def equalize_runs
+ 375  def melody_segments
+ 413  def warp_along
+ 428  def warp_sp
+ 435  def warp_sp_frames
+ 442  def syllable_count
+ 456  def grid_melody
+ 542  def _fix_mojibake
+ 563  def aligned_voice
+ 593  def _fit
+ 601  def _key
+ 605  def synth_audio
+ 621  def synth_aligned
+ 651  def word_spans
+ 667  def nuclei_spans
+ 693  def _chars
+ 699  def phone_ids
+ 728  def line_audio
+ 781  def _add_at
+ 803  def syllable_shifts
+ 833  def render_phones
+ 900  def align_head
+ 926  def master_level
+ 957  def _declick
+ 979  def sing_clip
+1388  def _file_sha
+1392  def render_key
+1416  def _init_worker
+1423  def _render_job
+1428  def main
+1517    def done
 ```
 
 ## `tools/boss_duet/build_duet.py`
 
 ```text
-  30  def arg
-  48  def upd
-  50  class Char
-  51    def __init__
-  67    def reset
-  70    def turn
-  74    def apply
-  82    def posed
-  85    def mesh_world
-  93    def bvh
-  98    def lowest
- 110  def merge
- 114  def mirror
- 121  def blend
- 123  def add
- 132  def grounded
- 142  def touch
- 154  def solve_arm
- 172    def q
- 173    def err
- 218  def pull_in
- 231  def body
- 236  def avoid_of
- 240  def knee_touch
- 246  def key_action
- 258  def ground_action
- 270  def finish
- 273  def solo
- 280  def pair
- 303  def want
- 315  def groove
- 340    def no_arm
- 401  def j_in
- 402  def j_out
- 403  def p_in
- 404  def p_out
- 405  def jarm
- 436  def p_grope_base
- 486    def bump
- 575    def jhands
- 627    def laugh
- 660  def dream_lift
- 667    def clasp
- 677    def heart
- 692    def clap
+  32  def arg
+  50  def upd
+  52  class Char
+  53    def __init__
+  72    def reset
+  75    def turn
+  79    def apply
+  89    def posed
+  92    def mesh_world
+ 100    def bvh
+ 105    def lowest
+ 117  def rest_lowest
+ 128  def unplant
+ 135  def merge
+ 141  def mirror
+ 148  def blend
+ 150  def add
+ 161  def grounded
+ 182  def touch
+ 195  def solve_arm
+ 213    def q
+ 214    def err
+ 244    def refine
+ 270  def pull_in
+ 283  def body
+ 288  def avoid_of
+ 292  def knee_touch
+ 299  def jh
+ 303  def pz
+ 310  def pat_pt
+ 314  def key_action
+ 331  def ground_action
+ 343  def finish
+ 354  def plant_act
+ 362  def solo
+ 370  def pair
+ 396  def want
+ 438  def groove
+ 464    def no_arm
+ 540  def j_in
+ 541  def j_out
+ 542  def p_in
+ 543  def p_out
+ 544  def jarm
+ 577  def p_grope_base
+ 631    def bump
+ 671    def bumps
+ 742    def jhands
+ 762    def jbent
+ 784    def cheek
+ 790    def phands
+ 865  def dream_lift
+ 872    def clasp
+ 882    def heart
+ 897    def clap
+1015    def sa
+1052  def plant_log
 ```
 
 ## `tools/boss_jeff/build_jeff.py`
 
 ```text
-  24  def mat
-  58  def obj_from_bm
-  67  def frustum
-  82  def limb
-  90  def ico
-  97  def box
- 104  def lip
- 138  def heart
- 200  def face_y
- 271  def clump
- 295  def pompadour
- 324  def hem
- 345  def cape
- 388  def shorts_r
- 389  def seat_sag
- 413  def leg_r
- 461  def part_bones
- 489  def seg_dist
- 511  def face_tag
- 519  def expression
- 550  def add_visemes
- 668  def pose_reset
- 671  def turn
- 675  def apply_pose
- 683  def mirror
- 692  def blend
- 695  def merge
- 699  def posed
- 702  def solve_reach
- 707    def err
- 740  def lowest_z
- 743  def ground
- 756  def make_action
- 786  def walk_pose
- 990    def turn
-1000    def lowest
+  32  def mat
+  67  def obj_from_bm
+  76  def frustum
+  96  def limb
+ 104  def loft
+ 123  def ring_at
+ 135    def slope
+ 144  def dense
+ 154  def dense_rows
+ 167  def limb_loft
+ 175  def ico
+ 182  def box
+ 189  def lip
+ 223  def heart
+ 247  def path_loft
+ 252    def where
+ 282  def vloft
+ 292  def front_y
+ 358  def torso_front
+ 390  def mid_y
+ 391  def ab_line
+ 406  def neckline_z
+ 414  def on_torso
+ 492  def hs
+ 506  def down_z
+ 515  def cape
+ 582  def mouth_cavity
+ 591    def surf_y
+ 599    def ang
+ 600    def rad
+ 624    def ell
+ 628    def put
+ 632    def upness
+ 678  def shorts_xy
+ 682  def seat_sag
+ 706  def leg_pt
+ 766  def toe_w
+ 771  def part_bones
+ 806  def torso_w
+ 808    def ramp
+ 814  def seg_dist
+ 843  def part_move
+ 850  def viseme_pos
+ 859  def skin_follow
+ 873  def face_tag
+ 881  def expression
+ 918  def add_visemes
+1013  def match_arm_weights
+1061  def weld_arms
+1146  def skin_source
+1158  def skin_weights_at
+1171  def copy_skin_weights
+1187  def match_leg_weights
+1302  def pose_reset
+1305  def turn
+1309  def apply_pose
+1317  def mirror
+1326  def blend
+1329  def merge
+1333  def posed
+1336  def solve_reach
+1341    def err
+1374  def lowest_z
+1377  def ground
+1397  def smooth_action
+1409  def make_action
+1464  def walk_pose
+1706    def turn
+1716    def lowest
 ```
 
 ## `tools/boss_starfish/build_patrick.py`
 
 ```text
-  44  def mat
-  79  def obj_from_bm
-  88  def frustum
- 105  def limb
- 111  def cone
- 115  def ico
- 123  def tape_on_surface
- 147  def box
- 154  def triangle
- 171  def star_dir
- 197  def face_y
- 215  def eye
- 266  def look_at
- 336  def tee_front_y
- 347  def on_tee
- 353  def flat_quad
- 472  def body_pt
- 473  def head_pt
- 505  def side_of
- 508  def part_bones
- 532  def seg_dist
- 538  def face_tag
- 558  def face_key
- 582  def add_shapes
- 655  def pose_reset
- 658  def turn
- 663  def mirror
- 672  def blend
- 675  def lowest_z
- 678  def ground
- 692  def make_action
- 796  def apply_pose
- 804  def merge
- 808  def posed
- 811  def solve_reach
- 813    def err
- 907    def shot
- 917    def turn
+  54  def mat
+  89  def obj_from_bm
+  98  def frustum
+ 122  def limb
+ 131  def front_hit
+ 138  def cone
+ 142  def ico
+ 150  def tape_on_surface
+ 174  def box
+ 199  def triangle
+ 216  def star_dir
+ 253  def face_y
+ 271  def eye
+ 322  def look_at
+ 395  def tee_front_y
+ 408  def zmap
+ 409  def zinv
+ 410  def armz
+ 413  def on_tee
+ 419  def flat_quad
+ 544  def body_pt
+ 545  def head_pt
+ 624  def _map
+ 637  def toe_w
+ 643  def side_of
+ 646  def part_bones
+ 673  def seg_dist
+ 679  def face_tag
+ 699  def face_key
+ 723  def add_shapes
+ 802  def pose_reset
+ 805  def turn
+ 810  def mirror
+ 819  def blend
+ 822  def lowest_z
+ 825  def ground
+ 844  def smooth_action
+ 856  def make_action
+1005  def apply_pose
+1013  def merge
+1017  def posed
+1020  def solve_reach
+1022    def err
+1116    def shot
+1126    def turn
 ```
