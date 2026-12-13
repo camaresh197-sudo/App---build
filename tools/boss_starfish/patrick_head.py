@@ -221,7 +221,7 @@ def build_head():
         for a in range(N_A):
             q, nn, phi = Q[a]
             th = th_of(phi); rr = rr_of(phi)
-            yc = HC.y + (-th + 0.8 * th) / 2; h = (th + 0.8 * th) / 2
+            yc = HC.y + (-th + 0.9 * th) / 2; h = (th + 0.9 * th) / 2
             p = q + nn * rr * math.sin(beta)
             row.append(Vector((p.x, yc - h * math.cos(beta), p.z)))
         rim.append(row)
@@ -242,7 +242,8 @@ def build_head():
         row = []
         for a, th in enumerate(THETAS):
             s0 = rows_xyz[0][a]
-            dx, dz = mrot(MOUTH_W * ka * math.cos(th), bb * math.sin(th) + (SLIT_B * math.sin(th)))
+            bz = bb * (1.0 + (0.18 if math.sin(th) < 0 else 0.0) * _sm(dy / 0.015))
+            dx, dz = mrot(MOUTH_W * ka * math.cos(th), bz * math.sin(th) + (SLIT_B * math.sin(th)))
             row.append(Vector((M_X + dx, s0.y + dy, M_Z + dz)))
         bag.append(row)
     bag_pole = Vector((M_X, rows_xyz[0][N_A // 4].y + 0.083, M_Z))
@@ -374,7 +375,7 @@ def build_socket_ring(s_):
     for k in range(96):
         a = 2 * math.pi * k / 96
         Rs = r * (1.08 + 0.03 * math.sin(a))
-        rho = 1.95 * r; hit = None
+        rho = Rs * 0.995; hit = None
         while rho > 0.75 * r:
             x, z = c.x + rho * math.cos(a), c.z + rho * math.sin(a)
             loc, _ = head_hit(x, z)
@@ -433,9 +434,11 @@ def build_teeth():
             up.proto(P, Mt, TOOTH_W)
     # lower teeth: a small row behind the lower lip (jaw)
     for sg in (1, -1):
-        for k, (dx, back) in enumerate(((0.0055, 0.0085), (0.0155, 0.0095), (0.025, 0.012), (0.0335, 0.0165))):
-            P = tooth_proto(0.0047, 0.0068, 0.0028, bow=0.001)
-            Mt = Matrix.Translation((M_X + sg * dx, sy + back, M_Z - 0.0105)) @ Matrix.Rotation(math.radians(-sg * (8 + 16 * k)), 4, "Z")
+        for k, (dx, back) in enumerate(((0.0052, 0.0175), (0.0148, 0.0185), (0.0238, 0.0212), (0.0318, 0.026))):
+            P = tooth_proto(0.0044, 0.0038, 0.0026, bow=0.0008)
+            x_ = M_X + sg * dx
+            Mt = Matrix.Translation((x_, sy + back, M_Z + 0.07 * (x_ - M_X) - 0.0076)) @ Matrix.Rotation(math.radians(-sg * (8 + 16 * k)), 4, "Z") @ \
+                 Matrix.Rotation(math.radians(8), 4, "X")
             lo.proto(P, Mt, TOOTH_W)
     # gums: arched rolls along the tooth roots
     def gum_arch(part, z, back0, rad, up_):
@@ -450,7 +453,7 @@ def build_teeth():
         R = part.grid(rows, GUM, True)
         part.fan(R[0], pts[0], GUM, flip=True); part.fan(R[-1], pts[-1], GUM)
     gum_arch(up, M_Z + 0.0115, 0.0125, 0.0062, True)
-    gum_arch(lo, M_Z - 0.0125, 0.0145, 0.0058, False)
+    gum_arch(lo, M_Z - 0.0122, 0.0205, 0.0042, False)
     return up.done(recalc=True), lo.done(recalc=True)
 build_teeth()
 TZ = M_Z - 0.0115                                       # the tongue's middle height
@@ -482,13 +485,21 @@ def build_tongue():
 build_tongue()
 
 # ---------------------------------------------------------------- piercings: lip ring (lower lip, his right), eyebrow barbells
-LIPRING_C = Vector((M_X - 0.024, 0, M_Z - 0.009))
+LIPRING_C = Vector((M_X - 0.022, 0, M_Z - 0.009))
 def build_piercings():
+    """the lip ring (user: "Look at mouth rings online"; bodycandy / monsterpiercing / painfulpleasures): a hoop that pierces
+    the lower lip a few mm under the vermilion border, off centre over his right canine, runs up through the lip into the
+    mouth and wraps back over the lip's top edge: ring plane front-to-back, about half inside the mouth, snug on the lip"""
     p = Part("lipring", [METAL])
-    y0 = face_y(LIPRING_C.x, LIPRING_C.z + 0.002)
-    P = P_torus(0.0105, 0.0021, 32, 12)
-    p.proto(P, Matrix.Translation((LIPRING_C.x, y0 + 0.0045, LIPRING_C.z - 0.002)) @ Matrix.Rotation(math.radians(90), 4, "Y") @ Matrix.Rotation(math.radians(-12), 4, "X"), METAL)
-    LIPRING_C.y = y0
+    x = LIPRING_C.x
+    zp = M_Z + 0.07 * (x - M_X)                                    # the parting here (the mouth's tilt)
+    zc = zp - 0.0078                                               # hoop centre: inside the lip, 7.8 mm under the parting
+    yf = face_y(x, zc)                                             # the lower lip's front there
+    R, rw = 0.0086, 0.00135
+    yc = yf + 0.0052
+    P = P_torus(R, rw, 40, 10)
+    p.proto(P, Matrix.Translation((x, yc, zc)) @ Matrix.Rotation(math.radians(90), 4, "Y") @ Matrix.Rotation(math.radians(8), 4, "X"), METAL)
+    LIPRING_C.y = yc; LIPRING_C.z = zc
     p.done(recalc=True)
     b = Part("brow_studs", [METAL])
     ball = P_superbox(0.0052, 0.0052, 0.0052, n=2.0, nu=16, nv=10)
@@ -562,7 +573,7 @@ def head_scatter():
         for c, r in EYES.values():
             if math.hypot(x - c.x, z - c.z) < 1.35 * r: return False
         if abs(x) < 0.04 and z > 1.87: return False                         # the mohawk strip
-        if math.hypot(x - M_X, z - M_Z) < 0.068: return False
+        if math.hypot(x - M_X, z - M_Z) < 0.095: return False
         return True
     got = {"tub_f": 0, "tub_b": 0, "spot_f": 0, "spot_b": 0}
     PROTOS = {}
@@ -601,7 +612,7 @@ def head_scatter():
                     if not ok_face(x, z, back): REJ[1 + back] += 1; continue
                     if any((x - a) ** 2 + (z - b) ** 2 < (sp + 0.002) ** 2 and bk == back for a, b, bk, sp in placed): REJ[3] += 1; continue
                     loc, nrm = head_hit(x, z, back)
-                    if loc is None: REJ[4] += 1; continue
+                    if loc is None or abs(nrm.y) < 0.35: REJ[4] += 1; continue
                     t = s_ / rtip
                     rad = (0.0062 if row == 0 else 0.0048) * (1.08 - 0.45 * t) * rnd.uniform(0.85, 1.15)
                     key = round(rad, 3)
