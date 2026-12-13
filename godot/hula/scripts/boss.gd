@@ -1161,10 +1161,7 @@ func draw_field(R: float) -> void:
 
 func draw_hud(R: float) -> void:
 	var f := ThemeDB.fallback_font
-	var w := 200.0
-	var y := 30.0
-	_bar(Vector2(R * 0.5 - w - 8, y), w, bar_j, "JEFF", Color("ff4fa3"))
-	if P.node.visible or dead_p: _bar(Vector2(R * 0.5 + 8, y), w, bar_p, "PATRICK", Color("b44dff"))
+	# no boss health bars (user: "Get rid of their health bars")
 	if call_t > 0.0:
 		var a := clampf(call_t, 0.0, 1.0)
 		# under the stage line, between the bosses' feet and the hero's zone: at y 70 it sat across their faces (Wren v37)
@@ -1185,13 +1182,6 @@ func draw_hud(R: float) -> void:
 			var on := t - lyric_t0 >= float(lyric_words[i][1])
 			m.draw_string(f, Vector2(x, m.FH - 6), String(lyric_words[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("ffd32a") if on else Color(1, 1, 1, 0.45))
 			x += widths[i]
-
-func _bar(p: Vector2, w: float, v: float, label: String, col: Color) -> void:
-	var f := ThemeDB.fallback_font
-	m.draw_rect(Rect2(p, Vector2(w, 10)), Color(0, 0, 0, 0.5))
-	m.draw_rect(Rect2(p, Vector2(w * clampf(v, 0.0, 1.0), 10)), col)
-	m.draw_rect(Rect2(p, Vector2(w, 10)), Color(1, 1, 1, 0.5), false, 1.0)
-	m.draw_string(f, p + Vector2(0, -3), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color.WHITE)
 
 func _heart(p: Vector2, r: float, col: Color) -> void:
 	m.draw_circle(p + Vector2(-r * 0.5, -r * 0.2), r * 0.55, col)

@@ -209,11 +209,14 @@ func _seats() -> void:
 			var n := int(round((x1 - x0) / 0.52)); var sw := (x1 - x0) / n
 			for k in n:
 				var x := x0 + (k + 0.5) * sw
+				# a cross-aisle the two rows in front of the hero: with a seat back 1 m in front, a low dodge put it across
+				# the view; it is also floor for him to walk on later
+				if i == hero_row - 1 or i == hero_row - 2: continue
 				sx.append(_xf(Vector3(x, 0, z)))
-				# the crowd: about half the seats, none in the hero's seat or right in front of him (a head at his eye level)
+				# the crowd: about half the seats, none in the hero's seat or the two rows past the aisle in front of him (a head at his eye level)
 				var h := _hash(i * 1.7 + x, x * 0.37)
 				if h > 0.55: continue
-				if i >= hero_row - 2 and i <= hero_row and absf(x) < 2.6: continue
+				if i >= hero_row - 4 and i <= hero_row and absf(x) < 2.6: continue
 				var yaw := (_hash(x, i) - 0.5) * 0.4
 				fx.append(_xf(Vector3(x, 0, z), Vector3(0, yaw, 0))); fc.append(Color(h * 9.0, 0, 0, 0))
 				if h < 0.07:                                                       # a phone held up
