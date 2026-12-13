@@ -306,7 +306,7 @@ def face_shapes(ob):
             k = 1.0 if i in lipv else _fall(math.hypot(x / MM, (MZ - z) / MM) - 0.6, 1.0)
             d += Vector((0, -0.3 * MM, 0.2 * MM)) * k * G
         elif key == "mouthShrugUpper" and not lo and (i in lipv or MZ < z < MZ + 0.026):
-            k = 1.0 if i in lipv else _fall(math.hypot(x / MM, (z - MZ) / MM) - 0.6, 0.8)
+            k = 1.0 if i in lipv else _fall(math.hypot(x / MM, (z - MZ) / MM) - 0.6, 0.8) * (1 - _sm((z - MZ) / 0.016))
             d += Vector((0, -0.25 * MM, 0.1 * MM)) * k * G
         elif key == "mouthClose" and (lo or i not in lipv):
             # the lower lip sealed back up (inverse jaw); the skin follows by its own smooth jaw weight, over the mouth only
