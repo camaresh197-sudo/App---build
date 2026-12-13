@@ -1,6 +1,6 @@
 import bpy, bmesh, math, sys, os, time
 from mathutils import Vector, Matrix, Quaternion
-D = "/home/user/App---build/tools/boss_starfish"
+D = os.environ.get("PATRICK_DIR") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUTD = os.environ.get("OUTD", "/tmp/patrick_t"); os.makedirs(OUTD, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scn = bpy.context.scene

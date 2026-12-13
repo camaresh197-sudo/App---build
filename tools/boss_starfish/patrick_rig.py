@@ -1,0 +1,105 @@
+# Patrick rig: the 79-bone layout from overhaul/research/body_rig.md, in final units.
+# Bones only for now (no weights): fingers (30) wait for the hands, which the body
+# module does not have yet. Every mesh gets an Armature modifier so weighting can be
+# added without re-parenting.
+import bpy
+from mathutils import Vector
+
+def _t(a, b, t): return Vector(a).lerp(Vector(b), t)
+
+SH = {s: Vector((0.220 * (1 if s == "L" else -1), 0.0, 1.152)) for s in ("L", "R")}
+EL = {s: Vector((0.360 * (1 if s == "L" else -1), 0.0, 0.950)) for s in ("L", "R")}
+WR = {s: Vector((0.480 * (1 if s == "L" else -1), -0.030, 0.756)) for s in ("L", "R")}
+TP = {s: Vector((0.520 * (1 if s == "L" else -1), -0.040, 0.684)) for s in ("L", "R")}
+HIP = {s: Vector((0.100 * (1 if s == "L" else -1), 0.0, 0.800)) for s in ("L", "R")}
+KNE = {s: Vector((0.110 * (1 if s == "L" else -1), -0.020, 0.444)) for s in ("L", "R")}
+ANK = {s: Vector((0.120 * (1 if s == "L" else -1), 0.0, 0.142)) for s in ("L", "R")}
+
+BONES = {
+    "Root": ((0, 0, 0.0), (0, 0, 0.10), None),
+    "hips": ((0, 0, 0.80), (0, 0, 0.86), "Root"),
+    "spine": ((0, 0, 0.86), (0, 0, 1.03), "hips"),
+    "chest": ((0, 0, 1.03), (0, 0, 1.10), "spine"),
+    "chest_up": ((0, 0, 1.10), (0, 0, 1.17), "chest"),
+    "neck": ((0, 0, 1.17), (0, 0, 1.26), "chest_up"),
+    "head": ((0, 0, 1.30), (0, 0, 1.78), "neck"),
+    "jaw": ((0, 0.0, 1.423), (0.015, -0.010, 1.368), "head"),
+    "eye.L": ((0.064, -0.090, 1.523), (0.064, -0.160, 1.523), "head"),
+    "eye.R": ((-0.062, -0.090, 1.526), (-0.062, -0.160, 1.526), "head"),
+    "eyelid.L": ((0.064, -0.090, 1.523), (0.064, -0.090, 1.560), "head"),
+    "eyelid.R": ((-0.062, -0.090, 1.526), (-0.062, -0.090, 1.562), "head"),
+    "belly": ((0, -0.030, 0.900), (0, -0.160, 0.880), "hips"),
+    "butt.L": ((0.060, 0.050, 0.840), (0.060, 0.120, 0.820), "hips"),
+    "butt.R": ((-0.060, 0.050, 0.840), (-0.060, 0.120, 0.820), "hips"),
+    "mohawk_1": ((0.0, -0.030, 1.700), (0.0, -0.020, 1.740), "head"),
+    "mohawk_2": ((0.0, -0.020, 1.740), (0.0, -0.010, 1.780), "mohawk_1"),
+    "mohawk_3": ((0.0, -0.010, 1.780), (0.0, 0.000, 1.820), "mohawk_2"),
+}
+for s in ("L", "R"):
+    BONES["shoulder." + s] = ((0.050 * (1 if s == "L" else -1), 0, 1.165), tuple(SH[s]), "chest_up")
+    BONES["upperarm." + s] = (tuple(SH[s]), tuple(EL[s]), "shoulder." + s)
+    BONES["forearm." + s] = (tuple(EL[s]), tuple(WR[s]), "upperarm." + s)
+    BONES["hand." + s] = (tuple(WR[s]), tuple(TP[s]), "forearm." + s)
+    BONES["upperarm_twist." + s] = (tuple(_t(SH[s], EL[s], 0.45)), tuple(_t(SH[s], EL[s], 0.60)), "upperarm." + s)
+    BONES["forearm_twist." + s] = (tuple(_t(EL[s], WR[s], 0.45)), tuple(_t(EL[s], WR[s], 0.60)), "forearm." + s)
+    BONES["thigh." + s] = (tuple(HIP[s]), tuple(KNE[s]), "hips")
+    BONES["shin." + s] = (tuple(KNE[s]), tuple(ANK[s]), "thigh." + s)
+    BONES["foot." + s] = (tuple(ANK[s]), (ANK[s].x, -0.100, 0.060), "shin." + s)
+    BONES["toe." + s] = ((ANK[s].x, -0.100, 0.060), (ANK[s].x, -0.200, 0.050), "foot." + s)
+    BONES["thigh_twist." + s] = (tuple(_t(HIP[s], KNE[s], 0.45)), tuple(_t(HIP[s], KNE[s], 0.60)), "thigh." + s)
+    BONES["shin_twist." + s] = (tuple(_t(KNE[s], ANK[s], 0.45)), tuple(_t(KNE[s], ANK[s], 0.60)), "shin." + s)
+TAIL_PTS = [(0.000, 0.150, 0.820), (0.045, 0.225, 0.850), (0.085, 0.280, 0.930),
+            (0.100, 0.300, 1.030), (0.095, 0.285, 1.110)]
+BONES["tail"] = (TAIL_PTS[0], TAIL_PTS[1], "hips")
+BONES["tail_2"] = (TAIL_PTS[1], TAIL_PTS[2], "tail")
+BONES["tail_tip"] = (TAIL_PTS[2], TAIL_PTS[3], "tail_2")
+BONES["tail_end"] = (TAIL_PTS[3], TAIL_PTS[4], "tail_tip")
+
+# 30 finger bones, laid on the hand joints the body module records in HAND_JOINTS
+FINGERS = ("index", "middle", "ring", "pinky")
+HJ = globals().get("HAND_JOINTS") or {}
+for s in ("L", "R"):
+    if not HJ: break
+    for k, fname in enumerate(FINGERS):
+        pts = HJ.get((s, k))
+        if not pts: continue
+        parent = "hand." + s
+        for j in range(3):
+            nm = "%s_%d.%s" % (fname, j + 1, s)
+            h = pts[j]
+            t = pts[j + 1] if j < 2 else Vector(pts[2]) + (Vector(pts[2]) - Vector(pts[1])) * 0.35
+            BONES[nm] = (tuple(h), tuple(t), parent)
+            parent = nm
+    tp = HJ.get((s, "thumb"))
+    if tp:
+        parent = "hand." + s
+        for j in range(3):
+            nm = "thumb_%d.%s" % (j + 1, s)
+            h = tp[j]
+            t = tp[j + 1] if j < 2 else Vector(tp[2]) + (Vector(tp[2]) - Vector(tp[1])) * 0.35
+            BONES[nm] = (tuple(h), tuple(t), parent)
+            parent = nm
+
+def build_rig():
+    arm = bpy.data.armatures.new("PatrickRig")
+    rig = bpy.data.objects.new("PatrickRig", arm)
+    bpy.context.scene.collection.objects.link(rig)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = arm.edit_bones
+    for name, (h, t, parent) in BONES.items():
+        b = eb.new(name)
+        b.head = Vector(h); b.tail = Vector(t); b.roll = 0.0
+        b.use_connect = False
+        if parent:
+            b.parent = eb[parent]
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for o in list(bpy.context.scene.objects):
+        if o.type == "MESH":
+            o.parent = rig
+            m = o.modifiers.new("Armature", "ARMATURE")
+            m.object = rig
+    print("RIG bones=%d meshes=%d" % (len(arm.bones), sum(1 for o in bpy.context.scene.objects if o.type == "MESH")))
+    return rig
+
+RIG = build_rig()
