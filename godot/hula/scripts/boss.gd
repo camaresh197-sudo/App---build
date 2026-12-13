@@ -91,6 +91,47 @@ var hit_log: Array = []                # [song time, bullet kind]
 var moves := {}                        # data_boss_moves.json: move -> {who, len, hit: [touch times, s]}
 
 # ---------------------------------------------------------------- setup
+# v46 hybrid face rig (user: "65-80 bones + 52 ARKit blend shapes ... bones for jaw/tongue/eye arcs"): when a boss's face mesh
+# has the ARKit shapes (jawOpen present), the old viseme/face weights (lipsync JSON + _face reactions, unchanged) are mapped
+# to ARKit weights here (research/face_rig.md section 3, tuned by the rebuild), "_LR" expands to Left and Right. jawOpen also
+# turns the jaw bone; blink/look/peek/tongue go to bones. Names not in the map pass straight through (blush, stain, drool...).
+const AK_J := {
+	"AI": {"jawOpen": .55, "mouthLowerDown_LR": .20, "mouthUpperUp_LR": .10, "mouthStretch_LR": .10},
+	"open": {"jawOpen": .55, "mouthLowerDown_LR": .20, "mouthUpperUp_LR": .10, "mouthStretch_LR": .10},
+	"E": {"jawOpen": .15, "mouthStretch_LR": .55, "mouthSmile_LR": .25, "mouthUpperUp_LR": .10, "mouthLowerDown_LR": .10},
+	"O": {"jawOpen": .30, "mouthFunnel": .80, "mouthPucker": .15},
+	"U": {"jawOpen": .10, "mouthPucker": .85, "mouthFunnel": .35},
+	"MBP": {"mouthPress_LR": .50, "mouthRollLower": .10, "mouthRollUpper": .10, "mouthShrugUpper": .10},
+	"FV": {"jawOpen": .12, "mouthRollLower": .55, "mouthUpperUp_LR": .45, "mouthShrugLower": .15},
+	"LN": {"jawOpen": .30, "mouthLowerDown_LR": .15, "@tongue_up": 1.0},
+	"smile": {"mouthSmile_LR": 1.0, "cheekSquint_LR": .45, "eyeSquint_LR": .15, "mouthDimple_LR": .25},
+	"frown": {"mouthFrown_LR": 1.0, "mouthShrugLower": .35, "mouthPress_LR": .15},
+	"brow_up_L": {"browOuterUpLeft": 1.0}, "brow_up_R": {"browOuterUpRight": 1.0},
+	"brow_angry": {"browDown_LR": 1.0, "noseSneer_LR": .30, "eyeSquint_LR": .35, "mouthPress_LR": .15},
+	"brow_sad": {"browInnerUp": 1.0, "browDown_LR": .25, "mouthFrown_LR": .25},
+	"peek": {"@peek": 1.0, "eyeWide_LR": .25},
+	"blink": {"eyeBlink_LR": 1.0},
+	"bite": {"mouthRollLower": .45, "mouthPress_LR": .30, "mouthUpperUp_LR": .35, "jawOpen": .05},
+	"look_left": {"eyeLookOutLeft": 1.0, "eyeLookInRight": 1.0}, "look_right": {"eyeLookInLeft": 1.0, "eyeLookOutRight": 1.0},
+}
+const AK_P := {
+	"open": {"jawOpen": 1.0, "mouthLowerDown_LR": .30, "mouthUpperUp_LR": .15},
+	"wide": {"jawOpen": .35, "mouthStretch_LR": .70, "mouthSmile_LR": .20},
+	"round": {"jawOpen": .60, "mouthFunnel": .85, "mouthPucker": .35},
+	"closed": {"mouthPress_LR": .60, "mouthRollLower": .05},
+	"fv": {"jawOpen": .10, "mouthRollLower": .50, "mouthPress_LR": .20, "teethDown": .5},
+	"blink": {"eyeBlink_LR": 1.0},
+	"look_left": {"eyeLookOutLeft": 1.0, "eyeLookInRight": 1.0}, "look_right": {"eyeLookInLeft": 1.0, "eyeLookOutRight": 1.0},
+	"look_up": {"eyeLookUp_LR": 1.0}, "look_down": {"eyeLookDown_LR": 1.0},
+	"smile": {"mouthSmile_LR": 1.0, "cheekSquint_LR": .40}, "frown": {"mouthFrown_LR": 1.0},
+	"surprised": {"eyeWide_LR": 1.0, "browInnerUp": .6, "browOuterUp_LR": .5, "jawOpen": .25, "eyePop": .5},
+	"tongue_out": {"tongueOut": 1.0},
+	"derp": {"eyeLookIn_LR": .9, "eyeBlinkLeft": .5, "tongueOut": 1.0},
+}
+# per-character bone limits (deg) for the face bones; axes are the bones' local axes as exported (checked by render)
+const FB_J := {"jaw": 20.0, "eye_yaw": 28.0, "eye_pitch": 22.0, "lid": 38.0}
+const FB_P := {"jaw": 28.0, "eye_yaw": 28.0, "eye_pitch": 22.0, "lid": 88.0}
+
 func _ready() -> void:
 	vp = SubViewport.new()
 	vp.transparent_bg = true
@@ -149,7 +190,86 @@ func _char(path: String, who: String, h: float) -> Dictionary:
 	if c.ap:
 		for nm in LOOPS:
 			if c.ap.has_animation(nm): c.ap.get_animation(nm).loop_mode = Animation.LOOP_LINEAR
+	_ak_bind(c)
 	return c
+
+# v46: find the ARKit face (shape index per mesh, once) and the face bones
+func _ak_bind(c: Dictionary) -> void:
+	c.ak = false
+	for mi in c.meshes:
+		if (mi as MeshInstance3D).find_blend_shape_by_name("jawOpen") >= 0: c.ak = true
+	if not c.ak: return
+	var src: Dictionary = AK_J if c.who == "jeff" else AK_P
+	var mp := {}
+	for k in src:
+		var o := {}
+		for a in src[k]:
+			var nm := String(a)
+			if nm.ends_with("_LR"):
+				o[nm.trim_suffix("_LR") + "Left"] = src[k][a]; o[nm.trim_suffix("_LR") + "Right"] = src[k][a]
+			else: o[nm] = src[k][a]
+		mp[k] = o
+	c.ak_map = mp
+	c.ak_idx = []                      # per mesh: {shape name: index}
+	for mi in c.meshes:
+		var d := {}
+		var msh: Mesh = (mi as MeshInstance3D).mesh
+		for i in msh.get_blend_shape_count(): d[String(msh.get_blend_shape_name(i))] = i
+		c.ak_idx.append(d)
+	var sks: Array = (c.node as Node).find_children("*", "Skeleton3D", true, false)
+	c.sk = sks[0] if sks.size() > 0 else null
+	c.fb = {}
+	if c.sk:
+		for b in ["jaw", "eye.L", "eye.R", "lidU.L", "lidU.R", "lidL.L", "lidL.R", "tongue.1", "tongue.2", "tongue.3", "shades"]:
+			var bi: int = c.sk.find_bone(b)
+			if bi >= 0: c.fb[b] = [bi, c.sk.get_bone_rest(bi)]
+
+# v46: old weights -> ARKit weights and face-bone poses
+func _ak_apply(c: Dictionary, w: Dictionary) -> void:
+	var o := {}
+	var mp: Dictionary = c.ak_map
+	for k in w:
+		var v: float = w[k]
+		if v < 0.01: continue
+		if mp.has(k):
+			for a in mp[k]: o[a] = float(o.get(a, 0.0)) + v * float(mp[k][a])
+		else: o[k] = maxf(float(o.get(k, 0.0)), v)
+	var jaw := clampf(float(o.get("jawOpen", 0.0)), 0.0, 1.0)
+	var seal := maxf(float(w.get("MBP", 0.0)), float(w.get("closed", 0.0)))
+	if seal > 0.0: o["mouthClose"] = clampf(jaw * 0.9, 0.0, 1.0) * seal
+	o["browInnerUp"] = float(o.get("browInnerUp", 0.0)) + 0.4 * minf(float(w.get("brow_up_L", 0.0)), float(w.get("brow_up_R", 0.0)))
+	for i in c.meshes.size():
+		var msh: MeshInstance3D = c.meshes[i]
+		var d: Dictionary = c.ak_idx[i]
+		for nm in d: msh.set_blend_shape_value(d[nm], clampf(float(o.get(nm, 0.0)), 0.0, 1.0))
+	if c.sk == null: return
+	var L: Dictionary = FB_J if c.who == "jeff" else FB_P
+	var fb: Dictionary = c.fb
+	var sk: Skeleton3D = c.sk
+	if fb.has("jaw"): _fb_rot(sk, fb.jaw, Vector3.RIGHT, deg_to_rad(L.jaw * jaw))
+	for sd in ["Left", "Right"]:
+		var b := ".L" if sd == "Left" else ".R"
+		var out_ := float(o.get("eyeLookOut" + sd, 0.0)); var in_ := float(o.get("eyeLookIn" + sd, 0.0))
+		var yaw := (out_ - in_) * (1.0 if sd == "Left" else -1.0) * deg_to_rad(L.eye_yaw)
+		var pitch := (float(o.get("eyeLookDown" + sd, 0.0)) - float(o.get("eyeLookUp" + sd, 0.0))) * deg_to_rad(L.eye_pitch)
+		if fb.has("eye" + b): _fb_rot2(sk, fb["eye" + b], yaw, pitch)
+		var blink := clampf(float(o.get("eyeBlink" + sd, 0.0)), 0.0, 1.0)
+		var wide := clampf(float(o.get("eyeWide" + sd, 0.0)), 0.0, 1.0)
+		if fb.has("lidU" + b): _fb_rot(sk, fb["lidU" + b], Vector3.RIGHT, deg_to_rad(L.lid * blink - 8.0 * wide) + pitch * 0.5)
+		if fb.has("lidL" + b): _fb_rot(sk, fb["lidL" + b], Vector3.RIGHT, -deg_to_rad(6.0) * float(o.get("eyeSquint" + sd, 0.0)) + pitch * 0.2)
+	var tu := float(o.get("@tongue_up", 0.0))
+	if fb.has("tongue.2"): _fb_rot(sk, fb["tongue.2"], Vector3.RIGHT, -deg_to_rad(20.0) * tu)
+	if fb.has("tongue.3"): _fb_rot(sk, fb["tongue.3"], Vector3.RIGHT, -deg_to_rad(35.0) * tu)
+	if fb.has("shades"):
+		var pk := float(o.get("@peek", 0.0))
+		var r: Transform3D = fb.shades[1]
+		sk.set_bone_pose_position(fb.shades[0], r.origin + Vector3(0, -0.012, -0.04) * pk)
+func _fb_rot(sk: Skeleton3D, b: Array, ax: Vector3, ang: float) -> void:
+	var r: Transform3D = b[1]
+	sk.set_bone_pose_rotation(b[0], r.basis.get_rotation_quaternion() * Quaternion(ax, ang))
+func _fb_rot2(sk: Skeleton3D, b: Array, yaw: float, pitch: float) -> void:
+	var r: Transform3D = b[1]
+	sk.set_bone_pose_rotation(b[0], r.basis.get_rotation_quaternion() * Quaternion(Vector3.FORWARD, yaw) * Quaternion(Vector3.RIGHT, pitch))
 
 func _load_lips(path: String, c: Dictionary) -> void:
 	var f := FileAccess.open(path, FileAccess.READ)
@@ -530,6 +650,7 @@ func _face_update(c: Dictionary) -> void:
 		var ww := float(v[0]) * clampf((float(v[1]) - t) / 0.3, 0.0, 1.0)
 		if v.size() >= 4: ww *= clampf((t - float(v[2])) / maxf(0.01, float(v[3]) - float(v[2])), 0.0, 1.0)
 		w[k] = maxf(float(w.get(k, 0.0)), ww)
+	if c.get("ak", false): _ak_apply(c, w); return
 	for mi in c.meshes:
 		var msh: MeshInstance3D = mi
 		for i2 in msh.mesh.get_blend_shape_count():
