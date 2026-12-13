@@ -13,7 +13,7 @@ def seg_dist(p, a, b):
 # part-name prefix -> candidate bones; %s is the side suffix (L/R)
 CAND = {
     "pelvis": ["hips", "spine"], "belt": ["hips", "spine"], "belly": ["hips", "spine", "belly"],
-    "tee": ["hips", "spine", "chest", "chest_up"], "vest": ["spine", "chest", "chest_up", "neck"],
+    "tee": ["hips", "spine", "chest", "chest_up"], "shirt_paper": ["chest", "chest_up", "spine"], "vest": ["spine", "chest", "chest_up", "neck"],
     "choker": ["neck", "chest_up"], "neck": ["neck", "head", "chest_up"],
     "thigh_%s": ["thigh.%s", "hips", "shin.%s"], "shin_%s": ["shin.%s", "thigh.%s", "foot.%s"],
     "knee_rip_%s": ["shin.%s", "thigh.%s"], "boot_%s": ["foot.%s", "toe.%s", "shin.%s"],

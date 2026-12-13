@@ -114,7 +114,14 @@ HEAD_DROP = hz - 1.264
 for o in scn.objects:
     if o.type == "MESH": o.data.transform(Matrix.Translation((0, 0, -HEAD_DROP)), shape_keys=True)
 print("HEAD_DROP %.3f" % HEAD_DROP)
+# mohawk tape sits inside the mohawk cones (y -0.097..-0.035 vs the cones' -0.156..0): bring it
+# out onto the front of the cones so the tape actually reads
+_mt = bpy.data.objects.get("mohawk_tape")
+if _mt: _mt.data.transform(Matrix.Translation((0, -0.055, 0)))
 _exec("patrick_body.py")
+_exec("patrick_print.py")
+OUT = os.path.abspath(args[args.index("--out") + 1] if "--out" in args else ".")   # a module shadows OUT with an array
+build_print(bpy.data.objects["head"], OUT)
 _exec("patrick_rig.py")        # sets RIG, parents every mesh, adds the Armature modifier
 _exec("patrick_weights.py")    # uses RIG
 _exec("patrick_face.py")       # shapes on the head, teethDown, tongueOut
@@ -122,7 +129,16 @@ _exec("patrick_face.py")       # shapes on the head, teethDown, tongueOut
 # Parts stay separate meshes under one rig: joining would drop the shape keys that live on
 # teeth_low and tongue (Blender keeps only the active object's keys). glTF and Godot both
 # take several skinned meshes on one skeleton. `pat` is the mesh the report counts.
-pat = bpy.data.objects["head"]
+# join into one skinned mesh named Patrick (build_duet.py loads "PatrickRig" + "Patrick", and its
+# reach solve needs one mesh). Head is active so the 52 morph targets survive the join.
+_parts = [o for o in scn.objects if o.type == "MESH"]
+bpy.ops.object.select_all(action="DESELECT")
+for _o in _parts: _o.select_set(True)
+bpy.context.view_layer.objects.active = bpy.data.objects["head"]
+bpy.ops.object.join()
+pat = bpy.context.view_layer.objects.active
+pat.name = "Patrick"; pat.data.name = "Patrick"
+print("JOINED parts=%d keys=%d" % (len(_parts), len(pat.data.shape_keys.key_blocks) if pat.data.shape_keys else 0))
 rig = RIG
 REST_LIFT = -min((o.matrix_world @ v.co).z for o in scn.objects if o.type == "MESH" for v in o.data.vertices)
 for o in scn.objects:
@@ -451,6 +467,7 @@ unweighted = sum(1 for v in pat.data.vertices if not v.groups)
 top = max(v.co.z for v in pat.data.vertices)
 print("PATRICK tris %d verts %d mats %d bones %d unweighted %d height %.3f" % (tris, len(pat.data.vertices), len(pat.data.materials), len(BONES), unweighted, top))
 
+_exec("patrick_dance.py")
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "patrick.blend"))
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "patrick.glb"), export_format="GLB", use_selection=False,
                           export_animation_mode="ACTIONS")

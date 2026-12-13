@@ -97,7 +97,7 @@ def build_body():
     # ---- open vest: a strip from front-left round the back to front-right, studs on both edges.
     # -Y is 270 deg, so the gap is centred there: strip starts at 327.5 and runs 245 deg.
     p = Part("vest", [VEST, METAL])
-    a0 = math.radians(327.5); span = math.radians(245.0)
+    a0 = math.radians(295.0); span = math.radians(310.0)
     prism(p, 0.942, 1.176, 0.238, 0.252, VEST, sides=22, sy=0.64, rings=6, caps=False, a0=a0, span=span)
     prism(p, 1.176, 1.200, 0.252, 0.176, VEST, sides=22, sy=0.68, rings=3, caps=False, a0=a0, span=span)
     for a in (a0 + math.radians(2), a0 + span - math.radians(2)):
