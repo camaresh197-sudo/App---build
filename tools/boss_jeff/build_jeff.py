@@ -25,6 +25,7 @@ RENDER = "--render" in args
 os.makedirs(OUT, exist_ok=True)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
+JEFF_DIR = os.path.dirname(os.path.abspath(__file__))
 scn = bpy.context.scene
 
 MATS = {}
@@ -468,195 +469,19 @@ for s, sx in (("L", 1), ("R", -1)):
     # smoothly and the elbow has loops to fold over
     path_loft("arm_" + s, SKIN, [(0.16 * sx, 0, 1.49), (0.23 * sx, 0, 1.505), (0.27 * sx, 0, 1.495), (0.3 * sx, 0, 1.46), el, wr,
                                  (0.7 * sx, -0.04, 0.85)], ARM_D, ARM_N, sx=sx, bend=0.09)
-    ico("hand_" + s, SKIN, (0.68 * sx, -0.035, 0.91), (0.041, 0.028, 0.055), 2)   # the palm; fingers below
     frustum("wristband_" + s, PRIDE[4 if sx > 0 else 1], 0.0, 0.04, 0.046, 0.046, 10).matrix_world = \
         Matrix.Translation(Vector(wr) - (Vector(wr) - Vector(el)).normalized() * 0.06) @ (Vector(wr) - Vector(el)).to_track_quat("Z", "Y").to_matrix().to_4x4()
-    # fingers (user, Wren v38: "Make Jeff more detailed"): four relaxed fingers and a thumb, each a tapered tube in two
-    # segments with a slight curl toward the palm; weighted to the hand bone. The palm is flat in y (faces back).
-    d = (Vector((0.7 * sx, -0.04, 0.85)) - Vector(wr)).normalized()            # along the hand bone
-    w = d.cross(Vector((0, 1, 0))).normalized()                                 # across the palm, in the hand's plane
-    curl = Vector((0, 0.6, 0))                                                  # bend toward the palm (+y)
-    pc = Vector((0.68 * sx, -0.035, 0.91)) + d * 0.03                          # tips end about where the old hand blob did
-    for i, ln in enumerate((0.032, 0.038, 0.036, 0.029)):
-        b0 = pc + w * (i - 1.5) * 0.0155
-        b1 = b0 + d * ln * 0.55
-        b2 = b1 + (d + curl).normalized() * ln * 0.5
-        limb("hand_f%d_a_%s" % (i, s), SKIN, b0, b1, 0.0095, 0.0085, 8)    # v41: 6 -> 8 sides (was=6 keeps the size)
-        limb("hand_f%d_b_%s" % (i, s), SKIN, b1, b2, 0.0085, 0.006, 8)
-    t0 = Vector((0.68 * sx - 0.02 * sx, -0.042, 0.91))                       # the thumb: front, inner edge of the palm
-    t1 = t0 + (d * 0.7 + Vector((-0.45 * sx, -0.25, 0))).normalized() * 0.026
-    t2 = t1 + (d + Vector((-0.2 * sx, -0.2, 0))).normalized() * 0.025
-    limb("hand_th_a_" + s, SKIN, t0, t1, 0.011, 0.0095, 8)
-    limb("hand_th_b_" + s, SKIN, t1, t2, 0.0095, 0.0065, 8)
+    exec(open(os.path.join(JEFF_DIR, "jeff_hands.py")).read())   # v46: the CC0 hand, 15 finger bones a side, relaxed curl, nails
 
 _pre_head = set(scn.objects)                     # everything made from here to the hair is scaled as the head (HEAD_K)
 # ---- head: face, grin, goatee, sideburns, heart shades ----
 # Wren v38 (user: "add more surfaces to the head. Everything floats"): subd 3, 320 facets. v41 density: subd 4, 1280
 # facets, so the skull, jaw and cheeks are round in silhouette and the skin round the mouth is finer for the visemes
-HEAD = ico("head", SKIN, (0, 0, 1.8), (0.13, 0.135, 0.16), 4)
-# a jaw (Wren v38, user: "Jeff's figure is terrible"): below the cheekbones the egg narrows to a jawline and chin, and
-# the back of the skull tucks in to the neck; a touch wider at the cheekbones. Face parts are cast on afterwards.
-for v in HEAD.data.vertices:
-    lz = v.co.z
-    t = min(1.0, max(0.0, (-0.2 - lz) / 0.8))
-    v.co.x *= (1 - 0.26 * t) * (1 + 0.035 * max(0.0, 1 - abs(lz + 0.1) / 0.25))
-    if v.co.y > 0: v.co.y *= 1 - 0.14 * t
-def face_y(x, z):
-    """y of the faceted head's front surface at (x, z): parts sit on this, not on the ideal ellipsoid"""
-    inv = HEAD.matrix_world.inverted()
-    ok, loc, _, _ = HEAD.ray_cast(inv @ Vector((x, -0.5, z)), (inv.to_3x3() @ Vector((0, 1, 0))).normalized())
-    assert ok, "face ray missed at %.3f %.3f" % (x, z)
-    return (HEAD.matrix_world @ loc).y
-# blush: a disc on each cheek, sunk just under the skin; the "blush" shape pushes it out (cast onto the faceted head
-# so it sits on the real low-poly surface, not the ideal ellipsoid)
-BLUSH_N = {}
-bpy.context.view_layer.update()
-for s_, sx in (("L", 1), ("R", -1)):
-    hit, loc, nrm, _, _, _ = scn.ray_cast(bpy.context.evaluated_depsgraph_get(), Vector((0.088 * sx, -0.5, 1.738)), Vector((0, 1, 0)))
-    assert hit, "blush ray missed the head"
-    o = ico("cheek_" + s_, BLUSH, loc + nrm * 0.0015, (0.03, 0.004, 0.018), 1)
-    o.rotation_euler = (0, 0, math.atan2(nrm.x, -nrm.y))
-    BLUSH_N["cheek_" + s_] = nrm.copy()
-FACE_Y0 = face_y(0.0, 1.716)              # the face at the middle of the mouth (measured, ~2.5 cm behind the old guess)
-lip("lip_top", True)
-lip("lip_bottom", False)
-box("teeth", TEETH, (0, FACE_Y0 + 0.003, 1.7215), (0.042, 0.011, 0.007), (0.25, 0, 0))   # behind the lips' front, seen in the parting
-# v39 (user: lip sync needs a real mouth): lower teeth and a tongue in the new mouth cavity, hidden behind the lower lip
-# at rest; the jaw shapes drop them, and "LN" lifts the tongue's tip behind the top teeth
-box("teeth_low", TEETH, (0, FACE_Y0 + 0.006, 1.7075), (0.038, 0.009, 0.006), (-0.2, 0, 0))
-ico("tongue", TONGUE, (0, FACE_Y0 + 0.021, 1.7045), (0.022, 0.019, 0.0055), 1)
-ico("goatee", HAIR, (0, face_y(0.0, 1.668) - 0.006, 1.668), (0.033, 0.022, 0.038), 1)   # on the chin, not in front of it
-# a nose: the shades' bridge rests on it (they hovered over a flat face)
-bm = bmesh.new()
-ny = face_y(0.0, 1.835)
-v_top = bm.verts.new((0, ny - 0.002, 1.838))
-v_tip = bm.verts.new((0, ny - 0.034, 1.768))
-v_bl = bm.verts.new((0.017, face_y(0.017, 1.757) + 0.002, 1.757))
-v_br = bm.verts.new((-0.017, face_y(-0.017, 1.757) + 0.002, 1.757))
-v_sl = bm.verts.new((0.011, face_y(0.011, 1.8) + 0.002, 1.8))
-v_sr = bm.verts.new((-0.011, face_y(-0.011, 1.8) + 0.002, 1.8))
-v_under = bm.verts.new((0, face_y(0.0, 1.752) - 0.006, 1.752))
-for f in ((v_top, v_sl, v_tip), (v_top, v_tip, v_sr), (v_sl, v_bl, v_tip), (v_sr, v_tip, v_br),
-          (v_bl, v_under, v_tip), (v_br, v_tip, v_under)):
-    bm.faces.new(f)
-bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-obj_from_bm("nose", bm, SKIN)
-for s, sx in (("L", 1), ("R", -1)):
-    box("sideburn_" + s, BLOND, (0.122 * sx, -0.01, 1.8), (0.018, 0.04, 0.06))
-    heart("shade_" + s, LENS, (0.055 * sx, -0.128, 1.83), 0.05, 0.012)
-    ico("ear_" + s, SKIN, (0.132 * sx, 0.0, 1.79), (0.02, 0.03, 0.04), 1)
-box("shade_bridge", GOLD, (0, -0.13, 1.84), (0.02, 0.006, 0.006))
-for s, sx in (("L", 1), ("R", -1)):
-    for k in range(4):                                       # long lashes fanned over the heart shades
-        bx = 0.055 * sx + (k - 1.5) * 0.017 * sx
-        limb("lash_%s%d" % (s, k), LASH, (bx, -0.124, 1.86), (bx + (k - 1.5) * 0.009 * sx, -0.136, 1.879), 0.004, 0.002, 4)
-    ico("eye_" + s, TEETH, (0.055 * sx, -0.114, 1.834), (0.02, 0.012, 0.016), 1)      # inside the lens until he peeks
-    ico("pupil_" + s, LASH, (0.052 * sx, -0.125, 1.832), (0.009, 0.004, 0.009), 1)
-    # dark, thick: they carry the mood. On the brow ridge (Wren v38; user: "Eyebrow look like they are floating in the
-    # hair": they stood 2.5 cm off the forehead, up in the quiff)
-    limb("brow_" + s, LASH, (0.02 * sx, face_y(0.02, 1.888) - 0.004, 1.888), (0.094 * sx, face_y(0.094, 1.896) - 0.003, 1.896), 0.008, 0.0055, 4)
-    hoop = Vector((0.138 * sx, -0.005, 1.72))                # gold hoop earrings
-    pts = [hoop + Vector((0, math.sin(2 * math.pi * k / 8) * 0.032, -math.cos(2 * math.pi * k / 8) * 0.032 + 0.032)) for k in range(8)]
-    for k in range(8):
-        limb("hoop_%s%d" % (s, k), GOLD, pts[k], pts[(k + 1) % 8], 0.005, 0.005, 4)
-for s, sx in (("L", 1), ("R", -1)):
-    limb("shade_arm_" + s, GOLD, (0.1 * sx, -0.125, 1.84), (0.128 * sx, 0.04, 1.82), 0.005, 0.005, 4)
-
-# ---- pink cowboy hat with a rainbow band ----
-hat_z = 1.885                             # Wren v38 (user: "Bring down the hat. The hair pushed it up and makes it float"): on the skull at the brow line, was 1.92
-brim = frustum("hat_brim", HAT, hat_z, hat_z + 0.02, 0.27, 0.26, 12, sy=0.85)
-hc = Vector((0, 0, hat_z))                # tip it back a touch about the hat's own centre, not the world origin: proud
-brim.matrix_world = Matrix.Translation(hc) @ Matrix.Rotation(0.12, 4, "X") @ Matrix.Translation(-hc)
-frustum("hat_crown", HAT, hat_z + 0.02, hat_z + 0.17, 0.13, 0.105, 10, sy=0.9)
-for i, pm in enumerate(PRIDE):
-    frustum("hat_band_%d" % i, pm, hat_z + 0.02 + i * 0.008, hat_z + 0.028 + i * 0.008, 0.133 - i * 0.0015, 0.133 - i * 0.0015, 10, sy=0.9)
-
-# big pink feather (v39, user: "Feather floats": it was an egg hanging in the air beside the crown): a flat curved vane
-# whose quill tucks into the band on his left, sweeping up the side of the crown and curling back over it
-plume = path_loft("hat_plume", HAT, [(0.112, 0.045, hat_z + 0.035), (0.128, 0.055, hat_z + 0.1), (0.14, 0.075, hat_z + 0.17),
-                                     (0.142, 0.11, hat_z + 0.235), (0.128, 0.16, hat_z + 0.28)],
-                  [(0.0, 0.004, 0.004, 0.004, 0.004), (0.03, 0.008, 0.008, 0.003, 0.003), (0.09, 0.022, 0.022, 0.004, 0.004),
-                   (0.17, 0.028, 0.028, 0.004, 0.004), (0.24, 0.022, 0.022, 0.0035, 0.0035), (0.29, 0.008, 0.008, 0.002, 0.002),
-                   (0.305, 0.002, 0.002, 0.001, 0.001)], 8, fwd=(1, -0.2, 0))
-for pg in plume.data.polygons: pg.use_smooth = True
-for k in range(5):
-    ico("hat_gem_%d" % k, TEETH, (math.sin(-0.8 + k * 0.4) * 0.135, -math.cos(-0.8 + k * 0.4) * 0.122, hat_z + 0.06), (0.009, 0.009, 0.009), 1)
-
-# ---- hair: platinum swoop with hot pink tips, out from under the brim ----
-def clump(name, pts, r0, tip_from=2):
-    """a tapered lock along a polyline; the last segments are the pink tips"""
-    n = len(pts) - 1
-    for k in range(n):
-        ra = r0 * (1.0 - k / n); rb = r0 * max(0.12, 1.0 - (k + 1) / n)
-        limb("%s_%d" % (name, k), TIPS if k >= tip_from else BLOND, pts[k], pts[k + 1], ra, rb, 5)
-# back shell: the half of a dome behind the ears, under the hat
-bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0)
-bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.y < -0.15 or v.co.z < -0.55], context="VERTS")
-shell = obj_from_bm("hair_back", bm, BLOND); shell.location = (0, 0.012, 1.81); shell.scale = (0.142, 0.15, 0.15)
-# the pompadour, rising off the forehead and rolling forward, pink at the roll; the hat is tipped back to show it
-HAT_TIP = -0.12                    # radians about X at the back of the head: front of the brim up (was -0.35: it floated)
-hat_pivot = Vector((0, 0.1, 1.895))
-bpy.context.view_layer.update()   # else the plume and gems still hold a stale identity matrix_world and collapse to unit spheres at the origin
-for o in [o for o in scn.objects if o.name.startswith("hat_")]:
-    o.matrix_world = Matrix.Translation(hat_pivot) @ Matrix.Rotation(HAT_TIP, 4, "X") @ Matrix.Translation(-hat_pivot) @ o.matrix_world
-# One solid swept mass, not separate strands (user, on the strand version: "What is that. It looks bad": seven thin
-# locks read as a row of pegs). A side profile of the roll is swept across the forehead; toward the temples it
-# shrinks, drops and tucks back into the head, and the front of the roll is pink.
-# Wren v38 (user: "Hair isn't that strong"): 1.5-3 cm over the skull, a small roll over the forehead under the brim
-# (it stood 7 cm proud and held the hat up off his head)
-PROFILE = [(0.05, 1.972), (-0.02, 1.976), (-0.06, 1.963), (-0.095, 1.945), (-0.122, 1.93),   # over the top, from the crown
-           (-0.14, 1.922), (-0.142, 1.912), (-0.133, 1.905),                                  # the roll, under the brim
-           (-0.12, 1.904), (-0.108, 1.908), (-0.095, 1.916),                                  # underside, above the brows
-           (-0.07, 1.932), (-0.03, 1.95), (0.03, 1.954)]                                      # on the scalp (hidden)
-PINK_EDGES = {5, 6}                # pink only at the tips of the roll; the rest is platinum
-def pompadour(cols=11, half=0.115):
-    bm = bmesh.new()
-    rings = []
-    for c in range(cols):
-        u = -1 + 2 * c / (cols - 1)
-        k = max(0.3, (1 - u * u) ** 0.5)                             # profile size: full at the middle, small at the temples
-        ay, az = -0.06, 1.91                                         # shrink toward a point inside the head
-        sweep = 0.014 * (1 - u * u)                                  # the roll leans a touch to his left
-        ring = []
-        for py, pz in PROFILE:
-            y = ay + (py - ay) * k + 0.045 * u * u                   # sides tuck back round the head
-            z = az + (pz - az) * k - 0.006 * u * u
-            ring.append(bm.verts.new((u * half + sweep * max(0.0, (ay - py) / 0.155), y, z)))
-        rings.append(ring)
-    n = len(PROFILE)
-    pink = []
-    for c in range(cols - 1):
-        for e in range(n):
-            f = bm.faces.new((rings[c][e], rings[c][(e + 1) % n], rings[c + 1][(e + 1) % n], rings[c + 1][e]))
-            if e in PINK_EDGES: pink.append(f)
-    bm.faces.new(list(reversed(rings[0]))); bm.faces.new(rings[-1])
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    for f in pink: f.material_index = 1
-    o = obj_from_bm("hair_pompadour", bm, BLOND)
-    o.data.materials.append(TIPS)
-    return o
-pompadour()
-# the hem: one solid flared band round the back of the head, flicking out at a jagged pink edge (it replaced five
-# separate pink-tipped sticks that floated off the head, the same fault as the strand quiff)
-def hem(cols=17):
-    bm = bmesh.new()
-    rows = []
-    for c in range(cols):
-        a = math.radians(-92 + 184 * c / (cols - 1))           # round the back (+Y), stopping behind the ears
-        jag = 0.012 if c % 2 else 0.0                           # alternate flicks are longer
-        ring = []
-        for r, z in ((0.125, 1.81), (0.142, 1.765), (0.165 + jag * 0.6, 1.732 - jag), (0.182 + jag, 1.722 - jag * 1.4)):
-            ring.append(bm.verts.new((math.sin(a) * r, 0.012 + math.cos(a) * r * 1.05, z)))
-        rows.append(ring)
-    for c in range(cols - 1):
-        for k in range(3):
-            f = bm.faces.new((rows[c][k], rows[c + 1][k], rows[c + 1][k + 1], rows[c][k + 1]))
-            if k == 2: f.material_index = 1                      # the flicked-out ends are pink
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    o = obj_from_bm("hair_hem", bm, BLOND)
-    o.data.materials.append(TIPS)
-    o.modifiers.new("thick", "SOLIDIFY").thickness = 0.012
-hem()
+# v46: the CC0-based high-quality head, eyes, teeth, gums and tongue (jeff_head.py); the old icosphere head, nose, ears,
+# tube lips, box teeth and eyes are gone
+JEFF_DIR = os.path.dirname(os.path.abspath(__file__))
+exec(open(os.path.join(JEFF_DIR, "jeff_head.py")).read())
+exec(open(os.path.join(JEFF_DIR, "jeff_hair.py")).read())   # v46: hair, goatee, brows, lashes, shades, hoops, hat
 
 # ---- head size (Wren v38; user: "Fix the head proportions"): the head was a third of a metre tall, ~6 heads to his
 # 1.98 m; a heroic figure is 8-9 heads (Haiku web research: Wikipedia "Body proportion", makingcomics). Everything
@@ -670,6 +495,8 @@ for o in [o for o in scn.objects if o.type == "MESH" and o not in _pre_head]:
     o.matrix_world = Matrix.Translation(HEAD_PIV) @ Matrix.Scale(HEAD_K, 4) @ Matrix.Translation(-HEAD_PIV) @ o.matrix_world
 hat_pivot = hs(hat_pivot)
 bpy.context.view_layer.update()
+if os.environ.get("JEFF_STOP") == "head":          # dev: just the head, hair and hat (fast)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "jeff_head.blend")); sys.exit(0)
 
 # ---- pride cape: six vertical stripes hanging from the shoulders down the back ----
 # v39 (user: "Select every other vertical edge loop ... move them slightly backward ... Shade Smooth"): one connected
@@ -847,7 +674,7 @@ def mouth_cavity():
     assert not holes, "mouth cavity left %d open edges" % len(holes)
     bm.to_mesh(HEAD.data); bm.free()
     print("MOUTH cut %d facets, %d-vertex rings, %d new faces" % (len(cut), N, len(new_faces)))
-mouth_cavity()
+# v46: no mouth_cavity(): the CC0 head has its own mouth bag behind separate lips
 def shorts_xy(a, z, out=0.0):
     """a point on the shorts' back half at angle a (radians from +X round the back), height z"""
     k = math.cos(math.pi / TORSO_N)
@@ -932,6 +759,9 @@ for s_, sx in (("L", 1), ("R", -1)):
     # rest (turn()), so every existing action poses the foot exactly as before; the toes key at rest unless asked.
     BONES["foot." + s_] = ((0.12 * sx, 0, 0.14), (0.12 * sx, BALL_Y, 0.04), "shin." + s_)
     BONES["toe." + s_] = ((0.12 * sx, BALL_Y, 0.04), (0.12 * sx, TOE_TIP_Y, 0.035), "foot." + s_)
+    BONES.update(HAND_BONES[s_])    # v46: thumb/index/middle/ring/pinky .1-.3 (jeff_hands.py); keyed at rest = relaxed curl
+
+exec(open(os.path.join(JEFF_DIR, "jeff_face.py")).read())   # v46: face bones (FB_BONES, ALLB), face_weights, face_shapes
 
 def toe_w(p):
     """how much of a foot vertex the toe bone carries: 0 behind the ball, 1 in front, a smoothstep 4 cm wide across it"""
@@ -1041,7 +871,7 @@ def skin_follow(pos_fn, co, fw, up, jaw, jaw_dz):
 
 # ---- expressions (Wren v35, user: "add more expression to his face"): eight shapes on top of the mouth ones ----
 def face_tag(name):
-    if name in MOUTH_PARTS or name == "head": return name
+    if name in MOUTH_PARTS or name in ("head", "goatee_hair"): return name
     if name.startswith(("drool", "stain_")) or name == "shorts": return name   # the hidden parts and the seat that sags
     if name.startswith(("brow_", "eye_", "pupil_", "cheek_")): return name
     if name.startswith("shade_"): return "shades"
@@ -1083,7 +913,7 @@ def expression(key, tag, co, cen):
 FACE_EXPRESSIONS = ["smile", "frown", "bite", "blush"]
 EXPRESSIONS = ["brow_up_L", "brow_up_R", "brow_angry", "brow_sad", "peek", "blink", "drool"]
 STAIN_EXPRESSIONS = ["stain"]
-FACE_PARTS = ("head", "lip_top", "lip_bottom", "teeth", "teeth_low", "tongue", "goatee", "cheek_L", "cheek_R")
+FACE_PARTS = ("head", "teeth", "teeth_low", "tongue", "goatee", "goatee_hair", "cheek_L", "cheek_R", "brow_L", "brow_R", "lash_L", "lash_R")   # v46: the shape-keyed parts only
 
 def add_visemes(ob, visemes=True, expressions=EXPRESSIONS):
     ob.shape_key_add(name="Basis", from_mix=False)
@@ -1168,11 +998,11 @@ for o in parts:
             c = max(0.0, min(1.0, (p.z - 1.4) / 0.1))   # v39: the top edge lies on his back: it moves with the chest
             ws = [w * (1 - c) for w in ws] + [c]
         elif names[-1].startswith("toe."):   # v41: by distance between foot and shin, then the toe takes its smooth share across the ball
-            ws = [1.0 / (seg_dist(p, Vector(BONES[n][0]), Vector(BONES[n][1])) ** 4 + 1e-6) for n in names[:-1]]
+            ws = [1.0 / (seg_dist(p, Vector(ALLB[n][0]), Vector(ALLB[n][1])) ** 4 + 1e-6) for n in names[:-1]]
             wt = toe_w(p)
             ws = [w / sum(ws) * (1 - wt) for w in ws] + [wt]
         else:
-            ws = [1.0 / (seg_dist(p, Vector(BONES[n][0]), Vector(BONES[n][1])) ** 4 + 1e-6) for n in names]
+            ws = [1.0 / (seg_dist(p, Vector(ALLB[n][0]), Vector(ALLB[n][1])) ** 4 + 1e-6) for n in names]
         tot = sum(ws)
         for n, w in zip(names, ws):
             if w / tot > 0.02: groups[n].add([v.index], w / tot, "REPLACE")
@@ -1380,6 +1210,12 @@ def match_leg_weights():
 match_leg_weights()
 copy_skin_weights(["torso_top", "torso_top_hem", "cape_clasp_L", "cape_clasp_R"])
 copy_skin_weights([o.name for o in parts if o.name.startswith(("shorts", "belt", "buckle", "stain_"))], ("torso", "leg_L", "leg_R"))
+for s_ in ("L", "R"):                               # v46: the CC0 hands' own weights (hand bone + finger chains)
+    o = bpy.data.objects["hand_" + s_]
+    for g in [g for g in o.vertex_groups if not g.name.startswith(("tag_", "fw_"))]: o.vertex_groups.remove(g)
+    for vi, ws in enumerate(HAND_W[s_]):
+        for n, x in ws.items(): (o.vertex_groups.get(n) or o.vertex_groups.new(name=n)).add([vi], x, "REPLACE")
+face_weights()                                     # v46: head / jaw / neck, teeth, tongue, eyes, shades (jeff_face.py)
 
 # three skinned meshes (W253): the stain parts and the shorts it sits on, the face (v39) and the body
 STAIN_PARTS = [o for o in parts if o.name.startswith("stain_") or o.name == "shorts"]
@@ -1436,18 +1272,18 @@ rig = bpy.data.objects.new("JeffRig", arm_data); scn.collection.objects.link(rig
 bpy.ops.object.select_all(action="DESELECT")
 bpy.context.view_layer.objects.active = rig
 bpy.ops.object.mode_set(mode="EDIT")
-for n, (h, t, par) in BONES.items():
+for n, (h, t, par) in ALLB.items():
     eb = arm_data.edit_bones.new(n); eb.head = h; eb.tail = t
-for n, (h, t, par) in BONES.items():
+for n, (h, t, par) in ALLB.items():
     if par: arm_data.edit_bones[n].parent = arm_data.edit_bones[par]; arm_data.edit_bones[n].use_connect = False
 bpy.ops.object.mode_set(mode="OBJECT")
-add_visemes(jeff, visemes=False)
+add_visemes(jeff, visemes=False, expressions=["drool"])   # v46: brows, blink and peek moved to the face shapes and bones
 jeff.parent = rig
 jeff.modifiers.new("rig", "ARMATURE").object = rig
 add_visemes(stain, visemes=False, expressions=STAIN_EXPRESSIONS)
 stain.parent = rig
 stain.modifiers.new("rig", "ARMATURE").object = rig
-add_visemes(face, visemes=True, expressions=FACE_EXPRESSIONS)
+face_shapes(face)                                  # v46: the 52 ARKit shapes + blush (jeff_face.py)
 face.parent = rig
 face.modifiers.new("rig", "ARMATURE").object = rig
 
@@ -1587,7 +1423,7 @@ def make_action(name, keys, ground_opts=None):
     print("ACTION %-11s frames %3d-%-3d keys %2d" % (name, keys[0][0], keys[-1][0], len(keys)))
     return act
 
-HAND_PT = {"L": (0.68, -0.035, 0.93), "R": (-0.68, -0.035, 0.93)}        # middle of each hand, rest pose
+HAND_PT = {"L": tuple(HAND_PALM["L"]), "R": tuple(HAND_PALM["R"])}        # v46: middle of each palm (jeff_hands.py), rest pose
 HIP_HAND_L = {"upperarm.L": [("Y", -10), ("X", -15)], "forearm.L": [("Y", 75)]}   # left fist on the hip (v35 test pose)
 CAPE0 = {"cape.0": [], "cape.1": [], "cape.2": []}
 
@@ -1718,7 +1554,7 @@ WAVE_OUT = merge(ARM_UP, {"forearm.R": [("Y", 52)], "hand.R": [("Y", 15)], "cape
 make_action("wave", [(0, REST_WAVE), (8, ARM_UP), (14, WAVE_OUT), (20, ARM_UP), (26, WAVE_OUT), (32, ARM_UP), (40, REST_WAVE)])
 
 # hat_tip: the right hand goes to the front of the brim (solved), tips the hat forward with a slow nod, sets it back
-BRIM_FR = Matrix.Translation(hat_pivot) @ Matrix.Rotation(HAT_TIP, 4, "X") @ Matrix.Translation(-hat_pivot) @ hs((-0.13, -0.19, hat_z - 0.02))
+BRIM_FR = hs(HAT_BRIM_PT)                          # v46: on the new brim, front right (jeff_hair.py)
 TIP_BASE = merge(HIP_HAND_L, {"chest": [("X", 2)]})
 TIP_REACH, tip_sol = solve_reach(TIP_BASE, "R", HAND_PT["R"], "hat", BRIM_FR, 1)
 TIP_DOWN_BASE = merge(TIP_BASE, {"neck": [("X", 10)], "head": [("X", 8), ("Y", -5)], "hat": [("X", 18)], "chest": [("X", 6)]})
@@ -1730,7 +1566,7 @@ make_action("hat_tip", [(0, merge(HIP_HAND_L, CAPE0)), (10, TIP_REACH), (18, TIP
 # gets it, snaps upright with both hands up and the hat jumping, then settles, flattered, a hand on his chest
 LEAN = {"spine": [("X", 8)], "chest": [("X", 6)], "neck": [("X", 6)], "head": [("Z", -25), ("Y", 10)], "cape.0": [("X", -6)],
         "hips": [("Y", 4)], "thigh.R": [("Y", -4)], "thigh.L": [("Y", -4)], "_root": (0, 0, 0)}
-EAR_L = tuple(hs((0.17, -0.01, 1.74)))                 # just off his left ear, rest pose, carried by the head
+EAR_L = tuple(hs(HQ["ear_L"] + Vector((0.04, -0.01, -0.01))))   # v46: the CC0 ear; just off his left ear, rest pose, carried by the head
 CUP, _ = solve_reach(LEAN, "L", HAND_PT["L"], "head", EAR_L, -1, low_elbow=1.6, out=0.2, front=0.3)
 CUP_HOLD = merge(CUP, {"head": [("Z", -28), ("Y", 14)], "neck": [("X", 8)]})
 SNAP = {"spine": [("X", -10)], "chest": [("X", -8)], "neck": [("X", -10)], "head": [("Y", 4)],
@@ -1834,7 +1670,7 @@ make_action("groin_hit", [(0, CAPE0), (3, GH_JOLT), (10, GH), (22, KNEEL), (30, 
 
 tris = sum(len(p.vertices) - 2 for o in (jeff, face, stain) for p in o.data.polygons)
 unweighted = sum(1 for o in (jeff, face) for v in o.data.vertices if not v.groups)
-print("JEFF (body+face+stain) tris %d verts %d mats %d bones %d unweighted %d" % (tris, sum(len(o.data.vertices) for o in (jeff, face, stain)), len(jeff.data.materials), len(BONES), unweighted))
+print("JEFF (body+face+stain) tris %d verts %d mats %d bones %d unweighted %d" % (tris, sum(len(o.data.vertices) for o in (jeff, face, stain)), len(jeff.data.materials), len(ALLB), unweighted))
 
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "jeff_boss.blend"))
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "jeff_boss.glb"), export_format="GLB", use_selection=False,

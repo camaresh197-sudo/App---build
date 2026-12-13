@@ -54,7 +54,10 @@ class Char:
         s.tag, s.rig, s.mesh = tag, rig, mesh
         s.meshes = [mesh, *extra]          # every skinned mesh of the body (Jeff's stain is its own mesh, W253)
         rig.location = (x, 0, 0)
-        s.bones = [b.name for b in rig.data.bones]
+        # v46: face bones (jaw, tongue, eyes, lids, shades) are driven by the game, never keyed: a key at rest would make the
+        # AnimationPlayer reset them every frame
+        FACE_BONES = ("jaw", "tongue.", "eye.", "lidU.", "lidL.", "shades")
+        s.bones = [b.name for b in rig.data.bones if not b.name.startswith(FACE_BONES)]
         s.hand_pt, s.hand_off, s.arm_r = hand_pt, hand_off, arm_r
         s.poly_bone = []                     # each polygon's main bone: overlaps are reported by body part
         for m in s.meshes:
