@@ -1033,6 +1033,12 @@ func _pj(w: Vector3) -> Vector3:
 	var sp := cam.unproject_position(w) / VS
 	return Vector3(sp.x, sp.y, fp_f / (U * d))
 func _pl(a: Vector3, b: Vector3, col: Color, w: float) -> void:
+	# v44: clipped at the near plane (an end behind the eye used to drop the whole line as the view turned)
+	var fw := -cam.transform.basis.z
+	var da := (a - cam.position).dot(fw); var db := (b - cam.position).dot(fw)
+	if da < 0.3 and db < 0.3: return
+	if da < 0.3: a = a.lerp(b, (0.3 - da) / (db - da))
+	elif db < 0.3: b = b.lerp(a, (0.3 - db) / (da - db))
 	var qa := _pj(a); var qb := _pj(b)
 	if qa.z > 0.0 and qb.z > 0.0: m.draw_line(Vector2(qa.x, qa.y), Vector2(qb.x, qb.y), col, w)
 func _pq(pts: Array, col: Color) -> void:
@@ -1045,17 +1051,19 @@ func _pq(pts: Array, col: Color) -> void:
 
 func _fp_bg(R: float) -> void:
 	var h: float = m._vis_h()
-	var hz := _pj(Vector3(0, floor_w, -30.0)).y                            # the horizon: the sky meets the club floor there
 	for i in int(ceil(h / 10.0)):
-		var u := clampf(i * 10.0 / maxf(hz, 1.0), 0.0, 1.0)
+		var u := clampf(i / 35.0, 0.0, 1.0)              # v44: fixed to the screen (keyed to the horizon it shifted as you moved)
 		m.draw_rect(Rect2(0, i * 10, R, 10), Color("2a0f3d").lerp(Color("7a2a6e"), u))
 	for k in 40:
-		var sx := fmod(k * 97.3, R); var sy := fmod(k * 53.1, maxf(hz - 20.0, 40.0))
+		var sx := fmod(k * 97.3, R); var sy := fmod(k * 53.1, 190.0)
 		var tw := 0.4 + 0.6 * absf(sin(t * 2.0 + k))
 		m.draw_circle(Vector2(sx, sy), 1.2, Color(1, 1, 1, 0.5 * tw))
 	var fl := floor_w - 16.0 / U                                           # the dance floor, a step below the stage
 	var near := cam.position.z - 0.4
-	_pq([Vector3(-40, fl, -30), Vector3(40, fl, -30), Vector3(40, fl, near), Vector3(-40, fl, near)], Color("1d0a2b"))
+	# v44: the floor is a fill from the horizon down (its polygon was dropped whenever a corner went behind the eye,
+	# so the floor flashed to sky colour as you moved: user "moving around changes the colors")
+	var hz := _pj(cam.position + Vector3(-cam.transform.basis.z.x, 0.0, -cam.transform.basis.z.z).normalized() * 200.0 + Vector3(0, fl - cam.position.y, 0)).y
+	m.draw_rect(Rect2(0, hz, R, h - hz + 2.0), Color("1d0a2b"))
 	var pulse := 0.6 + 0.4 * absf(sin(t * PI / BEAT))
 	for i in range(-8, 9):                                                 # neon floor grid running to the stage
 		_pl(Vector3(i * 1.2, fl, 0.4), Vector3(i * 1.2, fl, near), Color(0.6, 0.35, 1.0, 0.28), 1.0)
@@ -1112,8 +1120,11 @@ func _fp_field(R: float) -> void:
 	# bullets far to near, each at its depth: they swell as they come at you
 	var list: Array = []
 	for bl in bullets:
-		var s := _fp_s(bl.p, float(bl.get("y0", FOOT_Y)))
-		var q := _pj(_fp_w(bl.p, s))
+		var y0: float = float(bl.get("y0", FOOT_Y))
+		var s := _fp_s(bl.p, y0)
+		# v44: the stage end of the path never drops below the spawn height, so a shot aimed down at the hero flies
+		# straight out at the eye instead of diving under the stage and climbing back up (user: "bounces off the stage")
+		var q := _pj(_fp_stage(Vector2(bl.p.x, minf(bl.p.y, y0))).lerp(_fp_plane(bl.p), s))
 		if q.z > 0.0: list.append([s, q, bl])
 	list.sort_custom(func(x, y): return x[0] < y[0])
 	for it in list:
