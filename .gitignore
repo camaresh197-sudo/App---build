@@ -12,6 +12,7 @@ godot/hula/audio/**/*.import
 
 # Blender backups and local temp files
 *.blend1
+*.blend.bak*
 *.tmp
 *.log
 
