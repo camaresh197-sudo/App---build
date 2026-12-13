@@ -1030,11 +1030,11 @@ func _slap_draw() -> void:
 		if age < 0.4:                                                      # shock ring, from the clear zone outward
 			var u := age / 0.4
 			m.draw_arc(p, c0 + lerpf(0.0, 0.5, u) * pm, 0.0, TAU, 40, Color(1, 0.8, 0.95, 0.9 * (1.0 - u)), 2.5 * (1.0 - u) + 0.5)
-		if age < 0.9:                                                      # the word, above it
+		if age < 0.9:                                                      # the word, under the ring (above it ran off the top)
 			var fs := int(22.0 * (1.0 + 0.5 * exp(-age * 18.0)))
 			var txt: String = sl.word
 			var tw := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-			var tp := p + Vector2(-tw * 0.5, -c0 - 0.3 * pm - 16.0 * age)
+			var tp := p + Vector2(-tw * 0.5, c0 + 0.55 * pm + fs * 0.8 + 10.0 * age)
 			var a := clampf((1.0 - age / 0.9) * 3.0, 0.0, 1.0)
 			m.draw_string_outline(f, tp, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 6, Color(0.35, 0.0, 0.15, a))
 			m.draw_string(f, tp, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 0.95, 0.4, a))
