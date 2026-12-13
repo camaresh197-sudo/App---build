@@ -854,6 +854,16 @@ func _boss_bot(m, b, blind := 0.0) -> void:
 					var d := q.distance_to(c)
 					if d < rr: cost += 1000.0 / (1.0 + k * 4.0)
 					elif d < rr + 14.0: cost += (rr + 14.0 - d) * 2.0
+			for o in b.props:                                 # v47: Patrick's lobs cross the hero's plane at their ring
+				if o.k != "toss" or o.get("done", false): continue
+				var left: float = float(o.t_hit) - b.t
+				if left > 0.9 - blind: continue
+				var af: Vector2 = b._plane_field(o.aim)
+				var c2: Vector2 = m.player.lerp(p, 1.0 - pow(0.00001, maxf(0.0, left))) + Vector2(0, 4)
+				var rr2: float = b.TOSS_R / b.KH * 0.6 + b.HERO_R + 6.0
+				var d2 := af.distance_to(c2)
+				if d2 < rr2: cost += 1000.0
+				elif d2 < rr2 + 14.0: cost += (rr2 + 14.0 - d2) * 2.0
 			if cost < best_cost: best_cost = cost; best = p
 	m.target = best
 

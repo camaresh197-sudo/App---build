@@ -998,6 +998,49 @@ if want("thrust"):
     solo(J, "thrust", [(0, J0), (6, T_BASE), (9, T_IN), (12, T_OUT), (15, T_IN), (18, T_OUT), (21, T_IN), (24, T_OUT), (27, T_IN), (32, T_BASE), (40, J0)],
          hits=[9, 15, 21, 27])
 
+# ---- Patrick alone: TURD TOSS (Wren v47, user: "Jeff shits should land on the stage, and Patrick throws the turds at
+# the hero"). Research (docs/research/boss_hall.md): a stoop pick-up (hip hinge, knees soft) at arm's length with his
+# head turned away in disgust, a hover and the pinch; up with the turd held out; then an underhand lob, which reads from
+# the front (an overhand cock and release are foreshortened toward the camera): a slow wind-up swinging the arm back
+# behind the hip with the knees bent (the telegraph), a fast swing through (passing pose, then the release, the hand
+# forward and up), a follow-through up on his toes, and settle. Touches: the pinch (frame 21) and the release (57).
+# His right hand is on -X (he faces -Y); the turd lies 0.4 m out to his right, 0.42 m ahead (boss.gd _pile_spot).
+if want("throw"):
+    px = P.rig.location.x
+    def sa(base, tgt, **kw):
+        """Patrick's right hand to tgt, the arm kept out of his own body as this base pose bends it"""
+        P.apply(base)
+        return solve_arm(P, base, "R", Vector(tgt), avoid_of((P, "R")), **kw)
+    PT_RECOIL = grounded(P, {"chest": [("X", -8)], "head": [("X", -14)], "upperarm.R": [("Y", -10)]})
+    # his shoulder is 1.15 m up and his arm reaches 0.56 m: a pure stoop leaves the hand at his knees, so he sinks into a
+    # squat as he hinges (knees out, trunk past level), the free arm out for balance, head still turned away
+    PT_REACH = grounded(P, {"Root": [("X", 30)], "spine": [("X", 42)], "chest": [("X", 30)], "neck": [("Z", 10), ("X", -20)], "head": [("Z", 55), ("X", -30)],
+                            "thigh.L": [("X", -78), ("Z", -12)], "thigh.R": [("X", -74), ("Z", 12)], "shin.L": [("X", 112)], "shin.R": [("X", 108)],
+                            "foot.L": [("X", -32)], "foot.R": [("X", -32)],
+                            "upperarm.L": [("Y", -55), ("X", -20)], "forearm.L": [("Y", -40)], "tail": [("X", -15)]})
+    PT_REACH, s_r, _ = sa(PT_REACH, (px - 0.4, -0.42, 0.11), out=0.12)
+    PT_PINCH, s_p, _ = sa(PT_REACH, (px - 0.4, -0.43, 0.08), near=s_r)
+    PT_UP = grounded(P, {"chest": [("X", -6)], "neck": [("Z", 10)], "head": [("Z", 55), ("X", -8)],
+                         "upperarm.L": [("Y", -40)], "forearm.L": [("Y", -60)], "tail": [("Z", -10)]})
+    PT_UP, s_u, _ = sa(PT_UP, (px - 0.45, -0.32, 0.9), out=0.15)          # held out at arm's length
+    PT_UP2, _, _ = sa(add(PT_UP, {"chest": [("Z", 4)]}), (px - 0.47, -0.33, 0.93), near=s_u)   # a shudder
+    PT_WIND = grounded(P, {"spine": [("X", 14)], "chest": [("Z", -8)], "head": [("X", 6)],
+                           "thigh.L": [("X", -24)], "thigh.R": [("X", -18)], "shin.L": [("X", 40)], "shin.R": [("X", 34)],
+                           "upperarm.L": [("Y", -60), ("X", -30)], "forearm.L": [("Y", -30)], "tail": [("Z", -20)]})
+    PT_WIND, s_w, _ = sa(PT_WIND, (px - 0.3, 0.2, 0.74))                 # swung back behind his hip
+    PT_WIND2, _, _ = sa(PT_WIND, (px - 0.29, 0.25, 0.78), near=s_w)       # moving hold, a touch further
+    PT_PASS = grounded(P, {"spine": [("X", 6)], "thigh.L": [("X", -14)], "thigh.R": [("X", -12)], "shin.L": [("X", 24)], "shin.R": [("X", 20)],
+                           "upperarm.L": [("Y", -50)], "forearm.L": [("Y", -30)]})
+    PT_PASS, s_ps, _ = sa(PT_PASS, (px - 0.26, -0.18, 0.68))               # sweeping past the hip
+    PT_REL = grounded(P, {"spine": [("X", -6)], "chest": [("X", -4), ("Z", 6)], "head": [("X", -8)],
+                          "upperarm.L": [("Y", -45), ("X", 20)], "forearm.L": [("Y", -20)], "tail": [("Z", 15)]}, lift=0.02)
+    PT_REL, s_rl, _ = sa(PT_REL, (px - 0.26, -0.5, 1.05))                # let go: forward and up
+    PT_FOL = grounded(P, {"spine": [("X", -10)], "chest": [("X", -6), ("Z", 8)], "head": [("X", -12)],
+                          "upperarm.L": [("Y", -40), ("X", 25)], "forearm.L": [("Y", -20)], "tail": [("Z", 20)]}, lift=0.04)
+    PT_FOL, _, _ = sa(PT_FOL, (px - 0.22, -0.3, 1.38), near=s_rl)       # follow-through, up on his toes
+    solo(P, "throw", [(0, P0), (6, PT_RECOIL), (16, PT_REACH), (19, PT_REACH), (21, PT_PINCH), (24, PT_PINCH), (33, PT_UP), (37, PT_UP2),
+                      (41, PT_UP), (47, PT_WIND), (51, PT_WIND2), (55, PT_PASS), (57, PT_REL), (65, PT_FOL), (78, P0)], hits=[21, 57])
+
 # ================================================================ OUTPUT
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "duet.blend"))
 print("CLIP SUMMARY", {k: len(v) for k, v in CLIPS.items()})
