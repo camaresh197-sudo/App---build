@@ -38,35 +38,41 @@ var first_person := FP           # read by main.gd: the hero's own viewports sto
 # BOSS_S times life size (user: "increasing the size of the bosses by 1.5 times", then a bigger level); FP_FOV keeps their
 # faces big from 15 m. The field still maps onto two planes: the stage (z 0, BOSS_S / U m per unit) and the hero's plane
 # fp_back in front of his eyes, where one field unit shows as one screen unit, so dodges read as before.
-const FP_FOV := 28.0                   # vertical (research: about 20 deg for life-size faces from 12-17 m on a phone; the
+const FP_FOV := 32.0                   # vertical (research: about 20 deg for life-size faces from 12-17 m on a phone; the
                                        # bigger hall (user: "You can increase the size of the level") shows more with giants on it)
-const BOSS_S := 1.9                     # giants on a big stage: faces as big on screen as 1.5x through a 22 deg lens
-const DECK := 2.6                      # stage deck over the hall floor: an arena stage, well over a seated eye (user: "That
+const BOSS_S := 2.8                    # giants on a 10 m stage seen from 25 m: faces about as big on screen as 1.5x from 8 m
+const DECK := 10.0                     # stage deck over the hall floor (user: "2.6m high isn't very high up. At least do
+                                       # 10m"): a glass deck on a lit scaffold tower, seen from below, well over a seated eye (user: "That
                                        # still looks like stage down" at 1.5 m with the eye at 1.2 and a 5.5 deg tilt)
 const EDGE := 0.8                      # the stage lip, m in front of the bosses' line (close: the lip hides less of their feet)
 const ROW0 := 3.0                      # lip to row 1
 const ROW_P := 0.95                    # row pitch (back to back)
-const HERO_ROW := 12
+const HERO_ROW := 23                   # user: "down and away. Not just straight down. 15m away might not be enough"
 const EYE_Z := EDGE + ROW0 + (HERO_ROW - 1) * ROW_P + 0.05   # the hero's eyes (15 m from the bosses)
 const EYE := 1.1                       # seated eye height mid-zone (he can slump to 0.83 m or sit up to 1.37 m), a metre under the deck
 const KH := 0.0038                     # hero plane: m per field unit (strafing the field's width slides 1.4 m along the row)
-const LOOK_UP := 12.0                  # the view tilts up this much (deg) at the stage
+const LOOK_UP := 15.0                  # the view tilts up this much (deg) at the stage
 const RET_DOWN := 5.5                  # the reticle (mid-zone) sits this far (deg) under the view's centre, where the field had it
 const SEAT_TOP := 0.85                 # seat backs
 const FP_YC := 272.0                   # field y of mid-zone
 const G_DROP := 9.8                    # gravity for things falling on the stage, m/s2
-const G_TOSS := 7.0                    # a softer gravity for Patrick's lobs, so the arc stays in the long lens's view
-const TOSS_T := 1.35                   # a lob's flight to the hero's plane, s (finale 1.15; research: 1.2-1.5 s reads)
-const TOSS_R := 0.07                   # a turd's radius (on the stage and thrown), m
-const STAGE_X := 7.6                   # the stage's half width, m
-const STAGE_BACK := -6.0               # its back wall
-const PROS_TOP := 7.6                  # the proscenium header (just inside the top of the view)
+const G_TOSS := 9.8                    # Patrick's throws fly under real gravity
+const TOSS_T := 1.1                    # a throw's flight to the hero's plane, s (finale 0.94). User: "make Patrick throw
+                                       # harder? He can throw harder than a human": a fastball, about 14 m/s off his hand
+                                       # (research: 1.2-1.5 s for a lob; at least 1.0 s; the wind-up and the ring telegraph it)
+const TOSS_R := 0.07                   # a thrown turd's reach for a hit, m (its hitbox on the hero's plane)
+const TURD_R := 0.045 * BOSS_S         # a turd's drawn radius (a giant's turd: it reads from 25 m)
+const STAGE_X := 10.0                   # the stage's half width, m
+const STAGE_BACK := -7.0               # its back wall
+const PROS_TOP := DECK + 9.0                  # the proscenium header (just inside the top of the view)
 var fp_f := 1.0                        # focal length, field units
 var fp_back := 3.5                     # camera distance behind the hero's plane (set so the plane shows 1:1)
 var plane_up := 0.27                   # the hero's plane centre over his eyes (he looks up: his dodge zone is up in the view)
 var props: Array = []                  # 3D things on and over the stage: falling turds, logs, puddles, bits, Patrick's lobs
 var smears: Array = []                 # a lob that hit: brown splats on the view, fading
 var hand_bi := -1                      # Patrick's throwing hand bone
+const HallScript := preload("res://scripts/boss_hall.gd")
+var hall                               # the hall's 3D geometry (FP only)
 const DMG := 9.0
 const KISS_DMG := 14.0
 const IFRAMES := 0.75
@@ -180,9 +186,17 @@ func _ready() -> void:
 		_fp_cam()
 	var sun := DirectionalLight3D.new(); sun.light_energy = 1.2; sun.rotation_degrees = Vector3(-35, 25, 0); vp.add_child(sun)
 	var rim := DirectionalLight3D.new(); rim.light_energy = 0.6; rim.light_color = Color("ff7ad9"); rim.rotation_degrees = Vector3(-20, -150, 0); vp.add_child(rim)
+	if FP:                                     # v47: the bosses keep these two; the hall (layer 2) has its own lights
+		sun.light_cull_mask = 1; rim.light_cull_mask = 1
 	var env := Environment.new(); env.background_mode = Environment.BG_CLEAR_COLOR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color("c9b3ff"); env.ambient_light_energy = 0.6
 	var we := WorldEnvironment.new(); we.environment = env; vp.add_child(we)
+	if FP:                                     # v47: the hall is real geometry in this world (boss_hall.gd)
+		vp.transparent_bg = false
+		env.background_mode = Environment.BG_COLOR; env.background_color = Color("07030b")
+		env.ambient_light_energy = 0.35
+		env.fog_enabled = true; env.fog_light_color = Color("2a1438"); env.fog_density = 0.006
+		hall = HallScript.new(); hall.build(vp, self)
 	J = _char("res://art/jeff_boss.glb", "jeff", 2.1)
 	P = _char("res://art/patrick.glb", "patrick", 1.6)
 	if FP:
@@ -569,7 +583,7 @@ func tick(dt: float) -> void:
 	_hero(dt)
 	if FP: _fp_cam()
 	_bullets(dt)
-	if FP: _props(dt)
+	if FP: _props(dt); hall.tick(t)
 	for c in [J, P]: _update_char(c, dt)
 	for s in sparks:
 		s.p += s.v * dt; s.life -= dt; s.v.y += s.get("g", 0.0) * dt
@@ -1062,7 +1076,7 @@ func _bars() -> void:
 
 # ---------------------------------------------------------------- drawing (main.gd calls these)
 func draw_bg(R: float) -> void:
-	if FP: _fp_bg(R); return
+	if FP: return                              # v47: the hall is 3D (boss_hall.gd), drawn opaque by the viewport
 	var h: float = m._vis_h()
 	# a still disco stage in the sky: no scrolling during the fight
 	for i in int(ceil(h / 10.0)):
@@ -1090,8 +1104,6 @@ func draw_field(R: float) -> void:
 	if FP: _fp_field(R); return
 	m.draw_texture_rect(vp.get_texture(), Rect2(0, 0, R, m.FH), false)
 	_props_draw(true)
-	_fp_lip()
-	_fp_seats()
 	for s in sparks:
 		var a := clampf(s.life * 2.0, 0.0, 1.0)
 		if s.k == "heart": _heart(s.p, 5.0, Color(s.c, a))
@@ -1233,155 +1245,6 @@ func _pq(pts: Array, col: Color) -> void:
 		out.append(Vector2(q.x, q.y))
 	m.draw_colored_polygon(out, col)
 
-func _fp_bg(R: float) -> void:
-	var h: float = m._vis_h()
-	for i in int(ceil(h / 10.0)):
-		var u := clampf(i / 35.0, 0.0, 1.0)              # v44: fixed to the screen (keyed to the horizon it shifted as you moved)
-		m.draw_rect(Rect2(0, i * 10, R, 10), Color("2a0f3d").lerp(Color("7a2a6e"), u))
-	for k in 40:
-		var sx := fmod(k * 97.3, R); var sy := fmod(k * 53.1, 190.0)
-		var tw := 0.4 + 0.6 * absf(sin(t * 2.0 + k))
-		m.draw_circle(Vector2(sx, sy), 1.2, Color(1, 1, 1, 0.5 * tw))
-	# v44: the hall floor is a fill from the horizon down (a polygon was dropped whenever a corner went behind the eye)
-	var hz := _pj(cam.position + Vector3(-cam.transform.basis.z.x, 0.0, -cam.transform.basis.z.z).normalized() * 200.0 + Vector3(0, -cam.position.y, 0)).y
-	m.draw_rect(Rect2(0, hz, R, h - hz + 2.0), Color("1d0a2b"))
-	var pulse := 0.6 + 0.4 * absf(sin(t * PI / BEAT))
-	var X := STAGE_X; var BK := STAGE_BACK; var TOP := PROS_TOP
-	# v47 the stage: an LED wall at the back of the proscenium, the deck, the spotlights, the front (fascia) with its
-	# glowing lip and footlights, the proscenium's columns and header with the lights hung under it, and a speaker stack
-	# either side on the hall floor
-	_pq([Vector3(-X, DECK, BK), Vector3(X, DECK, BK), Vector3(X, TOP, BK), Vector3(-X, TOP, BK)], Color("170821"))
-	for i in 22:
-		for j in 8:
-			var q := _pj(Vector3(-X + 0.35 + i * (2.0 * X - 0.7) / 21.0, DECK + 0.45 + j * 0.62, BK))
-			if q.z <= 0.0: continue
-			var hue := fposmod(i * 0.04 + j * 0.07 + t * 0.12, 1.0)
-			var on := 0.25 + 0.5 * absf(sin(t * PI / BEAT * 0.5 + i * 0.4 - j * 0.6))
-			m.draw_circle(Vector2(q.x, q.y), maxf(0.8, 0.07 * U * q.z), Color.from_hsv(hue, 0.65, 1.0, on * 0.45))
-	_pq([Vector3(-X, DECK, BK), Vector3(X, DECK, BK), Vector3(X, DECK, EDGE), Vector3(-X, DECK, EDGE)], Color("3b1550"))
-	for k in 3:   # spotlights sweeping on the beat, from the header onto the stage
-		var a := sin(t * 0.9 + k * 2.1) * 0.35
-		var top := _pj(Vector3((-0.6 + 0.6 * k) * 4.0, TOP - 0.15, 0.3))
-		var bot := Vector3((-0.6 + 0.6 * k) * 4.0 * 0.5 + tan(a) * 3.0, DECK, 0.0)
-		var cols: Array = [Color(1, 0.3, 0.7, 0.10), Color(0.5, 0.4, 1, 0.10), Color(1, 0.9, 0.3, 0.08)]
-		var b0 := _pj(bot - Vector3(1.1, 0, 0)); var b1 := _pj(bot + Vector3(1.1, 0, 0))
-		if top.z > 0.0 and b0.z > 0.0 and b1.z > 0.0:
-			m.draw_colored_polygon(PackedVector2Array([Vector2(top.x, top.y), Vector2(b0.x, b0.y), Vector2(b1.x, b1.y)]), cols[k])
-	for sd in [-1.0, 1.0]:                                                 # proscenium columns
-		var x0: float = sd * X; var x1: float = sd * (X + 0.4)
-		_pq([Vector3(x0, 0.0, EDGE - 0.1), Vector3(x1, 0.0, EDGE - 0.1), Vector3(x1, TOP + 0.4, EDGE - 0.1), Vector3(x0, TOP + 0.4, EDGE - 0.1)], Color("22102f"))
-		_pl(Vector3(x0, 0.0, EDGE - 0.1), Vector3(x0, TOP, EDGE - 0.1), Color(0.6, 0.4, 1, 0.55), 1.2)
-	_pq([Vector3(-X - 0.4, TOP, EDGE - 0.1), Vector3(X + 0.4, TOP, EDGE - 0.1), Vector3(X + 0.4, TOP + 0.4, EDGE - 0.1), Vector3(-X - 0.4, TOP + 0.4, EDGE - 0.1)], Color("22102f"))
-	_pl(Vector3(-X, TOP, EDGE - 0.1), Vector3(X, TOP, EDGE - 0.1), Color(1, 0.35, 0.8, 0.5 + 0.3 * pulse), 1.5)
-	for i in 13:                                                           # the lights hung under the header
-		var q := _pj(Vector3(-X + 0.6 + i * (2.0 * X - 1.2) / 12.0, TOP - 0.12, EDGE - 0.15))
-		if q.z <= 0.0: continue
-		var r := maxf(1.2, 0.11 * U * q.z)
-		var cl: Color = RAINBOW[i % RAINBOW.size()]
-		m.draw_rect(Rect2(q.x - r, q.y - r * 1.2, r * 2.0, r * 1.6), Color("120818"))
-		m.draw_circle(Vector2(q.x, q.y + r * 0.2), r * 0.75, Color(cl, 0.55 + 0.45 * absf(sin(t * PI / BEAT + i))))
-	for sd in [-1.0, 1.0]:                                                 # speaker stacks on the hall floor
-		var xa: float = sd * (X + 0.6); var xb: float = sd * (X + 2.2); var zs := EDGE + 0.9
-		_pq([Vector3(xa, 0.0, zs), Vector3(xb, 0.0, zs), Vector3(xb, 4.4, zs), Vector3(xa, 4.4, zs)], Color("0f0716"))
-		for j in 4:
-			var q := _pj(Vector3((xa + xb) * 0.5, 0.6 + j * 1.05, zs + 0.01))
-			if q.z <= 0.0: continue
-			var r := 0.5 * U * q.z * (1.0 + 0.04 * pulse)
-			m.draw_circle(Vector2(q.x, q.y), r, Color("2b1a38")); m.draw_circle(Vector2(q.x, q.y), r * 0.45, Color("120818"))
-			m.draw_arc(Vector2(q.x, q.y), r, 0.0, TAU, 20, Color(0.6, 0.4, 1, 0.35), 1.0)
-
-# the stage's front (fascia) with its glowing lip and footlights, drawn over the bosses and the turds on the deck: from a
-# seat a metre under the deck the lip hides the deck and the bottom few cm of anything standing on it
-func _fp_lip() -> void:
-	var X := STAGE_X
-	var pulse := 0.6 + 0.4 * absf(sin(t * PI / BEAT))
-	_pq([Vector3(-X, DECK, EDGE), Vector3(X, DECK, EDGE), Vector3(X, 0.0, EDGE), Vector3(-X, 0.0, EDGE)], Color("27103a"))
-	_pq([Vector3(-X, DECK, EDGE), Vector3(X, DECK, EDGE), Vector3(X, DECK - 0.35, EDGE), Vector3(-X, DECK - 0.35, EDGE)], Color(0, 0, 0, 0.25))   # under the lip
-	var nx := int(2.0 * X / 1.2)
-	for i in nx + 1:                                                       # panel seams, and an LED bar on every other one
-		var x := -X + i * 2.0 * X / nx
-		_pl(Vector3(x, 0.0, EDGE), Vector3(x, DECK - 0.3, EDGE), Color(0, 0, 0, 0.45), 1.0)
-		if i % 2 == 1:
-			var ph := absf(sin(t * PI / BEAT + i * 0.7))
-			_pl(Vector3(x, 0.35, EDGE + 0.01), Vector3(x, DECK - 0.55, EDGE + 0.01), Color.from_hsv(fposmod(0.85 + i * 0.05, 1.0), 0.7, 1.0, 0.25 + 0.45 * ph), 2.0)
-	_pl(Vector3(-X, 0.28, EDGE + 0.01), Vector3(X, 0.28, EDGE + 0.01), Color(0.6, 0.4, 1, 0.45 * pulse), 1.5)
-	_pl(Vector3(-X, DECK, EDGE), Vector3(X, DECK, EDGE), Color(1, 0.35, 0.8, pulse), 2.5)
-	_pl(Vector3(-X, 0.02, EDGE), Vector3(X, 0.02, EDGE), Color(0.6, 0.5, 1, 0.5), 1.2)
-	for i in 19:                                                           # footlights along the lip
-		var q := _pj(Vector3(-X + 0.4 + i * (2.0 * X - 0.8) / 18.0, DECK - 0.1, EDGE + 0.01))
-		if q.z <= 0.0: continue
-		var r := maxf(1.0, 0.05 * U * q.z)
-		m.draw_circle(Vector2(q.x, q.y), r * 3.0, Color(1, 0.8, 0.45, 0.10))
-		m.draw_circle(Vector2(q.x, q.y), r, Color(1, 0.92, 0.7, 0.9))
-
-# v47 the seats between the hero and the stage, far rows first: each block of seats is one scalloped seat-back band
-# (the near rows hide the far ones), with the stage's light on its top edge; some seats hold a dark fan whose head
-# bobs on the beat (none in the middle, so the stage's centre stays clear)
-func _fp_seats() -> void:
-	var blocks := [[-9.0, -4.7], [-4.0, 4.0], [4.7, 9.0]]
-	for i in range(1, HERO_ROW):
-		var z := EDGE + ROW0 + (i - 1) * ROW_P
-		var fog := float(i - 1) / float(HERO_ROW - 2)
-		var back := Color("4a0f24").lerp(Color("1c0812"), 1.0 - fog)     # far rows sink into the dark
-		var top := Color("8a2244").lerp(Color("3a1226"), 1.0 - fog)
-		for bk in blocks:
-			var x0: float = bk[0]; var x1: float = bk[1]
-			var n := int(round((x1 - x0) / 0.52)); var sw := (x1 - x0) / n
-			for k in n:                                                    # the fans in this row sit just in front of it
-				var xc := x0 + (k + 0.5) * sw
-				var hs := fposmod(sin(i * 12.9898 + k * 78.233 + x0) * 43758.5453, 1.0)
-				if hs > 0.3 or absf(xc) < 2.2 or i > 6: continue
-				_fan(Vector3(xc, 0.0, z - 0.3), hs)
-			# the row's riser in shadow, then each seat back: a padded, rounded back with a lit top edge and a dark gap
-			_pq([Vector3(x0, 0.0, z + 0.02), Vector3(x1, 0.0, z + 0.02), Vector3(x1, SEAT_TOP - 0.3, z + 0.02), Vector3(x0, SEAT_TOP - 0.3, z + 0.02)], Color("0c0409"))
-			for k in n:
-				var xs := x0 + k * sw + 0.03; var xe := xs + sw - 0.06
-				_seat(xs, xe, z, back, top)
-		var sq := _pj(Vector3(-4.35, 0.08, z - 0.4))                       # aisle step lights
-		var sr := _pj(Vector3(4.35, 0.08, z - 0.4))
-		if sq.z > 0.0: m.draw_circle(Vector2(sq.x, sq.y), maxf(0.8, 0.03 * U * sq.z), Color(1, 0.75, 0.4, 0.8))
-		if sr.z > 0.0: m.draw_circle(Vector2(sr.x, sr.y), maxf(0.8, 0.03 * U * sr.z), Color(1, 0.75, 0.4, 0.8))
-# one seat back from behind: the back (dark velvet) and its padded top roll (catching the stage light), no outlines
-func _seat(xs: float, xe: float, z: float, back: Color, top: Color) -> void:
-	var a := _pj(Vector3(xs, SEAT_TOP - 0.36, z)); var b := _pj(Vector3(xe, SEAT_TOP, z))
-	if a.z <= 0.0 or b.z <= 0.0: return
-	var w := b.x - a.x; var h := a.y - b.y
-	if w < 1.0: return
-	var rr := minf(w * 0.18, h * 0.3)
-	m.draw_rect(Rect2(a.x, b.y + rr, w, h - rr), back)
-	m.draw_rect(Rect2(a.x + rr, b.y, w - rr * 2.0, rr), top)
-	m.draw_circle(Vector2(a.x + rr, b.y + rr), rr, top); m.draw_circle(Vector2(b.x - rr, b.y + rr), rr, top)
-	m.draw_rect(Rect2(a.x, b.y + rr, w, maxf(0.5, h * 0.12)), top)
-func _fan(base: Vector3, hs: float) -> void:
-	# a seated fan seen from behind against the stage light: shoulders, neck, head (some with a bun or a cap), rim lit;
-	# the head bobs on the beat, a few wave a hand
-	var bob := 0.03 * maxf(0.0, sin(t * PI / BEAT + hs * 9.0))
-	var sh := _pj(base + Vector3(0, 0.93 + bob * 0.5, 0)); var hd := _pj(base + Vector3(0, 1.2 + bob, 0))
-	if sh.z <= 0.0 or hd.z <= 0.0: return
-	var k: float = U * hd.z
-	var dark := Color("0a0410"); var rim := Color(1, 0.5, 0.85, 0.5)
-	if hs < 0.06:
-		var hand := _pj(base + Vector3(0.24 + 0.07 * sin(t * PI / BEAT * 0.5 + hs * 30.0), 1.55 + bob, 0))
-		var elb := _pj(base + Vector3(0.24, 1.2, 0))
-		if hand.z > 0.0 and elb.z > 0.0:
-			var a0 := Vector2(sh.x + 0.17 * k, sh.y - 0.03 * k)
-			m.draw_line(a0, Vector2(elb.x, elb.y), dark, maxf(1.0, 0.075 * k)); m.draw_line(Vector2(elb.x, elb.y), Vector2(hand.x, hand.y), dark, maxf(1.0, 0.065 * k))
-			m.draw_circle(Vector2(hand.x, hand.y), maxf(0.8, 0.05 * k), dark)
-			m.draw_line(Vector2(elb.x, elb.y), Vector2(hand.x, hand.y), Color(rim, 0.3), 1.0)
-	var shp := PackedVector2Array()                                        # rounded shoulders
-	for j in 13:
-		var a := PI + PI * j / 12.0
-		shp.append(Vector2(sh.x + cos(a) * 0.21 * k, sh.y + sin(a) * 0.11 * k))
-	shp.append(Vector2(sh.x + 0.23 * k, sh.y + 0.3 * k)); shp.append(Vector2(sh.x - 0.23 * k, sh.y + 0.3 * k))
-	m.draw_colored_polygon(shp, dark)
-	m.draw_rect(Rect2(hd.x - 0.045 * k, hd.y, 0.09 * k, sh.y - hd.y), dark)  # neck
-	_ell(Vector2(hd.x, hd.y), 0.085 * k, 0.105 * k, dark)
-	if hs < 0.12: m.draw_circle(Vector2(hd.x + 0.02 * k, hd.y - 0.1 * k), 0.045 * k, dark)   # a bun
-	elif hs > 0.25: _ell(Vector2(hd.x, hd.y - 0.06 * k), 0.1 * k, 0.05 * k, dark)           # a cap
-	m.draw_arc(Vector2(hd.x, hd.y), 0.095 * k, PI * 1.15, PI * 1.85, 8, rim, 1.0)
-	m.draw_arc(Vector2(sh.x, sh.y), 0.21 * k, PI * 1.1, PI * 1.35, 5, rim, 1.0)
-	m.draw_arc(Vector2(sh.x, sh.y), 0.21 * k, PI * 1.65, PI * 1.9, 5, rim, 1.0)
-
 # ---------------------------------------------------------------- v47 turds on the stage, Patrick's lobs
 # (user: "Jeff shits should land on the stage, and Patrick throws the turds at the hero"). Jeff's turds fall under
 # gravity onto the deck and lie there (a log on a wet puddle). Patrick's "throw" (tools/boss_duet/build_duet.py: a stoop
@@ -1407,11 +1270,11 @@ func _props(dt: float) -> void:
 		match String(o.k):
 			"fall":
 				o.v.y -= G_DROP * dt; o.w += o.v * dt; o.ang += o.spin * dt
-				if o.w.y <= DECK + TOSS_R * 0.6:
+				if o.w.y <= DECK + TURD_R * 0.6:
 					# soft body, no bounce: it flattens on the deck and stays (the squash settles), a puddle spreads under it the
 					# way it was moving, wet bits spatter and bead
 					var dir := signf(o.v.x) if absf(o.v.x) > 0.05 else 1.0
-					o.k = "log"; o.w.y = DECK + TOSS_R * 0.6; o.age = 0.0; o.life = 50.0
+					o.k = "log"; o.w.y = DECK + TURD_R * 0.6; o.age = 0.0; o.life = 50.0
 					o.ang = randf_range(-0.12, 0.12) + (PI if dir < 0.0 else 0.0)
 					m.snd.sfx("splat", 0.45)
 					add.append({"k": "splat", "w": Vector3(o.w.x, DECK + 0.002, o.w.z), "life": 50.0, "age": 0.0, "sd": o.sd, "dir": -dir})
@@ -1455,9 +1318,9 @@ func _props_draw(stage: bool) -> void:
 				_puddle(p, rx, maxf(0.6, rx * 0.16), float(o.sd), float(o.dir), fa)
 			"log":
 				var sq := 0.22 + 0.3 * exp(-float(o.age) * 9.0) * cos(float(o.age) * 26.0)
-				_turd(p, TOSS_R * px, float(o.ang), float(o.sd), sq, fa)
+				_turd(p, TURD_R * px, float(o.ang), float(o.sd), sq, fa)
 			"fall", "held":
-				_turd(p, TOSS_R * px, float(o.ang), float(o.sd), 0.0, 1.0)
+				_turd(p, TURD_R * px, float(o.ang), float(o.sd), 0.0, 1.0)
 			"bit", "drip":
 				m.draw_circle(p, maxf(0.5, float(o.r) * px), Color(o.c, fa))
 			"toss":
@@ -1467,9 +1330,9 @@ func _props_draw(stage: bool) -> void:
 					var rr := (TOSS_R / KH * 0.6 + HERO_R) * (1.0 + 1.5 * left)
 					m.draw_arc(Vector2(mk.x, mk.y), rr, 0.0, TAU, 28, Color(0.55, 0.32, 0.12, 0.85), 2.0)
 					m.draw_arc(Vector2(mk.x, mk.y), rr + 2.0, 0.0, TAU, 28, Color(1, 0.8, 0.4, 0.35), 1.0)
-				_shadow(o.w, TOSS_R * px * 1.3)
-				m.draw_circle(p, TOSS_R * px * 1.9, Color(1, 0.85, 0.5, 0.18))
-				_turd(p, TOSS_R * px, float(o.ang), float(o.sd), 0.0, 1.0)
+				_shadow(o.w, TURD_R * px * 1.3)
+				m.draw_circle(p, TURD_R * px * 1.9, Color(1, 0.85, 0.5, 0.18))
+				_turd(p, TURD_R * px, float(o.ang), float(o.sd), 0.0, 1.0)
 # a soft shadow on the seat tops under something flying over the seats (the depth cue)
 func _shadow(w: Vector3, r: float) -> void:
 	if w.z < EDGE + ROW0 - 0.4 or w.y < SEAT_TOP + 0.05: return
@@ -1514,8 +1377,6 @@ func _fp_ss(p: Vector2) -> float:
 func _fp_field(R: float) -> void:
 	m.draw_texture_rect(vp.get_texture(), Rect2(0, 0, R, m.FH), false)
 	_props_draw(true)
-	_fp_lip()
-	_fp_seats()
 	for s in sparks:
 		var q := _pj(_fp_w(s.p, _fp_ss(s.p)))
 		if q.z <= 0.0: continue
