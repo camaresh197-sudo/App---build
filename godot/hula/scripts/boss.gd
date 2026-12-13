@@ -31,9 +31,9 @@ const HERO_R := 6.0
 # (_fp_s). On the hero's plane one field unit shows as one screen unit, so dodges read as before.
 const FP := true
 var first_person := FP           # read by main.gd: the hero's own viewports stop rendering while this is on
-const FP_FOV := 42.0
+const FP_FOV := 30.0                   # v45: 30 deg + FP_Z 3.2 shows the bosses 1.5x as big as v43 (42 deg, 5 m) (user: "1.5 times so their faces singing is more visable")
 const FP_K := 0.45                     # hero plane: metres per field unit, times U (strafe and crouch scale)
-const FP_Z := 5.0                      # the hero's plane, m in front of the stage
+const FP_Z := 3.2                      # the hero's plane, m in front of the stage
 const FP_EYE := 1.5                    # eye height over the stage floor with the hero mid-zone
 const FP_YC := 272.0                   # field y of mid-zone
 var fp_f := 1.0                        # focal length, field units
@@ -979,6 +979,7 @@ func draw_hud(R: float) -> void:
 		# under the stage line, between the bosses' feet and the hero's zone: at y 70 it sat across their faces (Wren v37)
 		var tw := f.get_string_size(call_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
 		var cy := FOOT_Y + 26.0
+		if FP: cy = _pj(Vector3(0, floor_w - 16.0 / U, 0.4)).y + 24.0      # v45: under the stage's front edge (the zoomed bosses fill the old spot)
 		m.draw_string(f, Vector2(R * 0.5 - tw * 0.5 + 2, cy + 2), call_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(0, 0, 0, a * 0.6))
 		m.draw_string(f, Vector2(R * 0.5 - tw * 0.5, cy), call_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 0.85, 0.3, a))
 	# the line being sung, word by word, at the foot of the screen
