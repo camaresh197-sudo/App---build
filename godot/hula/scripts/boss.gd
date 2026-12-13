@@ -25,6 +25,19 @@ const BEAT := 0.42                     # the victory song's beat (sound.gd VE * 
 const SONG_END := 86.52                # the last row's end; the song is stopped here instead of looping
 # difficulty (very hard, doable): a small hitbox, short invulnerability after a hit
 const HERO_R := 6.0
+# v43 first person (user: "Hero goes into first person looking at the stage"): the camera is the hero's eyes. The fight is
+# still played on the 2D field and drawn in 3D: the stage plane (z = 0) keeps the field's old mapping, the hero's zone is
+# a plane FP_Z m in front of it, and a bullet moves from one to the other as it drops from its spawn height to the hero's
+# (_fp_s). On the hero's plane one field unit shows as one screen unit, so dodges read as before.
+const FP := true
+const FP_FOV := 42.0
+const FP_K := 0.45                     # hero plane: metres per field unit, times U (strafe and crouch scale)
+const FP_Z := 5.0                      # the hero's plane, m in front of the stage
+const FP_EYE := 1.5                    # eye height over the stage floor with the hero mid-zone
+const FP_YC := 272.0                   # field y of mid-zone
+var fp_f := 1.0                        # focal length, field units
+var fp_back := 3.6                     # camera distance behind the hero's plane (set so the plane shows 1:1)
+var floor_w := 0.0                     # world y of the stage floor
 const DMG := 9.0
 const KISS_DMG := 14.0
 const IFRAMES := 0.75
@@ -89,6 +102,12 @@ func _ready() -> void:
 	cam.fov = rad_to_deg(2.0 * atan((m.FH * 0.5 / U) / CAM_D))
 	cam.position = Vector3(0, 0, CAM_D)
 	vp.add_child(cam)
+	if FP:
+		cam.fov = FP_FOV
+		fp_f = m.FH * 0.5 / tan(deg_to_rad(FP_FOV * 0.5))
+		fp_back = FP_K * fp_f / U
+		floor_w = (m.FH * 0.5 - FOOT_Y) / U
+		_fp_cam()
 	var sun := DirectionalLight3D.new(); sun.light_energy = 1.2; sun.rotation_degrees = Vector3(-35, 25, 0); vp.add_child(sun)
 	var rim := DirectionalLight3D.new(); rim.light_energy = 0.6; rim.light_color = Color("ff7ad9"); rim.rotation_degrees = Vector3(-20, -150, 0); vp.add_child(rim)
 	var env := Environment.new(); env.background_mode = Environment.BG_CLEAR_COLOR
@@ -382,6 +401,7 @@ func tick(dt: float) -> void:
 			(e.fn as Callable).call(); e.next += e.every
 	emit = emit.filter(func(e): return e.next < e.t1)
 	_hero(dt)
+	if FP: _fp_cam()
 	_bullets(dt)
 	for c in [J, P]: _update_char(c, dt)
 	for s in sparks:
@@ -563,7 +583,7 @@ func core() -> Vector2:
 
 func _b(p: Vector2, v: Vector2, kind: String, r := 5.0, col := Color.WHITE, extra := {}) -> void:
 	if peace: return
-	var d := {"p": p, "v": v, "k": kind, "r": r, "c": col, "life": 12.0, "spin": randf() * TAU}
+	var d := {"p": p, "v": v, "k": kind, "r": r, "c": col, "life": 12.0, "spin": randf() * TAU, "y0": p.y}
 	d.merge(extra)
 	bullets.append(d)
 
@@ -865,6 +885,7 @@ func _bars() -> void:
 
 # ---------------------------------------------------------------- drawing (main.gd calls these)
 func draw_bg(R: float) -> void:
+	if FP: _fp_bg(R); return
 	var h: float = m._vis_h()
 	# a still disco stage in the sky: no scrolling during the fight
 	for i in int(ceil(h / 10.0)):
@@ -889,6 +910,7 @@ func draw_bg(R: float) -> void:
 	m.draw_line(Vector2(x0 + 30, FOOT_Y + 16), Vector2(x1 - 30, FOOT_Y + 16), Color(0.6, 0.5, 1, 0.6), 1.5)
 
 func draw_field(R: float) -> void:
+	if FP: _fp_field(R); return
 	m.draw_texture_rect(vp.get_texture(), Rect2(0, 0, R, m.FH), false)
 	for s in sparks:
 		var a := clampf(s.life * 2.0, 0.0, 1.0)
@@ -988,3 +1010,158 @@ func _star(p: Vector2, r: float, rot: float, col: Color) -> void:
 		var rr := r if i % 2 == 0 else r * 0.45
 		pts.append(p + Vector2.from_angle(rot + TAU * i / 10.0) * rr)
 	m.draw_colored_polygon(pts, col)
+
+# ---------------------------------------------------------------- v43 first person
+func _fp_stage(p: Vector2) -> Vector3:
+	return Vector3((p.x - m._right() * 0.5) / U, (m.FH * 0.5 - p.y) / U, 0.0)
+func _fp_plane(p: Vector2) -> Vector3:
+	return Vector3((p.x - m._right() * 0.5) / U * FP_K, floor_w + FP_EYE + (FP_YC - p.y) * FP_K / U, FP_Z)
+# how far a bullet has come from the stage plane (0) to the hero's (1): by its drop from its spawn height to the hero's
+func _fp_s(p: Vector2, y0: float) -> float:
+	if p.y <= y0: return 0.0
+	return clampf((p.y - y0) / maxf(1.0, maxf(m.player.y, HERO_TOP) - y0), 0.0, 1.0)
+func _fp_w(p: Vector2, s: float) -> Vector3:
+	return _fp_stage(p).lerp(_fp_plane(p), s)
+func _fp_cam() -> void:
+	var e := _fp_plane(core()) + Vector3(0, 0, fp_back)
+	if cam.is_inside_tree(): cam.look_at_from_position(e, Vector3(e.x * 0.35, floor_w + 1.15, 0.0), Vector3.UP)
+	else: cam.position = e
+# world point -> screen x, y and the screen size of one field unit there (z <= 0: behind the eye)
+func _pj(w: Vector3) -> Vector3:
+	var d := (w - cam.position).dot(-cam.transform.basis.z)
+	if d < 0.2: return Vector3.ZERO
+	var sp := cam.unproject_position(w) / VS
+	return Vector3(sp.x, sp.y, fp_f / (U * d))
+func _pl(a: Vector3, b: Vector3, col: Color, w: float) -> void:
+	var qa := _pj(a); var qb := _pj(b)
+	if qa.z > 0.0 and qb.z > 0.0: m.draw_line(Vector2(qa.x, qa.y), Vector2(qb.x, qb.y), col, w)
+func _pq(pts: Array, col: Color) -> void:
+	var out := PackedVector2Array()
+	for w in pts:
+		var q := _pj(w)
+		if q.z <= 0.0: return
+		out.append(Vector2(q.x, q.y))
+	m.draw_colored_polygon(out, col)
+
+func _fp_bg(R: float) -> void:
+	var h: float = m._vis_h()
+	var hz := _pj(Vector3(0, floor_w, -30.0)).y                            # the horizon: the sky meets the club floor there
+	for i in int(ceil(h / 10.0)):
+		var u := clampf(i * 10.0 / maxf(hz, 1.0), 0.0, 1.0)
+		m.draw_rect(Rect2(0, i * 10, R, 10), Color("2a0f3d").lerp(Color("7a2a6e"), u))
+	for k in 40:
+		var sx := fmod(k * 97.3, R); var sy := fmod(k * 53.1, maxf(hz - 20.0, 40.0))
+		var tw := 0.4 + 0.6 * absf(sin(t * 2.0 + k))
+		m.draw_circle(Vector2(sx, sy), 1.2, Color(1, 1, 1, 0.5 * tw))
+	var fl := floor_w - 16.0 / U                                           # the dance floor, a step below the stage
+	var near := cam.position.z - 0.4
+	_pq([Vector3(-40, fl, -30), Vector3(40, fl, -30), Vector3(40, fl, near), Vector3(-40, fl, near)], Color("1d0a2b"))
+	var pulse := 0.6 + 0.4 * absf(sin(t * PI / BEAT))
+	for i in range(-8, 9):                                                 # neon floor grid running to the stage
+		_pl(Vector3(i * 1.2, fl, 0.4), Vector3(i * 1.2, fl, near), Color(0.6, 0.35, 1.0, 0.28), 1.0)
+	var z := 0.4
+	while z < near:
+		_pl(Vector3(-10, fl, z), Vector3(10, fl, z), Color(1, 0.35, 0.8, 0.22 * pulse), 1.0)
+		z += 1.2
+	for k in 3:   # spotlights sweeping on the beat, from the rig above onto the stage
+		var a := sin(t * 0.9 + k * 2.1) * 0.35
+		var top := _pj(Vector3((-0.6 + 0.6 * k) * 4.0, 6.5, -1.0))
+		var bot := Vector3(tan(a) * 4.2, floor_w, 0.0)
+		var cols: Array = [Color(1, 0.3, 0.7, 0.10), Color(0.5, 0.4, 1, 0.10), Color(1, 0.9, 0.3, 0.08)]
+		var b0 := _pj(bot - Vector3(0.9, 0, 0)); var b1 := _pj(bot + Vector3(0.9, 0, 0))
+		if top.z > 0.0 and b0.z > 0.0 and b1.z > 0.0:
+			m.draw_colored_polygon(PackedVector2Array([Vector2(top.x, top.y), Vector2(b0.x, b0.y), Vector2(b1.x, b1.y)]), cols[k])
+	# the neon stage the bosses stand on: top, front face, glowing edges
+	var x0 := -230.0 / U; var x1 := 230.0 / U
+	_pq([Vector3(x0, floor_w, -1.2), Vector3(x1, floor_w, -1.2), Vector3(x1, floor_w, 0.4), Vector3(x0, floor_w, 0.4)], Color("3b1550"))
+	_pq([Vector3(x0, floor_w, 0.4), Vector3(x1, floor_w, 0.4), Vector3(x1, fl, 0.4), Vector3(x0, fl, 0.4)], Color("27103a"))
+	_pl(Vector3(x0, floor_w, 0.4), Vector3(x1, floor_w, 0.4), Color(1, 0.35, 0.8, pulse), 2.5)
+	_pl(Vector3(x0, fl, 0.4), Vector3(x1, fl, 0.4), Color(0.6, 0.5, 1, 0.6), 1.5)
+
+func _fp_ss(p: Vector2) -> float:
+	return clampf((p.y - FOOT_Y) / (HERO_TOP - FOOT_Y), 0.0, 1.0)
+
+func _fp_field(R: float) -> void:
+	m.draw_texture_rect(vp.get_texture(), Rect2(0, 0, R, m.FH), false)
+	for s in sparks:
+		var q := _pj(_fp_w(s.p, _fp_ss(s.p)))
+		if q.z <= 0.0: continue
+		var p := Vector2(q.x, q.y); var k: float = q.z
+		var a := clampf(s.life * 2.0, 0.0, 1.0)
+		if s.k == "heart": _heart(p, 5.0 * k, Color(s.c, a))
+		elif s.k == "star": _star(p, 5.0 * k, s.life * 6.0, Color(s.c, a))
+		elif s.k == "splat":
+			var fa := clampf(s.life / 0.6, 0.0, 1.0)
+			var grow := 1.0 - exp(-(3.6 - s.life) * 6.0)
+			_puddle(p, (6.0 + 5.0 * grow) * k, (1.6 + 1.0 * grow) * k, float(s.sd), float(s.dir), fa)
+		elif s.k == "log":
+			var fa := clampf(s.life / 0.6, 0.0, 1.0)
+			var sq := 0.22 + 0.3 * exp(-float(s.age) * 9.0) * cos(float(s.age) * 26.0)
+			_turd(p, 6.0 * k, float(s.ang), float(s.sd), sq, fa)
+		elif s.k == "chunk":
+			var fa := clampf(s.life / 0.5, 0.0, 1.0)
+			var r: float = s.r * k
+			m.draw_circle(p, r + 0.6, Color(POO[0], fa))
+			m.draw_circle(p, r, Color(s.c, fa)); m.draw_circle(p + Vector2(r * 0.6, r * 0.2).rotated(float(s.sd)), r * 0.7, Color(s.c, fa))
+		elif s.k == "drip":
+			var fa := clampf(s.life / 0.5, 0.0, 1.0)
+			var r: float = s.r * k
+			var st := clampf(s.v.length() / 160.0, 0.0, 1.5)
+			_ell(p, r * (1.0 - 0.25 * st), r * (1.0 + st), Color(s.c, fa))
+		else: m.draw_circle(p, 2.0 * k, Color(s.c, a))
+	# bullets far to near, each at its depth: they swell as they come at you
+	var list: Array = []
+	for bl in bullets:
+		var s := _fp_s(bl.p, float(bl.get("y0", FOOT_Y)))
+		var q := _pj(_fp_w(bl.p, s))
+		if q.z > 0.0: list.append([s, q, bl])
+	list.sort_custom(func(x, y): return x[0] < y[0])
+	for it in list:
+		var bl: Dictionary = it[2]; var q: Vector3 = it[1]
+		var p := Vector2(q.x, q.y)
+		var k: float = q.z * lerpf(1.0, 0.6, float(it[0]))
+		var r: float = bl.r * k
+		match bl.k:
+			"heart": _heart(p, r, bl.c)
+			"kiss":
+				_heart(p, r + (2.0 + sin(t * 10.0)) * k, Color(1, 1, 1, 0.8)); _heart(p, r, bl.c)
+			"star": _star(p, r + k, bl.spin, bl.c)
+			"turd":
+				m.draw_circle(p, r * 1.6, Color(1, 0.85, 0.5, 0.22))
+				_turd(p, r, float(bl.spin) * 0.7, float(bl.get("sd", 0.0)), 0.0, 1.0)
+			"stink":
+				for j in 3:
+					var o2: Vector2 = Vector2.from_angle(float(bl.spin) + TAU * j / 3.0) * r * 0.45
+					m.draw_circle(p + o2, r * 0.75, Color(0.5, 0.72, 0.18, 0.42))
+				m.draw_circle(p, r * 0.5, Color(0.72, 0.88, 0.3, 0.6))
+			"tape":
+				m.draw_set_transform_matrix(Transform2D(float(bl.ang), p))
+				m.draw_rect(Rect2(-r, -5 * k, r * 2.0, 10 * k), bl.c)
+				m.draw_rect(Rect2(-r, -5 * k, r * 2.0, 10 * k), Color(1, 1, 1, 0.8), false, 1.0)
+				m.draw_set_transform(Vector2.ZERO)
+			_:
+				m.draw_circle(p, r + 1.5 * k, Color(bl.c, 0.35)); m.draw_circle(p, r, bl.c); m.draw_circle(p, r * 0.45, Color(1, 1, 1, 0.9))
+	# the hero is the camera: a reticle marks where a hit lands, the screen edge flashes red on a hit
+	var cq := _pj(_fp_plane(core()))
+	var c := Vector2(cq.x, cq.y)
+	var blink := inv > 0.0 and int(t * 20.0) % 2 == 0
+	var rc := Color(1, 0.3, 0.3, 0.9) if blink else Color(1, 1, 1, 0.75)
+	m.draw_arc(c, HERO_R + 3.0, 0.0, TAU, 24, rc, 1.5)
+	for j in 4:
+		var dv := Vector2.from_angle(TAU * j / 4.0 + PI * 0.25)
+		m.draw_line(c + dv * (HERO_R + 6.0), c + dv * (HERO_R + 12.0), rc, 1.5)
+	m.draw_circle(c, 1.5, rc)
+	if inv > 0.0:
+		var va := 0.35 * inv / IFRAMES
+		for j in 6:
+			var e := 6.0 + j * 7.0
+			var col := Color(0.9, 0.05, 0.1, va * (1.0 - j / 6.0))
+			m.draw_rect(Rect2(0, 0, R, e), col); m.draw_rect(Rect2(0, m.FH - e, R, e), col)
+			m.draw_rect(Rect2(0, 0, e, m.FH), col); m.draw_rect(Rect2(R - e, 0, e, m.FH), col)
+	if stuck > 0.0:                                                        # taped up: strips across the view
+		var sa := clampf(stuck, 0.0, 1.0) * 0.5
+		m.draw_set_transform_matrix(Transform2D(-0.35, c))
+		m.draw_rect(Rect2(-R, -14, R * 2.0, 28), Color(0.85, 0.95, 1.0, sa))
+		m.draw_set_transform_matrix(Transform2D(0.3, c + Vector2(0, 40)))
+		m.draw_rect(Rect2(-R, -10, R * 2.0, 20), Color(0.85, 0.95, 1.0, sa * 0.8))
+		m.draw_set_transform(Vector2.ZERO)
