@@ -14,6 +14,7 @@ SIDES = 20
 MATS = {}
 def mat(name, hexcol, rough=0.6, metal=0.0):
     if name in MATS: return MATS[name]
+    if name in bpy.data.materials: MATS[name] = bpy.data.materials[name]; return MATS[name]
     m = bpy.data.materials.new(name); m.use_nodes = True
     b = m.node_tree.nodes["Principled BSDF"]
     b.inputs["Base Color"].default_value = tuple((int(hexcol[i:i + 2], 16) / 255.0) ** 2.2 for i in (0, 2, 4)) + (1.0,)
