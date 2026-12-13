@@ -29,8 +29,8 @@ CAND = {
     "brow_studs": ["head"], "socket_L": ["head"], "socket_R": ["head"], "teeth": ["head"],
     "mohawk": ["mohawk_1", "mohawk_2", "mohawk_3", "head"], "mohawk_tape": ["mohawk_1", "head"],
     "teeth_low": ["jaw"], "tongue": ["jaw"], "lipring": ["jaw"],
-    "eye_L": ["eye.L"], "eye_R": ["eye.R"], "lidU_L": ["eyelid.L"], "lidL_L": ["eyelid.L"],
-    "lidU_R": ["eyelid.R"], "lidL_R": ["eyelid.R"],
+    "eye_L": ["eye.L"], "eye_R": ["eye.R"], "lidU_L": ["lidU.L"], "lidL_L": ["lidL.L"],
+    "lidU_R": ["lidU.R"], "lidL_R": ["lidL.R"],
 }
 
 def cand_for(name):

@@ -162,8 +162,15 @@ def blend(p, k):
     """a pose scaled toward rest by k (0 = rest)"""
     return {b: ((v[0] * k, v[1] * k, v[2] * k) if b == "_root" else [(a, d * k) for a, d in v]) for b, v in p.items()}
 def lowest_z():
-    dg = bpy.context.evaluated_depsgraph_get(); ev = pat.evaluated_get(dg); me = ev.to_mesh()
-    z = min((pat.matrix_world @ v.co).z for v in me.vertices); ev.to_mesh_clear(); return z
+    # every mesh, not just pat: the ground pass bakes Root from this, and pat is only the
+    # head in the v42 build, which sank the legs 1.26 m below the floor.
+    dg = bpy.context.evaluated_depsgraph_get()
+    z = 1e9
+    for o in bpy.data.objects:
+        if o.type != "MESH" or not len(o.data.vertices): continue
+        ev = o.evaluated_get(dg); me = ev.to_mesh()
+        z = min(z, min((o.matrix_world @ v.co).z for v in me.vertices)); ev.to_mesh_clear()
+    return z
 def ground(act, lift=None):
     """Ground pass: measure the skinned mesh's lowest point on every frame and bake Root's height so it touches the floor
     (plus lift(frame), for hops and bounces). Keeps planted feet and a downed body on the floor whatever the poses do."""
