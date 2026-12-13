@@ -34,6 +34,9 @@ const JEFF_LINES := ["A0", "A2", "E2", "E3", "E3fin", "D0", "D4", "D6"]
 const BEAT_LOOPS := ["dance", "sing", "duo_groove"]  # 50 frames, stretched onto 4 beats
 const LOOPS := ["idle", "dance", "sing", "walk", "wilt", "duo_groove"]
 const BROWN := Color("7a4a1c")
+# v41 realistic stool palette, dark to light (Bristol type 3-4; Haiku research brief, W278)
+const POO := [Color("2e1a0f"), Color("4a2c18"), Color("6b4226"), Color("8e5e36"), Color("b58456")]
+const POO_SHEEN := Color(0.91, 0.79, 0.63, 0.55)
 const RAINBOW := [Color("ff3b3b"), Color("ff9f1a"), Color("ffe234"), Color("3ddc55"), Color("3b8bff"), Color("a64dff")]
 
 var vp: SubViewport
@@ -395,6 +398,9 @@ func tick(dt: float) -> void:
 	for c in [J, P]: _update_char(c, dt)
 	for s in sparks:
 		s.p += s.v * dt; s.life -= dt; s.v.y += s.get("g", 0.0) * dt
+		if s.has("age"): s.age += dt
+		if s.has("floor") and s.p.y > s.floor:                   # v41: wet bits stick where they land
+			s.p.y = s.floor; s.v = Vector2.ZERO; s.g = 0.0
 	sparks = sparks.filter(func(s): return s.life > 0.0)
 	call_t -= dt
 	_bars()
@@ -594,24 +600,59 @@ func _ell(c: Vector2, rx: float, ry: float, col: Color) -> void:
 	var pts := PackedVector2Array()
 	for i in 16: pts.append(c + Vector2(cos(TAU * i / 16.0) * rx, sin(TAU * i / 16.0) * ry))
 	m.draw_colored_polygon(pts, col)
-# TURD (v40, user: "the shits need to be higher quality"): a three-coil swirl with a curled tip, dark outline, a shadow
-# under each coil and a wet highlight on top, tilted by ang (it wobbles as it falls)
-func _turd(p: Vector2, r: float, ang: float) -> void:
-	m.draw_set_transform(p, ang, Vector2.ONE)
-	var u := r / 6.0
-	var coils := [[Vector2(0, 3.2) * u, 7.4 * u, 3.6 * u], [Vector2(0.8, -1.4) * u, 5.6 * u, 3.0 * u], [Vector2(-0.4, -5.2) * u, 3.8 * u, 2.5 * u]]
-	var line := BROWN.darkened(0.6)
-	var tip := PackedVector2Array([Vector2(-2.4, -6.4) * u, Vector2(2.2, -6.6) * u, Vector2(2.6, -10.2) * u, Vector2(0.6, -9.4) * u])
-	m.draw_colored_polygon(PackedVector2Array([tip[0] + Vector2(-0.8, 0.6), tip[1] + Vector2(0.8, 0.6), tip[2] + Vector2(0.9, -0.9), tip[3] + Vector2(-0.9, -0.4)]), line)
-	for c in coils: _ell(c[0], c[1] + 1.1, c[2] + 1.1, line)
-	m.draw_colored_polygon(tip, BROWN.lightened(0.08))
-	for i in coils.size():
-		var c: Array = coils[i]
-		var base := BROWN.darkened(0.12 - 0.1 * i)
-		_ell(c[0], c[1], c[2], base)
-		_ell(c[0] + Vector2(0, c[2] * 0.42), c[1] * 0.92, c[2] * 0.55, base.darkened(0.3))      # shadow under the coil
-		_ell(c[0] + Vector2(-c[1] * 0.35, -c[2] * 0.4), c[1] * 0.28, c[2] * 0.22, Color(1, 0.95, 0.85, 0.5))   # wet highlight
+# TURD (v41, user: "increase the realistic quality of Jeff shitting"): a Bristol type 3-4 log instead of the v40
+# soft-serve swirl. One bent spine with a lumpy width profile, tapered ends (the tail end thinner), a dark outline, a
+# shaded underside, a lighter top band with a thin moist sheen, a few surface cracks and specks. sd seeds the shape so
+# no two match; sq squashes it (impact and settling on the floor); a fades it.
+func _turd(p: Vector2, r: float, ang: float, sd := 0.0, sq := 0.0, a := 1.0, ln := 0.0) -> void:
+	var L := ln if ln > 0.0 else r * (3.3 + 0.6 * sin(sd * 2.3))
+	var W := r * (1.35 + 0.12 * sin(sd * 4.1))
+	m.draw_set_transform(p, ang, Vector2(1.0 + sq * 1.6, maxf(0.15, 1.0 - sq)))
+	var n := 14
+	var bend := sin(sd * 3.7) * 0.12 * L
+	var mid := PackedVector2Array(); var nrm := PackedVector2Array(); var ws := PackedFloat32Array()
+	for i in n + 1:
+		var s := float(i) / n
+		var x := (s - 0.5) * L
+		var y := bend * (4.0 * (s - 0.5) * (s - 0.5) - 0.5)
+		var dy := bend * 8.0 * (s - 0.5) / L
+		var ss := 0.02 + 0.96 * s
+		var taper := pow(1.0 - pow(absf(2.0 * ss - 1.0), 2.6), 0.5)   # blunt rounded ends (a capsule, not a bean)
+		if s > 0.75: taper *= lerpf(1.0, 0.8, (s - 0.75) / 0.25)        # the tail end a little thinner
+		var lump := 1.0 + 0.12 * sin(sd * 11.0 + s * 19.0) + 0.06 * sin(sd * 5.0 + s * 43.0)
+		mid.append(Vector2(x, y)); nrm.append(Vector2(-dy, 1.0).normalized()); ws.append(W * 0.5 * taper * lump)
+	var out := PackedVector2Array(); var body := PackedVector2Array(); var under := PackedVector2Array(); var band := PackedVector2Array()
+	for i in n + 1:
+		out.append(mid[i] - nrm[i] * (ws[i] + 1.0)); body.append(mid[i] - nrm[i] * ws[i])
+		under.append(mid[i] + nrm[i] * ws[i] * 0.15); band.append(mid[i] - nrm[i] * ws[i] * 0.9)
+	for i in range(n, -1, -1):
+		out.append(mid[i] + nrm[i] * (ws[i] + 1.0)); body.append(mid[i] + nrm[i] * ws[i])
+		under.append(mid[i] + nrm[i] * ws[i]); band.append(mid[i] - nrm[i] * ws[i] * 0.35)
+	m.draw_colored_polygon(out, Color(POO[0], a))
+	m.draw_colored_polygon(body, Color(POO[2], a))
+	m.draw_colored_polygon(under, Color(POO[1], a))                        # underside in shadow
+	m.draw_colored_polygon(band, Color(POO[3], a * 0.85))                 # lit top
+	for i in 3:                                                            # short surface cracks on the lit top (type 3)
+		var k := clampi(int(n * (0.28 + 0.2 * i + 0.05 * sin(sd * 7.0 + i))), 1, n - 1)
+		var c0 := mid[k] - nrm[k] * ws[k] * 0.98
+		m.draw_line(c0, c0 + nrm[k] * ws[k] * (0.3 + 0.12 * sin(sd + i)) + Vector2(0.7 * sin(sd * 3.0 + i), 0), Color(POO[0], a * 0.6), 0.7)
+	var sheen := PackedVector2Array()                                      # the moist sheen along the lit top
+	for i in range(int(n * 0.18), int(n * 0.62)): sheen.append(mid[i] - nrm[i] * ws[i] * 0.62)
+	if sheen.size() > 1: m.draw_polyline(sheen, Color(POO_SHEEN, POO_SHEEN.a * a), 1.0)
+	for i in 3:                                                            # undigested specks
+		var k := clampi(int(n * (0.3 + 0.2 * i)), 1, n - 1)
+		m.draw_circle(mid[k] + nrm[k] * ws[k] * 0.3 * sin(sd * 9.0 + i), 0.55, Color(POO[4], a * 0.8))
 	m.draw_set_transform(Vector2.ZERO)
+# a noise-edged wet puddle (where a turd landed): irregular rim, darker wet core, a smear streak the way it slid
+func _puddle(p: Vector2, rx: float, ry: float, sd: float, dir: float, a: float) -> void:
+	var pts := PackedVector2Array()
+	for i in 16:
+		var th := TAU * i / 16.0
+		var k := 1.0 + 0.22 * sin(sd * 5.0 + th * 3.0) + 0.12 * sin(sd * 2.0 + th * 5.0)
+		pts.append(p + Vector2(cos(th) * rx * k, sin(th) * ry * k))
+	m.draw_colored_polygon(pts, Color(POO[1], a * 0.85))
+	m.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -ry * 0.5), p + Vector2(dir * rx * 2.2, -ry * 0.15), p + Vector2(dir * rx * 2.4, ry * 0.1), p + Vector2(0, ry * 0.6)]), Color(POO[1], a * 0.55))
+	_ell(p + Vector2(-rx * 0.2, -ry * 0.2), rx * 0.45, ry * 0.3, Color(POO_SHEEN, a * 0.35))
 
 # HEART SHADES (Jeff): two hearts from his heart shades, aimed at the hero, on every word he sings
 func _heart_shades(spd := 1.0) -> void:
@@ -676,13 +717,20 @@ func _turds(n: int) -> void:
 	if J.shot == "duo_shit":                                     # v39: bent over, they come out of his seat one after another
 		m.snd.sfx("moan", 1.0)                                   # v40: a soft strained moan (SFX_LVL keeps it under the song)
 		for i in n: at_now(0.09 * i, _turd_out)
+		_seat_drip(4)
 		return
 	var o := butt(J)
 	for i in n:
-		_b(o + Vector2(randf_range(-6, 6), 0), Vector2(randf_range(-95, 95), randf_range(-70, -20)), "turd", 6.0, BROWN, {"g": 170.0 * (1.1 if finale else 1.0)})
+		_b(o + Vector2(randf_range(-6, 6), 0), Vector2(randf_range(-95, 95), randf_range(-70, -20)), "turd", 6.0, BROWN, {"g": 170.0 * (1.1 if finale else 1.0), "sd": randf() * 100.0})
 func _turd_out() -> void:
 	if dead_j or peace: return
-	_b(anus(J), Vector2(randf_range(8, 40), randf_range(0, 25)), "turd", 6.0, BROWN, {"g": 170.0 * (1.1 if finale else 1.0)})
+	# v41: a log slides out tail-last, pointing back along its exit, and tumbles slowly (spin) as it drops
+	_b(anus(J), Vector2(randf_range(8, 40), randf_range(0, 25)), "turd", 6.0, BROWN, {"g": 170.0 * (1.1 if finale else 1.0), "sd": randf() * 100.0, "spin": randf_range(-0.3, 0.3)})
+# v41: wet drips run off the seat of his shorts (harmless sparks; they land and bead on the floor)
+func _seat_drip(n: int) -> void:
+	for i in n:
+		sparks.append({"p": anus(J) + Vector2(randf_range(-5, 5), randf_range(0, 4)), "v": Vector2(randf_range(-8, 14), randf_range(5, 30)),
+			"life": randf_range(1.2, 1.8), "k": "drip", "c": POO[1], "g": 240.0, "floor": m.FH - 9.0, "r": randf_range(1.0, 1.8)})
 # STINK CLOUD (Jeff): slow green clouds puffing out either side of his stained seat (not over it, so the stain shows),
 # drifting after the hero
 func _stink(n: int) -> void:
@@ -797,9 +845,17 @@ func _bullets(dt: float) -> void:
 		bl.p += bl.v * dt
 		bl.spin += dt * 3.0
 		if bl.k == "turd" and bl.p.y > m.FH - 12.0:
+			# v41: soft body, no bounce. It flattens and stays on the floor a few seconds (squash settles), a noise-edged
+			# puddle and smear spread under it the way it was moving, and wet chunks and droplets spatter and bead
 			bl.life = 0.0; m.snd.sfx("splat", 0.45)
-			for k in 5: sparks.append({"p": bl.p, "v": Vector2(randf_range(-50, 50), randf_range(-60, -10)), "life": 0.4, "k": "spark", "c": BROWN, "g": 260.0})
-			sparks.append({"p": Vector2(bl.p.x, m.FH - 9.0), "v": Vector2.ZERO, "life": 0.9, "k": "splat", "c": BROWN})
+			var fy: float = m.FH - 9.0
+			var dir := signf(bl.v.x) if absf(bl.v.x) > 1.0 else 1.0
+			var sd: float = float(bl.get("sd", 0.0))
+			sparks.append({"p": Vector2(bl.p.x, fy), "v": Vector2.ZERO, "life": 3.6, "k": "splat", "c": POO[1], "sd": sd, "dir": -dir})
+			sparks.append({"p": Vector2(bl.p.x + dir * 2.0, fy - 2.0), "v": Vector2.ZERO, "life": 3.6, "k": "log", "c": POO[2], "sd": sd,
+				"ang": randf_range(-0.12, 0.12) + (PI if dir < 0.0 else 0.0), "age": 0.0})
+			for k in 4: sparks.append({"p": bl.p, "v": Vector2(randf_range(-70, 70), randf_range(-90, -30)), "life": 2.2, "k": "chunk", "c": POO[randi() % 3 + 1], "g": 420.0, "floor": fy, "r": randf_range(1.2, 2.2), "sd": randf() * 9.0})
+			for k in 6: sparks.append({"p": bl.p, "v": Vector2(randf_range(-110, 110), randf_range(-120, -40)), "life": 1.4, "k": "drip", "c": POO[1], "g": 480.0, "floor": fy, "r": randf_range(0.6, 1.1)})
 			continue
 		if bl.k == "tape":
 			var lp: Vector2 = (c - bl.p).rotated(-float(bl.ang))
@@ -860,9 +916,26 @@ func draw_field(R: float) -> void:
 		var a := clampf(s.life * 2.0, 0.0, 1.0)
 		if s.k == "heart": _heart(s.p, 5.0, Color(s.c, a))
 		elif s.k == "star": _star(s.p, 5.0, s.life * 6.0, Color(s.c, a))
-		elif s.k == "splat":                     # v40: a flattened puddle where a turd landed
-			_ell(s.p, 9.0 + (1.0 - a) * 3.0, 2.6, Color(BROWN.darkened(0.35), a * 0.9))
-			_ell(s.p + Vector2(-1.5, -0.6), 5.5, 1.4, Color(BROWN, a))
+		elif s.k == "splat":                     # v41: the puddle and smear under a landed turd (spreads, then fades)
+			var fa := clampf(s.life / 0.6, 0.0, 1.0)
+			var grow := 1.0 - exp(-(3.6 - s.life) * 6.0)
+			_puddle(s.p, 6.0 + 5.0 * grow, 1.6 + 1.0 * grow, float(s.sd), float(s.dir), fa)
+		elif s.k == "log":                       # v41: the landed turd, squashed on impact and settling soft
+			var fa := clampf(s.life / 0.6, 0.0, 1.0)
+			var sq := 0.22 + 0.3 * exp(-float(s.age) * 9.0) * cos(float(s.age) * 26.0)
+			_turd(s.p, 6.0, float(s.ang), float(s.sd), sq, fa)
+		elif s.k == "chunk":                     # v41: a lumpy wet chunk
+			var fa := clampf(s.life / 0.5, 0.0, 1.0)
+			var r: float = s.r
+			m.draw_circle(s.p, r + 0.6, Color(POO[0], fa))
+			m.draw_circle(s.p, r, Color(s.c, fa)); m.draw_circle(s.p + Vector2(r * 0.6, r * 0.2).rotated(float(s.sd)), r * 0.7, Color(s.c, fa))
+			m.draw_circle(s.p + Vector2(-r * 0.3, -r * 0.35), r * 0.3, Color(POO_SHEEN, POO_SHEEN.a * fa))
+		elif s.k == "drip":                      # v41: a droplet, stretched while falling, beaded once landed
+			var fa := clampf(s.life / 0.5, 0.0, 1.0)
+			var r: float = s.r
+			var st := clampf(s.v.length() / 160.0, 0.0, 1.5)
+			_ell(s.p, r * (1.0 - 0.25 * st), r * (1.0 + st), Color(s.c, fa))
+			m.draw_circle(s.p + Vector2(-r * 0.3, -r * 0.3), r * 0.35, Color(POO_SHEEN, POO_SHEEN.a * fa))
 		else: m.draw_circle(s.p, 2.0, Color(s.c, a))
 	for s in m.shots: m.draw_rect(Rect2(s.p - Vector2(2, 8), Vector2(4, 16)), Color(1, 0.9, 0.3))
 	for bl in bullets:
@@ -873,7 +946,7 @@ func draw_field(R: float) -> void:
 			"star": _star(bl.p, bl.r + 1.0, bl.spin, bl.c)
 			"turd":
 				m.draw_circle(bl.p, bl.r * 1.6, Color(1, 0.85, 0.5, 0.22))
-				_turd(bl.p, bl.r, sin(float(bl.spin)) * 0.45)
+				_turd(bl.p, bl.r, float(bl.spin) * 0.7, float(bl.get("sd", 0.0)), 0.0, 1.0)   # tumbling end over end
 			"stink":
 				for k in 3:
 					var o2: Vector2 = Vector2.from_angle(float(bl.spin) + TAU * k / 3.0) * float(bl.r) * 0.45

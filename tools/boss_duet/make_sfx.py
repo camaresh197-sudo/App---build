@@ -1,4 +1,4 @@
-"""Synthesised toilet one-shots for the boss fight's "Jeff shit his pants today" (Wren v37).
+"""Synthesised toilet one-shots for the boss fight's "Jeff shit his pants today" (Wren v37; realism pass v41, W278).
 
 User: "With shitting sound effects". Written from scratch (no samples), so there is nothing to credit:
   sfx_fart.ogg   a long wet sputtering fart: a pulse train at a wobbling 60-120 Hz (the sphincter's flap rate)
@@ -30,43 +30,70 @@ def smooth_noise(n, every):
     pts = np.cumsum(rng.normal(0, 0.45, k)); pts = np.tanh(pts / 2)
     return np.interp(np.arange(n), np.arange(k) * every, pts)
 
-def fart(secs=1.25):
-    n = int(SR * secs); t = np.arange(n) / SR
-    f0 = 92 * (1 - 0.25 * t / secs) * (1 + 0.22 * smooth_noise(n, 1800)) + 30 * np.exp(-t / 0.05)   # a rip up front
-    ph = np.cumsum(2 * np.pi * f0 / SR)
-    pulse = np.maximum(0, np.sin(ph)) ** 6 * (1 + 0.35 * rng.standard_normal(n) * (np.sin(ph) > 0.7))
-    body = 1.0 * bp(pulse, 240, 2.5) + 0.7 * bp(pulse, 560, 3.5) + 0.25 * bp(pulse, 1250, 5)
-    wet = bp(rng.standard_normal(n), 900, 1.2) * (0.5 + 0.5 * np.maximum(0, smooth_noise(n, 600)))   # bubbling
-    x = body / np.abs(body).max() + 0.18 * wet / np.abs(wet).max()
-    env = np.minimum(1, t / 0.015) * np.minimum(1, (secs - t) / 0.12) * (0.85 + 0.15 * np.sin(2 * np.pi * 7 * t))
-    gate = np.ones(n)                         # the sputter: short gaps, closer together toward the end
-    s = 0.55
-    while s < secs - 0.1:
-        g0 = int(s * SR); gl = int(rng.uniform(0.02, 0.05) * SR)
-        ramp = np.linspace(1, 0, min(200, gl // 2))
-        gate[g0:g0 + len(ramp)] = ramp; gate[g0 + len(ramp):g0 + gl] = 0
-        gate[g0 + gl:g0 + gl + len(ramp)] = ramp[::-1]
-        s += rng.uniform(0.08, 0.16) * (1.3 - (s / secs))
-    x = lp(x * env * gate, 2200, 4)
+def bubbles(n, k, lo=300, hi=900):
+    """k wet bubble pops: short damped sines (5-15 ms) that glide down ~20% (Minnaert ring of a trapped air pocket)"""
+    x = np.zeros(n)
+    for _ in range(k):
+        c0 = int(rng.uniform(0, 1) * (n - 0.02 * SR)); ln = int(rng.uniform(0.005, 0.015) * SR)
+        tt = np.arange(ln) / SR; f = rng.uniform(lo, hi) * (1 - 0.2 * tt / tt[-1])
+        x[c0:c0 + ln] += np.sin(np.cumsum(2 * np.pi * f / SR)) * np.exp(-tt / (ln / SR / 3)) * rng.uniform(0.3, 1)
     return x
 
-def plop(secs=0.45):
-    n = int(SR * secs); t = np.arange(n) / SR
-    f = 180 + 520 * np.exp(-t / 0.035)
-    bub = np.sin(np.cumsum(2 * np.pi * f / SR)) * np.exp(-t / 0.07)
-    thump = np.sin(2 * np.pi * 70 * t) * np.exp(-t / 0.05)
-    squish = lp(rng.standard_normal(n), 1400) * np.exp(-t / 0.03) * 0.6
-    return bub + 0.9 * thump + squish
+def squelch(n, k, t0=0.0, t1=1.0):
+    """wet squelch/crackle: 5-25 ms band-passed noise bursts (800-3000 Hz) at irregular times"""
+    x = np.zeros(n)
+    for _ in range(k):
+        c0 = int(rng.uniform(t0, t1) * (n - 0.03 * SR)); ln = int(rng.uniform(0.005, 0.025) * SR)
+        b = rng.standard_normal(ln) * np.hanning(ln) * rng.uniform(0.3, 1) * (1 + 0.5 * np.sin(np.arange(ln) / SR * 2 * np.pi * 90))
+        x[c0:c0 + ln] += bp(b, rng.uniform(800, 3000), 2.0)
+    return x
 
-def splat(secs=0.55):
+def fart(secs=1.35):
+    """v41 (realism pass, W278): a real sphincter flap train. Each flap is its own glottal-like pulse whose period is
+    jittered +-15%; the rate sags from ~150 to ~105 Hz with strain wobble, the tube resonance peaks ~250-300 Hz (the
+    measured fart spectrum peak), a slower 15-35 Hz flutter opens and chokes it, wet bubble pops ride on top and it
+    sputters out at the end"""
+    n = int(SR * secs); x = np.zeros(n); t = np.arange(n) / SR
+    pos = int(0.004 * SR); flap = 0
+    while pos < n - 400:
+        u = pos / n
+        f0 = (150 - 45 * u) * (1 + 0.12 * np.sin(2 * np.pi * 2.3 * u * secs)) * rng.uniform(0.85, 1.15)
+        per = int(SR / f0)
+        ln = int(per * rng.uniform(0.35, 0.6))
+        x[pos:pos + ln] += np.sin(np.linspace(0, np.pi, ln)) ** 3 * rng.uniform(0.6, 1.1)
+        pos += per; flap += 1
+    flut = 0.55 + 0.45 * np.sin(np.cumsum(2 * np.pi * (24 + 10 * smooth_noise(n, 2400)) / SR)) ** 2
+    body = 1.0 * bp(x, 270, 2.2) + 0.6 * bp(x, 620, 3.0) + 0.2 * bp(x, 1400, 4) + 0.35 * lp(x, 180)
+    body /= np.abs(body).max()
+    breath = bp(rng.standard_normal(n), 2000, 0.8); breath /= np.abs(breath).max()
+    wet = bubbles(n, 26); wet /= max(1e-9, np.abs(wet).max())
+    env = np.minimum(1, t / 0.01) * np.minimum(1, (secs - t) / 0.3) * (1 + 0.6 * np.exp(-t / 0.06))
+    gate = np.ones(n); s = 0.7                     # sputter: gaps, closer and longer toward the end
+    while s < secs - 0.08:
+        g0 = int(s * SR); gl = int(rng.uniform(0.02, 0.06) * SR); r = min(220, gl // 2)
+        gate[g0:g0 + r] = np.linspace(1, 0, r); gate[g0 + r:g0 + gl] = 0; gate[g0 + gl:g0 + gl + r] = np.linspace(0, 1, r)[:len(gate[g0 + gl:g0 + gl + r])]
+        s += rng.uniform(0.06, 0.13) * (1.4 - s / secs)
+    xo = (body * flut + 0.06 * breath) * env * gate + 0.22 * wet * env
+    return lp(xo, 3000, 4)
+
+def plop(secs=0.4):
+    """v41: a turd landing in his shorts: cloth muffles it (low-passed ~1.5 kHz, no water ring), a soft 40-60 ms thud,
+    a wet squish and a couple of small bubble pops as it settles"""
     n = int(SR * secs); t = np.arange(n) / SR
-    slap = lp(rng.standard_normal(n), 2600, 4) * np.exp(-t / 0.06)
-    thump = np.sin(2 * np.pi * (55 + 40 * np.exp(-t / 0.02)) * t) * np.exp(-t / 0.07)
-    crk = np.zeros(n)
-    for _ in range(9):                        # wet bits landing after
-        c0 = int(rng.uniform(0.04, 0.35) * SR); cl = int(0.012 * SR)
-        crk[c0:c0 + cl] += rng.standard_normal(cl) * np.exp(-np.arange(cl) / (0.003 * SR)) * rng.uniform(0.2, 0.5)
-    return 1.1 * slap + 0.9 * thump + bp(crk, 1500, 1.5)
+    thud = np.sin(2 * np.pi * (85 + 50 * np.exp(-t / 0.015)) * t) * np.exp(-t / 0.05)
+    squish = lp(rng.standard_normal(n), 900) * np.exp(-t / 0.045) * (1 + 0.6 * np.sin(2 * np.pi * 38 * t))
+    tail = squelch(n, 5, 0.08, 0.6) * 0.5 + bubbles(n, 3, 250, 500) * 0.4
+    return lp(1.0 * thud + 0.8 * squish / np.abs(squish).max() + tail, 1500, 3)
+
+def splat(secs=0.6):
+    """v41: a turd hitting the hard stage: a short 1-4 kHz contact click, a 120-200 Hz thump (30 ms), a low-passed wet
+    slap, then the chunks and droplets landing as squelch crackles"""
+    n = int(SR * secs); t = np.arange(n) / SR
+    cl = int(0.006 * SR); click = np.zeros(n); click[:cl] = bp(rng.standard_normal(cl), 2200, 1.0) * np.hanning(cl)
+    thump = np.sin(2 * np.pi * (150 + 60 * np.exp(-t / 0.01)) * t) * np.exp(-t / 0.03)
+    slap = lp(rng.standard_normal(n), 1800, 4) * np.exp(-t / 0.04)
+    crk = squelch(n, 10, 0.05, 0.55)
+    return lp(0.6 * click / max(1e-9, np.abs(click).max()) + 1.0 * thump + 0.9 * slap / np.abs(slap).max() + 0.7 * crk / max(1e-9, np.abs(crk).max()), 3800, 2)
 
 def write(x, path, peak=0.89):
     x = hp(x, 35)
