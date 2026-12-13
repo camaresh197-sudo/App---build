@@ -99,6 +99,19 @@ var tl_i := 0
 var last_beat := -1
 var bullets: Array = []
 var sparks: Array = []                 # 2D bits: hit sparks, hearts floating up
+# v48 slaps you can see from row 23 (user: "Change the after effects on things like the spanks so you really see him
+# slapping better"). A paired spank's strike is 1-2 frames, too fast to read from 25 m, and the hearts used to cover the
+# contact. Now every touch in SLAPS (move -> [hitter, touch indices]) gets: the swing drawn as a fading white smear of the
+# palm's path, a hit-stop (both freeze HS_T, then catch up), speed lines and a shock ring round the palm,
+# a word, a real slap sound (make_sfx.py), a jolt of the view, then the hearts ring from
+# the contact point
+const SLAPS := {"duo_spank_pj": ["P", [0, 1]], "duo_spank_jp": ["J", [0]], "duo_shit": ["P", [1]]}
+const SLAP_WORDS := ["SMACK!", "SLAP!", "WHAP!", "SMACK!"]
+const HS_T := 0.07                     # hit-stop
+const SLAP_CLEAR := 0.45               # m (before BOSS_S): no effect inside this radius of the palm
+var slaps: Array = []                  # live slap effects: {w, t0, word, rot}
+var trails: Array = []                 # swings being recorded and drawn: {c, t0, t1, th, pts: [[t, palm L, palm R]]}
+var hs_end := -100.0
 var emit: Array = []                   # running emitters: {t1, every, next, fn}
 var inv := 0.0
 var stuck := 0.0
@@ -429,14 +442,13 @@ func _timeline() -> void:
 	at(rt(37), func(): _sad(J, 3.2))
 	# D2 "Stuck deep in Jakes ass": Patrick spanks Jeff's bent-over butt on "ass"
 	_duo_at(word_t(39, 4), "duo_spank_pj")
-	at(word_t(39, 4), func(): _booty(J))
 	# D4 "Oh woah is me": Jeff swoons onto Patrick, hand to his forehead; Patrick strokes his hip; tears rain
 	at(clip_t0(41), func(): _duo("duo_cuddle"); _sad(J, 3.3))
 	at(word_t(41, 2), func(): _kiss(P); _hearts_at(J, 6); _blush(P, 2.0))
 	# D6 "Fucking retard im gay Jeff": angry, Jeff spanks Patrick on "gay", stomps on "Jeff"
 	at(rt(43), func(): _face(J, "brow_angry", 0.9, 1.2))
 	_duo_at(word_t(43, 3), "duo_spank_jp")
-	at(word_t(43, 3), func(): _booty(P); _blush(J, 2.0); _hearts_at(J, 6))
+	at(word_t(43, 3), func(): _blush(J, 2.0); _hearts_at(J, 6))
 	# final chorus: everything faster
 	at(rt(44) + 0.8, func(): finale = true)
 	_chorus(44, duo_j, duo_p, true)
@@ -488,6 +500,15 @@ func _duo(name: String) -> void:
 	if dead_j or dead_p: return
 	J.yaw = 0.0; P.yaw = 0.0
 	_shot(J, name, 0.12); _shot(P, name, 0.12)
+	if SLAPS.has(name):
+		var hitter: Dictionary = J if SLAPS[name][0] == "J" else P
+		var on: Dictionary = P if is_same(hitter, J) else J
+		var hits: Array = moves.get(name, {}).get("hit", [])
+		for i in SLAPS[name][1]:
+			if int(i) >= hits.size(): continue
+			var th := hit_of(name, int(i))
+			trails.append({"c": hitter, "t0": t + th - 0.4, "t1": t + th + 0.12, "th": t + th, "pts": []})
+			at_now(th, _slap_fx.bind(hitter, on))
 # schedule a paired move so its touch i lands at time tc
 func _duo_at(tc: float, name: String, i := 0) -> void:
 	at(tc - hit_of(name, i), func(): _duo(name))
@@ -510,8 +531,7 @@ func _chorus(hold_row: int, duo_j: Vector2, duo_p: Vector2, fin: bool) -> void:
 	at(rt(r0) - 0.1, func(): _duo_base())
 	# E0 "Jeff is gay so gay": Jeff bends over, Patrick spanks him on the first "gay"; BOOTY SLAP rings on both
 	_duo_at(word_t(r0, 2), "duo_spank_pj")
-	at(word_t(r0, 2), func(): _booty(J); _call("BOOTY SLAP"))
-	at(word_t(r0, 4), func(): _booty(J))
+	at(word_t(r0, 2), func(): _call("BOOTY SLAP"))   # both slaps (this "gay" and the next) come from _duo's SLAPS
 	# E1 "Jeff shit his pants today" (v39): Jeff holds it in, turns his back to Patrick and bends over; Patrick spreads his
 	# cheeks and Jeff pushes on "shit", "his" and "pants" (a fart, the stain spreading, TURD DROP out of his seat each time);
 	# done by "today" (STINK CLOUD), Patrick slaps his seat once (BOOTY SLAP) and kisses it (BUTT KISS)
@@ -528,7 +548,7 @@ func _chorus(hold_row: int, duo_j: Vector2, duo_p: Vector2, fin: bool) -> void:
 		_face(P, "smile", 1.0, 2.0); _face(P, "derp", 0.6, 2.0)
 	)
 	at(c1 + 46.0 / 30.0, func(): m.snd.sfx("fart", 0.6); _call("STINK CLOUD"); _stink(2 if not fin else 3))
-	at(c1 + hit_of("duo_shit", 1), func(): _booty(J); _call("BOOTY SLAP"); _face(J, "peek", 1.0, 0.6))
+	at(c1 + hit_of("duo_shit", 1), func(): _call("BOOTY SLAP"); _face(J, "peek", 1.0, 0.6))
 	at(c1 + hit_of("duo_shit", 2), func():
 		if dead_j or dead_p: return
 		m.snd.sfx("pop", 0.8); _hearts(anus(J), 6); _blush(J, 2.0); _call("BUTT KISS")
@@ -585,6 +605,13 @@ func tick(dt: float) -> void:
 	_bullets(dt)
 	if FP: _props(dt); hall.tick(t)
 	for c in [J, P]: _update_char(c, dt)
+	var hs := 0.0 if t < hs_end else (1.7 if t < hs_end + HS_T / 0.7 else 1.0)   # freeze, then catch up to the song
+	for c in [J, P]:
+		if c.ap: (c.ap as AnimationPlayer).speed_scale = hs
+	for tr in trails:
+		if t >= float(tr.t0) and t <= float(tr.t1): tr.pts.append([t, _palm(tr.c, "L"), _palm(tr.c, "R")])
+	trails = trails.filter(func(tr): return t < float(tr.t1) + 0.3)
+	slaps = slaps.filter(func(sl): return t - float(sl.t0) < 1.6)
 	for s in sparks:
 		s.p += s.v * dt; s.life -= dt; s.v.y += s.get("g", 0.0) * dt
 		if s.has("age"): s.age += dt
@@ -928,17 +955,89 @@ func _kiss(c: Dictionary) -> void:
 	_b(o, (core() - o).normalized() * 70.0, "kiss", 12.0, Color("ff2e88"), {"hp": 6.0, "home": 2.6, "dmg": KISS_DMG})
 	_hearts_at(c, 3)
 # BOOTY SLAP (duet, on the paired spank's touch): a ring of hearts bursts from the spanked butt
-func _booty(on: Dictionary) -> void:
+func _booty(on: Dictionary, at_p := Vector2(-1e9, -1e9)) -> void:
 	if peace or dead_j or dead_p: return
-	_blush(on, 2.0); _hearts_at(on, 4); m.snd.sfx("hit", 0.9)
+	var slap := at_p.x > -1e8                # v48: from _slap_fx, at the palm (it plays the slap sound itself)
+	_blush(on, 2.0); _hearts_at(on, 4)
+	if not slap: m.snd.sfx("hit", 0.9)
 	# v41 (W279): the ring waits 0.12 s, so the hand landing on the cheek shows before the hearts cover the contact
-	at_now(0.12, func():
+	# (v48: 0.5 s after a slap, once the jolt has shown)
+	at_now(0.5 if slap else 0.12, func():
 		if peace or dead_j or dead_p: return
-		var o := butt(on)
+		var o := at_p if slap else butt(on)
 		var n := 22 if finale else 18
 		var off := randf() * TAU
 		for i in n:
 			_b(o, Vector2.from_angle(off + TAU * i / n) * (115.0 if finale else 100.0), "heart", 5.5, RAINBOW[i % RAINBOW.size()]))
+func _slap_fx(hitter: Dictionary, on: Dictionary) -> void:
+	if peace or dead_j or dead_p: return
+	var hips := _bone_w(on, "hips")
+	var w := _palm(hitter, "L")
+	var wr := _palm(hitter, "R")
+	if wr.distance_to(hips) < w.distance_to(hips): w = wr                   # the hand that is on him
+	m.snd.sfx("slap", 1.0); m.shake = maxf(m.shake, 0.18)
+	hs_end = t + HS_T
+	slaps.append({"w": w, "t0": t, "word": SLAP_WORDS[randi() % SLAP_WORDS.size()], "rot": randf() * TAU})
+	_booty(on, _field_of(w))
+func _skel(c: Dictionary):
+	if not c.has("sk3"):
+		var a: Array = (c.node as Node).find_children("*", "Skeleton3D", true, false)
+		c.sk3 = a[0] if a.size() > 0 else null
+	return c.sk3
+# a point carried by a bone (bone space, metres before BOSS_S), in the world
+func _bone_w(c: Dictionary, b: String, off := Vector3.ZERO) -> Vector3:
+	var sk = _skel(c)
+	var bi: int = (sk as Skeleton3D).find_bone(b) if sk != null else -1
+	if bi < 0: return (c.node as Node3D).global_position
+	return (sk as Skeleton3D).global_transform * ((sk as Skeleton3D).get_bone_global_pose(bi) * off)
+func _palm(c: Dictionary, side: String) -> Vector3:
+	return _bone_w(c, "hand." + side, Vector3(0, 0.06, 0))
+# world -> the field point on the stage plane (_fp_stage inverted)
+func _field_of(w: Vector3) -> Vector2:
+	return Vector2(m._right() * 0.5 + w.x / BOSS_S * U, FOOT_Y - (w.y - DECK) / BOSS_S * U)
+func _slap_draw() -> void:
+	var f := ThemeDB.fallback_font
+	for tr in trails:                                    # the swing: the palm's last 0.22 s as a tapering white smear
+		var pts: Array = tr.pts
+		if pts.size() < 2: continue
+		var dl := 0.0; var dr := 0.0
+		for i in range(1, pts.size()):
+			dl += (pts[i][1] - pts[i - 1][1]).length(); dr += (pts[i][2] - pts[i - 1][2]).length()
+		var hi := 1 if dl > dr else 2                    # the hand that swung
+		var fade := clampf(1.0 - (t - float(tr.th)) / 0.3, 0.0, 1.0)
+		for i in range(1, pts.size()):
+			var age := t - float(pts[i][0])
+			if age > 0.22 or age < 0.05: continue           # stops short of the hand, so the hand itself shows
+			var a := _pj(pts[i - 1][hi]); var b := _pj(pts[i][hi])
+			if a.z <= 0.0 or b.z <= 0.0: continue
+			var u := 1.0 - age / 0.22
+			var wpx := (0.02 + 0.05 * u) * BOSS_S * U * b.z
+			m.draw_line(Vector2(a.x, a.y), Vector2(b.x, b.y), Color(1, 1, 1, 0.55 * u * fade), wpx)
+	# v48 (user: "Hides the animations. Bad"): nothing is drawn over the hand and the cheek. Only lines and a ring OUTSIDE
+	# a clear radius round the contact (CLEAR m), and the word above it
+	for sl in slaps:
+		var age := t - float(sl.t0)
+		var q := _pj(sl.w)
+		if q.z <= 0.0: continue
+		var p := Vector2(q.x, q.y); var pm := U * q.z * BOSS_S             # px per (unscaled) metre at the cheek
+		var c0 := SLAP_CLEAR * pm
+		if age < 0.3:                                                      # speed lines, bursting out from the clear zone
+			var u := age / 0.3
+			for i in 12:
+				var d := Vector2.from_angle(float(sl.rot) + TAU * (i + 0.5) / 12.0)
+				var r0 := c0 + lerpf(0.0, 0.25, u) * pm
+				m.draw_line(p + d * r0, p + d * (r0 + lerpf(0.22, 0.05, u) * pm), Color(1, 1, 1, 1.0 - u), 2.0)
+		if age < 0.4:                                                      # shock ring, from the clear zone outward
+			var u := age / 0.4
+			m.draw_arc(p, c0 + lerpf(0.0, 0.5, u) * pm, 0.0, TAU, 40, Color(1, 0.8, 0.95, 0.9 * (1.0 - u)), 2.5 * (1.0 - u) + 0.5)
+		if age < 0.9:                                                      # the word, above it
+			var fs := int(22.0 * (1.0 + 0.5 * exp(-age * 18.0)))
+			var txt: String = sl.word
+			var tw := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			var tp := p + Vector2(-tw * 0.5, -c0 - 0.3 * pm - 16.0 * age)
+			var a := clampf((1.0 - age / 0.9) * 3.0, 0.0, 1.0)
+			m.draw_string_outline(f, tp, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 6, Color(0.35, 0.0, 0.15, a))
+			m.draw_string(f, tp, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 0.95, 0.4, a))
 # HIP BUMP (duet): a smaller ring of hearts from between their hips on each bump
 func _bump_ring() -> void:
 	if peace or dead_j or dead_p: return
@@ -1433,6 +1532,7 @@ func _fp_field(R: float) -> void:
 			_:
 				m.draw_circle(p, r + 1.5 * k, Color(bl.c, 0.35)); m.draw_circle(p, r, bl.c); m.draw_circle(p, r * 0.45, Color(1, 1, 1, 0.9))
 	_props_draw(false)
+	_slap_draw()
 	# the hero is the camera: a reticle marks where a hit lands, the screen edge flashes red on a hit
 	var cq := _pj(_fp_plane(core()))
 	var c := Vector2(cq.x, cq.y)

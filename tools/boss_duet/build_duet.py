@@ -484,7 +484,7 @@ if want("duo_groove"):
 
 # ---- duo_spank_pj (E0 "gay", D2 "ass"): Jeff turns side-on, bends over with his hands on his knees and his cape flipped
 # up, butt out to Patrick; Patrick steps in, winds up high and spanks his left cheek flat-handed (seen in profile from
-# the front); Jeff jolts up, squeals, wiggles; Patrick pumps his fist. Contact on frame 14.
+# the front); Jeff jolts up, squeals, wiggles; Patrick does it again; then pumps his fist. Contacts on frames 14 and 38.
 if want("duo_spank_pj"):
     # v41: bent right over (hips X 22 -> 40, spine 10 -> 18): in game the old half-bend read as a hand at his side. Turning
     # him further to the camera (Root Z -85/-95) cost his right hand its knee (miss 0.15 m), so Root Z stays -68
@@ -524,11 +524,16 @@ if want("duo_spank_pj"):
                                "tail": [("Z", -25)], "thigh.L": [("X", -30)], "shin.L": [("X", 60)]}))
     P_YES, _, _ = solve_arm(P, P_YES, "R", lambda: touch(P, "head", pat_pt("head", 0, 0, 1.28), (0, 1, 0.1), P.hand_off + 0.02)[0],
                             avoid_of((J, None)))                                                          # giggling into his hand
+    # v48 (the hit audit): a second spank 24 frames after the first. The chorus line "Jeff is gay so gay" fired a second
+    # BOOTY SLAP on the second "gay" (0.81 s after the first) while the move had one swing, so nothing touched him then.
+    # Jeff wiggles and presents again; Patrick winds up again, holds it (anticipation) and slaps the same cheek
     pair("duo_spank_pj",
          [(0, GJ), (3, GJ_OUT), (6, GJ_SIDE), (9, J_POP), (14, J_POP), (16, J_JOLT), (20, J_WIG_A), (24, J_WIG_B), (28, J_WIG_A),
-          (32, J_POP), (36, GJ_SIDE), (39, GJ_OUT), (42, GJ)],
-         [(0, GP), (2, GP_PULL[0]), (4, GP_PULL[1]), (7, P_DOWN), (9, P_DOWN), (12, P_WIND), (13, P_PRE), (14, P_HIT), (15, P_HIT), (17, P_FOLLOW), (24, P_YES), (30, P_YES), (34, P_YES), (37, GP_PULL[1]), (39, GP_PULL[0]), (42, GP)],   # v38: 3 frames later
-         hits=[14], allow=[("hips", "hand.R"), ("thigh", "hand.R"), ("hips", "forearm.R")])
+          (33, J_POP), (38, J_POP), (40, J_JOLT), (44, J_WIG_A), (48, J_WIG_B), (52, J_WIG_A), (56, J_POP), (60, GJ_SIDE), (63, GJ_OUT), (66, GJ)],
+         [(0, GP), (2, GP_PULL[0]), (4, GP_PULL[1]), (7, P_DOWN), (9, P_DOWN), (12, P_WIND), (13, P_PRE), (14, P_HIT), (15, P_HIT), (17, P_FOLLOW),
+          (25, P_WIND), (34, P_WIND), (37, P_PRE), (38, P_HIT), (39, P_HIT), (41, P_FOLLOW), (48, P_YES), (54, P_YES), (58, P_YES),
+          (61, GP_PULL[1]), (63, GP_PULL[0]), (66, GP)],
+         hits=[14, 38], allow=[("hips", "hand.R"), ("thigh", "hand.R"), ("hips", "forearm.R")])
 
 # ---- shared ways in and out of the hold (learnt on the spank): Jeff's arm comes off Patrick's back and down to his side;
 # Patrick pulls his hand in to his own chest before lifting it, so no arm unbends or swings through the other
@@ -840,7 +845,7 @@ if want("duo_shit"):
                    (48, P_GRAB2), (51, P_WIND), (53, P_SLAP_PRE), (54, P_SLAP), (56, P_SLAP2), (59, P_GRAB2), (62, P_LEAN), (66, P_KISS), (70, P_KISS2), (74, P_KISS),
                    (77, P_LEAN), (81, P_BACKOFF), (87, P_BACKOFF2), (92, P_BACKOFF2),
                    (95, P_LIFT), (97, GP_PULL[1]), (98, GP_PULL[0]), (100, GP)],     # back in once Jeff's hand is off his eyes (as before v39)
-         hits=[22, 54, 66], allow=[("hips", "hand"), ("hips", "forearm"), ("thigh", "hand"), ("hips", "head")])
+         hits=[22, 54, 68], allow=[("hips", "hand"), ("hips", "forearm"), ("thigh", "hand"), ("hips", "head")])   # v48: the kiss lands on 68 (1.5 cm off on 66)
     # where his seat is on every frame (m from his rig origin, which is the game's J.pos): the turds drop from here
     act = bpy.data.actions["J__duo_shit"]
     J.rig.animation_data.action = act; J.rig.animation_data.action_slot = act.slots[0]

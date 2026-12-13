@@ -820,7 +820,7 @@ func _boss_run(a: Array, m) -> void:
 		if m.hp <= 0.0 and died_t < 0.0: died_t = b.t
 		while ti < times.size() and b.t >= float(times[ti]):
 			await RenderingServer.frame_post_draw
-			get_viewport().get_texture().get_image().save_png("%s/t%05.1f.png" % [a[0], float(times[ti])])
+			get_viewport().get_texture().get_image().save_png("%s/t%06.2f.png" % [a[0], float(times[ti])])
 			ti += 1
 			if "pause" in a and ti == 1:   # QA of the pause menu: pause after the first shot for 1 s, check the song clock froze
 				var t0: float = b.t

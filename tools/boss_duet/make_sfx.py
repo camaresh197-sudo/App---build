@@ -5,6 +5,7 @@ User: "With shitting sound effects". Written from scratch (no samples), so there
                  through two body resonances, with bubbly noise on top and sputtering gaps toward the end
   sfx_plop.ogg   one turd landing in the pants: a bubble "bloop" (a sine falling 700 -> 180 Hz) over a low thump
   sfx_splat.ogg  a turd hitting the stage: a wet low-passed noise slap, a thump and a few crackles
+  sfx_slap.ogg   a spank: a sharp skin crack, a flesh thwack and thump, the cheek's wobble
 
   python3 tools/boss_duet/make_sfx.py godot/hula/audio      (needs numpy, scipy and ffmpeg)
 """
@@ -95,6 +96,21 @@ def splat(secs=0.6):
     crk = squelch(n, 10, 0.05, 0.55)
     return lp(0.6 * click / max(1e-9, np.abs(click).max()) + 1.0 * thump + 0.9 * slap / np.abs(slap).max() + 0.7 * crk / max(1e-9, np.abs(crk).max()), 3800, 2)
 
+def slap(secs=0.42):
+    """a flat hand spanking a bare-ish cheek (user: "so you really see him slapping better"): a 1-6 kHz crack with a
+    sub-millisecond attack and ~7 ms decay (the palm and the skin meeting), a 200-450 Hz flesh thwack (~25 ms), a low
+    100-160 Hz body thump, the cheek's quick wobble as a second, softer smack 45 ms later, and a short room tail"""
+    n = int(SR * secs); t = np.arange(n) / SR
+    noise = rng.standard_normal(n)
+    crack = hp(lp(noise, 6500, 2), 900, 2) * np.exp(-t / 0.007) * np.minimum(1, t / 0.0004)
+    crack = 0.7 * crack + 0.5 * bp(crack, 2600, 1.4) + 0.3 * bp(crack, 4400, 2.0)
+    thwack = bp(noise, 320, 1.2) * np.exp(-t / 0.025)
+    thump = np.sin(2 * np.pi * (110 + 60 * np.exp(-t / 0.008)) * t) * np.exp(-t / 0.035)
+    d = int(0.045 * SR); wob = np.zeros(n); wob[d:] = (hp(lp(noise, 3000), 600) * np.exp(-t / 0.006))[:n - d] * 0.35
+    dry = (1.0 * crack / np.abs(crack).max() + 0.4 * thwack / np.abs(thwack).max() + 0.18 * thump + wob)
+    tail = np.convolve(dry, lp(rng.standard_normal(int(0.09 * SR)), 4000) * np.exp(-np.arange(int(0.09 * SR)) / SR / 0.03))[:n]
+    return dry + 0.035 * tail / max(1e-9, np.abs(tail).max()) * np.abs(dry).max()
+
 def write(x, path, peak=0.89):
     x = hp(x, 35)
     x = x / np.abs(x).max() * peak
@@ -112,3 +128,4 @@ if __name__ == "__main__":
     write(fart(), os.path.join(out, "sfx_fart.ogg"))
     write(plop(), os.path.join(out, "sfx_plop.ogg"))
     write(splat(), os.path.join(out, "sfx_splat.ogg"))
+    write(slap(), os.path.join(out, "sfx_slap.ogg"))
