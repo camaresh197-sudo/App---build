@@ -128,7 +128,13 @@ func open_map() -> void:
 var _confirmed := false
 func _process(dt: float) -> void:
 	t += dt
-	hero3d.portrait_on = state == S.PLAY or state == S.OVER or state == S.SECRET   # no face close-up on the main (title) screen
+	# v44 first-person boss fight: the hero is the camera, so its model and face viewports stop rendering and posing
+	var fp_boss: bool = boss != null and boss.first_person
+	hero3d.portrait_on = (state == S.PLAY or state == S.OVER or state == S.SECRET) and not fp_boss   # no face close-up on the main (title) screen
+	var hum := SubViewport.UPDATE_DISABLED if fp_boss else SubViewport.UPDATE_ALWAYS
+	if hero3d.vp and hero3d.vp.render_target_update_mode != hum:
+		hero3d.vp.render_target_update_mode = hum
+		hero3d.process_mode = Node.PROCESS_MODE_DISABLED if fp_boss else Node.PROCESS_MODE_INHERIT
 	hero3d.auto_dance = state == S.MENU or state == S.SECRET
 	fps_s = lerpf(fps_s, 1.0 / maxf(dt, 0.0001), 0.08)
 	var want: String = "menu" if state == S.MENU else ("game" if state == S.PLAY else (menu.song_test if state == S.SECRET else ""))

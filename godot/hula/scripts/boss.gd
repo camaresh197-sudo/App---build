@@ -30,6 +30,7 @@ const HERO_R := 6.0
 # a plane FP_Z m in front of it, and a bullet moves from one to the other as it drops from its spawn height to the hero's
 # (_fp_s). On the hero's plane one field unit shows as one screen unit, so dodges read as before.
 const FP := true
+var first_person := FP           # read by main.gd: the hero's own viewports stop rendering while this is on
 const FP_FOV := 42.0
 const FP_K := 0.45                     # hero plane: metres per field unit, times U (strafe and crouch scale)
 const FP_Z := 5.0                      # the hero's plane, m in front of the stage
