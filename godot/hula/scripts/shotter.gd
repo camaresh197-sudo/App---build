@@ -822,6 +822,14 @@ func _boss_run(a: Array, m) -> void:
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png("%s/t%05.1f.png" % [a[0], float(times[ti])])
 			ti += 1
+			if "pause" in a and ti == 1:   # QA of the pause menu: pause after the first shot for 1 s, check the song clock froze
+				var t0: float = b.t
+				m.set_paused(true)
+				for k in 60: await get_tree().process_frame
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png("%s/paused.png" % a[0])
+				print("boss: pause t %.3f -> %.3f (froze %s)" % [t0, b.t, str(absf(b.t - t0) < 0.02)])
+				m.set_paused(false)
 		if b.t > 95.0 or (times.size() > 0 and ti >= times.size() and not "full" in a): break
 	print("boss: hits ", b.hit_log)
 	print("boss: end t=%.2f state=%s hits=%d dmg=%.0f min_hp=%.0f max_hp=%.0f died_t=%.2f dmg_j=%.0f dmg_p=%.0f" % [b.t, m.state, b.hits_taken, b.dmg_taken, min_hp, float(m.deck.st.max_hp), died_t, b.dmg_j, b.dmg_p])

@@ -181,25 +181,23 @@ func _timeline() -> void:
 	var home_p := Vector2(cx + 115.0, FOOT_Y)
 	var duo_j := Vector2(cx - GAP * U * 0.5, FOOT_Y)
 	var duo_p := Vector2(cx + GAP * U * 0.5, FOOT_Y)
-	# every sung line: the singer's lips and "sing" body, the caption, and HEART SHADES / STAR SPIN on the words
+	# every sung line: the singer's lips and "sing" body, and the caption. v42 (user: "All the stars and such are just
+	# vomit... remove all of them but the main ones like the kisses, spanks, shits, and drooling"): the filler attacks are
+	# gone (HEART SHADES and STAR SPIN on every word, STILETTO/STARFISH STOMP, RAINBOW CAPE, TAPE TRAP, limp hearts, TEAR
+	# RAIN and the beat's background barrage); what is left to dodge comes out of the gags: kisses, the spanks' and hip
+	# bumps' heart rings, the turds and stink clouds, and the drool
 	for r in rows_t.size():
 		var k := clip_of(r)
 		if k == "": continue
 		var c: Dictionary = lips[k].c
 		var rr := r
 		at(clip_t0(r), func(): _sing(c, rr))
-		if is_same(c, J):
-			for i in lips[k].words.size():
-				var ii: int = i
-				at(word_t(r, i) + 0.05, func(): _heart_shades(1.0 + (0.15 if finale else 0.0)))
-		else:
-			at(clip_t0(r) + 0.2, func(): _star_spin(rt(rr + 2) - 0.3, 3 if rr >= 19 else 2))
 	# intro: Jeff drops onto the stage, lands with a STILETTO STOMP and tips his hat
 	at(0.0, func(): _move(J, Vector2(home_j.x, -60.0), home_j, 0.0, 1.45, true); _call("JEFF"))
-	at(1.45, func(): _stomp(J, 18, 90.0); _shot(J, "hat_tip"))
+	at(1.45, func(): _shot(J, "hat_tip"))
 	# A0 "I am Jeff and I'm so gay": he vogues (hands framing his face, then the strike) and strikes on "gay"
 	at(word_t(1, 6) - hit_of("vogue", 0), func(): _shot(J, "vogue", 0.1))
-	at(word_t(1, 6), func(): _cape_fan(7, 110.0); _blush(J, 1.5))
+	at(word_t(1, 6), func(): _blush(J, 1.5))
 	# A2 "I like Jake's mom, cuz of Jake": hat tip on "mom", RAINBOW CAPE on the beats
 	at(word_t(3, 3), func(): _shot(J, "hat_tip"))
 	# Patrick materializes over the two bars before his first word, right where he will stand beside Jeff, while Jeff
@@ -221,20 +219,15 @@ func _timeline() -> void:
 	_chorus(9, duo_j, duo_p, false)
 	# apart again for verse C (once the chorus's last honk has let go)
 	at(rt(18) + 0.25, func(): _move(J, J.pos, home_j, rt(18) + 0.25, rt(19)); _move(P, P.pos, home_p, rt(18) + 0.25, rt(19)); _base(J, "idle"); _base(P, "idle"))
-	# verse C, Patrick's: TAPE TRAP at each line, STAR SPIN; Jeff reacts
-	for r in [19, 21, 23, 25]:
-		at(rt(r), func(): _tape(3))
+	# verse C, Patrick's: Jeff reacts
 	# "Jake is baked, Jeff wants to bate": Jeff blushes on "Jeff", hands behind his head, and thrusts; the last on "bate"
 	at(word_t(19, 3), func(): _blush(J, 2.6))
 	at(word_t(19, 6) - hit_of("thrust", 3), func(): _shot(J, "thrust", 0.12))
-	for i in 4:
-		at(word_t(19, 6) - hit_of("thrust", 3) + hit_of("thrust", i), func(): _stomp(J, 10, 85.0))
-	at(rt(21), func(): _stomp(J, 20, 95.0))
 	at(word_t(23, 6) - 0.65, func(): _shot(J, "blow_kiss"))
 	at(word_t(23, 6), func(): _kiss(J))
 	# "What a shame hes so straight": Jeff's double take lands on "straight"
 	at(word_t(25, 5) - 0.9, func(): _shot(J, "double_take"))
-	at(word_t(25, 5) + 0.15, func(): _surprise(J, 1.5); _stomp(J, 24, 105.0))
+	at(word_t(25, 5) + 0.15, func(): _surprise(J, 1.5))
 	_chorus(27, duo_j, duo_p, false)
 	# verse D: they stay close, in the groove
 	at(rt(36), func(): _move(J, J.pos, duo_j, rt(36), rt(37) - 0.1); _move(P, P.pos, duo_p, rt(36), rt(37) - 0.1); J.yaw = 0.0; P.yaw = 0.0)
@@ -242,20 +235,16 @@ func _timeline() -> void:
 	# D0 "I lost my limp dick and balls": Jeff wilts; Patrick pats his crotch in sympathy on "dick" and on "balls"
 	_duo_at(word_t(37, 4), "duo_pat_pj")
 	at(rt(37), func(): _sad(J, 3.2))
-	at(word_t(37, 4), func(): _limp_hearts(10))
-	at(word_t(37, 6), func(): _limp_hearts(10))
 	# D2 "Stuck deep in Jakes ass": Patrick spanks Jeff's bent-over butt on "ass"
-	at(rt(39), func(): _tape(2))
 	_duo_at(word_t(39, 4), "duo_spank_pj")
 	at(word_t(39, 4), func(): _booty(J))
 	# D4 "Oh woah is me": Jeff swoons onto Patrick, hand to his forehead; Patrick strokes his hip; tears rain
-	at(clip_t0(41), func(): _duo("duo_cuddle"); _sad(J, 3.3); _tears(3.2))
+	at(clip_t0(41), func(): _duo("duo_cuddle"); _sad(J, 3.3))
 	at(word_t(41, 2), func(): _kiss(P); _hearts_at(J, 6); _blush(P, 2.0))
 	# D6 "Fucking retard im gay Jeff": angry, Jeff spanks Patrick on "gay", stomps on "Jeff"
 	at(rt(43), func(): _face(J, "brow_angry", 0.9, 1.2))
 	_duo_at(word_t(43, 3), "duo_spank_jp")
 	at(word_t(43, 3), func(): _booty(P); _blush(J, 2.0); _hearts_at(J, 6))
-	at(word_t(43, 4), func(): _stomp(J, 24, 105.0))
 	# final chorus: everything faster
 	at(rt(44) + 0.8, func(): finale = true)
 	_chorus(44, duo_j, duo_p, true)
@@ -362,7 +351,6 @@ func _chorus(hold_row: int, duo_j: Vector2, duo_p: Vector2, fin: bool) -> void:
 	at(word_t(r0 + 4, 3), func(): _face(J, "bite", 0.9, 0.6); _blush(J, 2.0); _hearts_at(J, 5))
 	for i in 3:
 		at(c2 + hit_of("duo_dream", i), func(): _hearts_at(P, 8))
-		at(c2 + hit_of("duo_dream", i) + 6.0 / 30.0, func(): _stomp(P, 12 if not fin else 14, 85.0))
 	# E3 "Gay gay gay fuck im so gay" (fin: E3fin, handled by the finale): hip bumps on the beat ("gay gay fuck": started
 	# with the line, not before it, so the daydream ends whole), then Jeff leans over and honks Patrick's crotch on the
 	# last "gay" (Patrick squeals, far hand in the air)
@@ -407,25 +395,9 @@ func tick(dt: float) -> void:
 	if won_t >= 0.0 and t >= won_t and m.state == m.S.PLAY:
 		m._finish(true)
 
-# the beat: background attacks by section (special moves are in the timeline)
-func _on_beat(b: int) -> void:
-	if dead_j or t > word_t(51, 1) - 0.1: return
-	var r := _row_at(t)
-	var B: Array = m.snd.vic[r]
-	var sec := String(B[6]); var inb := int(round((t - rt(r)) / BEAT))   # beat in the row, 0-3
-	var fin := int(B[13]) == 1
-	var spd := 1.15 if fin else 1.0
-	if sec == "v-A":
-		if inb == 0 and r >= 3: _cape_fan(5 if r < 5 else 7, 105.0)
-		if inb == 2 and r >= 5: _stomp(J, 14, 80.0)
-	elif sec == "v-B":
-		if inb == 0: _cape_fan(9 if fin else 7, 115.0 * spd)
-		if inb == 2 and int(B[7]) % 2 == 1: _stomp(J if int(B[7]) % 4 == 1 else P, 22 if fin else 18, 95.0 * spd)
-		if fin and inb == 3: _cape_fan(5, 140.0)
-	elif sec == "v-C":
-		if inb == 2: _cape_fan(5, 100.0)
-	elif sec == "v-D":
-		if inb == 0 and int(B[7]) % 2 == 1: _stomp(P, 16, 90.0)
+# the beat: v42, no background attacks any more (see _timeline); kept as the hook for beat-synced things
+func _on_beat(_b: int) -> void:
+	pass
 
 func _row_at(tm: float) -> int:
 	var r := 0

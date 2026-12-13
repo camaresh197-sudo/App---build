@@ -61,6 +61,8 @@ var touch_start := Vector2.ZERO
 var player_start := Vector2.ZERO
 
 func _input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_ESCAPE, KEY_P] and state == S.PLAY:
+		set_paused(not paused); get_viewport().set_input_as_handled(); return
 	# touch only (the project turns mouse clicks into touches too). The hero moves by how far the finger has dragged,
 	# so tapping a spot does nothing by itself and a drag moves him the same distance, like the HTML game.
 	if e is InputEventScreenTouch:
@@ -75,7 +77,7 @@ func _input(e: InputEvent) -> void:
 			for b in buttons:
 				if (b[0] as Rect2).has_point(pos):
 					snd.sfx("click"); (b[1] as Callable).call(); return
-			if state == S.PLAY and touch_id == -1:
+			if state == S.PLAY and touch_id == -1 and not paused:
 				touch_id = e.index; touch_start = pos; player_start = player; target = player
 		elif e.index == menu.timing_drag_index and menu.timing_drag_index >= 0:
 			menu.timing_release()
@@ -90,6 +92,7 @@ func _to_field(p: Vector2) -> Vector2:
 	return get_canvas_transform().affine_inverse() * p
 
 func start_run(level_id := "", goal := 0) -> void:
+	set_paused(false)
 	run_level = level_id
 	run_target = goal
 	won = false
@@ -145,6 +148,8 @@ func _process(dt: float) -> void:
 	var vm: int = int(Save.data.opt.music) * 100 + int(Save.data.opt.sfx)
 	if vm != _vm: _vm = vm; snd.set_volumes(int(Save.data.opt.music), int(Save.data.opt.sfx))
 	if cutscene: cutscene.update(dt)
+	if paused:   # the pause menu: nothing moves (the song and the boss timeline are frozen in sound.gd), just redraw
+		queue_redraw(); return
 	if cheat and state == S.PLAY: hp = float(deck.st.max_hp)
 	if state == S.PLAY and boss:
 		boss.tick(dt)
@@ -298,9 +303,39 @@ func _finish(win: bool) -> void:
 	Save.save()
 
 func _back_to_map() -> void:
+	set_paused(false)
 	_end_boss()
 	map.open()
 	state = S.MENU
+
+# PAUSE (user: "There is no way to exit mid level. A pause button should be included in the top right"): a button in the
+# top-right corner during play (Esc or P on a keyboard). Paused, nothing moves: main skips its update, sound.gd stops its
+# clock and holds every voice (the boss fight's timeline runs on that clock), and the boss node is disabled so the two
+# bosses' AnimationPlayers hold their pose in sync with the song
+var paused := false
+func set_paused(on: bool) -> void:
+	if paused == on: return
+	paused = on
+	if snd: snd.set_paused(on)
+	if boss: boss.process_mode = Node.PROCESS_MODE_DISABLED if on else Node.PROCESS_MODE_INHERIT
+	touch_id = -1; target = player
+
+func _pause_btn(R: float) -> void:
+	var r := Rect2(R - 46, 6, 38, 32)
+	buttons.append([r, func(): set_paused(true)])
+	draw_rect(r, Color(0, 0, 0, 0.45))
+	draw_rect(r, Color(1, 1, 1, 0.7), false, 1.5)
+	draw_rect(Rect2(r.position + Vector2(12, 8), Vector2(5, 16)), Color.WHITE)
+	draw_rect(Rect2(r.position + Vector2(21, 8), Vector2(5, 16)), Color.WHITE)
+
+func _pause_menu(R: float) -> void:
+	var f := ThemeDB.fallback_font
+	draw_rect(Rect2(0, 0, R, _vis_h()), Color(0.03, 0.03, 0.08, 0.72))
+	var w := f.get_string_size("PAUSED", HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x
+	draw_string(f, Vector2(R / 2 - w / 2, 110), "PAUSED", HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color("ffd32a"))
+	_btn(Rect2(R / 2 - 110, 136, 220, 46), "RESUME", Color("2ecc71"), func(): set_paused(false), 22)
+	_btn(Rect2(R / 2 - 110, 192, 220, 40), "RESTART", Color("0984e3"), func(): set_paused(false); snd.stop_music(); snd.stop_vox(); start_run(run_level, run_target), 18)
+	_btn(Rect2(R / 2 - 110, 242, 220, 40), "QUIT TO MAP", Color("636e72"), func(): set_paused(false); snd.stop_music(); snd.stop_vox(); _back_to_map(), 18)
 
 func _right() -> float:
 	var vs := get_viewport_rect().size
@@ -338,6 +373,7 @@ func _draw() -> void:
 		if state == S.OVER: draw_rect(Rect2(0, 0, R, _vis_h()), Color(0.03, 0.03, 0.08, 0.7))
 		_hud(R); boss.draw_hud(R)   # no face close-up in the boss fight (user: "remove the portrait view of the hero")
 		if state == S.OVER: _over(R)
+		if paused: _pause_menu(R)
 	else:
 		for s in shots: draw_rect(Rect2(s.p - Vector2(8, 2), Vector2(16, 4)), Color(1, 0.9, 0.3))
 		for sh in ships: _ship(sh)
@@ -350,6 +386,7 @@ func _draw() -> void:
 		_portrait_hud()
 		if state == S.OVER: _over(R)
 		if state == S.PICK: _pick(R)
+		if paused: _pause_menu(R)
 	if cutscene: cutscene.draw(self)
 	_toast(R)
 	draw_set_transform(Vector2.ZERO)
@@ -448,9 +485,10 @@ func _hud(R: float) -> void:
 		draw_rect(Rect2(10, 27, 160, 6), Color(0, 0, 0, 0.4))
 		draw_rect(Rect2(10, 27, 160 * clamp(xp / _xp_need(), 0, 1), 6), Color("9b59b6"))
 		draw_string(f, Vector2(176, 34), "LV %d" % level, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
-	draw_string(f, Vector2(R - 130, 24), "SCORE %d" % score, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffd32a"))
+	draw_string(f, Vector2(R - 172, 24), "SCORE %d" % score, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffd32a"))
 	if run_target > 0 and not boss:
-		draw_string(f, Vector2(R - 130, 42), "TARGET %d" % run_target, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("9aa3c7"))
+		draw_string(f, Vector2(R - 172, 42), "TARGET %d" % run_target, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("9aa3c7"))
+	if state == S.PLAY and not paused: _pause_btn(R)
 
 func _portrait_hud() -> void:
 	# close-up of his face, bottom-left, so the emotions can be read

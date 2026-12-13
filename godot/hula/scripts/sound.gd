@@ -447,7 +447,15 @@ func beats_per_bar() -> int:
 func is_playing() -> bool:
 	return playing
 
+# pause (main.gd's pause button): the sequencer clock stops and every voice holds where it is, so the song, the
+# boss fight's timeline (boss.gd reads now - beat_t) and the sung clips pick up exactly where they left off
+var paused := false
+func set_paused(on: bool) -> void:
+	paused = on
+	for p in voices: (p as AudioStreamPlayer).stream_paused = on
+
 func _process(dt: float) -> void:
+	if paused: return
 	now += dt
 	_early = clampf(dt * 0.5, 0.002, 0.02)   # fire each queued note on the frame nearest its time, not always the frame after
 	var i := 0

@@ -483,8 +483,9 @@ if want("duo_groove"):
 # up, butt out to Patrick; Patrick steps in, winds up high and spanks his left cheek flat-handed (seen in profile from
 # the front); Jeff jolts up, squeals, wiggles; Patrick pumps his fist. Contact on frame 14.
 if want("duo_spank_pj"):
-    J_POP = {"Root": [("Z", -68)], "hips": [("X", 22)],     # v41: turning him further to the camera (-85/-95) cost his right
-                                                              # hand its knee (miss 0.15 m): kept "spine": [("X", 10)], "chest": [("X", -6)], "neck": [("X", -14), ("Z", 12)],
+    # v41: bent right over (hips X 22 -> 40, spine 10 -> 18): in game the old half-bend read as a hand at his side. Turning
+    # him further to the camera (Root Z -85/-95) cost his right hand its knee (miss 0.15 m), so Root Z stays -68
+    J_POP = {"Root": [("Z", -68)], "hips": [("X", 40)], "spine": [("X", 18)], "chest": [("X", -6)], "neck": [("X", -14), ("Z", 12)],
              "head": [("Z", 50), ("X", -6)], "hat": [("X", -6)],
              "thigh.L": [("X", -40)], "thigh.R": [("X", -40)], "shin.L": [("X", 30)], "shin.R": [("X", 30)], "foot.L": [("X", -8)], "foot.R": [("X", -8)],
              "cape.0": [("Y", 110)], "cape.1": [("Y", 25)], "cape.2": [("Y", 15)]}   # flung over to his right: Patrick is behind him now
