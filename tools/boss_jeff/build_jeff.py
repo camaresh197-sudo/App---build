@@ -7,6 +7,12 @@
 # Rig (Wren v37): 24 bones (Root, hat, a 3-bone cape chain added), joint balls at elbows, wrists and knees, and
 # 16 actions exported as glTF animations: idle, walk, dance, sing, wave, hat_tip, double_take, hit, knockout, and for
 # the boss fight duet: point, blow_kiss, slap, slapped, wilt, woe, groin_hit.
+# v41 (user: "Add faces to Jeff and Patrick, but keep them under 15k each", and for fluid movement "Add bones if
+# needed"): ~9.2k -> ~14k triangles (body + face + stain), spent where the silhouette and the bends show: more sides and
+# rings on the legs and boots (the knee bends inside the boot), the torso and its shells (the seat stretches in the spanks
+# and bend-overs), the arms (elbows), a subd-4 head and finer lips; the lofts now curve smoothly between their tuned
+# rings (ring_at). Names of objects, materials, groups and shape keys are unchanged. 26 bones: toe.L/R (ball of the
+# foot to the platform's tip) carry the front of each boot and platform, so a heel lift keeps the toes flat.
 #
 # Run:  <python with bpy> tools/boss_jeff/build_jeff.py [--out DIR] [--render]
 #   writes DIR/jeff_boss.blend, DIR/jeff_boss.glb and, with --render, DIR/jeff_{front,34,back}.png
@@ -114,11 +120,48 @@ def loft(name, m, rings, sides=12, x=0.0, y=0.0):
     return obj_from_bm(name, bm, m)
 
 def ring_at(rings, z, i):
-    """rings[...][i] interpolated at height z"""
+    """rings[...][i] interpolated at height z. v41: a monotone cubic (PCHIP, Fritsch-Carlson) through the same rings,
+    not straight lines: the denser lofts curve smoothly between the tuned rings (a calf, a knee, a glute reads round
+    lengthwise, not as a stack of cones) and never overshoot them, so no new bulge appears between two rings. Every
+    helper that seats a part on a loft (front_y, on_torso, shorts_xy, leg_pt) reads this, so the parts follow."""
+    zs = [r[0] for r in rings]
+    if z <= zs[0]: return rings[0][i]
+    if z >= zs[-1]: return rings[-1][i]
+    n = len(rings)
+    k = next(j for j in range(n - 1) if zs[j] <= z <= zs[j + 1])
+    h = [zs[j + 1] - zs[j] for j in range(n - 1)]
+    d = [(rings[j + 1][i] - rings[j][i]) / h[j] for j in range(n - 1)]
+    def slope(j):
+        if j == 0 or j == n - 1: return d[0] if j == 0 else d[-1]
+        if d[j - 1] * d[j] <= 0: return 0.0                       # a turning ring: flat there, no overshoot
+        w1, w2 = 2 * h[j] + h[j - 1], h[j] + 2 * h[j - 1]
+        return (w1 + w2) / (w1 / d[j - 1] + w2 / d[j])
+    t = (z - zs[k]) / h[k]
+    y0, y1, m0, m1 = rings[k][i], rings[k + 1][i], slope(k) * h[k], slope(k + 1) * h[k]
+    return (2 * t ** 3 - 3 * t ** 2 + 1) * y0 + (t ** 3 - 2 * t ** 2 + t) * m0 + (-2 * t ** 3 + 3 * t ** 2) * y1 + (t ** 3 - t ** 2) * m1
+
+def dense(rings, spacing, keep=None):
+    """the extra ring heights (v41) that split each gap between two tuned rings into pieces about `spacing` long;
+    keep(z_lo, z_hi) False leaves a gap whole (the collarbone ring is reshaped in place and must not get neighbours)"""
+    out = []
     for a, b in zip(rings, rings[1:]):
-        if a[0] <= z <= b[0]:
-            t = (z - a[0]) / (b[0] - a[0]); return a[i] + (b[i] - a[i]) * t
-    return rings[0][i] if z < rings[0][0] else rings[-1][i]
+        if keep and not keep(a[0], b[0]): continue
+        n = max(1, round((b[0] - a[0]) / spacing))
+        out += [a[0] + (b[0] - a[0]) * j / n for j in range(1, n)]
+    return out
+
+def dense_rows(rings, spacing, at=()):
+    """rings with extra rows put in by ring_at, for a path_loft (the first column is the distance along the path);
+    at = more distances to put a row at (a joint's crease)"""
+    out = []
+    for a, b in zip(rings, rings[1:]):
+        n = max(1, round((b[0] - a[0]) / spacing))
+        for j in range(n):
+            s_ = a[0] + (b[0] - a[0]) * j / n
+            out.append(a if j == 0 else (s_,) + tuple(ring_at(rings, s_, c) for c in range(1, len(a))))
+    out += [(s_,) + tuple(ring_at(rings, s_, c) for c in range(1, len(rings[0]))) for s_ in at
+            if all(abs(s_ - r[0]) > 0.004 for r in out)]
+    return sorted(out + [rings[-1]])
 
 def limb_loft(name, m, p0, p1, rings, sides=10):
     """a loft laid along p0 -> p1; ring z is a fraction of the length. Local -Y stays near world front."""
@@ -142,10 +185,10 @@ def box(name, m, loc, size, rot=(0, 0, 0)):
     o.location = loc; o.scale = size; o.rotation_euler = rot
     return o
 
-def lip(name, upper, cols=17, ring=10):
+def lip(name, upper, cols=23, ring=12):
     """a sculpted lip (user: "Make his lips higher quality so you can see the expressions more"): a smooth tube along
     the mouth line, full in the middle and tapering to the corners; the top lip has a cupid's bow. More columns than
-    the old icosphere so the smile, frown, bite and pucker shapes bend it smoothly."""
+    the old icosphere so the smile, frown, bite and pucker shapes bend it smoothly. v41: 17 x 10 -> 23 x 12."""
     W = 0.05                                          # half-width, corner to centre
     bm = bmesh.new()
     rings = []
@@ -235,10 +278,11 @@ def path_loft(name, m, pts, rings, sides=12, fwd=(0, -1, 0), sx=1, off=0.0, bend
         bmesh.ops.reverse_faces(bm, faces=bm.faces)
     return obj_from_bm(name, bm, m)
 
-def vloft(name, m, rings, sides, x=0.0, sx=1, off=0.0, z0=-9.0, z1=9.0):
-    """a vertical path_loft from rings by height [(z, r_out, r_in, r_front, r_back)], cut to z0..z1"""
+def vloft(name, m, rings, sides, x=0.0, sx=1, off=0.0, z0=-9.0, z1=9.0, extra=()):
+    """a vertical path_loft from rings by height [(z, r_out, r_in, r_front, r_back)], cut to z0..z1; extra = more
+    ring heights (v41, from dense()), shared by a skin and its shells so they keep the same rings and never cross"""
     rr = [r for r in rings if z0 < r[0] < z1]
-    zs = sorted({max(z0, rings[0][0]), min(z1, rings[-1][0])} | {r[0] for r in rr})
+    zs = sorted({max(z0, rings[0][0]), min(z1, rings[-1][0])} | {r[0] for r in rr} | {z for z in extra if z0 + 1e-4 < z < z1 - 1e-4})
     rr = [(z,) + tuple(ring_at(rings, z, i) for i in range(1, 5)) for z in zs]
     top = zs[-1]
     return path_loft(name, m, [(x, 0, top), (x, 0, zs[0])], [(top - z, ro, ri, rf, rb) for z, ro, ri, rf, rb in reversed(rr)],
@@ -256,22 +300,31 @@ LEG = [(0.16, 0.034, 0.034, 0.04, 0.042), (0.21, 0.039, 0.04, 0.042, 0.046), (0.
        (0.74, 0.079, 0.077, 0.084, 0.075), (0.82, 0.086, 0.086, 0.089, 0.083), (0.9, 0.089, 0.094, 0.09, 0.09),
        (0.97, 0.089, 0.097, 0.09, 0.094)]
 BOOT_OFF = 0.007
+# v41 density (user: "Add faces to Jeff and Patrick, but keep them under 15k each"): the legs are the longest lines in
+# his silhouette and bend at the knee inside the boot, so they get more sides (12 / 16 -> LEG_N) and a ring every ~3.5 cm
+# (LEG_X, shared by the skin, the boot, the cuff and the shorts' leg bands so the shells keep the skin's rings)
+LEG_N = 16
+LEG_X = dense(LEG, 0.035)
+# the ball of the foot (v41, user: "Add bones if needed", for fluid movement): toe.L/R bend here, ~70% of the way from
+# the back of the heel (y 0.07) to the tip of the platform (y -0.2); the boot's toe and the platform carry a ring
+# either side of it so a heel lift with the toes flat folds over the ball instead of shearing the toe box
+BALL_Y, TOE_TIP_Y = -0.12, -0.2
 for s, sx in (("L", 1), ("R", -1)):
     x = 0.12 * sx
-    vloft("leg_" + s, SKIN, LEG, 12, x=x, sx=sx, z0=0.5)
-    vloft("boot_" + s, BOOT, LEG, 16, x=x, sx=sx, off=BOOT_OFF, z1=0.565)            # knee-high, skin-tight shaft
-    vloft("boot_cuff_" + s, BOOT_TRIM, LEG, 16, x=x, sx=sx, off=BOOT_OFF + 0.005, z0=0.545, z1=0.572)
+    vloft("leg_" + s, SKIN, LEG, LEG_N, x=x, sx=sx, z0=0.5, extra=LEG_X)
+    vloft("boot_" + s, BOOT, LEG, LEG_N, x=x, sx=sx, off=BOOT_OFF, z1=0.565, extra=LEG_X)            # knee-high, skin-tight shaft
+    vloft("boot_cuff_" + s, BOOT_TRIM, LEG, LEG_N, x=x, sx=sx, off=BOOT_OFF + 0.005, z0=0.545, z1=0.572)
     # the foot: heel over the stiletto, down the arch to the ball on the platform, a rounded toe (fwd = up: the top)
     path_loft("boot_toe_" + s, BOOT, [(x, 0.045, 0.17), (x, -0.105, 0.072), (x, -0.185, 0.058)],
-              [(0.0, 0.036, 0.036, 0.03, 0.03), (0.04, 0.043, 0.043, 0.045, 0.034), (0.11, 0.046, 0.046, 0.038, 0.024),
-               (0.18, 0.047, 0.047, 0.03, 0.02), (0.215, 0.043, 0.043, 0.026, 0.018), (0.24, 0.033, 0.033, 0.02, 0.015),
-               (0.257, 0.02, 0.02, 0.013, 0.01), (0.264, 0.008, 0.008, 0.006, 0.005)],
+              dense_rows([(0.0, 0.036, 0.036, 0.03, 0.03), (0.04, 0.043, 0.043, 0.045, 0.034), (0.11, 0.046, 0.046, 0.038, 0.024),
+                          (0.18, 0.047, 0.047, 0.03, 0.02), (0.215, 0.043, 0.043, 0.026, 0.018), (0.24, 0.033, 0.033, 0.02, 0.015),
+                          (0.257, 0.02, 0.02, 0.013, 0.01), (0.264, 0.008, 0.008, 0.006, 0.005)], 0.03, at=(0.1975,)),
               14, fwd=(0, 0, 1), sx=sx)
     # the platform: a rounded sole under the ball and toe, its front edge rounded up (was a box)
     path_loft("boot_platform_" + s, BOOT_TRIM, [(x, -0.07, 0.028), (x, -0.2, 0.03)],
-              [(0.0, 0.03, 0.03, 0.02, 0.02), (0.012, 0.044, 0.044, 0.027, 0.027), (0.06, 0.05, 0.05, 0.028, 0.028),
-               (0.1, 0.048, 0.048, 0.028, 0.028), (0.118, 0.038, 0.038, 0.026, 0.024), (0.13, 0.016, 0.016, 0.014, 0.012)],
-              12, fwd=(0, 0, 1), sx=sx)
+              dense_rows([(0.0, 0.03, 0.03, 0.02, 0.02), (0.012, 0.044, 0.044, 0.027, 0.027), (0.06, 0.05, 0.05, 0.028, 0.028),
+                          (0.1, 0.048, 0.048, 0.028, 0.028), (0.118, 0.038, 0.038, 0.026, 0.024), (0.13, 0.016, 0.016, 0.014, 0.012)], 0.025, at=(0.036,)),
+              14, fwd=(0, 0, 1), sx=sx)
     frustum("boot_stiletto_" + s, BOOT_TRIM, 0.0, 0.15, 0.011, 0.026, 10, x=x, y=0.05)  # tall heel
     heart("boot_heart_" + s, BOOT_TRIM, (x, front_y(LEG, 0.36, 12, BOOT_OFF) - 0.004, 0.36), 0.045, 0.006)
 
@@ -290,14 +343,20 @@ TORSO = [(0.86, 0.15, 0.15, 0.08, 0.09), (0.92, 0.19, 0.19, 0.104, 0.13), (0.99,
 # a notch. Now it is concave like a real trapezius: the neck rises near-vertical to ~1.58, then the traps flare out
 # nearly flat (~25 deg) and reach the shoulder at the arm tube's top (~1.54 at x 0.2), so neck, traps and deltoids
 # read as one line.
-TORSO_OBJ = vloft("torso", SKIN, TORSO, 16)
+# v41 density: more sides round the body (16 -> TORSO_N) and a ring every ~3.5 cm from the crotch to the chest (the seat
+# and hips stretch in the spanks and bend-overs, the waist twists in the walk) and up the neck; the gap round the
+# collarbone ring (1.5-1.535, reshaped in place below) and the crop top's neckline (1.43-1.5: its top ring dips to 1.42
+# under the arms) stay whole so no new ring crosses them. Shared by the torso and every shell over it.
+TORSO_N = 24
+TORSO_X = dense(TORSO, 0.035, keep=lambda a, b: b <= 1.43 or a >= 1.535)
+TORSO_OBJ = vloft("torso", SKIN, TORSO, TORSO_N, extra=TORSO_X)
 # collarbones (user: "The shoulders don't look right. I think you need a collar bone to connect them"). v39 (research:
 # separate bars laid on the skin read as stuck-on sticks, with a seam line along each): shaped into the torso itself.
 # The ring at 1.517 (added for this; it changes nothing else) rises from the pit of the neck toward each shoulder and
 # its front vertices over the collarbones stand 5 mm forward, a soft ridge; the middle pair sinks back, the pit.
 def torso_front(x, z, out=0.0):
     rx, rf = ring_at(TORSO, z, 1), ring_at(TORSO, z, 3)
-    return -(rf * math.sqrt(max(0.0, 1 - (x / rx) ** 2)) + out) * math.cos(math.pi / 16)
+    return -(rf * math.sqrt(max(0.0, 1 - (x / rx) ** 2)) + out) * math.cos(math.pi / TORSO_N)
 for v in TORSO_OBJ.data.vertices:
     if abs(v.co.z - 1.517) > 1e-4 or v.co.y >= 0: continue
     ax = abs(v.co.x)
@@ -312,22 +371,22 @@ for v in TORSO_OBJ.data.vertices:
 # torso's bottom (crotch, 0.86) and the tops of the thigh tubes (to 0.97, wider than the hips) showed through as skin
 # even at rest; now they cover the torso from its bottom and the thighs to their tops, 6 mm over the skin
 SH_Z0, SH_Z1, SH_OFF = 0.86, 1.0, 0.006
-vloft("shorts", SHORTS, TORSO, 16, off=SH_OFF, z0=SH_Z0, z1=SH_Z1)
+vloft("shorts", SHORTS, TORSO, TORSO_N, off=SH_OFF, z0=SH_Z0, z1=SH_Z1, extra=TORSO_X)
 for s_, sx in (("L", 1), ("R", -1)):
-    vloft("shorts_leg_" + s_, SHORTS, LEG, 12, x=0.12 * sx, sx=sx, off=SH_OFF, z0=0.865, z1=0.99)   # hem over the thigh, up to its top
+    vloft("shorts_leg_" + s_, SHORTS, LEG, LEG_N, x=0.12 * sx, sx=sx, off=SH_OFF, z0=0.865, z1=0.99, extra=LEG_X)   # hem over the thigh, up to its top
 _bz = 0.918
-_by = front_y(TORSO, _bz, 16, SH_OFF)
+_by = front_y(TORSO, _bz, TORSO_N, SH_OFF)
 for pg in ico("shorts_bulge", SHORTS, (0, _by + 0.0075, _bz), (0.026, 0.0115, 0.024), 2).data.polygons:
     pg.use_smooth = True                                 # stands 4 mm proud of the front
-vloft("belt", PRIDE[5], TORSO, 16, off=0.009, z0=0.985, z1=1.012)
-heart("buckle", GOLD, (0, front_y(TORSO, 0.997, 16, 0.009) - 0.004, 0.997), 0.05, 0.012)
+vloft("belt", PRIDE[5], TORSO, TORSO_N, off=0.009, z0=0.985, z1=1.012)
+heart("buckle", GOLD, (0, front_y(TORSO, 0.997, TORSO_N, 0.009) - 0.004, 0.997), 0.05, 0.012)
 
 # ---- bare midriff with abs, sequin tube top, gold heart ----
 # abs (Wren v38; user: "His abs look stupid and like Legos", on six boxes; round pads then read as six bubbles): no
 # bumps, drawn lines instead, the cartoon way: a groove down the middle and two shallow V lines across, in a shade a
 # little darker than the skin, flush with the torso's flat front face
 ABS_LINE = mat("abs_line", "d6a07e", 0.7)
-def mid_y(z): return front_y(TORSO, z, 16)
+def mid_y(z): return front_y(TORSO, z, TORSO_N)
 def ab_line(name, p0, p1, w=0.0055):
     """a thin flat strip from p0 to p1 (x, z) on the midriff's front, standing 0.6 mm proud"""
     (x0, z0), (x1, z1) = p0, p1
@@ -339,7 +398,7 @@ for i, z in enumerate((1.062, 1.108)):
     for c in (-1, 1):
         ab_line("ab_%d_%d" % (i, c), (0.006 * c, z - 0.002), (0.046 * c, z + 0.001))
 ico("navel", LASH, (0, mid_y(1.02) + 0.002, 1.02), (0.006, 0.004, 0.008), 1)
-top = vloft("torso_top", TOP, TORSO, 16, off=0.005, z0=1.19, z1=1.465)       # skin-tight over the pecs
+top = vloft("torso_top", TOP, TORSO, TORSO_N, off=0.005, z0=1.19, z1=1.465, extra=TORSO_X)       # skin-tight over the pecs
 # v39 (research: a strapless top cut straight round a cylinder reads as a tube): a sweetheart neckline, low between
 # the pecs, swelling up over each one, dropping under the arms and across the back; the top ring is moved to
 # those heights and set back on the skin there. A rolled hem (a thin closed tube) along the edge gives it thickness.
@@ -383,7 +442,7 @@ for i in range(HN):
         bm.faces.new((rings[i][k], rings[i][(k + 1) % HS], rings[(i + 1) % HN][(k + 1) % HS], rings[(i + 1) % HN][k]))
 bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 obj_from_bm("torso_top_hem", bm, TOP)
-heart("chest_heart", GOLD, (0, front_y(TORSO, 1.34, 16, 0.005) - 0.008, 1.34), 0.075, 0.01, rot=(math.pi / 2 - 0.1, 0, 0))
+heart("chest_heart", GOLD, (0, front_y(TORSO, 1.34, TORSO_N, 0.005) - 0.008, 1.34), 0.075, 0.01, rot=(math.pi / 2 - 0.1, 0, 0))
 
 # ---- arms, A-pose (about 35 degrees down), hands ----
 # one tube from inside the chest out through a round deltoid cap, the bicep forward, a slim elbow, the forearm
@@ -395,6 +454,8 @@ ARM = [(0.0, 0.05, 0.055, 0.06, 0.06), (0.05, 0.06, 0.064, 0.072, 0.07), (0.1, 0
        (0.33, 0.059, 0.058, 0.072, 0.063), (0.395, 0.054, 0.053, 0.06, 0.059), (0.445, 0.05, 0.05, 0.05, 0.055),
        (0.49, 0.057, 0.054, 0.054, 0.054), (0.55, 0.059, 0.053, 0.052, 0.05), (0.63, 0.05, 0.045, 0.043, 0.043),
        (0.71, 0.04, 0.038, 0.033, 0.033), (0.749, 0.036, 0.035, 0.028, 0.028), (0.775, 0.034, 0.034, 0.027, 0.027)]
+ARM_N = 14
+ARM_D = dense_rows(ARM, 0.034)
 for s, sx in (("L", 1), ("R", -1)):
     sh = (0.27 * sx, 0.0, 1.5)
     el = (0.47 * sx, 0.0, 1.22)
@@ -403,8 +464,10 @@ for s, sx in (("L", 1), ("R", -1)):
     # a dark fold and a stepped block on top of the shoulder (seen in the presentation renders, Wren v38)
     # v39: the path rounds the shoulder in three small turns, not one 54 deg corner at sh (the deltoid's top-outer
     # edge came to a point, a shoulder pad, in every front view)
+    # v41 density: 12 -> ARM_N sides and a ring every ~3.4 cm (ARM_D), so the deltoid, bicep and forearm curve
+    # smoothly and the elbow has loops to fold over
     path_loft("arm_" + s, SKIN, [(0.16 * sx, 0, 1.49), (0.23 * sx, 0, 1.505), (0.27 * sx, 0, 1.495), (0.3 * sx, 0, 1.46), el, wr,
-                                 (0.7 * sx, -0.04, 0.85)], ARM, 12, sx=sx, bend=0.09)
+                                 (0.7 * sx, -0.04, 0.85)], ARM_D, ARM_N, sx=sx, bend=0.09)
     ico("hand_" + s, SKIN, (0.68 * sx, -0.035, 0.91), (0.041, 0.028, 0.055), 2)   # the palm; fingers below
     frustum("wristband_" + s, PRIDE[4 if sx > 0 else 1], 0.0, 0.04, 0.046, 0.046, 10).matrix_world = \
         Matrix.Translation(Vector(wr) - (Vector(wr) - Vector(el)).normalized() * 0.06) @ (Vector(wr) - Vector(el)).to_track_quat("Z", "Y").to_matrix().to_4x4()
@@ -418,17 +481,19 @@ for s, sx in (("L", 1), ("R", -1)):
         b0 = pc + w * (i - 1.5) * 0.0155
         b1 = b0 + d * ln * 0.55
         b2 = b1 + (d + curl).normalized() * ln * 0.5
-        limb("hand_f%d_a_%s" % (i, s), SKIN, b0, b1, 0.0095, 0.0085, 6)
-        limb("hand_f%d_b_%s" % (i, s), SKIN, b1, b2, 0.0085, 0.006, 6)
+        limb("hand_f%d_a_%s" % (i, s), SKIN, b0, b1, 0.0095, 0.0085, 8)    # v41: 6 -> 8 sides (was=6 keeps the size)
+        limb("hand_f%d_b_%s" % (i, s), SKIN, b1, b2, 0.0085, 0.006, 8)
     t0 = Vector((0.68 * sx - 0.02 * sx, -0.042, 0.91))                       # the thumb: front, inner edge of the palm
     t1 = t0 + (d * 0.7 + Vector((-0.45 * sx, -0.25, 0))).normalized() * 0.026
     t2 = t1 + (d + Vector((-0.2 * sx, -0.2, 0))).normalized() * 0.025
-    limb("hand_th_a_" + s, SKIN, t0, t1, 0.011, 0.0095, 6)
-    limb("hand_th_b_" + s, SKIN, t1, t2, 0.0095, 0.0065, 6)
+    limb("hand_th_a_" + s, SKIN, t0, t1, 0.011, 0.0095, 8)
+    limb("hand_th_b_" + s, SKIN, t1, t2, 0.0095, 0.0065, 8)
 
 _pre_head = set(scn.objects)                     # everything made from here to the hair is scaled as the head (HEAD_K)
 # ---- head: face, grin, goatee, sideburns, heart shades ----
-HEAD = ico("head", SKIN, (0, 0, 1.8), (0.13, 0.135, 0.16), 3)   # 1280 facets (Wren v38; was 320. User: "add more surfaces to the head. Everything floats")
+# Wren v38 (user: "add more surfaces to the head. Everything floats"): subd 3, 320 facets. v41 density: subd 4, 1280
+# facets, so the skull, jaw and cheeks are round in silhouette and the skin round the mouth is finer for the visemes
+HEAD = ico("head", SKIN, (0, 0, 1.8), (0.13, 0.135, 0.16), 4)
 # a jaw (Wren v38, user: "Jeff's figure is terrible"): below the cheekbones the egg narrows to a jawline and chin, and
 # the back of the skull tucks in to the neck; a touch wider at the cheekbones. Face parts are cast on afterwards.
 for v in HEAD.data.vertices:
@@ -708,7 +773,9 @@ def mouth_cavity():
     def rad(p): return math.hypot(p.x / RX, (p.z - cz) / RZ)
     # the cut's edge zigzags along the facets: split each edge once (more vertices round the mouth: 28, not 14) and set
     # every edge vertex on one ellipse, cast back onto the face, so the rings inside it are clean concentric loops
-    bmesh.ops.subdivide_edges(bm, edges=[e for e in bm.edges if e.is_boundary], cuts=1)
+    # v41: the finer head (subd 4) already gives the cut ~30 edge vertices: split only a coarser one
+    if sum(1 for e in bm.edges if e.is_boundary) < 24:
+        bmesh.ops.subdivide_edges(bm, edges=[e for e in bm.edges if e.is_boundary], cuts=1)
     edge_vs = [v for v in bm.verts if v.is_boundary]
     rr = [rad(v.co) for v in edge_vs]
     RB = sum(rr) / len(rr)
@@ -783,7 +850,7 @@ def mouth_cavity():
 mouth_cavity()
 def shorts_xy(a, z, out=0.0):
     """a point on the shorts' back half at angle a (radians from +X round the back), height z"""
-    k = math.cos(math.pi / 16)
+    k = math.cos(math.pi / TORSO_N)
     return (math.cos(a) * (ring_at(TORSO, z, 1) + SH_OFF + out) * k, math.sin(a) * (ring_at(TORSO, z, 4) + SH_OFF + out) * k)
 def seat_sag(a, z):
     """the load: how far the seat of the shorts sags back and down at frustum angle a (radians), height z"""
@@ -791,15 +858,16 @@ def seat_sag(a, z):
     return Vector((0, 0.03 * k, -0.012 * k))
 bm = bmesh.new()                               # the seat: a curved patch over the back of the shorts
 grid = []
-for i in range(7):
-    z = SH_Z0 + 0.002 + 0.085 * i / 6
+SEAT_R, SEAT_C = 9, 13                         # v41: 7 x 9 -> 9 x 13 points, to follow the denser seat as it sags and stretches
+for i in range(SEAT_R):
+    z = SH_Z0 + 0.002 + 0.085 * i / (SEAT_R - 1)
     row = []
-    for j in range(9):
-        a = math.radians(32 + 116 * j / 8)
+    for j in range(SEAT_C):
+        a = math.radians(32 + 116 * j / (SEAT_C - 1))
         row.append(bm.verts.new(shorts_xy(a, z, 0.004) + (z,)))
     grid.append(row)
-for i in range(6):
-    for j in range(8):
+for i in range(SEAT_R - 1):
+    for j in range(SEAT_C - 1):
         bm.faces.new((grid[i][j], grid[i][j + 1], grid[i + 1][j + 1], grid[i + 1][j]))
 obj_from_bm("stain_seat", bm, POO)
 HIDE_AT["stain_seat"] = lambda p: Vector((0, 0.11, 0.93))
@@ -813,7 +881,7 @@ def leg_pt(sx, a, z, out):
     ca, sa = math.cos(a), math.sin(a)
     rx = ring_at(LEG, z, 1 if ca * sx > 0 else 2) + out
     ry = ring_at(LEG, z, 4 if sa > 0 else 3) + out
-    k = math.cos(math.pi / 12)
+    k = math.cos(math.pi / LEG_N)
     return Vector((0.12 * sx + ca * rx * k, sa * ry * k, z))
 for s, sx in (("L", 1), ("R", -1)):
     # inside-front drips, then three down the back of the thigh (negative a_in: round the inside to the back), seen
@@ -858,16 +926,27 @@ for s_, sx in (("L", 1), ("R", -1)):
     BONES["hand." + s_] = ((0.64 * sx, -0.03, 0.97), (0.7 * sx, -0.04, 0.85), "forearm." + s_)
     BONES["thigh." + s_] = ((0.12 * sx, 0, 0.93), (0.12 * sx, 0, 0.52), "hips")
     BONES["shin." + s_] = ((0.12 * sx, 0, 0.52), (0.12 * sx, 0, 0.14), "thigh." + s_)
-    BONES["foot." + s_] = ((0.12 * sx, 0, 0.14), (0.12 * sx, -0.17, 0.05), "shin." + s_)
+    # v41 (user: "Add bones if needed", for fluid movement): a toe bone from the ball of the foot to the tip of the
+    # platform, so a step can roll off the toes (heel up, toes flat) instead of tipping the whole rigid boot. The foot
+    # now ends at the ball (its tail was out at the toe; the head stays at the ankle). Turns are about world axes from
+    # rest (turn()), so every existing action poses the foot exactly as before; the toes key at rest unless asked.
+    BONES["foot." + s_] = ((0.12 * sx, 0, 0.14), (0.12 * sx, BALL_Y, 0.04), "shin." + s_)
+    BONES["toe." + s_] = ((0.12 * sx, BALL_Y, 0.04), (0.12 * sx, TOE_TIP_Y, 0.035), "foot." + s_)
+
+def toe_w(p):
+    """how much of a foot vertex the toe bone carries: 0 behind the ball, 1 in front, a smoothstep 4 cm wide across it"""
+    t = max(0.0, min(1.0, (BALL_Y + 0.02 - p.y) / 0.04))
+    return t * t * (3 - 2 * t)
 
 def part_bones(name):
     """which bones may move a part; the weights blend between them by distance"""
     side = "L" if name.endswith("_L") or "_L" in name[-4:] else ("R" if name.endswith("_R") or "_R" in name[-4:] else "")
     if name.startswith("stain_drip_"): return ["thigh." + name[11], "shin." + name[11]]
     if name.startswith("stain_"): return ["hips", "thigh.L", "thigh.R"]
-    if name.startswith(("boot_platform", "boot_stiletto")): return ["foot." + side]
+    if name.startswith("boot_platform"): return ["foot." + side, "toe." + side]    # v41: the front of the platform bends with the toes
+    if name.startswith("boot_stiletto"): return ["foot." + side]
     if name == "boot_" + side: return ["thigh." + side, "shin." + side, "foot." + side]
-    if name.startswith("boot_toe"): return ["foot." + side, "shin." + side]
+    if name.startswith("boot_toe"): return ["foot." + side, "shin." + side, "toe." + side]
     if name.startswith(("boot_", "boot")): return ["shin." + side]
     if name.startswith("leg_"): return ["thigh." + side, "shin." + side]
     if name == "shorts_bulge": return ["hips"]
@@ -1088,6 +1167,10 @@ for o in parts:
             ws = [max(0.0, 1 - abs(t - (i + 0.5))) for i in range(3)]
             c = max(0.0, min(1.0, (p.z - 1.4) / 0.1))   # v39: the top edge lies on his back: it moves with the chest
             ws = [w * (1 - c) for w in ws] + [c]
+        elif names[-1].startswith("toe."):   # v41: by distance between foot and shin, then the toe takes its smooth share across the ball
+            ws = [1.0 / (seg_dist(p, Vector(BONES[n][0]), Vector(BONES[n][1])) ** 4 + 1e-6) for n in names[:-1]]
+            wt = toe_w(p)
+            ws = [w / sum(ws) * (1 - wt) for w in ws] + [wt]
         else:
             ws = [1.0 / (seg_dist(p, Vector(BONES[n][0]), Vector(BONES[n][1])) ** 4 + 1e-6) for n in names]
         tot = sum(ws)
@@ -1217,6 +1300,11 @@ def weld_arms():
     near_i = [v.index for v in near]
     bm.to_mesh(torso.data); bm.free()
     soft.add(near_i, 1.0, "REPLACE")
+    # v41: the collarbone ridge (the reshaped 1.517 ring and the skin up to the 1.535 ring) shades smooth too: with
+    # 24 sides its outer vertices sit 4-6 mm under the next ring where the arm tube meets it, and the 40 deg rule
+    # marked two 45 deg folds there sharp, a dark notch at the front of each shoulder
+    soft.add([v.index for v in torso.data.vertices if v.co.y < 0 and 0.06 < abs(v.co.x) < 0.24 and 1.495 < v.co.z < 1.545],
+             1.0, "REPLACE")
     print("WELD arms into the torso: %d seam vertices (%d weighted from neighbours), %d relaxed; torso now %d faces"
           % (len(seam), n_fill, len(near), len(torso.data.polygons)))
 weld_arms()
@@ -1503,12 +1591,36 @@ HAND_PT = {"L": (0.68, -0.035, 0.93), "R": (-0.68, -0.035, 0.93)}        # middl
 HIP_HAND_L = {"upperarm.L": [("Y", -10), ("X", -15)], "forearm.L": [("Y", 75)]}   # left fist on the hip (v35 test pose)
 CAPE0 = {"cape.0": [], "cape.1": [], "cape.2": []}
 
-# idle (2 s loop): weight shifts onto one hip and back, breath, left hand on the hip, a slow hat and cape drift
-IDLE_A = merge(HIP_HAND_L, {"hips": [("Y", -5)], "thigh.L": [("Y", 5)], "thigh.R": [("Y", 5)], "chest": [("Y", 3), ("X", -2)],
-                            "head": [("Y", 4)], "hat": [("Y", 2)], "cape.0": [("Y", -3)], "cape.1": [("X", 3)], "_root": (0.02, 0, 0)})
-IDLE_B = merge(HIP_HAND_L, {"hips": [("Y", -2)], "thigh.L": [("Y", 2)], "thigh.R": [("Y", 2)], "chest": [("Y", 1), ("X", 1)],
-                            "head": [("Y", -2), ("X", 2)], "hat": [("Y", -1)], "cape.0": [("Y", 2)], "cape.2": [("X", -3)], "_root": (0.008, 0, 0)})
-make_action("idle", [(0, IDLE_A), (15, IDLE_B), (30, merge(IDLE_A, {"head": [("Y", 6), ("Z", -8)]})), (45, IDLE_B), (60, IDLE_A)])
+# ==== Choreo v1 (2026-12-13): idle / dance / sing with real leg action. Replaces the block from "# idle (2 s loop)" to the
+# sing make_action, minus the walk section in between (keep walk as it is). Leg angles were solved against the rig so a
+# planted foot sits exactly where it stands at rest (the foot-planting pass then has nothing to drag) and checked on the
+# skinned mesh: planted soles < 5 mm off the floor, popped heels 8-9 cm up (foot pitched 22-24 deg, past plant.py's
+# TIP1 = 20, so the planting pass keeps them on their toes), lifted feet 15 cm clear (past its LIFT_T = 0.12).
+# Dance vocabulary ("weight transfer", "knee pop", "step-touch", "groove bounce"): weight goes over the standing
+# foot (root dx), whose knee stays soft; the free knee pops forward and in (thigh -X, shin +X, thigh Z in) with the heel
+# up and the toe on the floor; hips down on the beat (bent knees: the ground pass lowers him), up on the "&"; the pelvis
+# turns toward the popped knee and the chest turns back (counter-rotation); cape and hat already trail (LAG).
+
+# idle (2 s loop): contrapposto. His weight settles onto the left leg (left hip up, right knee eases forward with the
+# foot flat), drifts through centre, onto the right leg while he looks round, and back; left fist on the hip throughout.
+# frame 0/60: weight on the left leg, right hip drops, right knee soft (foot flat)
+IDLE_A = merge(HIP_HAND_L, {"hips": [("Y", -5), ("Z", 3)], "spine": [("Z", -3)], "chest": [("Y", 3), ("X", -2)], "head": [("Y", 4)],
+                            "hat": [("Y", 2)], "thigh.L": [("Z", -3), ("X", -4), ("Y", 7)], "shin.L": [("X", 7)],
+                            "foot.L": [("X", -3), ("Z", 1)], "thigh.R": [("Z", 6), ("X", -12), ("Y", 6)],
+                            "shin.R": [("X", 27)], "foot.R": [("X", -14), ("Z", -7)], "cape.0": [("Y", -3)],
+                            "cape.1": [("X", 3)], "_root": (0.03, -0.012, 0)})
+# frames 15/45: passing through centre, a breath in
+IDLE_B = merge(HIP_HAND_L, {"hips": [("Y", -1)], "chest": [("Y", 1), ("X", 1)], "head": [("Y", -2), ("X", 2)], "hat": [("Y", -1)],
+                            "thigh.L": [("X", -4), ("Y", 1)], "shin.L": [("X", 9)], "foot.L": [("X", -4)],
+                            "thigh.R": [("X", -7), ("Y", 1)], "shin.R": [("X", 14)], "foot.R": [("X", -7)],
+                            "cape.0": [("Y", 2)], "cape.2": [("X", -3)], "_root": (0.004, -0.004, 0)})
+# frame 30: weight on the right leg, left knee soft, a look to his right
+IDLE_C = merge(HIP_HAND_L, {"hips": [("Y", 4), ("Z", -3)], "spine": [("Z", 3)], "chest": [("Y", -2), ("X", -1)], "head": [("Y", 6), ("Z", -8)],
+                            "hat": [("Y", -2)], "thigh.L": [("Z", -6), ("X", -12), ("Y", -5)], "shin.L": [("X", 26)],
+                            "foot.L": [("X", -14), ("Z", 7)], "thigh.R": [("Z", 3), ("X", -5), ("Y", -6)],
+                            "shin.R": [("X", 10)], "foot.R": [("X", -5), ("Z", -1)], "cape.0": [("Y", 3)],
+                            "cape.1": [("X", 2)], "_root": (-0.025, -0.012, 0)})
+make_action("idle", [(0, IDLE_A), (15, IDLE_B), (30, IDLE_C), (45, IDLE_B), (60, IDLE_A)])
 
 # walk: 24-frame catwalk cycle, right foot forward at frame 0. Leg angles from the gait ranges above; each foot lands on
 # the centre line (net leg roll +-4 deg after undoing the hip tilt), the pelvis drops on the swing side and twists with
@@ -1541,25 +1653,62 @@ UP = walk_pose({"thigh.R": [("X", 10)], "shin.R": [("X", 6)], "foot.R": [("X", 2
 make_action("walk", [(0, CONTACT), (3, DOWN), (6, PASSING), (9, UP),
                      (12, mirror(CONTACT)), (15, mirror(DOWN)), (18, mirror(PASSING)), (21, mirror(UP)), (24, CONTACT)])
 
-# dance: vogue hip pops on each beat. Hip out to one side, the arm on that side framing the face over the head, the
-# other fist on the hip, the free knee popped onto its toe, the cape swinging the other way; mirrored on the next beat.
-POP = {"hips": [("Y", -10)], "thigh.L": [("Y", 10)], "chest": [("Y", 8)], "neck": [("Y", -3)], "head": [("Y", 6), ("Z", -12)],
-       "upperarm.L": [("Y", -130)], "forearm.L": [("Y", -70)], "hand.L": [("X", -30)],
-       "upperarm.R": [("Y", 10), ("X", -15)], "forearm.R": [("Y", -75)],
-       "thigh.R": [("X", -14), ("Y", 10)], "shin.R": [("X", 30)], "foot.R": [("X", 25)],
-       "cape.0": [("Y", 14)], "cape.1": [("Y", 6)], "cape.2": [("X", 8)], "hat": [("Y", -5)], "_root": (0.05, 0, 0)}
-make_action("dance", [(0, POP), (6, blend(POP, 0.3)), (13, mirror(POP)), (19, blend(mirror(POP), 0.3)),
-                      (25, POP), (31, blend(POP, 0.3)), (38, mirror(POP)), (44, blend(mirror(POP), 0.3)), (50, POP)])
 
-# sing: a nod on every beat, head tilts alternating, an open-hand gesture out to the side, the other hand on his heart;
-# hands swap at the half
+# dance: vogue hip pops that travel through the legs. Bar = "pop, pop, step, step":
+#   beat 1 POP     weight slams onto the LEFT leg (soft knee), left hip pops out and up, the right knee snaps forward
+#                  and in onto its toe, pelvis turned toward that knee, chest turned back; left arm frames the face over
+#                  the head, right fist on the hip; hips DOWN
+#   &      PASS    up through centre, both feet flat, arms passing (the left one coming down, the right lifting)
+#   beat 2 mirror(POP)
+#   &      mirror(PASS)
+#   beat 3 POP
+#   &      KNEE    up on the left leg, the right knee lifts the foot 15 cm (a vogue knee-up), head snaps the other way,
+#                  chest proud ...
+#   beat 4 mirror(POP)  ... and the right foot steps down into the next pop: a real weight change, not a lean
+#   &      mirror(KNEE)  the left foot lifts and steps down on the loop seam (frame 50 = POP)
+POP = {"hips": [("Y", -10), ("Z", 8)], "spine": [("Z", -5)], "chest": [("Y", 8), ("Z", -7)], "neck": [("Y", -3)],
+      "head": [("Y", 6), ("Z", -8)], "hat": [("Y", -5)], "upperarm.L": [("Y", -130)], "forearm.L": [("Y", -70)],
+      "hand.L": [("X", -30)], "upperarm.R": [("Y", 10), ("X", -15)], "forearm.R": [("Y", -75)],
+      "thigh.L": [("Z", -8), ("X", -12), ("Y", 15)], "shin.L": [("X", 24)], "foot.L": [("X", -11), ("Z", 1)],
+      "thigh.R": [("Z", 6), ("X", -34), ("Y", 12)], "shin.R": [("X", 62)], "foot.R": [("X", -4), ("Z", -4)],
+      "cape.0": [("Y", 14)], "cape.1": [("Y", 6)], "cape.2": [("X", 8)], "_root": (0.05, -0.04, 0)}
+PASS = {"hips": [("Y", -2), ("Z", 2)], "spine": [("Z", -1)], "chest": [("Y", 3), ("Z", -2)], "neck": [("Y", -1)],
+       "head": [("Y", 4), ("Z", -5)], "hat": [("Y", -2)], "upperarm.L": [("Y", -55)], "forearm.L": [("Y", -40)],
+       "hand.L": [("X", -12)], "upperarm.R": [("Y", 4), ("X", -6)], "forearm.R": [("Y", -30)],
+       "thigh.L": [("Z", -2), ("X", -5), ("Y", 3)], "shin.L": [("X", 11)], "foot.L": [("X", -5)],
+       "thigh.R": [("X", -9), ("Y", 3)], "shin.R": [("X", 20)], "foot.R": [("X", -11), ("Z", -1)],
+       "cape.0": [("Y", 6)], "cape.1": [("Y", 2)], "cape.2": [("X", 3)], "_root": (0.012, -0.008, 0)}
+KNEE = {"hips": [("Y", -7), ("Z", 4)], "spine": [("Z", -2), ("X", -2)], "chest": [("Y", 5), ("Z", -4), ("X", -4)],
+       "neck": [("Y", -1)], "head": [("Y", 3), ("Z", 12)], "hat": [("Y", -3)], "upperarm.L": [("Y", -140)],
+       "forearm.L": [("Y", -60)], "hand.L": [("X", -40)], "upperarm.R": [("Y", 10), ("X", -15)],
+       "forearm.R": [("Y", -75)], "thigh.L": [("Z", -4), ("X", -4), ("Y", 10)], "shin.L": [("X", 6)],
+       "foot.L": [("X", -2), ("Z", 2)], "thigh.R": [("Z", 6), ("X", -46), ("Y", 8)], "shin.R": [("X", 89)],
+       "foot.R": [("X", -24), ("Z", -2)], "cape.0": [("Y", 8), ("X", 6)], "cape.1": [("Y", 3)],
+       "cape.2": [("X", 10)], "_root": (0.045, -0.016, 0)}
+make_action("dance", [(0, POP), (6, PASS), (13, mirror(POP)), (19, mirror(PASS)),
+                      (25, POP), (31, KNEE), (38, mirror(POP)), (44, mirror(KNEE)), (50, POP)])
+
+# sing: the nod on every beat, head tilts alternating, an open-hand gesture out to the side and the other hand on his
+# heart, hands swap at the half (as before). New: a crooner's sway underneath it. On each beat the weight rolls onto one
+# foot (soft knee, hips down) and the other knee eases in onto its toe; up through centre on the "&", where the open hand
+# lifts a little with the rise. The leg dicts only hold hips, spine, legs and _root, so merge() never overwrites the arms.
 SING_R = {"neck": [("X", 7)], "head": [("Y", -6)], "chest": [("X", -3)],
           "upperarm.R": [("Y", 38)], "forearm.R": [("X", -50)], "hand.R": [("Y", 20)],
           "upperarm.L": [("X", -18)], "forearm.L": [("X", -75), ("Z", -20)], "cape.0": [("X", 4)]}
 SING_UP = {"neck": [("X", -2)], "head": [("Y", 0)], "chest": [("X", -1)]}
-make_action("sing", [(0, SING_R), (6, merge(SING_R, SING_UP)), (13, merge(SING_R, {"head": [("Y", 6)]})),
-                     (19, merge(SING_R, SING_UP)), (25, mirror(SING_R)), (31, merge(mirror(SING_R), SING_UP)),
-                     (38, merge(mirror(SING_R), {"head": [("Y", -6)]})), (44, merge(mirror(SING_R), SING_UP)), (50, SING_R)])
+SING_LIFT = {"upperarm.R": [("Y", 44)], "forearm.R": [("X", -58)], "hand.R": [("Y", 26)]}   # the open hand rises on the "&"
+SWAY_R = {"hips": [("Y", 7), ("Z", -5)], "spine": [("Z", 6)], "thigh.L": [("Z", -4), ("X", -32), ("Y", -9)],
+         "shin.L": [("X", 58)], "foot.L": [("X", -4), ("Z", 2)], "thigh.R": [("Z", 5), ("X", -13), ("Y", -11)],
+         "shin.R": [("X", 25)], "foot.R": [("X", -12), ("Z", -1)], "_root": (-0.045, -0.035, 0)}     # beat: weight on the right foot, left knee in on its toe
+SWAY_UP = {"hips": [("Y", 0)], "spine": [("Z", 0)], "thigh.L": [("X", -7)], "shin.L": [("X", 14)], "foot.L": [("X", -7)],
+          "thigh.R": [("X", -7)], "shin.R": [("X", 14)], "foot.R": [("X", -7)], "_root": (0, -0.006, 0)}     # "&": centred, knees nearly straight
+SWAY_L = mirror(SWAY_R)
+make_action("sing", [(0, merge(SING_R, SWAY_R)), (6, merge(SING_R, SING_UP, SING_LIFT, SWAY_UP)),
+                     (13, merge(SING_R, {"head": [("Y", 6)]}, SWAY_L)), (19, merge(SING_R, SING_UP, SING_LIFT, SWAY_UP)),
+                     (25, merge(mirror(SING_R), SWAY_R)), (31, merge(mirror(SING_R), SING_UP, mirror(SING_LIFT), SWAY_UP)),
+                     (38, merge(mirror(SING_R), {"head": [("Y", -6)]}, SWAY_L)), (44, merge(mirror(SING_R), SING_UP, mirror(SING_LIFT), SWAY_UP)),
+                     (50, merge(SING_R, SWAY_R))])
+
 
 # wave: right arm up, waving from the elbow, left fist on the hip, head tilted; back to rest
 REST_WAVE = merge(CAPE0, {"upperarm.R": [], "forearm.R": [], "head": [], "neck": []})

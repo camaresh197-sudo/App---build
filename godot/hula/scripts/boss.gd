@@ -749,20 +749,26 @@ func _kiss(c: Dictionary) -> void:
 func _booty(on: Dictionary) -> void:
 	if peace or dead_j or dead_p: return
 	_blush(on, 2.0); _hearts_at(on, 4); m.snd.sfx("hit", 0.9)
-	var o := butt(on)
-	var n := 22 if finale else 18
-	var off := randf() * TAU
-	for i in n:
-		_b(o, Vector2.from_angle(off + TAU * i / n) * (115.0 if finale else 100.0), "heart", 5.5, RAINBOW[i % RAINBOW.size()])
+	# v41 (W279): the ring waits 0.12 s, so the hand landing on the cheek shows before the hearts cover the contact
+	at_now(0.12, func():
+		if peace or dead_j or dead_p: return
+		var o := butt(on)
+		var n := 22 if finale else 18
+		var off := randf() * TAU
+		for i in n:
+			_b(o, Vector2.from_angle(off + TAU * i / n) * (115.0 if finale else 100.0), "heart", 5.5, RAINBOW[i % RAINBOW.size()]))
 # HIP BUMP (duet): a smaller ring of hearts from between their hips on each bump
 func _bump_ring() -> void:
 	if peace or dead_j or dead_p: return
 	var o: Vector2 = (J.pos + P.pos) * 0.5 + Vector2(0, -0.9 * U)
-	var n := 12 if finale else 10
-	var off := randf() * TAU
-	for i in n:
-		_b(o, Vector2.from_angle(off + TAU * i / n) * (105.0 if finale else 92.0), "heart", 5.0, RAINBOW[(i + 2) % RAINBOW.size()])
-	_hearts(o, 3); m.snd.sfx("hit", 0.7)
+	m.snd.sfx("hit", 0.7)
+	at_now(0.12, func():                                     # v41 (W279): the hips meet before the hearts cover them
+		if peace or dead_j or dead_p: return
+		var n := 12 if finale else 10
+		var off := randf() * TAU
+		for i in n:
+			_b(o, Vector2.from_angle(off + TAU * i / n) * (105.0 if finale else 92.0), "heart", 5.0, RAINBOW[(i + 2) % RAINBOW.size()])
+		_hearts(o, 3))
 # limp hearts (D0): hearts that fall out of his shades and drop
 func _limp_hearts(n: int) -> void:
 	for i in n:

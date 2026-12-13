@@ -25,6 +25,8 @@ import bpy, math, sys, os, json
 from collections import Counter
 from mathutils import Vector, Quaternion
 from mathutils.bvhtree import BVHTree
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import plant                    # Wren v41: foot planting (knees bend, feet stay put while the hips sway)
 
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
 def arg(k, d=None): return args[args.index(k) + 1] if k in args else d
@@ -78,6 +80,8 @@ class Char:
             for a, d in rots: s.turn(b, a, d)
         dx, dz, db = pose.get("_root", (0, 0, 0))
         s.rig.pose.bones["Root"].location = Vector((dx, dz, -db))   # Root's local axes: X = world X, Y = up, Z = forward
+        for b, q in pose.get("_q", {}).items():                     # planted legs (grounded): set outright, last
+            if not b.startswith("_"): s.rig.pose.bones[b].rotation_quaternion = q
         if update: upd()
     def posed(s, bone, p_rest):
         """where a rest-pose point (rig space) carried by `bone` is now, in world space"""
@@ -107,23 +111,44 @@ P = Char("P", bpy.data.objects["PatrickRig"], bpy.data.objects["Patrick"], GAP /
          {s: tuple(pbn["hand." + s].head_local.lerp(pbn["hand." + s].tail_local, 0.42)) for s in "LR"}, 0.036, 0.07)
                                                     # middle of the palm (Wren v38: hands with fingers, was the arm's tip)
 print("DUET Jeff %d polys, Patrick %d polys" % (len(J.poly_bone), len(P.poly_bone)))
+def rest_lowest(C):
+    C.rig.animation_data_create(); C.rig.animation_data.action = None
+    C.reset(); upd()
+    return C.lowest()
+for C in (J, P):                # the floor height of each rest sole, then its leg rig for plant.py
+    C.legs = plant.Legs(C.rig, rest_lowest(C), C.meshes)
 
+# Wren v41: a grounded pose carries its planted legs as "_q" ({bone: basis quaternion}, "_drop": how far planting
+# lowered Root). They hold only for that exact pose: anything that changes what the legs hang from (Root, hips, the
+# legs, or a mirror or blend of the whole pose) gets the FK pose back first (unplant) and is grounded again
+LEG_KEYS = ("Root", "hips", "thigh.", "shin.", "foot.", "toe.")
+def unplant(p):
+    """p as FK posed it: without "_q", Root back up by the plant's drop"""
+    if "_q" not in p: return p
+    out = {k: v for k, v in p.items() if k != "_q"}
+    if "_root" in out or p["_q"].get("_drop"):
+        dx, dz, db = out.get("_root", (0, 0, 0)); out["_root"] = (dx, dz + p["_q"].get("_drop", 0.0), db)
+    return out
 def merge(*ps):
     out = {}
-    for p in ps: out.update(p)
+    for p in ps:
+        if "_q" in out and "_q" not in p and any(k.startswith(LEG_KEYS) for k in p): out = unplant(out)
+        out.update(p)
     return out
 def mirror(pose):
     out = {}
-    for b, v in pose.items():
+    for b, v in unplant(pose).items():
         if b == "_root": out[b] = (-v[0], v[1], v[2]); continue
         nb = b[:-1] + ("R" if b.endswith(".L") else "L") if b.endswith((".L", ".R")) else b
         out[nb] = [(a, d if a == "X" else -d) for a, d in v]
     return out
 def blend(p, k):
-    return {b: ((v[0] * k, v[1] * k, v[2] * k) if b == "_root" else [(a, d * k) for a, d in v]) for b, v in p.items()}
+    return {b: ((v[0] * k, v[1] * k, v[2] * k) if b == "_root" else [(a, d * k) for a, d in v]) for b, v in unplant(p).items()}
 def add(p, extra):
-    """p with extra rotations appended (not replaced) per bone; _root offsets add"""
-    out = {b: list(v) if b != "_root" else v for b, v in p.items()}
+    """p with extra rotations appended (not replaced) per bone; _root offsets add. Planted legs stay when extra leaves
+    what they hang from alone (a hand, the head, the tail: those poses are not grounded again)"""
+    if any(k.startswith(LEG_KEYS) for k in extra): p = unplant(p)
+    out = {b: (list(v) if b != "_q" else v) if b != "_root" else v for b, v in p.items()}
     for b, v in extra.items():
         if b == "_root":
             r = out.get("_root", (0, 0, 0)); out["_root"] = (r[0] + v[0], r[1] + v[1], r[2] + v[2])
@@ -131,13 +156,24 @@ def add(p, extra):
     return out
 
 def grounded(C, pose, lift=0.0):
-    """pose with Root's height set so the posed mesh's lowest point is on the floor (plus lift): touches are solved on
-    the pose as it will play, after the ground pass"""
+    """pose with Root's height set so the posed mesh's lowest point is on the floor (plus lift), then its feet planted
+    (plant.py: soles on the floor where FK has them, Root down so the knees bend instead of a foot floating): touches
+    are solved on the pose as it will play, after the ground pass"""
+    pose = {k: v for k, v in pose.items() if k != "_q"}
     C.apply(pose)
     z = C.lowest()
     dx, dz, db = pose.get("_root", (0, 0, 0))
     q = dict(pose); q["_root"] = (dx, dz - z + lift, db)
     C.apply(q)
+    legs, drop = plant.plant_pose(C.legs)
+    if legs:
+        legs["_drop"] = drop
+        q["_q"] = legs; q["_root"] = (dx, dz - z + lift - drop, db)
+        C.apply(q)
+        z2 = C.lowest() - lift                  # the planted pose's own lowest point (a sole sample can miss a vertex
+        if abs(z2) > 0.0005:                    # by a few mm): ground it again, as ground_action will
+            legs["_drop"] = drop + z2; q["_root"] = (dx, dz - z + lift - drop - z2, db)
+            C.apply(q)
     return q
 
 def touch(T, bone, p_rest, d, off):
@@ -191,7 +227,7 @@ def solve_arm(C, base, side, target, avoid=(), near=None, out=None, front=None, 
         if back is not None: e += 4 * max(0.0, el.y - back)          # elbow not behind his back (+Y is back)
         if elbow_z is not None: e += 4 * max(0.0, a1.z - elbow_z)    # elbow low: the hand comes up from below
         return e
-    best = None
+    cands = []
     if near:
         grid = [range(near[i] - 30, near[i] + 31, 10) for i in range(4)]
     else:
@@ -200,16 +236,27 @@ def solve_arm(C, base, side, target, avoid=(), near=None, out=None, front=None, 
         for ux in grid[1]:
             for fy in grid[2]:
                 for fx in grid[3]:
-                    e = err(uy, ux, fy, fx)
-                    if best is None or e < best[0]: best = (e, uy, ux, fy, fx)
-    for step in (10, 5, 2):
-        e0, a, b, c, d = best
-        for uy in (a - step, a, a + step):
-            for ux in (b - step, b, b + step):
-                for fy in (c - step, c, c + step):
-                    for fx in (d - step, d, d + step):
-                        e = err(uy, ux, fy, fx)
-                        if e < best[0]: best = (e, uy, ux, fy, fx)
+                    cands.append((err(uy, ux, fy, fx), uy, ux, fy, fx))
+    cands.sort()
+    def refine(best):
+        for step in (10, 5, 2):
+            e0, a, b, c, d = best
+            for uy in (a - step, a, a + step):
+                for ux in (b - step, b, b + step):
+                    for fy in (c - step, c, c + step):
+                        for fx in (d - step, d, d + step):
+                            e = err(uy, ux, fy, fx)
+                            if e < best[0]: best = (e, uy, ux, fy, fx)
+        return best
+    best = refine(cands[0])
+    # Wren v41: planted legs shift the bodies a few cm (Root comes down so the knees bend), and the coarse grid's best
+    # cell then sometimes refines into a poorer pocket (misses up 3-6 cm): when the result is poor, refine the next
+    # best grid cells too (at least 30 deg from the first) and keep the best
+    if best[0] > 0.015:
+        far = [c for c in cands[1:60] if max(abs(c[i] - cands[0][i]) for i in range(1, 5)) >= 30][:3]
+        for c in far:
+            b2 = refine(c)
+            if b2[0] < best[0] - 1e-4: best = b2
     e, uy, ux, fy, fx = best
     pose = merge(base, {ua: [("Y", uy * sy), ("X", ux)], fa: [("Y", fy * sy), ("X", fx)]})
     C.apply(pose)
@@ -292,19 +339,39 @@ def ground_action(C, act, lift=None):
     fc.update()
 def finish(C):
     C.rig.animation_data.action = None; C.reset(); upd()
+# Wren v41: planting per action (plant.py plant_action), after the ground pass: in-between frames keep their feet on
+# their anchors (keys interpolate the legs, so a planted foot would drift), feet step when FK moves them on, and
+# duo_groove bends the knees on every beat. Paired moves start and end with the feet where duo_groove has them
+# duo_groove: a little extra down on each beat (small: the loop keys its own bounce); the feet stay where groove A
+# (frame 0) has them, so frame 0 is the grounded GJ / GP every touch of every paired move was solved on (but for the
+# beat's dip, which the paired moves share at their ends: edge_dip), and the moves cut in on it
+GROOVE_DIP = 0.01
+PLANT_OPTS = {"duo_groove": {"dip": (GROOVE_DIP, 12.5, 0), "hold": True}}
+GROOVE_PIN, PAIR_NAMES = {}, set()
+def plant_act(C, name, act):
+    opts = dict(PLANT_OPTS.get(name, {}))
+    if name != "duo_groove" and C.tag in GROOVE_PIN: opts["pin"] = GROOVE_PIN[C.tag]
+    if C.tag + name in PAIR_NAMES: opts["edge_dip"] = GROOVE_DIP
+    st = plant.plant_action(C.rig, act, C.legs, scn, C.meshes, opts, name=C.tag + "__" + name)
+    if name == "duo_groove": GROOVE_PIN[C.tag] = {x: Vector(v) for x, v in st["t0"].items() if v is not None}
+    return st
 
 def solo(C, name, keys, hits=(), lift=None):
     act = key_action(C, name, keys)
     ground_action(C, act, lift)
+    plant_act(C, name, act)
     finish(C)
     MOVES[name] = {"who": C.tag, "len": round(keys[-1][0] / FPS, 3), "hit": [round(h / FPS, 3) for h in hits]}
     print("ACTION %s %-12s frames 0-%d" % (C.tag, name, keys[-1][0]))
 
 def pair(name, jkeys, pkeys, hits=(), allow=(), jlift=None, plift=None):
     """both rigs' actions of one paired move (same length), grounded, then checked frame by frame for overlap"""
+    if name != "duo_groove": PAIR_NAMES.update({"J" + name, "P" + name})
     aj = key_action(J, name, jkeys); ap = key_action(P, name, pkeys)
     ground_action(J, aj, jlift); ground_action(P, ap, plift)
-    J.rig.animation_data.action = aj; P.rig.animation_data.action = ap
+    plant_act(J, name, aj); plant_act(P, name, ap)                   # before the overlap check: it sees the final legs
+    for C, a in ((J, aj), (P, ap)):
+        C.rig.animation_data.action = a; C.rig.animation_data.action_slot = a.slots[0]
     end = max(jkeys[-1][0], pkeys[-1][0])
     worst = []
     for f in range(0, end + 1):
@@ -333,29 +400,60 @@ J_HIP_R = mirror(J_HIP_L)
 
 # ================================================================ duo_groove: the chorus loop up close (4 beats, 50 frames)
 # Arm in arm: Jeff's left arm round Patrick's back, Patrick's right arm round Jeff's waist with the hand on his
-# hip; both sway their hips on the beat (A: toward each other, B: apart), Jeff's free hand on his hip, Patrick's free arm
-# up and waving. Every paired move starts and ends on groove A, so the game can cut between them without a jump.
-def groove(k):
-    """groove pose for sway k (+1 toward each other, -1 apart): (Jeff pose, Patrick pose), touches solved"""
-    jb_ = grounded(J, merge(J_HIP_R, {"Root": [("Z", 14)], "hips": [("Y", -7 * k)], "spine": [("Y", 4 * k)], "chest": [("Y", 3 * k)],
+# hip; Jeff's free hand on his hip, Patrick's free arm up and waving. Every paired move starts and ends on groove A, so the
+# game can cut between them without a jump.
+# Choreo v1 (2026-12-13): the sway is now a weight transfer through the legs, down on every beat, up on the "&".
+#   k = +1 (beats 1, 3) toward each other: each puts his weight on the leg nearer the other (Jeff's left, Patrick's
+#          right; soft knee, hips DOWN), that hip pops out toward the partner and the outside knee pops forward and in,
+#          heel up and toe on the floor; the pelvis turns toward the popped knee and the spine turns back, so the chests
+#          (and the hold) stay where they were
+#   k =  0 (every "&") passing: both feet flat, knees nearly straight, hips UP and centred over the stance
+#   k = -1 (beats 2, 4) apart: the mirror image on the legs
+# Leg angles were solved against each rig (Root turned 14 / -12 deg as here) so planted feet stay on their rest spots
+# (Patrick's stance moves with his -5 cm _root offset). Patrick's hip tilt changed sign (was -8k: his far hip rose as he
+# swayed toward Jeff, now +6k with the spine -9k back, so his chest tilts -3k, about as before).
+J_GROOVE = {
+     1: {"hips": [("Y", -7), ("Z", 5)], "spine": [("Y", 4), ("Z", -5)], "thigh.L": [("Z", -5), ("X", -12), ("Y", 11)],
+        "shin.L": [("X", 26)], "foot.L": [("X", -14), ("Z", 1)], "thigh.R": [("Z", 5), ("X", -31), ("Y", 8)],
+        "shin.R": [("X", 59)], "foot.R": [("X", -5), ("Z", -3)], "_root": (0.04, -0.036, 0)},   # toward
+     0: {"hips": [], "spine": [], "thigh.L": [("X", -7)], "shin.L": [("X", 14)], "foot.L": [("X", -7)],
+        "thigh.R": [("X", -7)], "shin.R": [("X", 14)], "foot.R": [("X", -7)], "_root": (0, -0.006, 0)},   # passing, up
+    -1: {"hips": [("Y", 7), ("Z", -5)], "spine": [("Y", -4), ("Z", 5)], "thigh.L": [("Z", -5), ("X", -33), ("Y", -8)],
+        "shin.L": [("X", 58)], "foot.L": [("X", -3), ("Z", 3)], "thigh.R": [("Z", 5), ("X", -14), ("Y", -11)],
+        "shin.R": [("X", 26)], "foot.R": [("X", -12), ("Z", -1)], "_root": (-0.04, -0.036, 0)},   # apart
+}
+P_GROOVE = {
+     1: {"hips": [("Y", 6), ("Z", -5)], "spine": [("Y", -9), ("Z", 5)], "thigh.L": [("Z", -6), ("X", -30), ("Y", -8)],
+        "shin.L": [("X", 57)], "foot.L": [("X", -7), ("Z", 2)], "thigh.R": [("Z", 5), ("X", -13), ("Y", -11)],
+        "shin.R": [("X", 30)], "foot.R": [("X", -15), ("Z", -2)], "_root": (-0.09, -0.043, 0)},   # toward
+     0: {"hips": [], "spine": [], "thigh.L": [("X", -6)], "shin.L": [("X", 12)], "foot.L": [("X", -7)],
+        "thigh.R": [("X", -6)], "shin.R": [("X", 12)], "foot.R": [("X", -7)], "_root": (-0.05, -0.008, 0)},   # passing, up
+    -1: {"hips": [("Y", -6), ("Z", 5)], "spine": [("Y", 9), ("Z", -5)], "thigh.L": [("Z", -5), ("X", -15), ("Y", 11)],
+        "shin.L": [("X", 30)], "foot.L": [("X", -14), ("Z", 2)], "thigh.R": [("Z", 6), ("X", -31), ("Y", 8)],
+        "shin.R": [("X", 56)], "foot.R": [("X", -5), ("Z", -2)], "_root": (-0.01, -0.043, 0)},   # apart
+}
+def groove(k, near=(None, None)):
+    """groove pose for sway k (+1 toward each other, 0 passing, -1 apart): (Jeff pose, Patrick pose), touches solved.
+    near: (Jeff's, Patrick's) arm solutions to stay within 30 deg of (B and the passing pose keep A's arm shapes)"""
+    jb_ = grounded(J, merge(J_HIP_R, {"Root": [("Z", 14)], "chest": [("Y", 3 * k)],
                                      "head": [("Y", -6 * k), ("Z", 12)], "neck": [("Z", 6)],
-                                     "thigh.L": [("X", -6 - 6 * k)], "shin.L": [("X", 10 + 12 * k)],
-                                     "thigh.R": [("X", -6 + 6 * k)], "shin.R": [("X", 10 - 12 * k)],
-                                     "cape.0": [("Y", -4 * k)], "cape.1": [("Z", 6 * k)], "_root": (0.03 * k, 0, 0)}))
-    pb_ = grounded(P, {"Root": [("Z", -12)], "hips": [("Y", -8 * k)], "spine": [("Y", 4 * k)], "head": [("Y", 12 + 6 * k), ("Z", -14)],
-                       "thigh.R": [("X", -8 - 6 * k)], "shin.R": [("X", 12 + 12 * k)], "thigh.L": [("X", -8 + 6 * k)], "shin.L": [("X", 12 - 12 * k)],
-                       "upperarm.L": [("Y", -135 - 10 * k), ("X", -10)], "forearm.L": [("Y", -30 + 25 * k)],
-                       "tail": [("Z", 20 * k)], "tail_tip": [("Z", 15 * k)], "_root": (-0.05 - 0.03 * k, 0, 0)})
+                                     "cape.0": [("Y", -4 * k)], "cape.1": [("Z", 6 * k)]}, J_GROOVE[k]))
+    pb_ = grounded(P, merge({"Root": [("Z", -12)], "head": [("Y", 12 + 6 * k), ("Z", -14)],
+                             "upperarm.L": [("Y", -135 - 10 * k), ("X", -10)], "forearm.L": [("Y", -30 + 25 * k)],
+                             "tail": [("Z", 20 * k)], "tail_tip": [("Z", 15 * k)]}, P_GROOVE[k]))
     J.apply(jb_); P.apply(pb_)
     t_p, _ = touch(J, "hips", (0.16, 0.02, 0.92), (-1, 0.15, 0), P.hand_off + 0.012)      # Jeff's left hip, from his left (v38: palm 1.2 cm off, fingers clear his thigh)
-    pb_, ps, _ = solve_arm(P, pb_, "R", t_p, avoid_of((J, None), (P, "R")), back=-0.1)   # elbow in front: the arm lifts off forward, clear of Jeff
+    pb_, ps, _ = solve_arm(P, pb_, "R", t_p, avoid_of((J, None), (P, "R")), back=-0.1, near=near[1])   # elbow in front: the arm lifts off forward, clear of Jeff
     P.apply(pb_)
     t_j, _ = touch(P, "chest", pat_pt("chest", -0.12, 0.1, 0.97), (0.5, -0.85, 0), J.hand_off)           # round Patrick's back, at his right side
-    jb_, js, _ = solve_arm(J, jb_, "L", t_j, avoid_of((P, None), (J, "L")), out=0.05, front=0.6)
+    jb_, js, _ = solve_arm(J, jb_, "L", t_j, avoid_of((P, None), (J, "L")), out=0.05, front=0.6, near=near[0])
     return jb_, pb_, js, ps, t_j, t_p
 if want("duo_groove") or True:
     GJ, GP, GJ_SOL, GP_SOL, GJ_TGT, GP_TGT = groove(1)
-    GJ_B, GP_B = groove(-1)[:2]
+    # choreo: B and the passing pose (on the "&") solve their hold arms near A's, so the arms keep one shape through
+    # the loop (solved freely, B's hold arm took another shape: with a key every 6 frames the swing crossed Patrick's arm)
+    GJ_B, GP_B = groove(-1, (GJ_SOL, GP_SOL))[:2]
+    GJ_M, GP_M = groove(0, (GJ_SOL, GP_SOL))[:2]
     J.apply(GJ); P.apply(GP)
     GP_PULL = pull_in(P, GP, GP_SOL, "R", P.posed("chest", pat_pt("chest", -0.17, -0.2, 0.95)), avoid_of((J, None), (P, "R")))   # hand to his own chest
     # the ways in and out of the hold: each hand lifts a hand's breadth off its touch, back toward its owner, keeping the
@@ -375,16 +473,18 @@ if want("duo_groove") or True:
     # swings past (a hand held at his chest leaves the elbow out in Jeff's way)
     P_DOWN = grounded(P, merge(no_arm(GP, "R"), {"upperarm.R": [("Y", -28), ("X", 12)], "forearm.R": [("Y", -10)]}))
 if want("duo_groove"):
-    pair("duo_groove", [(0, GJ), (13, GJ_B), (25, GJ), (38, GJ_B), (50, GJ)], [(0, GP), (13, GP_B), (25, GP), (38, GP_B), (50, GP)],
+    pair("duo_groove", [(0, GJ), (6, GJ_M), (13, GJ_B), (19, GJ_M), (25, GJ), (31, GJ_M), (38, GJ_B), (44, GJ_M), (50, GJ)],
+         [(0, GP), (6, GP_M), (13, GP_B), (19, GP_M), (25, GP), (31, GP_M), (38, GP_B), (44, GP_M), (50, GP)],
          allow=[("hips", "hand.R"), ("hips", "forearm.R"), ("thigh.L", "hand.R"), ("hand.L", "chest"), ("hand.L", "shoulder.R"), ("hand.L", "upperarm.R"), ("hand.L", "head")])
 
 # ================================================================ PAIRED MOVES (Jeff on the left, Patrick on the right)
 
 # ---- duo_spank_pj (E0 "gay", D2 "ass"): Jeff turns side-on, bends over with his hands on his knees and his cape flipped
 # up, butt out to Patrick; Patrick steps in, winds up high and spanks his left cheek flat-handed (seen in profile from
-# the front); Jeff jolts up, squeals, wiggles; Patrick pumps his fist. Contact on frame 12.
+# the front); Jeff jolts up, squeals, wiggles; Patrick pumps his fist. Contact on frame 14.
 if want("duo_spank_pj"):
-    J_POP = {"Root": [("Z", -68)], "hips": [("X", 22)], "spine": [("X", 10)], "chest": [("X", -6)], "neck": [("X", -14), ("Z", 12)],
+    J_POP = {"Root": [("Z", -68)], "hips": [("X", 22)],     # v41: turning him further to the camera (-85/-95) cost his right
+                                                              # hand its knee (miss 0.15 m): kept "spine": [("X", 10)], "chest": [("X", -6)], "neck": [("X", -14), ("Z", 12)],
              "head": [("Z", 50), ("X", -6)], "hat": [("X", -6)],
              "thigh.L": [("X", -40)], "thigh.R": [("X", -40)], "shin.L": [("X", 30)], "shin.R": [("X", 30)], "foot.L": [("X", -8)], "foot.R": [("X", -8)],
              "cape.0": [("Y", 110)], "cape.1": [("Y", 25)], "cape.2": [("Y", 15)]}   # flung over to his right: Patrick is behind him now
@@ -396,17 +496,24 @@ if want("duo_spank_pj"):
     J_WIG_A = grounded(J, add(J_POP, {"hips": [("Y", 10)], "spine": [("Y", -6)], "cape.2": [("Y", 12)]}))
     J_WIG_B = grounded(J, add(J_POP, {"hips": [("Y", -10)], "spine": [("Y", 6)], "cape.2": [("Y", -8)]}))
     J.apply(J_POP)
-    tgt, surf = touch(J, "hips", (0.1, 0.1, 0.89), (-1, 0.1, -0.2), P.hand_off)
+    tgt, surf = touch(J, "hips", (0.1, 0.1, 0.89), (-1, -0.25, -0.15), P.hand_off)      # v41: the cheek facing the camera
     print("   spank_pj target", tuple(round(x, 3) for x in surf))
     P_BASE = grounded(P, {"_root": (-0.14, 0, 0), "Root": [("Z", -40)], "chest": [("Z", -15)], "spine": [("X", 8)], "head": [("Z", -20), ("X", 6)],
                           "thigh.R": [("X", -18)], "shin.R": [("X", 20)], "tail": [("Z", 25)], "tail_tip": [("X", -15)],
                           "upperarm.L": [("Y", -25), ("X", 10)], "forearm.L": [("Y", -50)]})
     P_HIT, sol, _ = solve_arm(P, P_BASE, "R", tgt, avoid_of((J, None), (P, "R")))
     J.apply(J_JOLT)
-    tgt2, _ = touch(J, "hips", (0.1, 0.1, 0.84), (-1, 0.1, -0.2), P.hand_off + 0.03)
-    P_FOLLOW, _, _ = solve_arm(P, P_BASE, "R", tgt2, avoid_of((J, None), (P, "R")))
+    tgt2, _ = touch(J, "hips", (0.1, 0.1, 0.84), (-1, -0.25, -0.15), P.hand_off + 0.03)
+    # v41 (W279): the follow-through draws the palm straight off the cheek (was solved free: the forearm flipped and the hand
+    # flew 12 cm off for a frame, then came back sunk into Jeff)
+    P_FOLLOW = pull_in(P, P_HIT, sol, "R", tgt + Vector((0.16, -0.12, 0.06)), avoid_of((J, None), (P, "R")))[-1]   # off and away as Jeff jolts
+    # v41 (W279): the wind-up was behind both heads and the downswing dived through Jeff. Now a pre-hit pose just above and
+    # in front of the cheek (frame 13) and a wind-up high in front of the body plane, each solved near the next, so the
+    # palm comes down on the cheek in the screen plane where the front camera sees it
+    J.apply(J_POP)
+    P_PRE, pre_sol, _ = solve_arm(P, P_BASE, "R", tgt + Vector((0.18, -0.05, 0.22)), avoid_of((J, None), (P, "R")), near=sol)
     P_WIND = grounded(P, merge(P_BASE, {"chest": [("Z", 12)], "spine": [("X", -8)], "upperarm.R": [("Y", 155), ("X", -10)],
-                                        "forearm.R": [("Y", 30)], "tail": [("Z", -10)]}))     # up high and in front: Jeff's arm is still behind him
+                                        "forearm.R": [("Y", 30)], "tail": [("Z", -10)]}))     # up high (a solved wind-up in front swung through his own spine)
     P_YES = grounded(P, merge({k: v for k, v in P_BASE.items() if not k.endswith(".L")},
                               {"_root": (-0.05, 0, 0), "Root": [("Z", -25)], "chest": [("Z", 6), ("X", -6)], "head": [("Z", -10), ("X", -8)],
                                "upperarm.L": [("Y", -75), ("X", -30)], "forearm.L": [("Y", -100)],       # far fist pumped up
@@ -416,7 +523,7 @@ if want("duo_spank_pj"):
     pair("duo_spank_pj",
          [(0, GJ), (3, GJ_OUT), (6, GJ_SIDE), (9, J_POP), (14, J_POP), (16, J_JOLT), (20, J_WIG_A), (24, J_WIG_B), (28, J_WIG_A),
           (32, J_POP), (36, GJ_SIDE), (39, GJ_OUT), (42, GJ)],
-         [(0, GP), (2, GP_PULL[0]), (4, GP_PULL[1]), (7, P_DOWN), (9, P_DOWN), (12, P_WIND), (14, P_HIT), (17, P_FOLLOW), (24, P_YES), (30, P_YES), (34, P_YES), (37, GP_PULL[1]), (39, GP_PULL[0]), (42, GP)],   # v38: 3 frames later
+         [(0, GP), (2, GP_PULL[0]), (4, GP_PULL[1]), (7, P_DOWN), (9, P_DOWN), (12, P_WIND), (13, P_PRE), (14, P_HIT), (15, P_HIT), (17, P_FOLLOW), (24, P_YES), (30, P_YES), (34, P_YES), (37, GP_PULL[1]), (39, GP_PULL[0]), (42, GP)],   # v38: 3 frames later
          hits=[14], allow=[("hips", "hand.R"), ("thigh", "hand.R"), ("hips", "forearm.R")])
 
 # ---- shared ways in and out of the hold (learnt on the spank): Jeff's arm comes off Patrick's back and down to his side;
@@ -442,7 +549,9 @@ if want("duo_spank_jp"):
     JS_BASE = grounded(J, merge(J_HIP_R, {"_root": (0.1, 0, 0), "Root": [("Z", 25)], "spine": [("Y", 10), ("X", 8)], "chest": [("Y", 8)],
                                           "head": [("Z", 20), ("X", 10)], "thigh.L": [("X", -20)], "shin.L": [("X", 30)], "thigh.R": [("X", -10)], "shin.R": [("X", 15)],
                                           "cape.0": [("Y", -6)]}))
-    tgt, surf = touch(P, "hips", pat_pt("hips", -0.1, 0.1, 0.58), (1, 0.25, 0), J.hand_off)
+    # v41 (W279): aimed at the cheek facing the camera, a little higher (was (1, 0.25, 0) at z 0.58: the palm hid behind his
+    # hip and landed low on the back of his thigh)
+    tgt, surf = touch(P, "hips", pat_pt("hips", -0.1, 0.1, 0.64), (1, -0.3, -0.1), J.hand_off)
     JS_HIT, jsol, _ = solve_arm(J, JS_BASE, "L", tgt, avoid_of((P, None), (J, "L")))
     JS_WIND, _, _ = solve_arm(J, JS_BASE, "L", lambda: J.posed("chest", (0.42, 0.12, 1.62)), avoid_of((P, None), (J, "L")))   # back and out: a sideways swing
     P.apply(PS_JOLT)
@@ -685,11 +794,16 @@ if want("duo_shit"):
     # the slap: his near (left) hand up and back, then flat on Jeff's left cheek, then a little lower
     J.apply(J_DONE)
     P_GRAB2, _ = phands(P_BASE, 0.05, 0.05, near=GSOL)
-    up = cheek(0.06)[1] + Vector((0.22, -0.12, 0.32))
-    P_WIND, _, _ = solve_arm(P, P_GRAB2, "L", up, avoid_of((J, None), (P, "L")))
+    # v41 (W279): the slap came in along the depth axis from in front of Patrick's face (invisible from the front camera)
+    # and the follow-through lifted the palm 10 cm off. Now: the hit solved first, the wind-up up and out to the side in
+    # the screen plane solved near it, a pre-hit pose 12 cm straight above the cheek, and the follow-through stays on it
     J.apply(J_JOLT)
     P_SLAP, ssol, _ = solve_arm(P, P_GRAB2, "L", cheek(0.07, 0.93)[0], avoid_of((J, None), (P, "L")))
-    P_SLAP2, _, _ = solve_arm(P, P_GRAB2, "L", cheek(0.07, 0.89, 0.03)[0], avoid_of((J, None), (P, "L")), near=ssol)
+    P_SLAP2, _, _ = solve_arm(P, P_GRAB2, "L", cheek(0.07, 0.89, 0.0)[0], avoid_of((J, None), (P, "L")), near=ssol)
+    J.apply(J_DONE)
+    up = cheek(0.06)[1] + Vector((0.30, 0.0, 0.30))
+    P_WIND, _, _ = solve_arm(P, P_GRAB2, "L", up, avoid_of((J, None), (P, "L")), near=ssol)
+    P_SLAP_PRE, _, _ = solve_arm(P, P_GRAB2, "L", cheek(0.07, 0.93)[0] + Vector((0, 0, 0.12)), avoid_of((J, None), (P, "L")), near=ssol)
     # the kiss: bend and crouch until his lips are at the middle of the seat's height, then step in to it; hands on the cheeks
     J.apply(J_KISSED)
     lips_at = touch(J, "hips", (0.0, 0.12, 0.895), D_IN, KISS_OFF)[0]     # low on the seat: higher, his star's top point met Jeff's back
@@ -719,7 +833,7 @@ if want("duo_shit"):
                    (43, J_BENT), (48, J_DONE), (51, J_DONE), (54, J_JOLT), (58, J_DONE), (64, J_KISSED), (76, J_KISSED), (80, J_DONE),
                    (85, J_TURN_BACK), (90, J_EMB)] + j_out(100),
          [(0, GP), (2, GP_PULL[0]), (4, GP_PULL[1]), (9, P_BACK), (15, P_STEP), (20, P_GRAB), (22, P_SPREAD), (26, P_GRAB), (32, P_SPREAD), (35, P_GRAB), (38, P_SPREAD), (45, P_SPREAD),
-                   (48, P_GRAB2), (51, P_WIND), (54, P_SLAP), (56, P_SLAP2), (59, P_GRAB2), (62, P_LEAN), (66, P_KISS), (70, P_KISS2), (74, P_KISS),
+                   (48, P_GRAB2), (51, P_WIND), (53, P_SLAP_PRE), (54, P_SLAP), (56, P_SLAP2), (59, P_GRAB2), (62, P_LEAN), (66, P_KISS), (70, P_KISS2), (74, P_KISS),
                    (77, P_LEAN), (81, P_BACKOFF), (87, P_BACKOFF2), (92, P_BACKOFF2),
                    (95, P_LIFT), (97, GP_PULL[1]), (98, GP_PULL[0]), (100, GP)],     # back in once Jeff's hand is off his eyes (as before v39)
          hits=[22, 54, 66], allow=[("hips", "hand"), ("hips", "forearm"), ("thigh", "hand"), ("hips", "head")])
@@ -883,6 +997,8 @@ if want("thrust"):
 # ================================================================ OUTPUT
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "duet.blend"))
 print("CLIP SUMMARY", {k: len(v) for k, v in CLIPS.items()})
+def plant_log():
+    json.dump(plant.LOG, open(os.path.join(OUT, "plant_stats.json"), "w"), indent=None)
 
 if RENDER:                     # contact sheets: each move at a few frames, from the game's side (front) and from above
     import math as _m
@@ -929,16 +1045,45 @@ if DATA:
     json.dump(old, open(DATA, "w"), indent=1, sort_keys=True)
     print("WROTE", DATA)
 
+# Wren v41: each character's own solo actions get planted here too (the duet ones already are). Exempt: walk (its feet
+# are the step cycle), and the falls (knockout, groin_hit, self_punch: on the floor, knees down); plant.py also leaves
+# any frame alone where a knee or a hand is near the floor or both feet are up. Dips: the knees bend on the beat
+SOLO_PLANT = {"walk": {"exempt": True}, "knockout": {"exempt": True}, "groin_hit": {"exempt": True}, "self_punch": {"exempt": True},
+              "dance": {"dip": (0.015, 12.5, 0)}, "sing": {"dip": (0.01, 12.5, 0)}}     # small: the loops key their own
+SOLO_DIP_P = {}                                                                      # bounce (3-5 cm); idle none
+plant_log()
 if ART:                        # each character's own blend plus its new actions, renamed, exported as the game's GLB
     DUET = os.path.join(OUT, "duet.blend")
     for tag, blend_in, glb in (("J", JEFF_BLEND, "jeff_boss.glb"), ("P", PAT_BLEND, "patrick.glb")):
         bpy.ops.wm.open_mainfile(filepath=blend_in)
+        scn = bpy.context.scene
+        scn.render.fps = FPS; scn.render.fps_base = 1.0      # patrick.blend is 24 fps: his GLB actions ran 1.25x slow
+        own = [a.name for a in bpy.data.actions]
         with bpy.data.libraries.load(DUET) as (src, dst):
             dst.actions = [a for a in src.actions if a.startswith(tag + "__")]
+        duet_names = {a.name[len(tag) + 2:] for a in dst.actions}
         for a in dst.actions:
             nm = a.name[len(tag) + 2:]
             if nm in bpy.data.actions: bpy.data.actions.remove(bpy.data.actions[nm])
             a.name = nm; a.use_fake_user = True
+        rig = bpy.data.objects["JeffRig" if tag == "J" else "PatrickRig"]
+        meshes = [o for o in bpy.data.objects if o.type == "MESH" and any(m.type == "ARMATURE" and m.object == rig for m in o.modifiers)]
+        rig.animation_data_create(); rig.animation_data.action = None
+        for b in rig.pose.bones: b.rotation_mode = "QUATERNION"; b.rotation_quaternion = Quaternion(); b.location = Vector()
+        upd()
+        dg = bpy.context.evaluated_depsgraph_get(); low = 1e9
+        for m in meshes:
+            ev = m.evaluated_get(dg); me = ev.to_mesh(); low = min([low] + [(m.matrix_world @ v.co).z for v in me.vertices]); ev.to_mesh_clear()
+        legs = plant.Legs(rig, low, meshes)
+        solos = sorted(n for n in own if n not in duet_names and n in bpy.data.actions)
+        print("PLANT SOLO", tag, solos, "toes" if any(legs.toe.values()) else "no toes")
+        for nm in solos:
+            opts = dict(SOLO_PLANT.get(nm, {}))
+            if tag == "P" and nm in SOLO_DIP_P: opts["dip"] = SOLO_DIP_P[nm]
+            plant.plant_action(rig, bpy.data.actions[nm], legs, scn, meshes, opts, name=tag + ":" + nm)
+        rig.animation_data.action = None
+        for b in rig.pose.bones: b.rotation_quaternion = Quaternion(); b.location = Vector()
+        plant_log()
         print("EXPORT", glb, sorted(a.name for a in bpy.data.actions))
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, glb.replace(".glb", ".blend")))
         bpy.ops.export_scene.gltf(filepath=os.path.join(ART, glb), export_format="GLB", use_selection=False,

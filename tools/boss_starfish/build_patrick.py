@@ -26,6 +26,13 @@
 # v8 (Wren v38, the user's STARBOT concept sheet: "Here is improvements to Patrick"): long lanky legs under a short boxy
 # torso (zmap), hands with four fingers and a thumb instead of pointed arm tips, tall platform boots with pink straps and
 # buckles, a studded choker with an O-ring. The fifth arm stays.
+# v41 (user: "Add faces to Jeff and Patrick, but keep them under 15k each", and for fluid movement "Add bones if
+# needed"): ~4.4k -> ~14k triangles. The limbs, neck, pelvis, belt and boot shafts go from 7-8 sides to 16 (radii shrunk
+# so they fit inside the old prisms, which the duet's touches were solved against) with rings along their length so
+# knees, elbows and the seat bend round loops; subd-3 joint balls, eyes, lids, mouth and belly; a finer star head (same
+# outline, domed faces); soles cut along the foot. The tee and vest stay 8-sided: the printed sheet and the open vest
+# front sit on their flat front faces. Names of objects, materials, groups and shape keys are unchanged. 24 bones:
+# toe.L/R (ball of the foot to the sole's tip) carry the front of each boot, so a heel lift keeps the toes flat.
 # Flat-shaded, one colour per material, A-pose arms. Z up, metres, about 2.05 m to the top point.
 #
 # Run:  <python with bpy> tools/boss_starfish/build_patrick.py [--out DIR] [--render]
@@ -88,28 +95,45 @@ def obj_from_bm(name, bm, m):
     o.data.materials.append(m)
     return o
 
-def frustum(name, m, z0, z1, r0, r1, sides=8, sy=1.0, x=0.0, y=0.0, cap=True, skip=()):
+def frustum(name, m, z0, z1, r0, r1, sides=8, sy=1.0, x=0.0, y=0.0, cap=True, skip=(), rings=1, was=None):
     """tapered prism z0 (radius r0) -> z1 (r1), squashed in y; with sides=8 a flat face looks straight at -Y (face 5).
-    skip: side faces left out (an open front)"""
+    skip: side faces left out (an open front). v41 (user: "Add faces to Jeff and Patrick, but keep them under 15k
+    each"): rings = segments along its length, so a limb bends round a joint instead of shearing one long face;
+    was = the side count the radii were tuned for: the radii shrink so the new corners sit on the old prism's flat
+    faces (as build_jeff.py does), so the rounder part fits inside the old one and the duet's solved touches hold"""
+    if was:
+        k_ = math.cos(math.pi / was); r0 *= k_; r1 *= k_
     bm = bmesh.new()
-    lo, hi = [], []
-    for k in range(sides):
-        a = 2 * math.pi * k / sides + math.pi / sides
-        lo.append(bm.verts.new((x + math.cos(a) * r0, y + math.sin(a) * r0 * sy, z0)))
-        hi.append(bm.verts.new((x + math.cos(a) * r1, y + math.sin(a) * r1 * sy, z1)))
-    for k in range(sides):
-        if k in skip: continue
-        n = (k + 1) % sides
-        bm.faces.new((lo[k], lo[n], hi[n], hi[k]))
+    rs = []
+    for j in range(rings + 1):
+        t = j / rings
+        r, z = r0 + (r1 - r0) * t, z0 + (z1 - z0) * t
+        rs.append([bm.verts.new((x + math.cos(a) * r, y + math.sin(a) * r * sy, z))
+                   for a in (2 * math.pi * k / sides + math.pi / sides for k in range(sides))])
+    for lo, hi in zip(rs, rs[1:]):
+        for k in range(sides):
+            if k in skip: continue
+            n = (k + 1) % sides
+            bm.faces.new((lo[k], lo[n], hi[n], hi[k]))
     if cap:
-        bm.faces.new(list(reversed(lo))); bm.faces.new(hi)
+        bm.faces.new(list(reversed(rs[0]))); bm.faces.new(rs[-1])
     return obj_from_bm(name, bm, m)
 
-def limb(name, m, p0, p1, r0, r1, sides=6):
+def limb(name, m, p0, p1, r0, r1, sides=6, rings=1, was=None):
     p0, p1 = Vector(p0), Vector(p1)
-    o = frustum(name, m, 0.0, (p1 - p0).length, r0, r1, sides)
+    o = frustum(name, m, 0.0, (p1 - p0).length, r0, r1, sides, rings=rings, was=was)
     o.matrix_world = Matrix.Translation(p0) @ (p1 - p0).to_track_quat("Z", "Y").to_matrix().to_4x4()
     return o
+
+K7, K8 = math.cos(math.pi / 7), math.cos(math.pi / 8)   # v41: how far the was=7 / was=8 parts shrank (corners onto the old faces)
+KS = 0.956   # v41: a 16-sided was=7 tube's surface (0.884 r) over the old 7-sided one's (~0.925 r): spots and suckers sink with it
+
+def front_hit(o, x, z):
+    """y of the front surface of o at (x, z) (o still has no transform)"""
+    bpy.context.view_layer.update()
+    ok, loc, _, _ = o.ray_cast(Vector((x, -1.0, z)), Vector((0, 1, 0)))
+    assert ok, "front ray missed %s at %.3f %.3f" % (o.name, x, z)
+    return loc.y
 
 def cone(name, m, base, direction, length, r, sides=5):
     d = Vector(direction).normalized()
@@ -147,9 +171,27 @@ def tape_on_surface(name, objs, x, z, ang_deg, length, width, lift=0.004):
     o = obj_from_bm(name, bm, TAPE)
     if o.data.polygons[0].normal.dot(n) < 0: o.data.flip_normals()
     return o
-def box(name, m, loc, size, rot=(0, 0, 0)):
+def box(name, m, loc, size, rot=(0, 0, 0), cuts=(1, 1, 1)):
+    """a box; cuts = (x, y, z) segments per side (v41: the boot soles are cut along the foot so they bend at the ball)"""
     bm = bmesh.new()
-    bmesh.ops.create_cube(bm, size=1.0)
+    if cuts == (1, 1, 1):
+        bmesh.ops.create_cube(bm, size=1.0)
+    else:
+        vs = {}
+        def vert(i, j, k):
+            if (i, j, k) not in vs: vs[(i, j, k)] = bm.verts.new((i / cuts[0] - 0.5, j / cuts[1] - 0.5, k / cuts[2] - 0.5))
+            return vs[(i, j, k)]
+        nx, ny, nz = cuts
+        for ax_, (na, nb), fix in ((0, (ny, nz), (0, nx)), (1, (nx, nz), (0, ny)), (2, (nx, ny), (0, nz))):
+            for f_ in fix:
+                for a_ in range(na):
+                    for b_ in range(nb):
+                        q = []
+                        for da, db in ((0, 0), (1, 0), (1, 1), (0, 1)):
+                            u, v = a_ + da, b_ + db
+                            q.append(vert(*((f_, u, v) if ax_ == 0 else (u, f_, v) if ax_ == 1 else (u, v, f_))))
+                        bm.faces.new(q)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     o = obj_from_bm(name, bm, m)
     o.location = loc; o.scale = size; o.rotation_euler = rot
     return o
@@ -174,25 +216,36 @@ R_TIP, R_VAL = 0.29, 0.13              # star tip and valley radius (in the x-z 
 def star_dir(i):                        # direction of rim vertex i (even = tip, odd = valley); tip 0 points up
     a = math.pi / 2 + i * math.pi / 5
     return Vector((math.cos(a), 0.0, math.sin(a)))
+# v41 density: the same star outline (straight edges tip to valley, the same tip and valley radii and rim thickness)
+# with STAR_M points along each edge, and STAR_K rings from the middle out to the rim front and back. Each face is a
+# dome, y = rim + (centre - rim)(1 - t^2) at fraction t of the way out; the v7 head's middle ring (fmid / bmid, at
+# about t 0.5) lay on this curve, so the face parts (cast onto it) stay where they were, on a rounder surface. Was 100
+# triangles.
+STAR_M, STAR_K = 4, 6
 bm = bmesh.new()
 fc = bm.verts.new(HC + Vector((0, -0.115, 0)))      # front centre (the face bulges toward the viewer)
 bc = bm.verts.new(HC + Vector((0, 0.095, 0)))       # back centre
-fmid, rimf, rimb, bmid = [], [], [], []
+outline = []                                        # (point in x-z from HC, rim thickness)
 for i in range(10):
-    r = R_TIP if i % 2 == 0 else R_VAL
-    d = star_dir(i)
-    th = 0.018 if i % 2 == 0 else 0.05              # thin tips, thick valleys
-    fmid.append(bm.verts.new(HC + d * (0.55 * R_VAL if i % 2 else 0.62 * R_TIP * 0.75) + Vector((0, -0.095, 0))))
-    rimf.append(bm.verts.new(HC + d * r + Vector((0, -th, 0))))
-    rimb.append(bm.verts.new(HC + d * r + Vector((0, th * 0.8, 0))))
-    bmid.append(bm.verts.new(HC + d * (0.55 * R_VAL if i % 2 else 0.62 * R_TIP * 0.75) + Vector((0, 0.075, 0))))
-for i in range(10):
-    n = (i + 1) % 10
-    bm.faces.new((fc, fmid[n], fmid[i]))
-    bm.faces.new((fmid[i], fmid[n], rimf[n], rimf[i]))
-    bm.faces.new((rimf[i], rimf[n], rimb[n], rimb[i]))
-    bm.faces.new((rimb[i], rimb[n], bmid[n], bmid[i]))
-    bm.faces.new((bmid[i], bmid[n], bc))
+    for mm in range(STAR_M):
+        u = mm / STAR_M
+        pa = star_dir(i) * (R_TIP if i % 2 == 0 else R_VAL); pb = star_dir(i + 1) * (R_TIP if (i + 1) % 2 == 0 else R_VAL)
+        ta, tb = (0.018 if i % 2 == 0 else 0.05), (0.018 if (i + 1) % 2 == 0 else 0.05)   # thin tips, thick valleys
+        outline.append((pa.lerp(pb, u), ta + (tb - ta) * u))
+P = len(outline)
+front, back = [], []
+for k in range(1, STAR_K + 1):
+    t = k / STAR_K
+    front.append([bm.verts.new(HC + q * t + Vector((0, -(th + (0.115 - th) * (1 - t * t)), 0))) for q, th in outline])
+    back.append([bm.verts.new(HC + q * t + Vector((0, th * 0.8 + (0.095 - th * 0.8) * (1 - t * t), 0))) for q, th in outline])
+for i in range(P):
+    n = (i + 1) % P
+    bm.faces.new((fc, front[0][n], front[0][i]))
+    bm.faces.new((back[0][i], back[0][n], bc))
+    for k in range(STAR_K - 1):
+        bm.faces.new((front[k][i], front[k][n], front[k + 1][n], front[k + 1][i]))
+        bm.faces.new((back[k + 1][i], back[k + 1][n], back[k][n], back[k][i]))
+    bm.faces.new((front[-1][i], front[-1][n], back[-1][n], back[-1][i]))    # the rim band
 bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 HEAD = obj_from_bm("head", bm, SKIN)
 bpy.context.view_layer.update()
@@ -217,10 +270,10 @@ EYES = {}
 LID_UP, LID_Z = 0.86, 0.4        # the lid's rest height (x r above the eye centre) and thickness
 def eye(side, x, z, r):
     c = Vector((x, face_y(x, z) + r * 0.35, z))
-    ico("eyeball_" + side, WHITE, c, (r, r, r), 2)
+    ico("eyeball_" + side, WHITE, c, (r, r, r), 3)                    # v41: subd 2 -> 3
     d = Vector((0.08 * (1 if side == "L" else -1), -1.0, 0.04)).normalized()
-    ico("pupil_" + side, PUPIL, c + d * r * 0.9, (r * 0.42, r * 0.42, r * 0.2), 1, rot=d.to_track_quat("Z", "Y").to_euler())
-    ico("lid_" + side, SHADOW, c + Vector((0, -0.002, r * LID_UP)), (r * 1.08, r * 1.16, r * LID_Z), 2)   # thin upper lid, magenta shadow; deeper than the pupil so a blink hides it
+    ico("pupil_" + side, PUPIL, c + d * r * 0.9, (r * 0.42, r * 0.42, r * 0.2), 2, rot=d.to_track_quat("Z", "Y").to_euler())
+    ico("lid_" + side, SHADOW, c + Vector((0, -0.002, r * LID_UP)), (r * 1.08, r * 1.16, r * LID_Z), 3)   # thin upper lid, magenta shadow; deeper than the pupil so a blink hides it
     EYES[side] = [c, r]
     return c
 EYE_L = eye("L", 0.064, 1.845, 0.058)
@@ -230,11 +283,11 @@ EYE_R = eye("R", -0.062, 1.848, 0.05)
 MY = face_y(0.015, 1.735)
 MOUTH_C = Vector((0.015, MY, 1.735))
 MOUTH_W = 0.062
-ico("mouth", MOUTH, (0.015, MY + 0.006, 1.733), (MOUTH_W, 0.02, 0.012), 2, rot=(0, math.radians(-4), 0))
+ico("mouth", MOUTH, (0.015, MY + 0.006, 1.733), (MOUTH_W, 0.02, 0.012), 3, rot=(0, math.radians(-4), 0))
 for k, x in enumerate((0.004, 0.026)):
     box("tooth_%d" % k, TEETH, (x, MY - 0.01, 1.735), (0.018, 0.008, 0.022), rot=(0, math.radians(-4), 0))
 TONGUE_C = Vector((0.02, MY + 0.012, 1.728))
-ico("tongue", TONGUE, tuple(TONGUE_C), (0.03, 0.014, 0.01), 1)
+ico("tongue", TONGUE, tuple(TONGUE_C), (0.03, 0.014, 0.01), 2)
 
 # piercings: two studs over his right eye, a ring through the lower lip (it rides the mouth shapes)
 for k, (x, z) in enumerate(((-0.048, 1.91), (-0.066, 1.896))):
@@ -308,9 +361,10 @@ cam.data.type = "PERSP"
 # legs: lanky, knock-kneed, ripped pink skinny jeans, black boots with pink laces
 for s, sx in (("L", 1), ("R", -1)):
     hip, knee, ank = (0.1 * sx, 0, 0.9), (0.11 * sx, -0.02, 0.5), (0.12 * sx, 0, 0.16)   # straight (user picked 1)
-    limb("thigh_" + s, JEANS, hip, knee, 0.095, 0.068, 7)
-    limb("shin_" + s, JEANS, knee, ank, 0.066, 0.048, 7)
-    ico("knee_rip_" + s, SKIN, (knee[0], knee[1] - 0.06, knee[2]), (0.034, 0.006, 0.03), 1)   # rip shows the knee
+    # v41 density: 7 -> 16 sides (was=7: inside the old prism) and 8 rings each, so the knee bends round loops
+    limb("thigh_" + s, JEANS, hip, knee, 0.095, 0.068, 16, rings=8, was=7)
+    limb("shin_" + s, JEANS, knee, ank, 0.066, 0.048, 16, rings=8, was=7)
+    ico("knee_rip_" + s, SKIN, (knee[0], knee[1] - 0.057, knee[2]), (0.034, 0.006, 0.03), 2)   # rip shows the knee
     bpy.context.view_layer.update()
     legs = [bpy.data.objects["thigh_" + s], bpy.data.objects["shin_" + s], bpy.data.objects["knee_rip_" + s]]
     tape_on_surface("knee_tape_0_" + s, legs, knee[0] + 0.004 * sx, knee[2] + 0.004, 52 * sx, 0.06, 0.016, lift=0.005)
@@ -318,19 +372,20 @@ for s, sx in (("L", 1), ("R", -1)):
     # boots: built after the body remap (see "boots and hands" below)
 
 # pelvis, studded belt
-frustum("pelvis", JEANS, 0.86, 0.99, 0.175, 0.185, 8, sy=0.7)
+# v41 density: 8 -> 16 sides (was=8) and 5 rings: the seat stretches as the thighs swing in kicks, bows and falls
+frustum("pelvis", JEANS, 0.86, 0.99, 0.175, 0.185, 16, sy=0.7, rings=5, was=8)
 # the bulge (Wren v38; user: "Patrick and his massive short bulge"; Jeff's is very very small): a big smooth lump in the
 # front of his jeans, low on the pelvis between the legs. Placed before the body's 72% squash, so tall here.
-_py = -0.175 * math.cos(math.pi / 8) * 0.7                       # the pelvis's flat front face
-for pg in ico("pelvis_bulge", JEANS, (0, _py + 0.012, 0.865), (0.062, 0.05, 0.085), 2).data.polygons:
+_py = front_hit(bpy.data.objects["pelvis"], 0.0, 0.865)           # the pelvis's front (v41: cast; it is round now)
+for pg in ico("pelvis_bulge", JEANS, (0, _py + 0.012, 0.865), (0.062, 0.05, 0.085), 3).data.polygons:
     pg.use_smooth = True                                         # stands about 4 cm proud of the jeans
-frustum("belt", BLACK, 0.965, 0.995, 0.188, 0.188, 8, sy=0.71)
+frustum("belt", BLACK, 0.965, 0.995, 0.188, 0.188, 16, sy=0.71, was=8)
 for k in range(5):
-    x = -0.06 + 0.03 * k
-    ico("belt_stud_%d" % k, METAL, (x, -0.128, 0.98), (0.009, 0.006, 0.009), 1)
+    x = -0.06 + 0.03 * k                             # v41: seated on the round belt (4.7 mm proud, as on the old flat front)
+    ico("belt_stud_%d" % k, METAL, (x, front_hit(bpy.data.objects["belt"], x, 0.98) - 0.0047, 0.98), (0.009, 0.006, 0.009), 1)
 
 # the belly, hanging out under the short tee
-ico("belly", SKIN, (0, -0.055, 1.04), (0.215, 0.18, 0.1), 2)
+ico("belly", SKIN, (0, -0.055, 1.04), (0.215, 0.18, 0.1), 3)                # v41: subd 2 -> 3
 ico("navel", PUPIL, (0, -0.232, 1.03), (0.008, 0.004, 0.01), 1)
 
 # short white tee (flat front face for the print), little sleeves
@@ -426,12 +481,13 @@ for s, sx in (("L", 1), ("R", -1)):
         cone("spike_%d_%s" % (k, s), METAL, (sx * (0.14 + 0.035 * k), -0.01 + 0.01 * k, 1.5 - 0.012 * k), (sx * 0.4, 0, 1), 0.05, 0.014, 5)
 
 # neck, studded choker with an O-ring at the front (concept sheet; it was spiked)
-frustum("neck", SKIN, 1.5, 1.62, 0.06, 0.055, 7)
-frustum("choker", BLACK, 1.55, 1.585, 0.061, 0.061, 7)
+frustum("neck", SKIN, 1.5, 1.62, 0.06, 0.055, 16, rings=3, was=7)       # v41: 7 -> 16 sides
+frustum("choker", BLACK, 1.55, 1.585, 0.061, 0.061, 16, was=7)
 for k in range(8):
     a = -math.pi / 2 + (k - 3.5) * 0.36
     if k in (3, 4): continue                          # the ring hangs there
-    ico("choker_stud_%d" % k, METAL, (math.cos(a) * 0.063, math.sin(a) * 0.063, 1.567), (0.007, 0.007, 0.007), 1)
+    sr = 0.061 * K7 + 0.006                           # v41: on the rounder choker (0.063 stood on the old prism's corners)
+    ico("choker_stud_%d" % k, METAL, (math.cos(a) * sr, math.sin(a) * sr, 1.567), (0.007, 0.007, 0.007), 1)
 bpy.ops.mesh.primitive_torus_add(major_radius=0.012, minor_radius=0.0028, major_segments=10, minor_segments=5,
                                  location=(0, -0.066, 1.552), rotation=(math.pi / 2, 0, 0))
 ring = bpy.context.active_object
@@ -442,18 +498,19 @@ for pg in ring.data.polygons: pg.use_smooth = False
 # spots down the front, a studded pink band at the wrist
 for s, sx in (("L", 1), ("R", -1)):
     sh, el, wr, tip = (0.22 * sx, 0.0, 1.45), (0.36 * sx, 0.0, 1.17), (0.48 * sx, -0.03, 0.9), (0.52 * sx, -0.04, 0.8)
-    limb("sleeve_" + s, TEE, sh, (0.27 * sx, 0.0, 1.37), 0.075, 0.068, 7)
-    limb("upperarm_" + s, SKIN, sh, el, 0.062, 0.05, 7)
-    limb("forearm_" + s, SKIN, el, wr, 0.05, 0.03, 7)
+    # v41 density: 7 -> 16 sides (was=7) and 8 rings, so the elbow and shoulder bend round loops
+    limb("sleeve_" + s, TEE, sh, (0.27 * sx, 0.0, 1.37), 0.075, 0.068, 16, rings=3, was=7)
+    limb("upperarm_" + s, SKIN, sh, el, 0.062, 0.05, 16, rings=8, was=7)
+    limb("forearm_" + s, SKIN, el, wr, 0.05, 0.03, 16, rings=8, was=7)
     # joint balls: the segments are separate tubes with square ends, so a bent (and z-squashed) arm opened a wedge-shaped
     # gap on the outside of each joint (user: "Why are the second parts of his arms floating?"); the spines used to hide it
-    ico("elbow_" + s, SKIN, el, (0.05, 0.05, 0.05), 2)
-    ico("wrist_" + s, SKIN, wr, (0.031, 0.031, 0.031), 2)
+    ico("elbow_" + s, SKIN, el, (0.05 * K7,) * 3, 3)        # v41: subd 3, the size of the slimmer (was=7) tubes
+    ico("wrist_" + s, SKIN, wr, (0.031 * K7,) * 3, 3)
     q = (Vector(wr) - Vector(el)).normalized()
-    limb("wristband_" + s, VEST, Vector(wr) - q * 0.08, Vector(wr) - q * 0.035, 0.041, 0.038, 7)
+    limb("wristband_" + s, VEST, Vector(wr) - q * 0.08, Vector(wr) - q * 0.035, 0.041, 0.038, 16, was=7)
     for k, (a, b, t, r) in enumerate(((sh, el, 0.55, 0.056), (el, wr, 0.25, 0.046), (el, wr, 0.55, 0.04))):
         p = Vector(a).lerp(Vector(b), t)
-        ico("armspot_%d_%s" % (k, s), SPOT, (p.x, p.y - r * 0.92, p.z), (r * 0.36, r * 0.14, r * 0.36), 1)
+        ico("armspot_%d_%s" % (k, s), SPOT, (p.x, p.y - r * 0.92 * KS, p.z), (r * 0.36, r * 0.14, r * 0.36), 1)
     # tube feet down the inside of the arm (toward the body); one bone per segment
     for g, (a, b, r0, r1, ts) in enumerate(((sh, el, 0.062, 0.05, (0.45, 0.7, 0.92)), (el, wr, 0.05, 0.03, (0.15, 0.38, 0.6, 0.82)))):
         a, b = Vector(a), Vector(b)
@@ -465,20 +522,20 @@ for s, sx in (("L", 1), ("R", -1)):
             p = a.lerp(b, t)
             for j, yo in enumerate((-0.35, 0.35)):                     # two rows of suckers
                 nn = (n_in + Vector((0, yo, 0))).normalized()
-                ico("sucker_%d_%d%d_%s" % (g, k, j, s), SUCKER, p + nn * r * 0.95, (r * 0.24, r * 0.24, r * 0.1), 1,
+                ico("sucker_%d_%d%d_%s" % (g, k, j, s), SUCKER, p + nn * r * 0.95 * KS, (r * 0.24, r * 0.24, r * 0.1), 1,
                     rot=nn.to_track_quat("Z", "Y").to_euler())
 
 # a stubby fifth starfish arm, curling up out of his lower back, with spots and tube feet
 TAIL = [Vector((0.02, 0.1, 0.98)), Vector((0.1, 0.36, 0.9)), Vector((0.2, 0.5, 1.12))]   # out the back, curling up to his left
-limb("tail_0", SKIN, TAIL[0], TAIL[1], 0.062, 0.046, 7)
-limb("tail_1", SKIN, TAIL[1], TAIL[2], 0.046, 0.008, 7)
-ico("tailjoint", SKIN, TAIL[1], (0.046, 0.046, 0.046), 2)
+limb("tail_0", SKIN, TAIL[0], TAIL[1], 0.062, 0.046, 16, rings=6, was=7)     # v41: 7 -> 16 sides, 6 rings
+limb("tail_1", SKIN, TAIL[1], TAIL[2], 0.046, 0.008, 16, rings=6, was=7)
+ico("tailjoint", SKIN, TAIL[1], (0.046 * K7,) * 3, 3)
 for k, (g, t) in enumerate(((0, 0.6), (1, 0.3))):
     a, b = TAIL[g], TAIL[g + 1]; p = a.lerp(b, t); r = (0.05, 0.03)[g]
     up = (b - a).normalized().cross(Vector((1, -0.4, 0)).normalized()).normalized()
     if up.z < 0: up = -up
-    ico("tail_%d_spot%d" % (g, k), SPOT, p + up * r * 0.92, (r * 0.38, r * 0.38, r * 0.14), 1, rot=up.to_track_quat("Z", "Y").to_euler())
-    ico("tail_%d_sucker%d" % (g, k), SUCKER, p - up * r * 0.92, (r * 0.26, r * 0.26, r * 0.1), 1, rot=up.to_track_quat("Z", "Y").to_euler())
+    ico("tail_%d_spot%d" % (g, k), SPOT, p + up * r * 0.92 * KS, (r * 0.38, r * 0.38, r * 0.14), 1, rot=up.to_track_quat("Z", "Y").to_euler())
+    ico("tail_%d_sucker%d" % (g, k), SUCKER, p - up * r * 0.92 * KS, (r * 0.26, r * 0.26, r * 0.1), 1, rot=up.to_track_quat("Z", "Y").to_euler())
 
 # below the neck remapped in z (zmap: long legs, short torso; armz: arms about the shoulder); the head keeps its size
 # and drops onto the neck
@@ -499,14 +556,23 @@ for o in list(scn.objects):
 # thumb, relaxed and a little curled, palms to the thighs (the starfish arms used to end in a point).
 HAND_LEN = 0.15 * 1.3
 HANDS = {}
+TOES = {}                                            # v41: side -> (ball, toe tip, unit vector along the foot)
 for s, sx in (("L", 1), ("R", -1)):
     ax, az = 0.12 * sx, zmap(0.16)
-    frustum("boot_" + s, BLACK, 0.06, 0.32, 0.072, 0.066, 8, x=ax)
-    box("boot_sole_" + s, BLACK, (ax - 0.008 * sx, -0.035, 0.035), (0.118, 0.25, 0.07), rot=(0, 0, -0.15 * sx))
-    box("boot_toe_" + s, BLACK, (ax - 0.014 * sx, -0.098, 0.1), (0.1, 0.13, 0.064), rot=(0, 0, -0.15 * sx))
+    # v41 density: the shaft 8 -> 16 sides (was=8) with 6 rings; the sole and toe box cut along the foot (a ring
+    # every ~2 cm) and across it, so they bend at the ball with the new toe bone
+    frustum("boot_" + s, BLACK, 0.06, 0.32, 0.072, 0.066, 16, x=ax, rings=6, was=8)
+    box("boot_sole_" + s, BLACK, (ax - 0.008 * sx, -0.035, 0.035), (0.118, 0.25, 0.07), rot=(0, 0, -0.15 * sx), cuts=(4, 12, 2))
+    box("boot_toe_" + s, BLACK, (ax - 0.014 * sx, -0.098, 0.1), (0.1, 0.13, 0.064), rot=(0, 0, -0.15 * sx), cuts=(4, 7, 3))
+    # the ball (v41, user: "Add bones if needed"): the sole runs 25 cm along the pigeon-toed foot axis (turned 0.15 rad
+    # inward) from the heel 9 cm behind the ankle to the tip 16 cm in front; the toes bend 70% of the way along, just in
+    # front of the shaft, at mid-height of the platform
+    fd = Matrix.Rotation(-0.15 * sx, 3, "Z") @ Vector((0, -1, 0))
+    sc = Vector((ax - 0.008 * sx, -0.035, 0.05))
+    TOES[s] = (sc + fd * (0.7 * 0.25 - 0.125), sc + fd * 0.125, fd)
     for k, z in enumerate((0.1, 0.165, 0.23, 0.295)):
-        r = 0.072 + (0.066 - 0.072) * (z - 0.06) / 0.26 + 0.004
-        frustum("strap_%d_%s" % (k, s), LACE, z, z + 0.017, r, r, 8, x=ax)
+        r = (0.072 + (0.066 - 0.072) * (z - 0.06) / 0.26) * K8 + 0.004
+        frustum("strap_%d_%s" % (k, s), LACE, z, z + 0.017, r, r, 16, x=ax)
         box("buckle_%d_%s" % (k, s), METAL, (ax + sx * (r + 0.003), 0, z + 0.0085), (0.006, 0.02, 0.022))
     # hand frame: d down the hand, n palm normal (toward the body), a across it (toward the front, thumb side)
     w0 = Vector((0.48 * sx, -0.03, armz(0.9))); d = (Vector((0.52 * sx, -0.04, armz(0.8))) - w0).normalized()
@@ -515,19 +581,19 @@ for s, sx in (("L", 1), ("R", -1)):
     if a.y > 0: a = -a
     HANDS[s] = (w0, w0 + d * HAND_LEN)
     rot = Matrix((a, n, d)).transposed().to_euler()
-    ico("hand_palm_" + s, SKIN, w0 + d * 0.052, (0.044, 0.022, 0.056), 1, rot=rot)
+    ico("hand_palm_" + s, SKIN, w0 + d * 0.052, (0.044, 0.022, 0.056), 2, rot=rot)     # v41: subd 1 -> 2
     ico("hand_spot_" + s, SPOT, w0 + d * 0.055 - n * 0.02, (0.013, 0.013, 0.004), 1, rot=(-n).to_track_quat("Z", "Y").to_euler())
     for k, (off, ln) in enumerate(((0.027, 0.05), (0.009, 0.056), (-0.009, 0.053), (-0.026, 0.043))):
         p0 = w0 + d * 0.092 + a * off
         c1, c2 = math.radians(14 + 3 * k), math.radians(38 + 4 * k)       # each finger a little more curled
         d1 = (d * math.cos(c1) + n * math.sin(c1)); d2 = (d * math.cos(c2) + n * math.sin(c2))
         p1 = p0 + d1 * ln * 0.55
-        limb("hand_f%da_%s" % (k, s), SKIN, p0 - d1 * 0.012, p1 + d1 * 0.004, 0.0135, 0.012, 6)
-        limb("hand_f%db_%s" % (k, s), SKIN, p1 - d2 * 0.004, p1 + d2 * ln * 0.45, 0.012, 0.0095, 6)
+        limb("hand_f%da_%s" % (k, s), SKIN, p0 - d1 * 0.012, p1 + d1 * 0.004, 0.0135, 0.012, 10, rings=2, was=6)   # v41: 6 -> 10 sides
+        limb("hand_f%db_%s" % (k, s), SKIN, p1 - d2 * 0.004, p1 + d2 * ln * 0.45, 0.012, 0.0095, 10, rings=2, was=6)
     tb = w0 + d * 0.035 + a * 0.027 + n * 0.008
     t1 = (d * 0.7 + a * 0.42 + n * 0.4).normalized(); t2 = (d * 0.85 + a * 0.05 + n * 0.5).normalized()
-    limb("hand_t0_" + s, SKIN, tb, tb + t1 * 0.034, 0.016, 0.0135, 6)
-    limb("hand_t1_" + s, SKIN, tb + t1 * 0.03, tb + t1 * 0.03 + t2 * 0.03, 0.0135, 0.011, 6)
+    limb("hand_t0_" + s, SKIN, tb, tb + t1 * 0.034, 0.016, 0.0135, 10, rings=2, was=6)
+    limb("hand_t1_" + s, SKIN, tb + t1 * 0.03, tb + t1 * 0.03 + t2 * 0.03, 0.0135, 0.011, 10, rings=2, was=6)
     bpy.context.view_layer.update()                   # then all of it 1.3x about the wrist: chunky cartoon hands
     HS = Matrix.Translation(w0) @ Matrix.Scale(1.3, 4) @ Matrix.Translation(-w0)
     for o in scn.objects:
@@ -560,13 +626,27 @@ def _map(n, p):
     return body_pt(p, arm=n.startswith(("upperarm.", "forearm.", "hand.")))
 BONES = {n: (tuple(_map(n, h)), tuple(_map(n, t)), par) for n, (h, t, par) in BONES.items()}
 for s_ in "LR": BONES["hand." + s_] = (tuple(HANDS[s_][0]), tuple(HANDS[s_][1]), "forearm." + s_)
+# v41 (user: "Add bones if needed", for fluid movement): a toe bone per foot from the ball to the tip of the sole, so a
+# step can roll off the toes (heel up, toes flat) instead of tipping the whole boot box. The foot now ends at the ball
+# (its tail was out at the toe; the head stays at the ankle). Poses turn bones about world axes from rest (turn()), so
+# every action poses the foot as before; the toes key at rest in each (make_action keys every bone).
+for s_ in "LR":
+    BONES["foot." + s_] = (BONES["foot." + s_][0], tuple(TOES[s_][0]), "shin." + s_)
+    BONES["toe." + s_] = (tuple(TOES[s_][0]), tuple(TOES[s_][1]), "foot." + s_)
+
+def toe_w(p, s_):
+    """how much of a boot vertex the toe bone carries: 0 behind the ball, 1 in front, a smoothstep 4 cm wide across it"""
+    ball, _, fd = TOES[s_]
+    t = max(0.0, min(1.0, ((p - ball).dot(fd) + 0.02) / 0.04))
+    return t * t * (3 - 2 * t)
 
 def side_of(name):
     return "L" if name.endswith("_L") else ("R" if name.endswith("_R") else "")
 
 def part_bones(name):
     s = side_of(name)
-    if name.startswith(("boot_toe", "boot_sole", "lace_")): return ["foot." + s]
+    if name.startswith(("boot_toe", "boot_sole")): return ["foot." + s, "toe." + s]     # v41: split at the ball, see toe_w
+    if name.startswith("lace_"): return ["foot." + s]
     if name.startswith(("boot_", "strap_", "buckle_")): return ["shin." + s, "foot." + s]
     if name.startswith("thigh_"): return ["thigh." + s, "shin." + s]
     if name.startswith(("shin_", "knee_rip_", "knee_tape_")): return ["shin." + s, "thigh." + s]
@@ -677,7 +757,10 @@ for o in parts:
     mw = o.matrix_world
     for v in o.data.vertices:
         p = mw @ v.co
-        ws = [1.0 / (seg_dist(p, Vector(BONES[n][0]), Vector(BONES[n][1])) ** 4 + 1e-6) for n in names]
+        if names[-1].startswith("toe."):
+            wt = toe_w(p, names[-1][-1]); ws = [1 - wt, wt]
+        else:
+            ws = [1.0 / (seg_dist(p, Vector(BONES[n][0]), Vector(BONES[n][1])) ** 4 + 1e-6) for n in names]
         tot = sum(ws)
         for n, wgt in zip(names, ws):
             if wgt / tot > 0.02: groups[n].add([v.index], wgt / tot, "REPLACE")
@@ -713,6 +796,9 @@ pat.modifiers.new("rig", "ARMATURE").object = rig
 # rest pose: X+ swings a limb's tip backward (front is -Y), Y+ swings it toward his right (-X), Z twists.
 # Dance and sing loop on the victory song's beat (4 steps of 0.105 s = 0.42 s, 12.6 frames at 30 fps).
 FPS_A = 30
+# v41 (the spank investigation): the scene was never set to 30 fps, so the .blend and the glTF ran at Blender's default
+# 24 and every action played 1.25x slow in game beside Jeff (build_jeff.py sets 30). Set before any action is made.
+scn.render.fps = FPS_A; scn.render.fps_base = 1.0
 def pose_reset():
     for b in rig.pose.bones:
         b.rotation_mode = "QUATERNION"; b.rotation_quaternion = Quaternion(); b.location = Vector()
@@ -790,14 +876,29 @@ def make_action(name, keys, ground_opts=None):
     print("ACTION %-9s frames %3d-%-3d keys %2d bones %d" % (name, keys[0][0], keys[-1][0], len(keys), len(used)))
     return act
 
-# idle: slow breath, a small head tilt, the fifth arm swaying and curling (2 s loop)
-IDLE0 = {"chest": [], "head": [], "tail": [], "tail_tip": []}
-make_action("idle", [
-    (0, IDLE0),
-    (15, {"chest": [("X", -2.5)], "neck": [("X", -2)], "tail": [("Z", 14)], "tail_tip": [("X", -12)], "_root": (0, 0.004, 0)}),
-    (30, {"head": [("Y", 4)], "tail": [("Z", 2)], "tail_tip": [("X", 4)]}),
-    (45, {"chest": [("X", -2.5)], "neck": [("X", -2)], "tail": [("Z", -14)], "tail_tip": [("X", 12)], "_root": (0, 0.004, 0)}),
-    (60, IDLE0)])
+# ==== Choreo v1 (2026-12-13): idle / dance / sing with real leg action. Replaces the block from "# idle: slow breath"
+# to the sing make_action, minus the walk section in between (keep walk as it is). merge() is defined further down this
+# file, so these use {**a, **b} like the old sing did. Leg angles were solved against the rig so a planted foot sits where
+# it stands at rest (nothing for the foot-planting pass to drag) and checked on the skinned mesh: planted soles < 5 mm off
+# the floor, the toe-tap heel 10 cm up (pitched 24 deg, past plant.py's TIP1 = 20), lifted feet 14-15 cm clear (past its
+# LIFT_T = 0.12). His legs are short under a big body, so the knees bend further than Jeff's for the same read (hips
+# drop 5 cm on a dance beat, the knee-up takes the thigh to -45 and the shin to 88).
+
+# idle (2 s loop): he can't keep still: a little bob into his knees with his weight going left (frame 0), up through
+# centre (15), down again with his weight to the right (30), up (45); breath, head tilt, arms swinging a touch with the
+# weight, the fifth arm swaying and curling. The bobs sit on frames 0 and 30, in phase with plant.py's idle dip.
+# frames 0/60: bob down, weight on the left leg (frame 30 is its mirror)
+P_IDLE_L = {"hips": [("Y", -4), ("Z", 2)], "spine": [("Z", -2)], "chest": [("X", 1), ("Y", 2)], "neck": [("X", 1)],
+            "head": [("Y", -3)], "upperarm.L": [("X", -4), ("Y", -3)], "upperarm.R": [("X", 4), ("Y", -2)],
+            "thigh.L": [("Z", -2), ("X", -11), ("Y", 7)], "shin.L": [("X", 24)], "foot.L": [("X", -12), ("Z", 1)],
+            "thigh.R": [("Z", 4), ("X", -14), ("Y", 5)], "shin.R": [("X", 32)], "foot.R": [("X", -19), ("Z", -4)],
+            "tail": [("Z", 14)], "tail_tip": [("X", -12)], "_root": (0.025, -0.03, 0)}
+# frame 15: up, a breath in, head tilt (frame 45 tilts the other way)
+P_IDLE_UP = {"chest": [("X", -2.5)], "neck": [("X", -2)], "head": [("Y", 4)], "thigh.L": [("X", -4)], "shin.L": [("X", 8)],
+             "foot.L": [("X", -4)], "thigh.R": [("X", -4)], "shin.R": [("X", 8)], "foot.R": [("X", -4)],
+             "tail": [("Z", 2)], "tail_tip": [("X", 4)], "_root": (0, -0.004, 0)}
+make_action("idle", [(0, P_IDLE_L), (15, P_IDLE_UP), (30, mirror(P_IDLE_L)), (45, {**P_IDLE_UP, "head": [("Y", -3)], "tail": [("Z", -2)]}),
+                     (60, P_IDLE_L)])
 
 # walk: 24-frame cycle, right foot forward at frame 0; arms swing against the legs; a derpy head bob on each "down"
 CONTACT = {"thigh.R": [("X", -24)], "shin.R": [("X", 6)], "foot.R": [("X", -14)],
@@ -818,25 +919,54 @@ UP = {"thigh.R": [("X", 14)], "shin.R": [("X", 2)], "foot.R": [("X", 18)],
 make_action("walk", [(0, CONTACT), (3, DOWN), (6, PASSING), (9, UP),
                      (12, mirror(CONTACT)), (15, mirror(DOWN)), (18, mirror(PASSING)), (21, mirror(UP)), (24, CONTACT)])
 
-# dance: hip pops side to side on each beat with a bounce down, one arm up and one pumping, the fifth arm swinging;
-# up on the off-beats. 4 beats = 50 frames (the song's 0.42 s beat is 12.6 frames).
-POP = {"hips": [("Y", 9)], "chest": [("Y", -7)], "neck": [("Y", 4)], "head": [("Y", 7)],
-       "upperarm.L": [("Y", -75)], "forearm.L": [("Y", -35)],
-       "upperarm.R": [("X", -35)], "forearm.R": [("X", -65)],
-       "thigh.L": [("X", -16)], "shin.L": [("X", 30)], "foot.L": [("X", -12)], "thigh.R": [("X", -8)], "shin.R": [("X", 16)], "foot.R": [("X", -8)],
-       "tail": [("Z", 28)], "tail_tip": [("X", -14)], "_root": (0.04, -0.035, 0)}
-make_action("dance", [(0, POP), (6, blend(POP, 0.25)), (13, mirror(POP)), (19, blend(mirror(POP), 0.25)),
-                      (25, POP), (31, blend(POP, 0.25)), (38, mirror(POP)), (44, blend(mirror(POP), 0.25)), (50, POP)])
 
-# sing: a nod on every beat, head tilts alternating, an open-hand gesture that swaps hands at the half, the other hand on
-# the belly; 4 beats = 50 frames
+# dance: the "pony" / step-knee, excited. Every beat he lands on a foot with both knees bent (hips DOWN, hip popped out over
+# that foot, pelvis turned, chest back the other way), one arm up waving and the other pumping a fist (as before); on the
+# "&" he springs up on that leg and the other knee comes up (foot 15 cm off the floor) with the pumping elbow dropping to
+# meet it, chin up; the lifted foot is the one that lands on the next beat. The fifth arm swings against the hips.
+#   beat 1 STEP (on the left)  & KNEE (right knee up)  beat 2 mirror(STEP)  & mirror(KNEE)  ... x2, seam = STEP
+P_STEP = {"hips": [("Y", -9), ("Z", 6)], "spine": [("Z", -4)], "chest": [("Y", 7)], "neck": [("Y", -4)], "head": [("Y", -7)],
+         "upperarm.L": [("Y", -75)], "forearm.L": [("Y", -35)], "upperarm.R": [("X", -35)],
+         "forearm.R": [("X", -65)], "thigh.L": [("Z", -6), ("X", -16), ("Y", 15)], "shin.L": [("X", 33)],
+         "foot.L": [("X", -16), ("Z", 2)], "thigh.R": [("Z", 4), ("X", -19), ("Y", 12)], "shin.R": [("X", 46)],
+         "foot.R": [("X", -28), ("Z", -6)], "tail": [("Z", 25)], "tail_tip": [("X", -14)], "_root": (0.05, -0.055, 0)}
+P_KNEE = {"hips": [("Y", -6), ("Z", 4)], "spine": [("Z", -2), ("X", -3)], "chest": [("Y", 4), ("X", -4)], "neck": [("Y", -2)],
+         "head": [("Y", -4), ("X", -6)], "upperarm.L": [("Y", -100)], "forearm.L": [("Y", -15)],
+         "upperarm.R": [("X", -12), ("Y", 8)], "forearm.R": [("X", -100)],
+         "thigh.L": [("Z", -4), ("X", -6), ("Y", 11)], "shin.L": [("X", 13)], "foot.L": [("X", -5), ("Z", 3)],
+         "thigh.R": [("Z", 4), ("X", -45), ("Y", 10)], "shin.R": [("X", 88)], "foot.R": [("X", -26), ("Z", 2)],
+         "tail": [("Z", 10)], "tail_tip": [("X", 8)], "_root": (0.05, -0.02, 0)}
+make_action("dance", [(0, P_STEP), (6, P_KNEE), (13, mirror(P_STEP)), (19, mirror(P_KNEE)),
+                      (25, P_STEP), (31, P_KNEE), (38, mirror(P_STEP)), (44, mirror(P_KNEE)), (50, P_STEP)])
+
+# sing: the nod on every beat, head tilts alternating, an open-hand gesture that swaps hands at the half, the other hand on
+# the belly (as before). New: a backing singer's step-touch in place under it:
+#   beat 1 STEP_R  weight onto the right foot, knees bent (down)
+#   &      LIFT_L  up on the right leg, the left foot lifts 14 cm
+#   beat 2 TOUCH_L the left toe taps down beside it (heel up, no weight), knees bent (down)
+#   &      SHIFT   up through centre, both feet flat
+#   beats 3-4 the mirror, starting on the left foot; the gesture swaps to the left hand on beat 3 with the weight.
+# The leg dicts only hold hips, spine, legs and _root, so they never overwrite SING_R's bones.
 SING_R = {"neck": [("X", 7)], "head": [("Y", 6)], "chest": [("X", -3)],
           "upperarm.R": [("Y", 38)], "forearm.R": [("X", -50)], "hand.R": [("Y", 20)],
           "upperarm.L": [("X", -18)], "forearm.L": [("X", -75), ("Z", -20)], "tail": [("Z", 10)]}
 SING_UP = {"neck": [("X", -2)], "head": [("Y", 0)], "chest": [("X", -1)]}
-make_action("sing", [(0, SING_R), (6, {**SING_R, **SING_UP}), (13, {**SING_R, "head": [("Y", -6)]}),
-                     (19, {**SING_R, **SING_UP}), (25, mirror(SING_R)), (31, {**mirror(SING_R), **SING_UP}),
-                     (38, {**mirror(SING_R), "head": [("Y", 6)]}), (44, {**mirror(SING_R), **SING_UP}), (50, SING_R)])
+SING_L = mirror(SING_R)
+STEP_R = {"hips": [("Y", 7), ("Z", -4)], "spine": [("Z", 4)], "thigh.L": [("Z", -4), ("X", -16), ("Y", -10)],
+          "shin.L": [("X", 38)], "foot.L": [("X", -23), ("Z", 4)], "thigh.R": [("Z", 4), ("X", -13), ("Y", -12)],
+          "shin.R": [("X", 27)], "foot.R": [("X", -13), ("Z", -2)], "_root": (-0.045, -0.04, 0)}
+LIFT_L = {"hips": [("Y", 5), ("Z", -3)], "spine": [("Z", 3)], "thigh.L": [("Z", -4), ("X", -42), ("Y", -8)],
+          "shin.L": [("X", 84)], "foot.L": [("X", -30)], "thigh.R": [("Z", 3), ("X", -5), ("Y", -9)],
+          "shin.R": [("X", 10)], "foot.R": [("X", -4), ("Z", -2)], "_root": (-0.045, -0.015, 0)}
+TOUCH_L = {"hips": [("Y", 6), ("Z", -5)], "spine": [("Z", 5)], "thigh.L": [("Z", -6), ("X", -31), ("Y", -8)],
+           "shin.L": [("X", 57)], "foot.L": [("X", -4), ("Z", 2)], "thigh.R": [("Z", 5), ("X", -13), ("Y", -10)],
+           "shin.R": [("X", 28)], "foot.R": [("X", -14), ("Z", -2)], "_root": (-0.035, -0.04, 0)}
+SHIFT = {"hips": [("Y", 0)], "spine": [("Z", 0)], "thigh.L": [("X", -7)], "shin.L": [("X", 14)], "foot.L": [("X", -8)],
+         "thigh.R": [("X", -7)], "shin.R": [("X", 14)], "foot.R": [("X", -8)], "_root": (0, -0.01, 0)}
+make_action("sing", [(0, {**SING_R, **STEP_R}), (6, {**SING_R, **SING_UP, **LIFT_L}), (13, {**SING_R, "head": [("Y", -6)], **TOUCH_L}),
+                     (19, {**SING_R, **SING_UP, **SHIFT}), (25, {**SING_L, **mirror(STEP_R)}), (31, {**SING_L, **SING_UP, **mirror(LIFT_L)}),
+                     (38, {**SING_L, "head": [("Y", 6)], **mirror(TOUCH_L)}), (44, {**SING_L, **SING_UP, **SHIFT}), (50, {**SING_R, **STEP_R})])
+
 
 # wave: right arm up and waving from the elbow, the fifth arm waving along out of time, head tilted; back to rest
 ARM_UP = {"upperarm.R": [("Y", 100)], "forearm.R": [("Y", 12)], "head": [("Y", -8)], "neck": [("X", -3)],
