@@ -208,7 +208,7 @@ const AK_P := {
 }
 # per-character bone limits (deg) for the face bones; axes are the bones' local axes as exported (checked by render)
 const FB_J := {"jaw": 20.0, "eye_yaw": 28.0, "eye_pitch": 22.0, "lid": 38.0}
-const FB_P := {"jaw": 28.0, "eye_yaw": 28.0, "eye_pitch": 22.0, "lid": 88.0}
+const FB_P := {"jaw": 16.0, "eye_yaw": 28.0, "eye_pitch": 22.0, "lid": 88.0}
 
 func _ready() -> void:
 	vp = SubViewport.new()

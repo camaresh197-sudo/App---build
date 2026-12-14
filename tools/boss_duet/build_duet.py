@@ -56,7 +56,7 @@ class Char:
         rig.location = (x, 0, 0)
         # v46: face bones (jaw, tongue, eyes, lids, shades) are driven by the game, never keyed: a key at rest would make the
         # AnimationPlayer reset them every frame
-        FACE_BONES = ("jaw", "tongue.", "eye.", "lidU.", "lidL.", "shades")
+        FACE_BONES = ("jaw", "tongue.", "tongue_", "eye.", "lidU.", "lidL.", "shades")      # v49: Patrick's tongue is tongue_N
         s.bones = [b.name for b in rig.data.bones if not b.name.startswith(FACE_BONES)]
         s.hand_pt, s.hand_off, s.arm_r = hand_pt, hand_off, arm_r
         s.poly_bone = []                     # each polygon's main bone: overlaps are reported by body part
