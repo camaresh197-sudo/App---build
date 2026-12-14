@@ -611,17 +611,13 @@ func _chorus(hold_row: int, duo_j: Vector2, duo_p: Vector2, fin: bool) -> void:
 	if not FP:
 		for i in 3:
 			at(c2 + hit_of("duo_dream", i), func(): _hearts_at(P, 8))
-	# E3 "Gay gay gay fuck im so gay" (fin: E3fin, handled by the finale). v49 first person: Patrick is still firing, so
-	# Jeff vogues alone and strikes on the last "gay"
-	if not fin and FP:
-		var tg := word_t(r0 + 6, 6)
-		at(tg - hit_of("vogue", 0), func(): _shot(J, "vogue", 0.1))
-		at(tg, func(): _blush(J, 1.5); _hearts_at(J, 5))
-	# (side view) hip bumps on the beat ("gay gay fuck": started with the line, not before it, so the daydream ends
-	# whole), then Jeff leans over and honks Patrick's crotch on the last "gay" (Patrick squeals, far hand in the air)
-	if not fin and not FP:
+	# E3 "Gay gay gay fuck im so gay" (fin: E3fin, handled by the finale): Jeff leans over and honks Patrick's crotch on
+	# the last "gay" (Patrick squeals). Side view: hip bumps on the beat first ("gay gay fuck": started with the line, not
+	# before it, so the daydream ends whole). v49 first person (user: "Have Jeff do a crotch honk on Patrick instead"):
+	# no bumps, Patrick is firing; both play the honk, his arms stay on the cannon (the IK) and he faces front for it
+	if not fin:
 		var c3 := clip_t0(r0 + 6)
-		_duo_bumps_from(c3)
+		if not FP: _duo_bumps_from(c3)
 		var tq := c3 + float(moves.get("duo_hipbump", {}).get("len", 2.13))
 		at(tq, func(): _duo("duo_grope_jp"); _call("HONK"))
 		at(word_t(r0 + 6, 3), func(): _face(P, "surprised", 1.0, 0.6))
@@ -1747,7 +1743,7 @@ func _cannon_tick(dt: float) -> void:
 	var pn: Node3D = P.node
 	var rear := pn.global_transform * CAN_REAR
 	var tgt := _fan_chest(can.fan) if int(can.fan) >= 0 else pn.global_transform * Vector3(0, 0.0, 3.0)
-	if can.on and int(can.fan) >= 0:                                        # he turns to the fan he aims at
+	if can.on and int(can.fan) >= 0 and P.shot == "":                       # he turns to the fan he aims at (not while honked)
 		P.yaw = clampf(atan2(tgt.x - pn.global_position.x, tgt.z - pn.global_position.z), -0.7, 0.7)
 	var aim := Basis.looking_at(tgt - rear, Vector3.UP)
 	var kb := float(can.kick)
