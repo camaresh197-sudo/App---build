@@ -79,7 +79,22 @@ const CLOSE_SPAN := 2.6                # m of the giant (after BOSS_S) the close
 var close_vp: SubViewport
 var close_cam: Camera3D
 var singer: Dictionary = {}
-var fp_f := 1.0                        # focal length, field units
+# v49 Patrick's t-shirt cannon (see _cannon_at): a shot every CAN_EVERY s; a shirt crosses to its fan in SHIRT_T and
+# kills them (the fan is gone) unless the hero taps it first
+const CAN_EVERY := 1.5                 # user: "a 1.5 second delay between shots"
+const SHIRT_T := 0.8                   # a shirt's flight to the fan, s (fast, but a tap can still catch it)
+const SHIRT_W := 0.9                   # a shirt's drawn width, m
+const SHIRT_ARC := 0.7                 # its rise over the straight line at mid-flight, m
+const SHIRT_COLS := [Color("ffe234"), Color("39d0ff"), Color("ff5fae"), Color("ffffff"), Color("7dff6a")]
+const CAN_REAR := Vector3(0.0, 0.97, 0.2)      # the cannon's rear grip in Patrick's own frame (m before BOSS_S): his
+const CAN_STOW := Vector3(0.05, 0.75, -0.3)    # right hand there, his left on the fore grip; stowed behind his back
+const CAN_S := 1.25                    # the cannon's size over the giant's scale (it reads from the seats)
+var cannon: Node3D
+var can_ik: SkeletonModifier3D          # TwoBoneIK3D: both arms onto the grips, faded in by influence
+var can := {"on": false, "k": 0.0, "fan": -1, "kick": 0.0}
+var shirts_saved := 0
+var fans_lost := 0
+var fp_f := 1.0                       # focal length, field units
 var fp_back := 3.5                     # camera distance behind the hero's plane (set so the plane shows 1:1)
 var plane_up := 0.27                   # the hero's plane centre over his eyes (he looks up: his dodge zone is up in the view)
 var props: Array = []                  # 3D things on and over the stage: falling turds, logs, puddles, bits, Patrick's lobs
@@ -232,6 +247,7 @@ func _ready() -> void:
 	var psk: Array = (P.node as Node).find_children("*", "Skeleton3D", true, false)
 	if psk.size() > 0:
 		P.skel = psk[0]; hand_bi = (psk[0] as Skeleton3D).find_bone("hand.R")
+		if FP: _cannon_build()
 	_load_lips("res://data/data_jeff_lipsync.json", J)
 	_load_lips("res://data/data_patrick_lipsync.json", P)
 	var mf := FileAccess.open("res://data/data_boss_moves.json", FileAccess.READ)
@@ -574,21 +590,36 @@ func _chorus(hold_row: int, duo_j: Vector2, duo_p: Vector2, fin: bool) -> void:
 	# E2 "I suck on dick all day": Jeff daydreams, hands under his chin; he starts drooling on "suck" (DROOL RAIN off his
 	# lip) and bites his lip on "dick"; Patrick bounces up and down beside him, so excited, STARFISH STOMP on each landing
 	var c2 := clip_t0(r0 + 4)
+	# v49 T-SHIRT CANNON (user: "During the two lines of the chorus where Patrick isn't singing, having him pull out a t
+	# shirt cannon. He shoots t shirts at fans that travels so fast that it kills the fans... a 1.5 second delay between
+	# shots"): through E2 and E3 Jeff does his half of the daydream and a vogue alone while Patrick fires into the crowd
+	var t_stow := rt(r0 + 8) - 0.35
+	if fin:                                                     # the final chorus's E3 is the groin punch: stow before it
+		var hp_t := word_t(r0 + 6, 3) - hit_of("duo_punch", 0)
+		t_stow = minf(word_t(r0 + 6, 1), hp_t - 0.05) - 0.4
+	if FP: _cannon_at(c2, t_stow)
 	at(c2, func():
-		_duo("duo_dream"); _face(J, "brow_up_L", 0.8, 3.3); _face(J, "brow_up_R", 0.8, 3.3)
-		_face(P, "smile", 1.0, 3.3); _face(P, "surprised", 0.55, 3.3); _face(P, "open", 0.5, 3.3)
+		if FP: _shot(J, "duo_dream", 0.12)
+		else: _duo("duo_dream")
+		_face(J, "brow_up_L", 0.8, 3.3); _face(J, "brow_up_R", 0.8, 3.3)
 	)
 	at(word_t(r0 + 4, 1), func():
 		_face_grow(J, "drool", 1.0, t, word_t(r0 + 4, 3), rt(r0 + 6) + 0.3)
 		_jdrool(rt(r0 + 6) - 0.2, 0.21 if fin else 0.3); _call("DROOL RAIN")
 	)
 	at(word_t(r0 + 4, 3), func(): _face(J, "bite", 0.9, 0.6); _blush(J, 2.0); _hearts_at(J, 5))
-	for i in 3:
-		at(c2 + hit_of("duo_dream", i), func(): _hearts_at(P, 8))
-	# E3 "Gay gay gay fuck im so gay" (fin: E3fin, handled by the finale): hip bumps on the beat ("gay gay fuck": started
-	# with the line, not before it, so the daydream ends whole), then Jeff leans over and honks Patrick's crotch on the
-	# last "gay" (Patrick squeals, far hand in the air)
-	if not fin:
+	if not FP:
+		for i in 3:
+			at(c2 + hit_of("duo_dream", i), func(): _hearts_at(P, 8))
+	# E3 "Gay gay gay fuck im so gay" (fin: E3fin, handled by the finale). v49 first person: Patrick is still firing, so
+	# Jeff vogues alone and strikes on the last "gay"
+	if not fin and FP:
+		var tg := word_t(r0 + 6, 6)
+		at(tg - hit_of("vogue", 0), func(): _shot(J, "vogue", 0.1))
+		at(tg, func(): _blush(J, 1.5); _hearts_at(J, 5))
+	# (side view) hip bumps on the beat ("gay gay fuck": started with the line, not before it, so the daydream ends
+	# whole), then Jeff leans over and honks Patrick's crotch on the last "gay" (Patrick squeals, far hand in the air)
+	if not fin and not FP:
 		var c3 := clip_t0(r0 + 6)
 		_duo_bumps_from(c3)
 		var tq := c3 + float(moves.get("duo_hipbump", {}).get("len", 2.13))
@@ -624,7 +655,7 @@ func tick(dt: float) -> void:
 	_bullets(dt)
 	if FP: _props(dt); hall.tick(t)
 	for c in [J, P]: _update_char(c, dt)
-	if FP: _close_cam(dt)
+	if FP: _cannon_tick(dt); _close_cam(dt)
 	var hs := 0.0 if t < hs_end else (1.7 if t < hs_end + HS_T / 0.7 else 1.0)   # freeze, then catch up to the song
 	for c in [J, P]:
 		if c.ap: (c.ap as AnimationPlayer).speed_scale = hs
@@ -1089,7 +1120,8 @@ func _clear_bullets() -> void:
 	peace = true
 	for bl in bullets: _hearts(bl.p, 1)
 	bullets.clear(); emit.clear()
-	props = props.filter(func(o): return o.k != "toss" and o.k != "held")
+	props = props.filter(func(o): return o.k != "toss" and o.k != "held" and o.k != "shirt")
+	can.on = false
 
 func at_now(delay: float, fn: Callable) -> void:
 	tl.insert(tl_i, [t + delay, fn])
@@ -1457,13 +1489,26 @@ func _props(dt: float) -> void:
 						hit_log.append([snappedf(t, 0.01), "toss"]); _hurt(DMG * 1.3)
 						smears.append({"life": 1.6, "sd": randf() * 10.0}); m.snd.sfx("splat", 1.0); m.shake = maxf(m.shake, 0.2)
 				if o.w.z > EYE_Z + 0.5 or o.w.y < -0.5: o.life = 0.0
+			"shirt":                                                   # v49: on a straight line with a little rise
+				var u := clampf((t - float(o.t0)) / SHIRT_T, 0.0, 1.0)
+				o.w = (o.w0 as Vector3).lerp(o.to, u) + Vector3(0, SHIRT_ARC * 4.0 * u * (1.0 - u), 0)
+				o.ang += o.spin * dt
+				(o.trail as Array).push_front(o.w)
+				if (o.trail as Array).size() > 6: (o.trail as Array).pop_back()
+				if u >= 1.0 and not o.get("done", false):
+					o.done = true; o.life = 0.0
+					add.append_array(_fan_hit(o))
+			"shirt_fall", "fx3":                                       # a saved shirt fluttering down, puffs and debris
+				o.v.y -= float(o.get("g", 2.5)) * dt; o.v *= pow(float(o.get("drag", 0.35)), dt)
+				o.w += o.v * dt; o.ang = float(o.get("ang", 0.0)) + float(o.get("spin", 0.0)) * dt
+				if o.w.y < float(o.get("floor", 0.05)): o.w.y = float(o.get("floor", 0.05)); o.v = Vector3.ZERO; o.spin = 0.0
 	props.append_array(add)
 	props = props.filter(func(o): return o.life > 0.0)
 	for sm in smears: sm.life -= dt
 	smears = smears.filter(func(sm): return sm.life > 0.0)
 # stage things (stage = true: under the seats and fans) or the lobs in the air (false: over everything but the HUD)
 func _props_draw(stage: bool) -> void:
-	var list: Array = props.filter(func(o): return (o.k == "toss") != stage)
+	var list: Array = props.filter(func(o): return (o.k in AIR) != stage)
 	list.sort_custom(func(a, b): return a.w.z < b.w.z)
 	for o in list:
 		var q := _pj(o.w)
@@ -1492,6 +1537,23 @@ func _props_draw(stage: bool) -> void:
 				_shadow(o.w, TURD_R * px * 1.3)
 				m.draw_circle(p, TURD_R * px * 1.9, Color(1, 0.85, 0.5, 0.18))
 				_turd(p, TURD_R * px, float(o.ang), float(o.sd), 0.0, 1.0)
+			"shirt":
+				var tr: Array = o.trail                                     # speed streaks behind it
+				for j in range(1, tr.size()):
+					var qa := _pj(tr[j - 1]); var qb := _pj(tr[j])
+					if qa.z > 0.0 and qb.z > 0.0:
+						m.draw_line(Vector2(qa.x, qa.y), Vector2(qb.x, qb.y), Color(1, 1, 1, 0.35 * (1.0 - j / 6.0)), maxf(1.0, SHIRT_W * 0.35 * px * (1.0 - j / 6.0)))
+				_shadow(o.w, SHIRT_W * 0.4 * px)
+				m.draw_circle(p, SHIRT_W * 0.7 * px, Color(1, 1, 1, 0.12))
+				_tshirt(p, SHIRT_W * px, float(o.ang), o.c, 1.0)
+			"shirt_fall":
+				_tshirt(p, SHIRT_W * px, float(o.ang), o.c, fa)
+			"fx3":
+				var r3 := maxf(0.7, float(o.r) * px)
+				match String(o.get("look", "")):
+					"puff": m.draw_circle(p, r3 * (1.0 + 2.5 * float(o.age)), Color(1, 1, 1, 0.45 * fa * clampf(1.0 - float(o.age) * 1.6, 0.0, 1.0)))
+					"star": _star(p, r3, float(o.ang), Color(o.c, fa))
+					_: m.draw_circle(p, r3, Color(o.c, fa))
 # a soft shadow on the seat tops under something flying over the seats (the depth cue)
 func _shadow(w: Vector3, r: float) -> void:
 	if w.z < EDGE + ROW0 - 0.4 or w.y < SEAT_TOP + 0.05: return
@@ -1529,6 +1591,192 @@ func _release() -> void:
 		o.v = Vector3((aim.x - w0.x) / T, (aim.y - w0.y + 0.5 * G_TOSS * T * T) / T, (aim.z - w0.z) / T)
 		_call("TURD TOSS"); m.snd.sfx("pop", 0.7); _face(P, "smile", 1.0, 1.2)
 		return
+
+# ---------------------------------------------------------------- v49 Patrick's t-shirt cannon
+# Through the chorus lines Jeff sings (E2, E3) Patrick pulls a t-shirt cannon from behind his back and fires a shirt at a
+# fan every CAN_EVERY s. A red laser shows who is next. The shirt flies so fast it kills them: the fan is gone
+# (boss_hall.gd kill_fan). A tap on a shirt in flight snatches it (main.gd calls tap), and the fan lives.
+# The cannon is primitive meshes held by both hands: TwoBoneIK3D puts his arms on its grips over whatever he is playing.
+const AIR := ["toss", "shirt", "shirt_fall", "fx3"]   # props drawn over everything (the rest lie on the stage)
+func _cannon_build() -> void:
+	cannon = Node3D.new(); cannon.visible = false; vp.add_child(cannon)
+	var red := _cmat(Color("e0262f"), 0.2, 0.35); var gold := _cmat(Color("ffcc33"), 0.8, 0.3)
+	var steel := _cmat(Color("c8ccd4"), 0.9, 0.25); var blk := _cmat(Color("1a1a1e"), 0.0, 0.7)
+	var pink := _cmat(Color("ff5fae"), 0.0, 0.5)
+	# the frame: -z is the muzzle; the rear grip (his right hand) is at the origin
+	_cpart(_cyl(0.055, 0.66), Vector3(0, 0, -0.27), Vector3(90, 0, 0), red)            # barrel
+	_cpart(_cyl(0.072, 0.08), Vector3(0, 0, -0.62), Vector3(90, 0, 0), gold)           # muzzle
+	_cpart(_cyl(0.061, 0.035), Vector3(0, 0, -0.42), Vector3(90, 0, 0), pink)          # stripes
+	_cpart(_cyl(0.061, 0.035), Vector3(0, 0, -0.12), Vector3(90, 0, 0), pink)
+	_cpart(_cyl(0.042, 0.3), Vector3(0, -0.095, -0.1), Vector3(90, 0, 0), steel)       # CO2 tank under it
+	_cpart(_cyl(0.02, 0.05), Vector3(0, -0.095, 0.075), Vector3(90, 0, 0), gold)       # its valve
+	_cpart(_bxm(Vector3(0.035, 0.13, 0.05)), Vector3(0, -0.1, 0.02), Vector3(-15, 0, 0), blk)    # rear grip
+	_cpart(_bxm(Vector3(0.03, 0.11, 0.045)), Vector3(0, -0.11, -0.3), Vector3(10, 0, 0), blk)    # fore grip
+	_cpart(_cyl(0.03, 0.03), Vector3(0, 0.07, -0.05), Vector3(0, 0, 0), steel)         # pressure gauge
+	var sk: Skeleton3D = P.skel
+	var ik := TwoBoneIK3D.new(); sk.add_child(ik); can_ik = ik
+	ik.set_setting_count(2)
+	var grips := [Vector3(0, -0.12, 0.03), Vector3(0, -0.13, -0.3)]
+	for i in 2:
+		var s := "R" if i == 0 else "L"
+		ik.set_root_bone_name(i, "upperarm." + s); ik.set_middle_bone_name(i, "forearm." + s); ik.set_end_bone_name(i, "hand." + s)
+		ik.set_extend_end_bone(i, true); ik.set_end_bone_length(i, 0.07)        # the palm, not the wrist, on the grip
+		var tg := Node3D.new(); tg.position = grips[i]; cannon.add_child(tg)
+		var pl := Node3D.new(); pl.position = Vector3(-0.55 if i == 0 else 0.55, 0.55, -0.25); (P.node as Node3D).add_child(pl)   # elbows out and down
+		ik.set_target_node(i, ik.get_path_to(tg)); ik.set_pole_node(i, ik.get_path_to(pl))
+	ik.influence = 0.0
+func _cmat(c: Color, metal: float, rough: float) -> StandardMaterial3D:
+	var mt := StandardMaterial3D.new(); mt.albedo_color = c; mt.metallic = metal; mt.roughness = rough
+	return mt
+func _cyl(r: float, h: float) -> CylinderMesh:
+	var cy := CylinderMesh.new(); cy.top_radius = r; cy.bottom_radius = r; cy.height = h; cy.radial_segments = 16; cy.rings = 1
+	return cy
+func _bxm(s: Vector3) -> BoxMesh:
+	var bx := BoxMesh.new(); bx.size = s
+	return bx
+func _cpart(msh: Mesh, pos: Vector3, rot_deg: Vector3, mt: Material) -> void:
+	var mi := MeshInstance3D.new(); mi.mesh = msh; mi.material_override = mt
+	mi.position = pos; mi.rotation_degrees = rot_deg; cannon.add_child(mi)
+
+# the cannon from t0 to t1: out, a shot every CAN_EVERY (each aimed 1.1 s ahead), away again
+func _cannon_at(t0: float, t1: float) -> void:
+	at(t0, _cannon_draw)
+	var ts := t0 + 0.95
+	while ts + SHIRT_T <= t1:
+		at(maxf(t0 + 0.05, ts - 1.1), _cannon_aim)
+		at(ts, _cannon_fire)
+		ts += CAN_EVERY
+	at(t1, _cannon_stow)
+func _cannon_draw() -> void:
+	if dead_p or peace or cannon == null: return
+	can.on = true; can.fan = -1
+	P.shot = ""; P.hold = false; _base(P, "idle")
+	m.snd.sfx("cock"); _call("T-SHIRT CANNON"); _face(P, "smile", 1.0, 1.5); _face(P, "derp", 0.5, 1.5)
+func _cannon_aim() -> void:
+	if not can.on: return
+	can.fan = _pick_fan(); hall.set_hop(can.fan, true)                     # the fan jumps up for it
+func _cannon_fire() -> void:
+	if not can.on or dead_p or peace or can.k < 0.8: return
+	var f: int = can.fan
+	if f < 0 or not hall.fans[f].alive: f = _pick_fan()
+	if f < 0: return
+	var mz := cannon.global_transform * Vector3(0, 0, -0.66)
+	var dir := (_fan_chest(f) - mz).normalized()
+	props.append({"k": "shirt", "w": mz, "w0": mz, "to": _fan_chest(f), "fan": f, "t0": t, "life": SHIRT_T + 1.0, "age": 0.0,
+		"ang": randf() * TAU, "spin": randf_range(7.0, 11.0) * (1.0 if randf() < 0.5 else -1.0), "c": SHIRT_COLS[randi() % SHIRT_COLS.size()], "trail": []})
+	for j in 5:                                                                # the muzzle's puff of gas
+		props.append({"k": "fx3", "look": "puff", "w": mz, "v": dir * randf_range(1.0, 3.0) + Vector3(randf_range(-0.6, 0.6), randf_range(0.0, 0.8), randf_range(-0.6, 0.6)),
+			"g": -0.4, "drag": 0.05, "life": 0.6, "age": 0.0, "r": randf_range(0.12, 0.22), "floor": -9.0})
+	can.kick = 1.0; can.fan = -1
+	m.snd.sfx("cannon"); m.snd.sfx("whoosh", 0.9)
+	_face(P, "smile", 1.0, 0.7); _face(P, "tongue_out", 0.5, 0.5)
+func _cannon_stow() -> void:
+	can.on = false; can.fan = -1
+	var flying := {}
+	for o in props: if o.k == "shirt": flying[int(o.fan)] = true
+	for i in hall.hop.keys(): if not flying.has(i): hall.set_hop(i, false)
+	if dead_p or peace: return
+	P.yaw = 0.0
+	at_now(0.45, func(): if not can.on and not dead_p and not peace: _base(P, "duo_groove"))
+func _fan_chest(i: int) -> Vector3:
+	return (hall.fans[i].w as Vector3) + Vector3(0, 0.9 + (0.5 if hall.hop.has(i) else 0.0), 0)
+# a live fan in front of the hero's aisle, near the middle; one he can see if there is one
+func _pick_fan() -> int:
+	var R: float = m._right()
+	var seen: Array = []; var any: Array = []
+	var aimed := {}
+	for o in props: if o.k == "shirt": aimed[int(o.fan)] = true
+	for i in hall.fans.size():
+		var f: Dictionary = hall.fans[i]
+		if not f.alive or aimed.has(i) or int(f.row) > HERO_ROW - 5 or int(f.row) < 3 or absf(f.w.x) > 9.0: continue
+		any.append(i)
+		var q := _pj((f.w as Vector3) + Vector3(0, 1.22, 0))
+		if q.z > 0.0 and q.x > 30.0 and q.x < R - 30.0 and q.y > 20.0 and q.y < m.FH - 8.0: seen.append(i)
+	var l: Array = seen if seen.size() > 0 else any
+	return int(l[randi() % l.size()]) if l.size() > 0 else -1
+# a shirt arrives: the fan is gone, the shirt drops onto the empty seat, bits of popcorn fly
+func _fan_hit(o: Dictionary) -> Array:
+	var out: Array = []
+	var f: int = o.fan
+	if not hall.fans[f].alive: return out
+	hall.kill_fan(f); fans_lost += 1
+	m.snd.sfx("thud", 1.0); _call("FAN DOWN!")
+	var w: Vector3 = o.to
+	var dir := ((o.to as Vector3) - (o.w0 as Vector3)).normalized()
+	out.append({"k": "shirt_fall", "w": w, "v": dir * 2.0 + Vector3(0, 0.6, 0), "g": 6.0, "drag": 0.2, "life": 3.5, "age": 0.0,
+		"ang": o.ang, "spin": 4.0, "c": o.c, "floor": 0.5})
+	for j in 14:
+		var c: Color = Color("fff3c4") if j % 3 != 0 else Color("2a1a30")
+		out.append({"k": "fx3", "w": w, "v": dir * randf_range(0.5, 2.5) + Vector3(randf_range(-1.5, 1.5), randf_range(1.0, 3.0), randf_range(-1.0, 1.0)),
+			"g": 9.8, "drag": 0.6, "life": 1.8, "age": 0.0, "r": randf_range(0.03, 0.06), "c": c, "floor": 0.02})
+	for j in 3:
+		out.append({"k": "fx3", "look": "puff", "w": w, "v": Vector3(randf_range(-0.5, 0.5), randf_range(0.2, 0.8), 0), "g": -0.2, "drag": 0.1,
+			"life": 0.7, "age": 0.0, "r": 0.25, "floor": -9.0})
+	return out
+# main.gd: a touch went down at field point p. A shirt in flight under it is snatched (the touch is used up)
+func tap(p: Vector2) -> bool:
+	if not FP: return false
+	var best = null; var bd := 1e9
+	for o in props:
+		if o.k != "shirt" or o.get("done", false): continue
+		var q := _pj(o.w)
+		if q.z <= 0.0: continue
+		var d := p.distance_to(Vector2(q.x, q.y))
+		if d < maxf(22.0, SHIRT_W * 0.5 * U * q.z) + 10.0 and d < bd: bd = d; best = o
+	if best == null: return false
+	_save(best)
+	return true
+func _save(o: Dictionary) -> void:
+	o.done = true; o.k = "shirt_fall"; o.life = 2.2; o.age = 0.0
+	hall.set_hop(int(o.fan), false)
+	o.v = Vector3(randf_range(-0.6, 0.6), 1.6, -0.4); o.g = 2.0; o.drag = 0.3; o.spin = 3.0; o.floor = 0.5
+	shirts_saved += 1; m.score += 10
+	m.snd.sfx("snatch", 1.0); _call("SAVED!")
+	for j in 8:
+		props.append({"k": "fx3", "look": "star", "w": o.w, "v": Vector3(cos(TAU * j / 8.0), sin(TAU * j / 8.0), 0.0) * 1.6,
+			"g": 0.0, "drag": 0.05, "life": 0.6, "age": 0.0, "r": 0.09, "c": Color("fff36b"), "ang": 0.0, "spin": 6.0, "floor": -9.0})
+func _cannon_tick(dt: float) -> void:
+	if cannon == null: return
+	can.k = move_toward(float(can.k), 1.0 if can.on else 0.0, dt / 0.45)
+	var k: float = can.k
+	var e := k * k * (3.0 - 2.0 * k)
+	can_ik.influence = e
+	cannon.visible = k > 0.01 and (P.node as Node3D).visible
+	if not cannon.visible: return
+	can.kick = maxf(0.0, float(can.kick) - dt * 5.0)
+	var pn: Node3D = P.node
+	var rear := pn.global_transform * CAN_REAR
+	var tgt := _fan_chest(can.fan) if int(can.fan) >= 0 else pn.global_transform * Vector3(0, 0.0, 3.0)
+	if can.on and int(can.fan) >= 0:                                        # he turns to the fan he aims at
+		P.yaw = clampf(atan2(tgt.x - pn.global_position.x, tgt.z - pn.global_position.z), -0.7, 0.7)
+	var aim := Basis.looking_at(tgt - rear, Vector3.UP)
+	var kb := float(can.kick)
+	aim = aim * Basis(Vector3.RIGHT, 0.35 * kb * kb)                         # the recoil: muzzle up, back into him
+	var hold := Transform3D(aim.scaled(Vector3.ONE * BOSS_S * CAN_S), rear + aim.z * (0.1 * BOSS_S * kb))   # basis z points back
+	var stow := pn.global_transform * Transform3D(Basis(Vector3.RIGHT, PI * 0.5).scaled(Vector3.ONE * CAN_S), CAN_STOW)
+	cannon.global_transform = stow.interpolate_with(hold, e)
+# the aim: a red laser from the muzzle to the next fan's chest, blinking faster as the shot nears
+func _laser_draw() -> void:
+	if cannon == null or not cannon.visible or not can.on or int(can.fan) < 0 or float(can.k) < 0.9: return
+	var mz := cannon.global_transform * Vector3(0, 0, -0.66)
+	var to := _fan_chest(can.fan)
+	var a := 0.55 + 0.35 * sin(t * 30.0)
+	_pl(mz, to, Color(1, 0.1, 0.15, 0.25 * a), 4.0)
+	_pl(mz, to, Color(1, 0.25, 0.3, 0.8 * a), 1.2)
+	var q := _pj(to)
+	if q.z > 0.0:
+		m.draw_circle(Vector2(q.x, q.y), 4.0, Color(1, 0.1, 0.15, 0.5 * a)); m.draw_circle(Vector2(q.x, q.y), 2.0, Color(1, 0.6, 0.6, a))
+# a t-shirt at p, w wide, turned by ang: a white rim, the colour, a heart print
+func _tshirt(p: Vector2, w: float, ang: float, col: Color, a: float) -> void:
+	const S := [Vector2(-0.14, -0.45), Vector2(-0.32, -0.41), Vector2(-0.5, -0.27), Vector2(-0.41, -0.07), Vector2(-0.29, -0.13),
+		Vector2(-0.29, 0.45), Vector2(0.29, 0.45), Vector2(0.29, -0.13), Vector2(0.41, -0.07), Vector2(0.5, -0.27),
+		Vector2(0.32, -0.41), Vector2(0.14, -0.45), Vector2(0.0, -0.36)]
+	var pts := PackedVector2Array()
+	for v in S: pts.append(p + (v as Vector2).rotated(ang) * w)
+	m.draw_colored_polygon(pts, Color(col, a))
+	pts.append(pts[0])
+	m.draw_polyline(pts, Color(col.darkened(0.45), a), maxf(1.0, w * 0.04))
+	_heart(p + Vector2(0, 0.06).rotated(ang) * w, w * 0.11, Color(1, 0.2, 0.5, a) if col != SHIRT_COLS[2] else Color(1, 1, 1, a))
 
 func _fp_ss(p: Vector2) -> float:
 	return clampf((p.y - FOOT_Y) / (HERO_TOP - FOOT_Y), 0.0, 1.0)
@@ -1601,6 +1849,7 @@ func _fp_field(R: float) -> void:
 				m.draw_set_transform(Vector2.ZERO)
 			_:
 				m.draw_circle(p, r + 1.5 * k, Color(bl.c, 0.35)); m.draw_circle(p, r, bl.c); m.draw_circle(p, r * 0.45, Color(1, 1, 1, 0.9))
+	_laser_draw()
 	_props_draw(false)
 	_slap_draw()
 	# the hero is the camera: a reticle marks where a hit lands, the screen edge flashes red on a hit

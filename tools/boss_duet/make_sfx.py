@@ -7,7 +7,9 @@ User: "With shitting sound effects". Written from scratch (no samples), so there
   sfx_splat.ogg  a turd hitting the stage: a wet low-passed noise slap, a thump and a few crackles
   sfx_slap.ogg   a spank: a sharp skin crack, a flesh thwack and thump, the cheek's wobble
 
-  python3 tools/boss_duet/make_sfx.py godot/hula/audio      (needs numpy, scipy and ffmpeg)
+  sfx_cock, sfx_cannon, sfx_whoosh, sfx_snatch, sfx_thud   v49: Patrick's t-shirt cannon (see each function)
+
+  python3 tools/boss_duet/make_sfx.py godot/hula/audio [names]   (needs numpy, scipy and ffmpeg)
 """
 import os, subprocess, sys, tempfile, wave
 import numpy as np
@@ -111,6 +113,70 @@ def slap(secs=0.42):
     tail = np.convolve(dry, lp(rng.standard_normal(int(0.09 * SR)), 4000) * np.exp(-np.arange(int(0.09 * SR)) / SR / 0.03))[:n]
     return dry + 0.035 * tail / max(1e-9, np.abs(tail).max()) * np.abs(dry).max()
 
+# ---- v49: Patrick's t-shirt cannon (user: "It needs sound effects") ----
+def cock(secs=0.7):
+    """pulling the cannon out and charging it: two metallic clacks (a 6 ms crack ringing at 2.3 and 3.7 kHz, 25 ms)
+    120 ms apart, then the CO2 valve opening: a hiss that swells 0.25 s and cuts as the chamber fills"""
+    n = int(SR * secs); t = np.arange(n) / SR; x = np.zeros(n)
+    for t0, g in [(0.0, 1.0), (0.12, 0.8)]:
+        c0 = int(t0 * SR); tt = t[:n - c0]
+        ring = (np.sin(2 * np.pi * 2300 * tt) + 0.6 * np.sin(2 * np.pi * 3700 * tt) + 0.3 * np.sin(2 * np.pi * 5200 * tt)) * np.exp(-tt / 0.025)
+        crack = hp(rng.standard_normal(len(tt)), 1500) * np.exp(-tt / 0.004)
+        x[c0:] += g * (0.5 * ring + 0.8 * crack)
+    h0 = int(0.26 * SR); ht = t[:n - h0]
+    env = np.minimum(1, ht / 0.25) * np.where(ht < 0.36, 1.0, np.exp(-(ht - 0.36) / 0.01))
+    x[h0:] += 0.35 * hp(lp(rng.standard_normal(len(ht)), 9000), 2500) * env
+    return x
+
+def cannon(secs=0.9):
+    """the shot: a pneumatic FWOOMP. A 55-90 Hz chest thump (90 ms), the air blast (band noise 300-2500 Hz with a 2 ms
+    attack and 70 ms decay) with the tube's resonance at 180 Hz, a metal clank of the barrel, and the valve's hiss
+    trailing 0.5 s"""
+    n = int(SR * secs); t = np.arange(n) / SR
+    thump = np.sin(2 * np.pi * (55 + 45 * np.exp(-t / 0.02)) * t) * np.exp(-t / 0.09)
+    noise = rng.standard_normal(n)
+    blast = hp(lp(noise, 2500, 2), 300, 2) * np.minimum(1, t / 0.002) * np.exp(-t / 0.07)
+    blast = blast / np.abs(blast).max() + 0.6 * bp(blast, 180, 3.0) / max(1e-9, np.abs(bp(blast, 180, 3.0)).max())
+    clank = (np.sin(2 * np.pi * 1450 * t) + 0.5 * np.sin(2 * np.pi * 2900 * t)) * np.exp(-t / 0.03)
+    hiss = hp(lp(rng.standard_normal(n), 8000), 3000) * np.minimum(1, t / 0.05) * np.exp(-t / 0.22)
+    return 1.0 * thump + 0.9 * blast + 0.12 * clank + 0.25 * hiss / np.abs(hiss).max()
+
+def whoosh(secs=0.85):
+    """the shirt tearing through the air: noise through a band that sweeps 1.8 kHz -> 600 Hz as it goes by (a Doppler
+    drop), loud in the middle, with the cloth's flap (a 28 Hz flutter) on top"""
+    n = int(SR * secs); t = np.arange(n) / SR; u = t / secs
+    noise = rng.standard_normal(n); x = np.zeros(n); blk = 512
+    for i in range(0, n, blk):
+        f = 1800 * (600 / 1800) ** u[i]
+        x[i:i + blk] = bp(noise[max(0, i - 2048):i + blk], f, 1.5)[-len(x[i:i + blk]):]
+    env = np.sin(np.pi * np.clip(u * 1.1, 0, 1)) ** 1.5
+    flap = 1 + 0.55 * np.sin(2 * np.pi * 28 * t + 2 * np.sin(2 * np.pi * 3 * t))
+    return x * env * flap
+
+def snatch(secs=0.5):
+    """the hero snatches a shirt out of the air: a cloth snap (a 3 ms broadband crack, then a 40 ms low-passed whap of
+    the fabric going taut) and a bright two-note chime (E6, B6) so a save reads as a win"""
+    n = int(SR * secs); t = np.arange(n) / SR
+    noise = rng.standard_normal(n)
+    snap = hp(noise, 1200) * np.exp(-t / 0.003)
+    whap = lp(noise, 1600, 2) * np.exp(-t / 0.04) * (1 + 0.5 * np.sin(2 * np.pi * 60 * t))
+    chime = np.zeros(n)
+    for t0, f in [(0.03, 1318.5), (0.11, 1975.5)]:
+        c0 = int(t0 * SR); tt = t[:n - c0]
+        chime[c0:] += (np.sin(2 * np.pi * f * tt) + 0.25 * np.sin(2 * np.pi * 2 * f * tt)) * np.exp(-tt / 0.12) * np.minimum(1, tt / 0.003)
+    return 0.7 * snap / np.abs(snap).max() + 0.8 * whap / np.abs(whap).max() + 0.35 * chime
+
+def thud(secs=0.7):
+    """a shirt at cannon speed hitting a fan: a heavy body blow (a 45-110 Hz drop, 120 ms), a cloth-muffled smack, a
+    crunch (bone and seat: 12 short crackles in the first 80 ms) and the seat creaking back"""
+    n = int(SR * secs); t = np.arange(n) / SR
+    body = np.sin(2 * np.pi * (45 + 65 * np.exp(-t / 0.025)) * t) * np.exp(-t / 0.12)
+    smack = lp(rng.standard_normal(n), 1200, 3) * np.exp(-t / 0.035)
+    crunch = squelch(n, 12, 0.0, 0.12)
+    creak = np.zeros(n); c0 = int(0.18 * SR); tt = t[:n - c0]
+    creak[c0:] = bp(np.sign(np.sin(2 * np.pi * (180 + 40 * np.sin(2 * np.pi * 4 * tt)) * tt)), 900, 4.0) * np.exp(-tt / 0.12) * np.minimum(1, tt / 0.03)
+    return 1.0 * body + 0.8 * smack / np.abs(smack).max() + 0.6 * crunch / max(1e-9, np.abs(crunch).max()) + 0.12 * creak / max(1e-9, np.abs(creak).max())
+
 def write(x, path, peak=0.89):
     x = hp(x, 35)
     x = x / np.abs(x).max() * peak
@@ -124,8 +190,10 @@ def write(x, path, peak=0.89):
     print("wrote", path, "%.2f s" % (len(x) / SR))
 
 if __name__ == "__main__":
+    # python3 make_sfx.py OUT [name ...]: every sound is made in order (the noise stays the same), only the named written
     out = sys.argv[1] if len(sys.argv) > 1 else "."
-    write(fart(), os.path.join(out, "sfx_fart.ogg"))
-    write(plop(), os.path.join(out, "sfx_plop.ogg"))
-    write(splat(), os.path.join(out, "sfx_splat.ogg"))
-    write(slap(), os.path.join(out, "sfx_slap.ogg"))
+    only = sys.argv[2:]
+    for nm, fn in [("fart", fart), ("plop", plop), ("splat", splat), ("slap", slap),
+                   ("cock", cock), ("cannon", cannon), ("whoosh", whoosh), ("snatch", snatch), ("thud", thud)]:
+        x = fn()
+        if not only or nm in only: write(x, os.path.join(out, "sfx_%s.ogg" % nm))

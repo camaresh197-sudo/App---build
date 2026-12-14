@@ -77,6 +77,7 @@ func _input(e: InputEvent) -> void:
 			for b in buttons:
 				if (b[0] as Rect2).has_point(pos):
 					snd.sfx("click"); (b[1] as Callable).call(); return
+			if state == S.PLAY and not paused and boss and boss.tap(pos): return   # v49: snatched one of Patrick's shirts
 			if state == S.PLAY and touch_id == -1 and not paused:
 				touch_id = e.index; touch_start = pos; player_start = player; target = player
 		elif e.index == menu.timing_drag_index and menu.timing_drag_index >= 0:

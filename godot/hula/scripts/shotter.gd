@@ -795,6 +795,8 @@ func _boss_run(a: Array, m) -> void:
 	m.start_run("a3_4", 0)
 	await get_tree().process_frame
 	var b = m.boss
+	for x in a:   # v49 QA: skip=S starts the fight S s in (the timeline's past events fire at once; the music is off)
+		if String(x).begins_with("skip="): m.snd.beat_t -= float(String(x).substr(5))
 	for c in [b.J, b.P]:
 		var mi: MeshInstance3D = c.mesh
 		var miss: Array = []
@@ -814,6 +816,12 @@ func _boss_run(a: Array, m) -> void:
 		await get_tree().process_frame
 		if "look" in a:   # v48 QA: hold a drag past the top of the zone (the look-up)
 			m.touch_id = 0; m.target = Vector2(m._right() * 0.5, b.HERO_TOP - b.LOOK_DRAG)
+		if "save" in a:   # v49 QA: tap every other t-shirt halfway through its flight (main.gd's path: boss.tap)
+			for o in b.props:
+				if o.k == "shirt" and not o.get("done", false) and b.t - float(o.t0) > b.SHIRT_T * 0.5 and int(o.fan) % 2 == 0:
+					var q: Vector3 = b._pj(o.w)
+					print("boss: tap shirt at t=%.2f -> %s" % [b.t, str(b.tap(Vector2(q.x, q.y)))])
+					break
 		if bot:
 			plan_cd -= 1.0 / 60.0
 			if plan_cd <= 0.0 or not human:
@@ -834,6 +842,7 @@ func _boss_run(a: Array, m) -> void:
 				m.set_paused(false)
 		if b.t > 95.0 or (times.size() > 0 and ti >= times.size() and not "full" in a): break
 	print("boss: hits ", b.hit_log)
+	print("boss: shirts saved=%d fans lost=%d" % [b.shirts_saved, b.fans_lost])
 	print("boss: end t=%.2f state=%s hits=%d dmg=%.0f min_hp=%.0f max_hp=%.0f died_t=%.2f dmg_j=%.0f dmg_p=%.0f" % [b.t, m.state, b.hits_taken, b.dmg_taken, min_hp, float(m.deck.st.max_hp), died_t, b.dmg_j, b.dmg_p])
 
 # a dodger with full knowledge: picks the nearby spot that stays clearest of the bullets over the next 0.4 s

@@ -20,6 +20,10 @@ var screen_mat: ShaderMaterial
 var strobe_mat: StandardMaterial3D
 var strobe_light: OmniLight3D
 var beams: Array = []
+var fans: Array = []                    # v49: every fan {w: seat position, row, fi, ai, pi (multimesh indices, -1 none), alive}
+var fan_mm: MultiMesh
+var arm_mm: MultiMesh
+var phone_mm: MultiMesh
 const HALL_X := 22.0                    # side walls
 const HALL_H := 40.0                    # v48: room over the big screen and the raised header
 const SCR_W := 28.0                     # v48 the big screen, 16:9, its bottom SCR_Y0 over the deck: the bosses stand in front
@@ -45,6 +49,7 @@ func tick(t: float) -> void:
 		var c: Node3D = cones[i]
 		c.rotation.z = sin(t * 0.9 + i * 2.1) * 0.3
 	screen_mat.set_shader_parameter("song_t", t)
+	for i in hop: _place_fan(i, 0.35 + 0.3 * absf(sin(t * 9.0 + i)))
 	# v48 the strobes: a hard white flash on the beat, decaying in 70 ms. The panels flash every beat; the light that
 	# floods the bosses and the hall only on the second half of every 4 bars (it would wear on the eyes all song)
 	var bt := fposmod(t, beat); var b := int(floor(t / beat))
@@ -276,21 +281,48 @@ func _seats() -> void:
 				if h > 0.55: continue
 				if i >= hero_row - 4 and i <= hero_row and absf(x) < 2.6: continue
 				var yaw := (_hash(x, i) - 0.5) * 0.4
+				var rec := {"w": Vector3(x, 0, z - 0.25), "row": i, "fi": fx.size(), "ai": -1, "pi": -1, "alive": true,
+					"xf": _xf(Vector3(x, 0, z), Vector3(0, yaw, 0))}
 				fx.append(_xf(Vector3(x, 0, z), Vector3(0, yaw, 0))); fc.append(Color(h * 9.0, 0, 0, 0))
 				if h < 0.07:                                                       # a phone held up
+					rec.ai = ax.size(); rec.pi = px.size()
 					ax.append(_xf(Vector3(x, 0, z), Vector3(0, yaw, 0))); ac.append(Color(h * 9.0, 0, 0, 0))
 					px.append(_xf(Vector3(x, 0, z), Vector3(0, yaw, 0)) * _xf(Vector3(0.27, 1.66, -0.25)))
+				fans.append(rec)
 	_multi(seat, sx, _mat(Color("5a1028"), 1.0))
 	fan_mat = ShaderMaterial.new(); fan_mat.shader = _fan_shader()
-	_multi(fan, fx, fan_mat, fc)
-	_multi(arm, ax, fan_mat, ac)
-	_multi(phone, px, _glow(Color(0.8, 0.9, 1.0), 2.5))
+	fan_mm = _multi(fan, fx, fan_mat, fc).multimesh
+	arm_mm = _multi(arm, ax, fan_mat, ac).multimesh
+	phone_mm = _multi(phone, px, _glow(Color(0.8, 0.9, 1.0), 2.5)).multimesh
 	# aisle step lights
 	var al: Array = []
 	for i in range(1, ROWS + 1):
 		var z := E + float(B.ROW0) + (i - 1) * float(B.ROW_P) - 0.45
 		for x in [-10.35, -4.35, 4.35, 10.35]: al.append(_xf(Vector3(x, 0.05, z)))
 	_multi(_bx(Vector3(0.12, 0.06, 0.06)), al, _glow(Color(1.0, 0.75, 0.4), 2.0))
+# v49: a fan hit by one of Patrick's shirts is gone (user: "Just the fan at the spot disappear if they get hit"); the seat
+# stays. Their instances drop far under the floor.
+func kill_fan(i: int) -> void:
+	var f: Dictionary = fans[i]
+	if not f.alive: return
+	f.alive = false; hop.erase(i)
+	var gone := Transform3D(Basis(), Vector3(0, -500, 0))
+	fan_mm.set_instance_transform(int(f.fi), gone)
+	if int(f.ai) >= 0: arm_mm.set_instance_transform(int(f.ai), gone)
+	if int(f.pi) >= 0: phone_mm.set_instance_transform(int(f.pi), gone)
+# v49: the fan Patrick aims at jumps up and down for the shirt (on = false: sits back down)
+var hop := {}
+func set_hop(i: int, on: bool) -> void:
+	if i < 0 or not fans[i].alive: return
+	if on: hop[i] = true
+	else:
+		hop.erase(i); _place_fan(i, 0.0)
+func _place_fan(i: int, up: float) -> void:
+	var f: Dictionary = fans[i]
+	var xf: Transform3D = (f.xf as Transform3D).translated(Vector3(0, up, 0))
+	fan_mm.set_instance_transform(int(f.fi), xf)
+	if int(f.ai) >= 0: arm_mm.set_instance_transform(int(f.ai), xf)
+	if int(f.pi) >= 0: phone_mm.set_instance_transform(int(f.pi), xf * _xf(Vector3(0.27, 1.66, -0.25)))
 func _sphere(r: float) -> SphereMesh:
 	var s := SphereMesh.new(); s.radius = r; s.height = r * 2.0; s.radial_segments = 12; s.rings = 6
 	return s
