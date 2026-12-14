@@ -21,9 +21,9 @@ var strobe_mat: StandardMaterial3D
 var strobe_light: OmniLight3D
 var beams: Array = []
 const HALL_X := 22.0                    # side walls
-const HALL_H := 32.0                    # v48: room over the big screen and the raised header
-const SCR_W := 20.0                     # v48 the big screen, 16:9, its bottom SCR_Y0 over the deck
-const SCR_Y0 := 1.0
+const HALL_H := 40.0                    # v48: room over the big screen and the raised header
+const SCR_W := 28.0                     # v48 the big screen, 16:9, its bottom SCR_Y0 over the deck: the bosses stand in front
+const SCR_Y0 := 6.0                     # of its lower third (their heads reach about deck + 12 on it from the hero's seat)
 const STROBE_MAX_HZ := 3.0              # photosensitivity: flashes stay at or under 3 a second (one per beat is 2.4)
 const BACK_Z := -14.0                   # wall behind the stage
 const REAR_Z := 40.0                    # wall behind the last row
@@ -223,9 +223,9 @@ func _screen() -> void:
 	var top := y0 + h + 1.2
 	_box(Vector3(SCR_W + 4.0, 0.35, 0.35), Vector3(0, top, z + 0.4), _mat(Color("3a3348"), 0.5, 0.6))
 	var sp: Array = []
-	for i in 10: sp.append(_xf(Vector3(-SCR_W * 0.5 + 0.5 + i * (SCR_W - 1.0) / 9.0, top - 0.45, z + 0.55)))
-	for sx in [-1.0, 1.0]:
-		for j in 5: sp.append(_xf(Vector3(sx * (SCR_W * 0.5 + 1.3), y0 + 0.8 + j * (h - 1.0) / 4.0, z + 0.4)))
+	for i in 12: sp.append(_xf(Vector3(-SCR_W * 0.5 + 0.5 + i * (SCR_W - 1.0) / 11.0, top - 0.45, z + 0.55)))
+	_box(Vector3(SCR_W + 4.0, 0.35, 0.35), Vector3(0, y0 - 1.0, z + 0.4), _mat(Color("3a3348"), 0.5, 0.6))
+	for i in 12: sp.append(_xf(Vector3(-SCR_W * 0.5 + 0.5 + i * (SCR_W - 1.0) / 11.0, y0 - 0.55, z + 0.55)))
 	strobe_mat = _glow(Color(0.16, 0.16, 0.2), 1.0)
 	_multi(_bx(Vector3(0.7, 0.32, 0.18)), sp, strobe_mat)
 	strobe_light = OmniLight3D.new(); strobe_light.position = Vector3(0, D + 6.0, SB + 3.0); strobe_light.light_color = Color(0.92, 0.95, 1.0)

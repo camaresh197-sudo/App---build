@@ -64,7 +64,7 @@ const TOSS_R := 0.07                   # a thrown turd's reach for a hit, m (its
 const TURD_R := 0.045 * BOSS_S         # a turd's drawn radius (a giant's turd: it reads from 25 m)
 const STAGE_X := 10.0                   # the stage's half width, m
 const STAGE_BACK := -7.0               # its back wall
-const PROS_TOP := DECK + 14.0          # the proscenium header (v48: raised over the big screen; seen when he looks up)
+const PROS_TOP := DECK + 24.0          # the proscenium header (v48: raised over the big screen; seen when he looks up)
 # v48 (user: "Hero should have the ability to look up more than he currently does. It doesn't show enough above them.
 # Especially with the new giant screen above them"): dragging on past the top of his zone tilts the view up, up to
 # LOOK_MAX more, over LOOK_DRAG field units of overdrag; letting go brings it back. The hero's plane rises with the tilt
@@ -1369,11 +1369,13 @@ func _close_cam(dt: float) -> void:
 	var head := _bone_w(c, "head", Vector3(0, 0.1, 0))
 	var dist := CLOSE_SPAN * 0.5 / tan(deg_to_rad(CLOSE_FOV * 0.5))
 	var sway := Vector3(sin(t * 0.7) * 0.25, sin(t * 0.53) * 0.12, 0.0)          # a camera op, not a tripod
-	var want := head + Vector3(0, 0.35, dist) + sway
+	# the face in the picture's upper third: the screen's lower part is behind the real bosses
+	var want := head + Vector3(0, 0.35 - CLOSE_SPAN / 6.0, dist) + sway
 	var k := 1.0 if cut else 1.0 - pow(0.02, dt)
 	close_cam.position = close_cam.position.lerp(want, k)
-	var aim: Vector3 = close_cam.get_meta("aim", head) if not cut else head
-	aim = aim.lerp(head, k); close_cam.set_meta("aim", aim)
+	var lo := head - Vector3(0, CLOSE_SPAN / 6.0, 0)
+	var aim: Vector3 = close_cam.get_meta("aim", lo) if not cut else lo
+	aim = aim.lerp(lo, k); close_cam.set_meta("aim", aim)
 	close_cam.look_at(aim, Vector3.UP)
 # world point -> screen x, y and the screen size of one field unit there (z <= 0: behind the eye)
 func _pj(w: Vector3) -> Vector3:
