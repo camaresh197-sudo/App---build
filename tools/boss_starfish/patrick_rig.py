@@ -23,7 +23,11 @@ BONES = {
     "chest_up": ((0, 0, 1.10), (0, 0, 1.17), "chest"),
     "neck": ((0, 0, 1.17), (0, 0, 1.26), "chest_up"),
     "head": ((0, 0, 1.30), (0, 0, 1.78), "neck"),
-    "jaw": ((0, 0.0, 1.423), (0.015, -0.010, 1.368), "head"),
+    # v49 (user: "Patrick's mouth barely even moves... his teeth clipping to the left"): the jaw pointed down and 1.5 cm
+    # to the side, so its X axis (the game turns it about X, as on Jeff) was tilted 26 deg and the lower teeth swung
+    # sideways. It now points straight up from the same hinge (16 cm behind the lips, at the parting), like Jeff's jaw:
+    # rest axes = the head's, +X opens it
+    "jaw": ((0, 0.0, 1.423), (0, 0.0, 1.478), "head"),
     "eye.L": ((0.064, -0.090, 1.523), (0.064, -0.160, 1.523), "head"),
     "eye.R": ((-0.062, -0.090, 1.526), (-0.062, -0.160, 1.526), "head"),
     "lidU.L": ((0.064, -0.090, 1.523), (0.064, -0.090, 1.575), "head"),

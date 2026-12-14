@@ -107,6 +107,29 @@ for pg in _me.polygons:
         and abs(c.z - J_MOUTH_Z) < 0.04 and c.y < 0.0 and pg.normal.y > -0.25   # not the skin in the fold under the lip
     if inside: pg.material_index = 2; _n_bag += 1
     elif lip_mask(c) and pg.normal.y < 0.2: pg.material_index = 1; _n_lip += 1
+# v49 (user: "Recheck all lip sync"): with the jaw open the back of the bag showed skin colour (its faces lie past y 0
+# or more than 4 cm off the parting, outside the test above). Grow the bag over every face joined to it behind the lips,
+# up to 8 cm off the parting: the bag meets the outside only through the lips, so the growth stops there
+_ek = {}
+for pg in _me.polygons:
+    for ek in pg.edge_keys: _ek.setdefault(ek, []).append(pg.index)
+_todo = [pg.index for pg in _me.polygons if pg.material_index == 2]
+_grown = 0
+from mathutils.bvhtree import BVHTree as _BVH
+_bvh = _BVH.FromPolygons([v.co for v in _me.vertices], [tuple(pg.vertices) for pg in _me.polygons])
+def _covered(q):                                       # something of the head in front of it: it is inside, not the face
+    hit = _bvh.ray_cast(q.center + _V((0, -0.002, 0)), _V((0, -1, 0)), 0.25)
+    return hit[0] is not None and hit[2] != q.index
+while _todo:
+    _pg = _me.polygons[_todo.pop()]
+    for ek in _pg.edge_keys:
+        for qi in _ek[ek]:
+            q = _me.polygons[qi]
+            if q.material_index != 0: continue
+            c = q.center
+            if c.y > J_MOUTH_Y + 0.004 and abs(c.z - J_MOUTH_Z) < 0.08 and abs(c.x) < HQ["mouth_hw"] * 2.2 and _covered(q):
+                q.material_index = 2; _n_bag += 1; _grown += 1; _todo.append(qi)
+print("HQ mouth bag grown by %d faces" % _grown)
 print("HQ head: %d faces (%d lips, %d mouth bag), %d verts" % (len(_me.polygons), _n_lip, _n_bag, len(_me.vertices)))
 
 def face_y(x, z):

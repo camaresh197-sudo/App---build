@@ -67,7 +67,8 @@ class Char:
                 for vi in p.vertices:
                     for g in m.data.vertices[vi].groups:
                         if names.get(g.group) in s.bones: w[names[g.group]] += g.weight
-                s.poly_bone.append(w.most_common(1)[0][0] if w else "?")
+                b = w.most_common(1)[0][0] if w else "?"
+                s.poly_bone.append("hips" if b.startswith("butt.") else b)     # v49: Jeff's cheeks count as his hips
         s.acts = {}
     def reset(s):
         for b in s.rig.pose.bones:
@@ -206,7 +207,7 @@ def with_curl(pose, side, deg=26):
     d["thumb_2.%s" % side] = [("Y", s * deg * 0.8)]
     d["thumb_3.%s" % side] = [("Y", s * deg * 0.9)]
     return d
-def solve_arm(C, base, side, target, avoid=(), near=None, out=None, front=None, back=None, elbow_z=None, wide=False):
+def solve_arm(C, base, side, target, avoid=(), near=None, out=None, front=None, back=None, elbow_z=None, wide=False, grid=None):
     """grid search the upper arm (Y, X) and forearm (Y, X) of C so its hand point lands on world point `target`
     (a Vector, or a function of nothing called after the base pose is set: for touches on the character's own body),
     keeping the arm out of the BVH trees in `avoid`. Y is mirrored for the right arm, so + raises either arm out to the
@@ -247,6 +248,8 @@ def solve_arm(C, base, side, target, avoid=(), near=None, out=None, front=None, 
     cands = []
     if near:
         grid = [range(near[i] - 30, near[i] + 31, 10) for i in range(4)]
+    elif grid is not None:                     # v49: a caller's own search box (upperarm Y, X, forearm Y, X)
+        pass
     else:
         grid = [range(-45, 181, 20), range(-110 if wide else -90, 61 if wide else 41, 20), range(-30, 151, 20), range(-135, 46, 20)]
     for uy in grid[0]:
@@ -600,7 +603,7 @@ if want("duo_grope_pj"):
     PG = p_grope_base()
     tgt, surf = touch(J, "hips", (0.0, -0.08, 0.88), (0.35, 1, -0.15), P.hand_off)
     PG_CUP, psol, _ = solve_arm(P, PG, "R", tgt, avoid_of((J, None), (P, "R")), back=0.1)
-PG_CUP = with_curl(PG_CUP, "R", 28)
+    PG_CUP = with_curl(PG_CUP, "R", 28)
     PG_NEAR, nsol, _ = solve_arm(P, PG, "R", tgt + Vector((0.04, -0.07, 0)), avoid_of((J, None), (P, "R")), near=psol)
     P.apply(PG)
     PG_BACK = pull_in(P, PG_NEAR, nsol, "R", P.posed("chest", pat_pt("chest", -0.12, -0.3, 0.9)), avoid_of((J, None), (P, "R")))   # v38: 0.9, was 1.0 (his chest is higher)
@@ -627,7 +630,7 @@ if want("duo_pat_pj"):
     PP = p_grope_base({"_root": (-0.08, 0, -0.26), "Root": [("Z", -12)], "head": [("Y", -14), ("Z", -12), ("X", -8)], "upperarm.L": [("Y", -40), ("X", -40)], "forearm.L": [("Y", -70)]})
     tgt, _ = touch(J, "hips", (0.0, -0.08, 0.86), (0.1, 1, -0.1), P.hand_off)
     PP_ON, psol, _ = solve_arm(P, PP, "R", tgt, avoid_of((J, None), (P, "R")), back=0.1)
-PP_ON = with_curl(PP_ON, "R", 30)
+    PP_ON = with_curl(PP_ON, "R", 30)
     PP_UP, usol, _ = solve_arm(P, PP, "R", tgt + Vector((0.02, -0.06, 0.07)), avoid_of((J, None), (P, "R")), near=psol)
     P.apply(PP)
     PP_BACK = pull_in(P, PP_UP, usol, "R", P.posed("chest", pat_pt("chest", -0.12, -0.3, 0.9)), avoid_of((J, None), (P, "R")))   # v38: 0.9, was 1.0
@@ -708,9 +711,12 @@ if want("duo_grope_jp"):
     JQ = grounded(J, merge(J_HIP_R, {"_root": (0.08, 0, -0.08), "Root": [("Z", 20)], "spine": [("Y", 18), ("X", 6)], "chest": [("Y", 8)],
                                      "neck": [("Y", -10)], "head": [("Z", 15), ("X", 14), ("Y", -8)],
                                      "thigh.L": [("X", -20)], "shin.L": [("X", 35)], "thigh.R": [("X", -20)], "shin.R": [("X", 35)], "cape.0": [("Y", -10)]}))
-    tgt, _ = touch(P, "hips", pat_pt("hips", 0.0, -0.08, 0.68), (0.6, 1, -0.35), J.hand_off)
+    # v49 (user: "Jeff isn't grabbing it anymore"): the v37 point mapped by pat_pt lands at z 0.83, on the belt; the
+    # v42 body's bulge is its own ball at (0, -0.095, 0.706) (patrick_body.py build_body), so aim at that directly
+    tgt, _ = touch(P, "hips", (0.0, -0.10, 0.706), (0.6, 1, -0.35), J.hand_off)
     JQ_CUP, jsol, _ = solve_arm(J, JQ, "L", tgt, avoid_of((P, None), (J, "L")))
-JQ_CUP = with_curl(JQ_CUP, "L", 26)
+    # v49: no with_curl here: Jeff's fingers are index.1.L (not index_1.L) on axes nobody has checked; the line sat
+    # unindented (a syntax error) from bf727a5 until v49, so it never ran in a shipped build
     JQ_NEAR, _, _ = solve_arm(J, JQ, "L", tgt + Vector((-0.05, -0.08, 0.04)), avoid_of((P, None), (J, "L")), near=jsol)
     JQ_SQ = add(JQ_CUP, {"hand.L": [("X", -15)], "head": [("Y", 6)]})
     pair("duo_grope_jp",
@@ -754,6 +760,7 @@ if want("duo_cuddle"):
 # the middle of his seat (hit 2), then steps back as Jeff turns round, embarrassed.
 KISS_OFF, KISS_HZ = 0.08, 0.94   # v40: 0.08 (was 0.05) with the seat turned, or his head met Jeff's back
 ANUS = (0.0, 0.075, 0.87)                     # Jeff's rest rig space: the underside of the seat, between the cheeks
+BUTT_OPEN = 22          # v49: deg each cheek turns open on Patrick's spread (-Z on butt.L and +Z on butt.R turn them out: checked in Blender)
 if want("duo_shit"):
     import math as _m
     def jhands(p, l=None, r=None, **kw):
@@ -784,6 +791,9 @@ if want("duo_shit"):
     J_T50 = jbent({"hips": [("X", -16)], "spine": [("X", -6)], "cape.0": [("Y", -50)]}, root=SEAT_Z / 2)     # on the way round, half bent
     J_BENT = jbent()
     J_PUSH = jbent({"hips": [("X", 4)], "chest": [("X", 6)], "neck": [("X", 6)], "head": [("X", 10)], "shin.L": [("X", 6)], "shin.R": [("X", 6)]})   # straining
+    # v49 (user: "it just looks like he's pulling on air"): Jeff's cheeks are on butt.L / butt.R (build_jeff.py); on each
+    # push Patrick's hands hold them and they open with the hands
+    J_SPREAD = add(J_PUSH, {"butt.L": [("Z", -BUTT_OPEN)], "butt.R": [("Z", BUTT_OPEN)]})
     J_DONE = jbent({"hips": [("X", -6)], "chest": [("X", -4)], "head": [("X", -12), ("Z", -6)]})         # relief, head up
     J_JOLT = jbent({"hips": [("X", -14)], "spine": [("X", -8)], "chest": [("X", -6)], "head": [("X", -16)], "shin.R": [("X", 14)]})   # slapped
     J_KISSED = jbent({"hips": [("X", -4)], "head": [("X", -14), ("Z", -14)], "neck": [("Z", -8)]})        # looking back, wide-eyed
@@ -798,22 +808,46 @@ if want("duo_shit"):
     P.apply({}); P_MOUTH = (0.017, -0.16, 1.413)               # front of his lips, rest rig space (build_patrick.py MOUTH_C)
     J.apply(J_BENT)
     D_IN = Vector((_m.sin(_m.radians(SEAT_Z)), -_m.cos(_m.radians(SEAT_Z)), -0.15))   # from Patrick toward Jeff's seat
-    def cheek(x, z=0.92, off=0.0):
-        return touch(J, "hips", (x, 0.12, z), D_IN, P.hand_off + off)
+    def cheek(x, z=0.92, off=0.0, bone="hips"):
+        return touch(J, bone, (x, 0.12, z), D_IN, P.hand_off + off)
     print("   shit cheeks", tuple(round(v, 3) for v in cheek(0.06)[1]), tuple(round(v, 3) for v in cheek(-0.06)[1]),
           "anus", tuple(round(v, 3) for v in J.posed("hips", ANUS)))
     PB = {"_root": (_PX, 0, 0.0), "Root": [("Z", -80)], "spine": [("X", 14)], "chest": [("X", 8)], "neck": [("X", -4)], "head": [("X", -8)],
           "thigh.L": [("X", -18)], "thigh.R": [("X", -18)], "shin.L": [("X", 28)], "shin.R": [("X", 28)], "tail": [("Z", 20)]}
+    CHEEK_GRID = [range(85, 186, 15), range(-20, 131, 15), range(-150, 181, 30), range(-150, 91, 30)]
     def phands(base, xl, xr, z=0.92, near=(None, None)):
         """both hands on Jeff's cheeks: Patrick's left (our side) on Jeff's left cheek, his right on the far one"""
         P.apply(base)
-        p, sl, _ = solve_arm(P, base, "L", cheek(xl, z)[0], avoid_of((J, None), (P, "L")), near=near[0])
+        p, sl, ml = solve_arm(P, base, "L", cheek(xl, z)[0], avoid_of((J, None), (P, "L")), near=near[0], grid=CHEEK_GRID)
         P.apply(p)
-        p, sr, _ = solve_arm(P, p, "R", cheek(-xr, z)[0], avoid_of((J, None), (P, "R")), near=near[1])
+        p, sr, mr = solve_arm(P, p, "R", cheek(-xr, z)[0], avoid_of((J, None), (P, "R")), near=near[1], grid=CHEEK_GRID)
+        phands.miss = max(ml, mr)
         return p, (sl, sr)
+    # v49 ("he's pulling on air"): his hands stopped 5-11 cm short of the cheeks: the default search box ends at
+    # upperarm X 40 and every grab solve sat on that edge. They search a box round the forward reach (CHEEK_GRID), and
+    # he steps in until both land (the nearest stance within 1.5 cm, else the best)
+    best = None
+    for yaw in (-80, -65, -95):                      # his facing too: the far hand reaches round Jeff's far cheek
+        for px in (-0.15, -0.20, -0.25):
+            phands(grounded(P, merge(PB, {"_root": (px, 0, 0.0), "Root": [("Z", yaw)]})), 0.05, 0.05)
+            print("   shit stance _PX %.2f Root Z %d grab miss %.3f" % (px, yaw, phands.miss))
+            if best is None or phands.miss < best[2] - 0.005: best = (px, yaw, phands.miss)
+            if phands.miss < 0.015: break
+        if best[2] < 0.015: break
+    PB = merge(PB, {"_root": (best[0], 0, 0.0), "Root": [("Z", best[1])]})
     P_BASE = grounded(P, PB)
     P_GRAB, GSOL = phands(P_BASE, 0.05, 0.05)
-    P_SPREAD, _ = phands(grounded(P, add(PB, {"chest": [("X", 3)]})), 0.20, 0.20, z=0.91, near=GSOL)    # pulled apart (v40: 20 cm out, was 13)
+    # v49: solved on Jeff's spread pose, each hand on a point its cheek carries (the cheek opens under the hand)
+    J.apply(J_SPREAD)
+    def phands_on(base, x, z, near):
+        P.apply(base)
+        p, sl, _ = solve_arm(P, base, "L", cheek(x, z, bone="butt.L")[0], avoid_of((J, None), (P, "L")), near=near[0], grid=CHEEK_GRID)
+        P.apply(p)
+        p, sr, _ = solve_arm(P, p, "R", cheek(-x, z, bone="butt.R")[0], avoid_of((J, None), (P, "R")), near=near[1], grid=CHEEK_GRID)
+        return p
+    P_SPREAD = phands_on(grounded(P, add(PB, {"chest": [("X", 3)]})), 0.07, 0.91, GSOL)
+    print("   shit spread cheeks", tuple(round(v, 3) for v in cheek(0.07, 0.91, bone="butt.L")[1]), tuple(round(v, 3) for v in cheek(-0.07, 0.91, bone="butt.R")[1]))
+    J.apply(J_BENT)
     P_BACK = grounded(P, add(GP_PULL[1], {"_root": (0.08, 0, 0)}))                                   # out of the way of Jeff's arms first
     P_STEP = grounded(P, merge(P_DOWN, {"_root": (-0.06, 0, 0.0), "Root": [("Z", -45)], "spine": [("X", 6)], "chest": [("X", 2)],
                                         "thigh.L": [("X", -25)], "shin.L": [("X", 30)]}))
@@ -855,8 +889,8 @@ if want("duo_shit"):
     P_BACKOFF2, _, _ = solve_arm(P, P_BACKOFF2, "R", lambda: touch(P, "spine", pat_pt("spine", -0.06, 0, 0.84), (0, 1, 0), P.hand_off)[0], out=0.1)   # hand on his belly
     J.apply(GJ)
     pair("duo_shit",
-         j_in() + [(10, J_CLENCH), (13, J_CLENCH2), (16, J_T50), (20, J_BENT), (22, J_PUSH), (26, J_BENT), (32, J_PUSH), (35, J_BENT), (38, J_PUSH),
-                   (43, J_BENT), (48, J_DONE), (51, J_DONE), (54, J_JOLT), (58, J_DONE), (64, J_KISSED), (76, J_KISSED), (80, J_DONE),
+         j_in() + [(10, J_CLENCH), (13, J_CLENCH2), (16, J_T50), (20, J_BENT), (22, J_SPREAD), (26, J_BENT), (32, J_SPREAD), (35, J_BENT), (38, J_SPREAD),
+                   (43, J_SPREAD), (48, J_DONE), (51, J_DONE), (54, J_JOLT), (58, J_DONE), (64, J_KISSED), (76, J_KISSED), (80, J_DONE),
                    (85, J_TURN_BACK), (90, J_EMB)] + j_out(100),
          [(0, GP), (2, GP_PULL[0]), (4, GP_PULL[1]), (9, P_BACK), (15, P_STEP), (20, P_GRAB), (22, P_SPREAD), (26, P_GRAB), (32, P_SPREAD), (35, P_GRAB), (38, P_SPREAD), (45, P_SPREAD),
                    (48, P_GRAB2), (51, P_WIND), (53, P_SLAP_PRE), (54, P_SLAP), (56, P_SLAP2), (59, P_GRAB2), (62, P_LEAN), (66, P_KISS), (70, P_KISS2), (74, P_KISS),
@@ -886,23 +920,39 @@ def dream_lift(f):
 if want("duo_dream"):
     JD = grounded(J, {"Root": [("Z", -8)], "hips": [("Y", -6)], "spine": [("Y", 4)], "neck": [("Y", 8)], "head": [("Y", 12), ("X", -10), ("Z", 14)],
                       "thigh.R": [("X", -12)], "shin.R": [("X", 65)], "foot.R": [("X", 25)], "cape.0": [("Y", 14)], "cape.1": [("Y", 6)]})
-    def clasp(p):
-        p, _, _ = solve_arm(J, p, "L", lambda: J.posed("head", jh(0.04, -0.16, 1.58)), out=0.06, front=0.45)
-        p, _, _ = solve_arm(J, p, "R", lambda: J.posed("head", jh(-0.04, -0.16, 1.58)), out=0.06, front=0.45)
+    # v49 (user: "his arms move in very weird motions and kind of break"): each clasp and heart key was solved on its own,
+    # with no body to keep out of and no elbow limit, so the solver chose a different arm shape every key (crossed over
+    # the face, behind the head, flung wide) and the blends between them swung the arms through his head. Now every key
+    # keeps out of his body, the elbows stay down and out (hands come up from below), and each solve starts from the
+    # first clasp's arms; the hands rise in front of his chest on the way in (JD_RISE)
+    SOL = {}
+    def arms(p, tl, tr, key, drop=None, **kw):
+        sols = SOL.get(key, (None, None)); out_s = []
+        for side, t, nr in (("L", tl, sols[0]), ("R", tr, sols[1])):
+            J.apply(p)
+            if drop is not None: kw["elbow_z"] = t().z - drop          # the elbow this far below the hand
+            p, sl, _ = solve_arm(J, p, side, t, avoid_of((J, side)), near=nr, **kw)
+            out_s.append(sl)
+        SOL.setdefault(key, tuple(out_s))
         return p
-    JD_A = clasp(JD)
+    def clasp(p):
+        return arms(p, lambda: J.posed("head", jh(0.045, -0.19, 1.57)), lambda: J.posed("head", jh(-0.045, -0.19, 1.57)),
+                    "clasp", drop=0.14, out=0.12, front=0.3)
+    clasp(JD)                                       # the seed: alone it can stall in a poor pocket (17-21 cm off)
+    JD_A = clasp(JD)                                # so the keyed one is solved again near it, like the rest
     JD_B = clasp(grounded(J, add(JD, {"hips": [("Y", 12)], "spine": [("Y", -6)], "head": [("Y", -6)], "cape.0": [("Y", 6)]})))
     JD_BITE = clasp(grounded(J, merge(JD, {"thigh.L": [("Y", 7)], "thigh.R": [("Y", -7)], "shin.R": [("X", 10)], "foot.L": [("X", 22)], "foot.R": [("X", 22)],
                                            "chest": [("X", -5)], "head": [("Y", 16), ("X", -14)]})))
     JD_BITE2 = clasp(grounded(J, add(JD_BITE, {"hips": [("Y", 5)], "head": [("Y", -4)]})))
+    JD_RISE = arms(JD, lambda: J.posed("chest", (0.07, -0.30, 1.30)), lambda: J.posed("chest", (-0.07, -0.30, 1.30)), "clasp", out=0.12)
     JS = grounded(J, merge(JD, {"neck": [("X", -10)], "head": [("X", -22), ("Y", 10)], "chest": [("X", -6)]}))
     def heart(p):
-        p, _, _ = solve_arm(J, p, "L", lambda: touch(J, "chest", (0.08, 0, 1.36), (0, 1, 0), J.hand_off)[0], out=0.08)
-        p, _, _ = solve_arm(J, p, "R", lambda: touch(J, "chest", (0.0, 0, 1.4), (0, 1, 0), J.hand_off + 0.04)[0], out=0.08)
-        return p
+        return arms(p, lambda: touch(J, "chest", (0.07, 0, 1.33), (0, 1, 0), J.hand_off)[0],          # right hand over the left,
+                    lambda: touch(J, "chest", (0.05, 0, 1.44), (0, 1, 0), J.hand_off + 0.03)[0], "heart", out=0.05)   # not across it
+    SOL["heart"] = SOL["clasp"]                     # the hands slide down from the chin to his heart: start from the clasp
     JD_SWOON = heart(JS)
-    JD_SWOON_B = heart(grounded(J, add(JS, {"hips": [("Y", 10)], "spine": [("Y", -6)]})))
-    JD_LOW = grounded(J, merge(JS, {"upperarm.L": [("Y", 20), ("X", -15)], "forearm.L": [("Y", -20)], "upperarm.R": [("Y", -20), ("X", -15)], "forearm.R": [("Y", 20)]}))
+    JD_SWOON_B = heart(grounded(J, add(JS, {"hips": [("Y", -8)], "spine": [("Y", 5)]})))     # v49: sways away (toward Patrick his elbow met Patrick's landing arm, f74)
+    JD_LOW = arms(JS, lambda: J.posed("hips", (0.10, -0.22, 1.02)), lambda: J.posed("hips", (-0.10, -0.22, 1.02)), "low", out=0.1)   # arms drop, limp
     J.apply(JD_A)
     PX = {"_root": (0.22, 0, 0), "Root": [("Z", -10)], "head": [("X", -10), ("Z", -12)], "tail": [("X", 30)], "tail_tip": [("X", 20)]}   # v38: 0.22, was 0.14
     PX_CROUCH = grounded(P, merge(PX, {"thigh.L": [("X", -28)], "thigh.R": [("X", -28)], "shin.L": [("X", 50)], "shin.R": [("X", 50)], "spine": [("X", 12)],
@@ -910,7 +960,7 @@ if want("duo_dream"):
     PX_UP = grounded(P, merge(PX, {"upperarm.L": [("Y", -122), ("X", -15)], "upperarm.R": [("Y", 152), ("X", -15)], "forearm.L": [("Y", -15)], "forearm.R": [("Y", 10)],
                                    "foot.L": [("X", 30)], "foot.R": [("X", 30)], "head": [("X", -18), ("Z", -10)], "tail": [("X", 55)], "tail_tip": [("X", 30)]}))
     PX_LAND = grounded(P, merge(PX, {"thigh.L": [("X", -22)], "thigh.R": [("X", -22)], "shin.L": [("X", 40)], "shin.R": [("X", 40)],
-                                     "upperarm.L": [("Y", -95)], "upperarm.R": [("Y", 20), ("X", -70)], "tail": [("X", 20)]}))
+                                     "upperarm.L": [("Y", -95)], "upperarm.R": [("Y", 8)], "tail": [("X", 20)]}))   # v49: near arm down (swung forward it hit Jeff's elbow, f74)
     def clap(gap):
         p = grounded(P, merge(PX, {"thigh.L": [("X", -8)], "thigh.R": [("X", -8)], "shin.L": [("X", 14)], "shin.R": [("X", 14)], "tail_tip": [("Z", 25)]}))
         p, _, _ = solve_arm(P, p, "L", lambda: P.posed("chest", pat_pt("chest", gap, -0.32, 1.06)), out=0.12)
@@ -921,7 +971,7 @@ if want("duo_dream"):
     for pk in mid_jumps:
         jumps += [(pk - 7, PX_CROUCH), (pk - 3, PX_UP), (pk + 4, PX_UP), (pk + 6, PX_LAND), (pk + 10, PX_OPEN), (pk + 12, PX_CLAP), (pk + 15, PX_OPEN)]
     pair("duo_dream",
-         j_in() + [(12, JD_A), (17, JD_B), (23, JD_A), (29, JD_B), (35, JD_A), (42, JD_BITE), (46, JD_BITE2), (50, JD_BITE), (55, JD_B), (61, JD_A),
+         j_in() + [(9, JD_RISE), (12, JD_A), (17, JD_B), (23, JD_A), (29, JD_B), (35, JD_A), (42, JD_BITE), (46, JD_BITE2), (50, JD_BITE), (55, JD_B), (61, JD_A),
                    (67, JD_SWOON), (74, JD_SWOON_B), (81, JD_SWOON), (85, JD_LOW), (91, GJ_SIDE)] + j_out(100),
          # v38: Patrick steps off to his spot by frame 9, before Jeff's left arm swings up past his head to the clasp
          [(0, GP), (2, GP_PULL[0]), (4, GP_PULL[1]), (6, P_DOWN), (9, grounded(P, PX))] + jumps + [(86, PX_OPEN)] + p_out(100),   # v38: the shared way back

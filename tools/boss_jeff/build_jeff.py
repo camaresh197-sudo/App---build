@@ -761,6 +761,11 @@ for s_, sx in (("L", 1), ("R", -1)):
     BONES["toe." + s_] = ((0.12 * sx, BALL_Y, 0.04), (0.12 * sx, TOE_TIP_Y, 0.035), "foot." + s_)
     BONES.update(HAND_BONES[s_])    # v46: thumb/index/middle/ring/pinky .1-.3 (jeff_hands.py); keyed at rest = relaxed curl
 
+# v49 (user: "Add weights to Jeff's butt so that when Jake spreads it, you can tell, because it just looks like he's pulling
+# on air right now"): a bone per cheek from inside the pelvis back to the cheek's middle. build_duet.py turns them out
+# (about the vertical) while Patrick's hands pull the cheeks apart in duo_shit
+for s_, sx in (("L", 1), ("R", -1)):
+    BONES["butt." + s_] = ((0.06 * sx, 0.02, 0.95), (0.075 * sx, 0.10, 0.875), "hips")
 exec(open(os.path.join(JEFF_DIR, "jeff_face.py")).read())   # v46: face bones (FB_BONES, ALLB), face_weights, face_shapes
 
 def toe_w(p):
@@ -1242,6 +1247,41 @@ jeff.name = "Jeff"; jeff.data.name = "Jeff"
 for o in (jeff, stain, face):
     bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.context.view_layer.objects.active = o
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+def cut_neck_cap(o, z0=1.645):
+    """v49: the body's neck ran up to z 1.70, inside Jeff_face's head (whose skin reaches down to 1.56): with the jaw
+    open its pale top filled the mouth. Its skin faces wholly above z0 go (the face's neck covers the cut)."""
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    skin = [i for i, m in enumerate(o.data.materials) if m and m.name == "skin"]
+    dead = [f for f in bm.faces if f.material_index in skin and all(v.co.z > z0 and abs(v.co.x) < 0.09 and abs(v.co.y) < 0.09 for v in f.verts)]
+    bmesh.ops.delete(bm, geom=dead, context="FACES")
+    bm.to_mesh(o.data); bm.free(); o.data.update()
+    print("NECK CAP: %d body faces cut above z %.3f" % (len(dead), z0))
+cut_neck_cap(jeff)
+# v49: the cheeks on butt.L / butt.R, on the body (the skin under the shorts) and the stain mesh (the shorts) alike: full
+# over each cheek's middle, fading to its edge, to nothing at the crack (so it opens) and toward the hips' front
+def _sm(t):
+    t = max(0.0, min(1.0, t)); return t * t * (3 - 2 * t)
+def butt_weights(o):
+    n = 0
+    for s_, sx in (("L", 1), ("R", -1)):
+        g = o.vertex_groups.get("butt." + s_) or o.vertex_groups.new(name="butt." + s_)
+        names = {gg.index: gg.name for gg in o.vertex_groups}
+        for v in o.data.vertices:
+            p = v.co
+            if sx * p.x < -0.004: continue
+            d = math.hypot((p.x - 0.075 * sx) / 0.09, (p.z - 0.885) / 0.10)
+            w = 0.9 * _sm((sx * p.x + 0.004) / 0.016) * _sm(p.y / 0.05) * (1.0 - _sm((d - 0.55) / 0.45))
+            if w < 0.005: continue
+            cur = {names[e.group]: e.weight for e in v.groups if names[e.group] != "butt." + s_ and e.weight > 0}
+            tot = sum(cur.values()) or 1.0
+            new = {k: x / tot * (1.0 - w) for k, x in cur.items()}; new["butt." + s_] = w
+            keep = dict(sorted(new.items(), key=lambda kv: -kv[1])[:4]); kt = sum(keep.values())
+            for k in cur: o.vertex_groups[k].remove([v.index])
+            for k, x in keep.items(): (o.vertex_groups.get(k) or o.vertex_groups.new(name=k)).add([v.index], x / kt, "REPLACE")
+            n += 1
+    print("BUTT weights %s: %d verts" % (o.name, n))
+for o in (jeff, stain): butt_weights(o)
+
 # shading (Wren v38 smooth by angle; v39, user: "Mark Sharp ... the organic parts look high-poly and smooth, while the
 # accessories retain their crisp, stylized geometric edges"): every face shades smooth, and an edge is marked sharp where
 # two materials meet or where it bends more than 40 deg (skin, cloth, hair) or 30 deg (the hard parts: gold hearts and

@@ -76,3 +76,35 @@ def apply_weights(rig, max_inf=4, power=4.0):
     print("WEIGHTS verts=%d missing_bones=%s" % (total_v, sorted(missing) if missing else "none"))
 
 apply_weights(RIG)
+
+# v49 (user: "Patrick's mouth barely even moves"): the lower lip, the mouth bag's floor and the chin skin were all on
+# "head", so turning the jaw moved only the lower teeth, tongue and lip ring (they flew off the face) and the lip-sync
+# opened nothing. They now ride the jaw: lips and mouth bag below the parting fully (a 3 mm blend across it), the skin
+# under the mouth fully down to 4 cm below it, fading out to 10 cm below, past the corners and toward the back.
+PART_Z, MOUTH_XC = 1.4135, 0.015            # the lips' parting at the middle (build_duet P_MOUTH), the mouth's centre x
+def _sm(t):
+    t = max(0.0, min(1.0, t)); return t * t * (3 - 2 * t)
+def jaw_weights(rig):
+    o = bpy.data.objects.get("head")
+    if o is None or "jaw" not in rig.data.bones: return
+    mats = [m.name if m else "" for m in o.data.materials]
+    inner = set()
+    for p in o.data.polygons:
+        if mats[p.material_index] in ("lips", "mouth"): inner.update(p.vertices)
+    gj = o.vertex_groups.get("jaw") or o.vertex_groups.new(name="jaw")
+    gh = o.vertex_groups["head"]
+    n = 0
+    for v in o.data.vertices:
+        c = v.co
+        below = _sm((PART_Z + 0.0015 - c.z) / 0.003)                       # 0 above the parting, 1 from 1.5 mm under it
+        if v.index in inner:
+            w = below
+        else:
+            side = 1.0 - _sm((abs(c.x - MOUTH_XC) - 0.06) / 0.05)          # full to the corners, gone 5 cm past them
+            chin = 1.0 - _sm((PART_Z - 0.04 - c.z) / 0.06)                 # full to 4 cm under the mouth, gone at 10
+            front = 1.0 - _sm((c.y + 0.06) / 0.06)                         # the face side only (front is -y)
+            w = below * side * chin * front
+        if w < 0.002: continue
+        gj.add([v.index], w, "REPLACE"); gh.add([v.index], 1.0 - w, "REPLACE"); n += 1
+    print("JAW weights: %d head verts on the jaw" % n)
+jaw_weights(RIG)

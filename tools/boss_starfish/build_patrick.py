@@ -224,6 +224,9 @@ def make_action(name, keys, ground_opts=None):
     act = bpy.data.actions.new(name); act.use_fake_user = True
     rig.animation_data.action = act
     used = sorted(BONES)   # every bone keyed in every action, so no pose leaks in from the previous animation
+    # v49: except the face bones, which the game drives (a key at rest made the AnimationPlayer reset the jaw, eyes and
+    # lids every frame, over the lip sync: build_duet.py leaves them out the same way)
+    used = [b for b in used if not b.startswith(("jaw", "tongue_", "eye.", "lidU.", "lidL."))]
     for f, pose in keys:
         pose_reset()
         for b, rots in pose.items():
