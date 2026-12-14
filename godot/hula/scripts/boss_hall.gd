@@ -2,7 +2,7 @@ extends RefCounted
 # The boss fight's hall as real 3D geometry (Wren v47). User: "the hero is sitting in a seat in the audience down and
 # away from an elevated stage", "At least do 10m", "down and away. Not just straight down", and "that space between them
 # should actually exist because I'm eventually going to let the hero move": so the floor, the rows of seats, the crowd,
-# the 10 m stage tower with its glass deck, the LED wall, the proscenium, the speaker towers, the side balconies and the
+# the floating round stage (v49; was a 10 m tower, LED wall, proscenium and speaker towers), the side balconies and the
 # walls are meshes in the boss viewport's world (metres: hall floor y 0, the bosses' line z 0, +z toward the seats), not
 # shapes painted on the 2D overlay. Research: docs/research/boss_hall.md.
 #
@@ -11,15 +11,11 @@ extends RefCounted
 
 var B                                   # boss.gd (its constants: DECK, EDGE, STAGE_X, rows...)
 var root: Node3D
-var led_mat: ShaderMaterial
 var fan_mat: ShaderMaterial
-var bar_mat: ShaderMaterial
 var lip_mat: StandardMaterial3D
-var cones: Array = []
 var screen_mat: ShaderMaterial
 var strobe_mat: StandardMaterial3D
 var strobe_light: OmniLight3D
-var beams: Array = []
 var fans: Array = []                    # v49: every fan {w: seat position, row, fi, ai, pi (multimesh indices, -1 none), alive}
 var fan_mm: MultiMesh
 var arm_mm: MultiMesh
@@ -29,26 +25,65 @@ const HALL_H := 40.0                    # v48: room over the big screen and the 
 const SCR_W := 28.0                     # v48 the big screen, 16:9, its bottom SCR_Y0 over the deck: the bosses stand in front
 const SCR_Y0 := 6.0                     # of its lower third (their heads reach about deck + 12 on it from the hero's seat)
 const STROBE_MAX_HZ := 3.0              # photosensitivity: flashes stay at or under 3 a second (one per beat is 2.4)
-const BACK_Z := -14.0                   # wall behind the stage
+const BACK_Z := -30.0                   # wall behind the stage (v49: -14; the round stage reaches -24.5)
 const REAR_Z := 40.0                    # wall behind the last row
 const ROWS := 36                        # seat rows (the hero's is boss.gd HERO_ROW); some are behind him
 const BLOCKS := [[-18.0, -10.7], [-10.0, -4.7], [-4.0, 4.0], [4.7, 10.0], [10.7, 18.0]]
 const HALL_LAYER := 2
+# v49 (user: "The stage should look like this a bit. Those empty spaces are glass. Also, each ring has spinning stage
+# lights ... multiple spotlights pointing at the singers. The screen should be elevated above the stage. The scaffolding
+# should be gone and the stage should be floating. A slight Bob up and down to show it is hovering"): a round deck of
+# black steel rings and spokes with glass in every cell (the hero, under it, sees the lights through it), centred
+# behind the bosses' line so its front edge runs just past their toes; no tower under it. A light ring hangs under each
+# steel ring and turns; spots on floating pods and two follow spots from the back track the singers. The stage, the
+# screen and everything on them hover (float_root); the room and the hero's camera move by -hover instead, so the
+# bosses, their props and their flights keep their stage coordinates (boss.gd _fp_plane).
+const ST_R := 13.0                      # the stage's radius
+const ST_CZ := -11.5                    # its centre's z: front edge z 1.5, just past their toes (at z 5 its rim crossed their legs from the seats); 6 m either side at their line
+const ST_RINGS := [1.0, 3.2, 6.4, 9.6, 13.0]
+const ST_SPOKES := [8, 16, 28, 36]      # spokes between each ring and the next
+const ST_DEPTH := 0.5
+const RING_LIGHTS := [4, 6, 10, 14]      # moving heads under rings 2-5
+const HOVER_A := 0.12                   # m
+const HOVER_T := 4.6                    # s a bob
+const LIGHT_COLS := [Color("ff2a3a"), Color("2aff6a"), Color("3a6bff"), Color("ffe23a"), Color("ff3ad8"), Color("ffffff"), Color("3afff0"), Color("ff8a2a")]
+var hover := 0.0
+var base: Node3D
+var float_root: Node3D
+var cur: Node3D                          # where _add / _multi put things
+var ring_piv: Array = []                 # one pivot per light ring (turns)
+var heads: Array = []                    # {piv: beam pivot, tilt, ph}
+var spots: Array = []                    # {piv: cone pivot, light: SpotLight3D, who: "J"/"P", off}
+var dots_mm: MultiMesh
 
 func build(parent: Node, b) -> void:
 	B = b
-	root = Node3D.new(); root.name = "Hall"; parent.add_child(root)
-	_room(); _stage(); _screen(); _seats(); _lights()
+	base = Node3D.new(); base.name = "Hall"; parent.add_child(base)
+	root = Node3D.new(); root.name = "Room"; base.add_child(root)
+	float_root = Node3D.new(); float_root.name = "Float"; base.add_child(float_root)
+	cur = root; _room(); _seats(); _lights()
+	cur = float_root; _stage(); _screen(); _spots()
+	cur = root
 
 func tick(t: float) -> void:
 	var beat: float = B.BEAT
-	for m in [led_mat, fan_mat, bar_mat]: m.set_shader_parameter("song_t", t)
+	fan_mat.set_shader_parameter("song_t", t)
 	var pulse := 0.6 + 0.4 * absf(sin(t * PI / beat))
 	lip_mat.emission_energy_multiplier = 1.2 + 1.6 * pulse
-	for i in cones.size():                                                 # the spots sweep across the stage
-		var c: Node3D = cones[i]
-		c.rotation.z = sin(t * 0.9 + i * 2.1) * 0.3
 	screen_mat.set_shader_parameter("song_t", t)
+	# v49 the hover: the room (and boss.gd's camera) go down as the stage would go up
+	var now := Time.get_ticks_msec() * 0.001
+	hover = HOVER_A * sin(now * TAU / HOVER_T)
+	root.position.y = -hover
+	for k in ring_piv.size():                                              # the light rings turn, alternate ways
+		(ring_piv[k] as Node3D).rotation.y = now * (0.35 + 0.12 * k) * (1.0 if k % 2 == 0 else -1.0)
+	for h in heads:                                                        # and each head sweeps in and out
+		(h.piv as Node3D).rotation.x = float(h.tilt) + 0.35 * sin(now * 0.9 + float(h.ph))
+	var nd := dots_mm.instance_count                                       # the rim's LED dots chase round
+	for i in nd:
+		var c: Color = LIGHT_COLS[(i + int(now * 8.0)) % LIGHT_COLS.size()]
+		dots_mm.set_instance_color(i, c * (0.6 + 0.4 * pulse))
+	_spots_tick(now)
 	for i in hop: _place_fan(i, 0.35 + 0.3 * absf(sin(t * 9.0 + i)))
 	# v48 the strobes: a hard white flash on the beat, decaying in 70 ms. The panels flash every beat; the light that
 	# floods the bosses and the hall only on the second half of every 4 bars (it would wear on the eyes all song)
@@ -56,11 +91,6 @@ func tick(t: float) -> void:
 	var f := clampf(1.0 - bt / 0.07, 0.0, 1.0) if t >= 0.0 and beat >= 1.0 / STROBE_MAX_HZ else 0.0
 	strobe_mat.albedo_color = Color(0.16, 0.16, 0.2).lerp(Color(1.6, 1.6, 1.8), f)
 	strobe_light.light_energy = 5.0 * f if (b / 4) % 4 >= 2 else 0.0
-	for i in beams.size():                                                 # the beams behind them fan and cross
-		var bm: Node3D = beams[i]
-		var sd := 1.0 if i % 2 == 0 else -1.0
-		bm.rotation.z = sd * (0.25 + 0.35 * sin(t * 0.8 + i * 0.9))
-		bm.rotation.x = 0.35 + 0.15 * sin(t * 0.6 + i * 1.7)
 
 # ---------------------------------------------------------------- helpers
 func _mat(col: Color, rough := 0.9, metal := 0.0) -> StandardMaterial3D:
@@ -74,7 +104,7 @@ func _add(mesh: Mesh, pos: Vector3, mat: Material, rot := Vector3.ZERO) -> MeshI
 	var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.position = pos; mi.rotation = rot
 	mi.material_override = mat; mi.layers = HALL_LAYER
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(mi)
+	cur.add_child(mi)
 	return mi
 func _box(size: Vector3, pos: Vector3, mat: Material, rot := Vector3.ZERO) -> MeshInstance3D:
 	var bm := BoxMesh.new(); bm.size = size
@@ -87,7 +117,7 @@ func _multi(mesh: Mesh, xf: Array, mat: Material, custom := []) -> MultiMeshInst
 		if custom.size() > 0: mm.set_instance_custom_data(i, custom[i])
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.layers = HALL_LAYER
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(mi)
+	cur.add_child(mi)
 	return mi
 # one mesh from several primitive meshes, each placed by its transform
 func _combine(parts: Array) -> ArrayMesh:
@@ -127,93 +157,102 @@ func _room() -> void:
 	for k in 6:                                                            # ceiling truss runs over the crowd
 		_box(Vector3(HALL_X * 2.0 - 2.0, 0.5, 0.5), Vector3(0, HALL_H - 1.5, 4.0 + k * 6.0), _mat(Color("3a3348"), 0.5, 0.6))
 
-# ---------------------------------------------------------------- the stage
-func _stage() -> void:
-	var SX: float = B.STAGE_X; var D: float = B.DECK; var E: float = B.EDGE; var SB: float = B.STAGE_BACK
-	# the tower under the deck: a dark backing, steel posts and ledgers every 2.5 m with cross braces, LED bars in the bays
-	_box(Vector3(SX * 2.0, D, 0.3), Vector3(0, D * 0.5, E - 0.25), _mat(Color("150a20"), 0.7))
-	for sd in [-1.0, 1.0]:
-		_box(Vector3(0.3, D, E - SB), Vector3(sd * SX, D * 0.5, (E + SB) * 0.5), _mat(Color("150a20"), 0.7))
-	var steel := _mat(Color("6a6478"), 0.4, 0.6)
-	var n := int(round(SX * 2.0 / 2.5)); var bw := SX * 2.0 / n
-	var posts: Array = []; var ledg: Array = []; var brace: Array = []; var bars: Array = []
-	for i in n + 1: posts.append(_xf(Vector3(-SX + i * bw, D * 0.5, E)))
-	var levels := int(ceil(D / 2.5)); var lh := D / levels
-	for j in levels + 1: ledg.append(_xf(Vector3(0, j * lh, E)))
-	var ang := atan2(lh, bw); var bl := sqrt(lh * lh + bw * bw)
-	for i in n:
-		for j in levels:
-			var c := Vector3(-SX + (i + 0.5) * bw, (j + 0.5) * lh, E + 0.02)
-			brace.append(_xf(c, Vector3(0, 0, ang))); brace.append(_xf(c, Vector3(0, 0, -ang)))
-		if i % 2 == 1: bars.append(_xf(Vector3(-SX + (i + 0.5) * bw, D * 0.5, E - 0.08)))
-	_multi(_bx(Vector3(0.18, D, 0.18)), posts, steel)
-	_multi(_bx(Vector3(SX * 2.0, 0.14, 0.14)), ledg, steel)
-	_multi(_bx(Vector3(bl, 0.07, 0.07)), brace, _mat(Color("4e4860"), 0.5, 0.5))
-	bar_mat = ShaderMaterial.new(); bar_mat.shader = _bar_shader()
-	_multi(_bx(Vector3(0.12, D - 1.6, 0.06)), bars, bar_mat)
-	lip_mat = _glow(Color(1.0, 0.35, 0.8), 2.5)
-	_box(Vector3(SX * 2.0, 0.16, 0.16), Vector3(0, D - 0.08, E + 0.05), lip_mat)
-	var fl: Array = []
-	for i in int(SX * 2.0) + 1: fl.append(_xf(Vector3(-SX + 0.5 + i * (SX * 2.0 - 1.0) / int(SX * 2.0), D - 0.35, E + 0.12)))
-	var sm := SphereMesh.new(); sm.radius = 0.09; sm.height = 0.18
-	_multi(sm, fl, _glow(Color(1.0, 0.85, 0.55), 3.0))
-	# the glass deck the bosses stand on, seen from below: faint blue, its panel joints, a lit back edge
-	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(0.55, 0.75, 1.0, 0.16); glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glass.cull_mode = BaseMaterial3D.CULL_DISABLED; glass.roughness = 0.05; glass.metallic = 0.3
-	glass.emission_enabled = true; glass.emission = Color(0.2, 0.3, 0.6); glass.emission_energy_multiplier = 0.25
-	_box(Vector3(SX * 2.0, 0.06, E - SB), Vector3(0, D - 0.03, (E + SB) * 0.5), glass)
-	var joints: Array = []
-	var gx := -SX + 1.9
-	while gx < SX: joints.append(_xf(Vector3(gx, D - 0.07, (E + SB) * 0.5), Vector3(0, PI * 0.5, 0))); gx += 1.9
-	_multi(_bx(Vector3(E - SB, 0.03, 0.03)), joints, _glow(Color(0.8, 0.9, 1.0), 0.6))
-	var jz: Array = []
-	var gz := SB + 1.7
-	while gz < E: jz.append(_xf(Vector3(0, D - 0.07, gz))); gz += 1.7
-	_multi(_bx(Vector3(SX * 2.0, 0.03, 0.03)), jz, _glow(Color(0.8, 0.9, 1.0), 0.6))
-	# the LED wall at the back of the stage
-	var top: float = B.PROS_TOP
-	led_mat = ShaderMaterial.new(); led_mat.shader = _led_shader()
-	var q := QuadMesh.new(); q.size = Vector2(SX * 2.0, top - D)
-	_add(q, Vector3(0, (D + top) * 0.5, SB), led_mat)
-	# the proscenium: two columns from the floor and a header with a row of lights, three spots hung from it
-	var col := _mat(Color("22102f"), 0.6)
-	for sd in [-1.0, 1.0]:
-		_box(Vector3(1.0, top + 1.0, 1.0), Vector3(sd * (SX + 0.5), (top + 1.0) * 0.5, E - 0.3), col)
-		_box(Vector3(0.08, top, 0.08), Vector3(sd * (SX - 0.02), top * 0.5, E + 0.25), _glow(Color(0.6, 0.4, 1.0), 1.5))
-		# speaker towers on the hall floor beside the stage tower
-		var sx: float = sd * (SX + 2.6)
-		_box(Vector3(2.4, 9.0, 1.8), Vector3(sx, 4.5, E + 1.6), _mat(Color("0f0716"), 0.8))
-		for j in 4:
-			var cy := CylinderMesh.new(); cy.top_radius = 0.75; cy.bottom_radius = 0.75; cy.height = 0.12
-			_add(cy, Vector3(sx, 1.2 + j * 2.1, E + 2.52), _mat(Color("2b1a38"), 0.5), Vector3(PI * 0.5, 0, 0))
-			var cn := CylinderMesh.new(); cn.top_radius = 0.3; cn.bottom_radius = 0.3; cn.height = 0.14
-			_add(cn, Vector3(sx, 1.2 + j * 2.1, E + 2.56), _mat(Color("120818"), 0.5), Vector3(PI * 0.5, 0, 0))
-	_box(Vector3(SX * 2.0 + 2.0, 1.2, 1.0), Vector3(0, top + 0.6, E - 0.3), col)
-	var cans: Array = []; var cc: Array = []
-	for i in 15:
-		cans.append(_xf(Vector3(-SX + 0.6 + i * (SX * 2.0 - 1.2) / 14.0, top - 0.25, E + 0.1)))
-	var can := SphereMesh.new(); can.radius = 0.22; can.height = 0.44
-	var cmi := _multi(can, cans, _glow(Color(1, 1, 1), 2.0))
-	cmi.multimesh = null
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = can; mm.instance_count = cans.size()
-	var rb: Array = B.RAINBOW
-	for i in cans.size(): mm.set_instance_transform(i, cans[i]); mm.set_instance_color(i, rb[i % rb.size()])
-	var cm := _glow(Color(1, 1, 1), 2.0); cm.vertex_color_use_as_albedo = true
-	cmi.multimesh = mm; cmi.material_override = cm
-	var cone_cols := [Color(1, 0.3, 0.7, 0.07), Color(0.5, 0.4, 1, 0.07), Color(1, 0.9, 0.3, 0.06)]
-	for k in 3:
-		var piv := Node3D.new(); piv.position = Vector3((-0.6 + 0.6 * k) * SX * 0.6, top - 0.3, 0.2); root.add_child(piv)
-		var cy := CylinderMesh.new(); cy.top_radius = 0.2; cy.bottom_radius = 2.4; cy.height = top - D; cy.cap_top = false; cy.cap_bottom = false
-		var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = cone_cols[k]
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		var mi := MeshInstance3D.new(); mi.mesh = cy; mi.material_override = m; mi.position = Vector3(0, -(top - D) * 0.5, 0); mi.layers = HALL_LAYER
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		piv.add_child(mi); cones.append(piv)
+# ---------------------------------------------------------------- v49 the floating stage
+func _ring_xf(r: float, a: float, y: float) -> Transform3D:      # a beam's centre on a circle, its length along the tangent
+	return _xf(Vector3(r * cos(a), y, ST_CZ + r * sin(a)), Vector3(0, -a - PI * 0.5, 0))
+func _cone(len: float, r0: float, r1: float, col: Color) -> MeshInstance3D:
+	# an additive light shaft along -Z from its node: r0 at the source, r1 at len
+	var cy := CylinderMesh.new(); cy.top_radius = r1; cy.bottom_radius = r0; cy.height = len; cy.cap_top = false; cy.cap_bottom = false
+	cy.radial_segments = 16; cy.rings = 1
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = col
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.disable_receive_shadows = true
+	var mi := MeshInstance3D.new(); mi.mesh = cy; mi.material_override = m; mi.layers = HALL_LAYER
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.rotation = Vector3(-PI * 0.5, 0, 0); mi.position = Vector3(0, 0, -len * 0.5)
+	return mi
 
-# ---------------------------------------------------------------- v48 the big screen, the strobes, the beams behind them
+func _stage() -> void:
+	var D: float = B.DECK
+	var steel := _mat(Color("141019"), 0.35, 0.7)
+	var yb := D - ST_DEPTH * 0.5
+	# the rings: short straight pieces round each circle; the outer one deeper, its outer face carrying the LED dots
+	var rx: Array = []
+	for k in ST_RINGS.size():
+		var r: float = ST_RINGS[k]
+		var n := maxi(12, int(TAU * r / 0.7)); var seg := TAU * r / n * 1.04
+		for i in n: rx.append(_ring_xf(r, (i + 0.5) * TAU / n, yb))
+		var w := 0.34 if k == ST_RINGS.size() - 1 else 0.22
+		var dp := ST_DEPTH * 1.6 if k == ST_RINGS.size() - 1 else ST_DEPTH
+		var y := D - dp * 0.5
+		_multi(_bx(Vector3(seg, dp, w)), rx.map(func(x): return Transform3D(x.basis, Vector3(x.origin.x, y, x.origin.z))), steel)
+		rx.clear()
+	# the spokes between rings, more toward the rim (the cells stay about the same size)
+	var sp: Array = []
+	for k in ST_SPOKES.size():
+		var r0: float = ST_RINGS[k]; var r1: float = ST_RINGS[k + 1]; var n: int = ST_SPOKES[k]
+		var sx: Array = []
+		for i in n:
+			var a := (i + 0.5 * (k % 2)) * TAU / n
+			sx.append(_xf(Vector3((r0 + r1) * 0.5 * cos(a), yb, ST_CZ + (r0 + r1) * 0.5 * sin(a)), Vector3(0, -a, 0)))
+		_multi(_bx(Vector3(r1 - r0, ST_DEPTH * 0.8, 0.14)), sx, steel)
+	# the hub and the glass: one clear disc the bosses stand on, faintly tinted and lit, seen through from below
+	var hub := CylinderMesh.new(); hub.top_radius = ST_RINGS[0]; hub.bottom_radius = ST_RINGS[0]; hub.height = ST_DEPTH
+	_add(hub, Vector3(0, yb, ST_CZ), steel)
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.6, 0.7, 1.0, 0.14); glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.cull_mode = BaseMaterial3D.CULL_DISABLED; glass.roughness = 0.05; glass.metallic = 0.4
+	glass.emission_enabled = true; glass.emission = Color(0.35, 0.25, 0.7); glass.emission_energy_multiplier = 0.3
+	var gd := CylinderMesh.new(); gd.top_radius = ST_R; gd.bottom_radius = ST_R; gd.height = 0.04; gd.radial_segments = 96
+	_add(gd, Vector3(0, D - 0.02, ST_CZ), glass)
+	# a glowing seam round the rim's top and bottom (pulses on the beat)
+	lip_mat = _glow(Color(1.0, 0.35, 0.8), 2.5)
+	var tr := TorusMesh.new(); tr.inner_radius = ST_R + 0.14; tr.outer_radius = ST_R + 0.22; tr.rings = 128; tr.ring_segments = 6
+	_add(tr, Vector3(0, D - 0.02, ST_CZ), lip_mat)
+	_add(tr, Vector3(0, D - ST_DEPTH * 1.6, ST_CZ), lip_mat)
+	# the LED dots on the rim's outer face, chasing (tick)
+	var nd := 120
+	var dm := MultiMesh.new(); dm.transform_format = MultiMesh.TRANSFORM_3D; dm.use_colors = true; dm.mesh = _sphere(0.11); dm.instance_count = nd
+	for i in nd:
+		var a := i * TAU / nd
+		dm.set_instance_transform(i, _xf(Vector3((ST_R + 0.2) * cos(a), D - ST_DEPTH * 0.8, ST_CZ + (ST_R + 0.2) * sin(a))))
+		dm.set_instance_color(i, LIGHT_COLS[i % LIGHT_COLS.size()])
+	var dmat := _glow(Color(1, 1, 1), 2.6); dmat.vertex_color_use_as_albedo = true
+	var dmi := MultiMeshInstance3D.new(); dmi.multimesh = dm; dmi.material_override = dmat; dmi.layers = HALL_LAYER
+	dmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cur.add_child(dmi); dots_mm = dm
+	# the light rings: moving heads hung under rings 2-5, each ring turning, every head throwing a shaft down and out
+	var housing := _mat(Color("0c0a10"), 0.4, 0.6)
+	var ci := 0
+	for k in RING_LIGHTS.size():
+		var r: float = ST_RINGS[k + 1]
+		var rp := Node3D.new(); rp.position = Vector3(0, D - ST_DEPTH - 0.05, ST_CZ); cur.add_child(rp); ring_piv.append(rp)
+		for i in RING_LIGHTS[k]:
+			var a: float = (i + 0.5) * TAU / float(RING_LIGHTS[k])
+			var col: Color = LIGHT_COLS[ci % LIGHT_COLS.size()]; ci += 1
+			var arm := Node3D.new(); arm.position = Vector3(r * cos(a), 0, r * sin(a)); arm.rotation.y = -a - PI * 0.5; rp.add_child(arm)   # its -Z points out
+			var cyl := CylinderMesh.new(); cyl.top_radius = 0.2; cyl.bottom_radius = 0.16; cyl.height = 0.36
+			var hm := MeshInstance3D.new(); hm.mesh = cyl; hm.material_override = housing; hm.position = Vector3(0, -0.18, 0); hm.layers = HALL_LAYER
+			arm.add_child(hm)
+			var piv := Node3D.new(); piv.position = Vector3(0, -0.36, 0); arm.add_child(piv)
+			var lens := MeshInstance3D.new(); lens.mesh = _sphere(0.13); lens.material_override = _glow(col, 4.0); lens.layers = HALL_LAYER
+			piv.add_child(lens)
+			var shaft := _cone(13.0, 0.1, 1.5, Color(col.r, col.g, col.b, 0.07))
+			piv.add_child(shaft)
+			# pointing down (-Z of piv toward -Y) and tipped out from the centre: piv's -Z starts straight down
+			var tilt := -PI * 0.5 + 0.25 + 0.1 * k
+			heads.append({"piv": piv, "tilt": tilt, "ph": float(ci) * 1.7})
+	# under the hub: the lift glow (what holds it up) and its light on the floor and the front rows
+	for i in 3:
+		var ring := TorusMesh.new(); ring.inner_radius = 0.5 + i * 0.35; ring.outer_radius = 0.58 + i * 0.35; ring.rings = 48; ring.ring_segments = 6
+		_add(ring, Vector3(0, D - ST_DEPTH - 0.1 - i * 0.12, ST_CZ), _glow(Color(0.35, 0.9, 1.0), 3.0 - i * 0.6))
+	var o := OmniLight3D.new(); o.position = Vector3(0, D - 2.0, ST_CZ + 3.0); o.light_color = Color(0.5, 0.6, 1.0); o.light_energy = 2.5
+	o.omni_range = 16.0; o.omni_attenuation = 0.9; o.light_cull_mask = HALL_LAYER; o.shadow_enabled = false
+	cur.add_child(o)
+
+# ---------------------------------------------------------------- v48 the big screen and its strobes, v49 floating over the stage's back
 func _screen() -> void:
-	var SX: float = B.STAGE_X; var D: float = B.DECK; var SB: float = B.STAGE_BACK
+	var D: float = B.DECK; var SB: float = B.STAGE_BACK
 	var h := SCR_W * 9.0 / 16.0; var y0 := D + SCR_Y0; var z := SB + 0.25
 	# the frame: a black bezel a little bigger than the picture, a glowing edge round it
 	_box(Vector3(SCR_W + 0.8, h + 0.8, 0.3), Vector3(0, y0 + h * 0.5, z - 0.17), _mat(Color("060309"), 0.6))
@@ -224,31 +263,69 @@ func _screen() -> void:
 	if B.close_vp: screen_mat.set_shader_parameter("feed", B.close_vp.get_texture())
 	var q := QuadMesh.new(); q.size = Vector2(SCR_W, h)
 	_add(q, Vector3(0, y0 + h * 0.5, z + 0.01), screen_mat)
-	# the strobes: a truss over the screen and a column each side of it, white panels
+	# the strobes: a bar over the screen and one under it, white panels; lift glows under the lower bar (it floats too)
 	var top := y0 + h + 1.2
-	_box(Vector3(SCR_W + 4.0, 0.35, 0.35), Vector3(0, top, z + 0.4), _mat(Color("3a3348"), 0.5, 0.6))
+	_box(Vector3(SCR_W + 4.0, 0.35, 0.35), Vector3(0, top, z + 0.4), _mat(Color("1c1824"), 0.5, 0.6))
 	var sp: Array = []
 	for i in 12: sp.append(_xf(Vector3(-SCR_W * 0.5 + 0.5 + i * (SCR_W - 1.0) / 11.0, top - 0.45, z + 0.55)))
-	_box(Vector3(SCR_W + 4.0, 0.35, 0.35), Vector3(0, y0 - 1.0, z + 0.4), _mat(Color("3a3348"), 0.5, 0.6))
+	_box(Vector3(SCR_W + 4.0, 0.35, 0.35), Vector3(0, y0 - 1.0, z + 0.4), _mat(Color("1c1824"), 0.5, 0.6))
 	for i in 12: sp.append(_xf(Vector3(-SCR_W * 0.5 + 0.5 + i * (SCR_W - 1.0) / 11.0, y0 - 0.55, z + 0.55)))
 	strobe_mat = _glow(Color(0.16, 0.16, 0.2), 1.0)
 	_multi(_bx(Vector3(0.7, 0.32, 0.18)), sp, strobe_mat)
+	var lg: Array = []
+	for i in 6: lg.append(_xf(Vector3(-SCR_W * 0.5 + 2.0 + i * (SCR_W - 4.0) / 5.0, y0 - 1.3, z + 0.4)))
+	var lt := TorusMesh.new(); lt.inner_radius = 0.28; lt.outer_radius = 0.36; lt.rings = 24; lt.ring_segments = 6
+	_multi(lt, lg, _glow(Color(0.35, 0.9, 1.0), 2.5))
 	strobe_light = OmniLight3D.new(); strobe_light.position = Vector3(0, D + 6.0, SB + 3.0); strobe_light.light_color = Color(0.92, 0.95, 1.0)
 	strobe_light.omni_range = 40.0; strobe_light.omni_attenuation = 0.6; strobe_light.light_energy = 0.0
 	strobe_light.light_cull_mask = 1 | HALL_LAYER; strobe_light.shadow_enabled = false     # backlights the bosses too
-	root.add_child(strobe_light)
-	# beams from the deck's back edge, between the bosses and the screen, up and out over the crowd
-	var cols := [Color(1, 0.3, 0.7, 0.08), Color(0.4, 0.6, 1, 0.08), Color(1, 0.85, 0.3, 0.07), Color(0.6, 0.35, 1, 0.08)]
-	for i in 8:
-		var piv := Node3D.new(); piv.position = Vector3(-SX + 1.2 + i * (SX * 2.0 - 2.4) / 7.0, D + 0.15, SB + 1.2); root.add_child(piv)
-		_box(Vector3(0.5, 0.3, 0.5), piv.position, _mat(Color("1a1222"), 0.5, 0.5))   # the fixture
-		var L := 26.0
-		var cy := CylinderMesh.new(); cy.top_radius = 1.6; cy.bottom_radius = 0.12; cy.height = L; cy.cap_top = false; cy.cap_bottom = false
-		var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = cols[i % cols.size()]
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		var mi := MeshInstance3D.new(); mi.mesh = cy; mi.material_override = m; mi.position = Vector3(0, L * 0.5, 0); mi.layers = HALL_LAYER
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		piv.add_child(mi); beams.append(piv)
+	cur.add_child(strobe_light)
+
+# ---------------------------------------------------------------- v49 spots on the singers
+# four on floating pods over the stage's front, two follow spots from the back of the hall; each a real SpotLight3D on
+# the bosses (layer 1) and a visible shaft in the fog (layer 2), aimed every frame at the singer's chest
+func _spots() -> void:
+	var D: float = B.DECK
+	var pod := _mat(Color("0c0a10"), 0.4, 0.6)
+	var defs := [[Vector3(-9.0, D + 15.0, 4.0), "J", Color(1.0, 0.55, 0.85)], [Vector3(9.0, D + 15.0, 4.0), "P", Color(0.55, 0.7, 1.0)],
+				 [Vector3(-4.0, D + 18.0, 7.0), "P", Color(1.0, 0.9, 0.55)], [Vector3(4.0, D + 18.0, 7.0), "J", Color(0.7, 1.0, 0.8)],
+				 [Vector3(-7.0, 19.0, REAR_Z - 3.0), "J", Color(1.0, 0.97, 0.9)], [Vector3(7.0, 19.0, REAR_Z - 3.0), "P", Color(1.0, 0.97, 0.9)]]
+	for i in defs.size():
+		var d: Array = defs[i]
+		var back := i >= 4
+		var par: Node3D = root if back else float_root
+		if not back:                                                       # the pod: a dark drum with a lift ring under it
+			var cy := CylinderMesh.new(); cy.top_radius = 0.6; cy.bottom_radius = 0.5; cy.height = 0.5
+			var pm := MeshInstance3D.new(); pm.mesh = cy; pm.material_override = pod; pm.position = d[0] + Vector3(0, 0.45, 0); pm.layers = HALL_LAYER
+			par.add_child(pm)
+			var lt := TorusMesh.new(); lt.inner_radius = 0.42; lt.outer_radius = 0.5; lt.rings = 24; lt.ring_segments = 6
+			var lm := MeshInstance3D.new(); lm.mesh = lt; lm.material_override = _glow(Color(0.35, 0.9, 1.0), 2.5); lm.position = d[0] + Vector3(0, 0.15, 0); lm.layers = HALL_LAYER
+			par.add_child(lm)
+		var piv := Node3D.new(); piv.position = d[0]; par.add_child(piv)
+		var c: Color = d[2]
+		var shaft := _cone(1.0, 0.012, 0.07, Color(c.r, c.g, c.b, 0.06 if back else 0.08))
+		piv.add_child(shaft)
+		var lens := MeshInstance3D.new(); lens.mesh = _sphere(0.22); lens.material_override = _glow(c, 4.0); lens.layers = HALL_LAYER
+		lens.position = d[0]; par.add_child(lens)
+		var sl := SpotLight3D.new(); sl.light_color = c; sl.light_energy = 5.0 if back else 7.0; sl.spot_range = 60.0
+		sl.spot_angle = 7.0; sl.spot_attenuation = 0.3; sl.light_cull_mask = 1; sl.shadow_enabled = false
+		par.add_child(sl); sl.position = d[0]
+		spots.append({"piv": piv, "light": sl, "who": d[1], "par": par})
+func _spots_tick(now: float) -> void:
+	for s in spots:
+		var c: Dictionary = B.J if s.who == "J" else B.P
+		if not (c.node as Node3D).visible: c = B.J                         # Patrick away: everyone on Jeff
+		var n: Node3D = c.node
+		var tgt := n.global_position + Vector3(0, float(c.h) * float(B.BOSS_S) * 0.6, 0)
+		tgt += Vector3(0.25 * sin(now * 1.3 + float((s.light as Node3D).position.x)), 0.2 * sin(now * 0.9), 0)   # a hand-held wobble
+		var piv: Node3D = s.piv
+		var src := piv.global_position
+		var dir := tgt - src
+		var L := dir.length()
+		if L < 0.5: continue
+		piv.global_transform = Transform3D(Basis.looking_at(dir / L, Vector3.UP).scaled(Vector3.ONE * L), src)
+		var sl: SpotLight3D = s.light
+		sl.global_transform = Transform3D(Basis.looking_at(dir / L, Vector3.UP), src)
 
 # ---------------------------------------------------------------- the seats and the crowd
 func _seats() -> void:
@@ -337,24 +414,6 @@ func _lights() -> void:
 		root.add_child(o)
 
 # ---------------------------------------------------------------- shaders
-func _led_shader() -> Shader:
-	var s := Shader.new()
-	s.code = """
-shader_type spatial;
-render_mode unshaded, cull_disabled;
-uniform float song_t = 0.0;
-uniform float beat = 0.42;
-vec3 hsv(float h, float s, float v) { vec3 k = clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); return v * mix(vec3(1.0), k, s); }
-void fragment() {
-	vec2 g = UV * vec2(44.0, 26.0);
-	vec2 id = floor(g);
-	float d = length(fract(g) - 0.5);
-	float on = 0.25 + 0.5 * abs(sin(song_t * 3.14159 / beat * 0.5 + id.x * 0.4 - id.y * 0.6));
-	vec3 c = hsv(fract(id.x * 0.03 + id.y * 0.05 + song_t * 0.12), 0.65, 1.0) * on;
-	ALBEDO = mix(vec3(0.03, 0.01, 0.05), c, smoothstep(0.34, 0.22, d));
-}
-"""
-	return s
 func _screen_shader() -> Shader:
 	# the close-up on LED panels: the camera's picture over a slow colour wash where it shows no boss, a fine pixel
 	# grid, faint scanlines, a beat pulse and a vignette
@@ -379,22 +438,6 @@ void fragment() {
 	vec2 v = UV - 0.5;
 	col *= 1.0 - 0.45 * dot(v, v);
 	ALBEDO = col;
-}
-"""
-	return s
-func _bar_shader() -> Shader:
-	var s := Shader.new()
-	s.code = """
-shader_type spatial;
-render_mode unshaded;
-uniform float song_t = 0.0;
-uniform float beat = 0.42;
-varying float wx;
-vec3 hsv(float h, float s, float v) { vec3 k = clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); return v * mix(vec3(1.0), k, s); }
-void vertex() { wx = (MODEL_MATRIX * vec4(VERTEX, 1.0)).x; }
-void fragment() {
-	float ph = abs(sin(song_t * 3.14159 / beat + wx * 0.3));
-	ALBEDO = hsv(fract(0.85 + wx * 0.02), 0.7, 0.35 + 0.65 * ph);
 }
 """
 	return s

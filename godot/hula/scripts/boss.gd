@@ -51,7 +51,7 @@ const HERO_ROW := 23                   # user: "down and away. Not just straight
 const EYE_Z := EDGE + ROW0 + (HERO_ROW - 1) * ROW_P + 0.05   # the hero's eyes (15 m from the bosses)
 const EYE := 1.1                       # seated eye height mid-zone (he can slump to 0.83 m or sit up to 1.37 m), a metre under the deck
 const KH := 0.0038                     # hero plane: m per field unit (strafing the field's width slides 1.4 m along the row)
-const LOOK_UP := 15.0                  # the view tilts up this much (deg) at the stage
+const LOOK_UP := 20.0                  # the view tilts up this much (deg) at the stage (v49: 15, user: "Change the default hero view slightly up so you don't have to just constantly look up")
 const RET_DOWN := 5.5                  # the reticle (mid-zone) sits this far (deg) under the view's centre, where the field had it
 const SEAT_TOP := 0.85                 # seat backs
 const FP_YC := 272.0                   # field y of mid-zone
@@ -71,6 +71,8 @@ const PROS_TOP := DECK + 24.0          # the proscenium header (v48: raised over
 # (plane_up), so the reticle and the dodge zone stay where they are on screen.
 const LOOK_MAX := 20.0
 const LOOK_DRAG := 80.0
+# v49 (user: "Allow ability to look down a slight amount"): dragging on past the bottom of his zone tilts it down, LOOK_DOWN at most
+const LOOK_DOWN := 8.0
 var look := 0.0                        # deg over LOOK_UP now
 # v48 (user: "Huge big screen behind the bosses. It should show a close up on the current singers voice"): a second
 # camera in the same world, framing the singer's head, rendered into close_vp; boss_hall.gd puts it on the screen
@@ -281,6 +283,16 @@ func _char(path: String, who: String, h: float) -> Dictionary:
 	if c.ap:
 		for nm in LOOPS:
 			if c.ap.has_animation(nm): c.ap.get_animation(nm).loop_mode = Animation.LOOP_LINEAR
+		# v49: tick() poses the face bones before the AnimationPlayer runs, so a key on one (Patrick's dances keyed his jaw)
+		# overwrote the lip sync every frame: drop any face-bone track
+		var cut := 0
+		for an in c.ap.get_animation_list():
+			var a: Animation = c.ap.get_animation(an)
+			for ti in range(a.get_track_count() - 1, -1, -1):
+				var b := String(a.track_get_path(ti).get_concatenated_subnames())
+				if b == "jaw" or b.begins_with("tongue") or b.begins_with("eye.") or b.begins_with("lidU.") or b.begins_with("lidL.") or b.begins_with("shades"):
+					a.remove_track(ti); cut += 1
+		if cut: print("BOSS %s: %d face-bone tracks dropped" % [who, cut])
 	_ak_bind(c)
 	return c
 
@@ -644,7 +656,10 @@ func tick(dt: float) -> void:
 	emit = emit.filter(func(e): return e.next < e.t1)
 	_hero(dt)
 	if FP:
-		var want := clampf((HERO_TOP - m.target.y) / LOOK_DRAG, 0.0, 1.0) * LOOK_MAX if m.touch_id != -1 else 0.0
+		var want := 0.0
+		if m.touch_id != -1:
+			want = clampf((HERO_TOP - m.target.y) / LOOK_DRAG, 0.0, 1.0) * LOOK_MAX \
+				- clampf((m.target.y - (m.FH - 16.0)) / (LOOK_DRAG * 0.5), 0.0, 1.0) * LOOK_DOWN
 		look = lerpf(look, want, 1.0 - pow(0.004, dt))
 		plane_up = fp_back * tan(deg_to_rad(LOOK_UP + look - RET_DOWN))
 		_fp_cam()
@@ -1345,10 +1360,13 @@ func _star(p: Vector2, r: float, rot: float, col: Color) -> void:
 func _fp_stage(p: Vector2) -> Vector3:
 	return Vector3((p.x - m._right() * 0.5) / U * BOSS_S, DECK + (FOOT_Y - p.y) / U * BOSS_S, 0.0)
 func _fp_plane(p: Vector2) -> Vector3:
-	return Vector3((p.x - m._right() * 0.5) * KH, EYE + plane_up + (FP_YC - p.y) * KH, EYE_Z - fp_back)
+	return Vector3((p.x - m._right() * 0.5) * KH, EYE + plane_up + (FP_YC - p.y) * KH - _hov(), EYE_Z - fp_back)
+# v49: the stage hovers; the hero's seat (the room, his camera and plane) moves by -hover instead (boss_hall.gd)
+func _hov() -> float:
+	return hall.hover if hall else 0.0
 # a point on the hero's plane -> field
 func _plane_field(w: Vector3) -> Vector2:
-	return Vector2(m._right() * 0.5 + w.x / KH, FP_YC - (w.y - EYE - plane_up) / KH)
+	return Vector2(m._right() * 0.5 + w.x / KH, FP_YC - (w.y + _hov() - EYE - plane_up) / KH)
 # how far a bullet has come from the stage plane (0) to the hero's (1): by its drop from its spawn height to the hero's
 func _fp_s(p: Vector2, y0: float) -> float:
 	if p.y <= y0: return 0.0
@@ -1357,7 +1375,7 @@ func _fp_w(p: Vector2, s: float) -> Vector3:
 	return _fp_stage(p).lerp(_fp_plane(p), s)
 func _fp_cam() -> void:
 	var e := _fp_plane(core()) + Vector3(0, -plane_up, fp_back)
-	var d := Vector3(e.x * 0.35, EYE + EYE_Z * tan(deg_to_rad(LOOK_UP)), 0.0) - e
+	var d := Vector3(e.x * 0.35, EYE - _hov() + EYE_Z * tan(deg_to_rad(LOOK_UP)), 0.0) - e
 	var hz := Vector2(d.x, d.z).length()
 	var pt := atan2(d.y, hz) + deg_to_rad(look)                        # v48: the look-up on top of the stage tilt
 	var dir := Vector3(d.x / hz * cos(pt), sin(pt), d.z / hz * cos(pt))
