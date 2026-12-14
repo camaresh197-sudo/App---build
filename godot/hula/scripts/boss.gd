@@ -185,7 +185,7 @@ const AK_P := {
 	"look_left": {"eyeLookOutLeft": 1.0, "eyeLookInRight": 1.0}, "look_right": {"eyeLookInLeft": 1.0, "eyeLookOutRight": 1.0},
 	"look_up": {"eyeLookUp_LR": 1.0}, "look_down": {"eyeLookDown_LR": 1.0},
 	"smile": {"mouthSmile_LR": 1.0, "cheekSquint_LR": .40}, "frown": {"mouthFrown_LR": 1.0},
-	"surprised": {"eyeWide_LR": 1.0, "browInnerUp": .6, "browOuterUp_LR": .5, "jawOpen": .25, "eyePop": .5},
+	"surprised": {"eyeWide_LR": 1.0, "browInnerUp": .6, "browOuterUp_LR": .5, "jawOpen": .25, "eyePop_L": .5, "eyePop_R": .5},
 	"tongue_out": {"tongueOut": 1.0},
 	"derp": {"eyeLookIn_LR": .9, "eyeBlinkLeft": .5, "tongueOut": 1.0},
 }
@@ -226,7 +226,7 @@ func _ready() -> void:
 		env.fog_enabled = true; env.fog_light_color = Color("2a1438"); env.fog_density = 0.006
 		hall = HallScript.new(); hall.build(vp, self)
 	J = _char("res://art/jeff_boss.glb", "jeff", 2.1)
-	P = _char("res://art/patrick.glb", "patrick", 1.6)
+	P = _char("res://art/patrick.glb", "patrick", 1.75)
 	if FP:
 		for c in [J, P]: (c.node as Node3D).scale = Vector3.ONE * BOSS_S
 	var psk: Array = (P.node as Node).find_children("*", "Skeleton3D", true, false)
@@ -795,11 +795,11 @@ func _call(s: String) -> void:
 	call_txt = s; call_t = 1.3
 
 func eye(c: Dictionary) -> Vector2:
-	return c.pos + Vector2(0, -(1.84 if is_same(c, J) else 1.42) * U)
+	return c.pos + Vector2(0, -(1.84 if is_same(c, J) else 1.523) * U)
 func mouth(c: Dictionary) -> Vector2:
-	return c.pos + Vector2(0, -(1.7 if is_same(c, J) else 1.3) * U)
+	return c.pos + Vector2(0, -(1.7 if is_same(c, J) else 1.413) * U)
 func butt(c: Dictionary) -> Vector2:
-	return c.pos + Vector2(0, -(0.92 if is_same(c, J) else 0.62) * U)
+	return c.pos + Vector2(0, -(0.92 if is_same(c, J) else 0.86) * U)
 # where Jeff's seat is now, if the move playing has a track of it (data_boss_moves.json "anus": [x, z] m per frame
 # from his origin, build_duet.py duo_shit); else his butt
 func anus(c: Dictionary) -> Vector2:

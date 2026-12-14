@@ -236,7 +236,7 @@ def build_head():
         back.append(row)
     # mouth bag: from the parting back into the head, lips colour for two rings, then dark; closes at a pole
     BAG = [(0.985, 0.0035, 0.0035), (0.965, 0.0075, 0.008), (0.94, 0.012, 0.0145), (0.90, 0.019, 0.023), (0.84, 0.025, 0.034),
-           (0.75, 0.028, 0.047), (0.63, 0.027, 0.06), (0.48, 0.022, 0.071), (0.30, 0.014, 0.079)]
+           (0.75, 0.028, 0.048), (0.63, 0.029, 0.064), (0.48, 0.025, 0.078), (0.30, 0.016, 0.090)]
     bag = []
     for ka, bb, dy in BAG:
         row = []
@@ -246,16 +246,18 @@ def build_head():
             dx, dz = mrot(MOUTH_W * ka * math.cos(th), bz * math.sin(th) + (SLIT_B * math.sin(th)))
             row.append(Vector((M_X + dx, s0.y + dy, M_Z + dz)))
         bag.append(row)
-    bag_pole = Vector((M_X, rows_xyz[0][N_A // 4].y + 0.083, M_Z))
+    bag_pole = Vector((M_X, rows_xyz[0][N_A // 4].y + 0.095, M_Z))
     # ---- faces. Front: ring k -> k+1 outward. Winding so the normal faces -Y (toward the viewer)
     nlip = len(U_LIP)
+    # Rings 0-2 sit behind the vermilion border (inside the mouth): dark, so an open
+    # jaw reads as a cavity, not as magenta skin. 3-8 stay lips, 9+ skin.
     def mat_front(i, j):
-        return LIPS if i < 9 else SKIN
+        return MOUTH if i < 3 else (LIPS if i < 9 else SKIN)
     R = hp.grid(rows_xyz, SKIN, True, matfn=mat_front, flip=True)
     Rr = hp.grid([R[-1]] + rim, SKIN, True, flip=True)
     Rb = hp.grid([Rr[-1]] + back, SKIN, True, flip=True)
     hp.fan(Rb[-1], Vector((HC.x, HC.y + B_B, HC.z)), SKIN, flip=True)
-    Rg = hp.grid([R[0]] + bag, MOUTH, True, matfn=lambda i, j: LIPS if i < 2 else MOUTH, flip=False)
+    Rg = hp.grid([R[0]] + bag, MOUTH, True, matfn=lambda i, j: LIPS if i == 1 else MOUTH, flip=False)
     hp.fan(Rg[-1], bag_pole, MOUTH, flip=False)
     o = hp.done()
     # per-vertex data for the face rig: ring, ray, u (lip coordinate), upper; region tags
