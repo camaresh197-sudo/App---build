@@ -9,6 +9,7 @@
 4. **Push finished work to `godot`** (`git push origin <branch>:godot`; CI and deploys watch it), never `main` or feature branches, and **never without the user's go-ahead.** Exception (user, 2026-12-10): commits whose every path is in the godot-apk paths-ignore list push at once (AGENT_PROTOCOL.md > User overrides); say "no build triggered".
 
 5. **Short replies.** The user wants brief answers: a few lines, no recaps, no unrequested status lists.
+6. **Don't idle during renders/builds** (user, 2026-12-14): do any work that doesn't need the result while they run.
 
 ## Compact instructions
 Keep only what no file or commit holds yet: the current task and its next step, and any user instruction or decision not yet written to a file (exact wording). Drop the rest; the SessionStart hook reloads START.md, git state and recent commits.

@@ -80,6 +80,7 @@ Moved to `docs/END_OF_SESSION.md`. Read it only when the user ends the session o
 
 ### User overrides
 A typed instruction from the user wins over any rule here; log it with their wording, newest first; the newest wins on a conflict. Overrides dated 2026-11-21 to 2026-11-23: `docs/OVERRIDES_ARCHIVE.md` (still binding).
+- 2026-12-14: "Why do you wait around during renders?", then "You should add that as a rule. If you can do other work during renders, do it". While a long job runs (Blender build, render, export), do the work that doesn't need its result: code edits, reading, findings, the next fix. Only one Blender/Godot heavy job at a time (OOM), but never idle-wait for one when other work is queued.
 - 2026-12-10: asked "Push commits that only change docs, tools or settings to godot right after committing them, without asking each time?", the user said "Yes change that". Push at once when every changed path is in the godot-apk paths-ignore list (`*.md`, `tools/**`, `stems/**`, `android/**`, `godot/hula/addons/**`, `.claude/**`). Anything else needs the go-ahead.
 - 2026-12-10: "You word vomit at me. Only tell me about uncommits if I ask." Don't report unpushed or uncommitted work, or answer the unpushed-commit hook, unless asked. Keep replies short.
 - 2026-12-01: "The claim section has kind of out of hand. Remove it and just make notes of what you worked on at session end." (Claims removed; session-end Log notes replace them.)
