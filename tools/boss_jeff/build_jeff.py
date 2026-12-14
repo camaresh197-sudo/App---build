@@ -16,7 +16,7 @@
 #
 # Run:  <python with bpy> tools/boss_jeff/build_jeff.py [--out DIR] [--render]
 #   writes DIR/jeff_boss.blend, DIR/jeff_boss.glb and, with --render, DIR/jeff_{front,34,back}.png
-import bpy, bmesh, math, sys, os
+import bpy, bmesh, math, sys, os, json
 from mathutils import Vector, Matrix, Quaternion
 
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
@@ -703,30 +703,56 @@ ring = [bm.verts.new((math.cos(math.radians(a)) * 0.18, 0.01 + math.sin(math.rad
 bm.faces.new(list(reversed(ring)))
 obj_from_bm("stain_under", bm, POO)
 HIDE_AT["stain_under"] = lambda p: Vector((0, 0.05, SH_Z0 - 0.002))
-# v49 (user: "make an ass for Jeff. When Patrick spreads his ass it looks like he is spreading a paper"; then "Butts are
-# part of the legs. It blends with the legs. Not stands out as a completely separate thing"): the seat was the torso's one
-# smooth shell, so the spread bent a sheet; a swell added to the torso alone read as a pillow on a shelf, framed by the
-# thigh tubes and the shorts' leg bands. Now the seat is one surface, a hull: two egg shapes (research W299: centred
-# ~0.08 m off the midline, the apex ~4 cm proud of the back, fuller low) that meet in a crease. Every back-facing point of
-# the hips, the thigh tops, the shorts, their leg bands and the seat stain inside it is pushed out onto it (each shell at
-# its own offset), with a soft max so it joins what lies outside it without an edge. Where the eggs come down over the
-# thighs the thigh tops become the cheeks' undersides: the gluteal fold is where the thigh leaves the hull. The shorts
-# use a slightly softer max between the eggs (tight cloth bridges a little of the crease; bridging most of it read as
-# one slab when the cheeks slid apart). The seat gets more faces first
-GL = {"cx": 0.08, "cz": 0.895, "y0": 0.035, "rx": 0.10, "ry": 0.115, "rz_up": 0.105, "rz_lo": 0.09}
+# v49 (user: "make an ass for Jeff. When Patrick spreads his ass it looks like he is spreading a paper"; "Butts are part
+# of the legs. It blends with the legs. Not stands out as a completely separate thing"; "use haiku to find you references
+# from real blender models online"): the seat is one surface, a hull, taken from a real model: the back of the hips,
+# buttocks and upper thighs of Blender Studio's CC0 stylized male body (base/seat_ref.json, from base/extract_seat.py),
+# a height field fitted to Jeff (wider: his thighs stand apart; the fold just under his torso's bottom; the lower back on
+# his own back at the belt; a little deeper, cartoon). Every back-facing point of the hips, the thigh tops, the shorts,
+# their leg bands and the seat stain inside it is pushed out onto it (each shell at its own offset), with a soft max so
+# it joins what lies outside it without an edge, and the hull fades out down the thigh, at the hip's side and at the
+# belt. Where it comes over the thighs the thigh tops become the cheeks' undersides. The shorts bridge a little of the
+# crease (tight cloth). (Hand-made egg shapes before this read as a pillow; bank W301-W307.) The seat gets more faces first
+SEAT_REF = json.load(open(os.path.join(JEFF_DIR, "base", "seat_ref.json")))
+SR_HW = SEAT_REF["hip_half_width_m"]
+SR_SX, SR_SZ, SR_SY = 1.4, 1.15, 1.3              # Jeff / reference: width, height, depth
+SR_FOLD_V, SR_FOLD_Z = 0.42, 0.84                 # the reference's gluteal fold (v) lands at Jeff's z
+SR_BACK_V, SR_BACK_W = 1.26, 0.39                 # the reference's lower back on the midline (v, w) ...
+SR_BACK_Y = ring_at(TORSO, 0.99, 4)               # ... sits on Jeff's back at the belt
 def _sm0(t):
     t = max(0.0, min(1.0, t)); return t * t * (3 - 2 * t)
 def _smax(a, b, k):
     h = max(k - abs(a - b), 0.0) / k
     return max(a, b) + h * h * k * 0.25
-def _egg(c, x, z):
-    dx = (x - c) / GL["rx"]; dz = (z - GL["cz"]) / (GL["rz_up"] if z > GL["cz"] else GL["rz_lo"])
-    q = 1.0 - dx * dx - dz * dz
-    return GL["y0"] + GL["ry"] * math.sqrt(q) if q > 0 else None
+def _seat_w(u, v):
+    """the reference's back depth at (u, v), bilinear; None off the body (between the legs, past the hip)"""
+    U, V, W = SEAT_REF["u"], SEAT_REF["v"], SEAT_REF["w"]
+    fi = (u - U[0]) / (U[1] - U[0]); fj = (v - V[0]) / (V[1] - V[0])
+    i0, j0 = int(math.floor(fi)), int(math.floor(fj))
+    if not (0 <= i0 < len(U) - 1 and 0 <= j0 < len(V) - 1): return None
+    a, b = fi - i0, fj - j0
+    c = [W[j0][i0], W[j0][i0 + 1], W[j0 + 1][i0], W[j0 + 1][i0 + 1]]
+    if any(x is None for x in c): return None
+    return (c[0] * (1 - a) + c[1] * a) * (1 - b) + (c[2] * (1 - a) + c[3] * a) * b
+def glute_mask(x, z):
+    """1 over the seat, fading to 0 down the thigh, at the hip's side and at the belt"""
+    return _sm0((z - 0.76) / 0.06) * (1.0 - _sm0((z - 0.985) / 0.035)) * (1.0 - _sm0((abs(x) - 0.17) / 0.06))
+def _hull_raw(x, z):
+    u = x / (SR_HW * SR_SX); v = SR_FOLD_V + (z - SR_FOLD_Z) / (SR_HW * SR_SZ)
+    w = _seat_w(u, v)
+    if w is None: return None
+    return SR_BACK_Y + (w - SR_BACK_W) * SR_HW * SR_SY
 def glute_hull(x, z, crease):
-    a, b = _egg(GL["cx"], x, z), _egg(-GL["cx"], x, z)
-    if a is None or b is None: return a if b is None else b
-    return _smax(a, b, crease)
+    """the seat's back surface y at (x, z), sunk away where the mask fades; crease > 0.014: the shorts, which bridge
+    part of the crease between the cheeks"""
+    m = glute_mask(x, z)
+    if m <= 0.0: return None
+    h = _hull_raw(x, z)
+    if h is None: return None
+    if crease > 0.014:
+        a, b = _hull_raw(x - 0.025, z), _hull_raw(x + 0.025, z)
+        if a is not None and b is not None: h = max(h, 0.5 * (a + b) - 0.01)
+    return h - (1.0 - m) * 0.12
 def sculpt_seat(name, off, cuts=0, crease=0.012, tube=False):
     o = bpy.data.objects[name]
     bm = bmesh.new(); bm.from_mesh(o.data)
@@ -1348,7 +1374,7 @@ def seat_weights(o):
         if p.y <= 0.02 or not 0.74 < p.z < 1.0: continue
         h = glute_hull(p.x, p.z, 0.035)
         if h is None or p.y < h - 0.03: continue
-        k = _sm((h - GL["y0"]) / 0.03) * _sm((p.y - (h - 0.03)) / 0.015)
+        k = glute_mask(p.x, p.z) * _sm((p.y - (h - 0.03)) / 0.015)
         if k <= 0.0: continue
         s_ = "L" if p.x > 0 else "R"
         t = _sm((p.z - 0.78) / 0.1)
