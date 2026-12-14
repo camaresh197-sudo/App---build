@@ -28,7 +28,7 @@ CAND = {
     "head": ["head"], "head_spots": ["head"], "head_tubercles": ["head"], "face_tape": ["head"],
     "brow_studs": ["head"], "socket_L": ["head"], "socket_R": ["head"], "teeth": ["head"],
     "mohawk": ["mohawk_1", "mohawk_2", "mohawk_3", "head"], "mohawk_tape": ["mohawk_1", "head"],
-    "teeth_low": ["jaw"], "tongue": ["jaw"], "lipring": ["jaw"],
+    "teeth_low": ["jaw"], "tongue": ["tongue_1", "tongue_2", "tongue_3", "jaw"], "lipring": ["jaw"],
     "eye_L": ["eye.L"], "eye_R": ["eye.R"], "lidU_L": ["lidU.L"], "lidL_L": ["lidL.L"],
     "lidU_R": ["lidU.R"], "lidL_R": ["lidL.R"],
 }

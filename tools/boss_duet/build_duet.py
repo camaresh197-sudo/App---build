@@ -111,7 +111,7 @@ J = Char("J", bpy.data.objects["JeffRig"], bpy.data.objects["Jeff"], -GAP / 2,
          {"L": (0.68, -0.035, 0.93), "R": (-0.68, -0.035, 0.93)}, 0.032, 0.06,          # middle of the mitten
          extra=[bpy.data.objects["Jeff_stain"], bpy.data.objects["Jeff_face"]])
 P = Char("P", bpy.data.objects["PatrickRig"], bpy.data.objects["Patrick"], GAP / 2,
-         {s: tuple(pbn["hand." + s].head_local.lerp(pbn["hand." + s].tail_local, 0.42)) for s in "LR"}, 0.036, 0.07)
+         {s: tuple(pbn["hand." + s].head_local.lerp(pbn["hand." + s].tail_local, 0.60)) for s in "LR"}, 0.024, 0.07)
                                                     # middle of the palm (Wren v38: hands with fingers, was the arm's tip)
 print("DUET Jeff %d polys, Patrick %d polys" % (len(J.poly_bone), len(P.poly_bone)))
 def rest_lowest(C):
@@ -192,6 +192,20 @@ def touch(T, bone, p_rest, d, off):
     if T is J and bone == "hips": off += J_TIGHT     # Wren v38: Jeff's shorts are skin-tight now (about 2.5 cm in at the
     return loc + n * off, loc                        # crotch); a hand on them keeps clear so the arm stays out of his body
 
+def with_curl(pose, side, deg=26):
+    """Curl the 15 finger bones of one hand toward its palm (the v42 rig has real fingers;
+    without this the grips poke straight through the partner). Fingers hang -Z with the palm
+    normal on +-X, so the hinge is world Y: +Y for L, -Y for R."""
+    s = 1 if side == "L" else -1
+    d = dict(pose)
+    for f in ("index", "middle", "ring", "pinky"):
+        d["%s_1.%s" % (f, side)] = [("Y", s * deg * 0.5)]
+        d["%s_2.%s" % (f, side)] = [("Y", s * deg)]
+        d["%s_3.%s" % (f, side)] = [("Y", s * deg * 1.2)]
+    d["thumb_1.%s" % side] = [("Y", s * deg * 0.4)]
+    d["thumb_2.%s" % side] = [("Y", s * deg * 0.8)]
+    d["thumb_3.%s" % side] = [("Y", s * deg * 0.9)]
+    return d
 def solve_arm(C, base, side, target, avoid=(), near=None, out=None, front=None, back=None, elbow_z=None, wide=False):
     """grid search the upper arm (Y, X) and forearm (Y, X) of C so its hand point lands on world point `target`
     (a Vector, or a function of nothing called after the base pose is set: for touches on the character's own body),
@@ -282,7 +296,7 @@ def pull_in(C, pose, sol, side, dest, avoid, steps=2):
 
 def body(side=None):
     """polygon filter: everything but the arms (or but one arm)"""
-    arms = ("upperarm.", "forearm.", "hand.", "shoulder.")
+    arms = ("upperarm.", "forearm.", "hand.", "shoulder.", "index_", "middle_", "ring_", "pinky_", "thumb_")
     return lambda b: not (b.startswith(arms) and (side is None or b.endswith(side)))
 
 def avoid_of(*items):
@@ -586,6 +600,7 @@ if want("duo_grope_pj"):
     PG = p_grope_base()
     tgt, surf = touch(J, "hips", (0.0, -0.08, 0.88), (0.35, 1, -0.15), P.hand_off)
     PG_CUP, psol, _ = solve_arm(P, PG, "R", tgt, avoid_of((J, None), (P, "R")), back=0.1)
+PG_CUP = with_curl(PG_CUP, "R", 28)
     PG_NEAR, nsol, _ = solve_arm(P, PG, "R", tgt + Vector((0.04, -0.07, 0)), avoid_of((J, None), (P, "R")), near=psol)
     P.apply(PG)
     PG_BACK = pull_in(P, PG_NEAR, nsol, "R", P.posed("chest", pat_pt("chest", -0.12, -0.3, 0.9)), avoid_of((J, None), (P, "R")))   # v38: 0.9, was 1.0 (his chest is higher)
@@ -612,6 +627,7 @@ if want("duo_pat_pj"):
     PP = p_grope_base({"_root": (-0.08, 0, -0.26), "Root": [("Z", -12)], "head": [("Y", -14), ("Z", -12), ("X", -8)], "upperarm.L": [("Y", -40), ("X", -40)], "forearm.L": [("Y", -70)]})
     tgt, _ = touch(J, "hips", (0.0, -0.08, 0.86), (0.1, 1, -0.1), P.hand_off)
     PP_ON, psol, _ = solve_arm(P, PP, "R", tgt, avoid_of((J, None), (P, "R")), back=0.1)
+PP_ON = with_curl(PP_ON, "R", 30)
     PP_UP, usol, _ = solve_arm(P, PP, "R", tgt + Vector((0.02, -0.06, 0.07)), avoid_of((J, None), (P, "R")), near=psol)
     P.apply(PP)
     PP_BACK = pull_in(P, PP_UP, usol, "R", P.posed("chest", pat_pt("chest", -0.12, -0.3, 0.9)), avoid_of((J, None), (P, "R")))   # v38: 0.9, was 1.0
@@ -694,6 +710,7 @@ if want("duo_grope_jp"):
                                      "thigh.L": [("X", -20)], "shin.L": [("X", 35)], "thigh.R": [("X", -20)], "shin.R": [("X", 35)], "cape.0": [("Y", -10)]}))
     tgt, _ = touch(P, "hips", pat_pt("hips", 0.0, -0.08, 0.68), (0.6, 1, -0.35), J.hand_off)
     JQ_CUP, jsol, _ = solve_arm(J, JQ, "L", tgt, avoid_of((P, None), (J, "L")))
+JQ_CUP = with_curl(JQ_CUP, "L", 26)
     JQ_NEAR, _, _ = solve_arm(J, JQ, "L", tgt + Vector((-0.05, -0.08, 0.04)), avoid_of((P, None), (J, "L")), near=jsol)
     JQ_SQ = add(JQ_CUP, {"hand.L": [("X", -15)], "head": [("Y", 6)]})
     pair("duo_grope_jp",
@@ -778,7 +795,7 @@ if want("duo_shit"):
     J_EMB = jhands(J_EMB, l=lambda: J.posed("head", jh(0.02, -0.17, 1.8)), r=lambda: touch(J, "hips", (-0.03, 0, 0.88), (0, 1, 0), J.hand_off)[0], out=0.08)
 
     # Patrick behind him, facing his seat (turned 80 deg: his face a little toward us), leaning in, knees soft
-    P.apply({}); P_MOUTH = (0.017, -0.13, 1.347)               # front of his lips, rest rig space (build_patrick.py MOUTH_C)
+    P.apply({}); P_MOUTH = (0.017, -0.16, 1.413)               # front of his lips, rest rig space (build_patrick.py MOUTH_C)
     J.apply(J_BENT)
     D_IN = Vector((_m.sin(_m.radians(SEAT_Z)), -_m.cos(_m.radians(SEAT_Z)), -0.15))   # from Patrick toward Jeff's seat
     def cheek(x, z=0.92, off=0.0):

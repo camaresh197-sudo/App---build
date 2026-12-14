@@ -470,4 +470,6 @@ print("PATRICK tris %d verts %d mats %d bones %d unweighted %d height %.3f" % (t
 _exec("patrick_dance.py")
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "patrick.blend"))
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "patrick.glb"), export_format="GLB", use_selection=False,
-                          export_animation_mode="ACTIONS")
+                          export_animation_mode="ACTIONS",
+                          export_def_bones=True, export_optimize_animation_size=True,
+                          export_morph_normal=False)   # 4 influences; control bones and dead channels stay out

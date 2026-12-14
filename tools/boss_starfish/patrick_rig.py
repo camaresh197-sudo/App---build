@@ -82,6 +82,29 @@ for s in ("L", "R"):
             BONES[nm] = (tuple(h), tuple(t), parent)
             parent = nm
 
+# Tongue chain: 3 bones along the tongue mesh, parented to jaw so it follows the mouth.
+_tg = bpy.data.objects.get("tongue")
+if _tg and len(_tg.data.vertices):
+    _p = [_tg.matrix_world @ v.co for v in _tg.data.vertices]
+    _ymin = min(q.y for q in _p); _ymax = max(q.y for q in _p)
+    _z = sum(q.z for q in _p) / len(_p); _x = sum(q.x for q in _p) / len(_p)
+    _pts = [Vector((_x, _ymax - (_ymax - _ymin) * t, _z)) for t in (0.0, 0.33, 0.66, 1.0)]
+    for _i in range(3):
+        BONES["tongue_%d" % (_i + 1)] = (tuple(_pts[_i]), tuple(_pts[_i + 1]),
+                                         "jaw" if _i == 0 else "tongue_%d" % _i)
+    print("TONGUE bones from y %.3f..%.3f z %.3f" % (_ymin, _ymax, _z))
+# Control rig: IK targets and pole vectors for hands and feet, plus a master root. All of them
+# have use_deform=False, so export_def_bones drops them from the glb; they exist only to animate
+# in Blender. IK chains are 2 bones (forearm/shin), targets sit exactly on the rest joints so the
+# rest pose does not move.
+CTRL = {}
+for _s in ("L", "R"):
+    _sg = 1 if _s == "L" else -1
+    CTRL["hand_ik." + _s] = (tuple(WR[_s]), (WR[_s].x, WR[_s].y - 0.14, WR[_s].z), None)
+    CTRL["elbow_pole." + _s] = ((0.46 * _sg, 0.34, 0.95), (0.46 * _sg, 0.34, 1.02), None)
+    CTRL["foot_ik." + _s] = (tuple(ANK[_s]), (ANK[_s].x, -0.22, 0.03), None)
+    CTRL["knee_pole." + _s] = ((0.13 * _sg, -0.42, 0.44), (0.13 * _sg, -0.42, 0.51), None)
+CTRL["root_ctrl"] = ((0, 0, 0.0), (0, -0.35, 0.0), None)
 def build_rig():
     arm = bpy.data.armatures.new("PatrickRig")
     rig = bpy.data.objects.new("PatrickRig", arm)
@@ -95,7 +118,23 @@ def build_rig():
         b.use_connect = False
         if parent:
             b.parent = eb[parent]
+    for _n, (_h, _t, _p) in CTRL.items():
+        _cb = eb.new(_n); _cb.head = Vector(_h); _cb.tail = Vector(_t)
+        _cb.use_deform = False
     bpy.ops.object.mode_set(mode="OBJECT")
+    # control bones: no deform, no parent in the deform chain
+    for _n, (_h, _t, _p) in CTRL.items():
+        _cb = arm.bones.get(_n)
+        if _cb: _cb.use_deform = False
+    for _s in ("L", "R"):
+        _ik = rig.pose.bones["forearm." + _s].constraints.new("IK")
+        _ik.target = rig; _ik.subtarget = "hand_ik." + _s; _ik.chain_count = 2
+        _ik.pole_target = rig; _ik.pole_subtarget = "elbow_pole." + _s; _ik.pole_angle = 0.0
+        _ik.mute = True   # the keyed FK animations must win; unmute to animate by hand
+        _fk = rig.pose.bones["shin." + _s].constraints.new("IK")
+        _fk.target = rig; _fk.subtarget = "foot_ik." + _s; _fk.chain_count = 2
+        _fk.pole_target = rig; _fk.pole_subtarget = "knee_pole." + _s; _fk.pole_angle = 0.0
+        _fk.mute = True
     for o in list(bpy.context.scene.objects):
         if o.type == "MESH":
             o.parent = rig
