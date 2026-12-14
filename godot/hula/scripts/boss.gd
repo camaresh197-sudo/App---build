@@ -64,7 +64,21 @@ const TOSS_R := 0.07                   # a thrown turd's reach for a hit, m (its
 const TURD_R := 0.045 * BOSS_S         # a turd's drawn radius (a giant's turd: it reads from 25 m)
 const STAGE_X := 10.0                   # the stage's half width, m
 const STAGE_BACK := -7.0               # its back wall
-const PROS_TOP := DECK + 9.0                  # the proscenium header (just inside the top of the view)
+const PROS_TOP := DECK + 14.0          # the proscenium header (v48: raised over the big screen; seen when he looks up)
+# v48 (user: "Hero should have the ability to look up more than he currently does. It doesn't show enough above them.
+# Especially with the new giant screen above them"): dragging on past the top of his zone tilts the view up, up to
+# LOOK_MAX more, over LOOK_DRAG field units of overdrag; letting go brings it back. The hero's plane rises with the tilt
+# (plane_up), so the reticle and the dodge zone stay where they are on screen.
+const LOOK_MAX := 20.0
+const LOOK_DRAG := 80.0
+var look := 0.0                        # deg over LOOK_UP now
+# v48 (user: "Huge big screen behind the bosses. It should show a close up on the current singers voice"): a second
+# camera in the same world, framing the singer's head, rendered into close_vp; boss_hall.gd puts it on the screen
+const CLOSE_FOV := 26.0
+const CLOSE_SPAN := 2.6                # m of the giant (after BOSS_S) the close-up shows top to bottom
+var close_vp: SubViewport
+var close_cam: Camera3D
+var singer: Dictionary = {}
 var fp_f := 1.0                        # focal length, field units
 var fp_back := 3.5                     # camera distance behind the hero's plane (set so the plane shows 1:1)
 var plane_up := 0.27                   # the hero's plane centre over his eyes (he looks up: his dodge zone is up in the view)
@@ -197,6 +211,7 @@ func _ready() -> void:
 		fp_back = KH * fp_f
 		plane_up = fp_back * tan(deg_to_rad(LOOK_UP - RET_DOWN))
 		_fp_cam()
+		_close_setup()
 	var sun := DirectionalLight3D.new(); sun.light_energy = 1.2; sun.rotation_degrees = Vector3(-35, 25, 0); vp.add_child(sun)
 	var rim := DirectionalLight3D.new(); rim.light_energy = 0.6; rim.light_color = Color("ff7ad9"); rim.rotation_degrees = Vector3(-20, -150, 0); vp.add_child(rim)
 	if FP:                                     # v47: the bosses keep these two; the hall (layer 2) has its own lights
@@ -601,10 +616,15 @@ func tick(dt: float) -> void:
 			(e.fn as Callable).call(); e.next += e.every
 	emit = emit.filter(func(e): return e.next < e.t1)
 	_hero(dt)
-	if FP: _fp_cam()
+	if FP:
+		var want := clampf((HERO_TOP - m.target.y) / LOOK_DRAG, 0.0, 1.0) * LOOK_MAX if m.touch_id != -1 else 0.0
+		look = lerpf(look, want, 1.0 - pow(0.004, dt))
+		plane_up = fp_back * tan(deg_to_rad(LOOK_UP + look - RET_DOWN))
+		_fp_cam()
 	_bullets(dt)
 	if FP: _props(dt); hall.tick(t)
 	for c in [J, P]: _update_char(c, dt)
+	if FP: _close_cam(dt)
 	var hs := 0.0 if t < hs_end else (1.7 if t < hs_end + HS_T / 0.7 else 1.0)   # freeze, then catch up to the song
 	for c in [J, P]:
 		if c.ap: (c.ap as AnimationPlayer).speed_scale = hs
@@ -1309,8 +1329,52 @@ func _fp_w(p: Vector2, s: float) -> Vector3:
 	return _fp_stage(p).lerp(_fp_plane(p), s)
 func _fp_cam() -> void:
 	var e := _fp_plane(core()) + Vector3(0, -plane_up, fp_back)
-	if cam.is_inside_tree(): cam.look_at_from_position(e, Vector3(e.x * 0.35, EYE + EYE_Z * tan(deg_to_rad(LOOK_UP)), 0.0), Vector3.UP)
+	var d := Vector3(e.x * 0.35, EYE + EYE_Z * tan(deg_to_rad(LOOK_UP)), 0.0) - e
+	var hz := Vector2(d.x, d.z).length()
+	var pt := atan2(d.y, hz) + deg_to_rad(look)                        # v48: the look-up on top of the stage tilt
+	var dir := Vector3(d.x / hz * cos(pt), sin(pt), d.z / hz * cos(pt))
+	if cam.is_inside_tree(): cam.look_at_from_position(e, e + dir * 10.0, Vector3.UP)
 	else: cam.position = e
+
+# ---------------------------------------------------------------- v48 the big screen's close-up
+func _close_setup() -> void:
+	close_vp = SubViewport.new()
+	close_vp.size = Vector2i(640, 360)
+	close_vp.transparent_bg = true
+	close_vp.world_3d = vp.world_3d
+	close_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(close_vp)
+	close_cam = Camera3D.new(); close_cam.fov = CLOSE_FOV; close_cam.cull_mask = 1   # the bosses only, not the hall
+	var env := Environment.new(); env.background_mode = Environment.BG_CLEAR_COLOR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color("c9b3ff"); env.ambient_light_energy = 0.55
+	close_cam.environment = env
+	close_vp.add_child(close_cam)
+	close_cam.position = Vector3(0, DECK + 5.0, 6.0)
+# the singer now: whoever's clip is playing (the later start if both); else whoever sang last; Jeff before anyone has
+func _singer() -> Dictionary:
+	var best: Dictionary = {}; var bt := -1e9
+	for c in [J, P]:
+		var k: String = c.get("clip", "")
+		if k == "" or not lips.has(k) or not (c.node as Node3D).visible: continue
+		var t0 := float(c.get("clip_t0", -1e9))
+		var dur := float(lips[k].frames.size()) / maxf(1.0, float(lips[k].fps))
+		if t >= t0 and t < t0 + dur + 0.3 and t0 > bt: best = c; bt = t0
+	if best.is_empty(): best = singer if not singer.is_empty() else J
+	return best
+func _close_cam(dt: float) -> void:
+	if close_cam == null or not close_cam.is_inside_tree(): return
+	var c := _singer()
+	var cut := not is_same(c, singer)
+	singer = c
+	var head := _bone_w(c, "head", Vector3(0, 0.1, 0))
+	var dist := CLOSE_SPAN * 0.5 / tan(deg_to_rad(CLOSE_FOV * 0.5))
+	var sway := Vector3(sin(t * 0.7) * 0.25, sin(t * 0.53) * 0.12, 0.0)          # a camera op, not a tripod
+	var want := head + Vector3(0, 0.35, dist) + sway
+	var k := 1.0 if cut else 1.0 - pow(0.02, dt)
+	close_cam.position = close_cam.position.lerp(want, k)
+	var aim: Vector3 = close_cam.get_meta("aim", head) if not cut else head
+	aim = aim.lerp(head, k); close_cam.set_meta("aim", aim)
+	close_cam.look_at(aim, Vector3.UP)
 # world point -> screen x, y and the screen size of one field unit there (z <= 0: behind the eye)
 func _pj(w: Vector3) -> Vector3:
 	var d := (w - cam.position).dot(-cam.transform.basis.z)
@@ -1376,6 +1440,10 @@ func _props(dt: float) -> void:
 			"held":
 				o.w = o.w.lerp(_hand3(), minf(1.0, dt * 18.0)); o.ang = lerp_angle(float(o.ang), -0.6, minf(1.0, dt * 8.0))
 			"toss":
+				var dpu := plane_up - float(o.get("pu", plane_up)); o.pu = plane_up       # v48: the plane rose with the look
+				if dpu != 0.0:
+					o.aim.y += dpu
+					o.w.y += dpu * clampf((o.w.z - float(o.z0)) / maxf(0.01, zp - float(o.z0)), 0.0, 1.0)
 				var w0: Vector3 = o.w
 				o.v.y -= G_TOSS * dt; o.w += o.v * dt; o.ang += o.spin * dt
 				if w0.z < zp and o.w.z >= zp and not o.get("done", false):
@@ -1455,7 +1523,7 @@ func _release() -> void:
 		var aim := _fp_plane(core())
 		var T := TOSS_T * (0.85 if finale else 1.0)
 		var w0: Vector3 = o.w
-		o.k = "toss"; o.aim = aim; o.t_hit = t + T; o.life = T + 3.0; o.spin = randf_range(-6.0, 6.0)
+		o.k = "toss"; o.aim = aim; o.pu = plane_up; o.z0 = w0.z; o.t_hit = t + T; o.life = T + 3.0; o.spin = randf_range(-6.0, 6.0)
 		o.v = Vector3((aim.x - w0.x) / T, (aim.y - w0.y + 0.5 * G_TOSS * T * T) / T, (aim.z - w0.z) / T)
 		_call("TURD TOSS"); m.snd.sfx("pop", 0.7); _face(P, "smile", 1.0, 1.2)
 		return

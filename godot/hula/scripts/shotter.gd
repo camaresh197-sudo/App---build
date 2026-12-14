@@ -812,6 +812,8 @@ func _boss_run(a: Array, m) -> void:
 	if god: b.set_meta("god", true)
 	while m.boss and m.state == m.S.PLAY:
 		await get_tree().process_frame
+		if "look" in a:   # v48 QA: hold a drag past the top of the zone (the look-up)
+			m.touch_id = 0; m.target = Vector2(m._right() * 0.5, b.HERO_TOP - b.LOOK_DRAG)
 		if bot:
 			plan_cd -= 1.0 / 60.0
 			if plan_cd <= 0.0 or not human:

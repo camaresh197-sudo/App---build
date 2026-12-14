@@ -16,8 +16,15 @@ var fan_mat: ShaderMaterial
 var bar_mat: ShaderMaterial
 var lip_mat: StandardMaterial3D
 var cones: Array = []
+var screen_mat: ShaderMaterial
+var strobe_mat: StandardMaterial3D
+var strobe_light: OmniLight3D
+var beams: Array = []
 const HALL_X := 22.0                    # side walls
-const HALL_H := 24.0
+const HALL_H := 32.0                    # v48: room over the big screen and the raised header
+const SCR_W := 20.0                     # v48 the big screen, 16:9, its bottom SCR_Y0 over the deck
+const SCR_Y0 := 1.0
+const STROBE_MAX_HZ := 3.0              # photosensitivity: flashes stay at or under 3 a second (one per beat is 2.4)
 const BACK_Z := -14.0                   # wall behind the stage
 const REAR_Z := 40.0                    # wall behind the last row
 const ROWS := 36                        # seat rows (the hero's is boss.gd HERO_ROW); some are behind him
@@ -27,7 +34,7 @@ const HALL_LAYER := 2
 func build(parent: Node, b) -> void:
 	B = b
 	root = Node3D.new(); root.name = "Hall"; parent.add_child(root)
-	_room(); _stage(); _seats(); _lights()
+	_room(); _stage(); _screen(); _seats(); _lights()
 
 func tick(t: float) -> void:
 	var beat: float = B.BEAT
@@ -37,6 +44,18 @@ func tick(t: float) -> void:
 	for i in cones.size():                                                 # the spots sweep across the stage
 		var c: Node3D = cones[i]
 		c.rotation.z = sin(t * 0.9 + i * 2.1) * 0.3
+	screen_mat.set_shader_parameter("song_t", t)
+	# v48 the strobes: a hard white flash on the beat, decaying in 70 ms. The panels flash every beat; the light that
+	# floods the bosses and the hall only on the second half of every 4 bars (it would wear on the eyes all song)
+	var bt := fposmod(t, beat); var b := int(floor(t / beat))
+	var f := clampf(1.0 - bt / 0.07, 0.0, 1.0) if t >= 0.0 and beat >= 1.0 / STROBE_MAX_HZ else 0.0
+	strobe_mat.albedo_color = Color(0.16, 0.16, 0.2).lerp(Color(1.6, 1.6, 1.8), f)
+	strobe_light.light_energy = 5.0 * f if (b / 4) % 4 >= 2 else 0.0
+	for i in beams.size():                                                 # the beams behind them fan and cross
+		var bm: Node3D = beams[i]
+		var sd := 1.0 if i % 2 == 0 else -1.0
+		bm.rotation.z = sd * (0.25 + 0.35 * sin(t * 0.8 + i * 0.9))
+		bm.rotation.x = 0.35 + 0.15 * sin(t * 0.6 + i * 1.7)
 
 # ---------------------------------------------------------------- helpers
 func _mat(col: Color, rough := 0.9, metal := 0.0) -> StandardMaterial3D:
@@ -187,6 +206,45 @@ func _stage() -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		piv.add_child(mi); cones.append(piv)
 
+# ---------------------------------------------------------------- v48 the big screen, the strobes, the beams behind them
+func _screen() -> void:
+	var SX: float = B.STAGE_X; var D: float = B.DECK; var SB: float = B.STAGE_BACK
+	var h := SCR_W * 9.0 / 16.0; var y0 := D + SCR_Y0; var z := SB + 0.25
+	# the frame: a black bezel a little bigger than the picture, a glowing edge round it
+	_box(Vector3(SCR_W + 0.8, h + 0.8, 0.3), Vector3(0, y0 + h * 0.5, z - 0.17), _mat(Color("060309"), 0.6))
+	var edge := _glow(Color(1.0, 0.35, 0.8), 2.2)
+	for sy in [-1.0, 1.0]: _box(Vector3(SCR_W + 0.8, 0.1, 0.1), Vector3(0, y0 + h * 0.5 + sy * (h * 0.5 + 0.4), z), edge)
+	for sx in [-1.0, 1.0]: _box(Vector3(0.1, h + 0.8, 0.1), Vector3(sx * (SCR_W * 0.5 + 0.4), y0 + h * 0.5, z), edge)
+	screen_mat = ShaderMaterial.new(); screen_mat.shader = _screen_shader()
+	if B.close_vp: screen_mat.set_shader_parameter("feed", B.close_vp.get_texture())
+	var q := QuadMesh.new(); q.size = Vector2(SCR_W, h)
+	_add(q, Vector3(0, y0 + h * 0.5, z + 0.01), screen_mat)
+	# the strobes: a truss over the screen and a column each side of it, white panels
+	var top := y0 + h + 1.2
+	_box(Vector3(SCR_W + 4.0, 0.35, 0.35), Vector3(0, top, z + 0.4), _mat(Color("3a3348"), 0.5, 0.6))
+	var sp: Array = []
+	for i in 10: sp.append(_xf(Vector3(-SCR_W * 0.5 + 0.5 + i * (SCR_W - 1.0) / 9.0, top - 0.45, z + 0.55)))
+	for sx in [-1.0, 1.0]:
+		for j in 5: sp.append(_xf(Vector3(sx * (SCR_W * 0.5 + 1.3), y0 + 0.8 + j * (h - 1.0) / 4.0, z + 0.4)))
+	strobe_mat = _glow(Color(0.16, 0.16, 0.2), 1.0)
+	_multi(_bx(Vector3(0.7, 0.32, 0.18)), sp, strobe_mat)
+	strobe_light = OmniLight3D.new(); strobe_light.position = Vector3(0, D + 6.0, SB + 3.0); strobe_light.light_color = Color(0.92, 0.95, 1.0)
+	strobe_light.omni_range = 40.0; strobe_light.omni_attenuation = 0.6; strobe_light.light_energy = 0.0
+	strobe_light.light_cull_mask = 1 | HALL_LAYER; strobe_light.shadow_enabled = false     # backlights the bosses too
+	root.add_child(strobe_light)
+	# beams from the deck's back edge, between the bosses and the screen, up and out over the crowd
+	var cols := [Color(1, 0.3, 0.7, 0.08), Color(0.4, 0.6, 1, 0.08), Color(1, 0.85, 0.3, 0.07), Color(0.6, 0.35, 1, 0.08)]
+	for i in 8:
+		var piv := Node3D.new(); piv.position = Vector3(-SX + 1.2 + i * (SX * 2.0 - 2.4) / 7.0, D + 0.15, SB + 1.2); root.add_child(piv)
+		_box(Vector3(0.5, 0.3, 0.5), piv.position, _mat(Color("1a1222"), 0.5, 0.5))   # the fixture
+		var L := 26.0
+		var cy := CylinderMesh.new(); cy.top_radius = 1.6; cy.bottom_radius = 0.12; cy.height = L; cy.cap_top = false; cy.cap_bottom = false
+		var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = cols[i % cols.size()]
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var mi := MeshInstance3D.new(); mi.mesh = cy; mi.material_override = m; mi.position = Vector3(0, L * 0.5, 0); mi.layers = HALL_LAYER
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		piv.add_child(mi); beams.append(piv)
+
 # ---------------------------------------------------------------- the seats and the crowd
 func _seats() -> void:
 	var E: float = B.EDGE
@@ -262,6 +320,33 @@ void fragment() {
 	float on = 0.25 + 0.5 * abs(sin(song_t * 3.14159 / beat * 0.5 + id.x * 0.4 - id.y * 0.6));
 	vec3 c = hsv(fract(id.x * 0.03 + id.y * 0.05 + song_t * 0.12), 0.65, 1.0) * on;
 	ALBEDO = mix(vec3(0.03, 0.01, 0.05), c, smoothstep(0.34, 0.22, d));
+}
+"""
+	return s
+func _screen_shader() -> Shader:
+	# the close-up on LED panels: the camera's picture over a slow colour wash where it shows no boss, a fine pixel
+	# grid, faint scanlines, a beat pulse and a vignette
+	var s := Shader.new()
+	s.code = """
+shader_type spatial;
+render_mode unshaded, cull_back;
+uniform sampler2D feed : source_color, filter_linear;
+uniform float song_t = 0.0;
+uniform float beat = 0.42;
+vec3 hsv(float h, float s, float v) { vec3 k = clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); return v * mix(vec3(1.0), k, s); }
+void fragment() {
+	vec4 c = texture(feed, UV);
+	float st = UV.x * 1.3 + UV.y * 0.6 - song_t * 0.15;
+	vec3 bg = hsv(fract(st * 0.35 + song_t * 0.03), 0.7, 0.18 + 0.1 * smoothstep(0.4, 0.5, abs(fract(st * 3.0) - 0.5)));
+	vec3 col = mix(bg, c.rgb, c.a);
+	vec2 g = fract(UV * vec2(256.0, 144.0)) - 0.5;
+	col *= 0.86 + 0.14 * smoothstep(0.5, 0.2, max(abs(g.x), abs(g.y)));
+	col *= 0.94 + 0.06 * sin(UV.y * 900.0);
+	float pb = exp(-mod(song_t, beat) * 9.0);
+	col *= 1.05 + 0.12 * pb;
+	vec2 v = UV - 0.5;
+	col *= 1.0 - 0.45 * dot(v, v);
+	ALBEDO = col;
 }
 """
 	return s
