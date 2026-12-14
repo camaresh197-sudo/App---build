@@ -685,7 +685,7 @@ def seat_sag(a, z):
     return Vector((0, 0.03 * k, -0.012 * k))
 bm = bmesh.new()                               # the seat: a curved patch over the back of the shorts
 grid = []
-SEAT_R, SEAT_C = 9, 13                         # v41: 7 x 9 -> 9 x 13 points, to follow the denser seat as it sags and stretches
+SEAT_R, SEAT_C = 13, 25                         # v41: 7 x 9 -> 9 x 13 points, to follow the denser seat as it sags and stretches
 for i in range(SEAT_R):
     z = SH_Z0 + 0.002 + 0.085 * i / (SEAT_R - 1)
     row = []
@@ -703,6 +703,57 @@ ring = [bm.verts.new((math.cos(math.radians(a)) * 0.18, 0.01 + math.sin(math.rad
 bm.faces.new(list(reversed(ring)))
 obj_from_bm("stain_under", bm, POO)
 HIDE_AT["stain_under"] = lambda p: Vector((0, 0.05, SH_Z0 - 0.002))
+# v49 (user: "make an ass for Jeff. When Patrick spreads his ass it looks like he is spreading a paper"; then "Butts are
+# part of the legs. It blends with the legs. Not stands out as a completely separate thing"): the seat was the torso's one
+# smooth shell, so the spread bent a sheet; a swell added to the torso alone read as a pillow on a shelf, framed by the
+# thigh tubes and the shorts' leg bands. Now the seat is one surface, a hull: two egg shapes (research W299: centred
+# ~0.08 m off the midline, the apex ~4 cm proud of the back, fuller low) that meet in a crease. Every back-facing point of
+# the hips, the thigh tops, the shorts, their leg bands and the seat stain inside it is pushed out onto it (each shell at
+# its own offset), with a soft max so it joins what lies outside it without an edge. Where the eggs come down over the
+# thighs the thigh tops become the cheeks' undersides: the gluteal fold is where the thigh leaves the hull. The shorts
+# use a slightly softer max between the eggs (tight cloth bridges a little of the crease; bridging most of it read as
+# one slab when the cheeks slid apart). The seat gets more faces first
+GL = {"cx": 0.08, "cz": 0.895, "y0": 0.035, "rx": 0.10, "ry": 0.115, "rz_up": 0.105, "rz_lo": 0.09}
+def _sm0(t):
+    t = max(0.0, min(1.0, t)); return t * t * (3 - 2 * t)
+def _smax(a, b, k):
+    h = max(k - abs(a - b), 0.0) / k
+    return max(a, b) + h * h * k * 0.25
+def _egg(c, x, z):
+    dx = (x - c) / GL["rx"]; dz = (z - GL["cz"]) / (GL["rz_up"] if z > GL["cz"] else GL["rz_lo"])
+    q = 1.0 - dx * dx - dz * dz
+    return GL["y0"] + GL["ry"] * math.sqrt(q) if q > 0 else None
+def glute_hull(x, z, crease):
+    a, b = _egg(GL["cx"], x, z), _egg(-GL["cx"], x, z)
+    if a is None or b is None: return a if b is None else b
+    return _smax(a, b, crease)
+def sculpt_seat(name, off, cuts=0, crease=0.012, tube=False):
+    o = bpy.data.objects[name]
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    bm.normal_update()
+    def inside(v): return v.co.y > 0.0 and 0.77 < v.co.z < 1.005 and abs(v.co.x) < 0.2 and v.normal.y > 0.1
+    if cuts:
+        fs = [f for f in bm.faces if len(f.verts) == 4 and any(inside(v) for v in f.verts)]
+        bmesh.ops.subdivide_edges(bm, edges=list({e for f in fs for e in f.edges}), cuts=cuts, use_grid_fill=True)
+        bm.normal_update()
+    n = 0
+    for v in bm.verts:
+        if not inside(v): continue
+        h = glute_hull(v.co.x, v.co.z, crease)
+        if h is None: continue
+        y = _smax(v.co.y, h + off, 0.015)
+        y = v.co.y + (y - v.co.y) * _sm0((v.normal.y - 0.1) / 0.4)   # only what faces back (a tube's sides keep)
+        if y - v.co.y < 1e-5: continue
+        v.co.y = y; n += 1
+    bm.to_mesh(o.data); bm.free(); o.data.update()
+    print("GLUTES %s: %d verts onto the seat, %d faces" % (name, n, len(o.data.polygons)))
+sculpt_seat("torso", -0.004, cuts=3)                    # the skin under the shorts sits just inside the seat
+sculpt_seat("shorts", SH_OFF, cuts=3, crease=0.016)
+sculpt_seat("belt", 0.009, crease=0.035)
+sculpt_seat("stain_seat", SH_OFF + 0.004, crease=0.016)
+for s_ in ("L", "R"):
+    sculpt_seat("leg_" + s_, -0.004, cuts=2)
+    sculpt_seat("shorts_leg_" + s_, SH_OFF - 0.003, cuts=2, crease=0.035)   # the leg band just under the shorts' seat
 def leg_pt(sx, a, z, out):
     """a point on the thigh's surface at angle a (cos a > 0 toward +X), height z, out metres proud"""
     ca, sa = math.cos(a), math.sin(a)
@@ -765,7 +816,10 @@ for s_, sx in (("L", 1), ("R", -1)):
 # on air right now"): a bone per cheek from inside the pelvis back to the cheek's middle. build_duet.py turns them out
 # (about the vertical) while Patrick's hands pull the cheeks apart in duo_shit
 for s_, sx in (("L", 1), ("R", -1)):
-    BONES["butt." + s_] = ((0.06 * sx, 0.02, 0.95), (0.075 * sx, 0.10, 0.875), "hips")
+    # the pivot at the outer hip, well forward (research W299: a cheek turns out about its outer side): from there a
+    # turn carries the cheek's inside out sideways more than back, so the crease opens. Same direction as before, so
+    # the duet's turns (-Z on L, +Z on R = out) still hold
+    BONES["butt." + s_] = ((0.15 * sx, -0.04, 0.92), (0.165 * sx, 0.04, 0.845), "hips")
 exec(open(os.path.join(JEFF_DIR, "jeff_face.py")).read())   # v46: face bones (FB_BONES, ALLB), face_weights, face_shapes
 
 def toe_w(p):
@@ -1269,8 +1323,11 @@ def butt_weights(o):
         for v in o.data.vertices:
             p = v.co
             if sx * p.x < -0.004: continue
-            d = math.hypot((p.x - 0.075 * sx) / 0.09, (p.z - 0.885) / 0.10)
+            d = math.hypot((p.x - 0.085 * sx) / 0.095, (p.z - 0.9) / 0.10)
             w = 0.9 * _sm((sx * p.x + 0.004) / 0.016) * _sm(p.y / 0.05) * (1.0 - _sm((d - 0.55) / 0.45))
+            # v49 glutes: the inside of the cheek parts, its outside (by the pivot) barely moves; the whole cheek turns,
+            # its underside on the thigh tops too (pinned there, the cheek lifted off it), fading out down the thigh
+            w *= (1.0 - 0.6 * _sm((sx * p.x - 0.06) / 0.09)) * _sm((p.z - 0.78) / 0.07)
             if w < 0.005: continue
             cur = {names[e.group]: e.weight for e in v.groups if names[e.group] != "butt." + s_ and e.weight > 0}
             tot = sum(cur.values()) or 1.0
@@ -1280,7 +1337,59 @@ def butt_weights(o):
             for k, x in keep.items(): (o.vertex_groups.get(k) or o.vertex_groups.new(name=k)).add([v.index], x / kt, "REPLACE")
             n += 1
     print("BUTT weights %s: %d verts" % (o.name, n))
-for o in (jeff, stain): butt_weights(o)
+# v49: one weight field over the whole seat, every layer alike: the thigh tops now form the cheeks' undersides, and with
+# their own thigh weights the underside bent away with the leg when he bends over while the cheek stayed on the hips (it
+# tore). On and near the seat hull a point goes from all thigh at z 0.78 to all hips at 0.88, faded in at the hull's rim
+def seat_weights(o):
+    n = 0
+    names = {g.index: g.name for g in o.vertex_groups}
+    for v in o.data.vertices:
+        p = v.co
+        if p.y <= 0.02 or not 0.74 < p.z < 1.0: continue
+        h = glute_hull(p.x, p.z, 0.035)
+        if h is None or p.y < h - 0.03: continue
+        k = _sm((h - GL["y0"]) / 0.03) * _sm((p.y - (h - 0.03)) / 0.015)
+        if k <= 0.0: continue
+        s_ = "L" if p.x > 0 else "R"
+        t = _sm((p.z - 0.78) / 0.1)
+        field = {"thigh." + s_: 1.0 - t, "hips": t}
+        cur = {names[e.group]: e.weight for e in v.groups if e.weight > 0}
+        tot = sum(cur.values()) or 1.0
+        mix = {g: (1 - k) * cur.get(g, 0.0) / tot + k * field.get(g, 0.0) for g in set(cur) | set(field)}
+        keep = dict(sorted(mix.items(), key=lambda kv: -kv[1])[:4]); kt = sum(keep.values())
+        for g in cur: o.vertex_groups[g].remove([v.index])
+        for g, x in keep.items():
+            if x > 0.001: (o.vertex_groups.get(g) or o.vertex_groups.new(name=g)).add([v.index], x / kt, "REPLACE")
+        n += 1
+    print("SEAT weights %s: %d verts" % (o.name, n))
+for o in (jeff, stain): seat_weights(o)
+# v49: the spread is a shape key, not cheek weights. Weighting the cheeks to butt.L / butt.R and sliding or turning them
+# flattened both into one slab (their weights are broad) and could not sink the crease. "spread" moves every layer of
+# the seat by one field of its rest position: each cheek slides out sideways (full from 3 cm off the crease, fading out
+# toward the hip's side, down the thigh and up at the waist) and the crease between them sinks, so it opens into a
+# valley. butt.L / butt.R stay as bones with no weights: build_duet slides them by SPREAD_SLIDE and the game sets
+# "spread" from that slide (boss.gd), so Patrick's hands (aimed at points on those bones) move with the cheeks.
+SPREAD_SLIDE, SPREAD_SINK = 0.032, 0.024
+def spread_key(o):
+    """after add_visemes: relative to the basis, where the hidden stain parts are collapsed (a key made before it
+    brought the seat stain back as a dark sheet); the field is read at each vertex's own place"""
+    base = o.data.shape_keys.key_blocks["Basis"]
+    k = o.shape_key_add(name="spread", from_mix=False)
+    n = 0
+    for i, v in enumerate(o.data.vertices):
+        p = v.co; b0 = base.data[i].co
+        if p.y <= 0.0 or not 0.76 < p.z < 1.02: continue
+        h = glute_hull(p.x, p.z, 0.035)
+        if h is None: continue
+        near = _sm((p.y - (h - 0.04)) / 0.02)
+        vz = _sm((p.z - 0.78) / 0.06) * (1.0 - _sm((p.z - 0.96) / 0.05))
+        ax = abs(p.x)
+        lat = _sm((ax - 0.003) / 0.03) * (1.0 - _sm((ax - 0.15) / 0.08))   # the whole cheek moves (a fade inside it boxed it)
+        dx = math.copysign(SPREAD_SLIDE * lat, p.x) * vz * near
+        dy = -SPREAD_SINK * math.exp(-(ax / 0.03) ** 2) * vz * near
+        if abs(dx) + abs(dy) < 1e-5: continue
+        k.data[i].co = b0 + Vector((dx, dy, 0.0)); n += 1
+    print("SPREAD key %s: %d verts" % (o.name, n))
 
 # shading (Wren v38 smooth by angle; v39, user: "Mark Sharp ... the organic parts look high-poly and smooth, while the
 # accessories retain their crisp, stylized geometric edges"): every face shades smooth, and an edge is marked sharp where
@@ -1323,6 +1432,7 @@ jeff.modifiers.new("rig", "ARMATURE").object = rig
 add_visemes(stain, visemes=False, expressions=STAIN_EXPRESSIONS)
 stain.parent = rig
 stain.modifiers.new("rig", "ARMATURE").object = rig
+for o in (jeff, stain): spread_key(o)
 face_shapes(face)                                  # v46: the 52 ARKit shapes + blush (jeff_face.py)
 face.parent = rig
 face.modifiers.new("rig", "ARMATURE").object = rig

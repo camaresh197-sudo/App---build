@@ -75,6 +75,9 @@ class Char:
             b.rotation_mode = "QUATERNION"; b.rotation_quaternion = Quaternion(); b.location = Vector()
     def turn(s, bone, axis, deg):
         pb = s.rig.pose.bones[bone]
+        if axis.startswith("t"):                      # v49: ("tx", m) slides the bone along the rig's X (mirror flips it)
+            pb.location = pb.location + s.rig.data.bones[bone].matrix_local.to_3x3().inverted() @ (AX[axis[1].upper()] * deg)
+            return
         local = s.rig.data.bones[bone].matrix_local.to_3x3().inverted() @ AX[axis]
         pb.rotation_quaternion = Quaternion(local, math.radians(deg)) @ pb.rotation_quaternion
     def apply(s, pose, update=True):
@@ -338,6 +341,8 @@ def key_action(C, name, keys):
         C.apply(pose)
         for b in C.bones: rig.pose.bones[b].keyframe_insert("rotation_quaternion", frame=f)
         rig.pose.bones["Root"].keyframe_insert("location", frame=f)
+        for b in SLIDE_BONES:                     # v49: bones that slide (the cheeks) keep a location track too
+            if b in rig.pose.bones: rig.pose.bones[b].keyframe_insert("location", frame=f)
     act.use_frame_range = True; act.frame_start = keys[0][0]; act.frame_end = keys[-1][0]
     if name in J_LOOPS:                           # Wren v38: cyclic handles, no stop at the loop seam (build_jeff smooth_action)
         act.use_cyclic = True
@@ -760,7 +765,11 @@ if want("duo_cuddle"):
 # the middle of his seat (hit 2), then steps back as Jeff turns round, embarrassed.
 KISS_OFF, KISS_HZ = 0.08, 0.94   # v40: 0.08 (was 0.05) with the seat turned, or his head met Jeff's back
 ANUS = (0.0, 0.075, 0.87)                     # Jeff's rest rig space: the underside of the seat, between the cheeks
-BUTT_OPEN = 22          # v49: deg each cheek turns open on Patrick's spread (-Z on butt.L and +Z on butt.R turn them out: checked in Blender)
+# v49: Patrick's spread. Turning weighted cheek bones (25 deg about the vertical) flattened them into one slab and tore
+# the seat in the bent-over pose. Now butt.L / butt.R carry no weights: they slide out by BUTT_SLIDE (Patrick's hands
+# are aimed at points on them) and the game sets Jeff's "spread" shape key (build_jeff.py) from that slide
+BUTT_OPEN, BUTT_SLIDE = 0, 0.032          # = SPREAD_SLIDE in build_jeff.py: the game reads the slide as the "spread" shape
+SLIDE_BONES = ("butt.L", "butt.R")
 if want("duo_shit"):
     import math as _m
     def jhands(p, l=None, r=None, **kw):
@@ -793,7 +802,7 @@ if want("duo_shit"):
     J_PUSH = jbent({"hips": [("X", 4)], "chest": [("X", 6)], "neck": [("X", 6)], "head": [("X", 10)], "shin.L": [("X", 6)], "shin.R": [("X", 6)]})   # straining
     # v49 (user: "it just looks like he's pulling on air"): Jeff's cheeks are on butt.L / butt.R (build_jeff.py); on each
     # push Patrick's hands hold them and they open with the hands
-    J_SPREAD = add(J_PUSH, {"butt.L": [("Z", -BUTT_OPEN)], "butt.R": [("Z", BUTT_OPEN)]})
+    J_SPREAD = add(J_PUSH, {"butt.L": [("tx", BUTT_SLIDE), ("Z", -BUTT_OPEN)], "butt.R": [("tx", -BUTT_SLIDE), ("Z", BUTT_OPEN)]})
     J_DONE = jbent({"hips": [("X", -6)], "chest": [("X", -4)], "head": [("X", -12), ("Z", -6)]})         # relief, head up
     J_JOLT = jbent({"hips": [("X", -14)], "spine": [("X", -8)], "chest": [("X", -6)], "head": [("X", -16)], "shin.R": [("X", 14)]})   # slapped
     J_KISSED = jbent({"hips": [("X", -4)], "head": [("X", -14), ("Z", -14)], "neck": [("Z", -8)]})        # looking back, wide-eyed
@@ -815,45 +824,72 @@ if want("duo_shit"):
     PB = {"_root": (_PX, 0, 0.0), "Root": [("Z", -80)], "spine": [("X", 14)], "chest": [("X", 8)], "neck": [("X", -4)], "head": [("X", -8)],
           "thigh.L": [("X", -18)], "thigh.R": [("X", -18)], "shin.L": [("X", 28)], "shin.R": [("X", 28)], "tail": [("Z", 20)]}
     CHEEK_GRID = [range(85, 186, 15), range(-20, 131, 15), range(-150, 181, 30), range(-150, 91, 30)]
-    def phands(base, xl, xr, z=0.92, near=(None, None)):
+    def phands(base, xl, xr, z=0.92, near=(None, None), zr=None):
         """both hands on Jeff's cheeks: Patrick's left (our side) on Jeff's left cheek, his right on the far one"""
         P.apply(base)
         p, sl, ml = solve_arm(P, base, "L", cheek(xl, z)[0], avoid_of((J, None), (P, "L")), near=near[0], grid=CHEEK_GRID)
         P.apply(p)
-        p, sr, mr = solve_arm(P, p, "R", cheek(-xr, z)[0], avoid_of((J, None), (P, "R")), near=near[1], grid=CHEEK_GRID)
+        p, sr, mr = solve_arm(P, p, "R", cheek(-xr, z if zr is None else zr)[0], avoid_of((J, None), (P, "R")), near=near[1], grid=CHEEK_GRID)
         phands.miss = max(ml, mr)
         return p, (sl, sr)
     # v49 ("he's pulling on air"): his hands stopped 5-11 cm short of the cheeks: the default search box ends at
-    # upperarm X 40 and every grab solve sat on that edge. They search a box round the forward reach (CHEEK_GRID), and
-    # he steps in until both land (the nearest stance within 1.5 cm, else the best)
+    # upperarm X 40 and every grab solve sat on that edge, so they search a box round the forward reach (CHEEK_GRID).
+    # Then (user: "Fix Patrick's far hand so it reaches the cheek") the far hand was still 5-9 cm short at every stance:
+    # Jeff's far cheek was out of his arm's length. So the stance is chosen by reach first: for each step-in, facing,
+    # chest twist and lean, the shoulder-to-cheek distance over the arm's length (cheap, no solve), for both hands and
+    # a few grip points on the far cheek; the best few are solved and the best solve kept
+    def arm_len(sd):
+        bs = P.rig.data.bones
+        return bs["upperarm." + sd].length + bs["forearm." + sd].length + (Vector(P.hand_pt[sd]) - bs["hand." + sd].head_local).length
+    RL, RR = arm_len("L"), arm_len("R")
+    XR_OPTS = [(0.05, 0.92), (0.08, 0.92), (0.11, 0.92), (0.08, 0.88), (0.11, 0.88)]       # far-cheek grips (x out, z)
+    tl = cheek(0.05, 0.92)[0]; trs = [cheek(-x, z)[0] for x, z in XR_OPTS]
+    cand = []
+    P_BASE0 = grounded(P, PB)
+    for yaw in (-65, -80, -95):
+        for px in (-0.15, -0.20, -0.25, -0.30, -0.35):
+            for tw in (-20, -10, 0, 10, 20):
+                for lean in (0, 8, 16):
+                    q = add(merge(P_BASE0, {"_root": (px, P_BASE0["_root"][1], 0.0), "Root": [("Z", yaw)]}), {"chest": [("Z", tw)], "spine": [("X", lean)]})
+                    P.apply(q)                       # not grounded (a full-mesh pass each): its height is the base stance's
+                    shl = P.posed("upperarm.L", P.rig.data.bones["upperarm.L"].head_local)
+                    shr = P.posed("upperarm.R", P.rig.data.bones["upperarm.R"].head_local)
+                    kl = (tl - shl).length / RL
+                    ki = min(range(len(trs)), key=lambda i: (trs[i] - shr).length)
+                    kr = (trs[ki] - shr).length / RR
+                    cand.append((max(abs(kl - 0.82), abs(kr - 0.82)), kl, kr, ki, px, yaw, tw, lean))
+    cand.sort()
+    print("   shit reach: arm L %.3f R %.3f m; best stances %s" % (RL, RR, [tuple(round(v, 2) for v in c) for c in cand[:4]]))
     best = None
-    for yaw in (-80, -65, -95):                      # his facing too: the far hand reaches round Jeff's far cheek
-        for px in (-0.15, -0.20, -0.25):
-            phands(grounded(P, merge(PB, {"_root": (px, 0, 0.0), "Root": [("Z", yaw)]})), 0.05, 0.05)
-            print("   shit stance _PX %.2f Root Z %d grab miss %.3f" % (px, yaw, phands.miss))
-            if best is None or phands.miss < best[2] - 0.005: best = (px, yaw, phands.miss)
-            if phands.miss < 0.015: break
-        if best[2] < 0.015: break
-    PB = merge(PB, {"_root": (best[0], 0, 0.0), "Root": [("Z", best[1])]})
+    for c in cand[:4]:
+        _, kl, kr, ki, px, yaw, tw, lean = c
+        q = grounded(P, add(merge(PB, {"_root": (px, 0, 0.0), "Root": [("Z", yaw)]}), {"chest": [("Z", tw)], "spine": [("X", lean)]}))
+        phands(q, 0.05, XR_OPTS[ki][0], zr=XR_OPTS[ki][1])
+        print("   shit stance _PX %.2f Root Z %d chest Z %d lean %d grip %s grab miss %.3f" % (px, yaw, tw, lean, XR_OPTS[ki], phands.miss))
+        if best is None or phands.miss < best[0] - 0.003: best = (phands.miss, px, yaw, tw, lean, ki)
+        if phands.miss < 0.012: break
+    _, px, yaw, tw, lean, ki = best
+    R_X, R_Z = XR_OPTS[ki]
+    PB = add(merge(PB, {"_root": (px, 0, 0.0), "Root": [("Z", yaw)]}), {"chest": [("Z", tw)], "spine": [("X", lean)]})
     P_BASE = grounded(P, PB)
-    P_GRAB, GSOL = phands(P_BASE, 0.05, 0.05)
+    P_GRAB, GSOL = phands(P_BASE, 0.05, R_X, zr=R_Z)
     # v49: solved on Jeff's spread pose, each hand on a point its cheek carries (the cheek opens under the hand)
     J.apply(J_SPREAD)
-    def phands_on(base, x, z, near):
+    def phands_on(base, x, z, xr, zr, near):
         P.apply(base)
-        p, sl, _ = solve_arm(P, base, "L", cheek(x, z, bone="butt.L")[0], avoid_of((J, None), (P, "L")), near=near[0], grid=CHEEK_GRID)
+        p, sl, ml = solve_arm(P, base, "L", cheek(x, z, bone="butt.L")[0], avoid_of((J, None), (P, "L")), near=near[0], grid=CHEEK_GRID)
         P.apply(p)
-        p, sr, _ = solve_arm(P, p, "R", cheek(-x, z, bone="butt.R")[0], avoid_of((J, None), (P, "R")), near=near[1], grid=CHEEK_GRID)
+        p, sr, mr = solve_arm(P, p, "R", cheek(-xr, zr, bone="butt.R")[0], avoid_of((J, None), (P, "R")), near=near[1], grid=CHEEK_GRID)
+        print("   shit spread miss L %.3f R %.3f" % (ml, mr))
         return p
-    P_SPREAD = phands_on(grounded(P, add(PB, {"chest": [("X", 3)]})), 0.07, 0.91, GSOL)
-    print("   shit spread cheeks", tuple(round(v, 3) for v in cheek(0.07, 0.91, bone="butt.L")[1]), tuple(round(v, 3) for v in cheek(-0.07, 0.91, bone="butt.R")[1]))
+    P_SPREAD = phands_on(grounded(P, add(PB, {"chest": [("X", 3)]})), 0.07, 0.91, R_X + 0.02, R_Z - 0.01, GSOL)
     J.apply(J_BENT)
     P_BACK = grounded(P, add(GP_PULL[1], {"_root": (0.08, 0, 0)}))                                   # out of the way of Jeff's arms first
     P_STEP = grounded(P, merge(P_DOWN, {"_root": (-0.06, 0, 0.0), "Root": [("Z", -45)], "spine": [("X", 6)], "chest": [("X", 2)],
                                         "thigh.L": [("X", -25)], "shin.L": [("X", 30)]}))
     # the slap: his near (left) hand up and back, then flat on Jeff's left cheek, then a little lower
     J.apply(J_DONE)
-    P_GRAB2, _ = phands(P_BASE, 0.05, 0.05, near=GSOL)
+    P_GRAB2, _ = phands(P_BASE, 0.05, R_X, near=GSOL, zr=R_Z)
     # v41 (W279): the slap came in along the depth axis from in front of Patrick's face (invisible from the front camera)
     # and the follow-through lifted the palm 10 cm off. Now: the hit solved first, the wind-up up and out to the side in
     # the screen plane solved near it, a pre-hit pose 12 cm straight above the cheek, and the follow-through stays on it
