@@ -212,21 +212,34 @@ func _ceiling() -> void:
 	var steel := _mat(CEIL_STEEL, 0.55, 0.3)
 	var out: Array = []
 	var top := HALL_H - 0.4
-	var thm := acos(clampf(-(ST_CZ - BACK_Z) / HALL_R, -1.0, 1.0))
-	# the roof trusses fan out from the stage's centre like Stadium Australia's: a primary every 15 deg, 3 m deep, plus one
-	# along the back wall
-	var nr := 18
-	for k in nr + 1:
-		var th := -thm + 2.0 * thm * k / nr
-		_truss(out, _hz(th, 5.0, top), _hz(th, HALL_R - 0.5, top), 3.0, 2.7, 0.18)
-	_truss(out, Vector3(-HALL_R * sin(thm) + 0.5, top, BACK_Z + 0.6), Vector3(HALL_R * sin(thm) - 0.5, top, BACK_Z + 0.6), 3.0, 2.7, 0.18)
-	# the rigging grid: concentric ring trusses (chords between the radials), 1 m under the primaries' bottom chords
 	var gy := top - 3.0 - 1.0
-	for rr in [14.0, 28.0]:
-		var nc := nr * 2
-		for k in nc:
-			var a0 := -thm + 2.0 * thm * k / nc; var a1 := -thm + 2.0 * thm * (k + 1) / nc
-			_truss(out, _hz(a0, rr, gy), _hz(a1, rr, gy), 1.4, 1.5, 0.1)
+	var nr := 24                                                           # a primary every 15 deg, all the way round
+	var rf := HALL_R - 0.5
+	# the radial roof trusses (Stadium Australia's pattern): hub ring to the wall. Where the flat wall behind the stage cuts
+	# the circle a radial stops at it. Every ring below has a node at each radial, so everything is joined
+	var rend: Array = []
+	for k in nr:
+		var th := TAU * k / nr - PI
+		var c := cos(th)
+		var re := rf if c > -0.0001 else minf(rf, (ST_CZ - BACK_Z - 0.7) / -c)       # the wall is at z = BACK_Z; c < 0 points toward it
+		if c > -0.0001: re = rf
+		rend.append(re)
+		if re > 6.0: _truss(out, _hz(th, 5.0, top), _hz(th, re, top), 3.0, 2.7, 0.18)
+	# the rings, each a chain of chords between the radials' nodes at its radius: the hub (roof level), the outer beam on
+	# the wall's columns, and two rigging-grid rings hung 1 m under the primaries by a hanger at every crossing
+	for ring in [[5.0, top, 3.0, 1.0], [rf, top, 3.0, 2.7], [14.0, gy, 1.4, 1.5], [28.0, gy, 1.4, 1.5]]:
+		var rr: float = ring[0]; var ry: float = ring[1]
+		for k in nr:
+			var a0 := TAU * k / nr - PI; var a1 := TAU * (k + 1) / nr - PI
+			var q0 := _hz(a0, rr, ry); var q1 := _hz(a1, rr, ry)
+			if q0.z < BACK_Z + 0.9 or q1.z < BACK_Z + 0.9: continue
+			_truss(out, q0, q1, float(ring[2]), float(ring[3]), 0.12 if ry == gy else 0.18)
+			if ry == gy and float(rend[k]) > rr:
+				out.append(_beam(_hz(a0, rr, top - 3.0), _hz(a0, rr, ry), 0.12))      # the hanger up to the radial's bottom chord
+	# along the flat wall behind the stage: the cord that closes the roof there
+	var thm := acos(clampf(-(ST_CZ - BACK_Z) / HALL_R, -1.0, 1.0))
+	var hx := HALL_R * sin(thm) - 0.5
+	_truss(out, Vector3(-hx, top, BACK_Z + 0.9), Vector3(hx, top, BACK_Z + 0.9), 3.0, 2.7, 0.18)
 	_multi(_bx(Vector3(1, 1, 1)), out, steel)
 
 # v50 walls (Haiku research: 6.5-8.5 m column bays, horizontal girt bands, X bracing in alternate bays, dark steel, a
