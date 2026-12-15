@@ -578,7 +578,7 @@ func _spots() -> void:
 	for i in defs.size():
 		var d: Array = defs[i]
 		var back := i >= 4
-		if not back: continue                                             # v51 (user, circled the floating pod, its ring and beam: "Remove those"): the four pods over the stage are gone; only the two follow spots from the back remain
+		if i < 2: continue                                                 # v51 (user: "Just the ones attached to the monitor"): the two pods at the screen's top corners are gone; the two middle pods and the back follow spots stay
 		var par: Node3D = root if back else float_root
 		if not back:                                                       # the pod: a dark drum with a lift ring under it
 			var cy := CylinderMesh.new(); cy.top_radius = 0.6; cy.bottom_radius = 0.5; cy.height = 0.5
