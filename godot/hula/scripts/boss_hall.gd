@@ -25,11 +25,13 @@ const HALL_H := 40.0                    # v48: room over the big screen and the 
 const SCR_W := 28.0                     # v48 the big screen, 16:9, its bottom SCR_Y0 over the deck: the bosses stand in front
 const SCR_Y0 := 6.0                     # of its lower third (their heads reach about deck + 12 on it from the hero's seat)
 const STROBE_MAX_HZ := 3.0              # photosensitivity: flashes stay at or under 3 a second (one per beat is 2.4)
-const BACK_Z := -30.0                   # wall behind the stage (v49: -14; the round stage reaches -24.5)
-const REAR_Z := 53.0                    # the horseshoe wall's far point behind the last row (v50: was a flat wall at 38)
+const BACK_Z := -17.0                   # wall behind the stage (v50 user: "Back wall past the seats isn't really needed. I am trying to eliminate
+                                       # empty space": was -30; the stage's rim is at -13 and the screen at -6.75)
+const BACK_HALF := 30.0                 # half width of that wall; the side walls taper to it from the end of the seat wings
+const REAR_Z := 52.0                    # the horseshoe wall's far point behind the last row (v50: was a flat wall at 38)
 const ROOF_EDGE := 35.0                 # y of the roof's top chord at the wall; it rises ROOF_RISE toward the hub (a crown, not a flat lid)
 const ROOF_RISE := 3.0
-const HALL_R := 53.0                    # v50 (user: "Why is it so square? The stadium is a horseshoe, not a box"): the hall's wall is a
+const HALL_R := 52.0                    # v50 (user: "Why is it so square? The stadium is a horseshoe, not a box"): the hall's wall is a
                                        # horseshoe of this radius round the stage's centre, closed by the flat wall behind the stage
 # v49 the stands (boss.gd EDGE, ROW0, ROW_P, ROW_RISE, ROWS, HERO_ROW): arcs round the stage's centre from one side to
 # the other (a horseshoe facing it), steps of solid concrete down to the floor; radial aisles split them into
@@ -156,30 +158,53 @@ func _hash(a: float, b: float) -> float:
 # ---------------------------------------------------------------- the room
 func _hz(th: float, r: float, y: float) -> Vector3:      # a point on the horseshoe: th from the hero's side (+z), r from the stage's centre
 	return Vector3(r * sin(th), y, ST_CZ + r * cos(th))
+# the hall's outline, as the wall frame's column positions (x, z) in order round it: the horseshoe arc over the seat wings
+# (a column every 10 deg), then straight walls tapering in behind the stage and across its back, columns about 8.5 m apart.
+# Every roof truss runs to one of these, so the roof and the wall are joined at the columns
+func _bpts() -> Array:
+	var rf := HALL_R - 0.5
+	var pts: Array = []
+	var thw := deg_to_rad(ST_SPAN * 0.5)
+	var na := int(round(2.0 * thw / deg_to_rad(10.0)))
+	for i in na + 1:
+		var th := -thw + 2.0 * thw * i / na
+		pts.append(Vector2(rf * sin(th), ST_CZ + rf * cos(th)))
+	var ep: Vector2 = pts[na]; var em: Vector2 = pts[0]
+	var cp := Vector2(BACK_HALF - 0.5, BACK_Z + 0.5); var cm := Vector2(-(BACK_HALF - 0.5), BACK_Z + 0.5)
+	var n1 := maxi(1, int(round(ep.distance_to(cp) / 8.5)))
+	for i in range(1, n1): pts.append(ep.lerp(cp, float(i) / n1))
+	pts.append(cp)
+	var n2 := maxi(2, int(round(cp.distance_to(cm) / 8.5)))
+	for i in range(1, n2): pts.append(cp.lerp(cm, float(i) / n2))
+	pts.append(cm)
+	var n3 := maxi(1, int(round(cm.distance_to(em) / 8.5)))
+	for i in range(1, n3): pts.append(cm.lerp(em, float(i) / n3))
+	return pts
 func _room() -> void:
 	var floor_m := _mat(Color("1c1024"), 0.75)
 	var fc := CylinderMesh.new(); fc.top_radius = HALL_R + 0.5; fc.bottom_radius = HALL_R + 0.5; fc.height = 0.2; fc.radial_segments = 96
 	_add(fc, Vector3(0, -0.1, ST_CZ), floor_m)
 	var wall := _mat(Color("1a0d24"), 1.0); wall.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var thm := acos(clampf(-(ST_CZ - BACK_Z) / HALL_R, -1.0, 1.0))        # the horseshoe runs +-thm from +z; the flat wall closes it behind the stage
+	var bp := _bpts(); var nbp := bp.size()
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var ns := 96
-	for k in ns:
-		var a0 := -thm + 2.0 * thm * k / ns; var a1 := -thm + 2.0 * thm * (k + 1) / ns
-		var wh := ROOF_EDGE + 0.5
-		var p00 := _hz(a0, HALL_R, 0.0); var p01 := _hz(a0, HALL_R, wh); var p10 := _hz(a1, HALL_R, 0.0); var p11 := _hz(a1, HALL_R, wh)
+	var wh := ROOF_EDGE + 0.5
+	for k in nbp:
+		var q0: Vector2 = bp[k]; var q1: Vector2 = bp[(k + 1) % nbp]
+		var o0 := q0 * (1.0 + 0.5 / maxf(q0.length(), 1.0)); var o1 := q1 * (1.0 + 0.5 / maxf(q1.length(), 1.0))     # 0.5 m behind the frame
+		var p00 := Vector3(o0.x, 0.0, o0.y); var p01 := Vector3(o0.x, wh, o0.y); var p10 := Vector3(o1.x, 0.0, o1.y); var p11 := Vector3(o1.x, wh, o1.y)
 		for v in [p00, p01, p10, p10, p01, p11]: st.add_vertex(v)
 	st.generate_normals()
 	_add(st.commit(), Vector3.ZERO, wall)
 	var sc: Array = []
-	for k in 16:                                                           # wall sconces round the horseshoe
-		var th := -thm + 2.0 * thm * (k + 0.5) / 16.0
-		sc.append(Transform3D(Basis.from_euler(Vector3(0, th, 0)), _hz(th, HALL_R - 0.35, 24.6)))
+	for k in range(0, nbp, 2):                                             # wall sconces
+		var q: Vector2 = bp[k]
+		var th := atan2(q.x, q.y - ST_CZ)
+		var inw := -q.normalized() * 0.35
+		sc.append(Transform3D(Basis.from_euler(Vector3(0, th, 0)), Vector3(q.x + inw.x, 24.6, q.y + inw.y)))
 	_multi(_bx(Vector3(0.3, 0.5, 0.12)), sc, _glow(Color(1.0, 0.7, 0.4), 1.6))
 	for sd in [-1.0, 1.0]:
 		var ex := _box(Vector3(0.9, 0.35, 0.1), _hz(sd * PI * 0.5, HALL_R - 0.35, 27.0), _glow(Color(0.2, 1.0, 0.35), 2.0))
 		ex.rotation.y = sd * PI * 0.5
-	_box(Vector3(HALL_R * 2.0, ROOF_EDGE + 1.0, 0.6), Vector3(0, (ROOF_EDGE + 1.0) * 0.5, BACK_Z), wall)
 	var cc := CylinderMesh.new(); cc.top_radius = 5.0; cc.bottom_radius = HALL_R + 0.5; cc.height = ROOF_RISE + 0.6; cc.radial_segments = 96; cc.cap_top = false; cc.cap_bottom = false
 	var roof := _mat(Color("0e0614"), 1.0); roof.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_add(cc, Vector3(0, ROOF_EDGE + 0.5 + (ROOF_RISE) * 0.5, ST_CZ), roof)      # the roof's skin: a shallow cone over the trusses
@@ -214,39 +239,35 @@ func _roof_y(r: float) -> float:                         # the roof's top-chord 
 func _ceiling() -> void:
 	var steel := _mat(CEIL_STEEL, 0.55, 0.3)
 	var out: Array = []
-	var rf := HALL_R - 0.5
-	var nr := 36                                                           # a radial on every wall column (every 10 deg)
-	# the radial trusses: even ones are primaries from the hub ring to the wall, odd ones are shorter secondaries that start at
-	# the first rigging ring; they land on the column heads. Where the flat wall behind the stage cuts the circle a radial stops
-	# at it. Every ring has a node at each radial, so all is joined (Haiku research: Sphere/Stadium Australia pattern,
-	# radial roof trusses between a central compression ring and a perimeter ring)
-	var rend: Array = []
-	for k in nr:
-		var th := TAU * k / nr - PI
-		var c := cos(th)
-		var re := rf if c > -0.0001 else minf(rf, (ST_CZ - BACK_Z - 0.7) / -c)
-		rend.append(re)
+	var bp := _bpts(); var n := bp.size()
+	var rr_ := []; var th_ := []
+	for q in bp:
+		rr_.append((q as Vector2 - Vector2(0.0, ST_CZ)).length()); th_.append(atan2(q.x, q.y - ST_CZ))
+	# one radial roof truss to every wall column (Sphere / Stadium Australia pattern): the even ones are primaries from the hub
+	# ring, the odd ones shorter secondaries from the first rigging ring. Each rests on its column head on a bearing shoe
+	for k in n:
+		var q: Vector2 = bp[k]; var re: float = rr_[k]; var th: float = th_[k]
 		var r0 := 5.0 if k % 2 == 0 else 14.0
-		if re > r0 + 4.0: _truss(out, _hz(th, r0, _roof_y(r0)), _hz(th, re, _roof_y(re)), 3.0, 2.7, 0.18)
-		if re >= rf - 0.01:       # a bearing shoe: the radial rests on the column head and may slide radially, so a small block under the chord
-			out.append(_beam(_hz(th, rf, ROOF_EDGE - 3.4), _hz(th, rf, ROOF_EDGE - 2.8), 0.7))
-	# the rings: the hub (compression ring, on the primaries only), the perimeter ring beam at the wall, and two rigging-grid
-	# rings hung 1 m under the radials by a hanger at every crossing
-	for ring in [[5.0, 3.0, 2.0, 0], [rf, 3.0, 1.0, 0], [14.0, 1.4, 1.0, 1], [28.0, 1.4, 1.0, 1], [41.0, 1.4, 1.0, 1]]:
-		var rr: float = ring[0]; var step: int = int(ring[2])
-		var ry := _roof_y(rr) - (4.0 if int(ring[3]) == 1 else 0.0)
-		for k in range(0, nr, step):
-			var a0 := TAU * k / nr - PI; var a1 := TAU * (k + step) / nr - PI
-			var q0 := _hz(a0, rr, ry); var q1 := _hz(a1, rr, ry)
-			if q0.z < BACK_Z + 0.9 or q1.z < BACK_Z + 0.9: continue
-			_truss(out, q0, q1, float(ring[1]), 2.7 if int(ring[3]) == 0 else 1.5, 0.12 if int(ring[3]) == 1 else 0.18)
-			if int(ring[3]) == 1 and float(rend[k]) > rr and (k % 2 == 0 or rr > 14.0):
-				out.append(_beam(_hz(a0, rr, ry + 1.0), _hz(a0, rr, ry), 0.12))      # the hanger up to the radial's bottom chord
-	# along the flat wall behind the stage: the cord that closes the roof there
-	var thm := acos(clampf(-(ST_CZ - BACK_Z) / HALL_R, -1.0, 1.0))
-	var hx := HALL_R * sin(thm) - 0.5
-	var by := _roof_y(Vector2(hx, ST_CZ - BACK_Z).length())
-	_truss(out, Vector3(-hx, by, BACK_Z + 0.9), Vector3(hx, by, BACK_Z + 0.9), 3.0, 2.7, 0.18)
+		if re > r0 + 4.0: _truss(out, _hz(th, r0, _roof_y(r0)), Vector3(q.x, _roof_y(re), q.y), 3.0, 2.7, 0.18)
+		out.append(_beam(Vector3(q.x, ROOF_EDGE - 3.4, q.y), Vector3(q.x, ROOF_EDGE - 2.8, q.y), 0.7))
+		# the perimeter ring beam along the wall, joining the heads
+		var q2: Vector2 = bp[(k + 1) % n]
+		_truss(out, Vector3(q.x, _roof_y(re), q.y), Vector3(q2.x, _roof_y(rr_[(k + 1) % n]), q2.y), 3.0, 2.7, 0.18)
+	# the hub: a compression ring joining the primaries
+	var prim: Array = []
+	for k in range(0, n, 2): prim.append(k)
+	for m in prim.size():
+		var k0: int = prim[m]; var k1: int = prim[(m + 1) % prim.size()]
+		_truss(out, _hz(th_[k0], 5.0, _roof_y(5.0)), _hz(th_[k1], 5.0, _roof_y(5.0)), 3.0, 2.7, 0.18)
+	# the rigging grid: rings hung 1 m under the radials, a node at each radial, a hanger at each crossing; a chord is
+	# only built when both its ends are inside the walls
+	for rr in [14.0, 28.0, 41.0]:
+		var ry := _roof_y(rr) - 4.0
+		for k in n:
+			var k1 := (k + 1) % n
+			if float(rr_[k]) < rr + 1.0 or float(rr_[k1]) < rr + 1.0: continue
+			_truss(out, _hz(th_[k], rr, ry), _hz(th_[k1], rr, ry), 1.4, 1.5, 0.12)
+			if k % 2 == 0 or rr > 14.0: out.append(_beam(_hz(th_[k], rr, ry + 1.0), _hz(th_[k], rr, ry), 0.12))
 	_multi(_bx(Vector3(1, 1, 1)), out, steel)
 
 # v50 walls (Haiku research: 6.5-8.5 m column bays, horizontal girt bands, X bracing in alternate bays, dark steel, a
@@ -278,44 +299,40 @@ func _wall_frame(out: Array, o: Vector3, t: Vector3, n: Vector3, length: float, 
 func _wall_frames() -> void:
 	var steel := _mat(Color("453e5e"), 0.55, 0.3)
 	var out: Array = []
-	var thm := acos(clampf(-(ST_CZ - BACK_Z) / HALL_R, -1.0, 1.0))
-	# the horseshoe: a column every 10 deg (about 7 m) up to the roof trusses' bottom chord (where the bearing shoes sit),
-	# girts every 5 m between them, an X in alternate bays on alternate bands, the catwalk by the roof line, and on each
-	# bay an acoustic panel (a band 21-29 m up, two shades) and a warm light strip at 17.5 m (Haiku research: real arenas
-	# clad the wall above the top row, they do not leave a bare plain)
-	var nb := int(round(2.0 * thm / deg_to_rad(10.0)))
-	var rf := HALL_R - 0.5
+	var bp := _bpts(); var n := bp.size()
 	var h := ROOF_EDGE - 3.25
 	var panels: Array = []; var strips: Array = []
-	for i in nb + 1:
-		var th := -thm + 2.0 * thm * i / nb
-		out.append(_beam(_hz(th, rf, 0.0), _hz(th, rf, h), 0.5))
-		out.append(_beam(_hz(th, rf - 0.9 - 0.65, 30.6), _hz(th, rf - 0.9 - 0.65, 31.7), 0.07))
-	for i in nb:
-		var a0 := -thm + 2.0 * thm * i / nb; var a1 := -thm + 2.0 * thm * (i + 1) / nb
+	for i in n:
+		var a: Vector2 = bp[i]; var b: Vector2 = bp[(i + 1) % n]
+		out.append(_beam(Vector3(a.x, 0.0, a.y), Vector3(a.x, h, a.y), 0.5))
+		var t := (b - a).normalized()
+		var nm := Vector2(-t.y, t.x)
+		if nm.dot(-(a + b) * 0.5) < 0.0: nm = -nm                          # toward the stage's centre
 		for k in 6:
 			var y := 5.0 * (k + 1)
-			out.append(_beam(_hz(a0, rf, y), _hz(a1, rf, y), 0.26))
+			out.append(_beam(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), 0.26))
 			if k % 2 == 0 and (i + k / 2) % 2 == 0:
-				out.append(_beam(_hz(a0, rf, y), _hz(a1, rf, y + 5.0), 0.14))
-				out.append(_beam(_hz(a1, rf, y), _hz(a0, rf, y + 5.0), 0.14))
-		out.append(_beam(_hz(a0, rf - 0.9, 30.6), _hz(a1, rf - 0.9, 30.6), 1.4))
-		out.append(_beam(_hz(a0, rf - 0.9 - 0.65, 31.7), _hz(a1, rf - 0.9 - 0.65, 31.7), 0.07))
-		panels.append([_hz(a0, rf - 0.35, 28.0), _hz(a1, rf - 0.35, 28.0), i % 2])
-		strips.append(_beam(_hz(a0, rf - 0.25, 25.8), _hz(a1, rf - 0.25, 25.8), 0.12))
+				out.append(_beam(Vector3(a.x, y, a.y), Vector3(b.x, y + 5.0, b.y), 0.14))
+				out.append(_beam(Vector3(b.x, y, b.y), Vector3(a.x, y + 5.0, a.y), 0.14))
+		# the catwalk by the roof line, standing off the wall, with its handrail
+		var c0 := a + nm * 0.9; var c1 := b + nm * 0.9; var r0 := a + nm * 1.55; var r1 := b + nm * 1.55
+		out.append(_beam(Vector3(c0.x, 30.6, c0.y), Vector3(c1.x, 30.6, c1.y), 1.4))
+		out.append(_beam(Vector3(r0.x, 31.7, r0.y), Vector3(r1.x, 31.7, r1.y), 0.07))
+		out.append(_beam(Vector3(r0.x, 30.6, r0.y), Vector3(r0.x, 31.7, r0.y), 0.07))
+		var pa := a + nm * 0.35; var pb := b + nm * 0.35
+		panels.append([Vector3(pa.x, 28.0, pa.y), Vector3(pb.x, 28.0, pb.y), i % 2])
+		var sa := a + nm * 0.25; var sb := b + nm * 0.25
+		strips.append(_beam(Vector3(sa.x, 25.8, sa.y), Vector3(sb.x, 25.8, sb.y), 0.12))
 	for sh in [0, 1]:
 		var px: Array = []
 		for pn in panels:
 			if int(pn[2]) != sh: continue
-			var a: Vector3 = pn[0]; var b: Vector3 = pn[1]
-			var d := b - a; var L := d.length() - 0.7
+			var a3: Vector3 = pn[0]; var b3: Vector3 = pn[1]
+			var d := b3 - a3; var L := d.length() - 0.7
 			var bs := Basis.looking_at(d.normalized(), Vector3.UP)
-			px.append(Transform3D(Basis(bs.x * 0.25, bs.y * 3.6, bs.z * L), (a + b) * 0.5))
+			px.append(Transform3D(Basis(bs.x * 0.25, bs.y * 3.6, bs.z * L), (a3 + b3) * 0.5))
 		_multi(_bx(Vector3(1, 1, 1)), px, _mat(Color("2a2048") if sh == 0 else Color("1d1738"), 0.9))
 	_multi(_bx(Vector3(1, 1, 1)), strips, _glow(Color(1.0, 0.72, 0.4), 1.8))
-	# the flat wall behind the stage
-	var half := HALL_R * sin(thm) - 0.5
-	_wall_frame(out, Vector3(-half, 0, BACK_Z + 0.5), Vector3(1, 0, 0), Vector3(0, 0, 1), half * 2.0, 8.0)
 	_multi(_bx(Vector3(1, 1, 1)), out, steel)
 
 # ---------------------------------------------------------------- v49 the floating stage
