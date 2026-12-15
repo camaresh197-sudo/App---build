@@ -845,19 +845,120 @@ def round_bottom(name, drop):
     bm.to_mesh(o.data); bm.free(); o.data.update()
     print("BOTTOM %s: %d-vertex rim, %d faces inside, %.3f m down" % (name, n, len(new), drop))
 round_bottom("torso", BOTTOM_DROP)
-round_bottom("shorts", BOTTOM_DROP + SH_OFF)
-# the stain under the shorts (hidden until stained): the back half of the shorts' underside, 3 mm below it; its own
-# copies of the shorts' rim follow that rim fully (not rim themselves: hidden, they are collapsed to a point)
-_sh = bpy.data.objects["shorts"].data
-bm = bmesh.new(); bm.from_mesh(_sh)
-bmesh.ops.delete(bm, geom=[f for f in bm.faces if not (f.calc_center_median().y > 0.01 and f.calc_center_median().z < SH_Z0 - 0.001)], context="FACES")
+# v49 (user, on the layered shorts: "It's so jagged ... that isn't how cloths work"; Haiku research, bank W313): tight
+# clothes are ONE surface taken from the body and offset a few mm (shrinkwrap / solidify), with clean hem loops; the skin
+# they always cover is deleted so nothing pokes through; dirt goes on the garment's own faces, not on a floating patch.
+# The shorts were three closed tube shells (seat, two leg bands) over three skin tubes, plus a stain grid floating over
+# them; every place those layers crossed showed a ragged polygon line. Now: the skin under the belt (torso with its
+# rounded underside, the thigh tops), each grown 1 cm, is merged into one solid (voxel remesh, the union), smoothed and
+# shrunk back 6 mm (net 4 mm out; offsetting the union outward folded it over itself where the cheeks meet the thighs,
+# shrinking spreads there, so the cloth bridges the fold as cloth does), and cut by smooth functions: the waist under the belt and a hem round each thigh (high at the side, low at the
+# back under the cheek, at the crotch on the inside), each edge split exactly on the cut so the hem is a clean loop; the
+# edge turns in 4 mm (a hem with thickness); the seat sculpt then bridges part of the crease (tight cloth).
+SHORTS_VOXEL, SHORTS_OFF, SHORTS_CLOSE, SHORTS_WAIST = 0.009, 0.004, 0.006, 0.996
+def hem_z(p, sx):
+    """the leg opening's height round the thigh centred at x = 0.12 * sx: side 0.858, front 0.855, back 0.793, inside 0.79,
+    lowest (0.778) at the inner back. v49 (user: "Ripping in Jeff's shorts"): at 0.82 the back and inside ran along the
+    fold under the cheek (the rounded underside, 0.83-0.86), where the cloth lies nearly flat, so a level cut tore it into
+    slivers and fins; real shorts' back hem sits on the thigh under the gluteal fold, where the cloth hangs straight down"""
+    c = (p.x * sx - 0.12) / max(1e-6, math.hypot(p.x * sx - 0.12, p.y)); sn = p.y / max(1e-6, math.hypot(p.x * sx - 0.12, p.y))
+    return 0.824 + 0.034 * c - 0.031 * sn
+def shorts_f(p):
+    """> 0 on the shorts: under the waist and above the hem of the leg on p's side"""
+    sx = 1 if p.x >= 0 else -1
+    return min(SHORTS_WAIST - p.z, p.z - hem_z(p, sx))
+def cut_by(bm, f, eps=1e-5):
+    """split every edge where f changes sign exactly on f = 0, join the splits across each face, drop what has f < 0"""
+    val = {v: f(v.co) for v in bm.verts}
+    for v, x in val.items():
+        if abs(x) < eps: val[v] = eps
+    cross = [e for e in bm.edges if (val[e.verts[0]] > 0) != (val[e.verts[1]] > 0)]
+    made = []
+    for e in cross:
+        v0, v1 = e.verts
+        t = val[v0] / (val[v0] - val[v1])
+        _, nv = bmesh.utils.edge_split(e, v0, t)
+        val[nv] = eps; made.append(nv)
+    bmesh.ops.connect_verts(bm, verts=made)
+    bmesh.ops.delete(bm, geom=[fc for fc in bm.faces if any(val.get(v, eps) < 0 for v in fc.verts)], context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+def make_shorts():
+    dg = bpy.context.evaluated_depsgraph_get()
+    bm = bmesh.new()
+    for n in ("torso", "leg_L", "leg_R"):
+        tmp = bmesh.new(); tmp.from_mesh(bpy.data.objects[n].data); tmp.normal_update()
+        for v in tmp.verts: v.co += v.normal * (SHORTS_OFF + SHORTS_CLOSE)   # grown first (each piece is near convex)
+        me = bpy.data.meshes.new("_tmp"); tmp.to_mesh(me); tmp.free()
+        bm.from_mesh(me); bpy.data.meshes.remove(me)
+    me = bpy.data.meshes.new("_union"); bm.to_mesh(me); bm.free()
+    un = bpy.data.objects.new("_union", me); scn.collection.objects.link(un)
+    rm = un.modifiers.new("remesh", "REMESH"); rm.mode = "VOXEL"; rm.voxel_size = SHORTS_VOXEL; rm.adaptivity = 0.0
+    dg = bpy.context.evaluated_depsgraph_get()
+    me2 = bpy.data.meshes.new_from_object(un.evaluated_get(dg))
+    bpy.data.objects.remove(un, do_unlink=True); bpy.data.meshes.remove(me)
+    bm = bmesh.new(); bm.from_mesh(me2); bpy.data.meshes.remove(me2)
+    # only the outer skin: pockets shut in between the pieces (under the cheeks, between the thigh tops) come out of the
+    # remesh as shells of their own inside the solid, and the leg openings cut them open as fins
+    bm.faces.ensure_lookup_table()
+    seen, parts_ = set(), []
+    for f0 in bm.faces:
+        if f0.index in seen: continue
+        comp, stack = [], [f0]; seen.add(f0.index)
+        while stack:
+            f = stack.pop(); comp.append(f)
+            for e in f.edges:
+                for g in e.link_faces:
+                    if g.index not in seen: seen.add(g.index); stack.append(g)
+        parts_.append(comp)
+    parts_.sort(key=lambda c: -sum(f.calc_area() for f in c))
+    inner = [f for c in parts_[1:] for f in c]
+    bmesh.ops.delete(bm, geom=inner, context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    print("SHORTS union: %d shells, %d inner faces dropped" % (len(parts_), len(inner)))
+    # only the region round the shorts (with a margin) before smoothing, so the rest costs nothing
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if all(v.co.z > SHORTS_WAIST + 0.03 or v.co.z < 0.76 for v in f.verts)], context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    for _ in range(3): bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    # then shrunk back in small steps, smoothed after each (W321): one 6 mm step crossed itself in the concave fold under
+    # each cheek (pleated fins and a torn-looking seam across the back); a smoothing pass between 1 mm steps lets the fold
+    # bridge out instead, as cloth does
+    for _ in range(6):
+        bm.normal_update()
+        for v in bm.verts: v.co -= v.normal * (SHORTS_CLOSE / 6)
+        bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    cut_by(bm, shorts_f)
+    edge = [e for e in bm.edges if e.is_boundary]
+    bm.normal_update()
+    inn = {v: -v.normal.copy() for e in edge for v in e.verts}
+    ex = bmesh.ops.extrude_edge_only(bm, edges=edge)
+    for v in [g for g in ex["geom"] if isinstance(g, bmesh.types.BMVert)]:
+        src = next((e.other_vert(v) for e in v.link_edges if e.other_vert(v) in inn), None)
+        if src is not None: v.co = src.co + inn[src] * SHORTS_OFF
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if sum(f.calc_center_median().dot(f.normal) * f.calc_area() for f in bm.faces) < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    for n in ("shorts", "shorts_leg_L", "shorts_leg_R", "stain_seat"):
+        if n in bpy.data.objects: bpy.data.objects.remove(bpy.data.objects[n], do_unlink=True)
+    for f in bm.faces: f.material_index = 0     # one slot (the remesh may carry the skin pieces' indices)
+    o = obj_from_bm("shorts", bm, SHORTS)
+    if not os.environ.get("NO_SH_SCULPT"): sculpt_seat("shorts", 0.002, crease=0.016)
+    for pg in o.data.polygons: pg.use_smooth = True
+    print("SHORTS: one surface, %d faces, %d hem edges" % (len(o.data.polygons), len(edge)))
+    return o
+SHORTS_OBJ = make_shorts()
+# the seat stain (hidden until stained): the shorts' own faces over the seat and the back half of the underside, cut on
+# an irregular line (a few slow waves), 2.5 mm out; it sags with the load in the "stain" key (seat_sag)
+def stain_f(p):
+    ax = abs(p.x)
+    return min(0.142 + 0.012 * math.sin(31 * p.z + 2.0) + 0.006 * math.sin(57 * p.y) - ax,
+               0.952 + 0.010 * math.sin(29 * p.x + 1.0) + 0.005 * math.sin(71 * p.x) - p.z,
+               p.y + 0.012 + 0.008 * math.sin(40 * p.x))
+bm = bmesh.new(); bm.from_mesh(SHORTS_OBJ.data)
+cut_by(bm, stain_f)
 bm.normal_update()
-ls, lr, lm = bm.verts.layers.float["bot_s"], bm.verts.layers.float_vector["bot_rp"], bm.verts.layers.float["bot_rim"]
-for v in bm.verts:
-    if v[lm] > 0.5: v[lm] = 0.0; v[ls] = 2.0
-    if v[ls] == 0.0: v[ls] = 2.0; v[lr] = v.co.copy()      # a side-wall point caught in the half
-    v.co += v.normal * 0.003
-obj_from_bm("stain_under", bm, POO)
+for v in bm.verts: v.co += v.normal * 0.0025
+obj_from_bm("stain_seat", bm, POO)
 def leg_pt(sx, a, z, out):
     """a point on the thigh's surface at angle a (cos a > 0 toward +X), height z, out metres proud"""
     ca, sa = math.cos(a), math.sin(a)
@@ -1373,6 +1474,18 @@ def match_leg_weights():
 match_leg_weights()
 copy_skin_weights(["torso_top", "torso_top_hem", "cape_clasp_L", "cape_clasp_R"])
 copy_skin_weights([o.name for o in parts if o.name.startswith(("shorts", "belt", "buckle", "stain_"))], ("torso", "leg_L", "leg_R"))
+# v49: the skin the shorts always cover goes (Haiku research: delete the body under tight clothes, so nothing pokes
+# through when he bends); faces more than 1.2 cm inside the shorts' edges, after the shorts copied their weights from it
+def cut_covered_skin():
+    for n in ("torso", "leg_L", "leg_R"):
+        o = bpy.data.objects[n]
+        bm = bmesh.new(); bm.from_mesh(o.data)
+        dead = [f for f in bm.faces if all(shorts_f(v.co) > 0.012 for v in f.verts)]
+        bmesh.ops.delete(bm, geom=dead, context="FACES")
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+        bm.to_mesh(o.data); bm.free(); o.data.update()
+        print("UNDER SHORTS: %s lost %d faces" % (n, len(dead)))
+cut_covered_skin()
 for s_ in ("L", "R"):                               # v46: the CC0 hands' own weights (hand bone + finger chains)
     o = bpy.data.objects["hand_" + s_]
     for g in [g for g in o.vertex_groups if not g.name.startswith(("tag_", "fw_"))]: o.vertex_groups.remove(g)
@@ -1457,7 +1570,9 @@ def seat_weights(o):
         s_ = "L" if p.x > 0 else "R"
         t = _sm((p.z - 0.78) / 0.1)
         field = {"thigh." + s_: 1.0 - t, "hips": t}
-        cur = {names[e.group]: e.weight for e in v.groups if e.weight > 0}
+        # bone weights only: the tag_ groups (W323: mixed in here, the stain_seat's tag was renormalised away or dropped
+        # from the top 4 on the cheeks, so 983 of its 1606 vertices never collapsed and the stain showed at rest)
+        cur = {names[e.group]: e.weight for e in v.groups if e.weight > 0 and not names[e.group].startswith(("tag_", "fw_"))}
         tot = sum(cur.values()) or 1.0
         mix = {g: (1 - k) * cur.get(g, 0.0) / tot + k * field.get(g, 0.0) for g in set(cur) | set(field)}
         keep = dict(sorted(mix.items(), key=lambda kv: -kv[1])[:4]); kt = sum(keep.values())
@@ -1474,6 +1589,7 @@ def _bottom(o):
     a, b, m = (o.data.attributes.get(k) for k in ("bot_s", "bot_rp", "bot_rim"))
     if a is None or b is None or m is None: return []
     rim = [v.index for v in o.data.vertices if m.data[v.index].value > 0.5]
+    if not rim: return []                               # the skin's underside went with the skin under the shorts
     kd = KDTree(len(rim))
     for i in rim: kd.insert(Vector(b.data[i].vector).to_2d().to_3d(), i)
     kd.balance()
@@ -1529,7 +1645,7 @@ def spread_key(o):
         lat = _sm((ax - 0.003) / 0.03) * (1.0 - _sm((ax - 0.15) / 0.08))   # the whole cheek moves (a fade inside it boxed it)
         return Vector((math.copysign(SPREAD_SLIDE * lat, p.x) * vz * near, -SPREAD_SINK * math.exp(-(ax / 0.03) ** 2) * vz * near, 0.0))
     dome = {vi: (sv, rw) for vi, sv, rw in _bottom(o)}   # an underside moves with its rim, less toward its middle
-    n = 0
+    dd = {}
     for i, v in enumerate(o.data.vertices):
         if i in dome:
             sv, rw = dome[i]; d = Vector()
@@ -1539,7 +1655,23 @@ def spread_key(o):
             d = d * sv
         else:
             d = field(v.co)
-        if d is None or abs(d.x) + abs(d.y) < 1e-5: continue
+        if d is not None: dd[i] = d
+    # v49: the move smoothed over the mesh (neighbours average, 8 passes): the one-surface shorts bridge the crease, and
+    # read point by point the narrow sink in its middle (3 cm wide) against the cheeks sliding apart folded their
+    # underside over itself in dark spikes; smoothed, the cloth stretches across instead
+    nb = {}
+    for e in o.data.edges:
+        a_, b_ = e.vertices
+        if a_ in dd or b_ in dd: nb.setdefault(a_, []).append(b_); nb.setdefault(b_, []).append(a_)
+    for _ in range(8):
+        new_ = {}
+        for i, js in nb.items():
+            avg = sum((dd.get(j, Vector()) for j in js), Vector()) / len(js)
+            new_[i] = dd.get(i, Vector()) * 0.5 + avg * 0.5
+        dd = new_
+    n = 0
+    for i, d in dd.items():
+        if abs(d.x) + abs(d.y) < 1e-5: continue
         k.data[i].co = base.data[i].co + d; n += 1
     print("SPREAD key %s: %d verts" % (o.name, n))
 
