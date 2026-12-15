@@ -779,51 +779,84 @@ for s_ in ("L", "R"):
     sculpt_seat("leg_" + s_, -0.004, cuts=2)
     sculpt_seat("shorts_leg_" + s_, SH_OFF - 0.003, cuts=2, crease=0.035)   # the leg band just under the shorts' seat
 # v49 (user: "Fix the bottom panel"): the torso and the shorts ended in one flat cap at the crotch (z 0.86), which showed
-# as a grey plate under the cheeks, between the thighs and in the spread's gap. Each cap is now a rounded underside:
-# rings shrinking toward its middle and dropping on a quarter ellipse (straight down at the rim, so it carries on from
-# the side wall), the cheeks curving under into the thighs and a soft crotch between them; the crease's notch in the rim
-# runs on in as a groove. The shorts' one is 6 mm lower, so they cover it.
-BOTTOM_DROP, BOTTOM_RINGS = 0.03, 6
+# as a grey plate under the cheeks, between the thighs and in the spread's gap. Each cap is now a rounded underside: an
+# even triangle mesh inside the rim (Delaunay over a 1.5 cm grid), dropping on a quarter ellipse with the distance in
+# from the rim (straight down at the rim, so it carries on from the side wall; flat past BOTTOM_R), so the cheeks curve
+# under into the thighs with a soft crotch between them. (Rings shrunk toward the middle met in a 63-way point and drew
+# the crease's notch in as a groove: a puckered star, user markup.) The shorts' one is 6 mm lower, so they cover it.
+BOTTOM_DROP, BOTTOM_R, BOTTOM_STEP = 0.03, 0.05, 0.015
+from mathutils.geometry import delaunay_2d_cdt
 def round_bottom(name, drop):
     o = bpy.data.objects[name]
     bm = bmesh.new(); bm.from_mesh(o.data)
     ls = bm.verts.layers.float.new("bot_s"); lr = bm.verts.layers.float_vector.new("bot_rp")   # before any vertex is held
+    lm = bm.verts.layers.float.new("bot_rim")
     bm.normal_update()
     cap = max((f for f in bm.faces if f.normal.z < -0.95 and f.calc_center_median().z < SH_Z0 + 0.01),
               key=lambda f: f.calc_area())
     rim = list(cap.verts); mi = cap.material_index; z0 = sum(v.co.z for v in rim) / len(rim)
-    c = sum((v.co for v in rim), Vector()) / len(rim)
     bm.faces.remove(cap)
-    rings = [rim]
-    for k in range(1, BOTTOM_RINGS):
-        s = 1.0 - k / BOTTOM_RINGS
-        rings.append([bm.verts.new((c.x + (v.co.x - c.x) * s, c.y + (v.co.y - c.y) * s, z0 - drop * math.sqrt(1 - s * s))) for v in rim])
-    mid = bm.verts.new((c.x, c.y, z0 - drop))
-    n, new = len(rim), []
-    for a, b in zip(rings, rings[1:]):
-        new += [bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i])) for i in range(n)]
-    new += [bm.faces.new((rings[-1][i], rings[-1][(i + 1) % n], mid)) for i in range(n)]
-    # each inner point remembers its rim point and how far out it is (1 + s; 0 = not on an underside), so after the join
-    # its weights and its spread can follow the rim smoothly (smooth_bottom, spread_key): with its own weights, the
-    # points inside a thigh tube took the thigh and the rest the hips, and the underside crumpled when he bent over
-    for k, ring in enumerate(rings[1:], 1):
-        for v, r in zip(ring, rim): v[ls] = 2.0 - k / BOTTOM_RINGS; v[lr] = r.co
-    mid[ls] = 1.0; mid[lr] = rim[0].co
-    ctr = Vector((c.x, c.y, z0))
+    n = len(rim)
+    segs = [(rim[i].co.to_2d(), rim[(i + 1) % n].co.to_2d()) for i in range(n)]
+    def rim_d(q):
+        d = 9.0
+        for a, b in segs:
+            ab = b - a; t = max(0.0, min(1.0, (q - a).dot(ab) / max(ab.length_squared, 1e-12)))
+            d = min(d, (q - (a + ab * t)).length)
+        return d
+    def inside(q):
+        w = False
+        for a, b in segs:
+            if (a.y > q.y) != (b.y > q.y) and q.x < a.x + (q.y - a.y) * (b.x - a.x) / (b.y - a.y): w = not w
+        return w
+    xs = [v.co.x for v in rim]; ys = [v.co.y for v in rim]
+    pts = [v.co.to_2d() for v in rim]
+    y = min(ys) + BOTTOM_STEP * 0.5
+    while y < max(ys):
+        x = min(xs) + BOTTOM_STEP * 0.5
+        while x < max(xs):
+            q = Vector((x, y))
+            if inside(q) and rim_d(q) > BOTTOM_STEP * 0.45: pts.append(q)
+            x += BOTTOM_STEP
+        y += BOTTOM_STEP
+    vs, _, fs, ov, _, _ = delaunay_2d_cdt(pts, [], [list(range(n))], 1, 1e-6)
+    out = {}
+    for i, q in enumerate(vs):
+        src = ov[i][0] if ov[i] else -1
+        if 0 <= src < n: out[i] = rim[src]; continue
+        t = min(1.0, rim_d(q) / BOTTOM_R)
+        v = bm.verts.new((q.x, q.y, z0 - drop * math.sqrt(max(0.0, 1 - (1 - t) ** 2))))
+        # each inner point remembers how far in it is (1 + s, s = 1 at the rim to 0 past BOTTOM_R; 0 = not on an
+        # underside) and where it was made, so after the join its weights and its spread can follow the rim smoothly
+        # (smooth_bottom, spread_key): with its own weights, points inside a thigh tube took the thigh and the rest the
+        # hips, and the underside crumpled when he bent over
+        v[ls] = 2.0 - t; v[lr] = v.co.copy()
+        out[i] = v
+    for v in rim: v[lm] = 1.0; v[lr] = v.co.copy()
+    new = []
+    for f in fs:
+        try: new.append(bm.faces.new([out[i] for i in f]))
+        except ValueError: pass
+    ctr = Vector((0, 0, 1))
     for f in new:
         f.material_index = mi
         f.normal_update()
-        if f.normal.dot(f.calc_center_median() - ctr) < 0: f.normal_flip()
+        if f.normal.z > 0: f.normal_flip()                 # every face looks down/out
     bm.to_mesh(o.data); bm.free(); o.data.update()
-    print("BOTTOM %s: %d-vertex cap rounded, %.3f m down" % (name, n, drop))
+    print("BOTTOM %s: %d-vertex rim, %d faces inside, %.3f m down" % (name, n, len(new), drop))
 round_bottom("torso", BOTTOM_DROP)
 round_bottom("shorts", BOTTOM_DROP + SH_OFF)
-# the stain under the shorts (hidden until stained): the back half of the shorts' underside, 3 mm below it
+# the stain under the shorts (hidden until stained): the back half of the shorts' underside, 3 mm below it; its own
+# copies of the shorts' rim follow that rim fully (not rim themselves: hidden, they are collapsed to a point)
 _sh = bpy.data.objects["shorts"].data
 bm = bmesh.new(); bm.from_mesh(_sh)
 bmesh.ops.delete(bm, geom=[f for f in bm.faces if not (f.calc_center_median().y > 0.01 and f.calc_center_median().z < SH_Z0 - 0.001)], context="FACES")
 bm.normal_update()
-for v in bm.verts: v.co += v.normal * 0.003
+ls, lr, lm = bm.verts.layers.float["bot_s"], bm.verts.layers.float_vector["bot_rp"], bm.verts.layers.float["bot_rim"]
+for v in bm.verts:
+    if v[lm] > 0.5: v[lm] = 0.0; v[ls] = 2.0
+    if v[ls] == 0.0: v[ls] = 2.0; v[lr] = v.co.copy()      # a side-wall point caught in the half
+    v.co += v.normal * 0.003
 obj_from_bm("stain_under", bm, POO)
 def leg_pt(sx, a, z, out):
     """a point on the thigh's surface at angle a (cos a > 0 toward +X), height z, out metres proud"""
@@ -1436,19 +1469,22 @@ def seat_weights(o):
 for o in (jeff, stain): seat_weights(o)
 from mathutils.kdtree import KDTree
 def _bottom(o):
-    """[(vertex index, s, rim vertex index)] of o's rounded undersides (round_bottom)"""
-    a, b = o.data.attributes.get("bot_s"), o.data.attributes.get("bot_rp")
-    if a is None or b is None: return []
-    kd = KDTree(len(o.data.vertices))
-    for v in o.data.vertices:
-        if a.data[v.index].value == 0.0: kd.insert(v.co, v.index)
+    """[(vertex index, s, [(rim vertex index, weight)])] of o's rounded undersides (round_bottom): the 4 rim points
+    nearest where it was made, by inverse distance"""
+    a, b, m = (o.data.attributes.get(k) for k in ("bot_s", "bot_rp", "bot_rim"))
+    if a is None or b is None or m is None: return []
+    rim = [v.index for v in o.data.vertices if m.data[v.index].value > 0.5]
+    kd = KDTree(len(rim))
+    for i in rim: kd.insert(Vector(b.data[i].vector).to_2d().to_3d(), i)
     kd.balance()
     out = []
     for v in o.data.vertices:
         sv = a.data[v.index].value
         if sv == 0.0: continue
-        _, ri, d = kd.find(Vector(b.data[v.index].vector))
-        if d < 1e-4: out.append((v.index, sv - 1.0, ri))
+        near = kd.find_n(Vector(b.data[v.index].vector).to_2d().to_3d(), 4)
+        ws = [(ri, 1.0 / (d + 0.004) ** 2) for _, ri, d in near]
+        tot = sum(w for _, w in ws)
+        out.append((v.index, sv - 1.0, [(ri, w / tot) for ri, w in ws]))
     return out
 def smooth_bottom(o):
     """v49: an underside's weights run from its rim's (at each point's own rim point) to the rim's average at its middle"""
@@ -1456,12 +1492,14 @@ def smooth_bottom(o):
     if not dome: return
     names = {g.index: g.name for g in o.vertex_groups}
     def bw(i): return {names[e.group]: e.weight for e in o.data.vertices[i].groups if names[e.group] in ALLB and e.weight > 0}
-    rims = {ri for _, _, ri in dome}
+    rims = {ri for _, _, rw in dome for ri, _ in rw}
     wc = {}
     for ri in rims:
         for g, x in bw(ri).items(): wc[g] = wc.get(g, 0.0) + x / len(rims)
-    for vi, s, ri in dome:
-        wr = bw(ri)
+    for vi, s, rw in dome:
+        wr = {}
+        for ri, k in rw:
+            for g, x in bw(ri).items(): wr[g] = wr.get(g, 0.0) + k * x
         mix = {g: s * wr.get(g, 0.0) + (1 - s) * wc.get(g, 0.0) for g in set(wr) | set(wc)}
         keep = dict(sorted(mix.items(), key=lambda kv: -kv[1])[:4]); kt = sum(keep.values())
         for g in bw(vi): o.vertex_groups[g].remove([vi])
@@ -1490,12 +1528,15 @@ def spread_key(o):
         ax = abs(p.x)
         lat = _sm((ax - 0.003) / 0.03) * (1.0 - _sm((ax - 0.15) / 0.08))   # the whole cheek moves (a fade inside it boxed it)
         return Vector((math.copysign(SPREAD_SLIDE * lat, p.x) * vz * near, -SPREAD_SINK * math.exp(-(ax / 0.03) ** 2) * vz * near, 0.0))
-    dome = {vi: (sv, ri) for vi, sv, ri in _bottom(o)}   # an underside moves with its rim, less toward its middle
+    dome = {vi: (sv, rw) for vi, sv, rw in _bottom(o)}   # an underside moves with its rim, less toward its middle
     n = 0
     for i, v in enumerate(o.data.vertices):
         if i in dome:
-            sv, ri = dome[i]; d = field(o.data.vertices[ri].co)
-            d = d * sv if d is not None else None
+            sv, rw = dome[i]; d = Vector()
+            for ri, wk in rw:
+                f = field(o.data.vertices[ri].co)
+                if f is not None: d += f * wk
+            d = d * sv
         else:
             d = field(v.co)
         if d is None or abs(d.x) + abs(d.y) < 1e-5: continue
@@ -1545,7 +1586,7 @@ stain.parent = rig
 stain.modifiers.new("rig", "ARMATURE").object = rig
 for o in (jeff, stain):
     spread_key(o)
-    for nm in ("bot_s", "bot_rp"):                       # build-only tags
+    for nm in ("bot_s", "bot_rp", "bot_rim"):            # build-only tags
         if nm in o.data.attributes: o.data.attributes.remove(o.data.attributes[nm])
 face_shapes(face)                                  # v46: the 52 ARKit shapes + blush (jeff_face.py)
 face.parent = rig
