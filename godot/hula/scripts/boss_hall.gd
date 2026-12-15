@@ -180,8 +180,8 @@ func _cone(len: float, r0: float, r1: float, col: Color) -> MeshInstance3D:
 
 # v50 (user: "the space from the stage to hole should be a cylinder that matches the style of the stage. Not glass but the same
 # blue color of the middle of the stage... leave a small amount of space so the stage can still float", then "the tower should
-# match that style that the stage was", then "I want the scaffolding. Also, that is too bright"): open scaffolding in the
-# stage's own near-black steel (rings, posts, X bracing; the photo and the gasometer), no fill and no glow, floor to
+# match that style that the stage was", then "I want the scaffolding. Also, that is too bright"): scaffolding in the
+# stage's own near-black steel (rings, posts, X bracing; the photo and the gasometer) over a dark wall ("not see thru"), no glow, floor to
 # SHAFT_GAP under the deck. It belongs to the room, so the stage's bob shows the gap
 const SHAFT_GAP := 0.8
 const SHAFT_POSTS := 36                 # as many as the stage's outer spokes
@@ -190,6 +190,12 @@ func _shaft() -> void:
 	var D: float = B.DECK
 	var top := D - ST_DEPTH - SHAFT_GAP
 	var steel := _mat(Color("141019"), 0.35, 0.7)
+	# "Like that but not see thru": a dark wall just inside the frame, the stage's own near-black violet, so the scaffolding
+	# is solid from outside
+	var wall := StandardMaterial3D.new(); wall.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; wall.albedo_color = Color(0.09, 0.07, 0.24)
+	var cy := CylinderMesh.new(); cy.top_radius = ST_R - 0.12; cy.bottom_radius = ST_R - 0.12; cy.height = top
+	cy.cap_top = false; cy.cap_bottom = false; cy.radial_segments = 72; cy.rings = 1
+	_add(cy, Vector3(0, top * 0.5, ST_CZ), wall)
 	var rr := ST_R - 0.05
 	var px: Array = []
 	for i in SHAFT_POSTS:
