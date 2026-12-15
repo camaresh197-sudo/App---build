@@ -331,6 +331,9 @@ def pat_pt(bone, x, y, z):
     """a v37 rest point on Patrick carried by bone, in the current build"""
     return (x, y, z + P_HEAD_UP if bone == "head" else pz(z))
 J_TIGHT = 0.015                               # extra clearance for a hand on Jeff's hips (see touch)
+# the cheek bones that slide (used by key_action, so defined above it)
+SLIDE_BONES = ("butt.L", "butt.R")
+
 def key_action(C, name, keys):
     rig = C.rig; rig.animation_data_create()
     full = C.tag + "__" + name
@@ -769,7 +772,6 @@ ANUS = (0.0, 0.075, 0.87)                     # Jeff's rest rig space: the under
 # the seat in the bent-over pose. Now butt.L / butt.R carry no weights: they slide out by BUTT_SLIDE (Patrick's hands
 # are aimed at points on them) and the game sets Jeff's "spread" shape key (build_jeff.py) from that slide
 BUTT_OPEN, BUTT_SLIDE = 0, 0.032          # = SPREAD_SLIDE in build_jeff.py: the game reads the slide as the "spread" shape
-SLIDE_BONES = ("butt.L", "butt.R")
 if want("duo_shit"):
     import math as _m
     def jhands(p, l=None, r=None, **kw):
