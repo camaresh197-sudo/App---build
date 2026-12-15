@@ -180,9 +180,9 @@ func _cone(len: float, r0: float, r1: float, col: Color) -> MeshInstance3D:
 
 # v50 (user: "the space from the stage to hole should be a cylinder that matches the style of the stage. Not glass but the same
 # blue color of the middle of the stage... leave a small amount of space so the stage can still float", then "the tower should
-# match that style that the stage was"): the shaft is built like the stage's own frame (black steel rings and posts, the
-# photo's ring-and-spoke look) with the cells filled solid deep blue, floor to SHAFT_GAP under the deck. It belongs to the
-# room, so the stage's bob shows the gap
+# match that style that the stage was", then "I want the scaffolding. Also, that is too bright"): open scaffolding in the
+# stage's own near-black steel (rings, posts, X bracing; the photo and the gasometer), no fill and no glow, floor to
+# SHAFT_GAP under the deck. It belongs to the room, so the stage's bob shows the gap
 const SHAFT_GAP := 0.8
 const SHAFT_POSTS := 36                 # as many as the stage's outer spokes
 const SHAFT_BANDS := 4                  # horizontal steel rings up the wall
@@ -190,21 +190,6 @@ func _shaft() -> void:
 	var D: float = B.DECK
 	var top := D - ST_DEPTH - SHAFT_GAP
 	var steel := _mat(Color("141019"), 0.35, 0.7)
-	var sh := Shader.new()
-	sh.code = """shader_type spatial;
-render_mode unshaded, cull_back;
-uniform float top = 9.0;
-varying vec3 lp;
-void vertex() { lp = VERTEX; }
-void fragment() {
-	float yy = lp.y / top + 0.5;
-	float glow = 0.9 + 0.1 * sin(TIME * 1.2 - yy * 3.0);
-	ALBEDO = mix(vec3(0.02, 0.06, 0.26), vec3(0.06, 0.2, 0.7), yy) * glow;
-}"""
-	var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("top", top)
-	var cy := CylinderMesh.new(); cy.top_radius = ST_R - 0.1; cy.bottom_radius = ST_R - 0.1; cy.height = top
-	cy.cap_top = false; cy.cap_bottom = false; cy.radial_segments = 72; cy.rings = 1
-	_add(cy, Vector3(0, top * 0.5, ST_CZ), m)
 	var rr := ST_R - 0.05
 	var px: Array = []
 	for i in SHAFT_POSTS:
@@ -219,6 +204,20 @@ void fragment() {
 			var a2 := (i + 0.5) * TAU / n
 			bx.append(Transform3D(_ring_xf(rr, a2, y).basis, _ring_xf(rr, a2, y).origin))
 	_multi(_bx(Vector3(seg, 0.34, 0.4)), bx, steel)
+	# X bracing in every cell (the gasometer picture), alternating ways, so the shaft reads as open scaffolding
+	var br: Array = []
+	var by0 := 0.17; var bdy := (top - 0.34) / float(SHAFT_BANDS)
+	for b in SHAFT_BANDS:
+		for i in SHAFT_POSTS:
+			var a0 := (i + 0.5) * TAU / SHAFT_POSTS; var a1 := (i + 1.5) * TAU / SHAFT_POSTS
+			var p0 := Vector3(rr * cos(a0), by0 + bdy * b, ST_CZ + rr * sin(a0))
+			var p1 := Vector3(rr * cos(a1), by0 + bdy * (b + 1), ST_CZ + rr * sin(a1))
+			if (i + b) % 2 == 1:
+				p0.y = by0 + bdy * (b + 1); p1.y = by0 + bdy * b
+			var d := p1 - p0
+			br.append(Transform3D(Basis.looking_at(d.normalized(), Vector3.UP), (p0 + p1) * 0.5))
+	var blen := Vector3(rr * (cos(0.0) - cos(TAU / SHAFT_POSTS)), bdy, rr * sin(TAU / SHAFT_POSTS)).length()
+	_multi(_bx(Vector3(0.1, 0.1, blen)), br, steel)
 
 func _stage() -> void:
 	var D: float = B.DECK
