@@ -93,10 +93,10 @@ const LOOK_DOWN := 20.0                 # v50 (user: "look down at the stadium s
 # v50 (user: "The camera is messed up. I just want to move it around. It makes it so I lose control of it and walk"): the
 # overdrag shared the hero's finger, so looking also steered him. Now the hero's finger only steers; the look is its own
 # drag (any finger in the boss fight, or the right mouse button), moves 1:1 with the drag and stays where it is left (main.gd -> look_by)
-const LOOK_SENS := 0.18               # deg per screen px dragged
+const LOOK_SENS := 0.25               # deg per screen px dragged
 const YAW_MAX := 100.0                 # deg: the stands wrap about 100 deg to each side of the stage
 func look_by(rel: Vector2) -> void:
-	look_yaw = clampf(look_yaw + rel.x * LOOK_SENS, -YAW_MAX, YAW_MAX)
+	look_yaw = clampf(look_yaw - rel.x * LOOK_SENS, -YAW_MAX, YAW_MAX)
 	look = clampf(look - rel.y * LOOK_SENS, -LOOK_DOWN, LOOK_MAX)
 var look := 0.0                        # deg over LOOK_UP now (held after release)
 var look_yaw := 0.0                    # deg turned sideways (held after release; + right)
