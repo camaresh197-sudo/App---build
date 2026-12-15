@@ -1134,22 +1134,111 @@ if want("throw"):
                          "upperarm.L": [("Y", -40)], "forearm.L": [("Y", -60)], "tail": [("Z", -10)]})
     PT_UP, s_u, _ = sa(PT_UP, (px - 0.45, -0.32, 0.9), out=0.15)          # held out at arm's length
     PT_UP2, _, _ = sa(add(PT_UP, {"chest": [("Z", 4)]}), (px - 0.47, -0.33, 0.93), near=s_u)   # a shudder
-    PT_WIND = grounded(P, {"spine": [("X", 14)], "chest": [("Z", -8)], "head": [("X", 6)],
-                           "thigh.L": [("X", -24)], "thigh.R": [("X", -18)], "shin.L": [("X", 40)], "shin.R": [("X", 34)],
-                           "upperarm.L": [("Y", -60), ("X", -30)], "forearm.L": [("Y", -30)], "tail": [("Z", -20)]})
-    PT_WIND, s_w, _ = sa(PT_WIND, (px - 0.3, 0.2, 0.74))                 # swung back behind his hip
-    PT_WIND2, _, _ = sa(PT_WIND, (px - 0.29, 0.25, 0.78), near=s_w)       # moving hold, a touch further
-    PT_PASS = grounded(P, {"spine": [("X", 6)], "thigh.L": [("X", -14)], "thigh.R": [("X", -12)], "shin.L": [("X", 24)], "shin.R": [("X", 20)],
-                           "upperarm.L": [("Y", -50)], "forearm.L": [("Y", -30)]})
-    PT_PASS, s_ps, _ = sa(PT_PASS, (px - 0.26, -0.18, 0.68))               # sweeping past the hip
-    PT_REL = grounded(P, {"spine": [("X", -6)], "chest": [("X", -4), ("Z", 6)], "head": [("X", -8)],
-                          "upperarm.L": [("Y", -45), ("X", 20)], "forearm.L": [("Y", -20)], "tail": [("Z", 15)]}, lift=0.02)
-    PT_REL, s_rl, _ = sa(PT_REL, (px - 0.26, -0.5, 1.05))                # let go: forward and up
-    PT_FOL = grounded(P, {"spine": [("X", -10)], "chest": [("X", -6), ("Z", 8)], "head": [("X", -12)],
-                          "upperarm.L": [("Y", -40), ("X", 25)], "forearm.L": [("Y", -20)], "tail": [("Z", 20)]}, lift=0.04)
-    PT_FOL, _, _ = sa(PT_FOL, (px - 0.22, -0.3, 1.38), near=s_rl)       # follow-through, up on his toes
+    # v51 (user: "He throws it like a girl. Have him throw it as a 115 mph fastball... don't make the wind up super realistic in
+    # timing, just the motion"): an overhand pitch, in 9 frames from the held turd to the release. Haiku research (Chalmers 2017
+    # review; Fleisig): leg lift with the trunk leaning back and the glove arm tucked, a stride onto a braced front leg, the
+    # arm cocked with the elbow at shoulder height and the hand back and up (layback ~170 deg), the pelvis then the trunk open
+    # and the arm whips through to a release over the front shoulder, the trunk flexed forward, then the arm sweeps across the
+    # body to the opposite hip and the back leg swings up behind. His right arm is on -X, he faces -Y.
+    PT_LIFT = grounded(P, {"spine": [("X", -8)], "chest": [("Z", -10)], "head": [("X", 4)],
+                           "thigh.L": [("X", -72)], "shin.L": [("X", 85)], "thigh.R": [("X", -8)], "shin.R": [("X", 10)],
+                           "upperarm.L": [("Y", -50)], "forearm.L": [("Y", -60)], "tail": [("Z", -20)]})
+    PT_LIFT, s_li, _ = sa(PT_LIFT, (px - 0.14, -0.16, 1.12))               # the turd comes to his chest
+    PT_COCK = grounded(P, {"spine": [("X", 4)], "chest": [("Z", -20), ("X", -8)], "head": [("X", 0)],
+                           "thigh.L": [("X", -38)], "shin.L": [("X", 45)], "thigh.R": [("X", 10)], "shin.R": [("X", 16)],
+                           "upperarm.L": [("Y", -75), ("X", -30)], "forearm.L": [("Y", -15)], "tail": [("Z", -30)]})
+    PT_COCK, s_co, _ = sa(PT_COCK, (px - 0.52, 0.2, 1.38), near=s_li)        # elbow high, hand back and up: the layback
+    PT_REL = grounded(P, {"spine": [("X", 28)], "chest": [("Z", 12), ("X", 8)], "head": [("X", -6)],
+                          "thigh.L": [("X", -22)], "shin.L": [("X", 35)], "thigh.R": [("X", 10)], "shin.R": [("X", 18)],
+                          "upperarm.L": [("Y", -30)], "forearm.L": [("Y", -100)], "tail": [("Z", 28)]}, lift=0.02)
+    PT_REL, s_rl, _ = sa(PT_REL, (px - 0.3, -0.46, 1.5), near=s_co)         # let go over the front shoulder
+    PT_FOL = grounded(P, {"spine": [("X", 40)], "chest": [("Z", 16), ("X", 8)], "head": [("X", -14)],
+                          "thigh.L": [("X", -22)], "shin.L": [("X", 16)], "thigh.R": [("X", 8)], "shin.R": [("X", 22)],
+                          "upperarm.L": [("Y", -30)], "forearm.L": [("Y", -90)], "tail": [("Z", 35)]}, lift=0.03)
+    PT_FOL, _, _ = sa(PT_FOL, (px - 0.2, -0.4, 0.9), near=s_rl)          # across the body to the far hip
+    PT_FOL2, _, _ = sa(add(PT_FOL, {"spine": [("X", -4)]}), (px - 0.2, -0.38, 0.92), near=s_rl)
     solo(P, "throw", [(0, P0), (6, PT_RECOIL), (16, PT_REACH), (19, PT_REACH), (21, PT_PINCH), (24, PT_PINCH), (33, PT_UP), (37, PT_UP2),
-                      (41, PT_UP), (47, PT_WIND), (51, PT_WIND2), (55, PT_PASS), (57, PT_REL), (65, PT_FOL), (78, P0)], hits=[21, 57])
+                      (41, PT_UP), (45, PT_LIFT), (48, PT_COCK), (50, PT_REL), (54, PT_FOL), (62, PT_FOL2), (72, P0)], hits=[21, 50])
+
+# ---- v51 (user: "Jeff... should be frolicking around the stage... They don't just need to stay in the middle"; "I want it to
+# look good"): travelling loops for the free stretches of the song, played while boss.gd slides them across the stage (the
+# feet are not planted: walk is exempt the same way). All 32 frames = two beats at 110 bpm, one step a beat, key every 8 frames, the
+# second half the mirror of the first. Haiku/Sonnet research found few sourced angles for these (walk and rope-skipping
+# baselines only), so the numbers are estimates tuned by eye on the contact sheet: frolic (a skip: contact, compress, push
+# off with the other knee driving up, air; arms opposite, head tossed, cape and hat lagging), sashay (crossover catwalk,
+# hip sway, one arm flowing), waddle and stomp (Patrick: weight rolling side to side; knee-high flat-footed stomps)
+for _n in ("frolic", "sashay", "waddle", "stomp"): PLANT_OPTS[_n] = {"exempt": True}
+J_LOOPS.update({"frolic", "sashay", "waddle", "stomp"})
+if want("frolic"):
+    def sk(base, lift=0.0): return grounded(J, base, lift=lift)
+    SK0 = sk({"thigh.R": [("X", -34)], "shin.R": [("X", 8)], "foot.R": [("X", -10)],
+              "thigh.L": [("X", 22)], "shin.L": [("X", 42)], "foot.L": [("X", 30)],
+              "upperarm.L": [("X", -45)], "forearm.L": [("X", -55)], "upperarm.R": [("X", 38)], "forearm.R": [("X", -30)],
+              "hips": [("Z", 6)], "chest": [("Z", -8)], "spine": [("Z", -3)], "head": [("X", -3), ("Y", 4)],
+              "cape.0": [("X", 14)], "cape.1": [("X", 10)], "cape.2": [("X", 6)], "hat": [("X", 2)]})
+    SK4 = sk({"thigh.R": [("X", -26)], "shin.R": [("X", 40)], "foot.R": [("X", 0)],
+              "thigh.L": [("X", 14)], "shin.L": [("X", 60)], "foot.L": [("X", 28)],
+              "upperarm.L": [("X", -30)], "forearm.L": [("X", -50)], "upperarm.R": [("X", 24)], "forearm.R": [("X", -26)],
+              "hips": [("Z", 4)], "chest": [("Z", -5), ("X", 6)], "spine": [("X", 6)], "head": [("X", 4)],
+              "cape.0": [("X", 20)], "cape.1": [("X", 14)], "cape.2": [("X", 10)], "hat": [("X", 4)], "_root": (0, -0.03, 0)})
+    SK8 = sk({"thigh.R": [("X", 8)], "shin.R": [("X", 6)], "foot.R": [("X", 34)],
+              "thigh.L": [("X", -58)], "shin.L": [("X", 85)], "foot.L": [("X", 10)],
+              "upperarm.L": [("X", 22)], "forearm.L": [("X", -22)], "upperarm.R": [("X", -42)], "forearm.R": [("X", -52)],
+              "hips": [("Z", -2)], "chest": [("Z", 4), ("X", -4)], "spine": [("Z", 3)], "head": [("X", -8), ("Y", -3)],
+              "cape.0": [("X", 4)], "cape.1": [("X", 8)], "cape.2": [("X", 12)], "hat": [("X", -6)]}, lift=0.05)
+    SK12 = sk({"thigh.R": [("X", 18)], "shin.R": [("X", 38)], "foot.R": [("X", 25)],
+               "thigh.L": [("X", -68)], "shin.L": [("X", 72)], "foot.L": [("X", 14)],
+               "upperarm.L": [("X", 32)], "forearm.L": [("X", -25)], "upperarm.R": [("X", -55)], "forearm.R": [("X", -60)],
+               "hips": [("Z", -6)], "chest": [("Z", 8), ("X", -6)], "spine": [("Z", 4)], "head": [("X", -10), ("Y", -4)],
+               "cape.0": [("X", -8)], "cape.1": [("X", -4)], "cape.2": [("X", 6)], "hat": [("X", -8)]}, lift=0.08)
+    solo(J, "frolic", [(0, SK0), (4, SK4), (8, SK8), (12, SK12), (16, mirror(SK0)), (20, mirror(SK4)), (24, mirror(SK8)),
+                       (28, mirror(SK12)), (32, SK0)],
+         lift=lambda f: 0.10 * math.sin(math.pi * ((f % 16) - 7) / 8.0) if 7 <= (f % 16) <= 15 else 0.0)
+if want("sashay"):
+    SA0 = grounded(J, {"thigh.R": [("X", -26), ("Y", -10)], "shin.R": [("X", 4)], "foot.R": [("X", -8)],
+                       "thigh.L": [("X", 14), ("Y", -6)], "shin.L": [("X", 20)], "foot.L": [("X", 26)],
+                       "upperarm.L": [("X", -22), ("Y", 20)], "forearm.L": [("X", -50)], "upperarm.R": [("X", 18), ("Y", -25)], "forearm.R": [("X", -30)],
+                       "hips": [("Y", 8), ("Z", 8)], "chest": [("Z", -10), ("Y", -6)], "spine": [("Z", -4)], "head": [("Y", -5), ("X", -4)],
+                       "cape.0": [("X", 12)], "cape.1": [("X", 8)], "cape.2": [("X", 2)]})
+    SA4 = grounded(J, {"thigh.R": [("X", -18), ("Y", -8)], "shin.R": [("X", 22)], "foot.R": [("X", 0)],
+                       "thigh.L": [("X", 6), ("Y", -4)], "shin.L": [("X", 40)], "foot.L": [("X", 28)],
+                       "upperarm.L": [("X", -16), ("Y", 18)], "forearm.L": [("X", -48)], "upperarm.R": [("X", 10), ("Y", -22)], "forearm.R": [("X", -26)],
+                       "hips": [("Y", 5), ("Z", 5)], "chest": [("Z", -6), ("Y", -4)], "head": [("X", 2)],
+                       "cape.0": [("X", 16)], "cape.1": [("X", 10)], "cape.2": [("X", 6)], "_root": (0, -0.02, 0)})
+    SA8 = grounded(J, {"thigh.R": [("X", -2), ("Y", -6)], "shin.R": [("X", 6)], "foot.R": [("X", 4)],
+                       "thigh.L": [("X", -20), ("Y", 0)], "shin.L": [("X", 58)], "foot.L": [("X", 10)],
+                       "upperarm.L": [("X", -4), ("Y", 22)], "forearm.L": [("X", -46)], "upperarm.R": [("X", 0), ("Y", -26)], "forearm.R": [("X", -24)],
+                       "hips": [("Y", -4), ("Z", 0)], "chest": [("Z", 0), ("X", -3)], "head": [("Y", 0)],
+                       "cape.0": [("X", 18)], "cape.1": [("X", 8)], "cape.2": [("X", 10)]})
+    SA12 = grounded(J, {"thigh.R": [("X", 10), ("Y", -4)], "shin.R": [("X", 6)], "foot.R": [("X", 22)],
+                        "thigh.L": [("X", -32), ("Y", 4)], "shin.L": [("X", 22)], "foot.L": [("X", -4)],
+                        "upperarm.L": [("X", 10), ("Y", 20)], "forearm.L": [("X", -46)], "upperarm.R": [("X", -12), ("Y", -24)], "forearm.R": [("X", -28)],
+                        "hips": [("Y", -8), ("Z", -4)], "chest": [("Z", 6), ("Y", 4)], "head": [("Y", 5), ("X", -5)],
+                        "cape.0": [("X", 10)], "cape.1": [("X", 12)], "cape.2": [("X", 4)], "_root": (0, -0.01, 0)})
+    solo(J, "sashay", [(0, SA0), (8, SA4), (16, mirror(SA0)), (24, mirror(SA4)), (32, SA0)])
+if want("waddle"):
+    WA0 = grounded(P, {"hips": [("Z", -18)], "spine": [("Z", 14)], "chest": [("Z", 8)], "head": [("Z", -12), ("X", 3)],
+                       "thigh.L": [("X", -8), ("Z", -14)], "shin.L": [("X", 20)], "foot.L": [("X", -6)],
+                       "thigh.R": [("X", -26), ("Z", 20)], "shin.R": [("X", 54)], "foot.R": [("X", -10)],
+                       "upperarm.L": [("X", 14)], "upperarm.R": [("X", -18)], "tail": [("Z", 22)], "tail_tip": [("X", -8)],
+                       "_root": (-0.05, 0, 0)}, lift=0.01)
+    WA8 = grounded(P, {"hips": [("Z", 0)], "spine": [("Z", 0)], "head": [("X", 8)],
+                       "thigh.L": [("X", 0), ("Z", -6)], "shin.L": [("X", 8)], "foot.L": [("X", 0)],
+                       "thigh.R": [("X", -14), ("Z", 10)], "shin.R": [("X", 34)], "foot.R": [("X", -6)],
+                       "upperarm.L": [("X", 0)], "upperarm.R": [("X", 0)], "tail": [("Z", 0)], "tail_tip": [("X", 4)], "_root": (0, 0.02, 0)})
+    solo(P, "waddle", [(0, WA0), (8, WA8), (16, mirror(WA0)), (24, mirror(WA8)), (32, WA0)])
+if want("stomp"):
+    SM0 = grounded(P, {"hips": [("Z", -4)], "spine": [("X", 6)], "head": [("X", 4)],
+                       "thigh.R": [("X", -20)], "shin.R": [("X", 8)], "foot.R": [("X", -4)],
+                       "thigh.L": [("X", 12)], "shin.L": [("X", 26)], "foot.L": [("X", 10)],
+                       "upperarm.L": [("X", -40)], "forearm.L": [("X", -50)], "upperarm.R": [("X", 30)], "forearm.R": [("X", -20)],
+                       "tail": [("Z", 10)], "_root": (0, -0.02, 0)})
+    SM8 = grounded(P, {"hips": [("Z", 4)], "spine": [("X", 2)], "head": [("X", 0)],
+                       "thigh.R": [("X", 4)], "shin.R": [("X", 10)], "foot.R": [("X", 14)],
+                       "thigh.L": [("X", -85)], "shin.L": [("X", 100)], "foot.L": [("X", 20)],
+                       "upperarm.L": [("X", 30)], "forearm.L": [("X", -20)], "upperarm.R": [("X", -40)], "forearm.R": [("X", -50)],
+                       "tail": [("Z", -8)]})
+    solo(P, "stomp", [(0, SM0), (8, SM8), (16, mirror(SM0)), (24, mirror(SM8)), (32, SM0)])
 
 # ================================================================ OUTPUT
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "duet.blend"))

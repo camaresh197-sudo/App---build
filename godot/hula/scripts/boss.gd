@@ -81,6 +81,7 @@ const G_TOSS := 9.8                    # Patrick's throws fly under real gravity
 const TOSS_T := 1.1                    # a throw's flight to the hero's plane, s (finale 0.94). User: "make Patrick throw
                                        # harder? He can throw harder than a human": a fastball, about 14 m/s off his hand
                                        # (research: 1.2-1.5 s for a lob; at least 1.0 s; the wind-up and the ring telegraph it)
+const TOSS_SPEED := 51.4               # v51 (user: "throw it as a 115 mph fastball"): 115 mph in m/s
 const TOSS_R := 0.07                   # a thrown turd's reach for a hit, m (its hitbox on the hero's plane)
 const TURD_R := 0.045 * BOSS_S         # a turd's drawn radius (a giant's turd: it reads from 25 m)
 const STAGE_X := 10.0                   # the stage's half width, m
@@ -144,7 +145,7 @@ const HP_J := 260.0                    # hits for Jeff's bar to reach its floor
 const HP_P := 200.0
 const JEFF_LINES := ["A0", "A2", "E2", "E3", "E3fin", "D0", "D4", "D6"]
 const BEAT_LOOPS := ["dance", "sing", "duo_groove"]  # 50 frames, stretched onto 4 beats
-const LOOPS := ["idle", "dance", "sing", "walk", "wilt", "duo_groove"]
+const LOOPS := ["idle", "dance", "sing", "walk", "wilt", "duo_groove", "frolic", "sashay", "waddle", "stomp"]
 const BROWN := Color("7a4a1c")
 # v41 realistic stool palette, dark to light (Bristol type 3-4; Haiku research brief, W278)
 const POO := [Color("2e1a0f"), Color("4a2c18"), Color("6b4226"), Color("8e5e36"), Color("b58456")]
@@ -299,7 +300,7 @@ func _ready() -> void:
 	_timeline()
 
 func _char(path: String, who: String, h: float) -> Dictionary:
-	var c := {"who": who, "h": h, "pos": Vector2.ZERO, "mv": [], "alpha": 1.0, "mats": [], "base": "", "shot": "", "shot_t0": 0.0, "shot_end": 0.0,
+	var c := {"who": who, "h": h, "pos": Vector2.ZERO, "mv": [], "z": 0.0, "mz": [], "alpha": 1.0, "mats": [], "base": "", "shot": "", "shot_t0": 0.0, "shot_end": 0.0,
 			  "hold": false, "yaw": 0.0, "face": {}, "clip": "", "clip_t0": 0.0, "fade": [], "flash": 0.0}
 	var ps: PackedScene = ResourceLoader.load(path)
 	var n: Node3D = ps.instantiate()
@@ -462,6 +463,13 @@ func _timeline() -> void:
 	var home_p := Vector2(cx + 115.0, FOOT_Y)
 	var duo_j := Vector2(cx - GAP * U * 0.5, FOOT_Y)
 	var duo_p := Vector2(cx + GAP * U * 0.5, FOOT_Y)
+	# v51 (user: "Jeff doesn't need to be holding him while he is throwing... They don't just need to stay in the middle";
+	# "They just need to meet up somewhere so that Patrick can hold Jeff's butt cheeks while he is shitting. It doesn't really
+	# matter where"): the paired gags happen wherever they meet. Chorus 2 is left of centre, verse D and the last chorus right of it
+	var duo_j2 := Vector2(cx - 46.0 - GAP * U * 0.5, FOOT_Y)
+	var duo_p2 := Vector2(cx - 46.0 + GAP * U * 0.5, FOOT_Y)
+	var duo_j3 := Vector2(cx + 46.0 - GAP * U * 0.5, FOOT_Y)
+	var duo_p3 := Vector2(cx + 46.0 + GAP * U * 0.5, FOOT_Y)
 	# every sung line: the singer's lips and "sing" body, and the caption. v42 (user: "All the stars and such are just
 	# vomit... remove all of them but the main ones like the kisses, spanks, shits, and drooling"): the filler attacks are
 	# gone (HEART SHADES and STAR SPIN on every word, STILETTO/STARFISH STOMP, RAINBOW CAPE, TAPE TRAP, limp hearts, TEAR
@@ -504,7 +512,21 @@ func _timeline() -> void:
 		_move(P, P.pos, Vector2(_pile_spot(home_p.x), FOOT_Y), rt(18) + 0.25, rt(19)))
 	# v47 TURD TOSS: through his verse Patrick picks Jeff's turds off the stage one by one and lobs them at the hero
 	if FP:
-		for i in 5: _toss_at(rt(19) + 1.4 + i * 2.2)
+		for i in 2: _toss_at(rt(19) + 1.4 + i * 4.4)   # v51 (user: "He throws too many turds. Have him throw two")
+	# v51 verse C, they roam the stage: Patrick throws from the pile, then wanders off to the right and back; Jeff frolics
+	# off to the far left, strolls back in between his gags, and both arrive at chorus 2's meeting spot as it starts
+	var tr2 := rt(19) + 1.4 + 4.4
+	var tj0 := word_t(19, 6) - hit_of("thrust", 3) + 1.333 + 0.15
+	var tk := word_t(23, 6) - 0.65
+	var td := word_t(25, 5) - 0.9
+	var tm := (tj0 + tk) * 0.5
+	_stroll(J, cx - 120.0, tj0, tm, 4.5, "frolic")          # out toward the hero, skipping
+	_stroll(J, cx - 190.0, tm + 0.05, tk - 0.3, 0.0, "frolic")     # and over to the far left, back on the stage's line for the kiss
+	_stroll(J, cx - 90.0, tk + 1.7, td - 0.15, 0.0, "sashay")
+	_stroll(J, duo_j2.x, td + 1.4, rt(27) - 0.1, 0.0, "sashay")
+	_stroll(P, cx + 70.0, tr2 + 0.8, tr2 + 2.6, -3.5, "waddle")     # Patrick waddles upstage to the right
+	_stroll(P, cx + 120.0, tr2 + 2.65, rt(25) - 0.2, 3.0, "waddle")  # and around toward the front
+	_stroll(P, duo_p2.x, rt(25) + 0.3, rt(27) - 0.1, 0.0, "stomp")  # then stomps back to meet Jeff
 	# verse C, Patrick's: Jeff reacts
 	# "Jake is baked, Jeff wants to bate": Jeff blushes on "Jeff", hands behind his head, and thrusts; the last on "bate"
 	at(word_t(19, 3), func(): _blush(J, 2.6))
@@ -514,9 +536,9 @@ func _timeline() -> void:
 	# "What a shame hes so straight": Jeff's double take lands on "straight"
 	at(word_t(25, 5) - 0.9, func(): _shot(J, "double_take"))
 	at(word_t(25, 5) + 0.15, func(): _surprise(J, 1.5))
-	_chorus(27, duo_j, duo_p, false)
+	_chorus(27, duo_j2, duo_p2, false)
 	# verse D: they stay close, in the groove
-	at(rt(36), func(): _move(J, J.pos, duo_j, rt(36), rt(37) - 0.1); _move(P, P.pos, duo_p, rt(36), rt(37) - 0.1); J.yaw = 0.0; P.yaw = 0.0)
+	at(rt(36), func(): _move(J, J.pos, duo_j3, rt(36), rt(37) - 0.1); _move(P, P.pos, duo_p3, rt(36), rt(37) - 0.1); J.yaw = 0.0; P.yaw = 0.0)
 	at(rt(37) - 0.1, func(): _duo_base())
 	# D0 "I lost my limp dick and balls": Jeff wilts; Patrick pats his crotch in sympathy on "dick" and on "balls"
 	_duo_at(word_t(37, 4), "duo_pat_pj")
@@ -532,7 +554,7 @@ func _timeline() -> void:
 	at(word_t(43, 3), func(): _blush(J, 2.0); _hearts_at(J, 6))
 	# final chorus: everything faster
 	at(rt(44) + 0.8, func(): finale = true)
-	_chorus(44, duo_j, duo_p, true)
+	_chorus(44, duo_j3, duo_p3, true)
 	# "I'm dead from dick on this day": Jeff poses for what he thinks is another grope; Patrick winds up and punches him in
 	# the groin on "dick" (duo_punch, a paired move from their duet spots: the old side-on punch at 0.55 m sank Patrick's
 	# head into Jeff's chest); Jeff folds, kneels and falls on his face, Patrick hops back and stands there smug
@@ -540,7 +562,7 @@ func _timeline() -> void:
 	var t_punch := hit_t - hit_of("duo_punch", 0)
 	at(minf(word_t(51, 1), t_punch - 0.05), func():
 		_clear_bullets(); J.hold = false; P.hold = false; _base(J, "idle"); _base(P, "idle")
-		_move(J, J.pos, duo_j, t, t_punch); _move(P, P.pos, duo_p, t, t_punch)
+		_move(J, J.pos, duo_j3, t, t_punch); _move(P, P.pos, duo_p3, t, t_punch)
 	)
 	at(t_punch, func():
 		J.yaw = 0.0; P.yaw = 0.0
@@ -566,6 +588,19 @@ func _pile_spot(fallback: float) -> float:
 func _groin_hit() -> void:
 	_call("GROIN PUNCH!"); _face(P, "smile", 1.0, 2.5)   # Jeff is already folding in duo_punch
 	_face(J, "peek", 1.0, 9.0); _face(J, "AI", 0.7, 9.0); _face(J, "brow_sad", 1.0, 9.0); _stars_burst(J.pos + Vector2(0, -60))
+# a stroll across the stage to x: faces the way it goes, walks, then goes back to what it was doing
+func _stroll(c: Dictionary, x: float, t0: float, t1: float, z := 0.0, anim := "walk") -> void:
+	if t1 - t0 < 0.4: return
+	at(t0, func():
+		if (is_same(c, J) and dead_j) or (is_same(c, P) and dead_p): return
+		var dx := x - float(c.pos.x)
+		c["rb"] = c.base if c.base != anim else c.get("rb", "idle")
+		c.yaw = 0.8 * signf(dx) if absf(dx) > 8.0 else 0.0
+		_move(c, c.pos, Vector2(x, FOOT_Y), t0, t1, false, z)
+		_base(c, anim))
+	at(t1, func():
+		c.yaw = 0.0
+		if c.base == anim: _base(c, String(c.get("rb", "idle"))))
 func _come_together(dj: Vector2, dp: Vector2, t0: float, t1: float) -> void:
 	_move(J, J.pos, dj, t0, t1); _move(P, P.pos, dp, t0, t1)
 	J.yaw = 0.0; P.yaw = 0.0; J.face["look"] = [1, t + 1.6]; P.face["look"] = [-1, t + 1.6]
@@ -733,10 +768,11 @@ func _update_char(c: Dictionary, dt: float) -> void:
 		var u := clampf((t - float(c.mv[2])) / maxf(0.001, float(c.mv[3]) - float(c.mv[2])), 0.0, 1.0)
 		var e := 1.0 - pow(1.0 - u, 3.0) if c.get("drop", false) else u * u * (3.0 - 2.0 * u)
 		c.pos = (c.mv[0] as Vector2).lerp(c.mv[1], e)
-		if u >= 1.0: c.mv = []; c.drop = false
+		if c.mz.size() == 2: c.z = lerpf(float(c.mz[0]), float(c.mz[1]), e)      # v51: depth, metres (+ toward the hero)
+		if u >= 1.0: c.mv = []; c.mz = []; c.drop = false
 	var R: float = m._right()
 	var nd: Node3D = c.node
-	nd.position = _fp_stage(c.pos) if FP else Vector3((c.pos.x - R * 0.5) / U, (m.FH * 0.5 - c.pos.y) / U, 0.0)
+	nd.position = _fp_stage(c.pos, float(c.z)) if FP else Vector3((c.pos.x - R * 0.5) / U, (m.FH * 0.5 - c.pos.y) / U, 0.0)
 	nd.rotation.y = lerp_angle(nd.rotation.y, float(c.yaw), 1.0 - pow(0.001, dt))
 	if c.shot != "" and not c.hold and t >= c.shot_end:
 		c.shot = ""
@@ -780,8 +816,8 @@ func _sing(c: Dictionary, r: int) -> void:
 	if c.base == "idle": c.sang = true; _base(c, "sing")
 	lyric = lips[k].text; lyric_words = lips[k].words; lyric_t0 = c.clip_t0
 
-func _move(c: Dictionary, from: Vector2, to: Vector2, t0: float, t1: float, drop := false) -> void:
-	c.mv = [from, to, t0, t1]; c.drop = drop
+func _move(c: Dictionary, from: Vector2, to: Vector2, t0: float, t1: float, drop := false, z1 := 0.0) -> void:
+	c.mv = [from, to, t0, t1]; c.drop = drop; c.mz = [float(c.z), z1]      # v51: every move also ends at depth z1 (0 = the stage's middle line)
 
 func _look(c: Dictionary, side: int) -> void:
 	c.yaw = 0.3 * side
@@ -1016,7 +1052,7 @@ func _turds(n: int) -> void:
 		_seat_drip(4)
 		return
 	if FP:                                                       # v47: they fall on the stage
-		for i in n: _drop3(_fp_stage(butt(J)) + Vector3(randf_range(-0.1, 0.1), 0, 0.1), Vector3(randf_range(-1.2, 1.2), randf_range(0.3, 1.0), randf_range(-0.2, 0.5)))
+		for i in n: _drop3(_fp_stage(butt(J), float(J.z)) + Vector3(randf_range(-0.1, 0.1), 0, 0.1), Vector3(randf_range(-1.2, 1.2), randf_range(0.3, 1.0), randf_range(-0.2, 0.5)))
 		return
 	var o := butt(J)
 	for i in n:
@@ -1390,8 +1426,8 @@ func _star(p: Vector2, r: float, rot: float, col: Color) -> void:
 	m.draw_colored_polygon(pts, col)
 
 # ---------------------------------------------------------------- v43 first person
-func _fp_stage(p: Vector2) -> Vector3:
-	return Vector3((p.x - m._right() * 0.5) / U * BOSS_S, DECK + (FOOT_Y - p.y) / U * BOSS_S, 0.0)
+func _fp_stage(p: Vector2, z := 0.0) -> Vector3:
+	return Vector3((p.x - m._right() * 0.5) / U * BOSS_S, DECK + (FOOT_Y - p.y) / U * BOSS_S, z)
 func _fp_plane(p: Vector2) -> Vector3:
 	return Vector3((p.x - m._right() * 0.5) * KH, EYE + plane_up + (FP_YC - p.y) * KH - _hov(), EYE_Z - fp_back)
 # v49: the stage hovers; the hero's seat (the room, his camera and plane) moves by -hover instead (boss_hall.gd)
@@ -1486,12 +1522,12 @@ func _pq(pts: Array, col: Color) -> void:
 # its first touch and lets go on its second; the lob flies a parabola to where the hero was at the release (a ring marks
 # it there, closing as it comes) and hits if it crosses the hero's plane within reach of him.
 func _anus3() -> Vector3:
-	return _fp_stage(anus(J)) + Vector3(0, 0, 0.05)
+	return _fp_stage(anus(J), float(J.z)) + Vector3(0, 0, 0.05)
 func _hand3() -> Vector3:
 	if P.has("skel") and hand_bi >= 0 and (P.skel as Node3D).is_inside_tree():
 		var sk: Skeleton3D = P.skel
 		return (sk.global_transform * sk.get_bone_global_pose(hand_bi)) * Vector3(0, 0.15, 0)   # at his fingertips (the pinch)
-	return _fp_stage(P.pos + Vector2(-0.3 * U, -0.9 * U))
+	return _fp_stage(P.pos + Vector2(-0.3 * U, -0.9 * U), float(P.z))
 func _drop3(w: Vector3, v: Vector3) -> void:
 	props.append({"k": "fall", "w": w, "v": v, "sd": randf() * 100.0, "ang": randf() * TAU, "spin": randf_range(-4.0, 4.0), "life": 60.0, "age": 0.0})
 func _pile() -> Array:
@@ -1579,7 +1615,7 @@ func _props_draw(stage: bool) -> void:
 			"toss":
 				var mk := _pj(o.aim)                                          # where it is headed: a ring closing on it
 				if mk.z > 0.0 and not o.get("done", false):
-					var left := clampf((float(o.t_hit) - t) / TOSS_T, 0.0, 1.0)
+					var left := clampf((float(o.t_hit) - t) / float(o.get("T", TOSS_T)), 0.0, 1.0)
 					var rr := (TOSS_R / KH * 0.6 + HERO_R) * (1.0 + 1.5 * left)
 					m.draw_arc(Vector2(mk.x, mk.y), rr, 0.0, TAU, 28, Color(0.55, 0.32, 0.12, 0.85), 2.0)
 					m.draw_arc(Vector2(mk.x, mk.y), rr + 2.0, 0.0, TAU, 28, Color(1, 0.8, 0.4, 0.35), 1.0)
@@ -1648,9 +1684,9 @@ func _release() -> void:
 	for o in props:
 		if o.k != "held": continue
 		var aim := _fp_plane(core())
-		var T := TOSS_T * (0.85 if finale else 1.0)
 		var w0: Vector3 = o.w
-		o.k = "toss"; o.aim = aim; o.pu = plane_up; o.z0 = w0.z; o.t_hit = t + T; o.life = T + 3.0; o.spin = randf_range(-6.0, 6.0)
+		var T := maxf(0.2, aim.distance_to(w0) / TOSS_SPEED)           # v51: a 115 mph fastball, so the flight is short (the ring and the wind-up telegraph it)
+		o.k = "toss"; o.aim = aim; o.pu = plane_up; o.z0 = w0.z; o.t_hit = t + T; o.T = T; o.life = T + 3.0; o.spin = randf_range(-6.0, 6.0)
 		o.v = Vector3((aim.x - w0.x) / T, (aim.y - w0.y + 0.5 * G_TOSS * T * T) / T, (aim.z - w0.z) / T)
 		_call("TURD TOSS"); m.snd.sfx("pop", 0.7); _face(P, "smile", 1.0, 1.2)
 		return
