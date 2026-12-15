@@ -15,7 +15,6 @@ var fan_mat: ShaderMaterial
 var lip_mat: ShaderMaterial
 var neon_mats: Array = []
 var screen_mat: ShaderMaterial
-var strobe_mat: StandardMaterial3D
 var strobe_lights: Array = []           # v50: two thin beams, one per boss ({light, who})
 var fans: Array = []                    # v49: every fan {w: seat position, row, fi, ai, pi (multimesh indices, -1 none), alive}
 var fan_mm: MultiMesh
@@ -103,7 +102,6 @@ func tick(t: float) -> void:
 	# on the bosses only on the second half of every 4 bars (it would wear on the eyes all song)
 	var bt := fposmod(t, beat); var b := int(floor(t / beat))
 	var f := clampf(1.0 - bt / 0.07, 0.0, 1.0) if t >= 0.0 and beat >= 1.0 / STROBE_MAX_HZ else 0.0
-	strobe_mat.albedo_color = Color(0.16, 0.16, 0.2).lerp(Color(1.6, 1.6, 1.8), f)
 	var sf := 1.2 * f if (b / 4) % 4 >= 2 else 0.0
 	for sb in strobe_lights:
 		var sl: SpotLight3D = sb.light
@@ -514,19 +512,7 @@ func _screen() -> void:
 	if B.close_vp: screen_mat.set_shader_parameter("feed", B.close_vp.get_texture())
 	var q := QuadMesh.new(); q.size = Vector2(SCR_W, h)
 	_add(q, Vector3(0, y0 + h * 0.5, z + 0.01), screen_mat)
-	# the strobes: a bar over the screen and one under it, white panels; lift glows under the lower bar (it floats too)
-	var top := y0 + h + 1.2
-	_box(Vector3(SCR_W + 4.0, 0.35, 0.35), Vector3(0, top, z + 0.4), _mat(Color("1c1824"), 0.5, 0.6))
-	var sp: Array = []
-	for i in 12: sp.append(_xf(Vector3(-SCR_W * 0.5 + 0.5 + i * (SCR_W - 1.0) / 11.0, top - 0.45, z + 0.55)))
-	_box(Vector3(SCR_W + 4.0, 0.35, 0.35), Vector3(0, y0 - 1.0, z + 0.4), _mat(Color("1c1824"), 0.5, 0.6))
-	for i in 12: sp.append(_xf(Vector3(-SCR_W * 0.5 + 0.5 + i * (SCR_W - 1.0) / 11.0, y0 - 0.55, z + 0.55)))
-	strobe_mat = _glow(Color(0.16, 0.16, 0.2), 1.0)
-	_multi(_bx(Vector3(0.7, 0.32, 0.18)), sp, strobe_mat)
-	var lg: Array = []
-	for i in 6: lg.append(_xf(Vector3(-SCR_W * 0.5 + 2.0 + i * (SCR_W - 4.0) / 5.0, y0 - 1.3, z + 0.4)))
-	var lt := TorusMesh.new(); lt.inner_radius = 0.28; lt.outer_radius = 0.36; lt.rings = 24; lt.ring_segments = 6
-	_multi(lt, lg, _glow(Color(0.35, 0.9, 1.0), 2.5))
+	# v50 (user: "The monitor flood lights are not needed"): the strobe bars and panels over and under the screen, and the cyan rings under them, are gone
 	# v50 (user: "The light should be thinner and not so bright it changes the bosses colors. One for each of Patrick and Jeff"):
 	# instead of one hall-wide flood, two thin white beams, one on each boss, dim enough to leave their colours alone; they
 	# no longer light the hall (so the tower's steel does not pop)
