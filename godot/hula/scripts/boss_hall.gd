@@ -72,7 +72,7 @@ func build(parent: Node, b) -> void:
 	base = Node3D.new(); base.name = "Hall"; parent.add_child(base)
 	root = Node3D.new(); root.name = "Room"; base.add_child(root)
 	float_root = Node3D.new(); float_root.name = "Float"; base.add_child(float_root)
-	cur = root; _room(); _seats(); _lights()
+	cur = root; _room(); _shaft(); _seats(); _lights()
 	cur = float_root; _stage(); _screen(); _spots()
 	cur = root
 
@@ -177,6 +177,44 @@ func _cone(len: float, r0: float, r1: float, col: Color) -> MeshInstance3D:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.rotation = Vector3(-PI * 0.5, 0, 0); mi.position = Vector3(0, 0, -len * 0.5)
 	return mi
+
+# v50 (user: "the space from the stage to hole should be a cylinder that matches the style of the stage. Not glass but the same
+# blue color of the middle of the stage... leave a small amount of space so the stage can still float"): a solid shaft from the
+# floor up to SHAFT_GAP under the deck's underside, a steel lattice (posts, rings, X bracing, like the gasometer picture)
+# glowing neon blue over a deep blue wall. It belongs to the room, so the stage's bob shows the gap
+const SHAFT_GAP := 0.8
+func _shaft() -> void:
+	var D: float = B.DECK
+	var top := D - ST_DEPTH - SHAFT_GAP
+	var sh := Shader.new()
+	sh.code = """shader_type spatial;
+render_mode unshaded, cull_back;
+uniform float top = 9.0;
+varying vec3 lp;
+void vertex() { lp = VERTEX; }
+void fragment() {
+	float a = atan(lp.z, lp.x) / 6.28318;
+	float y = lp.y;                                  // mesh is centred: -h/2 .. h/2
+	float h = top;
+	float yy = y + h * 0.5;
+	float posts = 1.0 - smoothstep(0.0, 0.03, abs(fract(a * 36.0 + 0.5) - 0.5));
+	float rings = 1.0 - smoothstep(0.0, 0.06, abs(fract(yy / 2.4 + 0.5) - 0.5) * 2.4);
+	float d1 = abs(fract((a * 36.0 + yy / 2.4) * 0.5 + 0.5) - 0.5);
+	float d2 = abs(fract((a * 36.0 - yy / 2.4) * 0.5 + 0.5) - 0.5);
+	float brace = max(1.0 - smoothstep(0.0, 0.03, d1), 1.0 - smoothstep(0.0, 0.03, d2)) * 0.6;
+	float line = clamp(max(max(posts, rings), brace), 0.0, 1.0);
+	vec3 wall = mix(vec3(0.02, 0.06, 0.24), vec3(0.05, 0.16, 0.6), clamp(yy / h, 0.0, 1.0));
+	vec3 neon = vec3(0.25, 0.6, 1.0);
+	float glow = 0.55 + 0.45 * sin(TIME * 1.2 - yy * 0.5);
+	ALBEDO = mix(wall, neon * (1.0 + 0.6 * glow), line);
+}"""
+	var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("top", top)
+	var cy := CylinderMesh.new(); cy.top_radius = ST_R - 0.05; cy.bottom_radius = ST_R - 0.05; cy.height = top
+	cy.cap_top = false; cy.cap_bottom = false; cy.radial_segments = 72; cy.rings = 1
+	_add(cy, Vector3(0, top * 0.5, ST_CZ), m)
+	var tr := TorusMesh.new(); tr.inner_radius = ST_R - 0.15; tr.outer_radius = ST_R + 0.05; tr.rings = 96; tr.ring_segments = 8
+	_add(tr, Vector3(0, top, ST_CZ), _glow(Color(0.25, 0.6, 1.0), 3.0))
+	_add(tr, Vector3(0, 0.05, ST_CZ), _glow(Color(0.25, 0.6, 1.0), 3.0))
 
 func _stage() -> void:
 	var D: float = B.DECK
@@ -290,39 +328,8 @@ void fragment() {
 	var dmi := MultiMeshInstance3D.new(); dmi.multimesh = dm; dmi.material_override = dmat; dmi.layers = HALL_LAYER
 	dmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	dmi.free(); dots_mm = null          # v50 (user: "You can get rid of the colored dots"): the rim's LED dots are gone
-	# the light rings: moving heads hung under rings 2-5, each ring turning, every head throwing a shaft down and out
-	var housing := _mat(Color("0c0a10"), 0.4, 0.6)
-	var ci := 0
-	for k in RING_LIGHTS.size():
-		var r: float = ST_RINGS[k + 1]
-		var rp := Node3D.new(); rp.position = Vector3(0, D - ST_DEPTH - 0.05, ST_CZ); cur.add_child(rp); ring_piv.append(rp)
-		for i in RING_LIGHTS[k]:
-			var a: float = (i + 0.5) * TAU / float(RING_LIGHTS[k])
-			var col: Color = LIGHT_COLS[ci % LIGHT_COLS.size()]; ci += 1
-			var arm := Node3D.new(); arm.position = Vector3(r * cos(a), 0, r * sin(a)); arm.rotation.y = -a - PI * 0.5; rp.add_child(arm)   # its -Z points out
-			var cyl := CylinderMesh.new(); cyl.top_radius = 0.2; cyl.bottom_radius = 0.16; cyl.height = 0.36
-			var hm := MeshInstance3D.new(); hm.mesh = cyl; hm.material_override = housing; hm.position = Vector3(0, -0.18, 0); hm.layers = HALL_LAYER
-			arm.add_child(hm)
-			var piv := Node3D.new(); piv.position = Vector3(0, -0.36, 0); arm.add_child(piv)
-			var lens := MeshInstance3D.new(); lens.mesh = _sphere(0.13); lens.material_override = _glow(col, 4.0); lens.layers = HALL_LAYER
-			piv.add_child(lens)
-			var shaft := _cone(13.0, 0.1, 1.5, Color(col.r, col.g, col.b, 0.07))
-			piv.add_child(shaft)
-			# v49 stands (user: "Top of stage isn't glass and doesn't have the circling lights"): seen from over the deck
-			# the heads hang out of sight, so each carries a lens set in the glass over it, circling with its ring
-			var top := MeshInstance3D.new(); var tc := CylinderMesh.new(); tc.top_radius = 0.24; tc.bottom_radius = 0.24; tc.height = 0.03
-			top.mesh = tc; top.material_override = _glow(col, 3.5); top.position = Vector3(0, ST_DEPTH + 0.065, 0); top.layers = HALL_LAYER
-			top.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			arm.add_child(top)
-			var halo := MeshInstance3D.new(); var hc := CylinderMesh.new(); hc.top_radius = 0.55; hc.bottom_radius = 0.55; hc.height = 0.01
-			var hmat := StandardMaterial3D.new(); hmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; hmat.albedo_color = Color(col.r, col.g, col.b, 0.25)
-			hmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; hmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-			halo.mesh = hc; halo.material_override = hmat; halo.position = Vector3(0, ST_DEPTH + 0.06, 0); halo.layers = HALL_LAYER
-			halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			arm.add_child(halo)
-			# pointing down (-Z of piv toward -Y) and tipped out from the centre: piv's -Z starts straight down
-			var tilt := -PI * 0.5 + 0.25 + 0.1 * k
-			heads.append({"piv": piv, "tilt": tilt, "ph": float(ci) * 1.7, "spd": (0.5 + 0.12 * k) * (1.0 if k % 2 == 0 else -1.0)})
+	# v50 (user: "The under stage spotlights are all pointed down into the open space. That's a waste of resources... remove
+	# the under spotlights for now"): no moving heads or deck lenses; the neon rings above are the stage's lights
 	# under the hub: the lift glow (what holds it up) and its light on the floor and the front rows
 	for i in 3:
 		var ring := TorusMesh.new(); ring.inner_radius = 0.5 + i * 0.35; ring.outer_radius = 0.58 + i * 0.35; ring.rings = 48; ring.ring_segments = 6
