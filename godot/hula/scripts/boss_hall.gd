@@ -85,10 +85,12 @@ func tick(t: float) -> void:
 	var now := Time.get_ticks_msec() * 0.001
 	hover = HOVER_A * sin(now * TAU / HOVER_T)
 	root.position.y = -hover
-	for k in ring_piv.size():                                              # the light rings turn, alternate ways
-		(ring_piv[k] as Node3D).rotation.y = now * (0.35 + 0.12 * k) * (1.0 if k % 2 == 0 else -1.0)
-	for h in heads:                                                        # and each head sweeps in and out
-		(h.piv as Node3D).rotation.x = float(h.tilt) + 0.35 * sin(now * 0.9 + float(h.ph))
+	# v50 (user: "Those lights shouldn't circle. They should just have the spotlights move around the arena"): the fixtures
+	# under the stage stay put; only each head's beam sweeps round the arena (yaw, alternate ways per ring) and in and out
+	for h in heads:
+		var pv := h.piv as Node3D
+		pv.rotation.x = float(h.tilt) + 0.35 * sin(now * 0.9 + float(h.ph))
+		pv.rotation.y = float(h.ph) + now * float(h.spd)
 	var nd := dots_mm.instance_count                                       # the rim's LED dots chase round
 	for i in nd:
 		var c: Color = LIGHT_COLS[(i + int(now * 8.0)) % LIGHT_COLS.size()]
@@ -275,7 +277,7 @@ void fragment() {
 			arm.add_child(halo)
 			# pointing down (-Z of piv toward -Y) and tipped out from the centre: piv's -Z starts straight down
 			var tilt := -PI * 0.5 + 0.25 + 0.1 * k
-			heads.append({"piv": piv, "tilt": tilt, "ph": float(ci) * 1.7})
+			heads.append({"piv": piv, "tilt": tilt, "ph": float(ci) * 1.7, "spd": (0.5 + 0.12 * k) * (1.0 if k % 2 == 0 else -1.0)})
 	# under the hub: the lift glow (what holds it up) and its light on the floor and the front rows
 	for i in 3:
 		var ring := TorusMesh.new(); ring.inner_radius = 0.5 + i * 0.35; ring.outer_radius = 0.58 + i * 0.35; ring.rings = 48; ring.ring_segments = 6
