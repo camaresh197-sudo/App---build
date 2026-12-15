@@ -341,13 +341,7 @@ void fragment() {
 	dmi.free(); dots_mm = null          # v50 (user: "You can get rid of the colored dots"): the rim's LED dots are gone
 	# v50 (user: "The under stage spotlights are all pointed down into the open space. That's a waste of resources... remove
 	# the under spotlights for now"): no moving heads or deck lenses; the neon rings above are the stage's lights
-	# under the hub: the lift glow (what holds it up) and its light on the floor and the front rows
-	for i in 3:
-		var ring := TorusMesh.new(); ring.inner_radius = 0.5 + i * 0.35; ring.outer_radius = 0.58 + i * 0.35; ring.rings = 48; ring.ring_segments = 6
-		_add(ring, Vector3(0, D - ST_DEPTH - 0.1 - i * 0.12, ST_CZ), _glow(Color(0.35, 0.9, 1.0), 3.0 - i * 0.6))
-	var o := OmniLight3D.new(); o.position = Vector3(0, D - 2.0, ST_CZ + 3.0); o.light_color = Color(0.5, 0.6, 1.0); o.light_energy = 2.5
-	o.omni_range = 16.0; o.omni_attenuation = 0.9; o.light_cull_mask = HALL_LAYER; o.shadow_enabled = false
-	cur.add_child(o)
+	# v50 (user: "get rid of that"): the lift glow rings and the blue light under the hub are gone
 
 # ---------------------------------------------------------------- v48 the big screen and its strobes, v49 floating over the stage's back
 func _screen() -> void:
