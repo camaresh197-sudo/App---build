@@ -7,9 +7,8 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
 | File | Lines | ~Tokens |
 |---|---:|---:|
 | `tools/piper_sing.py` | 1543 | 18793 |
-| `tools/boss_duet/build_duet.py` | 1142 | 22902 |
-| `tools/boss_jeff/build_jeff.py` | 1750 | 29848 |
-| `tools/boss_starfish/build_patrick.py` | 1165 | 19482 |
+| `tools/boss_duet/build_duet.py` | 1247 | 24971 |
+| `tools/boss_jeff/build_jeff.py` | 2187 | 36714 |
 
 ## `tools/piper_sing.py`
 
@@ -68,59 +67,63 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
   50  def upd
   52  class Char
   53    def __init__
-  72    def reset
-  75    def turn
-  79    def apply
-  89    def posed
-  92    def mesh_world
- 100    def bvh
- 105    def lowest
- 117  def rest_lowest
- 128  def unplant
- 135  def merge
- 141  def mirror
- 148  def blend
- 150  def add
- 161  def grounded
- 182  def touch
- 195  def solve_arm
- 213    def q
- 214    def err
- 244    def refine
- 270  def pull_in
- 283  def body
- 288  def avoid_of
- 292  def knee_touch
- 299  def jh
- 303  def pz
- 310  def pat_pt
- 314  def key_action
- 331  def ground_action
- 343  def finish
- 354  def plant_act
- 362  def solo
- 370  def pair
- 396  def want
- 438  def groove
- 464    def no_arm
- 540  def j_in
- 541  def j_out
- 542  def p_in
- 543  def p_out
- 544  def jarm
- 577  def p_grope_base
- 631    def bump
- 671    def bumps
- 742    def jhands
- 762    def jbent
- 784    def cheek
- 790    def phands
- 865  def dream_lift
- 872    def clasp
- 882    def heart
- 897    def clap
-1015    def sa
-1052  def plant_log
+  73    def reset
+  76    def turn
+  83    def apply
+  93    def posed
+  96    def mesh_world
+ 104    def bvh
+ 109    def lowest
+ 121  def rest_lowest
+ 132  def unplant
+ 139  def merge
+ 145  def mirror
+ 152  def blend
+ 154  def add
+ 165  def grounded
+ 186  def touch
+ 199  def with_curl
+ 213  def solve_arm
+ 231    def q
+ 232    def err
+ 264    def refine
+ 290  def pull_in
+ 303  def body
+ 308  def avoid_of
+ 312  def knee_touch
+ 319  def jh
+ 323  def pz
+ 330  def pat_pt
+ 337  def key_action
+ 356  def ground_action
+ 368  def finish
+ 379  def plant_act
+ 387  def solo
+ 395  def pair
+ 421  def want
+ 463  def groove
+ 489    def no_arm
+ 565  def j_in
+ 566  def j_out
+ 567  def p_in
+ 568  def p_out
+ 569  def jarm
+ 602  def p_grope_base
+ 658    def bump
+ 698    def bumps
+ 777    def jhands
+ 797    def jbent
+ 822    def cheek
+ 829    def phands
+ 843    def arm_len
+ 880    def phands_on
+ 954  def dream_lift
+ 967    def arms
+ 976    def clasp
+ 987    def heart
+1002    def clap
+1120    def sa
+1157  def plant_log
 ```
 
 ## `tools/boss_jeff/build_jeff.py`
@@ -161,88 +164,64 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
  632    def upness
  678  def shorts_xy
  682  def seat_sag
- 706  def leg_pt
- 766  def toe_w
- 771  def part_bones
- 806  def torso_w
- 808    def ramp
- 814  def seg_dist
- 843  def part_move
- 850  def viseme_pos
- 859  def skin_follow
- 873  def face_tag
- 881  def expression
- 918  def add_visemes
-1013  def match_arm_weights
-1061  def weld_arms
-1146  def skin_source
-1158  def skin_weights_at
-1171  def copy_skin_weights
-1187  def match_leg_weights
-1302  def pose_reset
-1305  def turn
-1309  def apply_pose
-1317  def mirror
-1326  def blend
-1329  def merge
-1333  def posed
-1336  def solve_reach
-1341    def err
-1374  def lowest_z
-1377  def ground
-1397  def smooth_action
-1409  def make_action
-1464  def walk_pose
-1706    def turn
-1716    def lowest
-```
-
-## `tools/boss_starfish/build_patrick.py`
-
-```text
-  54  def mat
-  89  def obj_from_bm
-  98  def frustum
- 122  def limb
- 131  def front_hit
- 138  def cone
- 142  def ico
- 150  def tape_on_surface
- 174  def box
- 199  def triangle
- 216  def star_dir
- 253  def face_y
- 271  def eye
- 322  def look_at
- 395  def tee_front_y
- 408  def zmap
- 409  def zinv
- 410  def armz
- 413  def on_tee
- 419  def flat_quad
- 544  def body_pt
- 545  def head_pt
- 624  def _map
- 637  def toe_w
- 643  def side_of
- 646  def part_bones
- 673  def seg_dist
- 679  def face_tag
- 699  def face_key
- 723  def add_shapes
- 802  def pose_reset
- 805  def turn
- 810  def mirror
- 819  def blend
- 822  def lowest_z
- 825  def ground
- 844  def smooth_action
- 856  def make_action
-1005  def apply_pose
-1013  def merge
-1017  def posed
-1020  def solve_reach
-1022    def err
-1116    def shot
-1126    def turn
+ 720  def _sm0
+ 722  def _smax
+ 725  def _seat_w
+ 735  def glute_mask
+ 738  def _hull_raw
+ 743  def glute_hull
+ 754  def sculpt_seat
+ 758    def inside
+ 789  def round_bottom
+ 801    def rim_d
+ 807    def inside
+ 859  def hem_z
+ 866  def shorts_f
+ 870  def cut_by
+ 885  def make_shorts
+ 952  def stain_f
+ 962  def leg_pt
+1030  def toe_w
+1035  def part_bones
+1070  def torso_w
+1072    def ramp
+1078  def seg_dist
+1107  def part_move
+1114  def viseme_pos
+1123  def skin_follow
+1137  def face_tag
+1145  def expression
+1182  def add_visemes
+1277  def match_arm_weights
+1325  def weld_arms
+1410  def skin_source
+1422  def skin_weights_at
+1435  def copy_skin_weights
+1451  def match_leg_weights
+1479  def cut_covered_skin
+1521  def cut_neck_cap
+1533  def _sm
+1535  def butt_weights
+1560  def seat_weights
+1586  def _bottom
+1605  def smooth_bottom
+1610    def bw
+1633  def spread_key
+1638    def field
+1739  def pose_reset
+1742  def turn
+1746  def apply_pose
+1754  def mirror
+1763  def blend
+1766  def merge
+1770  def posed
+1773  def solve_reach
+1778    def err
+1811  def lowest_z
+1814  def ground
+1834  def smooth_action
+1846  def make_action
+1901  def walk_pose
+2143    def turn
+2153    def lowest
 ```

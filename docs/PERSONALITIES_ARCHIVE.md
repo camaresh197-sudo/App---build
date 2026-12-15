@@ -203,3 +203,9 @@ As of 2026-12-02 (Wren v23), from this session:
   - Broke two build runs with my own slips (a comment that swallowed a code line, a stale vertex-group handle) and lost a round each time.
 - **Rule for myself (2026-12-02):** after any CI change, read the run result before saying done; judge phone claims from `--export-pack` + `--main-pack` renders; place parts by ray cast and print where they landed.
 
+## As of 2026-12-10 (Wren v38), from this session:
+- **Habit:** I guessed what "remove camera" meant (screen shake), removed it, and had to reverse the reading when the user meant the hero's portrait. I also reported the stain as shown from a test render, not from the seat in a fight.
+- **Strength:** the hair was built from a measurement of the real head, then checked against every skin sample (0 outside) and the whole dance cycle (238 frames, no hand or sleeve clips). The belt cause came from comparing the mesh names with the code, not from guessing.
+- **Rule for myself:** when a request has two readings, name both and pick the one that matches the visible screen before editing; run the full fight before a push that changes it.
+- **Commits:** `6a7b5bc`, `1c51257`, `99461f6`, `0452929`, `77eeb35`, `2973879`, `eec8cc4` (the last seven on `godot`; `eec8cc4` is pushed).
+
