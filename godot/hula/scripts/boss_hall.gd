@@ -179,13 +179,17 @@ func _cone(len: float, r0: float, r1: float, col: Color) -> MeshInstance3D:
 	return mi
 
 # v50 (user: "the space from the stage to hole should be a cylinder that matches the style of the stage. Not glass but the same
-# blue color of the middle of the stage... leave a small amount of space so the stage can still float"): a solid shaft from the
-# floor up to SHAFT_GAP under the deck's underside, a steel lattice (posts, rings, X bracing, like the gasometer picture)
-# glowing neon blue over a deep blue wall. It belongs to the room, so the stage's bob shows the gap
+# blue color of the middle of the stage... leave a small amount of space so the stage can still float", then "the tower should
+# match that style that the stage was"): the shaft is built like the stage's own frame (black steel rings and posts, the
+# photo's ring-and-spoke look) with the cells filled solid deep blue, floor to SHAFT_GAP under the deck. It belongs to the
+# room, so the stage's bob shows the gap
 const SHAFT_GAP := 0.8
+const SHAFT_POSTS := 36                 # as many as the stage's outer spokes
+const SHAFT_BANDS := 4                  # horizontal steel rings up the wall
 func _shaft() -> void:
 	var D: float = B.DECK
 	var top := D - ST_DEPTH - SHAFT_GAP
+	var steel := _mat(Color("141019"), 0.35, 0.7)
 	var sh := Shader.new()
 	sh.code = """shader_type spatial;
 render_mode unshaded, cull_back;
@@ -193,28 +197,28 @@ uniform float top = 9.0;
 varying vec3 lp;
 void vertex() { lp = VERTEX; }
 void fragment() {
-	float a = atan(lp.z, lp.x) / 6.28318;
-	float y = lp.y;                                  // mesh is centred: -h/2 .. h/2
-	float h = top;
-	float yy = y + h * 0.5;
-	float posts = 1.0 - smoothstep(0.0, 0.03, abs(fract(a * 36.0 + 0.5) - 0.5));
-	float rings = 1.0 - smoothstep(0.0, 0.06, abs(fract(yy / 2.4 + 0.5) - 0.5) * 2.4);
-	float d1 = abs(fract((a * 36.0 + yy / 2.4) * 0.5 + 0.5) - 0.5);
-	float d2 = abs(fract((a * 36.0 - yy / 2.4) * 0.5 + 0.5) - 0.5);
-	float brace = max(1.0 - smoothstep(0.0, 0.03, d1), 1.0 - smoothstep(0.0, 0.03, d2)) * 0.6;
-	float line = clamp(max(max(posts, rings), brace), 0.0, 1.0);
-	vec3 wall = mix(vec3(0.02, 0.06, 0.24), vec3(0.05, 0.16, 0.6), clamp(yy / h, 0.0, 1.0));
-	vec3 neon = vec3(0.25, 0.6, 1.0);
-	float glow = 0.55 + 0.45 * sin(TIME * 1.2 - yy * 0.5);
-	ALBEDO = mix(wall, neon * (1.0 + 0.6 * glow), line);
+	float yy = lp.y / top + 0.5;
+	float glow = 0.9 + 0.1 * sin(TIME * 1.2 - yy * 3.0);
+	ALBEDO = mix(vec3(0.02, 0.06, 0.26), vec3(0.06, 0.2, 0.7), yy) * glow;
 }"""
 	var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("top", top)
-	var cy := CylinderMesh.new(); cy.top_radius = ST_R - 0.05; cy.bottom_radius = ST_R - 0.05; cy.height = top
+	var cy := CylinderMesh.new(); cy.top_radius = ST_R - 0.1; cy.bottom_radius = ST_R - 0.1; cy.height = top
 	cy.cap_top = false; cy.cap_bottom = false; cy.radial_segments = 72; cy.rings = 1
 	_add(cy, Vector3(0, top * 0.5, ST_CZ), m)
-	var tr := TorusMesh.new(); tr.inner_radius = ST_R - 0.15; tr.outer_radius = ST_R + 0.05; tr.rings = 96; tr.ring_segments = 8
-	_add(tr, Vector3(0, top, ST_CZ), _glow(Color(0.25, 0.6, 1.0), 3.0))
-	_add(tr, Vector3(0, 0.05, ST_CZ), _glow(Color(0.25, 0.6, 1.0), 3.0))
+	var rr := ST_R - 0.05
+	var px: Array = []
+	for i in SHAFT_POSTS:
+		var a := (i + 0.5) * TAU / SHAFT_POSTS
+		px.append(_xf(Vector3(rr * cos(a), top * 0.5, ST_CZ + rr * sin(a)), Vector3(0, -a - PI * 0.5, 0)))
+	_multi(_bx(Vector3(0.24, top, 0.34)), px, steel)
+	var bx: Array = []
+	var n := maxi(12, int(TAU * rr / 0.7)); var seg := TAU * rr / n * 1.04
+	for b in SHAFT_BANDS + 1:
+		var y := 0.17 + (top - 0.34) * float(b) / float(SHAFT_BANDS)
+		for i in n:
+			var a2 := (i + 0.5) * TAU / n
+			bx.append(Transform3D(_ring_xf(rr, a2, y).basis, _ring_xf(rr, a2, y).origin))
+	_multi(_bx(Vector3(seg, 0.34, 0.4)), bx, steel)
 
 func _stage() -> void:
 	var D: float = B.DECK
