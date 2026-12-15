@@ -306,7 +306,8 @@ func _ready() -> void:
 
 func _char(path: String, who: String, h: float) -> Dictionary:
 	var c := {"who": who, "h": h, "pos": Vector2.ZERO, "mv": [], "z": 0.0, "mz": [], "alpha": 1.0, "mats": [], "base": "", "shot": "", "shot_t0": 0.0, "shot_end": 0.0,
-			  "hold": false, "yaw": 0.0, "face": {}, "clip": "", "clip_t0": 0.0, "fade": [], "flash": 0.0}
+			  "hold": false, "yaw": 0.0, "face": {}, "clip": "", "clip_t0": 0.0, "fade": [], "flash": 0.0, "aspd": 1.0,
+			  "mv_anim": "", "mv_ctrl": null, "mv_cad": 1.0, "mv_base": "idle"}
 	var ps: PackedScene = ResourceLoader.load(path)
 	var n: Node3D = ps.instantiate()
 	vp.add_child(n)
@@ -481,6 +482,8 @@ func _timeline() -> void:
 	var duo_p2 := Vector2(cx - 46.0 + GAP * U * 0.5, FOOT_Y)
 	var duo_j3 := Vector2(cx + 46.0 - GAP * U * 0.5, FOOT_Y)
 	var duo_p3 := Vector2(cx + 46.0 + GAP * U * 0.5, FOOT_Y)
+	var p_wing := cx + 95.0                                 # Patrick's reload mark, stage right
+	var j_show := cx - 106.0                                # Jeff's showcase mark, stage left
 	# every sung line: the singer's lips and "sing" body, and the caption. v42 (user: "All the stars and such are just
 	# vomit... remove all of them but the main ones like the kisses, spanks, shits, and drooling"): the filler attacks are
 	# gone (HEART SHADES and STAR SPIN on every word, STILETTO/STARFISH STOMP, RAINBOW CAPE, TAPE TRAP, limp hearts, TEAR
@@ -500,13 +503,14 @@ func _timeline() -> void:
 	at(word_t(1, 6), func(): _blush(J, 1.5))
 	# A2 "I like Jake's mom, cuz of Jake": hat tip on "mom", RAINBOW CAPE on the beats
 	at(word_t(3, 3), func(): _shot(J, "hat_tip"))
-	# Patrick materializes over the two bars before his first word, right where he will stand beside Jeff, while Jeff
-	# struts over to him; they fall into step (the groove: arm in arm, hips swaying) as Jeff arrives
-	var t_in := clip_t0(5) - 2.4
+	# v52 (Greg): Jeff finishes his hat tip on "mom" before he moves, then struts over to Patrick, who materializes
+	# on his mark right after it; they fall into step (the groove: arm in arm, hips swaying) as Jeff arrives, 0.3 s
+	# before the squeeze. (Before this the hat tip overlapped the walk and read as a slide.)
+	var t_in := clip_t0(5) - 0.42
 	at(t_in, func():
-		P.pos = duo_p; P.node.visible = true; _fade(P, 0.0, 1.0, 2.35); _hearts_at(P, 6); _call("PATRICK")
-		_base(J, "walk"); _move(J, J.pos, duo_j, t_in, t_in + 1.5)
+		P.pos = duo_p; P.node.visible = true; _fade(P, 0.0, 1.0, 1.45); _hearts_at(P, 6); _call("PATRICK")
 	)
+	_go(J, duo_j, t_in, t_in + 1.5, "walk", 0.0, "duo_groove")
 	at(t_in + 1.5, func(): _duo_base())
 	# A4 "Jake's mom plays with Jeff all day": Patrick cups Jeff's crotch on "Jeff" and gives it three squeezes
 	_duo_at(word_t(5, 4), "duo_grope_pj")
@@ -517,40 +521,48 @@ func _timeline() -> void:
 	_duo_bumps(7, 6)
 	# hold: they come together for the chorus
 	_chorus(9, duo_j, duo_p, false)
-	# apart again for verse C (once the chorus's last honk has let go)
-	at(rt(18) + 0.25, func():
-		_move(J, J.pos, home_j, rt(18) + 0.25, rt(19)); _base(J, "idle"); _base(P, "idle")
-		_move(P, P.pos, Vector2(_pile_spot(home_p.x), FOOT_Y), rt(18) + 0.25, rt(19)))
-	# v47 TURD TOSS: through his verse Patrick picks Jeff's turds off the stage one by one and lobs them at the hero
+	# v52 (Greg) verse C blocking. Every trip has a reason and a different pace, and each starts only once the previous
+	# clip has finished (the old hard-coded strolls began under the honk/throw/double-take and slid):
+	#   break after the chorus's last honk (29.66): Patrick scurries to his right wing to reload; Jeff takes a slow
+	#   sashay downstage to his showcase mark. P throws twice (32.42, 37.86); between/after them he waddles out to
+	#   taunt (point) and rushes back. Jeff's showcase: thrust on "bate" (31.85), then a 4-beat TWERK (33.64), a
+	#   helicopter spin into a flat DEATH DROP and kip-up (35.48), blow kiss on "sandwich" (39.07), the double take on
+	#   "straight", then a quick sashay into chorus 2's mark. Patrick crosses in three beats (waddle out, point, stomp
+	#   across, a beat of mock dance, final step) and both land on their marks before 44.42.
+	var t_break := rt(16) - 0.14 + float(moves.get("duo_hipbump", {}).get("len", 2.133)) + float(moves.get("duo_grope_jp", {}).get("len", 1.6)) + 0.03
+	_go(P, Vector2(p_wing, FOOT_Y), t_break, t_break + 0.99, "waddle", 0.0, "idle", -0.20, 0.86, 1.0)
+	_go(J, Vector2(j_show, FOOT_Y), t_break + 0.02, t_break + 1.90, "sashay", 1.6, "idle", 0.35)
+	# v47 TURD TOSS: two overhand throws at the hero, shifted so each wind-up starts after Patrick is back on his mark
 	if FP:
-		for i in 2: _toss_at(rt(19) + 1.4 + i * 4.4)   # v51 (user: "He throws too many turds. Have him throw two")
-	# v51 verse C, they roam the stage: Patrick throws from the pile, then wanders off to the right and back; Jeff frolics
-	# off to the far left, strolls back in between his gags, and both arrive at chorus 2's meeting spot as it starts
-	var tr2 := rt(19) + 1.4 + 4.4
-	var tj0 := word_t(19, 6) - hit_of("thrust", 3) + 1.333 + 0.15
-	var tk := word_t(23, 6) - 0.65
-	var td := word_t(25, 5) - 0.9
-	var tm := (tj0 + tk) * 0.5
-	_stroll(J, cx - 120.0, tj0, tm, 4.5, "frolic")          # out toward the hero, skipping
-	_stroll(J, cx - 190.0, tm + 0.05, tk - 0.3, 0.0, "frolic")     # and over to the far left, back on the stage's line for the kiss
-	_stroll(J, cx - 90.0, tk + 1.7, td - 0.15, 0.0, "sashay")
-	_stroll(J, duo_j2.x, td + 1.4, rt(27) - 0.1, 0.0, "sashay")
-	_stroll(P, cx + 70.0, tr2 + 0.8, tr2 + 2.6, -3.5, "waddle")     # Patrick waddles upstage to the right
-	_stroll(P, cx + 120.0, tr2 + 2.65, rt(25) - 0.2, 3.0, "waddle")  # and around toward the front
-	_stroll(P, duo_p2.x, rt(25) + 0.3, rt(27) - 0.1, 0.0, "stomp")  # then stomps back to meet Jeff
+		_toss_at(32.42)
+		_toss_at(37.86)
+	_go(P, Vector2(cx + 59.0, FOOT_Y), 33.17, 34.10, "waddle", 1.5, "idle", -0.30, 0.86, 0.9)   # showboat out
+	at(34.14, func(): _shot(P, "point", 0.15))                                                  # points at the twerk (ends 35.27)
+	_go(P, Vector2(p_wing, FOOT_Y), 35.28, 36.09, "walk", 0.0, "idle", 0.25, 0.86, 1.28)         # rushes back to reload
+	_go(P, Vector2(cx + 54.0, FOOT_Y), 38.62, 40.10, "waddle", 1.2, "idle", -0.25)              # post-throw strut out
+	at(40.14, func(): _shot(P, "point", 0.15))                                                  # points at Jeff's drop (ends 41.27)
+	_go(P, Vector2(cx - 4.0, FOOT_Y), 41.30, 42.48, "stomp", 0.0, "idle", 0.25)                  # heavy stomp across
+	at(42.54, func(): _base(P, "dance"))                                                        # one smug beat while Jeff double-takes
+	_go(P, duo_p2, 43.48, 44.32, "walk", 0.0, "duo_groove", -0.15, 0.86, 1.05)                  # final step onto his mark
+	at(33.64, func(): _base(J, "idle"); _shot(J, "twerk", 0.16); _call("TWERK"))
+	at(35.48, func(): _base(J, "idle"); _shot(J, "spin_drop", 0.14))
+	at(35.48 + hit_of("spin_drop", 0), func(): _call("DEATH DROP"))
+	_go(J, duo_j2, 43.56, 44.32, "sashay", 0.0, "duo_groove", 0.25)
 	# verse C, Patrick's: Jeff reacts
 	# "Jake is baked, Jeff wants to bate": Jeff blushes on "Jeff", hands behind his head, and thrusts; the last on "bate"
 	at(word_t(19, 3), func(): _blush(J, 2.6))
 	at(word_t(19, 6) - hit_of("thrust", 3), func(): _shot(J, "thrust", 0.12))
 	at(word_t(23, 6) - 0.65, func(): _shot(J, "blow_kiss"))
 	at(word_t(23, 6), func(): _kiss(J))
-	# "What a shame hes so straight": Jeff's double take lands on "straight"
-	at(word_t(25, 5) - 0.9, func(): _shot(J, "double_take"))
+	# "What a shame hes so straight": Jeff's double take lands on "straight" (started a little earlier so the whole
+	# 2.2 s clip finishes before his sashay into chorus 2)
+	at(word_t(25, 5) - 1.15, func(): _shot(J, "double_take"))
 	at(word_t(25, 5) + 0.15, func(): _surprise(J, 1.5))
 	_chorus(27, duo_j2, duo_p2, false)
-	# verse D: they stay close, in the groove
-	at(rt(36), func(): _move(J, J.pos, duo_j3, rt(36), rt(37) - 0.1); _move(P, P.pos, duo_p3, rt(36), rt(37) - 0.1); J.yaw = 0.0; P.yaw = 0.0)
-	at(rt(37) - 0.1, func(): _duo_base())
+	# verse D is at right-centre: both cross the stage in mirrored arcs once chorus 2's last honk has let go (58.19):
+	# Jeff sashays downstage, Patrick stomps upstage, and they land in the groove together before D0's pat on "dick".
+	_go(J, duo_j3, 58.24, 59.68, "sashay", 0.0, "duo_groove", 0.55)
+	_go(P, duo_p3, 58.26, 59.68, "stomp", 0.0, "duo_groove", -0.55)
 	# D0 "I lost my limp dick and balls": Jeff wilts; Patrick pats his crotch in sympathy on "dick" and on "balls"
 	_duo_at(word_t(37, 4), "duo_pat_pj")
 	at(rt(37), func(): _sad(J, 3.2))
@@ -599,23 +611,36 @@ func _pile_spot(fallback: float) -> float:
 func _groin_hit() -> void:
 	_call("GROIN PUNCH!"); _face(P, "smile", 1.0, 2.5)   # Jeff is already folding in duo_punch
 	_face(J, "peek", 1.0, 9.0); _face(J, "AI", 0.7, 9.0); _face(J, "brow_sad", 1.0, 9.0); _stars_burst(J.pos + Vector2(0, -60))
-# a stroll across the stage to x: faces the way it goes, walks, then goes back to what it was doing
-func _stroll(c: Dictionary, x: float, t0: float, t1: float, z := 0.0, anim := "walk") -> void:
-	if t1 - t0 < 0.4: return
+# v52 movement (Greg): a trip across the stage is a real floor-travel clip (walk, sashay, waddle, stomp, frolic),
+# not a standing pose dragged sideways. _update_char turns the dancer down the direction of travel, eases the travel
+# in and out, curves it through mv_ctrl (a quadratic Bezier in the stage's x/z plane), runs the loop's cadence with
+# the current speed (slow at each end, full pace mid-trip) and on arrival resets the facing and hands back to `base`.
+# The old _stroll/_come_together set standing poses or overwrote an approach mid-flight, which is why they slid.
+const STRIDE_M := {"walk": 2.4, "frolic": 3.8, "sashay": 2.4, "waddle": 2.6, "stomp": 2.1}   # world m per loop cycle at BOSS_S
+func _go(c: Dictionary, to: Vector2, t0: float, t1: float, anim := "walk", z1 := 0.0, base := "idle", bend := 0.0, face := 0.86, mul := 1.0) -> void:
 	at(t0, func():
 		if (is_same(c, J) and dead_j) or (is_same(c, P) and dead_p): return
-		var dx := x - float(c.pos.x)
-		c["rb"] = c.base if c.base != anim else c.get("rb", "idle")
-		c.yaw = 0.8 * signf(dx) if absf(dx) > 8.0 else 0.0
-		_move(c, c.pos, Vector2(x, FOOT_Y), t0, t1, false, z)
-		_base(c, anim))
-	at(t1, func():
-		c.yaw = 0.0
-		if c.base == anim: _base(c, String(c.get("rb", "idle"))))
-func _come_together(dj: Vector2, dp: Vector2, t0: float, t1: float) -> void:
-	_move(J, J.pos, dj, t0, t1); _move(P, P.pos, dp, t0, t1)
-	J.yaw = 0.0; P.yaw = 0.0; J.face["look"] = [1, t + 1.6]; P.face["look"] = [-1, t + 1.6]
-	_hearts_at(J, 4); _hearts_at(P, 4)
+		var from: Vector2 = c.pos
+		if t1 - t0 < 0.12 or (from.distance_to(to) < 0.5 and absf(float(c.z) - z1) < 0.05):
+			c.shot = ""; c.hold = false; c.mv = []; c.mz = []; c.drop = false; c.mv_anim = ""; c.mv_ctrl = null; c.aspd = 1.0
+			c.yaw = 0.0; _base(c, base); return
+		c.shot = ""; c.hold = false; c.face.erase("look")
+		var z0 := float(c.z)
+		_move(c, from, to, t0, t1, false, z1)
+		# bend is a sideways bulge in world metres: work the arc in the real stage plane (x_world = field/U *
+		# BOSS_S, z already in world metres) and store the control back in the field-x/z plane _update_char
+		# interpolates in. (Mixing field x and metre z made a "small" 26-unit bend throw them 13 m offstage.)
+		var sc := BOSS_S if FP else 1.0
+		var a := Vector2(from.x / U * sc, z0); var b := Vector2(to.x / U * sc, z1); var d := b - a
+		var ctrl_m := (a + b) * 0.5 + Vector2(-d.y, d.x).normalized() * bend
+		c.mv_ctrl = Vector2(ctrl_m.x / sc * U, ctrl_m.y) if absf(bend) > 0.01 else null
+		c.mv_anim = anim; c.mv_base = base; c.mv_face = face
+		var loop_len := 1.067
+		if c.ap and (c.ap as AnimationPlayer).has_animation(anim): loop_len = (c.ap as AnimationPlayer).get_animation(anim).length
+		var stride: float = float(STRIDE_M.get(anim, 2.4))
+		c.mv_cad = clampf((from.distance_to(to) / U) * loop_len * BOSS_S / (maxf(0.05, t1 - t0) * stride) * mul, 0.55, 2.2)
+		_base(c, anim)
+	)
 
 # ---------------------------------------------------------------- paired moves
 # a move's touch time i (s from its start), from data_boss_moves.json
@@ -653,8 +678,8 @@ func _duo_bumps_from(t0: float) -> void:
 
 # one chorus: the hold row before it brings them together; 8 bars, a line every two. Patrick sings E0, E1; Jeff E2, E3.
 func _chorus(hold_row: int, duo_j: Vector2, duo_p: Vector2, fin: bool) -> void:
+	# v52: the approaches are scheduled by the caller as real walks (_go); this only locks the groove on the hold row
 	var r0 := hold_row + 1
-	at(rt(hold_row), _come_together.bind(duo_j, duo_p, rt(hold_row), rt(r0) - 0.1))
 	at(rt(r0) - 0.1, func(): _duo_base())
 	# E0 "Jeff is gay so gay": Jeff bends over, Patrick spanks him on the first "gay"; BOOTY SLAP rings on both
 	_duo_at(word_t(r0, 2), "duo_spank_pj")
@@ -759,7 +784,7 @@ func tick(dt: float) -> void:
 			if _close_visible: _close_cam(dt)
 	var hs := 0.0 if t < hs_end else (1.7 if t < hs_end + HS_T / 0.7 else 1.0)   # freeze, then catch up to the song
 	for c in [J, P]:
-		if c.ap: (c.ap as AnimationPlayer).speed_scale = hs
+		if c.ap: (c.ap as AnimationPlayer).speed_scale = hs * float(c.get("aspd", 1.0))
 	for tr in trails:
 		if t >= float(tr.t0) and t <= float(tr.t1): tr.pts.append([t, _palm(tr.c, "L"), _palm(tr.c, "R")])
 	trails = trails.filter(func(tr): return t < float(tr.t1) + 0.3)
@@ -789,9 +814,27 @@ func _update_char(c: Dictionary, dt: float) -> void:
 	if c.mv.size() == 4:
 		var u := clampf((t - float(c.mv[2])) / maxf(0.001, float(c.mv[3]) - float(c.mv[2])), 0.0, 1.0)
 		var e := 1.0 - pow(1.0 - u, 3.0) if c.get("drop", false) else u * u * (3.0 - 2.0 * u)
-		c.pos = (c.mv[0] as Vector2).lerp(c.mv[1], e)
-		if c.mz.size() == 2: c.z = lerpf(float(c.mz[0]), float(c.mz[1]), e)      # v51: depth, metres (+ toward the hero)
-		if u >= 1.0: c.mv = []; c.mz = []; c.drop = false
+		var from: Vector2 = c.mv[0]; var to: Vector2 = c.mv[1]
+		var z0 := float(c.mz[0]) if c.mz.size() == 2 else float(c.z)
+		var z1 := float(c.mz[1]) if c.mz.size() == 2 else float(c.z)
+		var pa := Vector2(from.x, z0); var pb := Vector2(to.x, z1)
+		var ctrl = c.get("mv_ctrl")
+		var p2 := pa.lerp(pb, e)
+		if ctrl != null:
+			var q: Vector2 = ctrl; var ie := 1.0 - e
+			p2 = pa * (ie * ie) + q * (2.0 * ie * e) + pb * (e * e)
+		c.pos = Vector2(p2.x, lerpf(from.y, to.y, e)); c.z = p2.y      # v51: depth, metres (+ toward the hero)
+		if String(c.get("mv_anim", "")) != "":
+			# v52 floor travel: face the tangent, cadence follows the eased speed (slow ends, full pace mid-trip)
+			var dv := pb - pa
+			if ctrl != null: dv = 2.0 * (1.0 - u) * ((ctrl as Vector2) - pa) + 2.0 * u * (pb - (ctrl as Vector2))
+			if dv.length_squared() > 0.0001: c.yaw = atan2(dv.x * (BOSS_S if FP else 1.0) / U, dv.y) * float(c.get("mv_face", 0.86))   # metres in both axes
+			c.aspd = float(c.get("mv_cad", 1.0)) * clampf(6.0 * u * (1.0 - u), 0.22, 1.55)
+		if u >= 1.0:
+			var ma := String(c.get("mv_anim", "")); var mb := String(c.get("mv_base", "idle"))
+			c.mv = []; c.mz = []; c.drop = false; c.aspd = 1.0; c.mv_anim = ""; c.mv_ctrl = null
+			c.yaw = float(c.get("mv_end_yaw", 0.0))
+			if ma != "" and c.base == ma: _base(c, mb)
 	var R: float = m._right()
 	var nd: Node3D = c.node
 	nd.position = _fp_stage(c.pos, float(c.z)) if FP else Vector3((c.pos.x - R * 0.5) / U, (m.FH * 0.5 - c.pos.y) / U, 0.0)
@@ -817,7 +860,7 @@ func _play(c: Dictionary, name: String, blend := 0.2, speed := 1.0) -> void:
 		c.ap.seek(fposmod(t, 4.0 * BEAT) * speed, true)
 
 func _base(c: Dictionary, name: String) -> void:
-	c.base = name
+	c.base = name; c.aspd = 1.0
 	if c.shot == "": _play(c, name)
 
 # a one-shot: plays, then returns to the base loop (hold = stay on its last frame)
@@ -826,7 +869,7 @@ func _shot(c: Dictionary, name: String, blend := 0.12, speed := 1.0, from := 0.0
 	c.ap.play(name, blend, speed)
 	if from > 0.0: c.ap.seek(from, true)
 	var ln: float = c.ap.get_animation(name).length
-	c.shot = name
+	c.shot = name; c.aspd = 1.0
 	c.shot_t0 = t - from / speed
 	c.shot_end = t + (dur if dur > 0.0 else (ln - from) / speed)
 	c.hold = hold
@@ -840,6 +883,7 @@ func _sing(c: Dictionary, r: int) -> void:
 
 func _move(c: Dictionary, from: Vector2, to: Vector2, t0: float, t1: float, drop := false, z1 := 0.0) -> void:
 	c.mv = [from, to, t0, t1]; c.drop = drop; c.mz = [float(c.z), z1]      # v51: every move also ends at depth z1 (0 = the stage's middle line)
+	c.mv_anim = ""; c.mv_ctrl = null; c.mv_base = "idle"; c.aspd = 1.0
 
 func _look(c: Dictionary, side: int) -> void:
 	c.yaw = 0.3 * side

@@ -1108,6 +1108,91 @@ if want("thrust"):
     solo(J, "thrust", [(0, J0), (6, T_BASE), (9, T_IN), (12, T_OUT), (15, T_IN), (18, T_OUT), (21, T_IN), (24, T_OUT), (27, T_IN), (32, T_BASE), (40, J0)],
          hits=[9, 15, 21, 27])
 
+# ---- v52 (Greg, user: "It also would not give the glute bones justice if he doesn't do a twerk"; "Jeff is also more
+# reckless and should do some crazy moves to match"): two solo showcase clips for Jeff's verse C break.
+# twerk (50 frames = 4 beats at 110 step grid): turns his back to us, flings the cape aside (it would otherwise hide
+# the whole seat), fists on his hips, wide squat, four hard hip bounces (down on the beat, up on the "&", alternating
+# a little side sway so it is not a piston), then peels back round.
+# spin_drop (66 frames): wind-up, helicopter spin with arms out and one knee up, tips over flat onto his back (death-drop
+# beat), then rolls up through a crouch with a ta-da. Both are single solos, no partner near (verse C keeps them apart).
+if want("twerk"):
+    # v52a: his rainbow cape hangs straight down the back and hides the whole seat, so the cape is flung hard over to
+    # his right (as in duo_spank_pj's J_POP) and the hands are planted on his hips (J_HIP_L/R): fists on the hips keep
+    # the arms off the silhouette and let the glutes read. Straight back to camera (Root Z 180), wide squat, hips hinge
+    # and bounce while shoulders stay fairly quiet; alternating side tilt keeps it from looking like a piston.
+    TW_CAPE = {"cape.0": [("Y", 125), ("X", 8)], "cape.1": [("Y", 24)], "cape.2": [("Y", 16)]}
+    TW_BASE = merge(J_HIP_L, J_HIP_R, TW_CAPE, {"Root": [("Z", 180)], "hips": [("X", 30)], "spine": [("X", 10)],
+                  "chest": [("X", -2)], "neck": [("X", -8)], "head": [("X", -12)], "hat": [("X", -4)]})
+    TW_DOWN = grounded(J, merge(TW_BASE, {"hips": [("X", 46)], "spine": [("X", 14)], "chest": [("X", -2)],
+                                           "thigh.L": [("X", -58), ("Y", -10)], "thigh.R": [("X", -58), ("Y", 10)],
+                                           "shin.L": [("X", 86)], "shin.R": [("X", 86)], "foot.L": [("X", -22)], "foot.R": [("X", -22)],
+                                           "neck": [("X", -10)], "head": [("X", -18)], "hat": [("X", 12)]}))
+    TW_UP = grounded(J, merge(TW_BASE, {"hips": [("X", 30), ("Y", -10)], "spine": [("X", 6), ("Y", 8)], "chest": [("X", -2), ("Y", 5)],
+                                         "thigh.L": [("X", -38), ("Y", -8)], "thigh.R": [("X", -42), ("Y", 12)],
+                                         "shin.L": [("X", 56)], "shin.R": [("X", 62)], "foot.L": [("X", -14)], "foot.R": [("X", -16)],
+                                         "head": [("X", -10), ("Z", -12), ("Y", 6)]}))
+    TW_UP2 = merge(mirror(TW_UP), TW_CAPE)        # mirror flips the cape side; keep it flung to the same side
+    TW_DEEP = add(TW_DOWN, {"hips": [("X", 5)], "spine": [("X", 3)], "chest": [("X", 2)],
+                            "thigh.L": [("X", -6)], "thigh.R": [("X", -6)], "shin.L": [("X", 10)], "shin.R": [("X", 10)],
+                            "foot.L": [("X", -4)], "foot.R": [("X", -4)], "head": [("X", -4)], "hat": [("X", 4)]})
+    TW_PRE = grounded(J, merge(J0, {"Root": [("Z", 90)], "hips": [("X", 12)], "spine": [("X", 4)], "thigh.L": [("X", -22), ("Y", -6)],
+                                     "thigh.R": [("X", -22), ("Y", 6)], "shin.L": [("X", 36)], "shin.R": [("X", 36)],
+                                     "foot.L": [("X", -12)], "foot.R": [("X", -12)], "upperarm.L": [("Y", -72)], "upperarm.R": [("Y", 72)],
+                                     "forearm.L": [("Y", -8)], "forearm.R": [("Y", 8)], "cape.0": [("Y", 10)]}))
+    TW_OUT = grounded(J, merge(TW_PRE, {"Root": [("Z", 270)]}))
+    TW_END = grounded(J, merge(J0, {"Root": [("Z", 360)]}))
+    PLANT_OPTS["twerk"] = {"exempt": True}     # the spin-in/out turns the Root, so world foot anchors would twist the legs
+    solo(J, "twerk", [(0, J0), (4, TW_PRE), (8, TW_UP), (12, TW_DOWN), (17, TW_UP2), (21, TW_DOWN),
+                      (26, TW_UP), (30, TW_DOWN), (35, TW_UP2), (39, TW_DEEP), (43, TW_UP2),
+                      (46, TW_OUT), (50, TW_END)], hits=[12, 21, 30, 39])
+if want("spin_drop"):
+    def sd(extra, lift=0.0): return grounded(J, merge({"Root": [("Z", 0)]}, extra), lift=lift)
+    SD_WIND = sd({"Root": [("Z", -35)], "hips": [("X", 18)], "spine": [("X", 16)], "chest": [("X", 8)], "neck": [("X", -8)],
+                  "head": [("X", -6), ("Z", 20)], "thigh.L": [("X", -28), ("Y", -4)], "thigh.R": [("X", -28), ("Y", 4)],
+                  "shin.L": [("X", 46)], "shin.R": [("X", 46)], "foot.L": [("X", -18)], "foot.R": [("X", -18)],
+                  "upperarm.L": [("X", -25), ("Y", -20)], "forearm.L": [("X", -80)], "upperarm.R": [("X", 25), ("Y", 20)],
+                  "forearm.R": [("X", -80)], "cape.0": [("X", 12)], "hat": [("X", -6)]})
+    SD_SPIN = {"Root": [("X", -6)], "hips": [("X", 4)], "spine": [("X", -4)], "chest": [("X", -4)], "neck": [("X", 4)],
+               "head": [("X", -6), ("Z", 18)], "thigh.L": [("X", -8)], "shin.L": [("X", 10)], "foot.L": [("X", 4)],
+               "thigh.R": [("X", -52), ("Y", 6)], "shin.R": [("X", 72)], "foot.R": [("X", 18)],
+               "upperarm.L": [("Y", -88)], "upperarm.R": [("Y", 88)], "forearm.L": [("Y", -8)], "forearm.R": [("Y", 8)],
+               "cape.0": [("X", -22), ("Y", 18)], "cape.1": [("X", -12), ("Y", 14)], "cape.2": [("Y", 18)], "hat": [("X", -8), ("Y", 6)]}
+    def sd_spin(z): return grounded(J, merge(SD_SPIN, {"Root": [("X", -6), ("Z", z)]}))
+    SD_TIP = sd({"Root": [("X", -30)], "hips": [("X", 10)], "spine": [("X", -8)], "chest": [("X", -6)], "neck": [("X", 6)],
+                 "head": [("X", -10)], "thigh.L": [("X", -40), ("Y", -6)], "thigh.R": [("X", -46), ("Y", 8)],
+                 "shin.L": [("X", 66)], "shin.R": [("X", 72)], "foot.L": [("X", -10)], "foot.R": [("X", -10)],
+                 "upperarm.L": [("Y", -135)], "upperarm.R": [("Y", 135)], "forearm.L": [("Y", -12)], "forearm.R": [("Y", 12)],
+                 "cape.0": [("X", -10)], "hat": [("X", -12)]}, lift=0.03)
+    SD_BACK = sd({"Root": [("X", -90)], "hips": [("X", -8)], "spine": [("X", -4)], "chest": [("X", -4)], "neck": [("X", -8)],
+                  "head": [("X", -6)], "thigh.L": [("X", 14), ("Y", -14)], "thigh.R": [("X", -30), ("Y", 10)], "shin.L": [("X", 10)],
+                  "shin.R": [("X", 58)], "foot.L": [("X", 8)], "foot.R": [("X", 6)],
+                  "upperarm.L": [("Y", -68), ("X", -35)], "forearm.L": [("Y", -30)], "upperarm.R": [("Y", 76), ("X", 30)],
+                  "forearm.R": [("Y", 24)], "cape.0": [("Y", 80), ("X", 10)], "cape.1": [("Y", 28)], "cape.2": [("Y", 16)],
+                  "hat": [("X", -20)]}, lift=0.015)
+    SD_BACK2 = add(SD_BACK, {"thigh.L": [("X", 8)], "thigh.R": [("X", 10)], "shin.R": [("X", -12)], "head": [("X", 8)],
+                             "upperarm.L": [("Y", 8)], "upperarm.R": [("Y", -8)]})     # a little ground squash after the slam
+    SD_KNEES = sd({"Root": [("X", -40)], "hips": [("X", 18)], "spine": [("X", 30)], "chest": [("X", 18)], "neck": [("X", -18)],
+                   "head": [("X", 10)], "thigh.L": [("X", -96), ("Y", -8)], "thigh.R": [("X", -96), ("Y", 8)],
+                   "shin.L": [("X", 116)], "shin.R": [("X", 116)], "foot.L": [("X", 30)], "foot.R": [("X", 30)],
+                   "upperarm.L": [("X", -55), ("Y", -18)], "upperarm.R": [("X", -55), ("Y", 18)],
+                   "forearm.L": [("X", -20)], "forearm.R": [("X", -20)], "cape.0": [("X", 30)]})
+    SD_CROUCH = sd({"hips": [("X", 10)], "spine": [("X", 34)], "chest": [("X", 22)], "neck": [("X", -18)], "head": [("X", 14)],
+                    "thigh.L": [("X", -70), ("Y", -10)], "thigh.R": [("X", -70), ("Y", 10)], "shin.L": [("X", 108)],
+                    "shin.R": [("X", 108)], "foot.L": [("X", -34)], "foot.R": [("X", -34)],
+                    "upperarm.L": [("X", -40), ("Y", -22)], "upperarm.R": [("X", -40), ("Y", 22)],
+                    "forearm.L": [("X", -25)], "forearm.R": [("X", -25)], "cape.0": [("X", 22)]})
+    SD_TADA = grounded(J, {"Root": [("Z", 0)], "hips": [("Y", 8), ("Z", -8)], "spine": [("X", -6), ("Y", -6)],
+                           "chest": [("X", -8), ("Z", 8)], "neck": [("X", 4)], "head": [("X", -8), ("Z", 16)],
+                           "thigh.L": [("X", -8), ("Y", -4)], "thigh.R": [("X", -4), ("Y", 8)], "shin.L": [("X", 10)],
+                           "shin.R": [("X", 18)], "foot.R": [("X", 16)],
+                           "upperarm.L": [("Y", -150), ("X", -10)], "upperarm.R": [("Y", 125), ("X", 10)],
+                           "forearm.L": [("Y", -14)], "forearm.R": [("Y", 18)],
+                           "cape.0": [("Y", -14), ("X", 6)], "cape.1": [("Y", -8)], "hat": [("X", -10)]})
+    PLANT_OPTS["spin_drop"] = {"exempt": True}
+    solo(J, "spin_drop", [(0, J0), (4, SD_WIND), (8, sd_spin(55)), (11, sd_spin(145)), (14, sd_spin(235)), (17, sd_spin(325)),
+                          (19, sd_spin(360)), (23, SD_TIP), (27, SD_BACK), (30, SD_BACK2), (34, SD_BACK), (40, SD_KNEES),
+                          (48, SD_CROUCH), (56, SD_TADA), (66, J0)], hits=[27])
+
 # ---- Patrick alone: TURD TOSS (Wren v47, user: "Jeff shits should land on the stage, and Patrick throws the turds at
 # the hero"). Research (docs/research/boss_hall.md): a stoop pick-up (hip hinge, knees soft) at arm's length with his
 # head turned away in disgust, a hover and the pinch; up with the turd held out; then an underhand lob, which reads from
