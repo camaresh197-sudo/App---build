@@ -169,8 +169,80 @@ func _room() -> void:
 	_box(Vector3(HALL_X * 2.0, HALL_H, 0.6), Vector3(0, HALL_H * 0.5, BACK_Z), wall)
 	_box(Vector3(HALL_X * 2.0, HALL_H, 0.6), Vector3(0, HALL_H * 0.5, REAR_Z), wall)
 	_box(Vector3(HALL_X * 2.0, 0.6, zl), Vector3(0, HALL_H, zc), _mat(Color("0e0614"), 1.0))
-	for k in 6:                                                            # ceiling truss runs over the crowd
-		_box(Vector3(HALL_X * 2.0 - 2.0, 0.5, 0.5), Vector3(0, HALL_H - 1.5, 6.0 + k * 6.0), _mat(Color("3a3348"), 0.5, 0.6))
+	_ceiling(); _wall_frames()
+
+# ---------------------------------------------------------------- v50 real-arena scaffolding
+# one steel member (a thin box) from a to b, w thick, as a multimesh instance transform
+func _beam(a: Vector3, b: Vector3, w: float) -> Transform3D:
+	var d := b - a; var L := d.length()
+	var up := Vector3.RIGHT if absf(d.normalized().y) > 0.9 else Vector3.UP
+	var bs := Basis.looking_at(d / L, up)
+	return Transform3D(Basis(bs.x * w, bs.y * w, bs.z * L), (a + b) * 0.5)
+# a Warren box-truss seen from the side: top and bottom chords, a vertical at each node, alternating diagonals
+func _truss(out: Array, p0: Vector3, p1: Vector3, depth: float, panel: float, w: float) -> void:
+	var n := maxi(2, int(round((p1 - p0).length() / panel)))
+	var dn := Vector3(0, -depth, 0)
+	out.append(_beam(p0, p1, w * 1.6)); out.append(_beam(p0 + dn, p1 + dn, w * 1.6))
+	for i in n + 1:
+		var t := p0.lerp(p1, float(i) / n)
+		out.append(_beam(t, t + dn, w))
+		if i < n:
+			var t2 := p0.lerp(p1, float(i + 1) / n)
+			if i % 2 == 0: out.append(_beam(t, t2 + dn, w))
+			else: out.append(_beam(t + dn, t2, w))
+# v50 (user: "Wall and ceiling scaffolding like real stadiums", Haiku research): primary box trusses across the hall at
+# about 17 m centres, 3 m deep (span/25), the roof's own steel hard under the ceiling; under them a rigging grid of
+# lighter trusses every 10 m running the other way, 1 m below the primaries' bottom chords. Dark matte steel, as arenas
+# paint their ceilings so the ducts disappear
+const CEIL_STEEL := Color("453e5e")
+func _ceiling() -> void:
+	var steel := _mat(CEIL_STEEL, 0.55, 0.3)
+	var out: Array = []
+	var top := HALL_H - 0.4
+	var zs := [-21.5, -4.5, 12.5, 29.5]
+	for z in zs:
+		_truss(out, Vector3(-HALL_X + 0.4, top, z), Vector3(HALL_X - 0.4, top, z), 3.0, 2.7, 0.18)
+	var gy := top - 3.0 - 1.0
+	for xi in 8:
+		var x := -35.0 + xi * 10.0
+		_truss(out, Vector3(x, gy, BACK_Z + 0.5), Vector3(x, gy, REAR_Z - 0.5), 1.4, 1.5, 0.1)
+	_multi(_bx(Vector3(1, 1, 1)), out, steel)
+
+# v50 walls (Haiku research: 6.5-8.5 m column bays, horizontal girt bands, X bracing in alternate bays, dark steel, a
+# catwalk high up): exposed steel columns every ~8 m up each wall, girts every 5 m, an X in alternate bays on alternate
+# bands, a catwalk with a handrail at 31 m. `n` points inward; `t` runs along the wall
+func _wall_frame(out: Array, o: Vector3, t: Vector3, n: Vector3, length: float, bay: float) -> void:
+	var nb := maxi(2, int(round(length / bay))); var bw := length / nb
+	var h := HALL_H - 0.9
+	for i in nb + 1:
+		var c := o + t * (bw * i)
+		out.append(_beam(c, c + Vector3(0, h, 0), 0.5))
+	for k in 8:
+		var y := 5.0 * (k + 1)
+		out.append(_beam(o + Vector3(0, y, 0), o + t * length + Vector3(0, y, 0), 0.26))
+		if k % 2 == 0:
+			for i in nb:
+				if (i + k / 2) % 2 == 0:
+					var a0 := o + t * (bw * i); var a1 := o + t * (bw * (i + 1))
+					out.append(_beam(a0 + Vector3(0, y, 0), a1 + Vector3(0, y + 5.0, 0), 0.14))
+					out.append(_beam(a1 + Vector3(0, y, 0), a0 + Vector3(0, y + 5.0, 0), 0.14))
+	# the catwalk: a thin deck and its handrail, standing off the wall
+	var cw := o + n * 0.9
+	out.append(_beam(cw + Vector3(0, 31.0, 0), cw + t * length + Vector3(0, 31.0, 0), 1.4))
+	var ch := cw + n * 0.65
+	out.append(_beam(ch + Vector3(0, 32.1, 0), ch + t * length + Vector3(0, 32.1, 0), 0.07))
+	for i in nb * 2 + 1:
+		var c2 := ch + t * (length * i / float(nb * 2))
+		out.append(_beam(c2 + Vector3(0, 31.0, 0), c2 + Vector3(0, 32.1, 0), 0.07))
+func _wall_frames() -> void:
+	var steel := _mat(Color("453e5e"), 0.55, 0.3)
+	var out: Array = []
+	var zl := REAR_Z - BACK_Z
+	for sd in [-1.0, 1.0]:      # side walls: along z, facing in
+		_wall_frame(out, Vector3(sd * (HALL_X - 0.5), 0, BACK_Z + 0.5), Vector3(0, 0, 1), Vector3(-sd, 0, 0), zl - 1.0, 8.5)
+	_wall_frame(out, Vector3(-HALL_X + 0.5, 0, BACK_Z + 0.5), Vector3(1, 0, 0), Vector3(0, 0, 1), HALL_X * 2.0 - 1.0, 8.0)
+	_wall_frame(out, Vector3(-HALL_X + 0.5, 0, REAR_Z - 0.5), Vector3(1, 0, 0), Vector3(0, 0, -1), HALL_X * 2.0 - 1.0, 8.0)
+	_multi(_bx(Vector3(1, 1, 1)), out, steel)
 
 # ---------------------------------------------------------------- v49 the floating stage
 func _ring_xf(r: float, a: float, y: float) -> Transform3D:      # a beam's centre on a circle, its length along the tangent

@@ -841,7 +841,7 @@ func _boss_run(a: Array, m) -> void:
 					oc.fov = 90.0; oc.global_transform = b.cam.global_transform
 				else:
 					var pv := String(x).substr(5).split_floats(",")
-					oc.look_at_from_position(Vector3(pv[0], pv[1], pv[2]), Vector3(0, 8, 8), Vector3.UP)
+					oc.look_at_from_position(Vector3(pv[0], pv[1], pv[2]), Vector3(pv[3], pv[4], pv[5]) if pv.size() >= 6 else Vector3(0, 8, 8), Vector3.UP)   # over=x,y,z[,tx,ty,tz]
 				oc.current = true
 				await RenderingServer.frame_post_draw; await RenderingServer.frame_post_draw
 				get_viewport().get_texture().get_image().save_png("%s/over%d_%06.2f.png" % [a[0], oi, float(times[ti])])
