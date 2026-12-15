@@ -93,10 +93,6 @@ func tick(t: float) -> void:
 		var pv := h.piv as Node3D
 		pv.rotation.x = float(h.tilt) + 0.35 * sin(now * 0.9 + float(h.ph))
 		pv.rotation.y = float(h.ph) + now * float(h.spd)
-	var nd := dots_mm.instance_count                                       # the rim's LED dots chase round
-	for i in nd:
-		var c := Color.from_hsv(fposmod(float(i) / float(nd) - now * 0.18, 1.0), 0.85, 1.0)   # rainbow turning round the rim
-		dots_mm.set_instance_color(i, c * (0.6 + 0.4 * pulse))
 	_spots_tick(now)
 	for i in hop: _place_fan(i, 0.35 + 0.3 * absf(sin(t * 9.0 + i)))
 	# v48 the strobes: a hard white flash on the beat, decaying in 70 ms. The panels flash every beat; the light that
@@ -293,7 +289,7 @@ void fragment() {
 	var dmat := _glow(Color(1, 1, 1), 2.6); dmat.vertex_color_use_as_albedo = true
 	var dmi := MultiMeshInstance3D.new(); dmi.multimesh = dm; dmi.material_override = dmat; dmi.layers = HALL_LAYER
 	dmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	cur.add_child(dmi); dots_mm = dm
+	dmi.free(); dots_mm = null          # v50 (user: "You can get rid of the colored dots"): the rim's LED dots are gone
 	# the light rings: moving heads hung under rings 2-5, each ring turning, every head throwing a shaft down and out
 	var housing := _mat(Color("0c0a10"), 0.4, 0.6)
 	var ci := 0
