@@ -28,6 +28,8 @@ const SCR_Y0 := 6.0                     # of its lower third (their heads reach 
 const STROBE_MAX_HZ := 3.0              # photosensitivity: flashes stay at or under 3 a second (one per beat is 2.4)
 const BACK_Z := -30.0                   # wall behind the stage (v49: -14; the round stage reaches -24.5)
 const REAR_Z := 42.0                    # the horseshoe wall's far point behind the last row (v50: was a flat wall at 38)
+const ROOF_EDGE := 37.0                 # y of the roof's top chord at the wall; it rises ROOF_RISE toward the hub (a crown, not a flat lid)
+const ROOF_RISE := 3.0
 const HALL_R := 42.0                    # v50 (user: "Why is it so square? The stadium is a horseshoe, not a box"): the hall's wall is a
                                        # horseshoe of this radius round the stage's centre, closed by the flat wall behind the stage
 # v49 the stands (boss.gd EDGE, ROW0, ROW_P, ROW_RISE, ROWS, HERO_ROW): arcs round the stage's centre from one side to
@@ -166,7 +168,8 @@ func _room() -> void:
 	var ns := 96
 	for k in ns:
 		var a0 := -thm + 2.0 * thm * k / ns; var a1 := -thm + 2.0 * thm * (k + 1) / ns
-		var p00 := _hz(a0, HALL_R, 0.0); var p01 := _hz(a0, HALL_R, HALL_H); var p10 := _hz(a1, HALL_R, 0.0); var p11 := _hz(a1, HALL_R, HALL_H)
+		var wh := ROOF_EDGE + 0.5
+		var p00 := _hz(a0, HALL_R, 0.0); var p01 := _hz(a0, HALL_R, wh); var p10 := _hz(a1, HALL_R, 0.0); var p11 := _hz(a1, HALL_R, wh)
 		for v in [p00, p01, p10, p10, p01, p11]: st.add_vertex(v)
 	st.generate_normals()
 	_add(st.commit(), Vector3.ZERO, wall)
@@ -179,9 +182,10 @@ func _room() -> void:
 	for sd in [-1.0, 1.0]:
 		var ex := _box(Vector3(0.9, 0.35, 0.1), _hz(sd * PI * 0.5, HALL_R - 0.35, 3.2), _glow(Color(0.2, 1.0, 0.35), 2.0))
 		ex.rotation.y = sd * PI * 0.5
-	_box(Vector3(HALL_R * 2.0, HALL_H, 0.6), Vector3(0, HALL_H * 0.5, BACK_Z), wall)
-	var cc := CylinderMesh.new(); cc.top_radius = HALL_R + 0.5; cc.bottom_radius = HALL_R + 0.5; cc.height = 0.6; cc.radial_segments = 96
-	_add(cc, Vector3(0, HALL_H, ST_CZ), _mat(Color("0e0614"), 1.0))
+	_box(Vector3(HALL_R * 2.0, ROOF_EDGE + 1.0, 0.6), Vector3(0, (ROOF_EDGE + 1.0) * 0.5, BACK_Z), wall)
+	var cc := CylinderMesh.new(); cc.top_radius = 5.0; cc.bottom_radius = HALL_R + 0.5; cc.height = ROOF_RISE + 0.6; cc.radial_segments = 96; cc.cap_top = false; cc.cap_bottom = false
+	var roof := _mat(Color("0e0614"), 1.0); roof.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_add(cc, Vector3(0, ROOF_EDGE + 0.5 + (ROOF_RISE) * 0.5, ST_CZ), roof)      # the roof's skin: a shallow cone over the trusses
 	_ceiling(); _wall_frames()
 
 # ---------------------------------------------------------------- v50 real-arena scaffolding
@@ -208,38 +212,44 @@ func _truss(out: Array, p0: Vector3, p1: Vector3, depth: float, panel: float, w:
 # lighter trusses every 10 m running the other way, 1 m below the primaries' bottom chords. Dark matte steel, as arenas
 # paint their ceilings so the ducts disappear
 const CEIL_STEEL := Color("453e5e")
+func _roof_y(r: float) -> float:                         # the roof's top-chord height at radius r (v50: a crown, highest at the hub)
+	return ROOF_EDGE + ROOF_RISE * (1.0 - clampf((r - 5.0) / (HALL_R - 0.5 - 5.0), 0.0, 1.0))
 func _ceiling() -> void:
 	var steel := _mat(CEIL_STEEL, 0.55, 0.3)
 	var out: Array = []
-	var top := HALL_H - 0.4
-	var gy := top - 3.0 - 1.0
-	var nr := 24                                                           # a primary every 15 deg, all the way round
 	var rf := HALL_R - 0.5
-	# the radial roof trusses (Stadium Australia's pattern): hub ring to the wall. Where the flat wall behind the stage cuts
-	# the circle a radial stops at it. Every ring below has a node at each radial, so everything is joined
+	var nr := 36                                                           # a radial on every wall column (every 10 deg)
+	# the radial trusses: even ones are primaries from the hub ring to the wall, odd ones are shorter secondaries that start at
+	# the first rigging ring; they land on the column heads. Where the flat wall behind the stage cuts the circle a radial stops
+	# at it. Every ring has a node at each radial, so all is joined (Haiku research: Sphere/Stadium Australia pattern,
+	# radial roof trusses between a central compression ring and a perimeter ring)
 	var rend: Array = []
 	for k in nr:
 		var th := TAU * k / nr - PI
 		var c := cos(th)
-		var re := rf if c > -0.0001 else minf(rf, (ST_CZ - BACK_Z - 0.7) / -c)       # the wall is at z = BACK_Z; c < 0 points toward it
-		if c > -0.0001: re = rf
+		var re := rf if c > -0.0001 else minf(rf, (ST_CZ - BACK_Z - 0.7) / -c)
 		rend.append(re)
-		if re > 6.0: _truss(out, _hz(th, 5.0, top), _hz(th, re, top), 3.0, 2.7, 0.18)
-	# the rings, each a chain of chords between the radials' nodes at its radius: the hub (roof level), the outer beam on
-	# the wall's columns, and two rigging-grid rings hung 1 m under the primaries by a hanger at every crossing
-	for ring in [[5.0, top, 3.0, 1.0], [rf, top, 3.0, 2.7], [14.0, gy, 1.4, 1.5], [28.0, gy, 1.4, 1.5]]:
-		var rr: float = ring[0]; var ry: float = ring[1]
-		for k in nr:
-			var a0 := TAU * k / nr - PI; var a1 := TAU * (k + 1) / nr - PI
+		var r0 := 5.0 if k % 2 == 0 else 14.0
+		if re > r0 + 4.0: _truss(out, _hz(th, r0, _roof_y(r0)), _hz(th, re, _roof_y(re)), 3.0, 2.7, 0.18)
+		if re >= rf - 0.01:       # a bearing shoe: the radial rests on the column head and may slide radially, so a small block under the chord
+			out.append(_beam(_hz(th, rf, ROOF_EDGE - 3.4), _hz(th, rf, ROOF_EDGE - 2.8), 0.7))
+	# the rings: the hub (compression ring, on the primaries only), the perimeter ring beam at the wall, and two rigging-grid
+	# rings hung 1 m under the radials by a hanger at every crossing
+	for ring in [[5.0, 3.0, 2.0, 0], [rf, 3.0, 1.0, 0], [14.0, 1.4, 1.0, 1], [28.0, 1.4, 1.0, 1]]:
+		var rr: float = ring[0]; var step: int = int(ring[2])
+		var ry := _roof_y(rr) - (4.0 if int(ring[3]) == 1 else 0.0)
+		for k in range(0, nr, step):
+			var a0 := TAU * k / nr - PI; var a1 := TAU * (k + step) / nr - PI
 			var q0 := _hz(a0, rr, ry); var q1 := _hz(a1, rr, ry)
 			if q0.z < BACK_Z + 0.9 or q1.z < BACK_Z + 0.9: continue
-			_truss(out, q0, q1, float(ring[2]), float(ring[3]), 0.12 if ry == gy else 0.18)
-			if ry == gy and float(rend[k]) > rr:
-				out.append(_beam(_hz(a0, rr, top - 3.0), _hz(a0, rr, ry), 0.12))      # the hanger up to the radial's bottom chord
+			_truss(out, q0, q1, float(ring[1]), 2.7 if int(ring[3]) == 0 else 1.5, 0.12 if int(ring[3]) == 1 else 0.18)
+			if int(ring[3]) == 1 and float(rend[k]) > rr and (k % 2 == 0 or rr > 14.0):
+				out.append(_beam(_hz(a0, rr, ry + 1.0), _hz(a0, rr, ry), 0.12))      # the hanger up to the radial's bottom chord
 	# along the flat wall behind the stage: the cord that closes the roof there
 	var thm := acos(clampf(-(ST_CZ - BACK_Z) / HALL_R, -1.0, 1.0))
 	var hx := HALL_R * sin(thm) - 0.5
-	_truss(out, Vector3(-hx, top, BACK_Z + 0.9), Vector3(hx, top, BACK_Z + 0.9), 3.0, 2.7, 0.18)
+	var by := _roof_y(Vector2(hx, ST_CZ - BACK_Z).length())
+	_truss(out, Vector3(-hx, by, BACK_Z + 0.9), Vector3(hx, by, BACK_Z + 0.9), 3.0, 2.7, 0.18)
 	_multi(_bx(Vector3(1, 1, 1)), out, steel)
 
 # v50 walls (Haiku research: 6.5-8.5 m column bays, horizontal girt bands, X bracing in alternate bays, dark steel, a
@@ -247,11 +257,11 @@ func _ceiling() -> void:
 # bands, a catwalk with a handrail at 31 m. `n` points inward; `t` runs along the wall
 func _wall_frame(out: Array, o: Vector3, t: Vector3, n: Vector3, length: float, bay: float) -> void:
 	var nb := maxi(2, int(round(length / bay))); var bw := length / nb
-	var h := HALL_H - 0.9
+	var h := ROOF_EDGE - 3.25
 	for i in nb + 1:
 		var c := o + t * (bw * i)
 		out.append(_beam(c, c + Vector3(0, h, 0), 0.5))
-	for k in 8:
+	for k in 6:
 		var y := 5.0 * (k + 1)
 		out.append(_beam(o + Vector3(0, y, 0), o + t * length + Vector3(0, y, 0), 0.26))
 		if k % 2 == 0:
@@ -262,35 +272,50 @@ func _wall_frame(out: Array, o: Vector3, t: Vector3, n: Vector3, length: float, 
 					out.append(_beam(a1 + Vector3(0, y, 0), a0 + Vector3(0, y + 5.0, 0), 0.14))
 	# the catwalk: a thin deck and its handrail, standing off the wall
 	var cw := o + n * 0.9
-	out.append(_beam(cw + Vector3(0, 31.0, 0), cw + t * length + Vector3(0, 31.0, 0), 1.4))
+	out.append(_beam(cw + Vector3(0, 32.4, 0), cw + t * length + Vector3(0, 32.4, 0), 1.4))
 	var ch := cw + n * 0.65
-	out.append(_beam(ch + Vector3(0, 32.1, 0), ch + t * length + Vector3(0, 32.1, 0), 0.07))
+	out.append(_beam(ch + Vector3(0, 33.5, 0), ch + t * length + Vector3(0, 33.5, 0), 0.07))
 	for i in nb * 2 + 1:
 		var c2 := ch + t * (length * i / float(nb * 2))
-		out.append(_beam(c2 + Vector3(0, 31.0, 0), c2 + Vector3(0, 32.1, 0), 0.07))
+		out.append(_beam(c2 + Vector3(0, 32.4, 0), c2 + Vector3(0, 33.5, 0), 0.07))
 func _wall_frames() -> void:
 	var steel := _mat(Color("453e5e"), 0.55, 0.3)
 	var out: Array = []
 	var thm := acos(clampf(-(ST_CZ - BACK_Z) / HALL_R, -1.0, 1.0))
-	# the horseshoe: a column every 10 deg (about 7 m), girts every 5 m between them, an X in alternate bays on alternate
-	# bands, the catwalk and its handrail on the inside
+	# the horseshoe: a column every 10 deg (about 7 m) up to the roof trusses' bottom chord (where the bearing shoes sit),
+	# girts every 5 m between them, an X in alternate bays on alternate bands, the catwalk by the roof line, and on each
+	# bay an acoustic panel (a band 21-29 m up, two shades) and a warm light strip at 17.5 m (Haiku research: real arenas
+	# clad the wall above the top row, they do not leave a bare plain)
 	var nb := int(round(2.0 * thm / deg_to_rad(10.0)))
 	var rf := HALL_R - 0.5
-	var h := HALL_H - 0.9
+	var h := ROOF_EDGE - 3.25
+	var panels: Array = []; var strips: Array = []
 	for i in nb + 1:
 		var th := -thm + 2.0 * thm * i / nb
 		out.append(_beam(_hz(th, rf, 0.0), _hz(th, rf, h), 0.5))
-		out.append(_beam(_hz(th, rf - 0.9 - 0.65, 31.0), _hz(th, rf - 0.9 - 0.65, 32.1), 0.07))
+		out.append(_beam(_hz(th, rf - 0.9 - 0.65, 32.4), _hz(th, rf - 0.9 - 0.65, 33.5), 0.07))
 	for i in nb:
 		var a0 := -thm + 2.0 * thm * i / nb; var a1 := -thm + 2.0 * thm * (i + 1) / nb
-		for k in 8:
+		for k in 6:
 			var y := 5.0 * (k + 1)
 			out.append(_beam(_hz(a0, rf, y), _hz(a1, rf, y), 0.26))
 			if k % 2 == 0 and (i + k / 2) % 2 == 0:
 				out.append(_beam(_hz(a0, rf, y), _hz(a1, rf, y + 5.0), 0.14))
 				out.append(_beam(_hz(a1, rf, y), _hz(a0, rf, y + 5.0), 0.14))
-		out.append(_beam(_hz(a0, rf - 0.9, 31.0), _hz(a1, rf - 0.9, 31.0), 1.4))
-		out.append(_beam(_hz(a0, rf - 0.9 - 0.65, 32.1), _hz(a1, rf - 0.9 - 0.65, 32.1), 0.07))
+		out.append(_beam(_hz(a0, rf - 0.9, 32.4), _hz(a1, rf - 0.9, 32.4), 1.4))
+		out.append(_beam(_hz(a0, rf - 0.9 - 0.65, 33.5), _hz(a1, rf - 0.9 - 0.65, 33.5), 0.07))
+		panels.append([_hz(a0, rf - 0.35, 25.0), _hz(a1, rf - 0.35, 25.0), i % 2])
+		strips.append(_beam(_hz(a0, rf - 0.25, 17.5), _hz(a1, rf - 0.25, 17.5), 0.12))
+	for sh in [0, 1]:
+		var px: Array = []
+		for pn in panels:
+			if int(pn[2]) != sh: continue
+			var a: Vector3 = pn[0]; var b: Vector3 = pn[1]
+			var d := b - a; var L := d.length() - 0.7
+			var bs := Basis.looking_at(d.normalized(), Vector3.UP)
+			px.append(Transform3D(Basis(bs.x * 0.25, bs.y * 7.6, bs.z * L), (a + b) * 0.5))
+		_multi(_bx(Vector3(1, 1, 1)), px, _mat(Color("2a2048") if sh == 0 else Color("1d1738"), 0.9))
+	_multi(_bx(Vector3(1, 1, 1)), strips, _glow(Color(1.0, 0.72, 0.4), 1.8))
 	# the flat wall behind the stage
 	var half := HALL_R * sin(thm) - 0.5
 	_wall_frame(out, Vector3(-half, 0, BACK_Z + 0.5), Vector3(1, 0, 0), Vector3(0, 0, 1), half * 2.0, 8.0)
