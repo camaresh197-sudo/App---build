@@ -86,8 +86,13 @@ const PROS_TOP := DECK + 24.0          # the proscenium header (v48: raised over
 const LOOK_MAX := 20.0
 const LOOK_DRAG := 80.0
 # v49 (user: "Allow ability to look down a slight amount"): dragging on past the bottom of his zone tilts it down, LOOK_DOWN at most
-const LOOK_DOWN := 8.0
-var look := 0.0                        # deg over LOOK_UP now
+const LOOK_DOWN := 20.0                 # v50 (user: "look down at the stadium sets"): was 8
+# v50 (user: "Camera is restrictive. It shouldn't pop back. You drag it, it stays there until you change it"): a look is
+# set by dragging past an edge and HOLDS when the finger lifts or comes back inside; only a new overdrag moves it. Dragging
+# past the left or right edge turns the view sideways (YAW_MAX each way), so the stands on either side can be seen
+const YAW_MAX := 100.0                 # deg: the stands wrap about 100 deg to each side of the stage
+var look := 0.0                        # deg over LOOK_UP now (held after release)
+var look_yaw := 0.0                    # deg turned sideways (held after release; + right)
 # v48 (user: "Huge big screen behind the bosses. It should show a close up on the current singers voice"): a second
 # camera in the same world, framing the singer's head, rendered into close_vp; boss_hall.gd puts it on the screen
 const CLOSE_FOV := 26.0
@@ -675,11 +680,16 @@ func tick(dt: float) -> void:
 	emit = emit.filter(func(e): return e.next < e.t1)
 	_hero(dt)
 	if FP:
-		var want := 0.0
+		# only an overdrag past an edge moves the view; otherwise it stays where it was
 		if m.touch_id != -1:
-			want = clampf((HERO_TOP - m.target.y) / LOOK_DRAG, 0.0, 1.0) * LOOK_MAX \
-				- clampf((m.target.y - (m.FH - 16.0)) / (LOOK_DRAG * 0.5), 0.0, 1.0) * LOOK_DOWN
-		look = lerpf(look, want, 1.0 - pow(0.004, dt))
+			var up := clampf((HERO_TOP - m.target.y) / LOOK_DRAG, 0.0, 1.0)
+			var dn := clampf((m.target.y - (m.FH - 16.0)) / (LOOK_DRAG * 0.5), 0.0, 1.0)
+			if up > 0.0 or dn > 0.0:
+				look = lerpf(look, up * LOOK_MAX - dn * LOOK_DOWN, 1.0 - pow(0.004, dt))
+			var rt := clampf((m.target.x - m._right()) / LOOK_DRAG, 0.0, 1.0)
+			var lf := clampf((0.0 - m.target.x) / LOOK_DRAG, 0.0, 1.0)
+			if rt > 0.0 or lf > 0.0:
+				look_yaw = lerpf(look_yaw, (rt - lf) * YAW_MAX, 1.0 - pow(0.004, dt))
 		plane_up = fp_back * tan(deg_to_rad(LOOK_UP + look - RET_DOWN))
 		_fp_cam()
 	_bullets(dt)
@@ -1397,7 +1407,7 @@ func _fp_cam() -> void:
 	var d := Vector3(e.x * 0.35, EYE - _hov() + EYE_Z * tan(deg_to_rad(LOOK_UP)), 0.0) - e
 	var hz := Vector2(d.x, d.z).length()
 	var pt := atan2(d.y, hz) + deg_to_rad(look)                        # v48: the look-up on top of the stage tilt
-	var dir := Vector3(d.x / hz * cos(pt), sin(pt), d.z / hz * cos(pt))
+	var dir := Vector3(d.x / hz * cos(pt), sin(pt), d.z / hz * cos(pt)).rotated(Vector3.UP, deg_to_rad(look_yaw))   # v50: sideways look
 	if cam.is_inside_tree(): cam.look_at_from_position(e, e + dir * 10.0, Vector3.UP)
 	else: cam.position = e
 
