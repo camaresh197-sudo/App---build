@@ -13,6 +13,7 @@ var B                                   # boss.gd (its constants: DECK, EDGE, ST
 var root: Node3D
 var fan_mat: ShaderMaterial
 var lip_mat: ShaderMaterial
+var neon_mats: Array = []
 var screen_mat: ShaderMaterial
 var strobe_mat: StandardMaterial3D
 var strobe_light: OmniLight3D
@@ -80,6 +81,7 @@ func tick(t: float) -> void:
 	fan_mat.set_shader_parameter("song_t", t)
 	var pulse := 0.6 + 0.4 * absf(sin(t * PI / beat))
 	lip_mat.set_shader_parameter("glow", 1.2 + 0.9 * pulse)
+	for m in neon_mats: (m as ShaderMaterial).set_shader_parameter("beat", 0.8 + 0.5 * pulse)
 	screen_mat.set_shader_parameter("song_t", t)
 	# v49 the hover: the room (and boss.gd's camera) go down as the stage would go up
 	var now := Time.get_ticks_msec() * 0.001
@@ -247,6 +249,40 @@ void fragment() {
 	var tr := TorusMesh.new(); tr.inner_radius = ST_R + 0.1; tr.outer_radius = ST_R + 0.3; tr.rings = 128; tr.ring_segments = 12
 	_add(tr, Vector3(0, D - 0.02, ST_CZ), lip_mat)
 	_add(tr, Vector3(0, D - ST_RIM_D, ST_CZ), lip_mat)
+	# v50 (user, two neon-ring pictures: "The rest of it. A design similar to these"): concentric neon lines on the deck and
+	# under it at every ring inside the rim, blue outside to violet to pink in the middle, each with a bright arc running
+	# round it (alternate ways) over a soft glow, so the glass reads as looking down a tunnel of rings
+	var nsh := Shader.new()
+	nsh.code = """shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never;
+uniform vec3 col = vec3(0.2, 0.5, 1.0);
+uniform float spd = 0.5;
+uniform float base = 0.7;
+uniform float arc_gain = 1.6;
+uniform float beat = 1.0;
+varying vec3 lp;
+void vertex() { lp = VERTEX; }
+void fragment() {
+	float a = atan(lp.z, lp.x);
+	float arc = pow(0.5 + 0.5 * cos(a - TIME * spd), 4.0);
+	float soft = pow(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.8);
+	ALBEDO = col * (base + arc_gain * arc) * soft * beat;
+}"""
+	var nring: Array = []
+	for k in 4:
+		var rr: float = ST_RINGS[k]
+		var f := float(k) / 3.0                                        # 0 = outermost of these (blue) .. 1 = centre (pink)
+		var cc := Color(0.15, 0.45, 1.0).lerp(Color(0.55, 0.3, 1.0), clampf(f * 2.0, 0.0, 1.0)).lerp(Color(1.0, 0.35, 0.85), clampf(f * 2.0 - 1.0, 0.0, 1.0))
+		for halo in [false, true]:
+			var m := ShaderMaterial.new(); m.shader = nsh
+			m.set_shader_parameter("col", Vector3(cc.r, cc.g, cc.b) * (0.22 if halo else 1.0))
+			m.set_shader_parameter("spd", (0.5 + 0.1 * k) * (1.0 if k % 2 == 0 else -1.0))
+			var tw := 0.2 if halo else 0.035
+			var t := TorusMesh.new(); t.inner_radius = rr - tw; t.outer_radius = rr + tw; t.rings = 96; t.ring_segments = 8 if not halo else 12
+			_add(t, Vector3(0, D + 0.03, ST_CZ), m)
+			_add(t, Vector3(0, D - ST_DEPTH - 0.03, ST_CZ), m)
+			nring.append(m)
+	neon_mats = nring
 	# the LED dots on the rim's outer face, chasing (tick)
 	var nd := 120
 	var dm := MultiMesh.new(); dm.transform_format = MultiMesh.TRANSFORM_3D; dm.use_colors = true; dm.mesh = _sphere(0.11); dm.instance_count = nd
