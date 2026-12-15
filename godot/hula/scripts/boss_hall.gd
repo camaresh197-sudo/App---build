@@ -16,7 +16,7 @@ var lip_mat: ShaderMaterial
 var neon_mats: Array = []
 var screen_mat: ShaderMaterial
 var strobe_mat: StandardMaterial3D
-var strobe_light: OmniLight3D
+var strobe_lights: Array = []           # v50: two thin beams, one per boss ({light, who})
 var fans: Array = []                    # v49: every fan {w: seat position, row, fi, ai, pi (multimesh indices, -1 none), alive}
 var fan_mm: MultiMesh
 var arm_mm: MultiMesh
@@ -95,12 +95,21 @@ func tick(t: float) -> void:
 		pv.rotation.y = float(h.ph) + now * float(h.spd)
 	_spots_tick(now)
 	for i in hop: _place_fan(i, 0.35 + 0.3 * absf(sin(t * 9.0 + i)))
-	# v48 the strobes: a hard white flash on the beat, decaying in 70 ms. The panels flash every beat; the light that
-	# floods the bosses and the hall only on the second half of every 4 bars (it would wear on the eyes all song)
+	# v48 the strobes: a hard white flash on the beat, decaying in 70 ms. The panels flash every beat; the two thin beams
+	# on the bosses only on the second half of every 4 bars (it would wear on the eyes all song)
 	var bt := fposmod(t, beat); var b := int(floor(t / beat))
 	var f := clampf(1.0 - bt / 0.07, 0.0, 1.0) if t >= 0.0 and beat >= 1.0 / STROBE_MAX_HZ else 0.0
 	strobe_mat.albedo_color = Color(0.16, 0.16, 0.2).lerp(Color(1.6, 1.6, 1.8), f)
-	strobe_light.light_energy = 5.0 * f if (b / 4) % 4 >= 2 else 0.0
+	var sf := 1.2 * f if (b / 4) % 4 >= 2 else 0.0
+	for sb in strobe_lights:
+		var sl: SpotLight3D = sb.light
+		sl.light_energy = sf
+		if sf > 0.0:
+			var c: Dictionary = B.J if sb.who == "J" else B.P
+			if not (c.node as Node3D).visible: c = B.J
+			var tgt := (c.node as Node3D).global_position + Vector3(0, float(c.h) * float(B.BOSS_S) * 0.6, 0)
+			var dir := tgt - sl.global_position
+			if dir.length() > 0.5: sl.global_transform = Transform3D(Basis.looking_at(dir.normalized(), Vector3.UP), sl.global_position)
 
 # ---------------------------------------------------------------- helpers
 func _mat(col: Color, rough := 0.9, metal := 0.0) -> StandardMaterial3D:
@@ -369,10 +378,14 @@ func _screen() -> void:
 	for i in 6: lg.append(_xf(Vector3(-SCR_W * 0.5 + 2.0 + i * (SCR_W - 4.0) / 5.0, y0 - 1.3, z + 0.4)))
 	var lt := TorusMesh.new(); lt.inner_radius = 0.28; lt.outer_radius = 0.36; lt.rings = 24; lt.ring_segments = 6
 	_multi(lt, lg, _glow(Color(0.35, 0.9, 1.0), 2.5))
-	strobe_light = OmniLight3D.new(); strobe_light.position = Vector3(0, D + 6.0, SB + 3.0); strobe_light.light_color = Color(0.92, 0.95, 1.0)
-	strobe_light.omni_range = 40.0; strobe_light.omni_attenuation = 0.6; strobe_light.light_energy = 0.0
-	strobe_light.light_cull_mask = 1 | HALL_LAYER; strobe_light.shadow_enabled = false     # backlights the bosses too
-	cur.add_child(strobe_light)
+	# v50 (user: "The light should be thinner and not so bright it changes the bosses colors. One for each of Patrick and Jeff"):
+	# instead of one hall-wide flood, two thin white beams, one on each boss, dim enough to leave their colours alone; they
+	# no longer light the hall (so the tower's steel does not pop)
+	for who in ["J", "P"]:
+		var sl := SpotLight3D.new(); sl.light_color = Color(1.0, 1.0, 1.0); sl.light_energy = 0.0
+		sl.spot_range = 60.0; sl.spot_angle = 5.0; sl.spot_attenuation = 0.6; sl.light_cull_mask = 1; sl.shadow_enabled = false
+		sl.position = Vector3(-3.0 if who == "J" else 3.0, D + 12.0, -3.0)
+		cur.add_child(sl); strobe_lights.append({"light": sl, "who": who})
 
 # ---------------------------------------------------------------- v49 spots on the singers
 # four on floating pods over the stage's front, two follow spots from the back of the hall; each a real SpotLight3D on
