@@ -56,6 +56,13 @@ const ROW0 := 2.0                      # lip to row 1
 const ROW_P := 0.95                    # row pitch (back to back)
 const ROW_RISE := 0.62                 # each row this much over the one in front
 const ROWS := 21
+# v50 (user: "I think we didn't include enough seats... Those walls are really high"; research: real arenas seat right up to
+# the wall, no bare wall above the last row): behind the lower tier a concourse UP_GAP wide, then an upper tier of UP_ROWS
+# steeper rows (UP_RISE each) starting UP_STEP over the lower tier's last row
+const UP_GAP := 3.0
+const UP_ROWS := 14
+const UP_RISE := 0.74
+const UP_STEP := 1.6
 const HERO_ROW := 17                   # 4 rows from the back
 const EYE_Z := EDGE + ROW0 + (HERO_ROW - 1) * ROW_P - 0.3    # the hero's eyes (29.9 m from the bosses), over the front of his
                                        # seat: at +0.05 they were in his own seat back's plane, and once the rows rose the hover and
@@ -1602,8 +1609,13 @@ func _tread(w: Vector3) -> float:
 	var r := Vector2(w.x, w.z).length()
 	if w.z < -0.5: return 0.0
 	var i := int(floor((r - (EDGE + ROW0) + 0.5) / ROW_P))                 # row i + 1's tread runs 0.5 in front of its seat to ROW_P - 0.5 behind
-	if i < 0 or i >= ROWS: return 0.0
-	return i * ROW_RISE
+	if i < 0: return 0.0
+	if i < ROWS: return i * ROW_RISE
+	var y_c := (ROWS - 1) * ROW_RISE + UP_STEP                             # the concourse, then the upper tier
+	var j := int(floor((r - (EDGE + ROW0 + ROWS * ROW_P + UP_GAP) + 0.5) / ROW_P))
+	if j < 0: return y_c
+	if j >= UP_ROWS: return 0.0
+	return y_c + j * UP_RISE
 # a soft shadow on the seat tops under something flying over the seats (the depth cue)
 func _shadow(w: Vector3, r: float) -> void:
 	var st := _tread(w) + SEAT_TOP

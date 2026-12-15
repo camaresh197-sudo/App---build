@@ -26,10 +26,10 @@ const SCR_W := 28.0                     # v48 the big screen, 16:9, its bottom S
 const SCR_Y0 := 6.0                     # of its lower third (their heads reach about deck + 12 on it from the hero's seat)
 const STROBE_MAX_HZ := 3.0              # photosensitivity: flashes stay at or under 3 a second (one per beat is 2.4)
 const BACK_Z := -30.0                   # wall behind the stage (v49: -14; the round stage reaches -24.5)
-const REAR_Z := 42.0                    # the horseshoe wall's far point behind the last row (v50: was a flat wall at 38)
-const ROOF_EDGE := 37.0                 # y of the roof's top chord at the wall; it rises ROOF_RISE toward the hub (a crown, not a flat lid)
+const REAR_Z := 53.0                    # the horseshoe wall's far point behind the last row (v50: was a flat wall at 38)
+const ROOF_EDGE := 35.0                 # y of the roof's top chord at the wall; it rises ROOF_RISE toward the hub (a crown, not a flat lid)
 const ROOF_RISE := 3.0
-const HALL_R := 42.0                    # v50 (user: "Why is it so square? The stadium is a horseshoe, not a box"): the hall's wall is a
+const HALL_R := 53.0                    # v50 (user: "Why is it so square? The stadium is a horseshoe, not a box"): the hall's wall is a
                                        # horseshoe of this radius round the stage's centre, closed by the flat wall behind the stage
 # v49 the stands (boss.gd EDGE, ROW0, ROW_P, ROW_RISE, ROWS, HERO_ROW): arcs round the stage's centre from one side to
 # the other (a horseshoe facing it), steps of solid concrete down to the floor; radial aisles split them into
@@ -174,11 +174,10 @@ func _room() -> void:
 	var sc: Array = []
 	for k in 16:                                                           # wall sconces round the horseshoe
 		var th := -thm + 2.0 * thm * (k + 0.5) / 16.0
-		sc.append(Transform3D(Basis.from_euler(Vector3(0, th, 0)), _hz(th, HALL_R - 0.35, 3.6)))
-		sc.append(Transform3D(Basis.from_euler(Vector3(0, th, 0)), _hz(th, HALL_R - 0.35, 13.0)))
+		sc.append(Transform3D(Basis.from_euler(Vector3(0, th, 0)), _hz(th, HALL_R - 0.35, 24.6)))
 	_multi(_bx(Vector3(0.3, 0.5, 0.12)), sc, _glow(Color(1.0, 0.7, 0.4), 1.6))
 	for sd in [-1.0, 1.0]:
-		var ex := _box(Vector3(0.9, 0.35, 0.1), _hz(sd * PI * 0.5, HALL_R - 0.35, 3.2), _glow(Color(0.2, 1.0, 0.35), 2.0))
+		var ex := _box(Vector3(0.9, 0.35, 0.1), _hz(sd * PI * 0.5, HALL_R - 0.35, 27.0), _glow(Color(0.2, 1.0, 0.35), 2.0))
 		ex.rotation.y = sd * PI * 0.5
 	_box(Vector3(HALL_R * 2.0, ROOF_EDGE + 1.0, 0.6), Vector3(0, (ROOF_EDGE + 1.0) * 0.5, BACK_Z), wall)
 	var cc := CylinderMesh.new(); cc.top_radius = 5.0; cc.bottom_radius = HALL_R + 0.5; cc.height = ROOF_RISE + 0.6; cc.radial_segments = 96; cc.cap_top = false; cc.cap_bottom = false
@@ -233,7 +232,7 @@ func _ceiling() -> void:
 			out.append(_beam(_hz(th, rf, ROOF_EDGE - 3.4), _hz(th, rf, ROOF_EDGE - 2.8), 0.7))
 	# the rings: the hub (compression ring, on the primaries only), the perimeter ring beam at the wall, and two rigging-grid
 	# rings hung 1 m under the radials by a hanger at every crossing
-	for ring in [[5.0, 3.0, 2.0, 0], [rf, 3.0, 1.0, 0], [14.0, 1.4, 1.0, 1], [28.0, 1.4, 1.0, 1]]:
+	for ring in [[5.0, 3.0, 2.0, 0], [rf, 3.0, 1.0, 0], [14.0, 1.4, 1.0, 1], [28.0, 1.4, 1.0, 1], [41.0, 1.4, 1.0, 1]]:
 		var rr: float = ring[0]; var step: int = int(ring[2])
 		var ry := _roof_y(rr) - (4.0 if int(ring[3]) == 1 else 0.0)
 		for k in range(0, nr, step):
@@ -270,12 +269,12 @@ func _wall_frame(out: Array, o: Vector3, t: Vector3, n: Vector3, length: float, 
 					out.append(_beam(a1 + Vector3(0, y, 0), a0 + Vector3(0, y + 5.0, 0), 0.14))
 	# the catwalk: a thin deck and its handrail, standing off the wall
 	var cw := o + n * 0.9
-	out.append(_beam(cw + Vector3(0, 32.4, 0), cw + t * length + Vector3(0, 32.4, 0), 1.4))
+	out.append(_beam(cw + Vector3(0, 30.6, 0), cw + t * length + Vector3(0, 30.6, 0), 1.4))
 	var ch := cw + n * 0.65
-	out.append(_beam(ch + Vector3(0, 33.5, 0), ch + t * length + Vector3(0, 33.5, 0), 0.07))
+	out.append(_beam(ch + Vector3(0, 31.7, 0), ch + t * length + Vector3(0, 31.7, 0), 0.07))
 	for i in nb * 2 + 1:
 		var c2 := ch + t * (length * i / float(nb * 2))
-		out.append(_beam(c2 + Vector3(0, 32.4, 0), c2 + Vector3(0, 33.5, 0), 0.07))
+		out.append(_beam(c2 + Vector3(0, 30.6, 0), c2 + Vector3(0, 31.7, 0), 0.07))
 func _wall_frames() -> void:
 	var steel := _mat(Color("453e5e"), 0.55, 0.3)
 	var out: Array = []
@@ -291,7 +290,7 @@ func _wall_frames() -> void:
 	for i in nb + 1:
 		var th := -thm + 2.0 * thm * i / nb
 		out.append(_beam(_hz(th, rf, 0.0), _hz(th, rf, h), 0.5))
-		out.append(_beam(_hz(th, rf - 0.9 - 0.65, 32.4), _hz(th, rf - 0.9 - 0.65, 33.5), 0.07))
+		out.append(_beam(_hz(th, rf - 0.9 - 0.65, 30.6), _hz(th, rf - 0.9 - 0.65, 31.7), 0.07))
 	for i in nb:
 		var a0 := -thm + 2.0 * thm * i / nb; var a1 := -thm + 2.0 * thm * (i + 1) / nb
 		for k in 6:
@@ -300,10 +299,10 @@ func _wall_frames() -> void:
 			if k % 2 == 0 and (i + k / 2) % 2 == 0:
 				out.append(_beam(_hz(a0, rf, y), _hz(a1, rf, y + 5.0), 0.14))
 				out.append(_beam(_hz(a1, rf, y), _hz(a0, rf, y + 5.0), 0.14))
-		out.append(_beam(_hz(a0, rf - 0.9, 32.4), _hz(a1, rf - 0.9, 32.4), 1.4))
-		out.append(_beam(_hz(a0, rf - 0.9 - 0.65, 33.5), _hz(a1, rf - 0.9 - 0.65, 33.5), 0.07))
-		panels.append([_hz(a0, rf - 0.35, 25.0), _hz(a1, rf - 0.35, 25.0), i % 2])
-		strips.append(_beam(_hz(a0, rf - 0.25, 17.5), _hz(a1, rf - 0.25, 17.5), 0.12))
+		out.append(_beam(_hz(a0, rf - 0.9, 30.6), _hz(a1, rf - 0.9, 30.6), 1.4))
+		out.append(_beam(_hz(a0, rf - 0.9 - 0.65, 31.7), _hz(a1, rf - 0.9 - 0.65, 31.7), 0.07))
+		panels.append([_hz(a0, rf - 0.35, 28.0), _hz(a1, rf - 0.35, 28.0), i % 2])
+		strips.append(_beam(_hz(a0, rf - 0.25, 25.8), _hz(a1, rf - 0.25, 25.8), 0.12))
 	for sh in [0, 1]:
 		var px: Array = []
 		for pn in panels:
@@ -311,7 +310,7 @@ func _wall_frames() -> void:
 			var a: Vector3 = pn[0]; var b: Vector3 = pn[1]
 			var d := b - a; var L := d.length() - 0.7
 			var bs := Basis.looking_at(d.normalized(), Vector3.UP)
-			px.append(Transform3D(Basis(bs.x * 0.25, bs.y * 7.6, bs.z * L), (a + b) * 0.5))
+			px.append(Transform3D(Basis(bs.x * 0.25, bs.y * 3.6, bs.z * L), (a + b) * 0.5))
 		_multi(_bx(Vector3(1, 1, 1)), px, _mat(Color("2a2048") if sh == 0 else Color("1d1738"), 0.9))
 	_multi(_bx(Vector3(1, 1, 1)), strips, _glow(Color(1.0, 0.72, 0.4), 1.8))
 	# the flat wall behind the stage
@@ -512,6 +511,34 @@ func _screen() -> void:
 	if B.close_vp: screen_mat.set_shader_parameter("feed", B.close_vp.get_texture())
 	var q := QuadMesh.new(); q.size = Vector2(SCR_W, h)
 	_add(q, Vector3(0, y0 + h * 0.5, z + 0.01), screen_mat)
+	# v50 (user: "nothing is really supporting the monitor"; Haiku research: a screen like this is flown from the roof steel on a
+	# truss frame by chain hoists with bridle cables and safety cables): a top fly truss and a bottom truss tied by side columns
+	# and bays of bracing, all behind the picture, and six hoist points up to the roof trusses, each with a V bridle, a motor
+	# block and a safety line (the roof sways the other way as the room bobs, hence the apex inside the roof chord)
+	var sup: Array = []
+	var xt := SCR_W * 0.5 + 0.7
+	var ytop := y0 + h + 0.9; var ybot := y0 - 0.9
+	var zb := z - 0.55
+	_truss(sup, Vector3(-xt, ytop, zb), Vector3(xt, ytop, zb), 1.2, 2.0, 0.1)
+	_truss(sup, Vector3(-xt, ybot + 1.2, zb), Vector3(xt, ybot + 1.2, zb), 1.2, 2.0, 0.1)
+	for sx in [-xt, xt]: sup.append(_beam(Vector3(sx, ybot, zb), Vector3(sx, ytop, zb), 0.35))
+	var bays := 4
+	for bi in bays + 1:
+		var bx := -xt + 2.0 * xt * bi / bays
+		sup.append(_beam(Vector3(bx, ybot, zb), Vector3(bx, ytop - 1.2, zb), 0.18))
+		if bi < bays:
+			var bx2 := -xt + 2.0 * xt * (bi + 1) / bays
+			if bi % 2 == 0: sup.append(_beam(Vector3(bx, ybot, zb), Vector3(bx2, ytop - 1.2, zb), 0.1))
+			else: sup.append(_beam(Vector3(bx, ytop - 1.2, zb), Vector3(bx2, ybot, zb), 0.1))
+	var motors: Array = []
+	for hx in [-12.0, -7.2, -2.4, 2.4, 7.2, 12.0]:
+		var apy := _roof_y(Vector2(hx, zb - ST_CZ).length()) - 3.0 + 0.4
+		sup.append(_beam(Vector3(hx - 1.2, ytop, zb), Vector3(hx, apy, zb), 0.16))
+		sup.append(_beam(Vector3(hx + 1.2, ytop, zb), Vector3(hx, apy, zb), 0.16))
+		sup.append(_beam(Vector3(hx + 0.45, ytop, zb + 0.2), Vector3(hx + 0.45, apy, zb + 0.2), 0.08))
+		motors.append(Transform3D(Basis(), Vector3(hx, apy - 0.2, zb)))
+	_multi(_bx(Vector3(1, 1, 1)), sup, _mat(CEIL_STEEL, 0.5, 0.4))
+	_multi(_bx(Vector3(0.7, 0.9, 0.7)), motors, _mat(Color("15121c"), 0.5, 0.6))
 	# v50 (user: "The monitor flood lights are not needed"): the strobe bars and panels over and under the screen, and the cyan rings under them, are gone
 	# v50 (user: "The light should be thinner and not so bright it changes the bosses colors. One for each of Patrick and Jeff"):
 	# instead of one hall-wide flood, two thin white beams, one on each boss, dim enough to leave their colours alone; they
@@ -530,7 +557,7 @@ func _spots() -> void:
 	var pod := _mat(Color("0c0a10"), 0.4, 0.6)
 	var defs := [[Vector3(-9.0, D + 15.0, 4.0), "J", Color(1.0, 0.55, 0.85)], [Vector3(9.0, D + 15.0, 4.0), "P", Color(0.55, 0.7, 1.0)],
 				 [Vector3(-4.0, D + 18.0, 7.0), "P", Color(1.0, 0.9, 0.55)], [Vector3(4.0, D + 18.0, 7.0), "J", Color(0.7, 1.0, 0.8)],
-				 [Vector3(-7.0, 19.0, REAR_Z - 3.0), "J", Color(1.0, 0.97, 0.9)], [Vector3(7.0, 19.0, REAR_Z - 3.0), "P", Color(1.0, 0.97, 0.9)]]
+				 [Vector3(-7.0, 29.0, REAR_Z - 2.0), "J", Color(1.0, 0.97, 0.9)], [Vector3(7.0, 29.0, REAR_Z - 2.0), "P", Color(1.0, 0.97, 0.9)]]
 	for i in defs.size():
 		var d: Array = defs[i]
 		var back := i >= 4
@@ -586,8 +613,19 @@ func _seats() -> void:
 	var a0 := deg_to_rad(90.0 - ST_SPAN * 0.5); var a1 := deg_to_rad(90.0 + ST_SPAN * 0.5)
 	var blk := (a1 - a0) / (AISLES + 1)
 	var steps: Array = []; var al: Array = []
-	for i in range(1, rows + 1):
+	var r_low_end: float = r0 + (rows - 1) * rp; var y_low_end: float = (rows - 1) * rise
+	var y_conc: float = y_low_end + B.UP_STEP; var r_up0: float = r_low_end + rp + B.UP_GAP
+	# the concourse: one ring of concrete between the tiers, level with the upper tier's front row
+	var nc := int(ceil((a1 - a0) * (r_low_end + rp + 1.0) / 1.2))
+	for k in nc:
+		var a := a0 + (k + 0.5) * (a1 - a0) / nc; var rm := (r_low_end + rp - 0.5 + r_up0 - 0.5) * 0.5; var dp := r_up0 - r_low_end - rp
+		var t := _xf(Vector3(rm * cos(a), 0, rm * sin(a)), Vector3(0, PI * 0.5 - a, 0))
+		steps.append(Transform3D(t.basis.scaled(Vector3((a1 - a0) / nc * rm * 1.03, y_conc, dp)), t.origin + Vector3(0, y_conc * 0.5, 0)))
+	for i in range(1, rows + int(B.UP_ROWS) + 1):
 		var r := r0 + (i - 1) * rp; var y := (i - 1) * rise
+		if i > rows:                                                       # the upper tier, behind the concourse
+			var j := i - rows
+			r = r_up0 + (j - 1) * rp; y = y_conc + (j - 1) * float(B.UP_RISE)
 		# the tread: a ring of concrete blocks from the floor up to this row's height, ROW_P deep
 		var ns := int(ceil((a1 - a0) * r / 1.2))
 		for k in ns:
