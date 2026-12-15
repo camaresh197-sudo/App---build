@@ -57,6 +57,8 @@ var snd: Node
 var cutscene: Node
 var _want := "?"
 var _vm := -1
+var look_touch := -1                 # v50: the finger that turns the boss camera (the hero does not move in the boss fight)
+var look_mouse := false
 var touch_start := Vector2.ZERO
 var player_start := Vector2.ZERO
 
@@ -65,6 +67,9 @@ func _input(e: InputEvent) -> void:
 		set_paused(not paused); get_viewport().set_input_as_handled(); return
 	# touch only (the project turns mouse clicks into touches too). The hero moves by how far the finger has dragged,
 	# so tapping a spot does nothing by itself and a drag moves him the same distance, like the HTML game.
+	# v50: on a computer the right mouse button drags the camera (the left one steers, as a touch)
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT: look_mouse = e.pressed
+	elif e is InputEventMouseMotion and look_mouse and boss and state == S.PLAY: boss.look_by(e.relative)
 	if e is InputEventScreenTouch:
 		var pos := _to_field(e.position)
 		if e.pressed:
@@ -78,14 +83,23 @@ func _input(e: InputEvent) -> void:
 				if (b[0] as Rect2).has_point(pos):
 					snd.sfx("click"); (b[1] as Callable).call(); return
 			if state == S.PLAY and not paused and boss and boss.tap(pos): return   # v49: snatched one of Patrick's shirts
+			if state == S.PLAY and not paused and boss:
+				# v50 (user: "I'll add in a way to move later. I just want to move around the camera right now"): in the boss
+				# fight a finger drag only turns the camera; the hero stays put until a way to move him is added
+				if look_touch == -1: look_touch = e.index
+				return
 			if state == S.PLAY and touch_id == -1 and not paused:
 				touch_id = e.index; touch_start = pos; player_start = player; target = player
 		elif e.index == menu.timing_drag_index and menu.timing_drag_index >= 0:
 			menu.timing_release()
+		elif e.index == look_touch:
+			look_touch = -1
 		elif e.index == touch_id:
 			touch_id = -1; target = player
 	elif e is InputEventScreenDrag and menu.timing_drag_index >= 0 and e.index == menu.timing_drag_index:
 		menu.timing_move(_to_field(e.position).x)
+	elif e is InputEventScreenDrag and state == S.PLAY and e.index == look_touch and boss:
+		boss.look_by(e.relative)
 	elif e is InputEventScreenDrag and state == S.PLAY and e.index == touch_id:
 		target = player_start + (_to_field(e.position) - touch_start)
 

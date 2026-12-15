@@ -90,7 +90,14 @@ const LOOK_DOWN := 20.0                 # v50 (user: "look down at the stadium s
 # v50 (user: "Camera is restrictive. It shouldn't pop back. You drag it, it stays there until you change it"): a look is
 # set by dragging past an edge and HOLDS when the finger lifts or comes back inside; only a new overdrag moves it. Dragging
 # past the left or right edge turns the view sideways (YAW_MAX each way), so the stands on either side can be seen
+# v50 (user: "The camera is messed up. I just want to move it around. It makes it so I lose control of it and walk"): the
+# overdrag shared the hero's finger, so looking also steered him. Now the hero's finger only steers; the look is its own
+# drag (any finger in the boss fight, or the right mouse button), moves 1:1 with the drag and stays where it is left (main.gd -> look_by)
+const LOOK_SENS := 0.18               # deg per screen px dragged
 const YAW_MAX := 100.0                 # deg: the stands wrap about 100 deg to each side of the stage
+func look_by(rel: Vector2) -> void:
+	look_yaw = clampf(look_yaw + rel.x * LOOK_SENS, -YAW_MAX, YAW_MAX)
+	look = clampf(look - rel.y * LOOK_SENS, -LOOK_DOWN, LOOK_MAX)
 var look := 0.0                        # deg over LOOK_UP now (held after release)
 var look_yaw := 0.0                    # deg turned sideways (held after release; + right)
 # v48 (user: "Huge big screen behind the bosses. It should show a close up on the current singers voice"): a second
@@ -680,16 +687,6 @@ func tick(dt: float) -> void:
 	emit = emit.filter(func(e): return e.next < e.t1)
 	_hero(dt)
 	if FP:
-		# only an overdrag past an edge moves the view; otherwise it stays where it was
-		if m.touch_id != -1:
-			var up := clampf((HERO_TOP - m.target.y) / LOOK_DRAG, 0.0, 1.0)
-			var dn := clampf((m.target.y - (m.FH - 16.0)) / (LOOK_DRAG * 0.5), 0.0, 1.0)
-			if up > 0.0 or dn > 0.0:
-				look = lerpf(look, up * LOOK_MAX - dn * LOOK_DOWN, 1.0 - pow(0.004, dt))
-			var rt := clampf((m.target.x - m._right()) / LOOK_DRAG, 0.0, 1.0)
-			var lf := clampf((0.0 - m.target.x) / LOOK_DRAG, 0.0, 1.0)
-			if rt > 0.0 or lf > 0.0:
-				look_yaw = lerpf(look_yaw, (rt - lf) * YAW_MAX, 1.0 - pow(0.004, dt))
 		plane_up = fp_back * tan(deg_to_rad(LOOK_UP + look - RET_DOWN))
 		_fp_cam()
 	_bullets(dt)
