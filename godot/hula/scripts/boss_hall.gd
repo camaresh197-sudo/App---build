@@ -184,8 +184,9 @@ func _cone(len: float, r0: float, r1: float, col: Color) -> MeshInstance3D:
 # stage's own near-black steel (rings, posts, X bracing; the photo and the gasometer) over a dark wall ("not see thru"), no glow, floor to
 # SHAFT_GAP under the deck. It belongs to the room, so the stage's bob shows the gap
 const SHAFT_GAP := 0.8
-const SHAFT_R := 9.6                    # user: "less narrow than the stage": a pedestal on the stage's 4th ring, the deck overhangs it
-const SHAFT_POSTS := 28                 # as many as the spokes there
+const SHAFT_R := 13.75                  # user: "very very slightly wider than the stage. Just enough so it can float up out of it":
+                                       # the frame's centre; its inner face (13.55) clears the deck's rim lip (13.3) by 0.25 m
+const SHAFT_POSTS := 36                 # as many as the stage's outer spokes
 const SHAFT_BANDS := 4                  # horizontal steel rings up the wall
 func _shaft() -> void:
 	var D: float = B.DECK
@@ -194,7 +195,7 @@ func _shaft() -> void:
 	# "Like that but not see thru": a dark wall just inside the frame, the stage's own near-black violet, so the scaffolding
 	# is solid from outside
 	var wall := StandardMaterial3D.new(); wall.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; wall.albedo_color = Color(0.09, 0.07, 0.24)
-	var cy := CylinderMesh.new(); cy.top_radius = SHAFT_R - 0.07; cy.bottom_radius = SHAFT_R - 0.07; cy.height = top
+	var cy := CylinderMesh.new(); cy.top_radius = SHAFT_R - 0.2; cy.bottom_radius = SHAFT_R - 0.2; cy.height = top
 	cy.cap_top = false; cy.cap_bottom = false; cy.radial_segments = 72; cy.rings = 1
 	_add(cy, Vector3(0, top * 0.5, ST_CZ), wall)
 	var rr := SHAFT_R
