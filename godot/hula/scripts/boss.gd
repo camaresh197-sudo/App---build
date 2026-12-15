@@ -38,22 +38,36 @@ var first_person := FP           # read by main.gd: the hero's own viewports sto
 # BOSS_S times life size (user: "increasing the size of the bosses by 1.5 times", then a bigger level); FP_FOV keeps their
 # faces big from 15 m. The field still maps onto two planes: the stage (z 0, BOSS_S / U m per unit) and the hero's plane
 # fp_back in front of his eyes, where one field unit shows as one screen unit, so dodges read as before.
-const FP_FOV := 32.0                   # vertical (research: about 20 deg for life-size faces from 12-17 m on a phone; the
-                                       # bigger hall (user: "You can increase the size of the level") shows more with giants on it)
+const FP_FOV := 26.0                   # vertical (research: about 20 deg for life-size faces from 12-17 m on a phone; the
+                                       # bigger hall (user: "You can increase the size of the level") shows more with giants on it).
+                                       # v49: 32 from 24.75 m; the hero now sits 29.9 m out, so 26 keeps them about the same size on screen
 const BOSS_S := 2.8                    # giants on a 10 m stage seen from 25 m: faces about as big on screen as 1.5x from 8 m
 const DECK := 10.0                     # stage deck over the hall floor (user: "2.6m high isn't very high up. At least do
-                                       # 10m"): a glass deck on a lit scaffold tower, seen from below, well over a seated eye (user: "That
-                                       # still looks like stage down" at 1.5 m with the eye at 1.2 and a 5.5 deg tilt)
-const EDGE := 0.8                      # the stage lip, m in front of the bosses' line (close: the lip hides less of their feet)
-const ROW0 := 3.0                      # lip to row 1
+                                       # 10m"): a glass deck floating over the arena floor
+# v49 the stands (user, on a floating stage: "I don't think the seating arrangement works well"; research, bank W318: no
+# real venue seats people flat under a raised stage; Bregenz-style steep stands face it. User markup: a horseshoe of
+# stands round the front and sides, the stage centred on the singers, "Hero should be level to them in the backish row.
+# Doesn't have to be very back"). The round stage (boss_hall.gd ST_R 13) is centred on the bosses' line, so its lip is
+# EDGE in front of them; the stands are rows of arcs round the stage's centre, row 1 ROW0 past the lip on the arena
+# floor, each ROW_P further out and ROW_RISE higher (33 deg, a steep stadium rake), so every row sees over the one in
+# front. The hero is in row HERO_ROW of ROWS, his eyes a little over the deck: level with the singers.
+const EDGE := 13.0                     # the stage lip, m in front of the bosses' line (its radius: they stand at its centre)
+const ROW0 := 2.0                      # lip to row 1
 const ROW_P := 0.95                    # row pitch (back to back)
-const HERO_ROW := 23                   # user: "down and away. Not just straight down. 15m away might not be enough"
-const EYE_Z := EDGE + ROW0 + (HERO_ROW - 1) * ROW_P + 0.05   # the hero's eyes (15 m from the bosses)
-const EYE := 1.1                       # seated eye height mid-zone (he can slump to 0.83 m or sit up to 1.37 m), a metre under the deck
+const ROW_RISE := 0.62                 # each row this much over the one in front
+const ROWS := 21
+const HERO_ROW := 17                   # 4 rows from the back
+const EYE_Z := EDGE + ROW0 + (HERO_ROW - 1) * ROW_P - 0.3    # the hero's eyes (29.9 m from the bosses), over the front of his
+                                       # seat: at +0.05 they were in his own seat back's plane, and once the rows rose the hover and
+                                       # a slump dipped the camera into its top roll and armrests (giant purple pillars in the view)
+const SEAT_EYE := 1.1                  # seated eye over the tread (he can slump 0.27 m or sit up as much)
+const EYE := (HERO_ROW - 1) * ROW_RISE + SEAT_EYE   # 11.02: a metre over the deck, level with the singers
 const KH := 0.0038                     # hero plane: m per field unit (strafing the field's width slides 1.4 m along the row)
-const LOOK_UP := 20.0                  # the view tilts up this much (deg) at the stage (v49: 15, user: "Change the default hero view slightly up so you don't have to just constantly look up")
+const LOOK_UP := 3.0                   # the view tilts up this much (deg) at the stage (v49: 15, user: "Change the default hero view slightly up so you don't have to just constantly look up";
+                                       # then 20 from the floor; v49 stands, user: "You can readjust the auto tilt up too": from
+                                       # a metre over the deck, 3 deg aims at their middle (feet 2 deg under it, heads 7 over)
 const RET_DOWN := 5.5                  # the reticle (mid-zone) sits this far (deg) under the view's centre, where the field had it
-const SEAT_TOP := 0.85                 # seat backs
+const SEAT_TOP := 0.85                 # seat backs over their tread
 const FP_YC := 272.0                   # field y of mid-zone
 const G_DROP := 9.8                    # gravity for things falling on the stage, m/s2
 const G_TOSS := 9.8                    # Patrick's throws fly under real gravity
@@ -322,6 +336,9 @@ func _ak_bind(c: Dictionary) -> void:
 	var sks: Array = (c.node as Node).find_children("*", "Skeleton3D", true, false)
 	c.sk = sks[0] if sks.size() > 0 else null
 	c.fb = {}
+	# v49: Jeff's cheeks spread as a shape key ("spread", build_jeff.py) driven by how far the duet slides butt.L
+	c.butt_bi = c.sk.find_bone("butt.L") if c.sk else -1
+	if int(c.butt_bi) >= 0: c.butt_rest = (c.sk as Skeleton3D).get_bone_rest(c.butt_bi).origin
 	if c.sk:
 		for b in ["jaw", "eye.L", "eye.R", "lidU.L", "lidU.R", "lidL.L", "lidL.R", "tongue.1", "tongue.2", "tongue.3", "shades"]:
 			var bi: int = c.sk.find_bone(b)
@@ -341,6 +358,8 @@ func _ak_apply(c: Dictionary, w: Dictionary) -> void:
 	var seal := maxf(float(w.get("MBP", 0.0)), float(w.get("closed", 0.0)))
 	if seal > 0.0: o["mouthClose"] = clampf(jaw * 0.9, 0.0, 1.0) * seal
 	o["browInnerUp"] = float(o.get("browInnerUp", 0.0)) + 0.4 * minf(float(w.get("brow_up_L", 0.0)), float(w.get("brow_up_R", 0.0)))
+	if c.sk and int(c.get("butt_bi", -1)) >= 0:
+		o["spread"] = ((c.sk as Skeleton3D).get_bone_pose_position(c.butt_bi) - (c.butt_rest as Vector3)).length() / SPREAD_SLIDE
 	for i in c.meshes.size():
 		var msh: MeshInstance3D = c.meshes[i]
 		var d: Dictionary = c.ak_idx[i]
@@ -1329,7 +1348,7 @@ func draw_hud(R: float) -> void:
 		# under the stage line, between the bosses' feet and the hero's zone: at y 70 it sat across their faces (Wren v37)
 		var tw := f.get_string_size(call_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
 		var cy := FOOT_Y + 26.0
-		if FP: cy = _pj(Vector3(0, DECK * 0.55, EDGE)).y + 6.0          # v47: on the stage's front, under the lip
+		if FP: cy = _pj(Vector3(0, DECK - 1.2, EDGE)).y + 6.0           # v47: on the stage's front, under the lip
 		m.draw_string(f, Vector2(R * 0.5 - tw * 0.5 + 2, cy + 2), call_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(0, 0, 0, a * 0.6))
 		m.draw_string(f, Vector2(R * 0.5 - tw * 0.5, cy), call_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 0.85, 0.3, a))
 	# the line being sung, word by word, at the foot of the screen
@@ -1502,7 +1521,9 @@ func _props(dt: float) -> void:
 						o.life = 0.0
 						hit_log.append([snappedf(t, 0.01), "toss"]); _hurt(DMG * 1.3)
 						smears.append({"life": 1.6, "sd": randf() * 10.0}); m.snd.sfx("splat", 1.0); m.shake = maxf(m.shake, 0.2)
-				if o.w.z > EYE_Z + 0.5 or o.w.y < -0.5: o.life = 0.0
+				# a miss flies on past him but is gone before the eye: drawn at perspective scale, one near the camera filled
+				# the view (a dark band over the bosses)
+				if o.w.z > EYE_Z - TOSS_GONE or o.w.y < -0.5: o.life = 0.0
 			"shirt":                                                   # v49: on a straight line with a little rise
 				var u := clampf((t - float(o.t0)) / SHIRT_T, 0.0, 1.0)
 				o.w = (o.w0 as Vector3).lerp(o.to, u) + Vector3(0, SHIRT_ARC * 4.0 * u * (1.0 - u), 0)
@@ -1548,9 +1569,10 @@ func _props_draw(stage: bool) -> void:
 					var rr := (TOSS_R / KH * 0.6 + HERO_R) * (1.0 + 1.5 * left)
 					m.draw_arc(Vector2(mk.x, mk.y), rr, 0.0, TAU, 28, Color(0.55, 0.32, 0.12, 0.85), 2.0)
 					m.draw_arc(Vector2(mk.x, mk.y), rr + 2.0, 0.0, TAU, 28, Color(1, 0.8, 0.4, 0.35), 1.0)
+				var ta := clampf((EYE_Z - TOSS_GONE - o.w.z) / TOSS_FADE, 0.0, 1.0)   # fades out past the hero's plane
 				_shadow(o.w, TURD_R * px * 1.3)
-				m.draw_circle(p, TURD_R * px * 1.9, Color(1, 0.85, 0.5, 0.18))
-				_turd(p, TURD_R * px, float(o.ang), float(o.sd), 0.0, 1.0)
+				m.draw_circle(p, TURD_R * px * 1.9, Color(1, 0.85, 0.5, 0.18 * ta))
+				_turd(p, TURD_R * px, float(o.ang), float(o.sd), 0.0, ta)
 			"shirt":
 				var tr: Array = o.trail                                     # speed streaks behind it
 				for j in range(1, tr.size()):
@@ -1568,12 +1590,20 @@ func _props_draw(stage: bool) -> void:
 					"puff": m.draw_circle(p, r3 * (1.0 + 2.5 * float(o.age)), Color(1, 1, 1, 0.45 * fa * clampf(1.0 - float(o.age) * 1.6, 0.0, 1.0)))
 					"star": _star(p, r3, float(o.ang), Color(o.c, fa))
 					_: m.draw_circle(p, r3, Color(o.c, fa))
+# v49 the stands: the tread height under a point (0 on the arena floor, in front of row 1 or behind the stands)
+func _tread(w: Vector3) -> float:
+	var r := Vector2(w.x, w.z).length()
+	if w.z < -0.5: return 0.0
+	var i := int(floor((r - (EDGE + ROW0) + 0.5) / ROW_P))                 # row i + 1's tread runs 0.5 in front of its seat to ROW_P - 0.5 behind
+	if i < 0 or i >= ROWS: return 0.0
+	return i * ROW_RISE
 # a soft shadow on the seat tops under something flying over the seats (the depth cue)
 func _shadow(w: Vector3, r: float) -> void:
-	if w.z < EDGE + ROW0 - 0.4 or w.y < SEAT_TOP + 0.05: return
-	var q := _pj(Vector3(w.x, SEAT_TOP, w.z))
+	var st := _tread(w) + SEAT_TOP
+	if Vector2(w.x, w.z).length() < EDGE + ROW0 - 0.4 or w.y < st + 0.05: return
+	var q := _pj(Vector3(w.x, st, w.z))
 	if q.z <= 0.0: return
-	var a := clampf(0.4 - (w.y - SEAT_TOP) * 0.08, 0.1, 0.4)
+	var a := clampf(0.4 - (w.y - st) * 0.08, 0.1, 0.4)
 	_ell(Vector2(q.x, q.y), r * 0.9, maxf(0.8, r * 0.25), Color(0, 0, 0, a))
 # Patrick lobs a turd so it lets go at tr: the throw starts so its release touch lands there
 func _toss_at(tr: float) -> void:
@@ -1611,6 +1641,9 @@ func _release() -> void:
 # fan every CAN_EVERY s. A red laser shows who is next. The shirt flies so fast it kills them: the fan is gone
 # (boss_hall.gd kill_fan). A tap on a shirt in flight snatches it (main.gd calls tap), and the fan lives.
 # The cannon is primitive meshes held by both hands: TwoBoneIK3D puts his arms on its grips over whatever he is playing.
+const SPREAD_SLIDE := 0.032              # m butt.L slides on Patrick's spread = "spread" 1 (build_duet BUTT_SLIDE)
+const TOSS_GONE := 1.4                 # a missed lob is dropped this far in front of the eye (m)...
+const TOSS_FADE := 0.8                 # ...after fading out over this (m)
 const AIR := ["toss", "shirt", "shirt_fall", "fx3"]   # props drawn over everything (the rest lie on the stage)
 func _cannon_build() -> void:
 	cannon = Node3D.new(); cannon.visible = false; vp.add_child(cannon)
@@ -1718,11 +1751,11 @@ func _fan_hit(o: Dictionary) -> Array:
 	var w: Vector3 = o.to
 	var dir := ((o.to as Vector3) - (o.w0 as Vector3)).normalized()
 	out.append({"k": "shirt_fall", "w": w, "v": dir * 2.0 + Vector3(0, 0.6, 0), "g": 6.0, "drag": 0.2, "life": 3.5, "age": 0.0,
-		"ang": o.ang, "spin": 4.0, "c": o.c, "floor": 0.5})
+		"ang": o.ang, "spin": 4.0, "c": o.c, "floor": _tread(w) + 0.5})
 	for j in 14:
 		var c: Color = Color("fff3c4") if j % 3 != 0 else Color("2a1a30")
 		out.append({"k": "fx3", "w": w, "v": dir * randf_range(0.5, 2.5) + Vector3(randf_range(-1.5, 1.5), randf_range(1.0, 3.0), randf_range(-1.0, 1.0)),
-			"g": 9.8, "drag": 0.6, "life": 1.8, "age": 0.0, "r": randf_range(0.03, 0.06), "c": c, "floor": 0.02})
+			"g": 9.8, "drag": 0.6, "life": 1.8, "age": 0.0, "r": randf_range(0.03, 0.06), "c": c, "floor": _tread(w) + 0.02})
 	for j in 3:
 		out.append({"k": "fx3", "look": "puff", "w": w, "v": Vector3(randf_range(-0.5, 0.5), randf_range(0.2, 0.8), 0), "g": -0.2, "drag": 0.1,
 			"life": 0.7, "age": 0.0, "r": 0.25, "floor": -9.0})
@@ -1743,7 +1776,7 @@ func tap(p: Vector2) -> bool:
 func _save(o: Dictionary) -> void:
 	o.done = true; o.k = "shirt_fall"; o.life = 2.2; o.age = 0.0
 	hall.set_hop(int(o.fan), false)
-	o.v = Vector3(randf_range(-0.6, 0.6), 1.6, -0.4); o.g = 2.0; o.drag = 0.3; o.spin = 3.0; o.floor = 0.5
+	o.v = Vector3(randf_range(-0.6, 0.6), 1.6, -0.4); o.g = 2.0; o.drag = 0.3; o.spin = 3.0; o.floor = _tread(o.w) + 0.5
 	shirts_saved += 1; m.score += 10
 	m.snd.sfx("snatch", 1.0); _call("SAVED!")
 	for j in 8:

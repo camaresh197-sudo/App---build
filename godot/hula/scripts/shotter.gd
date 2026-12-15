@@ -831,6 +831,22 @@ func _boss_run(a: Array, m) -> void:
 		while ti < times.size() and b.t >= float(times[ti]):
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png("%s/t%06.2f.png" % [a[0], float(times[ti])])
+			print("boss: shot %.2f cam %s fwd %s fov %.1f near %.3f" % [float(times[ti]), str(b.cam.global_position), str(-b.cam.global_basis.z), b.cam.fov, b.cam.near])
+			var oi := 0
+			for x in a:   # v49 QA: over=x,y,z also saves the hall from there, looking at the stage's centre
+				if not String(x).begins_with("over="): continue
+				oi += 1
+				var oc := Camera3D.new(); oc.fov = 60.0; oc.cull_mask = b.cam.cull_mask; b.vp.add_child(oc)
+				if String(x) == "over=hero":   # the hero's own eye, wider
+					oc.fov = 90.0; oc.global_transform = b.cam.global_transform
+				else:
+					var pv := String(x).substr(5).split_floats(",")
+					oc.look_at_from_position(Vector3(pv[0], pv[1], pv[2]), Vector3(0, 8, 8), Vector3.UP)
+				oc.current = true
+				await RenderingServer.frame_post_draw; await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png("%s/over%d_%06.2f.png" % [a[0], oi, float(times[ti])])
+				print("boss: over %d from %s; hero camera at %s" % [oi, x, str(b.cam.global_position)])
+				oc.current = false; b.cam.current = true; oc.queue_free()
 			ti += 1
 			if "pause" in a and ti == 1:   # QA of the pause menu: pause after the first shot for 1 s, check the song clock froze
 				var t0: float = b.t

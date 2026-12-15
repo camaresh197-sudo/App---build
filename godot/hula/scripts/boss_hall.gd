@@ -2,7 +2,7 @@ extends RefCounted
 # The boss fight's hall as real 3D geometry (Wren v47). User: "the hero is sitting in a seat in the audience down and
 # away from an elevated stage", "At least do 10m", "down and away. Not just straight down", and "that space between them
 # should actually exist because I'm eventually going to let the hero move": so the floor, the rows of seats, the crowd,
-# the floating round stage (v49; was a 10 m tower, LED wall, proscenium and speaker towers), the side balconies and the
+# the floating round stage (v49; was a 10 m tower, LED wall, proscenium and speaker towers), the raked stands and the
 # walls are meshes in the boss viewport's world (metres: hall floor y 0, the bosses' line z 0, +z toward the seats), not
 # shapes painted on the 2D overlay. Research: docs/research/boss_hall.md.
 #
@@ -20,15 +20,19 @@ var fans: Array = []                    # v49: every fan {w: seat position, row,
 var fan_mm: MultiMesh
 var arm_mm: MultiMesh
 var phone_mm: MultiMesh
-const HALL_X := 22.0                    # side walls
+const HALL_X := 40.0                    # side walls (v49: 22; the stands' wings reach 34 m out to each side)
 const HALL_H := 40.0                    # v48: room over the big screen and the raised header
 const SCR_W := 28.0                     # v48 the big screen, 16:9, its bottom SCR_Y0 over the deck: the bosses stand in front
 const SCR_Y0 := 6.0                     # of its lower third (their heads reach about deck + 12 on it from the hero's seat)
 const STROBE_MAX_HZ := 3.0              # photosensitivity: flashes stay at or under 3 a second (one per beat is 2.4)
 const BACK_Z := -30.0                   # wall behind the stage (v49: -14; the round stage reaches -24.5)
-const REAR_Z := 40.0                    # wall behind the last row
-const ROWS := 36                        # seat rows (the hero's is boss.gd HERO_ROW); some are behind him
-const BLOCKS := [[-18.0, -10.7], [-10.0, -4.7], [-4.0, 4.0], [4.7, 10.0], [10.7, 18.0]]
+const REAR_Z := 38.0                    # wall behind the last row
+# v49 the stands (boss.gd EDGE, ROW0, ROW_P, ROW_RISE, ROWS, HERO_ROW): arcs round the stage's centre from one side to
+# the other (a horseshoe facing it), steps of solid concrete down to the floor; radial aisles split them into
+# AISLES + 1 blocks, the hero's block centred on him
+const ST_SPAN := 200.0                  # deg of arc, centred on the hero (the wings come a little past level with the stage's centre)
+const AISLES := 10
+const AISLE_W := 1.1                    # m
 const HALL_LAYER := 2
 # v49 (user: "The stage should look like this a bit. Those empty spaces are glass. Also, each ring has spinning stage
 # lights ... multiple spotlights pointing at the singers. The screen should be elevated above the stage. The scaffolding
@@ -39,10 +43,16 @@ const HALL_LAYER := 2
 # screen and everything on them hover (float_root); the room and the hero's camera move by -hover instead, so the
 # bosses, their props and their flights keep their stage coordinates (boss.gd _fp_plane).
 const ST_R := 13.0                      # the stage's radius
-const ST_CZ := -11.5                    # its centre's z: front edge z 1.5, just past their toes (at z 5 its rim crossed their legs from the seats); 6 m either side at their line
+const ST_CZ := 0.0                      # its centre's z: on the bosses' line (v49, user markup: "Center on stage"; was -9, front
+                                       # edge 4 m in front of them, for "Wouldn't you be able to see Jeff and patricks feet thru
+                                       # it?" from the floor; the hero now looks at the deck from a metre over it)
 const ST_RINGS := [1.0, 3.2, 6.4, 9.6, 13.0]
 const ST_SPOKES := [8, 16, 28, 36]      # spokes between each ring and the next
 const ST_DEPTH := 0.5
+# v49 (user: "Glass is see thru. Wouldn't you be able to see Jeff and patricks feet thru it?"): the outer rim was 0.8 m
+# deep; from the seats (about 19 deg up) its depth hid the deck up to 2.3 m behind its front, and the bosses stand 1.5 m
+# behind it. At 0.3 m it hides 0.9 m, so their soles show through the glass from below.
+const ST_RIM_D := 0.3
 const RING_LIGHTS := [4, 6, 10, 14]      # moving heads under rings 2-5
 const HOVER_A := 0.12                   # m
 const HOVER_T := 4.6                    # s a bob
@@ -140,10 +150,6 @@ func _room() -> void:
 	var wall := _mat(Color("1a0d24"), 1.0)
 	for sd in [-1.0, 1.0]:
 		_box(Vector3(0.6, HALL_H, zl), Vector3(sd * HALL_X, HALL_H * 0.5, zc), wall)
-		# a balcony along each side wall: its floor, its front with a glowing rail, sconces under it, exit signs by the stage
-		_box(Vector3(4.0, 0.5, zl - 16.0), Vector3(sd * (HALL_X - 2.0), 7.0, zc + 6.0), _mat(Color("24112f"), 0.9))
-		_box(Vector3(0.2, 1.1, zl - 16.0), Vector3(sd * (HALL_X - 4.0), 7.8, zc + 6.0), _mat(Color("2c1438"), 0.8))
-		_box(Vector3(0.08, 0.08, zl - 16.0), Vector3(sd * (HALL_X - 4.05), 8.38, zc + 6.0), _glow(Color(1.0, 0.35, 0.8), 2.2))
 		var sc: Array = []
 		var z := BACK_Z + 6.0
 		while z < REAR_Z - 2.0:
@@ -155,7 +161,7 @@ func _room() -> void:
 	_box(Vector3(HALL_X * 2.0, HALL_H, 0.6), Vector3(0, HALL_H * 0.5, REAR_Z), wall)
 	_box(Vector3(HALL_X * 2.0, 0.6, zl), Vector3(0, HALL_H, zc), _mat(Color("0e0614"), 1.0))
 	for k in 6:                                                            # ceiling truss runs over the crowd
-		_box(Vector3(HALL_X * 2.0 - 2.0, 0.5, 0.5), Vector3(0, HALL_H - 1.5, 4.0 + k * 6.0), _mat(Color("3a3348"), 0.5, 0.6))
+		_box(Vector3(HALL_X * 2.0 - 2.0, 0.5, 0.5), Vector3(0, HALL_H - 1.5, 6.0 + k * 6.0), _mat(Color("3a3348"), 0.5, 0.6))
 
 # ---------------------------------------------------------------- v49 the floating stage
 func _ring_xf(r: float, a: float, y: float) -> Transform3D:      # a beam's centre on a circle, its length along the tangent
@@ -183,7 +189,7 @@ func _stage() -> void:
 		var n := maxi(12, int(TAU * r / 0.7)); var seg := TAU * r / n * 1.04
 		for i in n: rx.append(_ring_xf(r, (i + 0.5) * TAU / n, yb))
 		var w := 0.34 if k == ST_RINGS.size() - 1 else 0.22
-		var dp := ST_DEPTH * 1.6 if k == ST_RINGS.size() - 1 else ST_DEPTH
+		var dp := ST_RIM_D if k == ST_RINGS.size() - 1 else ST_DEPTH
 		var y := D - dp * 0.5
 		_multi(_bx(Vector3(seg, dp, w)), rx.map(func(x): return Transform3D(x.basis, Vector3(x.origin.x, y, x.origin.z))), steel)
 		rx.clear()
@@ -199,23 +205,39 @@ func _stage() -> void:
 	# the hub and the glass: one clear disc the bosses stand on, faintly tinted and lit, seen through from below
 	var hub := CylinderMesh.new(); hub.top_radius = ST_RINGS[0]; hub.bottom_radius = ST_RINGS[0]; hub.height = ST_DEPTH
 	_add(hub, Vector3(0, yb, ST_CZ), steel)
-	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(0.6, 0.7, 1.0, 0.14); glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glass.cull_mode = BaseMaterial3D.CULL_DISABLED; glass.roughness = 0.05; glass.metallic = 0.4
-	glass.emission_enabled = true; glass.emission = Color(0.35, 0.25, 0.7); glass.emission_energy_multiplier = 0.3
+	# v49 (user: "Maybe it's because the glass isn't see thru like real glass"; Haiku research, bank W310): it was metallic
+	# with a purple glow, a solid lit plate from below. Now clear low-iron laminated glass: a faint blue-green tint, no
+	# metal, glassy highlights, about 4% reflection seen straight on rising to ~half at grazing (Fresnel), so from the seats
+	# (about 25 deg up) it is mostly see-through and the bosses' soles show. (Its rim is inside the outer steel ring.)
+	var gsh := Shader.new()
+	gsh.code = """shader_type spatial;
+render_mode blend_mix, cull_disabled, depth_draw_never, specular_schlick_ggx;
+uniform vec3 tint = vec3(0.80, 0.93, 0.88);
+void fragment() {
+	float f = pow(1.0 - abs(dot(NORMAL, VIEW)), 4.0);
+	// v49 stands: seen from a metre over the deck the glass is at a grazing angle, where it showed as a dark plate;
+	// real glass there mirrors the bright room, so the grazing sheen is light and a little lit, not dark
+	ALBEDO = tint * mix(0.25, 0.55, f);
+	METALLIC = 0.0; ROUGHNESS = 0.05; SPECULAR = 0.7;
+	ALPHA = mix(0.06, 0.32, f);
+	vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float sheen = 0.5 + 0.5 * sin(wp.x * 0.35 + wp.z * 0.2 + TIME * 0.6);
+	EMISSION = vec3(0.45, 0.8, 0.85) * f * (0.25 + 0.35 * sheen);
+}"""
+	var glass := ShaderMaterial.new(); glass.shader = gsh
 	var gd := CylinderMesh.new(); gd.top_radius = ST_R; gd.bottom_radius = ST_R; gd.height = 0.04; gd.radial_segments = 96
 	_add(gd, Vector3(0, D - 0.02, ST_CZ), glass)
 	# a glowing seam round the rim's top and bottom (pulses on the beat)
 	lip_mat = _glow(Color(1.0, 0.35, 0.8), 2.5)
 	var tr := TorusMesh.new(); tr.inner_radius = ST_R + 0.14; tr.outer_radius = ST_R + 0.22; tr.rings = 128; tr.ring_segments = 6
 	_add(tr, Vector3(0, D - 0.02, ST_CZ), lip_mat)
-	_add(tr, Vector3(0, D - ST_DEPTH * 1.6, ST_CZ), lip_mat)
+	_add(tr, Vector3(0, D - ST_RIM_D, ST_CZ), lip_mat)
 	# the LED dots on the rim's outer face, chasing (tick)
 	var nd := 120
 	var dm := MultiMesh.new(); dm.transform_format = MultiMesh.TRANSFORM_3D; dm.use_colors = true; dm.mesh = _sphere(0.11); dm.instance_count = nd
 	for i in nd:
 		var a := i * TAU / nd
-		dm.set_instance_transform(i, _xf(Vector3((ST_R + 0.2) * cos(a), D - ST_DEPTH * 0.8, ST_CZ + (ST_R + 0.2) * sin(a))))
+		dm.set_instance_transform(i, _xf(Vector3((ST_R + 0.2) * cos(a), D - ST_RIM_D * 0.5, ST_CZ + (ST_R + 0.2) * sin(a))))
 		dm.set_instance_color(i, LIGHT_COLS[i % LIGHT_COLS.size()])
 	var dmat := _glow(Color(1, 1, 1), 2.6); dmat.vertex_color_use_as_albedo = true
 	var dmi := MultiMeshInstance3D.new(); dmi.multimesh = dm; dmi.material_override = dmat; dmi.layers = HALL_LAYER
@@ -239,6 +261,18 @@ func _stage() -> void:
 			piv.add_child(lens)
 			var shaft := _cone(13.0, 0.1, 1.5, Color(col.r, col.g, col.b, 0.07))
 			piv.add_child(shaft)
+			# v49 stands (user: "Top of stage isn't glass and doesn't have the circling lights"): seen from over the deck
+			# the heads hang out of sight, so each carries a lens set in the glass over it, circling with its ring
+			var top := MeshInstance3D.new(); var tc := CylinderMesh.new(); tc.top_radius = 0.24; tc.bottom_radius = 0.24; tc.height = 0.03
+			top.mesh = tc; top.material_override = _glow(col, 3.5); top.position = Vector3(0, ST_DEPTH + 0.065, 0); top.layers = HALL_LAYER
+			top.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			arm.add_child(top)
+			var halo := MeshInstance3D.new(); var hc := CylinderMesh.new(); hc.top_radius = 0.55; hc.bottom_radius = 0.55; hc.height = 0.01
+			var hmat := StandardMaterial3D.new(); hmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; hmat.albedo_color = Color(col.r, col.g, col.b, 0.25)
+			hmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; hmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			halo.mesh = hc; halo.material_override = hmat; halo.position = Vector3(0, ST_DEPTH + 0.06, 0); halo.layers = HALL_LAYER
+			halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			arm.add_child(halo)
 			# pointing down (-Z of piv toward -Y) and tipped out from the centre: piv's -Z starts straight down
 			var tilt := -PI * 0.5 + 0.25 + 0.1 * k
 			heads.append({"piv": piv, "tilt": tilt, "ph": float(ci) * 1.7})
@@ -329,7 +363,6 @@ func _spots_tick(now: float) -> void:
 
 # ---------------------------------------------------------------- the seats and the crowd
 func _seats() -> void:
-	var E: float = B.EDGE
 	var seat := _combine([[_bx(Vector3(0.48, 0.1, 0.42)), _xf(Vector3(0, 0.45, -0.22))],           # cushion
 						  [_bx(Vector3(0.48, 0.52, 0.07)), _xf(Vector3(0, 0.66, 0), Vector3(-0.12, 0, 0))],   # back, leaning back
 						  [_bx(Vector3(0.48, 0.07, 0.12)), _xf(Vector3(0, 0.93, 0.03))],          # padded top roll
@@ -341,41 +374,53 @@ func _seats() -> void:
 	var arm := _combine([[_bx(Vector3(0.08, 0.62, 0.08)), _xf(Vector3(0.18, 1.3, -0.25), Vector3(0, 0, -0.15))]])
 	var phone := _bx(Vector3(0.08, 0.15, 0.015))
 	var sx: Array = []; var fx: Array = []; var fc: Array = []; var ax: Array = []; var ac: Array = []; var px: Array = []
-	var hero_row: int = B.HERO_ROW
-	for i in range(1, ROWS + 1):
-		var z := E + float(B.ROW0) + (i - 1) * float(B.ROW_P)
-		for bk in BLOCKS:
-			var x0: float = bk[0]; var x1: float = bk[1]
-			var n := int(round((x1 - x0) / 0.52)); var sw := (x1 - x0) / n
+	var hero_row: int = B.HERO_ROW; var rows: int = B.ROWS
+	var r0: float = B.EDGE + B.ROW0; var rp: float = B.ROW_P; var rise: float = B.ROW_RISE
+	var a0 := deg_to_rad(90.0 - ST_SPAN * 0.5); var a1 := deg_to_rad(90.0 + ST_SPAN * 0.5)
+	var blk := (a1 - a0) / (AISLES + 1)
+	var steps: Array = []; var al: Array = []
+	for i in range(1, rows + 1):
+		var r := r0 + (i - 1) * rp; var y := (i - 1) * rise
+		# the tread: a ring of concrete blocks from the floor up to this row's height, ROW_P deep
+		var ns := int(ceil((a1 - a0) * r / 1.2))
+		for k in ns:
+			var a := a0 + (k + 0.5) * (a1 - a0) / ns; var rm := r + rp * 0.5 - 0.5
+			var t := _xf(Vector3(rm * cos(a), 0, rm * sin(a)), Vector3(0, PI * 0.5 - a, 0))
+			steps.append(Transform3D(t.basis.scaled(Vector3((a1 - a0) / ns * rm * 1.03, maxf(0.05, y), rp)), t.origin + Vector3(0, maxf(0.05, y) * 0.5, 0)))
+		for bi in AISLES + 1:
+			var b0 := a0 + bi * blk + (AISLE_W * 0.5 / r if bi > 0 else 0.0)
+			var b1 := a0 + (bi + 1) * blk - (AISLE_W * 0.5 / r if bi < AISLES else 0.0)
+			var n := int(round((b1 - b0) * r / 0.52)); var sw := (b1 - b0) / n
 			for k in n:
-				var x := x0 + (k + 0.5) * sw
-				# a cross-aisle the two rows in front of the hero: with a seat back 1 m in front, a low dodge put it across
-				# the view; it is also floor for him to walk on later
+				var a := b0 + (k + 0.5) * sw
+				var x := r * cos(a); var z := r * sin(a)
+				# a cross-aisle the two rows in front of the hero: floor for him to walk on later
 				if i == hero_row - 1 or i == hero_row - 2: continue
-				sx.append(_xf(Vector3(x, 0, z)))
-				# the crowd: about half the seats, none in the hero's seat or the two rows past the aisle in front of him (a head at his eye level)
-				var h := _hash(i * 1.7 + x, x * 0.37)
+				var face := Vector3(0, PI * 0.5 - a, 0)                     # facing the stage's centre
+				var xf := _xf(Vector3(x, y, z), face)
+				sx.append(xf)
+				# the crowd: about half the seats, none in the hero's seat or right round it
+				var h := _hash(i * 1.7 + a * 31.0, a * 13.0)
 				if h > 0.55: continue
-				if i >= hero_row - 4 and i <= hero_row and absf(x) < 2.6: continue
-				var yaw := (_hash(x, i) - 0.5) * 0.4
-				var rec := {"w": Vector3(x, 0, z - 0.25), "row": i, "fi": fx.size(), "ai": -1, "pi": -1, "alive": true,
-					"xf": _xf(Vector3(x, 0, z), Vector3(0, yaw, 0))}
-				fx.append(_xf(Vector3(x, 0, z), Vector3(0, yaw, 0))); fc.append(Color(h * 9.0, 0, 0, 0))
+				if i >= hero_row - 4 and i <= hero_row and absf(x) < 2.6 and z > 0.0: continue
+				var yaw := (_hash(a, i) - 0.5) * 0.4
+				var fxf := _xf(Vector3(x, y, z), face + Vector3(0, yaw, 0))
+				var rec := {"w": xf * Vector3(0, 0, -0.25), "row": i, "fi": fx.size(), "ai": -1, "pi": -1, "alive": true, "xf": fxf}
+				fx.append(fxf); fc.append(Color(h * 9.0, 0, 0, 0))
 				if h < 0.07:                                                       # a phone held up
 					rec.ai = ax.size(); rec.pi = px.size()
-					ax.append(_xf(Vector3(x, 0, z), Vector3(0, yaw, 0))); ac.append(Color(h * 9.0, 0, 0, 0))
-					px.append(_xf(Vector3(x, 0, z), Vector3(0, yaw, 0)) * _xf(Vector3(0.27, 1.66, -0.25)))
+					ax.append(fxf); ac.append(Color(h * 9.0, 0, 0, 0))
+					px.append(fxf * _xf(Vector3(0.27, 1.66, -0.25)))
 				fans.append(rec)
+		for bi in range(1, AISLES + 1):                                        # aisle step lights
+			var a := a0 + bi * blk; var rl := r - 0.45
+			al.append(_xf(Vector3(rl * cos(a), y + 0.05, rl * sin(a)), Vector3(0, PI * 0.5 - a, 0)))
+	_multi(_bx(Vector3.ONE), steps, _mat(Color("2a2030"), 0.95))
 	_multi(seat, sx, _mat(Color("5a1028"), 1.0))
 	fan_mat = ShaderMaterial.new(); fan_mat.shader = _fan_shader()
 	fan_mm = _multi(fan, fx, fan_mat, fc).multimesh
 	arm_mm = _multi(arm, ax, fan_mat, ac).multimesh
 	phone_mm = _multi(phone, px, _glow(Color(0.8, 0.9, 1.0), 2.5)).multimesh
-	# aisle step lights
-	var al: Array = []
-	for i in range(1, ROWS + 1):
-		var z := E + float(B.ROW0) + (i - 1) * float(B.ROW_P) - 0.45
-		for x in [-10.35, -4.35, 4.35, 10.35]: al.append(_xf(Vector3(x, 0.05, z)))
 	_multi(_bx(Vector3(0.12, 0.06, 0.06)), al, _glow(Color(1.0, 0.75, 0.4), 2.0))
 # v49: a fan hit by one of Patrick's shirts is gone (user: "Just the fan at the spot disappear if they get hit"); the seat
 # stays. Their instances drop far under the floor.
@@ -407,8 +452,9 @@ func _sphere(r: float) -> SphereMesh:
 func _lights() -> void:
 	var D: float = B.DECK
 	# the stage's coloured light spilling over the crowd, and a dim wash over the hall
-	for l in [[Vector3(-7, D + 1.0, 3.0), Color(1.0, 0.4, 0.8), 3.0, 40.0], [Vector3(7, D + 1.0, 3.0), Color(0.5, 0.5, 1.0), 3.0, 40.0],
-			  [Vector3(0, 14.0, 20.0), Color(0.6, 0.45, 0.9), 1.2, 30.0], [Vector3(0, 3.0, 2.5), Color(1.0, 0.6, 0.9), 2.0, 14.0]]:
+	for l in [[Vector3(-9, D + 1.0, 10.0), Color(1.0, 0.4, 0.8), 3.0, 45.0], [Vector3(9, D + 1.0, 10.0), Color(0.5, 0.5, 1.0), 3.0, 45.0],
+			  [Vector3(0, 22.0, 26.0), Color(0.6, 0.45, 0.9), 1.4, 36.0], [Vector3(-22, 18.0, 10.0), Color(0.6, 0.45, 0.9), 1.0, 30.0],
+			  [Vector3(22, 18.0, 10.0), Color(0.6, 0.45, 0.9), 1.0, 30.0], [Vector3(0, 3.0, 2.5), Color(1.0, 0.6, 0.9), 2.0, 14.0]]:
 		var o := OmniLight3D.new(); o.position = l[0]; o.light_color = l[1]; o.light_energy = l[2]; o.omni_range = l[3]
 		o.omni_attenuation = 0.8; o.light_cull_mask = HALL_LAYER; o.shadow_enabled = false
 		root.add_child(o)
