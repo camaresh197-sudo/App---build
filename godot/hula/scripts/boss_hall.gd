@@ -12,7 +12,7 @@ extends RefCounted
 var B                                   # boss.gd (its constants: DECK, EDGE, STAGE_X, rows...)
 var root: Node3D
 var fan_mat: ShaderMaterial
-var lip_mat: StandardMaterial3D
+var lip_mat: ShaderMaterial
 var screen_mat: ShaderMaterial
 var strobe_mat: StandardMaterial3D
 var strobe_light: OmniLight3D
@@ -79,7 +79,7 @@ func tick(t: float) -> void:
 	var beat: float = B.BEAT
 	fan_mat.set_shader_parameter("song_t", t)
 	var pulse := 0.6 + 0.4 * absf(sin(t * PI / beat))
-	lip_mat.emission_energy_multiplier = 1.2 + 1.6 * pulse
+	lip_mat.set_shader_parameter("glow", 1.2 + 0.9 * pulse)
 	screen_mat.set_shader_parameter("song_t", t)
 	# v49 the hover: the room (and boss.gd's camera) go down as the stage would go up
 	var now := Time.get_ticks_msec() * 0.001
@@ -93,7 +93,7 @@ func tick(t: float) -> void:
 		pv.rotation.y = float(h.ph) + now * float(h.spd)
 	var nd := dots_mm.instance_count                                       # the rim's LED dots chase round
 	for i in nd:
-		var c: Color = LIGHT_COLS[(i + int(now * 8.0)) % LIGHT_COLS.size()]
+		var c := Color.from_hsv(fposmod(float(i) / float(nd) - now * 0.18, 1.0), 0.85, 1.0)   # rainbow turning round the rim
 		dots_mm.set_instance_color(i, c * (0.6 + 0.4 * pulse))
 	_spots_tick(now)
 	for i in hop: _place_fan(i, 0.35 + 0.3 * absf(sin(t * 9.0 + i)))
@@ -230,8 +230,21 @@ void fragment() {
 	var gd := CylinderMesh.new(); gd.top_radius = ST_R; gd.bottom_radius = ST_R; gd.height = 0.04; gd.radial_segments = 96
 	_add(gd, Vector3(0, D - 0.02, ST_CZ), glass)
 	# a glowing seam round the rim's top and bottom (pulses on the beat)
-	lip_mat = _glow(Color(1.0, 0.35, 0.8), 2.5)
-	var tr := TorusMesh.new(); tr.inner_radius = ST_R + 0.14; tr.outer_radius = ST_R + 0.22; tr.rings = 128; tr.ring_segments = 6
+	# v50 (user: a soft neon ring, rainbow round it, "spinning"): the colours turn round the rim, glowing and a little soft-edged
+	var lsh := Shader.new()
+	lsh.code = """shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform float glow = 2.0;
+vec3 hue(float h) { vec3 k = clamp(abs(fract(h + vec3(0.0, 2.0/3.0, 1.0/3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0); return k; }
+varying vec3 lp;
+void vertex() { lp = VERTEX; }
+void fragment() {
+	float a = atan(lp.z, lp.x) / 6.28318;
+	float soft = pow(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.6);
+	ALBEDO = hue(a - TIME * 0.18) * glow * (0.55 + 0.45 * soft);
+}"""
+	lip_mat = ShaderMaterial.new(); lip_mat.shader = lsh
+	var tr := TorusMesh.new(); tr.inner_radius = ST_R + 0.1; tr.outer_radius = ST_R + 0.3; tr.rings = 128; tr.ring_segments = 12
 	_add(tr, Vector3(0, D - 0.02, ST_CZ), lip_mat)
 	_add(tr, Vector3(0, D - ST_RIM_D, ST_CZ), lip_mat)
 	# the LED dots on the rim's outer face, chasing (tick)
