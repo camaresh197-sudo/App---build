@@ -698,10 +698,8 @@ for i in range(SEAT_R - 1):
         bm.faces.new((grid[i][j], grid[i][j + 1], grid[i + 1][j + 1], grid[i + 1][j]))
 obj_from_bm("stain_seat", bm, POO)
 HIDE_AT["stain_seat"] = lambda p: Vector((0, 0.11, 0.93))
-bm = bmesh.new()                               # under the shorts, back half: the low camera sees it between his legs
-ring = [bm.verts.new((math.cos(math.radians(a)) * 0.18, 0.01 + math.sin(math.radians(a)) * 0.11, SH_Z0 - 0.003)) for a in range(0, 181, 20)]
-bm.faces.new(list(reversed(ring)))
-obj_from_bm("stain_under", bm, POO)
+# stain_under (under the shorts, back half: the low camera sees it between his legs) is made from the shorts' rounded
+# underside, after round_bottom below
 HIDE_AT["stain_under"] = lambda p: Vector((0, 0.05, SH_Z0 - 0.002))
 # v49 (user: "make an ass for Jeff. When Patrick spreads his ass it looks like he is spreading a paper"; "Butts are part
 # of the legs. It blends with the legs. Not stands out as a completely separate thing"; "use haiku to find you references
@@ -780,6 +778,53 @@ sculpt_seat("stain_seat", SH_OFF + 0.004, crease=0.016)
 for s_ in ("L", "R"):
     sculpt_seat("leg_" + s_, -0.004, cuts=2)
     sculpt_seat("shorts_leg_" + s_, SH_OFF - 0.003, cuts=2, crease=0.035)   # the leg band just under the shorts' seat
+# v49 (user: "Fix the bottom panel"): the torso and the shorts ended in one flat cap at the crotch (z 0.86), which showed
+# as a grey plate under the cheeks, between the thighs and in the spread's gap. Each cap is now a rounded underside:
+# rings shrinking toward its middle and dropping on a quarter ellipse (straight down at the rim, so it carries on from
+# the side wall), the cheeks curving under into the thighs and a soft crotch between them; the crease's notch in the rim
+# runs on in as a groove. The shorts' one is 6 mm lower, so they cover it.
+BOTTOM_DROP, BOTTOM_RINGS = 0.03, 6
+def round_bottom(name, drop):
+    o = bpy.data.objects[name]
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    ls = bm.verts.layers.float.new("bot_s"); lr = bm.verts.layers.float_vector.new("bot_rp")   # before any vertex is held
+    bm.normal_update()
+    cap = max((f for f in bm.faces if f.normal.z < -0.95 and f.calc_center_median().z < SH_Z0 + 0.01),
+              key=lambda f: f.calc_area())
+    rim = list(cap.verts); mi = cap.material_index; z0 = sum(v.co.z for v in rim) / len(rim)
+    c = sum((v.co for v in rim), Vector()) / len(rim)
+    bm.faces.remove(cap)
+    rings = [rim]
+    for k in range(1, BOTTOM_RINGS):
+        s = 1.0 - k / BOTTOM_RINGS
+        rings.append([bm.verts.new((c.x + (v.co.x - c.x) * s, c.y + (v.co.y - c.y) * s, z0 - drop * math.sqrt(1 - s * s))) for v in rim])
+    mid = bm.verts.new((c.x, c.y, z0 - drop))
+    n, new = len(rim), []
+    for a, b in zip(rings, rings[1:]):
+        new += [bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i])) for i in range(n)]
+    new += [bm.faces.new((rings[-1][i], rings[-1][(i + 1) % n], mid)) for i in range(n)]
+    # each inner point remembers its rim point and how far out it is (1 + s; 0 = not on an underside), so after the join
+    # its weights and its spread can follow the rim smoothly (smooth_bottom, spread_key): with its own weights, the
+    # points inside a thigh tube took the thigh and the rest the hips, and the underside crumpled when he bent over
+    for k, ring in enumerate(rings[1:], 1):
+        for v, r in zip(ring, rim): v[ls] = 2.0 - k / BOTTOM_RINGS; v[lr] = r.co
+    mid[ls] = 1.0; mid[lr] = rim[0].co
+    ctr = Vector((c.x, c.y, z0))
+    for f in new:
+        f.material_index = mi
+        f.normal_update()
+        if f.normal.dot(f.calc_center_median() - ctr) < 0: f.normal_flip()
+    bm.to_mesh(o.data); bm.free(); o.data.update()
+    print("BOTTOM %s: %d-vertex cap rounded, %.3f m down" % (name, n, drop))
+round_bottom("torso", BOTTOM_DROP)
+round_bottom("shorts", BOTTOM_DROP + SH_OFF)
+# the stain under the shorts (hidden until stained): the back half of the shorts' underside, 3 mm below it
+_sh = bpy.data.objects["shorts"].data
+bm = bmesh.new(); bm.from_mesh(_sh)
+bmesh.ops.delete(bm, geom=[f for f in bm.faces if not (f.calc_center_median().y > 0.01 and f.calc_center_median().z < SH_Z0 - 0.001)], context="FACES")
+bm.normal_update()
+for v in bm.verts: v.co += v.normal * 0.003
+obj_from_bm("stain_under", bm, POO)
 def leg_pt(sx, a, z, out):
     """a point on the thigh's surface at angle a (cos a > 0 toward +X), height z, out metres proud"""
     ca, sa = math.cos(a), math.sin(a)
@@ -1389,6 +1434,41 @@ def seat_weights(o):
         n += 1
     print("SEAT weights %s: %d verts" % (o.name, n))
 for o in (jeff, stain): seat_weights(o)
+from mathutils.kdtree import KDTree
+def _bottom(o):
+    """[(vertex index, s, rim vertex index)] of o's rounded undersides (round_bottom)"""
+    a, b = o.data.attributes.get("bot_s"), o.data.attributes.get("bot_rp")
+    if a is None or b is None: return []
+    kd = KDTree(len(o.data.vertices))
+    for v in o.data.vertices:
+        if a.data[v.index].value == 0.0: kd.insert(v.co, v.index)
+    kd.balance()
+    out = []
+    for v in o.data.vertices:
+        sv = a.data[v.index].value
+        if sv == 0.0: continue
+        _, ri, d = kd.find(Vector(b.data[v.index].vector))
+        if d < 1e-4: out.append((v.index, sv - 1.0, ri))
+    return out
+def smooth_bottom(o):
+    """v49: an underside's weights run from its rim's (at each point's own rim point) to the rim's average at its middle"""
+    dome = _bottom(o)
+    if not dome: return
+    names = {g.index: g.name for g in o.vertex_groups}
+    def bw(i): return {names[e.group]: e.weight for e in o.data.vertices[i].groups if names[e.group] in ALLB and e.weight > 0}
+    rims = {ri for _, _, ri in dome}
+    wc = {}
+    for ri in rims:
+        for g, x in bw(ri).items(): wc[g] = wc.get(g, 0.0) + x / len(rims)
+    for vi, s, ri in dome:
+        wr = bw(ri)
+        mix = {g: s * wr.get(g, 0.0) + (1 - s) * wc.get(g, 0.0) for g in set(wr) | set(wc)}
+        keep = dict(sorted(mix.items(), key=lambda kv: -kv[1])[:4]); kt = sum(keep.values())
+        for g in bw(vi): o.vertex_groups[g].remove([vi])
+        for g, x in keep.items():
+            if x > 0.001: (o.vertex_groups.get(g) or o.vertex_groups.new(name=g)).add([vi], x / kt, "REPLACE")
+    print("BOTTOM weights %s: %d underside verts from %d rim verts" % (o.name, len(dome), len(rims)))
+for o in (jeff, stain): smooth_bottom(o)
 # v49: the spread is a shape key, not cheek weights. Weighting the cheeks to butt.L / butt.R and sliding or turning them
 # flattened both into one slab (their weights are broad) and could not sink the crease. "spread" moves every layer of
 # the seat by one field of its rest position: each cheek slides out sideways (full from 3 cm off the crease, fading out
@@ -1401,20 +1481,25 @@ def spread_key(o):
     brought the seat stain back as a dark sheet); the field is read at each vertex's own place"""
     base = o.data.shape_keys.key_blocks["Basis"]
     k = o.shape_key_add(name="spread", from_mix=False)
-    n = 0
-    for i, v in enumerate(o.data.vertices):
-        p = v.co; b0 = base.data[i].co
-        if p.y <= 0.0 or not 0.76 < p.z < 1.02: continue
+    def field(p):
+        if p.y <= 0.0 or not 0.76 < p.z < 1.02: return None
         h = glute_hull(p.x, p.z, 0.035)
-        if h is None: continue
+        if h is None: return None
         near = _sm((p.y - (h - 0.04)) / 0.02)
         vz = _sm((p.z - 0.78) / 0.06) * (1.0 - _sm((p.z - 0.96) / 0.05))
         ax = abs(p.x)
         lat = _sm((ax - 0.003) / 0.03) * (1.0 - _sm((ax - 0.15) / 0.08))   # the whole cheek moves (a fade inside it boxed it)
-        dx = math.copysign(SPREAD_SLIDE * lat, p.x) * vz * near
-        dy = -SPREAD_SINK * math.exp(-(ax / 0.03) ** 2) * vz * near
-        if abs(dx) + abs(dy) < 1e-5: continue
-        k.data[i].co = b0 + Vector((dx, dy, 0.0)); n += 1
+        return Vector((math.copysign(SPREAD_SLIDE * lat, p.x) * vz * near, -SPREAD_SINK * math.exp(-(ax / 0.03) ** 2) * vz * near, 0.0))
+    dome = {vi: (sv, ri) for vi, sv, ri in _bottom(o)}   # an underside moves with its rim, less toward its middle
+    n = 0
+    for i, v in enumerate(o.data.vertices):
+        if i in dome:
+            sv, ri = dome[i]; d = field(o.data.vertices[ri].co)
+            d = d * sv if d is not None else None
+        else:
+            d = field(v.co)
+        if d is None or abs(d.x) + abs(d.y) < 1e-5: continue
+        k.data[i].co = base.data[i].co + d; n += 1
     print("SPREAD key %s: %d verts" % (o.name, n))
 
 # shading (Wren v38 smooth by angle; v39, user: "Mark Sharp ... the organic parts look high-poly and smooth, while the
@@ -1458,7 +1543,10 @@ jeff.modifiers.new("rig", "ARMATURE").object = rig
 add_visemes(stain, visemes=False, expressions=STAIN_EXPRESSIONS)
 stain.parent = rig
 stain.modifiers.new("rig", "ARMATURE").object = rig
-for o in (jeff, stain): spread_key(o)
+for o in (jeff, stain):
+    spread_key(o)
+    for nm in ("bot_s", "bot_rp"):                       # build-only tags
+        if nm in o.data.attributes: o.data.attributes.remove(o.data.attributes[nm])
 face_shapes(face)                                  # v46: the 52 ARKit shapes + blush (jeff_face.py)
 face.parent = rig
 face.modifiers.new("rig", "ARMATURE").object = rig
