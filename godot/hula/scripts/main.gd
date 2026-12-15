@@ -338,7 +338,9 @@ func set_paused(on: bool) -> void:
 	if paused == on: return
 	paused = on
 	if snd: snd.set_paused(on)
-	if boss: boss.process_mode = Node.PROCESS_MODE_DISABLED if on else Node.PROCESS_MODE_INHERIT
+	if boss:
+		boss.process_mode = Node.PROCESS_MODE_DISABLED if on else Node.PROCESS_MODE_INHERIT
+		boss.set_viewports_frozen(on)
 	touch_id = -1; target = player
 
 func _pause_btn(R: float) -> void:

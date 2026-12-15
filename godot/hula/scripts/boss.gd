@@ -115,6 +115,11 @@ const CLOSE_SPAN := 2.6                # m of the giant (after BOSS_S) the close
 var close_vp: SubViewport
 var close_cam: Camera3D
 var singer: Dictionary = {}
+var _close_visible := true
+var _close_prev := true
+var _close_resume := false
+var _close_aim := Vector3.ZERO
+var _frozen := false
 # v49 Patrick's t-shirt cannon (see _cannon_at): a shot every CAN_EVERY s; a shirt crosses to its fan in SHIRT_T and
 # kills them (the fan is gone) unless the hero taps it first
 const CAN_EVERY := 1.5                 # user: "a 1.5 second delay between shots"
@@ -362,7 +367,9 @@ func _ak_bind(c: Dictionary) -> void:
 	if c.sk:
 		for b in ["jaw", "eye.L", "eye.R", "lidU.L", "lidU.R", "lidL.L", "lidL.R", "tongue.1", "tongue.2", "tongue.3", "shades"]:
 			var bi: int = c.sk.find_bone(b)
-			if bi >= 0: c.fb[b] = [bi, c.sk.get_bone_rest(bi)]
+			if bi >= 0:
+				var rest: Transform3D = c.sk.get_bone_rest(bi)
+				c.fb[b] = [bi, rest, rest.basis.get_rotation_quaternion()]
 
 # v46: old weights -> ARKit weights and face-bone poses
 func _ak_apply(c: Dictionary, w: Dictionary) -> void:
@@ -380,10 +387,16 @@ func _ak_apply(c: Dictionary, w: Dictionary) -> void:
 	o["browInnerUp"] = float(o.get("browInnerUp", 0.0)) + 0.4 * minf(float(w.get("brow_up_L", 0.0)), float(w.get("brow_up_R", 0.0)))
 	if c.sk and int(c.get("butt_bi", -1)) >= 0:
 		o["spread"] = ((c.sk as Skeleton3D).get_bone_pose_position(c.butt_bi) - (c.butt_rest as Vector3)).length() / SPREAD_SLIDE
+	if not c.has("bs_last"): c.bs_last = []
 	for i in c.meshes.size():
 		var msh: MeshInstance3D = c.meshes[i]
 		var d: Dictionary = c.ak_idx[i]
-		for nm in d: msh.set_blend_shape_value(d[nm], clampf(float(o.get(nm, 0.0)), 0.0, 1.0))
+		while c.bs_last.size() <= i: c.bs_last.append({})
+		var last: Dictionary = c.bs_last[i]
+		for nm in d:
+			var bv := clampf(float(o.get(nm, 0.0)), 0.0, 1.0)
+			if not last.has(nm) or absf(float(last[nm]) - bv) > 0.0002:
+				msh.set_blend_shape_value(d[nm], bv); last[nm] = bv
 	if c.sk == null: return
 	var L: Dictionary = FB_J if c.who == "jeff" else FB_P
 	var fb: Dictionary = c.fb
@@ -407,11 +420,9 @@ func _ak_apply(c: Dictionary, w: Dictionary) -> void:
 		var r: Transform3D = fb.shades[1]
 		sk.set_bone_pose_position(fb.shades[0], r.origin + Vector3(0, -0.012, -0.04) * pk)
 func _fb_rot(sk: Skeleton3D, b: Array, ax: Vector3, ang: float) -> void:
-	var r: Transform3D = b[1]
-	sk.set_bone_pose_rotation(b[0], r.basis.get_rotation_quaternion() * Quaternion(ax, ang))
+	sk.set_bone_pose_rotation(b[0], (b[2] as Quaternion) * Quaternion(ax, ang))
 func _fb_rot2(sk: Skeleton3D, b: Array, yaw: float, pitch: float) -> void:
-	var r: Transform3D = b[1]
-	sk.set_bone_pose_rotation(b[0], r.basis.get_rotation_quaternion() * Quaternion(Vector3.FORWARD, yaw) * Quaternion(Vector3.RIGHT, pitch))
+	sk.set_bone_pose_rotation(b[0], (b[2] as Quaternion) * Quaternion(Vector3.FORWARD, yaw) * Quaternion(Vector3.RIGHT, pitch))
 
 func _load_lips(path: String, c: Dictionary) -> void:
 	var f := FileAccess.open(path, FileAccess.READ)
@@ -734,7 +745,18 @@ func tick(dt: float) -> void:
 	_bullets(dt)
 	if FP: _props(dt); hall.tick(t)
 	for c in [J, P]: _update_char(c, dt)
-	if FP: _cannon_tick(dt); _close_cam(dt)
+	if FP:
+		_cannon_tick(dt)
+		if close_vp:
+			# the screen feed cannot be seen while he looks down/sideways: skip rendering it
+			_close_visible = hall.screen_in_view(cam)
+			if not _frozen:
+				var mode := SubViewport.UPDATE_ALWAYS if _close_visible else SubViewport.UPDATE_DISABLED
+				if close_vp.render_target_update_mode != mode:
+					if _close_visible and not _close_prev: _close_resume = true
+					close_vp.render_target_update_mode = mode
+			_close_prev = _close_visible
+			if _close_visible: _close_cam(dt)
 	var hs := 0.0 if t < hs_end else (1.7 if t < hs_end + HS_T / 0.7 else 1.0)   # freeze, then catch up to the song
 	for c in [J, P]:
 		if c.ap: (c.ap as AnimationPlayer).speed_scale = hs
@@ -879,20 +901,26 @@ func _fade(c: Dictionary, a0: float, a1: float, secs: float) -> void:
 	c.fade = [a0, a1, t, secs]
 func _set_alpha(c: Dictionary, a: float) -> void:
 	c.alpha = a
-	for mi in (c.node as Node).find_children("*", "MeshInstance3D", true, false):
-		var msh: MeshInstance3D = mi
-		if msh.mesh == null: continue
-		for s in msh.mesh.get_surface_count():
-			var mt = msh.get_surface_override_material(s)
-			if mt == null:
-				var src = msh.mesh.surface_get_material(s)
-				if src == null or not (src is BaseMaterial3D): continue
-				mt = (src as BaseMaterial3D).duplicate()
-				(mt as BaseMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
-				msh.set_surface_override_material(s, mt)
-				c.mats.append([msh, s, float((src as BaseMaterial3D).albedo_color.a)])
-			var col: Color = (mt as BaseMaterial3D).albedo_color
-			col.a = a * _orig_a(c, msh, s); (mt as BaseMaterial3D).albedo_color = col
+	if not c.has("fnodes"):                       # mesh/surface/material/orig-alpha list, built once
+		c.fnodes = []
+		for mi in (c.node as Node).find_children("*", "MeshInstance3D", true, false):
+			var msh: MeshInstance3D = mi
+			if msh.mesh == null: continue
+			for s in msh.mesh.get_surface_count():
+				var base = msh.get_surface_override_material(s)
+				if base == null: base = msh.mesh.surface_get_material(s)
+				if base == null or not (base is BaseMaterial3D): continue
+				c.fnodes.append([msh, s, base, float((base as BaseMaterial3D).albedo_color.a)])
+	for e in c.fnodes:
+		var msh: MeshInstance3D = e[0]; var s: int = e[1]; var src: BaseMaterial3D = e[2]; var oa: float = e[3]
+		var mt = msh.get_surface_override_material(s)
+		if mt == null:
+			mt = src.duplicate()
+			(mt as BaseMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+			msh.set_surface_override_material(s, mt)
+			c.mats.append([msh, s, oa])
+		var col: Color = (mt as BaseMaterial3D).albedo_color
+		col.a = a * oa; (mt as BaseMaterial3D).albedo_color = col
 func _orig_a(c: Dictionary, msh: MeshInstance3D, s: int) -> float:
 	for e in c.mats:
 		if e[0] == msh and e[1] == s: return float(e[2])
@@ -1118,7 +1146,11 @@ func _skel(c: Dictionary):
 # a point carried by a bone (bone space, metres before BOSS_S), in the world
 func _bone_w(c: Dictionary, b: String, off := Vector3.ZERO) -> Vector3:
 	var sk = _skel(c)
-	var bi: int = (sk as Skeleton3D).find_bone(b) if sk != null else -1
+	if sk == null: return (c.node as Node3D).global_position
+	if not c.has("bi"): c.bi = {}
+	var bi: int = int(c.bi.get(b, -2))
+	if bi == -2:
+		bi = (sk as Skeleton3D).find_bone(b); c.bi[b] = bi
 	if bi < 0: return (c.node as Node3D).global_position
 	return (sk as Skeleton3D).global_transform * ((sk as Skeleton3D).get_bone_global_pose(bi) * off)
 func _palm(c: Dictionary, side: String) -> Vector3:
@@ -1465,6 +1497,15 @@ func _close_setup() -> void:
 	close_cam.environment = env
 	close_vp.add_child(close_cam)
 	close_cam.position = Vector3(0, DECK + 5.0, 6.0)
+	_close_visible = true; _close_prev = true; _close_resume = false
+
+# pause menu: the boss viewports are not process callbacks, so freeze them explicitly (the last
+# frame is still on screen behind the overlay; nothing can change while the clock is stopped)
+func set_viewports_frozen(on: bool) -> void:
+	_frozen = on
+	if vp: vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS
+	if close_vp:
+		close_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if (on or not _close_visible) else SubViewport.UPDATE_ALWAYS
 # the singer now: whoever's clip is playing (the later start if both); else whoever sang last; Jeff before anyone has
 func _singer() -> Dictionary:
 	var best: Dictionary = {}; var bt := -1e9
@@ -1489,8 +1530,10 @@ func _close_cam(dt: float) -> void:
 	var k := 1.0 if cut else 1.0 - pow(0.02, dt)
 	close_cam.position = close_cam.position.lerp(want, k)
 	var lo := head - Vector3(0, CLOSE_SPAN / 6.0, 0)
-	var aim: Vector3 = close_cam.get_meta("aim", lo) if not cut else lo
-	aim = aim.lerp(lo, k); close_cam.set_meta("aim", aim)
+	var aim: Vector3 = lo if (cut or _close_resume) else _close_aim
+	if _close_resume:
+		close_cam.position = want; _close_resume = false
+	aim = aim.lerp(lo, k); _close_aim = aim
 	close_cam.look_at(aim, Vector3.UP)
 # world point -> screen x, y and the screen size of one field unit there (z <= 0: behind the eye)
 func _pj(w: Vector3) -> Vector3:

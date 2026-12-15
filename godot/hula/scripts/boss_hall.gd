@@ -107,6 +107,7 @@ func tick(t: float) -> void:
 	var sf := 1.2 * f if (b / 4) % 4 >= 2 else 0.0
 	for sb in strobe_lights:
 		var sl: SpotLight3D = sb.light
+		sl.visible = sf > 0.0
 		sl.light_energy = sf
 		if sf > 0.0:
 			var c: Dictionary = B.J if sb.who == "J" else B.P
@@ -114,6 +115,26 @@ func tick(t: float) -> void:
 			var tgt := (c.node as Node3D).global_position + Vector3(0, float(c.h) * float(B.BOSS_S) * 0.6, 0)
 			var dir := tgt - sl.global_position
 			if dir.length() > 0.5: sl.global_transform = Transform3D(Basis.looking_at(dir.normalized(), Vector3.UP), sl.global_position)
+
+# is any part of the big screen quad in the main camera's view?  Used to skip the close-up
+# viewport while the hero looks down or sideways, when the feed cannot be seen (the last
+# texture stays on the material for the frame the screen comes back).
+func screen_in_view(cam: Camera3D) -> bool:
+	if cam == null or not cam.is_inside_tree(): return true
+	var vp := cam.get_viewport()
+	if vp == null: return true
+	var sz := Vector2(vp.size)
+	var y0: float = B.DECK + SCR_Y0
+	var h := SCR_W * 9.0 / 16.0
+	var z: float = B.STAGE_BACK + 0.26
+	for iy in 9:                            # bottom row first: the default view shows the screen's lower part
+		var wy := lerpf(y0 - 0.6, y0 + h + 0.6, iy / 8.0)
+		for ix in 9:
+			var w := Vector3(lerpf(-SCR_W * 0.5 - 0.6, SCR_W * 0.5 + 0.6, ix / 8.0), wy, z)
+			if cam.is_position_behind(w): continue
+			var p := cam.unproject_position(w)
+			if p.x >= -80.0 and p.y >= -80.0 and p.x <= sz.x + 80.0 and p.y <= sz.y + 80.0: return true
+	return false
 
 # ---------------------------------------------------------------- helpers
 func _mat(col: Color, rough := 0.9, metal := 0.0) -> StandardMaterial3D:
@@ -142,6 +163,34 @@ func _multi(mesh: Mesh, xf: Array, mat: Material, custom := []) -> MultiMeshInst
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	cur.add_child(mi)
 	return mi
+# A MultiMesh is frustum-culled as one box, so a single 3,500-fan ring is never culled even when the camera
+# (26 deg vertical fov in the boss fight) only sees the seats straight ahead.  Split the big ring batches into
+# angular sectors around the stage: off-screen sectors then cost no vertices, while every instance keeps its
+# exact transform, custom data and material.  Returns [[MultiMeshInstance3D, [global instance ids]], ...].
+const SECTORS := 8
+func _sector_of(xf: Transform3D) -> int:
+	var a := atan2(xf.origin.x, xf.origin.z - ST_CZ)
+	return clampi(int(floor((a + PI) / TAU * SECTORS)), 0, SECTORS - 1)
+func _multi_split(mesh: Mesh, xf: Array, mat: Material, custom: Array = []) -> Array:
+	var parts: Array = []
+	for _i in SECTORS: parts.append({"xf": [], "cu": [], "id": []})
+	for i in xf.size():
+		var p: Dictionary = parts[_sector_of(xf[i])]
+		p.xf.append(xf[i]); p.id.append(i)
+		if custom.size() > 0: p.cu.append(custom[i])
+	var out: Array = []
+	for p in parts:
+		if p.xf.is_empty(): continue
+		out.append([_multi(mesh, p.xf, mat, p.cu), p.id])
+	return out
+# fill global-instance -> [multimesh, local index] maps for the fan batches
+func _slots(chunks: Array) -> Dictionary:
+	var d := {}
+	for ch in chunks:
+		var mm: MultiMesh = (ch[0] as MultiMeshInstance3D).multimesh
+		var ids: Array = ch[1]
+		for li in ids.size(): d[int(ids[li])] = [mm, li]
+	return d
 # one mesh from several primitive meshes, each placed by its transform
 func _combine(parts: Array) -> ArrayMesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -201,7 +250,7 @@ func _room() -> void:
 		var th := atan2(q.x, q.y - ST_CZ)
 		var inw := -q.normalized() * 0.35
 		sc.append(Transform3D(Basis.from_euler(Vector3(0, th, 0)), Vector3(q.x + inw.x, 24.6, q.y + inw.y)))
-	_multi(_bx(Vector3(0.3, 0.5, 0.12)), sc, _glow(Color(1.0, 0.7, 0.4), 1.6))
+	_multi_split(_bx(Vector3(0.3, 0.5, 0.12)), sc, _glow(Color(1.0, 0.7, 0.4), 1.6))
 	for sd in [-1.0, 1.0]:
 		var ex := _box(Vector3(0.9, 0.35, 0.1), _hz(sd * PI * 0.5, HALL_R - 0.35, 27.0), _glow(Color(0.2, 1.0, 0.35), 2.0))
 		ex.rotation.y = sd * PI * 0.5
@@ -268,7 +317,7 @@ func _ceiling() -> void:
 			if float(rr_[k]) < rr + 1.0 or float(rr_[k1]) < rr + 1.0: continue
 			_truss(out, _hz(th_[k], rr, ry), _hz(th_[k1], rr, ry), 1.4, 1.5, 0.12)
 			if k % 2 == 0 or rr > 14.0: out.append(_beam(_hz(th_[k], rr, ry + 1.0), _hz(th_[k], rr, ry), 0.12))
-	_multi(_bx(Vector3(1, 1, 1)), out, steel)
+	_multi_split(_bx(Vector3(1, 1, 1)), out, steel)
 
 # v50 walls (Haiku research: 6.5-8.5 m column bays, horizontal girt bands, X bracing in alternate bays, dark steel, a
 # catwalk high up): exposed steel columns every ~8 m up each wall, girts every 5 m, an X in alternate bays on alternate
@@ -331,9 +380,9 @@ func _wall_frames() -> void:
 			var d := b3 - a3; var L := d.length() - 0.7
 			var bs := Basis.looking_at(d.normalized(), Vector3.UP)
 			px.append(Transform3D(Basis(bs.x * 0.25, bs.y * 3.6, bs.z * L), (a3 + b3) * 0.5))
-		_multi(_bx(Vector3(1, 1, 1)), px, _mat(Color("2a2048") if sh == 0 else Color("1d1738"), 0.9))
-	_multi(_bx(Vector3(1, 1, 1)), strips, _glow(Color(1.0, 0.72, 0.4), 1.8))
-	_multi(_bx(Vector3(1, 1, 1)), out, steel)
+		_multi_split(_bx(Vector3(1, 1, 1)), px, _mat(Color("2a2048") if sh == 0 else Color("1d1738"), 0.9))
+	_multi_split(_bx(Vector3(1, 1, 1)), strips, _glow(Color(1.0, 0.72, 0.4), 1.8))
+	_multi_split(_bx(Vector3(1, 1, 1)), out, steel)
 
 # ---------------------------------------------------------------- v49 the floating stage
 func _ring_xf(r: float, a: float, y: float) -> Transform3D:      # a beam's centre on a circle, its length along the tangent
@@ -375,7 +424,7 @@ func _shaft() -> void:
 	for i in SHAFT_POSTS:
 		var a := (i + 0.5) * TAU / SHAFT_POSTS
 		px.append(_xf(Vector3(rr * cos(a), top * 0.5, ST_CZ + rr * sin(a)), Vector3(0, -a - PI * 0.5, 0)))
-	_multi(_bx(Vector3(0.24, top, 0.34)), px, steel)
+	_multi_split(_bx(Vector3(0.24, top, 0.34)), px, steel)
 	var bx: Array = []
 	var n := maxi(12, int(TAU * rr / 0.7)); var seg := TAU * rr / n * 1.04
 	for b in SHAFT_BANDS + 1:
@@ -383,7 +432,7 @@ func _shaft() -> void:
 		for i in n:
 			var a2 := (i + 0.5) * TAU / n
 			bx.append(Transform3D(_ring_xf(rr, a2, y).basis, _ring_xf(rr, a2, y).origin))
-	_multi(_bx(Vector3(seg, 0.34, 0.4)), bx, steel)
+	_multi_split(_bx(Vector3(seg, 0.34, 0.4)), bx, steel)
 	# X bracing in every cell (the gasometer picture), alternating ways, so the shaft reads as open scaffolding
 	var br: Array = []
 	var by0 := 0.17; var bdy := (top - 0.34) / float(SHAFT_BANDS)
@@ -397,7 +446,7 @@ func _shaft() -> void:
 			var d := p1 - p0
 			br.append(Transform3D(Basis.looking_at(d.normalized(), Vector3.UP), (p0 + p1) * 0.5))
 	var blen := Vector3(rr * (cos(0.0) - cos(TAU / SHAFT_POSTS)), bdy, rr * sin(TAU / SHAFT_POSTS)).length()
-	_multi(_bx(Vector3(0.1, 0.1, blen)), br, steel)
+	_multi_split(_bx(Vector3(0.1, 0.1, blen)), br, steel)
 
 func _stage() -> void:
 	var D: float = B.DECK
@@ -678,13 +727,22 @@ func _seats() -> void:
 		for bi in range(1, AISLES + 1):                                        # aisle step lights
 			var a := a0 + bi * blk; var rl := r - 0.45
 			al.append(_xf(Vector3(rl * cos(a), y + 0.05, rl * sin(a)), Vector3(0, PI * 0.5 - a, 0)))
-	_multi(_bx(Vector3.ONE), steps, _mat(Color("2a2030"), 0.95))
-	_multi(seat, sx, _mat(Color("5a1028"), 1.0))
+	_multi_split(_bx(Vector3.ONE), steps, _mat(Color("2a2030"), 0.95))
+	_multi_split(seat, sx, _mat(Color("5a1028"), 1.0))
 	fan_mat = ShaderMaterial.new(); fan_mat.shader = _fan_shader()
-	fan_mm = _multi(fan, fx, fan_mat, fc).multimesh
-	arm_mm = _multi(arm, ax, fan_mat, ac).multimesh
-	phone_mm = _multi(phone, px, _glow(Color(0.8, 0.9, 1.0), 2.5)).multimesh
-	_multi(_bx(Vector3(0.12, 0.06, 0.06)), al, _glow(Color(1.0, 0.75, 0.4), 2.0))
+	var fmap := _slots(_multi_split(fan, fx, fan_mat, fc))
+	var amap := _slots(_multi_split(arm, ax, fan_mat, ac))
+	var pmap := _slots(_multi_split(phone, px, _glow(Color(0.8, 0.9, 1.0), 2.5)))
+	for rec in fans:
+		var fs: Array = fmap[int(rec.fi)]
+		rec.fm = fs[0]; rec.fi = fs[1]
+		if int(rec.ai) >= 0:
+			var as_: Array = amap[int(rec.ai)]
+			rec.am = as_[0]; rec.ai = as_[1]
+		if int(rec.pi) >= 0:
+			var ps: Array = pmap[int(rec.pi)]
+			rec.pm = ps[0]; rec.pi = ps[1]
+	_multi_split(_bx(Vector3(0.12, 0.06, 0.06)), al, _glow(Color(1.0, 0.75, 0.4), 2.0))
 # v49: a fan hit by one of Patrick's shirts is gone (user: "Just the fan at the spot disappear if they get hit"); the seat
 # stays. Their instances drop far under the floor.
 func kill_fan(i: int) -> void:
@@ -692,9 +750,9 @@ func kill_fan(i: int) -> void:
 	if not f.alive: return
 	f.alive = false; hop.erase(i)
 	var gone := Transform3D(Basis(), Vector3(0, -500, 0))
-	fan_mm.set_instance_transform(int(f.fi), gone)
-	if int(f.ai) >= 0: arm_mm.set_instance_transform(int(f.ai), gone)
-	if int(f.pi) >= 0: phone_mm.set_instance_transform(int(f.pi), gone)
+	(f.fm as MultiMesh).set_instance_transform(int(f.fi), gone)
+	if int(f.ai) >= 0: (f.am as MultiMesh).set_instance_transform(int(f.ai), gone)
+	if int(f.pi) >= 0: (f.pm as MultiMesh).set_instance_transform(int(f.pi), gone)
 # v49: the fan Patrick aims at jumps up and down for the shirt (on = false: sits back down)
 var hop := {}
 func set_hop(i: int, on: bool) -> void:
@@ -705,9 +763,9 @@ func set_hop(i: int, on: bool) -> void:
 func _place_fan(i: int, up: float) -> void:
 	var f: Dictionary = fans[i]
 	var xf: Transform3D = (f.xf as Transform3D).translated(Vector3(0, up, 0))
-	fan_mm.set_instance_transform(int(f.fi), xf)
-	if int(f.ai) >= 0: arm_mm.set_instance_transform(int(f.ai), xf)
-	if int(f.pi) >= 0: phone_mm.set_instance_transform(int(f.pi), xf * _xf(Vector3(0.27, 1.66, -0.25)))
+	(f.fm as MultiMesh).set_instance_transform(int(f.fi), xf)
+	if int(f.ai) >= 0: (f.am as MultiMesh).set_instance_transform(int(f.ai), xf)
+	if int(f.pi) >= 0: (f.pm as MultiMesh).set_instance_transform(int(f.pi), xf * _xf(Vector3(0.27, 1.66, -0.25)))
 func _sphere(r: float) -> SphereMesh:
 	var s := SphereMesh.new(); s.radius = r; s.height = r * 2.0; s.radial_segments = 12; s.rings = 6
 	return s
