@@ -28,16 +28,17 @@ METAL = mat("studs", "d8dce4", 0.2, 1.0); LACE = mat("lace_pink", "ff3e9a", 0.6)
 def _ring(c, u, v, r, n, sy=1.0, a0=0.0, span=2 * math.pi):
     return [c + u * (r * math.cos(a0 + span * i / n)) + v * (r * sy * math.sin(a0 + span * i / n)) for i in range(n)]
 
-def prism(part, z0, z1, r0, r1, m, sides=SIDES, sy=1.0, rings=6, caps=True, a0=0.0, span=2 * math.pi):
+def prism(part, z0, z1, r0, r1, m, sides=SIDES, sy=1.0, rings=6, caps=True, a0=0.0, span=2 * math.pi, cx=0.0, cy=0.0):
+    """a vertical ring stack round the axis at (cx, cy)"""
     rows = []
     for k in range(rings + 1):
         t = k / rings
-        rows.append(_ring(Vector((0, 0, z0 + (z1 - z0) * t)), Vector((1, 0, 0)), Vector((0, 1, 0)),
+        rows.append(_ring(Vector((cx, cy, z0 + (z1 - z0) * t)), Vector((1, 0, 0)), Vector((0, 1, 0)),
                           r0 + (r1 - r0) * t, sides, sy, a0, span))
     R = part.grid(rows, m, closed=(span >= 2 * math.pi - 1e-6))
     if caps and span >= 2 * math.pi - 1e-6:
-        part.fan(R[0], Vector((0, 0, z0)), m, flip=True)
-        part.fan(R[-1], Vector((0, 0, z1)), m)
+        part.fan(R[0], Vector((cx, cy, z0)), m, flip=True)
+        part.fan(R[-1], Vector((cx, cy, z1)), m)
     return R
 
 def tube(part, a, b, r0, r1, m, sides=SIDES, rings=10, bulge=0.0, up=Vector((0, -1, 0)), caps=True):
@@ -144,10 +145,12 @@ def build_body():
                                (ax - 0.006 * sx, -0.045, 0.074, (0.106, 0.282, 0.092))):
             M = Matrix.Translation((cx, cy, cz)) @ Matrix.Rotation(-0.15 * sx, 4, "Z")
             p.proto(P_superbox(sz[0] / 2, sz[1] / 2, sz[2] / 2, n=4.0, nu=16, nv=10), M, BLACK)
-        prism(p, 0.108, 0.300, 0.073, 0.066, BLACK, sides=SIDES, rings=6)
+        # v49 (user: "Those are his shins? Did you give him 3 legs?"): the shaft and its straps were built round x 0, so
+        # both boots' shafts stood together between his shins; now each rises round its own ankle
+        prism(p, 0.108, 0.300, 0.073, 0.073, BLACK, sides=SIDES, rings=6, cx=ax)   # straight: at 0.066 the shin poked out of its top
         for k, z in enumerate((0.130, 0.180, 0.230, 0.278)):
-            r = (0.073 + (0.066 - 0.073) * (z - 0.108) / 0.192) + 0.005
-            prism(p, z, z + 0.018, r, r, LACE, sides=SIDES, rings=1)
+            r = 0.073 + 0.005
+            prism(p, z, z + 0.018, r, r, LACE, sides=SIDES, rings=1, cx=ax)
             squircle(p, (ax + sx * (r + 0.004), 0, z + 0.009), (0.007, 0.021, 0.023), METAL, n=2.0, nu=10, nv=8)
         p.done()
     # ---- starfish arms, A-pose: tapered, spotted, tube feet on the inside, studded wrist band
