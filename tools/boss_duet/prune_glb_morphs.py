@@ -251,7 +251,7 @@ def compact(doc, blob, log):
 def prune_file(path, threshold, keep_unused, log=print):
     doc, blob, rest = read_glb(path)
     base = os.path.basename(path).lower()
-    who = "jeff" if "jeff" in base else ("patrick" if "patrick" in base else "")
+    who = "jeff" if "jeff" in base else ("patrick" if "patrick" in base else ("trump" if "trump" in base else ""))
     dead = set() if keep_unused else DEAD_SHAPES.get(who, set())
     cache = {}
     old_meshes = doc.get("meshes", [])

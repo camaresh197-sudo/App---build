@@ -1,0 +1,585 @@
+"""Bake the Trump anthem level's GLB: the aged/bloated character + ear/neck skinned blobs + named animations.
+Clips: stand (2 s idle), sing (full 78.74 s song, ear shot at 17.44 s, 'Fuck you! You missed!', salute/flip),
+thanks (3.2 s 'Thank you very much' lip envelope), wave (two waves), stumble (face-first trip -> prone),
+death (body topples backward at the face shot).
+Run: blender --background --factory-startup --python bake_trump_anthem.py -- <blend> <out_glb>
+Animation data is pushed to NLA tracks (same track name for the rig action and the shape-key action) and exported
+with export_animation_mode='NLA_TRACKS' so Godot gets one merged clip per name."""
+import bpy, bmesh, math, os, sys, json, random, time
+import numpy as np
+from mathutils import Vector, Quaternion, Matrix, Euler
+
+args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+T = os.path.join(os.environ["TEMP"], "opencode")
+BLEND = args[0] if len(args) > 0 else os.path.join(T, "trump_char", "out", "trump_character.blend")
+OUT_GLB = args[1] if len(args) > 1 else os.path.join(T, "anthem_voice", "trump_anthem.glb")
+OUT_FACE = args[2] if len(args) > 2 else os.path.join(T, "anthem_voice", "anthem_face.json")
+FPS = 24
+# the 26 ARKit shape keys the level actually drives (the rest are dead weight in GL Compatibility's vertex shader):
+# mouth visemes + jaw (9), brows (5), eyes (4), cheeks/nose (4), smile/frown (4)
+KEEP = ["jawOpen", "viseme_AA", "viseme_E", "viseme_I", "viseme_O", "viseme_U", "viseme_MBP", "viseme_FV", "viseme_L",
+        "browDownLeft", "browDownRight", "browInnerUp", "browOuterUpLeft", "browOuterUpRight",
+        "eyeSquintLeft", "eyeSquintRight", "eyeBlinkLeft", "eyeBlinkRight",
+        "cheekSquintLeft", "cheekSquintRight", "noseSneerLeft", "noseSneerRight",
+        "mouthSmileLeft", "mouthSmileRight", "mouthFrownLeft", "mouthFrownRight"]
+FACE_OUT = {}
+t0 = time.time()
+def log(*a): print("[%6.1fs]" % (time.time() - t0), *a, flush=True)
+
+bpy.ops.wm.open_mainfile(filepath=BLEND)
+scn = bpy.context.scene
+scn.render.fps = FPS; scn.render.fps_base = 1.0
+rig = bpy.data.objects["TrumpRig"]; head = bpy.data.objects["TrumpHead"]
+sk = head.data.shape_keys; kb = sk.key_blocks
+H = 1.90
+# the base head mesh came in flat-shaded (every polygon use_smooth = False): glTF split every triangle corner, 258k verts.
+# Smooth shading makes the exporter share vertices: ~4x fewer skinning/shape vertices (the GL Compatibility bottleneck).
+for p_ in head.data.polygons: p_.use_smooth = True
+log("head smoothed; verts", len(head.data.vertices), "polys", len(head.data.polygons))
+
+# ---------------- song timing (from the SoulX full-anthem score metadata)
+timing = json.load(open(os.path.join(T, "soulx_try", "full_timing.json")))
+target = json.load(open(os.path.join(T, "soulx_try", "full_target.json"), encoding="utf-8"))
+L = timing["line_times"]
+SHOT1 = L["L2"][1] + 0.03            # the ear shot: 17.443 s
+SPEECH1, SPEECH1_END = 18.79, 21.37  # "Fuck you! You missed!"
+L3_START = L["L3"][0]                # 22.063
+SONG_END = timing["total"]           # 78.739
+VIRT_END = SONG_END + 0.10
+f1 = int(round(SHOT1 * FPS))
+log("timing shot1", round(SHOT1, 3), "l3", round(L3_START, 3), "end", round(SONG_END, 3))
+
+# ---------------- materials
+def mat(name, hexcol, rough=0.6, metal=0.0):
+    if name in bpy.data.materials: return bpy.data.materials[name]
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    b = m.node_tree.nodes["Principled BSDF"]
+    c = tuple((int(hexcol[i:i + 2], 16) / 255.0) ** 2.2 for i in (0, 2, 4)) + (1.0,)
+    b.inputs["Base Color"].default_value = c; b.inputs["Roughness"].default_value = rough
+    b.inputs["Metallic"].default_value = metal
+    return m
+BLOOD = mat("anthem_blood", "8E0C10", 0.28); BLOOD_D = mat("anthem_blood_dark", "350508", 0.45); BLOOD_B = mat("anthem_blood_bright", "C2161A", 0.25)
+
+# ---------------- skinned blobs (ear wound / blood streaks / neck stump)
+from mathutils.bvhtree import BVHTree
+def make_bvh(ob):
+    me_ = ob.data
+    return BVHTree.FromPolygons([tuple(v.co) for v in me_.vertices], [tuple(p.vertices) for p in me_.polygons])
+head_bvh = make_bvh(head); body_bvh = make_bvh(bpy.data.objects["TrumpBody"])
+def head_side_x(y, z):
+    hit = head_bvh.ray_cast(Vector((0.35, y, z)), Vector((-1, 0, 0)), 1.0)
+    return hit[0].x if hit[0] is not None else 0.070
+def body_front_y(x, z):
+    hit = body_bvh.ray_cast(Vector((x, -0.6, z)), Vector((0, 1, 0)), 1.5)
+    return hit[0].y if hit[0] is not None else -0.10
+
+def blob(name, mat_, center, scale, bone, subdiv=2, rough=0.0):
+    bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=subdiv, radius=1.0)
+    for v in bm.verts:
+        v.co.x *= scale[0]; v.co.y *= scale[1]; v.co.z *= scale[2]
+        if rough > 0: v.co *= 1.0 + rough * (random.random() - 0.5)
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    for p in me.polygons: p.use_smooth = True
+    me.materials.append(mat_)
+    for v in me.vertices: v.co += Vector(center)
+    ob = bpy.data.objects.new(name, me); scn.collection.objects.link(ob)
+    vg = ob.vertex_groups.new(name=bone); vg.add(list(range(len(me.vertices))), 1.0, "REPLACE")
+    md = ob.modifiers.new("Armature", "ARMATURE"); md.object = rig
+    ob.parent = rig
+    return ob
+
+ear_names = []
+def skin_patch(name, y, z, ry, rz, depth, mat_, out=0.0016):
+    sx = head_side_x(y, z)
+    blob(name, mat_, (sx + out - depth, y, z), (depth, ry, rz), "head"); ear_names.append(name)
+def suit_patch(name, x, z, rx, rz, depth, mat_, out=0.0014):
+    sy = body_front_y(x, z)
+    blob(name, mat_, (x, sy - out + depth, z), (rx, depth, rz), "chest"); ear_names.append(name)
+
+skin_patch("EarWound", -0.020, 1.772, 0.030, 0.035, 0.010, BLOOD_B, out=0.0045)
+skin_patch("EarClot", -0.024, 1.768, 0.014, 0.018, 0.006, BLOOD_D, out=0.0060)
+skin_patch("EarStreak1", -0.033, 1.737, 0.010, 0.023, 0.006, BLOOD_B, out=0.0018)
+skin_patch("EarStreak2", -0.041, 1.704, 0.009, 0.023, 0.006, BLOOD, out=0.0018)
+skin_patch("EarStreak3", -0.048, 1.672, 0.008, 0.021, 0.006, BLOOD_B, out=0.0018)
+skin_patch("EarStreak4", -0.052, 1.644, 0.007, 0.016, 0.006, BLOOD, out=0.0016)
+suit_patch("EarSuitStain", 0.120, 1.590, 0.013, 0.022, 0.006, BLOOD)
+suit_patch("EarSuitStain2", 0.112, 1.556, 0.009, 0.018, 0.005, BLOOD_B)
+neck_names = []
+blob("NeckStump", BLOOD, (0.0, 0.006, 1.652), (0.080, 0.074, 0.032), "chest"); neck_names.append("NeckStump")
+blob("NeckCore", BLOOD_D, (0.0, 0.006, 1.664), (0.050, 0.046, 0.020), "chest", subdiv=1); neck_names.append("NeckCore")
+for i in range(6):
+    a = 2 * math.pi * i / 6 + 0.4; r = 0.058
+    blob(f"NeckChunk_{i}", BLOOD_B if i % 2 else BLOOD, (math.cos(a) * r, 0.006 + math.sin(a) * r * 0.9, 1.668),
+         (0.013, 0.011, 0.016), "chest", subdiv=1); neck_names.append(f"NeckChunk_{i}")
+log("blobs ear", len(ear_names), "neck", len(neck_names))
+
+# ---------------- arms: analytic two-bone IK (same solver as animate_anthem.py / the rendered film)
+def sstep(a, b, x):
+    if b == a: return 1.0 if x >= b else 0.0
+    u = max(0.0, min(1.0, (x - a) / (b - a))); return u * u * (3 - 2 * u)
+def lerp(a, b, w): return a + (b - a) * w
+def smooth_keys(t_, keys):
+    if t_ <= keys[0][0]: return keys[0][1]
+    for (ta, va), (tb, vb) in zip(keys, keys[1:]):
+        if t_ <= tb:
+            return va if vb == va else lerp(va, vb, sstep(ta, tb, t_))
+    return keys[-1][1]
+
+BONE0 = {b_.name: b_.matrix_local.to_3x3() for b_ in rig.data.bones}
+REST_Q = {b_.name: b_.matrix_local.to_quaternion() for b_ in rig.data.bones}
+def wq(bn, axis, ang):
+    rq = REST_Q[bn]; return rq.inverted() @ Quaternion(axis, ang) @ rq
+def bvec(side, bn):
+    b_ = rig.data.bones[bn]; return Vector(b_.tail_local) - Vector(b_.head_local)
+S0 = {s: Vector(rig.data.bones[f"upper_arm.{s}"].head_local) for s in ("L", "R")}
+L1 = {s: bvec(s, f"upper_arm.{s}").length for s in ("L", "R")}
+L2 = {s: bvec(s, f"forearm.{s}").length for s in ("L", "R")}
+DUA = {s: bvec(s, f"upper_arm.{s}").normalized() for s in ("L", "R")}
+DFA = {s: bvec(s, f"forearm.{s}").normalized() for s in ("L", "R")}
+REST_W = {s: Vector(rig.data.bones[f"forearm.{s}"].tail_local) for s in ("L", "R")}
+REST_ELB = {s: Vector(rig.data.bones[f"forearm.{s}"].head_local) for s in ("L", "R")}
+def _pole_rest(side):
+    S = S0[side]; W = REST_W[side]; E = REST_ELB[side]
+    dr = (W - S).normalized(); return ((E - S) - dr * (E - S).dot(dr)).normalized()
+POLE_REST = {s: _pole_rest(s) for s in ("L", "R")}
+POLE_ACT_PT = {"R": Vector((-0.95, -0.20, 1.22)), "L": Vector((0.95, -0.22, 1.28))}
+def pole_act(side, dr):
+    p_ = POLE_ACT_PT[side] - S0[side]; return (p_ - dr * p_.dot(dr)).normalized()
+def solve_arm(side, W, w):
+    S = S0[side]; l1, l2 = L1[side], L2[side]
+    d = W - S; dist = max(0.03, min(d.length, l1 + l2 - 0.002)); dr = d.normalized()
+    a = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist)
+    h = math.sqrt(max(0.0, l1 * l1 - a * a))
+    B = (POLE_REST[side] * (1.0 - w) + pole_act(side, dr) * w).normalized()
+    E = S + dr * a + B * h
+    return DUA[side].rotation_difference((E - S).normalized()), DFA[side].rotation_difference((W - E).normalized())
+def hand_quat(side, f, p_):
+    f = Vector(f).normalized(); p_ = Vector(p_); p_ = (p_ - f * p_.dot(f)).normalized()
+    f0 = Vector((0, 0, -1)); p0 = Vector((-1, 0, 0)) if side == "L" else Vector((1, 0, 0))
+    B0 = Matrix((f0, p0, f0.cross(p0))).transposed(); Bn = Matrix((f, p_, f.cross(p_))).transposed()
+    return (Bn @ B0.transposed()).to_quaternion()
+def set_arm_pose(side, W, w_raise, q_hand_pose):
+    q_ua, q_fa = solve_arm(side, W, w_raise)
+    R0ua, R0fa, R0h = BONE0[f"upper_arm.{side}"], BONE0[f"forearm.{side}"], BONE0[f"hand.{side}"]
+    qu = q_ua.to_matrix(); qf = q_fa.to_matrix()
+    qh = Quaternion().slerp(q_hand_pose, w_raise).to_matrix()
+    Rl_ua = R0ua.inverted() @ qu @ R0ua
+    Rl_fa = R0fa.inverted() @ qu.inverted() @ qf @ R0fa
+    Rl_h = R0h.inverted() @ qf.inverted() @ qh @ R0h
+    return Rl_ua.to_quaternion(), Rl_fa.to_quaternion(), Rl_h.to_quaternion()
+
+SALUTE_W = Vector((-0.105, -0.140, 1.790)); SALUTE_F = Vector((0.93, 0.12, 0.34)); SALUTE_P = Vector((0.0, 0.39, -0.92))
+FLIP_W = Vector((0.412, -0.300, 1.780)); FLIP_F = Vector((0.0, 0.0, 1.0)); FLIP_P = Vector((-0.12, 0.99, 0.0))
+Q_SALUTE = hand_quat("R", SALUTE_F, SALUTE_P); Q_FLIP = hand_quat("L", FLIP_F, FLIP_P)
+
+RELAX = {"index": (0.16, 0.22, 0.14), "middle": (0.20, 0.26, 0.16), "ring": (0.24, 0.30, 0.18),
+         "pinky": (0.28, 0.34, 0.20), "thumb": (0.20, 0.16, 0.12)}
+SALUTE_FING = {"index": [(0, 0, 0.02), (0, 0, 0.03), (0, 0, 0.03)], "middle": [(0, 0, 0.0)] * 3,
+               "ring": [(0, 0, 0.03), (0, 0, 0.04), (0, 0, 0.03)], "pinky": [(0, 0, 0.05), (0, 0, 0.06), (0, 0, 0.04)],
+               "thumb": [(0, 0, 0.16), (0, 0, 0.12), (0, 0, 0.08)]}
+FLIP_FING = {"index": [(0.25, 0, 0.75), (0, 0, 0.85), (0, 0, 0.50)], "middle": [(0, 0, 0.0)] * 3,
+             "ring": [(0.25, 0, 0.80), (0, 0, 0.90), (0, 0, 0.55)], "pinky": [(0.25, 0, 0.85), (0, 0, 0.95), (0, 0, 0.60)],
+             "thumb": [(0.55, 0, 0.85), (0.25, 0, 0.70), (0, 0, 0.45)]}
+FING = []
+for s, sgn in (("L", 1.0), ("R", -1.0)):
+    for dg in ("thumb", "index", "middle", "ring", "pinky"):
+        for j in (1, 2, 3): FING.append((s, dg, j - 1, sgn, f"{dg}.{j:02d}.{s}"))
+
+# ---------------- mouth viseme schedule
+VOW = {"AA": "AA", "AE": "AA", "AH": "AA", "AO": "O", "AW": "O", "AY": "AA", "EH": "E", "ER": "E", "EY": "E",
+       "IH": "I", "IY": "I", "OW": "O", "OY": "O", "UH": "U", "UW": "U"}
+CONS = {"M": "MBP", "B": "MBP", "P": "MBP", "F": "FV", "V": "FV", "W": "U", "L": "L", "R": "REST", "Y": "I"}
+POSE = {
+    "AA": {"viseme_AA": 0.97, "jawOpen": 0.10}, "E": {"viseme_E": 0.95}, "I": {"viseme_I": 0.95},
+    "O": {"viseme_O": 0.95}, "U": {"viseme_U": 0.95}, "MBP": {"viseme_MBP": 0.95},
+    "FV": {"viseme_FV": 0.92, "jawOpen": 0.04}, "L": {"viseme_L": 0.95}, "REST": {"viseme_I": 0.10, "jawOpen": 0.01},
+}
+JAWB = {"viseme_AA": 5.0, "viseme_E": 2.8, "viseme_I": 1.3, "viseme_O": 3.0, "viseme_U": 1.8,
+        "viseme_MBP": 0.0, "viseme_FV": 0.8, "viseme_L": 2.6, "jawOpen": 5.5}
+def phone_vis(ph):
+    p = "".join(c for c in ph if not c.isdigit())
+    return VOW[p] if p in VOW else CONS.get(p, "REST")
+notes = []
+for seg in target:
+    tt = seg["time"][0] / 1000.0
+    durs = [float(x) for x in seg["duration"].split()]
+    for d, tx, ph in zip(durs, seg["text"].split(), seg["phoneme"].split()):
+        notes.append((tt, tt + d, tx, ph)); tt += d
+groups = []
+for (a, b, tx, ph) in notes:
+    if b <= a + 1e-4: continue
+    if groups and groups[-1]["text"] == tx and abs(groups[-1]["t1"] - a) < 0.03: groups[-1]["t1"] = b
+    else: groups.append({"text": tx, "phon": ph, "t0": a, "t1": b})
+events = []
+for g in groups:
+    phs = g["phon"][3:].split("-") if g["phon"].startswith("en_") else []
+    ws = []
+    for ph in phs:
+        c = "".join(ch for ch in ph if not ch.isdigit()); w_ = 1.35 if c in VOW else 0.62
+        if c in ("S", "Z", "SH", "CH", "JH", "T", "D", "K", "G", "P", "B", "TH", "DH"): w_ = 0.5
+        ws.append(w_)
+    tot = sum(ws); tt = g["t0"]
+    for ph, w_ in zip(phs, ws):
+        d = (g["t1"] - g["t0"]) * w_ / tot; events.append((tt, tt + d, phone_vis(ph))); tt += d
+# spoken "Fuck you! You missed!" in the interlude
+for (a, b, v) in [(18.80, 18.90, "FV"), (18.90, 19.08, "U"), (19.08, 19.22, "REST"), (19.26, 19.34, "I"), (19.34, 19.56, "U"),
+                  (19.60, 19.90, "REST"), (20.02, 20.10, "I"), (20.10, 20.34, "U"), (20.40, 20.50, "MBP"),
+                  (20.50, 20.66, "I"), (20.66, 20.82, "REST"), (20.82, 21.30, "REST")]:
+    events.append((a, b, v))
+events.sort()
+log("mouth events", len(events), "groups", len(groups))
+def mouth_target_song(t):
+    if SHOT1 + 0.02 < t < SPEECH1 - 0.10: return {"jawOpen": 0.34, "viseme_AA": 0.25}
+    if SPEECH1_END + 0.02 < t < L3_START - 0.02: return {}
+    if t >= SONG_END - 0.06: return {}
+    for (a, b, v) in events:
+        if a <= t < b: return POSE[v]
+    return {}
+
+# ---------------- emotion schedule for the song
+def hl(t, a, b, pad=0.22):
+    return sstep(a - pad, a + pad, t) * (1.0 - sstep(b - pad, b + pad, t))
+def emotion_song(t):
+    e = dict(smile=0.0, browD=0.0, browI=0.0, browO=0.0, squint=0.0, wide=0.0, sneer=0.0, frown=0.0, press=0.0, cheekSq=0.0, stretch=0.0)
+    if t < SHOT1:
+        morph = 0.44 + 0.18 * sstep(8.9, 9.8, t) + 0.20 * sstep(12.8, 13.8, t)
+        emph = hl(t, 1.8, 3.0) + hl(t, 6.8, 8.6) + hl(t, 10.8, 12.0) + hl(t, 13.2, 14.8) + hl(t, 16.2, 17.3)
+        e["smile"] = min(1.0, morph + 0.16 * emph); e["cheekSq"] = min(1.0, 0.35 + 0.48 * e["smile"])
+        e["squint"] = 0.20 + 0.10 * emph; e["browI"] = 0.18 + 0.30 * emph; e["browO"] = 0.20 + 0.30 * emph
+    elif t < L3_START:
+        pain = 1.0 - sstep(SHOT1 + 0.55, SHOT1 + 0.95, t); ang = sstep(SHOT1 + 0.55, SHOT1 + 0.95, t)
+        e["wide"] = 0.92 * pain; e["browI"] = 0.88 * pain + 0.18 * ang; e["browO"] = 0.62 * pain
+        e["browD"] = 1.00 * ang; e["sneer"] = 0.45 * pain + 0.95 * ang; e["frown"] = 0.65 * ang
+        e["press"] = 0.40 * ang; e["squint"] = 0.62 * ang
+        e["sneer"] = max(e["sneer"], 0.95 * hl(t, 18.84, 19.10)); e["browD"] = max(e["browD"], 0.95 * ang)
+    elif t < SONG_END - 0.05:
+        base = sstep(L3_START - 0.05, L3_START + 0.45, t)
+        pul = hl(t, 29.8, 31.4) + hl(t, 38.4, 39.2) + hl(t, 47.1, 47.9) + hl(t, 55.8, 56.6) + hl(t, 65.4, 66.4)
+        pul2 = hl(t, 27.6, 29.5) + hl(t, 36.2, 38.0) + hl(t, 44.8, 46.8) + hl(t, 53.4, 55.4) + hl(t, 63.0, 65.0)
+        e["browD"] = base * (0.56 + 0.20 * hl(t, 26.0, 27.3))
+        e["browI"] = base * 0.14
+        e["browO"] = base * (0.15 + 0.30 * pul + 0.10 * pul2)
+        e["sneer"] = base * (0.24 + 0.44 * hl(t, 26.0, 27.3) + 0.20 * pul)
+        e["frown"] = base * (0.14 + 0.20 * hl(t, 26.0, 27.3))
+        e["press"] = base * 0.26 * hl(t, 26.0, 27.3)
+        e["squint"] = base * (0.27 + 0.22 * pul)
+        e["smile"] = base * (0.14 + 0.30 * pul2 + 0.46 * pul)
+        e["cheekSq"] = base * (0.22 + 0.30 * pul2 + 0.40 * pul)
+        e["wide"] = base * 0.22 * hl(t, 24.1, 25.5)
+        fade = sstep(SONG_END - 0.85, SONG_END - 0.25, t)
+        if fade > 0.0:
+            for k in e: e[k] *= (1.0 - fade)
+            e["smile"] = max(e["smile"], 0.55 * fade); e["cheekSq"] = max(e["cheekSq"], 0.32 * fade)
+            e["browO"] = max(e["browO"], 0.20 * fade); e["browI"] = max(e["browI"], 0.10 * fade)
+    else:
+        e["smile"] = 0.55; e["cheekSq"] = 0.32; e["browO"] = 0.20; e["browI"] = 0.10
+    for k in e: e[k] = max(0.0, min(1.0, e[k]))
+    return e
+
+def blink_at(t, times):
+    bl = 0.0
+    for bt in times:
+        if abs(t - bt) < 0.065: bl = max(bl, 0.94 * (1.0 - abs(t - bt) / 0.065))
+    return bl
+BLINKS = [2.7, 5.7, 8.9, 11.7, 14.0, 15.6, 23.6, 26.7, 28.4, 30.6, 33.4, 36.5, 39.1, 41.9, 44.6, 47.2,
+          50.0, 52.7, 55.4, 58.3, 61.0, 63.8, 67.1, 69.9, 72.8, 75.5]
+def glance(t):
+    if SHOT1 + 0.04 < t < 18.25: return (0.03, -0.02)
+    if 18.25 <= t < 22.02: return (0.0, 0.03)
+    seq_y = [0.0, 0.07, -0.05, 0.04, 0.09, -0.07, 0.0, 0.06, -0.06, 0.03, 0.08, -0.04, 0.0, 0.06, -0.05, 0.03, 0.0, 0.04, -0.04, 0.0]
+    seq_p = [0.05, 0.03, 0.06, 0.04, 0.02, 0.05, 0.04, 0.06, 0.03, 0.05, 0.04, 0.06, 0.05, 0.03, 0.06, 0.04, 0.05, 0.03, 0.06, 0.05]
+    idx = int(t // 1.15) % len(seq_y)
+    return (seq_y[idx], seq_p[idx])
+
+# ---------------- keying plumbing
+rig.animation_data_create(); rig.animation_data.action = None
+sk.animation_data_create(); sk.animation_data.action = None
+CUR = {}; LAST = {}; PREVQ = {}; FORCE = {0}
+def begin(name):
+    global LAST, PREVQ
+    a = bpy.data.actions.new(name); rig.animation_data.action = a
+    CUR["rig"] = a; CUR["w"] = {}; CUR["frames"] = []; CUR["name"] = name; LAST = {}; PREVQ = {}
+def end(name):
+    # only the rig action goes to NLA: the face blend-shape weights are recorded to JSON and driven in GDScript
+    tr = rig.animation_data.nla_tracks.new(); tr.name = name
+    tr.strips.new(name, 0, CUR["rig"])
+    rig.animation_data.action = None
+    FACE_OUT[name] = {"fps": FPS, "keys": KEEP, "frames": CUR["frames"]}
+    log("CLIP", name, "frames", tuple(round(x, 1) for x in CUR["rig"].frame_range), "face rows", len(CUR["frames"]))
+
+def key_quat(pb, f, q):
+    q = q.normalized()
+    last = PREVQ.get(pb.name)
+    if last is not None and last.dot(q) < 0: q.negate()
+    pb.rotation_mode = "QUATERNION"
+    pb.rotation_quaternion = q; pb.keyframe_insert("rotation_quaternion", frame=f); PREVQ[pb.name] = q.copy()
+
+def kbv(name, f, val, thr=0.015):
+    # record the blend-shape weight for the JSON face track (no Blender shape animation is exported)
+    if name in KB_SET: CUR["w"][name] = float(max(0.0, min(1.0, val)))
+KB_SET = set(KEEP)
+def snap(f):
+    CUR["frames"].append([round(CUR["w"].get(k, 0.0), 4) for k in KEEP])
+
+REST_M = {bn: rig.data.bones[bn].matrix_local.copy() for bn in ("brow.L", "brow.R", "eye.L", "eye.R")}
+def key_brow(bn, f, dz, dx):
+    pb = rig.pose.bones[bn]
+    m3 = REST_M[bn].to_3x3().inverted()
+    pb.location = m3 @ Vector((dx, 0.0, dz)); pb.keyframe_insert("location", frame=f)
+def key_eye(bn, f, yaw, pitch):
+    pb = rig.pose.bones[bn]
+    qr = REST_M[bn].to_quaternion()
+    qw = Quaternion((0, 0, 1), yaw) @ Quaternion((1, 0, 0), pitch)
+    key_quat(pb, f, qr.inverted() @ qw @ qr)
+
+mouth_keys = ["viseme_AA", "viseme_E", "viseme_I", "viseme_O", "viseme_U", "viseme_MBP", "viseme_FV", "viseme_L", "jawOpen"]
+EXPR_KEYS = ["smile", "browD", "browI", "browO", "squint", "wide", "sneer", "frown", "press", "cheekSq", "stretch"]
+stairs = 1.0 - math.exp(-(1.0 / FPS) / 0.022)
+alpha_m = 1.0 - math.exp(-(1.0 / FPS) / 0.022)
+alpha_e = 1.0 - math.exp(-(1.0 / FPS) / 0.060)
+def new_state():
+    return {"m": {k: 0.0 for k in mouth_keys}, "e": {k: 0.0 for k in EXPR_KEYS}, "jaw": 0.0}
+jaw_pb = rig.pose.bones["jaw"]
+def do_face(st, f, t, mt, et, bl, ear, gaze=(0.0, 0.04), jaw_scale=1.0):
+    for k in mouth_keys:
+        st["m"][k] += alpha_m * (mt.get(k, 0.0) - st["m"][k]); kbv(k, f, st["m"][k], 0.020)
+    jt = sum(mt.get(k, 0.0) * d_ for k, d_ in JAWB.items()) * jaw_scale
+    st["jaw"] += alpha_m * (jt - st["jaw"])
+    key_quat(jaw_pb, f, Quaternion((1, 0, 0), math.radians(st["jaw"])))
+    for k in EXPR_KEYS: st["e"][k] += alpha_e * (et.get(k, 0.0) - st["e"][k])
+    e = st["e"]
+    kbv("browDownLeft", f, e["browD"]); kbv("browDownRight", f, e["browD"])
+    kbv("browInnerUp", f, e["browI"])
+    kbv("browOuterUpLeft", f, e["browO"]); kbv("browOuterUpRight", f, e["browO"])
+    kbv("eyeWideLeft", f, e["wide"]); kbv("eyeWideRight", f, e["wide"])
+    kbv("eyeSquintLeft", f, e["squint"]); kbv("eyeSquintRight", f, e["squint"])
+    kbv("cheekSquintLeft", f, 1.05 * e["cheekSq"]); kbv("cheekSquintRight", f, 1.05 * e["cheekSq"])
+    kbv("noseSneerLeft", f, e["sneer"]); kbv("noseSneerRight", f, e["sneer"])
+    kbv("mouthSmileLeft", f, 0.95 * e["smile"]); kbv("mouthSmileRight", f, 0.95 * e["smile"])
+    kbv("mouthDimpleLeft", f, 0.4 * e["smile"]); kbv("mouthDimpleRight", f, 0.4 * e["smile"])
+    kbv("mouthFrownLeft", f, 0.8 * e["frown"]); kbv("mouthFrownRight", f, 0.8 * e["frown"])
+    kbv("mouthPressLeft", f, 0.9 * e["press"]); kbv("mouthPressRight", f, 0.9 * e["press"])
+    kbv("eyeBlinkLeft", f, bl, 0.04); kbv("eyeBlinkRight", f, bl, 0.04)
+    kbv("earBlownL", f, 1.0 if ear else 0.0, 0.5)
+    dz = -0.013 * e["browD"] + 0.0090 * e["browI"] + 0.0060 * e["browO"]
+    key_brow("brow.L", f, dz, -0.0060 * e["browD"] - 0.0020 * e["browI"])
+    key_brow("brow.R", f, dz, 0.0060 * e["browD"] + 0.0020 * e["browI"])
+    key_eye("eye.L", f, gaze[0], gaze[1]); key_eye("eye.R", f, gaze[0], gaze[1])
+    snap(f)
+
+def key_arm(side, W, w, q_hand_pose, fblend, ftgt, f):
+    q_ua, q_fa, q_h = set_arm_pose(side, W, w, q_hand_pose)
+    key_quat(rig.pose.bones[f"upper_arm.{side}"], f, q_ua)
+    key_quat(rig.pose.bones[f"forearm.{side}"], f, q_fa)
+    key_quat(rig.pose.bones[f"hand.{side}"], f, q_h)
+    for (s, dg, j, sgn, bn) in FING:
+        if s != side: continue
+        rx, ry, rz = ftgt[dg][j]
+        x = sgn * fblend * rx; z = sgn * lerp(RELAX[dg][j], rz, fblend)
+        key_quat(rig.pose.bones[bn], f, Euler((x, sgn * fblend * ry, z), "XYZ").to_quaternion())
+def key_rest_arms(f):
+    key_arm("R", REST_W["R"], 0.0, Q_SALUTE, 0.0, SALUTE_FING, f)
+    key_arm("L", REST_W["L"], 0.0, Q_FLIP, 0.0, FLIP_FING, f)
+LEGS = ["thigh.L", "shin.L", "foot.L", "thigh.R", "shin.R", "foot.R"]
+def key_rest_legs(f):
+    for bn in LEGS: key_quat(rig.pose.bones[bn], f, Quaternion())
+def key_rig_obj(f, rot, loc):
+    rig.rotation_mode = "XYZ"
+    rig.rotation_euler = rot; rig.location = loc
+    rig.keyframe_insert("rotation_euler", frame=f); rig.keyframe_insert("location", frame=f)
+
+# ================================================================ CLIP: stand (2 s idle loop)
+NAME = "stand"; begin(NAME); n = 48; FORCE = {0, n}
+st = new_state()
+for f in range(n + 1):
+    t = f / FPS; ph = t / 2.0 * math.pi
+    key_rest_arms(f); key_rest_legs(f)
+    key_quat(rig.pose.bones["chest"], f, wq("chest", (1, 0, 0), 0.010 * math.sin(ph)))
+    key_quat(rig.pose.bones["spine"], f, wq("spine", (1, 0, 0), 0.007 * math.sin(ph)))
+    key_quat(rig.pose.bones["neck"], f, Quaternion())
+    key_quat(rig.pose.bones["head"], f, wq("head", (0, 0, 1), 0.020 * math.sin(ph)))
+    key_rig_obj(f, (0, 0, 0), (0, 0, 0))
+    do_face(st, f, t, {}, {"smile": 0.35, "cheekSq": 0.15, "browO": 0.12}, blink_at(t, [1.15]), False)
+end(NAME)
+
+# ================================================================ CLIP: sing (full song)
+NAME = "sing"; begin(NAME); n = int(round(VIRT_END * FPS)); FORCE = {0, n, f1 - 1, f1, f1 + 1}
+WR_KEYS = [(0.25, 0.0), (1.05, 1.0), (17.50, 1.0), (18.00, 0.0), (22.05, 0.0), (22.85, 1.0), (SONG_END - 1.7, 1.0), (SONG_END - 0.45, 0.0)]
+WL_KEYS = [(0.20, 0.0), (17.70, 0.0), (18.22, 1.0), (21.72, 1.0), (22.04, 0.0)]
+st = new_state()
+log("sing frames", n)
+for f in range(n + 1):
+    t = f / FPS
+    wR = smooth_keys(t, WR_KEYS); wL = smooth_keys(t, WL_KEYS)
+    WR = REST_W["R"].lerp(SALUTE_W, wR); WL = REST_W["L"].lerp(FLIP_W, wL)
+    key_arm("R", WR, wR, Q_SALUTE, wR, SALUTE_FING, f)
+    key_arm("L", WL, wL, Q_FLIP, wL, FLIP_FING, f)
+    key_rest_legs(f)
+    # gentle singing sway + breathing; stops while he glares (interlude), resumes with line 3
+    sw = 0.016 * math.sin(t * 1.15) * (0.35 + 0.65 * sstep(0.0, 1.0, t))
+    if SHOT1 < t < L3_START: sw = 0.0
+    key_quat(rig.pose.bones["spine"], f, wq("spine", (1, 0, 0), sw))
+    key_quat(rig.pose.bones["chest"], f, wq("chest", (1, 0, 0), 1.3 * sw + 0.006 * math.sin(t * 2.3)))
+    key_quat(rig.pose.bones["neck"], f, Quaternion())
+    key_quat(rig.pose.bones["head"], f, wq("head", (0, 0, 1), 0.022 * math.sin(t * 0.62) + (0.05 if 18.25 <= t < L3_START else 0.0)))
+    fl = 0.0; tilt = 0.0
+    if SHOT1 <= t < SHOT1 + 0.9:
+        dt = t - SHOT1; fl = math.exp(-dt / 0.18) * math.sin(dt * 22.0); tilt = -0.050 * math.exp(-dt / 0.24) * math.sin(dt * 17.0)
+    key_rig_obj(f, (0.0, tilt, 0.0), (0.006 * fl, 0.0, 0.0))
+    mt = mouth_target_song(t); et = emotion_song(t)
+    bl = 0.0
+    if (SHOT1 < t < L3_START) or et["wide"] >= 0.4: bl = 0.0
+    else: bl = blink_at(t, BLINKS)
+    do_face(st, f, t, mt, et, bl, t >= SHOT1, gaze=glance(t))
+end(NAME)
+
+# ================================================================ CLIP: thanks (spoken line, mouth by envelope)
+NAME = "thanks"; begin(NAME)
+d = json.load(open(os.path.join(T, "anthem_voice", "thanks_env.json")))
+env = d["env"]; dth = float(d["dur"])
+n = int(round((dth + 0.45) * FPS)); FORCE = {0, n}
+st = new_state()
+for f in range(n + 1):
+    t = f / FPS
+    e = float(env[min(f, len(env) - 1)]) if f < len(env) else 0.0
+    key_rest_arms(f); key_rest_legs(f)
+    nod = 0.030 * math.sin(t * 2.1) * e
+    key_quat(rig.pose.bones["spine"], f, wq("spine", (1, 0, 0), 0.008 * math.sin(t * 1.6)))
+    key_quat(rig.pose.bones["chest"], f, wq("chest", (1, 0, 0), 0.012 * math.sin(t * 1.6) + 0.5 * nod))
+    key_quat(rig.pose.bones["neck"], f, Quaternion())
+    key_quat(rig.pose.bones["head"], f, wq("head", (1, 0, 0), nod))
+    key_rig_obj(f, (0.35 * nod, 0, 0), (0, 0, 0))
+    mt = {"viseme_AA": 0.60 * e, "viseme_E": 0.20 * e, "viseme_O": 0.12 * e * (0.5 + 0.5 * math.sin(t * 7.3)),
+          "viseme_MBP": 0.35 * max(0.0, 1.0 - 3.0 * e) * (0.5 + 0.5 * math.sin(t * 4.0)), "jawOpen": 0.20 * e}
+    et = {"smile": 0.58, "cheekSq": 0.34, "browO": 0.22, "browI": 0.10}
+    do_face(st, f, t, mt, et, blink_at(t, [0.55, 2.15, 3.15]), True)
+end(NAME)
+
+# ================================================================ CLIP: wave (two waves)
+NAME = "wave"; begin(NAME); n = int(round(5.45 * FPS)); FORCE = {0, n}
+WKEYS = [(0.0, 0.0), (0.45, 1.0), (2.08, 1.0), (2.52, 0.0), (2.86, 0.0), (3.30, 1.0), (4.93, 1.0), (5.36, 0.0)]
+WAVE_C = Vector((-0.41, -0.14, 1.90))
+def wave_sw(t):
+    for (s0, s1) in ((0.48, 2.08), (3.33, 4.93)):
+        if s0 <= t <= s1: return 0.50 * math.sin(2.0 * math.pi * (t - s0) / 0.78)
+    return 0.0
+st = new_state()
+for f in range(n + 1):
+    t = f / FPS
+    w = smooth_keys(t, WKEYS); sw_ = wave_sw(t)
+    Wt = WAVE_C + Vector((0.10 * math.sin(sw_), 0.0, 0.02 * math.cos(sw_)))
+    WR = REST_W["R"].lerp(Wt, w)
+    qh = hand_quat("R", Vector((math.sin(sw_), 0.0, math.cos(sw_))).normalized(), Vector((0.0, -1.0, 0.0)))
+    key_arm("R", WR, w, qh, w, SALUTE_FING, f)
+    key_arm("L", REST_W["L"], 0.0, Q_FLIP, 0.0, FLIP_FING, f)
+    key_rest_legs(f)
+    key_quat(rig.pose.bones["spine"], f, wq("spine", (1, 0, 0), 0.006 * math.sin(t * 1.3)))
+    key_quat(rig.pose.bones["chest"], f, wq("chest", (1, 0, 0), 0.010 * math.sin(t * 1.3)))
+    key_quat(rig.pose.bones["neck"], f, Quaternion())
+    key_quat(rig.pose.bones["head"], f, wq("head", (0, 0, 1), 0.05 * w * math.sin(sw_ * 0.5) + 0.015 * math.sin(t * 0.8)))
+    key_rig_obj(f, (0, 0, 0), (0, 0, 0))
+    et = {"smile": 0.72, "cheekSq": 0.42, "browO": 0.30, "browI": 0.08}
+    do_face(st, f, t, {}, et, blink_at(t, [0.7, 2.65, 3.95, 5.15]), True)
+end(NAME)
+
+# ================================================================ CLIP: stumble (trip forward -> prone, legs flailing)
+NAME = "stumble"; begin(NAME); n = int(round(3.15 * FPS)); FORCE = {0, n}
+st = new_state()
+for f in range(n + 1):
+    t = f / FPS
+    p = min(1.0, max(0.0, (t - 0.15) / 1.95))
+    ang = 1.47 * (p ** 1.9)
+    if t > 2.10:
+        bt = t - 2.10; ang += 0.03 * math.exp(-bt / 0.09) * math.sin(2.0 * math.pi * bt / 0.16)
+    lift = 0.17 * min(1.0, max(0.0, ang / 1.47))
+    tilt = 0.02 * math.sin(t * 9.0) * max(0.0, 1.0 - t / 1.8)
+    key_rig_obj(f, (ang, tilt, 0.0), (0.0, 0.0, lift))
+    # legs: rapid clumsy steps until the trip lands, then a few kicks while prone
+    amp = max(0.35, min(1.0, 0.5 + 0.5 * math.sin(t * 3.0))) * (1.0 if t < 1.85 else max(0.0, 1.0 - (t - 1.85) / 0.35))
+    kick = 0.0
+    if t > 2.25:
+        kt = t - 2.25; kick = math.exp(-kt / 0.85) * math.sin(2.0 * math.pi * kt / 0.38)
+    ph = t * 2.0 * math.pi / 0.46
+    thL = -0.50 * amp * math.sin(ph) - 0.10 * kick
+    shL = 0.85 * amp * (max(0.0, math.cos(ph)) ** 1.2) + 0.28 * max(0.0, kick)
+    thR = -0.50 * amp * math.sin(ph + math.pi) + 0.10 * kick
+    shR = 0.85 * amp * (max(0.0, math.cos(ph + math.pi)) ** 1.2) + 0.28 * max(0.0, -kick)
+    ftL = 0.30 * amp * math.sin(ph + 0.5) + 0.10 * kick
+    ftR = 0.30 * amp * math.sin(ph + math.pi + 0.5) - 0.10 * kick
+    key_quat(rig.pose.bones["thigh.L"], f, wq("thigh.L", (1, 0, 0), thL))
+    key_quat(rig.pose.bones["shin.L"], f, wq("shin.L", (1, 0, 0), shL))
+    key_quat(rig.pose.bones["foot.L"], f, wq("foot.L", (1, 0, 0), ftL))
+    key_quat(rig.pose.bones["thigh.R"], f, wq("thigh.R", (1, 0, 0), thR))
+    key_quat(rig.pose.bones["shin.R"], f, wq("shin.R", (1, 0, 0), shR))
+    key_quat(rig.pose.bones["foot.R"], f, wq("foot.R", (1, 0, 0), ftR))
+    # arms windmill forward to break the fall
+    wA = smooth_keys(t, [(0.0, 0.0), (0.32, 1.0), (1.75, 1.0), (2.40, 0.0)])
+    wob = 0.10 * math.sin(t * 8.5)
+    WRp = REST_W["R"].lerp(Vector((-0.42, -0.52 + 0.12 * math.sin(t * 6.0), 1.56 + wob)), wA)
+    WLp = REST_W["L"].lerp(Vector((0.42, -0.52 + 0.12 * math.sin(t * 6.0 + 1.4), 1.56 - wob)), wA)
+    key_arm("R", WRp, wA, Quaternion(), wA, SALUTE_FING, f)
+    key_arm("L", WLp, wA, Quaternion(), wA, SALUTE_FING, f)
+    key_quat(rig.pose.bones["spine"], f, wq("spine", (1, 0, 0), 0.05 * wA))
+    key_quat(rig.pose.bones["chest"], f, wq("chest", (1, 0, 0), 0.06 * wA))
+    key_quat(rig.pose.bones["neck"], f, Quaternion())
+    key_quat(rig.pose.bones["head"], f, wq("head", (1, 0, 0), -0.18 * wA))
+    mt = {"viseme_AA": 0.55, "jawOpen": 0.35}
+    et = {"wide": 0.95, "browI": 1.0, "browO": 0.85, "sneer": 0.2}
+    do_face(st, f, t, mt, et, 0.0, True)
+end(NAME)
+
+# ================================================================ CLIP: death (face shot: topples backward)
+NAME = "death"; begin(NAME); n = int(round(2.8 * FPS)); FORCE = {0, n}
+st = new_state()
+for f in range(n + 1):
+    t = f / FPS; tau = t
+    ang = 0.0
+    if tau > 0.10:
+        p = min(1.0, (tau - 0.10) / 0.58); ang = -1.50 * (p ** 1.9)
+        if tau > 0.68:
+            bt = tau - 0.68; ang += 0.035 * math.exp(-bt / 0.08) * math.sin(2.0 * math.pi * bt / 0.16)
+    lift = 0.17 * min(1.0, max(0.0, ang / -1.50))
+    key_rig_obj(f, (ang, 0.0, 0.0), (0.0, 0.0, lift))
+    wA = smooth_keys(t, [(0.0, 0.0), (0.14, 1.0), (0.42, 1.0), (0.85, 0.0)])
+    WRp = REST_W["R"].lerp(Vector((-0.46, -0.22, 1.72)), wA)
+    WLp = REST_W["L"].lerp(Vector((0.46, -0.22, 1.72)), wA)
+    key_arm("R", WRp, wA, Quaternion(), wA, SALUTE_FING, f)
+    key_arm("L", WLp, wA, Quaternion(), wA, SALUTE_FING, f)
+    key_rest_legs(f)
+    key_quat(rig.pose.bones["spine"], f, Quaternion())
+    key_quat(rig.pose.bones["chest"], f, Quaternion())
+    key_quat(rig.pose.bones["neck"], f, Quaternion())
+    key_quat(rig.pose.bones["head"], f, Quaternion())
+    mt = {"viseme_AA": 0.55, "jawOpen": 0.25}
+    et = {"wide": 1.0, "browI": 1.0, "browO": 0.92, "sneer": 0.2}
+    do_face(st, f, t, mt, et, 0.0, True)
+end(NAME)
+
+# ---------------- reset & export
+rig.animation_data.action = None; sk.animation_data.action = None
+for ob in bpy.data.objects:
+    if ob.animation_data: ob.animation_data.action = None
+bpy.context.scene.frame_set(0)
+log("exporting", OUT_GLB)
+bpy.ops.object.select_all(action="DESELECT")
+bpy.ops.export_scene.gltf(
+    filepath=OUT_GLB, export_format="GLB", use_selection=False, export_apply=False,
+    export_skins=True, export_yup=True, export_texcoords=True, export_morph=True, export_morph_normal=False,
+    export_animations=True, export_animation_mode="NLA_TRACKS", export_optimize_animation_size=True,
+    export_anim_single_armature=True, export_def_bones=True,
+)
+import struct
+raw = open(OUT_GLB, "rb").read(); jl = struct.unpack_from("<I", raw, 12)[0]; gj = json.loads(raw[20:20 + jl])
+for a in gj.get("animations", []):
+    tg = {}
+    for c in a["channels"]:
+        tg[c["target"]["path"]] = tg.get(c["target"]["path"], 0) + 1
+    smp = a["samplers"]; mx = 0.0
+    for s in smp:
+        acc = gj["accessors"][s["input"]]
+        mx = max(mx, float(acc.get("max", [0])[0]))
+    log("ANIM", a.get("name"), "channels", len(a["channels"]), tg, "dur %.2f" % mx)
+log("GLB", round(len(raw) / 1e6, 2), "MB; meshes", len(gj.get("meshes", [])), "nodes", len(gj.get("nodes", [])),
+    "weights_ch", [sum(1 for c in a["channels"] if c["target"]["path"] == "weights") for a in gj.get("animations", [])])
+json.dump(FACE_OUT, open(OUT_FACE, "w"), separators=(",", ":"))
+log("FACE JSON", OUT_FACE, os.path.getsize(OUT_FACE), "bytes; clips", list(FACE_OUT.keys()))
