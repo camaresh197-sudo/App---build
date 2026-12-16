@@ -1,0 +1,845 @@
+extends Node
+# Pre-boss "National Anthem" test level (reuses the boss fight's hall, floating stage and giant screen; no Jeff/Patrick).
+# 5..0 countdown on the big screen -> announcer -> Trump sings the anthem -> the shooter grazes his ear ->
+# "FIND THE SHOOTER FIND THE SHOOTER" blinks twice -> drag to look around the stands and tap the hidden shooter:
+#   * killed: Trump sings the rest of the song, says "Thank you very much, thank you very much", waves twice,
+#     stumbles face-first into a hovering helicopter (only his feet show), which lifts off the top of the screen; level ends.
+#   * not found in FIND_TIME: the shooter's next shot takes his face off -> head burst, body topples -> level ends.
+# Trump's model/animations: art/trump_anthem.glb, baked by tools/trump_anthem/bake_trump_anthem.py from build_trump.py.
+# QA: shotter.gd "anthem" mode (see _anthem_run there).
+# Shared hall geometry: scripts/boss_hall.gd (reads B.* constants below, like boss.gd).
+
+var m                                   # main.gd
+var first_person := true                # main.gd reads this: the hero is the camera, its model viewports stop rendering
+const U := 62.0
+const VS := 2.0
+const FOOT_Y := 168.0
+const FP_FOV := 26.0
+const BOSS_S := 2.8                    # giants on the stage, as in the boss fight
+const DECK := 10.0
+const EDGE := 13.0
+const ROW0 := 2.0
+const ROW_P := 0.95
+const ROW_RISE := 0.62
+const ROWS := 21
+const UP_GAP := 3.0
+const UP_ROWS := 14
+const UP_RISE := 0.74
+const UP_STEP := 1.6
+const HERO_ROW := 17
+const EYE_Z := EDGE + ROW0 + (HERO_ROW - 1) * ROW_P - 0.3
+const SEAT_EYE := 1.1
+const EYE := (HERO_ROW - 1) * ROW_RISE + SEAT_EYE
+const KH := 0.0038
+const LOOK_UP := 3.0
+const RET_DOWN := 5.5
+const SEAT_TOP := 0.85
+const FP_YC := 272.0
+const LOOK_MAX := 20.0
+const LOOK_DRAG := 80.0
+const LOOK_DOWN := 20.0
+const LOOK_SENS := 0.25
+const YAW_MAX := 100.0
+const BEAT := 0.42
+const STAGE_X := 10.0
+const STAGE_BACK := -7.0
+const PROS_TOP := DECK + 24.0
+const CLOSE_FOV := 26.0
+const CLOSE_SPAN := 2.6
+const HallScript := preload("res://scripts/boss_hall.gd")
+
+# level timing (the song .wav carries the ear gunshot at 17.443 s and "Fuck you! You missed!" 18.8-21.4 s)
+const T_INTRO := 5.0
+const EAR_T := 17.443
+const PAUSE_T := 22.04                 # hold just before line 3 until the shooter is dealt with
+const SONG_END := 78.70
+const FIND_TIME := 12.0                # the shooter's second (face) shot if not found in time
+const TRUMP_Z := 6.0
+const TRUMP_POS := Vector3(0.0, DECK, TRUMP_Z)
+const HEAD_UP := 1.80 * BOSS_S
+const CHOP_Y := DECK - 0.5
+const CHOP_POS := Vector3(3.6, CHOP_Y, 11.6)     # hovering in front of the stage, right of centre; round open cabin toward the crowd
+const CHOP_DOOR_Z := 3.0               # local: open front face of the cabin
+const CHOP_DOOR_TOP := 2.20
+const SHOOTER_POS := Vector3(-18.81, 7.44, 18.52)  # in the left aisle of the stands, row 13
+const GLINT_R := 40.0
+
+const EAR_NODES := ["EarWound", "EarClot", "EarStreak1", "EarStreak2", "EarStreak3", "EarStreak4", "EarSuitStain", "EarSuitStain2"]
+const NECK_NODES := ["NeckStump", "NeckCore", "NeckChunk_0", "NeckChunk_1", "NeckChunk_2", "NeckChunk_3", "NeckChunk_4", "NeckChunk_5"]
+const HEAD_NODES := ["head", "TrumpHair", "brow_L", "brow_R", "lash_L", "lash_R", "llash_L", "llash_R",
+	"eye_white_L", "eye_iris_L", "eye_pupil_L", "eye_glint_L", "eye_white_R", "eye_iris_R", "eye_pupil_R", "eye_glint_R",
+	"teeth_upper", "teeth_lower", "tongue", "MouthBag"]
+
+# B.* fields boss_hall.gd reads
+var close_vp: SubViewport               # 2D canvas viewport bound to the stage screen's feed uniform
+var J := {}
+var P := {}
+
+var vp: SubViewport
+var cam: Camera3D
+var face_vp: SubViewport
+var face_cam: Camera3D
+var screen_vp: SubViewport
+var screen_draw
+var hall
+var fp_f := 1.0
+var fp_back := 3.5
+var plane_up := 0.27
+var look := 0.0
+var look_yaw := 0.0
+var _frozen := false
+var _resized := Vector2i.ZERO
+var hall_t := 0.0
+
+var trump: Node3D
+var ap: AnimationPlayer
+var mode := "intro"
+var tl := 0.0
+var song_t := 0.0
+var find_t := 0.0
+var ear_done := false
+var song_paused := false
+var shooter_dead := false
+var dead := false
+var finished := false
+var msg_on := false
+var find_msg_t := -1.0
+var down_t := -1.0
+var _last_num := -1
+var _clip_len := {}
+var _intro_bip := -1
+
+# audio
+var song_p: AudioStreamPlayer
+var ann_p: AudioStreamPlayer
+var thanks_p: AudioStreamPlayer
+var gun_p: AudioStreamPlayer
+var ann_dur := 8.6
+var thanks_len := 3.66
+var wave_len := 5.458
+
+# shooter
+var shooter: Node3D
+var shooter_glint: MeshInstance3D
+var shooter_fall := 0.0
+var shooter_glint_pos := Vector3.ZERO
+
+# chopper
+var chopper: Node3D
+var rotor: Node3D
+var tail_rotor: Node3D
+var chop_visible_t := 0.0
+var lift_vel := 0.0
+var lift_t := 0.0
+var lift_off := Vector3.ZERO
+var lift_home_y := CHOP_Y
+
+# gore / ear drops
+var gore: Array = []
+var drops: Array = []
+var drop_cd := 0.0
+var gore_mats: Array = []
+# face animation (blend-shape weights) comes from data/data_anthem_face.json instead of GLB morph tracks:
+# in GL Compatibility every morph target of a surface is evaluated in the vertex shader, so the pruned GLB's split
+# meshes only carry the shapes that really move them and the weights are set per frame here
+var face_data := {}
+var face_mesh := {}
+var face_cur := {}
+var _face_clip := ""
+
+func _ready() -> void:
+	vp = SubViewport.new()
+	vp.transparent_bg = false
+	vp.msaa_3d = Viewport.MSAA_DISABLED
+	vp.world_3d = World3D.new()
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(vp)
+	cam = Camera3D.new()
+	cam.keep_aspect = Camera3D.KEEP_HEIGHT
+	cam.fov = FP_FOV
+	cam.near = 0.1
+	fp_f = m.FH * 0.5 / tan(deg_to_rad(FP_FOV * 0.5))
+	fp_back = KH * fp_f
+	plane_up = fp_back * tan(deg_to_rad(LOOK_UP - RET_DOWN))
+	vp.add_child(cam)
+	var sun := DirectionalLight3D.new(); sun.light_energy = 1.15; sun.rotation_degrees = Vector3(-32, 22, 0); sun.light_cull_mask = 1; vp.add_child(sun)
+	var rim := DirectionalLight3D.new(); rim.light_energy = 0.65; rim.light_color = Color("ff9be4"); rim.rotation_degrees = Vector3(-18, -150, 0); rim.light_cull_mask = 1; vp.add_child(rim)
+	var fill := DirectionalLight3D.new(); fill.light_energy = 0.45; fill.light_color = Color("ffe9d2"); fill.rotation_degrees = Vector3(-10, 0, 0); fill.light_cull_mask = 1; vp.add_child(fill)
+	var env := Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color("07030b")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color("c9b3ff"); env.ambient_light_energy = 0.35
+	env.fog_enabled = true; env.fog_light_color = Color("2a1438"); env.fog_density = 0.006
+	var we := WorldEnvironment.new(); we.environment = env; vp.add_child(we)
+	# the big screen's feed: a 2D canvas viewport (timer / title / live close-up + messages)
+	screen_vp = SubViewport.new(); screen_vp.size = Vector2i(640, 360); screen_vp.transparent_bg = true
+	screen_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(screen_vp)
+	screen_draw = ScreenDraw.new(); screen_draw.a = self; screen_vp.add_child(screen_draw)
+	close_vp = screen_vp
+	# live close-up camera on the screen
+	face_vp = SubViewport.new(); face_vp.size = Vector2i(480, 270); face_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	face_vp.world_3d = vp.world_3d
+	add_child(face_vp)
+	face_cam = Camera3D.new(); face_cam.fov = CLOSE_FOV; face_cam.cull_mask = 1; face_cam.near = 0.1
+	var fenv := Environment.new(); fenv.background_mode = Environment.BG_COLOR; fenv.background_color = Color("170822")
+	fenv.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; fenv.ambient_light_color = Color("b49be8"); fenv.ambient_light_energy = 0.26
+	fenv.tonemap_mode = Environment.TONE_MAPPER_FILMIC; fenv.tonemap_exposure = 0.82
+	face_cam.environment = fenv
+	face_vp.add_child(face_cam)
+	# the hall, floating stage and screen (boss_hall.gd, unchanged)
+	hall = HallScript.new(); hall.build(vp, self)
+	# Trump
+	_setup_audio()
+	trump = (ResourceLoader.load("res://art/trump_anthem.glb") as PackedScene).instantiate()
+	vp.add_child(trump)
+	trump.scale = Vector3.ONE * BOSS_S
+	trump.position = TRUMP_POS
+	ap = trump.find_children("*", "AnimationPlayer", true, false)[0]
+	for nm in ap.get_animation_list(): _clip_len[nm] = ap.get_animation(nm).length
+	thanks_len = float(_clip_len.get("thanks", 3.66))
+	wave_len = float(_clip_len.get("wave", 5.458))
+	J = {"node": trump, "h": 1.9, "who": "jeff"}
+	P = J
+	_load_face()
+	_hide(EAR_NODES, true); _hide(NECK_NODES, true)
+	_build_chopper(); _build_shooter(); _init_gore()
+	_restart()
+
+func _load_face() -> void:
+	var f := FileAccess.open("res://data/data_anthem_face.json", FileAccess.READ)
+	if f == null: return
+	var j = JSON.parse_string(f.get_as_text())
+	if typeof(j) != TYPE_DICTIONARY: return
+	face_data = j
+	var keys: Array = face_data.get("sing", {}).get("keys", [])
+	var meshes := trump.find_children("*", "MeshInstance3D", true, false)
+	for mm in meshes:
+		var mi: MeshInstance3D = mm
+		if mi.mesh == null or mi.mesh.get_blend_shape_count() == 0: continue
+		for si in mi.mesh.get_blend_shape_count():
+			var nm: String = String(mi.mesh.get_blend_shape_name(si))
+			if not face_mesh.has(nm): face_mesh[nm] = []
+			face_mesh[nm].append([mi, si])
+	var miss: Array = []
+	for k in keys:
+		if not face_mesh.has(String(k)): miss.append(k)
+	print("anthem: face keys %d meshes %d missing %s" % [keys.size(), meshes.size(), miss])
+
+func _apply_face(clip: String, t: float) -> void:
+	if face_data.is_empty(): return
+	var d = face_data.get(clip)
+	if d == null: return
+	var frames: Array = d.frames
+	var n := frames.size()
+	if n == 0: return
+	var ft := clampf(t * float(d.fps), 0.0, float(n - 1))
+	var f0 := int(floor(ft)); var f1 := mini(f0 + 1, n - 1); var u := ft - float(f0)
+	if _face_clip != clip:
+		_face_clip = clip; face_cur.clear()
+	var keys: Array = d.keys
+	var r0: Array = frames[f0]; var r1: Array = frames[f1]
+	for i in keys.size():
+		var k := String(keys[i])
+		var v := float(r0[i]) + (float(r1[i]) - float(r0[i])) * u
+		var lv: float = float(face_cur.get(k, -999.0))
+		if absf(v - lv) > 0.003 or lv < -900.0:
+			face_cur[k] = v
+			var tgt: Array = face_mesh.get(k, [])
+			for e in tgt:
+				(e[0] as MeshInstance3D).set_blend_shape_value(int(e[1]), v)
+
+func _restart() -> void:
+	mode = "intro"; tl = 0.0; song_t = 0.0; find_t = 0.0; ear_done = false; song_paused = false
+	shooter_dead = false; dead = false; finished = false; msg_on = false; find_msg_t = -1.0; down_t = -1.0
+	_last_num = -1; look = 0.0; look_yaw = 0.0; hall_t = 0.0; _intro_bip = -1
+	trump.position = TRUMP_POS; trump.rotation = Vector3.ZERO
+	chopper.visible = false; chopper.position = CHOP_POS; chop_visible_t = 0.0; lift_vel = 0.0; lift_t = 0.0
+	shooter_fall = 0.0; shooter.visible = true
+	shooter_glint.visible = false
+	_hide(EAR_NODES, true); _hide(NECK_NODES, true); _hide(HEAD_NODES, false)
+	_clear_fx()
+	_set_clip("stand", 0.0)
+	_face_clip = ""
+	_apply_face("stand", 0.0)
+
+func _setup_audio() -> void:
+	song_p = AudioStreamPlayer.new(); song_p.stream = load("res://audio/anthem/song.wav"); song_p.bus = "Music"; song_p.volume_db = 1.5; add_child(song_p)
+	ann_p = AudioStreamPlayer.new(); ann_p.stream = load("res://audio/anthem/announce.wav"); ann_p.bus = "Vox"; ann_p.volume_db = 1.5; add_child(ann_p)
+	thanks_p = AudioStreamPlayer.new(); thanks_p.stream = load("res://audio/anthem/thanks.wav"); thanks_p.bus = "Vox"; thanks_p.volume_db = 1.0; add_child(thanks_p)
+	gun_p = AudioStreamPlayer.new(); gun_p.stream = load("res://audio/anthem/gunshot.wav"); gun_p.bus = "SFX"; gun_p.volume_db = 2.0; add_child(gun_p)
+	if ann_p.stream is AudioStreamWAV:
+		ann_dur = (ann_p.stream as AudioStreamWAV).get_length()
+	ann_dur = maxf(ann_dur, 1.0)
+
+func _set_clip(nm: String, at := 0.0) -> void:
+	if ap == null or not ap.has_animation(nm): return
+	ap.play(nm)
+	ap.speed_scale = 0.0
+	ap.seek(clampf(at, 0.0, float(_clip_len.get(nm, 1.0))), true)
+
+func _hide(names: Array, hidden: bool) -> void:
+	# the pruned GLB splits every mesh primitive into its own node named <object>_<prim>_<material> (e.g. head_0_skin,
+	# EarWound_0_anthem_blood_bright), so match by name prefix
+	if trump == null: return
+	var all := trump.find_children("*", "Node3D", true, false)
+	for nm in names:
+		var key := String(nm)
+		for n in all:
+			if not (n is Node3D): continue
+			var nn := String((n as Node).name)
+			if nn == key or nn.begins_with(key + "_"):
+				(n as Node3D).visible = not hidden
+
+func _stop_audio() -> void:
+	for p in [song_p, ann_p, thanks_p, gun_p]:
+		if p: (p as AudioStreamPlayer).stop()
+
+# ---------------------------------------------------------------- camera (same seat view as the boss fight)
+func look_by(rel: Vector2) -> void:
+	look_yaw = clampf(look_yaw - rel.x * LOOK_SENS, -YAW_MAX, YAW_MAX)
+	look = clampf(look - rel.y * LOOK_SENS, -LOOK_DOWN, LOOK_MAX)
+func _core() -> Vector2:
+	return m.player + Vector2(0, 4)
+func _hov() -> float:
+	return hall.hover if hall else 0.0
+func _fp_plane(p: Vector2) -> Vector3:
+	return Vector3((p.x - m._right() * 0.5) * KH, EYE + plane_up + (FP_YC - p.y) * KH - _hov(), EYE_Z - fp_back)
+func _fp_cam() -> void:
+	var e := _fp_plane(_core()) + Vector3(0, -plane_up, fp_back)
+	var d := Vector3(e.x * 0.35, EYE - _hov() + EYE_Z * tan(deg_to_rad(LOOK_UP)), 0.0) - e
+	var hz := Vector2(d.x, d.z).length()
+	var pt := atan2(d.y, hz) + deg_to_rad(look)
+	var dir := Vector3(d.x / hz * cos(pt), sin(pt), d.z / hz * cos(pt)).rotated(Vector3.UP, deg_to_rad(look_yaw))
+	if cam.is_inside_tree(): cam.look_at_from_position(e, e + dir * 10.0, Vector3.UP)
+	else: cam.position = e
+func _pj(w: Vector3) -> Vector3:
+	var d := (w - cam.position).dot(-cam.transform.basis.z)
+	if d < 0.2: return Vector3.ZERO
+	var sp := cam.unproject_position(w) / VS
+	return Vector3(sp.x, sp.y, fp_f / (U * d))
+func _resize() -> void:
+	var sz := Vector2i(int(m._right() * VS), int(m.FH * VS))
+	if vp.size != sz:
+		vp.size = sz
+		_resized = sz
+
+# ---------------------------------------------------------------- tick
+var qa_speed := 1.0
+var qa_anim := 0
+var qa_noface := false
+var qa_freeze := false
+func tick(dt: float) -> void:
+	if qa_speed != 1.0: dt *= qa_speed
+	_resize()
+	hall_t += dt
+	match mode:
+		"intro":
+			tl += dt
+			var num := int(ceil(T_INTRO - tl))
+			if num != _last_num:
+				_last_num = num
+				if num >= 0: m.snd.sfx("click", 0.9)
+			if tl >= T_INTRO:
+				mode = "announce"; tl = 0.0
+				ann_p.play()
+				_last_num = -1
+		"announce":
+			tl += dt
+			if tl >= ann_dur - 0.05:
+				_start_song()
+		"sing":
+			_sing_tick(dt)
+		"dead":
+			_death_tick(dt)
+		"thanks":
+			tl += dt
+			ap.seek(minf(tl, thanks_len), true)
+			if tl >= thanks_len + 0.35: _start_wave()
+		"wave":
+			tl += dt
+			ap.seek(minf(tl, wave_len), true)
+			# the helicopter descends in front of the stage while he waves
+			var u := clampf(tl / maxf(0.5, wave_len - 0.6), 0.0, 1.0)
+			chopper.visible = true
+			chopper.position = Vector3(CHOP_POS.x, CHOP_POS.y + 11.0 * pow(1.0 - u, 2.0), CHOP_POS.z)
+			if tl >= wave_len + 0.15: _start_stumble()
+		"stumble":
+			_stumble_tick(dt)
+		"lift":
+			_lift_tick(dt)
+	match mode:
+		"intro", "announce": _apply_face("stand", fposmod(tl, 2.0))
+		"sing": _apply_face("sing", song_t)
+		"thanks": _apply_face("thanks", tl)
+		"wave": _apply_face("wave", tl)
+		"stumble": _apply_face("stumble", tl)
+		"lift": _apply_face("stumble", 999.0)
+		"dead": _apply_face("death", tl)
+	plane_up = fp_back * tan(deg_to_rad(LOOK_UP + look - RET_DOWN))
+	_fp_cam()
+	hall.tick(hall_t)
+	if qa_anim == 1:
+		ap.seek(fposmod(hall_t, 2.0), true)
+	# the close-up feed only needs rendering while the screen is showing it
+	var want_face := (mode in ["sing", "thanks", "wave"]) and not _frozen and not qa_noface
+	var fmode := SubViewport.UPDATE_ALWAYS if want_face else SubViewport.UPDATE_DISABLED
+	if face_vp.render_target_update_mode != fmode: face_vp.render_target_update_mode = fmode
+	_update_face_cam(dt)
+	_shooter_tick(dt)
+	_drops_tick(dt)
+	_gore_tick(dt)
+	_chopper_tick(dt)
+	if screen_draw: screen_draw.queue_redraw()
+
+func _start_song() -> void:
+	mode = "sing"; song_t = 0.0; find_t = 0.0; ear_done = false; song_paused = false
+	song_p.play(0.0)
+	_set_clip("sing", 0.0)
+	m.snd.sfx("power", 0.5)
+
+func _sing_tick(dt: float) -> void:
+	if not song_paused:
+		song_t += dt
+		if not qa_freeze: ap.seek(minf(song_t, float(_clip_len.get("sing", 79.0))), true)
+	if not ear_done and song_t >= EAR_T:
+		_ear_event()
+	if ear_done and not shooter_dead and not dead:
+		find_t += dt
+		if find_t >= FIND_TIME:
+			_face_death(); return
+	# interlude end: hold just before line 3 until the shooter is dealt with
+	if not song_paused and not shooter_dead and not dead and song_t >= PAUSE_T:
+		song_paused = true
+		song_p.stream_paused = true
+		ap.seek(PAUSE_T, true)
+	if not dead and song_t >= SONG_END:
+		_start_thanks(); return
+	if ear_done and not dead:
+		var u := find_t
+		msg_on = (u >= 0.12 and u < 0.62) or (u >= 0.94 and u < 1.44)
+	else:
+		msg_on = false
+
+func _ear_event() -> void:
+	ear_done = true; find_t = 0.0; drop_cd = 0.0
+	_hide(EAR_NODES, false)
+	m.shake = maxf(m.shake, 0.16)
+
+func _kill_shooter() -> void:
+	shooter_dead = true; down_t = 0.0; msg_on = false
+	gun_p.play()
+	m.snd.sfx("hit", 0.9)
+	if song_paused:
+		song_paused = false
+		song_p.stream_paused = false
+
+func _start_thanks() -> void:
+	mode = "thanks"; tl = 0.0
+	song_p.stop()
+	thanks_p.play()
+	_set_clip("thanks", 0.0)
+
+func _start_wave() -> void:
+	mode = "wave"; tl = 0.0
+	chopper.visible = true; chopper.position = Vector3(CHOP_POS.x, CHOP_POS.y + 11.0, CHOP_POS.z)
+	_set_clip("wave", 0.0)
+
+func _start_stumble() -> void:
+	mode = "stumble"; tl = 0.0
+	chopper.position = CHOP_POS
+	_set_clip("stumble", 0.0)
+
+func _start_lift() -> void:
+	mode = "lift"; tl = 0.0; lift_vel = 0.0
+	lift_home_y = CHOP_POS.y
+	lift_off = trump.position - chopper.position
+
+func _stumble_tick(dt: float) -> void:
+	tl += dt
+	var slen: float = float(_clip_len.get("stumble", 3.17))
+	ap.seek(minf(tl, slen), true)
+	var s := clampf(tl / 2.05, 0.0, 1.0)
+	var e := s * s * (3.0 - 2.0 * s)
+	var start := TRUMP_POS
+	var endp := CHOP_POS + Vector3(0.0, 0.52, CHOP_DOOR_Z + 0.80)
+	var p := start.lerp(endp, e)
+	p.x += 0.30 * sin(e * PI)
+	p.y += 0.9 * sin(e * PI)
+	# face the crowd until the dive, then spin round into the open cabin (prone: head in, feet out)
+	var yt := clampf((tl - 1.12) / 0.86, 0.0, 1.0)
+	var ye := yt * yt * (3.0 - 2.0 * yt)
+	trump.position = p
+	trump.rotation.y = lerpf(0.0, PI, ye)
+	if tl >= slen:
+		trump.position = endp; trump.rotation.y = PI
+		_start_lift()
+
+func _lift_tick(dt: float) -> void:
+	tl += dt
+	var slen: float = float(_clip_len.get("stumble", 3.17))
+	ap.seek(slen, true)
+	lift_t += dt
+	if lift_t < 0.55: return          # a beat with just the feet showing, rotor spinning up
+	lift_vel = maxf(lift_vel, 1.5) + 5.2 * dt
+	chopper.position.y += lift_vel * dt
+	trump.position = chopper.position + lift_off
+	if chopper.position.y > lift_home_y + 14.0 and not finished:
+		finished = true
+		_stop_audio()
+		m._finish(true)
+
+# ---------------------------------------------------------------- face-shot death path
+func _face_death() -> void:
+	dead = true; mode = "dead"; find_t = 0.0; tl = 0.0; msg_on = false
+	_stop_audio()
+	gun_p.play()
+	m.shake = maxf(m.shake, 0.45)
+	if song_paused: song_paused = false
+	_hide(HEAD_NODES, true); _hide(EAR_NODES, true); _hide(NECK_NODES, false)
+	_spawn_gore(trump.to_global(Vector3(0.0, 1.80, 0.0)))
+	_set_clip("death", 0.0)
+	if chopper: chopper.visible = false
+	shooter_glint.visible = false
+
+func _death_tick(dt: float) -> void:
+	tl += dt
+	ap.seek(minf(tl, float(_clip_len.get("death", 2.79))), true)
+	if tl >= 2.9 and not finished:
+		finished = true
+		_stop_audio()
+		m._finish(false)
+
+# ---------------------------------------------------------------- shooter in the stands
+func _build_shooter() -> void:
+	shooter = Node3D.new(); shooter.position = SHOOTER_POS; vp.add_child(shooter)
+	var dark := _mat3(Color("14161d"), 0.85)
+	var skin := _mat3(Color("d39a78"), 0.6)
+	var red := _mat3(Color("d61f2a"), 0.55)
+	var gunm := _mat3(Color("0b0d10"), 0.35, 0.7)
+	_box3(Vector3(0.50, 0.85, 0.44), Vector3(0, 0.43, 0), dark, shooter)
+	_box3(Vector3(0.63, 0.78, 0.38), Vector3(0, 1.24, 0), dark, shooter)
+	_sph3(0.145, Vector3(0, 1.78, 0), skin, shooter)
+	_box3(Vector3(0.33, 0.12, 0.34), Vector3(0, 1.93, 0.03), red, shooter)
+	_box3(Vector3(0.30, 0.035, 0.24), Vector3(0, 1.88, 0.20), red, shooter)
+	# the rifle aimed at Trump
+	var shoulder := Vector3(0.28, 1.38, 0.16)
+	var target := Vector3(0.0, DECK + 4.95, TRUMP_Z)
+	var dir := (target - (SHOOTER_POS + shoulder)).normalized()
+	var rm := CylinderMesh.new(); rm.top_radius = 0.04; rm.bottom_radius = 0.05; rm.height = 1.25; rm.radial_segments = 8
+	var rifle := MeshInstance3D.new(); rifle.mesh = rm; rifle.material_override = gunm
+	rifle.transform = Transform3D(Basis(Quaternion(Vector3(0, 1, 0), dir)), shoulder + dir * 0.48)   # child of shooter (identity rotation)
+	shooter.add_child(rifle)
+	_box3(Vector3(0.07, 0.20, 0.24), shoulder + dir * 0.12 + Vector3(0, -0.12, 0), dark, shooter)
+	var gm := StandardMaterial3D.new(); gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gm.albedo_color = Color("fff2a8"); gm.emission_enabled = true; gm.emission = Color("fff2a8"); gm.emission_energy_multiplier = 3.0
+	shooter_glint = _sph3(0.075, shoulder + dir * 1.10, gm, shooter)
+	shooter_glint.visible = false
+	shooter_glint_pos = SHOOTER_POS + shoulder + dir * 1.10
+
+func _shooter_tick(dt: float) -> void:
+	if shooter == null: return
+	if shooter_dead:
+		shooter_fall = minf(1.0, shooter_fall + dt / 0.5)
+		shooter.rotation.z = -1.45 * shooter_fall * shooter_fall
+		shooter_glint.visible = false
+	else:
+		shooter.rotation.z = 0.0
+	# scope glint: pulses once the ear shot happened, until he is killed
+	var on := ear_done and not shooter_dead and not dead
+	shooter_glint.visible = on
+	if on:
+		var s := 0.8 + 0.45 * sin(find_t * 9.0)
+		shooter_glint.scale = Vector3.ONE * maxf(0.35, s)
+	if down_t >= 0.0: down_t += dt
+
+func _shooter_screen() -> Vector3:
+	return _pj(SHOOTER_POS + Vector3(0.0, 1.2, 0.0))
+
+func tap(p: Vector2) -> bool:
+	if not (mode == "sing" and ear_done and not shooter_dead and not dead): return false
+	if m.paused or finished: return false
+	var q := _shooter_screen()
+	if q.z <= 0.0 or q.x <= 0.0: return false
+	var rel := (SHOOTER_POS + Vector3(0.0, 1.2, 0.0)) - cam.position
+	if rel.dot(-cam.transform.basis.z) < 1.0: return false
+	if p.distance_to(Vector2(q.x, q.y)) > GLINT_R: return false
+	_kill_shooter()
+	return true
+
+# ---------------------------------------------------------------- helicopter (primitives; open front cabin toward the crowd)
+func _mat3(col: Color, rough := 0.7, metal := 0.0) -> StandardMaterial3D:
+	var s := StandardMaterial3D.new(); s.albedo_color = col; s.roughness = rough; s.metallic = metal; return s
+func _box3(size: Vector3, pos: Vector3, mat: Material, parent: Node, rot := Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = size; mi.mesh = bm; mi.material_override = mat
+	mi.position = pos; mi.rotation = rot; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi); return mi
+func _sph3(r: float, pos: Vector3, mat: Material, parent: Node, scl := Vector3.ONE) -> MeshInstance3D:
+	var mi := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = r; sm.height = r * 2.0; sm.radial_segments = 12; sm.rings = 6
+	mi.mesh = sm; mi.material_override = mat; mi.position = pos; mi.scale = scl
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi); return mi
+func _cylm(rt: float, rb: float, h: float, pos: Vector3, mat: Material, parent: Node, rot := Vector3.ZERO, seg := 14) -> MeshInstance3D:
+	var mi := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = rt; cm.bottom_radius = rb; cm.height = h; cm.radial_segments = seg
+	mi.mesh = cm; mi.material_override = mat; mi.position = pos; mi.rotation = rot
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi); return mi
+
+func _cyl_between(p0: Vector3, p1: Vector3, r0: float, r1: float, mat: Material, parent: Node, seg := 14) -> MeshInstance3D:
+	var d := p1 - p0
+	var mi := MeshInstance3D.new(); var cm := CylinderMesh.new()
+	cm.top_radius = r1; cm.bottom_radius = r0; cm.height = d.length(); cm.radial_segments = seg
+	mi.mesh = cm; mi.material_override = mat
+	mi.transform = Transform3D(Basis(Quaternion(Vector3(0, 1, 0), d.normalized())), (p0 + p1) * 0.5)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi); return mi
+
+func _tube(r: float, h: float, pos: Vector3, mat: Material, parent: Node, seg := 24) -> MeshInstance3D:
+	var mi := MeshInstance3D.new(); var cm := CylinderMesh.new()
+	cm.top_radius = r; cm.bottom_radius = r; cm.height = h; cm.radial_segments = seg
+	cm.cap_top = false; cm.cap_bottom = false
+	mi.mesh = cm; mi.material_override = mat; mi.position = pos; mi.rotation = Vector3(deg_to_rad(90.0), 0, 0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi); return mi
+
+func _build_chopper() -> void:
+	chopper = Node3D.new(); chopper.name = "Chopper"; chopper.position = CHOP_POS; chopper.visible = false; vp.add_child(chopper)
+	var cream := _mat3(Color("e9e2cf"), 0.45, 0.15); cream.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var olive := _mat3(Color("33402f"), 0.5, 0.25)
+	var inner := StandardMaterial3D.new(); inner.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	inner.albedo_color = Color(0.035, 0.03, 0.05); inner.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var dark := _mat3(Color("15171c"), 0.5, 0.35)
+	var glass := _mat3(Color("0c2742"), 0.08, 0.7)
+	var gold := _mat3(Color("e0a92a"), 0.32, 0.6)
+	# origin = cabin floor centre; +Z is the open front of the cabin toward the crowd
+	var R := 1.82; var yc := 1.72; var zb := -3.4; var zf := CHOP_DOOR_Z
+	var zc := (zb + zf) * 0.5; var blen := zf - zb
+	_tube(R, blen, Vector3(0, yc, zc), cream, chopper, 28)                      # outer fuselage tube, open at the front
+	_tube(R - 0.10, blen - 0.25, Vector3(0, yc, zc - 0.05), inner, chopper, 24)   # dark inner lining (the open mouth)
+	_box3(Vector3(2.9, 0.08, blen - 0.5), Vector3(0, 0.05, zc - 0.05), dark, chopper)   # cabin deck
+	_cylm(R, R, 0.22, Vector3(0, yc, zb + 0.06), inner, chopper, Vector3(deg_to_rad(90.0), 0, 0), 24)   # dark back wall
+	var tm := TorusMesh.new(); tm.inner_radius = R - 0.03; tm.outer_radius = R + 0.13; tm.rings = 40; tm.ring_segments = 10
+	var ring := MeshInstance3D.new(); ring.mesh = tm; ring.material_override = gold
+	ring.position = Vector3(0, yc, zf); ring.rotation.x = deg_to_rad(90.0)
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	chopper.add_child(ring)
+	# cockpit bubble on the crown with a dark windscreen facing the crowd (sits clear above the cabinet mouth)
+	_sph3(1.0, Vector3(0, yc + 2.42, 1.05), olive, chopper, Vector3(1.25, 0.58, 1.5))
+	_sph3(1.0, Vector3(0, yc + 2.50, 1.62), glass, chopper, Vector3(1.02, 0.34, 1.05))
+	# engine cowling + rotor mast
+	_sph3(1.0, Vector3(0, yc + 2.20, -1.0), dark, chopper, Vector3(1.05, 0.34, 1.65))
+	_cylm(0.18, 0.24, 0.7, Vector3(0, yc + 2.55, 0.0), dark, chopper, Vector3.ZERO, 10)
+	# main rotor (spins)
+	rotor = Node3D.new(); rotor.position = Vector3(0, yc + 2.95, 0.0); chopper.add_child(rotor)
+	_cylm(0.22, 0.22, 0.22, Vector3.ZERO, dark, rotor, Vector3.ZERO, 10)
+	for i in 4:
+		var bl := _box3(Vector3(11.0, 0.055, 0.58), Vector3.ZERO, dark, rotor)
+		var aa := TAU * i / 4.0
+		bl.position = Vector3(sin(aa) * 5.5, 0, cos(aa) * 5.5)
+		bl.rotation.y = aa
+	# tail boom up and back toward the stage (-Z), fin, stabiliser, tail rotor
+	_cyl_between(Vector3(0, yc + 0.55, zb + 0.35), Vector3(0, yc + 1.55, zb - 4.2), 0.50, 0.24, olive, chopper, 12)
+	_box3(Vector3(0.18, 1.35, 0.95), Vector3(0, yc + 1.95, zb - 4.25), olive, chopper, Vector3(deg_to_rad(-18.0), 0, 0))
+	_box3(Vector3(1.85, 0.10, 0.6), Vector3(0, yc + 1.42, zb - 3.85), olive, chopper)
+	tail_rotor = Node3D.new(); tail_rotor.position = Vector3(0.26, yc + 1.95, zb - 4.25); chopper.add_child(tail_rotor)
+	for i in 2:
+		var tb := _box3(Vector3(0.07, 1.35, 0.20), Vector3.ZERO, dark, tail_rotor)
+		tb.rotation.x = i * PI * 0.5
+	# skids
+	for sx in [-1.25, 1.25]:
+		_cyl_between(Vector3(sx, -0.78, -2.7), Vector3(sx, -0.78, 2.3), 0.09, 0.09, dark, chopper, 8)
+		_cyl_between(Vector3(sx, -0.78, 2.3), Vector3(sx, -0.62, 3.0), 0.09, 0.08, dark, chopper, 8)
+		for zz in [-2.0, -0.3, 1.6]:
+			_box3(Vector3(0.11, 0.85, 0.11), Vector3(sx, -0.36, zz), dark, chopper, Vector3(0, 0, 0.20 * signf(sx)))
+
+func _chopper_tick(dt: float) -> void:
+	if chopper == null or not chopper.visible: return
+	if rotor: rotor.rotation.y += dt * (3.0 if mode != "lift" else 26.0)
+	if tail_rotor: tail_rotor.rotation.x += dt * 38.0
+
+# ---------------------------------------------------------------- gore (face shot) + ear drops
+func _init_gore() -> void:
+	for c in [Color("8e0c10"), Color("350508"), Color("c2161a"), Color("d69a7c"), Color("b7a17b"), Color("efe6d0"), Color("b4566a"), Color("c9a9a6")]:
+		gore_mats.append(_mat3(c, 0.45))
+
+func _clear_fx() -> void:
+	for g in gore:
+		if is_instance_valid(g.n): g.n.queue_free()
+	for d in drops:
+		if is_instance_valid(d.n): d.n.queue_free()
+	gore.clear(); drops.clear(); drop_cd = 0.0
+
+func _spawn_gore(c: Vector3) -> void:
+	var rng := RandomNumberGenerator.new(); rng.seed = 7703
+	# big quick blood clouds
+	for i in 12:
+		var n := _sph3(1.0, c, gore_mats[[0, 2, 1, 3, 6, 7][i % 6]], vp)
+		var dir := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.4, 1.0), rng.randf_range(-0.4, 1.0)).normalized()
+		gore.append({"k": "cloud", "n": n, "p": c, "v": dir * rng.randf_range(0.8, 2.6), "r": rng.randf_range(0.55, 1.05), "t": 0.0, "life": rng.randf_range(0.28, 0.5), "spin": Vector3.ZERO})
+	# chunks
+	for i in 44:
+		var sc := rng.randf_range(0.06, 0.19) * (1.5 if i < 6 else 1.0)
+		var n := _sph3(sc, c, gore_mats[i % gore_mats.size()], vp, Vector3(rng.randf_range(0.8, 1.5), rng.randf_range(0.6, 1.2), rng.randf_range(0.7, 1.4)))
+		var dir := (Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.2, 1.0), rng.randf_range(-0.2, 1.0)).normalized() + Vector3(0.25, 0.55, 0.55)).normalized()
+		var sp := rng.randf_range(4.0, 12.0)
+		gore.append({"k": "chunk", "n": n, "p": c + dir * rng.randf_range(0.05, 0.3), "v": dir * sp, "r": sc, "t": 0.0, "life": rng.randf_range(1.6, 2.4), "spin": Vector3(rng.randf_range(-9, 9), rng.randf_range(-9, 9), rng.randf_range(-9, 9)), "landed": false})
+	# fine spray
+	for i in 60:
+		var sc := rng.randf_range(0.022, 0.055)
+		var n := _sph3(sc, c, gore_mats[i % 3], vp, Vector3(1.0, 0.8, 1.7))
+		var dir := (Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.1, 1.0), rng.randf_range(-0.1, 1.0)).normalized() + Vector3(0.25, 0.6, 0.6)).normalized()
+		gore.append({"k": "drop", "n": n, "p": c + dir * rng.randf_range(0.05, 0.35), "v": dir * rng.randf_range(8.0, 19.0), "r": sc, "t": 0.0, "life": rng.randf_range(0.7, 1.2), "spin": Vector3.ZERO, "landed": false})
+
+func _gore_tick(dt: float) -> void:
+	if gore.is_empty(): return
+	var keep: Array = []
+	for g in gore:
+		g.t += dt
+		var u: float = float(g.t) / float(g.life)
+		var in_n: MeshInstance3D = g.n
+		if u >= 1.0:
+			in_n.queue_free(); continue
+		if g.k == "cloud":
+			var rr: float = float(g.r) * (0.35 + 1.05 * sqrt(minf(1.0, u * 2.6)))
+			in_n.position = (g.p as Vector3) + (g.v as Vector3) * float(g.t)
+			var fade := 1.0 - smoothstep(0.35, 1.0, u)
+			in_n.scale = Vector3.ONE * rr * fade
+		else:
+			if not g.get("landed", false):
+				var v: Vector3 = g.v
+				v.y -= 9.8 * dt
+				g.v = v
+				var p: Vector3 = g.p + v * dt
+				var floor_y: float = DECK + float(g.r) if p.z < 12.6 else -1000.0
+				if p.y <= floor_y:
+					p.y = floor_y; g.landed = true; g.p = p
+				else:
+					g.p = p
+			in_n.position = g.p
+			if g.k == "chunk":
+				in_n.rotation.x += float(g.spin.x) * dt; in_n.rotation.y += float(g.spin.y) * dt; in_n.rotation.z += float(g.spin.z) * dt
+				var fs := 1.0 if u < 0.8 else (1.0 - (u - 0.8) / 0.2)
+				in_n.scale = in_n.scale.lerp(Vector3.ONE * maxf(0.01, fs), 0.5) if u > 0.8 else in_n.scale
+		keep.append(g)
+	gore = keep
+
+func _drops_tick(dt: float) -> void:
+	if ear_done and not dead and not shooter_dead and mode == "sing" and find_t < 6.0:
+		drop_cd -= dt
+		if drop_cd <= 0.0 and drops.size() < 14:
+			drop_cd = 0.42
+			var ear: Vector3 = trump.to_global(Vector3(0.105, 1.765, 0.02))
+			var n := _sph3(0.05, ear, gore_mats[2] if drops.size() % 3 else gore_mats[0], vp, Vector3(1, 1, 1.8))
+			drops.append({"n": n, "p": ear, "v": Vector3(randf_range(-0.3, 0.8), randf_range(0.3, 1.2), randf_range(0.2, 1.0)), "t": 0.0, "landed": false})
+	for d in drops:
+		d.t += dt
+		var n: MeshInstance3D = d.n
+		if not d.landed:
+			d.v.y -= 9.8 * dt
+			d.p += d.v * dt
+			if d.p.y <= DECK + 0.03:
+				d.p.y = DECK + 0.03; d.landed = true
+			n.position = d.p
+		if d.t > 2.2:
+			n.queue_free()
+	drops = drops.filter(func(d): return d.t <= 2.2 and is_instance_valid(d.n))
+
+# ---------------------------------------------------------------- close-up on the big screen
+func _update_face_cam(dt: float) -> void:
+	if face_cam == null: return
+	if not (mode in ["sing", "thanks", "wave"]): return
+	var head := trump.to_global(Vector3(0.0, 1.80, 0.0))
+	var dist := CLOSE_SPAN * 0.5 / tan(deg_to_rad(CLOSE_FOV * 0.5))
+	var sway := Vector3(sin(hall_t * 0.7) * 0.25, sin(hall_t * 0.53) * 0.12, 0.0)
+	# the seat's default view sees the screen's lower part: keep his head low in the picture so it reads from the seats
+	var aim := head + Vector3(0.0, 0.46, 0.0)
+	var want := aim + Vector3(0.0, 0.35, dist) + sway
+	var k := 1.0 - pow(0.02, maxf(dt, 0.001))
+	if face_cam.position.distance_to(want) > 20.0: k = 1.0
+	face_cam.position = face_cam.position.lerp(want, k)
+	face_cam.look_at(aim, Vector3.UP)
+
+# ---------------------------------------------------------------- drawing (main.gd calls these)
+func draw_bg(_R: float) -> void:
+	pass
+
+func draw_field(R: float) -> void:
+	m.draw_texture_rect(vp.get_texture(), Rect2(0, 0, R, m.FH), false)
+
+func draw_hud(R: float) -> void:
+	var f := ThemeDB.fallback_font
+	# the blinking FIND THE SHOOTER message (twice): huge over the scene
+	if msg_on:
+		var a := 1.0
+		var txt := "FIND THE SHOOTER"
+		var fs := 34
+		var tw := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		for li in 2:
+			var y: float = m.FH * 0.5 + 6.0 + li * 36.0
+			m.draw_rect(Rect2(R * 0.5 - tw * 0.5 - 22, y - fs * 0.75, tw + 44, fs + 10), Color(0, 0, 0, 0.55 * a))
+			m.draw_string_outline(f, Vector2(R * 0.5 - tw * 0.5, y), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 8, Color(0.35, 0, 0, 0.9 * a))
+			m.draw_string(f, Vector2(R * 0.5 - tw * 0.5, y), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.22, 0.18, a))
+		# also mirror it on the stage screen
+	if down_t >= 0.0 and down_t < 1.8:
+		var a2 := clampf(1.8 - down_t, 0.0, 1.0)
+		var t2 := "SHOOTER DOWN!"
+		var w2 := f.get_string_size(t2, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
+		m.draw_string_outline(f, Vector2(R * 0.5 - w2 * 0.5, 86.0), t2, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, 6, Color(0, 0, 0, 0.7 * a2))
+		m.draw_string(f, Vector2(R * 0.5 - w2 * 0.5, 86.0), t2, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(1.0, 0.86, 0.32, a2))
+
+func set_viewports_frozen(on: bool) -> void:
+	_frozen = on
+	if vp: vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS
+	if face_vp: face_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS
+	if screen_vp: screen_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS
+	for p in [song_p, ann_p, thanks_p, gun_p]:
+		if p == null: continue
+		var pl: AudioStreamPlayer = p
+		if pl.playing: pl.stream_paused = on or (pl == song_p and song_paused)
+
+# ---------------------------------------------------------------- the big screen's 2D canvas (640 x 360)
+class ScreenDraw extends Node2D:
+	var a
+	func _ct(y: float, s: String, size: int, col: Color, outline := 0, ocol := Color(0, 0, 0, 0.85)) -> void:
+		var f := ThemeDB.fallback_font
+		var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		if outline > 0: draw_string_outline(f, Vector2(320.0 - w * 0.5, y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, outline, ocol)
+		draw_string(f, Vector2(320.0 - w * 0.5, y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+	func _bg_fancy() -> void:
+		# full-screen background; the main text lives in the lower strip (the rectangle the hero's seat sees by default)
+		draw_rect(Rect2(0, 0, 640, 360), Color(0.05, 0.025, 0.11, 0.96))
+		for i in 5:
+			draw_rect(Rect2(0, 18 + i * 9, 640, 9), Color(0.86, 0.13, 0.18, 0.55 - i * 0.09))
+			draw_rect(Rect2(0, 292 + i * 9, 640, 9), Color(0.14, 0.22, 0.62, 0.45 - i * 0.08))
+	func _draw() -> void:
+		if a == null: return
+		var mode: String = a.mode
+		var full := Rect2(0, 0, 640, 360)
+		if mode == "intro":
+			_bg_fancy()
+			_ct(88, "DONALD TRUMP", 40, Color(1, 1, 1, 0.9), 8)
+			_ct(132, "THE NATIONAL ANTHEM", 24, Color("ffd32a"), 6)
+			draw_rect(Rect2(0, 232, 640, 128), Color(0.03, 0.015, 0.08, 0.86))
+			_ct(268, "GET READY", 26, Color("ffd32a"), 6)
+			var num: int = int(ceil(a.T_INTRO - a.tl))
+			if num < 0: num = 0
+			_ct(352, str(num), 104, Color(1, 1, 1, 1), 14, Color(0.25, 0, 0.1, 0.9))
+		elif mode == "announce":
+			_bg_fancy()
+			_ct(86, "DONALD TRUMP", 46, Color(1, 1, 1, 0.92), 8)
+			_ct(130, "THE NATIONAL ANTHEM", 24, Color("ffd32a"), 6)
+			draw_rect(Rect2(0, 232, 640, 128), Color(0.03, 0.015, 0.08, 0.86))
+			_ct(268, "LIVE TONIGHT", 26, Color("ffffff"), 6)
+			_ct(318, "DONALD TRUMP", 44, Color(1.0, 0.86, 0.32), 8)
+			_ct(350, "SINGING YOUR NATIONAL ANTHEM", 21, Color("ffd32a"), 4)
+		elif mode == "sing" or mode == "thanks" or mode == "wave":
+			draw_texture_rect(a.face_vp.get_texture(), full, false)
+		else:
+			_bg_fancy()
+			draw_rect(Rect2(0, 232, 640, 128), Color(0.03, 0.015, 0.08, 0.86))
+			_ct(278, "DONALD TRUMP", 42, Color("ffffff"), 8)
+			_ct(322, "THE NATIONAL ANTHEM", 24, Color("ffd32a"), 5)
+		if mode != "dead" and a.msg_on:
+			draw_rect(Rect2(0, 222, 640, 138), Color(0, 0, 0, 0.72))
+			_ct(278, "FIND THE SHOOTER", 48, Color(1.0, 0.25, 0.2), 10, Color(0.3, 0, 0))
+			_ct(344, "FIND THE SHOOTER", 48, Color(1.0, 0.25, 0.2), 10, Color(0.3, 0, 0))
+		if mode == "dead":
+			draw_rect(full, Color(0.12, 0.01, 0.02, 0.86))

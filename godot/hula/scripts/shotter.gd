@@ -52,6 +52,10 @@ func _ready() -> void:
 		await _boss_run(a, m)
 		get_tree().quit()
 		return
+	if a.size() > 2 and a[2] == "anthem":
+		await _anthem_run(a, m)
+		get_tree().quit()
+		return
 	var n := int(a[1])
 	if a.size() > 2 and a[2] == "anim":
 		# record the face: a[0]=out dir, a[3]=fps. Timeline of expressions below; one png per frame.
@@ -860,6 +864,118 @@ func _boss_run(a: Array, m) -> void:
 	print("boss: hits ", b.hit_log)
 	print("boss: shirts saved=%d fans lost=%d" % [b.shirts_saved, b.fans_lost])
 	print("boss: end t=%.2f state=%s hits=%d dmg=%.0f min_hp=%.0f max_hp=%.0f died_t=%.2f dmg_j=%.0f dmg_p=%.0f" % [b.t, m.state, b.hits_taken, b.dmg_taken, min_hp, float(m.deck.st.max_hp), died_t, b.dmg_j, b.dmg_p])
+
+# ---------- anthem pre-boss level QA: args out_dir 0 anthem <kill|fail> [speed] [kill_delay]
+# Saves frames at each stage of the level and exercises the shooter tap (kill) or the face-shot timeout (fail).
+func _anthem_run(a: Array, m) -> void:
+	var branch := String(a[3]) if a.size() > 3 else "kill"
+	var spd := float(a[4]) if a.size() > 4 else 3.0
+	var kill_delay := float(a[5]) if a.size() > 5 else 1.6
+	var out := String(a[0])
+	print("anthem: args ", a, " branch=", branch, " spd=", spd)
+	DirAccess.make_dir_recursive_absolute(out)
+	m.start_run("a3_3b", 0)
+	await get_tree().process_frame
+	var b = m.boss
+	if b == null:
+		print("anthem: NO BOSS NODE")
+		return
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	b.qa_speed = spd
+	if "animtest" in a: b.qa_anim = 1
+	if "noface" in a: b.qa_noface = true
+	if "hide" in a: b.trump.visible = false
+	if "hidehead" in a:
+		for n in b.trump.find_children("head_*", "MeshInstance3D", true, false): (n as Node3D).visible = false
+	if "hidehair" in a:
+		for n in b.trump.find_children("TrumpHair_*", "MeshInstance3D", true, false): (n as Node3D).visible = false
+	if "noap" in a: b.qa_freeze = true
+	print("anthem: clips ", b._clip_len, " trump ", b.trump != null, " ap ", b.ap != null, " qa_anim ", b.qa_anim)
+	b.set_meta("god", true)
+	var taken := {}
+	var last_mode := ""
+	var wall0 := Time.get_ticks_msec()
+	var tapped := false
+	var aim_on := false
+	var aim_t := 0.0
+	var t_prev := 0.0
+	var fr_n := 0; var fr_t := Time.get_ticks_msec()
+	while m.boss and m.state == m.S.PLAY and not b.finished:
+		await get_tree().process_frame
+		fr_n += 1
+		if Time.get_ticks_msec() - fr_t >= 1500:
+			print("anthem: fps %.1f mode %s song_t %.2f wall %.1f" % [fr_n * 1000.0 / maxf(1.0, Time.get_ticks_msec() - fr_t), b.mode, b.song_t, (Time.get_ticks_msec() - wall0) / 1000.0])
+			fr_n = 0; fr_t = Time.get_ticks_msec()
+		if b.mode != last_mode:
+			last_mode = b.mode
+			print("anthem: mode -> %s  (song_t %.2f find_t %.2f wall %.1f fps %.1f)" % [last_mode, b.song_t, b.find_t, (Time.get_ticks_msec() - wall0) / 1000.0, Engine.get_frames_per_second()])
+		if b.ear_done and not bool(b.get_meta("printed_ear", false)):
+			b.set_meta("printed_ear", true)
+			print("anthem: EAR event song_t %.2f" % b.song_t)
+		if branch == "kill" and b.mode == "sing" and b.ear_done and not b.shooter_dead and not tapped and b.find_t >= 1.75:
+			# turn the camera onto the shooter (the player looking around), then tap him
+			_aim_at(b, b.SHOOTER_POS + Vector3(0, 1.25, 0))
+			aim_on = true; aim_t += get_process_delta_time()
+			if aim_t > 0.55 and not taken.has("06_shooter"):
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png("%s/06_shooter.png" % out); taken["06_shooter"] = true
+				print("anthem: shooter screen ", b._shooter_screen(), " yaw %.1f look %.1f" % [b.look_yaw, b.look])
+			if b.find_t >= kill_delay and aim_t > 0.7 and not tapped:
+				var q: Vector3 = b._shooter_screen()
+				var ok: bool = b.tap(Vector2(q.x, q.y))
+				print("anthem: TAP shooter at %s -> %s (find_t %.2f song_t %.2f paused %s)" % [str(Vector2(q.x, q.y)), str(ok), b.find_t, b.song_t, str(b.song_paused)])
+				if ok:
+					tapped = true
+					for k in 10: await get_tree().process_frame
+					await RenderingServer.frame_post_draw
+					get_viewport().get_texture().get_image().save_png("%s/08_killed.png" % out); taken["08_killed"] = true
+					print("anthem: shooter dead; song_t %.2f paused %s" % [b.song_t, str(b.song_paused)])
+					b.look_yaw = 0.0; b.look = 0.0     # the QA player turns back to the stage
+		if b.mode == "dead" and b.tl < t_prev: pass
+		t_prev = b.tl
+		# screenshots at named moments
+		var shots := {
+			"01_intro": b.mode == "intro" and b.tl >= 1.3,
+			"02_announce": b.mode == "announce" and b.tl >= 1.0,
+			"03_sing": b.mode == "sing" and b.song_t >= 1.5,
+			"04_ear": b.mode == "sing" and b.ear_done and b.find_t >= 0.22,
+			"05_msg": b.mode == "sing" and b.ear_done and b.find_t >= 1.05,
+			"07_blink2": b.mode == "sing" and b.ear_done and b.msg_on and b.find_t >= 0.96,
+			"09_resume": b.mode == "sing" and b.shooter_dead and b.song_t >= 24.0,
+			"10_thanks": b.mode == "thanks" and b.tl >= 1.1,
+			"11_wave": b.mode == "wave" and b.tl >= 1.5,
+			"11b_wave": b.mode == "wave" and b.tl >= 3.2,
+			"12_stumble": b.mode == "stumble" and b.tl >= 1.1,
+			"12b_stumble": b.mode == "stumble" and b.tl >= 2.0,
+			"13_landed": b.mode == "lift" and b.tl >= 0.25,
+			"14_lift": b.mode == "lift" and b.tl >= 1.3,
+			"14b_lift": b.mode == "lift" and b.tl >= 2.2,
+			"15_dead": b.mode == "dead" and b.tl >= 0.10,
+			"16_fell": b.mode == "dead" and b.tl >= 1.4,
+		}
+		for nm in shots:
+			if bool(shots[nm]) and not taken.has(nm):
+				taken[nm] = true
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, nm])
+				print("anthem: shot %s  mode=%s tl=%.2f song_t=%.2f fps %d wall %.1f" % [nm, b.mode, b.tl, b.song_t, Engine.get_frames_per_second(), (Time.get_ticks_msec() - wall0) / 1000.0])
+		if "short" in a and (Time.get_ticks_msec() - wall0) > 9000:
+			print("anthem: SHORT break")
+			break
+		if (Time.get_ticks_msec() - wall0) > 170000:
+			print("anthem: TIMEOUT wall")
+			break
+	print("anthem: end state=%s mode=%s finished=%s ear=%s dead_shooter=%s dead=%s song_t=%.2f wall=%.1fs" % [str(m.state), b.mode, str(b.finished), str(b.ear_done), str(b.shooter_dead), str(b.dead), b.song_t, (Time.get_ticks_msec() - wall0) / 1000.0])
+
+func _aim_at(b, target: Vector3) -> void:
+	var f: Vector3 = -b.cam.global_transform.basis.z
+	var cur_yaw := atan2(f.x, -f.z)
+	var cur_pitch := asin(clampf(f.y, -1.0, 1.0))
+	var d: Vector3 = target - b.cam.global_position
+	var want_yaw := atan2(d.x, -d.z)
+	var want_pitch := asin(clampf(d.normalized().y, -1.0, 1.0))
+	b.look_yaw = clampf(b.look_yaw + rad_to_deg(cur_yaw - want_yaw) * 0.5, -b.YAW_MAX, b.YAW_MAX)
+	b.look = clampf(b.look + rad_to_deg(want_pitch - cur_pitch) * 0.5, -b.LOOK_DOWN, b.LOOK_MAX)
 
 # a dodger with full knowledge: picks the nearby spot that stays clearest of the bullets over the next 0.4 s
 func _boss_bot(m, b, blind := 0.0) -> void:

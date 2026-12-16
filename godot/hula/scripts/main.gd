@@ -52,6 +52,7 @@ func _ready() -> void:
 	snd = preload("res://scripts/sound.gd").new(); add_child(snd)
 	cutscene = preload("res://scripts/cutscene.gd").new(); add_child(cutscene)
 	if "--boss" in OS.get_cmdline_user_args(): start_run.call_deferred("a3_4", 0)   # test: straight into the boss fight
+	if "--anthem" in OS.get_cmdline_user_args(): start_run.call_deferred("a3_3b", 0)   # test: straight into the pre-boss anthem level
 
 var snd: Node
 var cutscene: Node
@@ -123,6 +124,12 @@ func start_run(level_id := "", goal := 0) -> void:
 	deck.reset(); level = 1; xp = 0.0; pending_picks = 0; picks = []
 	state = S.PLAY; hp = deck.st.max_hp; score = 0; ships.clear(); shots.clear(); pops.clear()
 	player = Vector2(120, 180); target = player; t = 0.0; touch_id = -1
+	if nd.has("anthem"):
+		# the pre-boss anthem test level: same hall/stage/screen as the boss fight, no Jeff & Patrick
+		boss = preload("res://scripts/anthem.gd").new(); boss.m = self; add_child(boss)
+		player = Vector2(_right() * 0.5, 300); target = player
+		_want = "boss"; snd.stop_music()
+		return
 	if nd.has("boss"):
 		# the boss fight: a fixed arena, the hero at the bottom, the victory song played once
 		boss = preload("res://scripts/boss.gd").new(); boss.m = self; add_child(boss)

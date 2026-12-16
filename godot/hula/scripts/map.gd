@@ -195,7 +195,7 @@ func draw(R: float, _t: float) -> void:
 	var ctarget := int(cur.get("target", 0))
 	var open2 := is_unlocked(act, sel)
 	text(Vector2(pr.position.x + 14, pr.position.y + 24), str(cur.get("name", "?")), 16, Color.WHITE)
-	text(Vector2(pr.position.x + 14, pr.position.y + 46), "BOSS: SURVIVE THE SONG" if cur.has("boss") else "TARGET %d" % ctarget, 12, Color("ff5fae") if cur.has("boss") else Color("9aa3c7"))
+	text(Vector2(pr.position.x + 14, pr.position.y + 46), "BOSS: SURVIVE THE SONG" if cur.has("boss") else ("PRE-BOSS: THE NATIONAL ANTHEM" if cur.has("anthem") else "TARGET %d" % ctarget), 12, Color("ff5fae") if (cur.has("boss") or cur.has("anthem")) else Color("9aa3c7"))
 	var st2 := stars(cid)
 	for s in 3:
 		c.draw_circle(Vector2(pr.position.x + 300 + s * 18, pr.position.y + 30), 5.0, Color("ffd32a") if s < st2 else Color(1, 1, 1, 0.18))
