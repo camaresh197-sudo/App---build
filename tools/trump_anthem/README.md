@@ -38,11 +38,12 @@ boss song yet: the level ends when the helicopter disappears (survive branch) or
 - `sing`: `song.wav` = full 78.74 s SoulX anthem render (`preview/trump_full_anthem.wav`, already contains the ear
   gunshot at 17.443 s and the "Fuck you! You missed!" interlude). `ap.seek(song_t)` each frame; face weights from JSON.
   - ear shot at `EAR_T = 17.443`: ear blood nodes shown, view jolt, 12 s find timer starts (`FIND_TIME`);
-    `FIND THE SHOOTER` / `FIND THE SHOOTER` blinks twice (HUD overlay + on the stage screen) at find_t
-    0.12-0.62 s and 0.94-1.44 s. The shooter and his scope glint become visible; drag to look around (same controls as
-    the boss fight), tap within 40 field units of his screen position to kill him (gunshot, "SHOOTER DOWN!", he
-    keels over in the aisle).
-  - song holds at `PAUSE_T = 22.04` (audio paused, animation frozen) until the shooter is killed, then resumes.
+    the anthem keeps playing straight through (no pause/hold). `FIND THE SHOOTER` / `FIND THE SHOOTER` blinks twice
+    (HUD overlay + on the stage screen) at find_t 0.12-0.62 s and 0.94-1.44 s. The shooter (bright red cap, skin,
+    pulsing scope-glint + halo) becomes visible; a persistent small top hint `FIND THE SHOOTER - TAP HIM`, a pulsing
+    ring on him when he is in view, or an off-screen arrow toward him guides the player. Drag to look around (same
+    controls as the boss fight), tap within 40 field units of his screen position to kill him (gunshot,
+    "SHOOTER DOWN!", he keels over in the aisle); the song never stops for the hunt.
   - not found within 12 s (`fail`): the shooter's next shot takes Trump's face off (see below).
 - `thanks`: `thanks.wav` (XTTS Trump clone: "Thank you very much! Thank you very much!", 3.2 s) + `thanks` clip, mouth
   driven by an RMS envelope (`thanks_env.json` from `prep_anthem_audio.py`).
@@ -95,4 +96,6 @@ full real-time run 108 s wall. `face_vp` is 480x270 and only renders during sing
   announcer line and the thanks line have not been auditioned by ear yet.
 - The level stops at the helicopter exit (`_finish(true)`); merging it into the boss fight would start `a3_4`'s boss
   song there instead.
-- Survivor branch: `find_t` timeout is 12 s from the ear shot (about 7.5 s after the song holds at 22.04 s).
+- Shooter hunt: `find_t` timeout is 12 s from the ear shot (song_t ~29.44 s); the song is not paused during the hunt
+  (2026-12-16 user: "when it says find the shooter Donald Trump doesn't continue singing. He should be singing the
+  entirety of the national anthem"). Guidance arrow/ring + brighter red cap added after "there's no shooter".
