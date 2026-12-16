@@ -476,7 +476,8 @@ def groove(k, near=(None, None)):
     t_j, _ = touch(P, "chest", pat_pt("chest", -0.12, 0.1, 0.97), (0.5, -0.85, 0), J.hand_off)           # round Patrick's back, at his right side
     jb_, js, _ = solve_arm(J, jb_, "L", t_j, avoid_of((P, None), (J, "L")), out=0.05, front=0.6, near=near[0])
     return jb_, pb_, js, ps, t_j, t_p
-if want("duo_groove") or True:
+# the groove hold is the anchor for every paired clip; skip solving it on solo-only --only builds so dance loops iterate fast
+if not ONLY or "duo_groove" in ONLY or any(n.startswith("duo_") for n in ONLY):
     GJ, GP, GJ_SOL, GP_SOL, GJ_TGT, GP_TGT = groove(1)
     # choreo: B and the passing pose (on the "&") solve their hold arms near A's, so the arms keep one shape through
     # the loop (solved freely, B's hold arm took another shape: with a key every 6 frames the swing crossed Patrick's arm)
@@ -1324,6 +1325,185 @@ if want("stomp"):
                        "upperarm.L": [("X", 30)], "forearm.L": [("X", -20)], "upperarm.R": [("X", -40)], "forearm.R": [("X", -50)],
                        "tail": [("Z", -8)]})
     solo(P, "stomp", [(0, SM0), (8, SM8), (16, mirror(SM0)), (24, mirror(SM8)), (32, SM0)])
+
+# ================================================================ DANCE LOOP LIBRARY (v53, Greg)
+# Research (docs/research/boss_dance.md): walking reads as walking because the body stays upright, parallel-footed and
+# swings its arms naturally; dance travel reads when the facing stays front while the feet step-touch/cross/kick on the
+# beat, arms make shapes above the waist, hips counter the torso and the body dips/rises. These loops are the vocabulary
+# used by boss.gd's dance-travel system and solo breaks. All are 50 frames = four 0.42 s beats (the same beat grid as
+# duo_groove); feet are exempt from world pinning because the loop travels (Root x is only the weight-shift sway).
+def _dk(who, items):
+    """Add each character's secondary motion (Jeff's cape/hat, Patrick's fifth arm/tail) to a list of (frame, pose, sway)."""
+    out = []
+    for f, p, sw in items:
+        q = dict(p)
+        if who == "J":
+            q["cape.0"] = [("X", 6 + 4 * abs(sw)), ("Y", 4 * sw)]
+            q["cape.1"] = [("X", 4), ("Y", 2 * sw)]
+            q["hat"] = [("X", -3), ("Y", -2 * sw)]
+        else:
+            q["tail"] = [("Z", 18 * sw), ("X", -5)]
+            q["tail_tip"] = [("X", 6), ("Z", 8 * sw)]
+        out.append((f, q))
+    return out
+
+# ---- grapevine: a 4-count side-step/cross/touch facing front. Arm punches alternate with a hip pop, a dip on the "&",
+# a "both arms up" V on the touch count, then a small knee dip into the next step. Mirrored clip travels the other way.
+GV_R = {"hips": [("Y", -9), ("Z", 7)], "spine": [("Z", -5), ("X", 2)], "chest": [("Y", 6), ("Z", 2)],
+        "neck": [("Y", -3)], "head": [("Y", -6), ("Z", 5)],
+        "thigh.L": [("Z", -6), ("X", -16), ("Y", 14)], "shin.L": [("X", 33)], "foot.L": [("X", -16), ("Z", 2)],
+        "thigh.R": [("Z", 4), ("X", -19), ("Y", 10)], "shin.R": [("X", 46)], "foot.R": [("X", -28), ("Z", -6)],
+        "upperarm.L": [("Y", -138), ("X", -6)], "forearm.L": [("Y", -8)], "hand.L": [("Y", -6)],
+        "upperarm.R": [("Y", 10), ("X", -15)], "forearm.R": [("Y", -75)], "_root": (0.05, 0, 0)}
+GV_DIP = {"hips": [("Y", -8), ("Z", 5), ("X", 3)], "spine": [("Z", -4), ("X", 5)], "chest": [("Y", 5), ("X", 2)],
+          "neck": [("X", 2)], "head": [("Y", -4), ("X", 2)],
+          "thigh.L": [("Z", -5), ("X", -26), ("Y", 12)], "shin.L": [("X", 48)], "foot.L": [("X", -22), ("Z", 2)],
+          "thigh.R": [("Z", 3), ("X", -30), ("Y", 9)], "shin.R": [("X", 62)], "foot.R": [("X", -30), ("Z", -4)],
+          "upperarm.L": [("Y", -115), ("X", -8)], "forearm.L": [("Y", -35)], "hand.L": [("Y", -6)],
+          "upperarm.R": [("Y", 12), ("X", -18)], "forearm.R": [("Y", -70)], "_root": (0.055, 0, 0)}
+GV_UP = {"hips": [], "spine": [("X", 2)], "chest": [("X", -1)], "head": [("X", -4)],
+         "thigh.L": [("Z", -2), ("X", -22), ("Y", 8)], "shin.L": [("X", 44)], "foot.L": [("X", -20)],
+         "thigh.R": [("Z", 2), ("X", -22), ("Y", 8)], "shin.R": [("X", 44)], "foot.R": [("X", -20)],
+         "upperarm.L": [("Y", -136), ("X", -8)], "forearm.L": [("Y", -8)], "hand.L": [("Y", -6)],
+         "upperarm.R": [("Y", 136), ("X", -8)], "forearm.R": [("Y", 8)], "hand.R": [("Y", 6)], "_root": (0, 0, 0)}
+GV_DOWN = {"hips": [("X", 4)], "spine": [("X", 5)], "chest": [("X", 2)], "head": [("X", 3)],
+           "thigh.L": [("Z", -4), ("X", -32), ("Y", 10)], "shin.L": [("X", 58)], "foot.L": [("X", -26)],
+           "thigh.R": [("Z", 4), ("X", -32), ("Y", 10)], "shin.R": [("X", 58)], "foot.R": [("X", -26)],
+           "upperarm.L": [("Y", -132), ("X", -8)], "forearm.L": [("Y", -26)], "upperarm.R": [("Y", 132), ("X", -8)],
+           "forearm.R": [("Y", 26)], "_root": (0, 0, 0)}
+def _gv_keys(start_right=True):
+    A, AD = (GV_R, GV_DIP) if start_right else (mirror(GV_R), mirror(GV_DIP))
+    B, BD = (mirror(GV_R), mirror(GV_DIP)) if start_right else (GV_R, GV_DIP)
+    return [(0, A, -1), (6, AD, -0.6), (13, B, 1), (19, BD, 0.6), (25, A, -1), (31, AD, -0.6),
+            (38, GV_UP, 0), (44, GV_DOWN, 0.2), (50, A, -1)]
+for _nm, _sr in (("grapevine_r", True), ("grapevine_l", False)):
+    if want(_nm):
+        PLANT_OPTS[_nm] = {"exempt": True}
+        J_LOOPS.add(_nm)
+        for _C in (J, P):
+            solo(_C, _nm, _dk(_C.tag, _gv_keys(_sr)))
+
+# ---- run_man: the running man, half-time at song tempo (one knee lift per beat). Weight is on the planted leg, the
+# other knee lifts to the chest while the opposite fist punches forward; the down beat lands the lifted foot under the
+# body with the other leg sliding back. Loops on four lifts; used for fast, playful travel facing front.
+def _rm_keys(who):
+    kj, sj = (-72, 94) if who == "J" else (-52, 92)
+    up = {"hips": [("X", -6), ("Z", -10), ("Y", 4)], "spine": [("X", 8), ("Z", 8)], "chest": [("X", 2), ("Z", 5)],
+          "neck": [("Z", -4)], "head": [("X", 2), ("Z", -7)],
+          "thigh.L": [("X", kj), ("Y", 4)], "shin.L": [("X", sj)], "foot.L": [("X", -16)],
+          "thigh.R": [("X", 12), ("Y", 4)], "shin.R": [("X", 18)], "foot.R": [("X", 10)],
+          "upperarm.R": [("X", -56), ("Y", 14)], "forearm.R": [("X", -74)], "hand.R": [("X", -10)],
+          "upperarm.L": [("X", 40), ("Y", -12)], "forearm.L": [("X", -26)], "_root": (0, 0, 0)}
+    down = {"hips": [("X", 2), ("Z", -4), ("Y", 2)], "spine": [("X", 3), ("Z", 3)], "chest": [("X", 1), ("Z", 2)],
+            "head": [("Z", -3)], "thigh.L": [("X", kj * 0.42), ("Y", 2)], "shin.L": [("X", sj * 0.54)], "foot.L": [("X", -8)],
+            "thigh.R": [("X", -12), ("Y", 2)], "shin.R": [("X", 26)], "foot.R": [("X", -4)],
+            "upperarm.R": [("X", -34), ("Y", 10)], "forearm.R": [("X", -78)], "hand.R": [("X", -6)],
+            "upperarm.L": [("X", 20), ("Y", -8)], "forearm.L": [("X", -48)], "_root": (0, 0, 0)}
+    return [(0, up, 0.8), (6, down, 0.4), (13, mirror(up), -0.8), (19, mirror(down), -0.4), (25, up, 0.8),
+            (31, down, 0.4), (38, mirror(up), -0.8), (44, mirror(down), -0.4), (50, up, 0.8)]
+if want("run_man"):
+    PLANT_OPTS["run_man"] = {"exempt": True}
+    J_LOOPS.add("run_man")
+    for _C in (J, P):
+        solo(_C, "run_man", _dk(_C.tag, _rm_keys(_C.tag)))
+
+# ---- floss: straight arms swing side to side like a jump rope while the hips punch the opposite way; two swings per
+# bar, torso opening with the arms. Self-contained (arms stay in each dancer's own sagittal plane), so both can floss
+# side by side. Used as a solo/in-line groove and the core of the paired duo_line routine.
+FL_L = {"hips": [("Y", 12), ("Z", -8)], "spine": [("Y", -8), ("Z", 8)], "chest": [("Y", -6), ("Z", 6)],
+        "neck": [("Y", 4)], "head": [("Y", 8), ("Z", -4), ("X", -3)],
+        "thigh.L": [("X", -18), ("Y", 10)], "shin.L": [("X", 34)], "foot.L": [("X", -14)],
+        "thigh.R": [("X", -20), ("Y", 10)], "shin.R": [("X", 38)], "foot.R": [("X", -16)],
+        "upperarm.L": [("X", -52), ("Y", -26)], "forearm.L": [("X", -16)], "hand.L": [("Y", -8)],
+        "upperarm.R": [("X", 42), ("Y", 26)], "forearm.R": [("X", -10)], "_root": (-0.05, 0, 0)}
+FL_LD = {"hips": [("Y", 10), ("Z", -6), ("X", 3)], "spine": [("Y", -6), ("Z", 6), ("X", 4)], "chest": [("Y", -5), ("Z", 4)],
+         "head": [("Y", 6), ("X", 2)], "thigh.L": [("X", -28), ("Y", 10)], "shin.L": [("X", 50)], "foot.L": [("X", -22)],
+         "thigh.R": [("X", -30), ("Y", 10)], "shin.R": [("X", 54)], "foot.R": [("X", -24)],
+         "upperarm.L": [("X", -46), ("Y", -22)], "forearm.L": [("X", -20)], "upperarm.R": [("X", 36), ("Y", 22)],
+         "forearm.R": [("X", -12)], "_root": (-0.06, 0, 0)}
+if want("floss"):
+    PLANT_OPTS["floss"] = {"exempt": True}
+    J_LOOPS.add("floss")
+    _fl = [(0, FL_L, -1), (6, FL_LD, -0.7), (13, mirror(FL_L), 1), (19, mirror(FL_LD), 0.7),
+           (25, FL_L, -1), (31, FL_LD, -0.7), (38, mirror(FL_L), 1), (44, mirror(FL_LD), 0.7), (50, FL_L, -1)]
+    for _C in (J, P):
+        solo(_C, "floss", _dk(_C.tag, _fl))
+
+# ---- disco_point: a four-count diva phrase (Travolta point up-right with a hip pop, slice down across the body to the
+# other hip, the same to the left, both arms open in a V, two quick shoulder shimmies, home). Fingers do not read at
+# hall distance, so the point is a straight arm and the wrist snaps at the top.
+DP_HOME = {"hips": [("Y", -3)], "spine": [("X", 2)], "chest": [("X", -1)], "head": [("X", -2)],
+           "thigh.L": [("X", -18), ("Y", 8)], "shin.L": [("X", 34)], "foot.L": [("X", -15)],
+           "thigh.R": [("X", -18), ("Y", 8)], "shin.R": [("X", 34)], "foot.R": [("X", -15)],
+           "upperarm.L": [("Y", -12), ("X", -15)], "forearm.L": [("Y", 75)],
+           "upperarm.R": [("Y", 12), ("X", -15)], "forearm.R": [("Y", -75)], "_root": (0, 0, 0)}
+DP_POINT = {"hips": [("Y", -10), ("Z", 7)], "spine": [("Y", 4), ("Z", -5), ("X", -2)], "chest": [("Y", 5), ("Z", -2)],
+            "neck": [("Y", -2)], "head": [("Y", -7), ("Z", 9)],
+            "thigh.L": [("Z", -5), ("X", -20), ("Y", 13)], "shin.L": [("X", 38)], "foot.L": [("X", -17), ("Z", 2)],
+            "thigh.R": [("Z", 4), ("X", -24), ("Y", 9)], "shin.R": [("X", 48)], "foot.R": [("X", -24), ("Z", -4)],
+            "upperarm.L": [("Y", -133), ("X", -14)], "forearm.L": [("Y", -6)], "hand.L": [("Y", -16)],
+            "upperarm.R": [("Y", 10), ("X", -15)], "forearm.R": [("Y", -75)], "_root": (0.05, 0, 0)}
+DP_SLICE = {"hips": [("Y", 8), ("Z", -6)], "spine": [("Y", -6), ("Z", 5), ("X", 4)], "chest": [("Y", -4), ("Z", 3)],
+            "head": [("Y", 6), ("X", 5), ("Z", -4)],
+            "thigh.L": [("Z", -4), ("X", -24), ("Y", 9)], "shin.L": [("X", 46)], "foot.L": [("X", -22), ("Z", 2)],
+            "thigh.R": [("Z", 5), ("X", -20), ("Y", 13)], "shin.R": [("X", 38)], "foot.R": [("X", -16), ("Z", -2)],
+            "upperarm.L": [("X", -50), ("Y", 24)], "forearm.L": [("X", -12)], "hand.L": [("Y", 10)],
+            "upperarm.R": [("Y", 12), ("X", -15)], "forearm.R": [("Y", -75)], "_root": (0.02, 0, 0)}
+DP_V = {"hips": [("Y", 2)], "spine": [("X", -3)], "chest": [("X", -4)], "neck": [("X", 2)], "head": [("X", -4)],
+        "thigh.L": [("X", -24), ("Y", 10)], "shin.L": [("X", 42)], "foot.L": [("X", -18)],
+        "thigh.R": [("X", -24), ("Y", 10)], "shin.R": [("X", 42)], "foot.R": [("X", -18)],
+        "upperarm.L": [("Y", -110), ("X", -12)], "forearm.L": [("Y", -18)], "hand.L": [("Y", -8)],
+        "upperarm.R": [("Y", 110), ("X", -12)], "forearm.R": [("Y", 18)], "hand.R": [("Y", 8)], "_root": (0, 0, 0)}
+DP_SHY = {"hips": [("Y", -4)], "spine": [("Z", 10), ("X", 3)], "chest": [("Z", 8), ("X", -2)], "neck": [("Z", -4)],
+          "head": [("Z", -8), ("X", -2)],
+          "thigh.L": [("X", -22), ("Y", 9)], "shin.L": [("X", 40)], "foot.L": [("X", -18)],
+          "thigh.R": [("X", -22), ("Y", 9)], "shin.R": [("X", 40)], "foot.R": [("X", -18)],
+          "upperarm.L": [("Y", -55)], "forearm.L": [("Y", -100)], "upperarm.R": [("Y", 55)], "forearm.R": [("Y", 100)],
+          "_root": (-0.02, 0, 0)}
+if want("disco_point"):
+    PLANT_OPTS["disco_point"] = {"exempt": True}
+    J_LOOPS.add("disco_point")
+    _dp = [(0, DP_HOME, 0), (5, DP_POINT, -1), (9, DP_POINT, -1), (14, DP_SLICE, 0.6), (18, DP_HOME, 0),
+           (23, mirror(DP_POINT), 1), (27, mirror(DP_POINT), 1), (32, mirror(DP_SLICE), -0.6), (36, DP_V, 0),
+           (40, DP_V, 0), (43, DP_SHY, 1), (47, mirror(DP_SHY), -1), (50, DP_HOME, 0)]
+    for _C in (J, P):
+        solo(_C, "disco_point", _dk(_C.tag, _dp))
+
+# ---- PAIRED DANCE BREAKS (start and end in the groove hold so they cut in and out of duo_groove cleanly)
+# Both face front at GAP. Floss arms stay in each dancer's own plane; the outward "disco point" always uses the arm
+# away from the partner (Jeff's right, Patrick's left) so their silhouettes open symmetrically and nothing crosses the gap.
+def _psec(who, p, sw=0.0, dx=0.0):
+    q = _dk(who, [(0, p, sw)])[0][1]
+    if abs(dx) > 1e-6: q = add(q, {"_root": (dx, 0, 0)})
+    return q
+# arms straight up parallel (+-136 deg is vertical in this rig; past ~150 goes over the top and drops back to a T-pose,
+# which the first pass did at +-172). The formation also opens while both arms are up so Patrick's wide star head clears.
+PAIR_UP = dict(GV_UP)
+PAIR_UP.update({"upperarm.L": [("Y", -136), ("X", -6)], "forearm.L": [("Y", -6)], "hand.L": [("Y", -4)],
+                "upperarm.R": [("Y", 136), ("X", -6)], "forearm.R": [("Y", 6)], "hand.R": [("Y", 4)]})
+if want("duo_pop"):
+    # the two-beat pop opens the formation ~0.5 m (Jeff left, Patrick right) so their arms clear, then snaps home
+    J_OUT0 = _psec("J", mirror(DP_POINT), -1, -0.26)
+    P_OUT0 = _psec("P", DP_POINT, 1, 0.26)
+    J_HM = _psec("J", DP_HOME, 0, -0.16)
+    P_HM = _psec("P", DP_HOME, 0.0, 0.16)
+    pair("duo_pop",
+         j_in() + [(9, J_OUT0), (12, J_OUT0), (15, J_HM)] + j_out(25),
+         p_in() + [(9, P_OUT0), (12, P_OUT0), (15, P_HM)] + p_out(25),
+         hits=[9])
+if want("duo_line"):
+    E = 100
+    def _jl(p, sw=0.0): return _psec("J", p, sw, -0.33)      # open the paired line-up to ~1.4 m for the dance
+    def _pl(p, sw=0.0): return _psec("P", p, sw, 0.33)       # Patrick opens to +X (away from Jeff at -GAP/2)
+    jkeys = j_in() + [(10, _jl(FL_L, -1)), (16, _jl(FL_LD, -0.7)), (22, _jl(mirror(FL_L), 1)), (28, _jl(mirror(FL_LD), 0.7)),
+                      (34, _jl(FL_L, -1)), (40, _jl(FL_LD, -0.7)), (46, _jl(mirror(FL_L), 1)), (52, _jl(mirror(FL_LD), 0.7)),
+                      (58, _jl(DP_HOME, 0)), (64, _jl(mirror(DP_POINT), -1)), (70, _jl(mirror(DP_POINT), -1)),
+                      (76, _jl(PAIR_UP, 0)), (82, _jl(DP_HOME, 0)), (88, _jl(mirror(DP_POINT), -1))] + j_out(E)
+    pkeys = p_in() + [(10, _pl(FL_L, -1)), (16, _pl(FL_LD, -0.7)), (22, _pl(mirror(FL_L), 1)), (28, _pl(mirror(FL_LD), 0.7)),
+                      (34, _pl(FL_L, -1)), (40, _pl(FL_LD, -0.7)), (46, _pl(mirror(FL_L), 1)), (52, _pl(mirror(FL_LD), 0.7)),
+                      (58, _pl(DP_HOME, 0)), (64, _pl(DP_POINT, 1)), (70, _pl(DP_POINT, 1)),
+                      (76, _pl(PAIR_UP, 0)), (82, _pl(DP_HOME, 0)), (88, _pl(DP_POINT, 1))] + p_out(E)
+    pair("duo_line", jkeys, pkeys, hits=[10, 22, 34, 46, 64, 70, 76, 88])
 
 # ================================================================ OUTPUT
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "duet.blend"))

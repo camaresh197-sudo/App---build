@@ -150,7 +150,8 @@ const HP_J := 260.0                    # hits for Jeff's bar to reach its floor
 const HP_P := 200.0
 const JEFF_LINES := ["A0", "A2", "E2", "E3", "E3fin", "D0", "D4", "D6"]
 const BEAT_LOOPS := ["dance", "sing", "duo_groove"]  # 50 frames, stretched onto 4 beats
-const LOOPS := ["idle", "dance", "sing", "walk", "wilt", "duo_groove", "frolic", "sashay", "waddle", "stomp"]
+const LOOPS := ["idle", "dance", "sing", "walk", "wilt", "duo_groove", "frolic", "sashay", "waddle", "stomp",
+	"grapevine_r", "grapevine_l", "run_man", "floss", "disco_point"]
 const BROWN := Color("7a4a1c")
 # v41 realistic stool palette, dark to light (Bristol type 3-4; Haiku research brief, W278)
 const POO := [Color("2e1a0f"), Color("4a2c18"), Color("6b4226"), Color("8e5e36"), Color("b58456")]
@@ -510,7 +511,7 @@ func _timeline() -> void:
 	at(t_in, func():
 		P.pos = duo_p; P.node.visible = true; _fade(P, 0.0, 1.0, 1.45); _hearts_at(P, 6); _call("PATRICK")
 	)
-	_go(J, duo_j, t_in, t_in + 1.5, "walk", 0.0, "duo_groove")
+	_go(J, duo_j, t_in, t_in + 1.5, "run_man", 0.0, "duo_groove", 0.0, 0.0)   # dances over to Patrick instead of walking
 	at(t_in + 1.5, func(): _duo_base())
 	# A4 "Jake's mom plays with Jeff all day": Patrick cups Jeff's crotch on "Jeff" and gives it three squeezes
 	_duo_at(word_t(5, 4), "duo_grope_pj")
@@ -520,34 +521,32 @@ func _timeline() -> void:
 	# A6 "To make Jeff feel proud and gay": three hip bumps, the last on "gay", each one throwing a ring of hearts
 	_duo_bumps(7, 6)
 	# hold: they come together for the chorus
-	_chorus(9, duo_j, duo_p, false)
-	# v52 (Greg) verse C blocking. Every trip has a reason and a different pace, and each starts only once the previous
-	# clip has finished (the old hard-coded strolls began under the honk/throw/double-take and slid):
-	#   break after the chorus's last honk (29.66): Patrick scurries to his right wing to reload; Jeff takes a slow
-	#   sashay downstage to his showcase mark. P throws twice (32.42, 37.86); between/after them he waddles out to
-	#   taunt (point) and rushes back. Jeff's showcase: thrust on "bate" (31.85), then a 4-beat TWERK (33.64), a
-	#   helicopter spin into a flat DEATH DROP and kip-up (35.48), blow kiss on "sandwich" (39.07), the double take on
-	#   "straight", then a quick sashay into chorus 2's mark. Patrick crosses in three beats (waddle out, point, stomp
-	#   across, a beat of mock dance, final step) and both land on their marks before 44.42.
+	_chorus(9, duo_j, duo_p, false, 1)
+	# v53 (Greg, user: "They just walk to new spots. That's not dancing"): verse C is a dance-off. Every stage move is a
+	# front-facing dance loop (grapevine / running man), every stop is a 4-beat phrase (thrust, twerk, spin/death drop,
+	# floss, disco point, blow kiss, double take), and nobody walks in profile between gags.
+	#   break (29.66): Patrick runs the running man to his wing to reload; Jeff grapevines downstage left.
+	#   P: throw 1 (32.42); grapevine in (33.18); FLOSS (34.10-35.77); run back to reload (35.80-36.50); throw 2 (38.20);
+	#      grapevine left (38.97-40.37); DISCO POINT (40.42-42.09); running man into the left-centre mark (42.14-44.31).
+	#   J: thrust on "bate" (31.85); TWERK (33.64-35.31); helicopter spin -> flat DEATH DROP -> kip-up (35.48-37.68);
+	#      blow kiss on "sandwich" (39.07); double take on "straight"; running man into the mark (43.56-44.31).
 	var t_break := rt(16) - 0.14 + float(moves.get("duo_hipbump", {}).get("len", 2.133)) + float(moves.get("duo_grope_jp", {}).get("len", 1.6)) + 0.03
-	_go(P, Vector2(p_wing, FOOT_Y), t_break, t_break + 0.99, "waddle", 0.0, "idle", -0.20, 0.86, 1.0)
-	_go(J, Vector2(j_show, FOOT_Y), t_break + 0.02, t_break + 1.90, "sashay", 1.6, "idle", 0.35)
+	_go(P, Vector2(p_wing, FOOT_Y), t_break, t_break + 0.99, "run_man", 0.0, "idle", -0.20, 0.0, 1.0)
+	_go(J, Vector2(j_show, FOOT_Y), t_break + 0.02, t_break + 1.95, "grapevine_l", 1.6, "idle", 0.35, 0.0)
 	# v47 TURD TOSS: two overhand throws at the hero, shifted so each wind-up starts after Patrick is back on his mark
 	if FP:
 		_toss_at(32.42)
-		_toss_at(37.86)
-	_go(P, Vector2(cx + 59.0, FOOT_Y), 33.17, 34.10, "waddle", 1.5, "idle", -0.30, 0.86, 0.9)   # showboat out
-	at(34.14, func(): _shot(P, "point", 0.15))                                                  # points at the twerk (ends 35.27)
-	_go(P, Vector2(p_wing, FOOT_Y), 35.28, 36.09, "walk", 0.0, "idle", 0.25, 0.86, 1.28)         # rushes back to reload
-	_go(P, Vector2(cx + 54.0, FOOT_Y), 38.62, 40.10, "waddle", 1.2, "idle", -0.25)              # post-throw strut out
-	at(40.14, func(): _shot(P, "point", 0.15))                                                  # points at Jeff's drop (ends 41.27)
-	_go(P, Vector2(cx - 4.0, FOOT_Y), 41.30, 42.48, "stomp", 0.0, "idle", 0.25)                  # heavy stomp across
-	at(42.54, func(): _base(P, "dance"))                                                        # one smug beat while Jeff double-takes
-	_go(P, duo_p2, 43.48, 44.32, "walk", 0.0, "duo_groove", -0.15, 0.86, 1.05)                  # final step onto his mark
+		_toss_at(38.20)
+	_go(P, Vector2(cx + 60.0, FOOT_Y), 33.18, 34.05, "grapevine_l", 1.2, "idle", -0.30, 0.0, 0.9)   # grapevine in
+	at(34.10, func(): _base(P, "idle"); _shot(P, "floss", 0.16))                                    # floss at Jeff's twerk
+	_go(P, Vector2(p_wing, FOOT_Y), 35.80, 36.50, "run_man", 0.0, "idle", 0.25, 0.0, 1.25)          # running man back to reload
+	_go(P, Vector2(cx + 22.0, FOOT_Y), 38.97, 40.37, "grapevine_l", 1.1, "idle", -0.30, 0.0)        # grapevine out again
+	at(40.42, func(): _base(P, "idle"); _shot(P, "disco_point", 0.16))                              # disco point at the death drop
+	_go(P, duo_p2, 42.14, 44.31, "run_man", 0.0, "duo_groove", 0.35, 0.0, 1.0)                      # running man onto his mark
 	at(33.64, func(): _base(J, "idle"); _shot(J, "twerk", 0.16); _call("TWERK"))
 	at(35.48, func(): _base(J, "idle"); _shot(J, "spin_drop", 0.14))
 	at(35.48 + hit_of("spin_drop", 0), func(): _call("DEATH DROP"))
-	_go(J, duo_j2, 43.56, 44.32, "sashay", 0.0, "duo_groove", 0.25)
+	_go(J, duo_j2, 43.56, 44.31, "run_man", 0.0, "duo_groove", 0.25, 0.0)
 	# verse C, Patrick's: Jeff reacts
 	# "Jake is baked, Jeff wants to bate": Jeff blushes on "Jeff", hands behind his head, and thrusts; the last on "bate"
 	at(word_t(19, 3), func(): _blush(J, 2.6))
@@ -558,26 +557,30 @@ func _timeline() -> void:
 	# 2.2 s clip finishes before his sashay into chorus 2)
 	at(word_t(25, 5) - 1.15, func(): _shot(J, "double_take"))
 	at(word_t(25, 5) + 0.15, func(): _surprise(J, 1.5))
-	_chorus(27, duo_j2, duo_p2, false)
-	# verse D is at right-centre: both cross the stage in mirrored arcs once chorus 2's last honk has let go (58.19):
-	# Jeff sashays downstage, Patrick stomps upstage, and they land in the groove together before D0's pat on "dick".
-	_go(J, duo_j3, 58.24, 59.68, "sashay", 0.0, "duo_groove", 0.55)
-	_go(P, duo_p3, 58.26, 59.68, "stomp", 0.0, "duo_groove", -0.55)
+	_chorus(27, duo_j2, duo_p2, false, 2)
+	# chorus 2 -> verse D: a side-by-side grapevine in unison (same direction, facing front, on beat 139 at 58.38), not a
+	# profile walk. Jeff takes the downstage lane and Patrick the upstage lane so their silhouettes stay separate.
+	_go(J, duo_j3, 58.38, 59.98, "grapevine_r", 0.0, "duo_groove", 0.45, 0.0)
+	_go(P, duo_p3, 58.38, 59.98, "grapevine_r", 0.0, "duo_groove", -0.45, 0.0)
 	# D0 "I lost my limp dick and balls": Jeff wilts; Patrick pats his crotch in sympathy on "dick" and on "balls"
 	_duo_at(word_t(37, 4), "duo_pat_pj")
 	at(rt(37), func(): _sad(J, 3.2))
+	# a quick two-beat partner pop in every gap between the verse-D gags (the beats used to sit in the hold sway)
+	at(62.39, func(): _duo("duo_pop"))
 	# D2 "Stuck deep in Jakes ass": Patrick spanks Jeff's bent-over butt on "ass"
 	_duo_at(word_t(39, 4), "duo_spank_pj")
 	# D4 "Oh woah is me": Jeff swoons onto Patrick, hand to his forehead; Patrick strokes his hip; tears rain
 	at(clip_t0(41), func(): _duo("duo_cuddle"); _sad(J, 3.3))
 	at(word_t(41, 2), func(): _kiss(P); _hearts_at(J, 6); _blush(P, 2.0))
+	at(68.75, func(): _duo("duo_pop"))
 	# D6 "Fucking retard im gay Jeff": angry, Jeff spanks Patrick on "gay", stomps on "Jeff"
 	at(rt(43), func(): _face(J, "brow_angry", 0.9, 1.2))
 	_duo_at(word_t(43, 3), "duo_spank_jp")
 	at(word_t(43, 3), func(): _blush(J, 2.0); _hearts_at(J, 6))
+	at(71.20, func(): _duo("duo_pop"))
 	# final chorus: everything faster
 	at(rt(44) + 0.8, func(): finale = true)
-	_chorus(44, duo_j3, duo_p3, true)
+	_chorus(44, duo_j3, duo_p3, true, 3)
 	# "I'm dead from dick on this day": Jeff poses for what he thinks is another grope; Patrick winds up and punches him in
 	# the groin on "dick" (duo_punch, a paired move from their duet spots: the old side-on punch at 0.55 m sank Patrick's
 	# head into Jeff's chest); Jeff folds, kneels and falls on his face, Patrick hops back and stands there smug
@@ -616,7 +619,8 @@ func _groin_hit() -> void:
 # in and out, curves it through mv_ctrl (a quadratic Bezier in the stage's x/z plane), runs the loop's cadence with
 # the current speed (slow at each end, full pace mid-trip) and on arrival resets the facing and hands back to `base`.
 # The old _stroll/_come_together set standing poses or overwrote an approach mid-flight, which is why they slid.
-const STRIDE_M := {"walk": 2.4, "frolic": 3.8, "sashay": 2.4, "waddle": 2.6, "stomp": 2.1}   # world m per loop cycle at BOSS_S
+const STRIDE_M := {"walk": 2.4, "frolic": 3.8, "sashay": 2.4, "waddle": 2.6, "stomp": 2.1,
+	"run_man": 3.0, "grapevine_r": 4.0, "grapevine_l": 4.0, "floss": 1.5, "disco_point": 1.5}   # world m per loop cycle at BOSS_S
 func _go(c: Dictionary, to: Vector2, t0: float, t1: float, anim := "walk", z1 := 0.0, base := "idle", bend := 0.0, face := 0.86, mul := 1.0) -> void:
 	at(t0, func():
 		if (is_same(c, J) and dead_j) or (is_same(c, P) and dead_p): return
@@ -676,14 +680,22 @@ func _duo_bumps_from(t0: float) -> void:
 	for i in 3:
 		at(t0 + hit_of("duo_hipbump", i), func(): _bump_ring(); m.snd.sfx("hit", 0.8); m.shake = maxf(m.shake, 0.12))   # v40: a thump and a jolt on contact
 
-# one chorus: the hold row before it brings them together; 8 bars, a line every two. Patrick sings E0, E1; Jeff E2, E3.
-func _chorus(hold_row: int, duo_j: Vector2, duo_p: Vector2, fin: bool) -> void:
-	# v52: the approaches are scheduled by the caller as real walks (_go); this only locks the groove on the hold row
+# one chorus: 8 bars, a line every two. Patrick sings E0, E1; Jeff E2, E3. `mode` (1/2/3) picks that chorus's E0/E3
+# dance content; the E1 shitting block is byte-for-byte the same in every chorus and in the finale (user: "You just have
+# to keep the shitting the same"). The t-shirt cannon stays, and Patrick now dances around the stage while firing it.
+func _chorus(hold_row: int, duo_j: Vector2, duo_p: Vector2, fin: bool, mode := 1) -> void:
 	var r0 := hold_row + 1
 	at(rt(r0) - 0.1, func(): _duo_base())
-	# E0 "Jeff is gay so gay": Jeff bends over, Patrick spanks him on the first "gay"; BOOTY SLAP rings on both
-	_duo_at(word_t(r0, 2), "duo_spank_pj")
-	at(word_t(r0, 2), func(): _call("BOOTY SLAP"))   # both slaps (this "gay" and the next) come from _duo's SLAPS
+	var c0 := clip_t0(r0)
+	var c2 := clip_t0(r0 + 4)
+	# E0 "Jeff is gay so gay": chorus 1 keeps the spank on the first "gay" and answers it with a two-beat partner pop;
+	# choruses 2 and 3 open with the full eight-beat duo_line (floss x4, outward disco points, arms-up, button).
+	if mode == 1:
+		_duo_at(word_t(r0, 2), "duo_spank_pj")
+		at(word_t(r0, 2), func(): _call("BOOTY SLAP"))
+		at(c0 + 2.47, func(): _duo("duo_pop"))
+	else:
+		at(c0, func(): _duo("duo_line"); _call("DANCE BREAK"))
 	# E1 "Jeff shit his pants today" (v39): Jeff holds it in, turns his back to Patrick and bends over; Patrick spreads his
 	# cheeks and Jeff pushes on "shit", "his" and "pants" (a fart, the stain spreading, TURD DROP out of his seat each time);
 	# done by "today" (STINK CLOUD), Patrick slaps his seat once (BOOTY SLAP) and kisses it (BUTT KISS)
@@ -709,11 +721,7 @@ func _chorus(hold_row: int, duo_j: Vector2, duo_p: Vector2, fin: bool) -> void:
 	for i in 2:                                                   # the smell lingers round the kiss
 		at(c1 + (72.0 + 8.0 * i) / 30.0, func(): _stink(2 if not fin else 3))
 	# E2 "I suck on dick all day": Jeff daydreams, hands under his chin; he starts drooling on "suck" (DROOL RAIN off his
-	# lip) and bites his lip on "dick"; Patrick bounces up and down beside him, so excited, STARFISH STOMP on each landing
-	var c2 := clip_t0(r0 + 4)
-	# v49 T-SHIRT CANNON (user: "During the two lines of the chorus where Patrick isn't singing, having him pull out a t
-	# shirt cannon. He shoots t shirts at fans that travels so fast that it kills the fans... a 1.5 second delay between
-	# shots"): through E2 and E3 Jeff does his half of the daydream and a vogue alone while Patrick fires into the crowd
+	# lip) and bites his lip on "dick"; Patrick fires the t-shirt cannon and - v53 - DANCES around the stage while firing.
 	var t_stow := rt(r0 + 8) - 0.35
 	if fin:                                                     # the final chorus's E3 is the groin punch: stow before it
 		var hp_t := word_t(r0 + 6, 3) - hit_of("duo_punch", 0)
@@ -732,11 +740,31 @@ func _chorus(hold_row: int, duo_j: Vector2, duo_p: Vector2, fin: bool) -> void:
 	if not FP:
 		for i in 3:
 			at(c2 + hit_of("duo_dream", i), func(): _hearts_at(P, 8))
-	# E3 "Gay gay gay fuck im so gay" (fin: E3fin, handled by the finale): Jeff leans over and honks Patrick's crotch on
-	# the last "gay" (Patrick squeals). Side view: hip bumps on the beat first ("gay gay fuck": started with the line, not
-	# before it, so the daydream ends whole). v49 first person (user: "Have Jeff do a crotch honk on Patrick instead"):
-	# no bumps, Patrick is firing; both play the honk, his arms stay on the cannon (the IK) and he faces front for it
-	if not fin:
+	# v53 (Greg): Patrick's dance routes while he fires the cannon. He stays facing the audience; _cannon_tick aims his
+	# upper body at the fans, so he runs/grapevines sideways and back while shooting over his shoulder. Each route ends
+	# on his duet mark before the next gag (honk in chorus 1, chorus-2 crossing, finale punch).
+	# P never travels left of his own mark while Jeff is on his: the two stay at least the duet GAP apart (the first
+	# pass swung P in front of Jeff and the cannon + star head covered him). He goes out to the right, dances there
+	# with the cannon, then runs/grapevines home.
+	if mode == 1:                                                                      # chorus 1, 22.74-28.02, honk 28.03
+		_go(P, Vector2(duo_p.x + 48.0, FOOT_Y), c2 + 0.20, c2 + 1.51, "run_man", 0.7, "idle", -0.25, 0.0, 1.0)
+		at(c2 + 1.58, func(): _base(P, "run_man"))                                     # running man with the cannon at far right (8 beats)
+		_go(P, duo_p, c2 + 4.94, c2 + 5.48, "run_man", 0.0, "idle", 0.25, 0.0, 1.3)     # sprints home for the honk
+		at(c2 + 3.48, func(): _base(J, "idle"); _shot(J, "floss", 0.2))                # Jeff flosses E3 while P is far right
+	elif mode == 2:                                                                    # chorus 2, 51.28-57.92, cross 58.38
+		_go(P, Vector2(duo_p.x + 52.0, FOOT_Y), c2 + 0.18, c2 + 1.45, "run_man", 0.7, "idle", -0.30, 0.0, 1.0)
+		at(c2 + 1.53, func(): _base(P, "run_man"))                                     # running man with the cannon at far right (two cycles)
+		_go(P, Vector2(duo_p.x + 18.0, FOOT_Y), c2 + 5.10, c2 + 6.25, "grapevine_l", 1.0, "idle", -0.30, 0.0)
+		_go(P, duo_p, c2 + 6.32, c2 + 6.82, "run_man", 0.0, "idle", 0.25, 0.0, 1.0)
+		at(c2 + 3.42, func(): _base(J, "idle"); _shot(J, "floss", 0.2))                # Jeff's E3 solo: floss, then
+		at(c2 + 5.12, func(): _base(J, "idle"); _shot(J, "disco_point", 0.16))         # the disco-point diva phrase
+	else:                                                                              # finale E2, 78.98-82.60, punch 82.99
+		_go(P, Vector2(duo_p.x + 34.0, FOOT_Y), c2 + 0.16, c2 + 1.38, "grapevine_r", 0.8, "idle", 0.25, 0.0)
+		at(c2 + 1.46, func(): _base(P, "run_man"))                                     # running man with the cannon (79.77/81.27 shots)
+		_go(P, duo_p, c2 + 2.58, c2 + 3.78, "run_man", 0.0, "idle", -0.20, 0.0, 1.0)
+	# E3 "Gay gay gay fuck im so gay" (fin: E3fin, handled by the finale): chorus 1 keeps the crotch honk on the last "gay";
+	# chorus 2 gives E3 to the two solo phrases scheduled above (Jeff floss -> disco point, Patrick dancing with the cannon).
+	if not fin and mode == 1:
 		var c3 := clip_t0(r0 + 6)
 		if not FP: _duo_bumps_from(c3)
 		var tq := c3 + float(moves.get("duo_hipbump", {}).get("len", 2.13))
@@ -1839,7 +1867,7 @@ func _cannon_at(t0: float, t1: float) -> void:
 func _cannon_draw() -> void:
 	if dead_p or peace or cannon == null: return
 	can.on = true; can.fan = -1
-	P.shot = ""; P.hold = false; _base(P, "idle")
+	P.shot = ""; P.hold = false; P.yaw = 0.0; P.aim_yaw = 0.0; _base(P, "idle")
 	m.snd.sfx("cock"); _call("T-SHIRT CANNON"); _face(P, "smile", 1.0, 1.5); _face(P, "derp", 0.5, 1.5)
 func _cannon_aim() -> void:
 	if not can.on: return
@@ -1865,7 +1893,7 @@ func _cannon_stow() -> void:
 	for o in props: if o.k == "shirt": flying[int(o.fan)] = true
 	for i in hall.hop.keys(): if not flying.has(i): hall.set_hop(i, false)
 	if dead_p or peace: return
-	P.yaw = 0.0
+	P.yaw = 0.0; P.aim_yaw = 0.0
 	at_now(0.45, func(): if not can.on and not dead_p and not peace: _base(P, "duo_groove"))
 func _fan_chest(i: int) -> Vector3:
 	return (hall.fans[i].w as Vector3) + Vector3(0, 0.9 + (0.5 if hall.hop.has(i) else 0.0), 0)
@@ -1936,8 +1964,14 @@ func _cannon_tick(dt: float) -> void:
 	var pn: Node3D = P.node
 	var rear := pn.global_transform * CAN_REAR
 	var tgt := _fan_chest(can.fan) if int(can.fan) >= 0 else pn.global_transform * Vector3(0, 0.0, 3.0)
-	if can.on and int(can.fan) >= 0 and P.shot == "":                       # he turns to the fan he aims at (not while honked)
-		P.yaw = clampf(atan2(tgt.x - pn.global_position.x, tgt.z - pn.global_position.z), -0.7, 0.7)
+	# v53: the cannon no longer pins him to one spot. While firing he keeps the last aim between shots (so the dance
+	# travel's own facing does not snap him back and forth every 0.1 s); _duo sets yaw 0 for the chorus-1 honk.
+	if can.on and P.shot == "":
+		if int(can.fan) >= 0:
+			P.yaw = clampf(atan2(tgt.x - pn.global_position.x, tgt.z - pn.global_position.z), -0.7, 0.7)
+			P.aim_yaw = P.yaw
+		elif P.has("aim_yaw"):
+			P.yaw = float(P.aim_yaw)
 	var aim := Basis.looking_at(tgt - rear, Vector3.UP)
 	var kb := float(can.kick)
 	aim = aim * Basis(Vector3.RIGHT, 0.35 * kb * kb)                         # the recoil: muzzle up, back into him
