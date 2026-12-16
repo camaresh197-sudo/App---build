@@ -63,6 +63,27 @@ t-shirt cannon stays and Patrick now dances around the stage while firing it.
   every 0.1 s. His cannon phases are all movement: running man out to the right, high-knee running man in place while
   firing, then grapevine/running man back to his mark. He never travels left of his own duet mark while Jeff is on his,
   so the cannon and his wide star head never cover Jeff.
+## Playtest fixes (v53a: hat, cape, floating legs)
+
+- **Hand through hat (`hat_tip`)**: the old IK reach put Jeff's palm inside the crown for ~0.6 s in both A-section hat
+  tips. Replaced his `hat_tip` action: the right hand now shoots straight up in a flourish beside the hat (the same
+  vertical arm angle that reads clearly in `disco_point`) while the head bows and the hat bone tips forward.
+- **Cape wrapping/clipping in `spin_drop`**: the Y-twists on the three cape bones during the 360° helicopter turn
+  wrapped the cloth through the waist/legs. The spin now trails the cape straight back with gentle X billow (`16/9/5°`);
+  the back-half cape rotations on the ground pose are unchanged.
+- **Floating/levitating poses**:
+  - `floss`, `disco_point`, `sing` and `daydream` are now planted loops (no `PLANT_OPTS` exempt) on one symmetric
+    soft-knee stance; both boots are planted for every frame (`planted L/R` all frames in the plant log) and the
+    dance is in hips, torso, shoulders, arms and head. Asymmetric leg bends that hid/flicked a boot are gone.
+  - Jeff's A-section `sing` base loop was replaced by a clean crooner sway (one hand on hip, one open hand low, head
+    nod); the old arms-out sway and arm-through-hat frames are gone.
+  - The FP daydream now uses Jeff's new `daydream` clip: hand on heart, hand on hip, both feet planted, same 3.333 s
+    with drool/brow/bite still driven by the game. Patrick's paired `duo_dream` is untouched.
+  - `spin_drop` was rebuilt without `grounded()`'s leg-planting `_q` on the lying-back pose, which had propped the
+    torso up into a bridge above the deck; raw poses + per-frame grounding now put him flat on the floor.
+- **Paired `duo_line` / `duo_pop`** were rebuilt with the new planted floss/point stances; the BVH overlap check is
+  down to 3–4 single-frame finger/forearm touches, and the duet still opens the formation for the arm shapes.
+- `duo_line`'s outer-arm `PAIR_UP` uses ±136° (vertical in this rig; ±172° reads as a horizontal T-pose).
 - No extra bones or faces were added: the existing 65-joint (Jeff) and 90-joint (Patrick) rigs already carry the hips,
   spine, shoulders, legs, cape and tail needed for these phrases, and extra skinned vertices would cost the frame
   budget measured earlier (the worst sections have only ~2-5 ms of headroom).

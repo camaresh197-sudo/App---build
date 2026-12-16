@@ -1,5 +1,14 @@
 {
  "_note": "Boss moves from tools/boss_duet/build_duet.py: who plays it (J, P, or JP = both at once, standing GAP apart), its length and the times of its touches, in seconds from its start.",
+ "daydream": {
+  "hit": [
+   0.567,
+   1.4,
+   2.233
+  ],
+  "len": 3.333,
+  "who": "J"
+ },
  "disco_point": {
   "hit": [],
   "len": 1.667,

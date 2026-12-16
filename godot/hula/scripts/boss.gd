@@ -728,7 +728,7 @@ func _chorus(hold_row: int, duo_j: Vector2, duo_p: Vector2, fin: bool, mode := 1
 		t_stow = minf(word_t(r0 + 6, 1), hp_t - 0.05) - 0.4
 	if FP: _cannon_at(c2, t_stow)
 	at(c2, func():
-		if FP: _shot(J, "duo_dream", 0.12)
+		if FP: _shot(J, "daydream", 0.12)            # v53a: both feet planted (old duo_dream heel-pop read as a floating leg)
 		else: _duo("duo_dream")
 		_face(J, "brow_up_L", 0.8, 3.3); _face(J, "brow_up_R", 0.8, 3.3)
 	)

@@ -1147,7 +1147,9 @@ if want("twerk"):
                       (26, TW_UP), (30, TW_DOWN), (35, TW_UP2), (39, TW_DEEP), (43, TW_UP2),
                       (46, TW_OUT), (50, TW_END)], hits=[12, 21, 30, 39])
 if want("spin_drop"):
-    def sd(extra, lift=0.0): return grounded(J, merge({"Root": [("Z", 0)]}, extra), lift=lift)
+    # v53a: raw poses (no grounded()/plant_pose _q). grounded() planted the legs of the lying-back pose, which lifted
+    # the hips/torso into a bridge above the deck; ground_action alone grounds the lowest vertex every frame.
+    def sd(extra, lift=0.0): return merge({"Root": [("Z", 0)]}, extra)
     SD_WIND = sd({"Root": [("Z", -35)], "hips": [("X", 18)], "spine": [("X", 16)], "chest": [("X", 8)], "neck": [("X", -8)],
                   "head": [("X", -6), ("Z", 20)], "thigh.L": [("X", -28), ("Y", -4)], "thigh.R": [("X", -28), ("Y", 4)],
                   "shin.L": [("X", 46)], "shin.R": [("X", 46)], "foot.L": [("X", -18)], "foot.R": [("X", -18)],
@@ -1157,8 +1159,10 @@ if want("spin_drop"):
                "head": [("X", -6), ("Z", 18)], "thigh.L": [("X", -8)], "shin.L": [("X", 10)], "foot.L": [("X", 4)],
                "thigh.R": [("X", -52), ("Y", 6)], "shin.R": [("X", 72)], "foot.R": [("X", 18)],
                "upperarm.L": [("Y", -88)], "upperarm.R": [("Y", 88)], "forearm.L": [("Y", -8)], "forearm.R": [("Y", 8)],
-               "cape.0": [("X", -22), ("Y", 18)], "cape.1": [("X", -12), ("Y", 14)], "cape.2": [("Y", 18)], "hat": [("X", -8), ("Y", 6)]}
-    def sd_spin(z): return grounded(J, merge(SD_SPIN, {"Root": [("X", -6), ("Z", z)]}))
+               # v53a: the old Y-twists (18/14/18) wrapped the cape through the waist/knees while the Root spun;
+               # a plain trailing X billow keeps it as one clean cloth behind him through the turn.
+               "cape.0": [("X", 16)], "cape.1": [("X", 9)], "cape.2": [("X", 5)], "hat": [("X", -8), ("Y", 6)]}
+    def sd_spin(z): return merge(SD_SPIN, {"Root": [("X", -6), ("Z", z)]})
     SD_TIP = sd({"Root": [("X", -30)], "hips": [("X", 10)], "spine": [("X", -8)], "chest": [("X", -6)], "neck": [("X", 6)],
                  "head": [("X", -10)], "thigh.L": [("X", -40), ("Y", -6)], "thigh.R": [("X", -46), ("Y", 8)],
                  "shin.L": [("X", 66)], "shin.R": [("X", 72)], "foot.L": [("X", -10)], "foot.R": [("X", -10)],
@@ -1182,13 +1186,13 @@ if want("spin_drop"):
                     "shin.R": [("X", 108)], "foot.L": [("X", -34)], "foot.R": [("X", -34)],
                     "upperarm.L": [("X", -40), ("Y", -22)], "upperarm.R": [("X", -40), ("Y", 22)],
                     "forearm.L": [("X", -25)], "forearm.R": [("X", -25)], "cape.0": [("X", 22)]})
-    SD_TADA = grounded(J, {"Root": [("Z", 0)], "hips": [("Y", 8), ("Z", -8)], "spine": [("X", -6), ("Y", -6)],
+    SD_TADA = {"Root": [("Z", 0)], "hips": [("Y", 8), ("Z", -8)], "spine": [("X", -6), ("Y", -6)],
                            "chest": [("X", -8), ("Z", 8)], "neck": [("X", 4)], "head": [("X", -8), ("Z", 16)],
                            "thigh.L": [("X", -8), ("Y", -4)], "thigh.R": [("X", -4), ("Y", 8)], "shin.L": [("X", 10)],
                            "shin.R": [("X", 18)], "foot.R": [("X", 16)],
                            "upperarm.L": [("Y", -150), ("X", -10)], "upperarm.R": [("Y", 125), ("X", 10)],
                            "forearm.L": [("Y", -14)], "forearm.R": [("Y", 18)],
-                           "cape.0": [("Y", -14), ("X", 6)], "cape.1": [("Y", -8)], "hat": [("X", -10)]})
+                           "cape.0": [("Y", -14), ("X", 6)], "cape.1": [("Y", -8)], "hat": [("X", -10)]}
     PLANT_OPTS["spin_drop"] = {"exempt": True}
     solo(J, "spin_drop", [(0, J0), (4, SD_WIND), (8, sd_spin(55)), (11, sd_spin(145)), (14, sd_spin(235)), (17, sd_spin(325)),
                           (19, sd_spin(360)), (23, SD_TIP), (27, SD_BACK), (30, SD_BACK2), (34, SD_BACK), (40, SD_KNEES),
@@ -1407,67 +1411,111 @@ if want("run_man"):
     for _C in (J, P):
         solo(_C, "run_man", _dk(_C.tag, _rm_keys(_C.tag)))
 
-# ---- floss: straight arms swing side to side like a jump rope while the hips punch the opposite way; two swings per
-# bar, torso opening with the arms. Self-contained (arms stay in each dancer's own sagittal plane), so both can floss
-# side by side. Used as a solo/in-line groove and the core of the paired duo_line routine.
-FL_L = {"hips": [("Y", 12), ("Z", -8)], "spine": [("Y", -8), ("Z", 8)], "chest": [("Y", -6), ("Z", 6)],
-        "neck": [("Y", 4)], "head": [("Y", 8), ("Z", -4), ("X", -3)],
-        "thigh.L": [("X", -18), ("Y", 10)], "shin.L": [("X", 34)], "foot.L": [("X", -14)],
-        "thigh.R": [("X", -20), ("Y", 10)], "shin.R": [("X", 38)], "foot.R": [("X", -16)],
-        "upperarm.L": [("X", -52), ("Y", -26)], "forearm.L": [("X", -16)], "hand.L": [("Y", -8)],
-        "upperarm.R": [("X", 42), ("Y", 26)], "forearm.R": [("X", -10)], "_root": (-0.05, 0, 0)}
-FL_LD = {"hips": [("Y", 10), ("Z", -6), ("X", 3)], "spine": [("Y", -6), ("Z", 6), ("X", 4)], "chest": [("Y", -5), ("Z", 4)],
-         "head": [("Y", 6), ("X", 2)], "thigh.L": [("X", -28), ("Y", 10)], "shin.L": [("X", 50)], "foot.L": [("X", -22)],
-         "thigh.R": [("X", -30), ("Y", 10)], "shin.R": [("X", 54)], "foot.R": [("X", -24)],
-         "upperarm.L": [("X", -46), ("Y", -22)], "forearm.L": [("X", -20)], "upperarm.R": [("X", 36), ("Y", 22)],
-         "forearm.R": [("X", -12)], "_root": (-0.06, 0, 0)}
+# v53a (fix after playtest: "odd movements or floating legs"): floss and disco_point are in-place loops, so their feet
+# are PLANTED (not exempt) in one symmetric soft-knee stance; the dance lives in hips, torso, shoulders, head and arms,
+# never in a hidden/lifted leg. Both boots stay visible and on the floor. (The old asymmetric legs + free FK let one
+# foot drift/hover and cross behind the other at hall distance.)
+STANCE = {"thigh.L": [("X", -18), ("Y", 8)], "shin.L": [("X", 34)], "foot.L": [("X", -15)],
+          "thigh.R": [("X", -18), ("Y", 8)], "shin.R": [("X", 34)], "foot.R": [("X", -15)]}
+STANCE_DIP = {"thigh.L": [("X", -28), ("Y", 8)], "shin.L": [("X", 50)], "foot.L": [("X", -22)],
+              "thigh.R": [("X", -28), ("Y", 8)], "shin.R": [("X", 50)], "foot.R": [("X", -22)]}
+STANCE_TALL = {"thigh.L": [("X", -8), ("Y", 8)], "shin.L": [("X", 16)], "foot.L": [("X", -7)],
+               "thigh.R": [("X", -8), ("Y", 8)], "shin.R": [("X", 16)], "foot.R": [("X", -7)]}
+
+# ---- floss: straight arms swing low across the hips while the hips punch the opposite way; two swings per bar.
+# Self-contained arms (each dancer's own sagittal plane) so both can floss side by side; legs stay on STANCE.
+FL_L = merge(STANCE, {"hips": [("Y", 12), ("Z", -8)], "spine": [("Y", -8), ("Z", 8)], "chest": [("Y", -6), ("Z", 6)],
+                      "neck": [("Y", 4)], "head": [("Y", 8), ("Z", -4), ("X", -3)],
+                      "upperarm.L": [("X", -40), ("Y", -16)], "forearm.L": [("X", -16)], "hand.L": [("Y", -8)],
+                      "upperarm.R": [("X", 32), ("Y", 16)], "forearm.R": [("X", -10)]})
+FL_LD = merge(STANCE_DIP, {"hips": [("Y", 10), ("Z", -6), ("X", 3)], "spine": [("Y", -6), ("Z", 6), ("X", 4)], "chest": [("Y", -5), ("Z", 4)],
+                           "head": [("Y", 6), ("X", 2)],
+                           "upperarm.L": [("X", -34), ("Y", -14)], "forearm.L": [("X", -20)], "upperarm.R": [("X", 26), ("Y", 14)],
+                           "forearm.R": [("X", -12)]})
 if want("floss"):
-    PLANT_OPTS["floss"] = {"exempt": True}
     J_LOOPS.add("floss")
     _fl = [(0, FL_L, -1), (6, FL_LD, -0.7), (13, mirror(FL_L), 1), (19, mirror(FL_LD), 0.7),
            (25, FL_L, -1), (31, FL_LD, -0.7), (38, mirror(FL_L), 1), (44, mirror(FL_LD), 0.7), (50, FL_L, -1)]
     for _C in (J, P):
         solo(_C, "floss", _dk(_C.tag, _fl))
 
-# ---- disco_point: a four-count diva phrase (Travolta point up-right with a hip pop, slice down across the body to the
-# other hip, the same to the left, both arms open in a V, two quick shoulder shimmies, home). Fingers do not read at
-# hall distance, so the point is a straight arm and the wrist snaps at the top.
-DP_HOME = {"hips": [("Y", -3)], "spine": [("X", 2)], "chest": [("X", -1)], "head": [("X", -2)],
-           "thigh.L": [("X", -18), ("Y", 8)], "shin.L": [("X", 34)], "foot.L": [("X", -15)],
-           "thigh.R": [("X", -18), ("Y", 8)], "shin.R": [("X", 34)], "foot.R": [("X", -15)],
-           "upperarm.L": [("Y", -12), ("X", -15)], "forearm.L": [("Y", 75)],
-           "upperarm.R": [("Y", 12), ("X", -15)], "forearm.R": [("Y", -75)], "_root": (0, 0, 0)}
-DP_POINT = {"hips": [("Y", -10), ("Z", 7)], "spine": [("Y", 4), ("Z", -5), ("X", -2)], "chest": [("Y", 5), ("Z", -2)],
-            "neck": [("Y", -2)], "head": [("Y", -7), ("Z", 9)],
-            "thigh.L": [("Z", -5), ("X", -20), ("Y", 13)], "shin.L": [("X", 38)], "foot.L": [("X", -17), ("Z", 2)],
-            "thigh.R": [("Z", 4), ("X", -24), ("Y", 9)], "shin.R": [("X", 48)], "foot.R": [("X", -24), ("Z", -4)],
-            "upperarm.L": [("Y", -133), ("X", -14)], "forearm.L": [("Y", -6)], "hand.L": [("Y", -16)],
-            "upperarm.R": [("Y", 10), ("X", -15)], "forearm.R": [("Y", -75)], "_root": (0.05, 0, 0)}
-DP_SLICE = {"hips": [("Y", 8), ("Z", -6)], "spine": [("Y", -6), ("Z", 5), ("X", 4)], "chest": [("Y", -4), ("Z", 3)],
-            "head": [("Y", 6), ("X", 5), ("Z", -4)],
-            "thigh.L": [("Z", -4), ("X", -24), ("Y", 9)], "shin.L": [("X", 46)], "foot.L": [("X", -22), ("Z", 2)],
-            "thigh.R": [("Z", 5), ("X", -20), ("Y", 13)], "shin.R": [("X", 38)], "foot.R": [("X", -16), ("Z", -2)],
-            "upperarm.L": [("X", -50), ("Y", 24)], "forearm.L": [("X", -12)], "hand.L": [("Y", 10)],
-            "upperarm.R": [("Y", 12), ("X", -15)], "forearm.R": [("Y", -75)], "_root": (0.02, 0, 0)}
-DP_V = {"hips": [("Y", 2)], "spine": [("X", -3)], "chest": [("X", -4)], "neck": [("X", 2)], "head": [("X", -4)],
-        "thigh.L": [("X", -24), ("Y", 10)], "shin.L": [("X", 42)], "foot.L": [("X", -18)],
-        "thigh.R": [("X", -24), ("Y", 10)], "shin.R": [("X", 42)], "foot.R": [("X", -18)],
-        "upperarm.L": [("Y", -110), ("X", -12)], "forearm.L": [("Y", -18)], "hand.L": [("Y", -8)],
-        "upperarm.R": [("Y", 110), ("X", -12)], "forearm.R": [("Y", 18)], "hand.R": [("Y", 8)], "_root": (0, 0, 0)}
-DP_SHY = {"hips": [("Y", -4)], "spine": [("Z", 10), ("X", 3)], "chest": [("Z", 8), ("X", -2)], "neck": [("Z", -4)],
-          "head": [("Z", -8), ("X", -2)],
-          "thigh.L": [("X", -22), ("Y", 9)], "shin.L": [("X", 40)], "foot.L": [("X", -18)],
-          "thigh.R": [("X", -22), ("Y", 9)], "shin.R": [("X", 40)], "foot.R": [("X", -18)],
-          "upperarm.L": [("Y", -55)], "forearm.L": [("Y", -100)], "upperarm.R": [("Y", 55)], "forearm.R": [("Y", 100)],
-          "_root": (-0.02, 0, 0)}
+# ---- disco_point: a four-count diva phrase (Travolta point up with a hip pop, slice across the body, the same to the
+# other side, both arms open in a V, two quick shoulder shimmies, home). Fingers do not read at hall distance, so the
+# point is a straight arm and the wrist snaps at the top. Both boots stay planted; hips + torso + arms tell the story.
+DP_HOME = merge(STANCE, {"hips": [("Y", -3)], "spine": [("X", 2)], "chest": [("X", -1)], "head": [("X", -2)],
+                         "upperarm.L": [("Y", -12), ("X", -15)], "forearm.L": [("Y", 75)],
+                         "upperarm.R": [("Y", 12), ("X", -15)], "forearm.R": [("Y", -75)]})
+DP_POINT = merge(STANCE, {"hips": [("Y", -10), ("Z", 7)], "spine": [("Y", 4), ("Z", -5), ("X", -2)], "chest": [("Y", 5), ("Z", -2)],
+                          "neck": [("Y", -2)], "head": [("Y", -7), ("Z", 9)],
+                          "upperarm.L": [("Y", -133), ("X", -14)], "forearm.L": [("Y", -6)], "hand.L": [("Y", -16)],
+                          "upperarm.R": [("Y", 10), ("X", -15)], "forearm.R": [("Y", -75)]})
+DP_SLICE = merge(STANCE, {"hips": [("Y", 8), ("Z", -6)], "spine": [("Y", -6), ("Z", 5), ("X", 4)], "chest": [("Y", -4), ("Z", 3)],
+                          "head": [("Y", 6), ("X", 5), ("Z", -4)],
+                          "upperarm.L": [("X", -50), ("Y", 24)], "forearm.L": [("X", -12)], "hand.L": [("Y", 10)],
+                          "upperarm.R": [("Y", 12), ("X", -15)], "forearm.R": [("Y", -75)]})
+DP_V = merge(STANCE_DIP, {"hips": [("Y", 2)], "spine": [("X", -3)], "chest": [("X", -4)], "neck": [("X", 2)], "head": [("X", -4)],
+                          "upperarm.L": [("Y", -110), ("X", -12)], "forearm.L": [("Y", -18)], "hand.L": [("Y", -8)],
+                          "upperarm.R": [("Y", 110), ("X", -12)], "forearm.R": [("Y", 18)], "hand.R": [("Y", 8)]})
+DP_SHY = merge(STANCE, {"hips": [("Y", -4)], "spine": [("Z", 10), ("X", 3)], "chest": [("Z", 8), ("X", -2)], "neck": [("Z", -4)],
+                        "head": [("Z", -8), ("X", -2)],
+                        "upperarm.L": [("Y", -55)], "forearm.L": [("Y", -100)], "upperarm.R": [("Y", 55)], "forearm.R": [("Y", 100)]})
 if want("disco_point"):
-    PLANT_OPTS["disco_point"] = {"exempt": True}
     J_LOOPS.add("disco_point")
     _dp = [(0, DP_HOME, 0), (5, DP_POINT, -1), (9, DP_POINT, -1), (14, DP_SLICE, 0.6), (18, DP_HOME, 0),
            (23, mirror(DP_POINT), 1), (27, mirror(DP_POINT), 1), (32, mirror(DP_SLICE), -0.6), (36, DP_V, 0),
            (40, DP_V, 0), (43, DP_SHY, 1), (47, mirror(DP_SHY), -1), (50, DP_HOME, 0)]
     for _C in (J, P):
         solo(_C, "disco_point", _dk(_C.tag, _dp))
+
+# ---- clean crooner loop (Jeff-only override of his old `sing`, whose wide airplane arms and arm-through-hat frame
+# showed up in the A-section screenshots). Soft-knee two-foot stance, weight rocking side to side, one hand on the hip
+# and the other open low, head nodding on the beat; the arms never rise near the hat.
+if want("sing"):
+    SG_A = merge(STANCE, {"hips": [("Y", -8), ("Z", 5)], "spine": [("X", 2), ("Y", 4), ("Z", -4)], "chest": [("Y", 5), ("Z", -2)],
+                          "neck": [("Y", -2), ("X", 2)], "head": [("Y", -6), ("Z", 4), ("X", -2)],
+                          "upperarm.L": [("Y", -10), ("X", -15)], "forearm.L": [("Y", 75)],
+                          "upperarm.R": [("Y", 10), ("X", -12)], "forearm.R": [("X", -70)], "hand.R": [("Y", 15)]})
+    SG_AD = merge(STANCE_DIP, {"hips": [("Y", -7), ("Z", 4)], "spine": [("X", 3), ("Y", 3), ("Z", -3)], "chest": [("Y", 4), ("Z", -2)],
+                               "neck": [("X", 3)], "head": [("Y", -5), ("Z", 3)],
+                               "upperarm.L": [("Y", -10), ("X", -15)], "forearm.L": [("Y", 75)],
+                               "upperarm.R": [("Y", 14), ("X", -14)], "forearm.R": [("X", -62)], "hand.R": [("Y", 18)]})
+    SG_B = merge(mirror(SG_A), STANCE)
+    SG_BD = merge(mirror(SG_AD), STANCE_DIP)
+    _sg = [(0, SG_A, 1), (6, SG_AD, 0.7), (13, SG_B, -1), (19, SG_BD, -0.7), (25, SG_A, 1), (31, SG_AD, 0.7),
+           (38, SG_B, -1), (44, SG_BD, -0.7), (50, SG_A, 1)]
+    solo(J, "sing", _dk("J", _sg))
+
+# ---- clean daydream for FP: Jeff stands on both feet (no heel-pop or knee-crossing leg), sways dreamily, one hand on
+# his heart and the other floating open; the game still grows his drool, brows and lip bite on top. 100 f = duo_dream len.
+if want("daydream"):
+    DR_A = merge(STANCE, J_HIP_R, {"hips": [("Y", -6), ("Z", 4)], "spine": [("X", 2), ("Y", 3), ("Z", -3)], "chest": [("X", -1), ("Y", 4)],
+                          "neck": [("X", 3), ("Y", 3)], "head": [("X", -6), ("Y", 8), ("Z", 8)],
+                          "upperarm.L": [("X", -18), ("Y", -8)], "forearm.L": [("X", -75), ("Z", -20)], "hand.L": [("Y", -6)]})
+    DR_AD = merge(STANCE_DIP, J_HIP_R, {"hips": [("Y", -5), ("Z", 3)], "spine": [("X", 3), ("Y", 3), ("Z", -2)], "chest": [("X", -1), ("Y", 3)],
+                               "neck": [("X", 3)], "head": [("X", -5), ("Y", 6), ("Z", 5)],
+                               "upperarm.L": [("X", -18), ("Y", -8)], "forearm.L": [("X", -75), ("Z", -20)], "hand.L": [("Y", -6)]})
+    DR_B = merge(STANCE, J_HIP_R, {"hips": [("Y", 3), ("Z", -2)], "spine": [("X", 1), ("Y", -2), ("Z", 2)], "chest": [("X", -2), ("Y", -2)],
+                          "neck": [("X", 2), ("Y", -3)], "head": [("X", -8), ("Y", -4), ("Z", -5)],
+                          "upperarm.L": [("X", -18), ("Y", -8)], "forearm.L": [("X", -75), ("Z", -20)], "hand.L": [("Y", -6)]})
+    DR_BD = merge(STANCE_DIP, J_HIP_R, {"hips": [("Y", 3), ("Z", -2)], "spine": [("X", 3), ("Y", -2), ("Z", 2)], "chest": [("X", -1), ("Y", -2)],
+                               "neck": [("X", 3), ("Y", -2)], "head": [("X", -6), ("Y", -3), ("Z", -4)],
+                               "upperarm.L": [("X", -18), ("Y", -8)], "forearm.L": [("X", -75), ("Z", -20)], "hand.L": [("Y", -6)]})
+    _dr = [(0, DR_A, 1), (12, DR_AD, 0.7), (25, DR_B, -1), (37, DR_BD, -0.7), (50, DR_A, 1),
+           (62, DR_AD, 0.7), (75, DR_B, -1), (87, DR_BD, -0.7), (100, DR_B, -0.3)]
+    solo(J, "daydream", _dk("J", _dr), hits=[17, 42, 67])
+
+# ---- clean hat_tip override: the old hurt hand solved onto the hat mesh and sank through the crown at 1.7-2.3 s and
+# 6.75-7.5 s (user circled it). The hand now shoots straight up in a sassy flourish BESIDE the hat (same straight-up
+# angle that clears the hat in disco_point) while his head bows and the hat itself tips forward; never touches the mesh.
+if want("hat_tip"):
+    HT_BASE = merge(STANCE_TALL, J_HIP_L)
+    HT_LOW = merge(STANCE_TALL, J_HIP_L, {"upperarm.R": [("Y", 62), ("X", -10)], "forearm.R": [("Y", 14)], "hand.R": [("Y", 8)],
+                                          "chest": [("X", -2)]})
+    HT_ARM = merge(STANCE_TALL, J_HIP_L, {"upperarm.R": [("Y", 133), ("X", -14)], "forearm.R": [("Y", 6)], "hand.R": [("Y", 16)],
+                                          "chest": [("X", -3)]})
+    HT_BOW = merge(HT_ARM, {"neck": [("X", 10)], "head": [("X", 8), ("Y", -5)], "hat": [("X", 18)], "chest": [("X", 4)]})
+    HT_DOWN = merge(STANCE_TALL, J_HIP_L, {"upperarm.R": [("Y", 42), ("X", -8)], "forearm.R": [("Y", 10)], "chest": [("X", -1)]})
+    solo(J, "hat_tip", [(0, HT_BASE), (5, HT_LOW), (10, HT_ARM), (16, HT_BOW), (28, HT_BOW), (36, HT_ARM), (41, HT_DOWN), (46, HT_BASE)])
 
 # ---- PAIRED DANCE BREAKS (start and end in the groove hold so they cut in and out of duo_groove cleanly)
 # Both face front at GAP. Floss arms stay in each dancer's own plane; the outward "disco point" always uses the arm
