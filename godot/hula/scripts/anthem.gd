@@ -1,7 +1,8 @@
 extends Node
 # Pre-boss "National Anthem" test level (reuses the boss fight's hall, floating stage and giant screen; no Jeff/Patrick).
 # 5..0 countdown on the big screen -> announcer -> Trump sings the anthem -> the shooter grazes his ear ->
-# "FIND THE SHOOTER FIND THE SHOOTER" blinks twice -> drag to look around the stands and tap the hidden shooter:
+# "FIND THE SHOOTER" blinks + an arrow/ring points at the shooter -> drag to look around the stands and tap him
+# while Trump keeps singing (no pause):
 #   * killed: Trump sings the rest of the song, says "Thank you very much, thank you very much", waves twice,
 #     stumbles face-first into a hovering helicopter (only his feet show), which lifts off the top of the screen; level ends.
 #   * not found in FIND_TIME: the shooter's next shot takes his face off -> head burst, body topples -> level ends.
@@ -51,7 +52,6 @@ const HallScript := preload("res://scripts/boss_hall.gd")
 # level timing (the song .wav carries the ear gunshot at 17.443 s and "Fuck you! You missed!" 18.8-21.4 s)
 const T_INTRO := 5.0
 const EAR_T := 17.443
-const PAUSE_T := 22.04                 # hold just before line 3 until the shooter is dealt with
 const SONG_END := 78.70
 const FIND_TIME := 12.0                # the shooter's second (face) shot if not found in time
 const TRUMP_Z := 6.0
@@ -98,7 +98,6 @@ var tl := 0.0
 var song_t := 0.0
 var find_t := 0.0
 var ear_done := false
-var song_paused := false
 var shooter_dead := false
 var dead := false
 var finished := false
@@ -248,7 +247,7 @@ func _apply_face(clip: String, t: float) -> void:
 				(e[0] as MeshInstance3D).set_blend_shape_value(int(e[1]), v)
 
 func _restart() -> void:
-	mode = "intro"; tl = 0.0; song_t = 0.0; find_t = 0.0; ear_done = false; song_paused = false
+	mode = "intro"; tl = 0.0; song_t = 0.0; find_t = 0.0; ear_done = false
 	shooter_dead = false; dead = false; finished = false; msg_on = false; find_msg_t = -1.0; down_t = -1.0
 	_last_num = -1; look = 0.0; look_yaw = 0.0; hall_t = 0.0; _intro_bip = -1
 	trump.position = TRUMP_POS; trump.rotation = Vector3.ZERO
@@ -391,31 +390,25 @@ func tick(dt: float) -> void:
 	if screen_draw: screen_draw.queue_redraw()
 
 func _start_song() -> void:
-	mode = "sing"; song_t = 0.0; find_t = 0.0; ear_done = false; song_paused = false
+	mode = "sing"; song_t = 0.0; find_t = 0.0; ear_done = false
 	song_p.play(0.0)
 	_set_clip("sing", 0.0)
 	m.snd.sfx("power", 0.5)
 
 func _sing_tick(dt: float) -> void:
-	if not song_paused:
-		song_t += dt
-		if not qa_freeze: ap.seek(minf(song_t, float(_clip_len.get("sing", 79.0))), true)
+	# the anthem plays straight through: the shooter hunt runs on top of it (no pause, no hold)
+	song_t += dt
+	if not qa_freeze: ap.seek(minf(song_t, float(_clip_len.get("sing", 79.0))), true)
 	if not ear_done and song_t >= EAR_T:
 		_ear_event()
 	if ear_done and not shooter_dead and not dead:
 		find_t += dt
 		if find_t >= FIND_TIME:
 			_face_death(); return
-	# interlude end: hold just before line 3 until the shooter is dealt with
-	if not song_paused and not shooter_dead and not dead and song_t >= PAUSE_T:
-		song_paused = true
-		song_p.stream_paused = true
-		ap.seek(PAUSE_T, true)
 	if not dead and song_t >= SONG_END:
 		_start_thanks(); return
-	if ear_done and not dead:
-		var u := find_t
-		msg_on = (u >= 0.12 and u < 0.62) or (u >= 0.94 and u < 1.44)
+	if ear_done and not dead and not shooter_dead:
+		msg_on = (find_t >= 0.12 and find_t < 0.62) or (find_t >= 0.94 and find_t < 1.44)
 	else:
 		msg_on = false
 
@@ -428,9 +421,6 @@ func _kill_shooter() -> void:
 	shooter_dead = true; down_t = 0.0; msg_on = false
 	gun_p.play()
 	m.snd.sfx("hit", 0.9)
-	if song_paused:
-		song_paused = false
-		song_p.stream_paused = false
 
 func _start_thanks() -> void:
 	mode = "thanks"; tl = 0.0
@@ -493,7 +483,6 @@ func _face_death() -> void:
 	_stop_audio()
 	gun_p.play()
 	m.shake = maxf(m.shake, 0.45)
-	if song_paused: song_paused = false
 	_hide(HEAD_NODES, true); _hide(EAR_NODES, true); _hide(NECK_NODES, false)
 	_spawn_gore(trump.to_global(Vector3(0.0, 1.80, 0.0)))
 	_set_clip("death", 0.0)
@@ -512,8 +501,8 @@ func _death_tick(dt: float) -> void:
 func _build_shooter() -> void:
 	shooter = Node3D.new(); shooter.position = SHOOTER_POS; vp.add_child(shooter)
 	var dark := _mat3(Color("14161d"), 0.85)
-	var skin := _mat3(Color("d39a78"), 0.6)
-	var red := _mat3(Color("d61f2a"), 0.55)
+	var skin := _mat3(Color("e0a985"), 0.6); skin.emission_enabled = true; skin.emission = Color("8a5a44"); skin.emission_energy_multiplier = 0.35
+	var red := _mat3(Color("e81f2c"), 0.5); red.emission_enabled = true; red.emission = Color("c8141e"); red.emission_energy_multiplier = 0.55
 	var gunm := _mat3(Color("0b0d10"), 0.35, 0.7)
 	_box3(Vector3(0.50, 0.85, 0.44), Vector3(0, 0.43, 0), dark, shooter)
 	_box3(Vector3(0.63, 0.78, 0.38), Vector3(0, 1.24, 0), dark, shooter)
@@ -530,8 +519,11 @@ func _build_shooter() -> void:
 	shooter.add_child(rifle)
 	_box3(Vector3(0.07, 0.20, 0.24), shoulder + dir * 0.12 + Vector3(0, -0.12, 0), dark, shooter)
 	var gm := StandardMaterial3D.new(); gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	gm.albedo_color = Color("fff2a8"); gm.emission_enabled = true; gm.emission = Color("fff2a8"); gm.emission_energy_multiplier = 3.0
-	shooter_glint = _sph3(0.075, shoulder + dir * 1.10, gm, shooter)
+	gm.albedo_color = Color("fff2a8"); gm.emission_enabled = true; gm.emission = Color("fff2a8"); gm.emission_energy_multiplier = 4.0
+	shooter_glint = _sph3(0.11, shoulder + dir * 1.10, gm, shooter)
+	var hm := StandardMaterial3D.new(); hm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hm.albedo_color = Color(1.0, 0.9, 0.45, 0.28); hm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_sph3(0.27, Vector3.ZERO, hm, shooter_glint)
 	shooter_glint.visible = false
 	shooter_glint_pos = SHOOTER_POS + shoulder + dir * 1.10
 
@@ -547,8 +539,8 @@ func _shooter_tick(dt: float) -> void:
 	var on := ear_done and not shooter_dead and not dead
 	shooter_glint.visible = on
 	if on:
-		var s := 0.8 + 0.45 * sin(find_t * 9.0)
-		shooter_glint.scale = Vector3.ONE * maxf(0.35, s)
+		var s := 1.05 + 0.55 * sin(find_t * 9.0)
+		shooter_glint.scale = Vector3.ONE * maxf(0.5, s)
 	if down_t >= 0.0: down_t += dt
 
 func _shooter_screen() -> Vector3:
@@ -778,6 +770,30 @@ func draw_hud(R: float) -> void:
 			m.draw_string_outline(f, Vector2(R * 0.5 - tw * 0.5, y), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 8, Color(0.35, 0, 0, 0.9 * a))
 			m.draw_string(f, Vector2(R * 0.5 - tw * 0.5, y), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.22, 0.18, a))
 		# also mirror it on the stage screen
+	if mode == "sing" and ear_done and not dead and not shooter_dead:
+		# persistent small reminder at the top + guide: pulsing ring on the shooter when he is in view, otherwise an arrow toward him
+		if fposmod(find_t, 0.85) < 0.62 or find_t < 1.44:
+			var hint := "FIND THE SHOOTER - TAP HIM"
+			var hw := f.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+			m.draw_string_outline(f, Vector2(R * 0.5 - hw * 0.5, 30.0), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 5, Color(0.3, 0, 0, 0.9))
+			m.draw_string(f, Vector2(R * 0.5 - hw * 0.5, 30.0), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(1.0, 0.86, 0.32, 1.0))
+		var hp: Vector3 = SHOOTER_POS + Vector3(0.0, 1.55, 0.0)
+		var q: Vector3 = _pj(hp)
+		var rel: Vector3 = hp - cam.position
+		var on_screen: bool = rel.dot(-cam.transform.basis.z) > 1.0 and q.z > 0.0 and q.x > 14.0 and q.x < R - 14.0 and q.y > 14.0 and q.y < m.FH - 14.0
+		if on_screen:
+			var pulse: float = 0.5 + 0.5 * sin(find_t * 10.0)
+			var rr: float = 30.0 + 6.0 * pulse
+			m.draw_arc(Vector2(q.x, q.y), rr, 0.0, TAU, 28, Color(1.0, 0.86, 0.25, 0.95), 3.5)
+			m.draw_arc(Vector2(q.x, q.y), rr + 8.0, 0.0, TAU, 28, Color(0.95, 0.12, 0.12, 0.5 + 0.4 * pulse), 2.5)
+		else:
+			var d: Vector2 = Vector2(rel.dot(cam.transform.basis.x), -rel.dot(cam.transform.basis.y))
+			if d.length() < 0.05: d = Vector2(-1.0, 0.0)
+			d = d.normalized()
+			var c := Vector2(R * 0.5, m.FH * 0.34) + d * (6.0 * sin(find_t * 7.0))
+			var perp := Vector2(-d.y, d.x)
+			var poly := PackedVector2Array([c + d * 30.0, c - d * 12.0 + perp * 20.0, c - d * 4.0, c - d * 12.0 - perp * 20.0])
+			m.draw_colored_polygon(poly, Color(1.0, 0.86, 0.25, 0.95))
 	if down_t >= 0.0 and down_t < 1.8:
 		var a2 := clampf(1.8 - down_t, 0.0, 1.0)
 		var t2 := "SHOOTER DOWN!"
@@ -793,7 +809,7 @@ func set_viewports_frozen(on: bool) -> void:
 	for p in [song_p, ann_p, thanks_p, gun_p]:
 		if p == null: continue
 		var pl: AudioStreamPlayer = p
-		if pl.playing: pl.stream_paused = on or (pl == song_p and song_paused)
+		if pl.playing: pl.stream_paused = on
 
 # ---------------------------------------------------------------- the big screen's 2D canvas (640 x 360)
 class ScreenDraw extends Node2D:

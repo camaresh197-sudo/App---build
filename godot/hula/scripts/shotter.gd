@@ -923,13 +923,13 @@ func _anthem_run(a: Array, m) -> void:
 			if b.find_t >= kill_delay and aim_t > 0.7 and not tapped:
 				var q: Vector3 = b._shooter_screen()
 				var ok: bool = b.tap(Vector2(q.x, q.y))
-				print("anthem: TAP shooter at %s -> %s (find_t %.2f song_t %.2f paused %s)" % [str(Vector2(q.x, q.y)), str(ok), b.find_t, b.song_t, str(b.song_paused)])
+				print("anthem: TAP shooter at %s -> %s (find_t %.2f song_t %.2f)" % [str(Vector2(q.x, q.y)), str(ok), b.find_t, b.song_t])
 				if ok:
 					tapped = true
 					for k in 10: await get_tree().process_frame
 					await RenderingServer.frame_post_draw
 					get_viewport().get_texture().get_image().save_png("%s/08_killed.png" % out); taken["08_killed"] = true
-					print("anthem: shooter dead; song_t %.2f paused %s" % [b.song_t, str(b.song_paused)])
+					print("anthem: shooter dead; song_t %.2f" % b.song_t)
 					b.look_yaw = 0.0; b.look = 0.0     # the QA player turns back to the stage
 		if b.mode == "dead" and b.tl < t_prev: pass
 		t_prev = b.tl
