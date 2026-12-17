@@ -914,7 +914,7 @@ func _anthem_run(a: Array, m) -> void:
 			print("anthem: EAR event song_t %.2f" % b.song_t)
 		if branch == "kill" and b.mode == "sing" and b.ear_done and not b.shooter_dead and not tapped and b.find_t >= 1.75:
 			# turn the camera onto the shooter (the player looking around), then tap him
-			_aim_at(b, b.SHOOTER_POS + Vector3(0, 1.25, 0))
+			_aim_at(b, b.shooter_pos + Vector3(0, 1.25, 0))
 			aim_on = true; aim_t += get_process_delta_time()
 			if aim_t > 0.55 and not taken.has("06_shooter"):
 				await RenderingServer.frame_post_draw
@@ -943,6 +943,7 @@ func _anthem_run(a: Array, m) -> void:
 			"03_sing": b.mode == "sing" and b.song_t >= 1.5,
 			"04_ear": b.mode == "sing" and b.ear_done and b.find_t >= 0.06,
 			"04b_ear_settle": b.mode == "sing" and b.ear_done and b.find_t >= 0.24,
+			"04c_look_flip": b.mode == "sing" and b.ear_done and b.find_t >= 0.72,
 			"05_msg": b.mode == "sing" and b.ear_done and b.find_t >= 1.05,
 			"07_blink2": b.mode == "sing" and b.ear_done and b.msg_on and b.find_t >= 0.96,
 			"09_resume": b.mode == "sing" and b.shooter_dead and b.song_t >= 24.0,
