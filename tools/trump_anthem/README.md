@@ -74,16 +74,25 @@ boss song yet: the level ends when the helicopter disappears (survive branch) or
     controls as the boss fight), tap within 40 field units of his screen position to kill him (gunshot,
     "SHOOTER DOWN!", he keels over in the aisle); the song never stops for the hunt.
   - not found within 12 s (`fail`): the shooter's next shot takes Trump's face off (see below).
-  - Ear bleeding: **flows**, it does not spew. No airborne drops: from the ear shot onward (~26 beads/s, r 0.011-0.019
-    local, 1.8x stretched, MultiMesh `flow_mm`, one draw call) blood oozes out of the ear and runs down a fixed path
-    on the front/right of the suit (`BLOOD_PATH`, probed on the suit body: ear -> lobe -> collar -> chest -> belly ->
-    jacket hem -> trouser leg -> shoe, 1.35 m/s) to his shoe. Below him a pool of up to 64 flattened puddle blobs
-    (`blood_mm`, `pool_progress` grows linearly over 62 s from the ear shot -> radius 1.8 m, blobs up to ~0.35 m
-    radius, 15 cm thick) spreads under the front of his feet; it is what he slips on when the stumble starts (the
-    stream stops when the falling animation bends the body; the pool stays on the deck through stumble/lift/dead).
-    Visible on the close-up feed (ear -> collar -> chest) and on the stage view (red line down the suit, pool under
-    him). It no longer stops after 6 s or when the shooter dies. QA: `09c_song_late` (song_t >= 58) shows the pool
-    and stream before the ending; `10_thanks`, `11_wave`, `12c_step1` show the full pool.
+  - Ear bleeding: **flows**, it does not spew. No airborne drops: from the ear shot onward (~13 beads/s = half the
+    old 26/s flow, r 0.010-0.017 local, 1.8x stretched, MultiMesh `flow_mm`, one draw call) blood oozes out of the
+    ear and runs down a fixed path on the front/right of the suit (`BLOOD_PATH`, probed on the suit body: ear -> lobe
+    -> collar -> chest -> belly -> jacket hem -> trouser leg -> shoe, 1.35 m/s) to his shoe. Below him a pool of up
+    to 64 flattened puddle blobs (`blood_mm`, `pool_progress` grows linearly over 62 s from the ear shot -> radius
+    1.8 m, blobs up to ~0.35 m radius, 15 cm thick, centered in front/right of his feet) spreads under him and never
+    shrinks; it is what he slips on when the stumble starts (the stream stops when the falling animation bends the
+    body; the pool stays full on the deck through stumble/lift/dead). Visible on the close-up feed (ear -> collar ->
+    chest) and on the stage view (red line down the suit, pool under him). It no longer stops after 6 s or when the
+    shooter dies. QA: `09c_song_late` (song_t >= 58) and `09d_song_end` (>= 74) show the pool, stream and wobble;
+    `10_thanks`, `11_wave`, `12c_step1` show the full pool.
+  - Blood-loss wobble (`_wobble_angles`/`_apply_sway`): after the ear shot `bleed_t` accumulates and `w =
+    smoothstep(1.0, 50.0, bleed_t)` scales a sum of incommensurate slow sines on the root: pitch x ±0.058 rad, yaw y
+    ±0.072 rad, side tilt z ±0.091 rad (~5 deg) at w = 1, so he gets progressively wobblier through the song, thanks
+    and wave (ear-shot recoil is added on top for its first 0.7 s).
+  - Blood splash (`_spawn_splash`/`_splash_tick`, MultiMesh `splash_mm`, up to 140 droplets, gravity 9.8): in the
+    stumble, 12 droplets kick up at each lurching step (tl 0.10, 0.52, 1.00) and 48 at the trip (`STUMBLE_TRIP_T`
+    1.50, power 1.25) around his feet from the pool; droplets die when they land back on the deck. Palette matches the
+    pool/stream (dark red).
 - `thanks`: `thanks.wav` (XTTS Trump clone: "Make America great again and fuck the fake news!", 3.2 s) + `thanks` clip, mouth
   driven by an RMS envelope (`thanks_env.json` from `prep_anthem_audio.py`); face is a proud smirk on "Make America
   great again" and switches to a hard sneer/brow-down for "and fuck the fake news".
