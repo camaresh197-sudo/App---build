@@ -89,7 +89,8 @@ func tick(t: float) -> void:
 	for m in neon_mats: (m as ShaderMaterial).set_shader_parameter("beat", 0.8 + 0.5 * pulse)
 	screen_mat.set_shader_parameter("song_t", t)
 	# v49 the hover: the room (and boss.gd's camera) go down as the stage would go up
-	var now := Time.get_ticks_msec() * 0.001
+	# Use the tick time, not wall time: fast/offline (--fixed-fps) renders must keep the same motion.
+	var now := t
 	hover = HOVER_A * sin(now * TAU / HOVER_T)
 	root.position.y = -hover
 	# v50 (user: "Those lights shouldn't circle. They should just have the spotlights move around the arena"): the fixtures

@@ -895,6 +895,7 @@ func _anthem_run(a: Array, m) -> void:
 	var taken := {}
 	var last_mode := ""
 	var wall0 := Time.get_ticks_msec()
+	var want_stills := OS.get_environment("ANTHEM_QA_STILLS") != "0"   # 0: raw-pipe render skips ~40 PNG writes
 	var tapped := false
 	var aim_on := false
 	var aim_t := 0.0
@@ -918,7 +919,8 @@ func _anthem_run(a: Array, m) -> void:
 			aim_on = true; aim_t += get_process_delta_time()
 			if aim_t > 0.55 and not taken.has("06_shooter"):
 				await RenderingServer.frame_post_draw
-				get_viewport().get_texture().get_image().save_png("%s/06_shooter.png" % out); taken["06_shooter"] = true
+				if want_stills: get_viewport().get_texture().get_image().save_png("%s/06_shooter.png" % out)
+				taken["06_shooter"] = true
 				print("anthem: shooter screen ", b._shooter_screen(), " yaw %.1f look %.1f" % [b.look_yaw, b.look])
 			if b.find_t >= kill_delay and aim_t > 0.7 and not tapped:
 				var q: Vector3 = b._shooter_screen()
@@ -928,7 +930,8 @@ func _anthem_run(a: Array, m) -> void:
 					tapped = true
 					for k in 10: await get_tree().process_frame
 					await RenderingServer.frame_post_draw
-					get_viewport().get_texture().get_image().save_png("%s/08_killed.png" % out); taken["08_killed"] = true
+					if want_stills: get_viewport().get_texture().get_image().save_png("%s/08_killed.png" % out)
+					taken["08_killed"] = true
 					print("anthem: shooter dead; song_t %.2f" % b.song_t)
 					b.look_yaw = 0.0; b.look = 0.0     # the QA player turns back to the stage
 		if b.mode == "announce" and b.tl >= 1.25 and not taken.has("lookup"):
@@ -993,7 +996,7 @@ func _anthem_run(a: Array, m) -> void:
 			if bool(shots[nm]) and not taken.has(nm):
 				taken[nm] = true
 				await RenderingServer.frame_post_draw
-				get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, nm])
+				if want_stills: get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, nm])
 				if nm == "02b_announce_up": b.look = 0.0
 				print("anthem: shot %s  mode=%s tl=%.2f song_t=%.2f fps %d wall %.1f" % [nm, b.mode, b.tl, b.song_t, Engine.get_frames_per_second(), (Time.get_ticks_msec() - wall0) / 1000.0])
 		if "short" in a and (Time.get_ticks_msec() - wall0) > 9000:
