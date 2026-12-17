@@ -1,0 +1,420 @@
+diff --git a/godot/hula/scripts/anthem.gd b/godot/hula/scripts/anthem.gd
+index 93c2070..e6e172c 100644
+--- a/godot/hula/scripts/anthem.gd
++++ b/godot/hula/scripts/anthem.gd
+@@ -206,7 +206,7 @@ func _ready() -> void:
+ 	vp.transparent_bg = false
+ 	vp.msaa_3d = Viewport.MSAA_DISABLED
+ 	vp.world_3d = World3D.new()
+-	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
++	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if qa_audio_only else SubViewport.UPDATE_ALWAYS
+ 	add_child(vp)
+ 	cam = Camera3D.new()
+ 	cam.keep_aspect = Camera3D.KEEP_HEIGHT
+@@ -225,7 +225,7 @@ func _ready() -> void:
+ 	var we := WorldEnvironment.new(); we.environment = env; vp.add_child(we)
+ 	# the big screen's feed: a 2D canvas viewport (timer / title / live close-up + messages)
+ 	screen_vp = SubViewport.new(); screen_vp.size = Vector2i(640, 360); screen_vp.transparent_bg = true
+-	screen_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
++	screen_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if qa_audio_only else SubViewport.UPDATE_ALWAYS
+ 	add_child(screen_vp)
+ 	screen_draw = ScreenDraw.new(); screen_draw.a = self; screen_vp.add_child(screen_draw)
+ 	close_vp = screen_vp
+@@ -319,8 +319,7 @@ func _restart() -> void:
+ 	trump.position = TRUMP_POS; trump.rotation = Vector3.ZERO
+ 	chopper.visible = false; chopper.position = CHOP_POS; chopper.rotation = Vector3(0.0, PI + STUMBLE_YAW, 0.0)
+ 	chop_visible_t = 0.0; lift_vel = 0.0; lift_t = 0.0
+-	if bed_p and bed_p.stream != null:
+-		bed_p.stop(); bed_p.stream_paused = false; bed_p.play(0.0)
++	if bed_p: bed_p.stop(); bed_p.stream_paused = false
+ 	if anthem_bed_p: anthem_bed_p.stop(); anthem_bed_p.stream_paused = false
+ 	if crowd_p: crowd_p.stop(); crowd_p.stream_paused = false
+ 	_place_shooter()
+@@ -331,18 +330,26 @@ func _restart() -> void:
+ 	_apply_face("stand", 0.0)
+ 
+ func _setup_audio() -> void:
+-	song_p = AudioStreamPlayer.new(); song_p.stream = load("res://audio/anthem/song.wav"); song_p.bus = "Music"; song_p.volume_db = 1.5; add_child(song_p)
+-	bed_p = AudioStreamPlayer.new(); bed_p.stream = load("res://audio/anthem/prelude.wav"); bed_p.bus = "Music"; bed_p.volume_db = -2.0; add_child(bed_p)
+-	anthem_bed_p = AudioStreamPlayer.new(); anthem_bed_p.stream = load("res://audio/anthem/anthem_bed.ogg"); anthem_bed_p.bus = "Music"; anthem_bed_p.volume_db = 0.0; add_child(anthem_bed_p)
+-	crowd_p = AudioStreamPlayer.new(); crowd_p.stream = load("res://audio/anthem/cheerboo.ogg"); crowd_p.bus = "Music"; crowd_p.volume_db = 0.0; add_child(crowd_p)
+-	ann_p = AudioStreamPlayer.new(); ann_p.stream = load("res://audio/anthem/announce.wav"); ann_p.bus = "Vox"; ann_p.volume_db = 1.5; add_child(ann_p)
+-	thanks_p = AudioStreamPlayer.new(); thanks_p.stream = load("res://audio/anthem/thanks.wav"); thanks_p.bus = "Vox"; thanks_p.volume_db = 1.0; add_child(thanks_p)
++	# the sung vocal (and the announcer) belong on the Vox bus: sound.gd's boss-song mix puts the band on Music and
++	# sidechain-ducks + tone-carves Music under Vox/SFX; the vocal was on Music before, so Wren's mix crushed it.
++	# The anthem instrumental bed stays on Music (ducked under the vocal), and the real crowd bed rides Vox so the
++	# announcer sidechain cannot duck the cheer/boo away. The old anthem prelude was removed: no instruments before
++	# he sings (user, 2026-12-17).
++	# The anthem uses its own clean AnthemVox/AnthemMusic buses (sound.gd; same music-slider volume, straight to
++	# Master): the boss-song mix on Music/Vox sidechain-ducks and tone-carves, which crushed the sung anthem/announcer.
++	song_p = AudioStreamPlayer.new(); song_p.stream = load("res://audio/anthem/song.wav"); song_p.bus = "AnthemVox"; song_p.volume_db = -4.0; add_child(song_p)
++	bed_p = AudioStreamPlayer.new(); bed_p.stream = load("res://audio/anthem/prelude.wav"); bed_p.bus = "AnthemMusic"; bed_p.volume_db = -60.0; add_child(bed_p)
++	anthem_bed_p = AudioStreamPlayer.new(); anthem_bed_p.stream = load("res://audio/anthem/anthem_bed.ogg"); anthem_bed_p.bus = "AnthemMusic"; anthem_bed_p.volume_db = -3.0; add_child(anthem_bed_p)
++	crowd_p = AudioStreamPlayer.new(); crowd_p.stream = load("res://audio/anthem/cheerboo.ogg"); crowd_p.bus = "AnthemVox"; crowd_p.volume_db = -1.5; add_child(crowd_p)
++	ann_p = AudioStreamPlayer.new(); ann_p.stream = load("res://audio/anthem/announce.wav"); ann_p.bus = "AnthemVox"; ann_p.volume_db = -3.0; add_child(ann_p)
++	thanks_p = AudioStreamPlayer.new(); thanks_p.stream = load("res://audio/anthem/thanks.wav"); thanks_p.bus = "AnthemVox"; thanks_p.volume_db = -3.0; add_child(thanks_p)
+ 	gun_p = AudioStreamPlayer.new(); gun_p.stream = load("res://audio/anthem/gunshot.wav"); gun_p.bus = "SFX"; gun_p.volume_db = 2.0; add_child(gun_p)
+ 	if ann_p.stream is AudioStreamWAV:
+ 		ann_dur = (ann_p.stream as AudioStreamWAV).get_length()
+ 	ann_dur = maxf(ann_dur, 1.0)
+ 
+ func _set_clip(nm: String, at := 0.0) -> void:
++	if qa_audio_only: return
+ 	if ap == null or not ap.has_animation(nm): return
+ 	ap.play(nm)
+ 	ap.speed_scale = 0.0
+@@ -399,9 +406,14 @@ var qa_speed := 1.0
+ var qa_anim := 0
+ var qa_noface := false
+ var qa_freeze := false
++var qa_audio_only := OS.get_environment("ANTHEM_AUDIO_ONLY") == "1"   # MovieMaker audio pass: skip drawing
+ func tick(dt: float) -> void:
+ 	if qa_speed != 1.0: dt *= qa_speed
+ 	_resize()
++	if qa_audio_only:
++		if vp: vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
++		if face_vp: face_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
++		if screen_vp: screen_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+ 	hall_t += dt
+ 	match mode:
+ 		"intro":
+@@ -420,11 +432,11 @@ func tick(dt: float) -> void:
+ 			_death_tick(dt)
+ 		"thanks":
+ 			tl += dt
+-			ap.seek(minf(tl, thanks_len), true)
++			if not qa_audio_only: ap.seek(minf(tl, thanks_len), true)
+ 			if tl >= thanks_len + 0.35: _start_wave()
+ 		"wave":
+ 			tl += dt
+-			ap.seek(minf(tl, wave_len), true)
++			if not qa_audio_only: ap.seek(minf(tl, wave_len), true)
+ 			# the helicopter descends in front of the stage while he waves
+ 			var u := clampf(tl / maxf(0.5, wave_len - 0.6), 0.0, 1.0)
+ 			chopper.visible = true
+@@ -434,32 +446,40 @@ func tick(dt: float) -> void:
+ 			_stumble_tick(dt)
+ 		"lift":
+ 			_lift_tick(dt)
+-	if mode in ["sing", "thanks", "wave"]:
+-		_apply_sway()
+-	match mode:
+-		"intro", "announce": _apply_face("stand", fposmod(tl, 2.0))
+-		"sing": _apply_face("sing", song_t)
+-		"thanks": _apply_face("thanks", tl)
+-		"wave": _apply_face("wave", tl)
+-		"stumble": _apply_face("stumble", tl)
+-		"lift": _apply_face("stumble", 999.0)
+-		"dead": _apply_face("death", tl)
++	if not qa_audio_only:
++		if mode in ["sing", "thanks", "wave"]:
++			_apply_sway()
++		match mode:
++			"intro", "announce": _apply_face("stand", fposmod(tl, 2.0))
++			"sing": _apply_face("sing", song_t)
++			"thanks": _apply_face("thanks", tl)
++			"wave": _apply_face("wave", tl)
++			"stumble": _apply_face("stumble", tl)
++			"lift": _apply_face("stumble", 999.0)
++			"dead": _apply_face("death", tl)
+ 	plane_up = fp_back * tan(deg_to_rad(LOOK_UP + look - RET_DOWN))
+ 	_fp_cam()
+-	hall.tick(hall_t)
++	if qa_audio_only:
++		hall.hover = 0.12 * sin(hall_t * TAU / 4.6)   # _fp_cam and the camera only need the hover amount
++	else:
++		hall.tick(hall_t)
+ 	if qa_anim == 1:
+ 		ap.seek(fposmod(hall_t, 2.0), true)
+ 	# the close-up feed only needs rendering while the screen is showing it
+-	var want_face := (mode in ["sing", "thanks", "wave"]) and not _frozen and not qa_noface
++	var want_face := (mode in ["sing", "thanks", "wave"]) and not _frozen and not qa_noface and not qa_audio_only
+ 	var fmode := SubViewport.UPDATE_ALWAYS if want_face else SubViewport.UPDATE_DISABLED
+ 	if face_vp.render_target_update_mode != fmode: face_vp.render_target_update_mode = fmode
+-	_update_face_cam(dt)
++	if not qa_audio_only:
++		_update_face_cam(dt)
+ 	_shooter_tick(dt)
+ 	_drops_tick(dt)
+-	_splash_tick(dt)
+-	_gore_tick(dt)
+-	_chopper_tick(dt)
+-	if screen_draw: screen_draw.queue_redraw()
++	if not qa_audio_only:
++		_splash_tick(dt)
++		_gore_tick(dt)
++		_chopper_tick(dt)
++		if screen_draw: screen_draw.queue_redraw()
++	elif not gore.is_empty():
++		gore.clear()
+ 
+ func _start_song() -> void:
+ 	mode = "sing"; song_t = 0.0; find_t = 0.0; ear_done = false
+@@ -473,7 +493,7 @@ func _start_song() -> void:
+ func _sing_tick(dt: float) -> void:
+ 	# the anthem plays straight through: the shooter hunt runs on top of it (no pause, no hold)
+ 	song_t += dt
+-	if not qa_freeze: ap.seek(minf(song_t, float(_clip_len.get("sing", 79.0))), true)
++	if not qa_freeze and not qa_audio_only: ap.seek(minf(song_t, float(_clip_len.get("sing", 79.0))), true)
+ 	if not ear_done and song_t >= EAR_T:
+ 		_ear_event()
+ 	if ear_done and not shooter_dead and not dead:
+@@ -616,7 +636,7 @@ func _start_lift() -> void:
+ func _stumble_tick(dt: float) -> void:
+ 	tl += dt
+ 	var slen: float = float(_clip_len.get("stumble", 3.83))
+-	ap.seek(minf(tl, slen), true)
++	if not qa_audio_only: ap.seek(minf(tl, slen), true)
+ 	# 3 lurching steps backwards (synced with the clip's leg cycles: right, left, right), then the heels catch and
+ 	# the body tips back under gravity, sliding a half step as he falls into the open cabin behind him
+ 	var back := Vector2(-sin(STUMBLE_YAW), -cos(STUMBLE_YAW))
+@@ -661,7 +681,7 @@ func _stumble_tick(dt: float) -> void:
+ func _lift_tick(dt: float) -> void:
+ 	tl += dt
+ 	var slen: float = float(_clip_len.get("stumble", 3.83))
+-	ap.seek(slen, true)
++	if not qa_audio_only: ap.seek(slen, true)
+ 	lift_t += dt
+ 	if lift_t < 0.55: return          # a beat with just the feet showing, rotor spinning up
+ 	lift_vel = maxf(lift_vel, 1.5) + 5.2 * dt
+@@ -682,13 +702,13 @@ func _face_death() -> void:
+ 	_reset_hips()
+ 	flow_beads.clear()
+ 	if flow_mm: flow_mm.visible_instance_count = 0
+-	_spawn_gore(trump.to_global(Vector3(0.0, 1.80, 0.0)))
++	if not qa_audio_only: _spawn_gore(trump.to_global(Vector3(0.0, 1.80, 0.0)))
+ 	_set_clip("death", 0.0)
+ 	if chopper: chopper.visible = false
+ 
+ func _death_tick(dt: float) -> void:
+ 	tl += dt
+-	ap.seek(minf(tl, float(_clip_len.get("death", 2.79))), true)
++	if not qa_audio_only: ap.seek(minf(tl, float(_clip_len.get("death", 2.79))), true)
+ 	if tl >= 2.9 and not finished:
+ 		finished = true
+ 		_stop_audio()
+@@ -976,7 +996,7 @@ func _drops_tick(dt: float) -> void:
+ 			flow_beads = keep
+ 		else:
+ 			flow_beads.clear()
+-		_update_blood_mm()
++		if not qa_audio_only: _update_blood_mm()
+ 
+ func _update_blood_mm() -> void:
+ 	if blood_mm:
+diff --git a/godot/hula/scripts/boss_hall.gd b/godot/hula/scripts/boss_hall.gd
+index a8040ee..e63caf7 100644
+--- a/godot/hula/scripts/boss_hall.gd
++++ b/godot/hula/scripts/boss_hall.gd
+@@ -89,7 +89,8 @@ func tick(t: float) -> void:
+ 	for m in neon_mats: (m as ShaderMaterial).set_shader_parameter("beat", 0.8 + 0.5 * pulse)
+ 	screen_mat.set_shader_parameter("song_t", t)
+ 	# v49 the hover: the room (and boss.gd's camera) go down as the stage would go up
+-	var now := Time.get_ticks_msec() * 0.001
++	# Use the tick time, not wall time: fast/offline (--fixed-fps) renders must keep the same motion.
++	var now := t
+ 	hover = HOVER_A * sin(now * TAU / HOVER_T)
+ 	root.position.y = -hover
+ 	# v50 (user: "Those lights shouldn't circle. They should just have the spotlights move around the arena"): the fixtures
+diff --git a/godot/hula/scripts/main.gd b/godot/hula/scripts/main.gd
+index 95f1cb3..3dd9665 100644
+--- a/godot/hula/scripts/main.gd
++++ b/godot/hula/scripts/main.gd
+@@ -40,17 +40,24 @@ var shake := 0.0
+ var _restart_t := 0.0         # seconds spent at the title screen while a downloaded update waits
+ var cheat := false             # the title cheat (6 taps on the title): all levels open, infinite health
+ var boss: Node = null         # the Jeff and Patrick fight (scripts/boss.gd), while a boss node runs
++var audio_only := OS.get_environment("ANTHEM_AUDIO_ONLY") == "1"   # MovieMaker audio-capture pass: no visuals
++var skip_hero := OS.get_environment("ANTHEM_SKIP_HERO") == "1" or audio_only   # anthem QA: hero/menu art unused
+ 
+ func _ready() -> void:
+-	for i in 37:
+-		frames.append(load("res://art/ship_%03d.webp" % i))
+-	ship_tex = frames
++	if audio_only:
++		visible = false
++	if not skip_hero:
++		for i in 37:
++			frames.append(load("res://art/ship_%03d.webp" % i))
++		ship_tex = frames
+ 	Save.load_all()
+ 	menu = Menu.new(self)
+ 	map = Map.new(self)
+-	hero3d = preload("res://scripts/hero3d.gd").new(); add_child(hero3d)
++	if not skip_hero:
++		hero3d = preload("res://scripts/hero3d.gd").new(); add_child(hero3d)
+ 	snd = preload("res://scripts/sound.gd").new(); add_child(snd)
+-	cutscene = preload("res://scripts/cutscene.gd").new(); add_child(cutscene)
++	if not skip_hero:
++		cutscene = preload("res://scripts/cutscene.gd").new(); add_child(cutscene)
+ 	if "--boss" in OS.get_cmdline_user_args(): start_run.call_deferred("a3_4", 0)   # test: straight into the boss fight
+ 	if "--anthem" in OS.get_cmdline_user_args(): start_run.call_deferred("a3_3b", 0)   # test: straight into the pre-boss anthem level
+ 
+@@ -120,7 +127,7 @@ func start_run(level_id := "", goal := 0) -> void:
+ 	run_spawn = float(nd.get("spawn", 1.0))
+ 	run_speed = float(nd.get("speed", 1.0))
+ 	_end_boss()
+-	hero3d.arm_clear(); hero3d.mood("grin"); hero3d.gaze = Vector2.ZERO
++	if hero3d: hero3d.arm_clear(); hero3d.mood("grin"); hero3d.gaze = Vector2.ZERO
+ 	deck.reset(); level = 1; xp = 0.0; pending_picks = 0; picks = []
+ 	state = S.PLAY; hp = deck.st.max_hp; score = 0; ships.clear(); shots.clear(); pops.clear()
+ 	player = Vector2(120, 180); target = player; t = 0.0; touch_id = -1
+@@ -152,12 +159,13 @@ func _process(dt: float) -> void:
+ 	t += dt
+ 	# v44 first-person boss fight: the hero is the camera, so its model and face viewports stop rendering and posing
+ 	var fp_boss: bool = boss != null and boss.first_person
+-	hero3d.portrait_on = (state == S.PLAY or state == S.OVER or state == S.SECRET) and not fp_boss   # no face close-up on the main (title) screen
+-	var hum := SubViewport.UPDATE_DISABLED if fp_boss else SubViewport.UPDATE_ALWAYS
+-	if hero3d.vp and hero3d.vp.render_target_update_mode != hum:
+-		hero3d.vp.render_target_update_mode = hum
+-		hero3d.process_mode = Node.PROCESS_MODE_DISABLED if fp_boss else Node.PROCESS_MODE_INHERIT
+-	hero3d.auto_dance = state == S.MENU or state == S.SECRET
++	if hero3d:
++		hero3d.portrait_on = (state == S.PLAY or state == S.OVER or state == S.SECRET) and not fp_boss   # no face close-up on the main (title) screen
++		var hum := SubViewport.UPDATE_DISABLED if fp_boss else SubViewport.UPDATE_ALWAYS
++		if hero3d.vp and hero3d.vp.render_target_update_mode != hum:
++			hero3d.vp.render_target_update_mode = hum
++			hero3d.process_mode = Node.PROCESS_MODE_DISABLED if fp_boss else Node.PROCESS_MODE_INHERIT
++		hero3d.auto_dance = state == S.MENU or state == S.SECRET
+ 	fps_s = lerpf(fps_s, 1.0 / maxf(dt, 0.0001), 0.08)
+ 	var want: String = "menu" if state == S.MENU else ("game" if state == S.PLAY else (menu.song_test if state == S.SECRET else ""))
+ 	if boss and state == S.PLAY: want = "boss"   # the fight runs its own song
+@@ -265,7 +273,11 @@ func _process(dt: float) -> void:
+ 		if _restart_t > 2.5: get_tree().quit()
+ 	else:
+ 		_restart_t = 0.0
+-	queue_redraw()
++	if audio_only:
++		# Normal _draw eats two RNG draws per frame for the off-screen shake; keep SFX pitch parity without drawing.
++		randf_range(-1.0, 1.0); randf_range(-1.0, 1.0)
++	else:
++		queue_redraw()
+ 
+ # XP needed to reach the next level. Grows a little each level.
+ func _xp_need() -> float:
+@@ -322,10 +334,10 @@ func _finish(win: bool) -> void:
+ 			var lv: Dictionary = Save.data.get("levels", {})
+ 			lv[run_level] = max(int(lv.get(run_level, 0)), run_stars)
+ 			Save.data.levels = lv
+-		hero3d.mood("grin"); hero3d.arm_kick("cheer", 2.0)
++		if hero3d: hero3d.mood("grin"); hero3d.arm_kick("cheer", 2.0)
+ 		snd.sfx("level")
+ 	else:
+-		hero3d.mood("despair"); hero3d.arm_kick("limp", 999.0); hero3d.gaze = Vector2(0.0, -0.7)
++		if hero3d: hero3d.mood("despair"); hero3d.arm_kick("limp", 999.0); hero3d.gaze = Vector2(0.0, -0.7)
+ 	Save.data.stats.runs = int(Save.data.stats.runs) + 1
+ 	Save.data.stats.best_run = max(int(Save.data.stats.best_run), score)
+ 	Save.save()
+@@ -381,6 +393,7 @@ func _fps(R: float) -> void:
+ 
+ func _draw() -> void:
+ 	buttons.clear()
++	if skip_hero and boss == null: return   # pre-level title draw in QA: hero3d/menu art were skipped
+ 	var R := _right()
+ 	var off := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 10.0
+ 	draw_set_transform(off)
+diff --git a/godot/hula/scripts/shotter.gd b/godot/hula/scripts/shotter.gd
+index 99904ff..b8d02f1 100644
+--- a/godot/hula/scripts/shotter.gd
++++ b/godot/hula/scripts/shotter.gd
+@@ -881,6 +881,11 @@ func _anthem_run(a: Array, m) -> void:
+ 		print("anthem: NO BOSS NODE")
+ 		return
+ 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
++	if OS.get_environment("ANTHEM_AUDIO_ONLY") == "1":   # audio-only MovieMaker pass: nothing needs drawing
++		get_viewport().disable_3d = true
++		if m is CanvasItem: (m as CanvasItem).visible = false
++		for n in get_tree().root.find_children("*", "SubViewport", true, false):
++			(n as SubViewport).render_target_update_mode = SubViewport.UPDATE_DISABLED
+ 	b.qa_speed = spd
+ 	if "animtest" in a: b.qa_anim = 1
+ 	if "noface" in a: b.qa_noface = true
+@@ -895,6 +900,7 @@ func _anthem_run(a: Array, m) -> void:
+ 	var taken := {}
+ 	var last_mode := ""
+ 	var wall0 := Time.get_ticks_msec()
++	var want_stills := OS.get_environment("ANTHEM_QA_STILLS") != "0"   # 0: raw-pipe render skips ~40 PNG writes
+ 	var tapped := false
+ 	var aim_on := false
+ 	var aim_t := 0.0
+@@ -918,7 +924,8 @@ func _anthem_run(a: Array, m) -> void:
+ 			aim_on = true; aim_t += get_process_delta_time()
+ 			if aim_t > 0.55 and not taken.has("06_shooter"):
+ 				await RenderingServer.frame_post_draw
+-				get_viewport().get_texture().get_image().save_png("%s/06_shooter.png" % out); taken["06_shooter"] = true
++				if want_stills: get_viewport().get_texture().get_image().save_png("%s/06_shooter.png" % out)
++				taken["06_shooter"] = true
+ 				print("anthem: shooter screen ", b._shooter_screen(), " yaw %.1f look %.1f" % [b.look_yaw, b.look])
+ 			if b.find_t >= kill_delay and aim_t > 0.7 and not tapped:
+ 				var q: Vector3 = b._shooter_screen()
+@@ -928,7 +935,8 @@ func _anthem_run(a: Array, m) -> void:
+ 					tapped = true
+ 					for k in 10: await get_tree().process_frame
+ 					await RenderingServer.frame_post_draw
+-					get_viewport().get_texture().get_image().save_png("%s/08_killed.png" % out); taken["08_killed"] = true
++					if want_stills: get_viewport().get_texture().get_image().save_png("%s/08_killed.png" % out)
++					taken["08_killed"] = true
+ 					print("anthem: shooter dead; song_t %.2f" % b.song_t)
+ 					b.look_yaw = 0.0; b.look = 0.0     # the QA player turns back to the stage
+ 		if b.mode == "announce" and b.tl >= 1.25 and not taken.has("lookup"):
+@@ -941,6 +949,23 @@ func _anthem_run(a: Array, m) -> void:
+ 			"02_announce": b.mode == "announce" and b.tl >= 1.0,
+ 			"02b_announce_up": b.mode == "announce" and b.tl >= 1.45,
+ 			"03_sing": b.mode == "sing" and b.song_t >= 1.5,
++			"03a_sing_heart": b.mode == "sing" and b.song_t >= 2.2,
++			"03b_sing_open": b.mode == "sing" and b.song_t >= 6.8,
++			"03c_sing_heart2": b.mode == "sing" and b.song_t >= 11.0,
++			"03d_sing_salute": b.mode == "sing" and b.song_t >= 15.5,
++			"03e_sing_salute2": b.mode == "sing" and b.song_t >= 23.8,
++			"03f_sing_fist": b.mode == "sing" and b.song_t >= 28.5,
++			"03g_sing_heart3": b.mode == "sing" and b.song_t >= 33.0,
++			"03h_sing_bothopen": b.mode == "sing" and b.song_t >= 37.0,
++			"03i_sing_fist2": b.mode == "sing" and b.song_t >= 41.5,
++			"03j_sing_openhip": b.mode == "sing" and b.song_t >= 46.0,
++			"03k_sing_heart4": b.mode == "sing" and b.song_t >= 50.5,
++			"03l_sing_high": b.mode == "sing" and b.song_t >= 54.5,
++			"03m_sing_heart5": b.mode == "sing" and b.song_t >= 59.0,
++			"03n_sing_wave": b.mode == "sing" and b.song_t >= 64.0,
++			"03o_sing_open2": b.mode == "sing" and b.song_t >= 68.3,
++			"03p_sing_high2": b.mode == "sing" and b.song_t >= 72.0,
++			"03q_sing_high3": b.mode == "sing" and b.song_t >= 75.5,
+ 			"04_ear": b.mode == "sing" and b.ear_done and b.find_t >= 0.06,
+ 			"04b_ear_settle": b.mode == "sing" and b.ear_done and b.find_t >= 0.24,
+ 			"04c_look_flip": b.mode == "sing" and b.ear_done and b.find_t >= 0.72,
+@@ -976,7 +1001,7 @@ func _anthem_run(a: Array, m) -> void:
+ 			if bool(shots[nm]) and not taken.has(nm):
+ 				taken[nm] = true
+ 				await RenderingServer.frame_post_draw
+-				get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, nm])
++				if want_stills: get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, nm])
+ 				if nm == "02b_announce_up": b.look = 0.0
+ 				print("anthem: shot %s  mode=%s tl=%.2f song_t=%.2f fps %d wall %.1f" % [nm, b.mode, b.tl, b.song_t, Engine.get_frames_per_second(), (Time.get_ticks_msec() - wall0) / 1000.0])
+ 		if "short" in a and (Time.get_ticks_msec() - wall0) > 9000:
+diff --git a/godot/hula/scripts/sound.gd b/godot/hula/scripts/sound.gd
+index 3a40d10..c5fc4ea 100644
+--- a/godot/hula/scripts/sound.gd
++++ b/godot/hula/scripts/sound.gd
+@@ -85,6 +85,13 @@ func _buses() -> void:
+ 		if AudioServer.get_bus_index(nm) < 0:
+ 			AudioServer.add_bus(); var i := AudioServer.bus_count - 1
+ 			AudioServer.set_bus_name(i, nm); AudioServer.set_bus_send(i, "Master")
++	# the pre-boss anthem level's own clean vocal/music buses: the boss-song mix on Music/Vox (sidechain ducking,
++	# EQ carve, delay) mangled the announcer/crowd/sung anthem; these go straight to the Master limiter and share
++	# the music volume slider (set_volumes below).
++	for nm in ["AnthemVox", "AnthemMusic"]:
++		if AudioServer.get_bus_index(nm) < 0:
++			AudioServer.add_bus(); var ai := AudioServer.bus_count - 1
++			AudioServer.set_bus_name(ai, nm); AudioServer.set_bus_send(ai, "Master")
+ 
+ 	# MASTER BUS - Limiting and metering
+ 	if AudioServer.get_bus_effect_count(0) == 0:
+@@ -233,6 +240,9 @@ func set_volumes(music10: int, sfx10: int) -> void:
+ 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), linear_to_db(maxf(0.0001, vol_music * 0.7)))
+ 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("SFX"), linear_to_db(maxf(0.0001, vol_sfx)))
+ 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Vox"), linear_to_db(maxf(0.0001, vol_music * 0.7)))
++	for nm in ["AnthemVox", "AnthemMusic"]:
++		if AudioServer.get_bus_index(nm) >= 0:
++			AudioServer.set_bus_volume_db(AudioServer.get_bus_index(nm), linear_to_db(maxf(0.0001, vol_music * 0.7)))
+ 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("VoxGrunt"), linear_to_db(maxf(0.0001, vol_music * 0.7)))
+ 	AudioServer.set_bus_mute(AudioServer.get_bus_index("Vox"), music10 <= 0)
+ 	AudioServer.set_bus_mute(AudioServer.get_bus_index("VoxGrunt"), music10 <= 0)
