@@ -820,7 +820,7 @@ if want("duo_hipbump"):
 # ---- duo_grope_jp ("fuck"): Jeff leans over and honks Patrick's crotch with a long arm from the side; Patrick throws his
 # far hand in the air (the near one tucked back against his side, out from under Jeff), squeals, tail straight up, and wiggles
 if want("duo_grope_jp"):
-    PQ = grounded(P, {"_root": (-0.1, 0, -0.06), "Root": [("Z", -40)], "neck": [("X", -10)], "head": [("Z", -10), ("X", -12)],
+    PQ = grounded(P, {"_root": (-0.05, 0, -0.06), "Root": [("Z", -40)], "neck": [("X", -10)], "head": [("Z", -10), ("X", -12)],
                       "spine": [("Y", 10)], "chest": [("Y", 6)],            # v38: leans away; his head is higher now, under Jeff's arm
                       "thigh.L": [("Y", 6)], "thigh.R": [("Y", -6)], "tail": [("X", 50)], "tail_tip": [("X", 30)],
                       "upperarm.L": [("Y", -150)], "forearm.L": [("Y", -25)], "upperarm.R": [("Y", -28), ("X", 35)], "forearm.R": [("Y", -10), ("X", 10)]})
@@ -828,12 +828,12 @@ if want("duo_grope_jp"):
     # his hand leaves Jeff's hip by his own chest, then tucks back at his side (P_DOWN) before he turns (straight down
     # from the hip it swept through Jeff's thigh)
     P.apply(PQ)
-    JQ = grounded(J, merge(J_HIP_R, {"_root": (0.08, 0, -0.08), "Root": [("Z", 20)], "spine": [("Y", 18), ("X", 6)], "chest": [("Y", 8)],
+    JQ = grounded(J, merge(J_HIP_R, {"_root": (0.04, 0, -0.08), "Root": [("Z", 20)], "spine": [("Y", 18), ("X", 6)], "chest": [("Y", 8)],
                                      "neck": [("Y", -10)], "head": [("Z", 15), ("X", 14), ("Y", -8)],
                                      "thigh.L": [("X", -20)], "shin.L": [("X", 35)], "thigh.R": [("X", -20)], "shin.R": [("X", 35)], "cape.0": [("Y", -10)]}))
     # v49 (user: "Jeff isn't grabbing it anymore"): the v37 point mapped by pat_pt lands at z 0.83, on the belt; the
     # v42 body's bulge is its own ball at (0, -0.095, 0.706) (patrick_body.py build_body), so aim at that directly
-    tgt, _ = touch(P, "hips", (0.0, -0.10, 0.706), (0.6, 1, -0.35), J.hand_off)
+    tgt, _ = touch(P, "hips", (0.0, -0.10, 0.706), (0.6, 1, -0.35), J.hand_off + 0.03)
     JQ_CUP, jsol, _ = solve_arm(J, JQ, "L", tgt, avoid_of((P, None), (J, "L")))
     # v49: no with_curl here: Jeff's fingers are index.1.L (not index_1.L) on axes nobody has checked; the line sat
     # unindented (a syntax error) from bf727a5 until v49, so it never ran in a shipped build
