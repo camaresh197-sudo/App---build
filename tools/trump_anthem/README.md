@@ -88,7 +88,15 @@ boss song yet: the level ends when the helicopter disappears (survive branch) or
   - Blood-loss wobble (`_wobble_angles`/`_apply_sway`): after the ear shot `bleed_t` accumulates and `w =
     smoothstep(1.0, 50.0, bleed_t)` scales a sum of incommensurate slow sines on the root: pitch x ±0.058 rad, yaw y
     ±0.072 rad, side tilt z ±0.091 rad (~5 deg) at w = 1, so he gets progressively wobblier through the song, thanks
-    and wave (ear-shot recoil is added on top for its first 0.7 s).
+    and wave (ear-shot recoil is added on top for its first 0.7 s). His knees also buckle with the same `w`
+    (`_knee_buckle`): both legs bend (half-bend `a = w * (0.14 + 0.26*(0.5+0.5*sin(1.15t+0.4)) + 0.22*max(0,
+    sin(0.62t+1.3))^2)`, capped at 0.64 rad; thigh -a, shin +2a, foot -a keeps the soles flat) while the hips drop by
+    `LEG_LEN*(1-cos a)` (0.8703; up to ~0.45 m) so he visibly crouches/dips as his legs give. AnimationPlayer runs
+    `ANIMATION_CALLBACK_MODE_PROCESS_MANUAL` (poses change only on our own seek calls) so the knee poses can be added
+    after each seek; the clips don't key the hips translation, so `_reset_hips` restores the base before
+    stumble/death/restart. The flow beads are mapped through the bones' current global poses (`_suit_skin`) so the
+    stream stays glued to the suit through the wobble, knee bend and hip drop; the close-up camera aims at the
+    skinned head point. QA: `09e_knee_dip` (knee_a >= 0.44) shows the crouch.
   - Blood splash (`_spawn_splash`/`_splash_tick`, MultiMesh `splash_mm`, up to 140 droplets, gravity 9.8): in the
     stumble, 12 droplets kick up at each lurching step (tl 0.10, 0.52, 1.00) and 48 at the trip (`STUMBLE_TRIP_T`
     1.50, power 1.25) around his feet from the pool; droplets die when they land back on the deck. Palette matches the
