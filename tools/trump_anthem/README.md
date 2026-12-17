@@ -252,6 +252,9 @@ corr 0.991, residual 0.132). Final dead-ending video: https://files.catbox.moe/v
   `godot --path godot/hula --write-movie q/fail.avi --fixed-fps 30 --disable-vsync -- q/qa_fail 0 anthem fail 1.0`
   then `ffmpeg -i q/fail.avi -c:v libx264 -preset veryfast -crf 17 -pix_fmt yuv420p -c:a aac -b:a 192k -ar 48000
   -movflags +faststart q/out.mp4`.
+- Wrapper (2026-12-17): `python tools/render_anthem.py fail` (or `kill`) runs both steps with those defaults
+  (`--preset veryfast --crf 17 --disable-vsync`) and writes `preview/anthem_<mode>.mp4`; `--preset` / `--crf` can
+  override (the old medium preset is no longer the default anywhere).
 
 ## Performance (why the GLB looks like this)
 Godot's GL Compatibility renderer walks every morph target of a surface in the vertex shader, and skinning cost scales
