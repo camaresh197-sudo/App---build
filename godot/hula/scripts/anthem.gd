@@ -151,7 +151,7 @@ var flow_mm: MultiMesh                # rivulet beads running from the ear down 
 var flow_mmi: MultiMeshInstance3D
 const BLOOD_MAX := 64
 const FLOW_MAX := 160
-const FLOW_RATE := 26.0               # beads spawned per second at the ear
+const FLOW_RATE := 13.0               # beads spawned per second at the ear (half the old flow)
 const FLOW_SPEED := 1.35              # world metres per second down the suit path
 # path in trump-local units (x right, y up, z front; surface probed on the suit body, +0.01..0.02 proud of the cloth):
 # ear -> lobe -> collar -> chest -> belly -> jacket hem -> trouser leg -> shoe -> deck
@@ -172,6 +172,12 @@ var flow_beads: Array = []
 var flow_cd := 0.0
 var pool_progress := 0.0              # 0..BLOOD_MAX puddle blobs (grows through the 62 s of singing -> full pool)
 var pool_specs: Array = []
+var splash_mm: MultiMesh               # blood kicked up from the pool at his feet when he slips/stumbles
+var splash_mmi: MultiMeshInstance3D
+var splash_fx: Array = []
+var splash_step := 0
+const SPLASH_MAX := 140
+var bleed_t := 0.0                     # seconds since the ear shot (drives the growing wobble)
 var gore_mats: Array = []
 # face animation (blend-shape weights) comes from data/data_anthem_face.json instead of GLB morph tracks:
 # in GL Compatibility every morph target of a surface is evaluated in the vertex shader, so the pruned GLB's split
@@ -290,6 +296,7 @@ func _restart() -> void:
 	mode = "intro"; tl = 0.0; song_t = 0.0; find_t = 0.0; ear_done = false
 	shooter_dead = false; dead = false; finished = false; msg_on = false; find_msg_t = -1.0; down_t = -1.0
 	_last_num = -1; look = 0.0; look_yaw = 0.0; hall_t = 0.0; _intro_bip = -1
+	bleed_t = 0.0; splash_fx.clear(); splash_step = 0
 	trump.position = TRUMP_POS; trump.rotation = Vector3.ZERO
 	chopper.visible = false; chopper.position = CHOP_POS; chopper.rotation = Vector3(0.0, PI + STUMBLE_YAW, 0.0)
 	chop_visible_t = 0.0; lift_vel = 0.0; lift_t = 0.0
@@ -409,6 +416,8 @@ func tick(dt: float) -> void:
 			_stumble_tick(dt)
 		"lift":
 			_lift_tick(dt)
+	if mode in ["sing", "thanks", "wave"]:
+		_apply_sway()
 	match mode:
 		"intro", "announce": _apply_face("stand", fposmod(tl, 2.0))
 		"sing": _apply_face("sing", song_t)
@@ -429,6 +438,7 @@ func tick(dt: float) -> void:
 	_update_face_cam(dt)
 	_shooter_tick(dt)
 	_drops_tick(dt)
+	_splash_tick(dt)
 	_gore_tick(dt)
 	_chopper_tick(dt)
 	if screen_draw: screen_draw.queue_redraw()
@@ -446,7 +456,6 @@ func _sing_tick(dt: float) -> void:
 	# the anthem plays straight through: the shooter hunt runs on top of it (no pause, no hold)
 	song_t += dt
 	if not qa_freeze: ap.seek(minf(song_t, float(_clip_len.get("sing", 79.0))), true)
-	_ear_recoil()
 	if not ear_done and song_t >= EAR_T:
 		_ear_event()
 	if ear_done and not shooter_dead and not dead:
@@ -465,19 +474,31 @@ func _recoil_env(rt: float) -> float:
 	if rt < 0.0 or rt >= 0.70: return 0.0
 	return clampf(1.85 * (1.0 - exp(-rt / 0.030)) * exp(-rt / 0.17) * (1.0 - 0.16 * sin(rt * 24.0)), 0.0, 1.0)
 
-func _ear_recoil() -> void:
-	# the ear graze kicks his head/torso back, away from the left-aisle shooter, and dips him slightly
-	var rt := song_t - EAR_T
-	if rt >= 0.0 and rt < 0.70:
-		var e := _recoil_env(rt)
-		trump.position = TRUMP_POS + Vector3(0.0, -0.055 * e, 0.0)
-		trump.rotation = Vector3(-0.042 * e, 0.050 * e, -0.030 * e)
-	elif trump.rotation != Vector3.ZERO or trump.position != TRUMP_POS:
-		trump.position = TRUMP_POS
-		trump.rotation = Vector3.ZERO
+func _wobble_angles() -> Vector3:
+	# blood loss: he gets wobblier and wobblier from the ear shot through the song, thanks and wave
+	var w := smoothstep(1.0, 50.0, bleed_t)
+	if w <= 0.0: return Vector3.ZERO
+	var t := bleed_t
+	return Vector3(
+		w * (0.032 * sin(t * 0.95 + 0.7) + 0.018 * sin(t * 1.90 + 2.1) + 0.008 * sin(t * 3.30 + 0.2)),
+		w * (0.050 * sin(t * 0.80 + 1.1) + 0.022 * sin(t * 1.70 + 0.4)),
+		w * (0.055 * sin(t * 1.20 + 0.3) + 0.024 * sin(t * 2.30 + 1.3) + 0.012 * sin(t * 3.90 + 2.0)))
+
+func _apply_sway() -> void:
+	# standing modes: the growing wobble, plus the ear-shot recoil kick on top for its first 0.7 s
+	var wob := _wobble_angles()
+	if mode == "sing":
+		var rt := song_t - EAR_T
+		if ear_done and rt >= 0.0 and rt < 0.70:
+			var e := _recoil_env(rt)
+			trump.position = TRUMP_POS + Vector3(0.0, -0.055 * e, 0.0)
+			trump.rotation = wob + Vector3(-0.042 * e, 0.050 * e, -0.030 * e)
+			return
+	trump.position = TRUMP_POS
+	trump.rotation = wob
 
 func _ear_event() -> void:
-	ear_done = true; find_t = 0.0; flow_cd = 0.0; pool_progress = 0.0; flow_beads.clear()
+	ear_done = true; find_t = 0.0; flow_cd = 0.0; pool_progress = 0.0; flow_beads.clear(); bleed_t = 0.0
 	_hide(EAR_NODES, false)
 	m.shake = maxf(m.shake, 0.16)
 
@@ -499,7 +520,7 @@ func _start_wave() -> void:
 	_set_clip("wave", 0.0)
 
 func _start_stumble() -> void:
-	mode = "stumble"; tl = 0.0
+	mode = "stumble"; tl = 0.0; splash_step = 0
 	flow_beads.clear()
 	if flow_mm: flow_mm.visible_instance_count = 0
 	chopper.position = CHOP_POS
@@ -539,6 +560,16 @@ func _stumble_tick(dt: float) -> void:
 		hy = CHOP_HOVER * (uy * uy * (3.0 - 2.0 * uy))
 	trump.position = Vector3(TRUMP_POS.x + back.x * dist, DECK + hy, TRUMP_POS.z + back.y * dist)
 	trump.rotation = Vector3(0.0, STUMBLE_YAW * clampf(tl / 0.45, 0.0, 1.0), 0.0)
+	# the blood pool splashes at his feet on each lurching step, and big when he loses his footing
+	var sp_t := [0.10, 0.52, 1.00, STUMBLE_TRIP_T]
+	while splash_step < sp_t.size() and tl >= float(sp_t[splash_step]):
+		var fp := Vector2(trump.position.x, trump.position.z)
+		if splash_step == 3:
+			fp = fp.lerp(Vector2(TRUMP_POS.x + 0.22, TRUMP_POS.z + 0.52), 0.25)
+			_spawn_splash(fp, 48, 1.25)
+		else:
+			_spawn_splash(fp, 12, 0.8)
+		splash_step += 1
 	if tl >= slen:
 		var dend := STUMBLE_RUN + STUMBLE_SLIDE
 		trump.position = Vector3(TRUMP_POS.x + back.x * dend, DECK + CHOP_HOVER, TRUMP_POS.z + back.y * dend)
@@ -711,6 +742,12 @@ func _init_gore() -> void:
 	flow_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	flow_mmi.layers = 1
 	vp.add_child(flow_mmi)
+	splash_mm = MultiMesh.new(); splash_mm.transform_format = MultiMesh.TRANSFORM_3D; splash_mm.use_colors = true
+	splash_mm.mesh = bm; splash_mm.instance_count = SPLASH_MAX; splash_mm.visible_instance_count = 0
+	splash_mmi = MultiMeshInstance3D.new(); splash_mmi.multimesh = splash_mm; splash_mmi.material_override = bmat
+	splash_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	splash_mmi.layers = 1
+	vp.add_child(splash_mmi)
 	# suit path arc-lengths
 	blood_path_s = PackedFloat32Array()
 	var acc := 0.0
@@ -733,9 +770,10 @@ func _clear_fx() -> void:
 	for g in gore:
 		if is_instance_valid(g.n): g.n.queue_free()
 	gore.clear()
-	flow_beads.clear(); flow_cd = 0.0; pool_progress = 0.0
+	flow_beads.clear(); flow_cd = 0.0; pool_progress = 0.0; splash_fx.clear(); splash_step = 0
 	if blood_mm: blood_mm.visible_instance_count = 0
 	if flow_mm: flow_mm.visible_instance_count = 0
+	if splash_mm: splash_mm.visible_instance_count = 0
 
 func _spawn_gore(c: Vector3) -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = 7703
@@ -808,6 +846,7 @@ func _drops_tick(dt: float) -> void:
 	# what he slips on when the stumble starts.
 	var bleeding := ear_done and not dead and not finished and mode != "intro" and mode != "announce"
 	if bleeding:
+		bleed_t += dt
 		if mode in ["sing", "thanks", "wave", "stumble"]:
 			pool_progress = minf(float(BLOOD_MAX), pool_progress + dt * (float(BLOOD_MAX) / 62.0))
 		if mode in ["sing", "thanks", "wave"] and blood_path_len > 0.0:
@@ -815,7 +854,7 @@ func _drops_tick(dt: float) -> void:
 			flow_cd -= dt
 			while flow_cd <= 0.0:
 				flow_cd += 1.0 / FLOW_RATE
-				flow_beads.append({"s": maxf(0.0, -flow_cd * FLOW_SPEED / BOSS_S), "r": randf_range(0.011, 0.019),
+				flow_beads.append({"s": maxf(0.0, -flow_cd * FLOW_SPEED / BOSS_S), "r": randf_range(0.010, 0.017),
 					"sh": randf_range(0.0, 1.0), "wob": randf_range(-0.006, 0.006), "ph": randf_range(0.0, TAU)})
 			var keep: Array = []
 			for b in flow_beads:
@@ -859,6 +898,44 @@ func _update_blood_mm() -> void:
 			flow_mm.set_instance_transform(i, Transform3D(Basis.from_scale(sc2), wp))
 			var sh2: float = float(b.sh)
 			flow_mm.set_instance_color(i, Color(0.40 + 0.13 * sh2, 0.014 + 0.012 * sh2, 0.018 + 0.010 * sh2, 1.0))
+
+func _spawn_splash(center: Vector2, n: int, power: float) -> void:
+	for i in n:
+		var ang := randf_range(0.0, TAU)
+		var rr := randf_range(0.05, 0.42)
+		var p := Vector3(center.x + cos(ang) * rr, DECK + randf_range(0.05, 0.14), center.y + sin(ang) * rr)
+		var outsp := randf_range(0.5, 2.6) * power
+		var v := Vector3(cos(ang) * outsp, randf_range(2.3, 5.0) * power, sin(ang) * outsp)
+		splash_fx.append({"p": p, "v": v, "r": randf_range(0.022, 0.055) * (0.85 + 0.35 * power),
+			"sh": randf_range(0.0, 1.0), "t": 0.0, "life": randf_range(0.75, 1.35)})
+	if splash_fx.size() > SPLASH_MAX:
+		splash_fx = splash_fx.slice(splash_fx.size() - SPLASH_MAX)
+
+func _splash_tick(dt: float) -> void:
+	if splash_mm == null: return
+	if splash_fx.is_empty():
+		if splash_mm.visible_instance_count != 0: splash_mm.visible_instance_count = 0
+		return
+	var keep: Array = []
+	for s in splash_fx:
+		s.t = float(s.t) + dt
+		if float(s.t) >= float(s.life): continue
+		var v: Vector3 = s.v
+		v.y -= 9.8 * dt
+		s.v = v
+		var p: Vector3 = (s.p as Vector3) + v * dt
+		if p.y <= DECK + 0.035: continue
+		s.p = p
+		keep.append(s)
+	splash_fx = keep
+	var n := mini(splash_fx.size(), SPLASH_MAX)
+	splash_mm.visible_instance_count = n
+	for i in n:
+		var e: Dictionary = splash_fx[i]
+		var r: float = float(e.r)
+		splash_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(r, r * 1.25, r)), e.p))
+		var sh: float = float(e.sh)
+		splash_mm.set_instance_color(i, Color(0.42 + 0.14 * sh, 0.014 + 0.011 * sh, 0.018 + 0.010 * sh, 1.0))
 
 # ---------------------------------------------------------------- close-up on the big screen
 func _update_face_cam(dt: float) -> void:
