@@ -33,6 +33,8 @@ def arg(k, d=None): return args[args.index(k) + 1] if k in args else d
 JEFF_BLEND, PAT_BLEND, OUT = arg("--jeff"), arg("--patrick"), arg("--out", ".")
 ART, DATA, RENDER = arg("--art"), arg("--data"), "--render" in args
 ONLY = set((arg("--only") or "").split(",")) - {""}
+CACHE_DIR = None if "--no-cache" in args else arg("--cache-dir")      # speedA: contact-check cache (see pair)
+FAST_CHECK = "--fast-check" in args       # speedA, opt-in: overlap test on every 2nd frame (+ hit frames, first/last 8); default off
 os.makedirs(OUT, exist_ok=True)
 
 GAP = 0.75                      # boss.gd GAP: the game stands them this far apart for every paired move. Measured
@@ -408,6 +410,29 @@ def solo(C, name, keys, hits=(), lift=None):
     MOVES[name] = {"who": C.tag, "len": round(keys[-1][0] / FPS, 3), "hit": [round(h / FPS, 3) for h in hits]}
     print("ACTION %s %-12s frames 0-%d" % (C.tag, name, keys[-1][0]))
 
+# ---- speedA: contact-check cache. The overlap check is a pure function of the two finished actions (keys, handles,
+# modifiers), the rigs' placement, the `allow` list, the frame set and the character/mesh code + .blend inputs, so it is
+# keyed on exactly those. (Per-move caching of the arm solves / fcurves is not safe: moves share GJ/GP, groove pins and
+# helper state, so a move's keys can't be restored without re-running everything before it.)
+import hashlib
+def _file_sig(path):
+    st = os.stat(path); return "%s|%d|%d" % (os.path.basename(path), int(st.st_mtime), st.st_size)
+def _char_src_hash():
+    src = open(os.path.abspath(__file__)).read()
+    a, b = src.index("class Char:"), src.index('jb = bpy.data.objects["JeffRig"]')
+    return hashlib.sha256(src[a:b].encode()).hexdigest()
+def _act_sig(h, act):
+    h.update(repr((act.name, act.use_cyclic, tuple(act.frame_range))).encode())
+    for fc in act.layers[0].strips[0].channelbag(act.slots[0]).fcurves:
+        h.update(repr((fc.data_path, fc.array_index, [m.type for m in fc.modifiers])).encode())
+        h.update(repr([(tuple(k.co), tuple(k.handle_left), tuple(k.handle_right), k.interpolation) for k in fc.keyframe_points]).encode())
+def _check_key(aj, ap, allow, frames):
+    h = hashlib.sha256()
+    h.update(repr((_file_sig(JEFF_BLEND), _file_sig(PAT_BLEND), _char_src_hash(), tuple(allow), tuple(frames),
+                   tuple(J.rig.location), tuple(P.rig.location), tuple(J.rig.rotation_euler), tuple(P.rig.rotation_euler))).encode())
+    _act_sig(h, aj); _act_sig(h, ap)
+    return h.hexdigest()
+
 def pair(name, jkeys, pkeys, hits=(), allow=(), jlift=None, plift=None, jair=None):
     """both rigs' actions of one paired move (same length), grounded, then checked frame by frame for overlap"""
     if name != "duo_groove": PAIR_NAMES.update({"J" + name, "P" + name})
@@ -419,7 +444,18 @@ def pair(name, jkeys, pkeys, hits=(), allow=(), jlift=None, plift=None, jair=Non
         C.rig.animation_data.action = a; C.rig.animation_data.action_slot = a.slots[0]
     end = max(jkeys[-1][0], pkeys[-1][0])
     worst = []
-    for f in range(0, end + 1):
+    frames = range(0, end + 1)
+    if FAST_CHECK:                                # opt-in dev speed-up: every 2nd frame, but hit frames and first/last 8 always
+        keep = {int(h) for h in hits}
+        frames = [f for f in frames if f % 2 == 0 or f < 8 or f > end - 8 or f in keep]
+    ckey = cpath = None
+    if CACHE_DIR:
+        ckey = _check_key(aj, ap, allow, frames); cpath = os.path.join(CACHE_DIR, "check_%s_%s.json" % (name, ckey[:24]))
+        if os.path.exists(cpath):
+            worst = [(f, n, {tuple(k.split("\t")): v for k, v in parts.items()}) for f, n, parts in json.load(open(cpath))]
+            frames = (); scn.frame_set(end)      # same scene frame as after a real check
+            print("   (contact check cached: %s)" % os.path.basename(cpath))
+    for f in frames:
         scn.frame_set(f)
         tj, ij = J.bvh(); tp, ip = P.bvh()
         c = Counter()
@@ -428,6 +464,9 @@ def pair(name, jkeys, pkeys, hits=(), allow=(), jlift=None, plift=None, jair=Non
             if any(pa.startswith(x) and pq.startswith(y) for x, y in allow): continue
             c[(pa, pq)] += 1
         if c: worst.append((f, sum(c.values()), dict(c.most_common(4))))
+    if cpath and frames != ():
+        os.makedirs(CACHE_DIR, exist_ok=True)
+        json.dump([(f, n, {"\t".join(k): v for k, v in parts.items()}) for f, n, parts in worst], open(cpath, "w"))
     finish(J); finish(P)
     MOVES[name] = {"who": "JP", "len": round(end / FPS, 3), "hit": [round(h / FPS, 3) for h in hits]}
     print("ACTION JP %-12s frames 0-%d  clipping frames %d" % (name, end, len(worst)))
