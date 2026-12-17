@@ -40,17 +40,24 @@ var shake := 0.0
 var _restart_t := 0.0         # seconds spent at the title screen while a downloaded update waits
 var cheat := false             # the title cheat (6 taps on the title): all levels open, infinite health
 var boss: Node = null         # the Jeff and Patrick fight (scripts/boss.gd), while a boss node runs
+var audio_only := OS.get_environment("ANTHEM_AUDIO_ONLY") == "1"   # MovieMaker audio-capture pass: no visuals
+var skip_hero := OS.get_environment("ANTHEM_SKIP_HERO") == "1" or audio_only   # anthem QA: hero/menu art unused
 
 func _ready() -> void:
-	for i in 37:
-		frames.append(load("res://art/ship_%03d.webp" % i))
-	ship_tex = frames
+	if audio_only:
+		visible = false
+	if not skip_hero:
+		for i in 37:
+			frames.append(load("res://art/ship_%03d.webp" % i))
+		ship_tex = frames
 	Save.load_all()
 	menu = Menu.new(self)
 	map = Map.new(self)
-	hero3d = preload("res://scripts/hero3d.gd").new(); add_child(hero3d)
+	if not skip_hero:
+		hero3d = preload("res://scripts/hero3d.gd").new(); add_child(hero3d)
 	snd = preload("res://scripts/sound.gd").new(); add_child(snd)
-	cutscene = preload("res://scripts/cutscene.gd").new(); add_child(cutscene)
+	if not skip_hero:
+		cutscene = preload("res://scripts/cutscene.gd").new(); add_child(cutscene)
 	if "--boss" in OS.get_cmdline_user_args(): start_run.call_deferred("a3_4", 0)   # test: straight into the boss fight
 	if "--anthem" in OS.get_cmdline_user_args(): start_run.call_deferred("a3_3b", 0)   # test: straight into the pre-boss anthem level
 
@@ -120,7 +127,7 @@ func start_run(level_id := "", goal := 0) -> void:
 	run_spawn = float(nd.get("spawn", 1.0))
 	run_speed = float(nd.get("speed", 1.0))
 	_end_boss()
-	hero3d.arm_clear(); hero3d.mood("grin"); hero3d.gaze = Vector2.ZERO
+	if hero3d: hero3d.arm_clear(); hero3d.mood("grin"); hero3d.gaze = Vector2.ZERO
 	deck.reset(); level = 1; xp = 0.0; pending_picks = 0; picks = []
 	state = S.PLAY; hp = deck.st.max_hp; score = 0; ships.clear(); shots.clear(); pops.clear()
 	player = Vector2(120, 180); target = player; t = 0.0; touch_id = -1
@@ -152,12 +159,13 @@ func _process(dt: float) -> void:
 	t += dt
 	# v44 first-person boss fight: the hero is the camera, so its model and face viewports stop rendering and posing
 	var fp_boss: bool = boss != null and boss.first_person
-	hero3d.portrait_on = (state == S.PLAY or state == S.OVER or state == S.SECRET) and not fp_boss   # no face close-up on the main (title) screen
-	var hum := SubViewport.UPDATE_DISABLED if fp_boss else SubViewport.UPDATE_ALWAYS
-	if hero3d.vp and hero3d.vp.render_target_update_mode != hum:
-		hero3d.vp.render_target_update_mode = hum
-		hero3d.process_mode = Node.PROCESS_MODE_DISABLED if fp_boss else Node.PROCESS_MODE_INHERIT
-	hero3d.auto_dance = state == S.MENU or state == S.SECRET
+	if hero3d:
+		hero3d.portrait_on = (state == S.PLAY or state == S.OVER or state == S.SECRET) and not fp_boss   # no face close-up on the main (title) screen
+		var hum := SubViewport.UPDATE_DISABLED if fp_boss else SubViewport.UPDATE_ALWAYS
+		if hero3d.vp and hero3d.vp.render_target_update_mode != hum:
+			hero3d.vp.render_target_update_mode = hum
+			hero3d.process_mode = Node.PROCESS_MODE_DISABLED if fp_boss else Node.PROCESS_MODE_INHERIT
+		hero3d.auto_dance = state == S.MENU or state == S.SECRET
 	fps_s = lerpf(fps_s, 1.0 / maxf(dt, 0.0001), 0.08)
 	var want: String = "menu" if state == S.MENU else ("game" if state == S.PLAY else (menu.song_test if state == S.SECRET else ""))
 	if boss and state == S.PLAY: want = "boss"   # the fight runs its own song
@@ -265,7 +273,11 @@ func _process(dt: float) -> void:
 		if _restart_t > 2.5: get_tree().quit()
 	else:
 		_restart_t = 0.0
-	queue_redraw()
+	if audio_only:
+		# Normal _draw eats two RNG draws per frame for the off-screen shake; keep SFX pitch parity without drawing.
+		randf_range(-1.0, 1.0); randf_range(-1.0, 1.0)
+	else:
+		queue_redraw()
 
 # XP needed to reach the next level. Grows a little each level.
 func _xp_need() -> float:
@@ -322,10 +334,10 @@ func _finish(win: bool) -> void:
 			var lv: Dictionary = Save.data.get("levels", {})
 			lv[run_level] = max(int(lv.get(run_level, 0)), run_stars)
 			Save.data.levels = lv
-		hero3d.mood("grin"); hero3d.arm_kick("cheer", 2.0)
+		if hero3d: hero3d.mood("grin"); hero3d.arm_kick("cheer", 2.0)
 		snd.sfx("level")
 	else:
-		hero3d.mood("despair"); hero3d.arm_kick("limp", 999.0); hero3d.gaze = Vector2(0.0, -0.7)
+		if hero3d: hero3d.mood("despair"); hero3d.arm_kick("limp", 999.0); hero3d.gaze = Vector2(0.0, -0.7)
 	Save.data.stats.runs = int(Save.data.stats.runs) + 1
 	Save.data.stats.best_run = max(int(Save.data.stats.best_run), score)
 	Save.save()

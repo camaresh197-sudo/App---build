@@ -206,7 +206,7 @@ func _ready() -> void:
 	vp.transparent_bg = false
 	vp.msaa_3d = Viewport.MSAA_DISABLED
 	vp.world_3d = World3D.new()
-	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if qa_audio_only else SubViewport.UPDATE_ALWAYS
 	add_child(vp)
 	cam = Camera3D.new()
 	cam.keep_aspect = Camera3D.KEEP_HEIGHT
@@ -225,7 +225,7 @@ func _ready() -> void:
 	var we := WorldEnvironment.new(); we.environment = env; vp.add_child(we)
 	# the big screen's feed: a 2D canvas viewport (timer / title / live close-up + messages)
 	screen_vp = SubViewport.new(); screen_vp.size = Vector2i(640, 360); screen_vp.transparent_bg = true
-	screen_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	screen_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if qa_audio_only else SubViewport.UPDATE_ALWAYS
 	add_child(screen_vp)
 	screen_draw = ScreenDraw.new(); screen_draw.a = self; screen_vp.add_child(screen_draw)
 	close_vp = screen_vp
@@ -349,6 +349,7 @@ func _setup_audio() -> void:
 	ann_dur = maxf(ann_dur, 1.0)
 
 func _set_clip(nm: String, at := 0.0) -> void:
+	if qa_audio_only: return
 	if ap == null or not ap.has_animation(nm): return
 	ap.play(nm)
 	ap.speed_scale = 0.0
@@ -405,9 +406,14 @@ var qa_speed := 1.0
 var qa_anim := 0
 var qa_noface := false
 var qa_freeze := false
+var qa_audio_only := OS.get_environment("ANTHEM_AUDIO_ONLY") == "1"   # MovieMaker audio pass: skip drawing
 func tick(dt: float) -> void:
 	if qa_speed != 1.0: dt *= qa_speed
 	_resize()
+	if qa_audio_only:
+		if vp: vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		if face_vp: face_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		if screen_vp: screen_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	hall_t += dt
 	match mode:
 		"intro":
@@ -426,11 +432,11 @@ func tick(dt: float) -> void:
 			_death_tick(dt)
 		"thanks":
 			tl += dt
-			ap.seek(minf(tl, thanks_len), true)
+			if not qa_audio_only: ap.seek(minf(tl, thanks_len), true)
 			if tl >= thanks_len + 0.35: _start_wave()
 		"wave":
 			tl += dt
-			ap.seek(minf(tl, wave_len), true)
+			if not qa_audio_only: ap.seek(minf(tl, wave_len), true)
 			# the helicopter descends in front of the stage while he waves
 			var u := clampf(tl / maxf(0.5, wave_len - 0.6), 0.0, 1.0)
 			chopper.visible = true
@@ -440,32 +446,40 @@ func tick(dt: float) -> void:
 			_stumble_tick(dt)
 		"lift":
 			_lift_tick(dt)
-	if mode in ["sing", "thanks", "wave"]:
-		_apply_sway()
-	match mode:
-		"intro", "announce": _apply_face("stand", fposmod(tl, 2.0))
-		"sing": _apply_face("sing", song_t)
-		"thanks": _apply_face("thanks", tl)
-		"wave": _apply_face("wave", tl)
-		"stumble": _apply_face("stumble", tl)
-		"lift": _apply_face("stumble", 999.0)
-		"dead": _apply_face("death", tl)
+	if not qa_audio_only:
+		if mode in ["sing", "thanks", "wave"]:
+			_apply_sway()
+		match mode:
+			"intro", "announce": _apply_face("stand", fposmod(tl, 2.0))
+			"sing": _apply_face("sing", song_t)
+			"thanks": _apply_face("thanks", tl)
+			"wave": _apply_face("wave", tl)
+			"stumble": _apply_face("stumble", tl)
+			"lift": _apply_face("stumble", 999.0)
+			"dead": _apply_face("death", tl)
 	plane_up = fp_back * tan(deg_to_rad(LOOK_UP + look - RET_DOWN))
 	_fp_cam()
-	hall.tick(hall_t)
+	if qa_audio_only:
+		hall.hover = 0.12 * sin(hall_t * TAU / 4.6)   # _fp_cam and the camera only need the hover amount
+	else:
+		hall.tick(hall_t)
 	if qa_anim == 1:
 		ap.seek(fposmod(hall_t, 2.0), true)
 	# the close-up feed only needs rendering while the screen is showing it
-	var want_face := (mode in ["sing", "thanks", "wave"]) and not _frozen and not qa_noface
+	var want_face := (mode in ["sing", "thanks", "wave"]) and not _frozen and not qa_noface and not qa_audio_only
 	var fmode := SubViewport.UPDATE_ALWAYS if want_face else SubViewport.UPDATE_DISABLED
 	if face_vp.render_target_update_mode != fmode: face_vp.render_target_update_mode = fmode
-	_update_face_cam(dt)
+	if not qa_audio_only:
+		_update_face_cam(dt)
 	_shooter_tick(dt)
 	_drops_tick(dt)
-	_splash_tick(dt)
-	_gore_tick(dt)
-	_chopper_tick(dt)
-	if screen_draw: screen_draw.queue_redraw()
+	if not qa_audio_only:
+		_splash_tick(dt)
+		_gore_tick(dt)
+		_chopper_tick(dt)
+		if screen_draw: screen_draw.queue_redraw()
+	elif not gore.is_empty():
+		gore.clear()
 
 func _start_song() -> void:
 	mode = "sing"; song_t = 0.0; find_t = 0.0; ear_done = false
@@ -479,7 +493,7 @@ func _start_song() -> void:
 func _sing_tick(dt: float) -> void:
 	# the anthem plays straight through: the shooter hunt runs on top of it (no pause, no hold)
 	song_t += dt
-	if not qa_freeze: ap.seek(minf(song_t, float(_clip_len.get("sing", 79.0))), true)
+	if not qa_freeze and not qa_audio_only: ap.seek(minf(song_t, float(_clip_len.get("sing", 79.0))), true)
 	if not ear_done and song_t >= EAR_T:
 		_ear_event()
 	if ear_done and not shooter_dead and not dead:
@@ -622,7 +636,7 @@ func _start_lift() -> void:
 func _stumble_tick(dt: float) -> void:
 	tl += dt
 	var slen: float = float(_clip_len.get("stumble", 3.83))
-	ap.seek(minf(tl, slen), true)
+	if not qa_audio_only: ap.seek(minf(tl, slen), true)
 	# 3 lurching steps backwards (synced with the clip's leg cycles: right, left, right), then the heels catch and
 	# the body tips back under gravity, sliding a half step as he falls into the open cabin behind him
 	var back := Vector2(-sin(STUMBLE_YAW), -cos(STUMBLE_YAW))
@@ -667,7 +681,7 @@ func _stumble_tick(dt: float) -> void:
 func _lift_tick(dt: float) -> void:
 	tl += dt
 	var slen: float = float(_clip_len.get("stumble", 3.83))
-	ap.seek(slen, true)
+	if not qa_audio_only: ap.seek(slen, true)
 	lift_t += dt
 	if lift_t < 0.55: return          # a beat with just the feet showing, rotor spinning up
 	lift_vel = maxf(lift_vel, 1.5) + 5.2 * dt
@@ -688,13 +702,13 @@ func _face_death() -> void:
 	_reset_hips()
 	flow_beads.clear()
 	if flow_mm: flow_mm.visible_instance_count = 0
-	_spawn_gore(trump.to_global(Vector3(0.0, 1.80, 0.0)))
+	if not qa_audio_only: _spawn_gore(trump.to_global(Vector3(0.0, 1.80, 0.0)))
 	_set_clip("death", 0.0)
 	if chopper: chopper.visible = false
 
 func _death_tick(dt: float) -> void:
 	tl += dt
-	ap.seek(minf(tl, float(_clip_len.get("death", 2.79))), true)
+	if not qa_audio_only: ap.seek(minf(tl, float(_clip_len.get("death", 2.79))), true)
 	if tl >= 2.9 and not finished:
 		finished = true
 		_stop_audio()
@@ -982,7 +996,7 @@ func _drops_tick(dt: float) -> void:
 			flow_beads = keep
 		else:
 			flow_beads.clear()
-		_update_blood_mm()
+		if not qa_audio_only: _update_blood_mm()
 
 func _update_blood_mm() -> void:
 	if blood_mm:

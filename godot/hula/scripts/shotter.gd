@@ -881,6 +881,11 @@ func _anthem_run(a: Array, m) -> void:
 		print("anthem: NO BOSS NODE")
 		return
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	if OS.get_environment("ANTHEM_AUDIO_ONLY") == "1":   # audio-only MovieMaker pass: nothing needs drawing
+		get_viewport().disable_3d = true
+		if m is CanvasItem: (m as CanvasItem).visible = false
+		for n in get_tree().root.find_children("*", "SubViewport", true, false):
+			(n as SubViewport).render_target_update_mode = SubViewport.UPDATE_DISABLED
 	b.qa_speed = spd
 	if "animtest" in a: b.qa_anim = 1
 	if "noface" in a: b.qa_noface = true
