@@ -275,49 +275,69 @@ corr 0.991, residual 0.132). Final dead-ending video: https://files.catbox.moe/v
     render took 54.4 s / 40 MB (worse quality than H.264; not browser-playable), PNG ~2 min; no newer engine version
     changed MovieWriter. Hardware h264_amf works but is not a win (see below).
 
-## Fast raw-pipe renderer (default 	ools/render_anthem.py, 2026-12-17)
-- python tools/render_anthem.py fail (or kill) now defaults to --method raw: **27.3-27.8 s total** for the
-  47 s dead clip (was 51.8 s; 15.9 MB, 1127 frames, 24 fps, 1544x720, H.264 veryfast/crf17 + AAC 192k) and
-  **60.2 s** for the 112 s kill ending (2676 frames, 111.5 s; 42.7 MB; old MovieMaker path is ~2 min).
-  --method movie keeps the old AVI + ffmpeg route.
-- Two parallel Godot passes in temp project copies (assets junctioned, project.godot window override changed):
-  1. **Video pass:** runs uncapped under --fixed-fps 24 --disable-vsync; temp autoload _anthem_raw_recorder.gd
-     connects RenderingServer.frame_post_draw, reads the 1544x720 RGBA8 viewport (get_image/get_data) and
-     writes raw RGBA frames into a **blocking** OS.execute_with_pipe("ffmpeg", ...) (-f rawvideo -pix_fmt rgba
-     -r 24 -i pipe:0 -c:v libx264 -preset veryfast -crf 17 -pix_fmt yuv420p). Non-blocking pipes silently drop
-     frames (use locking=true, wait for ffmpeg exit). Bypasses MovieWriter JPEG and MJPEG intermediate entirely.
-     On exit waits for ffmpeg and writes 
-aw_status.json; wrapper verifies exit/frame count and muxes -c:v copy
-     with AAC 192k (-shortest -movflags +faststart).
-  2. **Audio pass:** same QA run with Movie Maker in a 193x90 temp copy (exact 1/8 scale, odd width is fine) as a
-     frame-locked 48 kHz stereo PCM recorder; its video is discarded. Solo 16.8 s / loop ~10 s; runs alongside video
-     (both finish ~26.8 s, CPU contention included).
-- GDScript changes (same day; local commit until Push): oss_hall.gd 	ick(t) uses ar now := t instead of
-  Time.get_ticks_msec() * 0.001, so hover/moving lights follow game time and fast offline renders match real-time
-  motion (oss_hall.tick already receives 	/hall_t; previously lights ran ~2x fast in the raw pass). shotter.gd
-  _anthem_run honors ANTHEM_QA_STILLS=0: skips the three save_png stills while keeping all QA state/flags and
-  prints (saves ~2.1 s solo video capture). The wrapper sets the env vars for both passes and still temp-patches
-  older source copies if the old markers are present (so it works before the code commit is pushed).
-- Validation: deterministic patched raw vs temp MovieMaker 200-frame comparison aligned 1:1, MAD ~1.96-2.08 /
-  PSNR 36.1-36.8 dB (raw is the cleaner source; difference is MJPEG loss). New final audio vs old 24 fps AVI audio:
-  duration both 46.9583 s, RMS 0.1706 vs 0.1707, cross-correlation **1.0000 at lag 0 ms** (segment corr 0.9999).
-  --method raw --speed 2.0 was tested: 17.2 s / 564 frames / 23.5 s clip, but qa_speed scales only simulation
-  dt, not AudioStreamPlayer playback (song/announcer cut/mismatch), and slowing 2x at 24 fps leaves 12 unique fps
-  (choppy unless optical-flow interpolated); not used for final renders.
-- Other options tested: AMD h264_amf raw pipe + audio pass parallel was 25.8 s vs 27.8 s x264 but 20.6 MB vs
-  15.9 MB (SSIM 0.9936 vs x264); OBS 26.1 lacks OpenGL game capture/per-app audio, ffmpeg ddagrab/gfxcapture
-  blank or denied on the GL window, external capture is real-time >=47 s, no compiler installed for a GDExtension
-  MovieWriter. Keep x264 veryfast/crf17. Optional ANTHEM_RAW_THREADS=3 env trims ~0.7 s fail (27.1 s), no gain
-  on kill (61.0 s); not default.
-- Codec/encoder speed at equal quality (2026-12-17; user asked for same-quality faster output): H.264 stays best.
+## Fast raw-pipe renderer (default `tools/render_anthem.py`, 2026-12-17)
+- `python tools/render_anthem.py fail` (or `kill`) defaults to `--method raw`: **19.7 s total** for the 47 s dead
+  clip (was 51.8 s at 24 fps; 15.9 MB, 1127 frames, 46.958 s, 1544x720, H.264 veryfast/crf17 + AAC 192k) and
+  **45.0 s** for the 112 s kill ending (2676 frames, 111.5 s; 42.7 MB; old MovieMaker path is ~2 min).
+  `--method movie` keeps the old single-project MovieMaker AVI + ffmpeg route (~52 s fail).
+- Two parallel Godot passes in temp project copies (assets junctioned; `project.godot` window override changed):
+  1. **Video pass:** runs uncapped under `--fixed-fps 24 --disable-vsync`; temp autoload `_anthem_raw_recorder.gd`
+     connects `RenderingServer.frame_post_draw`, reads the 1544x720 RGBA8 viewport (`get_image`/`get_data`) and
+     writes raw RGBA frames into a **blocking** `OS.execute_with_pipe("ffmpeg", ...)` (`-f rawvideo -pix_fmt rgba
+     -r 24 -i pipe:0 -c:v libx264 -preset veryfast -crf 17 -pix_fmt yuv420p`). Non-blocking pipes silently drop
+     frames (use `blocking=true`, wait for ffmpeg exit). Bypasses MovieWriter JPEG and the MJPEG intermediate.
+     On exit waits for ffmpeg, writes `raw_status.json`; wrapper verifies exit/frame count and muxes `-c:v copy`
+     + AAC 192k (`-shortest -movflags +faststart`). Video 18.7 s fail / 42.9 s kill include ~1 s mux.
+  2. **Audio pass:** same QA run with Movie Maker in a 193x90 temp copy as a frame-locked 48 kHz stereo PCM
+     recorder; its video is discarded. Runs with `ANTHEM_AUDIO_ONLY=1` + `ANTHEM_SKIP_HERO=1`, so it skips 3D/
+     SubViewport drawing and unused menu/hero/cutscene loading while keeping all audio/timers/state: **3.8 s solo**
+     (was 16.8 s; QA loop 1.8 s vs 10.0 s), hidden behind the video pass.
+- GDScript changes (same day; env-gated so normal play is untouched):
+  - `boss_hall.gd` `tick(t)` uses `var now := t` instead of `Time.get_ticks_msec() * 0.001`, so hover/moving lights
+    follow game time and fast offline renders match real-time motion (`hall.tick` already receives `t`/`hall_t`;
+    previously lights ran ~2x fast in the raw pass).
+  - `shotter.gd` `_anthem_run` honors `ANTHEM_QA_STILLS=0` (skips the three `save_png` stills, keeping QA state/
+    flags/prints; saves ~2.1 s solo video capture) and `ANTHEM_AUDIO_ONLY=1` (hides main, disables root 3D and all
+    SubViewports).
+  - `main.gd` honors `ANTHEM_SKIP_HERO=1` (set for both passes): skips loading `hero3d`, the 37 ship webp menu frames
+    and `cutscene`, which the first-person anthem never draws (hero3d was already disabled in `_process`; ~4.5 s
+    startup saved). `audio_only` also sets `visible=false`, skips `queue_redraw()`, and keeps two `randf_range(-1,1)`
+    draws per frame so the skipped `_draw` shake RNG still gives identical SFX pitch randomization. `hero3d` guards
+    cover `start_run`, `_process` and `_finish`.
+  - `anthem.gd` honors `ANTHEM_AUDIO_ONLY=1`: disables `vp`/`screen_vp`/`face_vp` SubViewports; skips `_set_clip` and
+    all `ap.seek`, `_apply_sway`, `_apply_face`, `_update_face_cam`, `_splash_tick`, `_gore_tick`, `_chopper_tick`,
+    `screen_draw.queue_redraw`, `_spawn_gore` and `_update_blood_mm`; replaces `hall.tick` with
+    `hall.hover = 0.12 * sin(hall_t * TAU / 4.6)` for `_fp_cam`. Keeps `_resize`, `_fp_cam`, all timers/modes/audio
+    players/ear/kill logic, flow-bead RNG draws, `_spawn_splash` RNG calls and chopper y in wave/lift.
+  - Wrapper sets these env vars (and still temp-patches older source copies if the old markers exist).
+- Validation: audio-only PCM is **bit-identical** to the old fully-drawn pass (2,254,000 stereo 48 kHz s16 samples,
+  max abs diff 0, SHA-256 prefix `85ab475a86a826ab`, peak 29205), and matches the old AVI audio at 1.0000
+  correlation / 0 ms lag. Deterministic patched raw vs MovieMaker 200-frame check: frames align 1:1, MAD ~1.96-2.08
+  / PSNR 36.1-36.8 dB (raw is the cleaner source; difference is MJPEG loss). Normal headless smoke exit 0.
+- Other research/options:
+  - `--headless --write-movie` crashes in the engine (`texture_2d_get` returns null main viewport; MovieWriter calls
+    `get_size` without a null check before audio mix); GDScript exposes no AudioServer offline mix call. An exact
+    offline Godot event-mixer prototype was bit-exact for fail in 2-3 s (kill 3.9 s) but needs event logging and
+    duplicates bus/mixer logic; unnecessary now that the audio pass is 3.8 s and hidden.
+  - CPU affinity/priority tests gave no reliable win (best `audio_high` 27.0 vs 27.25 s baseline noise; pinning
+    audio to one core or video+ffmpeg to two hurt); x264 thread caps shift the bottleneck to encode. The video
+    capture/x264 pass is now the bound.
+  - `--method raw --speed 2.0` was tested: 17.2 s / 564 frames / 23.5 s clip, but `qa_speed` scales only simulation
+    dt, not AudioStreamPlayer playback (song/announcer cut/mismatch), and slowing 2x at 24 fps leaves 12 unique fps
+    (choppy unless optical-flow interpolated); not used for final renders.
+  - AMD `h264_amf` raw pipe + audio pass parallel was 25.8 s vs 27.8 s x264 at 20.6 MB vs 15.9 MB (SSIM 0.9936);
+    OBS 26.1 lacks OpenGL game capture/per-app audio; ffmpeg `ddagrab`/`gfxcapture` blank or denied on the GL window;
+    external capture is real-time >=47 s; no compiler installed for a GDExtension MovieWriter. Keep x264
+    veryfast/crf17 as default.
+- Codec/encoder speed at equal quality (2026-12-17; same-quality faster output): H.264 stays best.
   10 s MJPEG-source segment: x264 veryfast/crf17 1.30 s, 3.26 MB, SSIM 0.99544 / PSNR 45.95; x264 superfast/crf21
   0.98 s, 4.33 MB, SSIM 0.99543 / PSNR 46.79; ultrafast/crf21 0.71 s, 9.52 MB, SSIM 0.99578 / PSNR 49.82.
   SVT-AV1 p8/crf30 6.16 s, 2.57 MB, 0.99389/45.47; fast presets p12/13 ~1.9 s, PSNR 43.2-43.7; VP9 cpu-used4/crf32
   12.03 s, 0.99260/45.22; x265 veryfast/crf24 6.02 s, 0.99099/43.30. AMD AMF raw-pipe parallel fail: h264_amf
   qp18/20 25.71 s / 24.5 MB (vs 27.3 s / 15.9 MB x264; SSIM vs x264 ref 0.99430, PSNR 46.13); h264_amf qp20/22
   25.78 s / 20.6 MB; hevc_amf qp18/20 hvc1 25.65 s / 28.1 MB (SSIM 0.99357, PSNR 46.13; browser/HEVC compat worse);
-  AV1 AMF unsupported on RX 580. Full pipeline superfast/crf21 = 27.2 s / 20.8 MB (audio pass 26.2 s is the bottleneck;
-  video 23.7 s), so faster x264 presets barely change total. No codec switch: keep H.264 x264 veryfast/crf17.
+  AV1 AMF unsupported on RX 580. Full pipeline superfast/crf21 = 27.2 s / 20.8 MB (audio pass 26.2 s was the old
+  bottleneck; video 23.7 s). No codec switch: keep H.264 x264 veryfast/crf17.
 
 ## Performance (why the GLB looks like this)
 Godot's GL Compatibility renderer walks every morph target of a surface in the vertex shader, and skinning cost scales

@@ -4,13 +4,14 @@ Default (`--method raw`) uses two parallel Godot passes:
   1. Video: the game runs uncapped under `--fixed-fps` while a temporary autoload reads the 1544x720
      RGBA viewport after each draw and pipes it straight to ffmpeg/libx264. This bypasses Godot's
      MovieWriter (scalar JPEG + synchronous readback) and has no MJPEG intermediate.
-  2. Audio: the same deterministic QA run in a tiny (193x90, exact 1/8 scale) temporary project with
-     Godot Movie Maker, used only as a frame-locked 48 kHz PCM audio recorder; its video is discarded.
-     `boss_hall.gd`'s wall-clock hover/lights are switched to game time in the temp copy so the fast
-     video pass has the same motion as a normal Movie Maker render; QA PNG stills are skipped in-temp
-     (QA state/logs still run).
-The video and audio are muxed with `-c:v copy` and AAC 192k. Measured: 27.8 s for the 47 s fail clip,
-~60 s for the 112 s kill ending, 16-43 MB MP4 at 1544x720/24 fps (vs 51.8 s under `--method movie`).
+  2. Audio: the same deterministic QA run in a tiny (193x90) temporary project with Godot Movie Maker as a
+     frame-locked 48 kHz PCM recorder; its video is discarded. It runs with `ANTHEM_AUDIO_ONLY=1` (and
+     `ANTHEM_SKIP_HERO=1`): GDScript skips 3D/SubViewport drawing and visual-only update work but keeps
+     all audio/timers/state, so the pass is bit-identical to the fully drawn PCM and takes ~3.8 s solo.
+     The video pass also sets `ANTHEM_SKIP_HERO=1` to skip unused hero3d/menu art/cutscene startup.
+     QA PNG stills are skipped (`ANTHEM_QA_STILLS=0`); older source copies are temp-patched if needed.
+The video and audio are muxed with `-c:v copy` and AAC 192k. Measured: 19.7 s for the 47 s fail clip
+and 45.0 s for the 112 s kill ending, 15.9/42.7 MB MP4 at 1544x720/24 fps (vs 51.8 s under `--method movie`).
 `--method movie` keeps the old single MovieMaker AVI + ffmpeg encode path (slower fallback/oracle).
 
 Usage:
@@ -295,12 +296,17 @@ def _run_raw(a, tmp, out, godot):
         "ANTHEM_RAW_STATUS": status_path,
         "ANTHEM_QA_STILLS": "0",
     })
+    env.pop("ANTHEM_AUDIO_ONLY", None)          # video pass must draw normally
+    env["ANTHEM_SKIP_HERO"] = "1"               # anthem visual: hero3d/menu art unused (saves ~4.5 s startup)
+    env_audio = os.environ.copy()
+    env_audio["ANTHEM_QA_STILLS"] = "0"
+    env_audio["ANTHEM_AUDIO_ONLY"] = "1"        # audio pass discards video: skip 3D/SubViewport drawing
     print(f"render (raw pipe): {full_w}x{full_h} @ {a.fps} fps, video pass + {audio_w}x{audio_h} audio pass in parallel",
           flush=True)
     fa = open(log_a, "wb")
     fv = open(log_v, "wb")
     try:
-        pa = subprocess.Popen(audio_cmd, stdout=fa, stderr=subprocess.STDOUT, env=env)
+        pa = subprocess.Popen(audio_cmd, stdout=fa, stderr=subprocess.STDOUT, env=env_audio)
         pv = subprocess.Popen(video_cmd, stdout=fv, stderr=subprocess.STDOUT, env=env)
         rv = pv.wait()
         tv = time.time() - t0
