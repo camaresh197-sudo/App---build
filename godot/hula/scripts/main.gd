@@ -393,6 +393,7 @@ func _fps(R: float) -> void:
 
 func _draw() -> void:
 	buttons.clear()
+	if skip_hero and boss == null: return   # pre-level title draw in QA: hero3d/menu art were skipped
 	var R := _right()
 	var off := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 10.0
 	draw_set_transform(off)
