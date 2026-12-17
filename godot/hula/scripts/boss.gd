@@ -420,7 +420,10 @@ func _ak_apply(c: Dictionary, w: Dictionary) -> void:
 	if fb.has("shades"):
 		var pk := float(o.get("@peek", 0.0))
 		var r: Transform3D = fb.shades[1]
-		sk.set_bone_pose_position(fb.shades[0], r.origin + Vector3(0, -0.012, -0.04) * pk)
+		# v56 (user: Jeff's glasses clip into his face): the peek offset was (0, -1.2 cm, -4 cm): this skeleton's local z is FORWARD, so
+		# the shades went 4 cm INTO his face as they slid down. Down 4 cm and 3 cm forward clears the nose (measured: 0 overlapping
+		# triangles on the face skin from 2 cm forward on); at rest the bridge sat 173 triangles into the nose, 5 mm forward clears it
+		sk.set_bone_pose_position(fb.shades[0], r.origin + Vector3(0, 0, 0.005) + Vector3(0, -0.04, 0.03) * pk)
 func _fb_rot(sk: Skeleton3D, b: Array, ax: Vector3, ang: float) -> void:
 	sk.set_bone_pose_rotation(b[0], (b[2] as Quaternion) * Quaternion(ax, ang))
 func _fb_rot2(sk: Skeleton3D, b: Array, yaw: float, pitch: float) -> void:
