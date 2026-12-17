@@ -19,9 +19,10 @@ boss song yet: the level ends when the helicopter disappears (survive branch) or
   `draw_bg`, `draw_field`, `draw_hud`, `tap`, `look_by`, `set_viewports_frozen`). Reuses `boss_hall.gd` by exposing
   the `B.*` constants it reads plus `J`/`P` (both point at the Trump node so the follow spots track him; the hall's
   boss follow spots and their cone shafts are switched off in the anthem level because together they blew out the
-  single singer and washed the screen). Adds the shooter in the left aisle (row 13, `SHOOTER_POS = (-18.81, 7.44, 18.52)`,
-  red cap, rifle, pulsing scope glint), the gore burst + ear-drip particles, and the 2D `ScreenDraw` canvas that feeds
-  the stage screen (analog clock countdown, title card, live face close-up, FIND THE SHOOTER message). The helicopter
+  single singer and washed the screen). Adds the shooter (red cap, rifle, no glint; random crowd seat each run via
+  `_pick_shooter_spot` -> `shooter_pos`, hidden until the ear shot), the gore burst + ear blood flow/pool/splash, and
+  the 2D `ScreenDraw` canvas that feeds the stage screen (digital clock countdown, centered title card, live face
+  close-up, FIND THE SHOOTER message). The helicopter
   lives in `godot/hula/scripts/chopper.gd` (see below).
 - `godot/hula/art/trump_anthem.glb` — 18.45 MB after `prune_trump_glb.py` (63 meshes, split primitives, 26 kept ARKit
   shape keys on the head primitives, 55-bone rig, 6 clips: `stand`, `sing` 78.83 s, `thanks`, `wave` 5.46 s,
@@ -61,18 +62,25 @@ boss song yet: the level ends when the helicopter disappears (survive branch) or
   strip: only `LIVE TONIGHT` there); `cheerboo.ogg` starts with the announcer and swells into combined cheering and
   booing on "Donald Trump!" (4.0-4.6 s), fading out before the song. Prelude continues at -2 dB until the song begins.
 - `sing`: `song.wav` = full 78.74 s SoulX anthem render (`preview/trump_full_anthem.wav`, already contains the ear
-  gunshot at 17.443 s and the "Fuck you! You missed!" interlude) + `anthem_bed.ogg` (the national anthem played
-  as a full instrumental behind his singing, 0 dB, cuts at the gunshot and resumes with the song's L3 at 22.06 s).
+  gunshot at 17.443 s and the "Fuck you! You missed!" interlude), improved by `improve_anthem_song.py` (see Vocal
+  improvement below), + `anthem_bed.ogg` (the national anthem played as a full instrumental behind his singing, 0 dB,
+  cuts at the gunshot and resumes with the song's L3 at 22.06 s).
   `ap.seek(song_t)` each frame; face weights from JSON.
   - ear shot at `EAR_T = 17.443`: ear blood nodes shown, view jolt (`m.shake >= 0.16`), **slight recoil** for ~0.7 s
-    (`_ear_recoil`/`_recoil_env`: root snaps back away from the left-aisle shot and settles: x -0.042 rad, y +0.050,
-    z -0.030, dip -0.055 m; peaks near 0.05-0.08 s, gone by 0.7 s), 12 s find timer starts (`FIND_TIME`);
-    the anthem keeps playing straight through (no pause/hold). `FIND THE SHOOTER` / `FIND THE SHOOTER` blinks twice
-    (HUD overlay + on the stage screen) at find_t 0.12-0.62 s and 0.94-1.44 s. The shooter (bright red cap, skin,
-    pulsing scope-glint + halo) becomes visible; a persistent small top hint `FIND THE SHOOTER - TAP HIM`, a pulsing
-    ring on him when he is in view, or an off-screen arrow toward him guides the player. Drag to look around (same
-    controls as the boss fight), tap within 40 field units of his screen position to kill him (gunshot,
-    "SHOOTER DOWN!", he keels over in the aisle); the song never stops for the hunt.
+    (`_apply_sway`: recoil kick added on top of the wobble: x -0.042 rad, y +0.050, z -0.030, dip -0.055 m; peaks near
+    0.05-0.08 s, gone by 0.7 s) and he **looks to his right for ~1 s** + **flips the middle finger toward that
+    direction**: baked into `sing` (`LOOK_KEYS` 17.46-18.62 -> neck yaw -0.26, head -0.42, eyes -0.24; `FLIP_KEYS`
+    17.88-18.30 raise, hold to 21.72, lower 22.04 -> right arm out to (-0.600,-0.200,1.800), hand pointing right-up
+    (-1,-0.12,0.35), palm toward camera, `FLIP_FING` keeps the middle finger straight and curls the rest). 12 s find
+    timer starts (`FIND_TIME`); the anthem keeps playing straight through (no pause/hold). `FIND THE SHOOTER` /
+    `FIND THE SHOOTER` blinks twice (HUD overlay + on the stage screen) at find_t 0.12-0.62 s and 0.94-1.44 s; a small
+    top hint `FIND THE SHOOTER - TAP HIM` blinks. The shooter **is invisible until the ear shot** (`shooter.visible =
+    false` in `_place_shooter`, revealed in `_ear_event`) and is placed at a **random fan seat every run**
+    (`_pick_shooter_spot`: random `hall.fans` seat in front of the hero, bearing ±76 deg, elevation -13..+17.5 deg,
+    distance 6.5-46 m of the hero eye; that seat's fan is removed with `hall.kill_fan` so he stands there in the
+    crowd). There is **no location marker**: no ring on him, no off-screen arrow, no scope glint/halo. Drag to look
+    around (same controls as the boss fight) to search the crowd, tap within 40 field units of his screen position
+    to kill him (gunshot, "SHOOTER DOWN!", he keels over in the aisle); the song never stops for the hunt.
   - not found within 12 s (`fail`): the shooter's next shot takes Trump's face off (see below).
   - Ear bleeding: **flows**, it does not spew. No airborne drops: from the ear shot onward (~13 beads/s = half the
     old 26/s flow, r 0.010-0.017 local, 1.8x stretched, MultiMesh `flow_mm`, one draw call) blood oozes out of the
@@ -88,7 +96,15 @@ boss song yet: the level ends when the helicopter disappears (survive branch) or
   - Blood-loss wobble (`_wobble_angles`/`_apply_sway`): after the ear shot `bleed_t` accumulates and `w =
     smoothstep(1.0, 50.0, bleed_t)` scales a sum of incommensurate slow sines on the root: pitch x ±0.058 rad, yaw y
     ±0.072 rad, side tilt z ±0.091 rad (~5 deg) at w = 1, so he gets progressively wobblier through the song, thanks
-    and wave (ear-shot recoil is added on top for its first 0.7 s).
+    and wave (ear-shot recoil is added on top for its first 0.7 s). His knees also buckle with the same `w`
+    (`_knee_buckle`): both legs bend (half-bend `a = w * (0.14 + 0.26*(0.5+0.5*sin(1.15t+0.4)) + 0.22*max(0,
+    sin(0.62t+1.3))^2)`, capped at 0.64 rad; thigh -a, shin +2a, foot -a keeps the soles flat) while the hips drop by
+    `LEG_LEN*(1-cos a)` (0.8703; up to ~0.45 m) so he visibly crouches/dips as his legs give. AnimationPlayer runs
+    `ANIMATION_CALLBACK_MODE_PROCESS_MANUAL` (poses change only on our own seek calls) so the knee poses can be added
+    after each seek; the clips don't key the hips translation, so `_reset_hips` restores the base before
+    stumble/death/restart. The flow beads are mapped through the bones' current global poses (`_suit_skin`) so the
+    stream stays glued to the suit through the wobble, knee bend and hip drop; the close-up camera aims at the
+    skinned head point. QA: `09e_knee_dip` (knee_a >= 0.44) shows the crouch.
   - Blood splash (`_spawn_splash`/`_splash_tick`, MultiMesh `splash_mm`, up to 140 droplets, gravity 9.8): in the
     stumble, 12 droplets kick up at each lurching step (tl 0.10, 0.52, 1.00) and 48 at the trip (`STUMBLE_TRIP_T`
     1.50, power 1.25) around his feet from the pool; droplets die when they land back on the deck. Palette matches the
@@ -148,8 +164,31 @@ lower part of the picture from the seats.
    the 14.4 s intro bed `prelude.wav`; `python tools/trump_anthem/gen_anthem_bed.py` writes the full-song
    instrumental `godot/hula/audio/anthem/anthem_bed.ogg`; `python tools/trump_anthem/gen_crowd.py` writes the
    cheer/boo crowd `godot/hula/audio/anthem/cheerboo.ogg` (both encode with ffmpeg libvorbis and need `--import`).
+   Finally `python tools/trump_anthem/improve_anthem_song.py` tunes/polishes the copied `song.wav` in place (reads
+   the raw `preview/trump_full_anthem.wav`), then run `godot --headless --path godot/hula --import`.
    Copy `trump_anthem.glb` -> `godot/hula/art/`, `anthem_face.json` -> `godot/hula/data/data_anthem_face.json`,
    `announce/thanks/song/gunshot/prelude.wav` -> `godot/hula/audio/anthem/`, run `godot --headless --path godot/hula --import`.
+
+## Vocal improvement (`improve_anthem_song.py`, 2026-12-17)
+`python tools/trump_anthem/improve_anthem_song.py` reads `preview/trump_full_anthem.wav` and writes
+`godot/hula/audio/anthem/song.wav` (24 kHz mono, same 3,779,494 bytes / 78.74 s; run `--import` after):
+- **Pitch stabilization** (WORLD harvest/cheaptrick/d4c, 5 ms; only the 8 sung line windows are resynthesised and
+  crossfaded; the ear gunshot, tinnitus ring and spoken "Fuck you! You missed!" stay sample-identical): each note's
+  pitch error vs the scored note is measured in its middle 8-82% (`full_target` notes are embedded). Stable notes
+  (IQR < 130 c, |median| <= 100 c) get a constant correction `-0.88*line_bias - 0.80*(median - line_bias)` (clamp
+  +-110 c) so their vibrato is kept; moderately wobbly notes get a center shift + 40% squeeze toward the score;
+  extreme runs/wobbles get 80% squeeze toward the score. Corrections are smoothed (30/24 ms) and the resynthesised
+  line is RMS-matched to the raw line (+1.04).
+- **Tone chain** (sung line windows only; outside events sample-identical): 72 Hz high-pass, -3.0 dB @ 300 Hz Q 0.9
+  (mud), +2.5 dB @ 1.6 kHz Q 1.1, +5.2 dB @ 3.1 kHz Q 1.0 (presence), +4.5 dB high shelf @ 5.6 kHz (air), dynamic
+  de-esser on 5.5 kHz+ (threshold -31 dB, up to 6 dB, mean 0.4 dB), gentle 2.1:1 compressor (threshold -15 dB, 6 dB
+  knee, 8/130 ms, mean -3.3 dB) on the sung lines only; sung-line RMS matched back to raw (0.278), soft-knee limiter
+  under 0.95.
+- Measured on the vocal: note-median pitch error |median| 17.8 c -> 6.4 c, p90 57.8 c -> 35.2 c, notes within 25 c
+  61% -> 84.8%, within 50 c 84.8% -> 92.4% (21 of 105 notes had wobbly runs tamed); spectral balance (20-80 / 80-200
+  / 200-500 / 500-1k / 1-2k / 2-4k / 4-8k / 8-12k dB rel): old -43.5/-8.8/-3.0/-5.1/-17.1/-21.8/-22.8/-31.1 ->
+  new -40.3/-10.0/-3.7/-4.7/-13.1/-14.7/-17.6/-29.1. The 49 (C#3) notes in L1_2/L3_2/L6_2 are the score's chromatic
+  passing tones, not mistakes.
 
 ## Performance (why the GLB looks like this)
 Godot's GL Compatibility renderer walks every morph target of a surface in the vertex shader, and skinning cost scales
@@ -179,7 +218,11 @@ After `split_head_morphs.py`: singing 136-147 fps, intro/announce 153-173 fps, t
   song there instead.
 - Shooter hunt: `find_t` timeout is 12 s from the ear shot (song_t ~29.44 s); the song is not paused during the hunt
   (2026-12-16 user: "when it says find the shooter Donald Trump doesn't continue singing. He should be singing the
-  entirety of the national anthem"). Guidance arrow/ring + brighter red cap added after "there's no shooter".
+  entirety of the national anthem"). The earlier guidance arrow/ring, scope glint and fixed aisle seat were removed
+  (2026-12-17 user: "the shooters location is random and you shouldn't get a marker showing you exactly where he is.
+  You should not be able to even see him until after the ear is shot. The location of him should be different every
+  time and can be anywhere in the crowd"). QA `04c_look_flip` captures the look-right + middle finger; `06_shooter`
+  shows the random seat with no marker.
 - 2026-12-16 second feedback pass: clock-face timer without clicks; sign/title/announcer say Star-Spangled Banner;
   quiet prelude bed under timer/announcer; boss follow spots + cone shafts off so the light behind Trump is not blown
   out; new stumble/backward-fall clip + helicopter (user: "what kind of plane is that? I feel like you need plane

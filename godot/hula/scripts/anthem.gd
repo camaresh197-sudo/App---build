@@ -186,6 +186,16 @@ var face_data := {}
 var face_mesh := {}
 var face_cur := {}
 var _face_clip := ""
+# skeleton helpers for the blood-loss knee buckle + keeping the blood stream glued to the suit surface
+var skel: Skeleton3D
+var hips_idx := -1
+var leg_idx := {}
+var leg_rest := {}
+var skin_idx := {}
+var skin_inv := {}
+var hips_base := Vector3.ZERO
+var knee_a := 0.0                   # current knee half-bend (rad) from blood-loss buckling (0 when standing)
+const LEG_LEN := 0.8703             # thigh (0.4203) + shin (0.4501) local lengths; leg shortening at bend a is LEG_LEN*(1-cos a)
 
 func _ready() -> void:
 	vp = SubViewport.new()
@@ -239,6 +249,10 @@ func _ready() -> void:
 	trump.scale = Vector3.ONE * BOSS_S
 	trump.position = TRUMP_POS
 	ap = trump.find_children("*", "AnimationPlayer", true, false)[0]
+	# animation is driven only by our own seek() calls (manual): lets the blood-loss wobble add knee poses on top
+	ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	skel = trump.find_children("*", "Skeleton3D", true, false)[0]
+	_skel_init()
 	for nm in ap.get_animation_list(): _clip_len[nm] = ap.get_animation(nm).length
 	thanks_len = float(_clip_len.get("thanks", 3.66))
 	wave_len = float(_clip_len.get("wave", 5.458))
@@ -297,6 +311,7 @@ func _restart() -> void:
 	shooter_dead = false; dead = false; finished = false; msg_on = false; find_msg_t = -1.0; down_t = -1.0
 	_last_num = -1; look = 0.0; look_yaw = 0.0; hall_t = 0.0; _intro_bip = -1
 	bleed_t = 0.0; splash_fx.clear(); splash_step = 0
+	_reset_hips()
 	trump.position = TRUMP_POS; trump.rotation = Vector3.ZERO
 	chopper.visible = false; chopper.position = CHOP_POS; chopper.rotation = Vector3(0.0, PI + STUMBLE_YAW, 0.0)
 	chop_visible_t = 0.0; lift_vel = 0.0; lift_t = 0.0
@@ -469,6 +484,65 @@ func _sing_tick(dt: float) -> void:
 	else:
 		msg_on = false
 
+func _skel_init() -> void:
+	hips_idx = -1; leg_idx.clear(); leg_rest.clear(); skin_idx.clear(); skin_inv.clear()
+	if skel == null: return
+	for nm in ["hips", "head", "chest", "spine", "thigh.L", "shin.L", "foot.L", "thigh.R", "shin.R", "foot.R"]:
+		var i := skel.find_bone(nm)
+		if i < 0: continue
+		skin_idx[nm] = i
+		skin_inv[nm] = skel.get_bone_global_rest(i).affine_inverse()
+		if nm == "hips":
+			hips_idx = i
+			hips_base = skel.get_bone_pose_position(i)
+		if nm in ["thigh.L", "shin.L", "foot.L", "thigh.R", "shin.R", "foot.R"]:
+			leg_idx[nm] = i
+			leg_rest[nm] = skel.get_bone_global_rest(i).basis
+
+func _reset_hips() -> void:
+	# the clips do not key the hips translation, so our knee-buckle drop would otherwise stick (and accumulate)
+	knee_a = 0.0
+	if skel != null and hips_idx >= 0: skel.set_bone_pose_position(hips_idx, hips_base)
+
+func _knee_buckle() -> void:
+	# blood loss makes his knees give: both knees bend (thigh -a, shin +2a, foot -a keeps the soles flat) while the
+	# hips drop by the leg shortening; the dips get deeper and more frequent as the song goes on
+	if skel == null or leg_idx.is_empty(): return
+	var w := smoothstep(1.0, 50.0, bleed_t)
+	if w <= 0.0:
+		_reset_hips()
+		return
+	var t := bleed_t
+	var a := w * (0.14 + 0.26 * (0.5 + 0.5 * sin(t * 1.15 + 0.4)) + 0.22 * pow(maxf(0.0, sin(t * 0.62 + 1.3)), 2.0))
+	a = minf(a, 0.64)
+	knee_a = a
+	for side in ["L", "R"]:
+		for entry in [["thigh." + side, -a], ["shin." + side, 2.0 * a], ["foot." + side, -a]]:
+			var nm: String = entry[0]
+			if not leg_idx.has(nm): continue
+			var idx: int = int(leg_idx[nm])
+			var gb: Basis = leg_rest[nm]
+			var qd: Quaternion = (gb.inverse() * Basis(Quaternion(Vector3(1, 0, 0), float(entry[1]))) * gb).get_rotation_quaternion()
+			skel.set_bone_pose_rotation(idx, skel.get_bone_pose_rotation(idx) * qd)
+	if hips_idx >= 0:
+		skel.set_bone_pose_position(hips_idx, hips_base + Vector3(0.0, -LEG_LEN * (1.0 - cos(a)), 0.0))
+	skel.force_update_all_bone_transforms()
+
+func _suit_skin(p: Vector3) -> Vector3:
+	# a point on the suit surface (trump-local rest coords) follows the bone that owns it, so the blood stream stays
+	# glued to the cloth through the wobble, knee buckle and hip drop
+	if skel == null or skin_idx.is_empty(): return p
+	var nm := "hips"
+	if p.y >= 1.66: nm = "head"
+	elif p.y >= 1.28: nm = "chest"
+	elif p.y >= 0.94: nm = "spine"
+	elif p.y >= 0.54: nm = "thigh.L"
+	elif p.y >= 0.14: nm = "shin.L"
+	else: nm = "foot.L"
+	if not skin_idx.has(nm): return p
+	var idx: int = int(skin_idx[nm])
+	return skel.get_bone_global_pose(idx) * (skin_inv[nm] * p)
+
 func _recoil_env(rt: float) -> float:
 	# quick snap back then settle (slight recoil, mostly over in ~0.4 s)
 	if rt < 0.0 or rt >= 0.70: return 0.0
@@ -485,17 +559,20 @@ func _wobble_angles() -> Vector3:
 		w * (0.055 * sin(t * 1.20 + 0.3) + 0.024 * sin(t * 2.30 + 1.3) + 0.012 * sin(t * 3.90 + 2.0)))
 
 func _apply_sway() -> void:
-	# standing modes: the growing wobble, plus the ear-shot recoil kick on top for its first 0.7 s
+	# standing modes: the growing wobble + buckling knees, plus the ear-shot recoil kick on top for its first 0.7 s
 	var wob := _wobble_angles()
+	var recoil := false
 	if mode == "sing":
 		var rt := song_t - EAR_T
 		if ear_done and rt >= 0.0 and rt < 0.70:
 			var e := _recoil_env(rt)
 			trump.position = TRUMP_POS + Vector3(0.0, -0.055 * e, 0.0)
 			trump.rotation = wob + Vector3(-0.042 * e, 0.050 * e, -0.030 * e)
-			return
-	trump.position = TRUMP_POS
-	trump.rotation = wob
+			recoil = true
+	if not recoil:
+		trump.position = TRUMP_POS
+		trump.rotation = wob
+	_knee_buckle()
 
 func _ear_event() -> void:
 	ear_done = true; find_t = 0.0; flow_cd = 0.0; pool_progress = 0.0; flow_beads.clear(); bleed_t = 0.0
@@ -521,6 +598,7 @@ func _start_wave() -> void:
 
 func _start_stumble() -> void:
 	mode = "stumble"; tl = 0.0; splash_step = 0
+	_reset_hips()
 	flow_beads.clear()
 	if flow_mm: flow_mm.visible_instance_count = 0
 	chopper.position = CHOP_POS
@@ -597,6 +675,7 @@ func _face_death() -> void:
 	gun_p.play()
 	m.shake = maxf(m.shake, 0.45)
 	_hide(HEAD_NODES, true); _hide(EAR_NODES, true); _hide(NECK_NODES, false)
+	_reset_hips()
 	flow_beads.clear()
 	if flow_mm: flow_mm.visible_instance_count = 0
 	_spawn_gore(trump.to_global(Vector3(0.0, 1.80, 0.0)))
@@ -892,7 +971,7 @@ func _update_blood_mm() -> void:
 			var b: Dictionary = flow_beads[i]
 			var sd: float = float(b.s)
 			var lp: Vector3 = _blood_path_at(sd) + Vector3(float(b.wob) * sin(sd * 7.0 + float(b.ph)), 0.0, -0.004)
-			var wp: Vector3 = trump.to_global(lp)
+			var wp: Vector3 = trump.to_global(_suit_skin(lp))
 			var r2: float = float(b.r) * BOSS_S
 			var sc2 := Vector3(r2, r2 * 1.8, r2)
 			flow_mm.set_instance_transform(i, Transform3D(Basis.from_scale(sc2), wp))
@@ -941,7 +1020,7 @@ func _splash_tick(dt: float) -> void:
 func _update_face_cam(dt: float) -> void:
 	if face_cam == null: return
 	if not (mode in ["sing", "thanks", "wave"]): return
-	var head := trump.to_global(Vector3(0.0, 1.80, 0.0))
+	var head := trump.to_global(_suit_skin(Vector3(0.0, 1.80, 0.0)))
 	var dist := CLOSE_SPAN * 0.5 / tan(deg_to_rad(CLOSE_FOV * 0.5))
 	var sway := Vector3(sin(hall_t * 0.7) * 0.25, sin(hall_t * 0.53) * 0.12, 0.0)
 	# the seat's default view sees the screen's lower part: keep his head low in the picture so it reads from the seats

@@ -948,6 +948,7 @@ func _anthem_run(a: Array, m) -> void:
 			"09_resume": b.mode == "sing" and b.shooter_dead and b.song_t >= 24.0,
 			"09c_song_late": b.mode == "sing" and b.shooter_dead and b.song_t >= 58.0,
 			"09d_song_end": b.mode == "sing" and b.shooter_dead and b.song_t >= 74.0,
+			"09e_knee_dip": b.mode == "sing" and b.shooter_dead and b.knee_a >= 0.44,
 			"10_thanks": b.mode == "thanks" and b.tl >= 1.1,
 			"10b_thanks_late": b.mode == "thanks" and b.tl >= 3.7,
 			"11_wave": b.mode == "wave" and b.tl >= 1.5,
