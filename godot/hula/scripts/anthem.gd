@@ -1,8 +1,9 @@
 extends Node
 # Pre-boss "National Anthem" test level (reuses the boss fight's hall, floating stage and giant screen; no Jeff/Patrick).
-# 5..0 countdown on the big screen -> announcer -> Trump sings the anthem -> the shooter grazes his ear ->
-# "FIND THE SHOOTER" blinks + an arrow/ring points at the shooter -> drag to look around the stands and tap him
-# while Trump keeps singing (no pause):
+# 5..0 countdown on the big screen -> announcer -> Trump sings the anthem -> the shooter grazes his ear
+# (he snaps his look to his right for a second and flips off that way) -> "FIND THE SHOOTER" blinks; the shooter
+# (random crowd seat, hidden until the ear shot, no location marker) must be found by dragging to look around the
+# stands and tapping him while Trump keeps singing (no pause):
 #   * killed: Trump sings the rest of the song, says "Make America great again and fuck the fake news!", waves twice,
 #     stumbles face-first into a hovering helicopter (only his feet show), which lifts off the top of the screen; level ends.
 #   * not found in FIND_TIME: the shooter's next shot takes his face off -> head burst, body topples -> level ends.
@@ -129,8 +130,11 @@ var wave_len := 5.458
 # shooter
 var shooter: Node3D
 var shooter_glint: MeshInstance3D
+var shooter_rifle: MeshInstance3D
+var shooter_arm: MeshInstance3D
 var shooter_fall := 0.0
 var shooter_glint_pos := Vector3.ZERO
+var shooter_pos := SHOOTER_POS          # random crowd seat each run (see _pick_shooter_spot)
 
 # chopper
 var chopper: Node3D
@@ -319,8 +323,7 @@ func _restart() -> void:
 		bed_p.stop(); bed_p.stream_paused = false; bed_p.play(0.0)
 	if anthem_bed_p: anthem_bed_p.stop(); anthem_bed_p.stream_paused = false
 	if crowd_p: crowd_p.stop(); crowd_p.stream_paused = false
-	shooter_fall = 0.0; shooter.visible = true
-	shooter_glint.visible = false
+	_place_shooter()
 	_hide(EAR_NODES, true); _hide(NECK_NODES, true); _hide(HEAD_NODES, false)
 	_clear_fx()
 	_set_clip("stand", 0.0)
@@ -576,6 +579,7 @@ func _apply_sway() -> void:
 
 func _ear_event() -> void:
 	ear_done = true; find_t = 0.0; flow_cd = 0.0; pool_progress = 0.0; flow_beads.clear(); bleed_t = 0.0
+	shooter.visible = true                # he only becomes visible in the crowd once the ear is shot
 	_hide(EAR_NODES, false)
 	m.shake = maxf(m.shake, 0.16)
 
@@ -681,7 +685,6 @@ func _face_death() -> void:
 	_spawn_gore(trump.to_global(Vector3(0.0, 1.80, 0.0)))
 	_set_clip("death", 0.0)
 	if chopper: chopper.visible = false
-	shooter_glint.visible = false
 
 func _death_tick(dt: float) -> void:
 	tl += dt
@@ -703,49 +706,79 @@ func _build_shooter() -> void:
 	_sph3(0.145, Vector3(0, 1.78, 0), skin, shooter)
 	_box3(Vector3(0.33, 0.12, 0.34), Vector3(0, 1.93, 0.03), red, shooter)
 	_box3(Vector3(0.30, 0.035, 0.24), Vector3(0, 1.88, 0.20), red, shooter)
-	# the rifle aimed at Trump
+	# the rifle aimed at Trump (re-aimed for each random seat in _place_shooter)
+	var shoulder := Vector3(0.28, 1.38, 0.16)
+	var dir := Vector3(0.0, 0.2, -1.0).normalized()
+	var rm := CylinderMesh.new(); rm.top_radius = 0.04; rm.bottom_radius = 0.05; rm.height = 1.25; rm.radial_segments = 8
+	shooter_rifle = MeshInstance3D.new(); shooter_rifle.mesh = rm; shooter_rifle.material_override = gunm
+	shooter_rifle.transform = Transform3D(Basis(Quaternion(Vector3(0, 1, 0), dir)), shoulder + dir * 0.48)   # child of shooter (identity rotation)
+	shooter.add_child(shooter_rifle)
+	shooter_arm = _box3(Vector3(0.07, 0.20, 0.24), shoulder + dir * 0.12 + Vector3(0, -0.12, 0), dark, shooter)
+	# no scope glint / halo: the shooter must be found in the crowd, with no marker showing where he is
+	shooter_glint = null
+	shooter_glint_pos = Vector3.ZERO
+
+func _pick_shooter_spot() -> Vector3:
+	# a random fan seat that the hero can see by dragging the view (no arrow/ring will point at him)
+	var eye := Vector3(0.0, EYE + 0.33, EYE_Z)
+	var cands: Array = []
+	if hall != null:
+		for f in hall.fans:
+			if not bool(f.get("alive", true)): continue
+			var w: Vector3 = f.get("w", Vector3.ZERO)
+			if w.z > EYE_Z - 2.0: continue
+			var dx := w.x - eye.x; var dz := w.z - eye.z
+			var d := sqrt(dx * dx + dz * dz)
+			if d < 6.5 or d > 46.0: continue
+			if absf(rad_to_deg(atan2(dx, -dz))) > 76.0: continue
+			var elev := rad_to_deg(atan2(w.y + 1.25 - eye.y, d))
+			if elev < -13.0 or elev > 17.5: continue
+			cands.append(f)
+	if cands.is_empty(): return SHOOTER_POS
+	var rng := RandomNumberGenerator.new(); rng.randomize()
+	var pick: Dictionary = cands[rng.randi() % cands.size()]
+	for i in hall.fans.size():
+		if hall.fans[i] == pick:
+			if bool(hall.fans[i].get("alive", true)): hall.kill_fan(i)
+			break
+	return pick.get("w", SHOOTER_POS) as Vector3
+
+func _place_shooter() -> void:
+	# new random crowd seat each run; he stays hidden until the ear shot
+	shooter_pos = _pick_shooter_spot()
+	shooter_fall = 0.0
+	if shooter == null: return
+	shooter.position = shooter_pos
+	shooter.rotation = Vector3.ZERO
+	shooter.visible = false
 	var shoulder := Vector3(0.28, 1.38, 0.16)
 	var target := Vector3(0.0, DECK + 4.95, TRUMP_Z)
-	var dir := (target - (SHOOTER_POS + shoulder)).normalized()
-	var rm := CylinderMesh.new(); rm.top_radius = 0.04; rm.bottom_radius = 0.05; rm.height = 1.25; rm.radial_segments = 8
-	var rifle := MeshInstance3D.new(); rifle.mesh = rm; rifle.material_override = gunm
-	rifle.transform = Transform3D(Basis(Quaternion(Vector3(0, 1, 0), dir)), shoulder + dir * 0.48)   # child of shooter (identity rotation)
-	shooter.add_child(rifle)
-	_box3(Vector3(0.07, 0.20, 0.24), shoulder + dir * 0.12 + Vector3(0, -0.12, 0), dark, shooter)
-	var gm := StandardMaterial3D.new(); gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	gm.albedo_color = Color("fff2a8"); gm.emission_enabled = true; gm.emission = Color("fff2a8"); gm.emission_energy_multiplier = 4.0
-	shooter_glint = _sph3(0.11, shoulder + dir * 1.10, gm, shooter)
-	var hm := StandardMaterial3D.new(); hm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	hm.albedo_color = Color(1.0, 0.9, 0.45, 0.28); hm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_sph3(0.27, Vector3.ZERO, hm, shooter_glint)
-	shooter_glint.visible = false
-	shooter_glint_pos = SHOOTER_POS + shoulder + dir * 1.10
+	var dir := (target - (shooter_pos + shoulder)).normalized()
+	if shooter_rifle:
+		shooter_rifle.transform = Transform3D(Basis(Quaternion(Vector3(0, 1, 0), dir)), shoulder + dir * 0.48)
+	if shooter_arm:
+		shooter_arm.position = shoulder + dir * 0.12 + Vector3(0.0, -0.12, 0.0)
+	shooter_glint_pos = shooter_pos + shoulder + dir * 1.10
+	print("anthem: shooter seat ", shooter_pos)
 
 func _shooter_tick(dt: float) -> void:
 	if shooter == null: return
 	if shooter_dead:
 		shooter_fall = minf(1.0, shooter_fall + dt / 0.5)
 		shooter.rotation.z = -1.45 * shooter_fall * shooter_fall
-		shooter_glint.visible = false
 	else:
 		shooter.rotation.z = 0.0
-	# scope glint: pulses once the ear shot happened, until he is killed
-	var on := ear_done and not shooter_dead and not dead
-	shooter_glint.visible = on
-	if on:
-		var s := 1.05 + 0.55 * sin(find_t * 9.0)
-		shooter_glint.scale = Vector3.ONE * maxf(0.5, s)
 	if down_t >= 0.0: down_t += dt
 
 func _shooter_screen() -> Vector3:
-	return _pj(SHOOTER_POS + Vector3(0.0, 1.2, 0.0))
+	return _pj(shooter_pos + Vector3(0.0, 1.2, 0.0))
 
 func tap(p: Vector2) -> bool:
 	if not (mode == "sing" and ear_done and not shooter_dead and not dead): return false
 	if m.paused or finished: return false
 	var q := _shooter_screen()
 	if q.z <= 0.0 or q.x <= 0.0: return false
-	var rel := (SHOOTER_POS + Vector3(0.0, 1.2, 0.0)) - cam.position
+	var rel := (shooter_pos + Vector3(0.0, 1.2, 0.0)) - cam.position
 	if rel.dot(-cam.transform.basis.z) < 1.0: return false
 	if p.distance_to(Vector2(q.x, q.y)) > GLINT_R: return false
 	_kill_shooter()
@@ -1053,29 +1086,12 @@ func draw_hud(R: float) -> void:
 			m.draw_string(f, Vector2(R * 0.5 - tw * 0.5, y), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.22, 0.18, a))
 		# also mirror it on the stage screen
 	if mode == "sing" and ear_done and not dead and not shooter_dead:
-		# persistent small reminder at the top + guide: pulsing ring on the shooter when he is in view, otherwise an arrow toward him
+		# small reminder at the top only: no ring/arrow marker shows where the shooter is
 		if fposmod(find_t, 0.85) < 0.62 or find_t < 1.44:
 			var hint := "FIND THE SHOOTER - TAP HIM"
 			var hw := f.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
 			m.draw_string_outline(f, Vector2(R * 0.5 - hw * 0.5, 30.0), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 5, Color(0.3, 0, 0, 0.9))
 			m.draw_string(f, Vector2(R * 0.5 - hw * 0.5, 30.0), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(1.0, 0.86, 0.32, 1.0))
-		var hp: Vector3 = SHOOTER_POS + Vector3(0.0, 1.55, 0.0)
-		var q: Vector3 = _pj(hp)
-		var rel: Vector3 = hp - cam.position
-		var on_screen: bool = rel.dot(-cam.transform.basis.z) > 1.0 and q.z > 0.0 and q.x > 14.0 and q.x < R - 14.0 and q.y > 14.0 and q.y < m.FH - 14.0
-		if on_screen:
-			var pulse: float = 0.5 + 0.5 * sin(find_t * 10.0)
-			var rr: float = 30.0 + 6.0 * pulse
-			m.draw_arc(Vector2(q.x, q.y), rr, 0.0, TAU, 28, Color(1.0, 0.86, 0.25, 0.95), 3.5)
-			m.draw_arc(Vector2(q.x, q.y), rr + 8.0, 0.0, TAU, 28, Color(0.95, 0.12, 0.12, 0.5 + 0.4 * pulse), 2.5)
-		else:
-			var d: Vector2 = Vector2(rel.dot(cam.transform.basis.x), -rel.dot(cam.transform.basis.y))
-			if d.length() < 0.05: d = Vector2(-1.0, 0.0)
-			d = d.normalized()
-			var c := Vector2(R * 0.5, m.FH * 0.34) + d * (6.0 * sin(find_t * 7.0))
-			var perp := Vector2(-d.y, d.x)
-			var poly := PackedVector2Array([c + d * 30.0, c - d * 12.0 + perp * 20.0, c - d * 4.0, c - d * 12.0 - perp * 20.0])
-			m.draw_colored_polygon(poly, Color(1.0, 0.86, 0.25, 0.95))
 	if down_t >= 0.0 and down_t < 1.8:
 		var a2 := clampf(1.8 - down_t, 0.0, 1.0)
 		var t2 := "SHOOTER DOWN!"
