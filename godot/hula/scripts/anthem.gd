@@ -319,8 +319,7 @@ func _restart() -> void:
 	trump.position = TRUMP_POS; trump.rotation = Vector3.ZERO
 	chopper.visible = false; chopper.position = CHOP_POS; chopper.rotation = Vector3(0.0, PI + STUMBLE_YAW, 0.0)
 	chop_visible_t = 0.0; lift_vel = 0.0; lift_t = 0.0
-	if bed_p and bed_p.stream != null:
-		bed_p.stop(); bed_p.stream_paused = false; bed_p.play(0.0)
+	if bed_p: bed_p.stop(); bed_p.stream_paused = false
 	if anthem_bed_p: anthem_bed_p.stop(); anthem_bed_p.stream_paused = false
 	if crowd_p: crowd_p.stop(); crowd_p.stream_paused = false
 	_place_shooter()
@@ -331,12 +330,19 @@ func _restart() -> void:
 	_apply_face("stand", 0.0)
 
 func _setup_audio() -> void:
-	song_p = AudioStreamPlayer.new(); song_p.stream = load("res://audio/anthem/song.wav"); song_p.bus = "Music"; song_p.volume_db = 1.5; add_child(song_p)
-	bed_p = AudioStreamPlayer.new(); bed_p.stream = load("res://audio/anthem/prelude.wav"); bed_p.bus = "Music"; bed_p.volume_db = -2.0; add_child(bed_p)
-	anthem_bed_p = AudioStreamPlayer.new(); anthem_bed_p.stream = load("res://audio/anthem/anthem_bed.ogg"); anthem_bed_p.bus = "Music"; anthem_bed_p.volume_db = 0.0; add_child(anthem_bed_p)
-	crowd_p = AudioStreamPlayer.new(); crowd_p.stream = load("res://audio/anthem/cheerboo.ogg"); crowd_p.bus = "Music"; crowd_p.volume_db = 0.0; add_child(crowd_p)
-	ann_p = AudioStreamPlayer.new(); ann_p.stream = load("res://audio/anthem/announce.wav"); ann_p.bus = "Vox"; ann_p.volume_db = 1.5; add_child(ann_p)
-	thanks_p = AudioStreamPlayer.new(); thanks_p.stream = load("res://audio/anthem/thanks.wav"); thanks_p.bus = "Vox"; thanks_p.volume_db = 1.0; add_child(thanks_p)
+	# the sung vocal (and the announcer) belong on the Vox bus: sound.gd's boss-song mix puts the band on Music and
+	# sidechain-ducks + tone-carves Music under Vox/SFX; the vocal was on Music before, so Wren's mix crushed it.
+	# The anthem instrumental bed stays on Music (ducked under the vocal), and the real crowd bed rides Vox so the
+	# announcer sidechain cannot duck the cheer/boo away. The old anthem prelude was removed: no instruments before
+	# he sings (user, 2026-12-17).
+	# The anthem uses its own clean AnthemVox/AnthemMusic buses (sound.gd; same music-slider volume, straight to
+	# Master): the boss-song mix on Music/Vox sidechain-ducks and tone-carves, which crushed the sung anthem/announcer.
+	song_p = AudioStreamPlayer.new(); song_p.stream = load("res://audio/anthem/song.wav"); song_p.bus = "AnthemVox"; song_p.volume_db = -4.0; add_child(song_p)
+	bed_p = AudioStreamPlayer.new(); bed_p.stream = load("res://audio/anthem/prelude.wav"); bed_p.bus = "AnthemMusic"; bed_p.volume_db = -60.0; add_child(bed_p)
+	anthem_bed_p = AudioStreamPlayer.new(); anthem_bed_p.stream = load("res://audio/anthem/anthem_bed.ogg"); anthem_bed_p.bus = "AnthemMusic"; anthem_bed_p.volume_db = -3.0; add_child(anthem_bed_p)
+	crowd_p = AudioStreamPlayer.new(); crowd_p.stream = load("res://audio/anthem/cheerboo.ogg"); crowd_p.bus = "AnthemVox"; crowd_p.volume_db = -1.5; add_child(crowd_p)
+	ann_p = AudioStreamPlayer.new(); ann_p.stream = load("res://audio/anthem/announce.wav"); ann_p.bus = "AnthemVox"; ann_p.volume_db = -3.0; add_child(ann_p)
+	thanks_p = AudioStreamPlayer.new(); thanks_p.stream = load("res://audio/anthem/thanks.wav"); thanks_p.bus = "AnthemVox"; thanks_p.volume_db = -3.0; add_child(thanks_p)
 	gun_p = AudioStreamPlayer.new(); gun_p.stream = load("res://audio/anthem/gunshot.wav"); gun_p.bus = "SFX"; gun_p.volume_db = 2.0; add_child(gun_p)
 	if ann_p.stream is AudioStreamWAV:
 		ann_dur = (ann_p.stream as AudioStreamWAV).get_length()

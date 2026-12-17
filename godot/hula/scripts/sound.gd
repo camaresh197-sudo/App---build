@@ -85,6 +85,13 @@ func _buses() -> void:
 		if AudioServer.get_bus_index(nm) < 0:
 			AudioServer.add_bus(); var i := AudioServer.bus_count - 1
 			AudioServer.set_bus_name(i, nm); AudioServer.set_bus_send(i, "Master")
+	# the pre-boss anthem level's own clean vocal/music buses: the boss-song mix on Music/Vox (sidechain ducking,
+	# EQ carve, delay) mangled the announcer/crowd/sung anthem; these go straight to the Master limiter and share
+	# the music volume slider (set_volumes below).
+	for nm in ["AnthemVox", "AnthemMusic"]:
+		if AudioServer.get_bus_index(nm) < 0:
+			AudioServer.add_bus(); var ai := AudioServer.bus_count - 1
+			AudioServer.set_bus_name(ai, nm); AudioServer.set_bus_send(ai, "Master")
 
 	# MASTER BUS - Limiting and metering
 	if AudioServer.get_bus_effect_count(0) == 0:
@@ -233,6 +240,9 @@ func set_volumes(music10: int, sfx10: int) -> void:
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), linear_to_db(maxf(0.0001, vol_music * 0.7)))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("SFX"), linear_to_db(maxf(0.0001, vol_sfx)))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Vox"), linear_to_db(maxf(0.0001, vol_music * 0.7)))
+	for nm in ["AnthemVox", "AnthemMusic"]:
+		if AudioServer.get_bus_index(nm) >= 0:
+			AudioServer.set_bus_volume_db(AudioServer.get_bus_index(nm), linear_to_db(maxf(0.0001, vol_music * 0.7)))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("VoxGrunt"), linear_to_db(maxf(0.0001, vol_music * 0.7)))
 	AudioServer.set_bus_mute(AudioServer.get_bus_index("Vox"), music10 <= 0)
 	AudioServer.set_bus_mute(AudioServer.get_bus_index("VoxGrunt"), music10 <= 0)
