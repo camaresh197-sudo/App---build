@@ -62,8 +62,9 @@ boss song yet: the level ends when the helicopter disappears (survive branch) or
   strip: only `LIVE TONIGHT` there); `cheerboo.ogg` starts with the announcer and swells into combined cheering and
   booing on "Donald Trump!" (4.0-4.6 s), fading out before the song. Prelude continues at -2 dB until the song begins.
 - `sing`: `song.wav` = full 78.74 s SoulX anthem render (`preview/trump_full_anthem.wav`, already contains the ear
-  gunshot at 17.443 s and the "Fuck you! You missed!" interlude) + `anthem_bed.ogg` (the national anthem played
-  as a full instrumental behind his singing, 0 dB, cuts at the gunshot and resumes with the song's L3 at 22.06 s).
+  gunshot at 17.443 s and the "Fuck you! You missed!" interlude), improved by `improve_anthem_song.py` (see Vocal
+  improvement below), + `anthem_bed.ogg` (the national anthem played as a full instrumental behind his singing, 0 dB,
+  cuts at the gunshot and resumes with the song's L3 at 22.06 s).
   `ap.seek(song_t)` each frame; face weights from JSON.
   - ear shot at `EAR_T = 17.443`: ear blood nodes shown, view jolt (`m.shake >= 0.16`), **slight recoil** for ~0.7 s
     (`_apply_sway`: recoil kick added on top of the wobble: x -0.042 rad, y +0.050, z -0.030, dip -0.055 m; peaks near
@@ -163,8 +164,31 @@ lower part of the picture from the seats.
    the 14.4 s intro bed `prelude.wav`; `python tools/trump_anthem/gen_anthem_bed.py` writes the full-song
    instrumental `godot/hula/audio/anthem/anthem_bed.ogg`; `python tools/trump_anthem/gen_crowd.py` writes the
    cheer/boo crowd `godot/hula/audio/anthem/cheerboo.ogg` (both encode with ffmpeg libvorbis and need `--import`).
+   Finally `python tools/trump_anthem/improve_anthem_song.py` tunes/polishes the copied `song.wav` in place (reads
+   the raw `preview/trump_full_anthem.wav`), then run `godot --headless --path godot/hula --import`.
    Copy `trump_anthem.glb` -> `godot/hula/art/`, `anthem_face.json` -> `godot/hula/data/data_anthem_face.json`,
    `announce/thanks/song/gunshot/prelude.wav` -> `godot/hula/audio/anthem/`, run `godot --headless --path godot/hula --import`.
+
+## Vocal improvement (`improve_anthem_song.py`, 2026-12-17)
+`python tools/trump_anthem/improve_anthem_song.py` reads `preview/trump_full_anthem.wav` and writes
+`godot/hula/audio/anthem/song.wav` (24 kHz mono, same 3,779,494 bytes / 78.74 s; run `--import` after):
+- **Pitch stabilization** (WORLD harvest/cheaptrick/d4c, 5 ms; only the 8 sung line windows are resynthesised and
+  crossfaded; the ear gunshot, tinnitus ring and spoken "Fuck you! You missed!" stay sample-identical): each note's
+  pitch error vs the scored note is measured in its middle 8-82% (`full_target` notes are embedded). Stable notes
+  (IQR < 130 c, |median| <= 100 c) get a constant correction `-0.88*line_bias - 0.80*(median - line_bias)` (clamp
+  +-110 c) so their vibrato is kept; moderately wobbly notes get a center shift + 40% squeeze toward the score;
+  extreme runs/wobbles get 80% squeeze toward the score. Corrections are smoothed (30/24 ms) and the resynthesised
+  line is RMS-matched to the raw line (+1.04).
+- **Tone chain** (sung line windows only; outside events sample-identical): 72 Hz high-pass, -3.0 dB @ 300 Hz Q 0.9
+  (mud), +2.5 dB @ 1.6 kHz Q 1.1, +5.2 dB @ 3.1 kHz Q 1.0 (presence), +4.5 dB high shelf @ 5.6 kHz (air), dynamic
+  de-esser on 5.5 kHz+ (threshold -31 dB, up to 6 dB, mean 0.4 dB), gentle 2.1:1 compressor (threshold -15 dB, 6 dB
+  knee, 8/130 ms, mean -3.3 dB) on the sung lines only; sung-line RMS matched back to raw (0.278), soft-knee limiter
+  under 0.95.
+- Measured on the vocal: note-median pitch error |median| 17.8 c -> 6.4 c, p90 57.8 c -> 35.2 c, notes within 25 c
+  61% -> 84.8%, within 50 c 84.8% -> 92.4% (21 of 105 notes had wobbly runs tamed); spectral balance (20-80 / 80-200
+  / 200-500 / 500-1k / 1-2k / 2-4k / 4-8k / 8-12k dB rel): old -43.5/-8.8/-3.0/-5.1/-17.1/-21.8/-22.8/-31.1 ->
+  new -40.3/-10.0/-3.7/-4.7/-13.1/-14.7/-17.6/-29.1. The 49 (C#3) notes in L1_2/L3_2/L6_2 are the score's chromatic
+  passing tones, not mistakes.
 
 ## Performance (why the GLB looks like this)
 Godot's GL Compatibility renderer walks every morph target of a surface in the vertex shader, and skinning cost scales
