@@ -3,7 +3,7 @@ extends Node
 # 5..0 countdown on the big screen -> announcer -> Trump sings the anthem -> the shooter grazes his ear ->
 # "FIND THE SHOOTER" blinks + an arrow/ring points at the shooter -> drag to look around the stands and tap him
 # while Trump keeps singing (no pause):
-#   * killed: Trump sings the rest of the song, says "Thank you very much, thank you very much", waves twice,
+#   * killed: Trump sings the rest of the song, says "Make America great again and fuck the fake news!", waves twice,
 #     stumbles face-first into a hovering helicopter (only his feet show), which lifts off the top of the screen; level ends.
 #   * not found in FIND_TIME: the shooter's next shot takes his face off -> head burst, body topples -> level ends.
 # Trump's model/animations: art/trump_anthem.glb, baked by tools/trump_anthem/bake_trump_anthem.py from build_trump.py.
