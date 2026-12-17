@@ -36,10 +36,11 @@ boss song yet: the level ends when the helicopter disappears (survive branch) or
   when Trump starts singing.
 - `godot/hula/scripts/chopper.gd` — the helicopter, built at runtime from primitives plus a lofted, open-rear
   fuselage. Reference: Sikorsky VH-3D Sea King "White Top" Marine One (white upper hull, dark green lower, gold
-  cheatline, boat-hull nose, 5-blade main rotor with yellow tips, swept tail pylon with 5-blade tail rotor now on the
-  starboard side the audience sees, wheeled sponsons) crossed with a CH-53-style rear cabin doorway big enough for
-  giant Trump to fall into. Local axes: +Z nose, +X port, origin at cabin floor centre, rear opening at z=-2.2.
-  Children `Rotor` (spins around Y) and `TailRotor` (spins around X).
+  cheatline, boat-hull nose, 5-blade main rotor with yellow tips, swept tail pylon with 5-blade tail rotor on the
+  starboard side the audience sees, wheeled sponsons) crossed with a CH-53-style rear cargo cabin. Local axes: +Z
+  nose, +X port, origin at cabin floor centre, rear opening at z=-2.2, hull roof 4.1 m (interior top ~3.97 m), dark
+  cabin interior with ceiling/amber strips and a bench. Children `Rotor` (spins around Y) and `TailRotor` (spins
+  around X). In the anthem level it hovers 1.35 m above the deck (see stumble).
 
 ## Flow (constants at the top of `anthem.gd`)
 - `intro` 5.0 s: big screen shows a red seven-segment digital clock readout `0:05` .. `0:00` (`ScreenDraw._clock`/`_seg7`, blinking colon) over the
@@ -58,18 +59,27 @@ boss song yet: the level ends when the helicopter disappears (survive branch) or
     controls as the boss fight), tap within 40 field units of his screen position to kill him (gunshot,
     "SHOOTER DOWN!", he keels over in the aisle); the song never stops for the hunt.
   - not found within 12 s (`fail`): the shooter's next shot takes Trump's face off (see below).
+  - Ear bleeding: from the ear shot until he is dead/finished (sing, thanks, wave, stumble, lift) the ear bleeds
+    profusely: a continuous stream of small elongated drops and occasional bigger globs (MultiMesh, one draw call:
+    spawn every 0.05 s, gravity 9.8, falling to the deck, flattened persistent puddles up to 100, live pool 170),
+    visible both in the stage view and on the close-up feed; it no longer stops after 6 s or when the shooter dies.
 - `thanks`: `thanks.wav` (XTTS Trump clone: "Thank you very much! Thank you very much!", 3.2 s) + `thanks` clip, mouth
   driven by an RMS envelope (`thanks_env.json` from `prep_anthem_audio.py`).
 - `wave`: two waves with the right arm (5.46 s); the chopper (rear-facing, `rotation.y = PI + STUMBLE_YAW`) descends
-  behind-right of Trump at `CHOP_POS = (1.79, 10.0, 0.59)`, cabin floor flush with the deck, while he waves.
+  behind-right of Trump to hover 1.35 m above the deck at `CHOP_POS = (1.79, DECK + 1.35 - 0.07, 0.59)` while he
+  waves (skids/wheels clear the deck).
 - `stumble` (3.83 s clip, no glide/float): he turns ~18 deg to his right (`STUMBLE_YAW = -0.32`) and takes three
   lurching backward steps (root moves 1.35 m along the backward vector with a small body bob/roll; clip does right-left-
   right backward kicks with bent knees, arms flying up into a counter-rotating windmill, head/face panicked). At
   `t = 1.50` his heel catches: he tips backwards under gravity (`ang = -0.40 -> -1.50` with a `u^2.25` curve) and slides
-  the last 0.50 m into the open rear cabin; at `t = 2.38` he hits the cabin floor supine (`CHOP_POS` + local
-  `z = -3.85` at the feet, head toward local +Z), bounces, legs kick, arms flop onto the floor, feet/shoes stay
-  sticking out the doorway. No mid-air arc or 180-degree spin; the fall is the clip's rig pitch about his feet plus
-  the backward root slip.
+  the last 0.50 m. Because the chopper hovers 1.35 m up, his falling back meets the raised cabin floor lip at ~t=2.10
+  (`STUMBLE_CONTACT_T`; 50.7 deg back, crossing point = 1.65 m / tan 50.7 = 1.35 m) and his root rises from DECK to
+  DECK + 1.35 over 2.10-2.38 while he lands supine on the cabin floor (feet local `z = -3.85`, head inside at local
+  `+1.45`), bounces, legs kick, arms flop, feet/shoes stick out the doorway above the stage. He never passes under the
+  3.97 m interior roof edge: the head only clears the door plane once tipped 18.1 deg (height 5.04 m, opening top
+  CHOP_Y + 3.97 = 15.25 m vs head 15.14 m), and the old slice-through-the-hull was because the chopper sat on the
+  deck with a 3 m roof (2026-12-17 user: "What if you have the chopper hover slightly over the platform? ... He
+  doesn't have to go under it if it's not up a ton. It's just can't be higher than his fall trajectory").
 - `lift`: 0.55 s beat showing only the feet, then the chopper rises (v = 1.5 + 5.2 t m/s) with Trump inside until it
   is 14 m above its hover point (well off the top of the screen) -> `m._finish(true)`.
 - `dead` (fail): gunshot, head nodes hidden, Neck* blobs shown, gore burst (12 clouds / 44 chunks / 60 spray drops as
