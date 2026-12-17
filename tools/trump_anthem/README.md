@@ -255,6 +255,19 @@ corr 0.991, residual 0.132). Final dead-ending video: https://files.catbox.moe/v
 - Wrapper (2026-12-17): `python tools/render_anthem.py fail` (or `kill`) runs both steps with those defaults
   (`--preset veryfast --crf 17 --disable-vsync`) and writes `preview/anthem_<mode>.mp4`; `--preset` / `--crf` can
   override (the old medium preset is no longer the default anywhere).
+- Further speed pass (same day), 47 s dead clip:
+  - Movie Maker frame count is the only big lever (30 fps floor is 47 s real-time and it captures ~27-28 fps).
+    `--fps 24` renders 1127 frames instead of 1409: end-to-end **51.8 s** (Godot 44.8 s + ffmpeg 7.0 s,
+    22.0 MB MP4, 24 fps, 46.96 s, 1544x720). `--fps 15` is 36.1 s (Godot 31.4 s + 4.7 s, 17.8 MB, 706 frames)
+    for rough previews. `--fps 30` stays available and is still ~60 s. Default is now **24 fps**; 24 fps audio RMS
+    (announce/sing/dead segments) is identical to the 30 fps render (same synced mix).
+  - MJPEG `editor/movie_writer/video_quality=0.5` gave no render speedup (51.6 s / 94.1 MB AVI vs 51.0 s /
+    131.4 MB at 0.75), so JPEG quality is not the bottleneck; left at default.
+  - ffmpeg alternatives measured on the same input: at 30 fps `superfast crf18` 6.3 s/39 MB, `ultrafast crf18`
+    4.5 s/73 MB, `ultrafast crf20` 4.5 s/62 MB, remux copy 0.9 s/117 MB; hardware `h264_amf` 7.2 s, `h264_mf`
+    6.1 s, `h264_qsv` unsupported. At 24 fps `ultrafast crf18` 3.7 s/63 MB and `ultrafast crf20` 3.6 s/54 MB vs
+    `veryfast crf17` 7.0 s/22 MB. Keep `veryfast crf17` as default (small upload); `--preset ultrafast` gets ~48 s
+    local render at ~3x file size. Not worth switching to hardware/newer presets.
 
 ## Performance (why the GLB looks like this)
 Godot's GL Compatibility renderer walks every morph target of a surface in the vertex shader, and skinning cost scales

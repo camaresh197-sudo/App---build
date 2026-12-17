@@ -1,17 +1,17 @@
 """Fast QA render of the Trump anthem level (dead/face-shot or kill/helicopter ending).
 
 Wraps the two verified steps:
-  1. Godot Movie Maker: 1544x720 @ 30 fps MJPEG AVI with --disable-vsync (fixes/removes vsync; ~90% real-time).
-  2. ffmpeg: libx264 -preset veryfast -crf 17 + AAC 192k, faststart (8 s for 47 s; same/higher quality than the
-     old medium/crf18 default which took 71 s).
+  1. Godot Movie Maker: 1544x720 MJPEG AVI with --disable-vsync (~90% real-time at 30 fps; 24 fps frames are
+     cheaper, so 24 fps completes faster and is standard cinema cadence).
+  2. ffmpeg: libx264 -preset veryfast -crf 17 + AAC 192k, faststart (7 s at 24 fps for the 47 s clip).
 The 140 fps QA headroom is not a target and does not affect Movie Maker speed; 100 fps would be plenty.
 
 Usage:
-  python tools/render_anthem.py [fail|kill] [out.mp4] [--speed 1.0] [--kill-delay 1.2]
+  python tools/render_anthem.py [fail|kill] [out.mp4] [--fps 24] [--speed 1.0] [--kill-delay 1.2]
                                 [--preset veryfast] [--crf 17] [--keep-avi]
-Defaults: mode fail, out preview/anthem_<mode>.mp4. Kill mode needs kill_delay (seconds of finding the shooter
-before the QA taps him; 1.2). Requires godot on PATH or in the default Godot 4.6.3 install path (or GODOT env var),
-ffmpeg on PATH.
+Defaults: mode fail, out preview/anthem_<mode>.mp4, fps 24 (use 30 for 30 fps; 15/20 for quick rough previews).
+Kill mode needs kill_delay (seconds of finding the shooter before the QA taps him; 1.2). Requires godot on PATH
+or in the default Godot 4.6.3 install path (or GODOT env var), ffmpeg on PATH.
 """
 import os, sys, time, shutil, tempfile, subprocess, argparse
 
@@ -30,6 +30,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("mode", nargs="?", default="fail", choices=["fail", "kill"])
     ap.add_argument("out", nargs="?", default=None)
+    ap.add_argument("--fps", type=int, default=24, choices=[15, 20, 24, 25, 30, 48, 60],
+                    help="movie fps (default 24; 30 = old default; 15/20 = quick rough previews)")
     ap.add_argument("--speed", type=float, default=1.0)
     ap.add_argument("--kill-delay", type=float, default=1.2)
     ap.add_argument("--preset", default="veryfast", help="x264 preset (default veryfast; medium took 71 s)")
@@ -43,7 +45,7 @@ def main():
     godot = find_godot()
     t0 = time.time()
     gargs = [godot, "--path", os.path.join(REPO, "godot", "hula"), "--write-movie", avi,
-             "--fixed-fps", "30", "--disable-vsync", "--", qa, "0", "anthem", a.mode, str(a.speed)]
+             "--fixed-fps", str(a.fps), "--disable-vsync", "--", qa, "0", "anthem", a.mode, str(a.speed)]
     if a.mode == "kill":
         gargs.append(str(a.kill_delay))
     print("render:", " ".join(gargs), flush=True)
