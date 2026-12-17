@@ -408,32 +408,149 @@ end(NAME)
 
 # ================================================================ CLIP: sing (full song)
 NAME = "sing"; begin(NAME); n = int(round(VIRT_END * FPS)); FORCE = {0, n, f1 - 1, f1, f1 + 1}
-WR_KEYS = [(0.25, 0.0), (1.05, 1.0), (17.50, 1.0), (17.82, 0.0), (22.05, 0.0), (22.85, 1.0), (SONG_END - 1.7, 1.0), (SONG_END - 0.45, 0.0)]
-FLIP_KEYS = [(17.88, 0.0), (18.30, 1.0), (21.72, 1.0), (22.04, 0.0)]   # right hand flip after the ear shot
+# expressive singing poses + finger sets (Blender armature space: +X his left, -Y front, +Z up)
+FIST_FING = {"index": [(0.25, 0, 0.80), (0, 0, 0.90), (0, 0, 0.55)], "middle": [(0.25, 0, 0.85), (0, 0, 0.95), (0, 0, 0.60)],
+             "ring": [(0.25, 0, 0.85), (0, 0, 0.95), (0, 0, 0.60)], "pinky": [(0.25, 0, 0.90), (0, 0, 1.0), (0, 0, 0.65)],
+             "thumb": [(0.55, 0, 0.85), (0.25, 0, 0.70), (0, 0, 0.45)]}
+OPEN_W_R = Vector((-0.560, -0.270, 1.680)); OPEN_W_L = Vector((0.560, -0.270, 1.680))
+Q_OPEN_R = hand_quat("R", Vector((-0.60, -0.50, 0.55)), Vector((0.0, 0.0, 1.0)))
+Q_OPEN_L = hand_quat("L", Vector((0.60, -0.50, 0.55)), Vector((0.0, 0.0, 1.0)))
+HEART_W_R = Vector((0.030, -0.235, 1.410)); Q_HEART_R = hand_quat("R", Vector((0.22, -0.04, 1.0)), Vector((0.0, 1.0, 0.0)))
+FIST_W_R = Vector((-0.400, -0.240, 1.730)); Q_FIST_R = hand_quat("R", Vector((0.0, -0.25, 1.0)), Vector((0.0, -1.0, 0.0)))
+HIGH_W_R = Vector((-0.500, -0.170, 1.900)); HIGH_W_L = Vector((0.500, -0.170, 1.900))
+Q_HIGH_R = hand_quat("R", Vector((-0.38, -0.18, 0.92)), Vector((0.0, -1.0, 0.0)))
+Q_HIGH_L = hand_quat("L", Vector((0.38, -0.18, 0.92)), Vector((0.0, -1.0, 0.0)))
+HIP_W_L = Vector((0.360, -0.100, 1.150)); Q_HIP_L = hand_quat("L", Vector((0.12, -0.35, -0.93)), Vector((-1.0, 0.0, 0.0)))
+
 LOOK_KEYS = [(17.46, 0.0), (17.60, 1.0), (18.34, 1.0), (18.62, 0.0)]   # turn his head to his right for ~1 s
+TAU = 2.0 * math.pi
+
+
+def wseg(t, segs):
+    # (a, b, c, d): ramp in a..b, hold b..c, ramp out c..d
+    w = 0.0
+    for (a, b, c, d) in segs:
+        if a < t < d:
+            if t < b: w = max(w, sstep(a, b, t))
+            elif t <= c: w = max(w, 1.0)
+            else: w = max(w, 1.0 - sstep(c, d, t))
+    return w
+
+
+# right arm gesture schedule across the lyric phrases (disjoint; rest between)
+RG = {
+    "heart": (HEART_W_R, Q_HEART_R, SALUTE_FING, [(0.20, 0.95, 4.05, 4.50), (9.00, 9.50, 12.55, 13.00),
+              (30.90, 31.45, 34.55, 35.00), (48.20, 48.75, 52.05, 52.45), (56.95, 57.45, 60.85, 61.25)]),
+    "open": (OPEN_W_R, Q_OPEN_R, SALUTE_FING, [(4.80, 5.40, 8.20, 8.75), (35.15, 35.75, 38.75, 39.35),
+             (43.95, 44.50, 47.45, 48.05), (66.85, 67.45, 69.40, 69.90)]),
+    "salute": (SALUTE_W, Q_SALUTE, SALUTE_FING, [(13.15, 13.85, 17.50, 17.82), (22.35, 22.95, 26.10, 26.45)]),
+    "flip": (FLIP_W_R, Q_FLIP_R, FLIP_FING, [(17.88, 18.30, 21.72, 22.04)]),
+    "fist": (FIST_W_R, Q_FIST_R, FIST_FING, [(26.55, 27.15, 30.45, 30.80), (39.55, 40.15, 43.55, 43.95)]),
+    "high": (HIGH_W_R, Q_HIGH_R, SALUTE_FING, [(52.55, 53.15, 56.35, 56.75), (69.98, 70.90, 77.05, 78.15)]),
+    "wave": (HIGH_W_R, Q_HIGH_R, SALUTE_FING, [(61.42, 62.05, 66.20, 66.65)]),
+}
+LG = {
+    "open": (OPEN_W_L, Q_OPEN_L, SALUTE_FING, [(35.15, 35.75, 38.75, 39.35), (66.85, 67.45, 69.40, 69.90)]),
+    "high": (HIGH_W_L, Q_HIGH_L, SALUTE_FING, [(69.98, 70.90, 77.05, 78.15)]),
+    "hip": (HIP_W_L, Q_HIP_L, SALUTE_FING, [(26.55, 27.15, 30.45, 30.80), (39.55, 40.15, 47.45, 48.05),
+            (56.95, 57.45, 60.85, 61.25)]),
+}
+
+
+def pick_gesture(t, gdict):
+    best = None; bw = 0.0
+    for nm, (Wg, Qg, Fg, segs) in gdict.items():
+        w = wseg(t, segs)
+        if w > bw:
+            bw = w; best = (nm, Wg, Qg, Fg)
+    return best, bw
+
+
+def sing_accent(t):
+    # head-nod accent around the start of each lyric segment
+    a = 0.0
+    for seg in target:
+        dt = t - seg["time"][0] / 1000.0
+        if 0.0 <= dt < 1.4:
+            a = max(a, math.exp(-((dt - 0.22) / 0.30) ** 2))
+    return a
+
+
 st = new_state()
 log("sing frames", n)
 for f in range(n + 1):
     t = f / FPS
-    wR = smooth_keys(t, WR_KEYS); fw = smooth_keys(t, FLIP_KEYS); lk = smooth_keys(t, LOOK_KEYS)
-    WR = REST_W["R"].lerp(SALUTE_W, wR).lerp(FLIP_W_R, fw)
-    if fw > 0.0:
-        key_arm("R", WR, fw, Q_FLIP_R, fw, FLIP_FING, f)
+    lk = smooth_keys(t, LOOK_KEYS)
+    inter = SHOT1 <= t < L3_START
+    dm = 0.35 if inter else 1.0
+    gp = math.sin(TAU * t / 1.42)                    # slow 2-beat groove sway
+    bp = math.sin(TAU * t / 0.71 + 0.4)              # quarter-note pulse
+    acc = sing_accent(t)
+    # --- legs: rhythmic knee bounce, feet planted flat (thigh -a, shin +2a, foot -a), rig drops by the leg shortening
+    ga = dm * (0.045 + 0.085 * (0.5 + 0.5 * math.sin(TAU * t / 1.42 + 0.25)) + 0.045 * (0.5 + 0.5 * math.sin(TAU * t / 0.71 + 0.9)))
+    for bn, ang in (("thigh.L", -ga), ("thigh.R", -ga), ("shin.L", 2.0 * ga), ("shin.R", 2.0 * ga), ("foot.L", -ga), ("foot.R", -ga)):
+        key_quat(rig.pose.bones[bn], f, wq(bn, (1, 0, 0), ang))
+    drop = 0.8703 * (1.0 - math.cos(ga))
+    # --- arms: relaxed swinging rest + phrase gestures (rest target blends into the gesture while its weight ramps)
+    restR = REST_W["R"] + Vector((0.012 * math.sin(TAU * t / 3.3 + 0.4),
+                                  -0.050 * (0.5 + 0.5 * math.sin(TAU * t / 1.42 + 0.5)) - 0.015 * math.sin(TAU * t / 0.71 + 0.8),
+                                  0.022 * math.sin(TAU * t / 1.42 + 1.0))) * dm
+    restL = REST_W["L"] + Vector((-0.012 * math.sin(TAU * t / 3.3 + 0.4),
+                                  -0.050 * (0.5 + 0.5 * math.sin(TAU * t / 1.42 + 0.5 + 2.8)) - 0.015 * math.sin(TAU * t / 0.71 + 0.8 + 2.8),
+                                  0.022 * math.sin(TAU * t / 1.42 + 1.0 + 2.8))) * dm
+    gR, wR = pick_gesture(t, RG)
+    if gR is not None and wR > 0.0:
+        nm, Wg, Qg, Fg = gR
+        Wt = Wg.copy()
+        if nm == "fist":
+            pump = 0.5 + 0.5 * math.sin(TAU * t / 0.714 + 0.2)
+            Wt += Vector((0.0, -0.020 * pump, 0.045 * pump))
+        elif nm == "wave":
+            Wt += Vector((0.080 * math.sin(TAU * t / 0.75), 0.025 * math.sin(TAU * t / 1.5), 0.045 * math.sin(TAU * t / 0.75 + 0.6)))
+        elif nm == "high":
+            Wt += Vector((0.0, 0.0, 0.022 * math.sin(TAU * t / 2.2)))
+        key_arm("R", restR.lerp(Wt, wR), wR, Qg, wR, Fg, f)
     else:
-        key_arm("R", WR, wR, Q_SALUTE, wR, SALUTE_FING, f)
-    key_arm("L", REST_W["L"], 0.0, Q_FLIP, 0.0, FLIP_FING, f)
-    key_rest_legs(f)
-    # gentle singing sway + breathing; stops while he glares (interlude), resumes with line 3
-    sw = 0.016 * math.sin(t * 1.15) * (0.35 + 0.65 * sstep(0.0, 1.0, t))
-    if SHOT1 < t < L3_START: sw = 0.0
-    key_quat(rig.pose.bones["spine"], f, wq("spine", (1, 0, 0), sw))
-    key_quat(rig.pose.bones["chest"], f, wq("chest", (1, 0, 0), 1.3 * sw + 0.006 * math.sin(t * 2.3)))
-    key_quat(rig.pose.bones["neck"], f, wq("neck", (0, 0, 1), -0.26 * lk))
-    key_quat(rig.pose.bones["head"], f, wq("head", (0, 0, 1), 0.022 * math.sin(t * 0.62) + (0.05 if 18.25 <= t < L3_START else 0.0) - 0.42 * lk))
+        key_arm("R", restR, 0.0, Q_SALUTE, 0.0, SALUTE_FING, f)
+    gL, wL = pick_gesture(t, LG)
+    if gL is not None and wL > 0.0:
+        nm, Wg, Qg, Fg = gL
+        Wt = Wg.copy()
+        if nm == "high":
+            Wt += Vector((0.0, 0.0, 0.022 * math.sin(TAU * t / 2.2)))
+        key_arm("L", restL.lerp(Wt, wL), wL, Qg, wL, Fg, f)
+    else:
+        key_arm("L", restL, 0.0, Q_SALUTE, 0.0, SALUTE_FING, f)
+    # --- spine + chest: beat sway, phrase leans, chest twist; shoulders ride the pulse
+    sp_x = dm * (0.020 + 0.018 * math.sin(TAU * t / 3.3 + 0.2) + 0.010 * bp)
+    sp_y = dm * (0.028 * gp + 0.010 * math.sin(TAU * t / 2.6 + 1.1))
+    sp_z = dm * (0.030 * math.sin(TAU * t / 4.1 + 0.5) + 0.012 * gp)
+    ch_x = dm * (0.018 + 0.022 * math.sin(TAU * t / 2.9 + 0.8) + 0.012 * bp) + (0.045 if inter else 0.0)
+    ch_y = dm * (0.036 * gp + 0.012 * math.sin(TAU * t / 1.90 + 0.2))
+    ch_z = dm * (0.040 * math.sin(TAU * t / 4.1 + 0.9) - 0.014 * gp)
+    key_quat(rig.pose.bones["spine"], f, wq("spine", (1, 0, 0), sp_x) @ wq("spine", (0, 1, 0), sp_y) @ wq("spine", (0, 0, 1), sp_z))
+    key_quat(rig.pose.bones["chest"], f, wq("chest", (1, 0, 0), ch_x) @ wq("chest", (0, 1, 0), ch_y) @ wq("chest", (0, 0, 1), ch_z))
+    sh = dm * 0.022 * (0.5 + 0.5 * bp)
+    key_quat(rig.pose.bones["shoulder.R"], f, wq("shoulder.R", (0, 1, 0), sh))
+    key_quat(rig.pose.bones["shoulder.L"], f, wq("shoulder.L", (0, 1, 0), -sh))
+    # --- neck + head: groove nod/roll + phrase accents + crowd glances; look-right and post-shot look kept
+    nk_x = dm * 0.010 * math.sin(TAU * t / 2.3 + 0.4)
+    nk_y = dm * 0.020 * gp
+    nk_z = -0.26 * lk + dm * 0.035 * math.sin(TAU * t / 5.1 + 1.2)
+    key_quat(rig.pose.bones["neck"], f, wq("neck", (1, 0, 0), nk_x) @ wq("neck", (0, 1, 0), nk_y) @ wq("neck", (0, 0, 1), nk_z))
+    hd_x = dm * (0.020 * math.sin(TAU * t / 1.42 + 0.5) + 0.016 * math.sin(TAU * t / 0.71 + 1.1) + 0.022 * acc)
+    hd_y = dm * (0.050 * math.sin(TAU * t / 2.84 + 0.7))
+    hd_z = 0.022 * math.sin(t * 0.62) + (0.05 if 18.25 <= t < L3_START else 0.0) - 0.42 * lk + dm * (0.085 * math.sin(TAU * t / 4.8 + 1.4) + 0.025 * math.sin(TAU * t / 2.6))
+    key_quat(rig.pose.bones["head"], f, wq("head", (0, 0, 1), hd_z) @ wq("head", (1, 0, 0), hd_x) @ wq("head", (0, 1, 0), hd_y))
+    # --- whole body: weight shift left/right around the feet + groove drop; ear-shot flinch added on top
     fl = 0.0; tilt = 0.0
     if SHOT1 <= t < SHOT1 + 0.9:
         dt = t - SHOT1; fl = math.exp(-dt / 0.18) * math.sin(dt * 22.0); tilt = -0.050 * math.exp(-dt / 0.24) * math.sin(dt * 17.0)
-    key_rig_obj(f, (0.0, tilt, 0.0), (0.006 * fl, 0.0, 0.0))
+    rr_x = dm * 0.008 * math.sin(TAU * t / 3.3 + 0.5)
+    rr_y = dm * 0.016 * math.sin(TAU * t / 1.42 + 0.1) + tilt
+    rr_z = dm * 0.022 * math.sin(TAU * t / 4.1 + 0.5)
+    rl_x = dm * 0.012 * math.sin(TAU * t / 1.42 + 0.5) + 0.006 * fl
+    key_rig_obj(f, (rr_x, rr_y, rr_z), (rl_x, 0.0, -drop))
     mt = mouth_target_song(t); et = emotion_song(t)
     bl = 0.0
     if (SHOT1 < t < L3_START) or et["wide"] >= 0.4: bl = 0.0

@@ -32,18 +32,21 @@ boss song yet: the level ends when the helicopter disappears (survive branch) or
 - `godot/hula/data/data_anthem_face.json` — 303 KB face animation: per clip, 24 fps dense rows of 26 blend-shape weights
   (mouth visemes + jawOpen, brows, eye squints/blinks, cheek squints, nose sneer, smile/frown), applied in
   `anthem.gd _apply_face` only when a weight changes by > 0.003.
-- `godot/hula/audio/anthem/{announce,thanks,song,gunshot,prelude}.wav` — 24 kHz mono. `prelude.wav` (14.4 s) is a
-  synthesized instrumental of the anthem's opening phrases played under the timer + announcer (now at -2 dB, was
-  inaudible at -13 dB); stopped when Trump starts singing.
+- `godot/hula/audio/anthem/{announce,thanks,song,gunshot,prelude}.wav` — 24 kHz mono. `prelude.wav` (14.4 s) is no
+  longer played: the anthem instruments play only while Trump sings (the old prelude put the anthem tune before the
+  song; user, 2026-12-17), so the 5 s countdown is silent
 - `godot/hula/audio/anthem/anthem_bed.ogg` — full 78.74 s instrumental of the Star-Spangled Banner (44.1 kHz stereo
   OGG, 0.61 MB) built from the sung take's own target note pitches/timings (`tools/trump_anthem/gen_anthem_bed.py`):
   music-box/flute lead + celesta octave, warm detuned string pad chords, upright bass, soft 3/4 march snare +
   bass drum, cymbal swells into the resumed phrases. Plays under Trump's singing, cuts at the ear gunshot (17.43 s)
   and comes back with a swell on "Whose broad stripes" (22.06 s), like the song's interlude.
-- `godot/hula/audio/anthem/cheerboo.ogg` — 9.6 s stereo arena crowd for the introduction (`gen_crowd.py`):
-  murmur bed, 46 cheering vowel voices ("yeah/whoo") + 5 finger whistles + ~520 claps, 39 low booing voices
-  ("booo", falling male f0) + rumble; the swell starts at 4.0-4.6 s right on "Donald Trump!" and fades before the
-  song starts.
+- `godot/hula/audio/anthem/cheerboo.ogg` — 9.6 s 48 kHz stereo real-recorded crowd reaction (`gen_crowd.py`), not
+  synthesized: CC0 Freesound 829453 (itmightgetloud, live Millerntor stadium roar, cut 33.60-43.60 s) + CC0 Freesound
+  264378 (HowardV, ~20 adults loudly booing, cut 0-10 s, 90 Hz high-pass, -4 dB below the cheer RMS). The old
+  synthesized white-noise/clap/vowel crowd sounded like static and was replaced (user, 2026-12-17). Envelope: quiet
+  murmur 0.16 -> swell 4.00-4.55 s on "Donald Trump!" -> hold -> fade 8.55-9.45 s before the song; peak 0.60, hold
+  RMS 0.0995. `gen_crowd.py` reads the source MP3s from `<temp>/opencode/crowd_src/` (downloaded CC0 previews, not
+  committed) and writes the OGG.
 - `godot/hula/scripts/chopper.gd` — the helicopter, built at runtime from primitives plus a lofted, open-rear
   fuselage. Reference: Sikorsky VH-3D Sea King "White Top" Marine One (white upper hull, dark green lower, gold
   cheatline, boat-hull nose, 5-blade main rotor with yellow tips, swept tail pylon with 5-blade tail rotor on the
@@ -56,15 +59,17 @@ boss song yet: the level ends when the helicopter disappears (survive branch) or
 - `intro` 5.0 s: big screen shows the single centered title card `DONALD TRUMP` / `THE STAR-SPANGLED BANNER` and,
   in the lower strip, `GET READY` + the red seven-segment digital clock readout `0:05` .. `0:00`
   (`ScreenDraw._clock`/`_seg7`, blinking colon) over the 5 s (`T_INTRO`) with no ticking sfx (user: "a digital clock
-  not a real clock lol"); `prelude.wav` plays (-2 dB, clearly audible).
+  not a real clock lol"); no music yet (instruments only while he sings).
 - `announce`: `announce.wav` (9.51 s XTTS announcer, 4 phrases + PA slap echo; last phrase "singing the
   Star-Spangled Banner!"). The same single title card stays centered on the big screen (not repeated in the lower
   strip: only `LIVE TONIGHT` there); `cheerboo.ogg` starts with the announcer and swells into combined cheering and
-  booing on "Donald Trump!" (4.0-4.6 s), fading out before the song. Prelude continues at -2 dB until the song begins.
+  booing on "Donald Trump!" (4.0-4.6 s), fading out before the song. No prelude bed (removed: it put the anthem tune
+  before he sang). The announcer's final XTTS phrase was regenerated to remove static/noise (2026-12-17).
 - `sing`: `song.wav` = full 78.74 s SoulX anthem render (`preview/trump_full_anthem.wav`, already contains the ear
   gunshot at 17.443 s and the "Fuck you! You missed!" interlude), improved by `improve_anthem_song.py` (see Vocal
-  improvement below), + `anthem_bed.ogg` (the national anthem played as a full instrumental behind his singing, 0 dB,
-  cuts at the gunshot and resumes with the song's L3 at 22.06 s).
+  improvement below), + `anthem_bed.ogg` (the national anthem played as a full instrumental behind his singing on the
+  clean `AnthemMusic` bus at -3 dB, ~6.6 dB under the vocal, cuts at the gunshot and resumes with the song's L3 at
+  22.06 s). The vocal/announcer/crowd/thanks play on the clean `AnthemVox` bus (see Audio buses).
   `ap.seek(song_t)` each frame; face weights from JSON.
   - ear shot at `EAR_T = 17.443`: ear blood nodes shown, view jolt (`m.shake >= 0.16`), **slight recoil** for ~0.7 s
     (`_apply_sway`: recoil kick added on top of the wobble: x -0.042 rad, y +0.050, z -0.030, dip -0.055 m; peaks near
@@ -169,6 +174,36 @@ lower part of the picture from the seats.
    Copy `trump_anthem.glb` -> `godot/hula/art/`, `anthem_face.json` -> `godot/hula/data/data_anthem_face.json`,
    `announce/thanks/song/gunshot/prelude.wav` -> `godot/hula/audio/anthem/`, run `godot --headless --path godot/hula --import`.
 
+## Expressive singing performance (bake_trump_anthem.py sing clip, 2026-12-17)
+The old sing clip was nearly a statue (0.016 rad spine sway, one arm in a static salute); the `sing` clip now uses
+the whole rig in a phrase-by-phrase performance (research: 12 principles applied to singing, contrapposto/weight
+shift, overlapping action, anticipation+settle, arm IK arcs, Blender quaternion `rest^-1 * world_axis * rest`):
+- **Groove / lower body:** `gp = sin(2*pi*t/1.42)`, `bp = sin(2*pi*t/0.71 + 0.4)`; rhythmic knee bounce
+  `ga = dm*(0.045 + 0.085*(0.5+0.5*sin(2*pi*t/1.42+0.25)) + 0.045*(0.5+0.5*sin(2*pi*t/0.71+0.9)))` (max ~0.175 rad,
+  thigh -ga, shin +2ga, foot -ga keeps soles flat) with the rig dropped `-0.8703*(1-cos ga)` so feet stay planted;
+  weight shift at the feet: rig x +-0.012*sin(2*pi*t/1.42+0.5), roll +-0.016, yaw +-0.022, pitch +-0.008.
+- **Torso / shoulders / head:** spine pitch 0.020+0.018*sin(2*pi*t/3.3)+0.010*bp, roll 0.028*gp, twist
+  0.030*sin(2*pi*t/4.1)+0.012*gp (dm = 0.35 during the angry interlude, plus +0.045 chest forward lean); chest follows
+  with larger rolls/twists; shoulders ride the pulse +-0.022*(0.5+0.5*bp); neck pitch/roll/yaw; head groove nod
+  ���0.036 + 0.022*phrase accent + 0.050 roll + 0.085 glance yaw (phase-lagged; research amplitudes 1.5-2x for the
+  giant). The existing look-right + recoil keys stay on top.
+- **Right-arm gestures** (IK hand targets + hand quaternion + finger sets; 0.5-0.65 s ramps, one readable pose per
+  lyric phrase, relaxed arm sway in between): hand on heart for "Oh say can you see" (0.20-4.50), open presenting
+  palm "by the dawn's early light" (4.80-8.75), heart "What so proudly" (9.0-13.0), salute "at the twilight's last
+  gleaming" (13.15-17.82), ear-shot look-right + middle-finger flip toward his right (17.88-22.04), salute "Whose
+  broad stripes" (22.35-26.45), fist pump "through the perilous fight" (26.55-30.80), hand on heart "O'er the
+  ramparts" (30.90-35.0), open arm/hand "gallantly streaming" (35.15-39.35, with left arm open), fist pump "rockets'
+  red glare" (39.55-43.95, left hand on hip), open arm "bombs bursting in air" (43.95-48.05), hand on heart "Gave
+  proof through the night" (48.20-52.45), right arm raised high "that our flag was still there" (52.55-56.75), heart
+  "Oh say does that star-spangled" (56.95-61.25), raised waving arm "banner yet wave" (61.42-66.65, +-0.08 side
+  swing), both arms open "O'er the land of the free" (66.85-69.90), both arms raised high "home of the brave"
+  (69.98-78.15, +0.022 breathing lift). Finger sets: straight/open `SALUTE_FING`, all-curl `FIST_FING`, `FLIP_FING`.
+- New poses: heart wrist (0.030,-0.235,1.410), palm back, fingers up; open +-0.56,-0.27,1.68 palm up; fist
+  (-0.400,-0.240,1.730); high +-(0.500,-0.170,1.900); left hip (0.360,-0.100,1.150), fingers down/forward.
+- Rebuilt GLB 19,870,416 B (+0.79 MB, animation data only; face JSON byte-identical, 55 joints); bake 232 s. QA now
+  saves 18 singing-stage frames (`03_sing`, `03a_sing_heart` ... `03q_sing_high3`): all gestures, two-arm poses and
+  the knee-bent groove verified in rev24 contact sheets.
+
 ## Vocal improvement (`improve_anthem_song.py`, 2026-12-17)
 `python tools/trump_anthem/improve_anthem_song.py` reads `preview/trump_full_anthem.wav` and writes
 `godot/hula/audio/anthem/song.wav` (24 kHz mono, same 3,779,494 bytes / 78.74 s; run `--import` after):
@@ -189,6 +224,37 @@ lower part of the picture from the seats.
   / 200-500 / 500-1k / 1-2k / 2-4k / 4-8k / 8-12k dB rel): old -43.5/-8.8/-3.0/-5.1/-17.1/-21.8/-22.8/-31.1 ->
   new -40.3/-10.0/-3.7/-4.7/-13.1/-14.7/-17.6/-29.1. The 49 (C#3) notes in L1_2/L3_2/L6_2 are the score's chromatic
   passing tones, not mistakes.
+
+## Audio buses + PA mix fix (sound.gd + anthem.gd, 2026-12-17)
+Wren's merged boss-song mix in `sound.gd` put aggressive dynamics on the shared Music/Vox buses. Godot 4.6.3's
+`AudioEffectCompressor` uses a peak detector with a hidden x2.081 scale (`overdb = 2.081*linear_to_db(peak/threshold)`,
+`gr = -overdb*(ratio-1)/ratio`), so `ratio 3` acts like 5.16:1: the Vox compressor (threshold -22, ratio 3) crushed the
+announcer/song by ~22-25 dB, and the Music compressor (threshold -20, ratio 2 -> 3.08) crushed anything music-like by
+~14-17 dB. Sidechain ducking and the 2/4 kHz carve made it worse.
+Fix: `sound.gd _buses()` adds two clean buses `AnthemVox` and `AnthemMusic` (send Master, no effects; `set_volumes`
+follows the music slider with `vol_music*0.7`, -5.04 dB at 8). `anthem.gd _setup_audio` routes: `song_p` AnthemVox
+-4.0 dB, `ann_p` AnthemVox -3.0, `thanks_p` AnthemVox -3.0, `crowd_p` AnthemVox -1.5, `anthem_bed_p` AnthemMusic -3.0;
+`prelude` (`bed_p`) not played (-60/stopped). Master limiter stays +6 dB pre-gain / -1 dB ceiling.
+Movie validation (`anthem_movie6/fail.avi` -> audio_dec.wav): intro 0.5-4.5 s RMS 0.000; announce A (5.5-8.5) RMS
+0.169 peak 0.780 hi-band -18.8 dB zcr 0.088; announce B (9.5-13.5) RMS 0.192 peak 0.872 hi -16.7 (no white-noise
+static); sing early/mid/late RMS 0.213/0.204/0.152 peaks 0.843/0.885/0.822; 0 samples hit the 0.885 ceiling; song
+waveform correlation 0.936 (rms ratio 1.00) at 20-26 s; bed present at raw -9.8 dB under the vocal (regression
+corr 0.991, residual 0.132). Final dead-ending video: https://files.catbox.moe/voq6jj.mp4 (0:47, 24 MB).
+
+## Render speed (2026-12-17)
+- The QA 140 fps is headroom, not a requirement for rendering (100 fps would be plenty; Movie Maker itself only
+  captures ~27 fps at fixed 30 fps). Do not chase 140 for renders.
+- Movie Maker: add `--disable-vsync`; full 46.97 s / 1409-frame dead render recorded in 51 s wall (90% real-time)
+  vs 52-54 s earlier; the remaining floor is MovieWriter's per-frame capture/JPEG (~28 ms/frame), close to real-time.
+- The big waste was the final ffmpeg encode: `libx264 -preset medium -crf 18` took **71.1 s** for the 47 s clip;
+  `-preset veryfast -crf 17` took **8.4 s** at slightly higher CRF quality (24.1 MB vs 22.8 MB). Total end-to-end
+  drops from ~130 s to ~60 s with no visible quality loss. Command:
+  `godot --path godot/hula --write-movie q/fail.avi --fixed-fps 30 --disable-vsync -- q/qa_fail 0 anthem fail 1.0`
+  then `ffmpeg -i q/fail.avi -c:v libx264 -preset veryfast -crf 17 -pix_fmt yuv420p -c:a aac -b:a 192k -ar 48000
+  -movflags +faststart q/out.mp4`.
+- Wrapper (2026-12-17): `python tools/render_anthem.py fail` (or `kill`) runs both steps with those defaults
+  (`--preset veryfast --crf 17 --disable-vsync`) and writes `preview/anthem_<mode>.mp4`; `--preset` / `--crf` can
+  override (the old medium preset is no longer the default anywhere).
 
 ## Performance (why the GLB looks like this)
 Godot's GL Compatibility renderer walks every morph target of a surface in the vertex shader, and skinning cost scales
