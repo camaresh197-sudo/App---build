@@ -120,6 +120,8 @@ var bed_p: AudioStreamPlayer
 var ann_p: AudioStreamPlayer
 var thanks_p: AudioStreamPlayer
 var gun_p: AudioStreamPlayer
+var anthem_bed_p: AudioStreamPlayer     # full instrumental of the anthem under his singing
+var crowd_p: AudioStreamPlayer          # cheering + booing (and murmur) under the announcer
 var ann_dur := 8.6
 var thanks_len := 3.66
 var wave_len := 5.458
@@ -147,8 +149,8 @@ var drop_cd := 0.0
 var drop_seq := 0
 var blood_mm: MultiMesh
 var blood_mmi: MultiMeshInstance3D
-const BLOOD_MAX := 190
-const BLOOD_PUDDLE_MAX := 100
+const BLOOD_MAX := 150
+const BLOOD_PUDDLE_MAX := 60
 var gore_mats: Array = []
 # face animation (blend-shape weights) comes from data/data_anthem_face.json instead of GLB morph tracks:
 # in GL Compatibility every morph target of a surface is evaluated in the vertex shader, so the pruned GLB's split
@@ -272,6 +274,8 @@ func _restart() -> void:
 	chop_visible_t = 0.0; lift_vel = 0.0; lift_t = 0.0
 	if bed_p and bed_p.stream != null:
 		bed_p.stop(); bed_p.stream_paused = false; bed_p.play(0.0)
+	if anthem_bed_p: anthem_bed_p.stop(); anthem_bed_p.stream_paused = false
+	if crowd_p: crowd_p.stop(); crowd_p.stream_paused = false
 	shooter_fall = 0.0; shooter.visible = true
 	shooter_glint.visible = false
 	_hide(EAR_NODES, true); _hide(NECK_NODES, true); _hide(HEAD_NODES, false)
@@ -282,7 +286,9 @@ func _restart() -> void:
 
 func _setup_audio() -> void:
 	song_p = AudioStreamPlayer.new(); song_p.stream = load("res://audio/anthem/song.wav"); song_p.bus = "Music"; song_p.volume_db = 1.5; add_child(song_p)
-	bed_p = AudioStreamPlayer.new(); bed_p.stream = load("res://audio/anthem/prelude.wav"); bed_p.bus = "Music"; bed_p.volume_db = -13.0; add_child(bed_p)
+	bed_p = AudioStreamPlayer.new(); bed_p.stream = load("res://audio/anthem/prelude.wav"); bed_p.bus = "Music"; bed_p.volume_db = -2.0; add_child(bed_p)
+	anthem_bed_p = AudioStreamPlayer.new(); anthem_bed_p.stream = load("res://audio/anthem/anthem_bed.ogg"); anthem_bed_p.bus = "Music"; anthem_bed_p.volume_db = 0.0; add_child(anthem_bed_p)
+	crowd_p = AudioStreamPlayer.new(); crowd_p.stream = load("res://audio/anthem/cheerboo.ogg"); crowd_p.bus = "Music"; crowd_p.volume_db = 0.0; add_child(crowd_p)
 	ann_p = AudioStreamPlayer.new(); ann_p.stream = load("res://audio/anthem/announce.wav"); ann_p.bus = "Vox"; ann_p.volume_db = 1.5; add_child(ann_p)
 	thanks_p = AudioStreamPlayer.new(); thanks_p.stream = load("res://audio/anthem/thanks.wav"); thanks_p.bus = "Vox"; thanks_p.volume_db = 1.0; add_child(thanks_p)
 	gun_p = AudioStreamPlayer.new(); gun_p.stream = load("res://audio/anthem/gunshot.wav"); gun_p.bus = "SFX"; gun_p.volume_db = 2.0; add_child(gun_p)
@@ -310,7 +316,7 @@ func _hide(names: Array, hidden: bool) -> void:
 				(n as Node3D).visible = not hidden
 
 func _stop_audio() -> void:
-	for p in [song_p, bed_p, ann_p, thanks_p, gun_p]:
+	for p in [song_p, bed_p, ann_p, thanks_p, gun_p, anthem_bed_p, crowd_p]:
 		if p: (p as AudioStreamPlayer).stop()
 
 # ---------------------------------------------------------------- camera (same seat view as the boss fight)
@@ -357,6 +363,7 @@ func tick(dt: float) -> void:
 			if tl >= T_INTRO:
 				mode = "announce"; tl = 0.0
 				ann_p.play()
+				crowd_p.play(0.0)
 		"announce":
 			tl += dt
 			if tl >= ann_dur - 0.05:
@@ -408,6 +415,8 @@ func tick(dt: float) -> void:
 func _start_song() -> void:
 	mode = "sing"; song_t = 0.0; find_t = 0.0; ear_done = false
 	if bed_p: bed_p.stop()
+	if crowd_p: crowd_p.stop()
+	anthem_bed_p.play(0.0)
 	song_p.play(0.0)
 	_set_clip("sing", 0.0)
 	m.snd.sfx("power", 0.5)
@@ -416,6 +425,7 @@ func _sing_tick(dt: float) -> void:
 	# the anthem plays straight through: the shooter hunt runs on top of it (no pause, no hold)
 	song_t += dt
 	if not qa_freeze: ap.seek(minf(song_t, float(_clip_len.get("sing", 79.0))), true)
+	_ear_recoil()
 	if not ear_done and song_t >= EAR_T:
 		_ear_event()
 	if ear_done and not shooter_dead and not dead:
@@ -428,6 +438,22 @@ func _sing_tick(dt: float) -> void:
 		msg_on = (find_t >= 0.12 and find_t < 0.62) or (find_t >= 0.94 and find_t < 1.44)
 	else:
 		msg_on = false
+
+func _recoil_env(rt: float) -> float:
+	# quick snap back then settle (slight recoil, mostly over in ~0.4 s)
+	if rt < 0.0 or rt >= 0.70: return 0.0
+	return clampf(1.85 * (1.0 - exp(-rt / 0.030)) * exp(-rt / 0.17) * (1.0 - 0.16 * sin(rt * 24.0)), 0.0, 1.0)
+
+func _ear_recoil() -> void:
+	# the ear graze kicks his head/torso back, away from the left-aisle shooter, and dips him slightly
+	var rt := song_t - EAR_T
+	if rt >= 0.0 and rt < 0.70:
+		var e := _recoil_env(rt)
+		trump.position = TRUMP_POS + Vector3(0.0, -0.055 * e, 0.0)
+		trump.rotation = Vector3(-0.042 * e, 0.050 * e, -0.030 * e)
+	elif trump.rotation != Vector3.ZERO or trump.position != TRUMP_POS:
+		trump.position = TRUMP_POS
+		trump.rotation = Vector3.ZERO
 
 func _ear_event() -> void:
 	ear_done = true; find_t = 0.0; drop_cd = 0.0
@@ -442,6 +468,7 @@ func _kill_shooter() -> void:
 func _start_thanks() -> void:
 	mode = "thanks"; tl = 0.0
 	song_p.stop()
+	anthem_bed_p.stop()
 	thanks_p.play()
 	_set_clip("thanks", 0.0)
 
@@ -715,25 +742,20 @@ func _gore_tick(dt: float) -> void:
 	gore = keep
 
 func _drops_tick(dt: float) -> void:
-	# the ear bleeds profusely through the whole song (and the thanks/wave/fall/lift): a constant stream of drops
-	# (MultiMesh, one draw call) that fall under gravity and leave accumulating puddles on the floor
+	# the ear bleeds a steady trickle through the whole song (and the thanks/wave/fall/lift): a small drop every
+	# 0.085 s (MultiMesh, one draw call) that falls under gravity and leaves slow puddles on the deck
 	if ear_done and not dead and not finished and mode != "intro" and mode != "announce":
 		drop_cd -= dt
 		while drop_cd <= 0.0:
-			drop_cd += 0.050
+			drop_cd += 0.085
 			drop_seq += 1
 			var ear: Vector3 = trump.to_global(Vector3(0.105, 1.765, 0.02))
-			var big := drop_seq % 3 == 0
-			var cnt := 2 if big else 1
-			for k in cnt:
-				var rr := randf_range(0.034, 0.055) if big else randf_range(0.014, 0.030)
-				var p0: Vector3 = ear + Vector3(randf_range(-0.06, 0.06), randf_range(-0.06, 0.04), randf_range(-0.06, 0.10))
-				var v0 := Vector3(randf_range(-0.55, 0.95), randf_range(-0.15, 1.05), randf_range(0.12, 1.40))
-				if big:
-					rr *= 1.25
-					v0 = Vector3(randf_range(-0.30, 0.60), randf_range(-0.05, 0.65), randf_range(0.18, 0.85))
-				drops.append({"p": p0, "v": v0, "t": 0.0, "landed": false, "r": rr, "shade": randf_range(0.0, 1.0)})
-			if drops.size() > 170:
+			var big := drop_seq % 5 == 0
+			var rr := randf_range(0.025, 0.037) if big else randf_range(0.016, 0.027)
+			var p0: Vector3 = ear + Vector3(randf_range(-0.04, 0.04), randf_range(-0.05, 0.02), randf_range(-0.04, 0.07))
+			var v0 := Vector3(randf_range(-0.32, 0.38), randf_range(-0.45, 0.0), randf_range(0.06, 0.42))
+			drops.append({"p": p0, "v": v0, "t": 0.0, "landed": false, "r": rr, "shade": randf_range(0.0, 1.0)})
+			if drops.size() > 116:
 				drops.pop_front()
 	for d in drops:
 		d.t += dt
@@ -767,9 +789,9 @@ func _drops_tick(dt: float) -> void:
 			var p: Vector3 = e.p
 			var sc: Vector3
 			if e.landed:
-				sc = Vector3(r * 3.2, r * 0.12, r * 2.8)
+				sc = Vector3(r * 3.0, r * 0.12, r * 2.6)
 			else:
-				sc = Vector3(r, r * 2.8, r)
+				sc = Vector3(r, r * 2.4, r)
 			blood_mm.set_instance_transform(i, Transform3D(Basis.from_scale(sc), p))
 			var sh: float = float(e.shade)
 			blood_mm.set_instance_color(i, Color(0.50 + 0.15 * sh, 0.02 + 0.018 * sh, 0.03 + 0.015 * sh, 1.0))
@@ -846,7 +868,7 @@ func set_viewports_frozen(on: bool) -> void:
 	if vp: vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS
 	if face_vp: face_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS
 	if screen_vp: screen_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS
-	for p in [song_p, bed_p, ann_p, thanks_p, gun_p]:
+	for p in [song_p, bed_p, ann_p, thanks_p, gun_p, anthem_bed_p, crowd_p]:
 		if p == null: continue
 		var pl: AudioStreamPlayer = p
 		if pl.playing: pl.stream_paused = on
@@ -908,22 +930,19 @@ class ScreenDraw extends Node2D:
 		if a == null: return
 		var mode: String = a.mode
 		var full := Rect2(0, 0, 640, 360)
-		if mode == "intro":
+		if mode == "intro" or mode == "announce":
 			_bg_fancy()
-			_ct(88, "DONALD TRUMP", 40, Color(1, 1, 1, 0.9), 8)
-			_ct(132, "THE STAR-SPANGLED BANNER", 23, Color("ffd32a"), 6)
+			# the title card, once, centred on the big screen (was printed twice: top and in the lower strip)
+			_ct(176, "DONALD TRUMP", 54, Color(1, 1, 1, 0.94), 8)
+			_ct(222, "THE STAR-SPANGLED BANNER", 27, Color("ffd32a"), 6)
+			# lower strip (the part the hero's seat sees by default): countdown / LIVE TONIGHT, no repeated title
 			draw_rect(Rect2(0, 232, 640, 128), Color(0.03, 0.015, 0.08, 0.86))
-			_ct(248, "GET READY", 17, Color("ffd32a"), 4)
-			var rem: int = int(clampf(ceil(a.T_INTRO - a.tl), 0.0, 59.0))
-			_clock(320.0, 298.0, 50.0, rem, a.tl)
-		elif mode == "announce":
-			_bg_fancy()
-			_ct(86, "DONALD TRUMP", 46, Color(1, 1, 1, 0.92), 8)
-			_ct(130, "THE STAR-SPANGLED BANNER", 23, Color("ffd32a"), 6)
-			draw_rect(Rect2(0, 232, 640, 128), Color(0.03, 0.015, 0.08, 0.86))
-			_ct(268, "LIVE TONIGHT", 26, Color("ffffff"), 6)
-			_ct(316, "DONALD TRUMP", 44, Color(1.0, 0.86, 0.32), 8)
-			_ct(348, "THE STAR-SPANGLED BANNER", 24, Color("ffd32a"), 5)
+			if mode == "intro":
+				_ct(250, "GET READY", 17, Color("ffd32a"), 4)
+				var rem: int = int(clampf(ceil(a.T_INTRO - a.tl), 0.0, 59.0))
+				_clock(320.0, 298.0, 50.0, rem, a.tl)
+			else:
+				_ct(300, "LIVE TONIGHT", 26, Color("ffffff"), 6)
 		elif mode == "sing" or mode == "thanks" or mode == "wave":
 			draw_texture_rect(a.face_vp.get_texture(), full, false)
 		else:

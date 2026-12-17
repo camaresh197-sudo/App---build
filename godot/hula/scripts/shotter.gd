@@ -931,14 +931,18 @@ func _anthem_run(a: Array, m) -> void:
 					get_viewport().get_texture().get_image().save_png("%s/08_killed.png" % out); taken["08_killed"] = true
 					print("anthem: shooter dead; song_t %.2f" % b.song_t)
 					b.look_yaw = 0.0; b.look = 0.0     # the QA player turns back to the stage
+		if b.mode == "announce" and b.tl >= 1.25 and not taken.has("lookup"):
+			b.look = 17.0; taken["lookup"] = true   # look up at the centre of the big screen for 02b
 		if b.mode == "dead" and b.tl < t_prev: pass
 		t_prev = b.tl
 		# screenshots at named moments
 		var shots := {
 			"01_intro": b.mode == "intro" and b.tl >= 1.3,
 			"02_announce": b.mode == "announce" and b.tl >= 1.0,
+			"02b_announce_up": b.mode == "announce" and b.tl >= 1.45,
 			"03_sing": b.mode == "sing" and b.song_t >= 1.5,
-			"04_ear": b.mode == "sing" and b.ear_done and b.find_t >= 0.22,
+			"04_ear": b.mode == "sing" and b.ear_done and b.find_t >= 0.06,
+			"04b_ear_settle": b.mode == "sing" and b.ear_done and b.find_t >= 0.24,
 			"05_msg": b.mode == "sing" and b.ear_done and b.find_t >= 1.05,
 			"07_blink2": b.mode == "sing" and b.ear_done and b.msg_on and b.find_t >= 0.96,
 			"09_resume": b.mode == "sing" and b.shooter_dead and b.song_t >= 24.0,
@@ -968,6 +972,7 @@ func _anthem_run(a: Array, m) -> void:
 				taken[nm] = true
 				await RenderingServer.frame_post_draw
 				get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, nm])
+				if nm == "02b_announce_up": b.look = 0.0
 				print("anthem: shot %s  mode=%s tl=%.2f song_t=%.2f fps %d wall %.1f" % [nm, b.mode, b.tl, b.song_t, Engine.get_frames_per_second(), (Time.get_ticks_msec() - wall0) / 1000.0])
 		if "short" in a and (Time.get_ticks_msec() - wall0) > 9000:
 			print("anthem: SHORT break")
