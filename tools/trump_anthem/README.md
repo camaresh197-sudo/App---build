@@ -287,7 +287,7 @@ corr 0.991, residual 0.132). Final dead-ending video: https://files.catbox.moe/v
      -r 24 -i pipe:0 -c:v libx264 -preset veryfast -crf 17 -pix_fmt yuv420p`). Non-blocking pipes silently drop
      frames (use `blocking=true`, wait for ffmpeg exit). Bypasses MovieWriter JPEG and the MJPEG intermediate.
      On exit waits for ffmpeg, writes `raw_status.json`; wrapper verifies exit/frame count and muxes `-c:v copy`
-     + AAC 192k (`-shortest -movflags +faststart`). Video 18.7 s fail / 42.9 s kill include ~1 s mux.
+     + AAC 192k (`-shortest -movflags +faststart`). Video pass 18.7 s fail / 42.9 s kill; mux adds 1.0/2.1 s.
   2. **Audio pass:** same QA run with Movie Maker in a 193x90 temp copy as a frame-locked 48 kHz stereo PCM
      recorder; its video is discarded. Runs with `ANTHEM_AUDIO_ONLY=1` + `ANTHEM_SKIP_HERO=1`, so it skips 3D/
      SubViewport drawing and unused menu/hero/cutscene loading while keeping all audio/timers/state: **3.8 s solo**
@@ -338,6 +338,18 @@ corr 0.991, residual 0.132). Final dead-ending video: https://files.catbox.moe/v
   25.78 s / 20.6 MB; hevc_amf qp18/20 hvc1 25.65 s / 28.1 MB (SSIM 0.99357, PSNR 46.13; browser/HEVC compat worse);
   AV1 AMF unsupported on RX 580. Full pipeline superfast/crf21 = 27.2 s / 20.8 MB (audio pass 26.2 s was the old
   bottleneck; video 23.7 s). No codec switch: keep H.264 x264 veryfast/crf17.
+
+- **Video-pass floor profiling (2026-12-17):** with `ANTHEM_SKIP_HERO=1` and no capture, the fail run takes 8.17 s
+  wall (QA loop 6.0 s, ~188 fps). Adding only `get_viewport().get_texture().get_image()` per frame raises it to
+  14.45 s wall (QA loop 12.3 s) ? synchronous GL readback costs **~6.3 s (~5.6 ms/frame)**, the largest single
+  cost. `get_data` + blocking pipe to an ffmpeg null sink: 15.79 s wall (pipe/copy ~1.3 s more). Current x264
+  veryfast/crf17 raw-pipe video pass solo: **17.23 s** (14.91 MB video; encode adds ~1.4 s). Hardware
+  `h264_amf` high_quality qp18/20 solo: **16.15 s** / 24.89 MB (+67% size; SSIM 0.9942 vs x264 ref), ~1.1 s saved.
+  x264 superfast/crf21 full parallel run: 18.7 s total / 20.75 MB vs 19.7 s / 15.9 MB default (same measured
+  SSIM/PSNR, +30% size), so ~1 s is available at a size cost. Vulkan Forward-Mobile readback is much slower
+  (32.4 s wall, QA loop 28.6 s); audio-process below-normal priority gave no gain (19.6 vs 19.7 s). No large
+  app-code speedup remains: past this needs engine-level async PBO/zero-copy capture (native build) or a
+  resolution/frame-rate/quality tradeoff.
 
 ## Performance (why the GLB looks like this)
 Godot's GL Compatibility renderer walks every morph target of a surface in the vertex shader, and skinning cost scales
