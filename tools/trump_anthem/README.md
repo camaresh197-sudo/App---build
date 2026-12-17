@@ -269,6 +269,47 @@ corr 0.991, residual 0.132). Final dead-ending video: https://files.catbox.moe/v
     `veryfast crf17` 7.0 s/22 MB. Keep `veryfast crf17` as default (small upload); `--preset ultrafast` gets ~48 s
     local render at ~3x file size. Not worth switching to hardware/newer presets.
 
+  - **Movie Maker internals (same day):** its bundled scalar libjpeg-turbo is built with WITH_SIMD disabled
+    (Godot 4.6.3 through 4.8/master): MJPEG costs 11-13 ms RGB / 14-17 ms RGBA per 1544x720 frame, plus a synchronous
+    glGetTexImage readback. Only 3 built-in writers exist (.avi MJPEG, .ogv Theora, .png+WAV); OGV full
+    render took 54.4 s / 40 MB (worse quality than H.264; not browser-playable), PNG ~2 min; no newer engine version
+    changed MovieWriter. Hardware h264_amf works but is not a win (see below).
+
+## Fast raw-pipe renderer (default 	ools/render_anthem.py, 2026-12-17)
+- python tools/render_anthem.py fail (or kill) now defaults to --method raw: **27.3-27.8 s total** for the
+  47 s dead clip (was 51.8 s; 15.9 MB, 1127 frames, 24 fps, 1544x720, H.264 veryfast/crf17 + AAC 192k) and
+  **60.2 s** for the 112 s kill ending (2676 frames, 111.5 s; 42.7 MB; old MovieMaker path is ~2 min).
+  --method movie keeps the old AVI + ffmpeg route.
+- Two parallel Godot passes in temp project copies (assets junctioned, project.godot window override changed):
+  1. **Video pass:** runs uncapped under --fixed-fps 24 --disable-vsync; temp autoload _anthem_raw_recorder.gd
+     connects RenderingServer.frame_post_draw, reads the 1544x720 RGBA8 viewport (get_image/get_data) and
+     writes raw RGBA frames into a **blocking** OS.execute_with_pipe("ffmpeg", ...) (-f rawvideo -pix_fmt rgba
+     -r 24 -i pipe:0 -c:v libx264 -preset veryfast -crf 17 -pix_fmt yuv420p). Non-blocking pipes silently drop
+     frames (use locking=true, wait for ffmpeg exit). Bypasses MovieWriter JPEG and MJPEG intermediate entirely.
+     On exit waits for ffmpeg and writes 
+aw_status.json; wrapper verifies exit/frame count and muxes -c:v copy
+     with AAC 192k (-shortest -movflags +faststart).
+  2. **Audio pass:** same QA run with Movie Maker in a 193x90 temp copy (exact 1/8 scale, odd width is fine) as a
+     frame-locked 48 kHz stereo PCM recorder; its video is discarded. Solo 16.8 s / loop ~10 s; runs alongside video
+     (both finish ~26.8 s, CPU contention included).
+- GDScript changes (same day; local commit until Push): oss_hall.gd 	ick(t) uses ar now := t instead of
+  Time.get_ticks_msec() * 0.001, so hover/moving lights follow game time and fast offline renders match real-time
+  motion (oss_hall.tick already receives 	/hall_t; previously lights ran ~2x fast in the raw pass). shotter.gd
+  _anthem_run honors ANTHEM_QA_STILLS=0: skips the three save_png stills while keeping all QA state/flags and
+  prints (saves ~2.1 s solo video capture). The wrapper sets the env vars for both passes and still temp-patches
+  older source copies if the old markers are present (so it works before the code commit is pushed).
+- Validation: deterministic patched raw vs temp MovieMaker 200-frame comparison aligned 1:1, MAD ~1.96-2.08 /
+  PSNR 36.1-36.8 dB (raw is the cleaner source; difference is MJPEG loss). New final audio vs old 24 fps AVI audio:
+  duration both 46.9583 s, RMS 0.1706 vs 0.1707, cross-correlation **1.0000 at lag 0 ms** (segment corr 0.9999).
+  --method raw --speed 2.0 was tested: 17.2 s / 564 frames / 23.5 s clip, but qa_speed scales only simulation
+  dt, not AudioStreamPlayer playback (song/announcer cut/mismatch), and slowing 2x at 24 fps leaves 12 unique fps
+  (choppy unless optical-flow interpolated); not used for final renders.
+- Other options tested: AMD h264_amf raw pipe + audio pass parallel was 25.8 s vs 27.8 s x264 but 20.6 MB vs
+  15.9 MB (SSIM 0.9936 vs x264); OBS 26.1 lacks OpenGL game capture/per-app audio, ffmpeg ddagrab/gfxcapture
+  blank or denied on the GL window, external capture is real-time >=47 s, no compiler installed for a GDExtension
+  MovieWriter. Keep x264 veryfast/crf17. Optional ANTHEM_RAW_THREADS=3 env trims ~0.7 s fail (27.1 s), no gain
+  on kill (61.0 s); not default.
+
 ## Performance (why the GLB looks like this)
 Godot's GL Compatibility renderer walks every morph target of a surface in the vertex shader, and skinning cost scales
 with vertex count (bank S080). With the first animated export (flat-shaded head, 52 shapes x 5 primitives) singing ran
