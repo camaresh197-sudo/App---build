@@ -80,8 +80,9 @@ boss song yet: the level ends when the helicopter disappears (survive branch) or
     gravity 9.8 to the deck, flattened persistent puddles capped at 60 (live pool 116, BLOOD_MAX 150); visible as a
     thin steady line of beads on the close-up feed and occasional puddles on the deck. It no longer stops after 6 s
     or when the shooter dies.
-- `thanks`: `thanks.wav` (XTTS Trump clone: "Thank you very much! Thank you very much!", 3.2 s) + `thanks` clip, mouth
-  driven by an RMS envelope (`thanks_env.json` from `prep_anthem_audio.py`).
+- `thanks`: `thanks.wav` (XTTS Trump clone: "Make America great again and fuck the fake news!", 3.2 s) + `thanks` clip, mouth
+  driven by an RMS envelope (`thanks_env.json` from `prep_anthem_audio.py`); face is a proud smirk on "Make America
+  great again" and switches to a hard sneer/brow-down for "and fuck the fake news".
 - `wave`: two waves with the right arm (5.46 s); the chopper (rear-facing, `rotation.y = PI + STUMBLE_YAW`) descends
   behind-right of Trump to hover 1.35 m above the deck at `CHOP_POS = (1.79, DECK + 1.35 - 0.07, 0.59)` while he
   waves (skids/wheels clear the deck).

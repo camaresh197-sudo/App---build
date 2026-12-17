@@ -1,6 +1,6 @@
 """Bake the Trump anthem level's GLB: the aged/bloated character + ear/neck skinned blobs + named animations.
 Clips: stand (2 s idle), sing (full 78.74 s song, ear shot at 17.44 s, 'Fuck you! You missed!', salute/flip),
-thanks (3.2 s 'Thank you very much' lip envelope), wave (two waves), stumble (backward stumble -> fall into the cabin, supine),
+thanks (spoken 'Make America great again and fuck the fake news!' lip envelope), wave (two waves), stumble (backward stumble -> fall into the cabin, supine),
 death (body topples backward at the face shot).
 Run: blender --background --factory-startup --python bake_trump_anthem.py -- <blend> <out_glb>
 Animation data is pushed to NLA tracks (same track name for the rig action and the shape-key action) and exported
@@ -450,9 +450,13 @@ for f in range(n + 1):
     key_quat(rig.pose.bones["head"], f, wq("head", (1, 0, 0), nod))
     key_rig_obj(f, (0.35 * nod, 0, 0), (0, 0, 0))
     mt = {"viseme_AA": 0.60 * e, "viseme_E": 0.20 * e, "viseme_O": 0.12 * e * (0.5 + 0.5 * math.sin(t * 7.3)),
-          "viseme_MBP": 0.35 * max(0.0, 1.0 - 3.0 * e) * (0.5 + 0.5 * math.sin(t * 4.0)), "jawOpen": 0.20 * e}
-    et = {"smile": 0.58, "cheekSq": 0.34, "browO": 0.22, "browI": 0.10}
-    do_face(st, f, t, mt, et, blink_at(t, [0.55, 2.15, 3.15]), True)
+          "viseme_MBP": 0.35 * max(0.0, 1.0 - 3.0 * e) * (0.5 + 0.5 * math.sin(t * 4.0)), "jawOpen": 0.22 * e}
+    # proud smirk for "Make America great again" -> hard sneer/anger for "and fuck the fake news"
+    w2 = sstep(0.50 * dth - 0.08, 0.50 * dth + 0.18, t)
+    et = {"smile": 0.42 * (1.0 - w2), "cheekSq": 0.25 * (1.0 - w2), "browO": 0.22 * (1.0 - 0.4 * w2) + 0.08 * w2,
+          "browI": 0.10 * (1.0 - w2), "browD": 0.88 * w2, "sneer": 0.92 * w2, "frown": 0.55 * w2,
+          "press": 0.30 * w2, "squint": 0.46 * w2}
+    do_face(st, f, t, mt, et, blink_at(t, [0.50, 0.44 * dth, 0.80 * dth]), True)
 end(NAME)
 
 # ================================================================ CLIP: wave (two waves)

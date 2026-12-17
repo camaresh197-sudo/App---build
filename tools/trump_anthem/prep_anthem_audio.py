@@ -1,5 +1,5 @@
-"""Prep the anthem level's audio: announcer PA line, Trump 'thank you' line (+ mouth envelope), song copy.
-Reads temp/opencode/anthem_voice/{a1..a4,thanks_0}.wav + preview/trump_full_anthem.wav;
+"""Prep the anthem level's audio: announcer PA line, Trump's "Make America great again and fuck the fake news!"
+line (+ mouth envelope), song copy. Reads temp/opencode/anthem_voice/{a1..a4,thanks_0}.wav + preview/trump_full_anthem.wav;
 writes temp/opencode/anthem_voice/{announce,thanks,song,gunshot}.wav + thanks_env.json + meta.json."""
 import os, json, numpy as np, soundfile as sf, scipy.signal as ss
 
@@ -58,7 +58,7 @@ f = int(0.5 * SR); echo[-f:] *= np.linspace(1, 0, f) ** 1.3
 sf.write(os.path.join(V, "announce.wav"), echo.astype(np.float32), SR, subtype="PCM_16")
 print("announce", round(len(echo) / SR, 2), "s  phrases", [round(len(p) / SR, 2) for p in phr])
 
-# ---------------- "Thank you very much, thank you very much" (Trump XTTS)
+# ---------------- "Make America great again and fuck the fake news!" (Trump XTTS)
 th = trim(load("thanks_0.wav"), thr_db=-40.0, pad=0.035)
 th *= 0.80 / max(rms(th), 1e-6) * 0.55
 th = th / (np.abs(th).max() + 1e-9) * 0.94
