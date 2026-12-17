@@ -513,6 +513,7 @@ if not ONLY or "duo_groove" in ONLY or any(n.startswith("duo_") for n in ONLY):
     GJ_OUT = merge(no_arm(GJ, "L"), J_SIDE_L)                      # v52: his near arm is at his side already (the swing out hit Patrick's arm)
     GJ_SIDE = merge(no_arm(GJ, "L"), {"upperarm.L": [("Y", 25), ("X", 25)], "forearm.L": [("Y", 5), ("X", 10)]})
     P_LIFT = P_DOWN
+    P_ARM_DN = {"upperarm.R": [("Y", -14), ("X", 12)], "forearm.R": [("Y", -8)]}   # Patrick's near arm at his side
     # Patrick's near arm down at his side and a little back, still in the hold's stance: where it waits while Jeff's arm
     # swings past (a hand held at his chest leaves the elbow out in Jeff's way)
 if want("duo_groove"):
@@ -546,8 +547,27 @@ if want("duo_groove"):
     JM2, JM3, JM4 = jcount(0, 2), jcount(0, 3), jcount(0, 4)
     P2, P3, P4 = pcount(-1, 2), pcount(1, 3), pcount(-1, 4)
     PM2, PM3, PM4 = pcount(0, 2), pcount(0, 3), pcount(0, 4)
-    pair("duo_groove", [(0, GJ), (6, GJ_M), (13, J2), (19, JM2), (25, J3), (31, JM3), (38, J4), (44, JM4), (50, GJ)],
-         [(0, GP), (6, GP_M), (13, P2), (19, PM2), (25, P3), (31, PM3), (38, P4), (44, PM4), (50, GP)])
+    # v54 (user: "now they just awkwardly stand next to each other"): style on top of the counts, all upper body (the feet
+    # stay on the groove's plant): the chest rolls, heads answer each other, shoulders pop, the tails wag, and the count-4
+    # answer leans back with the chest out. Nothing here reaches toward the other, so no new contact
+    def sty(p, who, **ex): return add(p, ex)
+    # v54b (user: "new choreography, not reused"): the routine is a dance-off in the Hot Honey Rag / comic-duo mould (one-ups
+    # and answers, no touching). Count 2 Jeff doffs the hat with a flourish (hat_tip's verified arm: straight up beside the
+    # brim, never in the mesh) and Patrick answers with his star-arm up; count 3 Jeff's far arm sweeps out wide in a
+    # "ta-da" while both give each other the side-eye (heads turned across the gap); count 4 the unison finish
+    HAT_R = {"upperarm.R": [("Y", 133), ("X", -14)], "forearm.R": [("Y", 6)], "hand.R": [("Y", 16)]}
+    J2, JM2 = [add(merge(x, HAT_R), {"neck": [("X", 8)], "head": [("X", 8), ("Z", 10)], "hat": [("X", 16)], "chest": [("Z", 6)]}) for x in (J2, JM2)]
+    SWEEP_R = {"upperarm.R": [("Y", 95), ("X", -8)], "forearm.R": [("Y", 4)], "hand.R": [("Y", 10)]}
+    J3, JM3 = [add(merge(x, SWEEP_R), {"chest": [("Y", -14), ("Z", -8)], "head": [("Z", -12), ("Y", -22)], "spine": [("X", 4)]}) for x in (J3, JM3)]
+    J4, JM4 = [add(x, {"chest": [("X", -10), ("Z", 5)], "head": [("X", -12), ("Z", 10)], "neck": [("X", -6)]}) for x in (J4, JM4)]
+    P2, PM2 = [add(x, {"chest": [("Y", -12), ("Z", -6)], "head": [("Z", -12), ("Y", 8)], "tail": [("Z", 25)], "tail_tip": [("Z", 20)]}) for x in (P2, PM2)]
+    P3, PM3 = [add(x, {"chest": [("Y", 14), ("Z", 8)], "head": [("Z", 14), ("Y", 24)], "tail": [("Z", -30)], "tail_tip": [("Z", -25)]}) for x in (P3, PM3)]
+    P4, PM4 = [add(x, {"chest": [("X", -10), ("Z", -5)], "head": [("X", -12), ("Z", -10)], "tail": [("X", 25)], "tail_tip": [("X", 20)]}) for x in (P4, PM4)]
+    # extra beats on the "&"s so the torso keeps moving between the counts
+    JA = add(JM2, {"chest": [("Z", -10)], "hips": [("Z", 6)]}); PA = add(PM2, {"chest": [("Z", 10)], "hips": [("Z", -6)]})
+    JB = add(JM4, {"chest": [("Z", 10)], "hips": [("Z", -6)]}); PB = add(PM4, {"chest": [("Z", -10)], "hips": [("Z", 6)]})
+    pair("duo_groove", [(0, GJ), (6, GJ_M), (13, J2), (19, JM2), (22, JA), (25, J3), (31, JM3), (38, J4), (44, JM4), (47, JB), (50, GJ)],
+         [(0, GP), (6, GP_M), (13, P2), (19, PM2), (22, PA), (25, P3), (31, PM3), (38, P4), (44, PM4), (47, PB), (50, GP)])
 
 # ================================================================ PAIRED MOVES (Jeff on the left, Patrick on the right)
 
@@ -597,10 +617,10 @@ if want("duo_spank_pj"):
     # BOOTY SLAP on the second "gay" (0.81 s after the first) while the move had one swing, so nothing touched him then.
     # Jeff wiggles and presents again; Patrick winds up again, holds it (anticipation) and slaps the same cheek
     pair("duo_spank_pj",
-         [(0, GJ), (3, GJ_OUT), (6, GJ_SIDE), (9, J_POP), (14, J_POP), (16, J_JOLT), (20, J_WIG_A), (24, J_WIG_B), (28, J_WIG_A),
-          (33, J_POP), (38, J_POP), (40, J_JOLT), (44, J_WIG_A), (48, J_WIG_B), (52, J_WIG_A), (56, J_POP), (60, GJ_SIDE), (63, GJ_OUT), (66, GJ)],
+         [(0, GJ), (3, GJ_OUT), (6, GJ_SIDE), (8, merge(J_POP, J_SIDE_L)), (11, J_POP), (14, J_POP), (16, J_JOLT), (20, J_WIG_A), (24, J_WIG_B), (28, J_WIG_A),
+          (33, J_POP), (38, J_POP), (40, J_JOLT), (44, J_WIG_A), (48, J_WIG_B), (52, J_WIG_A), (58, J_POP), (62, GJ_SIDE), (64, GJ_OUT), (66, GJ)],
          [(0, GP), (2, GP_PULL[0]), (4, GP_PULL[1]), (7, P_DOWN), (9, P_DOWN), (12, P_WIND), (13, P_PRE), (14, P_HIT), (15, P_HIT), (17, P_FOLLOW),
-          (25, P_WIND), (34, P_WIND), (37, P_PRE), (38, P_HIT), (39, P_HIT), (41, P_FOLLOW), (48, P_YES), (54, P_YES), (58, P_YES),
+          (25, P_WIND), (34, P_WIND), (37, P_PRE), (38, P_HIT), (39, P_HIT), (41, P_FOLLOW), (48, P_YES), (54, P_YES), (57, P_DOWN),
           (61, GP_PULL[1]), (63, GP_PULL[0]), (66, GP)],
          hits=[14, 38], allow=[("hips", "hand.R"), ("thigh", "hand.R"), ("hips", "forearm.R")])
 
@@ -629,7 +649,7 @@ if want("duo_spank_jp"):
                                           "cape.0": [("Y", -6)]}))
     # v41 (W279): aimed at the cheek facing the camera, a little higher (was (1, 0.25, 0) at z 0.58: the palm hid behind his
     # hip and landed low on the back of his thigh)
-    tgt, surf = touch(P, "hips", pat_pt("hips", -0.1, 0.1, 0.64), (1, -0.3, -0.1), J.hand_off)
+    tgt, surf = touch(P, "hips", pat_pt("hips", -0.1, 0.1, 0.64), (1, -0.3, -0.1), J.hand_off + 0.03)
     JS_HIT, jsol, _ = solve_arm(J, JS_BASE, "L", tgt, avoid_of((P, None), (J, "L")))
     JS_WIND, _, _ = solve_arm(J, JS_BASE, "L", lambda: J.posed("chest", (0.42, 0.12, 1.62)), avoid_of((P, None), (J, "L")))   # back and out: a sideways swing
     P.apply(PS_JOLT)
@@ -680,7 +700,7 @@ if want("duo_pat_pj"):
     WILT_SIGH = grounded(J, add(WILT, {"neck": [("X", 6)], "chest": [("X", 4)]}))
     J.apply(WILT)
     PP = p_grope_base({"_root": (-0.08, 0, -0.26), "Root": [("Z", -12)], "head": [("Y", -14), ("Z", -12), ("X", -8)], "upperarm.L": [("Y", -40), ("X", -40)], "forearm.L": [("Y", -70)]})
-    tgt, _ = touch(J, "hips", (0.0, -0.08, 0.86), (0.1, 1, -0.1), P.hand_off + 0.015)
+    tgt, _ = touch(J, "hips", (0.0, -0.08, 0.86), (0.1, 1, -0.1), P.hand_off + 0.03)
     PP_ON, psol, _ = solve_arm(P, PP, "R", tgt, avoid_of((J, None), (P, "R")), back=0.1)
     PP_ON = with_curl(PP_ON, "R", 30)
     PP_UP, usol, _ = solve_arm(P, PP, "R", tgt + Vector((0.02, -0.06, 0.07)), avoid_of((J, None), (P, "R")), near=psol)
@@ -689,7 +709,7 @@ if want("duo_pat_pj"):
     PP_STEP, _, _ = solve_arm(P, PP, "R", lambda: P.posed("chest", pat_pt("chest", -0.12, -0.3, 0.9)), avoid_of((J, None), (P, "R")))
     pair("duo_pat_pj",
          j_in() + [(10, WILT), (30, WILT_SIGH), (50, WILT), (62, WILT)] + j_out(70),
-         p_in() + [(9, PP_STEP), (11, PP_UP), (14, PP_ON), (19, PP_UP), (25, PP_UP), (39, PP_ON), (44, PP_UP), (56, PP_UP), (58, PP_BACK[0]), (61, PP_BACK[1]), (63, GP_PULL[1]), (66, GP_PULL[0]), (70, GP)],
+         p_in() + [(8, merge(PP_STEP, P_ARM_DN)), (10, PP_STEP), (11, PP_UP), (14, PP_ON), (19, PP_UP), (25, PP_UP), (39, PP_ON), (44, PP_UP), (56, PP_UP), (58, PP_BACK[0]), (61, PP_BACK[1]), (63, GP_PULL[1]), (66, GP_PULL[0]), (70, GP)],
          hits=[14, 39], allow=[("hips", "hand.R"), ("thigh", "hand.R")])
 
 # ---- duo_hipbump (E3 "Gay gay gay"): hands in the air, three bumps on the beat; Jeff bends his knees to meet Patrick's hip.
@@ -1076,9 +1096,9 @@ if want("duo_dream"):
           (79, flip(-295, "tuck")), (82, flip(-340, "open")), (85, flip(-360, "crouch", -0.08)), (89, flip(-360, "spring", -0.03))]
     pair("duo_dream",
          j_in() + [(9, JD_RISE), (12, JD_A), (17, JD_B), (23, JD_A), (29, JD_B), (35, JD_A), (42, JD_BITE), (46, JD_BITE2), (50, JD_BITE), (55, JD_B), (61, JD_A)]
-                  + FL + [(92, GJ_SIDE)] + j_out(100),
+                  + FL + [(91, merge(flip(-360, "spring", -0.03), J_SIDE_L)), (93, GJ_SIDE)] + j_out(100),
          # v38: Patrick steps off to his spot by frame 9, before Jeff's left arm swings up past his head to the clasp
-         [(0, GP), (2, GP_PULL[0]), (4, GP_PULL[1]), (6, P_DOWN), (9, grounded(P, PX))] + jumps + [(86, PX_OPEN)] + p_out(100),   # v38: the shared way back
+         [(0, GP), (2, GP_PULL[0]), (4, GP_PULL[1]), (6, P_DOWN), (9, grounded(P, PX))] + jumps + [(86, PX_OPEN), (90, P_DOWN)] + p_out(100),   # v38: the shared way back
          hits=list(mid_jumps), plift=dream_lift, jair=(67, 85, 0.5))
 
 # ---- duo_punch (the finale, "I'm dead from DICK on this day"): the old solo punch had Patrick turn side-on and step in
@@ -1093,7 +1113,7 @@ if want("duo_punch"):
     # near hand behind his head, its elbow up above where Patrick's head comes in on the lunge (at his side it was hit)
     P.apply(P_DOWN)
     JP_PIN = grounded(J, merge(J_HIP_R, {"Root": [("Z", 16)], "hips": [("Y", -8)], "spine": [("Y", 4)], "head": [("Z", 14), ("Y", 10), ("X", -6)],
-                                         "thigh.R": [("X", -12)], "shin.R": [("X", 60)], "foot.R": [("X", 25)], "cape.0": [("Y", -6)]}))
+                                         "thigh.R": [("X", -4)], "shin.R": [("X", 50)], "foot.R": [("X", 25)], "cape.0": [("Y", -6)]}))
     JP_PIN, _, _ = solve_arm(J, JP_PIN, "L", lambda: J.posed("head", jh(0.09, 0.13, 1.8)), avoid_of((P, None), (J, "L")), out=0.32)
     # v38: his hand comes up in front of his chest first (swung out sideways it went through Patrick, taller now)
     JP_MID, _, _ = solve_arm(J, JP_PIN, "L", lambda: J.posed("chest", (0.08, -0.3, 1.4)), avoid_of((P, None), (J, "L")), out=0.1, front=0.6)
@@ -1146,7 +1166,7 @@ if want("duo_punch"):
     P_OFF = grounded(P, merge(P_DOWN, {"_root": (0.04, 0, 0)}))       # v38: a step off the hold, clear of Jeff's rising arm   # hops back, fist to his chest
     E = H + 59
     pair("duo_punch",
-         j_in() + [(9, JP_MID), (12, JP_PIN), (H, JP_PIN), (H + 3, JH_JOLT), (H + 8, JH_DROP), (H + 12, JH), (H + 22, JH_KNEEL), (H + 30, JH_KNEEL2), (H + 42, JH_DOWN), (H + 48, JH_DOWN2), (E, JH_DOWN)],
+         j_in() + [(9, JP_MID), (12, JP_PIN), (H, JP_PIN), (H + 3, JH_JOLT), (H + 10, JH_DROP), (H + 14, JH), (H + 22, JH_KNEEL), (H + 30, JH_KNEEL2), (H + 42, JH_DOWN), (H + 48, JH_DOWN2), (E, JH_DOWN)],
          [(0, GP), (2, GP_PULL[0]), (4, GP_PULL[1]), (7, P_OFF), (12, PU_WIND), (14, PU_WIND), (H - 2, PU_PRE), (H, PU_HIT), (H + 1, PU_HIT), (H + 3, PU_WIND), (H + 7, PU_HOP), (H + 12, PU_SMUG), (E, PU_SMUG)],   # v38: out before Jeff's jolt
          hits=[H], allow=[("hips", "hand.R"), ("thigh", "hand.R")])
 
@@ -1259,9 +1279,27 @@ if want("spin_drop"):
                            "forearm.L": [("Y", -14)], "forearm.R": [("Y", 18)],
                            "cape.0": [("Y", -14), ("X", 6)], "cape.1": [("Y", -8)], "hat": [("X", -10)]}
     PLANT_OPTS["spin_drop"] = {"exempt": True}
-    solo(J, "spin_drop", [(0, J0), (4, SD_WIND), (8, sd_spin(55)), (11, sd_spin(145)), (14, sd_spin(235)), (17, sd_spin(325)),
-                          (19, sd_spin(360)), (23, SD_TIP), (27, SD_BACK), (30, SD_BACK2), (34, SD_BACK), (40, SD_KNEES),
-                          (48, SD_CROUCH), (56, SD_TADA), (66, J0)], hits=[27])
+    # v54 (user: "the one where he falls backwards ... replace it with a backflip"; it was still the old fall in game):
+    # after the spin he crouches, springs and turns a full backflip about his hips (tucked), lands in a crouch and stands
+    # into SD_CROUCH -> tada. Root rides a parabola (air_arc), the turn is hips X (negative = head back)
+    SDF_ARMS = {k: v for k, v in SD_SPIN.items() if k.startswith(("upperarm", "forearm", "cape", "hat"))}
+    SDF_LEGS = {"crouch": {"thigh.L": [("X", -50)], "thigh.R": [("X", -50)], "shin.L": [("X", 85)], "shin.R": [("X", 85)], "foot.L": [("X", -30)], "foot.R": [("X", -30)]},
+                "spring": {"thigh.L": [("X", -4)], "thigh.R": [("X", -4)], "shin.L": [("X", 6)], "shin.R": [("X", 6)], "foot.L": [("X", 35)], "foot.R": [("X", 35)]},
+                "tuck": {"thigh.L": [("X", -115)], "thigh.R": [("X", -115)], "shin.L": [("X", 125)], "shin.R": [("X", 125)], "foot.L": [("X", 20)], "foot.R": [("X", 20)]},
+                "open": {"thigh.L": [("X", -45)], "thigh.R": [("X", -45)], "shin.L": [("X", 60)], "shin.R": [("X", 60)], "foot.L": [("X", 25)], "foot.R": [("X", 25)]}}
+    def sda(x, y, fx, fy=8):    # both arms: upperarm X (negative = forward), Y (+/- = out/up), forearm elbow bend
+        return {"upperarm.L": [("X", x), ("Y", -y)], "upperarm.R": [("X", x), ("Y", y)],
+                "forearm.L": [("X", fx), ("Y", -fy)], "forearm.R": [("X", fx), ("Y", fy)]}
+    SDF_A = {"crouch": sda(55, 14, -15), "spring": sda(-18, 140, -6), "reach": sda(-30, 118, -10),
+             "grab": sda(-72, 14, -35, 4), "out": sda(-5, 88, -6), "land": sda(-52, 16, -28)}
+    def sdf(ang, legs, arms): return merge({"Root": [("Z", 0)]}, SDF_ARMS, SDF_A[arms], SDF_LEGS[legs], {"hips": [("X", ang)]} if ang else {})
+    SDF = [(19, sd_spin(360)), (22, sdf(0, "crouch", "crouch")), (25, sdf(0, "spring", "spring")), (27, sdf(-75, "tuck", "reach")), (29, sdf(-150, "tuck", "grab")),
+           (31, sdf(-225, "tuck", "grab")), (33, sdf(-295, "tuck", "grab")), (35, sdf(-340, "open", "out")), (37, sdf(-360, "crouch", "land")), (41, sdf(-360, "crouch", "land")),
+           (48, SD_CROUCH), (56, SD_TADA), (66, J0)]
+    act = key_action(J, "spin_drop", [(0, J0), (4, SD_WIND), (8, sd_spin(55)), (11, sd_spin(145)), (14, sd_spin(235)), (17, sd_spin(325))] + SDF)
+    ground_action(J, act, None); air_arc(J, act, 25, 37, 0.5); plant_act(J, "spin_drop", act); finish(J)
+    MOVES["spin_drop"] = {"who": "J", "len": round(66 / FPS, 3), "hit": [round(37 / FPS, 3)]}
+    print("ACTION J spin_drop    frames 0-66")
 
 # ---- Patrick alone: TURD TOSS (Wren v47, user: "Jeff shits should land on the stage, and Patrick throws the turds at
 # the hero"). Research (docs/research/boss_hall.md): a stoop pick-up (hip hinge, knees soft) at arm's length with his

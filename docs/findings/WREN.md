@@ -632,3 +632,6 @@ User: "Fix all the clipping". `build_duet.py` checks every frame of every paired
 
 ## W340 (Wren v40, 2026-12-17) the v52 duet changes ported onto v53 (user: "Do option 1")
 Push was rejected (remote had v53). Re-applied the build_duet.py patch with `git apply --3way` (one conflict: kept v53's `if not ONLY or ...` gate around my groove body), re-ran the boss.gd D4 edit, rebuilt both GLBs. Order matters: full build -> `prune_glb_morphs.py jeff patrick` -> `glb_hair_prep.py` -> blender `glb_hair_decimate.py ... 0.15` -> `glb_hair_splice.py` (the hair tools expect the PRUNED, split GLB). `data_boss_moves.json` from the build marks floss/grapevine/disco_point/run_man as `who: P`; v53 had `JP`, restored by hand. Clipping counts unchanged from W339.
+
+## W341 (Wren v40, 2026-12-17) spin_drop is now a backflip; groove is a dance-off; clipping pass 2
+`spin_drop` is the in-game fall-back (boss.gd DEATH DROP) and is now a backflip (Jeff GLB only). `duo_groove` is a dance-off per `docs/research/boss_groove_v54.md`. Clipping frames, full build: groove 0, spank_pj 4, spank_jp 4, grope_pj 7, pat_pj 0, hipbump 0, grope_jp 18, console 0, shit 30, dream 3, punch 3, pop 0, line 2. No Traceback. GLBs pruned + hair-decimated: jeff 16.8 MB, patrick 7.0 MB.

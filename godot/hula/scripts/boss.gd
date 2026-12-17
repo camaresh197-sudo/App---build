@@ -528,7 +528,7 @@ func _timeline() -> void:
 	#   break (29.66): Patrick runs the running man to his wing to reload; Jeff grapevines downstage left.
 	#   P: throw 1 (32.42); grapevine in (33.18); FLOSS (34.10-35.77); run back to reload (35.80-36.50); throw 2 (38.20);
 	#      grapevine left (38.97-40.37); DISCO POINT (40.42-42.09); running man into the left-centre mark (42.14-44.31).
-	#   J: thrust on "bate" (31.85); TWERK (33.64-35.31); helicopter spin -> flat DEATH DROP -> kip-up (35.48-37.68);
+	#   J: thrust on "bate" (31.85); TWERK (33.64-35.31); helicopter spin -> full BACKFLIP (lands on the DEATH DROP call) -> crouch -> ta-da (35.48-37.68);
 	#      blow kiss on "sandwich" (39.07); double take on "straight"; running man into the mark (43.56-44.31).
 	var t_break := rt(16) - 0.14 + float(moves.get("duo_hipbump", {}).get("len", 2.133)) + float(moves.get("duo_grope_jp", {}).get("len", 1.6)) + 0.03
 	_go(P, Vector2(p_wing, FOOT_Y), t_break, t_break + 0.99, "run_man", 0.0, "idle", -0.20, 0.0, 1.0)

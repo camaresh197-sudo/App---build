@@ -8,8 +8,8 @@ const TRIM := {"guitar": 1.0, "bass": 1.0, "trumpet": 1.0, "violin": 1.0, "accor
 # Measured so every SFX lands near the same peak; the old per-sample TRIM values spanned ~27 dB, which buried
 # shoot/coin/click under the music while hurt blared.
 const SFX_LVL := {"shoot": 0.5, "hit": 0.43, "pop": 0.25, "coin": 0.38, "click": 0.37, "hurt": 0.38, "beat": 0.35, "buy": 0.42, "power": 0.39, "level": 0.4, "trophy": 0.42, "trumpet": 0.4, "shield": 0.41, "boss": 0.4,
-	"fart": 0.6, "plop": 0.5, "splat": 0.32, "moan": 0.2, "slap": 0.6,   # boss.gd: Jeff shits his pants (tools/boss_duet/make_sfx.py)
-	"cock": 0.35, "cannon": 0.55, "whoosh": 0.3, "snatch": 0.42, "thud": 0.5}   # v49: Patrick's t-shirt cannon (same script)
+	"fart": 0.4, "plop": 0.5, "splat": 0.32, "moan": 0.2, "slap": 0.6,   # boss.gd: Jeff shits his pants (tools/boss_duet/make_sfx.py)
+	"cock": 0.35, "cannon": 0.4, "whoosh": 0.3, "snatch": 0.42, "thud": 0.35}   # v49: Patrick's t-shirt cannon (same script)
 # melodic instruments: [lowest root, highest root], roots every 2 semitones; each root has a second take "_2"
 const RANGE := {"guitar": [40, 88], "bass": [28, 64], "trumpet": [52, 88], "violin": [55, 99], "accordion": [48, 84], "pad": [40, 80], "choir": [48, 84], "bell": [60, 100], "grunt": [40, 50]}
 const NVOICE := 64             # 40 left the dense title sections one strum away from stealing; 64 keeps every tail
@@ -94,7 +94,7 @@ func _buses() -> void:
 			# peaks -6 to -13 dBFS and the limiter never engaged; this lifts everything 6 dB and lets the limiter
 			# catch the SFX-on-music peaks (gameplay peaked at -4.1 dBFS before).
 			lim.pre_gain_db = MASTER_GAIN_DB
-			lim.ceiling_db = -0.5
+			lim.ceiling_db = -1.0
 			AudioServer.add_bus_effect(0, lim)
 
 	# MUSIC BUS - Warm room with musical reverb
@@ -107,8 +107,23 @@ func _buses() -> void:
 		AudioServer.add_bus_effect(mb, mdc)
 		# Compression for consistent levels
 		var mc := AudioEffectCompressor.new()
-		mc.threshold = -20.0; mc.ratio = 2.0; mc.attack_us = 50000.0; mc.release_ms = 300.0; mc.gain = 0.0
+		mc.threshold = -20.0; mc.ratio = 2.0; mc.attack_us = 2000.0; mc.release_ms = 300.0; mc.gain = 0.0
 		AudioServer.add_bus_effect(mb, mc)
+		# Boss-song mix: duck under the vocal (sidechain Vox) and under SFX, then tone and widen.
+		var mdk := AudioEffectCompressor.new()
+		mdk.sidechain = &"Vox"; mdk.threshold = -24.0; mdk.ratio = 4.0; mdk.attack_us = 200.0; mdk.release_ms = 250.0
+		AudioServer.add_bus_effect(mb, mdk)
+		var mds := AudioEffectCompressor.new()
+		mds.sidechain = &"SFX"; mds.threshold = -24.0; mds.ratio = 3.0; mds.attack_us = 200.0; mds.release_ms = 150.0
+		AudioServer.add_bus_effect(mb, mds)
+		var mhs := AudioEffectHighShelfFilter.new(); mhs.cutoff_hz = 6000.0; mhs.gain = 1.41
+		AudioServer.add_bus_effect(mb, mhs)
+		var mls := AudioEffectLowShelfFilter.new(); mls.cutoff_hz = 150.0; mls.gain = 0.708
+		AudioServer.add_bus_effect(mb, mls)
+		var mq := AudioEffectEQ10.new(); mq.set_band_gain_db(6, -2.0); mq.set_band_gain_db(7, -2.0)   # 2 kHz and 4 kHz carve
+		AudioServer.add_bus_effect(mb, mq)
+		var mse := AudioEffectStereoEnhance.new(); mse.pan_pullout = 1.3
+		AudioServer.add_bus_effect(mb, mse)
 		# Warm reverb for musical ambience
 		var mr := AudioEffectReverb.new()
 		mr.room_size = 0.55; mr.damping = 0.5; mr.wet = 0.16; mr.dry = 0.9; mr.hipass = 0.1
@@ -117,30 +132,40 @@ func _buses() -> void:
 	# SFX BUS - Punchy compression, dry
 	var sb := AudioServer.get_bus_index("SFX")
 	if AudioServer.get_bus_effect_count(sb) == 0:
+		var shp := AudioEffectHighPassFilter.new(); shp.cutoff_hz = 120.0
+		AudioServer.add_bus_effect(sb, shp)
 		# Heavy compression to tame transients
 		var sc := AudioEffectCompressor.new()
-		sc.threshold = -15.0; sc.ratio = 4.0; sc.attack_us = 10000.0; sc.release_ms = 200.0; sc.gain = 2.0
+		sc.threshold = -15.0; sc.ratio = 4.0; sc.attack_us = 2000.0; sc.release_ms = 200.0; sc.gain = 2.0
 		AudioServer.add_bus_effect(sb, sc)
 
 	# VOICE/VOX BUS - Clean dialogue with controlled room
 	var vb := AudioServer.get_bus_index("Vox")
 	if AudioServer.get_bus_effect_count(vb) == 0:
 		# Tight compression for consistent vocal levels
+		var vhp := AudioEffectHighPassFilter.new(); vhp.cutoff_hz = 90.0
+		AudioServer.add_bus_effect(vb, vhp)
+		var vq := AudioEffectEQ10.new()   # presence ~4 kHz band, air ~8 kHz band (nearest EQ10 centres to 3.1k / 7k)
+		vq.set_band_gain_db(7, 3.0); vq.set_band_gain_db(8, 2.0)
+		AudioServer.add_bus_effect(vb, vq)
 		var vc := AudioEffectCompressor.new()
-		vc.threshold = -10.0; vc.ratio = 1.5; vc.attack_us = 12000.0; vc.release_ms = 180.0; vc.gain = 0.0
+		vc.threshold = -22.0; vc.ratio = 3.0; vc.attack_us = 2000.0; vc.release_ms = 180.0; vc.gain = 0.0
 		AudioServer.add_bus_effect(vb, vc)
 		# Near-dry room: the vocals are already a multi-take render, and any
 		# more wet reads as a slap/echo behind the words.
 		var vr := AudioEffectReverb.new()
-		vr.room_size = 0.3; vr.damping = 0.75; vr.wet = 0.05; vr.dry = 1.0
+		vr.room_size = 0.45; vr.damping = 0.75; vr.wet = 0.12; vr.dry = 1.0
 		AudioServer.add_bus_effect(vb, vr)
+		var vd := AudioEffectDelay.new()
+		vd.tap1_active = true; vd.tap1_delay_ms = 180.0; vd.tap1_level_db = -16.5; vd.tap2_active = false; vd.feedback_active = true; vd.feedback_level_db = -14.0; vd.dry = 1.0
+		AudioServer.add_bus_effect(vb, vd)
 
 	# VOCAL GRUNT BUS - Separate compression for ad-libs
 	var gb := AudioServer.get_bus_index("VoxGrunt")
 	if AudioServer.get_bus_effect_count(gb) == 0:
 		# Keep grunts from hitting limiter
 		var gc := AudioEffectCompressor.new()
-		gc.threshold = -4.0; gc.ratio = 2.5; gc.attack_us = 5000.0; gc.release_ms = 120.0; gc.gain = 0.0
+		gc.threshold = -4.0; gc.ratio = 2.5; gc.attack_us = 2000.0; gc.release_ms = 120.0; gc.gain = 0.0
 		AudioServer.add_bus_effect(gb, gc)
 		# Matching room as Vox (near-dry)
 		var gr := AudioEffectReverb.new()
@@ -153,7 +178,7 @@ func _buses() -> void:
 	var db := AudioServer.get_bus_index("Dialogue")
 	if AudioServer.get_bus_effect_count(db) == 0:
 		var dc := AudioEffectCompressor.new()
-		dc.threshold = -10.0; dc.ratio = 1.5; dc.attack_us = 12000.0; dc.release_ms = 180.0; dc.gain = 0.0
+		dc.threshold = -10.0; dc.ratio = 1.5; dc.attack_us = 2000.0; dc.release_ms = 180.0; dc.gain = 0.0
 		AudioServer.add_bus_effect(db, dc)
 		var dr := AudioEffectReverb.new()
 		dr.room_size = 0.3; dr.damping = 0.75; dr.wet = 0.05; dr.dry = 1.0
@@ -165,7 +190,7 @@ func _buses() -> void:
 	if AudioServer.get_bus_effect_count(csb) == 0:
 		# Compression for consistent dialogue levels
 		var csc := AudioEffectCompressor.new()
-		csc.threshold = -18.0; csc.ratio = 3.0; csc.attack_us = 15000.0; csc.release_ms = 200.0; csc.gain = 1.0
+		csc.threshold = -18.0; csc.ratio = 3.0; csc.attack_us = 2000.0; csc.release_ms = 200.0; csc.gain = 1.0
 		AudioServer.add_bus_effect(csb, csc)
 		# Minimal reverb for clarity
 		var cr := AudioEffectReverb.new()
@@ -657,7 +682,7 @@ func _tstep(st: int, dl: float) -> void:
 
 # ---------- victory fanfare (instrumental: the tune is carried by the lead instruments) ----------
 const VE := 0.105
-const VOX_GAIN := 1.8   # 2.4 pushed the Vox bus input to +2.4 dBFS (2852 clipped samples in a 70 s mix); 1.8 keeps it just under 0 dBFS
+const VOX_GAIN := 1.4   # 2.4 pushed the Vox bus input to +2.4 dBFS (2852 clipped samples in a 70 s mix); 1.8 keeps it just under 0 dBFS
 var have_vox := true
 # option 1: while a sung line is on, the bass, strums, bell and chord stabs step back so the voice sits clear.
 # The lines are two bars each, so a bar is "sung" when its own bar or the bar before starts a line.
