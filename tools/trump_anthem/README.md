@@ -94,6 +94,11 @@ looks up.
    zero per-primitive target, splits each material primitive into its own mesh/node (names become
    `<object>_<prim>_<material>`, e.g. `head_0_skin`, `EarWound_0_anthem_blood_bright`), compacts the BIN.
    3.52M -> 1.68M shape-vertex work; 18.45 MB.
+   Then `python tools/trump_anthem/split_head_morphs.py <trump_anthem.glb>` — splits the 59,787-vert `head_0_skin`
+   surface into 13 vertex/triangle buckets (`head_0_skin_b1..b12`), each carrying only the ARKit shapes that actually
+   move its vertices: static skull/hairline 32k verts with 0 targets, mouth 8-9 shapes, eyes 3, brows 2-5, cheeks 2 ...
+   (1.55M -> 212k morph vertex evaluations, 7.3x less; GLB 19.59 MB; face keys unchanged, `_load_face` picks all 75
+   mesh nodes up by blend-shape name).
 4. Voices: `tools/trump_anthem/gen_voices.py` (XTTS-v2 in `tts_venv`, announcer + Trump thanks; a4 is "singing the
    Star-Spangled Banner!", existing wavs skipped) then `python tools/trump_anthem/prep_anthem_audio.py`
    (gaps/echo/EQ, thanks mouth envelope, copies song + gunshot). `python tools/trump_anthem/gen_prelude.py` writes
@@ -109,6 +114,16 @@ at **9 fps** on the RX 580 / i5-3570K QA machine while `announce` ran at 24. Iso
 26 driven shapes only, per-primitive pruning + splitting, and face weights driven from JSON in GDScript instead of GLB
 morph tracks. Result (QA, vsync off): intro/announce 80-88 fps, singing 39-52 fps, thanks/wave/stumble/lift 51-82 fps;
 full real-time run 108 s wall. `face_vp` is 480x270 and only renders during sing/thanks/wave; viewport MSAA is off.
+
+## Framerate (2026-12-16: why it was bad, and the split fix)
+The 160-bone rig logged at startup is `scripts/hero3d.gd`'s `art/character_skinned.glb`; the hero is NOT rendered in
+first person (`main.gd` sets `hero3d.vp UPDATE_DISABLED` when `boss.first_person`). Trump's own GLB has **55 skin
+joints** (30 of them fingers) and 245k verts. In GL Compatibility the cost is not triangles or bones but the vertex
+shader: it evaluated all 26 ARKit morph targets on every vertex of the 59,787-vert head skin each frame (1.55M
+morph evaluations even though 32k skull/hairline verts never move and most face verts only use 2-9 targets), on top of
+skinning 245k verts and 63 draw calls. Measured QA vsync-off before the split: all Trump hidden ~600 fps, head hidden
+~220 fps, hair hidden or face viewport off (noface) or animation frozen (noap) no change, full singing 50-56 fps.
+After `split_head_morphs.py`: singing 136-147 fps, intro/announce 153-173 fps, thanks/wave/stumble 128-142 fps (3x).
 
 ## Known limits / next steps
 - The push of the code+asset commits to `godot` (which builds the APK / publishes to the phone) waits for the user's
