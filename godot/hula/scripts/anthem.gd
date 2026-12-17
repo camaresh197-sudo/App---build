@@ -48,6 +48,7 @@ const PROS_TOP := DECK + 24.0
 const CLOSE_FOV := 26.0
 const CLOSE_SPAN := 2.6
 const HallScript := preload("res://scripts/boss_hall.gd")
+const ChopperScript := preload("res://scripts/chopper.gd")
 
 # level timing (the song .wav carries the ear gunshot at 17.443 s and "Fuck you! You missed!" 18.8-21.4 s)
 const T_INTRO := 5.0
@@ -57,10 +58,13 @@ const FIND_TIME := 12.0                # the shooter's second (face) shot if not
 const TRUMP_Z := 6.0
 const TRUMP_POS := Vector3(0.0, DECK, TRUMP_Z)
 const HEAD_UP := 1.80 * BOSS_S
-const CHOP_Y := DECK - 0.5
-const CHOP_POS := Vector3(3.6, CHOP_Y, 11.6)     # hovering in front of the stage, right of centre; round open cabin toward the crowd
-const CHOP_DOOR_Z := 3.0               # local: open front face of the cabin
-const CHOP_DOOR_TOP := 2.20
+const STUMBLE_YAW := -0.32             # he turns ~18 deg to his right as he staggers back-right into the helicopter cabin
+const CHOP_Y := DECK
+const CHOP_POS := Vector3(1.79, CHOP_Y, 0.59)  # rear-facing Marine-One-style transport helicopter behind-right of Trump, cabin floor flush with the deck
+const STUMBLE_RUN := 1.35              # backwards distance of the 3 lurching steps before the trip
+const STUMBLE_SLIDE := 0.50            # extra slip during the backward fall
+const STUMBLE_TRIP_T := 1.50
+const STUMBLE_HIT_T := 2.38
 const SHOOTER_POS := Vector3(-18.81, 7.44, 18.52)  # in the left aisle of the stands, row 13
 const GLINT_R := 40.0
 
@@ -110,6 +114,7 @@ var _intro_bip := -1
 
 # audio
 var song_p: AudioStreamPlayer
+var bed_p: AudioStreamPlayer
 var ann_p: AudioStreamPlayer
 var thanks_p: AudioStreamPlayer
 var gun_p: AudioStreamPlayer
@@ -186,6 +191,11 @@ func _ready() -> void:
 	face_vp.add_child(face_cam)
 	# the hall, floating stage and screen (boss_hall.gd, unchanged)
 	hall = HallScript.new(); hall.build(vp, self)
+	# the boss fight's follow spots (all aimed at "J"+"P" = Trump here, two white rear cones on top of each other) blow
+	# out the singer and wash the screen: off in the anthem level, Trump keeps the three soft directional lights above
+	for sp in hall.spots:
+		if sp.get("piv") != null: (sp.piv as Node3D).visible = false
+		if sp.get("light") != null: (sp.light as SpotLight3D).light_energy = 0.0
 	# Trump
 	_setup_audio()
 	trump = (ResourceLoader.load("res://art/trump_anthem.glb") as PackedScene).instantiate()
@@ -251,7 +261,10 @@ func _restart() -> void:
 	shooter_dead = false; dead = false; finished = false; msg_on = false; find_msg_t = -1.0; down_t = -1.0
 	_last_num = -1; look = 0.0; look_yaw = 0.0; hall_t = 0.0; _intro_bip = -1
 	trump.position = TRUMP_POS; trump.rotation = Vector3.ZERO
-	chopper.visible = false; chopper.position = CHOP_POS; chop_visible_t = 0.0; lift_vel = 0.0; lift_t = 0.0
+	chopper.visible = false; chopper.position = CHOP_POS; chopper.rotation = Vector3(0.0, PI + STUMBLE_YAW, 0.0)
+	chop_visible_t = 0.0; lift_vel = 0.0; lift_t = 0.0
+	if bed_p and bed_p.stream != null:
+		bed_p.stop(); bed_p.stream_paused = false; bed_p.play(0.0)
 	shooter_fall = 0.0; shooter.visible = true
 	shooter_glint.visible = false
 	_hide(EAR_NODES, true); _hide(NECK_NODES, true); _hide(HEAD_NODES, false)
@@ -262,6 +275,7 @@ func _restart() -> void:
 
 func _setup_audio() -> void:
 	song_p = AudioStreamPlayer.new(); song_p.stream = load("res://audio/anthem/song.wav"); song_p.bus = "Music"; song_p.volume_db = 1.5; add_child(song_p)
+	bed_p = AudioStreamPlayer.new(); bed_p.stream = load("res://audio/anthem/prelude.wav"); bed_p.bus = "Music"; bed_p.volume_db = -13.0; add_child(bed_p)
 	ann_p = AudioStreamPlayer.new(); ann_p.stream = load("res://audio/anthem/announce.wav"); ann_p.bus = "Vox"; ann_p.volume_db = 1.5; add_child(ann_p)
 	thanks_p = AudioStreamPlayer.new(); thanks_p.stream = load("res://audio/anthem/thanks.wav"); thanks_p.bus = "Vox"; thanks_p.volume_db = 1.0; add_child(thanks_p)
 	gun_p = AudioStreamPlayer.new(); gun_p.stream = load("res://audio/anthem/gunshot.wav"); gun_p.bus = "SFX"; gun_p.volume_db = 2.0; add_child(gun_p)
@@ -289,7 +303,7 @@ func _hide(names: Array, hidden: bool) -> void:
 				(n as Node3D).visible = not hidden
 
 func _stop_audio() -> void:
-	for p in [song_p, ann_p, thanks_p, gun_p]:
+	for p in [song_p, bed_p, ann_p, thanks_p, gun_p]:
 		if p: (p as AudioStreamPlayer).stop()
 
 # ---------------------------------------------------------------- camera (same seat view as the boss fight)
@@ -333,14 +347,9 @@ func tick(dt: float) -> void:
 	match mode:
 		"intro":
 			tl += dt
-			var num := int(ceil(T_INTRO - tl))
-			if num != _last_num:
-				_last_num = num
-				if num >= 0: m.snd.sfx("click", 0.9)
 			if tl >= T_INTRO:
 				mode = "announce"; tl = 0.0
 				ann_p.play()
-				_last_num = -1
 		"announce":
 			tl += dt
 			if tl >= ann_dur - 0.05:
@@ -391,6 +400,7 @@ func tick(dt: float) -> void:
 
 func _start_song() -> void:
 	mode = "sing"; song_t = 0.0; find_t = 0.0; ear_done = false
+	if bed_p: bed_p.stop()
 	song_p.play(0.0)
 	_set_clip("sing", 0.0)
 	m.snd.sfx("power", 0.5)
@@ -445,27 +455,37 @@ func _start_lift() -> void:
 
 func _stumble_tick(dt: float) -> void:
 	tl += dt
-	var slen: float = float(_clip_len.get("stumble", 3.17))
+	var slen: float = float(_clip_len.get("stumble", 3.83))
 	ap.seek(minf(tl, slen), true)
-	var s := clampf(tl / 2.05, 0.0, 1.0)
-	var e := s * s * (3.0 - 2.0 * s)
-	var start := TRUMP_POS
-	var endp := CHOP_POS + Vector3(0.0, 0.52, CHOP_DOOR_Z + 0.80)
-	var p := start.lerp(endp, e)
-	p.x += 0.30 * sin(e * PI)
-	p.y += 0.9 * sin(e * PI)
-	# face the crowd until the dive, then spin round into the open cabin (prone: head in, feet out)
-	var yt := clampf((tl - 1.12) / 0.86, 0.0, 1.0)
-	var ye := yt * yt * (3.0 - 2.0 * yt)
-	trump.position = p
-	trump.rotation.y = lerpf(0.0, PI, ye)
+	# 3 lurching steps backwards (synced with the clip's leg cycles: right, left, right), then the heels catch and
+	# the body tips back under gravity, sliding a half step as he falls into the open cabin behind him
+	var back := Vector2(-sin(STUMBLE_YAW), -cos(STUMBLE_YAW))
+	var dist := 0.0
+	if tl < 1.40:
+		if tl < 0.44:
+			var u := tl / 0.44; var e := u * u * (3.0 - 2.0 * u); dist = STUMBLE_RUN * 0.3378 * e
+		elif tl < 0.92:
+			var u2 := (tl - 0.44) / 0.48; var e2 := u2 * u2 * (3.0 - 2.0 * u2); dist = STUMBLE_RUN * (0.3378 + 0.3378 * e2)
+		else:
+			var u3 := (tl - 0.92) / 0.48; var e3 := u3 * u3 * (3.0 - 2.0 * u3); dist = STUMBLE_RUN * (0.6757 + 0.3243 * e3)
+	elif tl < STUMBLE_TRIP_T:
+		dist = STUMBLE_RUN
+	elif tl < STUMBLE_HIT_T:
+		var uf := (tl - STUMBLE_TRIP_T) / (STUMBLE_HIT_T - STUMBLE_TRIP_T)
+		dist = STUMBLE_RUN + STUMBLE_SLIDE * pow(uf, 1.8)
+	else:
+		dist = STUMBLE_RUN + STUMBLE_SLIDE
+	trump.position = Vector3(TRUMP_POS.x + back.x * dist, DECK, TRUMP_POS.z + back.y * dist)
+	trump.rotation = Vector3(0.0, STUMBLE_YAW * clampf(tl / 0.45, 0.0, 1.0), 0.0)
 	if tl >= slen:
-		trump.position = endp; trump.rotation.y = PI
+		var dend := STUMBLE_RUN + STUMBLE_SLIDE
+		trump.position = Vector3(TRUMP_POS.x + back.x * dend, DECK, TRUMP_POS.z + back.y * dend)
+		trump.rotation = Vector3(0.0, STUMBLE_YAW, 0.0)
 		_start_lift()
 
 func _lift_tick(dt: float) -> void:
 	tl += dt
-	var slen: float = float(_clip_len.get("stumble", 3.17))
+	var slen: float = float(_clip_len.get("stumble", 3.83))
 	ap.seek(slen, true)
 	lift_t += dt
 	if lift_t < 0.55: return          # a beat with just the feet showing, rotor spinning up
@@ -593,54 +613,13 @@ func _tube(r: float, h: float, pos: Vector3, mat: Material, parent: Node, seg :=
 	parent.add_child(mi); return mi
 
 func _build_chopper() -> void:
-	chopper = Node3D.new(); chopper.name = "Chopper"; chopper.position = CHOP_POS; chopper.visible = false; vp.add_child(chopper)
-	var cream := _mat3(Color("e9e2cf"), 0.45, 0.15); cream.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var olive := _mat3(Color("33402f"), 0.5, 0.25)
-	var inner := StandardMaterial3D.new(); inner.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	inner.albedo_color = Color(0.035, 0.03, 0.05); inner.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var dark := _mat3(Color("15171c"), 0.5, 0.35)
-	var glass := _mat3(Color("0c2742"), 0.08, 0.7)
-	var gold := _mat3(Color("e0a92a"), 0.32, 0.6)
-	# origin = cabin floor centre; +Z is the open front of the cabin toward the crowd
-	var R := 1.82; var yc := 1.72; var zb := -3.4; var zf := CHOP_DOOR_Z
-	var zc := (zb + zf) * 0.5; var blen := zf - zb
-	_tube(R, blen, Vector3(0, yc, zc), cream, chopper, 28)                      # outer fuselage tube, open at the front
-	_tube(R - 0.10, blen - 0.25, Vector3(0, yc, zc - 0.05), inner, chopper, 24)   # dark inner lining (the open mouth)
-	_box3(Vector3(2.9, 0.08, blen - 0.5), Vector3(0, 0.05, zc - 0.05), dark, chopper)   # cabin deck
-	_cylm(R, R, 0.22, Vector3(0, yc, zb + 0.06), inner, chopper, Vector3(deg_to_rad(90.0), 0, 0), 24)   # dark back wall
-	var tm := TorusMesh.new(); tm.inner_radius = R - 0.03; tm.outer_radius = R + 0.13; tm.rings = 40; tm.ring_segments = 10
-	var ring := MeshInstance3D.new(); ring.mesh = tm; ring.material_override = gold
-	ring.position = Vector3(0, yc, zf); ring.rotation.x = deg_to_rad(90.0)
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	chopper.add_child(ring)
-	# cockpit bubble on the crown with a dark windscreen facing the crowd (sits clear above the cabinet mouth)
-	_sph3(1.0, Vector3(0, yc + 2.42, 1.05), olive, chopper, Vector3(1.25, 0.58, 1.5))
-	_sph3(1.0, Vector3(0, yc + 2.50, 1.62), glass, chopper, Vector3(1.02, 0.34, 1.05))
-	# engine cowling + rotor mast
-	_sph3(1.0, Vector3(0, yc + 2.20, -1.0), dark, chopper, Vector3(1.05, 0.34, 1.65))
-	_cylm(0.18, 0.24, 0.7, Vector3(0, yc + 2.55, 0.0), dark, chopper, Vector3.ZERO, 10)
-	# main rotor (spins)
-	rotor = Node3D.new(); rotor.position = Vector3(0, yc + 2.95, 0.0); chopper.add_child(rotor)
-	_cylm(0.22, 0.22, 0.22, Vector3.ZERO, dark, rotor, Vector3.ZERO, 10)
-	for i in 4:
-		var bl := _box3(Vector3(11.0, 0.055, 0.58), Vector3.ZERO, dark, rotor)
-		var aa := TAU * i / 4.0
-		bl.position = Vector3(sin(aa) * 5.5, 0, cos(aa) * 5.5)
-		bl.rotation.y = aa
-	# tail boom up and back toward the stage (-Z), fin, stabiliser, tail rotor
-	_cyl_between(Vector3(0, yc + 0.55, zb + 0.35), Vector3(0, yc + 1.55, zb - 4.2), 0.50, 0.24, olive, chopper, 12)
-	_box3(Vector3(0.18, 1.35, 0.95), Vector3(0, yc + 1.95, zb - 4.25), olive, chopper, Vector3(deg_to_rad(-18.0), 0, 0))
-	_box3(Vector3(1.85, 0.10, 0.6), Vector3(0, yc + 1.42, zb - 3.85), olive, chopper)
-	tail_rotor = Node3D.new(); tail_rotor.position = Vector3(0.26, yc + 1.95, zb - 4.25); chopper.add_child(tail_rotor)
-	for i in 2:
-		var tb := _box3(Vector3(0.07, 1.35, 0.20), Vector3.ZERO, dark, tail_rotor)
-		tb.rotation.x = i * PI * 0.5
-	# skids
-	for sx in [-1.25, 1.25]:
-		_cyl_between(Vector3(sx, -0.78, -2.7), Vector3(sx, -0.78, 2.3), 0.09, 0.09, dark, chopper, 8)
-		_cyl_between(Vector3(sx, -0.78, 2.3), Vector3(sx, -0.62, 3.0), 0.09, 0.08, dark, chopper, 8)
-		for zz in [-2.0, -0.3, 1.6]:
-			_box3(Vector3(0.11, 0.85, 0.11), Vector3(sx, -0.36, zz), dark, chopper, Vector3(0, 0, 0.20 * signf(sx)))
+	chopper = ChopperScript.build()
+	chopper.position = CHOP_POS
+	chopper.rotation.y = PI + STUMBLE_YAW
+	chopper.visible = false
+	vp.add_child(chopper)
+	rotor = chopper.get_node_or_null("Rotor")
+	tail_rotor = chopper.get_node_or_null("TailRotor")
 
 func _chopper_tick(dt: float) -> void:
 	if chopper == null or not chopper.visible: return
@@ -806,7 +785,7 @@ func set_viewports_frozen(on: bool) -> void:
 	if vp: vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS
 	if face_vp: face_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS
 	if screen_vp: screen_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS
-	for p in [song_p, ann_p, thanks_p, gun_p]:
+	for p in [song_p, bed_p, ann_p, thanks_p, gun_p]:
 		if p == null: continue
 		var pl: AudioStreamPlayer = p
 		if pl.playing: pl.stream_paused = on
@@ -825,6 +804,32 @@ class ScreenDraw extends Node2D:
 		for i in 5:
 			draw_rect(Rect2(0, 18 + i * 9, 640, 9), Color(0.86, 0.13, 0.18, 0.55 - i * 0.09))
 			draw_rect(Rect2(0, 292 + i * 9, 640, 9), Color(0.14, 0.22, 0.62, 0.45 - i * 0.08))
+	func _clock(cx: float, cy: float, r: float, frac: float) -> void:
+		# analog clock face: cream dial, 60 ticks, 12/3/6/9 numerals, dark hands, and a red hand sweeping once round for the 5 s countdown
+		draw_circle(Vector2(cx, cy), r + 5.0, Color(0.80, 0.64, 0.22))
+		draw_circle(Vector2(cx, cy), r, Color(0.09, 0.055, 0.10))
+		draw_circle(Vector2(cx, cy), r - 5.0, Color(0.96, 0.93, 0.84))
+		for i in 60:
+			var ang := TAU * float(i) / 60.0 - PI * 0.5
+			var major := i % 5 == 0
+			var r0 := r - (13.0 if major else 8.5)
+			var r1 := r - 5.5
+			draw_line(Vector2(cx, cy) + Vector2(cos(ang), sin(ang)) * r0, Vector2(cx, cy) + Vector2(cos(ang), sin(ang)) * r1, Color(0.12, 0.08, 0.06, 0.95 if major else 0.45), 2.4 if major else 1.1)
+		var f := ThemeDB.fallback_font
+		for nd in [[12, -PI * 0.5], [3, 0.0], [6, PI * 0.5], [9, PI]]:
+			var txt := str(nd[0])
+			var na: float = float(nd[1])
+			var tw := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+			var pos := Vector2(cx, cy) + Vector2(cos(na), sin(na)) * (r - 23.0) + Vector2(-tw * 0.5, 4.5)
+			draw_string(f, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.12, 0.08, 0.06))
+		# hour + minute hands (10:09) and the red sweeping countdown hand
+		var ha := -PI * 0.5 - 0.52
+		draw_line(Vector2(cx, cy), Vector2(cx, cy) + Vector2(cos(ha), sin(ha)) * (r - 26.0), Color(0.12, 0.08, 0.06), 3.2)
+		var ma := -PI * 0.5 + 0.9
+		draw_line(Vector2(cx, cy), Vector2(cx, cy) + Vector2(cos(ma), sin(ma)) * (r - 16.0), Color(0.12, 0.08, 0.06), 2.2)
+		var sa := -PI * 0.5 + TAU * clampf(frac, 0.0, 1.0)
+		draw_line(Vector2(cx, cy), Vector2(cx, cy) + Vector2(cos(sa), sin(sa)) * (r - 9.0), Color(0.82, 0.13, 0.12), 2.8)
+		draw_circle(Vector2(cx, cy), 4.0, Color(0.12, 0.08, 0.06))
 	func _draw() -> void:
 		if a == null: return
 		var mode: String = a.mode
@@ -832,27 +837,25 @@ class ScreenDraw extends Node2D:
 		if mode == "intro":
 			_bg_fancy()
 			_ct(88, "DONALD TRUMP", 40, Color(1, 1, 1, 0.9), 8)
-			_ct(132, "THE NATIONAL ANTHEM", 24, Color("ffd32a"), 6)
+			_ct(132, "THE STAR-SPANGLED BANNER", 23, Color("ffd32a"), 6)
 			draw_rect(Rect2(0, 232, 640, 128), Color(0.03, 0.015, 0.08, 0.86))
-			_ct(268, "GET READY", 26, Color("ffd32a"), 6)
-			var num: int = int(ceil(a.T_INTRO - a.tl))
-			if num < 0: num = 0
-			_ct(352, str(num), 104, Color(1, 1, 1, 1), 14, Color(0.25, 0, 0.1, 0.9))
+			_ct(249, "GET READY", 17, Color("ffd32a"), 4)
+			_clock(320.0, 305.0, 43.0, a.tl / a.T_INTRO)
 		elif mode == "announce":
 			_bg_fancy()
 			_ct(86, "DONALD TRUMP", 46, Color(1, 1, 1, 0.92), 8)
-			_ct(130, "THE NATIONAL ANTHEM", 24, Color("ffd32a"), 6)
+			_ct(130, "THE STAR-SPANGLED BANNER", 23, Color("ffd32a"), 6)
 			draw_rect(Rect2(0, 232, 640, 128), Color(0.03, 0.015, 0.08, 0.86))
 			_ct(268, "LIVE TONIGHT", 26, Color("ffffff"), 6)
-			_ct(318, "DONALD TRUMP", 44, Color(1.0, 0.86, 0.32), 8)
-			_ct(350, "SINGING YOUR NATIONAL ANTHEM", 21, Color("ffd32a"), 4)
+			_ct(316, "DONALD TRUMP", 44, Color(1.0, 0.86, 0.32), 8)
+			_ct(348, "THE STAR-SPANGLED BANNER", 24, Color("ffd32a"), 5)
 		elif mode == "sing" or mode == "thanks" or mode == "wave":
 			draw_texture_rect(a.face_vp.get_texture(), full, false)
 		else:
 			_bg_fancy()
 			draw_rect(Rect2(0, 232, 640, 128), Color(0.03, 0.015, 0.08, 0.86))
 			_ct(278, "DONALD TRUMP", 42, Color("ffffff"), 8)
-			_ct(322, "THE NATIONAL ANTHEM", 24, Color("ffd32a"), 5)
+			_ct(322, "THE STAR-SPANGLED BANNER", 23, Color("ffd32a"), 5)
 		if mode != "dead" and a.msg_on:
 			draw_rect(Rect2(0, 222, 640, 138), Color(0, 0, 0, 0.72))
 			_ct(278, "FIND THE SHOOTER", 48, Color(1.0, 0.25, 0.2), 10, Color(0.3, 0, 0))
