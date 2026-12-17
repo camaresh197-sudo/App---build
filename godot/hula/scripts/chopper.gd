@@ -21,7 +21,7 @@ static func _mats() -> Dictionary:
 		"green": _mat(Color("1f3b2b"), 0.48, 0.12, false, true),
 		"gold": _mat(Color("c9a23a"), 0.34, 0.5, false, true),
 		"glass": _mat(Color("0a1622"), 0.08, 0.55),
-		"interior": _mat(Color(0.46, 0.42, 0.37), 0.9, 0.0, true, true),
+		"interior": _mat(Color(0.23, 0.24, 0.29), 0.9, 0.0, true, true),
 		"floor": _mat(Color(0.34, 0.34, 0.38), 0.85, 0.0, true),
 		"metal": _mat(Color("24272e"), 0.4, 0.6),
 		"blade": _mat(Color("565a63"), 0.45, 0.35),
@@ -98,24 +98,26 @@ static func build() -> Node3D:
 	var root := Node3D.new(); root.name = "Chopper"
 	var mats := _mats()
 	# ---- outer fuselage loft (rear rim open at z=-2.2; tail cap at nose)
+	# tall rear cabin (interior roof 5.37 m): Trump is 5.3 m tall, so the doorway has to clear his sweep as he
+	# falls backwards in (3 m roof sliced through him); cabin floor stays y=0, roof 5.5, nose drops to the cockpit
 	var hull := [
-		{"z": -2.2, "yc": 1.50, "w": 1.66, "h": 1.50},
-		{"z": -1.0, "yc": 1.53, "w": 1.78, "h": 1.58},
-		{"z": 0.6, "yc": 1.53, "w": 1.80, "h": 1.60},
-		{"z": 1.8, "yc": 1.50, "w": 1.72, "h": 1.55},
-		{"z": 2.7, "yc": 1.38, "w": 1.45, "h": 1.32},
-		{"z": 3.35, "yc": 1.10, "w": 1.05, "h": 0.95},
-		{"z": 3.8, "yc": 0.92, "w": 0.55, "h": 0.55},
-		{"z": 4.02, "yc": 0.82, "w": 0.16, "h": 0.18},
+		{"z": -2.2, "yc": 2.05, "w": 1.66, "h": 2.05},
+		{"z": -1.0, "yc": 2.07, "w": 1.78, "h": 2.08},
+		{"z": 0.6, "yc": 2.07, "w": 1.80, "h": 2.10},
+		{"z": 1.8, "yc": 2.00, "w": 1.72, "h": 2.02},
+		{"z": 2.7, "yc": 1.58, "w": 1.45, "h": 1.52},
+		{"z": 3.35, "yc": 1.22, "w": 1.05, "h": 1.07},
+		{"z": 3.8, "yc": 0.98, "w": 0.55, "h": 0.65},
+		{"z": 4.02, "yc": 0.88, "w": 0.16, "h": 0.20},
 	]
 	_loft(root, hull, 22, func(c: Vector3) -> String:
 		if c.z > 2.35 and c.y > 1.42: return "glass"
-		if c.z > 1.65 and c.z <= 2.55 and c.y > 1.92 and c.y < 2.62 and absf(c.x) > 0.55: return "glass"
-		if c.y > 1.72: return "white"
-		if c.y > 1.55: return "gold"
+		if c.z > 1.65 and c.z <= 2.55 and c.y > 2.02 and c.y < 3.05 and absf(c.x) > 0.55: return "glass"
+		if c.y > 2.36: return "white"
+		if c.y > 2.20: return "gold"
 		return "green", mats)
 	# gold trim ring around the rear doorway
-	_loft(root, [{"z": -2.29, "yc": 1.50, "w": 1.70, "h": 1.545}, {"z": -2.19, "yc": 1.50, "w": 1.72, "h": 1.56}],
+	_loft(root, [{"z": -2.29, "yc": 2.05, "w": 1.70, "h": 2.11}, {"z": -2.19, "yc": 2.05, "w": 1.72, "h": 2.13}],
 		22, func(_c: Vector3) -> String: return "gold", mats)
 	# ---- inner cabin lining (dark) + floor, front bulkhead, ceiling lights, bench
 	var inner: Array = []
@@ -125,22 +127,22 @@ static func build() -> Node3D:
 	inner.append({"z": 2.86, "yc": 1.40, "w": 1.25, "h": 1.15})
 	_loft(root, inner, 22, func(_c: Vector3) -> String: return "interior", mats)
 	_box(root, Vector3(3.18, 0.07, 5.0), Vector3(0, 0.035, -0.18), mats["floor"])
-	_box(root, Vector3(3.25, 3.0, 0.14), Vector3(0, 1.5, 2.78), mats["interior"])
+	_box(root, Vector3(3.25, 3.9, 0.14), Vector3(0, 1.97, 2.78), mats["interior"])
 	for lx in [-0.62, 0.62]:
-		_box(root, Vector3(0.22, 0.05, 2.9), Vector3(lx, 2.82, 0.1), _mat(Color(1.0, 0.97, 0.86), 0.5, 0.0, true))
-		_box(root, Vector3(0.07, 0.06, 2.2), Vector3(lx, 1.62, 0.1), _mat(Color(1.0, 0.72, 0.35), 0.6, 0.0, true))
+		_box(root, Vector3(0.22, 0.05, 2.9), Vector3(lx, 3.88, 0.1), _mat(Color(1.0, 0.97, 0.86), 0.5, 0.0, true))
+		_box(root, Vector3(0.07, 0.06, 2.2), Vector3(lx, 2.32, 0.1), _mat(Color(1.0, 0.72, 0.35), 0.6, 0.0, true))
 	# VIP bench along the front bulkhead (behind where he lands)
 	_box(root, Vector3(2.5, 0.5, 0.55), Vector3(0, 0.42, 2.28), _mat(Color("3a2b33"), 0.8, 0.0, true))
 	_box(root, Vector3(2.5, 0.75, 0.16), Vector3(0, 0.95, 2.52), _mat(Color("4a3340"), 0.8, 0.0, true))
 	# ---- roof engine fairing, intakes, exhausts, mast
-	_sph(root, 1.0, Vector3(0, 3.08, 0.45), mats["white"], Vector3(1.08, 0.48, 1.9))
-	_box(root, Vector3(1.5, 0.16, 0.55), Vector3(0, 3.12, 2.0), mats["metal"])
+	_sph(root, 1.0, Vector3(0, 4.08, 0.45), mats["white"], Vector3(1.08, 0.48, 1.9))
+	_box(root, Vector3(1.5, 0.16, 0.55), Vector3(0, 4.14, 2.0), mats["metal"])
 	for sx in [-1.0, 1.0]:
-		_box(root, Vector3(0.46, 0.2, 0.34), Vector3(sx * 0.62, 3.2, 1.68), mats["interior"], Vector3(deg_to_rad(-25.0), 0, 0))
-		_cyl_between(root, Vector3(sx * 0.88, 2.98, -0.55), Vector3(sx * 1.05, 3.02, -1.35), 0.19, 0.23, mats["metal"], 12)
-	_cyl(root, 0.15, 0.14, 0.62, Vector3(0, 3.82, 0.45), mats["metal"], Vector3.ZERO, 14)
+		_box(root, Vector3(0.46, 0.2, 0.34), Vector3(sx * 0.62, 4.22, 1.68), mats["interior"], Vector3(deg_to_rad(-25.0), 0, 0))
+		_cyl_between(root, Vector3(sx * 0.88, 3.98, -0.55), Vector3(sx * 1.05, 4.02, -1.35), 0.19, 0.23, mats["metal"], 12)
+	_cyl(root, 0.15, 0.14, 0.62, Vector3(0, 4.84, 0.45), mats["metal"], Vector3.ZERO, 14)
 	# ---- main rotor (spins around Y): mast head + 5 blades with yellow tips
-	var rotor := Node3D.new(); rotor.name = "Rotor"; rotor.position = Vector3(0, 4.12, 0.45); root.add_child(rotor)
+	var rotor := Node3D.new(); rotor.name = "Rotor"; rotor.position = Vector3(0, 5.14, 0.45); root.add_child(rotor)
 	_cyl(rotor, 0.27, 0.24, 0.18, Vector3.ZERO, mats["metal"], Vector3.ZERO, 16)
 	_sph(rotor, 0.24, Vector3(0, 0.11, 0), mats["metal"], Vector3(1, 0.6, 1))
 	for i in 5:
@@ -151,10 +153,10 @@ static func build() -> Node3D:
 		_cyl(rotor, 0.13, 0.11, 0.55, dx * 0.55, mats["metal"], Vector3(0, a, deg_to_rad(90.0)), 10)
 	# ---- swept tail pylon over the rear doorway (lofted vertical slices: green lower / gold band / white top)
 	var fin: Array = []
-	var fin_y := [2.92, 3.45, 3.95, 4.42, 4.86]
+	var fin_y := [3.96, 4.46, 4.96, 5.42, 5.84]
 	var fin_z := [-1.45, -2.08, -2.72, -3.28, -3.72]
-	var fin_hw := [0.56, 0.48, 0.40, 0.31, 0.19]
-	var fin_hc := [1.06, 0.98, 0.86, 0.68, 0.40]
+	var fin_hw := [0.58, 0.50, 0.41, 0.32, 0.20]
+	var fin_hc := [1.08, 1.00, 0.87, 0.69, 0.41]
 	for k in fin_y.size():
 		# build each station as a horizontal ellipse-like ring; reuse _ring with z encoded as x? instead build local ring arrays directly
 		pass
@@ -172,7 +174,7 @@ static func build() -> Node3D:
 			var i2 := (i + 1) % 14
 			var a: Vector3 = ra[i]; var a2: Vector3 = ra[i2]; var b: Vector3 = rb[i]; var b2: Vector3 = rb[i2]
 			var c := (a + a2 + b + b2) * 0.25
-			var key := "white" if c.y > 3.34 else ("gold" if c.y > 3.20 else "green")
+			var key := "white" if c.y > 4.55 else ("gold" if c.y > 4.35 else "green")
 			var st: SurfaceTool = p_sts.get(key)
 			if st == null:
 				st = SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); p_sts[key] = st
@@ -185,11 +187,11 @@ static func build() -> Node3D:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(mi)
 	# closing cap on the pylon tip
-	_sph(root, 0.2, Vector3(0, 4.86, -3.72), mats["white"], Vector3(0.95, 0.5, 1.9))
+	_sph(root, 0.2, Vector3(0, 5.84, -3.72), mats["white"], Vector3(0.95, 0.5, 1.9))
 	# horizontal stabiliser
-	_box(root, Vector3(2.9, 0.11, 0.72), Vector3(0, 3.82, -4.05), mats["green"])
+	_box(root, Vector3(2.9, 0.11, 0.72), Vector3(0, 4.86, -4.05), mats["green"])
 	# ---- tail rotor on the port side of the pylon (spins around X)
-	var tr := Node3D.new(); tr.name = "TailRotor"; tr.position = Vector3(-0.48, 4.46, -3.52); root.add_child(tr)
+	var tr := Node3D.new(); tr.name = "TailRotor"; tr.position = Vector3(-0.48, 5.48, -3.52); root.add_child(tr)
 	_cyl(tr, 0.18, 0.18, 0.28, Vector3(0, 0, 0), mats["metal"], Vector3(0, 0, deg_to_rad(90.0)), 14)
 	for i in 5:
 		var a := TAU * float(i) / 5.0
@@ -206,5 +208,5 @@ static func build() -> Node3D:
 		_cyl(root, 0.42, 0.42, 0.30, Vector3(sx * 2.10, 0.42, -0.55), mats["metal"], Vector3(0, 0, deg_to_rad(90.0)), 18)
 		_cyl(root, 0.19, 0.19, 0.34, Vector3(sx * 2.10, 0.42, -0.55), mats["white"], Vector3(0, 0, deg_to_rad(90.0)), 12)
 	_sph(root, 0.085, Vector3(2.05, 0.82, 2.0), mats["light"])
-	_sph(root, 0.07, Vector3(0.0, 5.0, -3.95), _mat(Color("ffffff"), 0.4, 0.0, true))
+	_sph(root, 0.07, Vector3(0.0, 5.96, -3.95), _mat(Color("ffffff"), 0.4, 0.0, true))
 	return root

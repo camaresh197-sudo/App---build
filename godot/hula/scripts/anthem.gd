@@ -59,10 +59,12 @@ const TRUMP_Z := 6.0
 const TRUMP_POS := Vector3(0.0, DECK, TRUMP_Z)
 const HEAD_UP := 1.80 * BOSS_S
 const STUMBLE_YAW := -0.32             # he turns ~18 deg to his right as he staggers back-right into the helicopter cabin
-const CHOP_Y := DECK
-const CHOP_POS := Vector3(1.79, CHOP_Y, 0.59)  # rear-facing Marine-One-style transport helicopter behind-right of Trump, cabin floor flush with the deck
+const CHOP_HOVER := 1.35               # chopper hovers this far above the platform: its cabin floor catches his falling back
+const CHOP_Y := DECK + CHOP_HOVER - 0.07
+const CHOP_POS := Vector3(1.79, CHOP_Y, 0.59)  # rear-facing Marine-One-style transport helicopter behind-right of Trump, hovering above the deck
 const STUMBLE_RUN := 1.35              # backwards distance of the 3 lurching steps before the trip
 const STUMBLE_SLIDE := 0.50            # extra slip during the backward fall
+const STUMBLE_CONTACT_T := 2.10        # when his back reaches the raised cabin floor lip (root rises with it from here)
 const STUMBLE_TRIP_T := 1.50
 const STUMBLE_HIT_T := 2.38
 const SHOOTER_POS := Vector3(-18.81, 7.44, 18.52)  # in the left aisle of the stands, row 13
@@ -142,6 +144,11 @@ var lift_home_y := CHOP_Y
 var gore: Array = []
 var drops: Array = []
 var drop_cd := 0.0
+var drop_seq := 0
+var blood_mm: MultiMesh
+var blood_mmi: MultiMeshInstance3D
+const BLOOD_MAX := 190
+const BLOOD_PUDDLE_MAX := 100
 var gore_mats: Array = []
 # face animation (blend-shape weights) comes from data/data_anthem_face.json instead of GLB morph tracks:
 # in GL Compatibility every morph target of a surface is evaluated in the vertex shader, so the pruned GLB's split
@@ -475,11 +482,16 @@ func _stumble_tick(dt: float) -> void:
 		dist = STUMBLE_RUN + STUMBLE_SLIDE * pow(uf, 1.8)
 	else:
 		dist = STUMBLE_RUN + STUMBLE_SLIDE
-	trump.position = Vector3(TRUMP_POS.x + back.x * dist, DECK, TRUMP_POS.z + back.y * dist)
+	# feet stay on the deck until his back meets the hovering cabin floor (~t=2.10), then he lands up on it
+	var hy := 0.0
+	if tl > STUMBLE_CONTACT_T:
+		var uy := clampf((tl - STUMBLE_CONTACT_T) / (STUMBLE_HIT_T - STUMBLE_CONTACT_T), 0.0, 1.0)
+		hy = CHOP_HOVER * (uy * uy * (3.0 - 2.0 * uy))
+	trump.position = Vector3(TRUMP_POS.x + back.x * dist, DECK + hy, TRUMP_POS.z + back.y * dist)
 	trump.rotation = Vector3(0.0, STUMBLE_YAW * clampf(tl / 0.45, 0.0, 1.0), 0.0)
 	if tl >= slen:
 		var dend := STUMBLE_RUN + STUMBLE_SLIDE
-		trump.position = Vector3(TRUMP_POS.x + back.x * dend, DECK, TRUMP_POS.z + back.y * dend)
+		trump.position = Vector3(TRUMP_POS.x + back.x * dend, DECK + CHOP_HOVER, TRUMP_POS.z + back.y * dend)
 		trump.rotation = Vector3(0.0, STUMBLE_YAW, 0.0)
 		_start_lift()
 
@@ -630,13 +642,23 @@ func _chopper_tick(dt: float) -> void:
 func _init_gore() -> void:
 	for c in [Color("8e0c10"), Color("350508"), Color("c2161a"), Color("d69a7c"), Color("b7a17b"), Color("efe6d0"), Color("b4566a"), Color("c9a9a6")]:
 		gore_mats.append(_mat3(c, 0.45))
+	# one MultiMesh for the whole ear bleed: falling drops + flattened puddles where they land (1 draw call)
+	var bm := SphereMesh.new(); bm.radius = 1.0; bm.height = 2.0; bm.radial_segments = 8; bm.rings = 4
+	var bmat := StandardMaterial3D.new(); bmat.albedo_color = Color(1, 1, 1); bmat.vertex_color_use_as_albedo = true
+	bmat.roughness = 0.28; bmat.metallic = 0.05
+	blood_mm = MultiMesh.new(); blood_mm.transform_format = MultiMesh.TRANSFORM_3D; blood_mm.use_colors = true
+	blood_mm.mesh = bm; blood_mm.instance_count = BLOOD_MAX; blood_mm.visible_instance_count = 0
+	blood_mmi = MultiMeshInstance3D.new(); blood_mmi.multimesh = blood_mm; blood_mmi.material_override = bmat
+	blood_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	blood_mmi.layers = 1
+	vp.add_child(blood_mmi)
 
 func _clear_fx() -> void:
 	for g in gore:
 		if is_instance_valid(g.n): g.n.queue_free()
-	for d in drops:
-		if is_instance_valid(d.n): d.n.queue_free()
-	gore.clear(); drops.clear(); drop_cd = 0.0
+	gore.clear()
+	drops.clear(); drop_cd = 0.0; drop_seq = 0
+	if blood_mm: blood_mm.visible_instance_count = 0
 
 func _spawn_gore(c: Vector3) -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = 7703
@@ -693,25 +715,64 @@ func _gore_tick(dt: float) -> void:
 	gore = keep
 
 func _drops_tick(dt: float) -> void:
-	if ear_done and not dead and not shooter_dead and mode == "sing" and find_t < 6.0:
+	# the ear bleeds profusely through the whole song (and the thanks/wave/fall/lift): a constant stream of drops
+	# (MultiMesh, one draw call) that fall under gravity and leave accumulating puddles on the floor
+	if ear_done and not dead and not finished and mode != "intro" and mode != "announce":
 		drop_cd -= dt
-		if drop_cd <= 0.0 and drops.size() < 14:
-			drop_cd = 0.42
+		while drop_cd <= 0.0:
+			drop_cd += 0.050
+			drop_seq += 1
 			var ear: Vector3 = trump.to_global(Vector3(0.105, 1.765, 0.02))
-			var n := _sph3(0.05, ear, gore_mats[2] if drops.size() % 3 else gore_mats[0], vp, Vector3(1, 1, 1.8))
-			drops.append({"n": n, "p": ear, "v": Vector3(randf_range(-0.3, 0.8), randf_range(0.3, 1.2), randf_range(0.2, 1.0)), "t": 0.0, "landed": false})
+			var big := drop_seq % 3 == 0
+			var cnt := 2 if big else 1
+			for k in cnt:
+				var rr := randf_range(0.034, 0.055) if big else randf_range(0.014, 0.030)
+				var p0: Vector3 = ear + Vector3(randf_range(-0.06, 0.06), randf_range(-0.06, 0.04), randf_range(-0.06, 0.10))
+				var v0 := Vector3(randf_range(-0.55, 0.95), randf_range(-0.15, 1.05), randf_range(0.12, 1.40))
+				if big:
+					rr *= 1.25
+					v0 = Vector3(randf_range(-0.30, 0.60), randf_range(-0.05, 0.65), randf_range(0.18, 0.85))
+				drops.append({"p": p0, "v": v0, "t": 0.0, "landed": false, "r": rr, "shade": randf_range(0.0, 1.0)})
+			if drops.size() > 170:
+				drops.pop_front()
 	for d in drops:
 		d.t += dt
-		var n: MeshInstance3D = d.n
 		if not d.landed:
-			d.v.y -= 9.8 * dt
-			d.p += d.v * dt
-			if d.p.y <= DECK + 0.03:
-				d.p.y = DECK + 0.03; d.landed = true
-			n.position = d.p
-		if d.t > 2.2:
-			n.queue_free()
-	drops = drops.filter(func(d): return d.t <= 2.2 and is_instance_valid(d.n))
+			var v: Vector3 = d.v
+			v.y -= 9.8 * dt
+			d.v = v
+			var p: Vector3 = d.p + v * dt
+			if p.y <= DECK + 0.045:
+				p.y = DECK + 0.035
+				d.landed = true
+			d.p = p
+	# cap the puddle pool: remove the oldest landed drops first
+	var landed_n := 0
+	for d in drops:
+		if d.landed: landed_n += 1
+	if landed_n > BLOOD_PUDDLE_MAX:
+		var excess := landed_n - BLOOD_PUDDLE_MAX
+		var keep2: Array = []
+		for d in drops:
+			if d.landed and excess > 0:
+				excess -= 1; continue
+			keep2.append(d)
+		drops = keep2
+	if blood_mm:
+		var nvis := mini(drops.size(), BLOOD_MAX)
+		blood_mm.visible_instance_count = nvis
+		for i in nvis:
+			var e: Dictionary = drops[i]
+			var r: float = float(e.r)
+			var p: Vector3 = e.p
+			var sc: Vector3
+			if e.landed:
+				sc = Vector3(r * 3.2, r * 0.12, r * 2.8)
+			else:
+				sc = Vector3(r, r * 2.8, r)
+			blood_mm.set_instance_transform(i, Transform3D(Basis.from_scale(sc), p))
+			var sh: float = float(e.shade)
+			blood_mm.set_instance_color(i, Color(0.50 + 0.15 * sh, 0.02 + 0.018 * sh, 0.03 + 0.015 * sh, 1.0))
 
 # ---------------------------------------------------------------- close-up on the big screen
 func _update_face_cam(dt: float) -> void:
