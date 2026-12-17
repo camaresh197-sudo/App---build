@@ -17,24 +17,37 @@ boss song yet: the level ends when the helicopter disappears (survive branch) or
 ## Files
 - `godot/hula/scripts/anthem.gd` — the level (same interface as `boss.gd` for `main.gd`: `first_person`, `tick`,
   `draw_bg`, `draw_field`, `draw_hud`, `tap`, `look_by`, `set_viewports_frozen`). Reuses `boss_hall.gd` by exposing
-  the `B.*` constants it reads plus `J`/`P` (both point at the Trump node so the follow spots track him). Adds the
-  chopper (primitive meshes: round open-front fuselage with a gold mouth ring, cockpit bubble, rotor, tail boom, skids),
-  the hidden shooter in the left aisle (row 13, `SHOOTER_POS = (-18.81, 7.44, 18.52)`, red cap, rifle, pulsing scope
-  glint), the gore burst + ear-drip particles, and the 2D `ScreenDraw` canvas that feeds the stage screen (countdown,
-  title card, live face close-up, FIND THE SHOOTER message).
+  the `B.*` constants it reads plus `J`/`P` (both point at the Trump node so the follow spots track him; the hall's
+  boss follow spots and their cone shafts are switched off in the anthem level because together they blew out the
+  single singer and washed the screen). Adds the shooter in the left aisle (row 13, `SHOOTER_POS = (-18.81, 7.44, 18.52)`,
+  red cap, rifle, pulsing scope glint), the gore burst + ear-drip particles, and the 2D `ScreenDraw` canvas that feeds
+  the stage screen (analog clock countdown, title card, live face close-up, FIND THE SHOOTER message). The helicopter
+  lives in `godot/hula/scripts/chopper.gd` (see below).
 - `godot/hula/art/trump_anthem.glb` — 18.45 MB after `prune_trump_glb.py` (63 meshes, split primitives, 26 kept ARKit
   shape keys on the head primitives, 55-bone rig, 6 clips: `stand`, `sing` 78.83 s, `thanks`, `wave` 5.46 s,
-  `stumble` 3.17 s, `death` 2.79 s). Skinned ear/neck blobs: `EarWound`, `EarClot`, `EarStreak1..4`,
+  `stumble` 3.83 s, `death` 2.79 s). Skinned ear/neck blobs: `EarWound`, `EarClot`, `EarStreak1..4`,
   `EarSuitStain(2)` (head bone; hidden until the ear shot) and `NeckStump`, `NeckCore`, `NeckChunk_0..5` (chest bone;
   shown only on the face shot). No morph-weight tracks in the GLB.
 - `godot/hula/data/data_anthem_face.json` — 303 KB face animation: per clip, 24 fps dense rows of 26 blend-shape weights
   (mouth visemes + jawOpen, brows, eye squints/blinks, cheek squints, nose sneer, smile/frown), applied in
   `anthem.gd _apply_face` only when a weight changes by > 0.003.
-- `godot/hula/audio/anthem/{announce,thanks,song,gunshot}.wav` — 24 kHz mono.
+- `godot/hula/audio/anthem/{announce,thanks,song,gunshot,prelude}.wav` — 24 kHz mono. `prelude.wav` (14.4 s) is a
+  quiet synthesized instrumental bed of the anthem's opening phrases played under the timer + announcer and stopped
+  when Trump starts singing.
+- `godot/hula/scripts/chopper.gd` — the helicopter, built at runtime from primitives plus a lofted, open-rear
+  fuselage. Reference: Sikorsky VH-3D Sea King "White Top" Marine One (white upper hull, dark green lower, gold
+  cheatline, boat-hull nose, 5-blade main rotor with yellow tips, swept tail pylon with 5-blade tail rotor now on the
+  starboard side the audience sees, wheeled sponsons) crossed with a CH-53-style rear cabin doorway big enough for
+  giant Trump to fall into. Local axes: +Z nose, +X port, origin at cabin floor centre, rear opening at z=-2.2.
+  Children `Rotor` (spins around Y) and `TailRotor` (spins around X).
 
 ## Flow (constants at the top of `anthem.gd`)
-- `intro` 5.0 s: big screen counts 5..0 (`T_INTRO`) with a click per step.
-- `announce`: `announce.wav` (8.93 s XTTS announcer, 4 phrases + pauses + PA slap echo), title card on the screen.
+- `intro` 5.0 s: big screen shows an analog clock face (`ScreenDraw._clock`: cream dial, 60 ticks, 12/3/6/9
+  numerals, hour/minute hands and a red hand sweeping once round over the 5 s, `T_INTRO`) with no ticking sfx;
+  `prelude.wav` plays quietly.
+- `announce`: `announce.wav` (9.51 s XTTS announcer, 4 phrases + pauses + PA slap echo; the last phrase now says
+  "singing the Star-Spangled Banner!"), titles read THE STAR-SPANGLED BANNER on the screen and in the HUD. Prelude
+  bed continues quietly until the song begins.
 - `sing`: `song.wav` = full 78.74 s SoulX anthem render (`preview/trump_full_anthem.wav`, already contains the ear
   gunshot at 17.443 s and the "Fuck you! You missed!" interlude). `ap.seek(song_t)` each frame; face weights from JSON.
   - ear shot at `EAR_T = 17.443`: ear blood nodes shown, view jolt, 12 s find timer starts (`FIND_TIME`);
@@ -47,10 +60,16 @@ boss song yet: the level ends when the helicopter disappears (survive branch) or
   - not found within 12 s (`fail`): the shooter's next shot takes Trump's face off (see below).
 - `thanks`: `thanks.wav` (XTTS Trump clone: "Thank you very much! Thank you very much!", 3.2 s) + `thanks` clip, mouth
   driven by an RMS envelope (`thanks_env.json` from `prep_anthem_audio.py`).
-- `wave`: two waves with the right arm (5.46 s); the chopper descends in front of the stage while he waves.
-- `stumble`: 3.17 s trip -> dive; root tweens from `TRUMP_POS = (0, 10, 6)` to `CHOP_POS + (0, 0.52, 3.80)` with a
-  jump arc and turns 180 deg so he lands prone inside the open cabin, legs/feet sticking out toward the crowd
-  (`CHOP_POS = (3.6, 9.5, 11.6)`, cabin mouth plane at local z = 3.0).
+- `wave`: two waves with the right arm (5.46 s); the chopper (rear-facing, `rotation.y = PI + STUMBLE_YAW`) descends
+  behind-right of Trump at `CHOP_POS = (1.79, 10.0, 0.59)`, cabin floor flush with the deck, while he waves.
+- `stumble` (3.83 s clip, no glide/float): he turns ~18 deg to his right (`STUMBLE_YAW = -0.32`) and takes three
+  lurching backward steps (root moves 1.35 m along the backward vector with a small body bob/roll; clip does right-left-
+  right backward kicks with bent knees, arms flying up into a counter-rotating windmill, head/face panicked). At
+  `t = 1.50` his heel catches: he tips backwards under gravity (`ang = -0.40 -> -1.50` with a `u^2.25` curve) and slides
+  the last 0.50 m into the open rear cabin; at `t = 2.38` he hits the cabin floor supine (`CHOP_POS` + local
+  `z = -3.85` at the feet, head toward local +Z), bounces, legs kick, arms flop onto the floor, feet/shoes stay
+  sticking out the doorway. No mid-air arc or 180-degree spin; the fall is the clip's rig pitch about his feet plus
+  the backward root slip.
 - `lift`: 0.55 s beat showing only the feet, then the chopper rises (v = 1.5 + 5.2 t m/s) with Trump inside until it
   is 14 m above its hover point (well off the top of the screen) -> `m._finish(true)`.
 - `dead` (fail): gunshot, head nodes hidden, Neck* blobs shown, gore burst (12 clouds / 44 chunks / 60 spray drops as
@@ -75,10 +94,12 @@ looks up.
    zero per-primitive target, splits each material primitive into its own mesh/node (names become
    `<object>_<prim>_<material>`, e.g. `head_0_skin`, `EarWound_0_anthem_blood_bright`), compacts the BIN.
    3.52M -> 1.68M shape-vertex work; 18.45 MB.
-4. Voices: `tools/trump_anthem/gen_voices.py` (XTTS-v2 in `tts_venv`, announcer + Trump thanks) then
-   `python tools/trump_anthem/prep_anthem_audio.py` (gaps/echo/EQ, thanks mouth envelope, copies song + gunshot).
+4. Voices: `tools/trump_anthem/gen_voices.py` (XTTS-v2 in `tts_venv`, announcer + Trump thanks; a4 is "singing the
+   Star-Spangled Banner!", existing wavs skipped) then `python tools/trump_anthem/prep_anthem_audio.py`
+   (gaps/echo/EQ, thanks mouth envelope, copies song + gunshot). `python tools/trump_anthem/gen_prelude.py` writes
+   the quiet 14.4 s instrumental intro bed `prelude.wav`.
    Copy `trump_anthem.glb` -> `godot/hula/art/`, `anthem_face.json` -> `godot/hula/data/data_anthem_face.json`,
-   `announce/thanks/song/gunshot.wav` -> `godot/hula/audio/anthem/`, run `godot --headless --path godot/hula --import`.
+   `announce/thanks/song/gunshot/prelude.wav` -> `godot/hula/audio/anthem/`, run `godot --headless --path godot/hula --import`.
 
 ## Performance (why the GLB looks like this)
 Godot's GL Compatibility renderer walks every morph target of a surface in the vertex shader, and skinning cost scales
@@ -90,8 +111,8 @@ morph tracks. Result (QA, vsync off): intro/announce 80-88 fps, singing 39-52 fp
 full real-time run 108 s wall. `face_vp` is 480x270 and only renders during sing/thanks/wave; viewport MSAA is off.
 
 ## Known limits / next steps
-- The push of the code+asset commit to `godot` (which builds the APK / publishes to the phone) waits for the user's
-  go-ahead; only the docs/tools commit was pushed (no build triggered).
+- The push of the code+asset commits to `godot` (which builds the APK / publishes to the phone) waits for the user's
+  go-ahead; only docs/tools commits were pushed (no build triggered).
 - The announcer uses the local XTTS-v2 speech model (no separate "Vox" checkpoint exists in the workspace); the
   announcer line and the thanks line have not been auditioned by ear yet.
 - The level stops at the helicopter exit (`_finish(true)`); merging it into the boss fight would start `a3_4`'s boss
@@ -99,3 +120,7 @@ full real-time run 108 s wall. `face_vp` is 480x270 and only renders during sing
 - Shooter hunt: `find_t` timeout is 12 s from the ear shot (song_t ~29.44 s); the song is not paused during the hunt
   (2026-12-16 user: "when it says find the shooter Donald Trump doesn't continue singing. He should be singing the
   entirety of the national anthem"). Guidance arrow/ring + brighter red cap added after "there's no shooter".
+- 2026-12-16 second feedback pass: clock-face timer without clicks; sign/title/announcer say Star-Spangled Banner;
+  quiet prelude bed under timer/announcer; boss follow spots + cone shafts off so the light behind Trump is not blown
+  out; new stumble/backward-fall clip + helicopter (user: "what kind of plane is that? I feel like you need plane
+  references", "Use a helicopter").

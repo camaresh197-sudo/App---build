@@ -1,6 +1,6 @@
 """Bake the Trump anthem level's GLB: the aged/bloated character + ear/neck skinned blobs + named animations.
 Clips: stand (2 s idle), sing (full 78.74 s song, ear shot at 17.44 s, 'Fuck you! You missed!', salute/flip),
-thanks (3.2 s 'Thank you very much' lip envelope), wave (two waves), stumble (face-first trip -> prone),
+thanks (3.2 s 'Thank you very much' lip envelope), wave (two waves), stumble (backward stumble -> fall into the cabin, supine),
 death (body topples backward at the face shot).
 Run: blender --background --factory-startup --python bake_trump_anthem.py -- <blend> <out_glb>
 Animation data is pushed to NLA tracks (same track name for the rig action and the shape-key action) and exported
@@ -482,47 +482,135 @@ for f in range(n + 1):
     do_face(st, f, t, {}, et, blink_at(t, [0.7, 2.65, 3.95, 5.15]), True)
 end(NAME)
 
-# ================================================================ CLIP: stumble (trip forward -> prone, legs flailing)
-NAME = "stumble"; begin(NAME); n = int(round(3.15 * FPS)); FORCE = {0, n}
+# ================================================================ CLIP: stumble (backward stumble -> trips -> falls backward into the helicopter, lands on his back, feet kick)
+NAME = "stumble"; begin(NAME); T_TRIP = 1.50; T_HIT = 2.38; T_TOTAL = 3.85
+n = int(round(T_TOTAL * FPS)); FORCE = {0, n}
 st = new_state()
+TAU_ = 2.0 * math.pi
+STEPS = [(0.00, 0.44, 1), (0.44, 0.92, -1), (0.92, 1.40, 1)]   # backward lurches: right, left, right
+def clamp01(x): return max(0.0, min(1.0, x))
+def sm(x): return x * x * (3.0 - 2.0 * x)
 for f in range(n + 1):
     t = f / FPS
-    p = min(1.0, max(0.0, (t - 0.15) / 1.95))
-    ang = 1.47 * (p ** 1.9)
-    if t > 2.10:
-        bt = t - 2.10; ang += 0.03 * math.exp(-bt / 0.09) * math.sin(2.0 * math.pi * bt / 0.16)
-    lift = 0.17 * min(1.0, max(0.0, ang / 1.47))
-    tilt = 0.02 * math.sin(t * 9.0) * max(0.0, 1.0 - t / 1.8)
-    key_rig_obj(f, (ang, tilt, 0.0), (0.0, 0.0, lift))
-    # legs: rapid clumsy steps until the trip lands, then a few kicks while prone
-    amp = max(0.35, min(1.0, 0.5 + 0.5 * math.sin(t * 3.0))) * (1.0 if t < 1.85 else max(0.0, 1.0 - (t - 1.85) / 0.35))
-    kick = 0.0
-    if t > 2.25:
-        kt = t - 2.25; kick = math.exp(-kt / 0.85) * math.sin(2.0 * math.pi * kt / 0.38)
-    ph = t * 2.0 * math.pi / 0.46
-    thL = -0.50 * amp * math.sin(ph) - 0.10 * kick
-    shL = 0.85 * amp * (max(0.0, math.cos(ph)) ** 1.2) + 0.28 * max(0.0, kick)
-    thR = -0.50 * amp * math.sin(ph + math.pi) + 0.10 * kick
-    shR = 0.85 * amp * (max(0.0, math.cos(ph + math.pi)) ** 1.2) + 0.28 * max(0.0, -kick)
-    ftL = 0.30 * amp * math.sin(ph + 0.5) + 0.10 * kick
-    ftR = 0.30 * amp * math.sin(ph + math.pi + 0.5) - 0.10 * kick
+    # ---- whole-body pitch (rig X: negative = backwards), roll and lift
+    if t < T_TRIP:
+        ang = smooth_keys(t, [(0.0, 0.0), (0.35, 0.05), (0.75, -0.05), (1.10, -0.21), (1.36, -0.34), (T_TRIP, -0.40)])
+        roll = 0.10 * math.sin(TAU_ * t / 0.92) * smooth_keys(t, [(0.0, 0.0), (0.20, 1.0), (1.35, 1.0), (T_TRIP, 0.35)])
+    elif t < T_HIT:
+        u = (t - T_TRIP) / (T_HIT - T_TRIP)
+        ang = -0.40 - 1.10 * (u ** 2.25)
+        roll = lerp(0.035, 0.0, u)
+    else:
+        bt = t - T_HIT
+        ang = -1.50 + 0.055 * math.exp(-bt / 0.14) * math.sin(TAU_ * bt / 0.30)
+        ang += 0.004 * math.exp(-bt / 1.2) * math.sin(TAU_ * bt / 0.9)
+        roll = 0.03 * math.exp(-bt / 0.18) * math.sin(TAU_ * bt / 0.42)
+    fr = clamp01(max(0.0, -ang - 0.30) / 1.20)
+    lift = 0.22 * (fr ** 1.25)
+    if t >= T_HIT:
+        bt = t - T_HIT
+        lift += 0.055 * math.exp(-bt / 0.12) * abs(math.sin(TAU_ * bt / 0.26))
+    key_rig_obj(f, (ang, roll, 0.0), (0.0, 0.0, lift))
+
+    # ---- legs
+    thL = 0.0; shL = 0.0; ftL = 0.0; thR = 0.0; shR = 0.0; ftR = 0.0
+    if t < T_TRIP:
+        if t >= 1.40:
+            thR, shR, ftR = 0.10, 0.22, -0.05
+            thL, shL, ftL = 0.0, 0.20, -0.05
+        else:
+            done = False
+            for i, (a_, b_, sgn) in enumerate(STEPS):
+                if a_ <= t < b_:
+                    u = (t - a_) / (b_ - a_)
+                    sw = math.sin(math.pi * u)
+                    thigh = 0.60 * (sw ** 0.85)      # leg reaches backwards
+                    shin = 1.05 * (sw ** 1.25)       # knee bends through the swing
+                    foot = 0.28 * sw
+                    st_th = -0.06 * math.sin(TAU_ * u)
+                    st_sh = 0.18 + 0.10 * math.sin(TAU_ * u)
+                    if i % 2 == 0:
+                        thR, shR, ftR = thigh, shin, foot
+                        thL, shL, ftL = st_th, st_sh, -0.06
+                    else:
+                        thL, shL, ftL = thigh, shin, foot
+                        thR, shR, ftR = st_th, st_sh, -0.06
+                    done = True; break
+            if not done:
+                thL = thR = 0.0; shL = shR = 0.16
+    elif t < T_HIT:
+        u = (t - T_TRIP) / (T_HIT - T_TRIP)
+        thR = lerp(0.10, -0.62, sm(clamp01(u * 1.35)))
+        shR = lerp(0.22, 0.28, u * u)
+        thL = lerp(0.0, -0.28, sm(clamp01(u * 1.25)))
+        shL = lerp(0.20, 0.72, sm(clamp01(u * 1.2)))
+        ftL = 0.25 * math.sin(math.pi * u); ftR = 0.18 * math.sin(math.pi * u)
+    else:
+        bt = t - T_HIT
+        thR = -0.50 * math.exp(-bt / 0.22) * abs(math.sin(TAU_ * bt / 0.34)) - 0.05
+        shR = 0.42 * math.exp(-bt / 0.25) * abs(math.sin(TAU_ * bt / 0.34 + 0.4)) + 0.08
+        thL = -0.38 * math.exp(-bt / 0.20) * abs(math.sin(TAU_ * bt / 0.31 + 0.5)) - 0.03
+        shL = 0.55 * math.exp(-bt / 0.22) * abs(math.sin(TAU_ * bt / 0.31 + 0.9)) + 0.12
+        if bt > 0.85:                           # late comedic kick while lying in the cabin
+            kt = bt - 0.85
+            kk = math.exp(-kt / 0.7) * math.sin(TAU_ * kt / 0.48)
+            thL += -0.22 * max(0.0, kk); shL += 0.25 * abs(kk)
+            thR += 0.10 * max(0.0, kk)
+        ftL = 0.15 * math.exp(-bt / 0.25) * math.cos(TAU_ * bt / 0.36)
+        ftR = 0.12 * math.exp(-bt / 0.25) * math.cos(TAU_ * bt / 0.36)
     key_quat(rig.pose.bones["thigh.L"], f, wq("thigh.L", (1, 0, 0), thL))
     key_quat(rig.pose.bones["shin.L"], f, wq("shin.L", (1, 0, 0), shL))
     key_quat(rig.pose.bones["foot.L"], f, wq("foot.L", (1, 0, 0), ftL))
     key_quat(rig.pose.bones["thigh.R"], f, wq("thigh.R", (1, 0, 0), thR))
     key_quat(rig.pose.bones["shin.R"], f, wq("shin.R", (1, 0, 0), shR))
     key_quat(rig.pose.bones["foot.R"], f, wq("foot.R", (1, 0, 0), ftR))
-    # arms windmill forward to break the fall
-    wA = smooth_keys(t, [(0.0, 0.0), (0.32, 1.0), (1.75, 1.0), (2.40, 0.0)])
-    wob = 0.10 * math.sin(t * 8.5)
-    WRp = REST_W["R"].lerp(Vector((-0.42, -0.52 + 0.12 * math.sin(t * 6.0), 1.56 + wob)), wA)
-    WLp = REST_W["L"].lerp(Vector((0.42, -0.52 + 0.12 * math.sin(t * 6.0 + 1.4), 1.56 - wob)), wA)
-    key_arm("R", WRp, wA, Quaternion(), wA, SALUTE_FING, f)
-    key_arm("L", WLp, wA, Quaternion(), wA, SALUTE_FING, f)
-    key_quat(rig.pose.bones["spine"], f, wq("spine", (1, 0, 0), 0.05 * wA))
-    key_quat(rig.pose.bones["chest"], f, wq("chest", (1, 0, 0), 0.06 * wA))
+
+    # ---- arms: fly up and windmill backwards, then flop out onto the floor at the impact
+    rad = 0.36; cyy = -0.06; czz = 1.86
+    def wind(ph):
+        WRt = Vector((-0.40 + 0.10 * math.cos(ph), cyy + rad * math.sin(ph), czz + rad * 0.92 * math.cos(ph)))
+        WLt = Vector((0.40 - 0.10 * math.cos(ph + math.pi), cyy + rad * math.sin(ph + math.pi), czz + rad * 0.92 * math.cos(ph + math.pi)))
+        return WRt, WLt
+    ph_hit = TAU_ * (0.85 * T_TRIP + 1.35 * (T_HIT - T_TRIP))
+    if t < T_HIT:
+        raise_w = smooth_keys(t, [(0.0, 0.0), (0.24, 1.0), (T_HIT, 1.0)])
+        tt = min(t, T_TRIP); extra = max(0.0, min(t, T_HIT) - T_TRIP)
+        ph = TAU_ * (0.85 * tt + 1.35 * extra)
+        WRt, WLt = wind(ph)
+        WR = REST_W["R"].lerp(WRt, raise_w)
+        WL = REST_W["L"].lerp(WLt, raise_w)
+        key_arm("R", WR, raise_w, Q_SALUTE, raise_w, SALUTE_FING, f)
+        key_arm("L", WL, raise_w, Q_SALUTE, raise_w, SALUTE_FING, f)
+    else:
+        bt = t - T_HIT
+        flop = smooth_keys(bt, [(0.0, 0.0), (0.16, 1.0)])
+        WRt, WLt = wind(ph_hit)
+        bounce = 0.07 * math.exp(-bt / 0.18) * abs(math.sin(TAU_ * bt / 0.30))
+        WR = WRt.lerp(Vector((-0.58, 0.06, 1.12 + bounce)), flop)
+        WL = WLt.lerp(Vector((0.58, 0.06, 1.12 + bounce)), flop)
+        key_arm("R", WR, 1.0, Q_SALUTE, 1.0, SALUTE_FING, f)
+        key_arm("L", WL, 1.0, Q_SALUTE, 1.0, SALUTE_FING, f)
+
+    # ---- torso & head: hunch and wobble during the stumble, tuck the chin in the fall, head flops back on impact
+    if t < T_TRIP:
+        wA_ = smooth_keys(t, [(0.0, 0.0), (0.24, 1.0)])
+        wob = math.sin(TAU_ * t / 0.92)
+        sp_ang = 0.045 * wA_ + 0.02 * wob
+        ch_ang = 0.055 * wA_ - 0.02 * wob
+        hd_ang = -0.16 * wA_ + 0.06 * wob
+    elif t < T_HIT:
+        u = (t - T_TRIP) / (T_HIT - T_TRIP)
+        su = sm(u)
+        sp_ang = lerp(0.045, 0.10, su); ch_ang = lerp(0.055, 0.12, su); hd_ang = lerp(-0.16, 0.22, su)
+    else:
+        bt = t - T_HIT
+        sp_ang = 0.10 * math.exp(-bt / 0.30) + 0.012 * math.sin(bt * 2.0) * math.exp(-bt / 1.5)
+        ch_ang = 0.12 * math.exp(-bt / 0.30) + 0.015 * math.sin(bt * 2.0 + 0.4) * math.exp(-bt / 1.5)
+        hd_ang = -0.10 + 0.30 * math.exp(-bt / 0.22) * abs(math.sin(TAU_ * bt / 0.45))
+    key_quat(rig.pose.bones["spine"], f, wq("spine", (1, 0, 0), sp_ang))
+    key_quat(rig.pose.bones["chest"], f, wq("chest", (1, 0, 0), ch_ang))
     key_quat(rig.pose.bones["neck"], f, Quaternion())
-    key_quat(rig.pose.bones["head"], f, wq("head", (1, 0, 0), -0.18 * wA))
+    key_quat(rig.pose.bones["head"], f, wq("head", (1, 0, 0), hd_ang))
     mt = {"viseme_AA": 0.55, "jawOpen": 0.35}
     et = {"wide": 0.95, "browI": 1.0, "browO": 0.85, "sneer": 0.2}
     do_face(st, f, t, mt, et, 0.0, True)

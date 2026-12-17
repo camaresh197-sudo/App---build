@@ -1,5 +1,5 @@
 """Generate the anthem level's two speech lines with the local XTTS-v2 voice model (CPU, tts_venv):
-  - announcer: "Ladies and gentlemen! / I present to you... / Donald Trump! / singing your national anthem!"
+  - announcer: "Ladies and gentlemen! / I present to you... / Donald Trump! / singing the Star-Spangled Banner!"
     (built-in XTTS speaker "Damien Black", slow speed 0.82, four phrases with dramatic pauses)
   - Trump's "Thank you very much! Thank you very much!" cloned from temp/opencode/trump_ref/ref0.wav
 Writes temp/opencode/anthem_voice/{a1..a4,thanks_0..2}.wav; tools/trump_anthem/prep_anthem_audio.py then
@@ -20,17 +20,19 @@ def log(*a): print("[%5.1fs]" % (time.time() - t0), *a, flush=True)
 tts = TTS("tts_models/multilingual/multi-dataset/xtts_v2").to("cpu")
 log("loaded")
 SPK = "Damien Black"
-PHRASES = [("a1", "Ladies and gentlemen!"), ("a2", "I present to you..."), ("a3", "Donald Trump!"), ("a4", "singing your national anthem!")]
+PHRASES = [("a1", "Ladies and gentlemen!"), ("a2", "I present to you..."), ("a3", "Donald Trump!"), ("a4", "singing the Star-Spangled Banner!")]
 for nm, tx in PHRASES:
     p = os.path.join(OUT, nm + ".wav")
     if os.path.exists(p): log("skip", p); continue
     tts.tts_to_file(text=tx, file_path=p, speaker=SPK, language="en", speed=0.82, enable_text_splitting=False)
     log("announcer", nm, tx, round(sf.info(p).duration, 2))
+TX = "Thank you very much! Thank you very much!"
+if all(os.path.exists(os.path.join(OUT, f"thanks_{i}.wav")) for i in range(3)):
+    log("thanks wavs present, skipping clone"); log("DONE"); raise SystemExit
 model = tts.synthesizer.tts_model
 ref = os.path.join(T, "trump_ref", "ref0.wav")
 gpt_cond, spk_cond = model.get_conditioning_latents(audio_path=[ref])
 log("latents ok")
-TX = "Thank you very much! Thank you very much!"
 for i, spd in enumerate((0.85, 0.95, 1.05)):
     p = os.path.join(OUT, f"thanks_{i}.wav")
     if os.path.exists(p): continue
