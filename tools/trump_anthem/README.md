@@ -32,8 +32,17 @@ boss song yet: the level ends when the helicopter disappears (survive branch) or
   (mouth visemes + jawOpen, brows, eye squints/blinks, cheek squints, nose sneer, smile/frown), applied in
   `anthem.gd _apply_face` only when a weight changes by > 0.003.
 - `godot/hula/audio/anthem/{announce,thanks,song,gunshot,prelude}.wav` — 24 kHz mono. `prelude.wav` (14.4 s) is a
-  quiet synthesized instrumental bed of the anthem's opening phrases played under the timer + announcer and stopped
-  when Trump starts singing.
+  synthesized instrumental of the anthem's opening phrases played under the timer + announcer (now at -2 dB, was
+  inaudible at -13 dB); stopped when Trump starts singing.
+- `godot/hula/audio/anthem/anthem_bed.ogg` — full 78.74 s instrumental of the Star-Spangled Banner (44.1 kHz stereo
+  OGG, 0.61 MB) built from the sung take's own target note pitches/timings (`tools/trump_anthem/gen_anthem_bed.py`):
+  music-box/flute lead + celesta octave, warm detuned string pad chords, upright bass, soft 3/4 march snare +
+  bass drum, cymbal swells into the resumed phrases. Plays under Trump's singing, cuts at the ear gunshot (17.43 s)
+  and comes back with a swell on "Whose broad stripes" (22.06 s), like the song's interlude.
+- `godot/hula/audio/anthem/cheerboo.ogg` — 9.6 s stereo arena crowd for the introduction (`gen_crowd.py`):
+  murmur bed, 46 cheering vowel voices ("yeah/whoo") + 5 finger whistles + ~520 claps, 39 low booing voices
+  ("booo", falling male f0) + rumble; the swell starts at 4.0-4.6 s right on "Donald Trump!" and fades before the
+  song starts.
 - `godot/hula/scripts/chopper.gd` — the helicopter, built at runtime from primitives plus a lofted, open-rear
   fuselage. Reference: Sikorsky VH-3D Sea King "White Top" Marine One (white upper hull, dark green lower, gold
   cheatline, boat-hull nose, 5-blade main rotor with yellow tips, swept tail pylon with 5-blade tail rotor on the
@@ -43,15 +52,21 @@ boss song yet: the level ends when the helicopter disappears (survive branch) or
   around X). In the anthem level it hovers 1.35 m above the deck (see stumble).
 
 ## Flow (constants at the top of `anthem.gd`)
-- `intro` 5.0 s: big screen shows a red seven-segment digital clock readout `0:05` .. `0:00` (`ScreenDraw._clock`/`_seg7`, blinking colon) over the
-  5 s (`T_INTRO`) with no ticking sfx (user: "a digital clock not a real clock lol");
-  `prelude.wav` plays quietly.
-- `announce`: `announce.wav` (9.51 s XTTS announcer, 4 phrases + pauses + PA slap echo; the last phrase now says
-  "singing the Star-Spangled Banner!"), titles read THE STAR-SPANGLED BANNER on the screen and in the HUD. Prelude
-  bed continues quietly until the song begins.
+- `intro` 5.0 s: big screen shows the single centered title card `DONALD TRUMP` / `THE STAR-SPANGLED BANNER` and,
+  in the lower strip, `GET READY` + the red seven-segment digital clock readout `0:05` .. `0:00`
+  (`ScreenDraw._clock`/`_seg7`, blinking colon) over the 5 s (`T_INTRO`) with no ticking sfx (user: "a digital clock
+  not a real clock lol"); `prelude.wav` plays (-2 dB, clearly audible).
+- `announce`: `announce.wav` (9.51 s XTTS announcer, 4 phrases + PA slap echo; last phrase "singing the
+  Star-Spangled Banner!"). The same single title card stays centered on the big screen (not repeated in the lower
+  strip: only `LIVE TONIGHT` there); `cheerboo.ogg` starts with the announcer and swells into combined cheering and
+  booing on "Donald Trump!" (4.0-4.6 s), fading out before the song. Prelude continues at -2 dB until the song begins.
 - `sing`: `song.wav` = full 78.74 s SoulX anthem render (`preview/trump_full_anthem.wav`, already contains the ear
-  gunshot at 17.443 s and the "Fuck you! You missed!" interlude). `ap.seek(song_t)` each frame; face weights from JSON.
-  - ear shot at `EAR_T = 17.443`: ear blood nodes shown, view jolt, 12 s find timer starts (`FIND_TIME`);
+  gunshot at 17.443 s and the "Fuck you! You missed!" interlude) + `anthem_bed.ogg` (the national anthem played
+  as a full instrumental behind his singing, 0 dB, cuts at the gunshot and resumes with the song's L3 at 22.06 s).
+  `ap.seek(song_t)` each frame; face weights from JSON.
+  - ear shot at `EAR_T = 17.443`: ear blood nodes shown, view jolt (`m.shake >= 0.16`), **slight recoil** for ~0.7 s
+    (`_ear_recoil`/`_recoil_env`: root snaps back away from the left-aisle shot and settles: x -0.042 rad, y +0.050,
+    z -0.030, dip -0.055 m; peaks near 0.05-0.08 s, gone by 0.7 s), 12 s find timer starts (`FIND_TIME`);
     the anthem keeps playing straight through (no pause/hold). `FIND THE SHOOTER` / `FIND THE SHOOTER` blinks twice
     (HUD overlay + on the stage screen) at find_t 0.12-0.62 s and 0.94-1.44 s. The shooter (bright red cap, skin,
     pulsing scope-glint + halo) becomes visible; a persistent small top hint `FIND THE SHOOTER - TAP HIM`, a pulsing
@@ -59,10 +74,12 @@ boss song yet: the level ends when the helicopter disappears (survive branch) or
     controls as the boss fight), tap within 40 field units of his screen position to kill him (gunshot,
     "SHOOTER DOWN!", he keels over in the aisle); the song never stops for the hunt.
   - not found within 12 s (`fail`): the shooter's next shot takes Trump's face off (see below).
-  - Ear bleeding: from the ear shot until he is dead/finished (sing, thanks, wave, stumble, lift) the ear bleeds
-    profusely: a continuous stream of small elongated drops and occasional bigger globs (MultiMesh, one draw call:
-    spawn every 0.05 s, gravity 9.8, falling to the deck, flattened persistent puddles up to 100, live pool 170),
-    visible both in the stage view and on the close-up feed; it no longer stops after 6 s or when the shooter dies.
+  - Ear bleeding: a steady trickle (not the old profuse storm) from the ear shot until he is dead/finished (sing,
+    thanks, wave, stumble, lift): one small drop every 0.085 s (~11.8/s) on a MultiMesh (one draw call), r 0.016-0.027
+    m, every 5th bigger r 0.025-0.037 m, stretched 2.4x vertically, falling straight down from the ear under
+    gravity 9.8 to the deck, flattened persistent puddles capped at 60 (live pool 116, BLOOD_MAX 150); visible as a
+    thin steady line of beads on the close-up feed and occasional puddles on the deck. It no longer stops after 6 s
+    or when the shooter dies.
 - `thanks`: `thanks.wav` (XTTS Trump clone: "Thank you very much! Thank you very much!", 3.2 s) + `thanks` clip, mouth
   driven by an RMS envelope (`thanks_env.json` from `prep_anthem_audio.py`).
 - `wave`: two waves with the right arm (5.46 s); the chopper (rear-facing, `rotation.y = PI + STUMBLE_YAW`) descends
@@ -87,11 +104,13 @@ boss song yet: the level ends when the helicopter disappears (survive branch) or
   t > 0.10) -> after 2.9 s `m._finish(false)` ("KNOCKED OUT!" overlay). No chopper in this branch.
 
 ## Big-screen layout note
-The hero's seat view (boss fight camera, row 17, 3 deg base tilt, 26 deg vfov) only sees the **bottom ~38 %** of the
-giant screen by default (canvas y 232..360 of 640x360). Countdown, title lines, captions and the FIND THE SHOOTER
-message are drawn in that lower strip; the close-up camera aims at head + 0.46 m so the face sits in the lower part of
-the picture from the seats. `ScreenDraw` also fills the upper part with decorative stripes/titles for when the player
-looks up.
+The hero's seat view (boss fight camera, row 17, 3 deg base tilt, 26 deg vfov) only sees the **bottom ~34 %** of the
+giant screen by default (canvas y 236..360 of 640x360). The title card (`DONALD TRUMP` at y 176, `THE STAR-SPANGLED
+BANNER` at y 222, centered around the full canvas centre y 180) is printed **once** there (it used to be drawn top
+and again in the lower strip); it is seen when the player drags the view up (`02b_announce_up` QA shot, look 17 deg).
+The lower strip (what the seat sees without looking up) carries only the countdown + `GET READY` during intro and
+`LIVE TONIGHT` during announce (no repeated title); the close-up camera aims at head + 0.46 m so the face sits in the
+lower part of the picture from the seats.
 
 ## Rebuilding the assets (pipeline)
 1. `preview/trump_char/build_trump.py` -> aged 80-year-old, fat-gutted `trump_character.blend` (Blender 5.3 headless).
@@ -112,7 +131,9 @@ looks up.
 4. Voices: `tools/trump_anthem/gen_voices.py` (XTTS-v2 in `tts_venv`, announcer + Trump thanks; a4 is "singing the
    Star-Spangled Banner!", existing wavs skipped) then `python tools/trump_anthem/prep_anthem_audio.py`
    (gaps/echo/EQ, thanks mouth envelope, copies song + gunshot). `python tools/trump_anthem/gen_prelude.py` writes
-   the quiet 14.4 s instrumental intro bed `prelude.wav`.
+   the 14.4 s intro bed `prelude.wav`; `python tools/trump_anthem/gen_anthem_bed.py` writes the full-song
+   instrumental `godot/hula/audio/anthem/anthem_bed.ogg`; `python tools/trump_anthem/gen_crowd.py` writes the
+   cheer/boo crowd `godot/hula/audio/anthem/cheerboo.ogg` (both encode with ffmpeg libvorbis and need `--import`).
    Copy `trump_anthem.glb` -> `godot/hula/art/`, `anthem_face.json` -> `godot/hula/data/data_anthem_face.json`,
    `announce/thanks/song/gunshot/prelude.wav` -> `godot/hula/audio/anthem/`, run `godot --headless --path godot/hula --import`.
 
