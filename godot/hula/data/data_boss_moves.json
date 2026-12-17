@@ -14,9 +14,9 @@
   "len": 1.667,
   "who": "JP"
  },
- "duo_cuddle": {
+ "duo_console": {
   "hit": [
-   0.4
+   0.5
   ],
   "len": 3.333,
   "who": "JP"
@@ -548,6 +548,11 @@
   "len": 1.667,
   "who": "JP"
  },
+ "hat_tip": {
+  "hit": [],
+  "len": 1.533,
+  "who": "J"
+ },
  "run_man": {
   "hit": [],
   "len": 1.667,
@@ -556,6 +561,11 @@
  "sashay": {
   "hit": [],
   "len": 1.067,
+  "who": "J"
+ },
+ "sing": {
+  "hit": [],
+  "len": 1.667,
   "who": "J"
  },
  "spin_drop": {

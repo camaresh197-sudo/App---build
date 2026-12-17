@@ -505,7 +505,7 @@ func _timeline() -> void:
 	# A2 "I like Jake's mom, cuz of Jake": hat tip on "mom", RAINBOW CAPE on the beats
 	at(word_t(3, 3), func(): _shot(J, "hat_tip"))
 	# v52 (Greg): Jeff finishes his hat tip on "mom" before he moves, then struts over to Patrick, who materializes
-	# on his mark right after it; they fall into step (the groove: arm in arm, hips swaying) as Jeff arrives, 0.3 s
+	# on his mark right after it; they fall into step (the groove: side by side, hips swaying, arms dancing) as Jeff arrives, 0.3 s
 	# before the squeeze. (Before this the hat tip overlapped the walk and read as a slide.)
 	var t_in := clip_t0(5) - 0.42
 	at(t_in, func():
@@ -569,8 +569,8 @@ func _timeline() -> void:
 	at(62.39, func(): _duo("duo_pop"))
 	# D2 "Stuck deep in Jakes ass": Patrick spanks Jeff's bent-over butt on "ass"
 	_duo_at(word_t(39, 4), "duo_spank_pj")
-	# D4 "Oh woah is me": Jeff swoons onto Patrick, hand to his forehead; Patrick strokes his hip; tears rain
-	at(clip_t0(41), func(): _duo("duo_cuddle"); _sad(J, 3.3))
+	# D4 "Oh woah is me": Jeff swoons, hand to his forehead; Patrick takes his other hand and swings it to comfort him; tears rain
+	at(clip_t0(41), func(): _duo("duo_console"); _sad(J, 3.3))
 	at(word_t(41, 2), func(): _kiss(P); _hearts_at(J, 6); _blush(P, 2.0))
 	at(68.75, func(): _duo("duo_pop"))
 	# D6 "Fucking retard im gay Jeff": angry, Jeff spanks Patrick on "gay", stomps on "Jeff"
