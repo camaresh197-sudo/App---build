@@ -559,15 +559,24 @@ if want("duo_groove"):
     J2, JM2 = [add(merge(x, HAT_R), {"neck": [("X", 8)], "head": [("X", 8), ("Z", 10)], "hat": [("X", 16)], "chest": [("Z", 6)]}) for x in (J2, JM2)]
     SWEEP_R = {"upperarm.R": [("Y", 95), ("X", -8)], "forearm.R": [("Y", 4)], "hand.R": [("Y", 10)]}
     J3, JM3 = [add(merge(x, SWEEP_R), {"chest": [("Y", -14), ("Z", -8)], "head": [("Z", -12), ("Y", -22)], "spine": [("X", 4)]}) for x in (J3, JM3)]
-    J4, JM4 = [add(x, {"chest": [("X", -10), ("Z", 5)], "head": [("X", -12), ("Z", 10)], "neck": [("X", -6)]}) for x in (J4, JM4)]
-    P2, PM2 = [add(x, {"chest": [("Y", -12), ("Z", -6)], "head": [("Z", -12), ("Y", 8)], "tail": [("Z", 25)], "tail_tip": [("Z", 20)]}) for x in (P2, PM2)]
-    P3, PM3 = [add(x, {"chest": [("Y", 14), ("Z", 8)], "head": [("Z", 14), ("Y", 24)], "tail": [("Z", -30)], "tail_tip": [("Z", -25)]}) for x in (P3, PM3)]
-    P4, PM4 = [add(x, {"chest": [("X", -10), ("Z", -5)], "head": [("X", -12), ("Z", -10)], "tail": [("X", 25)], "tail_tip": [("X", 20)]}) for x in (P4, PM4)]
-    # extra beats on the "&"s so the torso keeps moving between the counts
+    # v55 (user: "too close, shoulder to shoulder... the hands-up doesn't add anything"; research: 143 bpm, one loop = one bar,
+    # accents on 1 and the backbeat): the loop is a "telephone" call and answer that USES the space between them: they
+    # step apart to ~1.2 m on count 2 (Jeff's hat-tip call), Patrick answers on 3 (star arm up, tail whip) as Jeff sweeps,
+    # and both throw the arms out and open to ~1.3 m on count 4 (the kick-out), then glide back to the stance
+    TADA_J = {"upperarm.R": [("Y", 95), ("X", -8)], "forearm.R": [("Y", 4)], "hand.R": [("Y", 10)],
+              "upperarm.L": [("Y", -95), ("X", -8)], "forearm.L": [("Y", -4)], "hand.L": [("Y", -10)]}
+    TADA_P = {"upperarm.L": [("Y", -85)], "forearm.L": [("Y", 0)], "upperarm.R": [("Y", 85)], "forearm.R": [("Y", 0)]}
+    J4, JM4 = [add(merge(x, TADA_J), {"chest": [("X", -8), ("Z", 5)], "head": [("X", -10), ("Z", 10)], "neck": [("X", -5)]}) for x in (J4, JM4)]
+    P4, PM4 = [add(merge(x, TADA_P), {"chest": [("X", -8), ("Z", -5)], "head": [("X", -10), ("Z", -10)], "tail": [("X", 25)], "tail_tip": [("X", 20)]}) for x in (P4, PM4)]
     JA = add(JM2, {"chest": [("Z", -10)], "hips": [("Z", 6)]}); PA = add(PM2, {"chest": [("Z", 10)], "hips": [("Z", -6)]})
     JB = add(JM4, {"chest": [("Z", 10)], "hips": [("Z", -6)]}); PB = add(PM4, {"chest": [("Z", -10)], "hips": [("Z", 6)]})
-    pair("duo_groove", [(0, GJ), (6, GJ_M), (13, J2), (19, JM2), (22, JA), (25, J3), (31, JM3), (38, J4), (44, JM4), (47, JB), (50, GJ)],
-         [(0, GP), (6, GP_M), (13, P2), (19, PM2), (22, PA), (25, P3), (31, PM3), (38, P4), (44, PM4), (47, PB), (50, GP)])
+    WJ = lambda p, w: add(p, {"_root": (-w, 0, 0)})      # slide apart, away from the partner (Jeff's -x)
+    WP = lambda p, w: add(p, {"_root": (w, 0, 0)})
+    pair("duo_groove",
+         [(0, GJ), (6, WJ(GJ_M, .12)), (13, WJ(J2, .24)), (19, WJ(JM2, .24)), (22, WJ(JA, .24)), (25, WJ(J3, .20)), (31, WJ(JM3, .24)),
+          (38, WJ(J4, .30)), (44, WJ(JM4, .20)), (47, WJ(GJ_M, .06)), (50, GJ)],
+         [(0, GP), (6, WP(GP_M, .12)), (13, WP(P2, .24)), (19, WP(PM2, .24)), (22, WP(PA, .24)), (25, WP(P3, .20)), (31, WP(PM3, .24)),
+          (38, WP(P4, .30)), (44, WP(merge(PM4, P_ARM_DN), .20)), (47, WP(GP_M, .06)), (50, GP)])
 
 # ================================================================ PAIRED MOVES (Jeff on the left, Patrick on the right)
 
