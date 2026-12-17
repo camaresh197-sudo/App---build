@@ -171,6 +171,9 @@ def set_arm_pose(side, W, w_raise, q_hand_pose):
 SALUTE_W = Vector((-0.105, -0.140, 1.790)); SALUTE_F = Vector((0.93, 0.12, 0.34)); SALUTE_P = Vector((0.0, 0.39, -0.92))
 FLIP_W = Vector((0.412, -0.300, 1.780)); FLIP_F = Vector((0.0, 0.0, 1.0)); FLIP_P = Vector((-0.12, 0.99, 0.0))
 Q_SALUTE = hand_quat("R", SALUTE_F, SALUTE_P); Q_FLIP = hand_quat("L", FLIP_F, FLIP_P)
+# the ear-shot flip: right arm out to his right (world -X), middle finger aimed toward his right where he looks
+FLIP_W_R = Vector((-0.600, -0.200, 1.800)); FLIP_F_R = Vector((-1.0, -0.12, 0.35)); FLIP_P_R = Vector((0.0, -1.0, 0.0))
+Q_FLIP_R = hand_quat("R", FLIP_F_R, FLIP_P_R)
 
 RELAX = {"index": (0.16, 0.22, 0.14), "middle": (0.20, 0.26, 0.16), "ring": (0.24, 0.30, 0.18),
          "pinky": (0.28, 0.34, 0.20), "thumb": (0.20, 0.16, 0.12)}
@@ -284,6 +287,7 @@ def blink_at(t, times):
 BLINKS = [2.7, 5.7, 8.9, 11.7, 14.0, 15.6, 23.6, 26.7, 28.4, 30.6, 33.4, 36.5, 39.1, 41.9, 44.6, 47.2,
           50.0, 52.7, 55.4, 58.3, 61.0, 63.8, 67.1, 69.9, 72.8, 75.5]
 def glance(t):
+    if 17.46 <= t < 18.62: return (-0.24, 0.03)     # eyes snap toward his right (the shot) for ~1 s
     if SHOT1 + 0.04 < t < 18.25: return (0.03, -0.02)
     if 18.25 <= t < 22.02: return (0.0, 0.03)
     seq_y = [0.0, 0.07, -0.05, 0.04, 0.09, -0.07, 0.0, 0.06, -0.06, 0.03, 0.08, -0.04, 0.0, 0.06, -0.05, 0.03, 0.0, 0.04, -0.04, 0.0]
@@ -404,24 +408,28 @@ end(NAME)
 
 # ================================================================ CLIP: sing (full song)
 NAME = "sing"; begin(NAME); n = int(round(VIRT_END * FPS)); FORCE = {0, n, f1 - 1, f1, f1 + 1}
-WR_KEYS = [(0.25, 0.0), (1.05, 1.0), (17.50, 1.0), (18.00, 0.0), (22.05, 0.0), (22.85, 1.0), (SONG_END - 1.7, 1.0), (SONG_END - 0.45, 0.0)]
-WL_KEYS = [(0.20, 0.0), (17.70, 0.0), (18.22, 1.0), (21.72, 1.0), (22.04, 0.0)]
+WR_KEYS = [(0.25, 0.0), (1.05, 1.0), (17.50, 1.0), (17.82, 0.0), (22.05, 0.0), (22.85, 1.0), (SONG_END - 1.7, 1.0), (SONG_END - 0.45, 0.0)]
+FLIP_KEYS = [(17.88, 0.0), (18.30, 1.0), (21.72, 1.0), (22.04, 0.0)]   # right hand flip after the ear shot
+LOOK_KEYS = [(17.46, 0.0), (17.60, 1.0), (18.34, 1.0), (18.62, 0.0)]   # turn his head to his right for ~1 s
 st = new_state()
 log("sing frames", n)
 for f in range(n + 1):
     t = f / FPS
-    wR = smooth_keys(t, WR_KEYS); wL = smooth_keys(t, WL_KEYS)
-    WR = REST_W["R"].lerp(SALUTE_W, wR); WL = REST_W["L"].lerp(FLIP_W, wL)
-    key_arm("R", WR, wR, Q_SALUTE, wR, SALUTE_FING, f)
-    key_arm("L", WL, wL, Q_FLIP, wL, FLIP_FING, f)
+    wR = smooth_keys(t, WR_KEYS); fw = smooth_keys(t, FLIP_KEYS); lk = smooth_keys(t, LOOK_KEYS)
+    WR = REST_W["R"].lerp(SALUTE_W, wR).lerp(FLIP_W_R, fw)
+    if fw > 0.0:
+        key_arm("R", WR, fw, Q_FLIP_R, fw, FLIP_FING, f)
+    else:
+        key_arm("R", WR, wR, Q_SALUTE, wR, SALUTE_FING, f)
+    key_arm("L", REST_W["L"], 0.0, Q_FLIP, 0.0, FLIP_FING, f)
     key_rest_legs(f)
     # gentle singing sway + breathing; stops while he glares (interlude), resumes with line 3
     sw = 0.016 * math.sin(t * 1.15) * (0.35 + 0.65 * sstep(0.0, 1.0, t))
     if SHOT1 < t < L3_START: sw = 0.0
     key_quat(rig.pose.bones["spine"], f, wq("spine", (1, 0, 0), sw))
     key_quat(rig.pose.bones["chest"], f, wq("chest", (1, 0, 0), 1.3 * sw + 0.006 * math.sin(t * 2.3)))
-    key_quat(rig.pose.bones["neck"], f, Quaternion())
-    key_quat(rig.pose.bones["head"], f, wq("head", (0, 0, 1), 0.022 * math.sin(t * 0.62) + (0.05 if 18.25 <= t < L3_START else 0.0)))
+    key_quat(rig.pose.bones["neck"], f, wq("neck", (0, 0, 1), -0.26 * lk))
+    key_quat(rig.pose.bones["head"], f, wq("head", (0, 0, 1), 0.022 * math.sin(t * 0.62) + (0.05 if 18.25 <= t < L3_START else 0.0) - 0.42 * lk))
     fl = 0.0; tilt = 0.0
     if SHOT1 <= t < SHOT1 + 0.9:
         dt = t - SHOT1; fl = math.exp(-dt / 0.18) * math.sin(dt * 22.0); tilt = -0.050 * math.exp(-dt / 0.24) * math.sin(dt * 17.0)
