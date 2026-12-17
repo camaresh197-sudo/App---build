@@ -42,8 +42,8 @@ boss song yet: the level ends when the helicopter disappears (survive branch) or
   Children `Rotor` (spins around Y) and `TailRotor` (spins around X).
 
 ## Flow (constants at the top of `anthem.gd`)
-- `intro` 5.0 s: big screen shows an analog clock face (`ScreenDraw._clock`: cream dial, 60 ticks, 12/3/6/9
-  numerals, hour/minute hands and a red hand sweeping once round over the 5 s, `T_INTRO`) with no ticking sfx;
+- `intro` 5.0 s: big screen shows a red seven-segment digital clock readout `0:05` .. `0:00` (`ScreenDraw._clock`/`_seg7`, blinking colon) over the
+  5 s (`T_INTRO`) with no ticking sfx (user: "a digital clock not a real clock lol");
   `prelude.wav` plays quietly.
 - `announce`: `announce.wav` (9.51 s XTTS announcer, 4 phrases + pauses + PA slap echo; the last phrase now says
   "singing the Star-Spangled Banner!"), titles read THE STAR-SPANGLED BANNER on the screen and in the HUD. Prelude

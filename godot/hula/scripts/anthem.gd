@@ -804,32 +804,45 @@ class ScreenDraw extends Node2D:
 		for i in 5:
 			draw_rect(Rect2(0, 18 + i * 9, 640, 9), Color(0.86, 0.13, 0.18, 0.55 - i * 0.09))
 			draw_rect(Rect2(0, 292 + i * 9, 640, 9), Color(0.14, 0.22, 0.62, 0.45 - i * 0.08))
-	func _clock(cx: float, cy: float, r: float, frac: float) -> void:
-		# analog clock face: cream dial, 60 ticks, 12/3/6/9 numerals, dark hands, and a red hand sweeping once round for the 5 s countdown
-		draw_circle(Vector2(cx, cy), r + 5.0, Color(0.80, 0.64, 0.22))
-		draw_circle(Vector2(cx, cy), r, Color(0.09, 0.055, 0.10))
-		draw_circle(Vector2(cx, cy), r - 5.0, Color(0.96, 0.93, 0.84))
-		for i in 60:
-			var ang := TAU * float(i) / 60.0 - PI * 0.5
-			var major := i % 5 == 0
-			var r0 := r - (13.0 if major else 8.5)
-			var r1 := r - 5.5
-			draw_line(Vector2(cx, cy) + Vector2(cos(ang), sin(ang)) * r0, Vector2(cx, cy) + Vector2(cos(ang), sin(ang)) * r1, Color(0.12, 0.08, 0.06, 0.95 if major else 0.45), 2.4 if major else 1.1)
-		var f := ThemeDB.fallback_font
-		for nd in [[12, -PI * 0.5], [3, 0.0], [6, PI * 0.5], [9, PI]]:
-			var txt := str(nd[0])
-			var na: float = float(nd[1])
-			var tw := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-			var pos := Vector2(cx, cy) + Vector2(cos(na), sin(na)) * (r - 23.0) + Vector2(-tw * 0.5, 4.5)
-			draw_string(f, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.12, 0.08, 0.06))
-		# hour + minute hands (10:09) and the red sweeping countdown hand
-		var ha := -PI * 0.5 - 0.52
-		draw_line(Vector2(cx, cy), Vector2(cx, cy) + Vector2(cos(ha), sin(ha)) * (r - 26.0), Color(0.12, 0.08, 0.06), 3.2)
-		var ma := -PI * 0.5 + 0.9
-		draw_line(Vector2(cx, cy), Vector2(cx, cy) + Vector2(cos(ma), sin(ma)) * (r - 16.0), Color(0.12, 0.08, 0.06), 2.2)
-		var sa := -PI * 0.5 + TAU * clampf(frac, 0.0, 1.0)
-		draw_line(Vector2(cx, cy), Vector2(cx, cy) + Vector2(cos(sa), sin(sa)) * (r - 9.0), Color(0.82, 0.13, 0.12), 2.8)
-		draw_circle(Vector2(cx, cy), 4.0, Color(0.12, 0.08, 0.06))
+	func _seg7(cx: float, cy: float, h: float, digit: int, col: Color) -> void:
+		# one seven-segment LED digit (ghost segments faint, lit ones with a soft glow)
+		var w := h * 0.56; var t := h * 0.14
+		var lit := {0: "abcdef", 1: "bc", 2: "abged", 3: "abgcd", 4: "fgbc", 5: "afgcd", 6: "afgecd", 7: "abc", 8: "abcdefg", 9: "abcdfg"}
+		var on: String = lit[digit]
+		var l := cx - w * 0.5; var r := cx + w * 0.5; var tp := cy - h * 0.5; var bt := cy + h * 0.5; var md := cy
+		var defs := {
+			"a": Rect2(l + t * 1.1, tp, w - 2.2 * t, t),
+			"g": Rect2(l + t * 1.1, md - t * 0.5, w - 2.2 * t, t),
+			"d": Rect2(l + t * 1.1, bt - t, w - 2.2 * t, t),
+			"f": Rect2(l, tp + t * 1.0, t, (h * 0.5) - t * 1.6),
+			"b": Rect2(r - t, tp + t * 1.0, t, (h * 0.5) - t * 1.6),
+			"e": Rect2(l, md + t * 0.6, t, (h * 0.5) - t * 1.6),
+			"c": Rect2(r - t, md + t * 0.6, t, (h * 0.5) - t * 1.6),
+		}
+		for key in "abcdefg":
+			var rc: Rect2 = defs[key]
+			if on.contains(key):
+				draw_rect(Rect2(rc.position - Vector2(2.0, 2.0), rc.size + Vector2(4.0, 4.0)), Color(col.r, col.g, col.b, 0.22))
+				draw_rect(rc, col)
+			else:
+				draw_rect(rc, Color(col.r, col.g, col.b, 0.08))
+	func _clock(cx: float, cy: float, h: float, rem: int, tl: float) -> void:
+		# digital clock readout 0:05 .. 0:00: red seven-segment LED digits on the dark panel, blinking colon
+		var dw := h * 0.56; var gap := 10.0; var cw := 12.0
+		var total := dw * 3.0 + cw + gap * 3.0
+		var x := cx - total * 0.5
+		var col := Color(1.0, 0.26, 0.18)
+		var chars := "0:%02d" % rem
+		for ch in chars:
+			if ch == ":":
+				var ca := 1.0 if fposmod(tl, 1.0) < 0.55 else 0.25
+				var s2 := h * 0.115
+				draw_rect(Rect2(x + cw * 0.5 - s2 * 0.5, cy - h * 0.22 - s2 * 0.5, s2, s2), Color(col.r, col.g, col.b, ca))
+				draw_rect(Rect2(x + cw * 0.5 - s2 * 0.5, cy + h * 0.22 - s2 * 0.5, s2, s2), Color(col.r, col.g, col.b, ca))
+				x += cw + gap
+			else:
+				_seg7(x + dw * 0.5, cy, h, int(ch), col)
+				x += dw + gap
 	func _draw() -> void:
 		if a == null: return
 		var mode: String = a.mode
@@ -839,8 +852,9 @@ class ScreenDraw extends Node2D:
 			_ct(88, "DONALD TRUMP", 40, Color(1, 1, 1, 0.9), 8)
 			_ct(132, "THE STAR-SPANGLED BANNER", 23, Color("ffd32a"), 6)
 			draw_rect(Rect2(0, 232, 640, 128), Color(0.03, 0.015, 0.08, 0.86))
-			_ct(249, "GET READY", 17, Color("ffd32a"), 4)
-			_clock(320.0, 305.0, 43.0, a.tl / a.T_INTRO)
+			_ct(248, "GET READY", 17, Color("ffd32a"), 4)
+			var rem: int = int(clampf(ceil(a.T_INTRO - a.tl), 0.0, 59.0))
+			_clock(320.0, 298.0, 50.0, rem, a.tl)
 		elif mode == "announce":
 			_bg_fancy()
 			_ct(86, "DONALD TRUMP", 46, Color(1, 1, 1, 0.92), 8)
