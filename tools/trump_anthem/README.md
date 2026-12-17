@@ -309,6 +309,15 @@ aw_status.json; wrapper verifies exit/frame count and muxes -c:v copy
   blank or denied on the GL window, external capture is real-time >=47 s, no compiler installed for a GDExtension
   MovieWriter. Keep x264 veryfast/crf17. Optional ANTHEM_RAW_THREADS=3 env trims ~0.7 s fail (27.1 s), no gain
   on kill (61.0 s); not default.
+- Codec/encoder speed at equal quality (2026-12-17; user asked for same-quality faster output): H.264 stays best.
+  10 s MJPEG-source segment: x264 veryfast/crf17 1.30 s, 3.26 MB, SSIM 0.99544 / PSNR 45.95; x264 superfast/crf21
+  0.98 s, 4.33 MB, SSIM 0.99543 / PSNR 46.79; ultrafast/crf21 0.71 s, 9.52 MB, SSIM 0.99578 / PSNR 49.82.
+  SVT-AV1 p8/crf30 6.16 s, 2.57 MB, 0.99389/45.47; fast presets p12/13 ~1.9 s, PSNR 43.2-43.7; VP9 cpu-used4/crf32
+  12.03 s, 0.99260/45.22; x265 veryfast/crf24 6.02 s, 0.99099/43.30. AMD AMF raw-pipe parallel fail: h264_amf
+  qp18/20 25.71 s / 24.5 MB (vs 27.3 s / 15.9 MB x264; SSIM vs x264 ref 0.99430, PSNR 46.13); h264_amf qp20/22
+  25.78 s / 20.6 MB; hevc_amf qp18/20 hvc1 25.65 s / 28.1 MB (SSIM 0.99357, PSNR 46.13; browser/HEVC compat worse);
+  AV1 AMF unsupported on RX 580. Full pipeline superfast/crf21 = 27.2 s / 20.8 MB (audio pass 26.2 s is the bottleneck;
+  video 23.7 s), so faster x264 presets barely change total. No codec switch: keep H.264 x264 veryfast/crf17.
 
 ## Performance (why the GLB looks like this)
 Godot's GL Compatibility renderer walks every morph target of a surface in the vertex shader, and skinning cost scales
