@@ -132,6 +132,7 @@ def wq(bn, axis, ang):
 def bvec(side, bn):
     b_ = rig.data.bones[bn]; return Vector(b_.tail_local) - Vector(b_.head_local)
 S0 = {s: Vector(rig.data.bones[f"upper_arm.{s}"].head_local) for s in ("L", "R")}
+SH_HEAD = {s: Vector(rig.data.bones[f"shoulder.{s}"].head_local) for s in ("L", "R")}
 L1 = {s: bvec(s, f"upper_arm.{s}").length for s in ("L", "R")}
 L2 = {s: bvec(s, f"forearm.{s}").length for s in ("L", "R")}
 DUA = {s: bvec(s, f"upper_arm.{s}").normalized() for s in ("L", "R")}
@@ -145,8 +146,12 @@ POLE_REST = {s: _pole_rest(s) for s in ("L", "R")}
 POLE_ACT_PT = {"R": Vector((-0.95, -0.20, 1.22)), "L": Vector((0.95, -0.22, 1.28))}
 def pole_act(side, dr):
     p_ = POLE_ACT_PT[side] - S0[side]; return (p_ - dr * p_.dot(dr)).normalized()
-def solve_arm(side, W, w):
-    S = S0[side]; l1, l2 = L1[side], L2[side]
+def solve_arm(side, W, w, q_sh_world=None):
+    S = S0[side]
+    if q_sh_world is not None:
+        # the shoulder/clavicle now rotates the arm socket up around its own head
+        S = SH_HEAD[side] + q_sh_world @ (S0[side] - SH_HEAD[side])
+    l1, l2 = L1[side], L2[side]
     d = W - S; dist = max(0.03, min(d.length, l1 + l2 - 0.002)); dr = d.normalized()
     a = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist)
     h = math.sqrt(max(0.0, l1 * l1 - a * a))
@@ -158,14 +163,18 @@ def hand_quat(side, f, p_):
     f0 = Vector((0, 0, -1)); p0 = Vector((-1, 0, 0)) if side == "L" else Vector((1, 0, 0))
     B0 = Matrix((f0, p0, f0.cross(p0))).transposed(); Bn = Matrix((f, p_, f.cross(p_))).transposed()
     return (Bn @ B0.transposed()).to_quaternion()
-def set_arm_pose(side, W, w_raise, q_hand_pose):
-    q_ua, q_fa = solve_arm(side, W, w_raise)
+def set_arm_pose(side, W, w_raise, q_hand_pose, q_sh_world=None):
+    q_ua, q_fa = solve_arm(side, W, w_raise, q_sh_world)
+    qh = Quaternion().slerp(q_hand_pose, w_raise)
+    if q_sh_world is not None:
+        # cancel the shoulder's parent rotation on the arm chain so IK still hits W while the shoulder cap lifts
+        qi = q_sh_world.inverted()
+        q_ua = qi @ q_ua; q_fa = qi @ q_fa; qh = qi @ qh
     R0ua, R0fa, R0h = BONE0[f"upper_arm.{side}"], BONE0[f"forearm.{side}"], BONE0[f"hand.{side}"]
-    qu = q_ua.to_matrix(); qf = q_fa.to_matrix()
-    qh = Quaternion().slerp(q_hand_pose, w_raise).to_matrix()
+    qu = q_ua.to_matrix(); qf = q_fa.to_matrix(); qhm = qh.to_matrix()
     Rl_ua = R0ua.inverted() @ qu @ R0ua
     Rl_fa = R0fa.inverted() @ qu.inverted() @ qf @ R0fa
-    Rl_h = R0h.inverted() @ qf.inverted() @ qh @ R0h
+    Rl_h = R0h.inverted() @ qf.inverted() @ qhm @ R0h
     return Rl_ua.to_quaternion(), Rl_fa.to_quaternion(), Rl_h.to_quaternion()
 
 SALUTE_W = Vector((-0.105, -0.140, 1.790)); SALUTE_F = Vector((0.93, 0.12, 0.34)); SALUTE_P = Vector((0.0, 0.39, -0.92))
@@ -371,8 +380,14 @@ def do_face(st, f, t, mt, et, bl, ear, gaze=(0.0, 0.04), jaw_scale=1.0):
     key_eye("eye.L", f, gaze[0], gaze[1]); key_eye("eye.R", f, gaze[0], gaze[1])
     snap(f)
 
-def key_arm(side, W, w, q_hand_pose, fblend, ftgt, f):
-    q_ua, q_fa, q_h = set_arm_pose(side, W, w, q_hand_pose)
+def key_arm(side, W, w, q_hand_pose, fblend, ftgt, f, sh_ang=0.0):
+    # Raising the arm must also lift the shoulder/clavicle; otherwise the deltoid/shoulder cap flattens.
+    dz = W.z - REST_W[side].z
+    lift = 0.28 * max(0.0, min(1.0, dz / 0.86))
+    signed = (sh_ang + lift) if side == "R" else -(sh_ang + lift)
+    q_sh_world = Quaternion((0, 1, 0), signed)
+    q_ua, q_fa, q_h = set_arm_pose(side, W, w, q_hand_pose, q_sh_world)
+    key_quat(rig.pose.bones[f"shoulder.{side}"], f, wq(f"shoulder.{side}", (0, 1, 0), signed))
     key_quat(rig.pose.bones[f"upper_arm.{side}"], f, q_ua)
     key_quat(rig.pose.bones[f"forearm.{side}"], f, q_fa)
     key_quat(rig.pose.bones[f"hand.{side}"], f, q_h)
@@ -486,6 +501,7 @@ for f in range(n + 1):
     gp = math.sin(TAU * t / 1.42)                    # slow 2-beat groove sway
     bp = math.sin(TAU * t / 0.71 + 0.4)              # quarter-note pulse
     acc = sing_accent(t)
+    sh = dm * 0.022 * (0.5 + 0.5 * bp)               # shoulder pulse (key_arm also adds raise lift)
     # --- legs: rhythmic knee bounce, feet planted flat (thigh -a, shin +2a, foot -a), rig drops by the leg shortening
     ga = dm * (0.045 + 0.085 * (0.5 + 0.5 * math.sin(TAU * t / 1.42 + 0.25)) + 0.045 * (0.5 + 0.5 * math.sin(TAU * t / 0.71 + 0.9)))
     for bn, ang in (("thigh.L", -ga), ("thigh.R", -ga), ("shin.L", 2.0 * ga), ("shin.R", 2.0 * ga), ("foot.L", -ga), ("foot.R", -ga)):
@@ -509,18 +525,18 @@ for f in range(n + 1):
             Wt += Vector((0.080 * math.sin(TAU * t / 0.75), 0.025 * math.sin(TAU * t / 1.5), 0.045 * math.sin(TAU * t / 0.75 + 0.6)))
         elif nm == "high":
             Wt += Vector((0.0, 0.0, 0.022 * math.sin(TAU * t / 2.2)))
-        key_arm("R", restR.lerp(Wt, wR), wR, Qg, wR, Fg, f)
+        key_arm("R", restR.lerp(Wt, wR), wR, Qg, wR, Fg, f, sh)
     else:
-        key_arm("R", restR, 0.0, Q_SALUTE, 0.0, SALUTE_FING, f)
+        key_arm("R", restR, 0.0, Q_SALUTE, 0.0, SALUTE_FING, f, sh)
     gL, wL = pick_gesture(t, LG)
     if gL is not None and wL > 0.0:
         nm, Wg, Qg, Fg = gL
         Wt = Wg.copy()
         if nm == "high":
             Wt += Vector((0.0, 0.0, 0.022 * math.sin(TAU * t / 2.2)))
-        key_arm("L", restL.lerp(Wt, wL), wL, Qg, wL, Fg, f)
+        key_arm("L", restL.lerp(Wt, wL), wL, Qg, wL, Fg, f, sh)
     else:
-        key_arm("L", restL, 0.0, Q_SALUTE, 0.0, SALUTE_FING, f)
+        key_arm("L", restL, 0.0, Q_SALUTE, 0.0, SALUTE_FING, f, sh)
     # --- spine + chest: beat sway, phrase leans, chest twist; shoulders ride the pulse
     sp_x = dm * (0.020 + 0.018 * math.sin(TAU * t / 3.3 + 0.2) + 0.010 * bp)
     sp_y = dm * (0.028 * gp + 0.010 * math.sin(TAU * t / 2.6 + 1.1))
@@ -530,9 +546,6 @@ for f in range(n + 1):
     ch_z = dm * (0.040 * math.sin(TAU * t / 4.1 + 0.9) - 0.014 * gp)
     key_quat(rig.pose.bones["spine"], f, wq("spine", (1, 0, 0), sp_x) @ wq("spine", (0, 1, 0), sp_y) @ wq("spine", (0, 0, 1), sp_z))
     key_quat(rig.pose.bones["chest"], f, wq("chest", (1, 0, 0), ch_x) @ wq("chest", (0, 1, 0), ch_y) @ wq("chest", (0, 0, 1), ch_z))
-    sh = dm * 0.022 * (0.5 + 0.5 * bp)
-    key_quat(rig.pose.bones["shoulder.R"], f, wq("shoulder.R", (0, 1, 0), sh))
-    key_quat(rig.pose.bones["shoulder.L"], f, wq("shoulder.L", (0, 1, 0), -sh))
     # --- neck + head: groove nod/roll + phrase accents + crowd glances; look-right and post-shot look kept
     nk_x = dm * 0.010 * math.sin(TAU * t / 2.3 + 0.4)
     nk_y = dm * 0.020 * gp
