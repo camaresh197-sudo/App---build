@@ -128,10 +128,10 @@ func screen_in_view(cam: Camera3D) -> bool:
 	var y0: float = B.DECK + SCR_Y0
 	var h := SCR_W * 9.0 / 16.0
 	var z: float = B.STAGE_BACK + 0.26
-	for iy in 9:                            # bottom row first: the default view shows the screen's lower part
-		var wy := lerpf(y0 - 0.6, y0 + h + 0.6, iy / 8.0)
-		for ix in 9:
-			var w := Vector3(lerpf(-SCR_W * 0.5 - 0.6, SCR_W * 0.5 + 0.6, ix / 8.0), wy, z)
+	for iy in 5:                            # bottom row first: the default view shows the screen's lower part
+		var wy := lerpf(y0 - 0.6, y0 + h + 0.6, iy / 4.0)
+		for ix in 5:
+			var w := Vector3(lerpf(-SCR_W * 0.5 - 0.6, SCR_W * 0.5 + 0.6, ix / 4.0), wy, z)
 			if cam.is_position_behind(w): continue
 			var p := cam.unproject_position(w)
 			if p.x >= -80.0 and p.y >= -80.0 and p.x <= sz.x + 80.0 and p.y <= sz.y + 80.0: return true
@@ -165,18 +165,36 @@ func _multi(mesh: Mesh, xf: Array, mat: Material, custom := []) -> MultiMeshInst
 	cur.add_child(mi)
 	return mi
 # A MultiMesh is frustum-culled as one box, so a single 3,500-fan ring is never culled even when the camera
-# (26 deg vertical fov in the boss fight) only sees the seats straight ahead.  Split the big ring batches into
-# angular sectors around the stage: off-screen sectors then cost no vertices, while every instance keeps its
-# exact transform, custom data and material.  Returns [[MultiMeshInstance3D, [global instance ids]], ...].
-const SECTORS := 8
-func _sector_of(xf: Transform3D) -> int:
-	var a := atan2(xf.origin.x, xf.origin.z - ST_CZ)
-	return clampi(int(floor((a + PI) / TAU * SECTORS)), 0, SECTORS - 1)
+# (26 deg vertical fov in the boss fight) only sees the seats straight ahead. The old 8 angular sectors were still
+# one wedge x all 35 rows: the camera sits inside the ring, so every wedge's AABB straddled it and all 6 fan/seat
+# batches were submitted in the default view (the 8x1 split culled nothing). Split by azimuth x radial band instead
+# (16 sectors x 4 bands = 64 cells, rows 1-9 / 10-21 / 22-28 / 29-35): the default view now submits ~11% of the
+# crowd, and every instance keeps its exact transform, custom data and material. Returns [[MMI, [instance ids]], ...].
+const SECTORS := 16
+const RBANDS := 4
+const CELLS := SECTORS * RBANDS
+func _cell_of(xf: Transform3D) -> int:
+	var o := xf.origin
+	var a := atan2(o.x, o.z - ST_CZ)
+	var sec := clampi(int(floor((a + PI) / TAU * SECTORS)), 0, SECTORS - 1)
+	var r := sqrt(o.x * o.x + (o.z - ST_CZ) * (o.z - ST_CZ))
+	var r0: float = B.EDGE + B.ROW0
+	var rp: float = B.ROW_P
+	var low_end: float = r0 + (float(B.ROWS) - 1.0) * rp
+	var up0: float = low_end + rp + float(B.UP_GAP)
+	var b1: float = r0 + 8.5 * rp                 # rows 1-9 -> 10
+	var b2: float = up0 - 0.5                     # lower back + concourse -> upper tier
+	var b3: float = up0 + 6.5 * rp                # upper rows 22-28 -> 29-35
+	var band := 0
+	if r >= b3: band = 3
+	elif r >= b2: band = 2
+	elif r >= b1: band = 1
+	return band * SECTORS + sec
 func _multi_split(mesh: Mesh, xf: Array, mat: Material, custom: Array = []) -> Array:
 	var parts: Array = []
-	for _i in SECTORS: parts.append({"xf": [], "cu": [], "id": []})
+	for _i in CELLS: parts.append({"xf": [], "cu": [], "id": []})
 	for i in xf.size():
-		var p: Dictionary = parts[_sector_of(xf[i])]
+		var p: Dictionary = parts[_cell_of(xf[i])]
 		p.xf.append(xf[i]); p.id.append(i)
 		if custom.size() > 0: p.cu.append(custom[i])
 	var out: Array = []
@@ -671,7 +689,7 @@ func _seats() -> void:
 						  [_bx(Vector3(0.06, 0.62, 0.36)), _xf(Vector3(0.25, 0.31, -0.16))]])     # armrest and leg
 	var fan := _combine([[_bx(Vector3(0.4, 0.5, 0.26)), _xf(Vector3(0, 0.78, -0.25))],                # torso
 						 [_bx(Vector3(0.12, 0.1, 0.12)), _xf(Vector3(0, 1.07, -0.25))],               # neck
-						 [_sphere(0.115), _xf(Vector3(0, 1.22, -0.25))],                              # head
+						 [_sphere(0.115, 8, 4), _xf(Vector3(0, 1.22, -0.25))],                         # head (84-tri fan: far crowd)
 						 [_bx(Vector3(0.36, 0.14, 0.42)), _xf(Vector3(0, 0.55, -0.38))]])            # lap
 	var arm := _combine([[_bx(Vector3(0.08, 0.62, 0.08)), _xf(Vector3(0.18, 1.3, -0.25), Vector3(0, 0, -0.15))]])
 	var phone := _bx(Vector3(0.08, 0.15, 0.015))
@@ -712,9 +730,10 @@ func _seats() -> void:
 				var face := Vector3(0, PI * 0.5 - a, 0)                     # facing the stage's centre
 				var xf := _xf(Vector3(x, y, z), face)
 				sx.append(xf)
-				# the crowd: about half the seats, none in the hero's seat or right round it
+				# the crowd: ~68% of the seats (was 55%): +24% fans, paid for by the cheaper head + grid culling,
+				# none in the hero's seat or right round it
 				var h := _hash(i * 1.7 + a * 31.0, a * 13.0)
-				if h > 0.55: continue
+				if h > 0.68: continue
 				if i >= hero_row - 4 and i <= hero_row and absf(x) < 2.6 and z > 0.0: continue
 				var yaw := (_hash(a, i) - 0.5) * 0.4
 				var fxf := _xf(Vector3(x, y, z), face + Vector3(0, yaw, 0))
@@ -767,8 +786,8 @@ func _place_fan(i: int, up: float) -> void:
 	(f.fm as MultiMesh).set_instance_transform(int(f.fi), xf)
 	if int(f.ai) >= 0: (f.am as MultiMesh).set_instance_transform(int(f.ai), xf)
 	if int(f.pi) >= 0: (f.pm as MultiMesh).set_instance_transform(int(f.pi), xf * _xf(Vector3(0.27, 1.66, -0.25)))
-func _sphere(r: float) -> SphereMesh:
-	var s := SphereMesh.new(); s.radius = r; s.height = r * 2.0; s.radial_segments = 12; s.rings = 6
+func _sphere(r: float, seg := 12, rings := 6) -> SphereMesh:
+	var s := SphereMesh.new(); s.radius = r; s.height = r * 2.0; s.radial_segments = seg; s.rings = rings
 	return s
 
 func _lights() -> void:

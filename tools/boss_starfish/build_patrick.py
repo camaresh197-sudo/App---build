@@ -139,6 +139,26 @@ bpy.ops.object.join()
 pat = bpy.context.view_layer.objects.active
 pat.name = "Patrick"; pat.data.name = "Patrick"
 print("JOINED parts=%d keys=%d" % (len(_parts), len(pat.data.shape_keys.key_blocks) if pat.data.shape_keys else 0))
+# v50: teethDown / tongueOut used to be created on the separate teeth_low / tongue objects before join(); Blender keeps
+# only the active object's shape keys, so both were silently lost. Recreate them on the joined mesh, using material +
+# height to pick the lower teeth/gums and the tongue.
+_pm = [m.name if m else "" for m in pat.data.materials]
+_vmat = {}
+for _p in pat.data.polygons:
+    for _vi in _p.vertices: _vmat[_vi] = _pm[_p.material_index]
+_tongue_v = [i for i, mn in _vmat.items() if mn == "tongue"]
+# lower teeth/gums = the vertices weighted to the jaw (the upper buck teeth also dip below M_Z, so a height cut caught them)
+_jg = pat.vertex_groups["jaw"].index if "jaw" in pat.vertex_groups else -1
+_jaw_v = set()
+if _jg >= 0:
+    for _v in pat.data.vertices:
+        for _g in _v.groups:
+            if _g.group == _jg and _g.weight > 0.5: _jaw_v.add(_v.index)
+_lower_v = [i for i, mn in _vmat.items() if mn in ("teeth", "gums") and i in _jaw_v]
+for _nm, _idx, _dv in (("teethDown", _lower_v, Vector((0, 0, -0.004))), ("tongueOut", _tongue_v, Vector((0, -0.014, 0)))):
+    _k = pat.shape_key_add(name=_nm, from_mix=False); _k.value = 0.0; _k.slider_min = 0.0; _k.slider_max = 1.0
+    for _i in _idx: _k.data[_i].co = pat.data.vertices[_i].co + _dv
+    print("POST KEY %-10s verts=%d" % (_nm, len(_idx)))
 rig = RIG
 REST_LIFT = -min((o.matrix_world @ v.co).z for o in scn.objects if o.type == "MESH" for v in o.data.vertices)
 for o in scn.objects:
@@ -471,6 +491,9 @@ top = max(v.co.z for v in pat.data.vertices)
 print("PATRICK tris %d verts %d mats %d bones %d unweighted %d height %.3f" % (tris, len(pat.data.vertices), len(pat.data.materials), len(BONES), unweighted, top))
 
 _exec("patrick_dance.py")
+# shape keys export with their current values as default morph weights (eyePop_L/R were 1.0 in rest)
+if pat.data.shape_keys:
+    for _kb in pat.data.shape_keys.key_blocks: _kb.value = 0.0
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "patrick.blend"))
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "patrick.glb"), export_format="GLB", use_selection=False,
                           export_animation_mode="ACTIONS",

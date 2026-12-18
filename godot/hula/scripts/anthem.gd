@@ -247,7 +247,10 @@ func _ready() -> void:
 	# out the singer and wash the screen: off in the anthem level, Trump keeps the three soft directional lights above
 	for sp in hall.spots:
 		if sp.get("piv") != null: (sp.piv as Node3D).visible = false
-		if sp.get("light") != null: (sp.light as SpotLight3D).light_energy = 0.0
+		if sp.get("light") != null:
+			(sp.light as SpotLight3D).light_energy = 0.0
+			(sp.light as SpotLight3D).visible = false      # hidden too: zero-energy visible lights still cost work per frame
+	hall.spots.clear()                                      # and stop _spots_tick() moving the dead cones every frame
 	# Trump
 	_setup_audio()
 	trump = (ResourceLoader.load("res://art/trump_anthem.glb") as PackedScene).instantiate()

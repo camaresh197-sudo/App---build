@@ -18,7 +18,7 @@ variants  SPEC = {"moves": "duo_x" (or "a,b"), "variants": {"name": [["old text"
           replacements into the repo build_duet.py (no build); --apply-best does so after the run (only if strictly better
           than base). The repo file is never touched otherwise.
 sheet     Contact sheet (build_duet.py --render [--frames]) of one move; prints the path.
-full      build_parallel.py (3 shards) -> prune_glb_morphs -> Jeff hair prep -> blender decimate 0.15 -> splice -> verify ->
+full      build_parallel.py (3 shards) -> prune_glb_morphs -> Jeff hair prep -> blender decimate 0.60 -> splice -> verify ->
           backup + copy to godot/hula/art/{jeff_boss,patrick}.glb and data json (who='JP' for disco_point, floss, grapevine_l,
           grapevine_r, run_man; duo_cuddle key dropped) -> godot --headless --check-only boss.gd. Stops before any git step.
           Nothing is installed if the verification of the new files fails. Long (tens of minutes).
@@ -46,7 +46,7 @@ CACHE = os.path.join(WORK, "cache")
 GROOVE = "duo_groove"
 JP_FIX = ["disco_point", "floss", "grapevine_l", "grapevine_r", "run_man"]
 DROP_KEYS = ["duo_cuddle"]
-HAIR_RATIO = "0.15"
+HAIR_RATIO = "0.60"   # user override: spend crowd face savings on Jeff; denser hair (25.9k -> ~104k tris, +78k, under the ~192k crowd saving)
 T0 = time.time()
 
 
@@ -200,7 +200,11 @@ def cmd_variants(a):
         d = os.path.join(run, name); os.makedirs(d, exist_ok=True)
         script = os.path.join(d, "build_duet.py")
         open(script, "w").write(text)
-        os.symlink(os.path.join(HERE, "plant.py"), os.path.join(d, "plant.py"))     # build_duet imports it from its own dir
+        dstp = os.path.join(d, "plant.py")
+        try: os.symlink(os.path.join(HERE, "plant.py"), dstp)     # build_duet imports it from its own dir
+        except OSError:
+            if os.path.exists(dstp): os.remove(dstp)               # stale symlink/file in the variant dir made copy2 raise SameFileError
+            shutil.copy2(os.path.join(HERE, "plant.py"), dstp)    # Windows without symlink right
         jobs.append((name, build_cmd(script, os.path.join(d, "out"), only_list(moves, not a.no_groove)), os.path.join(d, "log.txt")))
     log("variants: %s on %s (%d parallel)" % (list(patched), moves, a.jobs))
     rc = run_pool(jobs, a.jobs); res = {}
@@ -307,7 +311,7 @@ def step(name, cmd, lp, **kw):
 
 def cmd_full(a):
     need_inputs(); need_bin(GODOT)
-    if subprocess.run(["python3", "-c", "import numpy"], capture_output=True).returncode != 0: die("numpy missing (hair splice needs it)")
+    if subprocess.run([sys.executable, "-c", "import numpy"], capture_output=True).returncode != 0: die("numpy missing (hair splice needs it)")
     out = os.path.join(WORK, "full_" + time.strftime("%Y%m%d_%H%M%S")); os.makedirs(out)
     raw, post = os.path.join(out, "build"), os.path.join(out, "post")
     os.makedirs(post)
@@ -315,7 +319,7 @@ def cmd_full(a):
     log("full build into %s" % out)
     # build_parallel runs --only shards (never --art on them) and the merge step exports to --art
     step("parallel build (%d shards) + merge" % a.shards,
-         ["python3", os.path.join(HERE, "build_parallel.py"), "--jeff", JEFF, "--patrick", PAT, "--out", raw,
+         [sys.executable, os.path.join(HERE, "build_parallel.py"), "--jeff", JEFF, "--patrick", PAT, "--out", raw,
           "--art", os.path.join(raw, "art"), "--data", moves_json, "--shards", str(a.shards), "--blender", BLENDER],
          os.path.join(out, "build.log"))
     for g in ("jeff_boss.glb", "patrick.glb"):
@@ -323,14 +327,14 @@ def cmd_full(a):
         shutil.copy(os.path.join(raw, "art", g), os.path.join(post, g))
     clips, summ = parse_log(os.path.join(raw, "log.txt")) if os.path.exists(os.path.join(raw, "log.txt")) else ({}, {})
     log("clip frames per move: %s" % {k: v for k, v in summ.items() if v})
-    step("prune morphs", ["python3", os.path.join(HERE, "prune_glb_morphs.py")] + [os.path.join(post, g) for g in ("jeff_boss.glb", "patrick.glb")],
+    step("prune morphs", [sys.executable, os.path.join(HERE, "prune_glb_morphs.py")] + [os.path.join(post, g) for g in ("jeff_boss.glb", "patrick.glb")],
          os.path.join(out, "prune.log"))
     jeff = os.path.join(post, "jeff_boss.glb"); hair = os.path.join(post, "hair_only.glb"); pre = os.path.join(post, "hair_dec")
-    step("hair prep", ["python3", os.path.join(HERE, "glb_hair_prep.py"), jeff, hair], os.path.join(out, "hair_prep.log"))
+    step("hair prep", [sys.executable, os.path.join(HERE, "glb_hair_prep.py"), jeff, hair], os.path.join(out, "hair_prep.log"))
     step("hair decimate %s" % HAIR_RATIO, [BLENDER, "--background", "--factory-startup", "--python", os.path.join(HERE, "glb_hair_decimate.py"),
          "--", hair, pre, HAIR_RATIO], os.path.join(out, "hair_dec.log"))
     spliced = os.path.join(post, "jeff_spliced.glb")
-    step("hair splice", ["python3", os.path.join(HERE, "glb_hair_splice.py"), jeff, pre, spliced], os.path.join(out, "hair_splice.log"))
+    step("hair splice", [sys.executable, os.path.join(HERE, "glb_hair_splice.py"), jeff, pre, spliced], os.path.join(out, "hair_splice.log"))
     os.replace(spliced, jeff)
     data = json.load(open(moves_json))
     for k in JP_FIX:
@@ -358,7 +362,7 @@ def cmd_game(a):
     need_bin(GODOT)
     if a.end <= a.start: die("--end must be greater than --start")
     out = os.path.abspath(a.out or os.path.join(WORK, "game_%s_%s.mp4" % (a.start, a.end))); os.makedirs(os.path.dirname(out), exist_ok=True)
-    cmd = ["python3", os.path.join(REPO, "tools", "render_boss.py"), out, "--start", str(a.start), "--end", str(a.end)] + a.extra
+    cmd = [sys.executable, os.path.join(REPO, "tools", "render_boss.py"), out, "--start", str(a.start), "--end", str(a.end)] + a.extra
     log("game render: %s" % " ".join(cmd))
     rc = subprocess.call(cmd)
     if rc == 0: print(out)

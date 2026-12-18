@@ -29,7 +29,13 @@ def make_project(tmp, name, w, h, recorder):
     for e in os.scandir(ra.HULA):
         if e.name == "project.godot":
             continue
-        os.symlink(e.path, os.path.join(proj, e.name))
+        dst = os.path.join(proj, e.name)
+        # Windows unprivileged sessions have no symlink right: junction dirs (assets) and copy loose files
+        if os.name == "nt":
+            if e.is_dir(follow_symlinks=False): ra._junction(dst, e.path)
+            else: shutil.copy2(e.path, dst)
+        else:
+            os.symlink(e.path, dst)
     text = open(os.path.join(ra.HULA, "project.godot"), encoding="utf-8").read()
     text = ra._set_project_value(text, "window/size/window_width_override", w)
     text = ra._set_project_value(text, "window/size/window_height_override", h)

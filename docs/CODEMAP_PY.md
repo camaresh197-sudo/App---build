@@ -6,11 +6,13 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
 
 | File | Lines | ~Tokens |
 |---|---:|---:|
-| `tools/piper_sing.py` | 1543 | 18793 |
-| `tools/boss_duet/build_duet.py` | 1247 | 24971 |
-| `tools/boss_jeff/build_jeff.py` | 2187 | 36714 |
+| `tools\piper_sing.py` | 1543 | 18793 |
+| `tools\boss_duet\build_duet.py` | 1800 | 37651 |
+| `tools\boss_jeff\build_jeff.py` | 2192 | 36809 |
+| `tools\trump_anthem\bake_trump_anthem.py` | 815 | 11642 |
+| `tools\wb\wb.py` | 806 | 9860 |
 
-## `tools/piper_sing.py`
+## `tools\piper_sing.py`
 
 ```text
   87  def phonics
@@ -60,73 +62,96 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
 1517    def done
 ```
 
-## `tools/boss_duet/build_duet.py`
+## `tools\boss_duet\build_duet.py`
 
 ```text
   32  def arg
-  50  def upd
-  52  class Char
-  53    def __init__
-  73    def reset
-  76    def turn
-  83    def apply
-  93    def posed
-  96    def mesh_world
- 104    def bvh
- 109    def lowest
- 121  def rest_lowest
- 132  def unplant
- 139  def merge
- 145  def mirror
- 152  def blend
- 154  def add
- 165  def grounded
- 186  def touch
- 199  def with_curl
- 213  def solve_arm
- 231    def q
- 232    def err
- 264    def refine
- 290  def pull_in
- 303  def body
- 308  def avoid_of
- 312  def knee_touch
- 319  def jh
- 323  def pz
- 330  def pat_pt
- 337  def key_action
- 356  def ground_action
- 368  def finish
- 379  def plant_act
- 387  def solo
- 395  def pair
- 421  def want
- 463  def groove
- 489    def no_arm
- 565  def j_in
- 566  def j_out
- 567  def p_in
- 568  def p_out
- 569  def jarm
- 602  def p_grope_base
- 658    def bump
- 698    def bumps
- 777    def jhands
- 797    def jbent
- 822    def cheek
- 829    def phands
- 843    def arm_len
- 880    def phands_on
- 954  def dream_lift
- 967    def arms
- 976    def clasp
- 987    def heart
-1002    def clap
-1120    def sa
-1157  def plant_log
+  52  def upd
+  54  class Char
+  55    def __init__
+  75    def reset
+  78    def turn
+  85    def apply
+  95    def posed
+  98    def mesh_world
+ 106    def bvh
+ 111    def lowest
+ 123  def rest_lowest
+ 134  def unplant
+ 141  def merge
+ 147  def mirror
+ 154  def blend
+ 156  def add
+ 167  def grounded
+ 188  def touch
+ 201  def with_curl
+ 215  def solve_arm
+ 233    def q
+ 234    def err
+ 266    def refine
+ 292  def pull_in
+ 305  def body
+ 310  def avoid_of
+ 314  def knee_touch
+ 321  def jh
+ 325  def pz
+ 332  def pat_pt
+ 339  def key_action
+ 364  def ground_action
+ 376  def air_arc
+ 386  def finish
+ 397  def plant_act
+ 405  def solo
+ 418  def _file_sig
+ 420  def _char_src_hash
+ 424  def _act_sig
+ 429  def _check_key
+ 436  def pair
+ 477  def want
+ 522  def groove
+ 544    def no_arm
+ 567    def jsolve
+ 570    def jcount
+ 579    def pcount
+ 592    def sty
+ 677  def j_in
+ 678  def j_out
+ 679  def p_in
+ 680  def p_out
+ 681  def jarm
+ 714  def p_grope_base
+ 770    def bump
+ 810    def bumps
+ 858    def hold_pt
+ 867    def hold
+ 899    def jhands
+ 919    def jbent
+ 944    def cheek
+ 951    def phands
+ 965    def arm_len
+1002    def phands_on
+1076  def dream_lift
+1089    def arms
+1098    def clasp
+1109    def heart
+1124    def clap
+1141    def flip
+1285    def sd
+1298    def sd_spin
+1338    def sda
+1343    def sdf
+1361    def sa
+1414    def sk
+1490  def _dk
+1529  def _gv_keys
+1544  def _rm_keys
+1674  def _psec
+1695    def _jl
+1696    def _pl
+1710  def plant_log
 ```
 
-## `tools/boss_jeff/build_jeff.py`
+## `tools\boss_jeff\build_jeff.py`
 
 ```text
   32  def mat
@@ -207,21 +232,114 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
 1605  def smooth_bottom
 1610    def bw
 1633  def spread_key
-1638    def field
-1739  def pose_reset
-1742  def turn
-1746  def apply_pose
-1754  def mirror
-1763  def blend
-1766  def merge
-1770  def posed
-1773  def solve_reach
-1778    def err
-1811  def lowest_z
-1814  def ground
-1834  def smooth_action
-1846  def make_action
-1901  def walk_pose
-2143    def turn
-2153    def lowest
+1639    def field
+1740  def pose_reset
+1743  def turn
+1747  def apply_pose
+1755  def mirror
+1764  def blend
+1767  def merge
+1771  def posed
+1774  def solve_reach
+1779    def err
+1812  def lowest_z
+1815  def ground
+1835  def smooth_action
+1847  def make_action
+1902  def walk_pose
+2148    def turn
+2158    def lowest
+```
+
+## `tools\trump_anthem\bake_trump_anthem.py`
+
+```text
+  27  def log
+  53  def mat
+  65  def make_bvh
+  69  def head_side_x
+  72  def body_front_y
+  76  def blob
+  92  def skin_patch
+  95  def suit_patch
+ 117  def sstep
+ 120  def lerp
+ 121  def smooth_keys
+ 130  def wq
+ 132  def bvec
+ 142  def _pole_rest
+ 147  def pole_act
+ 149  def solve_arm
+ 161  def hand_quat
+ 166  def set_arm_pose
+ 211  def phone_vis
+ 243  def mouth_target_song
+ 252  def hl
+ 254  def emotion_song
+ 291  def blink_at
+ 298  def glance
+ 311  def begin
+ 315  def end
+ 323  def key_quat
+ 330  def kbv
+ 334  def snap
+ 338  def key_brow
+ 342  def key_eye
+ 353  def new_state
+ 356  def do_face
+ 383  def key_arm
+ 399  def key_rest_arms
+ 403  def key_rest_legs
+ 405  def key_rig_obj
+ 444  def wseg
+ 475  def pick_gesture
+ 484  def sing_accent
+ 604  def wave_sw
+ 633  def clamp01
+ 634  def sm
+ 712    def wind
+```
+
+## `tools\wb\wb.py`
+
+```text
+  31  def log
+  35  class quiet
+  37    def __enter__
+  40    def __exit__
+  44  def open_file
+  49  def renders
+  54  def meshes
+  59  def world_bounds
+  68  def inward_share
+  79  def cmd_info
+  95    def flag
+ 148  def g2b
+ 153  def godot_light_dir
+ 162  def srgb_lin
+ 167  def stage
+ 217  def aim_game
+ 224  def aim
+ 231  def contact_sheet
+ 246  def cmd_render
+ 280  def mirror
+ 287  def cmd_measure
+ 311  def cmd_export
+ 330  def bvh
+ 336  def cmd_pen
+ 356  def _region
+ 363  def _weight
+ 377  def _vec
+ 382  def _apply
+ 406  def cmd_edit
+ 509  def before_after
+ 534  def _overlap_pairs
+ 535    def tree
+ 549  def cmd_sweep
+ 573    def pose_frame
+ 636  def _mask_from_image
+ 651  def _fill_rows
+ 661  def cmd_compare
+ 737  def cmd_selftest
+ 749  def main
 ```

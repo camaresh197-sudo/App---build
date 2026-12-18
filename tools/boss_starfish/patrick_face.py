@@ -8,6 +8,20 @@ M_X, M_Z = 0.015, 1.735
 MW = 0.062
 LIP_MATS = ("lips", "mouth")
 EYES = {"L": (0.064, 1.845, 0.058), "R": (-0.062, 1.848, 0.050)}
+# v50: build_patrick.py drops the head by HEAD_DROP (~0.322 m) BEFORE this file runs, so the head-space landmarks above
+# were ~32 cm above the mesh: 44 of the 52 ARKit keys were all-zero and the few live deltas landed on the top star point.
+# Shift every landmark by the actual drop, measured from the lip vertices of the dropped head (works even if the drop changes).
+_h0 = bpy.data.objects.get("head")
+if _h0 is not None:
+    _m0 = [m.name if m else "" for m in _h0.data.materials]
+    _lip0 = set()
+    for _p in _h0.data.polygons:
+        if _m0[_p.material_index] in LIP_MATS: _lip0.update(_p.vertices)
+    if _lip0:
+        _DZ = sum(_h0.data.vertices[i].co.z for i in _lip0) / len(_lip0) - M_Z
+        M_Z += _DZ
+        EYES = {k: (v[0], v[1] + _DZ, v[2]) for k, v in EYES.items()}
+        print("FACE landmarks shifted by %+.4f (M_Z %.4f, eyes %.4f/%.4f)" % (_DZ, M_Z, EYES["L"][1], EYES["R"][1]))
 
 def sm(t):
     t = max(0.0, min(1.0, t)); return t * t * (3 - 2 * t)
@@ -162,16 +176,11 @@ def build_face(head):
     for s, nm in (("L", "eyePop_L"), ("R", "eyePop_R")):
         ex, ez, er = EYES[s]
         kk = head.data.shape_keys.key_blocks[nm]
+        kk.value = 0.0; kk.slider_min = 0.0; kk.slider_max = 1.0     # shape_key_add defaults to 1.0; that exported a popped eye in rest
         for i, p in enumerate(basis):
             d = math.hypot(p.x - ex, p.z - ez)
             w = fall(d, er * 1.6)
             kk.data[i].co = p + Vector(((p.x - ex) * 0.12 * w, 0, (p.z - ez) * 0.12 * w))
-    lo = bpy.data.objects.get("teeth_low")
-    if lo:
-        key("teethDown", lambda p, l: Vector((0, 0, -0.004)), obj=lo)
-    tg = bpy.data.objects.get("tongue")
-    if tg:
-        key("tongueOut", lambda p, l: Vector((0, -0.014, 0)), obj=tg)
     return head
 
 build_face(bpy.data.objects["head"])

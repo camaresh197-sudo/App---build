@@ -756,7 +756,7 @@ if want("duo_pat_pj"):
     PP_BACK = pull_in(P, PP_UP, usol, "R", P.posed("chest", pat_pt("chest", -0.12, -0.3, 0.9)), avoid_of((J, None), (P, "R")))   # v38: 0.9, was 1.0
     PP_STEP, _, _ = solve_arm(P, PP, "R", lambda: P.posed("chest", pat_pt("chest", -0.12, -0.3, 0.9)), avoid_of((J, None), (P, "R")))
     pair("duo_pat_pj",
-         j_in() + [(10, WILT), (30, WILT_SIGH), (50, WILT), (62, WILT)] + j_out(70),
+         j_in() + [(10, WILT), (30, WILT_SIGH), (50, WILT), (58, WILT)] + j_out(70),   # 58: 6 frames to rise out of WILT (was a 2-frame snap at 62->64)
          p_in() + [(8, merge(PP_STEP, P_ARM_DN)), (10, PP_STEP), (11, PP_UP), (14, PP_ON), (19, PP_UP), (25, PP_UP), (39, PP_ON), (44, PP_UP), (56, PP_UP), (58, PP_BACK[0]), (61, PP_BACK[1]), (63, GP_PULL[1]), (66, GP_PULL[0]), (70, GP)],
          hits=[14, 39], allow=[("hips", "hand.R"), ("thigh", "hand.R")])
 
@@ -1146,7 +1146,7 @@ if want("duo_dream"):
          j_in() + [(9, JD_RISE), (12, JD_A), (17, JD_B), (23, JD_A), (29, JD_B), (35, JD_A), (42, JD_BITE), (46, JD_BITE2), (50, JD_BITE), (55, JD_B), (61, JD_A)]
                   + FL + [(91, merge(flip(-360, "spring", -0.03), J_SIDE_L)), (93, GJ_SIDE)] + j_out(100),
          # v38: Patrick steps off to his spot by frame 9, before Jeff's left arm swings up past his head to the clasp
-         [(0, GP), (2, GP_PULL[0]), (4, GP_PULL[1]), (6, P_DOWN), (9, grounded(P, PX))] + jumps + [(86, PX_OPEN), (88, P_DOWN)] + p_out(100),   # v38: the shared way back
+         [(0, GP), (2, GP_PULL[0]), (4, GP_PULL[1]), (6, P_DOWN), (9, grounded(P, PX))] + jumps + [(86, PX_OPEN), (90, P_DOWN)] + p_out(100),   # v38: the shared way back (90: 4 frames for the 0.31 m planted step back)
          hits=list(mid_jumps), plift=dream_lift, jair=(67, 85, 0.5))
 
 # ---- duo_punch (the finale, "I'm dead from DICK on this day"): the old solo punch had Patrick turn side-on and step in

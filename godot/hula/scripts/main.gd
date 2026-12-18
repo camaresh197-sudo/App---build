@@ -37,6 +37,7 @@ var spawn_cd := 1.0
 var touch_id := -1
 var buttons: Array = []   # [Rect2, Callable]
 var shake := 0.0
+var draw_off := Vector2.ZERO        # this frame's shake offset (boss.gd's draw_set_transform resets restore it)
 var _restart_t := 0.0         # seconds spent at the title screen while a downloaded update waits
 var cheat := false             # the title cheat (6 taps on the title): all levels open, infinite health
 var boss: Node = null         # the Jeff and Patrick fight (scripts/boss.gd), while a boss node runs
@@ -77,7 +78,7 @@ func _input(e: InputEvent) -> void:
 	# so tapping a spot does nothing by itself and a drag moves him the same distance, like the HTML game.
 	# v50: on a computer the right mouse button drags the camera (the left one steers, as a touch)
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT: look_mouse = e.pressed
-	elif e is InputEventMouseMotion and look_mouse and boss and state == S.PLAY: boss.look_by(e.relative)
+	elif e is InputEventMouseMotion and look_mouse and boss and state == S.PLAY and not paused: boss.look_by(e.relative)
 	if e is InputEventScreenTouch:
 		var pos := _to_field(e.position)
 		if e.pressed:
@@ -184,6 +185,7 @@ func _process(dt: float) -> void:
 	var vm: int = int(Save.data.opt.music) * 100 + int(Save.data.opt.sfx)
 	if vm != _vm: _vm = vm; snd.set_volumes(int(Save.data.opt.music), int(Save.data.opt.sfx))
 	if cutscene: cutscene.update(dt)
+	if look_mouse and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT): look_mouse = false   # alt-tab lost the release
 	if paused:   # the pause menu: nothing moves (the song and the boss timeline are frozen in sound.gd), just redraw
 		queue_redraw(); return
 	if cheat and state == S.PLAY: hp = float(deck.st.max_hp)
@@ -324,6 +326,7 @@ func _finish(win: bool) -> void:
 	won = win
 	run_stars = 0
 	snd.stop_music()
+	if boss and boss.has_method("on_finish"): boss.on_finish()
 	if win:
 		run_stars = 1
 		var th: Array = map.star_thresholds()
@@ -360,7 +363,7 @@ func set_paused(on: bool) -> void:
 	if boss:
 		boss.process_mode = Node.PROCESS_MODE_DISABLED if on else Node.PROCESS_MODE_INHERIT
 		boss.set_viewports_frozen(on)
-	touch_id = -1; target = player
+	touch_id = -1; target = player; look_touch = -1
 
 func _pause_btn(R: float) -> void:
 	var r := Rect2(R - 46, 6, 38, 32)
@@ -395,8 +398,8 @@ func _draw() -> void:
 	buttons.clear()
 	if skip_hero and boss == null: return   # pre-level title draw in QA: hero3d/menu art were skipped
 	var R := _right()
-	var off := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 10.0
-	draw_set_transform(off)
+	draw_off = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 10.0
+	draw_set_transform(draw_off)
 	if boss and (state == S.PLAY or state == S.OVER or state == S.PICK): boss.draw_bg(R)
 	else: _sky(R)
 	if state == S.SECRET:

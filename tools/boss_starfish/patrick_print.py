@@ -29,7 +29,7 @@ def build_print(head, out_dir):
     cam.rotation_euler = ((hc - cam.location).to_track_quat("-Z", "Y")).to_euler()
     prev_cam = scn.camera; prev_res = (scn.render.resolution_x, scn.render.resolution_y)
     scn.camera = cam
-    scn.render.resolution_x = scn.render.resolution_y = 512
+    scn.render.resolution_x = scn.render.resolution_y = 1024
     scn.cycles.samples = 32
     png = os.path.join(out_dir, "patrick_shirt_print.png")
     scn.render.filepath = png
@@ -39,17 +39,19 @@ def build_print(head, out_dir):
     bg.inputs["Color"].default_value = old_col; bg.inputs["Strength"].default_value = old_str
     bpy.data.objects.remove(cam, do_unlink=True)
     # ---- the sheet of paper
-    im = Image.open(png).convert("RGB").resize((440, 440))
-    sheet = Image.new("RGB", (488, 608), (255, 255, 255))
-    sheet.paste(im, (24, 40))
-    sheet = ImageChops.multiply(sheet, Image.new("RGB", (488, 608), (250, 244, 226)))
-    ImageDraw.Draw(sheet).rectangle((0, 0, 487, 607), outline=(205, 198, 180), width=4)
+    im = Image.open(png).convert("RGB").resize((880, 880), Image.LANCZOS)
+    sheet = Image.new("RGB", (976, 1216), (255, 255, 255))
+    sheet.paste(im, (48, 80))
+    sheet = ImageChops.multiply(sheet, Image.new("RGB", (976, 1216), (250, 244, 226)))
+    ImageDraw.Draw(sheet).rectangle((0, 0, 975, 1215), outline=(205, 198, 180), width=8)
     paper = os.path.join(out_dir, "patrick_shirt_paper.png")
     sheet.save(paper)
     # ---- quad on the tee front, textured with the sheet
     mat = bpy.data.materials.new("tee_paper"); mat.use_nodes = True
     nt = mat.node_tree; bsdf = nt.nodes["Principled BSDF"]
     tex = nt.nodes.new("ShaderNodeTexImage"); tex.image = bpy.data.images.load(paper)
+    uvn = nt.nodes.new("ShaderNodeUVMap"); uvn.uv_map = "UVMap"      # explicit UV0: exporter wrote texCoord -1 without it
+    nt.links.new(uvn.outputs["UV"], tex.inputs["Vector"])
     nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
     cx, cz = PC.x, PC.z
     hw, hh = PW / 2, PH / 2

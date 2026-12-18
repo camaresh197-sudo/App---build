@@ -1,4 +1,10 @@
 extends Node
+# v57: runs after the models' AnimationPlayers each frame so the spring layer can add its trailing rotations on top
+# of the keyed poses (tick() runs in main.gd's _process BEFORE the SubViewport's AnimationPlayers update).
+class SpringHook extends Node:
+	var b
+	func _process(dt: float) -> void:
+		if b != null: b._springs_apply(dt)
 # Boss fight: Jeff and Patrick sing the victory song at the hero (Wren v37, 2026-12-10).
 # A fixed 3D arena (no scrolling while the boss is on): the two bosses stand on a neon stage at the top of the screen,
 # the hero is at the bottom and fires upward. Everything runs on the song clock (sound.gd beat_t), so every move,
@@ -140,6 +146,11 @@ var fans_lost := 0
 var fp_f := 1.0                       # focal length, field units
 var fp_back := 3.5                     # camera distance behind the hero's plane (set so the plane shows 1:1)
 var plane_up := 0.27                   # the hero's plane centre over his eyes (he looks up: his dodge zone is up in the view)
+var _cx := 0.0                         # m._right() * 0.5, refreshed once per tick
+var _cpos := Vector3.ZERO              # camera eye and forward, refreshed in _fp_cam
+var _cfw := Vector3(0, 0, -1)
+var _heart_tex: Texture2D
+var turd_geo := {}                     # sd -> [r, out, body, under, band, cracks(6 pts), sheen, specks(3 pts)]
 var props: Array = []                  # 3D things on and over the stage: falling turds, logs, puddles, bits, Patrick's lobs
 var smears: Array = []                 # a lob that hit: brown splats on the view, fading
 var hand_bi := -1                      # Patrick's throwing hand bone
@@ -162,6 +173,7 @@ const RAINBOW := [Color("ff3b3b"), Color("ff9f1a"), Color("ffe234"), Color("3ddc
 
 var vp: SubViewport
 var cam: Camera3D
+var spring_hook: Node
 var J := {}
 var P := {}
 var t := 0.0                           # song time, s (0 = the song's first downbeat)
@@ -191,9 +203,12 @@ var stuck := 0.0
 var fire_cd := 0.0
 var call_txt := ""
 var call_t := 0.0
+var call_w := 0.0
 var lyric := ""
 var lyric_words: Array = []
 var lyric_t0 := 0.0
+var _lyr_w: Array = []
+var _lyr_tot := 0.0
 var dmg_j := 0.0
 var dmg_p := 0.0
 var bar_j := 1.0
@@ -245,14 +260,15 @@ const AK_P := {
 	"look_up": {"eyeLookUp_LR": 1.0}, "look_down": {"eyeLookDown_LR": 1.0},
 	"smile": {"mouthSmile_LR": 1.0, "cheekSquint_LR": .40}, "frown": {"mouthFrown_LR": 1.0},
 	"surprised": {"eyeWide_LR": 1.0, "browInnerUp": .6, "browOuterUp_LR": .5, "jawOpen": .25, "eyePop_L": .5, "eyePop_R": .5},
-	"tongue_out": {"tongueOut": 1.0},
-	"derp": {"eyeLookIn_LR": .9, "eyeBlinkLeft": .5, "tongueOut": 1.0},
+	"tongue_out": {"tongueOut": 1.0, "jawOpen": .45},
+	"derp": {"eyeLookIn_LR": .9, "eyeBlinkLeft": .5, "tongueOut": 1.0, "jawOpen": .35},
 }
 # per-character bone limits (deg) for the face bones; axes are the bones' local axes as exported (checked by render)
 const FB_J := {"jaw": 20.0, "eye_yaw": 28.0, "eye_pitch": 22.0, "lid": 38.0}
 const FB_P := {"jaw": 16.0, "eye_yaw": 28.0, "eye_pitch": 22.0, "lid": 88.0}
 
 func _ready() -> void:
+	_cx = m._right() * 0.5
 	vp = SubViewport.new()
 	vp.transparent_bg = true
 	vp.msaa_3d = Viewport.MSAA_DISABLED if OS.get_environment("BOSS_NO_MSAA") == "1" else Viewport.MSAA_2X
@@ -286,6 +302,7 @@ func _ready() -> void:
 		hall = HallScript.new(); hall.build(vp, self)
 	J = _char("res://art/jeff_boss.glb", "jeff", 2.1)
 	P = _char("res://art/patrick.glb", "patrick", 1.75)
+	spring_hook = SpringHook.new(); (spring_hook as SpringHook).b = self; spring_hook.name = "SpringHook"; spring_hook.process_priority = 100; vp.add_child(spring_hook)
 	if FP:
 		for c in [J, P]: (c.node as Node3D).scale = Vector3.ONE * BOSS_S
 	var psk: Array = (P.node as Node).find_children("*", "Skeleton3D", true, false)
@@ -299,6 +316,7 @@ func _ready() -> void:
 		var md = JSON.parse_string(mf.get_as_text())
 		if typeof(md) == TYPE_DICTIONARY: moves = md
 	_resize()
+	_cx = m._right() * 0.5
 	var R: float = m._right()
 	J.pos = Vector2(R * 0.5 - 115.0, -60.0)
 	P.pos = Vector2(R * 0.5 + 115.0, FOOT_Y)
@@ -337,6 +355,7 @@ func _char(path: String, who: String, h: float) -> Dictionary:
 					a.remove_track(ti); cut += 1
 		if cut: print("BOSS %s: %d face-bone tracks dropped" % [who, cut])
 	_ak_bind(c)
+	_spring_setup(c)
 	return c
 
 # v46: find the ARKit face (shape index per mesh, once) and the face bones
@@ -369,7 +388,7 @@ func _ak_bind(c: Dictionary) -> void:
 	c.butt_bi = c.sk.find_bone("butt.L") if c.sk else -1
 	if int(c.butt_bi) >= 0: c.butt_rest = (c.sk as Skeleton3D).get_bone_rest(c.butt_bi).origin
 	if c.sk:
-		for b in ["jaw", "eye.L", "eye.R", "lidU.L", "lidU.R", "lidL.L", "lidL.R", "tongue.1", "tongue.2", "tongue.3", "shades"]:
+		for b in ["jaw", "eye.L", "eye.R", "lidU.L", "lidU.R", "lidL.L", "lidL.R", "tongue.1", "tongue.2", "tongue.3", "tongue_1", "tongue_2", "tongue_3", "shades"]:
 			var bi: int = c.sk.find_bone(b)
 			if bi >= 0:
 				var rest: Transform3D = c.sk.get_bone_rest(bi)
@@ -416,9 +435,11 @@ func _ak_apply(c: Dictionary, w: Dictionary) -> void:
 		var wide := clampf(float(o.get("eyeWide" + sd, 0.0)), 0.0, 1.0)
 		if fb.has("lidU" + b): _fb_rot(sk, fb["lidU" + b], Vector3.RIGHT, deg_to_rad(L.lid * blink - 8.0 * wide) + pitch * 0.5)
 		if fb.has("lidL" + b): _fb_rot(sk, fb["lidL" + b], Vector3.RIGHT, -deg_to_rad(6.0) * float(o.get("eyeSquint" + sd, 0.0)) + pitch * 0.2)
-	var tu := float(o.get("@tongue_up", 0.0))
+	var tu := maxf(float(o.get("@tongue_up", 0.0)), float(o.get("tongueOut", 0.0)))
 	if fb.has("tongue.2"): _fb_rot(sk, fb["tongue.2"], Vector3.RIGHT, -deg_to_rad(20.0) * tu)
+	elif fb.has("tongue_2"): _fb_rot(sk, fb["tongue_2"], Vector3.RIGHT, deg_to_rad(30.0) * tu)
 	if fb.has("tongue.3"): _fb_rot(sk, fb["tongue.3"], Vector3.RIGHT, -deg_to_rad(35.0) * tu)
+	elif fb.has("tongue_3"): _fb_rot(sk, fb["tongue_3"], Vector3.RIGHT, deg_to_rad(55.0) * tu)
 	if fb.has("shades"):
 		var pk := float(o.get("@peek", 0.0))
 		var r: Transform3D = fb.shades[1]
@@ -462,7 +483,9 @@ func clip_of(r: int) -> String:
 	if int(B[13]) == 1 and k == "E3" and lips.has("E3fin"): k = "E3fin"
 	return k if lips.has(k) else ""
 func clip_t0(r: int) -> float:
-	return rt(r) - 0.14            # the clip's 0.15 s lead-in: its file starts just before the row
+	var k := clip_of(r)
+	if k == "" or m.snd == null or not m.snd.vox.has(k): return rt(r) - 0.14
+	return rt(r) - float(m.snd.vox[k][1]) + 0.01   # same per-clip lead as sound.gd (data_vox): the clip's file starts at rt - lead + 10 ms
 func word_t(r: int, i: int) -> float:
 	var k := clip_of(r)
 	if k == "": return rt(r)
@@ -535,7 +558,7 @@ func _timeline() -> void:
 	#      grapevine left (38.97-40.37); DISCO POINT (40.42-42.09); running man into the left-centre mark (42.14-44.31).
 	#   J: thrust on "bate" (31.85); TWERK (33.64-35.31); helicopter spin -> full BACKFLIP (lands on the DEATH DROP call) -> crouch -> ta-da (35.48-37.68);
 	#      blow kiss on "sandwich" (39.07); double take on "straight"; running man into the mark (43.56-44.31).
-	var t_break := rt(16) - 0.14 + float(moves.get("duo_hipbump", {}).get("len", 2.133)) + float(moves.get("duo_grope_jp", {}).get("len", 1.6)) + 0.03
+	var t_break := clip_t0(16) + float(moves.get("duo_hipbump", {}).get("len", 2.133)) + float(moves.get("duo_grope_jp", {}).get("len", 1.6)) + 0.03
 	_go(P, Vector2(p_wing, FOOT_Y), t_break, t_break + 0.99, "run_man", 0.0, "idle", -0.20, 0.0, 1.0)
 	_go(J, Vector2(j_show, FOOT_Y), t_break + 0.02, t_break + 1.95, "grapevine_l", 1.6, "idle", 0.35, 0.0)
 	# v47 TURD TOSS: two overhand throws at the hero, shifted so each wind-up starts after Patrick is back on his mark
@@ -575,13 +598,15 @@ func _timeline() -> void:
 	# D2 "Stuck deep in Jakes ass": Patrick spanks Jeff's bent-over butt on "ass"
 	_duo_at(word_t(39, 4), "duo_spank_pj")
 	# D4 "Oh woah is me": Jeff swoons, hand to his forehead; Patrick takes his other hand and swings it to comfort him; tears rain
-	at(clip_t0(41), func(): _duo("duo_console"); _sad(J, 3.3))
+	# the console starts once the spank's tail has finished (it used to cut in 0.163 s early); pop/spank shift to match
+	var t_console := maxf(clip_t0(41), word_t(39, 4) - hit_of("duo_spank_pj", 0) + float(moves.get("duo_spank_pj", {}).get("len", 2.2)))
+	at(t_console, func(): _duo("duo_console"); _sad(J, 3.3))
 	at(word_t(41, 2), func(): _kiss(P); _hearts_at(J, 6); _blush(P, 2.0))
-	at(68.75, func(): _duo("duo_pop"))
+	at(68.86, func(): _duo("duo_pop"))
 	# D6 "Fucking retard im gay Jeff": angry, Jeff spanks Patrick on "gay", stomps on "Jeff"
 	at(rt(43), func(): _face(J, "brow_angry", 0.9, 1.2))
-	_duo_at(word_t(43, 3), "duo_spank_jp")
-	at(word_t(43, 3), func(): _blush(J, 2.0); _hearts_at(J, 6))
+	_duo_at(word_t(43, 3) + 0.03, "duo_spank_jp")
+	at(word_t(43, 3) + 0.03, func(): _blush(J, 2.0); _hearts_at(J, 6))
 	at(71.20, func(): _duo("duo_pop"))
 	# final chorus: everything faster
 	at(rt(44) + 0.8, func(): finale = true)
@@ -600,13 +625,14 @@ func _timeline() -> void:
 		_shot(J, "duo_punch", 0.12, 1.0, 0.0, 0.0, true); _shot(P, "duo_punch", 0.12, 1.0, 0.0, 0.0, true)
 	)
 	at(hit_t, _groin_hit)
-	at(hit_t + 0.9, func(): _fade(J, 1.0, 0.0, 1.6); dead_j = true)
+	at(hit_t + 0.9, func(): dead_j = true)
+	at(hit_t + 1.5, func(): _fade(J, 1.0, 0.0, 1.6))                 # after the face-plant (duo_punch JH_DOWN f60), not while he kneels
 	# then he turns to the front and does the same to himself on the song's last hit
 	at(rt(53) - 1.0, func(): P.yaw = 0.0; P.hold = false; _base(P, "idle"))
 	at(rt(53) - 0.4, func(): _shot(P, "self_punch", 0.1, 1.0, 0.0, 0.0, true))
 	at(rt(53), func(): _face(P, "surprised", 1.0, 9.0); _face(P, "tongue_out", 0.8, 9.0); _stars_burst(P.pos + Vector2(0, -40)))
 	at(rt(53) + 0.8, func(): _fade(P, 1.0, 0.0, 1.6); dead_p = true)
-	at(rt(53) + 3.0, func(): won_t = t)
+	at(rt(53) + 3.45, func(): won_t = t)                             # last ring-out sample ends ~rt+3.36; finish just after it
 	tl.sort_custom(func(a, b): return a[0] < b[0])
 
 # where Patrick stands to reach the pile with his right hand (his right is the hall's left)
@@ -647,7 +673,8 @@ func _go(c: Dictionary, to: Vector2, t0: float, t1: float, anim := "walk", z1 :=
 		var loop_len := 1.067
 		if c.ap and (c.ap as AnimationPlayer).has_animation(anim): loop_len = (c.ap as AnimationPlayer).get_animation(anim).length
 		var stride: float = float(STRIDE_M.get(anim, 2.4))
-		c.mv_cad = clampf((from.distance_to(to) / U) * loop_len * BOSS_S / (maxf(0.05, t1 - t0) * stride) * mul, 0.55, 2.2)
+		var path_w := Vector2((to.x - from.x) * sc / U, z1 - z0).length()   # include depth travel, not just field-plane distance
+		c.mv_cad = clampf(path_w * loop_len / (maxf(0.05, t1 - t0) * stride) * mul, 0.55, 2.2)
 		_base(c, anim)
 	)
 
@@ -659,6 +686,10 @@ func hit_of(name: String, i: int) -> float:
 # both start the same-named paired move together, side by side and facing front (as it was solved)
 func _duo(name: String) -> void:
 	if dead_j or dead_p: return
+	if can.get("on", false) or float(can.get("k", 0.0)) > 0.0:       # a paired move owns both pairs of arms: drop the cannon + IK at once
+		can.on = false; can.k = 0.0; can.fan = -1
+		if can_ik: can_ik.influence = 0.0
+		if cannon: cannon.visible = false
 	J.yaw = 0.0; P.yaw = 0.0
 	_shot(J, name, 0.12); _shot(P, name, 0.12)
 	if SLAPS.has(name):
@@ -782,6 +813,7 @@ func _chorus(hold_row: int, duo_j: Vector2, duo_p: Vector2, fin: bool, mode := 1
 var qa_audio_only := OS.get_environment("BOSS_AUDIO_ONLY") == "1"   # tools/render_boss.py audio pass: no drawing
 func tick(dt: float) -> void:
 	_resize()
+	_cx = m._right() * 0.5
 	if qa_audio_only:
 		if vp: vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		if close_vp: close_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -799,14 +831,14 @@ func tick(dt: float) -> void:
 	for e in emit:
 		while t >= e.next and e.next < e.t1:
 			(e.fn as Callable).call(); e.next += e.every
-	emit = emit.filter(func(e): return e.next < e.t1)
+	if not emit.is_empty(): emit = emit.filter(func(e): return e.next < e.t1)
 	_hero(dt)
 	if FP:
 		plane_up = fp_back * tan(deg_to_rad(LOOK_UP + look - RET_DOWN))
 		_fp_cam()
 	_bullets(dt)
 	if FP: _props(dt); hall.tick(t)
-	for c in [J, P]: _update_char(c, dt)
+	_update_char(J, dt); _update_char(P, dt)
 	if FP:
 		_cannon_tick(dt)
 		if close_vp and not qa_audio_only and not get_tree().root.has_meta("qa_skip_render"):
@@ -820,20 +852,21 @@ func tick(dt: float) -> void:
 			_close_prev = _close_visible
 			if _close_visible: _close_cam(dt)
 	var hs := 0.0 if t < hs_end else (1.7 if t < hs_end + HS_T / 0.7 else 1.0)   # freeze, then catch up to the song
-	for c in [J, P]:
-		if c.ap: (c.ap as AnimationPlayer).speed_scale = hs * float(c.get("aspd", 1.0))
-	for tr in trails:
-		if t >= float(tr.t0) and t <= float(tr.t1): tr.pts.append([t, _palm(tr.c, "L"), _palm(tr.c, "R")])
-	trails = trails.filter(func(tr): return t < float(tr.t1) + 0.3)
-	slaps = slaps.filter(func(sl): return t - float(sl.t0) < 1.6)
-	for s in sparks:
-		s.p += s.v * dt; s.life -= dt; s.v.y += s.get("g", 0.0) * dt
-		if s.has("age"): s.age += dt
-		if s.has("floor") and s.p.y > s.floor:                   # v41: wet bits stick where they land
-			s.p.y = s.floor; s.v = Vector2.ZERO; s.g = 0.0
-	sparks = sparks.filter(func(s): return s.life > 0.0)
+	if J.ap: (J.ap as AnimationPlayer).speed_scale = hs * float(J.get("aspd", 1.0))
+	if P.ap: (P.ap as AnimationPlayer).speed_scale = hs * float(P.get("aspd", 1.0))
+	if not trails.is_empty():
+		for tr in trails:
+			if t >= float(tr.t0) and t <= float(tr.t1): tr.pts.append([t, _palm(tr.c, "L"), _palm(tr.c, "R")])
+		trails = trails.filter(func(tr): return t < float(tr.t1) + 0.3)
+	if not slaps.is_empty(): slaps = slaps.filter(func(sl): return t - float(sl.t0) < 1.6)
+	if not sparks.is_empty():
+		for s in sparks:
+			s.p += s.v * dt; s.life -= dt; s.v.y += s.get("g", 0.0) * dt
+			if s.has("age"): s.age += dt
+			if s.has("floor") and s.p.y > s.floor:                   # v41: wet bits stick where they land
+				s.p.y = s.floor; s.v = Vector2.ZERO; s.g = 0.0
+		sparks = sparks.filter(func(s): return s.life > 0.0)
 	call_t -= dt
-	_bars()
 	if won_t >= 0.0 and t >= won_t and m.state == m.S.PLAY:
 		m._finish(true)
 
@@ -885,9 +918,100 @@ func _update_char(c: Dictionary, dt: float) -> void:
 		_set_alpha(c, a)
 		if u3 >= 1.0:
 			c.fade = []
-			if a >= 0.999: _clear_alpha(c)
+			_clear_alpha(c)
 			if a <= 0.001: nd.visible = false
 	_face_update(c)
+	_spring_restore(c)
+
+# Runs in tick() BEFORE the AnimationPlayers: undo last frame's spring offset so a stopped (held) AnimationPlayer
+# cannot make _springs() read back its own output and compound it. The AnimationPlayer then writes this frame's keys,
+# or leaves the restored base rotation; SpringHook applies the new offset after it.
+func _spring_restore(c: Dictionary) -> void:
+	var sk: Skeleton3D = c.get("sk")
+	if sk == null or not c.has("spr"): return
+	for sp in c.spr:
+		if bool(sp.bset): sk.set_bone_pose_rotation(int(sp.bi), sp.bq as Quaternion)
+
+func _springs_apply(dt: float) -> void:
+	if _frozen or qa_audio_only: return
+	if not (J is Dictionary) or not (P is Dictionary): return
+	if (J as Dictionary).is_empty() or (P as Dictionary).is_empty(): return
+	_springs(J, dt); _springs(P, dt)
+
+# v57 secondary motion: a damped torsional spring on each loose part, driven by how fast its parent bone turns this
+# frame (the child trails the parent and overshoots when the move stops). The geometry already carries these bones
+# (Jeff: hat + 3-bone cape; Patrick: 3-bone mohawk, 4-bone tail, belly), so it costs a handful of local rotations and
+# no extra skinning. Trail amplitude is clamped small; big jumps (clip cuts, fades, teleports) reset the spring.
+func _spring_setup(c: Dictionary) -> void:
+	c.spr = []
+	var sk: Skeleton3D = c.get("sk")
+	if sk == null: return
+	var cfg: Array = []
+	# gain g = k * trail_time (s): steady lag = parent_angular_velocity * trail_time, clamped to mx. Tuned from the
+	# fixed-fps probe: g 0.04-0.08 gave only 0.03-0.5 deg (invisible); these give ~3 deg cape/hat, ~6-9 deg mohawk,
+	# ~9 deg tail base (up to its 14-17 deg clamp on the fast floss/punch swings) and ~3 deg belly.
+	if c.who == "jeff":
+		cfg = [["hat", 180.0, 17.0, 6.30, 0.09], ["cape.0", 95.0, 10.0, 7.60, 0.18],
+			   ["cape.1", 68.0, 8.5, 6.80, 0.23], ["cape.2", 46.0, 7.0, 5.50, 0.28]]
+	else:
+		cfg = [["mohawk_1", 175.0, 11.0, 8.75, 0.15], ["mohawk_2", 125.0, 9.5, 7.50, 0.19], ["mohawk_3", 85.0, 8.0, 6.40, 0.23],
+			   ["tail", 110.0, 10.0, 6.60, 0.20], ["tail_2", 80.0, 8.5, 4.80, 0.24], ["tail_tip", 55.0, 7.0, 3.85, 0.28],
+			   ["tail_end", 38.0, 6.0, 3.00, 0.30], ["belly", 150.0, 13.0, 3.75, 0.055]]
+	for q in cfg:
+		var bi: int = sk.find_bone(String(q[0]))
+		if bi < 0: continue
+		var pbi: int = sk.get_bone_parent(bi)
+		if pbi < 0: continue
+		c.spr.append({"bi": bi, "pbi": pbi, "k": float(q[1]), "c": float(q[2]), "g": float(q[3]), "mx": float(q[4]),
+					  "x": Vector3.ZERO, "v": Vector3.ZERO, "pq": Quaternion.IDENTITY, "ok": false,
+					  "bq": Quaternion.IDENTITY, "bset": false})
+
+func _springs(c: Dictionary, dt: float) -> void:
+	if dt <= 0.0 or float(c.get("alpha", 1.0)) < 0.999: return
+	var sk: Skeleton3D = c.get("sk")
+	if sk == null or not c.has("spr") or (c.spr as Array).is_empty(): return
+	if (c.node as Node3D).visible == false: return
+	var sdt := minf(dt, 0.034)
+	if dt > 0.12:
+		for sp in c.spr: sp.ok = false
+		return
+	# the AnimationPlayers just wrote local poses: refresh skeleton globals before reading the driver's parent pose
+	if sk.has_method("force_update_all_bone_transforms"): sk.force_update_all_bone_transforms()
+	for sp in c.spr:
+		var bi: int = int(sp.bi)
+		var tq: Quaternion = sk.get_bone_pose_rotation(bi)   # AP pose this frame, or restored base if AP stopped
+		sp.bq = tq; sp.bset = true
+		var pg: Basis = sk.get_bone_global_pose(int(sp.pbi)).basis.orthonormalized()
+		var pq: Quaternion = pg.get_rotation_quaternion()
+		if not bool(sp.ok):
+			sp.pq = pq; sp.ok = true; continue
+		var dq: Quaternion = pq * (sp.pq as Quaternion).inverse()
+		if dq.w < 0.0: dq = -dq
+		var ww := clampf(dq.w, -1.0, 1.0)
+		var ang := 2.0 * acos(ww)
+		if ang > 0.85:                                   # cut / teleport: drop the stored velocity
+			sp.pq = pq; sp.x = Vector3.ZERO; sp.v = Vector3.ZERO
+			sk.set_bone_pose_rotation(bi, tq)
+			if sk.has_method("force_update_all_bone_transforms"): sk.force_update_all_bone_transforms()
+			continue
+		var av := Vector3(dq.x, dq.y, dq.z)
+		var al := av.length()
+		var rv := Vector3.ZERO
+		if al > 1e-5 and ang > 1e-6: rv = av / al * (ang / sdt)   # parent angular velocity, skeleton space
+		sp.pq = pq
+		var gb: Basis = pg * Basis(tq)
+		var wl: Vector3 = gb.inverse() * rv               # into this bone's local frame
+		var acc: Vector3 = -wl * float(sp.g) - (sp.x as Vector3) * float(sp.k) - (sp.v as Vector3) * float(sp.c)
+		sp.v = (sp.v as Vector3) + acc * sdt
+		sp.x = (sp.x as Vector3) + (sp.v as Vector3) * sdt
+		var xv: Vector3 = sp.x
+		var xl := xv.length()
+		if xl > float(sp.mx):
+			sp.x = xv / xl * float(sp.mx); sp.v = (sp.v as Vector3) * 0.5; xv = sp.x; xl = float(sp.mx)
+		var oq := Quaternion.IDENTITY
+		if xl > 1e-5: oq = Quaternion(xv / xl, xl)
+		sk.set_bone_pose_rotation(bi, (tq * oq).normalized())   # always write base * offset (identity included)
+		if sk.has_method("force_update_all_bone_transforms"): sk.force_update_all_bone_transforms()
 
 func _play(c: Dictionary, name: String, blend := 0.2, speed := 1.0) -> void:
 	if c.ap == null or not c.ap.has_animation(name): return
@@ -897,8 +1021,9 @@ func _play(c: Dictionary, name: String, blend := 0.2, speed := 1.0) -> void:
 		c.ap.seek(fposmod(t, 4.0 * BEAT) * speed, true)
 
 func _base(c: Dictionary, name: String) -> void:
+	var keep: bool = c.base == name and c.shot == "" and c.ap != null and (c.ap as AnimationPlayer).is_playing() and String((c.ap as AnimationPlayer).current_animation) == name
 	c.base = name; c.aspd = 1.0
-	if c.shot == "": _play(c, name)
+	if c.shot == "" and not keep: _play(c, name)   # keep an already-running loop's phase (in-place run_man -> travelling run_man)
 
 # a one-shot: plays, then returns to the base loop (hold = stay on its last frame)
 func _shot(c: Dictionary, name: String, blend := 0.12, speed := 1.0, from := 0.0, dur := 0.0, hold := false) -> void:
@@ -917,6 +1042,11 @@ func _sing(c: Dictionary, r: int) -> void:
 	c.clip = k; c.clip_t0 = clip_t0(r)
 	if c.base == "idle": c.sang = true; _base(c, "sing")
 	lyric = lips[k].text; lyric_words = lips[k].words; lyric_t0 = c.clip_t0
+	var cf := ThemeDB.fallback_font
+	_lyr_w.clear(); _lyr_tot = 0.0
+	for wd in lyric_words:
+		var ww := cf.get_string_size(String(wd[0]) + " ", HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		_lyr_w.append(ww); _lyr_tot += ww
 
 func _move(c: Dictionary, from: Vector2, to: Vector2, t0: float, t1: float, drop := false, z1 := 0.0) -> void:
 	c.mv = [from, to, t0, t1]; c.drop = drop; c.mz = [float(c.z), z1]      # v51: every move also ends at depth z1 (0 = the stage's middle line)
@@ -944,6 +1074,7 @@ func _surprise(c: Dictionary, secs: float) -> void:
 
 func _face_update(c: Dictionary) -> void:
 	if c.meshes.is_empty(): return
+	if c.clip == "" and c.face.is_empty() and not c.get("fa_on", false): return
 	var w := {}                       # shape name -> weight, shared by every mesh of the character
 	# lips: the clip's frame, interpolated
 	if c.clip != "" and lips.has(c.clip):
@@ -971,7 +1102,9 @@ func _face_update(c: Dictionary) -> void:
 		var ww := float(v[0]) * clampf((float(v[1]) - t) / 0.3, 0.0, 1.0)
 		if v.size() >= 4: ww *= clampf((t - float(v[2])) / maxf(0.01, float(v[3]) - float(v[2])), 0.0, 1.0)
 		w[k] = maxf(float(w.get(k, 0.0)), ww)
-	if c.get("ak", false): _ak_apply(c, w); return
+	if c.get("ak", false):
+		c.fa_on = c.clip != "" or not c.face.is_empty()   # set after the clip-end check above: one last zeroing pass, then idle frames return early
+		_ak_apply(c, w); return
 	for mi in c.meshes:
 		var msh: MeshInstance3D = mi
 		for i2 in msh.mesh.get_blend_shape_count():
@@ -1013,6 +1146,7 @@ func _clear_alpha(c: Dictionary) -> void:
 # ---------------------------------------------------------------- abilities
 func _call(s: String) -> void:
 	call_txt = s; call_t = 1.3
+	call_w = ThemeDB.fallback_font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
 
 func eye(c: Dictionary) -> Vector2:
 	return c.pos + Vector2(0, -(1.84 if is_same(c, J) else 1.523) * U)
@@ -1046,9 +1180,25 @@ func _ell(c: Vector2, rx: float, ry: float, col: Color) -> void:
 # shaded underside, a lighter top band with a thin moist sheen, a few surface cracks and specks. sd seeds the shape so
 # no two match; sq squashes it (impact and settling on the floor); a fades it.
 func _turd(p: Vector2, r: float, ang: float, sd := 0.0, sq := 0.0, a := 1.0, ln := 0.0) -> void:
+	var g = turd_geo.get(sd)
+	if g == null or absf(float(g[0]) - r) > r * 0.02:
+		if turd_geo.size() > 128: turd_geo.clear()
+		g = _turd_build(sd, r, ln); turd_geo[sd] = g
+	m.draw_set_transform(p + m.draw_off, ang, Vector2(1.0 + sq * 1.6, maxf(0.15, 1.0 - sq)))
+	m.draw_colored_polygon(g[1], Color(POO[0], a))
+	m.draw_colored_polygon(g[2], Color(POO[2], a))
+	m.draw_colored_polygon(g[3], Color(POO[1], a))                        # underside in shadow
+	m.draw_colored_polygon(g[4], Color(POO[3], a * 0.85))                 # lit top
+	var cr: PackedVector2Array = g[5]
+	for i in 3: m.draw_line(cr[i * 2], cr[i * 2 + 1], Color(POO[0], a * 0.6), 0.7)   # short surface cracks on the lit top (type 3)
+	if (g[6] as PackedVector2Array).size() > 1: m.draw_polyline(g[6], Color(POO_SHEEN, POO_SHEEN.a * a), 1.0)
+	var sk: PackedVector2Array = g[7]
+	for i in 3: m.draw_circle(sk[i], 0.55, Color(POO[4], a * 0.8))        # undigested specks
+	m.draw_set_transform(m.draw_off)
+
+func _turd_build(sd: float, r: float, ln: float) -> Array:
 	var L := ln if ln > 0.0 else r * (3.3 + 0.6 * sin(sd * 2.3))
 	var W := r * (1.35 + 0.12 * sin(sd * 4.1))
-	m.draw_set_transform(p, ang, Vector2(1.0 + sq * 1.6, maxf(0.15, 1.0 - sq)))
 	var n := 14
 	var bend := sin(sd * 3.7) * 0.12 * L
 	var mid := PackedVector2Array(); var nrm := PackedVector2Array(); var ws := PackedFloat32Array()
@@ -1069,21 +1219,18 @@ func _turd(p: Vector2, r: float, ang: float, sd := 0.0, sq := 0.0, a := 1.0, ln 
 	for i in range(n, -1, -1):
 		out.append(mid[i] + nrm[i] * (ws[i] + 1.0)); body.append(mid[i] + nrm[i] * ws[i])
 		under.append(mid[i] + nrm[i] * ws[i]); band.append(mid[i] - nrm[i] * ws[i] * 0.35)
-	m.draw_colored_polygon(out, Color(POO[0], a))
-	m.draw_colored_polygon(body, Color(POO[2], a))
-	m.draw_colored_polygon(under, Color(POO[1], a))                        # underside in shadow
-	m.draw_colored_polygon(band, Color(POO[3], a * 0.85))                 # lit top
-	for i in 3:                                                            # short surface cracks on the lit top (type 3)
+	var cr := PackedVector2Array()
+	for i in 3:
 		var k := clampi(int(n * (0.28 + 0.2 * i + 0.05 * sin(sd * 7.0 + i))), 1, n - 1)
 		var c0 := mid[k] - nrm[k] * ws[k] * 0.98
-		m.draw_line(c0, c0 + nrm[k] * ws[k] * (0.3 + 0.12 * sin(sd + i)) + Vector2(0.7 * sin(sd * 3.0 + i), 0), Color(POO[0], a * 0.6), 0.7)
+		cr.append(c0); cr.append(c0 + nrm[k] * ws[k] * (0.3 + 0.12 * sin(sd + i)) + Vector2(0.7 * sin(sd * 3.0 + i), 0))
 	var sheen := PackedVector2Array()                                      # the moist sheen along the lit top
 	for i in range(int(n * 0.18), int(n * 0.62)): sheen.append(mid[i] - nrm[i] * ws[i] * 0.62)
-	if sheen.size() > 1: m.draw_polyline(sheen, Color(POO_SHEEN, POO_SHEEN.a * a), 1.0)
-	for i in 3:                                                            # undigested specks
-		var k := clampi(int(n * (0.3 + 0.2 * i)), 1, n - 1)
-		m.draw_circle(mid[k] + nrm[k] * ws[k] * 0.3 * sin(sd * 9.0 + i), 0.55, Color(POO[4], a * 0.8))
-	m.draw_set_transform(Vector2.ZERO)
+	var sk := PackedVector2Array()
+	for i in 3:
+		var k2 := clampi(int(n * (0.3 + 0.2 * i)), 1, n - 1)
+		sk.append(mid[k2] + nrm[k2] * ws[k2] * 0.3 * sin(sd * 9.0 + i))
+	return [r, out, body, under, band, cr, sheen, sk]
 # a noise-edged wet puddle (where a turd landed): irregular rim, darker wet core, a smear streak the way it slid
 func _puddle(p: Vector2, rx: float, ry: float, sd: float, dir: float, a: float) -> void:
 	var pts := PackedVector2Array()
@@ -1150,13 +1297,12 @@ func _jdrool_tick() -> void:
 # Jeff lets go (E1 "shit"): the fart and the plop, and the first TURD DROP
 func _poop(big: bool) -> void:
 	if dead_j: return
-	m.snd.sfx("fart", 1.0); m.snd.sfx("plop", 0.9)
+	m.snd.sfx("fart", 1.0); m.snd.sfx("plop", 0.9); m.snd.sfx("moan", 1.0)   # one strained moan per push (was retriggered by every _turds call)
 	_turds(4 if big else 2)
 # TURD DROP (Jeff): turds tumble out of his shorts and fall under gravity; they splat at the bottom
 func _turds(n: int) -> void:
 	if dead_j or peace: return
 	if J.shot == "duo_shit":                                     # v39: bent over, they come out of his seat one after another
-		m.snd.sfx("moan", 1.0)                                   # v40: a soft strained moan (SFX_LVL keeps it under the song)
 		for i in n: at_now(0.09 * i, _turd_out)
 		_seat_drip(4)
 		return
@@ -1238,7 +1384,7 @@ func _palm(c: Dictionary, side: String) -> Vector3:
 	return _bone_w(c, "hand." + side, Vector3(0, 0.06, 0))
 # world -> the field point on the stage plane (_fp_stage inverted)
 func _field_of(w: Vector3) -> Vector2:
-	return Vector2(m._right() * 0.5 + w.x / BOSS_S * U, FOOT_Y - (w.y - DECK) / BOSS_S * U)
+	return Vector2(_cx + w.x / BOSS_S * U, FOOT_Y - (w.y - DECK) / BOSS_S * U)
 func _slap_draw() -> void:
 	var f := ThemeDB.fallback_font
 	for tr in trails:                                    # the swing: the palm's last 0.22 s as a tapering white smear
@@ -1286,7 +1432,6 @@ func _slap_draw() -> void:
 func _bump_ring() -> void:
 	if peace or dead_j or dead_p: return
 	var o: Vector2 = (J.pos + P.pos) * 0.5 + Vector2(0, -0.9 * U)
-	m.snd.sfx("hit", 0.7)
 	at_now(0.12, func():                                     # v41 (W279): the hips meet before the hearts cover them
 		if peace or dead_j or dead_p: return
 		var n := 12 if finale else 10
@@ -1315,12 +1460,14 @@ func _clear_bullets() -> void:
 	bullets.clear(); emit.clear()
 	props = props.filter(func(o): return o.k != "toss" and o.k != "held" and o.k != "shirt")
 	can.on = false
+	if hall and not hall.hop.is_empty():                        # fans hopping for a cleared shirt sit back down
+		for i in hall.hop.keys(): hall.set_hop(i, false)
 
 func at_now(delay: float, fn: Callable) -> void:
 	tl.insert(tl_i, [t + delay, fn])
-	# keep order: the new event sits before later ones
+	# keep order: the new event sits before later ones (>= so a zero-delay insert goes after the event firing now)
 	var i := tl_i
-	while i + 1 < tl.size() and tl[i][0] > tl[i + 1][0]:
+	while i + 1 < tl.size() and tl[i][0] >= tl[i + 1][0]:
 		var tmp = tl[i]; tl[i] = tl[i + 1]; tl[i + 1] = tmp; i += 1
 
 func _hearts_at(c: Dictionary, n: int) -> void:
@@ -1420,7 +1567,10 @@ func _bars() -> void:
 
 # ---------------------------------------------------------------- drawing (main.gd calls these)
 func draw_bg(R: float) -> void:
-	if FP: return                              # v47: the hall is 3D (boss_hall.gd), drawn opaque by the viewport
+	if FP:                                     # the 16:9 3D field covers only the top FH units; fill taller viewports with the hall's bg
+		var hh: float = m._vis_h()
+		if hh > m.FH: m.draw_rect(Rect2(0, 0, R, hh), Color("07030b"))
+		return
 	var h: float = m._vis_h()
 	# a still disco stage in the sky: no scrolling during the fight
 	for i in int(ceil(h / 10.0)):
@@ -1489,11 +1639,11 @@ func draw_field(R: float) -> void:
 					m.draw_circle(bl.p + o2, bl.r * 0.75, Color(0.5, 0.72, 0.18, 0.42))
 				m.draw_circle(bl.p, bl.r * 0.5, Color(0.72, 0.88, 0.3, 0.6))
 			"tape":
-				var xf := Transform2D(float(bl.ang), bl.p)
+				var xf := Transform2D(float(bl.ang), bl.p + m.draw_off)
 				m.draw_set_transform_matrix(xf)
 				m.draw_rect(Rect2(-bl.r, -5, bl.r * 2.0, 10), bl.c)
 				m.draw_rect(Rect2(-bl.r, -5, bl.r * 2.0, 10), Color(1, 1, 1, 0.8), false, 1.0)
-				m.draw_set_transform(Vector2.ZERO)
+				m.draw_set_transform(m.draw_off)
 			_:
 				m.draw_circle(bl.p, bl.r + 1.5, Color(bl.c, 0.35)); m.draw_circle(bl.p, bl.r, bl.c); m.draw_circle(bl.p, bl.r * 0.45, Color(1, 1, 1, 0.9))
 	var blink := inv > 0.0 and int(t * 20.0) % 2 == 0
@@ -1509,28 +1659,38 @@ func draw_hud(R: float) -> void:
 	if call_t > 0.0:
 		var a := clampf(call_t, 0.0, 1.0)
 		# under the stage line, between the bosses' feet and the hero's zone: at y 70 it sat across their faces (Wren v37)
-		var tw := f.get_string_size(call_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+		var tw := call_w
 		var cy := FOOT_Y + 26.0
-		if FP: cy = _pj(Vector3(0, DECK - 1.2, EDGE)).y + 6.0           # v47: on the stage's front, under the lip
+		if FP: cy = clampf(_pj(Vector3(0, DECK - 1.2, EDGE)).y + 6.0, 36.0, m.FH - 48.0)   # v47: on the stage's front; stays on screen when he looks up/sideways
 		m.draw_string(f, Vector2(R * 0.5 - tw * 0.5 + 2, cy + 2), call_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(0, 0, 0, a * 0.6))
 		m.draw_string(f, Vector2(R * 0.5 - tw * 0.5, cy), call_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 0.85, 0.3, a))
 	# the line being sung, word by word, at the foot of the screen
 	if lyric != "" and t - lyric_t0 < 3.6:
-		var x := 0.0
-		var widths: Array = []
-		for wd in lyric_words: widths.append(f.get_string_size(String(wd[0]) + " ", HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x)
-		var tot := 0.0
-		for v in widths: tot += v
-		x = R * 0.5 - tot * 0.5
+		var x := R * 0.5 - _lyr_tot * 0.5
 		for i in lyric_words.size():
 			var on := t - lyric_t0 >= float(lyric_words[i][1])
-			m.draw_string(f, Vector2(x, m.FH - 6), String(lyric_words[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("ffd32a") if on else Color(1, 1, 1, 0.45))
-			x += widths[i]
+			m.draw_string(f, Vector2(x, m.FH - 10), String(lyric_words[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("ffd32a") if on else Color(1, 1, 1, 0.45))
+			x += float(_lyr_w[i]) if i < _lyr_w.size() else 0.0
 
 func _heart(p: Vector2, r: float, col: Color) -> void:
-	m.draw_circle(p + Vector2(-r * 0.5, -r * 0.2), r * 0.55, col)
-	m.draw_circle(p + Vector2(r * 0.5, -r * 0.2), r * 0.55, col)
-	m.draw_colored_polygon(PackedVector2Array([p + Vector2(-r, 0), p + Vector2(r, 0), p + Vector2(0, r * 1.05)]), col)
+	if _heart_tex == null: _heart_tex = _heart_make()
+	m.draw_texture_rect(_heart_tex, Rect2(p.x - r * 1.05, p.y - r * 0.75, r * 2.1, r * 1.8), false, col)
+
+# the same silhouette as the old 2 circles + triangle, rasterised once (white + alpha, tinted by modulate)
+func _heart_make() -> Texture2D:
+	var n := 48
+	var img := Image.create_empty(n, n, true, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var cov := 0.0
+			for sy in 2:
+				for sx in 2:
+					var q := Vector2(lerpf(-1.05, 1.05, (x + (sx + 0.5) * 0.5) / n), lerpf(-0.75, 1.05, (y + (sy + 0.5) * 0.5) / n))
+					var inside := q.distance_to(Vector2(-0.5, -0.2)) <= 0.55 or q.distance_to(Vector2(0.5, -0.2)) <= 0.55 or (q.y >= 0.0 and absf(q.x) <= 1.0 - q.y / 1.05)
+					if inside: cov += 0.25
+			img.set_pixel(x, y, Color(1, 1, 1, cov))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 func _star(p: Vector2, r: float, rot: float, col: Color) -> void:
 	var pts := PackedVector2Array()
 	for i in 10:
@@ -1540,7 +1700,7 @@ func _star(p: Vector2, r: float, rot: float, col: Color) -> void:
 
 # ---------------------------------------------------------------- v43 first person
 func _fp_stage(p: Vector2, z := 0.0) -> Vector3:
-	return Vector3((p.x - m._right() * 0.5) / U * BOSS_S, DECK + (FOOT_Y - p.y) / U * BOSS_S, z)
+	return Vector3((p.x - _cx) / U * BOSS_S, DECK + (FOOT_Y - p.y) / U * BOSS_S, z)
 func _fp_plane(p: Vector2) -> Vector3:
 	return Vector3((p.x - m._right() * 0.5) * KH, EYE + plane_up + (FP_YC - p.y) * KH - _hov(), EYE_Z - fp_back)
 # v49: the stage hovers; the hero's seat (the room, his camera and plane) moves by -hover instead (boss_hall.gd)
@@ -1548,7 +1708,7 @@ func _hov() -> float:
 	return hall.hover if hall else 0.0
 # a point on the hero's plane -> field
 func _plane_field(w: Vector3) -> Vector2:
-	return Vector2(m._right() * 0.5 + w.x / KH, FP_YC - (w.y + _hov() - EYE - plane_up) / KH)
+	return Vector2(_cx + w.x / KH, FP_YC - (w.y + _hov() - EYE - plane_up) / KH)
 # how far a bullet has come from the stage plane (0) to the hero's (1): by its drop from its spawn height to the hero's
 func _fp_s(p: Vector2, y0: float) -> float:
 	if p.y <= y0: return 0.0
@@ -1563,6 +1723,7 @@ func _fp_cam() -> void:
 	var dir := Vector3(d.x / hz * cos(pt), sin(pt), d.z / hz * cos(pt)).rotated(Vector3.UP, deg_to_rad(look_yaw))   # v50: sideways look
 	if cam.is_inside_tree(): cam.look_at_from_position(e, e + dir * 10.0, Vector3.UP)
 	else: cam.position = e
+	_cpos = cam.position; _cfw = -cam.transform.basis.z
 
 # ---------------------------------------------------------------- v48 the big screen's close-up
 func _close_setup() -> void:
@@ -1587,30 +1748,51 @@ func set_viewports_frozen(on: bool) -> void:
 	if vp: vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS
 	if close_vp:
 		close_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if (on or not _close_visible) else SubViewport.UPDATE_ALWAYS
+# main._finish: stop ticking on the result screen — drop the particles and stop both 3D passes (the last frame stays in the textures)
+func on_finish() -> void:
+	sparks.clear(); smears.clear(); trails.clear(); slaps.clear(); emit.clear()
+	if J.get("ap"): (J.ap as AnimationPlayer).active = false
+	if P.get("ap"): (P.ap as AnimationPlayer).active = false
+	if spring_hook: spring_hook.set_process(false)
+	if vp: vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	if close_vp: close_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
 # the singer now: whoever's clip is playing (the later start if both); else whoever sang last; Jeff before anyone has
 func _singer() -> Dictionary:
 	var best: Dictionary = {}; var bt := -1e9
 	for c in [J, P]:
 		var k: String = c.get("clip", "")
-		if k == "" or not lips.has(k) or not (c.node as Node3D).visible: continue
+		if k == "" or not lips.has(k) or not (c.node as Node3D).visible or float(c.get("alpha", 1.0)) < 0.99: continue
+		if (is_same(c, J) and dead_j) or (is_same(c, P) and dead_p): continue
 		var t0 := float(c.get("clip_t0", -1e9))
 		var dur := float(lips[k].frames.size()) / maxf(1.0, float(lips[k].fps))
 		if t >= t0 and t < t0 + dur + 0.3 and t0 > bt: best = c; bt = t0
-	if best.is_empty(): best = singer if not singer.is_empty() else J
+	if best.is_empty():
+		var prev_ok: bool = not singer.is_empty() and (singer.node as Node3D).visible and float(singer.get("alpha", 1.0)) >= 0.99 \
+			and not ((is_same(singer, J) and dead_j) or (is_same(singer, P) and dead_p))
+		if prev_ok: best = singer
+		else:
+			var other: Dictionary = P if is_same(singer, J) else J
+			best = other if ((other.node as Node3D).visible and float(other.get("alpha", 1.0)) >= 0.99 and not ((is_same(other, J) and dead_j) or (is_same(other, P) and dead_p))) else singer
+			if best.is_empty(): best = J
 	return best
 func _close_cam(dt: float) -> void:
 	if close_cam == null or not close_cam.is_inside_tree(): return
 	var c := _singer()
 	var cut := not is_same(c, singer)
 	singer = c
-	var head := _bone_w(c, "head", Vector3(0, 0.1, 0))
+	# the head bone sits at the base of the skull (Jeff 1.66 m, Patrick 1.30 m in model space): aim a bit up the bone at the
+	# face itself or the 2.6 m frame only showed neck-to-waist. Offset is in model metres and follows head tilts.
+	var head := _bone_w(c, "head", Vector3(0, 0.22 if is_same(c, J) else 0.23, 0))
 	var dist := CLOSE_SPAN * 0.5 / tan(deg_to_rad(CLOSE_FOV * 0.5))
 	var sway := Vector3(sin(t * 0.7) * 0.25, sin(t * 0.53) * 0.12, 0.0)          # a camera op, not a tripod
-	# the face in the picture's upper third: the screen's lower part is behind the real bosses
-	var want := head + Vector3(0, 0.35 - CLOSE_SPAN / 6.0, dist) + sway
+	# Low-angle hero shot: camera at chin level tilting up so the face sits in the lower part of the 16:9 feed, which is the
+	# portion of the big screen the hero actually sees from his seat without dragging the look up; the real bosses overlap
+	# the feed's bottom edge below his chin.
+	var want := head + Vector3(0, -0.05, dist) + sway
 	var k := 1.0 if cut else 1.0 - pow(0.02, dt)
 	close_cam.position = close_cam.position.lerp(want, k)
-	var lo := head - Vector3(0, CLOSE_SPAN / 6.0, 0)
+	var lo := head + Vector3(0, 0.57, 0)
 	var aim: Vector3 = lo if (cut or _close_resume) else _close_aim
 	if _close_resume:
 		close_cam.position = want; _close_resume = false
@@ -1618,14 +1800,13 @@ func _close_cam(dt: float) -> void:
 	close_cam.look_at(aim, Vector3.UP)
 # world point -> screen x, y and the screen size of one field unit there (z <= 0: behind the eye)
 func _pj(w: Vector3) -> Vector3:
-	var d := (w - cam.position).dot(-cam.transform.basis.z)
+	var d := (w - _cpos).dot(_cfw)
 	if d < 0.2: return Vector3.ZERO
 	var sp := cam.unproject_position(w) / VS
 	return Vector3(sp.x, sp.y, fp_f / (U * d))
 func _pl(a: Vector3, b: Vector3, col: Color, w: float) -> void:
 	# v44: clipped at the near plane (an end behind the eye used to drop the whole line as the view turned)
-	var fw := -cam.transform.basis.z
-	var da := (a - cam.position).dot(fw); var db := (b - cam.position).dot(fw)
+	var da := (a - _cpos).dot(_cfw); var db := (b - _cpos).dot(_cfw)
 	if da < 0.3 and db < 0.3: return
 	if da < 0.3: a = a.lerp(b, (0.3 - da) / (db - da))
 	elif db < 0.3: b = b.lerp(a, (0.3 - db) / (da - db))
@@ -1671,7 +1852,7 @@ func _props(dt: float) -> void:
 					o.k = "log"; o.w.y = DECK + TURD_R * 0.6; o.age = 0.0; o.life = 50.0
 					o.ang = randf_range(-0.12, 0.12) + (PI if dir < 0.0 else 0.0)
 					m.snd.sfx("splat", 0.45)
-					add.append({"k": "splat", "w": Vector3(o.w.x, DECK + 0.002, o.w.z), "life": 50.0, "age": 0.0, "sd": o.sd, "dir": -dir})
+					add.append({"k": "splat", "w": Vector3(o.w.x, DECK + 0.002, o.w.z - 0.01), "life": 50.0, "age": 0.0, "sd": o.sd, "dir": -dir})
 					for j in 4: add.append({"k": "bit", "w": o.w, "v": Vector3(randf_range(-0.8, 0.8), randf_range(0.6, 1.5), randf_range(-0.4, 0.4)), "life": 2.2, "age": 0.0, "r": randf_range(0.012, 0.024), "c": POO[randi() % 3 + 1]})
 					for j in 6: add.append({"k": "bit", "w": o.w, "v": Vector3(randf_range(-1.2, 1.2), randf_range(0.8, 1.8), randf_range(-0.5, 0.5)), "life": 1.4, "age": 0.0, "r": randf_range(0.006, 0.011), "c": POO[1]})
 			"bit", "drip":
@@ -1711,17 +1892,21 @@ func _props(dt: float) -> void:
 				o.v.y -= float(o.get("g", 2.5)) * dt; o.v *= pow(float(o.get("drag", 0.35)), dt)
 				o.w += o.v * dt; o.ang = float(o.get("ang", 0.0)) + float(o.get("spin", 0.0)) * dt
 				if o.w.y < float(o.get("floor", 0.05)): o.w.y = float(o.get("floor", 0.05)); o.v = Vector3.ZERO; o.spin = 0.0
-	props.append_array(add)
-	props = props.filter(func(o): return o.life > 0.0)
-	for sm in smears: sm.life -= dt
-	smears = smears.filter(func(sm): return sm.life > 0.0)
+	if not add.is_empty(): props.append_array(add)
+	if not props.is_empty(): props = props.filter(func(o): return o.life > 0.0)
+	if not smears.is_empty():
+		for sm in smears: sm.life -= dt
+		smears = smears.filter(func(sm): return sm.life > 0.0)
 # stage things (stage = true: under the seats and fans) or the lobs in the air (false: over everything but the HUD)
 func _props_draw(stage: bool) -> void:
-	var list: Array = props.filter(func(o): return (o.k in AIR) != stage)
-	list.sort_custom(func(a, b): return a.w.z < b.w.z)
+	var list: Array = []
+	for o in props:
+		if (o.k in AIR) != stage: list.append(o)
+	if list.size() > 1: list.sort_custom(func(a, b): return a.w.z < b.w.z)
+	var R: float = m._right()
 	for o in list:
 		var q := _pj(o.w)
-		if q.z <= 0.0: continue
+		if q.z <= 0.0 or q.x < -90.0 or q.x > R + 90.0 or q.y < -90.0 or q.y > m.FH + 90.0: continue
 		var p := Vector2(q.x, q.y); var px: float = U * q.z               # screen units per metre here
 		var fa := clampf(float(o.life) / 0.6, 0.0, 1.0)
 		match String(o.k):
@@ -1963,11 +2148,12 @@ func _save(o: Dictionary) -> void:
 			"g": 0.0, "drag": 0.05, "life": 0.6, "age": 0.0, "r": 0.09, "c": Color("fff36b"), "ang": 0.0, "spin": 6.0, "floor": -9.0})
 func _cannon_tick(dt: float) -> void:
 	if cannon == null: return
-	can.k = move_toward(float(can.k), 1.0 if can.on else 0.0, dt / 0.45)
+	var want_can: bool = bool(can.on) and String(P.get("shot", "")) == ""
+	can.k = move_toward(float(can.k), 1.0 if want_can else 0.0, dt / (0.45 if want_can else 0.12))
 	var k: float = can.k
 	var e := k * k * (3.0 - 2.0 * k)
 	can_ik.influence = e
-	cannon.visible = k > 0.01 and (P.node as Node3D).visible
+	cannon.visible = k > 0.01 and (P.node as Node3D).visible and String(P.get("shot", "")) == ""
 	if not cannon.visible: return
 	can.kick = maxf(0.0, float(can.kick) - dt * 5.0)
 	var pn: Node3D = P.node
@@ -2018,7 +2204,7 @@ func _fp_field(R: float) -> void:
 	_props_draw(true)
 	for s in sparks:
 		var q := _pj(_fp_w(s.p, _fp_ss(s.p)))
-		if q.z <= 0.0: continue
+		if q.z <= 0.0 or q.x < -90.0 or q.x > R + 90.0 or q.y < -90.0 or q.y > m.FH + 90.0: continue
 		var p := Vector2(q.x, q.y); var k: float = q.z
 		var a := clampf(s.life * 2.0, 0.0, 1.0)
 		if s.k == "heart": _heart(p, 5.0 * k, Color(s.c, a))
@@ -2051,8 +2237,8 @@ func _fp_field(R: float) -> void:
 		# straight out at the eye instead of diving under the stage and climbing back up (user: "bounces off the stage")
 		var w := _fp_stage(Vector2(bl.p.x, minf(bl.p.y, y0))).lerp(_fp_plane(bl.p), s)
 		var q := _pj(w)
-		if q.z > 0.0: list.append([s, q, bl, w])
-	list.sort_custom(func(x, y): return x[0] < y[0])
+		if q.z > 0.0 and q.x > -90.0 and q.x < R + 90.0 and q.y > -90.0 and q.y < m.FH + 90.0: list.append([s, q, bl, w])
+	if list.size() > 1: list.sort_custom(func(x, y): return x[0] < y[0])
 	for it in list:
 		var bl: Dictionary = it[2]; var q: Vector3 = it[1]
 		var p := Vector2(q.x, q.y)
@@ -2075,10 +2261,10 @@ func _fp_field(R: float) -> void:
 					m.draw_circle(p + o2, r * 0.75, Color(0.5, 0.72, 0.18, 0.42))
 				m.draw_circle(p, r * 0.5, Color(0.72, 0.88, 0.3, 0.6))
 			"tape":
-				m.draw_set_transform_matrix(Transform2D(float(bl.ang), p))
+				m.draw_set_transform_matrix(Transform2D(float(bl.ang), p + m.draw_off))
 				m.draw_rect(Rect2(-r, -5 * k, r * 2.0, 10 * k), bl.c)
 				m.draw_rect(Rect2(-r, -5 * k, r * 2.0, 10 * k), Color(1, 1, 1, 0.8), false, 1.0)
-				m.draw_set_transform(Vector2.ZERO)
+				m.draw_set_transform(m.draw_off)
 			_:
 				m.draw_circle(p, r + 1.5 * k, Color(bl.c, 0.35)); m.draw_circle(p, r, bl.c); m.draw_circle(p, r * 0.45, Color(1, 1, 1, 0.9))
 	_laser_draw()
@@ -2111,8 +2297,8 @@ func _fp_field(R: float) -> void:
 			m.draw_rect(Rect2(0, 0, e, m.FH), col); m.draw_rect(Rect2(R - e, 0, e, m.FH), col)
 	if stuck > 0.0:                                                        # taped up: strips across the view
 		var sa := clampf(stuck, 0.0, 1.0) * 0.5
-		m.draw_set_transform_matrix(Transform2D(-0.35, c))
+		m.draw_set_transform_matrix(Transform2D(-0.35, c + m.draw_off))
 		m.draw_rect(Rect2(-R, -14, R * 2.0, 28), Color(0.85, 0.95, 1.0, sa))
-		m.draw_set_transform_matrix(Transform2D(0.3, c + Vector2(0, 40)))
+		m.draw_set_transform_matrix(Transform2D(0.3, c + Vector2(0, 40) + m.draw_off))
 		m.draw_rect(Rect2(-R, -10, R * 2.0, 20), Color(0.85, 0.95, 1.0, sa * 0.8))
-		m.draw_set_transform(Vector2.ZERO)
+		m.draw_set_transform(m.draw_off)

@@ -825,8 +825,8 @@ func _boss_run(a: Array, m) -> void:
 	if god: b.set_meta("god", true)
 	while m.boss and m.state == m.S.PLAY:
 		await get_tree().process_frame
-		if "look" in a:   # v48 QA: hold a drag past the top of the zone (the look-up)
-			m.touch_id = 0; m.target = Vector2(m._right() * 0.5, b.HERO_TOP - b.LOOK_DRAG)
+		if "look" in a:   # v50: the look is its own drag; the hero overdrag no longer moves the camera
+			b.look = b.LOOK_MAX
 		if "save" in a:   # v49 QA: tap every other t-shirt halfway through its flight (main.gd's path: boss.tap)
 			for o in b.props:
 				if o.k == "shirt" and not o.get("done", false) and b.t - float(o.t0) > b.SHIRT_T * 0.5 and int(o.fan) % 2 == 0:

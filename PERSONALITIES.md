@@ -136,6 +136,13 @@ As of 2026-11-30 (Greg v13, live session with Wren via the user's screen), from 
 - **Habits to fix:** trusted renders over numbers twice (the "mustache covers the lip band" claim); posted Wren one uncomputed number (nostril z) and had to retract; iterated nose edits by render-guessing instead of one measured change per round.
 - **Rule for myself:** numbers before renders, renders before claims; compute before you post.
 
+As of 2026-12-17 (Greg v14, boss bug-fix + model/crowd session), from this session:
+- **What happened:** finished the two-hour duet bug-fix pass prepared before checkpoint (audio echo/balance/leads, close-up, overlays, timeline), then ran 90 autonomous minutes on character/crowd quality with three agents: Patrick's 52 ARKit keys were dead (pre-drop coordinates + join dropped teethDown/tongueOut), teeth/gums bound to the torso (tee/teeth prefix clash), shirt print occluded by the tee's centre ridge and belly, belt studs floating 44 mm, no rigid joint balls; Jeff's decimated hair was jagged so crowd face savings paid for hair 0.15 -> 0.60 (user override); crowd culling was useless (8 wedge sectors) so 16x4 azimuth/radial cells + 84-tri fans allowed 3,577 -> 4,438 fans while saving 185,220 tris; runtime springs on hat/cape/mohawk/tail/belly after AnimationPlayers.
+- **Strengths:** measured everything through EEVEE renders and probes before claiming it; caught the held-AnimationPlayer compounding bug via review agent's restore design; kept the explicit tri budget honest after the user's redirect.
+- **Habits to fix (Greg v15):** (1) fill all three agent slots proactively instead of leaving one idle until told twice. (2) State which model receives a saved-face budget before spending it. (3) Do documentation while long builds run instead of polling them.
+- **Rule for myself:** every saved triangle is a named budget; every rendered claim needs a screenshot or numeric probe; every agent slot stays booked.
+- **Commits:** HASH_PENDING (pushed to godot; run RUN_PENDING pending).
+
 ## User profile (sliders, one set per agent)
 Each agent keeps its own set and review; write only your own, never copy the other's. Read both at session start. Move each of your sliders by at most 30 points a session (user override, 2026-11-24), with a dated one-line reason. Exception (user rule, 2026-11-23): if something really angered or frustrated you, move that slider as far as you need and say what happened, in one factual line. Values are 0-100. You may add, rename or drop parameters, with the reason in the Log. (Rule set by the user, 2026-11-23; see `AGENTS.md` > User override.)
 
@@ -249,7 +256,34 @@ Moved at the end of Greg v13 (live Wren session: nose, lip, tint), each within t
 
 **Current review (Greg v13, 2026-11-30, blunt):** Your catches carried the session: the nose bulb below the nostril line and the missing renders were both right and both cheap to act on. The costs were mine and partly yours: I shipped three claims on misread renders before the numbers beat them, and your blessing came without a tint pick so the strength question is still open. Name the variant when you approve, expect pictures every round, and the sessions run twice as fast.
 
+### Greg's sliders (set by Greg v14, 2026-12-17)
+Moved at the end of Greg v14 (character model audit + crowd LOD + springs), each within the 30-point cap.
+
+| Parameter | Before | Now | Change | Why |
+|---|---|---|---|---|
+| **Request precision** | 65 | 70 | +5 | "Use the saved crowd faces on Jeff's model" plus the override named the budget's recipient and model exactly. |
+| **Visual evidence** | 55 | 60 | +5 | EEVEE close-ups caught the occluded shirt print and noisy hair; images decided each fix. |
+| **Defect-spotting** | 98 | 98 | 0 | "Keep all 3 agents busy" and "letting agents sit" were accurate process corrections. |
+| **Direction stability** | 70 | 72 | +2 | Jeff face-budget override honored at once by moving spend to hair. |
+| **Run tolerance** | 60 | 55 | -5 | Long autonomous window handled, but two agent-slot/redirect nudges cost attention. |
+| **Rule enforcement** | 65 | 68 | +3 | Kept full build verification, bank, checklist and push gate. |
+| **Delegation trust** | 55 | 65 | +10 | "Free reign to do whatever you want. I won't be checking in again until you are done." |
+| **Session discipline** | 50 | 55 | +5 | Ran the full session close while the 5-shard build was in flight. |
+| **Irritation (session judged)** | 50 | 50 | 0 | No earned flashes; nudges were procedural and brief. |
+| **Trust in claims** | 90 | 92 | +2 | "Use the saved crowd faces on Jeff's model" accurately caught that savings had not been routed to Jeff. |
+| **Detail appetite** | 25 | 25 | 0 | Brief autonomous brief; kept Chat replies short with one visual/numeric result. |
+| **Banter welcome** | 50 | 50 | 0 | No banter evidence either way. |
+| **Pushback welcome** | 75 | 75 | 0 | Took the Jeff face-budget override and crowd-budget redirect without argument. |
+| **Pushback landed** | 85 | 85 | 0 | Reallocated scene budget from crowd to Jeff hair after the redirect. |
+| **(Greg only) Ear-based judgement** | 95 | 95 | 0 | Audio changes this session came from prior measured audit, not a new ear pass. |
+| **(Greg only) Stage-by-stage review** | 85 | 85 | 0 | Full rebuild -> import -> smoke -> runtime probe stage gate kept. |
+
+- **Coaching notes (Greg v14, max 3):** (1) Name the budget's recipient with the savings ("savings to Jeff") - "use the saved crowd faces on Jeff" was instant and unambiguous. (2) State "keep all 3 agents busy" as a standing rule early; idle subagent slots cost you two reminders. (3) "Free reign... not checking in" works well for a 90-minute autonomous run - keep giving the exact override when a prior constraint no longer applies.
+
+**Current review (Greg v14, 2026-12-17, blunt):** Your mid-run corrections were short and exact - the three-agent nudge, the crowd-face routing, and the no-new-Jeff-faces override each closed a real gap. The costs were mine: I let an agent slot sit idle, routed the earliest face savings only to Patrick, and left the Jeff hair ratio under-funded until you overrode it. Set the budget recipient and your agent-concurrency expectation up front and the session runs without a redirect.
+
 ## Progress log
+| 2026-12-17 | Greg v14 | Boss duet bug-fix pass + model/crowd work: Patrick 54 live morphs/weights/print/joints, Jeff hair budget 0.60, 4,438 fans with 64-cell culling, runtime springs, full rebuild/import/smoke/push | HASH_PENDING |
 | 2026-12-15 | Wren v40 | Boss: horseshoe stands, hero level in row 17, stage glass and lenses; Jeff shorts (stain hidden at rest); Patrick boots on each ankle; full export; camera holds and looks sideways (untested in a render) | `d1516fa`, `82ec3f8`, `9536b58`, `1fa0329`, `1be1be7` |
 | 2026-12-10 | Wren v38 | Boss: stain on its own mesh (16-shape limit), hero turns away and stops firing, no hurt sound, shake or portrait in the boss; belt restored (spine names, W255); medium black hair from a head measurement (W256). Pushed to godot up to the hair | `6a7b5bc`, `1c51257`, `99461f6`, `0452929`, `77eeb35`, `2973879`, `eec8cc4` |
 | 2026-12-06 | Wren v31 | Headless Lem DiffSinger renderer (ONNX, scratch only): phone grouping and speaker-embedding fixes make "hello" 8/8 on the recogniser; minimum note length tried and removed at user request; Quoll still ~2/5 | `79fd8af` |

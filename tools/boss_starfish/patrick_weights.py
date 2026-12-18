@@ -13,14 +13,15 @@ def seg_dist(p, a, b):
 # part-name prefix -> candidate bones; %s is the side suffix (L/R)
 CAND = {
     "pelvis": ["hips", "spine"], "belt": ["hips", "spine"], "belly": ["hips", "spine", "belly"],
-    "tee": ["hips", "spine", "chest", "chest_up"], "shirt_paper": ["chest", "chest_up", "spine"], "vest": ["spine", "chest", "chest_up", "neck"],
+    "tee": ["hips", "spine", "chest", "chest_up"], "shirt_paper": ["hips", "spine", "chest", "chest_up"], "vest": ["spine", "chest", "chest_up", "neck"],
     "choker": ["neck", "chest_up"], "neck": ["neck", "head", "chest_up"],
     "thigh_%s": ["thigh.%s", "hips", "shin.%s"], "shin_%s": ["shin.%s", "thigh.%s", "foot.%s"],
     "knee_rip_%s": ["shin.%s", "thigh.%s"], "boot_%s": ["foot.%s", "toe.%s", "shin.%s"],
     "sleeve_%s": ["upperarm.%s", "shoulder.%s"],
     "upperarm_%s": ["upperarm.%s", "forearm.%s", "shoulder.%s"],
     "forearm_%s": ["forearm.%s", "upperarm.%s", "hand.%s"],
-    "armjoint_%s": ["upperarm.%s", "forearm.%s"],
+    "elbowjoint_%s": ["upperarm.%s"], "wristjoint_%s": ["forearm.%s"],
+    "shoulderjoint_%s": ["upperarm.%s"], "kneejoint_%s": ["thigh.%s"], "hipjoint_%s": ["thigh.%s"],
     "wristband_%s": ["forearm.%s", "hand.%s"],
     "armspots_%s": ["upperarm.%s", "forearm.%s"], "suckers_%s": ["upperarm.%s", "forearm.%s"],
     "hand_%s": ["hand.%s"] + ["%s_%d.%s" % (f, j, s) for f in ("index", "middle", "ring", "pinky", "thumb") for j in (1, 2, 3)],
@@ -34,13 +35,17 @@ CAND = {
 }
 
 def cand_for(name):
-    for key, bones in CAND.items():
+    # exact names first: "tee" is a prefix of "teeth" and "teeth_low", which must ride the head / jaw, not the torso
+    if name in CAND:
+        return list(CAND[name])
+    for key in sorted(CAND, key=len, reverse=True):
+        if key == name: continue
         if "%s" in key:
             for side in ("L", "R"):
                 if name.startswith(key.replace("%s", side)):
-                    return [b.replace("%s", side) for b in bones]
+                    return [b.replace("%s", side) for b in CAND[key]]
         elif name.startswith(key):
-            return list(bones)
+            return list(CAND[key])
     return ["hips"]
 
 def apply_weights(rig, max_inf=4, power=4.0):
