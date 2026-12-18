@@ -40,8 +40,8 @@ var shake := 0.0
 var _restart_t := 0.0         # seconds spent at the title screen while a downloaded update waits
 var cheat := false             # the title cheat (6 taps on the title): all levels open, infinite health
 var boss: Node = null         # the Jeff and Patrick fight (scripts/boss.gd), while a boss node runs
-var audio_only := OS.get_environment("ANTHEM_AUDIO_ONLY") == "1"   # MovieMaker audio-capture pass: no visuals
-var skip_hero := OS.get_environment("ANTHEM_SKIP_HERO") == "1" or audio_only   # anthem QA: hero/menu art unused
+var audio_only := OS.get_environment("ANTHEM_AUDIO_ONLY") == "1" or OS.get_environment("BOSS_AUDIO_ONLY") == "1"   # MovieMaker audio-capture pass: no visuals
+var skip_hero := OS.get_environment("ANTHEM_SKIP_HERO") == "1" or OS.get_environment("BOSS_SKIP_HERO") == "1" or audio_only   # anthem QA: hero/menu art unused
 
 func _ready() -> void:
 	if audio_only:

@@ -17,7 +17,9 @@ extends Node
 var m                                  # main.gd
 const U := 62.0                        # field units per metre: Jeff (2.25 m with the hat) is 140 units tall
 const CAM_D := 12.0                    # camera distance; the fov is set so the plane z = 0 spans the field exactly
-const VS := 2.0                        # viewport pixels per field unit
+# viewport pixels per field unit. QA render speed-ups, all default-off (tools/render_boss.py): BOSS_VS=<n> scales the 3D viewport
+# and the close-up feed (1.0 = a quarter of the pixels), BOSS_NO_MSAA=1 drops the 2x MSAA on the boss viewport
+var VS := float(OS.get_environment("BOSS_VS")) if OS.get_environment("BOSS_VS") != "" else 2.0
 const FOOT_Y := 168.0                  # the stage: bosses' feet
 const HERO_TOP := 200.0                # the hero stays below this
 const GAP := 0.75                      # metres between the two up close (build_duet.py GAP: the paired moves are solved there)
@@ -253,7 +255,7 @@ const FB_P := {"jaw": 16.0, "eye_yaw": 28.0, "eye_pitch": 22.0, "lid": 88.0}
 func _ready() -> void:
 	vp = SubViewport.new()
 	vp.transparent_bg = true
-	vp.msaa_3d = Viewport.MSAA_2X
+	vp.msaa_3d = Viewport.MSAA_DISABLED if OS.get_environment("BOSS_NO_MSAA") == "1" else Viewport.MSAA_2X
 	vp.world_3d = World3D.new()
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(vp)
@@ -777,8 +779,12 @@ func _chorus(hold_row: int, duo_j: Vector2, duo_p: Vector2, fin: bool, mode := 1
 			at(tq + hit_of("duo_grope_jp", i), func(): _hearts_at(P, 4); _face(P, "smile", 1.0, 0.5); _face(P, "tongue_out", 0.6, 0.4))
 
 # ---------------------------------------------------------------- per-frame
+var qa_audio_only := OS.get_environment("BOSS_AUDIO_ONLY") == "1"   # tools/render_boss.py audio pass: no drawing
 func tick(dt: float) -> void:
 	_resize()
+	if qa_audio_only:
+		if vp: vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		if close_vp: close_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	if not started:
 		started = true
 	t = m.snd.now - m.snd.beat_t
@@ -803,7 +809,7 @@ func tick(dt: float) -> void:
 	for c in [J, P]: _update_char(c, dt)
 	if FP:
 		_cannon_tick(dt)
-		if close_vp:
+		if close_vp and not qa_audio_only and not get_tree().root.has_meta("qa_skip_render"):
 			# the screen feed cannot be seen while he looks down/sideways: skip rendering it
 			_close_visible = hall.screen_in_view(cam)
 			if not _frozen:
@@ -1401,7 +1407,7 @@ func _hurt(d: float) -> void:
 		m.deck.st.shield -= 1; inv = IFRAMES; return
 	m.hp -= d; inv = IFRAMES; hits_taken += 1; dmg_taken += d
 	if has_meta("god"): m.hp = maxf(m.hp, 1.0)   # test harness: count the hits, never die
-	m.hero3d.react("pain", 0.6); m.hero3d.arm_kick("flinch", 0.5)
+	if m.hero3d: m.hero3d.react("pain", 0.6); m.hero3d.arm_kick("flinch", 0.5)
 
 # the bars: your hits drain them, but never past a floor that follows the song (they cannot really be hurt)
 func _bars() -> void:
@@ -1561,7 +1567,7 @@ func _fp_cam() -> void:
 # ---------------------------------------------------------------- v48 the big screen's close-up
 func _close_setup() -> void:
 	close_vp = SubViewport.new()
-	close_vp.size = Vector2i(640, 360)
+	close_vp.size = Vector2i(int(640.0 * VS / 2.0), int(360.0 * VS / 2.0))
 	close_vp.transparent_bg = true
 	close_vp.world_3d = vp.world_3d
 	close_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS

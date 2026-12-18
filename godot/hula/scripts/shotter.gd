@@ -799,6 +799,13 @@ func _boss_run(a: Array, m) -> void:
 	m.start_run("a3_4", 0)
 	await get_tree().process_frame
 	var b = m.boss
+	if OS.get_environment("BOSS_AUDIO_ONLY") == "1":   # audio-only pass (tools/render_boss.py): nothing needs drawing
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+		get_viewport().disable_3d = true
+		if m is CanvasItem: (m as CanvasItem).visible = false
+		for n in get_tree().root.find_children("*", "SubViewport", true, false):
+			(n as SubViewport).render_target_update_mode = SubViewport.UPDATE_DISABLED
+		b.set_meta("god", true)
 	for x in a:   # v49 QA: skip=S starts the fight S s in (the timeline's past events fire at once; the music is off)
 		if String(x).begins_with("skip="): m.snd.beat_t -= float(String(x).substr(5))
 	for c in [b.J, b.P]:

@@ -665,7 +665,7 @@ if want("duo_spank_pj"):
     # BOOTY SLAP on the second "gay" (0.81 s after the first) while the move had one swing, so nothing touched him then.
     # Jeff wiggles and presents again; Patrick winds up again, holds it (anticipation) and slaps the same cheek
     pair("duo_spank_pj",
-         [(0, GJ), (3, GJ_OUT), (6, GJ_SIDE), (8, merge(J_POP, J_SIDE_L)), (11, J_POP), (14, J_POP), (16, J_JOLT), (20, J_WIG_A), (24, J_WIG_B), (28, J_WIG_A),
+         [(0, GJ), (3, GJ_OUT), (6, GJ_SIDE), (8, merge(J_POP, {"upperarm.L": [("Y", 35), ("X", -25)], "forearm.L": [("Y", 5), ("X", -10)]})), (11, J_POP), (14, J_POP), (16, J_JOLT), (20, J_WIG_A), (24, J_WIG_B), (28, J_WIG_A),
           (33, J_POP), (38, J_POP), (40, J_JOLT), (44, J_WIG_A), (48, J_WIG_B), (52, J_WIG_A), (58, J_POP), (62, GJ_SIDE), (64, GJ_OUT), (66, GJ)],
          [(0, GP), (2, GP_PULL[0]), (4, GP_PULL[1]), (7, P_DOWN), (9, P_DOWN), (12, P_WIND), (13, P_PRE), (14, P_HIT), (15, P_HIT), (17, P_FOLLOW),
           (25, P_WIND), (34, P_WIND), (37, P_PRE), (38, P_HIT), (39, P_HIT), (41, P_FOLLOW), (48, P_YES), (54, P_YES), (57, P_DOWN),
@@ -697,7 +697,7 @@ if want("duo_spank_jp"):
                                           "cape.0": [("Y", -6)]}))
     # v41 (W279): aimed at the cheek facing the camera, a little higher (was (1, 0.25, 0) at z 0.58: the palm hid behind his
     # hip and landed low on the back of his thigh)
-    tgt, surf = touch(P, "hips", pat_pt("hips", -0.1, 0.1, 0.64), (1, -0.3, -0.1), J.hand_off + 0.03)
+    tgt, surf = touch(P, "hips", pat_pt("hips", -0.1, 0.1, 0.64), (1, -0.3, -0.1), J.hand_off + 0.06)
     JS_HIT, jsol, _ = solve_arm(J, JS_BASE, "L", tgt, avoid_of((P, None), (J, "L")))
     JS_WIND, _, _ = solve_arm(J, JS_BASE, "L", lambda: J.posed("chest", (0.42, 0.12, 1.62)), avoid_of((P, None), (J, "L")))   # back and out: a sideways swing
     P.apply(PS_JOLT)
@@ -1138,7 +1138,7 @@ if want("duo_dream"):
                "spring": {"thigh.L": [("X", -4)], "thigh.R": [("X", -4)], "shin.L": [("X", 6)], "shin.R": [("X", 6)], "foot.L": [("X", 35)], "foot.R": [("X", 35)]},
                "tuck": {"thigh.L": [("X", -115)], "thigh.R": [("X", -115)], "shin.L": [("X", 125)], "shin.R": [("X", 125)], "foot.L": [("X", 20)], "foot.R": [("X", 20)]},
                "open": {"thigh.L": [("X", -45)], "thigh.R": [("X", -45)], "shin.L": [("X", 60)], "shin.R": [("X", 60)], "foot.L": [("X", 25)], "foot.R": [("X", 25)]}}
-    def flip(ang, legs, away=-0.12):                      # away: sideways, off Patrick's jumping arms
+    def flip(ang, legs, away=-0.2):                      # away: sideways, off Patrick's jumping arms
         return merge(FL_BASE, {"hips": [("X", ang)]} if ang else {}, FL_LEGS[legs], {"_root": (away, 0, 0)})
     FL = [(64, flip(0, "crouch", -0.04)), (67, flip(0, "spring")), (70, flip(-75, "tuck")), (73, flip(-150, "tuck")), (76, flip(-225, "tuck")),
           (79, flip(-295, "tuck")), (82, flip(-340, "open")), (85, flip(-360, "crouch", -0.08)), (89, flip(-360, "spring", -0.03))]
@@ -1146,7 +1146,7 @@ if want("duo_dream"):
          j_in() + [(9, JD_RISE), (12, JD_A), (17, JD_B), (23, JD_A), (29, JD_B), (35, JD_A), (42, JD_BITE), (46, JD_BITE2), (50, JD_BITE), (55, JD_B), (61, JD_A)]
                   + FL + [(91, merge(flip(-360, "spring", -0.03), J_SIDE_L)), (93, GJ_SIDE)] + j_out(100),
          # v38: Patrick steps off to his spot by frame 9, before Jeff's left arm swings up past his head to the clasp
-         [(0, GP), (2, GP_PULL[0]), (4, GP_PULL[1]), (6, P_DOWN), (9, grounded(P, PX))] + jumps + [(86, PX_OPEN), (90, P_DOWN)] + p_out(100),   # v38: the shared way back
+         [(0, GP), (2, GP_PULL[0]), (4, GP_PULL[1]), (6, P_DOWN), (9, grounded(P, PX))] + jumps + [(86, PX_OPEN), (88, P_DOWN)] + p_out(100),   # v38: the shared way back
          hits=list(mid_jumps), plift=dream_lift, jair=(67, 85, 0.5))
 
 # ---- duo_punch (the finale, "I'm dead from DICK on this day"): the old solo punch had Patrick turn side-on and step in
@@ -1692,8 +1692,8 @@ if want("duo_pop"):
          hits=[9])
 if want("duo_line"):
     E = 100
-    def _jl(p, sw=0.0): return _psec("J", p, sw, -0.33)      # open the paired line-up to ~1.4 m for the dance
-    def _pl(p, sw=0.0): return _psec("P", p, sw, 0.33)       # Patrick opens to +X (away from Jeff at -GAP/2)
+    def _jl(p, sw=0.0): return _psec("J", p, sw, -0.42)      # open the paired line-up to ~1.4 m for the dance
+    def _pl(p, sw=0.0): return _psec("P", p, sw, 0.42)       # Patrick opens to +X (away from Jeff at -GAP/2)
     jkeys = j_in() + [(10, _jl(FL_L, -1)), (16, _jl(FL_LD, -0.7)), (22, _jl(mirror(FL_L), 1)), (28, _jl(mirror(FL_LD), 0.7)),
                       (34, _jl(FL_L, -1)), (40, _jl(FL_LD, -0.7)), (46, _jl(mirror(FL_L), 1)), (52, _jl(mirror(FL_LD), 0.7)),
                       (58, _jl(DP_HOME, 0)), (64, _jl(mirror(DP_POINT), -1)), (70, _jl(mirror(DP_POINT), -1)),
