@@ -1,0 +1,449 @@
+{
+  "total_tris": 13996,
+  "bounds_min": [
+    -1.197183609008789,
+    -1.862645149230957e-08,
+    -0.6399999856948853
+  ],
+  "bounds_max": [
+    1.197183609008789,
+    2.740999937057495,
+    0.8125764727592468
+  ],
+  "objects": [
+    {
+      "name": "Suit",
+      "type": "EMPTY",
+      "parent": "-",
+      "mesh": null,
+      "world_godot": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "tris": 0,
+      "rot_identity": true,
+      "scale_identity": true
+    },
+    {
+      "name": "backpack",
+      "type": "MESH",
+      "parent": "torso",
+      "mesh": "backpack",
+      "world_godot": [
+        0.0,
+        1.83,
+        0.285
+      ],
+      "tris": 680,
+      "rot_identity": true,
+      "scale_identity": true
+    },
+    {
+      "name": "beads",
+      "type": "MESH",
+      "parent": "torso",
+      "mesh": "beads",
+      "world_godot": [
+        0.0,
+        1.9,
+        -0.0
+      ],
+      "tris": 480,
+      "rot_identity": true,
+      "scale_identity": true
+    },
+    {
+      "name": "chest_core",
+      "type": "MESH",
+      "parent": "torso",
+      "mesh": "chest_core",
+      "world_godot": [
+        0.0,
+        1.7,
+        -0.33
+      ],
+      "tris": 308,
+      "rot_identity": true,
+      "scale_identity": true
+    },
+    {
+      "name": "crest_V",
+      "type": "MESH",
+      "parent": "head",
+      "mesh": "crest_V",
+      "world_godot": [
+        0.0,
+        2.445,
+        -0.155
+      ],
+      "tris": 1376,
+      "rot_identity": true,
+      "scale_identity": true
+    },
+    {
+      "name": "ear_L",
+      "type": "MESH",
+      "parent": "head",
+      "mesh": "ear_L",
+      "world_godot": [
+        0.232,
+        2.295,
+        0.015
+      ],
+      "tris": 92,
+      "rot_identity": true,
+      "scale_identity": true
+    },
+    {
+      "name": "ear_R",
+      "type": "MESH",
+      "parent": "head",
+      "mesh": "ear_R",
+      "world_godot": [
+        -0.232,
+        2.295,
+        0.015
+      ],
+      "tris": 92,
+      "rot_identity": true,
+      "scale_identity": true
+    },
+    {
+      "name": "fist_L",
+      "type": "MESH",
+      "parent": "forearm_L",
+      "mesh": "fist_L",
+      "world_godot": [
+        0.8557,
+        1.1798,
+        -0.0
+      ],
+      "tris": 708,
+      "rot_identity": true,
+      "scale_identity": true
+    },
+    {
+      "name": "fist_R",
+      "type": "MESH",
+      "parent": "forearm_R",
+      "mesh": "fist_R",
+      "world_godot": [
+        -0.8557,
+        1.1798,
+        -0.0
+      ],
+      "tris": 708,
+      "rot_identity": true,
+      "scale_identity": true
+    },
+    {
+      "name": "foot_L",
+      "type": "MESH",
+      "parent": "shin_L",
+      "mesh": "foot_L",
+      "world_godot": [
+        0.28,
+        0.2,
+        -0.0
+      ],
+      "tris": 544,
+      "rot_identity": true,
+      "scale_identity": true
+    },
+    {
+      "name": "foot_R",
+      "type": "MESH",
+      "parent": "shin_R",
+      "mesh": "foot_R",
+      "world_godot": [
+        -0.28,
+        0.2,
+        -0.0
+      ],
+      "tris": 544,
+      "rot_identity": true,
+      "scale_identity": true
+    },
+    {
+      "name": "forearm_L",
+      "type": "MESH",
+      "parent": "upperarm_L",
+      "mesh": "forearm_L",
+      "world_godot": [
+        0.7531,
+        1.4617,
+        -0.0
+      ],
+      "tris": 304,
+      "rot_identity": true,
+      "scale_identity": true
+    },
+    {
+      "name": "forearm_R",
+      "type": "MESH",
+      "parent": "upperarm_R",
+      "mesh": "forearm_R",
+      "world_godot": [
+        -0.7531,
+        1.4617,
+        -0.0
+      ],
+      "tris": 304,
+      "rot_identity": true,
+      "scale_identity": true
+    },
+    {
+      "name": "head",
+      "type": "MESH",
+      "parent": "neck",
+      "mesh": "head",
+      "world_godot": [
+        0.0,
+        2.065,
+        -0.0
+      ],
+      "tris": 1732,
+      "rot_identity": true,
+      "scale_identity": true
+    },
+    {
+      "name": "neck",
+      "type": "MESH",
+      "parent": "torso",
+      "mesh": "neck",
+      "world_godot": [
+        0.0,
+        1.985,
+        -0.0
+      ],
+      "tris": 72,
+      "rot_identity": true,
+      "scale_identity": true
+    },
+    {
+      "name": "pelvis",
+      "type": "MESH",
+      "parent": "Suit",
+      "mesh": "pelvis",
+      "world_godot": [
+        0.0,
+        1.25,
+        -0.0
+      ],
+      "tris": 692,
+      "rot_identity": true,
+      "scale_identity": true
+    },
+    {
+      "name": "shin_L",
+      "type": "MESH",
+      "parent": "thigh_L",
+      "mesh": "shin_L",
+      "world_godot": [
+        0.28,
+        0.65,
+        -0.0
+      ],
+      "tris": 380,
+      "rot_identity": true,
+      "scale_identity": true
+    },
+    {
+      "name": "shin_R",
+      "type": "MESH",
+      "parent": "thigh_R",
+      "mesh": "shin_R",
+      "world_godot": [
+        -0.28,
+        0.65,
+        -0.0
+      ],
+      "tris": 380,
+      "rot_identity": true,
+      "scale_identity": true
+    },
+    {
+      "name": "shoulder_L",
+      "type": "MESH",
+      "parent": "torso",
+      "mesh": "shoulder_L",
+      "world_godot": [
+        0.63,
+        1.8,
+        -0.0
+      ],
+      "tris": 468,
+      "rot_identity": true,
+      "scale_identity": true
+    },
+    {
+      "name": "shoulder_R",
+      "type": "MESH",
+      "parent": "torso",
+      "mesh": "shoulder_R",
+      "world_godot": [
+        -0.63,
+        1.8,
+        -0.0
+      ],
+      "tris": 468,
+      "rot_identity": true,
+      "scale_identity": true
+    },
+    {
+      "name": "thigh_L",
+      "type": "MESH",
+      "parent": "pelvis",
+      "mesh": "thigh_L",
+      "world_godot": [
+        0.28,
+        1.2,
+        -0.0
+      ],
+      "tris": 400,
+      "rot_identity": true,
+      "scale_identity": true
+    },
+    {
+      "name": "thigh_R",
+      "type": "MESH",
+      "parent": "pelvis",
+      "mesh": "thigh_R",
+      "world_godot": [
+        -0.28,
+        1.2,
+        -0.0
+      ],
+      "tris": 400,
+      "rot_identity": true,
+      "scale_identity": true
+    },
+    {
+      "name": "thruster_L",
+      "type": "MESH",
+      "parent": "backpack",
+      "mesh": "thruster_L",
+      "world_godot": [
+        0.3,
+        1.76,
+        0.555
+      ],
+      "tris": 300,
+      "rot_identity": true,
+      "scale_identity": true
+    },
+    {
+      "name": "thruster_R",
+      "type": "MESH",
+      "parent": "backpack",
+      "mesh": "thruster_R",
+      "world_godot": [
+        -0.3,
+        1.76,
+        0.555
+      ],
+      "tris": 300,
+      "rot_identity": true,
+      "scale_identity": true
+    },
+    {
+      "name": "thruster_foot_L",
+      "type": "MESH",
+      "parent": "foot_L",
+      "mesh": "thruster_foot_L",
+      "world_godot": [
+        0.28,
+        0.045,
+        -0.08
+      ],
+      "tris": 116,
+      "rot_identity": true,
+      "scale_identity": true
+    },
+    {
+      "name": "thruster_foot_R",
+      "type": "MESH",
+      "parent": "foot_R",
+      "mesh": "thruster_foot_R",
+      "world_godot": [
+        -0.28,
+        0.045,
+        -0.08
+      ],
+      "tris": 116,
+      "rot_identity": true,
+      "scale_identity": true
+    },
+    {
+      "name": "torso",
+      "type": "MESH",
+      "parent": "pelvis",
+      "mesh": "torso",
+      "world_godot": [
+        0.0,
+        1.45,
+        -0.0
+      ],
+      "tris": 1072,
+      "rot_identity": true,
+      "scale_identity": true
+    },
+    {
+      "name": "upperarm_L",
+      "type": "MESH",
+      "parent": "shoulder_L",
+      "mesh": "upperarm_L",
+      "world_godot": [
+        0.63,
+        1.8,
+        -0.0
+      ],
+      "tris": 280,
+      "rot_identity": true,
+      "scale_identity": true
+    },
+    {
+      "name": "upperarm_R",
+      "type": "MESH",
+      "parent": "shoulder_R",
+      "mesh": "upperarm_R",
+      "world_godot": [
+        -0.63,
+        1.8,
+        -0.0
+      ],
+      "tris": 280,
+      "rot_identity": true,
+      "scale_identity": true
+    },
+    {
+      "name": "visor",
+      "type": "MESH",
+      "parent": "head",
+      "mesh": "visor",
+      "world_godot": [
+        0.0,
+        2.295,
+        -0.215
+      ],
+      "tris": 400,
+      "rot_identity": true,
+      "scale_identity": true
+    }
+  ],
+  "materials": [
+    "Suit_Core",
+    "Suit_Dark",
+    "Suit_Felt",
+    "Suit_Gold",
+    "Suit_HoopDark",
+    "Suit_HoopLight",
+    "Suit_Leather",
+    "Suit_Red",
+    "Suit_Skin",
+    "Suit_Steel",
+    "Suit_Thruster",
+    "Suit_Visor"
+  ]
+}

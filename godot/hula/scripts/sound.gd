@@ -9,7 +9,9 @@ const TRIM := {"guitar": 1.0, "bass": 1.0, "trumpet": 1.0, "violin": 1.0, "accor
 # shoot/coin/click under the music while hurt blared.
 const SFX_LVL := {"shoot": 0.5, "hit": 0.43, "pop": 0.25, "coin": 0.38, "click": 0.37, "hurt": 0.38, "beat": 0.35, "buy": 0.42, "power": 0.39, "level": 0.4, "trophy": 0.42, "trumpet": 0.4, "shield": 0.41, "boss": 0.4,
 	"fart": 0.4, "plop": 0.5, "splat": 0.32, "moan": 0.2, "slap": 0.6,   # boss.gd: Jeff shits his pants (tools/boss_duet/make_sfx.py)
-	"cock": 0.35, "cannon": 0.4, "whoosh": 0.3, "snatch": 0.42, "thud": 0.35}   # v49: Patrick's t-shirt cannon (same script)
+	"cock": 0.35, "cannon": 0.4, "whoosh": 0.3, "snatch": 0.42, "thud": 0.35,   # v49: Patrick's t-shirt cannon (same script)
+	# v51 The Pillar of Jeff (tools/pillar_audio, tools/boss_duet/make_sfx.py conventions)
+	"suitup": 0.5, "charge": 0.42, "punchfire": 0.55, "clank": 0.4, "servo": 0.28, "boost": 0.4, "spark": 0.42, "bonk": 0.55, "block": 0.45, "alarm": 0.38}
 # melodic instruments: [lowest root, highest root], roots every 2 semitones; each root has a second take "_2"
 const RANGE := {"guitar": [40, 88], "bass": [28, 64], "trumpet": [52, 88], "violin": [55, 99], "accordion": [48, 84], "pad": [40, 80], "choir": [48, 84], "bell": [60, 100], "grunt": [40, 50]}
 const NVOICE := 64             # 40 left the dense title sections one strum away from stealing; 64 keeps every tail
@@ -372,7 +374,7 @@ func hit(name: String, dl: float, v: float, ref: float) -> void:
 # ---------- sfx ----------
 func sfx(n: String, vol := 1.0) -> void:
 	if not have: return
-	var gap: float = {"shoot": 0.09, "hit": 0.05, "pop": 0.04, "coin": 0.05, "moan": 1.2, "fart": 1.4}.get(n, 0.03)
+	var gap: float = {"shoot": 0.09, "hit": 0.05, "pop": 0.04, "coin": 0.05, "moan": 1.2, "fart": 1.4, "servo": 0.16, "clank": 0.12}.get(n, 0.03)
 	if last.has(n) and now - last[n] < gap: return
 	last[n] = now
 	# shoot/hit/pop/hurt have no sample of their own, so they borrow the closest one-shots. SFX_LVL sets the level

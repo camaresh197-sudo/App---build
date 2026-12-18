@@ -41,8 +41,8 @@ var draw_off := Vector2.ZERO        # this frame's shake offset (boss.gd's draw_
 var _restart_t := 0.0         # seconds spent at the title screen while a downloaded update waits
 var cheat := false             # the title cheat (6 taps on the title): all levels open, infinite health
 var boss: Node = null         # the Jeff and Patrick fight (scripts/boss.gd), while a boss node runs
-var audio_only := OS.get_environment("ANTHEM_AUDIO_ONLY") == "1" or OS.get_environment("BOSS_AUDIO_ONLY") == "1"   # MovieMaker audio-capture pass: no visuals
-var skip_hero := OS.get_environment("ANTHEM_SKIP_HERO") == "1" or OS.get_environment("BOSS_SKIP_HERO") == "1" or audio_only   # anthem QA: hero/menu art unused
+var audio_only := OS.get_environment("ANTHEM_AUDIO_ONLY") == "1" or OS.get_environment("BOSS_AUDIO_ONLY") == "1" or OS.get_environment("PILLAR_AUDIO_ONLY") == "1"   # MovieMaker audio-capture pass: no visuals
+var skip_hero := OS.get_environment("ANTHEM_SKIP_HERO") == "1" or OS.get_environment("BOSS_SKIP_HERO") == "1" or OS.get_environment("PILLAR_SKIP_HERO") == "1" or audio_only   # anthem QA: hero/menu art unused
 
 func _ready() -> void:
 	if audio_only:
@@ -61,6 +61,7 @@ func _ready() -> void:
 		cutscene = preload("res://scripts/cutscene.gd").new(); add_child(cutscene)
 	if "--boss" in OS.get_cmdline_user_args(): start_run.call_deferred("a3_4", 0)   # test: straight into the boss fight
 	if "--anthem" in OS.get_cmdline_user_args(): start_run.call_deferred("a3_3b", 0)   # test: straight into the pre-boss anthem level
+	if "--pillar" in OS.get_cmdline_user_args(): start_run.call_deferred("a3_4b", 0)   # test: straight into The Pillar of Jeff
 
 var snd: Node
 var cutscene: Node
@@ -87,6 +88,10 @@ func _input(e: InputEvent) -> void:
 				cutscene.handle_tap(pos)
 				get_tree().root.set_input_as_handled()
 				return
+			# v51: The Pillar of Jeff owns its touch controls (hold buttons on screen; tap-anywhere fire / duet)
+			if state == S.PLAY and boss and boss.has_method("handle_touch") and boss.handle_touch(e, pos):
+				get_tree().root.set_input_as_handled()
+				return
 			if state == S.SECRET and menu.song_test_tab == 3 and menu.timing_grab(pos, e.index): return   # drag a word on the graph
 			for b in buttons:
 				if (b[0] as Rect2).has_point(pos):
@@ -101,6 +106,8 @@ func _input(e: InputEvent) -> void:
 				touch_id = e.index; touch_start = pos; player_start = player; target = player
 		elif e.index == menu.timing_drag_index and menu.timing_drag_index >= 0:
 			menu.timing_release()
+		elif boss and boss.has_method("handle_touch") and boss.handle_touch(e, pos):
+			get_tree().root.set_input_as_handled()
 		elif e.index == look_touch:
 			look_touch = -1
 		elif e.index == touch_id:
@@ -143,6 +150,12 @@ func start_run(level_id := "", goal := 0) -> void:
 		boss = preload("res://scripts/boss.gd").new(); boss.m = self; add_child(boss)
 		player = Vector2(_right() * 0.5, 300); target = player
 		_want = "boss"; snd.stop_music(); snd.start_music("victory")
+		return
+	if nd.has("pillar"):
+		# v51 The Pillar of Jeff: first-person robot suit, singing intro, circle + climb the pillar, duel Jeff on the center stage
+		boss = preload("res://scripts/pillar.gd").new(); boss.m = self; add_child(boss)
+		player = Vector2(_right() * 0.5, 300); target = player
+		_want = "boss"; snd.stop_music()
 		return
 	snd.start_music()
 
@@ -417,7 +430,9 @@ func _draw() -> void:
 	elif boss:
 		boss.draw_field(R)
 		if state == S.OVER: draw_rect(Rect2(0, 0, R, _vis_h()), Color(0.03, 0.03, 0.08, 0.7))
-		_hud(R); boss.draw_hud(R)   # no face close-up in the boss fight (user: "remove the portrait view of the hero")
+		if not (boss.has_method("hud_hidden") and boss.hud_hidden()):
+			_hud(R)   # v51: the Pillar cutscene draws its own screen (skip button, lyric cards); no HP/SCORE over it
+		boss.draw_hud(R)   # no face close-up in the boss fight (user: "remove the portrait view of the hero")
 		if state == S.OVER: _over(R)
 		if paused: _pause_menu(R)
 	else:
