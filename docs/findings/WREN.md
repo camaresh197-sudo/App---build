@@ -651,3 +651,7 @@ Jeff's upper arm grazed Patrick's shoulder/upper arm (10 tris, f13-36) because t
 
 ## W346 (Wren v40, 2026-12-18) clip pass 3 + boss render tool
 Variants run with `--only` on copies (clip frames before -> after): duo_line 2 -> 0 (opens to +-0.42 not 0.33), duo_spank_jp 4 -> 1 (`J.hand_off + 0.06`), duo_spank_pj 4 -> 3 (Jeff's near arm swung away, not toward Patrick, on the way into the bend; left: f56/f60/f61 Patrick's R arm vs Jeff's thigh/hand on the exit), duo_dream 3 -> 2 (flip lands 0.2 m away, Patrick lowers his arms at 88; left f90-91 Jeff's forearm vs Patrick's upper arm). Rejected: duo_grope_pj entry/offset variants (7 -> 19), duo_punch delaying Jeff's drop (fewer frames but a 763-tri hand-through-head at f26), spank_pj arm tucked in (hand into Patrick's spine). `tools/render_boss.py` (env gates BOSS_AUDIO_ONLY, BOSS_SKIP_HERO, BOSS_VS, BOSS_NO_MSAA in boss.gd/main.gd/shotter.gd, default off): 30 s of video 772x360 @24 fps in 76 s with 3 workers (0.40x real time; the first version took 470 s), audio only in 10.6 s (2.8x). Source only for the clips: GLBs pick them up at the next full build.
+
+## W347 — Boss rebuild with clip pass 3 baked in
+- Parallel `dev.py full` (3 shards) took 1524 s vs ~38-45 min single. Jeff 16.8 MB, Patrick pruned 7.0 MB. `dev.py full` prunes post/patrick.glb correctly; the 18 MB Patrick came from my manual copy of the raw build/art file (always prune before install).
+- Clips: groove 0, spank_pj 3, spank_jp 1, pat_pj 0, console 0, hipbump 0, dream 2, punch 3, grope_pj 7, grope_jp 0, line 0, pop 0, shit 30 (contact).
