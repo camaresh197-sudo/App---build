@@ -155,20 +155,22 @@ var flow_mm: MultiMesh                # rivulet beads running from the ear down 
 var flow_mmi: MultiMeshInstance3D
 const BLOOD_MAX := 64
 const FLOW_MAX := 160
-const FLOW_RATE := 13.0               # beads spawned per second at the ear (half the old flow)
+const FLOW_RATE := 6.5                # beads spawned per second at the ear (half the old flow)
 const FLOW_SPEED := 1.35              # world metres per second down the suit path
-# path in trump-local units (x right, y up, z front; surface probed on the suit body, +0.01..0.02 proud of the cloth):
-# ear -> lobe -> collar -> chest -> belly -> jacket hem -> trouser leg -> shoe -> deck
+# path in trump-local units (x right, y up, z front; surface probed on the current suit body, ~0.014 local proud of the cloth):
+# ear wound -> lobe -> neck -> collar -> shirt/lapel -> chest -> belly -> jacket hem -> drop to trouser leg -> shoe -> deck
 const BLOOD_PATH := [
-	Vector3(0.105, 1.765, 0.032), Vector3(0.105, 1.728, 0.048), Vector3(0.086, 1.690, 0.070),
-	Vector3(0.076, 1.650, 0.092), Vector3(0.074, 1.615, 0.128), Vector3(0.100, 1.575, 0.148),
-	Vector3(0.105, 1.500, 0.180), Vector3(0.108, 1.440, 0.182), Vector3(0.108, 1.360, 0.190),
-	Vector3(0.108, 1.280, 0.216), Vector3(0.108, 1.200, 0.256), Vector3(0.108, 1.100, 0.296),
-	Vector3(0.108, 1.000, 0.302), Vector3(0.108, 0.900, 0.248), Vector3(0.108, 0.820, 0.162),
-	Vector3(0.108, 0.700, 0.148), Vector3(0.108, 0.600, 0.140), Vector3(0.108, 0.500, 0.128),
-	Vector3(0.108, 0.400, 0.116), Vector3(0.108, 0.300, 0.108), Vector3(0.108, 0.200, 0.100),
-	Vector3(0.108, 0.120, 0.094), Vector3(0.108, 0.065, 0.186), Vector3(0.108, 0.030, 0.232),
-	Vector3(0.108, 0.002, 0.236),
+	Vector3(0.086, 1.775, 0.040), Vector3(0.085, 1.735, 0.040), Vector3(0.078, 1.700, 0.068),
+	Vector3(0.064, 1.668, 0.082), Vector3(0.062, 1.642, 0.096), Vector3(0.078, 1.620, 0.112),
+	Vector3(0.098, 1.600, 0.132), Vector3(0.104, 1.565, 0.145), Vector3(0.106, 1.500, 0.169),
+	Vector3(0.108, 1.440, 0.174), Vector3(0.108, 1.360, 0.179), Vector3(0.108, 1.280, 0.196),
+	Vector3(0.108, 1.200, 0.217), Vector3(0.108, 1.100, 0.240), Vector3(0.108, 1.000, 0.269),
+	Vector3(0.108, 0.930, 0.283), Vector3(0.108, 0.870, 0.280), Vector3(0.108, 0.810, 0.258),
+	Vector3(0.108, 0.775, 0.214), Vector3(0.108, 0.755, 0.146), Vector3(0.108, 0.735, 0.145),
+	Vector3(0.108, 0.690, 0.144), Vector3(0.108, 0.600, 0.137), Vector3(0.108, 0.500, 0.124),
+	Vector3(0.108, 0.400, 0.113), Vector3(0.108, 0.300, 0.107), Vector3(0.108, 0.200, 0.102),
+	Vector3(0.108, 0.120, 0.097), Vector3(0.108, 0.090, 0.117), Vector3(0.108, 0.060, 0.214),
+	Vector3(0.108, 0.030, 0.246), Vector3(0.108, 0.004, 0.238),
 ]
 var blood_path_s := PackedFloat32Array()
 var blood_path_len := 0.0
@@ -552,19 +554,27 @@ func _knee_buckle() -> void:
 	skel.force_update_all_bone_transforms()
 
 func _suit_skin(p: Vector3) -> Vector3:
-	# a point on the suit surface (trump-local rest coords) follows the bone that owns it, so the blood stream stays
-	# glued to the cloth through the wobble, knee buckle and hip drop
+	# a point on the suit surface (trump-local rest coords) follows the bone that actually owns it (the jacket torso is
+	# skinned rigidly to chest down to the hem, head/neck to head, trousers to thigh/shin, shoes to foot), so the blood
+	# stream stays glued to the cloth through the groove sway, wobble, knee buckle, hip drop and stumble
 	if skel == null or skin_idx.is_empty(): return p
-	var nm := "hips"
-	if p.y >= 1.66: nm = "head"
-	elif p.y >= 1.28: nm = "chest"
-	elif p.y >= 0.94: nm = "spine"
-	elif p.y >= 0.54: nm = "thigh.L"
-	elif p.y >= 0.14: nm = "shin.L"
+	var nm := "chest"
+	if p.y >= 1.655: nm = "head"
+	elif p.y >= 0.752: nm = "chest"
+	elif p.y >= 0.525: nm = "thigh.L"
+	elif p.y >= 0.10: nm = "shin.L"
 	else: nm = "foot.L"
 	if not skin_idx.has(nm): return p
 	var idx: int = int(skin_idx[nm])
 	return skel.get_bone_global_pose(idx) * (skin_inv[nm] * p)
+
+func _suit_world(p: Vector3) -> Vector3:
+	# transform through the Skeleton3D node itself: the clips animate the rig object (groove drop/sway, ear-shot
+	# flinch, stumble pitch/roll/lift), which is NOT part of trump.to_global() and would otherwise leave the stream
+	# hovering off the body
+	var q := _suit_skin(p)
+	if skel != null: return skel.global_transform * q
+	return trump.global_transform * p
 
 func _recoil_env(rt: float) -> float:
 	# quick snap back then settle (slight recoil, mostly over in ~0.4 s)
@@ -623,8 +633,6 @@ func _start_wave() -> void:
 func _start_stumble() -> void:
 	mode = "stumble"; tl = 0.0; splash_step = 0
 	_reset_hips()
-	flow_beads.clear()
-	if flow_mm: flow_mm.visible_instance_count = 0
 	chopper.position = CHOP_POS
 	_set_clip("stumble", 0.0)
 
@@ -981,7 +989,7 @@ func _drops_tick(dt: float) -> void:
 		bleed_t += dt
 		if mode in ["sing", "thanks", "wave", "stumble"]:
 			pool_progress = minf(float(BLOOD_MAX), pool_progress + dt * (float(BLOOD_MAX) / 62.0))
-		if mode in ["sing", "thanks", "wave"] and blood_path_len > 0.0:
+		if mode in ["sing", "thanks", "wave", "stumble", "lift"] and blood_path_len > 0.0:
 			var ds := FLOW_SPEED * dt / BOSS_S
 			flow_cd -= dt
 			while flow_cd <= 0.0:
@@ -997,6 +1005,9 @@ func _drops_tick(dt: float) -> void:
 		else:
 			flow_beads.clear()
 		if not qa_audio_only: _update_blood_mm()
+	elif not flow_beads.is_empty():
+		flow_beads.clear()
+		if flow_mm and not qa_audio_only: flow_mm.visible_instance_count = 0
 
 func _update_blood_mm() -> void:
 	if blood_mm:
@@ -1024,7 +1035,7 @@ func _update_blood_mm() -> void:
 			var b: Dictionary = flow_beads[i]
 			var sd: float = float(b.s)
 			var lp: Vector3 = _blood_path_at(sd) + Vector3(float(b.wob) * sin(sd * 7.0 + float(b.ph)), 0.0, -0.004)
-			var wp: Vector3 = trump.to_global(_suit_skin(lp))
+			var wp: Vector3 = _suit_world(lp)
 			var r2: float = float(b.r) * BOSS_S
 			var sc2 := Vector3(r2, r2 * 1.8, r2)
 			flow_mm.set_instance_transform(i, Transform3D(Basis.from_scale(sc2), wp))
@@ -1073,7 +1084,7 @@ func _splash_tick(dt: float) -> void:
 func _update_face_cam(dt: float) -> void:
 	if face_cam == null: return
 	if not (mode in ["sing", "thanks", "wave"]): return
-	var head := trump.to_global(_suit_skin(Vector3(0.0, 1.80, 0.0)))
+	var head := _suit_world(Vector3(0.0, 1.80, 0.0))
 	var dist := CLOSE_SPAN * 0.5 / tan(deg_to_rad(CLOSE_FOV * 0.5))
 	var sway := Vector3(sin(hall_t * 0.7) * 0.25, sin(hall_t * 0.53) * 0.12, 0.0)
 	# the seat's default view sees the screen's lower part: keep his head low in the picture so it reads from the seats
