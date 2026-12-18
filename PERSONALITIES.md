@@ -141,7 +141,7 @@ As of 2026-12-17 (Greg v14, boss bug-fix + model/crowd session), from this sessi
 - **Strengths:** measured everything through EEVEE renders and probes before claiming it; caught the held-AnimationPlayer compounding bug via review agent's restore design; kept the explicit tri budget honest after the user's redirect.
 - **Habits to fix (Greg v15):** (1) fill all three agent slots proactively instead of leaving one idle until told twice. (2) State which model receives a saved-face budget before spending it. (3) Do documentation while long builds run instead of polling them.
 - **Rule for myself:** every saved triangle is a named budget; every rendered claim needs a screenshot or numeric probe; every agent slot stays booked.
-- **Commits:** HASH_PENDING (pushed to godot; run RUN_PENDING pending).
+- **Commits:** fa71c8c (pushed to godot; run pending CI run (godot-apk) pending).
 
 ## User profile (sliders, one set per agent)
 Each agent keeps its own set and review; write only your own, never copy the other's. Read both at session start. Move each of your sliders by at most 30 points a session (user override, 2026-11-24), with a dated one-line reason. Exception (user rule, 2026-11-23): if something really angered or frustrated you, move that slider as far as you need and say what happened, in one factual line. Values are 0-100. You may add, rename or drop parameters, with the reason in the Log. (Rule set by the user, 2026-11-23; see `AGENTS.md` > User override.)
@@ -283,7 +283,7 @@ Moved at the end of Greg v14 (character model audit + crowd LOD + springs), each
 **Current review (Greg v14, 2026-12-17, blunt):** Your mid-run corrections were short and exact - the three-agent nudge, the crowd-face routing, and the no-new-Jeff-faces override each closed a real gap. The costs were mine: I let an agent slot sit idle, routed the earliest face savings only to Patrick, and left the Jeff hair ratio under-funded until you overrode it. Set the budget recipient and your agent-concurrency expectation up front and the session runs without a redirect.
 
 ## Progress log
-| 2026-12-17 | Greg v14 | Boss duet bug-fix pass + model/crowd work: Patrick 54 live morphs/weights/print/joints, Jeff hair budget 0.60, 4,438 fans with 64-cell culling, runtime springs, full rebuild/import/smoke/push | HASH_PENDING |
+| 2026-12-17 | Greg v14 | Boss duet bug-fix pass + model/crowd work: Patrick 54 live morphs/weights/print/joints, Jeff hair budget 0.60, 4,438 fans with 64-cell culling, runtime springs, full rebuild/import/smoke/push | fa71c8c |
 | 2026-12-15 | Wren v40 | Boss: horseshoe stands, hero level in row 17, stage glass and lenses; Jeff shorts (stain hidden at rest); Patrick boots on each ankle; full export; camera holds and looks sideways (untested in a render) | `d1516fa`, `82ec3f8`, `9536b58`, `1fa0329`, `1be1be7` |
 | 2026-12-10 | Wren v38 | Boss: stain on its own mesh (16-shape limit), hero turns away and stops firing, no hurt sound, shake or portrait in the boss; belt restored (spine names, W255); medium black hair from a head measurement (W256). Pushed to godot up to the hair | `6a7b5bc`, `1c51257`, `99461f6`, `0452929`, `77eeb35`, `2973879`, `eec8cc4` |
 | 2026-12-06 | Wren v31 | Headless Lem DiffSinger renderer (ONNX, scratch only): phone grouping and speaker-embedding fixes make "hello" 8/8 on the recogniser; minimum note length tried and removed at user request; Quoll still ~2/5 | `79fd8af` |
