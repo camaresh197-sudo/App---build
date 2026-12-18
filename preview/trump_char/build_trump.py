@@ -801,14 +801,33 @@ pin_objs = [pin_quad("pin_border", pin_x - 0.011, pin_x + 0.011, pin_z - 0.013, 
             pin_quad("pin_white2", pin_x + 0.0012, pin_x + 0.0085, pin_z - 0.0045, pin_z - 0.0025, PIN_WHITE),
             pin_quad("pin_red3", pin_x + 0.0012, pin_x + 0.0085, pin_z - 0.0085, pin_z - 0.0045, PIN_RED)]
 
-# arms: sleeve starts inside the jacket shoulder (anchored to the shoulder bone), bends at elbow/wrist
-ARM_PTS_L = [(0.168, 0.006, 1.500), (0.208, 0.004, 1.498), (0.246, 0.002, 1.486), (0.278, -0.002, 1.456),
-             (0.300, -0.006, 1.410), (0.313, -0.013, 1.345), (0.320, -0.024, 1.278), (0.321, -0.038, 1.214),
-             (0.316, -0.056, 1.150), (0.309, -0.076, 1.094), (0.305, -0.092, 1.052), (0.303, -0.103, 1.034)]
-ARM_RAD = [0.058, 0.064, 0.069, 0.071, 0.070, 0.067, 0.064, 0.062, 0.058, 0.052, 0.047, 0.043]
+# arms: ball-joint suit sleeves (shoulder ball + upper sleeve rigid to upper_arm, elbow ball + forearm sleeve rigid
+# to forearm). Rigid overlapping pieces keep their volume through any IK pose -- a single skinned tube collapsed into
+# a lumpy noodle at the shoulder/elbow once the arms raised for the salute/high gestures.
+ARM_UP_PTS_L = [(0.245, 0.002, 1.500), (0.262, 0.000, 1.482), (0.278, -0.002, 1.456), (0.290, -0.004, 1.434),
+                (0.300, -0.006, 1.410), (0.307, -0.009, 1.378), (0.313, -0.013, 1.345), (0.318, -0.016, 1.310),
+                (0.323, -0.018, 1.292), (0.326, -0.018, 1.280)]
+ARM_UP_RAD = [0.070, 0.071, 0.071, 0.0705, 0.070, 0.0685, 0.067, 0.0655, 0.064, 0.063]
+ARM_FORE_PTS_L = [(0.328, -0.018, 1.275), (0.3245, -0.031, 1.245), (0.321, -0.038, 1.214), (0.3185, -0.047, 1.182),
+                  (0.316, -0.056, 1.150), (0.3125, -0.066, 1.122), (0.309, -0.076, 1.094), (0.3065, -0.085, 1.070),
+                  (0.305, -0.092, 1.052), (0.304, -0.098, 1.042), (0.303, -0.103, 1.034)]
+ARM_FORE_RAD = [0.063, 0.0625, 0.062, 0.060, 0.058, 0.055, 0.052, 0.049, 0.047, 0.045, 0.043]
+SHOULDER_BALL_C = (0.245, 0.0, 1.522); SHOULDER_BALL_R = 0.079
+ELBOW_BALL_C = (0.328, -0.018, 1.275); ELBOW_BALL_R = 0.0675
 def mirror_pts(pts): return [(-x, y, z) for x, y, z in pts]
-arm_L = tube_loft("Sleeve_L", ARM_PTS_L, ARM_RAD, seg=56, mat_=SUIT, subdiv=2)
-arm_R = tube_loft("Sleeve_R", mirror_pts(ARM_PTS_L), ARM_RAD, seg=56, mat_=SUIT, subdiv=2)
+def ball_mesh(name, c, r, seg=40, rings=20, mat_=SUIT):
+    bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=rings, radius=r)
+    for v in bm.verts: v.co = v.co + Vector(c)
+    return bm_object(name, bm, mat_)
+def sleeve_set(side, sx):
+    def mx(p): return (p[0] * sx, p[1], p[2])
+    tag = "L" if sx > 0 else "R"
+    sh = ball_mesh("ShBall_" + tag, mx(SHOULDER_BALL_C), SHOULDER_BALL_R)
+    up = tube_loft("SleeveUp_" + tag, [mx(p) for p in ARM_UP_PTS_L], ARM_UP_RAD, seg=48, mat_=SUIT, subdiv=2)
+    el = ball_mesh("ElBall_" + tag, mx(ELBOW_BALL_C), ELBOW_BALL_R)
+    fo = tube_loft("SleeveFore_" + tag, [mx(p) for p in ARM_FORE_PTS_L], ARM_FORE_RAD, seg=48, mat_=SUIT, subdiv=2)
+    return {"up": [sh, up, el], "fore": [fo]}
+SLV_L = sleeve_set("L", 1); SLV_R = sleeve_set("R", -1)
 # snug shirt cuffs at the wrists (centred on the hand's wrist cross-section)
 CUFF_PTS_L = [(0.304, -0.087, 1.082), (0.305, -0.090, 1.054), (0.305, -0.092, 1.026)]
 CUFF_RAD = [0.0064, 0.0076, 0.0090]
@@ -953,7 +972,8 @@ def shoe_mesh(side):
 shoe_L = shoe_mesh(1); shoe_R = shoe_mesh(-1)
 
 log("parts faces: head", len(head.data.polygons), "hair", len(hair.data.polygons), "torso", len(torso.data.polygons),
-    "hands", len(hand_L.data.polygons) + len(hand_R.data.polygons), "arms", len(arm_L.data.polygons) + len(arm_R.data.polygons),
+    "hands", len(hand_L.data.polygons) + len(hand_R.data.polygons),
+    "arms", sum(len(o.data.polygons) for o in SLV_L["up"] + SLV_L["fore"] + SLV_R["up"] + SLV_R["fore"]),
     "legs", len(leg_L.data.polygons) + len(leg_R.data.polygons), "shoes", len(shoe_L.data.polygons) + len(shoe_R.data.polygons))
 
 # ------------------------------------------------------------------ assemble body, eyes, teeth into skinned objects
@@ -994,7 +1014,10 @@ def assign_leg_weights(ob, side):
         if w < 0.999: g1.add([v.index], 1 - w, "REPLACE")
         if w > 0.001: g2.add([v.index], w, "REPLACE")
 
-assign_arm_weights(arm_L, "L"); assign_arm_weights(arm_R, "R")
+for o in SLV_L["up"]: set_group(o, "upper_arm.L")
+for o in SLV_L["fore"]: set_group(o, "forearm.L")
+for o in SLV_R["up"]: set_group(o, "upper_arm.R")
+for o in SLV_R["fore"]: set_group(o, "forearm.R")
 assign_arm_weights(cuff_L, "L", True); assign_arm_weights(cuff_R, "R", True)
 assign_torso_weights(torso)
 assign_leg_weights(leg_L, "L"); assign_leg_weights(leg_R, "R")
@@ -1009,7 +1032,7 @@ for o in lashes: set_group(o, "head")
 for o in eyes: set_group(o, "eye." + ("L" if o.name.endswith("L") else "R"))
 set_group(up_teeth, "head"); set_group(tongue, "head"); set_group(lo_teeth, "jaw"); set_group(bag, "head")
 
-body_parts = [torso, shirt, tie, knot] + lapels + [collar] + wings + pin_objs + [arm_L, arm_R, cuff_L, cuff_R, leg_L, leg_R, shoe_L, shoe_R]
+body_parts = [torso, shirt, tie, knot] + lapels + [collar] + wings + pin_objs + SLV_L["up"] + SLV_L["fore"] + SLV_R["up"] + SLV_R["fore"] + [cuff_L, cuff_R, leg_L, leg_R, shoe_L, shoe_R]
 body = join_objects(body_parts, "TrumpBody")
 log("body faces", len(body.data.polygons), "materials", len(body.data.materials))
 
