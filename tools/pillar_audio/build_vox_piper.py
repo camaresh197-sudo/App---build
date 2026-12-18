@@ -1,11 +1,13 @@
 """Piper-TTS voices for the Pillar of Jeff level.
 
-  Jeff spoken taunts (en_US-bryce-medium, light clean-up)  -> godot/hula/audio/pillar/vox_jeff_taunt_N.ogg
-  SUIT robot-suit voice (en_US-ryan-high + robot chain)    -> godot/hula/audio/pillar/vox_suit_*.ogg
-  SUIT intro-song lines + GO! shouts (WAV, mixed by build_songs.py) -> WORK/suit_song/*.wav
+  Jeff spoken taunts (en_US-bryce-medium, light clean-up)  -> godot/hula/audio/pillar/vox_jeff_taunt_N.ogg   (legacy v1, not installed)
+  SUIT robot-suit voice (en_US-ryan-high + robot chain)    -> godot/hula/audio/pillar/vox_suit_*.ogg         (legacy v1, installed clips kept)
+  SUIT intro-song hero lines + REDLINE ROCKET shouts (WAV, mixed by build_songs.py) -> WORK/suit_song/*.wav
   WORK/vox_manifest.json: durations and placement hints
 
-Usage: python build_vox_piper.py [WORK_DIR]
+Usage: python build_vox_piper.py [WORK_DIR]                 # full (legacy oggs + WAVs)
+       python build_vox_piper.py --suit-song [WORK_DIR]    # ONLY re-render WORK/suit_song/*.wav (no installed ogg touched)
+       python build_vox_piper.py --clips=duet_4,punch [WORK_DIR]  # ONLY those SUIT_CLIPS -> WORK/suit_clips/*.ogg (QA first, copy by hand)
 """
 import json, os, re, subprocess, sys, tempfile
 import numpy as np, soundfile as sf
@@ -16,7 +18,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 MODELS = os.path.join(ROOT, "tools", "models")
 OUT = os.path.join(ROOT, "godot", "hula", "audio", "pillar")
-WORK = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(os.environ.get("TEMP", "."), "opencode", "pillar_work")
+SUIT_SONG_ONLY = "--suit-song" in sys.argv
+CLIPS_ONLY = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--clips=")), None)
+_pos = [a for a in sys.argv[1:] if not a.startswith("--")]
+WORK = os.path.abspath(_pos[0]) if _pos else os.path.join(os.environ.get("TEMP", "."), "opencode", "pillar_work")
 SR = 44100
 os.makedirs(OUT, exist_ok=True)
 os.makedirs(os.path.join(WORK, "suit_song"), exist_ok=True)
@@ -256,8 +261,8 @@ SUIT_CLIPS = {
     "duet_1": ("vox_suit_duet_1", [("COMING UP!", 0.5, 0.80), ("COMING UP!", 1.5, 0.80), ("CLEAR THE WAY!", 2.5, 0.80)]),
     "duet_2": ("vox_suit_duet_2", [("J, E, F, F!", 0.5, 0.55), ("JEFF'S GAYNESS TRUMPS ALL!", 2.0, 0.61)]),
     "duet_3": ("vox_suit_duet_3", [("BEEP BOOP BOP!", 0.0, 0.80), ("I'M GAY AND PROUD!", 2.0, 0.80)]),
-    "duet_4": ("vox_suit_duet_4", [("RED LINE!", 0.0, 0.80), ("PILLAR PUNCH!", 1.5, 0.78), ("COMING IN HOT!", 2.5, 0.80)]),
-    "punch": ("vox_suit_bark_punch", [("PILLAR PUNCH!", 1.5, 0.78)]),
+    "duet_4": ("vox_suit_duet_4", [("RED LINE!", 0.0, 0.80), ("RED LINE ROCKET!", 1.5, 0.78), ("COMING IN HOT!", 2.5, 0.80)]),
+    "punch": ("vox_suit_bark_punch", [("RED LINE ROCKET!", 2.5, 0.86)]),   # rev 4: semi 2.5 / ls .86 keeps "line" clear (1.5/.78 -> "light")
     "redline": ("vox_suit_bark_redline", [("RED LINE!", 0.5, 0.72)]),
     "hurt": ("vox_suit_bark_hurt", [("AAARGH!", 2.5, 0.85), ("MY SUIT!", -0.5, 0.82)]),
     "win": ("vox_suit_bark_win", [("SUIT WON!", 0.5, 0.80), ("JEFF NONE!", 2.0, 0.80)]),
@@ -266,30 +271,84 @@ SUIT_TEXT = {
     "duet_1": "COMING UP! COMING UP! CLEAR THE WAY!",
     "duet_2": "J-E-F-F! JEFF'S GAYNESS TRUMPS ALL!",
     "duet_3": "BEEP BOOP BOP! I'M GAY AND PROUD!",
-    "duet_4": "REDLINE! PILLAR PUNCH! COMING IN HOT!",
-    "punch": "PILLAR PUNCH!",
+    "duet_4": "REDLINE! REDLINE ROCKET! COMING IN HOT!",
+    "punch": "REDLINE ROCKET!",
     "redline": "REDLINE!",
     "hurt": "ARGH! MY SUIT!",
     "win": "SUIT ONE! JEFF NONE!",
 }
 
-# Intro song lines (WAV in WORK/suit_song, mixed into the song by build_songs.py)
+# Intro song lines, revision 4 (WAV in WORK/suit_song, mixed into the intro by build_songs.py).
+# ALL of these are hero / SUIT voice (hero lines s5..s8 + the s9 REDLINE ROCKET hits).
+# (tts_text, semitones, length_scale). Piper hears "REDLINE" as "relay" -> spell "RED LINE" for TTS.
+# Display text lives in build_songs.py HERO_LINES / intro_captions().
 SUIT_SONG = {
-    "s2a": [("STEEL ON MY BACK,", 0.5, 0.86), ("SUN IN MY EYES!", 2.0, 0.86)],
-    "s2b": [("ONE TALL PILLAR,", 0.5, 0.86), ("ONE BIG SURPRISE!", 2.5, 0.86)],
+    # s5 (bars 32, 36): hero verse — rev 5 user lyric sheet
+    "s2a": [("WHERE DID I GET THIS SUIT? OH WELL, LET'S CLIMB!", 0.5, 0.86)],
+    "s2b": [("UP THE TALL PILLAR, A GAY FUCKING GUY!", 0.5, 0.86)],
+    # s6 (bars 40, 42, 44, 46): 4-line hero chorus 1 — rev 5 changed lines 2 ("My cock throbbing, feel it squirt!") and 3
     "s3a": [("SUIT UP!", 0.0, 0.78), ("SUIT UP!", 1.5, 0.78), ("HERE WE COME!", 2.5, 0.84)],
-    "s3b": [("BUILT LIKE THUNDER,", 0.5, 0.88), ("BEATING LIKE A DRUM!", 2.0, 0.86)],
+    "s3c": [("MY COCK THROBBING, FEEL IT SQUIRT!", 0.5, 0.80)],
+    "s3b": [("I'M SO HARD, NOT FOR THIS IDOL!", 1.0, 0.92)],
+    "s3d": [("RED LINE READY,", 0.5, 0.86), ("WATCH ME RUN!", 2.5, 0.86)],
+    # s7 (bars 48, 52): hero chorus / catchphrase
     "s4a": [("HAND OVER HAND,", 0.5, 0.86), ("UP THE RED LINE!", 2.5, 0.86)],
-    "s4b": [("POWER TO THE MAX,", 0.5, 0.84), ("PILLAR PUNCH!", 3.0, 0.80)],
+    "s4b": [("POWER TO THE MAX,", 0.5, 0.84), ("RED LINE ROCKET!", 3.0, 0.90)],
+    # s8 (bars 56, 58, 60, 62): 4-line hero chorus 2
     "s6a": [("I'M THE BEST!", 1.5, 0.78), ("YES, I'M COMING FOR JEFF!", 2.5, 0.82)],
+    "s6c": [("TEN FEET TALL?", 1.0, 0.86), ("I'M NOT IMPRESSED!", 2.5, 0.86)],
     "s6b": [("ONE TALL PILLAR,", 1.0, 0.86), ("ONE GIANT STEP!", 2.5, 0.84)],
-    "s8": [("GO! GO! GO!", 1.0, 0.76), ("PILLAR PUNCH!", 3.0, 0.80)],
-    "punch": [("PILLAR PUNCH!", 3.0, 0.78)],
+    "s6d": [("RED LINE ROCKET,", 1.0, 0.86), ("TAKE THE CROWN!", 2.5, 0.84)],
+    # s9 finale hits (played at bar 68+1.55, bar 68+3.55, bar 68+5.33): hero catchphrase shout
+    "rocket": [("RED LINE ROCKET!", 3.0, 0.92)],
 }
+
+
+def render_suit_song(man):
+    """Hero SUIT intro lines -> WORK/suit_song/<id>.wav (mono 44.1 kHz, finish_suit: RMS -15 dB, peak <= 0.87)."""
+    for sid, phrases in SUIT_SONG.items():
+        y = finish_suit(suit_line(phrases))
+        sf.write(os.path.join(WORK, "suit_song", sid + ".wav"), y.astype(np.float32), SR)
+        man["suit_song"][sid] = {"dur": round(len(y) / SR, 3)}
+        print("song", sid, round(len(y) / SR, 2), flush=True)
+
+
+def render_clips(man, ids, out_dir):
+    """Selected SUIT_CLIPS ids -> out_dir/<stem>.ogg (mono 44.1 kHz Vorbis q4, RMS -15 dB, decoded peak <= 0.87)."""
+    os.makedirs(out_dir, exist_ok=True)
+    for cid in ids:
+        stem, phrases = SUIT_CLIPS[cid]
+        y = finish_suit(suit_line(phrases), min_len=1.02)
+        fn = stem + ".ogg"
+        write_ogg(y, os.path.join(out_dir, fn), 4)
+        man["suit"][cid] = {"file": fn, "text": SUIT_TEXT[cid], "dur": round(len(y) / SR, 3)}
+        print("suit", cid, round(len(y) / SR, 3), flush=True)
 
 
 def main():
     man = {"jeff": {}, "suit": {}, "suit_song": {}}
+    if CLIPS_ONLY:
+        # --clips=duet_4,punch : render ONLY these SUIT clips to WORK/suit_clips/ for QA, then copy into place by hand.
+        # Never touches any other installed ogg (legacy Jeff taunts / other suit clips stay as they are).
+        ids = [c for c in CLIPS_ONLY.split(",") if c]
+        mp = os.path.join(WORK, "vox_manifest.json")
+        if os.path.exists(mp):
+            old = json.load(open(mp))
+            man["jeff"] = old.get("jeff", {}); man["suit"] = old.get("suit", {}); man["suit_song"] = old.get("suit_song", {})
+        render_clips(man, ids, os.path.join(WORK, "suit_clips"))
+        json.dump(man, open(mp, "w"), indent=1)
+        print("wrote", os.path.join(WORK, "suit_clips"), "for ids", ids, "; installed oggs untouched")
+        return
+    if SUIT_SONG_ONLY:
+        mp = os.path.join(WORK, "vox_manifest.json")
+        if os.path.exists(mp):
+            old = json.load(open(mp))
+            man["jeff"] = old.get("jeff", {}); man["suit"] = old.get("suit", {})
+            man["suit_song"] = {k: v for k, v in old.get("suit_song", {}).items() if k.startswith("go")}
+        render_suit_song(man)
+        json.dump(man, open(mp, "w"), indent=1)
+        print("wrote manifest (suit_song only; installed oggs untouched)")
+        return
     # --- Jeff spoken taunts + the shit-attack call
     jeff_jobs = [(tid, jeff_taunt(txt, target), JEFF_TEXT[tid]) for tid, txt, target in JEFF_TAUNTS]
     jeff_jobs.append(("shit_call", jeff_shit_call(), SHIT_CALL_TEXT))
@@ -311,11 +370,7 @@ def main():
         man["suit"][cid] = {"file": fn, "text": SUIT_TEXT[cid], "dur": round(len(y) / SR, 3)}
         print("suit", cid, round(len(y) / SR, 2), flush=True)
     # --- SUIT song lines (WAV)
-    for sid, phrases in SUIT_SONG.items():
-        y = finish_suit(suit_line(phrases))
-        sf.write(os.path.join(WORK, "suit_song", sid + ".wav"), y.astype(np.float32), SR)
-        man["suit_song"][sid] = {"dur": round(len(y) / SR, 3)}
-        print("song", sid, round(len(y) / SR, 2), flush=True)
+    render_suit_song(man)
     # --- GO! shout + gang layers
     go_raw = []
     for k, (semi, ls) in enumerate([(-1.0, 0.62), (0.5, 0.60), (2.0, 0.60)]):

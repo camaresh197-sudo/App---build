@@ -1,0 +1,421 @@
+{
+ "ok": true,
+ "errors": [],
+ "glb": {
+  "bytes": 779260,
+  "bin_bytes": 761208,
+  "total_tris": 13402,
+  "mesh_nodes": 19,
+  "mesh_world_min": [
+   -7.869,
+   -6.178,
+   -0.795
+  ],
+  "mesh_world_max": [
+   7.701,
+   9.4,
+   0.098
+  ],
+  "z_in_range": true
+ },
+ "palette": {
+  "entries": 19,
+  "origin": [
+   0.0,
+   1.45,
+   0.0
+  ],
+  "kit": {
+   "disc_glow_rim": {
+    "color": "#8f1e3c",
+    "kind": "glow",
+    "spin": 0,
+    "pulse": 0
+   },
+   "disc_glow": {
+    "color": "#c8324a",
+    "kind": "glow",
+    "spin": 0,
+    "pulse": 0
+   },
+   "disc_core": {
+    "color": "#ffb52e",
+    "kind": "glow",
+    "spin": 0,
+    "pulse": 1
+   },
+   "disc_core_crest": {
+    "color": "#ffe27a",
+    "kind": "glow",
+    "spin": 0,
+    "pulse": 1
+   },
+   "rays_outer_a": {
+    "color": "#ff7a2f",
+    "kind": "neon",
+    "spin": 1,
+    "pulse": 0
+   },
+   "rays_outer_b": {
+    "color": "#ffcf4a",
+    "kind": "neon",
+    "spin": 1,
+    "pulse": 0
+   },
+   "rays_mid_a": {
+    "color": "#ff9f2f",
+    "kind": "neon",
+    "spin": -1,
+    "pulse": 0
+   },
+   "rays_mid_b": {
+    "color": "#ffc53d",
+    "kind": "neon",
+    "spin": -1,
+    "pulse": 0
+   },
+   "rays_inner": {
+    "color": "#ffe27a",
+    "kind": "neon",
+    "spin": 1,
+    "pulse": 1
+   },
+   "ring_pulse": {
+    "color": "#fff6c8",
+    "kind": "neon",
+    "spin": 0,
+    "pulse": 1
+   },
+   "ring_dots": {
+    "color": "#ffd75e",
+    "kind": "glow",
+    "spin": 0,
+    "pulse": 1
+   },
+   "stars": {
+    "color": "#fff3c4",
+    "kind": "neon",
+    "spin": 0,
+    "pulse": 1
+   },
+   "cloud_L": {
+    "color": "#cf4f68",
+    "kind": "glow",
+    "spin": 0,
+    "pulse": 0
+   },
+   "cloud_L_hi": {
+    "color": "#ffa27e",
+    "kind": "glow",
+    "spin": 0,
+    "pulse": 0
+   },
+   "cloud_R": {
+    "color": "#9c4274",
+    "kind": "glow",
+    "spin": 0,
+    "pulse": 0
+   },
+   "cloud_R_hi": {
+    "color": "#ee818c",
+    "kind": "glow",
+    "spin": 0,
+    "pulse": 0
+   },
+   "pedestal": {
+    "color": "#232a54",
+    "kind": "lit",
+    "spin": 0,
+    "pulse": 0
+   },
+   "pedestal_trim": {
+    "color": "#f6b51e",
+    "kind": "lit",
+    "spin": 0,
+    "pulse": 0
+   },
+   "pedestal_rim": {
+    "color": "#3bd6ff",
+    "kind": "neon",
+    "spin": 0,
+    "pulse": 1
+   }
+  }
+ },
+ "glb_nodes": {
+  "cloud_L": {
+   "tris": 1680,
+   "min": [
+    -5.678,
+    -3.132,
+    -0.795
+   ],
+   "max": [
+    -2.212,
+    -2.221,
+    -0.445
+   ],
+   "double_sided": true
+  },
+  "cloud_L_hi": {
+   "tris": 1068,
+   "min": [
+    -5.054,
+    -2.889,
+    -0.685
+   ],
+   "max": [
+    -2.809,
+    -2.123,
+    -0.364
+   ],
+   "double_sided": true
+  },
+  "cloud_R": {
+   "tris": 1680,
+   "min": [
+    2.252,
+    -3.193,
+    -0.795
+   ],
+   "max": [
+    5.68,
+    -2.279,
+    -0.445
+   ],
+   "double_sided": true
+  },
+  "cloud_R_hi": {
+   "tris": 1068,
+   "min": [
+    2.849,
+    -2.949,
+    -0.685
+   ],
+   "max": [
+    4.941,
+    -2.212,
+    -0.364
+   ],
+   "double_sided": true
+  },
+  "disc_core": {
+   "tris": 736,
+   "min": [
+    -2.1,
+    -2.1,
+    -0.47
+   ],
+   "max": [
+    2.1,
+    2.1,
+    -0.11
+   ],
+   "double_sided": true
+  },
+  "disc_core_crest": {
+   "tris": 264,
+   "min": [
+    -1.388,
+    -1.388,
+    -0.17
+   ],
+   "max": [
+    1.388,
+    1.388,
+    0.06
+   ],
+   "double_sided": true
+  },
+  "disc_glow": {
+   "tris": 640,
+   "min": [
+    -2.9,
+    -2.9,
+    -0.56
+   ],
+   "max": [
+    2.9,
+    2.9,
+    -0.385
+   ],
+   "double_sided": true
+  },
+  "disc_glow_rim": {
+   "tris": 120,
+   "min": [
+    -3.173,
+    -3.173,
+    -0.7
+   ],
+   "max": [
+    3.173,
+    3.173,
+    -0.455
+   ],
+   "double_sided": true
+  },
+  "pedestal": {
+   "tris": 840,
+   "min": [
+    -1.98,
+    -1.7,
+    -0.63
+   ],
+   "max": [
+    1.98,
+    -1.45,
+    0.095
+   ],
+   "double_sided": true
+  },
+  "pedestal_rim": {
+   "tris": 1472,
+   "min": [
+    -1.456,
+    -1.487,
+    -0.397
+   ],
+   "max": [
+    1.456,
+    -1.422,
+    0.097
+   ],
+   "double_sided": true
+  },
+  "pedestal_trim": {
+   "tris": 1746,
+   "min": [
+    -2.018,
+    -1.71,
+    -0.668
+   ],
+   "max": [
+    2.018,
+    -1.335,
+    0.098
+   ],
+   "double_sided": true
+  },
+  "rays_inner": {
+   "tris": 108,
+   "min": [
+    -3.56,
+    -3.447,
+    -0.16
+   ],
+   "max": [
+    3.402,
+    3.565,
+    0.03
+   ],
+   "double_sided": true
+  },
+  "rays_mid_a": {
+   "tris": 78,
+   "min": [
+    -5.295,
+    -5.718,
+    -0.305
+   ],
+   "max": [
+    5.593,
+    5.936,
+    -0.075
+   ],
+   "double_sided": true
+  },
+  "rays_mid_b": {
+   "tris": 78,
+   "min": [
+    -4.874,
+    -4.983,
+    -0.305
+   ],
+   "max": [
+    4.78,
+    5.122,
+    -0.072
+   ],
+   "double_sided": true
+  },
+  "rays_outer_a": {
+   "tris": 132,
+   "min": [
+    -7.869,
+    -7.628,
+    -0.36
+   ],
+   "max": [
+    7.701,
+    7.95,
+    -0.16
+   ],
+   "double_sided": true
+  },
+  "rays_outer_b": {
+   "tris": 132,
+   "min": [
+    -6.38,
+    -6.137,
+    -0.36
+   ],
+   "max": [
+    6.122,
+    6.315,
+    -0.155
+   ],
+   "double_sided": true
+  },
+  "ring_dots": {
+   "tris": 224,
+   "min": [
+    -2.792,
+    -2.792,
+    -0.17
+   ],
+   "max": [
+    2.792,
+    2.792,
+    -0.03
+   ],
+   "double_sided": true
+  },
+  "ring_pulse": {
+   "tris": 1024,
+   "min": [
+    -2.362,
+    -2.362,
+    -0.222
+   ],
+   "max": [
+    2.362,
+    2.362,
+    -0.098
+   ],
+   "double_sided": true
+  },
+  "stars": {
+   "tris": 312,
+   "min": [
+    -5.006,
+    -6.461,
+    -0.095
+   ],
+   "max": [
+    5.72,
+    5.539,
+    0.092
+   ],
+   "double_sided": true
+  }
+ },
+ "reimport": {
+  "objects": 20,
+  "mesh_nodes": 19,
+  "total_tris": 13402,
+  "roots": [
+   "Sunburst"
+  ]
+ }
+}

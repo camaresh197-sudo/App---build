@@ -22,6 +22,8 @@ CMU.setdefault("im", [["AY1", "M"]])
 CMU.setdefault("gayness", [["G", "EY1", "N", "AH0", "S"]])
 CMU.setdefault("redline", [["R", "EH1", "D", "L", "AY2", "N"]])
 CMU["letting"] = [["L", "EH1", "T", "IH0", "NG"]]
+# revision 5 lyric: intro_s5_b "... I'm a fucking show!" (explicit entry so the word never falls back to OOV)
+CMU["fucking"] = [["F", "AH1", "K", "IH0", "NG"]]
 
 
 def phon(w):
@@ -37,8 +39,9 @@ TARGETS = {
     "intro_s5_a": [("jeff", .20, 64), ("is", .14, 64), ("gay", .24, 66), ("so", .15, 66), ("gay", .26, 68),
                    ("im", .16, 69), ("the", .10, 68), ("king", .24, 68), ("of", .12, 66), ("the", .11, 66),
                    ("show", .62, 64)],
-    "intro_s5_b": [("gayness", .28, 64), ("trumps", .22, 66), ("all", .30, 68), ("and", .14, 66),
-                   ("im", .16, 68), ("not", .17, 66), ("letting", .30, 64), ("go", .64, 64)],
+    # rev 5: user lyric "Gayness trumps all, I'm a fucking show!" (was "... and I'm not letting go!")
+    "intro_s5_b": [("gayness", .28, 64), ("trumps", .22, 66), ("all", .30, 68), ("im", .18, 68),
+                   ("a", .12, 66), ("fucking", .42, 64), ("show", .72, 64)],
     "duet_1_jeff": [("jeff", .20, 64), ("is", .15, 64), ("gay", .24, 68), ("so", .15, 66), ("gay", .25, 68),
                     ("come", .19, 66), ("and", .14, 64), ("play", .40, 64)],
     "duet_2_jeff": [("whose", .22, 64), ("gayness", .29, 68), ("trumps", .21, 66), ("all", .31, 68),

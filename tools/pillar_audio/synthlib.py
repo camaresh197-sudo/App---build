@@ -4,7 +4,7 @@ import numpy as np
 from scipy.signal import butter, sosfilt, fftconvolve
 
 SR = 44100
-BPM = 168.0
+BPM = 134.4          # revision 2: 0.8 x 168
 BEAT = 60.0 / BPM            # 0.357142857 s = 15750 samples
 BAR = 4.0 * BEAT             # 1.428571 s   = 63000 samples
 S16 = BEAT / 4.0             # 0.0892857 s  = 3937.5 samples
@@ -319,7 +319,7 @@ class Song:
                 seg = y if not self.wrap else y[:, :N]
                 self.bus_stats[name] = (float(np.abs(seg).max()), float(np.sqrt(np.mean(seg ** 2))), float(np.percentile(np.abs(seg), 99.9)))
 
-        put(get("kick"), 0.74, "kick")
+        put(get("kick"), 0.56, "kick")
         # snare = dry + gated reverb
         sn = get("snare")
         if sn is not None:
@@ -327,16 +327,16 @@ class Song:
             wetL = conv(sn[0:1], ir[None, :])[0]
             wetR = conv(sn[1:2] * 0.92 + sn[0:1] * 0.08, ir[None, :])[0]
             wet = np.stack([wetL, wetR])
-            put(sn + 0.30 * wet, 0.64, "snare")
-        put(get("hats"), 0.95, "hats")
-        put(get("toms"), 0.58, "toms")
+            put(sn + 0.26 * wet, 0.46, "snare")
+        put(get("hats"), 0.62, "hats")
+        put(get("toms"), 0.44, "toms")
         cr = get("crash")
         if cr is not None:
-            put(circ(lambda z: hp(z, 2500, 2), cr), 0.72, "crash")
+            put(circ(lambda z: hp(z, 2500, 2), cr), 0.46, "crash")
         bs = get("bass")
         if bs is not None:
             bs = circ(lambda z: np.tanh(1.3 * lp(hp(z, 38, 2), 1400, 2)), bs)
-            put(bs, 0.50, "bass")
+            put(bs, 0.34, "bass")
         gt = get("gtr")
         if gt is not None:
             gpk = np.abs(gt).max() + 1e-9
@@ -346,7 +346,7 @@ class Song:
                 z = lp(z, 6500, 2) + 0.45 * hp(lp(z, 6500, 2), 2200, 1)
                 return np.tanh(1.6 * z / gpk) * 0.8 * gpk
             gt = circ(_gtr_fx, gt)
-            put(gt, 0.90, "gtr")
+            put(gt, 0.54, "gtr")
         ar = get("arp")
         if ar is not None:
             ar = circ(lambda z: hp(z, 320, 2), ar)
@@ -365,21 +365,23 @@ class Song:
                     wetL[:, sh:] += ar[:, :L - sh] * g
                     if self.wrap and sh > 0:
                         wetL[:, :sh] += ar[:, L - sh:] * g
-            put(ar + wetL * 0.6 + wetR * 0.6, 0.33, "arp")
+            put(ar + wetL * 0.6 + wetR * 0.6, 0.21, "arp")
         pd = get("pad")
         if pd is not None:
-            put(circ(lambda z: lp(hp(z, 150, 2), 5000, 2), pd), 0.25, "pad")
+            put(circ(lambda z: lp(hp(z, 150, 2), 5000, 2), pd), 0.17, "pad")
         br = get("brass")
         if br is not None:
-            put(circ(lambda z: lp(hp(z, 140, 2), 6000, 2), br), 0.26, "brass")
+            put(circ(lambda z: lp(hp(z, 140, 2), 6000, 2), br), 0.15, "brass")
         ld = get("lead")
         if ld is not None:
             lpk = np.abs(ld).max() + 1e-9
             ld = circ(lambda z: hp(z, 250, 2), ld)
-            put(np.tanh(1.2 * ld / lpk) * lpk, 0.30, "lead")
-        put(get("fx"), 0.50, "fx")
+            put(np.tanh(1.2 * ld / lpk) * lpk, 0.20, "lead")
+        put(get("fx"), 0.42, "fx")
         put(get("drone"), 0.80, "drone")
         put(get("vocals"), 1.0, "vocals")
+        raw = self.buses.get("vocals")
+        self.vox_raw = (self._fold_raw(raw) if self.wrap else raw[:, :L]).copy() if raw is not None else np.zeros((2, L))
         return mix
 
 

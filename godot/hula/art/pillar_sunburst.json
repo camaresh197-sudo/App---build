@@ -1,0 +1,123 @@
+{
+ "origin": [
+  0.0,
+  1.45,
+  0.0
+ ],
+ "nodes": {
+  "disc_glow_rim": {
+   "color": "#8f1e3c",
+   "kind": "glow",
+   "spin": 0,
+   "pulse": 0
+  },
+  "disc_glow": {
+   "color": "#c8324a",
+   "kind": "glow",
+   "spin": 0,
+   "pulse": 0
+  },
+  "disc_core": {
+   "color": "#ffb52e",
+   "kind": "glow",
+   "spin": 0,
+   "pulse": 1
+  },
+  "disc_core_crest": {
+   "color": "#ffe27a",
+   "kind": "glow",
+   "spin": 0,
+   "pulse": 1
+  },
+  "rays_outer_a": {
+   "color": "#ff7a2f",
+   "kind": "neon",
+   "spin": 1,
+   "pulse": 0
+  },
+  "rays_outer_b": {
+   "color": "#ffcf4a",
+   "kind": "neon",
+   "spin": 1,
+   "pulse": 0
+  },
+  "rays_mid_a": {
+   "color": "#ff9f2f",
+   "kind": "neon",
+   "spin": -1,
+   "pulse": 0
+  },
+  "rays_mid_b": {
+   "color": "#ffc53d",
+   "kind": "neon",
+   "spin": -1,
+   "pulse": 0
+  },
+  "rays_inner": {
+   "color": "#ffe27a",
+   "kind": "neon",
+   "spin": 1,
+   "pulse": 1
+  },
+  "ring_pulse": {
+   "color": "#fff6c8",
+   "kind": "neon",
+   "spin": 0,
+   "pulse": 1
+  },
+  "ring_dots": {
+   "color": "#ffd75e",
+   "kind": "glow",
+   "spin": 0,
+   "pulse": 1
+  },
+  "stars": {
+   "color": "#fff3c4",
+   "kind": "neon",
+   "spin": 0,
+   "pulse": 1
+  },
+  "cloud_L": {
+   "color": "#cf4f68",
+   "kind": "glow",
+   "spin": 0,
+   "pulse": 0
+  },
+  "cloud_L_hi": {
+   "color": "#ffa27e",
+   "kind": "glow",
+   "spin": 0,
+   "pulse": 0
+  },
+  "cloud_R": {
+   "color": "#9c4274",
+   "kind": "glow",
+   "spin": 0,
+   "pulse": 0
+  },
+  "cloud_R_hi": {
+   "color": "#ee818c",
+   "kind": "glow",
+   "spin": 0,
+   "pulse": 0
+  },
+  "pedestal": {
+   "color": "#232a54",
+   "kind": "lit",
+   "spin": 0,
+   "pulse": 0
+  },
+  "pedestal_trim": {
+   "color": "#f6b51e",
+   "kind": "lit",
+   "spin": 0,
+   "pulse": 0
+  },
+  "pedestal_rim": {
+   "color": "#3bd6ff",
+   "kind": "neon",
+   "spin": 0,
+   "pulse": 1
+  }
+ }
+}
