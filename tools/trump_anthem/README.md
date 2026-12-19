@@ -158,6 +158,13 @@ The lower strip (what the seat sees without looking up) carries only the countdo
 lower part of the picture from the seats.
 
 ## Rebuilding the assets (pipeline)
+**Shipped model since 2026-12-19 is v5 (not the steps 1-3 pipeline below).** `preview/trump_char/build_trump.py` no
+longer builds the shipped model: the shipped `godot/hula/art/trump_anthem.glb` comes from the v5 sources in
+`sandbox/trump_v5_backup` (not committed; `final/ship/trump_anthem.glb` is the shipped file, with `trump_v5_game`,
+`_hair`, `_head`, `_mouth`, `_rig` next to it), built on the CC0 MakeHuman/MPFB2 base mesh and targets
+(github.com/makehumancommunity/mpfb2, CC0 1.0). Steps 1-3 below document the old v2/v3 build only.
+
+The old pipeline was:
 1. `preview/trump_char/build_trump.py` -> aged 80-year-old, fat-gutted `trump_character.blend` (Blender 5.3 headless).
 2. `blender --background --factory-startup --python tools/trump_anthem/bake_trump_anthem.py -- <trump_character.blend> <trump_anthem.glb> <anthem_face.json>`
    - smooth-shades the head (the base head mesh was flat-shaded -> 258k verts vs 65k!),
