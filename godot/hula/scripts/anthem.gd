@@ -47,7 +47,14 @@ const STAGE_X := 10.0
 const STAGE_BACK := -7.0
 const PROS_TOP := DECK + 24.0
 const CLOSE_FOV := 26.0
-const CLOSE_SPAN := 2.6
+# close-up framing on the big screen (2026-12-18): the seat's default view sees only the bottom ~37% of the screen
+# (the window top cuts it at feed v ~0.63; the singer's own head hides the middle column from v ~0.86 down).
+# CLOSE_SPAN = metres of the giant shown top to bottom; CLOSE_AIM_UP = frame centre above the tracked head point
+# (local 1.80): the whole head (hair top local 1.97 .. chin 1.64) lands at feed v 0.66..0.83, i.e. 15-25 px inside
+# the window top and just above the real singer's hair, with brows/eyes/mouth below the blinking FIND THE SHOOTER
+# hint line (which then only crosses the hair/forehead).
+const CLOSE_SPAN := 5.45
+const CLOSE_AIM_UP := 1.35
 const HallScript := preload("res://scripts/boss_hall.gd")
 const ChopperScript := preload("res://scripts/chopper.gd")
 
@@ -245,8 +252,13 @@ func _ready() -> void:
 	add_child(face_vp)
 	face_cam = Camera3D.new(); face_cam.fov = CLOSE_FOV; face_cam.cull_mask = 1; face_cam.near = 0.1
 	var fenv := Environment.new(); fenv.background_mode = Environment.BG_COLOR; fenv.background_color = Color("170822")
-	fenv.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; fenv.ambient_light_color = Color("b49be8"); fenv.ambient_light_energy = 0.26
-	fenv.tonemap_mode = Environment.TONE_MAPPER_FILMIC; fenv.tonemap_exposure = 0.82
+	# 2026-12-18 close-up tone: the feed ran a FILMIC tonemap at exposure 0.82 and a lavender ambient (b49be8, 0.26) on
+	# top of the three white/warm stage lights; that lifted the skin's green/blue and washed the face out (screen
+	# skin median 205,163,127 vs the model's D49B7A = 212,155,122 albedo; saturation .375 vs .425). Linear tonemap at
+	# exposure 1.0 with a warm-neutral ambient keeps the feed at the authored colour (median ~209,154,112, sat ~.44).
+	# Only the close-up camera's environment changes: the stage view, lights and the boss hall screen are untouched.
+	fenv.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; fenv.ambient_light_color = Color("f5d9c4"); fenv.ambient_light_energy = 0.20
+	fenv.tonemap_mode = Environment.TONE_MAPPER_LINEAR; fenv.tonemap_exposure = 1.0
 	face_cam.environment = fenv
 	face_vp.add_child(face_cam)
 	# the hall, floating stage and screen (boss_hall.gd, unchanged)
@@ -1230,9 +1242,11 @@ func _update_face_cam(dt: float) -> void:
 	if not (mode in ["sing", "thanks", "wave"]): return
 	var head := _suit_world(Vector3(0.0, 1.80, 0.0))
 	var dist := CLOSE_SPAN * 0.5 / tan(deg_to_rad(CLOSE_FOV * 0.5))
-	var sway := Vector3(sin(hall_t * 0.7) * 0.25, sin(hall_t * 0.53) * 0.12, 0.0)
+	# small drift of the virtual camera (was +-0.25/0.12 m at the old 5.6 m distance; scaled down with the wider shot so
+	# the head stays inside the visible band of the screen)
+	var sway := Vector3(sin(hall_t * 0.7) * 0.10, sin(hall_t * 0.53) * 0.035, 0.0)
 	# the seat's default view sees the screen's lower part: keep his head low in the picture so it reads from the seats
-	var aim := head + Vector3(0.0, 0.46, 0.0)
+	var aim := head + Vector3(0.0, CLOSE_AIM_UP, 0.0)
 	var want := aim + Vector3(0.0, 0.35, dist) + sway
 	var k := 1.0 - pow(0.02, maxf(dt, 0.001))
 	if face_cam.position.distance_to(want) > 20.0: k = 1.0

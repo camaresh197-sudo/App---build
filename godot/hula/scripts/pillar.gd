@@ -47,8 +47,29 @@ const JSCALE := 2.6              # GIANT ROBOT JEFF on the center stage (about 5
 const JSCALE_SMALL := 1.55       # normal-sized Jeff in the cutscene before he grows into his robot self
 const JFACE_OFF := 0.0           # yaw tweak if the model's forward is not +Z
 const SUIT_P := Vector3.ZERO
-# intro timeline (168 BPM, bar 1.42857 s; matches tools/pillar_audio + the default captions below)
-const BEAT := 0.357143
+# intro timeline (134.4 BPM, beat 0.446428571 s, bar 1.785714 s; matches tools/pillar_audio + the default captions below)
+const BEAT := 0.446428571
+# sub-shot boundaries on the 134.4 BPM grid (32 beats per section): S5 stages, S6 fists -> spin -> sunburst
+const S5_STAGE_BEATS := [0.0, 6.0, 13.0, 19.0, 26.0]
+const S6_FIST_BEATS := 4.0
+const S6_SPIN_START_BEATS := 10.0
+const S6_SPIN_BEATS := 6.0
+# stage sign lift: clears GIANT ROBOT JEFF's head/antennas in S1-S3 (4.35 m) and S9b (2.9 m under the top title); 0 in Act 1
+const SIGN_LIFT_HI := 4.35
+const SIGN_LIFT_S9B := 2.9
+# restaged intro poses: S2 crouch, S7 charge/rocket, S9a chase set (arm reach, leg kick, roll, look up)
+const POSE_CHARGE := {"torso": Vector3(34, 0, 0), "head": Vector3(-30, 0, 0), "shoulder_R": Vector3(-50, 0, -28), "forearm_R": Vector3(64, 0, 0), "fist_R": Vector3(10, 0, 0),
+	"shoulder_L": Vector3(-50, 0, 28), "forearm_L": Vector3(64, 0, 0), "fist_L": Vector3(10, 0, 0), "thigh_L": Vector3(66, 0, 10), "shin_L": Vector3(-108, 0, 0), "thigh_R": Vector3(66, 0, -10), "shin_R": Vector3(-108, 0, 0)}
+const POSE_ROCKET := {"torso": Vector3(-6, 0, 0), "head": Vector3(-18, 0, 0), "shoulder_L": Vector3(0, 0, 14), "shoulder_R": Vector3(0, 0, -14), "forearm_L": Vector3(6, 0, 0), "forearm_R": Vector3(6, 0, 0),
+	"thigh_L": Vector3(-6, 0, 3), "thigh_R": Vector3(-6, 0, -3), "shin_L": Vector3(10, 0, 0), "shin_R": Vector3(10, 0, 0)}
+const POSE_REACH := {"torso": Vector3(-10, 10, 0), "head": Vector3(-18, -12, 0), "shoulder_R": Vector3(162, 0, -14), "forearm_R": Vector3(18, 0, 0), "fist_R": Vector3(10, 0, 0),
+	"shoulder_L": Vector3(-42, 0, 34), "forearm_L": Vector3(46, 0, -18), "thigh_L": Vector3(-28, 0, 8), "shin_L": Vector3(34, 0, 0), "thigh_R": Vector3(14, 0, -6), "shin_R": Vector3(22, 0, 0)}
+const POSE_KICK := {"torso": Vector3(-18, -14, 6), "head": Vector3(-16, 10, 0), "shoulder_R": Vector3(52, 0, -42), "forearm_R": Vector3(24, 0, 0),
+	"shoulder_L": Vector3(-34, 0, 48), "forearm_L": Vector3(30, 0, 0), "thigh_L": Vector3(64, 0, 10), "shin_L": Vector3(-8, 0, 0), "thigh_R": Vector3(-22, 0, -6), "shin_R": Vector3(30, 0, 0)}
+const POSE_ROLL := {"torso": Vector3(24, 0, 0), "head": Vector3(12, 0, 0), "shoulder_R": Vector3(86, 0, -16), "forearm_R": Vector3(78, 0, 0),
+	"shoulder_L": Vector3(86, 0, 16), "forearm_L": Vector3(78, 0, 0), "thigh_L": Vector3(46, 0, 8), "shin_L": Vector3(-64, 0, 0), "thigh_R": Vector3(42, 0, -8), "shin_R": Vector3(-58, 0, 0)}
+const POSE_LOOK := {"torso": Vector3(-8, 6, 0), "head": Vector3(-30, 10, 0), "shoulder_R": Vector3(-18, 0, -24), "forearm_R": Vector3(26, 0, 0),
+	"shoulder_L": Vector3(-18, 0, 24), "forearm_L": Vector3(26, 0, 0), "thigh_L": Vector3(-10, 0, 6), "shin_L": Vector3(20, 0, 0), "thigh_R": Vector3(8, 0, -6), "shin_R": Vector3(14, 0, 0)}
 
 const C_RED := Color("d62828")
 const C_BLUE := Color("1d4ed8")
@@ -81,7 +102,7 @@ const POSE_DIVE := {"torso": Vector3(-14, 0, 0), "head": Vector3(16, 0, 0), "sho
 const POSE_HIPS := {"torso": Vector3(-3, 0, 0), "head": Vector3(4, 0, 0), "shoulder_L": Vector3(-12, 0, 30), "forearm_L": Vector3(98, 0, -24), "shoulder_R": Vector3(-12, 0, -30), "forearm_R": Vector3(98, 0, 24)}
 const POSE_DOUBLE := {"torso": Vector3(-6, 0, 0), "head": Vector3(6, 0, 0), "shoulder_R": Vector3(156, 0, -18), "forearm_R": Vector3(12, 0, 0), "fist_R": Vector3(12, 0, 0),
 	"shoulder_L": Vector3(156, 0, 18), "forearm_L": Vector3(12, 0, 0), "fist_L": Vector3(12, 0, 0), "thigh_L": Vector3(0, 0, 12), "thigh_R": Vector3(0, 0, -12)}
-const POSE_SKY := {"torso": Vector3(-9, -6, 0), "head": Vector3(-14, 6, 0), "shoulder_R": Vector3(184, 0, -8), "forearm_R": Vector3(4, 0, 0), "fist_R": Vector3(0, 0, 0),
+const POSE_SKY := {"torso": Vector3(-9, -6, 0), "head": Vector3(4, 6, 0), "shoulder_R": Vector3(184, 0, -8), "forearm_R": Vector3(4, 0, 0), "fist_R": Vector3(0, 0, 0),
 	"shoulder_L": Vector3(-10, 0, 32), "forearm_L": Vector3(100, 0, -24), "thigh_L": Vector3(0, 0, 12), "thigh_R": Vector3(0, 0, -10)}
 # one signature pose pair per chorus caption line (alternating every 4 beats = BEAT2 * 4)
 const CHORUS_S6 := [[POSE_HERO, POSE_HERO2], [POSE_HERO, POSE_HERO2], [POSE_DOUBLE, POSE_HERO], [POSE_SKY, POSE_HERO2]]
@@ -136,7 +157,7 @@ const FALL_CAPS := [
 	{"t": 132.714, "d": 3.4, "text": "Redline rocket, take the crown!", "who": "suit"},
 	{"t": 136.286, "d": 3.45, "text": "GO! GO! GO!", "who": "jeff"},
 	{"t": 139.857, "d": 3.45, "text": "GO! GO! GO!", "who": "jeff"},
-	{"t": 143.429, "d": 5.3, "text": "GO! GO! GO! — REDLINE ROCKET!", "who": "suit"},
+	{"t": 143.429, "d": 7.14, "text": "GO! GO! GO! — REDLINE ROCKET!", "who": "suit"},
 ]
 
 var m: Node2D
@@ -170,6 +191,12 @@ var mk_s8 := 122.0
 var mk_s9 := 136.2857
 var mk_end := 150.5714
 var intro_song_t := 0.0
+var _intro_sim_t: float = 0.0
+var _intro_clock_ready: bool = false
+var _intro_wall_last: int = 0
+var _intro_win_wall: float = 0.0
+var _intro_win_raw: float = 0.0
+var _intro_realtime: bool = true
 var just_t: float = 0.0
 var finished := false
 var won := false
@@ -370,7 +397,6 @@ var _splat_spots: Array = []
 var _x_bg := ""
 var _burst_v := 0.0
 var _fog_v := 0.0
-var _spiral_v := 0.0
 var _flash_v := 0.0
 var _spot_v := 0.0
 var _speed_v := 0.0
@@ -422,7 +448,9 @@ var _ring_i := 0
 var _suit_rings: Array = []
 var _sring_i := 0
 var _comet: Node3D
-var _comet_parts: Array = []
+var _comet_v := 0.0                 # S4c comet overlay amount (glow + dive streaks); _streak_v stays S7/S9a only
+var _comet_p := Vector3.ZERO        # S4c comet world position this frame (projected in _intro_draw)
+var _comet_fw := Vector3.FORWARD    # S4c comet travel direction (world)
 var suit_par: Dictionary = {}
 var _asm_st := -1
 var _asm_age := 99.0
@@ -435,6 +463,25 @@ var _streak_v := 0.0
 var _rocket_v := 0.0
 var _line_pop := 0.0
 var _s9b_v := 0.0
+var _s6_power_fired: bool = false
+var _s7_wind_fired: bool = false
+var _s7_dash_fired: bool = false
+var _s7_punch_fired: bool = false
+var _s5_stage_seen: int = -1
+var _s5_fx_step: int = -1
+var _s2_fx_step: int = -1
+var _s7_launch_t0: float = -99.0
+var _s7_banner_fired: bool = false
+var _flame_L: MeshInstance3D
+var _flame_R: MeshInstance3D
+var _flame_mesh: CylinderMesh
+var _flame_mat_out: StandardMaterial3D
+var _flame_mat_in: StandardMaterial3D
+var _flame_on: bool = false
+var _offset_log: bool = OS.get_environment("PILLAR_OFFSET_LOG") == "1"
+var _offset_next: float = 0.0
+var sign_grp: Node3D
+var _glow_grad_tex: GradientTexture2D
 var _glow_on := false
 var _glow_k := -1.0
 var _stars_root: Node3D
@@ -774,16 +821,26 @@ func _build_world() -> void:
 		for yy in [0.85, 2.05]:
 			_cyl(stage_grp, 0.72, 0.62, 0.3, sp + fc * 0.85 + Vector3(0, yy, 0), Color("2d2d44"), Vector3(90, rad_to_deg(aq), 0), "lit", 14)
 		_box(stage_grp, Vector3(2.35, 0.22, 1.65), sp + Vector3(0, 2.98, 0), C_CYAN if k % 2 == 0 else C_PINK, Vector3(0, rad_to_deg(aq), 0), "neon")
-	# fake volumetric spotlight cones from the stage rim
+	# fake volumetric spotlight cones from the stage rim: soft, one-sided alpha cones that fade to nothing at BOTH ends
+	# (cull_back: no open-mouth inner circle; blend_mix: overlapping beams do not sum into a glare)
+	var beam_sh := Shader.new()
+	beam_sh.code = "shader_type spatial;\nrender_mode unshaded, blend_mix, cull_back, depth_draw_never, shadows_disabled;\nuniform vec4 beam_col : source_color = vec4(1.0, 0.86, 0.55, 1.0);\nuniform float strength = 0.24;\nvoid fragment() {\n\tfloat facing = clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0);\n\tfloat y = clamp(UV.y, 0.0, 1.0);\n\tfloat along = smoothstep(0.0, 0.46, y) * (1.0 - smoothstep(0.54, 1.0, y));\n\tALBEDO = beam_col.rgb;\n\tALPHA = strength * along * pow(facing, 1.7);\n}\n"
+	var beam_mat := ShaderMaterial.new()
+	beam_mat.shader = beam_sh
 	for k in 4:
 		var ac := PI + (float(k) - 1.5) * 0.52
 		var cp := Vector3(sin(ac) * 8.2, TOP_Y + 7.2, cos(ac) * 8.2)
-		var cone := _cyl(stage_grp, 0.3, 2.2, 15.0, cp, Color(1.0, 0.86, 0.55, 0.07), Vector3(-24, 0, 0), "glass", 12)
+		var bcm := CylinderMesh.new(); bcm.top_radius = 0.36; bcm.bottom_radius = 1.9; bcm.height = 15.0; bcm.radial_segments = 24; bcm.rings = 1
+		bcm.cap_top = false; bcm.cap_bottom = false
+		var cone := MeshInstance3D.new(); cone.mesh = bcm; cone.material_override = beam_mat; cone.position = cp
+		cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		stage_grp.add_child(cone)
 		cone.rotation = Vector3(0, -ac, 0) * Basis.from_euler(Vector3(deg_to_rad(-24.0), 0, 0))
-	# neon sign behind Jeff
-	_box(stage_grp, Vector3(8.4, 2.6, 0.45), Vector3(0, TOP_Y + 6.6, -8.1), Color("141126"), Vector3(0, 0, 0))
-	_box(stage_grp, Vector3(8.7, 0.18, 0.2), Vector3(0, TOP_Y + 7.95, -7.9), C_PINK, Vector3.ZERO, "neon")
-	_box(stage_grp, Vector3(8.7, 0.18, 0.2), Vector3(0, TOP_Y + 5.25, -7.9), C_CYAN, Vector3.ZERO, "neon")
+	# neon sign behind Jeff (own node so the intro can lift it clear of giant robot Jeff)
+	sign_grp = Node3D.new(); sign_grp.name = "Sign"; stage_grp.add_child(sign_grp)
+	_box(sign_grp, Vector3(8.4, 2.6, 0.45), Vector3(0, TOP_Y + 6.6, -8.1), Color("141126"), Vector3(0, 0, 0))
+	_box(sign_grp, Vector3(8.7, 0.18, 0.2), Vector3(0, TOP_Y + 7.95, -7.9), C_PINK, Vector3.ZERO, "neon")
+	_box(sign_grp, Vector3(8.7, 0.18, 0.2), Vector3(0, TOP_Y + 5.25, -7.9), C_CYAN, Vector3.ZERO, "neon")
 	var lb := Label3D.new()
 	lb.text = "JEFF LIVE!"
 	lb.font_size = 150
@@ -794,9 +851,9 @@ func _build_world() -> void:
 	lb.position = Vector3(0, TOP_Y + 6.55, -7.8)
 	lb.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	lb.shaded = false
-	stage_grp.add_child(lb)
+	sign_grp.add_child(lb)
 	for k in 3:
-		_sph(stage_grp, 0.42, Vector3(-5.1 + float(k) * 5.1, TOP_Y + 8.55, -7.9), C_PINK if k != 1 else C_YEL, "sky", 10)
+		_sph(sign_grp, 0.42, Vector3(-5.1 + float(k) * 5.1, TOP_Y + 8.55, -7.9), C_PINK if k != 1 else C_YEL, "sky", 10)
 	_build_dancers()
 	# climb beam (spotlight sweep) + markers, hidden until used
 	beam_mesh = _cyl(world, 0.62, 0.62, 11.0, Vector3(0, 0, 0), Color("ff5fae"), Vector3.ZERO, "neon", 12)
@@ -937,15 +994,37 @@ func _build_rise_fx() -> void:
 		_suit_rings.append({"n": rj, "mat": mt2, "t0": -99.0, "dur": 0.6, "r0": 1.2, "r1": 4.6, "col": Color(1.0, 0.85, 0.3, 0.95)})
 	_rise_lamp_mat = _get_mat(Color("fff4c8"), "sky")
 	# redline comet for the S4c dive (energy streak, NO suit mesh: the suit first exists as parts flying together in S5)
+	# one continuous surface of revolution (white-hot head + smooth tapering flame tail, ~400 tris) + additive flame sheath
 	_comet = Node3D.new(); _comet.name = "Comet"; _comet.visible = false
 	vp.add_child(_comet)
-	var ccols := [Color("fff6d8"), Color("ffd23a"), Color("ff8a1f"), Color("ff5a2a"), Color("ff2d3c"), Color("ffd23a"), Color("ff8a1f")]
-	for i in 7:
-		var rr := 0.5 * (1.0 - 0.11 * float(i))
-		var sm := SphereMesh.new(); sm.radius = rr; sm.height = rr * 2.0; sm.radial_segments = 10; sm.rings = 5
-		var mi2 := MeshInstance3D.new(); mi2.mesh = sm; mi2.material_override = _get_mat(ccols[i], "sky")
-		mi2.position = Vector3(0, 0, -0.52 * float(i)); mi2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_comet.add_child(mi2); _comet_parts.append(mi2)
+	var comet_mat := StandardMaterial3D.new()
+	comet_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	comet_mat.vertex_color_use_as_albedo = true
+	comet_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var comet_mi := MeshInstance3D.new(); comet_mi.mesh = _make_comet_mesh(); comet_mi.material_override = comet_mat
+	comet_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_comet.add_child(comet_mi)
+	# warm halo: camera-facing additive quad with a radial gradient fading to alpha 0 at the rim (no hard polygon edge)
+	var hgrad := Gradient.new()
+	hgrad.offsets = PackedFloat32Array([0.0, 0.35, 0.7, 1.0])
+	hgrad.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 0.95, 0.85, 0.55), Color(1, 0.85, 0.65, 0.16), Color(1, 0.8, 0.55, 0.0)])
+	var htex := GradientTexture2D.new()
+	htex.gradient = hgrad; htex.width = 64; htex.height = 64
+	htex.fill = GradientTexture2D.FILL_RADIAL; htex.fill_from = Vector2(0.5, 0.5); htex.fill_to = Vector2(1.0, 0.5)
+	var hq := QuadMesh.new(); hq.size = Vector2(2.9, 2.9)
+	var hmat := StandardMaterial3D.new()
+	hmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	hmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	hmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	hmat.billboard_keep_scale = true
+	hmat.albedo_color = Color(1.0, 0.6, 0.26, 0.55)
+	hmat.albedo_texture = htex
+	hmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	hmat.disable_receive_shadows = true
+	var comet_halo := MeshInstance3D.new(); comet_halo.mesh = hq; comet_halo.material_override = hmat
+	comet_halo.position = Vector3(0, 0, 0.16); comet_halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_comet.add_child(comet_halo)
 	# ---- hall roof-break FX: shards blown off the roof cap, dust puffs at the hole, dusk light shaft pouring through
 	var shard_box := BoxMesh.new(); shard_box.size = Vector3(2.4, 0.22, 1.6)
 	var shard_beam := BoxMesh.new(); shard_beam.size = Vector3(0.35, 0.35, 2.8)
@@ -982,6 +1061,53 @@ func _build_rise_fx() -> void:
 	world.add_child(_hole_shaft)
 	_build_stars()
 	_fx_ready = true
+
+func _make_comet_mesh() -> ArrayMesh:
+	# surface of revolution around Z (Godot look_at: +Z = travel): rounded white-hot nose at z>0, flame tail tapering to a
+	# point down -Z. Vertex-colour gradient white -> yellow -> orange -> red in the redline palette (unshaded, 14 x 14 verts).
+	var prof := [
+		[0.66, 0.0, Color(1.0, 1.0, 0.97)],
+		[0.60, 0.16, Color(1.0, 1.0, 0.97)],
+		[0.48, 0.34, Color(1.0, 1.0, 0.96)],
+		[0.30, 0.47, Color(1.0, 0.99, 0.92)],
+		[0.08, 0.53, Color(1.0, 0.97, 0.82)],
+		[-0.20, 0.53, Color(1.0, 0.93, 0.62)],
+		[-0.55, 0.47, Color(1.0, 0.824, 0.227)],
+		[-0.95, 0.39, Color(1.0, 0.66, 0.16)],
+		[-1.38, 0.31, Color(1.0, 0.5, 0.13)],
+		[-1.85, 0.23, Color(1.0, 0.4, 0.15)],
+		[-2.3, 0.16, Color(1.0, 0.24, 0.2)],
+		[-2.75, 0.10, Color(1.0, 0.18, 0.22)],
+		[-3.12, 0.05, Color(1.0, 0.24, 0.12)],
+		[-3.42, 0.0, Color(1.0, 0.54, 0.14)],
+	]
+	var segs := 14
+	var verts := PackedVector3Array()
+	var cols := PackedColorArray()
+	var idx := PackedInt32Array()
+	for row in prof.size():
+		var pz: float = float(prof[row][0])
+		var pr: float = float(prof[row][1])
+		var pc: Color = prof[row][2]
+		for s in segs:
+			var a := TAU * float(s) / float(segs)
+			verts.append(Vector3(cos(a) * pr, sin(a) * pr, pz))
+			cols.append(pc)
+	for row in prof.size() - 1:
+		for s in segs:
+			var i0 := row * segs + s
+			var i1 := row * segs + (s + 1) % segs
+			var i2 := i0 + segs
+			var i3 := i1 + segs
+			idx.append_array([i0, i2, i1, i1, i2, i3])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_COLOR] = cols
+	arr[Mesh.ARRAY_INDEX] = idx
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return am
 
 func _rise_progress(tm: float) -> float:
 	# ONE smooth continuous rise (mk_rise_s 1.5 -> mk_rise_e 8.8): C2 smootherstep ease-in/out + a gentle ~1.8 % settle
@@ -1201,8 +1327,7 @@ func _set_rise_lamps(tm: float) -> void:
 		var surge := _rise_surge(tm)
 		var base := 0.2
 		if tm >= mk_lights:
-			var blink := 1.0
-			if tm < mk_lights + 0.55: blink = 0.15 + 0.85 * absf(sin((tm - mk_lights) * 26.0))
+			var blink: float = _lights_on_blink(tm)
 			base = lerpf(base, 1.0, clampf((tm - mk_lights) / 0.45, 0.0, 1.0)) * blink
 		if tm >= mk_s2: base = 1.0
 		if tm >= mk_rise_s - 0.25 and tm < mk_lights:
@@ -1211,12 +1336,18 @@ func _set_rise_lamps(tm: float) -> void:
 			var lvl := maxf(base, (0.16 + 0.78 * (surge * 0.9 + 0.22)) * (0.35 + 0.65 * stut))
 			var lt := 0.0
 			var b_age_l := tm - _roof_break_time()
-			if b_age_l >= 0.0 and b_age_l < 0.45: lt = exp(-b_age_l * 7.0) * (0.5 + 0.5 * absf(sin(b_age_l * 38.0)))
+			if b_age_l >= 0.0 and b_age_l < 0.45: lt = exp(-b_age_l * 7.0)
 			lvl = maxf(lvl, 0.9 * lt)
 			base = clampf(lvl, 0.0, 1.0)
 		var b := clampf(base, 0.0, 1.0)
 		c = Color(0.16 + 0.84 * b, 0.17 + 0.79 * b, 0.22 + 0.56 * b)
 	_rise_lamp_mat.albedo_color = c
+
+func _lights_on_blink(tm: float) -> float:
+	# single smooth dip while the lamps settle on (<=2 brightness peaks, no high-frequency strobe)
+	if tm >= mk_lights + 0.55: return 1.0
+	var u: float = clampf((tm - mk_lights) / 0.55, 0.0, 1.0)
+	return 0.35 + 0.65 * absf(cos(u * PI))
 
 func _sky_base() -> void:
 	if sky_mat == null: return
@@ -1231,7 +1362,7 @@ func _set_sky_mood(tm: float) -> void:
 		var surge := _rise_surge(tm)
 		var lt := 0.0
 		var b_age_s := tm - _roof_break_time()
-		if b_age_s >= 0.0 and b_age_s < 0.5: lt = exp(-b_age_s * 5.5) * (0.55 + 0.45 * absf(sin(b_age_s * 40.0)))
+		if b_age_s >= 0.0 and b_age_s < 0.5: lt = exp(-b_age_s * 5.5)
 		if b_age_s < -0.05: lt = maxf(lt, 0.16 * surge * (0.5 + 0.5 * sin(tm * 11.0)))
 		var storm := clampf(lt * 0.8 + surge * 0.10, 0.0, 1.0)
 		top = top.lerp(Color(0.56, 0.48, 0.95), clampf(storm * 0.62, 0.0, 0.62))
@@ -1266,6 +1397,42 @@ func _armor_slam(st: int, t_since: float, step_t: float) -> void:
 		var push := 1.0 - smoothstep(0.0, 0.5, u)
 		var off := Vector3(sg * 0.62, 0.5, 0.86).normalized() * push * 0.62
 		var spin := Basis.from_euler(Vector3(0.9, 1.4, 0.6) * (1.0 - smoothstep(0.0, 0.55, u)))
+		nd.transform = Transform3D(tf.basis * spin * Basis.from_scale(Vector3.ONE * f), tf.origin + off)
+
+func _armor_set_vis(mask: int) -> void:
+	# exact armour-group visibility: bit g = group g visible (groups 0 torso core, 1 jacket/chest, 2 arms, 3 belt/shorts/legs, 4 hat/helmet)
+	for e in armor_meshes:
+		var nd: MeshInstance3D = e[0]
+		var want: bool = ((mask >> int(e[1])) & 1) == 1
+		if nd.visible != want: nd.visible = want
+		if not want:
+			var tf: Transform3D = e[2]
+			if nd.transform != tf: nd.transform = tf
+
+func _armor_fly(grp: int, age: float, dur: float = 0.62) -> void:
+	# group grp flies in from off-screen (small, spinning, far offset toward the camera) and is seen landing with an
+	# overshoot bounce; u = 0.72 of dur is the contact moment, after dur every piece is exactly back on its rest transform
+	var a: float = maxf(age, 0.0)
+	var active: bool = a < dur
+	for e in armor_meshes:
+		if int(e[1]) != grp: continue
+		var nd: MeshInstance3D = e[0]
+		var tf: Transform3D = e[2]
+		if not active:
+			nd.transform = tf
+			continue
+		var u: float = a / dur
+		var e_in: float = 1.0 - pow(1.0 - clampf(u / 0.72, 0.0, 1.0), 2.4)
+		var inv: float = 1.0 - e_in
+		var h: float = float(absi(hash(String(nd.name))) % 997) / 997.0
+		var sg: float = 1.0 if tf.origin.x >= 0.0 else -1.0
+		var dir := Vector3(sg * (1.3 + 0.9 * h), 0.9 + 0.9 * h, 1.9 + 1.1 * (1.0 - h)).normalized()
+		var off: Vector3 = dir * (2.8 + 1.4 * h) * inv
+		var f: float = lerpf(0.24, 1.0, e_in)
+		if u > 0.72:
+			var s: float = (u - 0.72) / 0.28
+			f = 1.0 + 0.20 * exp(-4.2 * s) * cos(s * PI * 2.0)
+		var spin: Basis = Basis.from_euler(Vector3(1.7, 2.6, 1.1) * (inv * (1.0 if h > 0.5 else -1.0)))
 		nd.transform = Transform3D(tf.basis * spin * Basis.from_scale(Vector3.ONE * f), tf.origin + off)
 
 # selective glow/tonemap for the hero-reveal shots only (glow stays OFF for gameplay: zero extra passes in climb/fight)
@@ -1991,6 +2158,25 @@ func _load_suit() -> void:
 		if nd:
 			suit_parts[nm] = nd
 			suit_rest[nm] = nd.transform
+	# ankle joints: the GLB pivots foot_L/R at y -0.45 under shin_L/R and bridges the gap to the shin cuff only with its
+	# Suit_Dark (near-black) ankle sleeve + rod, which read as floating boots against the black void in the S7 low-angle
+	# cuts; recolour those near-black boot/shin surfaces as leather so the ankle reads as a joint everywhere the suit shows
+	var leather_mat: StandardMaterial3D = _get_mat(Color("8a5222"), "lit")
+	for sfx in ["L", "R"]:
+		for pn2 in ["shin_", "foot_"]:
+			var leg_nd: Node3D = suit_parts.get(pn2 + sfx, null)
+			var leg_mi := leg_nd as MeshInstance3D
+			if leg_mi == null: continue
+			var leg_mesh: Mesh = leg_mi.mesh
+			if leg_mesh == null: continue
+			for si in leg_mesh.get_surface_count():
+				var smat: Material = leg_mesh.surface_get_material(si)
+				var is_dark: bool = false
+				if smat is StandardMaterial3D:
+					var sc: Color = (smat as StandardMaterial3D).albedo_color
+					is_dark = sc.r < 0.08 and sc.g < 0.08 and sc.b < 0.08
+				if smat != null and String(smat.resource_name) == "Suit_Dark": is_dark = true
+				if is_dark: leg_mi.set_surface_override_material(si, leather_mat)
 	suit_par.clear()
 	var by_node := {}
 	for nm in suit_parts: by_node[suit_parts[nm]] = nm
@@ -2001,6 +2187,74 @@ func _load_suit() -> void:
 		# unknown naming: treat the whole GLB as one part so it still shows
 		suit_parts["root"] = suit
 		suit_rest["root"] = suit.transform
+	_build_flames()
+
+func _build_flames() -> void:
+	# 3D thruster flame cones (reused for S7 launch and S9a chase): 2 nodes x (outer + inner cone) sharing ONE cone mesh
+	# (20 tris) and TWO materials = 4 draw calls / 80 tris in total, hidden whenever no flame is active
+	if _flame_L != null: return
+	_flame_mesh = CylinderMesh.new()
+	_flame_mesh.top_radius = 0.015; _flame_mesh.bottom_radius = 0.16; _flame_mesh.height = 1.0
+	_flame_mesh.radial_segments = 10; _flame_mesh.rings = 1
+	_flame_mesh.cap_top = false; _flame_mesh.cap_bottom = false
+	_flame_mat_out = StandardMaterial3D.new()
+	_flame_mat_out.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_flame_mat_out.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_flame_mat_out.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_flame_mat_out.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_flame_mat_out.albedo_color = Color(1.0, 0.34, 0.08, 0.42)
+	_flame_mat_out.disable_receive_shadows = true
+	_flame_mat_in = StandardMaterial3D.new()
+	_flame_mat_in.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_flame_mat_in.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_flame_mat_in.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_flame_mat_in.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_flame_mat_in.albedo_color = Color(1.0, 0.84, 0.42, 0.62)
+	_flame_mat_in.disable_receive_shadows = true
+	for side in 2:
+		var outer := MeshInstance3D.new()
+		outer.name = "ThrusterFlame_L" if side == 0 else "ThrusterFlame_R"
+		outer.mesh = _flame_mesh
+		outer.material_override = _flame_mat_out
+		outer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		outer.visible = false
+		var inner := MeshInstance3D.new()
+		inner.name = "Core"
+		inner.mesh = _flame_mesh
+		inner.material_override = _flame_mat_in
+		inner.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		inner.position = Vector3(0.0, -0.14, 0.0)
+		inner.scale = Vector3(0.62, 0.72, 0.62)
+		outer.add_child(inner)
+		vp.add_child(outer)
+		if side == 0: _flame_L = outer
+		else: _flame_R = outer
+
+func _flames_off() -> void:
+	if _flame_L != null and _flame_L.visible: _flame_L.visible = false
+	if _flame_R != null and _flame_R.visible: _flame_R.visible = false
+	_flame_on = false
+
+func _flames_set(on: bool, dir: Vector3, length: float, width: float, splay: float = 0.0) -> void:
+	if _flame_L == null or _flame_R == null: return
+	if not on or length <= 0.03 or suit_parts.is_empty():
+		if _flame_on: _flames_off()
+		return
+	_flame_on = true
+	var d: Vector3 = dir.normalized()
+	var tm: float = intro_t
+	for si in 2:
+		var fl: MeshInstance3D = _flame_L if si == 0 else _flame_R
+		var nd: Node3D = suit_parts.get("thruster_L" if si == 0 else "thruster_R", null)
+		if nd == null:
+			fl.visible = false
+			continue
+		var dsi: Vector3 = (d + Vector3((-1.0 if si == 0 else 1.0) * splay, 0.0, 0.0)).normalized()
+		var fl_l: float = length * (0.86 + 0.14 * sin(tm * 31.0 + float(si) * 1.9))
+		var fl_w: float = width * (0.9 + 0.12 * sin(tm * 27.0 + float(si) * 1.3))
+		var b2: Basis = Basis(Quaternion(Vector3.UP, dsi)) * Basis.from_scale(Vector3(fl_w, fl_l, fl_w))
+		fl.global_transform = Transform3D(b2, nd.global_position + dsi * (0.5 * fl_l + 0.04))
+		fl.visible = true
 
 func _placeholder_suit() -> Node3D:
 	var root := Node3D.new(); root.name = "Suit"
@@ -2061,6 +2315,23 @@ func _suit_assembly(st: int) -> void:
 		var want: bool = int(STAGE_OF.get(nm, 0)) <= st
 		var nd: Node3D = suit_parts[nm]
 		if nd.visible != want: nd.visible = want
+
+func _s2_clank(tm: float, pos: Vector3, col: Color) -> void:
+	_sfx("clank", 1.0)
+	_flash_v = maxf(_flash_v, 0.5)
+	if m.get("shake") != null: m.shake = maxf(m.shake, 0.3)
+	_spark_at(pos, col, 16)
+	_popup(pos + Vector3(0.0, 0.5, 0.25), "CLANK!", C_YEL)
+	_jring(tm, 1.4, 5.4, 0.56, col)
+
+func _suit_land_age(st: int) -> float:
+	# age (s) at which the last part of assembly stage st lands in _suit_slam (u = 0.62 of dur 0.46, after the per-part stagger)
+	var land: float = 0.0
+	for nm in suit_parts:
+		if int(STAGE_OF.get(nm, 0)) != st: continue
+		var h: float = float(absi(hash(nm)) % 997) / 997.0
+		land = maxf(land, h * 0.13 + 0.62 * 0.46)
+	return land
 
 func _suit_pose(d: Dictionary) -> void:
 	if not _suit_online(): return
@@ -2412,12 +2683,13 @@ func tap(pos: Vector2) -> bool:
 # ---------------------------------------------------------------- frame tick
 func tick(dt: float) -> void:
 	if finished: return
+	var raw_dt: float = dt
 	dt = minf(dt, 0.05)
 	t += dt
 	_update_fx(dt)
 	hint_t = maxf(0.0, hint_t - dt)
 	if state == "intro":
-		_intro_tick(dt)
+		_intro_tick(dt, raw_dt)
 	else:
 		m.score = score
 		if state == "climb":
@@ -2551,9 +2823,54 @@ func _clear_bolts() -> void:
 # ---------------------------------------------------------------- INTRO cutscene (v53: 150.57 s, 134.4 BPM, flow: pillar rise -> Jeff up -> Jeff grows -> HERO TRANSFORMS -> gameplay)
 const BEAT2 := 0.446428571        # beat at 134.4 BPM (168 * 0.8: the whole song is 20% slower)
 
-func _intro_tick(dt: float) -> void:
-	intro_t += dt
-	intro_song_t = intro_t if intro_p.playing else intro_song_t + dt
+func _intro_tick(dt: float, raw_dt: float = -1.0) -> void:
+	if raw_dt < 0.0: raw_dt = dt
+	if _frozen or (intro_p != null and intro_p.stream_paused):
+		_intro_wall_last = Time.get_ticks_usec()
+		return
+	var now_usec: int = Time.get_ticks_usec()
+	var first_tick: bool = not _intro_clock_ready
+	if first_tick:
+		_intro_clock_ready = true
+		_intro_wall_last = now_usec
+		_intro_sim_t = intro_t
+		_intro_win_wall = 0.0
+		_intro_win_raw = 0.0
+		_intro_realtime = true
+	var wall_step: float = clampf(float(now_usec - _intro_wall_last) / 1000000.0, 0.0, 1.0)
+	_intro_wall_last = now_usec
+	if not first_tick:
+		_intro_win_wall += wall_step
+		_intro_win_raw += maxf(raw_dt, 0.0)
+		if _intro_win_wall >= 0.05 or _intro_win_raw >= 0.05:
+			if _intro_win_wall <= 0.002:
+				_intro_realtime = false
+			else:
+				var rate: float = _intro_win_raw / _intro_win_wall
+				_intro_realtime = rate > 0.70 and rate < 1.45
+			_intro_win_wall = 0.0
+			_intro_win_raw = 0.0
+	var step_dt: float = dt if first_tick else maxf(raw_dt, dt)
+	_intro_sim_t += step_dt
+	var next_t: float = intro_t + step_dt
+	var audio_live: bool = intro_p != null and intro_p.stream != null and intro_p.playing and not intro_p.stream_paused
+	if audio_live and _intro_realtime:
+		var pos: float = intro_p.get_playback_position()
+		var song_len: float = intro_p.stream.get_length()
+		if pos >= intro_t - 0.5:
+			next_t = maxf(intro_t, pos)
+			if pos >= song_len - 0.02:
+				next_t = maxf(next_t, intro_t + step_dt)
+		else:
+			next_t = intro_t + step_dt
+	elif not _intro_realtime:
+		next_t = maxf(intro_t + step_dt, _intro_sim_t)
+	intro_t = maxf(intro_t, next_t)
+	intro_song_t = intro_t
+	if _offset_log and intro_t >= _offset_next:
+		var spos: float = intro_p.get_playback_position() if intro_p != null else -1.0
+		print("offset t=%.1f intro_t=%.3f song=%.3f offset=%.3f realtime=%s" % [_offset_next, intro_t, spos, intro_t - spos, str(_intro_realtime)])
+		_offset_next += 10.0
 	_intro_scene(intro_t)
 	if intro_t >= int_ilen:
 		_start_climb(true)
@@ -2561,14 +2878,35 @@ func _intro_tick(dt: float) -> void:
 func _skip_intro() -> void:
 	if state != "intro": return
 	_start_climb(true)
-	_banner("CLIMB!", C_YEL, 1.4)
-	_sfx("suitup")
 
 func _start_climb(from_intro: bool) -> void:
 	state = "climb"; phase = "climb"
 	_void(false)
+	# canonical gameplay lighting: natural end and SKIP at any moment must start identical
+	if env:
+		env.background_mode = Environment.BG_SKY
+		env.ambient_light_color = Color(0.5, 0.38, 0.62)
+		env.ambient_light_energy = 0.6
+		env.fog_enabled = true
+	if sun: sun.light_energy = 1.35
+	if fill: fill.light_energy = 0.9
+	if stage_spot: stage_spot.light_energy = 5.5
+	if spot:
+		spot.visible = false
+		spot.light_energy = 9.0
+		spot.position = Vector3.ZERO
+		spot.rotation = Vector3.ZERO
 	if burst: burst.visible = false
+	if suit:
+		# canonical hidden-suit transform so SKIP at any moment and the natural end leave identical state
+		suit.position = RIDGE_POS
+		suit.rotation = Vector3.ZERO
+		suit.scale = Vector3.ONE
 	_suit_disable()
+	_flames_off()
+	if sign_grp:
+		sign_grp.position.y = SIGN_LIFT_S9B
+		sign_grp.visible = true
 	if _comet: _comet.visible = false
 	if _stars_root: _stars_root.visible = false
 	_glow_set(false)
@@ -2578,9 +2916,9 @@ func _start_climb(from_intro: bool) -> void:
 	_hall_aftermath()
 	_sky_base()
 	if _rise_lamp_mat: _rise_lamp_mat.albedo_color = Color("fff4c8")
-	_act1_flags = 0; _core_v = 0.0; _core_s = 1.0; _streak_v = 0.0; _rocket_v = 0.0; _line_pop = 0.0; _s9b_v = 0.0
+	_act1_flags = 0; _core_v = 0.0; _core_s = 1.0; _streak_v = 0.0; _rocket_v = 0.0; _line_pop = 0.0; _s9b_v = 0.0; _comet_v = 0.0
 	_asm_st = -1; _asm_age = 99.0; _asm_prev_st = -1; _asm_prev_age = 99.0
-	_fog_v = 0.0; _spiral_v = 0.0; _flash_v = 0.0; _spot_v = 0.0; _speed_v = 0.0; _bars_v = 0.0; _petal_v = 0.0; _fade_v = 0.0; _burst_v = 0.0
+	_fog_v = 0.0; _flash_v = 0.0; _spot_v = 0.0; _speed_v = 0.0; _bars_v = 0.0; _petal_v = 0.0; _fade_v = 0.0; _burst_v = 0.0
 	intro_t = int_ilen
 	if intro_p.playing: intro_p.stop()
 	if m.get("shake") != null: m.shake = 0.0
@@ -2616,6 +2954,8 @@ func _start_climb(from_intro: bool) -> void:
 	_sfx("clank")
 	_clear_holds()
 	_intro_cam_done = false
+	_climb_cam(0.0)
+	_update_cam_cache()
 
 var _hud_started := false
 var _intro_cam_done := false
@@ -2646,10 +2986,22 @@ func _park_seat() -> void:
 
 func _intro_scene(tm: float) -> void:
 	# resets per frame; the shots below set their own overlay strengths
-	_fog_v = 0.0; _spiral_v = 0.0; _flash_v = 0.0; _spot_v = 0.0; _speed_v = 0.0; _bars_v = 0.0; _petal_v = 0.0; _fade_v = 0.0; _burst_v = 0.0
-	_core_v = 0.0; _core_s = 1.0; _streak_v = 0.0; _rocket_v = 0.0; _line_pop = 0.0; _s9b_v = 0.0
+	_fog_v = 0.0; _flash_v = 0.0; _spot_v = 0.0; _speed_v = 0.0; _bars_v = 0.0; _petal_v = 0.0; _fade_v = 0.0; _burst_v = 0.0
+	_core_v = 0.0; _core_s = 1.0; _streak_v = 0.0; _rocket_v = 0.0; _line_pop = 0.0; _s9b_v = 0.0; _comet_v = 0.0
 	_glow_set(false)
+	_flames_off()
 	_asm_st = -1; _asm_age = 99.0; _asm_prev_st = -1; _asm_prev_age = 99.0
+	if tm < mk_s5: _s5_stage_seen = -1; _s5_fx_step = -1
+	if tm < mk_s2 or tm >= mk_s3: _s2_fx_step = -1
+	if tm < mk_s7 or tm >= mk_s8:
+		_s7_launch_t0 = -99.0
+		_s7_banner_fired = false
+	if sign_grp:
+		var sg_lift: float = 0.0
+		if tm >= mk_s1 and tm < mk_s4: sg_lift = SIGN_LIFT_HI
+		elif tm >= mk_s9 and tm < mk_end: sg_lift = SIGN_LIFT_S9B
+		sign_grp.position.y = sg_lift
+		if not sign_grp.visible: sign_grp.visible = true
 	if _comet: _comet.visible = false
 	# repeated QA / restart: a fresh intro pass brings the hero suit back online; gameplay (climb/fight) never does
 	if suit != null and is_instance_valid(suit) and suit.process_mode == Node.PROCESS_MODE_DISABLED and state == "intro":
@@ -2666,9 +3018,8 @@ func _intro_scene(tm: float) -> void:
 	_update_rise_fx(tm)
 	_set_sky_mood(tm)
 	_set_rise_lamps(tm)
-	if tm >= mk_s4: banner_t = 0.0
 	# thin white flash on every section cut (beat-timed editing; makes the scene changes feel like cuts)
-	for kb in [mk_s2, mk_s3, mk_s4, mk_s5, mk_s6, mk_s7, mk_s8, mk_s9]:
+	for kb in [mk_s1, mk_s2, mk_s3, mk_s4, mk_s5, mk_s6, mk_s7, mk_s8, mk_s9]:
 		if tm >= kb and tm < kb + 0.14:
 			_flash_v = maxf(_flash_v, 0.38 * (1.0 - (tm - kb) / 0.14))
 	if tm < mk_drop:
@@ -2724,7 +3075,7 @@ func _intro_scene(tm: float) -> void:
 		if m.get("shake") != null: m.shake = maxf(m.shake, shake * 0.66)
 		var cu := clampf((tm - mk_lights) / 10.0, 0.0, 1.0)
 		var cam2_pos := Vector3(0.5 * sin(tm * 0.4), TOP_Y + 3.55 - 0.2 * cu, 15.6 - 0.8 * cu)
-		var cam2_tgt := Vector3(0.0, TOP_Y + 0.35 + 0.5 * cu, 5.0)
+		var cam2_tgt := Vector3(0.0, TOP_Y + 1.65 + 0.3 * cu, 5.0)
 		# camera ride for the 238 m tower: (1) opening spectator shot from the hall upper tier, (2) drift in as the pillar climbs
 		# to the roof and punches the cap (~3.7 s), (3) dart up through the torn hole and chase the stage up the shaft (camera
 		# rides ~3.6 m above the rising deck, wind streaks on), (4) settle onto the stage-front framing by ~10.5 s
@@ -2754,10 +3105,7 @@ func _intro_scene(tm: float) -> void:
 		_set_cam(rise_pos.lerp(cam2_pos + sh * 0.3, cb), rise_tgt.lerp(cam2_tgt, cb), lerpf(60.0, 52.0, cb) + 3.5 * surge * (1.0 - cb) + 4.0 * shock * (1.0 - cb), -0.02 * shake * sin(tm * 8.5))
 		var on := 0.0
 		if tm >= mk_lights:
-			var blink := 1.0
-			if tm < mk_lights + 0.55:
-				blink = 0.15 + 0.85 * absf(sin((tm - mk_lights) * 26.0))
-			on = clampf((tm - mk_lights) / 0.45, 0.0, 1.0) * blink
+			on = clampf((tm - mk_lights) / 0.45, 0.0, 1.0) * _lights_on_blink(tm)
 		env.ambient_light_energy = lerpf(0.5, 0.62, on) + 0.08 * surge * (1.0 - on)
 		sun.light_energy = lerpf(0.85, 1.35, on) + 0.4 * surge * (1.0 - on)
 		fill.light_energy = lerpf(0.5, 0.9, on)
@@ -2801,20 +3149,20 @@ func _intro_scene(tm: float) -> void:
 		var te := tm - mk_s1
 		var sec := mk_s2 - mk_s1
 		var u := clampf(te / sec, 0.0, 1.0)
-		_flash_v = 0.15 if _beat_hit(mk_s1 + 1.2, tm, BEAT2 * 2.0) else 0.0
+		_flash_v = maxf(_flash_v, 0.15 if _beat_hit(mk_s1 + 1.2, tm, BEAT2 * 2.0) else 0.0)
 		_petal_v = 0.45
 		if u < 0.36:
 			# wide front: he throws his arms open (clap-sing)
 			_jplay("pillar_clap_sing", 0.2, 1.0)
 			_jface(Vector3(0.5, TOP_Y + 3.4, 13.0), 1.0, true)
 			var ua := u / 0.36
-			_set_cam(Vector3(0.6 * sin(te * 0.6), TOP_Y + 3.35 + 0.2 * ua, 13.4 - 1.0 * ua), Vector3(0, TOP_Y + 2.5, 0), 50.0)
+			_set_cam(Vector3(0.6 * sin(te * 0.6), TOP_Y + 3.35 + 0.2 * ua, 13.4 - 1.0 * ua), Vector3(0, TOP_Y + 3.35, 0), 56.0)
 		elif u < 0.70:
-			# close-up: he points down at you
+			# close-up: he points down at you (tight on his face/hat; aimed below the raised sign so the sign is out of frame)
 			_jplay("pillar_point", 0.25, 1.0)
-			_jface(Vector3(1.2, TOP_Y + 4.0, 6.0), 1.0, true)
+			_jface(Vector3(1.0, TOP_Y + 2.7, 5.0), 1.0, true)
 			var ub := (u - 0.36) / 0.34
-			_set_cam(Vector3(1.6 - 0.5 * ub, TOP_Y + 4.0 - 0.1 * ub, 6.3 - 0.7 * ub), Vector3(0, TOP_Y + 4.15, 0), 40.0)
+			_set_cam(Vector3(1.1 - 0.35 * ub, TOP_Y + 3.30 - 0.04 * ub, 3.7 - 0.25 * ub), Vector3(0, TOP_Y + 2.72, 0), 36.0)
 		else:
 			# low angle from the lip: beckoning "come up here, little suit"
 			_jplay("pillar_beckon", 0.25, 1.0)
@@ -2823,74 +3171,115 @@ func _intro_scene(tm: float) -> void:
 			_set_cam(Vector3(1.4 - 0.4 * uc, TOP_Y + 1.0 + 0.3 * uc, 11.2 - 0.8 * uc), Vector3(0, TOP_Y + 3.5, 0), 54.0)
 		_aim_stage_spot(Vector3(0, 0, 1))
 	elif tm < mk_s3:
-		# ===== S2 (36.29-50.57): Jeff reprises "Gayness is the best trait of all!" -> GROWS INTO GIANT ROBOT JEFF.
-		# The hero suit is NOT on stage (he has not climbed yet): only Jeff, the stage, and the seat pod far below.
+		# ===== S2 (36.29-50.57) RESTAGE v2: bare Jeff sings line 1, then on-beat cuts (beats 4 / 8 / 12 / 16 / 24):
+		#  shot 1 (beat 4): starts BARE; arms (grp 2) fly in from off-screen and are seen landing (~0.45 s)
+		#  shot 2 (beat 8): chest lands — torso core/bust (grp 0), jacket/heart (grp 1), belt/shorts/legs (grp 3) fly in
+		#  shot 3 (beat 12): crown/helmet (grp 4) flies in and lands; face centred in frame
+		#  shot 4 (beat 16): floor-level low-angle push-in with foreground dancers for scale; he grows from
+		#          JSCALE_SMALL (dancer-size on screen) to JSCALE over beats 16-24 = 3.57 s until he towers over the frame
+		#  shot 5 (beat 24 = 47.0 s): on-beat cut to a hero close-up while he sings "I'm ten feet tall" (sign out of frame)
 		_void(false)
 		if suit: suit.visible = false
 		_park_seat()
 		if jeff: jeff.rotation = Vector3.ZERO
-		var te8 := tm - mk_s2
-		var sec8 := mk_s3 - mk_s2
-		var tr0 := sec8 * 0.38
-		var tx8 := te8 - tr0
-		if tx8 < 0.0:
-			_set_jscale(JSCALE_SMALL); _robot_set(false)
-			if te8 < sec8 * 0.2: _jplay("pillar_clap_sing", 0.2, 1.0)
-			elif te8 < sec8 * 0.3: _jplay("pillar_point", 0.25, 1.0)
-			else: _jplay("pillar_beckon", 0.2, 1.0)
-			if jeff: jeff.position = Vector3(0, TOP_Y, 0)
+		var t2: float = tm - mk_s2
+		var bt2: float = t2 / BEAT2
+		var shot: int = 0 if bt2 < 4.0 else (1 if bt2 < 8.0 else (2 if bt2 < 12.0 else (3 if bt2 < 16.0 else (4 if bt2 < 24.0 else 5))))
+		var s_t: float = t2 - (0.0 if shot == 0 else (4.0 if shot == 1 else (8.0 if shot == 2 else (12.0 if shot == 3 else (16.0 if shot == 4 else 24.0))))) * BEAT2
+		var s2_new: bool = false
+		if shot != _last_step - 200:
+			_last_step = 200 + shot
+			s2_new = true
+			if shot > 0: _flash_v = maxf(_flash_v, 0.2)
+		var g_b: float = clampf((bt2 - 16.0) / 8.0, 0.0, 1.0)
+		var g8: float = g_b * g_b * (3.0 - 2.0 * g_b)
+		var jsc2: float = lerpf(JSCALE_SMALL, JSCALE, g8)
+		if jeff: jeff.position = Vector3(0, TOP_Y, 0)
+		if shot == 0:
+			_set_jscale(JSCALE_SMALL); _armor_set_vis(0)
+			if bt2 < 2.0:
+				_jplay("pillar_clap_sing", 0.2, 1.0, s2_new)
+			else:
+				_jplay("pillar_cast", 0.2, 1.2, jeff_cur != "pillar_cast")
 			_jface(Vector3(0.6, TOP_Y + 3.0, 12.0), 1.0, true)
-		var step_t := 0.29
-		var punch_env := 0.0
-		if tx8 >= 0.0 and tx8 < 1.55:
-			punch_env = exp(-fposmod(tx8, step_t) * 10.0)
-		elif tx8 >= 1.55 and tx8 < 2.1:
-			punch_env = exp(-(tx8 - 1.55) * 8.0)
-		# S2 pre-growth (tx8 < 0): Jeff stays normal-size with the mech armour hidden; never fall into the
-		# post-growth else (which would put the full robot suit on him before the build).
-		if tx8 < 0.0:
-			pass
-		elif tx8 < 1.55:
-			var stg := mini(4, int(tx8 / step_t))
-			_armor_stage(stg)
-			_armor_slam(stg, tx8, step_t)
-			if stg != _last_step - 60:
-				_last_step = 60 + stg
-				_flash_v = maxf(_flash_v, 0.55)
-				_sfx("clank" if stg < 4 else "suitup", 1.0)
-				if m.get("shake") != null: m.shake = maxf(m.shake, 0.44)
-				_jring(tm, 1.5, 5.6 + 0.7 * float(stg), 0.58, [C_PINK, C_CYAN, C_YEL, C_ORG, C_PINK][stg])
-				if stg == 4:
-					_ring_burst(tm, 2.6, 13.0, 0.62, C_CYAN, Vector3(0, TOP_Y + 2.6, 0), TOP_Y + 2.6, true)
-					_flash_v = maxf(_flash_v, 0.72)
-				_popup(Vector3(-2.3 + 1.15 * float(stg), TOP_Y + 2.0 + 0.32 * float(stg), 3.2), "CLANK!", C_YEL if stg < 4 else C_CYAN)
-				_spark_at(Vector3(randf_range(-1.3, 1.3), TOP_Y + 2.4 + 0.4 * float(stg), 2.4), [C_YEL, C_CYAN, C_PINK, C_ORG, C_PINK][stg], 16)
-			if tx8 < 0.6: _jplay("pillar_beckon", 0.15, 1.7, true)
-			else: _jplay("pillar_cast", 0.15, 0.9, true)
-			_set_jscale(lerpf(JSCALE_SMALL, JSCALE, clampf(tx8 / 1.45, 0.0, 1.0)))
-			if jeff: jeff.position = Vector3(0, TOP_Y, 0)
-			_jface(Vector3(0.6, TOP_Y + 3.0, 12.0), 1.0, true)
+			_set_cam(Vector3(0.9 + 0.25 * sin(tm * 0.9), TOP_Y + 3.15, 12.2), Vector3(0.0, TOP_Y + 3.05, 0.0), 56.0)
+		elif shot == 1:
+			# CUT 1 (beat 4, 38.07 s): starts bare; pauldrons + arms (grp 2) fly in from off-screen and land at ~0.45 s
+			_set_jscale(JSCALE_SMALL); _armor_set_vis(1 << 2)
+			_armor_fly(2, s_t)
+			_jplay("pillar_cast", 0.15, 0.9, s2_new)
+			_jface(Vector3(-1.3, TOP_Y + 2.45, 4.6), 1.0, true)
+			if _s2_fx_step != 1 and s_t >= 0.46:
+				_s2_fx_step = 1
+				_s2_clank(tm, Vector3(-0.85, TOP_Y + 2.5, 0.3), C_PINK)
+			_set_cam(Vector3(-1.35 + 0.2 * s_t, TOP_Y + 2.55, 4.7 - 0.15 * s_t), Vector3(0.0, TOP_Y + 2.32, 0.0), 40.0)
+		elif shot == 2:
+			# CUT 2 (beat 8, 39.86 s): chest lands — torso core/bust (grp 0), jacket/heart (grp 1), belt/shorts (grp 3)
+			_set_jscale(JSCALE_SMALL); _armor_set_vis((1 << 0) | (1 << 1) | (1 << 2) | (1 << 3))
+			_armor_fly(0, s_t + 0.06)
+			_armor_fly(1, s_t - 0.10)
+			_armor_fly(3, s_t - 0.22)
+			_jplay("pillar_cast", 0.15, 0.9, s2_new)
+			_jface(Vector3(0.55, TOP_Y + 2.3, 3.35), 1.0, true)
+			if _s2_fx_step != 2 and s_t >= 0.56:
+				_s2_fx_step = 2
+				_s2_clank(tm, Vector3(0.0, TOP_Y + 2.0, 0.45), C_YEL)
+			_set_cam(Vector3(0.55 + 0.12 * sin(tm * 2.0), TOP_Y + 2.3, 3.35), Vector3(0.0, TOP_Y + 2.15, 0.28), 42.0)
+		elif shot == 3:
+			# CUT 3 (beat 12, 41.64 s): crown / helmet (grp 4) flies in and lands; face centred in frame
+			_set_jscale(JSCALE_SMALL); _armor_set_vis(31)
+			_armor_fly(4, s_t)
+			_jplay("pillar_cast", 0.15, 0.9, s2_new)
+			var hy3: float = 1.74 * JSCALE_SMALL + 0.08
+			_jface(Vector3(0.2, TOP_Y + hy3, 4.0), 1.0, true)
+			if _s2_fx_step != 3 and s_t >= 0.46:
+				_s2_fx_step = 3
+				_s2_clank(tm, Vector3(0.0, TOP_Y + 1.95 * JSCALE_SMALL - 0.15, 0.35), C_ORG)
+			_set_cam(Vector3(0.32 * sin(tm * 1.4), TOP_Y + hy3 + 0.05, 4.0), Vector3(0.0, TOP_Y + hy3, 0.0), 44.0)
+		elif shot == 4:
+			# CUT 4 (beat 16, 43.43 s): floor-level low-angle push-in; foreground dancers for scale; he grows from
+			# JSCALE_SMALL to JSCALE over beats 16-24 (3.57 s) until he towers over the frame; sign readable above
+			_set_jscale(jsc2); _armor_set_vis(31)
+			_jplay("pillar_cast", 0.2, 0.85, s2_new)
+			_jface(Vector3(1.2, TOP_Y + 1.0, 6.5), 1.0, true)
+			if _s2_fx_step != 20 and bt2 >= 20.0:
+				_s2_fx_step = 20
+				_jring(tm, 2.0, 7.2, 0.62, C_YEL)
+				_spark_at(Vector3(randf_range(-2.2, 2.2), TOP_Y + 1.2, 2.4), C_YEL, 10)
+				_flash_v = maxf(_flash_v, 0.24)
+			var cam4 := Vector3(1.7 - 0.85 * g8 + 0.10 * sin(tm * 0.9), TOP_Y + 0.34, 7.8 - 2.9 * g8)
+			var tgt4 := Vector3(0.0, TOP_Y + lerpf(2.1, 2.55, g8), 0.0)
+			_set_cam(cam4, tgt4, 58.0, 0.008 * sin(tm * 1.3))
+			# the raised sign behind Jeff would sit inside his silhouette from this low close angle: keep it off for this
+			# shot only (fully out of view; restored in every other shot)
+			if sign_grp: sign_grp.visible = false
+			# two foreground dancers tracking beside the camera (scale reference: lower corners, clear of Jeff)
+			if dancers.size() >= 5:
+				var drl: Node3D = dancers[0]["root"]
+				var drr: Node3D = dancers[4]["root"]
+				var pl := Vector3(cam4.x - 2.6, TOP_Y, cam4.z - 4.0)
+				var pr := Vector3(cam4.x + 2.6, TOP_Y, cam4.z - 4.0)
+				drl.position = pl
+				drl.rotation = Vector3(0.0, atan2(-pl.x, -pl.z) + 0.3, 0.0)
+				drr.position = pr
+				drr.rotation = Vector3(0.0, atan2(-pr.x, -pr.z) - 0.3, 0.0)
+			_petal_v = 0.5
 		else:
-			_armor_stage(4)
-			_armor_slam(4, tx8, step_t)
-			_set_jscale(JSCALE)
-			if tx8 < 2.6: _jplay("pillar_cast", 0.2, 0.78)
-			elif tx8 < 3.6: _jplay("pillar_beckon", 0.2, 1.0)
-			else: _jplay("pillar_point", 0.25, 1.0)
-			if jeff: jeff.position = Vector3(0, TOP_Y, 0)
-			_jface(Vector3(0.6, TOP_Y + 3.0, 12.0), 1.0, true)
-		var g8 := clampf(tx8 / 1.45, 0.0, 1.0)
-		# anticipation: the last 0.55 s before the armour bursts out Jeff tenses into the cast pose as the camera pushes in
-		var wind8 := smoothstep(-0.6, 0.0, tx8) if tx8 < 0.0 else 0.0
-		if tx8 < 0.0 and tx8 > -0.6:
-			_jplay("pillar_cast", 0.12, 1.7, true)
-			_flash_v = maxf(_flash_v, 0.14 * wind8)
-			_spark_at(Vector3(0.0, TOP_Y + 2.2, 1.6), C_PINK, 3 if int(tm * 30.0) % 4 == 0 else 0)
-		var sh2 := Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * (0.16 * punch_env + 0.05 * wind8)
-		_set_cam(Vector3(0.6 + 1.8 * clampf(te8 / sec8, 0.0, 1.0) * (0.6 + 0.4 * g8), TOP_Y + 3.1 + 0.5 * g8, 13.0 - 0.6 * g8 - 0.55 * wind8 - 0.75 * punch_env) + sh2, Vector3(0, TOP_Y + 1.8 + 1.05 * g8, 0) + sh2 * 0.5, lerpf(50.0, 54.0, g8) + 3.0 * wind8 + 6.0 * punch_env, 0.022 * sin(tx8 * 42.0) * punch_env - 0.014 * sin(tm * 30.0) * wind8)
-		if tx8 >= 0.0 and tx8 < 2.1: _flash_v = maxf(_flash_v, 0.3 * punch_env)
-		_petal_v = 0.5 if tx8 > 0.0 else 0.25
-		_aim_stage_spot(Vector3(0, 0, 1))
+			# CUT 5 (beat 24 = 47.0 s): hero close-up as he sings "I'm ten feet tall"; sign above stays out of frame
+			_set_jscale(JSCALE); _armor_set_vis(31)
+			_jplay("pillar_cast", 0.2, 0.9, s2_new)
+			_jface(Vector3(0.45, TOP_Y + 4.4, 5.5), 1.0, true)
+			for bbi2 in [24, 28]:
+				var bb: int = int(bbi2)
+				if bt2 >= float(bb) and _s2_fx_step < bb:
+					_s2_fx_step = bb
+					var rcol2: Color = C_CYAN if bb == 24 else C_PINK
+					_jring(tm, 2.0, 7.2 + 0.4 * float((bb - 24) / 4), 0.62, rcol2)
+					_spark_at(Vector3(randf_range(-2.4, 2.4), TOP_Y + 1.4, 2.6), rcol2, 10)
+			var s5u: float = clampf(s_t / (8.0 * BEAT2), 0.0, 1.0)
+			_set_cam(Vector3(0.6 - 0.35 * s5u, TOP_Y + 4.2, 5.5), Vector3(0.0, TOP_Y + 4.38, 0.0), 37.0, 0.012 * sin(tm * 1.8))
+			_petal_v = 0.5
+		_aim_stage_spot(Vector3(sin(tm * 0.8) * 0.35, 0, 1).normalized())
 	elif tm < mk_s4:
 		# ===== S3 (50.57-64.86): GIANT ROBOT JEFF taunts the hero from the top of the tower (4 crude taunt cards, 4 set-ups).
 		_void(false)
@@ -2903,7 +3292,7 @@ func _intro_scene(tm: float) -> void:
 		var u3 := clampf(t3 / sec3, 0.0, 1.0)
 		var sub := mini(3, int(u3 * 4.0))
 		var s3 := clampf(u3 * 4.0 - float(sub), 0.0, 1.0)
-		_flash_v = 0.18 if _beat_hit(mk_s3, tm, BEAT2 * 2.0) else 0.0
+		_flash_v = maxf(_flash_v, 0.18 if _beat_hit(mk_s3, tm, BEAT2 * 2.0) else 0.0)
 		_petal_v = 0.3 if sub != 2 else 0.0
 		_aim_stage_spot(Vector3(sin(t3 * 0.5), 0, 1).normalized())
 		match sub:
@@ -2917,7 +3306,7 @@ func _intro_scene(tm: float) -> void:
 				_jplay("pillar_beckon", 0.2, 1.0)
 				_jface(Vector3(0.5, TOP_Y + 3.0, 9.0), 1.0, true)
 				var a3 := -0.5 + 0.28 * s3
-				_set_cam(Vector3(sin(a3) * 8.8, TOP_Y + 2.3, cos(a3) * 8.8), Vector3(0, TOP_Y + 3.1, 0), 50.0)
+				_set_cam(Vector3(sin(a3) * 8.8, TOP_Y + 2.3, cos(a3) * 8.8), Vector3(0, TOP_Y + 3.1, 0), 58.0)
 			2:
 				# wide beside the 238 m tower: the hall roof + shaft far below, Jeff high on the stage pointing down
 				_jplay("pillar_point", 0.2, 1.0)
@@ -2950,7 +3339,7 @@ func _intro_scene(tm: float) -> void:
 		if t4 < a_end:
 			# a) the seat pod wakes up
 			var ua := clampf(t4 / a_end, 0.0, 1.0)
-			_flash_v = 0.2 if _beat_hit(mk_s4 + 0.3, tm, BEAT2 * 2.0) else 0.0
+			_flash_v = maxf(_flash_v, 0.2 if _beat_hit(mk_s4 + 0.3, tm, BEAT2 * 2.0) else 0.0)
 			if seat_lift:
 				seat_lift.position = Vector3(0.0, 0.0 + 0.06 * absf(sin(tm * 14.0)) * ua, 13.0)
 			_set_cam(Vector3(2.4 * sin(tm * 0.6), 1.5 + 0.25 * ua, 8.4 - 0.8 * ua), Vector3(0.0, 1.25, 13.0), 42.0)
@@ -2966,39 +3355,48 @@ func _intro_scene(tm: float) -> void:
 			_fog_v = 1.0 - 0.68 * smoothstep(0.22, 0.95, ub)
 			_core_v = smoothstep(0.06, 0.3, ub) * (1.0 - 0.3 * smoothstep(0.82, 1.0, ub))
 			_core_s = 0.7 + 0.46 * smoothstep(0.0, 0.84, ub) + 0.06 * exp(-fposmod(tm - mk_s4 - a_end, BEAT2 * 2.0) * 7.0)
-			_flash_v = 0.38 if ub < 0.06 else (0.22 if _beat_hit(mk_s4 + a_end, tm, BEAT2 * 2.0) else 0.0)
+			_flash_v = maxf(_flash_v, 0.38 if ub < 0.06 else (0.22 if _beat_hit(mk_s4 + a_end, tm, BEAT2 * 2.0) else 0.0))
 			var csh := Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * 0.06 * exp(-ub * 5.0)
 			_core_v = clampf(_core_v + 0.12 * exp(-ub * 7.0) + 0.10 * exp(-fposmod(tm - mk_s4 - a_end, BEAT2 * 2.0) * 9.0), 0.0, 1.0)
 			_set_cam(Vector3(0.28 * sin(ub * 5.0), 2.32 + 0.05 * ub, 4.6 - 2.0 * ub) + csh, Vector3(0.0, 2.05 + 0.22 * ub, 0.0), lerpf(48.0, 38.0, smoothstep(0.0, 0.92, ub)), 0.02 * sin(ub * 28.0) * exp(-ub * 4.0))
 			if _last_step != 5 and ub > 0.3:
 				_last_step = 5; _sfx("power", 0.7); _sfx("charge", 0.6)
 		else:
-			# c) dive: a blazing REDLINE energy comet plunges down the outside of the pillar toward the arena floor (neon-ring
-			# tunnel overlay; arena, pit and pillar read clearly below; no suit mesh yet — the suit is only built in S5)
+			# c) dive: a blazing REDLINE energy comet plunges down the outside of the pillar toward the arena floor (warm head
+			# glow + dive streaks trailing from the comet's projected position; arena, pit and pillar read clearly below; no suit mesh yet)
 			var uc2 := clampf((t4 - b_end) / (sec4 - b_end), 0.0, 1.0)
 			_void(false)
 			_park_seat()
 			if jeff: jeff.position = Vector3(0, TOP_Y, 0); jeff.rotation = Vector3.ZERO
 			_set_jscale(JSCALE_SMALL); _robot_set(false)
 			if suit: suit.visible = false
-			_speed_v = 0.9
-			_spiral_v = 1.0
-			_streak_v = 0.35
-			_flash_v = 0.55 if uc2 < 0.07 else (0.18 if _beat_hit(mk_s4 + b_end, tm, BEAT2 * 2.0) else 0.0)
+			_comet_v = 1.0
+			_flash_v = maxf(_flash_v, 0.55 if uc2 < 0.07 else (0.18 if _beat_hit(mk_s4 + b_end, tm, BEAT2 * 2.0) else 0.0))
 			var ad := -0.75 + 0.62 * uc2
 			var rad := Vector3(sin(ad), 0.0, cos(ad))
 			var tang := Vector3(cos(ad), 0.0, -sin(ad))
 			var fw := (tang * 0.72 - rad * 0.58).normalized()
 			var sp := Vector3(sin(ad) * ORBIT_R, lerpf(120.0, 3.4, pow(uc2, 1.25)), cos(ad) * ORBIT_R)
+			# true velocity = derivative of sp along the shot (camera still uses fw above); comet +Z and streaks follow it:
+			# head leads down toward the arena floor, tail streams back up along the pillar
+			var ucn := minf(uc2 + 0.01, 1.0)
+			var adn := -0.75 + 0.62 * ucn
+			var vf := Vector3(sin(adn) * ORBIT_R, lerpf(120.0, 3.4, pow(ucn, 1.25)), cos(adn) * ORBIT_R) - sp
+			if vf.length_squared() < 0.0001:
+				var ucp := maxf(uc2 - 0.01, 0.0)
+				var adp := -0.75 + 0.62 * ucp
+				vf = sp - Vector3(sin(adp) * ORBIT_R, lerpf(120.0, 3.4, pow(ucp, 1.25)), cos(adp) * ORBIT_R)
+			if vf.length_squared() < 0.0001: vf = Vector3.DOWN
+			vf = vf.normalized()
+			_comet_p = sp
+			_comet_fw = vf
 			if _comet:
 				_comet.visible = true
 				_comet.position = sp
-				_comet.scale = Vector3.ONE * (1.0 + 0.22 * sin(uc2 * 30.0))
-				_comet.look_at(sp - fw, Vector3.UP)
-				for ci2 in _comet_parts.size():
-					var cmi: MeshInstance3D = _comet_parts[ci2]
-					var wob := 1.0 + 0.2 * sin(tm * 26.0 - float(ci2) * 1.3)
-					cmi.scale = Vector3(wob, wob, 1.0 + 0.35 * sin(tm * 19.0 + float(ci2)))
+				_comet.scale = Vector3(1.0 + 0.06 * sin(tm * 29.0), 1.0 - 0.05 * sin(tm * 29.0), 1.0 + 0.05 * sin(tm * 21.0))
+				var vup := Vector3.UP if absf(vf.dot(Vector3.UP)) < 0.92 else Vector3(0.0, 0.0, 1.0)
+				_comet.look_at(sp - vf, vup)
+				_comet.rotate_object_local(Vector3(0, 1, 0), 0.09 * sin(tm * 17.0))
 			var cam_p := sp - fw * 4.8 - rad * 0.3 + Vector3(0.0, 3.2, 0.0)
 			var cam_t := sp + fw * 6.0 + rad * (-1.5) + Vector3(0.0, -4.2, 0.0)
 			_set_cam(cam_p, cam_t, 68.0)
@@ -3009,23 +3407,32 @@ func _intro_scene(tm: float) -> void:
 		_void(true)
 		_glow_set(true, 0.42)
 		suit.visible = true; suit.scale = Vector3.ONE
-		var sec5 := mk_s6 - mk_s5
-		var step_d := sec5 / 5.0
-		var u4 := clampf((tm - mk_s5) / sec5, 0.0, 1.0)
-		var st := mini(4, int(floor(u4 * 5.0)))
-		var age := clampf(tm - mk_s5 - float(st) * step_d, 0.0, step_d)
-		var sa := clampf(age / step_d, 0.0, 1.0)
+		var beat5: float = clampf((tm - mk_s5) / BEAT2, 0.0, 31.999)
+		var st: int = 0
+		for i5 in S5_STAGE_BEATS.size():
+			if beat5 >= float(S5_STAGE_BEATS[i5]): st = i5
+		var st_beat0: float = float(S5_STAGE_BEATS[st])
+		var st_beat1: float = 32.0 if st == 4 else float(S5_STAGE_BEATS[st + 1])
+		var stage_d: float = maxf(0.01, (st_beat1 - st_beat0) * BEAT2)
+		var age: float = clampf(tm - mk_s5 - st_beat0 * BEAT2, 0.0, stage_d)
+		var sa := clampf(age / stage_d, 0.0, 1.0)
 		var kick := exp(-age * 9.5)
-		if st != _last_step:
+		if st != _s5_stage_seen:
+			_s5_stage_seen = st
+		# CLANK! text, spark ring, flash and clank sound fire when the stage's parts have actually landed (not while flying in)
+		if _s5_fx_step != st and age >= _suit_land_age(st):
+			_s5_fx_step = st
 			_last_step = st
 			_sfx("clank", 0.95)
-			_flash_v = 0.5
 			if m.get("shake") != null: m.shake = maxf(m.shake, 0.24)
 			_spark_at(Vector3(0.0, 1.2 + 0.35 * float(st), 0.3), [C_CYAN, C_YEL, C_PINK, C_CYAN, C_ORG][st], 16)
 			_popup(Vector3(0.9 * (1.0 if st % 2 == 0 else -1.0), 2.35, 0.6), "CLANK!", C_YEL)
 			_suit_ring(tm, [C_CYAN, C_YEL, C_PINK, C_CYAN, C_ORG][st])
 		_suit_assembly(st)
-		_asm_st = st; _asm_age = age; _asm_prev_st = st - 1; _asm_prev_age = age + step_d
+		var prev_age: float = 99.0
+		if st > 0:
+			prev_age = age + (st_beat0 - float(S5_STAGE_BEATS[st - 1])) * BEAT2
+		_asm_st = st; _asm_age = age; _asm_prev_st = st - 1; _asm_prev_age = prev_age
 		_suit_pose({"shoulder_L": Vector3(0, 0, 22), "shoulder_R": Vector3(0, 0, -22), "head": Vector3(0, 18 * sin(tm * 1.1), 0)})
 		suit.position = Vector3(0, 0.22 + 0.04 * sin(tm * 1.7), 0)
 		suit.rotation = Vector3(0, PI + deg_to_rad(0.4 + (tm - mk_s5) * 0.42), 0)
@@ -3061,14 +3468,15 @@ func _intro_scene(tm: float) -> void:
 		_glow_set(true, 0.42)
 		suit.visible = true; suit.scale = Vector3.ONE
 		var tf := tm - mk_s6
-		var sec6 := mk_s7 - mk_s6
-		var spin_t := sec6 * 0.30
+		var fist_t: float = BEAT2 * S6_FIST_BEATS
+		var spin_t: float = BEAT2 * S6_SPIN_START_BEATS
+		var spin_len: float = BEAT2 * S6_SPIN_BEATS
 		if tf < spin_t:
 			# final assembly steps 5 (fists) and 6 (legs/boots) with the same fly-in slam, sparks, ring and camera kick
-			var st2 := 5 if tf < sec6 * 0.1 else 6
-			var step_d2 := sec6 * 0.1
-			var age2 := tf if st2 == 5 else tf - step_d2
-			var sa2 := clampf(age2 / (step_d2 if st2 == 5 else spin_t - step_d2), 0.0, 1.0)
+			var st2: int = 5 if tf < fist_t else 6
+			var step_d2: float = fist_t
+			var age2: float = tf if st2 == 5 else tf - fist_t
+			var sa2: float = clampf(age2 / maxf(0.01, step_d2 if st2 == 5 else spin_t - fist_t), 0.0, 1.0)
 			var kick2 := exp(-age2 * 9.5)
 			if st2 != _last_step:
 				_last_step = st2
@@ -3090,29 +3498,30 @@ func _intro_scene(tm: float) -> void:
 			var croll2 := 0.028 * sin(age2 * 46.0) * kick2
 			if st2 == 5:
 				spot.position = Vector3(2.2, 4.8, 4.4); spot.look_at(Vector3(0, 1.2, 0), Vector3.UP)
-				_set_cam(Vector3(0.45 * sin(tm * 1.6), 1.3 + 0.22 * sa2, 3.5 - 0.55 * sa2) + csh2, Vector3(0.06, 1.12, 0.18), 42.0 + 6.5 * kick2, croll2)
+				_set_cam(Vector3(0.45 * sin(tm * 1.6), 1.95 + 0.22 * sa2, 3.7 - 0.55 * sa2) + csh2, Vector3(0.06, 1.62, 0.12), 48.0 + 5.0 * kick2, croll2)
 			else:
 				spot.position = Vector3(1.9, 4.0, 5.0); spot.look_at(Vector3(0, 1.0, 0), Vector3.UP)
-				_set_cam(Vector3(0.3 * sin(tm * 1.3), 0.72 + 0.95 * sa2, 4.7 - 0.55 * sa2) + csh2, Vector3(0, 0.78 + 0.62 * sa2, 0), 46.0 + 6.5 * kick2, croll2)
+				_set_cam(Vector3(0.3 * sin(tm * 1.3), 0.95 + 0.95 * sa2, 4.9 - 0.55 * sa2) + csh2, Vector3(0, 1.08 + 0.55 * sa2, 0), 50.0 + 6.5 * kick2, croll2)
 			_flash_v = maxf(_flash_v, 0.32 * kick2)
-		elif tf < spin_t + 2.4:
+		elif tf < spin_t + spin_len:
 			# spin like a top, thrusters blazing
+			_s6_power_fired = false
 			_suit_all()
-			var u5 := (tf - spin_t) / 2.4
+			var u5: float = (tf - spin_t) / maxf(0.01, spin_len)
 			_suit_pose({"shoulder_L": Vector3(0, 0, 34), "shoulder_R": Vector3(0, 0, -34), "head": Vector3(0, 0, 0)})
 			suit.position = Vector3(0, 0.2 + 0.3 * u5, 0)
 			suit.rotation = Vector3(0, PI + deg_to_rad((tf - spin_t) * 170.0), 0)
 			spot.visible = true
 			spot.position = Vector3(1.6, 5.2, 5.2); spot.look_at(Vector3(0, 1.4, 0), Vector3.UP)
 			_spot_v = 1.0
-			_flash_v = 0.25 if _beat_hit(mk_s6 + spin_t, tm, BEAT2 * 2.0) else 0.0
+			_flash_v = maxf(_flash_v, 0.25 if _beat_hit(mk_s6 + spin_t, tm, BEAT2 * 2.0) else 0.0)
 			_set_cam(Vector3(sin(0.2) * 5.3, 1.55, cos(0.2) * 5.3), Vector3(0, 1.45, 0), 46.0)
 		else:
 			# SUNBURST REVEAL — chorus lines 3 & 4 ("Built like thunder..." / "Redline ready...") each get their own pose pair
 			# (CHORUS_S6), camera arc + push-in, sunburst rotation surge and pop, all landing on the 8-beat caption times.
 			_suit_all()
 			suit.visible = true; suit.scale = Vector3.ONE
-			var t_sb := tf - spin_t - 2.4
+			var t_sb: float = tf - spin_t - spin_len
 			var line_d := BEAT2 * 8.0
 			var li6 := clampi(int((tm - mk_s6) / line_d), 0, 3)
 			var la6 := tm - mk_s6 - float(li6) * line_d
@@ -3126,10 +3535,14 @@ func _intro_scene(tm: float) -> void:
 			_suit_pose(pair6[1] if pump6 else pair6[0])
 			suit.rotation = Vector3(0, PI + deg_to_rad(-16.0 + 10.0 * sin(t_sb * 0.5) + (12.0 * sin(ls6 * PI) if li6 >= 3 else -8.0 * sin(ls6 * PI))), 0)
 			suit.position = Vector3(0, 0.10 + 0.05 * sin(tm * 5.0) + 0.06 * beat6 + 0.10 * pop6, 0)
-			spot.visible = false
+			# front key light (same white key as the S5 assembly) so the red armour reads bright against the sunburst
+			spot.visible = true
+			spot.light_energy = 8.0
+			spot.position = Vector3(2.4, 5.4, 4.8); spot.look_at(Vector3(0, 1.45, 0), Vector3.UP)
+			fill.light_energy = 0.55
 			_burst_v = 1.0
 			_petal_v = 0.9 + 0.1 * pop6
-			_flash_v = maxf(0.9 * clampf(1.0 - t_sb / 0.4, 0.0, 1.0), maxf(0.18 if _beat_hit(mk_s6 + spin_t + 2.4, tm, BEAT2 * 2.0) else 0.0, 0.30 * pop6))
+			_flash_v = maxf(_flash_v, maxf(0.9 * clampf(1.0 - t_sb / 0.4, 0.0, 1.0), maxf(0.18 if _beat_hit(mk_s6 + spin_t + spin_len, tm, BEAT2 * 2.0) else 0.0, 0.30 * pop6)))
 			var lc6 := Vector3.ZERO
 			if li6 <= 2:
 				lc6 = Vector3(sin((0.55 + ls6 * 0.5) * PI) * 1.35, 1.44 + 0.18 * ls6, 5.7 - 0.75 * ls6)
@@ -3137,11 +3550,12 @@ func _intro_scene(tm: float) -> void:
 				lc6 = Vector3(sin((-0.55 - ls6 * 0.55) * PI) * 1.25, 1.36 - 0.10 * ls6, 5.45 - 0.8 * ls6)
 			var lsh6 := Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * 0.12 * pop6
 			_set_cam(lc6 + lsh6, Vector3(0, 1.55 + 0.05 * ls6, 0), lerpf(49.0, 45.0, ls6) + 4.5 * pop6 + 1.2 * beat6, 0.025 * sin(tm * 40.0) * pop6 + 0.012 * sin(tm * 2.1))
-			if _last_step < 90 and t_sb < 0.42:
-				_last_step = 8; _sfx("power", 0.8)
-			if _last_step != 100 + li6:
+			if not _s6_power_fired and t_sb < 0.42:
+				_s6_power_fired = true
+				_sfx("power", 0.8)
+			if t_sb > 0.9 and _last_step != 100 + li6:
 				_last_step = 100 + li6
-				if t_sb > 0.9: _sfx("spark", 0.45)
+				_sfx("spark", 0.45)
 	elif tm < mk_s8:
 		# ===== S7 (107.71-122.0): whip-cut part study ("Hand over hand, up the redline!") -> REDLINE ROCKET dash (red-hot streaks, banner, flash, shake)
 		_void(true)
@@ -3150,6 +3564,9 @@ func _intro_scene(tm: float) -> void:
 		var td := tm - mk_s7
 		var cut := (mk_s8 - mk_s7) * 0.5
 		if td < cut:
+			_s7_wind_fired = false
+			_s7_dash_fired = false
+			_s7_punch_fired = false
 			var cper := cut / 16.0
 			var k := int(td / cper) % 6
 			var pk := td - float(int(td / cper)) * cper
@@ -3172,43 +3589,82 @@ func _intro_scene(tm: float) -> void:
 				4: _set_cam(Vector3(-0.8, 1.9, -2.2), Vector3(0, 1.7, 0), 46.0)
 				_: _set_cam(Vector3(1.6 * sin(tm * 2.0), 1.7, 4.2), Vector3(0, 1.5, 0), 46.0)
 		else:
-			# REDLINE ROCKET: wind-up -> ignite -> rocket dash/punch with red-hot streaks, rocket-flame cones, banner, flash, shake
-			var tp := clampf((td - cut) / (mk_s8 - mk_s7 - cut - 0.6), 0.0, 1.0)
-			var wind := clampf(tp / 0.36, 0.0, 1.0)
-			var punch := clampf((tp - 0.36) / 0.26, 0.0, 1.0)
-			punch = punch * punch * (3.0 - 2.0 * punch)
-			_streak_v = maxf(smoothstep(0.02, 0.42, punch), 0.22 * wind * (1.0 - punch))
-			_rocket_v = smoothstep(0.14, 0.5, punch)
-			var dash_flash := smoothstep(0.46, 0.57, tp) * exp(-maxf(tp - 0.58, 0.0) * 10.5)
-			_glow_set(true, 0.9 + 0.3 * wind + 0.35 * punch + 0.45 * dash_flash)
-			_bars_v = 0.5 * (1.0 - punch) + 0.6 * punch
+			# S7 RESTAGE v2 (115-122 s):
+			#  beats 0-6 (114.86-117.54): FRONT 3/4 camera, crouch & charge — knees bend, body drops, arms pull back,
+			#      3D thruster flames splay out past his sides (visible from the front)
+			#  beat 6: ignition flash/ring; beat 7 (117.98): LAUNCH straight up; camera 1 tilts up after him
+			#  beat 8 (118.43): CUT on the beat to camera 2 (low outside angle that climbs with him); he stays in frame
+			#      with the 3D flame trail until the cut at 122.0; title appears at the cut, clear of his body
+			var bd: float = (td - cut) / BEAT2              # beats into the dash (0..16)
+			var tl: float = maxf(0.0, (bd - 7.0) * BEAT2)   # seconds since launch (beat 7 = 117.98 s)
+			var pre: float = clampf(bd / 6.0, 0.0, 1.0)     # crouch charge 0..1 (beats 0-6)
+			var deep: float = clampf((bd - 5.0) / 1.8, 0.0, 1.0)
+			var launched: bool = bd >= 7.0
+			_streak_v = 0.0
+			_bars_v = 0.30 * clampf(1.0 - tl * 1.6, 0.0, 1.0) + (0.16 if not launched else 0.0)
 			spot.visible = true
-			spot.position = Vector3(2.0, 4.4, 4.2); spot.look_at(Vector3(0, 1.5, 0), Vector3.UP)
-			_spot_v = 0.5
-			suit.rotation = Vector3(0, PI - deg_to_rad(16.0 * punch), 0)
-			suit.position = Vector3(0.12 * punch, 0.06 * punch, 1.15 * punch)
-			var pd := {}
-			pd["shoulder_R"] = Vector3(-45, 0, -25).lerp(Vector3(90, 0, 18), punch)
-			pd["forearm_R"] = Vector3(100, 0, 0).lerp(Vector3(4, 0, 0), punch)
-			pd["torso"] = Vector3(0, -24, 0).lerp(Vector3(-8, 22, 0), punch)
-			pd["head"] = Vector3(0, 20, 0).lerp(Vector3(0, -16, 0), punch)
-			pd["shoulder_L"] = Vector3(35, 0, 0)
-			pd["forearm_L"] = Vector3(100, 0, 0)
-			pd["thigh_L"] = Vector3(18, 0, 0)
-			pd["shin_L"] = Vector3(-18, 0, 0)
-			pd["thigh_R"] = Vector3(-16, 0, 0)
-			_suit_pose(pd)
-			_flash_v = 0.95 * dash_flash if tp < 0.92 else 0.0
-			if tp > 0.25 and _last_step != 20:
-				_last_step = 20; _sfx("charge", 0.9)
-			if punch > 0.22 and _last_step != 22:
-				_last_step = 22; _sfx("boost", 0.9); _sfx("whoosh", 0.7)
-			if punch > 0.8 and _last_step != 21:
-				_last_step = 21; _sfx("punchfire", 1.0)
-				if m.get("shake") != null: m.shake = 0.5
-				_banner("REDLINE ROCKET!", Color("ff6a1f"), 2.2)
-			var rsh := Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * (0.05 * wind + 0.09 * punch)
-			_set_cam(Vector3(0.55, 1.7, 4.7 - 0.3 * wind - 0.5 * punch + 0.35 * sin(tm * 7.0) * punch) + rsh, Vector3(0.1, 1.66, 0.3 * punch), 44.0 + 2.5 * wind + 11.0 * punch + 3.0 * dash_flash, 0.03 * sin(tm * 44.0) * punch - 0.02 * sin(tm * 26.0) * wind)
+			spot.light_energy = 8.0
+			_spot_v = 0.0
+			var cfl: float = pre * (0.5 + 0.5 * deep)
+			_glow_set(true, 0.6 + 0.5 * cfl + (0.45 * exp(-tl * 3.0) if launched else 0.0))
+			if not launched:
+				# FRONT 3/4 crouch + charge: body drops, knees bend, arms swept back; flames splay out past his sides
+				var shake_c := Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * (0.012 + 0.05 * deep)
+				suit.rotation = Vector3(deg_to_rad(-2.0 * cfl), PI + deg_to_rad(3.5 * sin(tm * 6.0) * cfl), 0.0)
+				suit.position = Vector3(0.0, -0.55 * cfl - 0.07 * deep * absf(sin(tm * 24.0)), 0.0)
+				_suit_pose(POSE_CHARGE)
+				var f_len: float = lerpf(0.45, 1.65, smoothstep(0.1, 0.95, clampf(bd / 6.0, 0.0, 1.0))) * (0.72 + 0.28 * deep)
+				_flames_set(true, Vector3(0.05 * sin(tm * 5.0), -1.0, -0.15), f_len * 1.15, 1.3, 0.9)
+				var cam_c := Vector3(0.55 + 0.12 * sin(tm * 1.1), 1.02 - 0.10 * pre, 4.35 - 0.3 * pre) + shake_c
+				_set_cam(cam_c, Vector3(0.0, 1.0 - 0.24 * cfl, 0.0), 46.0 + 2.0 * cfl, 0.01 * sin(tm * 34.0) * deep)
+				spot.position = Vector3(1.4, 3.6, 4.6); spot.look_at(Vector3(0.0, 1.0 - 0.2 * cfl, 0.0), Vector3.UP)
+				if deep > 0.25 and int(tm * 22.0) % 4 == 0:
+					_spark_at(Vector3(randf_range(-0.5, 0.5), 0.2, 0.3), C_ORG, 3)
+				if bd > 1.2 and not _s7_wind_fired:
+					_s7_wind_fired = true
+					_sfx("charge", 0.9)
+				if bd >= 6.0 and not _s7_dash_fired:
+					_s7_dash_fired = true
+					_flash_v = maxf(_flash_v, 0.42)
+					_sfx("boost", 0.9); _sfx("whoosh", 0.7)
+					_suit_ring(tm, C_ORG)
+					_spark_at(Vector3(0.0, 0.2, 0.3), C_YEL, 22)
+					if m.get("shake") != null: m.shake = maxf(m.shake, 0.35)
+			else:
+				# LAUNCH (beat 7) -> cut on beat 8 to camera 2, which climbs with him until 122.0
+				if not _s7_punch_fired:
+					_s7_punch_fired = true
+					_s7_launch_t0 = tm
+					_sfx("punchfire", 1.0)
+					if m.get("shake") != null: m.shake = 0.6
+					_suit_ring(tm, C_YEL)
+					_spark_at(Vector3(0.0, 0.25, 0.3), C_ORG, 26)
+				var sy: float = minf(6.0 * tl + 9.5 * tl * tl, 180.0)
+				suit.position = Vector3(0.0, sy - 0.16, 0.0)
+				suit.rotation = Vector3(deg_to_rad(-4.0 + 5.0 * sin(tl * 17.0)), PI, deg_to_rad(3.0 * sin(tl * 13.0)))
+				_suit_pose(POSE_ROCKET)
+				_flames_set(true, Vector3(0.0, -0.96, -0.22), 1.7 + 0.55 * clampf(tl * 1.5, 0.0, 1.0), 1.2, 0.16)
+				if bd < 8.0:
+					# CAMERA 1 (beat 7 to beat 8): low front 3/4, tilts up chasing him as he clears the top of frame
+					var ty: float = minf(maxf(0.76, sy - 0.25 - 0.4 * tl), 12.0)
+					var cy1: float = 0.92 + maxf(0.0, ty - 0.76) * 0.9
+					var cz1: float = 4.05 - 0.30 * clampf(tl / 0.45, 0.0, 1.0)
+					_set_cam(Vector3(0.55 - 0.15 * tl, cy1, cz1), Vector3(0.0, ty, 0.0), 48.0, 0.03 * sin(tl * 26.0) * exp(-tl * 2.0))
+					spot.position = Vector3(1.4, sy + 3.4, 4.6); spot.look_at(Vector3(0.0, sy + 1.1, 0.0), Vector3.UP)
+				else:
+					# CAMERA 2 (beat 8 to 16 = 118.43-122.0): low outside angle climbing with him; he rockets up past the
+					# camera and stays in frame with the 3D flame trail until the cut at 122.0
+					if _last_step != 320:
+						_last_step = 320
+						_flash_v = maxf(_flash_v, 0.2)
+					var c2y: float = maxf(1.45, sy - 3.1)
+					_set_cam(Vector3(4.4, c2y + 0.12 * sin(tl * 3.1), 4.6), Vector3(0.0, sy + 0.55, 0.0), 58.0, 0.02 * sin(tl * 1.8))
+					spot.position = Vector3(2.4, sy + 3.6, 4.4); spot.look_at(Vector3(0.0, sy + 1.1, 0.0), Vector3.UP)
+					_speed_v = 0.42
+				# banner fires on the beat-8 cut (camera 2 keeps his hat around frame y ~200, title sits at y 40-110)
+				if bd >= 8.0 and not _s7_banner_fired:
+					_s7_banner_fired = true
+					_banner("REDLINE ROCKET!", Color("ff6a1f"), 2.2)
 		_burst_v = 0.0
 	elif tm < mk_s9:
 		# ===== S8 (122.0-136.29): "I'm the best — yes, I'm coming for Jeff!" — grand sunburst hero pose, arm pumps, petals,
@@ -3216,7 +3672,11 @@ func _intro_scene(tm: float) -> void:
 		_void(true)
 		suit.visible = true; suit.scale = Vector3.ONE; _suit_all()
 		_burst_v = 1.0
-		spot.visible = false
+		# front key light (same white key as S5) so the red armour reads bright against the sunburst
+		spot.visible = true
+		spot.light_energy = 8.0
+		spot.position = Vector3(2.4, 5.4, 4.8); spot.look_at(Vector3(0, 1.45, 0), Vector3.UP)
+		fill.light_energy = 0.55
 		var te9 := tm - mk_s8
 		var sec9 := mk_s9 - mk_s8
 		var uf := clampf(te9 / sec9, 0.0, 1.0)
@@ -3263,27 +3723,73 @@ func _intro_scene(tm: float) -> void:
 		var half9 := sec10 * 0.5
 		_park_seat()
 		if t9 < half9:
-			# a) chase the hero suit racing up around the pillar
+			# a) S9a RESTAGE: filmed from OUTSIDE the pillar looking in — suit + pillar with its rings passing stay in
+			# frame the whole time; 2 camera angles (cut on beat 8 = 139.86 s); changing poses (arm reach / leg kick /
+			# barrel roll into the turn / look up); 3D thruster flames trail opposite to his travel; ends beside the
+			# stage rim so the cut to Jeff on the stage makes sense.
 			var ua := clampf(t9 / half9, 0.0, 1.0)
+			var bt9: float = t9 / BEAT2                       # beats 0..16
 			if jeff: jeff.position = Vector3(0, TOP_Y, 0); jeff.rotation = Vector3.ZERO
 			_set_jscale(JSCALE); _armor_stage(4)
 			suit.visible = true; suit.scale = Vector3.ONE; _suit_all()
-			_glow_set(true, 0.55)
-			_speed_v = 1.0
-			_streak_v = 0.5
-			_rocket_v = 0.55
+			_glow_set(true, 0.6)
 			_petal_v = 0.35
-			_flash_v = 0.2 if _beat_hit(mk_s9, tm, BEAT2 * 2.0) else 0.0
-			var a9 := -0.95 + 1.25 * ua
-			var rr := ORBIT_R
-			var yy := lerpf(3.0, TOP_Y - 5.0, pow(ua, 1.25))
-			var sp := Vector3(sin(a9) * rr, yy, cos(a9) * rr)
+			if bt9 >= 8.0 and bt9 < 8.6 and _last_step != 301:
+				_last_step = 301
+				_flash_v = maxf(_flash_v, 0.2)
+			# spiral path: one full lap around the pillar; radius opens near the top so he clears the stage edge
+			var a9: float = -0.4 + TAU * ua
+			var r9: float = lerpf(8.4, 10.4, smoothstep(0.72, 1.0, ua))
+			var y9: float = lerpf(48.0, TOP_Y - 1.6, pow(ua, 1.12))
+			var sp := Vector3(sin(a9) * r9, y9, cos(a9) * r9)
+			var ua2: float = minf(ua + 0.012, 1.0)
+			var a9n: float = -0.4 + TAU * ua2
+			var r9n: float = lerpf(8.4, 10.4, smoothstep(0.72, 1.0, ua2))
+			var sp2 := Vector3(sin(a9n) * r9n, lerpf(48.0, TOP_Y - 1.6, pow(ua2, 1.12)), cos(a9n) * r9n)
+			var tv: Vector3 = sp2 - sp
+			if tv.length_squared() < 0.000001: tv = Vector3(cos(a9), 0.0, -sin(a9))
+			var T: Vector3 = tv.normalized()
 			suit.position = sp
-			var fw := Vector3(cos(a9), 0.0, -sin(a9))
-			suit.rotation = Vector3(deg_to_rad(-24.0), a9 - PI * 0.5, deg_to_rad(14.0))
-			_suit_pose(POSE_DIVE)
-			var rt := fw.cross(Vector3.UP)
-			_set_cam(sp - fw * 4.6 + Vector3(0, 1.7, 0) - rt * 1.9, sp + fw * 5.5 + Vector3(0, 1.4, 0), 62.0)
+			# pose cycle: 2 beats per pose, repeating (reach -> kick -> barrel roll into the turn -> look up)
+			var seg: int = int(floor(bt9 / 2.0)) % 4
+			var seg_u: float = clampf(bt9 / 2.0 - floor(bt9 / 2.0), 0.0, 1.0)
+			var pitch_x: float = 10.0
+			var roll_z: float = 0.0
+			match seg:
+				0:
+					_suit_pose(POSE_REACH)
+					pitch_x = 12.0
+					roll_z = -0.34
+				1:
+					_suit_pose(POSE_KICK)
+					pitch_x = 14.0
+					roll_z = -0.40
+				2:
+					_suit_pose(POSE_ROLL)
+					pitch_x = 20.0
+					roll_z = -0.30 + TAU * smoothstep(0.0, 1.0, seg_u)
+				_:
+					_suit_pose(POSE_LOOK)
+					pitch_x = -16.0
+					roll_z = -0.22
+			suit.rotation = Vector3(deg_to_rad(pitch_x), atan2(T.x, T.z) + PI, roll_z)
+			# 3D thruster flames trail opposite to his travel, biased downward so they read from the side cameras too
+			_flames_set(true, (-T * 0.55 + Vector3.DOWN * 0.8), 1.25, 1.1)
+			_speed_v = 0.35
+			_flash_v = maxf(_flash_v, 0.2 if _beat_hit(mk_s9, tm, BEAT2 * 2.0) else 0.0)
+			if bt9 < 8.0:
+				# CAMERA A (beats 0-8): side-on 3/4 from outside, slightly above; pillar on the right, suit on the left
+				var ca: float = a9 + 0.68
+				var cp := Vector3(sin(ca) * 14.8, y9 + 1.25, cos(ca) * 14.8)
+				var ct := Vector3(sin(a9 + 0.22) * 2.6, y9 + 0.25, cos(a9 + 0.22) * 2.6)
+				_set_cam(cp, ct, 54.0, 0.014 * sin(tm * 1.9))
+			else:
+				# CAMERA B (beats 8-16, 139.86-143.43 s): low outside angle looking UP along the shaft; suit stays fully
+				# in frame, rings rush past, and the stage rim slides into frame as he nears it
+				var cb: float = a9 + 0.42
+				var cp2 := Vector3(sin(cb) * 15.5, y9 - 3.0, cos(cb) * 15.5)
+				var ct2 := Vector3(sin(a9 + 0.12) * 2.0, lerpf(y9 + 0.35, TOP_Y + 0.6, smoothstep(0.82, 1.0, ua)), cos(a9 + 0.12) * 2.0)
+				_set_cam(cp2, ct2, 58.0, -0.018 * sin(tm * 1.6))
 			_burst_v = 0.0
 		else:
 			# b) GIANT ROBOT JEFF on the stage, roaring into the camera: low-angle push-in, sweeping stage beams, beat strobes
@@ -3300,7 +3806,7 @@ func _intro_scene(tm: float) -> void:
 			else: _jplay("pillar_point", 0.2, 1.0)
 			_jface(Vector3(2.0, TOP_Y + 2.4, 11.0), 1.0, true)
 			var s9sh := Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * 0.07 * beat9b
-			_set_cam(Vector3(2.0 - 1.3 * ub, TOP_Y + 1.9 + 0.55 * ub, 13.6 - 2.4 * ub) + s9sh, Vector3(0, TOP_Y + 3.35 + 0.1 * ub, 0), 55.0 - 3.0 * ub + 2.2 * beat9b, 0.015 * sin(tm * 2.2))
+			_set_cam(Vector3(2.0 - 1.3 * ub, TOP_Y + 2.0 + 0.35 * ub, 14.2 - 1.3 * ub) + s9sh, Vector3(0, TOP_Y + 3.5 + 0.1 * ub, 0), 56.0 - 2.0 * ub + 2.2 * beat9b, 0.015 * sin(tm * 2.2))
 			_aim_stage_spot(Vector3(0.7 * sin(tm * 1.3), 0, 1).normalized())
 		_flash_v = maxf(_flash_v, clampf((tm - (mk_end - 0.45)) / 0.45, 0.0, 1.0))
 	else:
@@ -3325,7 +3831,7 @@ func _intro_scene(tm: float) -> void:
 			var base_l := 0.0
 			var is_s6 := tm >= mk_s6 and tm < mk_s7
 			if is_s6:
-				sec_a = mk_s6 + (mk_s7 - mk_s6) * 0.30 + 2.4
+				sec_a = mk_s6 + BEAT2 * (S6_SPIN_START_BEATS + S6_SPIN_BEATS)
 				base_l = mk_s6
 			elif tm >= mk_s8 and tm < mk_s9:
 				sec_a = mk_s8
@@ -3340,7 +3846,9 @@ func _intro_scene(tm: float) -> void:
 					pop_b = maxf(pop_b, exp(-la_b * 3.4))
 			var beat_b := exp(-fposmod(tm, BEAT2 * 2.0) * 5.5)
 			if sun_parts.size() > 0:
-				burst.position = Vector3(0.0, 1.45, -0.35)
+				# the GLB root "Sunburst" already carries its own +1.45 m y offset: keep burst at 0 so the pedestal
+				# (local y -1.70..-1.45) sits at y -0.25..0 under the suit's boots instead of cutting through his hips
+				burst.position = Vector3(0.0, 0.0, -0.35)
 				burst.rotation = Vector3.ZERO
 				burst.scale = Vector3.ONE * (1.0 + 0.02 * sin(tm * 6.0) + 0.075 * pop_b + 0.02 * beat_b)
 				for k in sun_parts:
@@ -4562,6 +5070,26 @@ func _ell(c: Vector2, rx: float, ry: float, col: Color, rot := 0.0) -> void:
 		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry).rotated(rot))
 	m.draw_colored_polygon(pts, col)
 
+func _soft_tex() -> GradientTexture2D:
+	# white radial gradient fading to alpha 0 at the rim (for soft-edged 2D glows; no hard disc edge)
+	if _glow_grad_tex != null: return _glow_grad_tex
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.32, 0.62, 0.84, 1.0])
+	g.colors = PackedColorArray([Color(1, 1, 1, 1.0), Color(1, 1, 1, 0.72), Color(1, 1, 1, 0.34), Color(1, 1, 1, 0.09), Color(1, 1, 1, 0.0)])
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.width = 64
+	t.height = 64
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	_glow_grad_tex = t
+	return t
+
+func _soft_blob(c: Vector2, rad: float, aspect: float, col: Color) -> void:
+	# soft-edged radial glow blob centred at c; aspect = width/height
+	m.draw_texture_rect(_soft_tex(), Rect2(c.x - rad * aspect, c.y - rad, rad * 2.0 * aspect, rad * 2.0), false, col)
+
 func _out_text(txt: String, x: float, y: float, size: int, col: Color, align := 0) -> void:
 	var f := ThemeDB.fallback_font
 	var w := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
@@ -4639,12 +5167,16 @@ func _intro_draw(R: float) -> void:
 	var tm := intro_t
 	if _fog_v > 0.01:
 		m.draw_rect(Rect2(0, 0, R, m.FH), Color(0.04, 0.22, 0.10, 0.32 * _fog_v))
+		# soft-edged green fog glow (radial gradient, no hard disc rims)
 		for i in 16:
 			var fx := cx + sin(tm * 0.7 + float(i) * 1.7) * (R * 0.42)
 			var fy := 180.0 + cos(tm * 0.55 + float(i) * 2.1) * 140.0
-			m.draw_circle(Vector2(fx, fy), 46.0 + 26.0 * sin(float(i) * 1.3 + tm * 0.8), Color(0.25, 0.92, 0.4, 0.16 * _fog_v))
+			var fr: float = (46.0 + 26.0 * sin(float(i) * 1.3 + tm * 0.8)) * 1.45
+			_soft_blob(Vector2(fx, fy), fr, 1.0, Color(0.25, 0.92, 0.4, 0.42 * _fog_v))
 		for i in 7:
-			m.draw_circle(Vector2(cx + sin(tm * 0.9 + float(i) * 2.4) * R * 0.33, 170.0 + cos(tm * 0.6 + float(i) * 1.1) * 120.0), 34.0, Color(0.6, 1.0, 0.7, 0.10 * _fog_v))
+			var gx := cx + sin(tm * 0.9 + float(i) * 2.4) * R * 0.33
+			var gy := 170.0 + cos(tm * 0.6 + float(i) * 1.1) * 120.0
+			_soft_blob(Vector2(gx, gy), 52.0, 1.0, Color(0.6, 1.0, 0.7, 0.26 * _fog_v))
 	if _core_v > 0.01:
 		# S4b: spectral visor-slit + heart-ember light burning in the green fog (no suit mesh): beat pulse, ripple rings, wisps
 		var ccx: float = cx
@@ -4652,9 +5184,10 @@ func _intro_draw(R: float) -> void:
 		var cs: float = _core_s
 		var bpc: float = exp(-fposmod(tm - mk_s4, BEAT2 * 2.0) * 7.0)
 		var pu := (0.84 + 0.16 * sin(tm * 9.0)) * cs * (1.0 + 0.06 * bpc)
-		for k in 7:
-			m.draw_circle(Vector2(ccx, ccy + 6.0), (46.0 + float(k) * 30.0) * pu, Color(0.35, 1.0, 0.5, 0.085 * _core_v))
-		m.draw_circle(Vector2(ccx, ccy + 6.0), 124.0 * pu, Color(0.75, 1.0, 0.82, 0.06 * _core_v))
+		# soft-edged halo and core glow (radial gradient blobs instead of stacked hard discs)
+		_soft_blob(Vector2(ccx, ccy + 6.0), 160.0 * pu, 1.0, Color(0.35, 1.0, 0.5, 0.55 * _core_v))
+		_soft_blob(Vector2(ccx, ccy + 6.0), 95.0 * pu, 1.0, Color(0.5, 1.0, 0.62, 0.45 * _core_v))
+		_soft_blob(Vector2(ccx, ccy + 6.0), 170.0 * pu, 1.0, Color(0.75, 1.0, 0.82, 0.22 * _core_v))
 		# beat ripple rings expanding from the heart ember
 		for rpk in 2:
 			var rpu: float = fposmod(fposmod(tm - mk_s4, BEAT2 * 4.0) / (BEAT2 * 4.0) + 0.5 * float(rpk), 1.0)
@@ -4681,30 +5214,43 @@ func _intro_draw(R: float) -> void:
 			m.draw_line(v0, v1, Color(0.85, 1.0, 0.92, 0.95 * _core_v), 6.0 * cs + 1.0)
 			m.draw_line(v0, v1, Color(1, 1, 1, 0.95 * _core_v), 2.5 * cs + 0.5)
 		var hb := (1.0 + 0.14 * sin(tm * 12.0) + 0.28 * bpc) * cs
-		m.draw_circle(Vector2(ccx, ccy + 42.0 * cs), 28.0 * hb, Color(1.0, 0.25, 0.3, 0.35 * _core_v))
+		_soft_blob(Vector2(ccx, ccy + 42.0 * cs), 46.0 * hb, 1.0, Color(1.0, 0.25, 0.3, 0.55 * _core_v))
 		m.draw_circle(Vector2(ccx, ccy + 42.0 * cs), 16.0 * hb, Color(1.0, 0.3, 0.36, 0.9 * _core_v))
 		m.draw_circle(Vector2(ccx, ccy + 42.0 * cs), 7.5 * hb, Color(1.0, 0.92, 0.65, 0.95 * _core_v))
-	if _spiral_v > 0.01:
-		# neon energy-ring tunnel: concentric rotating rings + radial streaks + soft vignette (centre stays readable)
-		var ccx := cx
-		var ccy := 172.0
-		m.draw_circle(Vector2(ccx, ccy), 250.0, Color(0.01, 0.02, 0.10, 0.26 * _spiral_v))
-		for k in 9:
-			var rr := 62.0 + float(k) * 56.0 + 16.0 * sin(tm * 3.0 + float(k) * 0.9)
-			var colk: Color = [Color(0.23, 0.84, 1.0), Color(1.0, 0.37, 0.68), Color(1.0, 0.86, 0.3)][k % 3]
-			var pts := PackedVector2Array()
-			var a0r := tm * (0.9 if k % 2 == 0 else -0.7) + float(k) * 0.3
-			for j in 9:
-				var a := a0r + float(j) * TAU / 8.0
-				pts.append(Vector2(ccx + cos(a) * rr * 1.28, ccy + sin(a) * rr * 0.84))
-			m.draw_polyline(pts, Color(colk.r, colk.g, colk.b, 0.55 * _spiral_v), 3.0)
-			m.draw_polyline(pts, Color(1, 1, 1, 0.22 * _spiral_v), 1.0)
-		for i in 18:
-			var sa := float(i) * TAU / 18.0 + tm * 0.25
-			var r0 := 130.0 + 40.0 * sin(tm * 2.0 + float(i))
-			var r1 := r0 + 95.0
-			m.draw_line(Vector2(ccx + cos(sa) * r0 * 1.32, ccy + sin(sa) * r0 * 0.86), Vector2(ccx + cos(sa) * r1 * 1.32, ccy + sin(sa) * r1 * 0.86), Color(0.6, 0.9, 1.0, 0.22 * _spiral_v), 2.0)
-		m.draw_circle(Vector2(ccx, ccy), 44.0, Color(0.6, 0.95, 1.0, 0.22 * _spiral_v))
+	if _comet_v > 0.01:
+		# S4c redline comet: thin soft motion streaks hugging the tail, parallel to the true dive velocity (projected from
+		# the comet and a point ahead of it); each streak fades to nothing at both ends and streams back behind the comet
+		var qh := _proj(_comet_p)
+		var qa := _proj(_comet_p + _comet_fw * 2.0)
+		if qh.z > 0.0 and qa.z > 0.0:
+			var hp := Vector2(qh.x, qh.y)
+			var cdir := Vector2(qa.x, qa.y) - hp
+			if cdir.length_squared() > 0.01:
+				cdir = cdir.normalized()
+				var cperp := Vector2(-cdir.y, cdir.x)
+				var ccols2 := [Color(1.0, 0.2, 0.16), Color(1.0, 0.42, 0.14), Color(1.0, 0.78, 0.28), Color(1.0, 0.3, 0.42), Color(1.0, 0.55, 0.18)]
+				for i in 14:
+					var h1 := fposmod(float(i) * 0.6180339 + 0.13, 1.0)
+					var h2 := fposmod(float(i) * 0.7548777 + 0.31, 1.0)
+					var h3 := fposmod(float(i) * 0.5698403 + 0.57, 1.0)
+					var u := fposmod(tm * (1.1 + 0.8 * h2) + h1, 1.0)
+					var cst: Color = ccols2[i % 5]
+					var side := 1.0 if i % 2 == 0 else -1.0
+					var lat := side * (3.0 + 24.0 * h2) * (0.7 + 0.5 * u)
+					var s0 := u * (70.0 + 70.0 * h3) - 14.0
+					var slen := 34.0 + 58.0 * h1
+					var sw := 1.5 + 1.1 * h2
+					var ca := smoothstep(0.0, 0.12, u) * (1.0 - smoothstep(0.66, 1.0, u)) * _comet_v
+					var prev := Vector2.ZERO
+					for k in 6:
+						var tt := float(k) / 5.0
+						var p := hp - cdir * (s0 + slen * tt) + cperp * lat * (1.0 - 0.12 * tt)
+						if k > 0:
+							var tm2 := (tt + float(k - 1) / 5.0) * 0.5
+							var a := ca * sin(PI * tm2)
+							m.draw_line(prev, p, Color(cst.r, cst.g, cst.b, 0.6 * a), sw)
+							m.draw_line(prev, p, Color(1.0, 0.96, 0.88, 0.28 * a), sw * 0.45)
+						prev = p
 	if _spot_v > 0.01:
 		var pts2 := PackedVector2Array([Vector2(cx - 26.0, -10.0), Vector2(cx + 26.0, -10.0), Vector2(cx + 150.0, 330.0), Vector2(cx - 150.0, 330.0)])
 		m.draw_colored_polygon(pts2, Color(1.0, 0.94, 0.82, 0.10 * _spot_v))
@@ -4776,33 +5322,53 @@ func _intro_draw(R: float) -> void:
 			var cyy := fposmod(cy0 + tm * cspd, 384.0) - 12.0
 			var cxx2 := cxx + sin(tm * 2.2 + cph) * 16.0
 			_ell(Vector2(cxx2, cyy), 5.0, 2.4, Color(ccol.r, ccol.g, ccol.b, 0.85 * _burst_v), tm * 3.5 + cph)
-	if _rocket_v > 0.01:
-		# REDLINE rocket exhaust: twin flickering flame cones trailing from the suit's back thrusters (S7 dash)
-		# and a comet-like exhaust streak behind the suit in the S9a chase
-		var rv: float = _rocket_v
-		if tm >= mk_s7 and tm < mk_s8 and suit != null:
-			var s7p: Vector3 = suit.position
-			for si in 2:
-				var sx := -0.42 + 0.84 * float(si)
-				var qf := _proj(s7p + Vector3(sx, 0.78, -0.55))
-				if qf.z > 0.0:
-					var fl := (150.0 + 70.0 * sin(tm * 31.0 + float(si) * 1.7)) * rv
-					var dirf := Vector2(-sx * 0.35, 1.0).normalized()
-					var perp := Vector2(-dirf.y, dirf.x)
-					var tip := Vector2(qf.x, qf.y) + dirf * fl
-					m.draw_colored_polygon(PackedVector2Array([Vector2(qf.x, qf.y) + perp * 30.0 * rv, Vector2(qf.x, qf.y) - perp * 30.0 * rv, tip]), Color(1.0, 0.25, 0.12, 0.55 * rv))
-					m.draw_colored_polygon(PackedVector2Array([Vector2(qf.x, qf.y) + perp * 20.0 * rv, Vector2(qf.x, qf.y) - perp * 20.0 * rv, Vector2(qf.x, qf.y) + dirf * fl * 0.82]), Color(1.0, 0.55, 0.14, 0.75 * rv))
-					m.draw_colored_polygon(PackedVector2Array([Vector2(qf.x, qf.y) + perp * 12.0 * rv, Vector2(qf.x, qf.y) - perp * 12.0 * rv, Vector2(qf.x, qf.y) + dirf * fl * 0.58]), Color(1.0, 0.88, 0.45, 0.9 * rv))
-					m.draw_colored_polygon(PackedVector2Array([Vector2(qf.x, qf.y) + perp * 6.0 * rv, Vector2(qf.x, qf.y) - perp * 6.0 * rv, Vector2(qf.x, qf.y) + dirf * fl * 0.34]), Color(1.0, 1.0, 0.92, 0.95 * rv))
-					m.draw_circle(Vector2(qf.x, qf.y), 12.0 * rv, Color(1.0, 0.95, 0.8, 0.9 * rv))
-		elif tm >= mk_s9 and tm < mk_s9 + 7.15 and suit != null:
-			var qc := _proj(suit.position + Vector3(0, 0.55, 0))
-			if qc.z > 0.0:
-				var flc := (130.0 + 50.0 * sin(tm * 33.0)) * rv
-				var dc := Vector2(-0.72, 0.69).normalized()
-				var pc2 := Vector2(-dc.y, dc.x)
-				m.draw_colored_polygon(PackedVector2Array([Vector2(qc.x, qc.y) + pc2 * 20.0 * rv, Vector2(qc.x, qc.y) - pc2 * 20.0 * rv, Vector2(qc.x, qc.y) + dc * flc]), Color(1.0, 0.4, 0.15, 0.6 * rv))
-				m.draw_colored_polygon(PackedVector2Array([Vector2(qc.x, qc.y) + pc2 * 10.0 * rv, Vector2(qc.x, qc.y) - pc2 * 10.0 * rv, Vector2(qc.x, qc.y) + dc * flc * 0.55]), Color(1.0, 0.95, 0.75, 0.85 * rv))
+	if tm >= mk_s7 and tm < mk_s8 and _s7_launch_t0 > 0.0 and suit != null:
+		# S7 LAUNCH FX v2: brief light/smoke burst at the launch point (gone within 0.6 s), speed streaks streaming down
+		# around the suit on both cameras, and soft glow attached to the two back thrusters (no free-floating blob)
+		var tl7: float = tm - _s7_launch_t0
+		if tl7 >= 0.0:
+			var burn: float = clampf(tl7 * 4.0, 0.0, 1.0)
+			if tl7 < 0.6:
+				var q0 := _proj(Vector3(0.0, 0.25, 0.0))
+				if q0.z > 0.0:
+					var base := Vector2(q0.x, q0.y)
+					var e1: float = clampf(tl7 / 0.25, 0.0, 1.0)
+					if e1 < 1.0:
+						_soft_blob(base, 40.0 + 150.0 * e1, 1.0, Color(1.0, 0.86, 0.55, 0.9 * (1.0 - e1) * (1.0 - e1)))
+						m.draw_arc(base, 24.0 + 150.0 * e1, 0.0, TAU, 40, Color(1.0, 0.9, 0.66, 0.7 * (1.0 - e1)), 4.0 + 4.0 * (1.0 - e1))
+					var e2: float = clampf(tl7 / 0.55, 0.0, 1.0)
+					if e2 < 1.0:
+						for i in 7:
+							var ha: float = float(i) * 0.897 + 0.3
+							var hr: float = (16.0 + 58.0 * e2) * (0.55 + 0.45 * absf(sin(ha * 2.1)))
+							var hp := base + Vector2(cos(ha) * hr * 1.35, absf(sin(ha)) * hr * 0.55 - 12.0 * e2)
+							_soft_blob(hp, 30.0 + 38.0 * e2, 1.0, Color(1.0, 0.74, 0.46, 0.5 * (1.0 - e2)))
+			# speed streaks streaming down the screen around the suit (both cameras; follows him as he climbs)
+			var qs := _proj(suit.position + Vector3(0.0, 1.0, 0.0))
+			if qs.z > 0.0:
+				var cxs: float = clampf(qs.x, 90.0, float(R) - 90.0)
+				for i in 22:
+					var hh1: float = fposmod(float(i) * 0.6180339 + 0.21, 1.0)
+					var hh2: float = fposmod(float(i) * 0.7548777 + 0.47, 1.0)
+					var hh3: float = fposmod(float(i) * 0.5698403 + 0.63, 1.0)
+					var lat: float = (hh1 - 0.5) * 300.0
+					var yy: float = fposmod(tl7 * (900.0 + 520.0 * hh2) + hh3 * 440.0, 440.0) - 40.0
+					var slen: float = 46.0 + 62.0 * hh2
+					var sx0: float = cxs + lat - 0.10 * lat * burn
+					var sa: float = sin(clampf((yy + 40.0) / 440.0, 0.0, 1.0) * PI) * burn * 0.5
+					var scol: Color = Color(1.0, 0.86, 0.55) if i % 3 != 0 else Color(1.0, 0.44, 0.20)
+					m.draw_line(Vector2(sx0, yy), Vector2(sx0, yy + slen), Color(scol.r, scol.g, scol.b, sa), 1.6 + 1.4 * hh3)
+					m.draw_line(Vector2(sx0, yy + slen * 0.25), Vector2(sx0, yy + slen * 0.75), Color(1.0, 0.98, 0.9, sa * 0.8), 1.0)
+			# soft glow attached to the two back thrusters (thruster_L/R world positions); nothing when they are off-screen
+			if suit.visible:
+				var gf: float = clampf(tl7 * 6.0, 0.0, 1.0)
+				for si in 2:
+					var tnd: Node3D = suit_parts.get("thruster_L" if si == 0 else "thruster_R", null)
+					if tnd == null: continue
+					var qt := _proj(tnd.global_position + Vector3(0.0, -0.35, 0.0))
+					if qt.z <= 0.0: continue
+					_soft_blob(Vector2(qt.x, qt.y), 36.0, 1.0, Color(1.0, 0.5, 0.18, 0.42 * gf))
+					_soft_blob(Vector2(qt.x, qt.y), 19.0, 1.0, Color(1.0, 0.88, 0.58, 0.5 * gf))
 	if _s9b_v > 0.01:
 		# S9b: sweeping stage spotlight beams fanning up from the stage + rising red rematch strobe before the white flash
 		var u9b: float = _s9b_v
@@ -4894,14 +5460,9 @@ func _intro_draw(R: float) -> void:
 	if banner_t > 0.0 and banner_txt != "":
 		var ba0 := clampf(banner_t / 0.25, 0.0, 1.0)
 		var is_rr := banner_txt == "REDLINE ROCKET!"
-		if is_rr:
-			var bpu := 1.0 + 0.07 * sin(tm * 22.0)
-			m.draw_circle(Vector2(cx, 122.0), 104.0 * bpu, Color(1.0, 0.28, 0.12, 0.2 * ba0))
-			m.draw_circle(Vector2(cx, 122.0), 64.0 * bpu, Color(1.0, 0.58, 0.18, 0.24 * ba0))
-		var bsz0 := int((36.0 if is_rr else 22.0) + (10.0 if is_rr else 0.0) * clampf(1.0 - fmod(tm - (mk_s4 + (mk_s5 - mk_s4) * 0.5 + 1.1), BEAT * 2.0) / 0.2, 0.0, 1.0))
-		_out_text(banner_txt, cx + randf_range(-1.5, 1.5) if is_rr else cx, 134.0 if is_rr else 92.0, bsz0, Color(banner_col, ba0), 1)
-	if tm > 0.6 and tm < int_ilen - 1.0:
-		_out_text("TAP / SPACE: SKIP", R - 12.0, m.FH - 16.0, 8, Color(1, 1, 1, 0.6), 2)
+		# no red disc behind the REDLINE banner; banner sits at the top, clear of SKIP and (by its timing) clear of the suit
+		var bsz0 := int((36.0 if is_rr else 22.0) + (6.0 if is_rr else 0.0) * clampf(1.0 - fmod(tm - (mk_s4 + (mk_s5 - mk_s4) * 0.5 + 1.1), BEAT * 2.0) / 0.2, 0.0, 1.0))
+		_out_text(banner_txt, cx + randf_range(-1.5, 1.5) if is_rr else cx, 48.0 if is_rr else 92.0, bsz0, Color(banner_col, ba0), 1)
 
 func _draw_intro_captions(R: float, tm: float) -> void:
 	var cx := R * 0.5
@@ -4917,19 +5478,25 @@ func _draw_intro_captions(R: float, tm: float) -> void:
 			var age := tm - ct
 			var beat_len := BEAT * 2.0
 			var pop := 1.0 + 0.26 * maxf(0.0, 1.0 - fmod(age, beat_len) / 0.2)
-			var sz := int((40.0 if big else 34.0) * pop)
 			var col := Color("ffd23a") if big else (Color("ffe66b") if tm >= mk_s4 else Color("ff9de0"))
 			col.a = a
-			var hy := (54.0 if big else 42.0) if tm >= mk_s9 else ((326.0 if big else 318.0) if (tm >= mk_s4 and tm < mk_s5) else (118.0 if big else 104.0))
+			var hy := (84.0 if big else 40.0) if tm >= mk_s9 else ((326.0 if big else 318.0) if (tm >= mk_s4 and tm < mk_s5) else (118.0 if big else 104.0))
 			if big:
 				m.draw_circle(Vector2(cx, hy - 13.0), 100.0 + 10.0 * sin(tm * 18.0), Color(1.0, 0.3, 0.12, 0.16 * a))
+			# keep the biggest pulse inside the lane left of the SKIP button (SKIP rect x R-100..R-8, y 6..28)
 			var fntb := ThemeDB.fallback_font
-			var twb := fntb.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
-			var pbx := cx - twb * 0.5 - 26.0
+			var sz: int = int((40.0 if big else 34.0) * pop)
+			var lane: float = R - 116.0
+			var twb: float = fntb.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+			while sz > 10 and twb + 52.0 > lane:
+				sz -= 1
+				twb = fntb.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+			var tcx: float = minf(cx, float(R) - 108.0 - (twb + 52.0) * 0.5)
+			var pbx := tcx - twb * 0.5 - 26.0
 			m.draw_rect(Rect2(pbx, hy - float(sz) - 2.0, twb + 52.0, float(sz) + 15.0), Color(0.03, 0.02, 0.06, 0.48 * a))
 			m.draw_rect(Rect2(pbx, hy - float(sz) - 2.0, twb + 52.0, 2.5), Color(col.r, col.g, col.b, 0.55 * a))
 			m.draw_rect(Rect2(pbx, hy + 8.0, twb + 52.0, 3.0), Color(col.r, col.g, col.b, 0.85 * a))
-			_out_text(txt, cx + (randf_range(-1.5, 1.5) if big else 0.0), hy, sz, col, 1)
+			_out_text(txt, tcx + (randf_range(-1.5, 1.5) if big else 0.0), hy, sz, col, 1)
 		else:
 			# per-voice colour: SUIT = cyan/cream, JEFF = pink, narration = grey
 			var col2 := Color("d5d9ee")
@@ -5574,6 +6141,13 @@ func draw_hud(R: float) -> void:
 		var ha2 := clampf(hint_t / 1.0, 0.0, 1.0) * 0.9
 		var hl1 := "A/D or ◀ ▶: circle  ·  W / SPACE or ▲ hold: rise  ·  S: drop fast" if state == "climb" else "A/D or ◀ ▶: strafe  ·  SPACE or DASH: dash  ·  Q or GUARD: block"
 		var hl2 := "dodge Jeff's notes, shit storm and spotlight beams  ·  E or SING: duet" if state == "climb" else "click / F / FIRE: shoot  ·  E or SING: duet"
+		# dark backing plate behind both hint lines so they stay readable over the bright seat pod / pillar
+		var fnt_h: Font = ThemeDB.fallback_font
+		var hw1: float = fnt_h.get_string_size(hl1, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+		var hw2: float = fnt_h.get_string_size(hl2, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+		var hw: float = maxf(hw1, hw2)
+		var hbg: float = clampf(hint_t / 1.0, 0.0, 1.0)
+		m.draw_rect(Rect2(cx - hw * 0.5 - 10.0, 254.0, hw + 20.0, 34.0), Color(0.02, 0.02, 0.06, 0.68 * hbg))
 		_out_text(hl1, cx, 268.0, 10, Color(1, 1, 1, ha2), 1)
 		_out_text(hl2, cx, 282.0, 10, Color(1, 1, 1, ha2), 1)
 
@@ -5583,6 +6157,9 @@ func hud_hidden() -> bool:
 # ---------------------------------------------------------------- lifecycle
 func set_viewports_frozen(on: bool) -> void:
 	_frozen = on
+	_intro_wall_last = Time.get_ticks_usec()
+	_intro_win_wall = 0.0
+	_intro_win_raw = 0.0
 	if vp:
 		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if (on or qa_audio_only) else SubViewport.UPDATE_ALWAYS
 	for p in [intro_p, loop_p, vox_p, vox_p2]:
