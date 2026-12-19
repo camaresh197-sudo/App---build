@@ -35,10 +35,10 @@ eruption hoop on the final stage; S9b pushes in lower with sweeping 2D stage bea
 
 | Time (s) | Beat | What you see |
 |---|---|---|
-| 0.0–22.0 | **Act 1 — the pillar rises through the hall roof / Jeff is alive** | Enclosed duet-hall stadium: steep horseshoe stands full of fans, walls, roof trusses + a breakable roof cap (lamp-bead ring) over the centre. 0–1.5 s: wide empty-hall shot from the upper tier (roof cap intact, pillar hidden at `RISE_DROP = -56`, nothing peeks over the pit). 1.5–8.8 s: the pillar rises in **one smooth continuous push** (C2 smootherstep, no stepped bursts; steady stream of shockwave rings, rock debris, dust columns, glowing base cracks, rumble + camera shake); at `ROOF_BREAK_RU` 0.78 (≈6.1 s) the stage **punches through the roof cap** — cap hidden, 34 roof shards burst/rain down, dust puffs at the hole, shockwave ring, flash + strong shake, a dusk light shaft pours through the torn hole and the ragged truss rim/roof stays open. Lamps come on (9.2 s) and the camera arcs up through the hole to the stage front: **Jeff lies face-down/hunched in the end pose of `duo_punch`** (how Patrick's groin punch left him, held frozen), then rewinds the clip to push himself up (11.6–13.1 s), points and sings **"I'm not dead mother fucker. I'm gayest of all!"** (14.6–20.4 s); green fog 20.6–22.0 s. |
+| 0.0–22.0 | **Act 1 — the 238 m pillar rises through the hall roof / Jeff is alive** | Enclosed duet-hall stadium: steep horseshoe stands full of fans, walls, roof trusses + a breakable roof cap (lamp-bead ring) over the centre. 0–1.5 s: wide empty-hall shot from the upper tier (roof cap intact, pillar hidden below the floor at `RISE_DROP = -(TOP_Y+16) = -254`, nothing peeks over the pit). 1.5–8.8 s: the pillar rises **~254 m in one smooth continuous push** (C2 smootherstep + 1.8 % settle, no stepped bursts; streaming shockwave rings every 0.62 s, 44 rock chunks with scaled arcs, fast dust columns, glowing base cracks, rumble + continuous shake); at `ROOF_BREAK_RU` 0.172 (≈3.7 s, `ROOF_TOP_HIT` 36.5) the stage crest **punches through the roof cap** — cap hidden, 34 roof shards burst/rain down, dust puffs at the hole, shockwave ring, flash + strong shake, a dusk light shaft pours through the torn hole and the ragged truss rim stays open while the stage shoots ~200 m up into the sky. Camera ride: opening spectator shot in the upper tier → drift in to the roof break → dart up through the hole and chase the stage up the shaft (~3.6 m above the deck, wind streaks) → settle on the stage-front framing by ≈10.5 s; lamps come on at 9.2 s. **Jeff lies face-down/hunched in the end pose of `duo_punch`** (how Patrick's groin punch left him, held frozen), then rewinds the clip to push himself up (11.6–13.1 s), points and sings **"I'm not dead mother fucker. I'm gayest of all!"** (14.6–20.4 s); green fog 20.6–22.0 s. |
 | 22.0–36.3 | **S1 Jeff verse #1** | Normal-size Jeff alive on the stage: wide clap-sing — close-up point — low-angle beckon ("Jeff is gay, so gay — I'm the king of the show!" / "Gayness trumps all, I'm a fucking show!"). Hero not on stage; the backup dancers pop in at the drop. |
 | 36.3–50.6 | **S2 Jeff reprise — GIANT ROBOT JEFF** | "Gayness is the best trait of all!" / "I am the king — and I'm ten feet tall!" — from —41.7 s his mech armour **slams on group by group** (5 stages): each group pops in with an overshoot bounce (scale 0.2–1.18–1), spin/offset, flash, shockwave ring, sparks, "CLANK!" popups, camera kick/FOV/roll; his scale swells 1.55 — 2.6 and he flexes. **No hero suit on screen.** |
-| 50.6–64.9 | **S3 Giant Robot Jeff taunts** | 4 crude tower-taunt cards (4 set-ups: low-angle cast, close arc around heart core/fists, wide from the arena floor showing stadium + seat pod + pillar, dramatic 3/4). |
+| 50.6–64.9 | **S3 Giant Robot Jeff taunts** | 4 crude tower-taunt cards (4 set-ups: low-angle cast, close arc around heart core/fists, wide beside the 238 m tower (hall roof + shaft far below, stars/ringed planet, Jeff high on top), dramatic 3/4). |
 | 64.9–79.1 | **S4 Hero transformation begins — the suit is NOT shown yet** | 3.5 s: the **seat pod** on the arena floor wakes up (front 3/4 shot) — 4.9 s: black void + green fog with only a glowing energy core / visor slit + heart ember (no suit mesh — the hero is still pure energy) — 5.9 s: an energy **comet streak** dives down the neon energy-ring tunnel toward the arena (arena floor & hazard pit clearly visible below). This is the first time the suit appears as parts, in S5. |
 | 79.1–93.4 | **S5 Assembly (fly-in slam)** | Black-spotlight void: torso — core/beads — backpack/thrusters (flies in from behind, pack view) — head/visor/crest (close-up) — arms/forearms (orbit). Every newly revealed part **flies/slides in from off-screen with spin and an overshoot bounce into its exact rest pose**, with clank, flash, spark burst, shockwave ring, shake and a per-step camera push/swoop. |
 | 93.4–107.7 | **S6 Suit up — spin — SUNBURST REVEAL** | Fists then legs/boots fly in and slam on (steps 5-6: fist close-up, low-angle leg rise with the same fly-in/settle FX) — full suit spins like a top — flash — hero pose on the **layered sunburst set** (`art/pillar_sunburst.glb`: 3 ray families, coral/gold discs, halo rings, bead ring, stars, clouds, pedestal; 3D + 2D glow/sparkles/petals) with the 4-line chorus. |
@@ -49,38 +49,48 @@ eruption hoop on the final stage; S9b pushes in lower with sweeping 2D stage bea
 ### Gameplay
 
 2. **Climb ("stage lift")** — you start seated in the ride seat: the parked seat pod lifts off at the pillar base and circles the
-   41 m pillar at r = 17.5 m (**about a minute to the top**: A/D or ◀ ▶ circle; hold W/Space/▲ to rise at 0.65 m/s = ~60 s, S/↓ descend).
-   **The top is hidden at first**: a warm golden sunset haze (`CLIMB_FOG_TOP` 0.052, depth fog + sky blend, `_climb_haze()`) swallows
-   the stage, Jeff, the sign and the upper pillar from the base; it thins smoothly as you rise and is fully gone at 21 m (57% = 25 m
-   is crisp) — the shooting reticle/lock-on brackets appear only in the duel; the haze is cleared on `_enter_fight()`.
+   238 m pillar (TOP_Y 238 = ~200 m above the hall roof hub) at r = 17.5 m (**about a minute to the top**: A/D or ◀ ▶ circle; hold W/Space/▲ to rise at 3.94 m/s = 236 m in ~60 s; hold S/↓ at 8 m/s for a fast vertical drop (dodges a lane/volley but costs ~2 s to regain).
+   **The top is hidden at first**: a warm golden sunset haze (`CLIMB_FOG_TOP` 0.011, depth fog + sky blend, `_climb_haze()`) hides the
+   stage 236 m up (~7% visible through 236 m of fog) and the shaft recedes into the glow; the haze stays full to `CLIMB_CLEAR_Y − 70`
+   (148.6 m) then fades over the last 70 m and is clear at `CLIMB_CLEAR_Y = CLIMB_Y1 − 20` (218.6 m) — cleared on `_enter_fight()`.
+   `_climb_cam` aims up the shaft but clamps pitch to ≤66° above horizontal (a raw look-at from 236 m below would point at the zenith
+   and spin the world); the shooting reticle/lock-on brackets appear only in the duel.
    Giant Robot Jeff roams the stage lip tracking you around the rim. **The climb is climbing + dodging only — no shooting and no
    shoot-stagger** (reticle/FIRE button/firing are off until the duel; Jeff staggers only from duets / cage break). Scripted attack
-   order in 3 phases by height (`CLIMB_SEQ`): **<15 m** `shit, bolts, notes, sweep` · **15–30 m** `sweep, volley, shit, notes,
-   twin_sweep, bolts` · **30–41 m** `twin_sweep, shit, volley, notes, sweep, bolts` (shorter windups each phase; note-fan flight
-   time normalised to 1.2/1.1/1.0 s so it stays dodgeable near the top; ~10 releases in 60 s, release→release cadence ~4.5–5.3 s,
-   beams restart ~1.2 s after they end and duets re-arm within ~1.8 s, first SHIT STORM ~3.8 s in, more at ~23 m and ~36 m, last
-   release ~3–4 s before the top). Attacks: **SHIT STORM!** (`pillar_shit` + `shit_call` + `fart`, amber screen flash, brown turd
+   order in 3 phases by height (`CLIMB_SEQ`, boundaries `CLIMB_STAGE_H` = 0.36/0.70 of the span ≈ 87.6/167.8 m): **<87.6 m**
+   `shit, bolts, notes, sweep` · **87.6–167.8 m** `sweep, volley, shit, notes, twin_sweep, bolts` · **167.8–238 m**
+   `twin_sweep, shit, volley, notes, sweep, bolts` (shorter windups each phase; ~10 releases in 60 s: ≈6.1/11.4/16.1/23.3/28.3/
+   34.3/41.0/46.0/54.9/59.9 s, beams restart ~1.2 s after they end and duets re-arm within ~1.8 s, SHIT STORM at ≈17/85/155/209 m,
+   last release ~2.7 s before the top). Hazards are scaled to the 3.94 m/s climb: the note fan keeps a constant ~1.0–1.2 s flight
+   (speed = distance/flight, 4–260 m/s; climbs from Jeff, trails as 2D streaks), climb notes hit on horizontal radius + a ±3.3 m
+   vertical window around the eye, drops aim at eye + 0.6·climb_vel·fall_time with a ±3.4 m impact window, NOTE WALL targets the
+   predicted eye height, and SWEEP beams track the player's height (`beam_y = climb_h` every tick) so you cannot out-climb them.
+   Attacks: **SHIT STORM!** (`pillar_shit` + `shit_call` + `fart`, amber screen flash, brown turd
    drops with amber warning columns / dark-outlined rings + splat overlay; 1 wave in phase 0, 2 live-aimed waves in phases 1–2 —
    wave 2 re-farts, re-flashes and banners "SHIT STORM! WAVE 2!"), **note bolts** (lead-aimed fan), **note rain** (3–4 ring-marked
    drops), **NOTE WALL** (ring volley from the pillar with one safe gap: HUD "DODGE ◀/▶" + big arrow + green SAFE GAP ring +
    bottom compass strip "L · you · GAP · R"), **SPOTLIGHT SWEEP** (pink beam) and **TWIN SWEEP** (pink + cyan beams 180° apart) —
-   big pulsing HUD arrow + "CIRCLE ▶/◀ or S ▼ DROP" (beams start 1.35 rad behind and outrun at 1.15 > 0.9/0.82 rad/s) or hold S
-   to drop 1.8 m under the beam band. Readability in the haze: amber lane columns + outlined rings on drops, "◀◀ / ▶▶ / ▼" lane
-   arrows from the reticle for the nearest falling drop, "SHIT STORM! MOVE OUT OF THE RINGS!" / "DODGE!" prompts, thick red
-   screen-edge pulse + white flash on a hit (11–12 dmg, 0.7 s mercy window), clean dodges pop "NICE DODGE! +60".
-   **Ascent feel**: crossing the 9 neon shaft bands (y = 6, 10, …, 38) pulses the HUD ruler + a light line sweeps up the screen
-   with a low clank/servo tick; milestones at 12.5/21/30/38.8 m banner "25% — HEATING UP!" (+150), "50% — HALFWAY!" (+250),
-   "75% — FINAL RUSH!" (+350), "93% — ALMOST THERE!" (+400); the top HUD has a 41 m altitude ruler under the Jeff plaque (stage-
-   coloured fill, band ticks, duet diamonds, milestone pips, player cursor + "x m" readout, pink Jeff marker at the top);
+   big pulsing HUD arrow + "CIRCLE ▶/◀ WITH THE BEAM(S)!" (beams start 1.35 rad behind and sweep at 0.9/0.82 rad/s vs your
+   1.15 rad/s circle; because they follow your height the dodge is circling with them — a fast S-drop slips lanes/volleys/notes
+   vertically but not the beams). Readability in the haze: amber lane columns + outlined rings on drops, a bottom lane strip
+   "L · YOU · R" showing amber (turd) / yellow (note) / pink (falling note bolt) danger markers or the green NOTE WALL GAP,
+   "◀◀ / ▶▶ / ▼" lane arrows from the reticle, "SHIT STORM! MOVE OUT OF THE LANE!" / "DODGE!" prompts, thick red screen-edge
+   pulse + white flash on a hit (11–12 dmg, 0.7 s mercy window), clean dodges pop "NICE DODGE! +60".
+   **Ascent feel**: every 3rd neon shaft band (12 m gameplay bands at y = 6, 18, …, 234, `CLIMB_BANDS` 20) pulses the HUD ruler
+   + a light line sweeps up the screen with a low clank/servo tick (alternating); milestones at 25/50/75/93% of the span
+   (≈61.5/120.5/179.5/222 m) banner "25% — HEATING UP!" (+150), "50% — HALFWAY!" (+250), "75% — FINAL RUSH!" (+350),
+   "93% — ALMOST THERE!" (+400); the top HUD has a 236 m altitude ruler under the Jeff plaque (stage-coloured fill, 20 band ticks,
+   duet diamonds, milestone pips, player cursor + "x m" readout, pink Jeff marker at the top);
    `_play_draw` adds faint sweeping searchlight wedges, wind streaks that grow with speed/stage, and `_climb_cam` gets a small
    lateral/roll/fov kick on attack releases, band crossings and hits; the lift opens with "STAGE LIFT RISING!" then
-   "DODGE! DON'T GET HIT — REACH THE TOP!". Three **DUETS** at 14/24/34 m (~18 s / 33 s / 48 s): karaoke card + SING button;
-   answer in time for PERFECT/NICE HARMONY (heal +8, score, 1.8 s stagger); a missed duet retries 4 m higher. Reaching the top
+   "DODGE! DON'T GET HIT — REACH THE TOP!". Three **DUETS** at 30/56/81% of the climb (≈73.4/134.8/193.8 m, ~18.1 / 33.6 /
+   48.6 s): karaoke card + SING button; answer in time for PERFECT/NICE HARMONY (heal +8, score, 1.8 s stagger); a missed duet
+   retries 3.5% (~8.3 m) higher. Reaching the top
    leaps you out onto the centre stage.
-   **Night-sky / lift visuals** (cheap 2D overlay + 5 lazily built neon tori under `world`): 52 twinkling stars that come out as
+   **Night-sky / lift visuals** (cheap 2D overlay + 9 lazily built neon tori under `world`): 52 twinkling stars that come out as
    the haze thins, a ringed planet, slow drifting cloud bands, twinkling far LED strips, an altitude wash (cool violet low, warm
-   gold high), passing floor-light bars + heat-haze shimmer near the bottom, thruster sparkles at the seat-pod corners, and 5
-   pulsing energy rings scrolling up the pillar (`_ensure_climb_fx` / `_climb_fx_tick`).
+   gold high), passing floor-light bars + heat-haze shimmer near the bottom, thruster sparkles at the seat-pod corners, and 9
+   pulsing energy rings scrolling the full 238 m shaft (`_ensure_climb_fx` / `_climb_fx_tick`).
 
 ### Backup dancers (anime pop-idol troupe)
 
@@ -209,7 +219,7 @@ eruption hoop on the final stage; S9b pushes in lower with sweeping 2D stage bea
 - `art/pillar_sunburst.glb` + `.json` — layered sunburst set (13,402 tris, 19 nodes: 3 ray families, discs, rings, bead halo, stars,
   clouds, pedestal; spin/pulse metadata). `tools/pillar_sunburst/`, `docs/PILLAR_SUNBURST.md`, previews `preview/pillar_sunburst/`.
   Loaded by `_load_sunburst()` (palette-recoloured with unshaded materials); legacy primitive burst fallback `_build_burst_legacy()`.
-- **Stadium = the duet hall** (`scripts/boss_hall.gd` in `pillar_mode`, `_build_hall()`): the Jeff & Patrick song venue reused as the Pillar arena — horseshoe stands full of MultiMesh fans (shader bobbing on the beat, 8 cull cells in pillar mode), floor, walls/columns/catwalk, roof trusses + outer roof skin + a breakable inner roof cap (`roof_cap_root`: skin, cap trusses/ribs, 24 warm lamp beads) over the centre. The lowest 6 seating rows are omitted (`PILLAR_INNER_ROWS`) so the arena floor + the r 17.5 seat-lift orbit stay clear; the roof/truss hole radius is `HALL_ROOF_R = 21` m, cut in `_ceiling()` with ragged rim stubs/panels. Roof break: `_roof_break_time()` (bisection on `_rise_progress` at `ROOF_BREAK_RU = 0.78`) hides the cap and fires 34 roof shards + 10 hole dust puffs + flat/vertical shockwave rings + a dusk light shaft (`_update_rise_fx`), with crash sfx/flash/shake. `_hall_aftermath()` in `_start_climb()` puts the hall in its after-break state (hole open, cap hidden, debris gone) for every path into climb/fight; the hall lives under `world`, so `_void(true)` (S4b/S5–S8 black shots) hides it completely. Hall lights are 4 unshadowed omni washes in pillar mode; `_update_fx()` calls `hall.tick(t)` for the crowd shader.
+- **Stadium = the duet hall** (`scripts/boss_hall.gd` in `pillar_mode`, `_build_hall()`): the Jeff & Patrick song venue reused as the Pillar arena — horseshoe stands full of MultiMesh fans (shader bobbing on the beat, 8 cull cells in pillar mode), floor, walls/columns/catwalk, roof trusses + outer roof skin + a breakable inner roof cap (`roof_cap_root`: skin, cap trusses/ribs, 24 warm lamp beads) over the centre. The lowest 6 seating rows are omitted (`PILLAR_INNER_ROWS`) so the arena floor + the r 17.5 seat-lift orbit stay clear; the roof/truss hole radius is `HALL_ROOF_R = 21` m, cut in `_ceiling()` with ragged rim stubs/panels. Roof break: `_roof_break_time()` (bisection on `_rise_progress` at `ROOF_BREAK_RU = 0.78`) hides the cap and fires 34 roof shards + 10 hole dust puffs + flat/vertical shockwave rings + a dusk light shaft (`_update_rise_fx`), with crash sfx/flash/shake. `_hall_aftermath()` in `_start_climb()` puts the hall in its after-break state (hole open, cap hidden, debris gone) for every path into climb/fight; the hall lives under `world`, so `_void(true)` (S4b/S5–S8 black shots) hides it completely. Hall lights are 4 unshadowed omni washes in pillar mode; `_update_fx()` calls `hall.tick(t)` for the crowd shader. **Height (v60):** `TOP_Y = 238.0` (stage deck ~200 m above the hall roof hub), `CLIMB_Y1 = TOP_Y + 0.6`; shaft `ph = TOP_Y - 0.8` (237.2 m) carries **58 neon bands every 4 m** (y = 6 … 234; top ones tuck under the stage skirt) + the full-height vertical strips; `RISE_DROP = -(TOP_Y + 16) = -254`, roof break solved from `ROOF_TOP_HIT = 36.5` → `ROOF_BREAK_RU = 0.172` (`_roof_break_time()` ≈ 3.7 s); the Act 1 camera chases the rising stage up the shaft after darting through the hole; sun disc is offset by `+TOP_Y` and the 3D sky dressing (`_stars_root`: 84 stars + ringed planet) sits at `y = TOP_Y - 30` so stage-level S1–S9 keep their sunset sky + stars, while S3's wide card now looks along the 238 m tower; S4c's comet dives from y 120 through the hole.
 - `art/pillar_arena.glb` + `.json` (legacy — no longer loaded; kept in repo) — sunset stadium (56,696 tris, 35 nodes: floor + emblem + hazard pit ring, lower/upper stands, 856
   crowd, roof ring + neon, 8 floodlight towers, 4 gate arches, LED boards, 2 jumbotrons, banners, mesas; centre clear r<21 m).
   `tools/pillar_arena/`, `docs/PILLAR_ARENA.md`, previews `preview/pillar_arena/`. Loaded by `_load_arena()` at the top of
@@ -222,15 +232,18 @@ eruption hoop on the final stage; S9b pushes in lower with sweeping 2D stage bea
 
 ## QA / render
 
-- Headless bot: `godot --headless --fixed-fps 60 --path godot/hula -- OUT 0 pillar - bot god` (auto-skips the intro; the climb is now
-  a ~60 s dodge gauntlet with 10-13 attack releases over 3 phases, so the non-god bot wins at ≈106 s / 97 armour / 0 hits while
-  deliberately dropping under two TWIN SWEEPs (pure climber with `PILLAR_BOT_NODESC=1`: win ≈90 s); full `nointroskip` run wins at
-  ≈255 s (under the 320 s shotter timeout). `touch` self-tests handle_touch/tap/look_by (tap shows `fired=false` in climb by design);
-  `PILLAR_DBG=1` logs duets/attacks; `qa_info` prints atk counts/clean dodges/milestones/bands).
+- Headless bot: `godot --headless --fixed-fps 60 --path godot/hula -- OUT 0 pillar - bot god` (auto-skips the intro; the climb is a
+  ~60 s dodge gauntlet up 236 m with 10 releases over 3 phases at 3.94 m/s, bot circles with the beams — no S-descent needed, so the
+  non-god bot wins at ≈89.9 s / 97 armour / 0 hits / clean 10, `atks={shit:4,bolts:1,notes:1,sweep:1,volley:2,twin_sweep:1}`, miles 4,
+  bands 20; `PILLAR_BOT_NODGE=1` strafes-climbs in-lane and takes 10 hits: SPLAT ×4, note-fan HIT, note-rain HIT, NOTE WALL HIT ×2,
+  SWEPT, TWIN SWEEP SWEPT, proving every hazard connects; `PILLAR_BOT_NODESC` is now a no-op; full `nointroskip` run wins at ≈255 s
+  under the 320 s shotter timeout). `climb bot god touch` passes (tap shows `fired=false` in climb by design); `fight bot god` wins
+  at 27.5 s; `--import` rc 0 and `--smoke` 0 SCRIPT ERROR; `PILLAR_DBG=1` logs duets/attacks; `qa_info` prints atk counts/clean
+  dodges/milestones/bands.
   (Never pass frame `times` with `--headless`: screenshots await `RenderingServer.frame_post_draw`, pass `-` instead.)
 - Frames: `… OUT 0 pillar "1.2,4.6,25.0"` with a display (`skip=S` jumps `intro_t`/`t` to S); `climb bot god`, `fight bot god`, `cage`,
   `finish`, `climb=30`, `fight=1400`.
-- Video/audio: `py tools/render_pillar.py out.mp4 --end 264 [--scale 1.0]` (`bot god nointroskip`, full cutscene + ~70 s climb (bot
+- Video/audio: `py tools/render_pillar.py out.mp4 --end 248 [--scale 1.0]` (`bot god nointroskip`, full cutscene + 60 s climb to the 238 m stage + duel; v9 preview `preview/pillar_qa/pillar_preview_v9.mp4`, 248 s window, audio 238.38 s, RMS -19.3 dBFS, peak -0.93 dBFS, 0 clipped).
   descends under twin sweeps) + duel; v5 preview `preview/pillar_qa/pillar_preview_v5.mp4`, 264 s window, 247.9 s audio, peak
   −0.83 dBFS, 0 clipped).
 - Push gate: `godot --headless --path godot/hula --import` then `godot --headless --path godot/hula --quit-after 120 -- --smoke`.

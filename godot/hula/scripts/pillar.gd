@@ -9,26 +9,27 @@ extends Node
 #            SOUND CAGE + 3 amps, duet #4, then the SUPER PUNCH finisher into pillar_defeat
 #   finish : victory (main._finish(true)); armor 0 / timer 0 -> main._finish(false)
 # Owns a SubViewport + World3D (like boss.gd/anthem.gd). Built from primitives + jeff_boss.glb + robot_suit.glb.
-const TOP_Y := 41.2              # deck top of the center stage (Jeff's feet)
+const TOP_Y := 238.0             # deck top of the center stage (Jeff's feet): ~200 m above the duet-hall roof hub (~38.5)
 const PILLAR_R := 4.2
 const STAGE_R := 9.0
 const JR := 8.66                 # Jeff roams the stage lip at this radius while you climb (0.34 m inside STAGE_R)
 const ORBIT_R := 17.5            # climb camera orbit radius (Jeff stands right on the stage lip so he shows from below)
 const CLIMB_Y0 := 2.6            # climb eye height at the base
-const CLIMB_Y1 := 41.8           # climb eye height at the top (then the camera swoops onto the stage)
-const CLIMB_SPD := 0.65          # 60 s climb from CLIMB_Y0 to CLIMB_Y1 (39.2 m)
-const CLIMB_DN := 1.1             # descend speed (hold S)
+const CLIMB_Y1 := TOP_Y + 0.6    # climb eye height at the top (238.6; same 60 s climb now 236 m, then swoops onto the stage)
+const CLIMB_SPD := (CLIMB_Y1 - 0.02 - CLIMB_Y0) / 59.88   # ~3.94 m/s at 238.6: the 236 m climb still takes ~60 s (lerp ramp included)
+const CLIMB_DN := 8.0             # fast drop speed (hold S / ↓): vertical dodge tool (~2x climb speed, costs ~2 s to regain)
 const CLIMB_PACE := 0.5           # attack-cooldown tick scale while climbing (stored cd x2 = real wait)
 const CLIMB_BEAM_SPD := 0.9       # single spotlight sweep angular speed (rad/s)
 const CLIMB_BEAM_SPD2 := 0.82     # twin sweep angular speed (rad/s)
-const CLIMB_FOG_TOP := 0.052      # base haze density: hides the stage top 43 m away (~10% visible)
+const CLIMB_FOG_TOP := 0.011      # base haze density: hides the stage top 236 m away (~7% visible through 236 m of fog)
 const CLIMB_FOG_BASE := 0.0015    # normal arena haze
 const CLIMB_FOG_SKY := 0.32       # env.fog_sky_affect while the top is hidden (keeps some sky gradient)
 const CLIMB_FOG_COL0 := Color("ff8d55")
 const CLIMB_FOG_EN0 := 0.55
 const CLIMB_FOG_COL := Color("ffa863")   # warm golden haze while the top is hidden
 const CLIMB_FOG_EN := 1.2
-const CLIMB_CLEAR_Y := 21.0       # climb_h where the haze has fully cleared (the top is revealed)
+const CLIMB_CLEAR_Y := CLIMB_Y1 - 20.0   # climb_h where the haze has fully cleared (the top is revealed)
+const CLIMB_HAZE_HOLD := 70.0            # haze stays full until CLIMB_CLEAR_Y - this, then fades out over the last 70 m
 const SEAT_EYE := 1.15           # seated eye height over the lift deck (the ride seat the hero starts in)
 const CIRCLE_SPD := 1.15
 const ORBIT_AIM_DEG := 3.1       # Jeff's chest sits this far above the screen centre while climbing (inside the hit cone)
@@ -91,14 +92,20 @@ const JLOOPS := ["pillar_point", "pillar_beckon", "pillar_clap_sing", "pillar_id
 const CLIMB_SEQ := [
 	["shit", "bolts", "notes", "sweep"],                              # phase 0: 4-15 m
 	["sweep", "volley", "shit", "notes", "twin_sweep", "bolts"],      # phase 1: 15-30 m
-	["twin_sweep", "shit", "volley", "notes", "sweep", "bolts"],      # phase 2: 30-41 m (fastest)
+	["twin_sweep", "shit", "volley", "notes", "sweep", "bolts"],      # phase 2: 70-238 m (fastest)
 ]
-const CLIMB_MILESTONES := [[12.5, "25% — HEATING UP!", 150], [21.0, "50% — HALFWAY!", 250], [30.0, "75% — FINAL RUSH!", 350], [38.8, "93% — ALMOST THERE!", 400]]
-const CLIMB_BANDS := 9            # neon bands on the shaft at y = 6, 10, ..., 38
+const CLIMB_STAGE_H := [CLIMB_Y0 + 0.36 * (CLIMB_Y1 - CLIMB_Y0), CLIMB_Y0 + 0.70 * (CLIMB_Y1 - CLIMB_Y0)]   # phase 0/1/2 boundaries (~21.7 s / ~42.0 s)
+const CLIMB_MILESTONES := [
+	[CLIMB_Y0 + 0.25 * (CLIMB_Y1 - CLIMB_Y0), "25% — HEATING UP!", 150],
+	[CLIMB_Y0 + 0.50 * (CLIMB_Y1 - CLIMB_Y0), "50% — HALFWAY!", 250],
+	[CLIMB_Y0 + 0.75 * (CLIMB_Y1 - CLIMB_Y0), "75% — FINAL RUSH!", 350],
+	[CLIMB_Y0 + 0.93 * (CLIMB_Y1 - CLIMB_Y0), "93% — ALMOST THERE!", 400],
+]
+const CLIMB_BANDS := 20           # band pulse every 3rd neon shaft band (shaft bands every 4 m): y = 6, 18, ..., 234
 const CLIMB_BAND_Y := 6.0
-const CLIMB_BAND_DY := 4.0
+const CLIMB_BAND_DY := 12.0
 const FIGHT_SEQ := ["rings", "laser", "shit", "bass", "rings", "laser", "shit"]
-const DUET_H := [14.0, 24.0, 34.0]
+const DUET_H := [CLIMB_Y0 + 0.30 * (CLIMB_Y1 - CLIMB_Y0), CLIMB_Y0 + 0.56 * (CLIMB_Y1 - CLIMB_Y0), CLIMB_Y0 + 0.81 * (CLIMB_Y1 - CLIMB_Y0)]   # ~18.1 / 33.6 / 48.6 s
 const AMP_POS := [Vector3(-4.9, TOP_Y, 1.2), Vector3(0.0, TOP_Y, 4.4), Vector3(4.9, TOP_Y, 1.2)]
 const RIDGE_POS := Vector3(10.5, 0.62, 31.0)
 const FALL_CAPS := [
@@ -281,6 +288,7 @@ var _climb_tell_t := 0.0
 var _climb_rings: Array = []
 var _beat_rings: Array = []
 var _qa_bot_nodesc := OS.get_environment("PILLAR_BOT_NODESC") == "1"
+var _qa_bot_nodge := OS.get_environment("PILLAR_BOT_NODGE") == "1"   # QA probe: climb straight up in-lane to confirm hazards can hit
 var _climb_clean_pending := false
 var _climb_clean_t := 0.0
 var climb_clean_n := 0
@@ -376,9 +384,10 @@ var sun_rot0: Dictionary = {}
 var arena_node: Node3D
 var arena_loaded := false
 # intro FX state (pillar rise surges, armour slam, suit assembly, redline rocket)
-const RISE_DROP := -56.0
+const RISE_DROP := -(TOP_Y + 16.0) # whole pillar (sign / lantern crest ~ TOP_Y+9) starts hidden below the floor (≈ -254 m travel)
 const HALL_ROOF_R := 21.0          # roof hole radius in the reused Jeff & Patrick song hall (clears the r 17.5 seat-lift orbit + stage r 9)
-const ROOF_BREAK_RU := 0.78        # rise progress at which the stage/shaft punches through the hall roof cap (~6.1 s)
+const ROOF_TOP_HIT := 36.5         # world y where the rising stage's crest (sign / lanterns at local TOP_Y+8.8) meets the roof cap
+const ROOF_BREAK_RU := 1.0 - (TOP_Y + 8.8 - ROOF_TOP_HIT) / (TOP_Y + 16.0)   # rise progress at the punch-through (~0.172 -> ~3.7 s)
 const HallScript := preload("res://scripts/boss_hall.gd")
 
 # constants boss_hall.gd reads from boss.gd (same layout as the duet hall; only the fields boss_hall touches)
@@ -549,7 +558,7 @@ func _build_vp() -> void:
 	sun.look_at_from_position(sunpos, Vector3.ZERO, Vector3.UP)
 	# a bright sun disc we can guarantee in the compatibility renderer
 	var sdisc := SphereMesh.new(); sdisc.radius = 17.0; sdisc.height = 34.0; sdisc.radial_segments = 20; sdisc.rings = 10
-	sun_disc = MeshInstance3D.new(); sun_disc.mesh = sdisc; sun_disc.position = sunpos.normalized() * 420.0
+	sun_disc = MeshInstance3D.new(); sun_disc.mesh = sdisc; sun_disc.position = sunpos.normalized() * 420.0 + Vector3(0, TOP_Y, 0)
 	sun_disc.material_override = _get_mat(Color("ffe08a"), "sky")
 	sun_disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	vp.add_child(sun_disc)
@@ -727,7 +736,9 @@ func _build_world() -> void:
 	_cyl(pillar_grp, 8.2, 9.2, 2.4, Vector3(0, 1.2, 0), Color("1b2242"), Vector3.ZERO, "lit", 32)
 	_tor(pillar_grp, 8.1, 8.5, Vector3(0, 2.42, 0), C_CYAN, Vector3.ZERO, "neon", 48)
 	_tor(pillar_grp, 8.6, 8.95, Vector3(0, 0.08, 0), C_PINK, Vector3.ZERO, "neon", 48)
-	for k in 9:
+	# neon bands every 4 m up the full 238 m shaft (y = 6 .. 234, 58 bands; top ones tuck under the stage skirt)
+	var n_bands := int(floor((ph - 8.0) / 4.0)) + 1
+	for k in n_bands:
 		var yb := 6.0 + float(k) * 4.0
 		_cyl(pillar_grp, 4.52, 4.52, 0.55, Vector3(0, yb, 0), Color("4a2f80") if k % 2 == 0 else Color("2f3c8a"), Vector3.ZERO, "lit", 24)
 		_cyl(pillar_grp, 4.56, 4.56, 0.16, Vector3(0, yb - 0.36, 0), C_CYAN if k % 2 == 0 else C_PINK, Vector3.ZERO, "neon", 24)
@@ -1008,7 +1019,7 @@ func _update_rise_fx(tm: float) -> void:
 	# shockwave rings: slots 0-3 are a steady stream while the pillar rises, slot 4 is the big roof-break ring, slot 5 the lights-on ring
 	if _rise_rings.size() >= 12:
 		var rcols := [Color(0.25, 0.9, 1.0, 0.95), Color(1.0, 0.42, 0.72, 0.95), Color(1.0, 0.86, 0.3, 0.95), Color(1.0, 0.95, 0.4, 1.0)]
-		var period := 0.82
+		var period := 0.62
 		var k_now := int(floor((tm - mk_rise_s - 0.08) / period))
 		for j in 4:
 			var k := k_now - j
@@ -1017,7 +1028,7 @@ func _update_rise_fx(tm: float) -> void:
 				rg.t0 = -999.0
 				continue
 			rg.t0 = mk_rise_s + 0.08 + float(k) * period
-			rg.dur = 1.05; rg.r0 = 9.25; rg.r1 = 30.0 + 5.0 * float(k % 4)
+			rg.dur = 1.15; rg.r0 = 9.25; rg.r1 = 34.0 + 6.0 * float(k % 4)
 			rg.vertical = false; rg.y = 0.17; rg.pos = Vector3.ZERO; rg.col = rcols[k % 4]
 		var rb: Dictionary = _rise_rings[4]
 		rb.t0 = t_brk + 0.02; rb.dur = 1.15; rb.r0 = 6.0; rb.r1 = 34.0; rb.vertical = false; rb.y = 35.6; rb.pos = Vector3.ZERO
@@ -1033,8 +1044,8 @@ func _update_rise_fx(tm: float) -> void:
 		if age < 0.0 or age > 4.8:
 			if n.visible: n.visible = false
 			continue
-		var rr: float = float(c.r0) + float(c.vr) * age
-		var yy: float = 0.1 + float(c.vy) * age - 6.2 * age * age
+		var rr: float = float(c.r0) + float(c.vr) * 1.9 * age
+		var yy: float = 0.1 + float(c.vy) * 1.6 * age - 7.5 * age * age
 		if yy < -0.8:
 			if n.visible: n.visible = false
 			continue
@@ -1067,7 +1078,7 @@ func _update_rise_fx(tm: float) -> void:
 		if not dust_on:
 			if dn.visible: dn.visible = false
 			continue
-		var ph: float = fposmod((tm - mk_rise_s) * float(d.sp) * (0.55 + 0.5 * surge) + float(d.ph), 1.0)
+		var ph: float = fposmod((tm - mk_rise_s) * float(d.sp) * (0.95 + 0.65 * surge) + float(d.ph), 1.0)
 		var fade: float = minf(1.0, ph / 0.12) * (1.0 - ph)
 		if tm > mk_rise_e: fade *= clampf(1.0 - (tm - mk_rise_e) / 1.3, 0.0, 1.0)
 		if fade < 0.03:
@@ -1075,9 +1086,9 @@ func _update_rise_fx(tm: float) -> void:
 			continue
 		dn.visible = true
 		var rad: float = float(d.r) + 0.7 * ph
-		dn.position = Vector3(sin(float(d.a)) * rad, 0.6 + ph * 11.5, cos(float(d.a)) * rad)
-		var ds: float = 0.55 + 0.85 * ph
-		dn.scale = Vector3(ds, 0.55 + 0.75 * ph, ds)
+		dn.position = Vector3(sin(float(d.a)) * rad, 0.6 + ph * 14.0, cos(float(d.a)) * rad)
+		var ds: float = 0.75 + 1.15 * ph
+		dn.scale = Vector3(ds, 0.85 + 1.05 * ph, ds)
 	# hole dust puffs rising from the torn roof rim for ~2.6 s after the break
 	for d in _hole_dust:
 		var dn2: MeshInstance3D = d.n
@@ -1311,6 +1322,9 @@ func _build_stars() -> void:
 	var rm := TorusMesh.new(); rm.inner_radius = 21.0; rm.outer_radius = 30.0; rm.rings = 40; rm.ring_segments = 4
 	var rmi := MeshInstance3D.new(); rmi.mesh = rm; rmi.material_override = _get_mat(Color("ffd4ee"), "sky"); rmi.rotation_degrees = Vector3(72, 0, 24); rmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_planet.add_child(rmi)
+	# centre the stars + ringed planet on the high stage sky (TOP_Y 238): they ring the stage horizon for S1-S9 and the zenith
+	# above the hall roof hole is filled while the pillar rises through it
+	_stars_root.position = Vector3(0.0, TOP_Y - 30.0, 0.0)
 
 func _update_sky_dressing(tm: float) -> void:
 	if _stars_root == null: return
@@ -2708,19 +2722,36 @@ func _intro_scene(tm: float) -> void:
 		var sh := Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), randf_range(-0.35, 0.35)) * shake * 0.6
 		sh.y += 0.16 * surge * sin(tm * 23.0) + 0.45 * shock * sin(b_age * 26.0)
 		if m.get("shake") != null: m.shake = maxf(m.shake, shake * 0.66)
-		var cru := clampf(ru, 0.0, 1.0)
-		# camera: spectator box in the stands above the lower tier, craning up with the rising stage; the hand-off to the
-		# stage-level camera arcs inward through the torn roof hole (z/y bow) so it never clips the roof
-		var rise_pos := Vector3(5.6 - 1.6 * cru, 25.0 - 2.4 * cru, 41.5 - 4.5 * cru) + sh
-		var rise_tgt := Vector3(0.0, lerpf(19.5, TOP_Y + 4.2, smoothstep(0.06, 1.0, cru)), 0.0) + sh * 0.4
 		var cu := clampf((tm - mk_lights) / 10.0, 0.0, 1.0)
-		var cam2_pos := Vector3(0.5 * sin(tm * 0.4), TOP_Y + 3.55 - 0.2 * cu, 15.6 - 0.8 * cu) + sh * 0.3
+		var cam2_pos := Vector3(0.5 * sin(tm * 0.4), TOP_Y + 3.55 - 0.2 * cu, 15.6 - 0.8 * cu)
 		var cam2_tgt := Vector3(0.0, TOP_Y + 0.35 + 0.5 * cu, 5.0)
-		var cb := smoothstep(mk_rise_e - 0.35, mk_lights + 1.4, tm)
-		var cpos := rise_pos.lerp(cam2_pos, cb)
-		cpos.z -= 8.0 * sin(PI * cb)
-		cpos.y += 1.5 * sin(PI * cb)
-		_set_cam(cpos, rise_tgt.lerp(cam2_tgt, cb), lerpf(60.0, 52.0, cb) + 3.5 * surge * (1.0 - cb) + 4.0 * shock * (1.0 - cb), -0.02 * shake * sin(tm * 8.5))
+		# camera ride for the 238 m tower: (1) opening spectator shot from the hall upper tier, (2) drift in as the pillar climbs
+		# to the roof and punches the cap (~3.7 s), (3) dart up through the torn hole and chase the stage up the shaft (camera
+		# rides ~3.6 m above the rising deck, wind streaks on), (4) settle onto the stage-front framing by ~10.5 s
+		var stage_y := TOP_Y + pdy
+		var p0 := Vector3(5.6, 25.0, 41.5)
+		var p1 := Vector3(3.6, 23.4, 33.5)
+		var chase_p := Vector3(5.8, stage_y + 3.6, 15.2)
+		var chase_t := Vector3(0.0, stage_y + 2.4, 0.0)
+		var rise_pos := p0 + sh
+		var rise_tgt := Vector3(0.0, 19.5 + 0.6 * sin(tm * 0.8), 0.0) + sh * 0.4
+		if tm >= mk_rise_s and tm < t_brk:
+			var a1 := smoothstep(0.0, 1.0, (tm - mk_rise_s) / maxf(0.1, t_brk - mk_rise_s))
+			rise_pos = p0.lerp(p1, a1) + sh
+			rise_tgt = Vector3(0.0, lerpf(19.5, 39.5, smoothstep(0.03, ROOF_BREAK_RU, ru)), 0.0) + sh * 0.4
+		elif tm >= t_brk and tm < t_brk + 1.0:
+			var s_out := clampf((tm - t_brk) / 1.0, 0.0, 1.0)
+			var ez := 1.0 - pow(1.0 - s_out, 2.4)
+			var ey := s_out * s_out * (3.0 - 2.0 * s_out)
+			rise_pos = Vector3(lerpf(p1.x, chase_p.x, ey), lerpf(p1.y, chase_p.y, ey), lerpf(p1.z, chase_p.z, ez) - 3.0 * sin(PI * s_out)) + sh * 0.7
+			rise_tgt = Vector3(0.0, lerpf(39.5, chase_t.y, smoothstep(0.0, 0.65, s_out)), 0.0) + sh * 0.4
+		elif tm >= t_brk + 1.0:
+			rise_pos = Vector3(chase_p.x + 0.35 * sin(tm * 0.7), chase_p.y + 0.25 * sin(tm * 1.3), chase_p.z) + sh * 0.7
+			rise_tgt = chase_t + sh * 0.3
+		var cb := smoothstep(mk_rise_e - 0.25, mk_lights + 1.25, tm)
+		if tm > t_brk + 0.3 and cb < 0.98:
+			_speed_v = maxf(_speed_v, 0.45 * clampf((tm - t_brk - 0.3) / 0.5, 0.0, 1.0) * (1.0 - cb))
+		_set_cam(rise_pos.lerp(cam2_pos + sh * 0.3, cb), rise_tgt.lerp(cam2_tgt, cb), lerpf(60.0, 52.0, cb) + 3.5 * surge * (1.0 - cb) + 4.0 * shock * (1.0 - cb), -0.02 * shake * sin(tm * 8.5))
 		var on := 0.0
 		if tm >= mk_lights:
 			var blink := 1.0
@@ -2888,11 +2919,11 @@ func _intro_scene(tm: float) -> void:
 				var a3 := -0.5 + 0.28 * s3
 				_set_cam(Vector3(sin(a3) * 8.8, TOP_Y + 2.3, cos(a3) * 8.8), Vector3(0, TOP_Y + 3.1, 0), 50.0)
 			2:
-				# wide from the arena floor: the packed arena, the pillar, the seat pod waiting and Jeff on top pointing down
+				# wide beside the 238 m tower: the hall roof + shaft far below, Jeff high on the stage pointing down
 				_jplay("pillar_point", 0.2, 1.0)
 				_jface(Vector3(0.0, TOP_Y + 3.0, 26.0), 1.0, true)
 				_speed_v = 0.35
-				_set_cam(Vector3(8.4 - 1.2 * s3, 2.8 + 1.0 * s3, 30.0 - 2.4 * s3), Vector3(0, lerpf(13.0, TOP_Y + 3.0, smoothstep(0.0, 0.85, s3)), 0), 58.0)
+				_set_cam(Vector3(14.0 - 1.6 * s3, 78.0 + 2.0 * s3, 44.0 - 3.0 * s3), Vector3(0, lerpf(TOP_Y - 55.0, TOP_Y + 2.5, smoothstep(0.0, 0.9, s3)), 0), 58.0)
 			_:
 				# dramatic three-quarter low angle, cast into a wide stance
 				if s3 < 0.45:
@@ -2958,7 +2989,7 @@ func _intro_scene(tm: float) -> void:
 			var rad := Vector3(sin(ad), 0.0, cos(ad))
 			var tang := Vector3(cos(ad), 0.0, -sin(ad))
 			var fw := (tang * 0.72 - rad * 0.58).normalized()
-			var sp := Vector3(sin(ad) * ORBIT_R, lerpf(39.0, 3.4, pow(uc2, 1.25)), cos(ad) * ORBIT_R)
+			var sp := Vector3(sin(ad) * ORBIT_R, lerpf(120.0, 3.4, pow(uc2, 1.25)), cos(ad) * ORBIT_R)
 			if _comet:
 				_comet.visible = true
 				_comet.position = sp
@@ -2968,7 +2999,7 @@ func _intro_scene(tm: float) -> void:
 					var cmi: MeshInstance3D = _comet_parts[ci2]
 					var wob := 1.0 + 0.2 * sin(tm * 26.0 - float(ci2) * 1.3)
 					cmi.scale = Vector3(wob, wob, 1.0 + 0.35 * sin(tm * 19.0 + float(ci2)))
-			var cam_p := sp - fw * 4.8 + rad * 1.6 + Vector3(0.0, 3.2, 0.0)
+			var cam_p := sp - fw * 4.8 - rad * 0.3 + Vector3(0.0, 3.2, 0.0)
 			var cam_t := sp + fw * 6.0 + rad * (-1.5) + Vector3(0.0, -4.2, 0.0)
 			_set_cam(cam_p, cam_t, 68.0)
 	elif tm < mk_s6:
@@ -3371,7 +3402,7 @@ func _climb_tick(dt: float) -> void:
 	if climb_h >= CLIMB_Y1 - 0.02:
 		_enter_fight()
 		return
-	climb_stage = maxi(climb_stage, 0 if climb_h < 15.0 else (1 if climb_h < 30.0 else 2))
+	climb_stage = maxi(climb_stage, 0 if climb_h < float(CLIMB_STAGE_H[0]) else (1 if climb_h < float(CLIMB_STAGE_H[1]) else 2))
 	if _climb_seq_stage != climb_stage and climb_atk == "":
 		_climb_seq_stage = climb_stage
 		climb_atk_i = 0
@@ -3382,7 +3413,8 @@ func _climb_tick(dt: float) -> void:
 		climb_band_pulse = 1.0
 		climb_band_n += 1
 		climb_kick = maxf(climb_kick, 0.32)
-		_sfx("clank" if climb_band_i % 2 == 0 else "servo", 0.3)
+		if climb_band_i % 2 == 0:
+			_sfx("clank" if climb_band_i % 4 == 0 else "servo", 0.3)
 	if _climb_tell_t > 0.0:
 		_climb_tell_t -= dt
 		if _climb_tell_t <= 0.0:
@@ -3490,9 +3522,9 @@ func _ensure_climb_fx() -> void:
 	if _climb_rings.size() > 0 and is_instance_valid(_climb_rings[0]): return
 	_climb_rings.clear()
 	if world == null: return
-	var cols := [C_CYAN, C_YEL, C_PINK, C_CYAN, C_YEL]
-	for k in 5:
-		var ring := _tor(world, 4.74, 4.88, Vector3(0, 8.0, 0), cols[k], Vector3.ZERO, "neon", 30)
+	var cols := [C_CYAN, C_YEL, C_PINK]
+	for k in 9:
+		var ring := _tor(world, 4.74, 4.88, Vector3(0, 8.0, 0), cols[k % 3], Vector3.ZERO, "neon", 30)
 		ring.visible = false
 		_climb_rings.append(ring)
 
@@ -3503,10 +3535,12 @@ func _climb_fx_show(on: bool) -> void:
 
 func _climb_fx_tick() -> void:
 	if _climb_rings.is_empty(): return
+	var span: float = maxf(60.0, CLIMB_Y1 - CLIMB_Y0)
 	for k in _climb_rings.size():
 		if not is_instance_valid(_climb_rings[k]): continue
 		var n: Node3D = _climb_rings[k]
-		n.position.y = fposmod(float(k) * 8.4 + climb_h * 1.15 + t * (1.6 + 0.4 * float(k)), 42.0) + 0.4
+		var y := fposmod(float(k) * (span / float(_climb_rings.size())) + (climb_h - CLIMB_Y0) * 1.15 + t * (1.6 + 0.4 * float(k % 5)), span) + CLIMB_Y0 + 0.4
+		n.position.y = y
 		var s := 1.0 + 0.04 * sin(t * 5.0 + float(k) * 1.3)
 		n.scale = Vector3(s, 1.0, s)
 
@@ -3536,15 +3570,18 @@ func _fight_fx_tick(dt: float) -> void:
 
 func _climb_haze() -> void:
 	if env == null: return
-	var hz := clampf((CLIMB_CLEAR_Y - climb_h) / maxf(0.01, CLIMB_CLEAR_Y - CLIMB_Y0), 0.0, 1.0)
-	hz = hz * hz * (3.0 - 2.0 * hz)
+	# full warm haze from the base up to CLIMB_CLEAR_Y - CLIMB_HAZE_HOLD, then smooth reveal; clear at CLIMB_CLEAR_Y
+	var cl0 := maxf(CLIMB_Y0, CLIMB_CLEAR_Y - CLIMB_HAZE_HOLD)
+	var rv := clampf((climb_h - cl0) / maxf(1.0, CLIMB_CLEAR_Y - cl0), 0.0, 1.0)
+	rv = rv * rv * (3.0 - 2.0 * rv)
+	var hz := 1.0 - rv
 	env.fog_density = lerpf(CLIMB_FOG_BASE, CLIMB_FOG_TOP, hz)
 	env.fog_sky_affect = CLIMB_FOG_SKY * hz
 	env.fog_light_color = CLIMB_FOG_COL0.lerp(CLIMB_FOG_COL, hz)
 	env.fog_light_energy = lerpf(CLIMB_FOG_EN0, CLIMB_FOG_EN, hz)
 
 func _climb_cam(dt: float) -> void:
-	var bob := sin(t * 8.5) * 0.045 * clampf(absf(climb_vel), 0.0, 1.0)
+	var bob := sin(t * 8.5) * 0.045 * clampf(absf(climb_vel) / maxf(0.2, CLIMB_SPD), 0.0, 1.0)
 	var pos := Vector3(sin(th) * ORBIT_R, climb_h + bob, cos(th) * ORBIT_R)
 	# attack kick: small lateral shove + bob + roll + fov pop when an attack fires, a band passes or a hit lands
 	if climb_kick > 0.004:
@@ -3552,9 +3589,13 @@ func _climb_cam(dt: float) -> void:
 		pos += lat * (sin(t * 29.0) * 0.16 * climb_kick)
 		pos.y += sin(t * 23.0) * 0.05 * climb_kick
 	var chest := Vector3(jeff.position.x, TOP_Y + _jchest(), jeff.position.z)
-	var d := chest.distance_to(pos)
-	var base_t := chest - Vector3(0, d * 0.052, 0)
-	var dir := _aim_dir(pos, base_t)
+	# aim up the shaft toward Jeff's glow, but clamp the pitch: the stage is ~236 m up, so a raw look-at would point at the
+	# zenith (look_at gimbal near world-up would spin the world as you circle); elevation eases off the clamp near the top
+	var flat := Vector3(chest.x - pos.x, 0.0, chest.z - pos.z)
+	var hd := maxf(0.5, flat.length())
+	var el := clampf(atan2(chest.y - pos.y, hd), 0.15, 1.15)
+	var up_t := (flat / hd) * cos(el) + Vector3.UP * sin(el)
+	var dir := _aim_dir(pos, pos + up_t * 10.0)
 	_set_cam(pos, pos + dir, FOV + 2.6 * climb_kick, sin(t * 27.0) * 0.022 * climb_kick)
 
 func _climb_windup(kind: String) -> void:
@@ -3606,24 +3647,30 @@ func _ensure_beam2() -> void:
 	beam2_mesh = _cyl(world, 0.62, 0.62, 11.0, Vector3.ZERO, C_CYAN, Vector3.ZERO, "neon", 12)
 	beam2_mesh.visible = false
 
+func _drop_aim_y(speed: float) -> float:
+	# drop impact height half-follows the current vertical speed: a climbing player still gets hit in their lane (the level is
+	# shifting ~4 m during the 1.1 s fall), while a fast S-drop (~8 m/s) gets out from under the marker/impact window
+	return climb_h + climb_vel * (17.0 / maxf(6.0, speed)) * 0.6
+
 func _climb_release(kind: String) -> void:
 	var eye_y := climb_h
 	climb_atk_counts[kind] = int(climb_atk_counts.get(kind, 0)) + 1
 	match kind:
 		"bolts":
 			var n := 2 + climb_stage
-			var lead_t := 0.45
+			var lead_t := 0.42
 			var lead := circle_vel * lead_t
 			var fl_t: float = 1.2 - 0.1 * float(climb_stage)
+			var ty: float = eye_y + climb_vel * fl_t * 0.5
 			_jplay("pillar_throw", 0.1, 1.0, true)
 			_sfx("whoosh", 0.9)
 			for i in n:
 				var ang := th + lead + (float(i) - float(n - 1) * 0.5) * 0.17
-				var target := Vector3(sin(ang) * ORBIT_R, eye_y + climb_vel * lead_t, cos(ang) * ORBIT_R)
+				var target := Vector3(sin(ang) * ORBIT_R, ty, cos(ang) * ORBIT_R)
 				var jp0 := Vector3(jeff.position.x, TOP_Y, jeff.position.z)
 				var origin := jp0 + Vector3(0, _jchest() + 0.6, 0) + Vector3(sin(ang), 0, cos(ang)) * 1.8
-				# constant flight time so the fan stays dodgeable near the top where Jeff is close
-				var bspd: float = clampf(origin.distance_to(target) / fl_t, 9.0, 32.0)
+				# constant flight time (~1.0-1.2 s): the fan streaks down out of the haze from Jeff and lands on the predicted lane
+				var bspd: float = clampf(origin.distance_to(target) / fl_t, 4.0, 260.0)
 				_spawn_bolt("note", origin, target, bspd, 0.5, C_PINK if i % 2 == 0 else C_YEL)
 			climb_atk_cd = 1.95 - 0.1 * float(climb_stage) + randf() * 0.2
 			climb_kick = maxf(climb_kick, 0.55)
@@ -3631,10 +3678,12 @@ func _climb_release(kind: String) -> void:
 		"notes":
 			var base := th + circle_vel * 0.25
 			var offs: Array = [-0.34, 0.02, 0.44] if climb_stage < 2 else [-0.4, -0.08, 0.24, 0.56]
+			var nspd: float = 15.0 + float(climb_stage)
+			var ny: float = _drop_aim_y(nspd)
 			_jplay("pillar_throw", 0.1, 1.0, true)
 			_sfx("whoosh", 0.8)
 			for o in offs:
-				_spawn_drop(wrapf(base + float(o), -PI, PI), eye_y, 15.0 + float(climb_stage), "note", 0.5, C_CYAN if randf() < 0.5 else C_YEL)
+				_spawn_drop(wrapf(base + float(o), -PI, PI), ny, nspd, "note", 0.5, C_CYAN if randf() < 0.5 else C_YEL)
 			climb_atk_cd = 1.9 - 0.08 * float(climb_stage) + randf() * 0.2
 			climb_kick = maxf(climb_kick, 0.45)
 			_climb_clean_after(1.4)
@@ -3643,8 +3692,10 @@ func _climb_release(kind: String) -> void:
 			var base2 := th + lead2
 			var offs2: Array = [-0.45, -0.15, 0.15, 0.45]
 			if climb_stage >= 2: offs2 = [-0.54, -0.27, 0.0, 0.27, 0.54]
+			var sspd: float = 14.0 + float(climb_stage)
+			var sy: float = _drop_aim_y(sspd)
 			for o in offs2:
-				_spawn_drop(wrapf(base2 + float(o), -PI, PI), eye_y, 14.0 + float(climb_stage), "turd", 0.68, C_BROWN)
+				_spawn_drop(wrapf(base2 + float(o), -PI, PI), sy, sspd, "turd", 0.68, C_BROWN)
 			_sfx("plop", 0.9)
 			climb_kick = maxf(climb_kick, 0.7)
 			if climb_stage >= 1:
@@ -3690,26 +3741,28 @@ func _climb_release(kind: String) -> void:
 			var gap := volley_gap
 			var nslots := 15
 			var vspd: float = 10.8 + 0.8 * float(climb_stage)
+			var v_tf: float = 13.6 / vspd
+			var vy: float = eye_y + climb_vel * v_tf * 0.6
 			_jplay("pillar_throw", 0.1, 1.0, true)
 			_sfx("whoosh", 0.85)
 			for k in nslots:
 				if k == 0: continue
 				var a := wrapf(gap + float(k) * TAU / float(nslots), -PI, PI)
 				var o := Vector3(sin(a) * 6.0, eye_y + 3.0, cos(a) * 6.0)
-				var tgt := Vector3(sin(a) * 19.5, eye_y, cos(a) * 19.5)
+				var tgt := Vector3(sin(a) * 19.5, vy, cos(a) * 19.5)
 				_spawn_bolt("note", o, tgt, vspd, 0.42, C_PINK if k % 2 == 0 else C_YEL)
-			volley_t = 11.78 / vspd + 0.2
+			volley_t = v_tf + 0.2
 			climb_atk_cd = 1.55 + randf() * 0.2
 			climb_kick = maxf(climb_kick, 0.65)
 			_climb_clean_after(volley_t + 0.05)
 
 func _update_beam(dt: float) -> void:
 	beam_t += dt
+	beam_y = climb_h          # beams track the player's height (out-climbing doesn't escape them): circle WITH them or be swept
 	var spd: float = CLIMB_BEAM_SPD2 if beam_dual else CLIMB_BEAM_SPD
 	beam_ang = wrapf(beam_ang + beam_dir * spd * dt, -PI, PI)
 	beam_hit_cd = maxf(0.0, beam_hit_cd - dt)
-	# the beams only cover the height band they were fired at: drop below beam_y - 1.8 (hold S) to get under them
-	if climb_h > 0.0 and climb_h > beam_y - 1.8 and climb_h < TOP_Y:
+	if climb_h > 0.0 and climb_h < CLIMB_Y1 - 0.05:
 		var hit_a := absf(wrapf(beam_ang - th, -PI, PI)) < 0.105
 		if beam_dual:
 			hit_a = hit_a or absf(wrapf(beam_ang + PI - th, -PI, PI)) < 0.105
@@ -3781,7 +3834,16 @@ func _update_bolts(dt: float) -> void:
 					continue
 			else:
 				var hit_r: float = float(b.r) + 1.25
-				if b.pos.distance_to(_cpos) < hit_r:
+				var got := false
+				if state == "climb":
+					# climb notes: horizontal radius + vertical window around the eye (so the fast descending fan registers at 60 fps
+					# and a fast S-drop can slip below it)
+					var bdx: float = float(b.pos.x) - _cpos.x
+					var bdz: float = float(b.pos.z) - _cpos.z
+					got = bdx * bdx + bdz * bdz < hit_r * hit_r and absf(float(b.pos.y) - _cpos.y) < 3.3
+				else:
+					got = b.pos.distance_to(_cpos) < hit_r
+				if got:
 					if invuln <= 0.0 and not _meta_god_ok():
 						_hurt(11.0, "HIT!")
 					elif invuln > 0.0:
@@ -3792,7 +3854,8 @@ func _update_bolts(dt: float) -> void:
 					_spark_at(b.pos, C_PINK, 6); _sfx("block", 0.6)
 					if b.n: b.n.queue_free()
 					continue
-		if b.t > float(b.life) or b.pos.length() > 160.0:
+		var b_rxz := Vector2(float(b.pos.x), float(b.pos.z)).length()
+		if b.t > float(b.life) or b_rxz > 90.0 or float(b.pos.y) < -20.0 or float(b.pos.y) > TOP_Y + 80.0:
 			if b.n: b.n.queue_free()
 			continue
 		if b.n: (b.n as Node3D).position = b.pos
@@ -3828,7 +3891,7 @@ func _bolt_impact(b: Dictionary) -> void:
 	# drop (climb): angle + height check
 	var da := absf(wrapf(float(b.ang) - th, -PI, PI))
 	var dy := absf(climb_h - float(b.y_imp))
-	if state == "climb" and da < (0.15 if b.kind != "turd" else 0.18) and dy < 4.5:
+	if state == "climb" and da < (0.15 if b.kind != "turd" else 0.18) and dy < 3.4:
 		if not _meta_god_ok():
 			_hurt(11.0 if b.kind != "turd" else 12.0, "SPLAT!" if b.kind == "turd" else "HIT!")
 		if b.kind == "turd": splat_t = 1.2
@@ -3842,7 +3905,8 @@ func _run_pending(p: Dictionary) -> void:
 	if k == "drop":
 		var da := wrapf(th + circle_vel * float(p.get("lead", 0.22)) + float(p.get("off", 0.0)), -PI, PI)
 		var dc: Color = p.get("col", C_BROWN)
-		_spawn_drop(da, climb_h, float(p.get("speed", 14.0)), str(p.get("dk", "turd")), float(p.get("rad", 0.68)), dc)
+		var pspd := float(p.get("speed", 14.0))
+		_spawn_drop(da, _drop_aim_y(pspd), pspd, str(p.get("dk", "turd")), float(p.get("rad", 0.68)), dc)
 		if p.get("sfx2", false):
 			_sfx("fart", 0.5)
 			_sfx("plop", 0.8)
@@ -3935,7 +3999,7 @@ func _duet_miss() -> void:
 	if state == "climb":
 		# retry a few metres higher up
 		if duet_i < duet_h.size():
-			duet_h[duet_i] = minf(float(duet_h[duet_i]) + 4.0, CLIMB_Y1 - 2.0)
+			duet_h[duet_i] = minf(float(duet_h[duet_i]) + maxf(4.0, 0.035 * (CLIMB_Y1 - CLIMB_Y0)), CLIMB_Y1 - 2.0)
 		_jplay("pillar_beckon", 0.2, 1.0, true)
 	else:
 		if duet_i == 3:
@@ -4907,7 +4971,7 @@ func _play_draw(R: float) -> void:
 	var cy: float = m.FH * 0.5
 	if state == "climb":
 		var fh: float = m.FH
-		var cl_k := clampf((climb_h - 2.5) / 26.0, 0.0, 1.0)          # 0 at the hazy base, 1 once the sky is clear
+		var cl_k := clampf((climb_h - CLIMB_Y0) / maxf(1.0, CLIMB_CLEAR_Y - CLIMB_Y0), 0.0, 1.0)   # 0 in the hazy base, 1 once the top is clear
 		var alt_k := clampf((climb_h - CLIMB_Y0) / (CLIMB_Y1 - CLIMB_Y0), 0.0, 1.0)
 		# night sky: stars twinkle in as the golden haze thins
 		for i in 52:
@@ -4956,7 +5020,7 @@ func _play_draw(R: float) -> void:
 			m.draw_rect(Rect2(0, 0, R, fh * 0.34), Color(1.0, 0.72, 0.35, 0.07 * wk))
 		# floor lights passing below (altitude cue) + heat-haze shimmer along the bottom edge
 		for k in 3:
-			var fy := fh - 4.0 - fposmod(climb_h * 16.0 + float(k) * 24.0, 72.0)
+			var fy := fh - 4.0 - fposmod(climb_h * 3.2 + float(k) * 24.0, 72.0)
 			m.draw_rect(Rect2(R * 0.08, fy, R * 0.84, 2.0), Color(1.0, 0.86, 0.62, 0.085))
 		for k in 4:
 			var hy := fh - 8.0 - float(k) * 9.0 + sin(t * 2.6 + float(k) * 1.4) * 2.5
@@ -5052,6 +5116,18 @@ func _play_draw(R: float) -> void:
 			var cc: Color = tr.col
 			m.draw_line(Vector2(qa.x, qa.y), Vector2(qb.x, qb.y), Color(cc.r, cc.g, cc.b, 0.35 * al), 6.0)
 			m.draw_line(Vector2(qa.x, qa.y), Vector2(qb.x, qb.y), Color(1, 1, 1, 0.9 * al), 2.2)
+	# fast note-bolt trails (note fan / NOTE WALL): short streaks so descending notes read at speed
+	for b in bolts:
+		if b.kind == "lob" or b.get("drop", false) or float(b.t) > 3.0: continue
+		var qb := _proj(b.pos)
+		var qt := _proj(b.pos - b.vel * 0.14)
+		if qb.z > 0.0 and qt.z > 0.0:
+			var bcol := Color(1.0, 0.85, 0.4)
+			if b.n != null and is_instance_valid(b.n):
+				var mm = (b.n as MeshInstance3D).material_override
+				if mm is StandardMaterial3D: bcol = (mm as StandardMaterial3D).albedo_color
+			m.draw_line(Vector2(qb.x, qb.y), Vector2(qt.x, qt.y), Color(bcol.r, bcol.g, bcol.b, 0.45), 7.0)
+			m.draw_line(Vector2(qb.x, qb.y), Vector2(qt.x, qt.y), Color(1, 1, 1, 0.8), 2.4)
 	# falling drop warnings (turd = bigger amber hazard column + dark-outlined ring; notes = thin cyan/yellow)
 	for b in bolts:
 		if b.get("drop", false) and not b.get("lob", false):
@@ -5171,36 +5247,66 @@ func _play_draw(R: float) -> void:
 			_out_text("MOVE!", cx, cy + 44.0, 15, Color(1.0, 0.85, 0.3, 0.65 + 0.35 * bob), 1)
 		elif state == "fight" and laser_state == "lock":
 			_out_text("LOCKED — DODGE!", cx, cy + 44.0, 15, Color(1.0, 0.4, 0.35, 0.95), 1)
-	# climb dodge prompts + note-wall safe-gap marker + lane strip + incoming-drop arrows
+	# climb dodge prompts + lane strip (you / danger lanes / NOTE WALL gap) + incoming lane arrows
 	if state == "climb":
 		var bobc := 0.5 + 0.5 * sin(t * 22.0)
-		# NOTE WALL compass strip near the bottom: white tick = you, green marker = safe gap
-		if volley_armed or volley_t > 0.0:
-			var qdg := wrapf(volley_gap - th, -PI, PI)
+		# gather falling threats: drops (amber turd / yellow note) + fast descending note bolts (pink)
+		var lanes: Array = []
+		for b in bolts:
+			if b.kind == "lob": continue
+			var lc := Color(1.0, 0.9, 0.4)
+			var lt := 99.0
+			var la_ang := 0.0
+			var big := false
+			if b.get("drop", false):
+				lt = (float(b.pos.y) - float(b.y_imp)) / maxf(8.0, -float(b.vel.y))
+				la_ang = wrapf(float(b.ang) - th, -PI, PI)
+				if b.kind == "turd":
+					lc = Color(1.0, 0.68, 0.28); big = true
+			elif float(b.vel.y) < -4.0:
+				if absf(Vector2(float(b.pos.x), float(b.pos.z)).length() - ORBIT_R) > 4.0: continue
+				lt = (float(b.pos.y) - (climb_h + 2.0)) / maxf(4.0, -float(b.vel.y))
+				la_ang = wrapf(atan2(float(b.pos.x), float(b.pos.z)) - th, -PI, PI)
+				lc = Color(1.0, 0.5, 0.72)
+			else:
+				continue
+			if lt > 0.0 and lt < 1.45 and absf(la_ang) < 1.15:
+				lanes.append([la_ang, lt, lc, big])
+		var volley_on := volley_armed or volley_t > 0.0
+		# bottom lane strip: white tick = you, green GAP for NOTE WALL or amber/yellow/pink danger markers
+		if volley_on or lanes.size() > 0:
 			var sy: float = m.FH - 70.0
-			var sw := 200.0
-			m.draw_rect(Rect2(cx - sw * 0.5 - 22.0, sy - 12.0, sw + 44.0, 30.0), Color(0.03, 0.04, 0.11, 0.72))
-			m.draw_rect(Rect2(cx - sw * 0.5, sy - 2.0, sw, 4.0), Color(1, 1, 1, 0.22))
+			var shw := 96.0
+			m.draw_rect(Rect2(cx - shw - 22.0, sy - 14.0, shw * 2.0 + 44.0, 32.0), Color(0.03, 0.04, 0.11, 0.72))
+			m.draw_rect(Rect2(cx - shw, sy - 2.0, shw * 2.0, 4.0), Color(1, 1, 1, 0.22))
 			m.draw_line(Vector2(cx, sy - 8.0), Vector2(cx, sy + 8.0), Color(1, 1, 1, 0.9), 2.0)
-			var gx := cx + clampf(qdg / 1.6, -1.0, 1.0) * sw * 0.5
-			if absf(qdg) > 1.6:
-				gx = cx + signf(qdg) * (sw * 0.5 + 8.0)
-			m.draw_circle(Vector2(gx, sy), 7.0 + 2.0 * sin(t * 12.0), Color(0.35, 1.0, 0.55, 0.95))
-			_out_text("GAP", gx, sy + 16.0, 9, Color(0.6, 1.0, 0.7, 0.95), 1)
-			_out_text("L", cx - sw * 0.5 - 12.0, sy + 4.0, 9, Color(1, 1, 1, 0.65), 1)
-			_out_text("R", cx + sw * 0.5 + 12.0, sy + 4.0, 9, Color(1, 1, 1, 0.65), 1)
-		# incoming drop lane arrows from the reticle area (side to move toward + downward danger arrow)
+			_out_text("YOU", cx, sy + 16.0, 8, Color(1, 1, 1, 0.7), 1)
+			_out_text("L", cx - shw - 12.0, sy + 4.0, 9, Color(1, 1, 1, 0.65), 1)
+			_out_text("R", cx + shw + 12.0, sy + 4.0, 9, Color(1, 1, 1, 0.65), 1)
+			if volley_on:
+				var qdg := wrapf(volley_gap - th, -PI, PI)
+				var gx := cx + clampf(qdg / 1.6, -1.0, 1.0) * shw
+				if absf(qdg) > 1.6:
+					gx = cx + signf(qdg) * (shw + 8.0)
+				m.draw_circle(Vector2(gx, sy), 7.0 + 2.0 * sin(t * 12.0), Color(0.35, 1.0, 0.55, 0.95))
+				_out_text("GAP", gx, sy - 17.0, 8, Color(0.6, 1.0, 0.7, 0.95), 1)
+			else:
+				for ln in lanes:
+					var lad: float = float(ln[0])
+					var lcol2: Color = ln[2]
+					var lx2 := cx + clampf(lad / 1.05, -1.0, 1.0) * (shw - 6.0)
+					var lr := (3.4 + (2.4 if ln[3] else 0.0)) + 1.3 * sin(t * 18.0)
+					m.draw_circle(Vector2(lx2, sy), lr, Color(lcol2.r, lcol2.g, lcol2.b, 0.95))
+					m.draw_arc(Vector2(lx2, sy), lr + 3.0, 0.0, TAU, 12, Color(0.1, 0.06, 0.02, 0.85), 2.0)
+		# incoming lane arrows from the reticle area (side to move toward + downward danger arrow)
 		var lane_t := 99.0
 		var lane_d := 0.0
 		var lane_turd := false
-		for b in bolts:
-			if b.kind == "lob" or not b.get("drop", false): continue
-			var ft: float = (float(b.pos.y) - float(b.y_imp)) / maxf(8.0, -float(b.vel.y))
-			if ft > 1.25: continue
-			var dda := wrapf(float(b.ang) - th, -PI, PI)
-			if absf(dda) < 0.85 and ft < lane_t:
-				lane_t = ft; lane_d = dda; lane_turd = b.kind == "turd"
-		if lane_t < 1.0:
+		for ln in lanes:
+			var lt2: float = float(ln[1])
+			if lt2 < lane_t:
+				lane_t = lt2; lane_d = float(ln[0]); lane_turd = bool(ln[3])
+		if lane_t < 0.9:
 			var lcol := Color(1.0, 0.68, 0.28) if lane_turd else Color(1.0, 0.9, 0.4)
 			var la := 0.5 + 0.5 * bobc
 			var lsz := 20 if lane_turd else 16
@@ -5212,7 +5318,7 @@ func _play_draw(R: float) -> void:
 				_out_text("◀◀", cx - 98.0, cy - 24.0, lsz, Color(lcol.r, lcol.g, lcol.b, 0.45 + 0.55 * la), 1)
 				_out_text("▶▶", cx + 98.0, cy - 24.0, lsz, Color(lcol.r, lcol.g, lcol.b, 0.45 + 0.55 * la), 1)
 			_out_text("▼", cx, cy - 42.0, lsz + 2, Color(lcol.r, lcol.g, lcol.b, 0.45 + 0.55 * la), 1)
-		if volley_armed or volley_t > 0.0:
+		if volley_on:
 			var gp := Vector3(sin(volley_gap) * ORBIT_R, climb_h, cos(volley_gap) * ORBIT_R)
 			var qg := _proj(gp)
 			if qg.z > 0.0:
@@ -5228,14 +5334,13 @@ func _play_draw(R: float) -> void:
 		elif beam_on:
 			var bl_s := "▶" if beam_dir > 0.0 else "◀"
 			var bcol := Color(1.0, 0.55, 0.8, 0.72 + 0.28 * bobc)
-			var btxt := ("TWIN SWEEP!  CIRCLE %s  or  S ▼ DROP" % bl_s) if beam_dual else ("SPOTLIGHT SWEEP!  CIRCLE %s  or  S ▼ DROP" % bl_s)
+			var btxt := ("TWIN SWEEP!  CIRCLE %s  WITH THE BEAMS!" % bl_s) if beam_dual else ("SPOTLIGHT SWEEP!  CIRCLE %s  WITH THE BEAM!" % bl_s)
 			_out_text(btxt, cx, cy + 46.0, 15 + int(2.0 * bobc), bcol, 1)
 			var bax := (cx + 200.0) if beam_dir > 0.0 else (cx - 200.0)
 			_out_text(bl_s, bax, cy + 12.0, 36 + int(6.0 * bobc), Color(bcol.r, bcol.g, bcol.b, 0.5 + 0.45 * bobc), 1)
 			if beam_dual:
 				var bax2 := (cx - 200.0) if beam_dir > 0.0 else (cx + 200.0)
 				_out_text(bl_s, bax2, cy + 12.0, 26 + int(4.0 * bobc), Color(bcol.r, bcol.g, bcol.b, 0.22 + 0.2 * bobc), 1)
-				_out_text("S ▼", cx, cy + 68.0, 15 + int(2.0 * bobc), Color(0.6, 0.95, 1.0, 0.65 + 0.3 * bobc), 1)
 		else:
 			var fall_tw := 99.0
 			var near_b := 99.0
@@ -5244,11 +5349,11 @@ func _play_draw(R: float) -> void:
 				if b.get("drop", false):
 					if b.kind == "turd":
 						fall_tw = minf(fall_tw, (float(b.pos.y) - float(b.y_imp)) / maxf(8.0, -float(b.vel.y)))
-				else:
-					near_b = minf(near_b, Vector2(b.pos.x - _cpos.x, b.pos.z - _cpos.z).length())
+				elif float(b.vel.y) < -4.0:
+					near_b = minf(near_b, absf(float(b.pos.y) - climb_h) / maxf(4.0, -float(b.vel.y)))
 			if climb_atk == "shit" or fall_tw < 0.9:
-				_out_text("SHIT STORM!  MOVE OUT OF THE RINGS!", cx, cy + 46.0, 16 + int(2.0 * bobc), Color(1.0, 0.72, 0.4, 0.72 + 0.28 * bobc), 1)
-			elif climb_atk == "bolts" or climb_atk == "notes" or near_b < 7.0:
+				_out_text("SHIT STORM!  MOVE OUT OF THE LANE!", cx, cy + 46.0, 16 + int(2.0 * bobc), Color(1.0, 0.72, 0.4, 0.72 + 0.28 * bobc), 1)
+			elif climb_atk == "bolts" or climb_atk == "notes" or near_b < 0.95:
 				_out_text("DODGE!", cx, cy + 46.0, 16 + int(2.0 * bobc), Color(1.0, 0.85, 0.4, 0.7 + 0.3 * bobc), 1)
 	# guard shield arcs
 	if guard_on:
@@ -5408,7 +5513,7 @@ func draw_hud(R: float) -> void:
 	if state == "climb":
 		_out_text("CLIMB", cx + 174.0, 17.0, 8, Color(0.7, 0.75, 0.9), 1)
 		_out_text("%d%%" % int(round(100.0 * clampf((climb_h - CLIMB_Y0) / (CLIMB_Y1 - CLIMB_Y0), 0.0, 1.0))), cx + 174.0, 34.0, 14, Color("9fe8ff"), 1)
-		# --- 41 m altitude ruler under the Jeff plaque: fill, neon-band ticks, duet diamonds, milestone pips, Jeff + player markers
+		# --- 238 m altitude ruler under the Jeff plaque: fill, neon-band ticks, duet diamonds, milestone pips, Jeff + player markers
 		var rx := cx - 132.0
 		var rw := 264.0
 		var ry := 49.0
@@ -5467,7 +5572,7 @@ func draw_hud(R: float) -> void:
 	#     crosses the DASH/GUARD/FIRE or CLIMB buttons
 	if hint_t > 0.0 and not duet_active and fight_phase != "finish":
 		var ha2 := clampf(hint_t / 1.0, 0.0, 1.0) * 0.9
-		var hl1 := "A/D or ◀ ▶: circle  ·  W / SPACE or ▲ hold: rise  ·  S: descend" if state == "climb" else "A/D or ◀ ▶: strafe  ·  SPACE or DASH: dash  ·  Q or GUARD: block"
+		var hl1 := "A/D or ◀ ▶: circle  ·  W / SPACE or ▲ hold: rise  ·  S: drop fast" if state == "climb" else "A/D or ◀ ▶: strafe  ·  SPACE or DASH: dash  ·  Q or GUARD: block"
 		var hl2 := "dodge Jeff's notes, shit storm and spotlight beams  ·  E or SING: duet" if state == "climb" else "click / F / FIRE: shoot  ·  E or SING: duet"
 		_out_text(hl1, cx, 268.0, 10, Color(1, 1, 1, ha2), 1)
 		_out_text(hl2, cx, 282.0, 10, Color(1, 1, 1, ha2), 1)
@@ -5589,14 +5694,38 @@ func _bot_climb_dir() -> float:
 	_bot_dir = 1.0 if p_pos < p_neg else -1.0
 	return _bot_dir
 
+func _bot_bolt_hits(b: Dictionary, traj: Array, step: float) -> bool:
+	# climb notes hit on horizontal radius + vertical window around the eye; solve when the fast bolt is inside that window
+	# (0.06 s samples would skip a 200 m/s bolt) and check the horizontal distance there
+	var steps: int = traj.size()
+	var t_lim := float(steps) * step
+	var s0: float = float(b.pos.y) - climb_h
+	var sv: float = float(b.vel.y) - CLIMB_SPD
+	var t0 := 0.0
+	var t1 := t_lim
+	if absf(sv) > 0.01:
+		var tc := -s0 / sv
+		var half := 3.3 / absf(sv)
+		t0 = maxf(0.0, tc - half)
+		t1 = minf(t_lim, tc + half)
+		if t1 < t0 or tc > t_lim + 0.4: return false
+	elif absf(s0) > 3.4:
+		return false
+	for k in steps:
+		var tt := float(k + 1) * step
+		if tt < t0 - step * 0.5 or tt > t1 + step * 0.5: continue
+		var af: float = float(traj[k])
+		var dx: float = float(b.pos.x) + float(b.vel.x) * tt - sin(af) * ORBIT_R
+		var dz: float = float(b.pos.z) + float(b.vel.z) * tt - cos(af) * ORBIT_R
+		if dx * dx + dz * dz < 1.9 * 1.9: return true
+	return false
+
 func _bot_climb_pen(dir: float) -> float:
 	var steps := 44
 	var step := 0.06
 	var v_tgt := dir * CIRCLE_SPD
 	var vv := circle_vel
 	var a_sim := th
-	var desc: bool = beam_on and beam_dual and _bot_down
-	var v_spd: float = -CLIMB_DN if desc else CLIMB_SPD
 	var traj: Array = []
 	var pys: Array = []
 	var pen := 0.0
@@ -5607,9 +5736,8 @@ func _bot_climb_pen(dir: float) -> float:
 			a_sim = wrapf(a_sim + vv * ds, -PI, PI)
 		traj.append(a_sim)
 		var tau := float(k) * step
-		var py := climb_h + climb_vel * minf(tau, 0.25) + v_spd * maxf(0.0, tau - 0.25)
-		pys.append(py)
-		if beam_on and beam_t + tau <= beam_len and py > beam_y - 1.88:
+		pys.append(climb_h + climb_vel * minf(tau, 0.25) + CLIMB_SPD * maxf(0.0, tau - 0.25))
+		if beam_on and beam_t + tau <= beam_len:
 			var bspd: float = CLIMB_BEAM_SPD2 if beam_dual else CLIMB_BEAM_SPD
 			var ba := absf(wrapf(beam_ang + beam_dir * bspd * tau - a_sim, -PI, PI))
 			if beam_dual:
@@ -5624,16 +5752,10 @@ func _bot_climb_pen(dir: float) -> float:
 			if t_imp < 0.0 or t_imp > float(steps) * step: continue
 			var idx: int = clampi(int(round(t_imp / step)) - 1, 0, steps - 1)
 			var da := absf(wrapf(float(b.ang) - float(traj[idx]), -PI, PI))
-			if da < 0.3 and absf(float(pys[idx]) - float(b.y_imp)) < 4.2:
+			if da < 0.3 and absf(float(pys[idx]) - float(b.y_imp)) < 3.8:
 				pen += 80.0 + (2.6 - float(t_imp)) * 40.0
-		else:
-			for k in range(steps):
-				var tau2 := float(k + 1) * step
-				var bp: Vector3 = b.pos + b.vel * tau2
-				var pp := Vector3(sin(float(traj[k])) * ORBIT_R, float(pys[k]), cos(float(traj[k])) * ORBIT_R)
-				if bp.distance_to(pp) < 1.9:
-					pen += 80.0 + (2.6 - tau2) * 30.0
-					break
+		elif _bot_bolt_hits(b, traj, step):
+			pen += 90.0
 	return pen
 
 func bot_step(dt: float) -> void:
@@ -5643,10 +5765,10 @@ func bot_step(dt: float) -> void:
 		return
 	if state == "climb":
 		# climbing + dodging only (no firing): circle out of beams / drops / bolts, drop under the twin sweep, run to the note-wall gap
-		var dir := _bot_climb_dir()
-		var desc: bool = beam_on and beam_dual and beam_t < beam_len - 0.5 and climb_h > beam_y - 2.6 and not _qa_bot_nodesc
-		_bot_down = desc
-		hold_climb = not desc
+		var dir := 0.0 if _qa_bot_nodge else _bot_climb_dir()
+		var desc := false   # beams track the player's height now: circle WITH them instead of dropping under
+		_bot_down = false
+		hold_climb = true
 		hold_left = dir < 0.0
 		hold_right = dir > 0.0
 		hold_fire = false; hold_guard = false
