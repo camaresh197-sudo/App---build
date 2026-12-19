@@ -29,15 +29,14 @@ unchanged.
   the 2D `ScreenDraw` canvas that feeds the stage screen (digital clock countdown, centered title card, live face
   close-up, FIND THE SHOOTER message). The helicopter
   lives in `godot/hula/scripts/chopper.gd` (see below).
-- `godot/hula/art/trump_anthem.glb` ? **22.04 MB / 365,412 tris / 210,796 verts / 232 meshes / 99-bone rig**
-  (2026-12-18 v2 build; 182,120 faces / 364,552 tris baked + blood blobs; before prune/split 140 meshes, 46.33 MB raw
-  GLB). Real-Trump face/hair/body rebuild (research dossier + 4 agents, see below); 6 clips `stand` (2 s loop),
-  `sing` 78.83 s, `thanks`, `wave` 5.46 s, `stumble` 3.83 s, `death` 2.79 s; 26 kept ARKit shape keys on the head
-  primitives; `split_head_morphs.py` K=32 + adaptive buckets (`MIN_WORK=3000`): morph vertex work 768,601 -> 459,805
-  (head skin 3.24M -> 302k). Supersedes the same-day 1M-triangle densified experiment (1,004,960 tris / 44.39 MB /
-  95 meshes / 55 bones ? plain subdivision, no likeness gain) and the 511k baseline. Skinned ear/neck blobs:
-  `EarWound`, `EarClot`, `EarStreak1..4`, `EarSuitStain(2)` (head bone; hidden until the ear shot) and `NeckStump`,
-  `NeckCore`, `NeckChunk_0..5` (chest bone; shown only on the face shot). No morph-weight tracks in the GLB.
+- `godot/hula/art/trump_anthem.glb` ? **22.32 MB / 367,467 tris / 213,329 verts / 230 meshes / 99-bone rig**
+  (2026-12-18 v3 final: 183,163 faces / 366,607 tris baked + blood blobs; 46.93 MB raw build GLB). Real-Trump
+  face/hair/body rebuild + 99-bone rig (research dossier + 4 agents, v3 face pass after in-game feedback); 6 clips
+  `stand` (2 s loop), `sing` 78.83 s, `thanks`, `wave` 5.46 s, `stumble` 3.83 s, `death` 2.79 s; 26 kept ARKit shape
+  keys on the head primitives; `split_head_morphs.py` K=32 + adaptive buckets (`MIN_WORK=3000`): morph vertex work
+  472,451 (head skin 3.24M -> ~302k). Skinned ear/neck blobs: `EarWound`, `EarClot`, `EarStreak1..4`,
+  `EarSuitStain(2)` (head bone; hidden until the ear shot) and `NeckStump`, `NeckCore`, `NeckChunk_0..5` (chest bone;
+  shown only on the face shot). No morph-weight tracks in the GLB.
 - `godot/hula/data/data_anthem_face.json` — 303 KB face animation: per clip, 24 fps dense rows of 26 blend-shape weights
   (mouth visemes + jawOpen, brows, eye squints/blinks, cheek squints, nose sneer, smile/frown), applied in
   `anthem.gd _apply_face` only when a weight changes by > 0.003.
@@ -173,36 +172,46 @@ lower part of the picture from the seats.
    for the 511k model), each carrying only the ARKit shapes that actually move its vertices (static skull/hairline
    bucket 0 targets, mouth 8-9 shapes, eyes 3, brows 2-5, cheeks 2 ...). Same geometry/materials/skin; face keys
    unchanged, `_load_face` picks all 95 mesh nodes up by blend-shape name.
-   **2026-12-18 v2 rebuild (likeness + detail + 99-bone rig, 4 parallel agents):** the 1M densified experiment was
-   discarded (plain subdivision of the 511k mesh); target became 300-500k tris with detail where the camera looks.
-   - `build_trump.py` sections: palette + face/hair rewritten (dense-sculpt head 64.6k -> 79,029 faces: Catmull-Clark
-     once, macro sculpt on the dense mesh, adaptive local refinement then fine sculpt ? target front profile, brow
-     ridge/hooded lids/eye bags, longer bulbous nose, deep nasolabial/marionette grooves, 2 jowl pads/side + wider
-     jaw, double-chin wattle, forehead/glabella/crow's-feet creases, 7 head materials, steel-blue iris + limbal
-     ring; hair rewritten as BVH-raycast scalp shell with swept-back quiff (top z 1.969), receding temples, bare ear
-     tops, nape taper + 270 ribbon locks + ~76 wisps, golden-straw hair zones (55.7k tris); 140 eyebrow tufts/side;
-     lash lines scanned from the eyelids; larger beveled teeth/tongue/bag); body/clothing rewritten (open-front
-     unbuttoned 2-button navy jacket with sculpted drape/fold field, same-cloth notch lapels, pocket flaps, welt,
-     horn buttons/buttonholes, back vent, hem roll; smooth shirt + snug spread collar; 88 mm deep
-     crimson tie `#B62B1F` with knot/dimple/folds + belt/buckle/loops behind the tip; 18.8x11.2 mm waving flag pin;
-     one-piece sleeve lofts + elbow/wrist folds + cuffs + cufflinks; full-cut creased trousers + `TrouserSeat`;
-     cap-toe oxfords with sole/welt/heel/laces/eyelets; tiny 0.224 hands kept per earlier user requirement, base
-     mesh subsurf dropped (26.4k -> 13.2k tris)); weights + armature rewritten (see below).
-   - Rig: **99 bones** (55 existing kept with same names/rest positions + 44 new deform bones: `spine.01`,
-     `neck.01`, `belly`, `tie.knot`+`tie.01..03`, `lapel.L/R`, `hem.F/B.L/R`, `hair.quiff/side.L/R/back`, `jowl.L/R`,
-     `cheek.L/R`, `eyelid.upper/lower.L/R`, `lip.upper/lower.L/R`, `mouth.corner.L/R`, `nose.tip`, `nostril.L/R`,
-     `tongue.01/.02`, `ear.L/R`, `clavicle.L/R`, `upper_arm.twist.L/R`, `toe.L/R`). All 35 skinned meshes weighted by
-     coordinate fields (`head_weight_field`, `hair_weight_field`, `cloth_weight_field`, tie chain, etc.):
-     unweighted 0, bad sums 0, max 4 influences (1/64 quantisation). Blood-stream strip (x 0.094-0.122, y 0.76-1.65)
-     stays chest-locked (max non-chest weight 0.016 at its edge). `tools/trump_anthem/verify_rig.py` audits the rig
-     from a .blend (`blender --background --factory-startup --python tools/trump_anthem/verify_rig.py -- <blend> <out.json>`).
-   - `bake_trump_anthem.py`: split spine/neck bends over the new segments, clavicle takes 38% of shoulder lift +
-     protraction, elbow twist bone 40% of bend, toes counter-flex foot roll; spring-driven secondary motion (tie
-     chain, lapels, 4 hem panels, belly, jowls, 4 hair bones, ears) from a chest-acceleration proxy in all 6 clips;
-     face bones (eyelids, lips, corners, cheeks, nose, tongue) keyed with blinks/micro-saccades; salute + heart
-     wrist targets fixed for hand clearance (3.8 cm / 5.0 cm); face JSON byte-identical to baseline.
-   - Tri budget: 365,412 GLB tris = head+face 158.9k + hair 55.7k + brows/lashes/eyes/teeth 13.4k + body/clothes
-     ~119k + hands 13.2k + blobs (~3.3k). Dossier/audit/refs in `<temp>/opencode/trump_v2/` (not committed).4. Voices: `tools/trump_anthem/gen_voices.py` (XTTS-v2 in `tts_venv`, announcer + Trump thanks; a4 is "singing the
+   **2026-12-18 v2 rebuild + v3 face pass (likeness + detail + 99-bone rig, 4 parallel agents):** target 300-500k
+   tris with detail where the camera looks (the 1M densified experiment was discarded).
+   - Face/hair (v3 final; v2 was reported worse in-game ? pale skin, gaunt folds, hooded eyes, invisible brows,
+     receding "bald cap" hair ? and v3 re-opened the hair/skin/eyes/brows/folds while keeping the dense sculpt):
+     head 78,792 faces / 158.4k tris (Catmull-Clark -> macro sculpt on dense mesh -> adaptive local refinement -> fine
+     sculpt; target front profile, brow ridge, subtle lids/bags, longer nose with bulbous tip z 1.744 / y -0.159 +
+     alar/slit nostrils, softened nasolabial/marionette/forehead/glabella/crow's-feet grooves, fuller cheeks/temples,
+     thin-upper/fuller-lower lips neutral corners, 2 jowl pads/side + wider jaw, chin pad/double-chin wattle);
+     7 head mats: warm tan skin `#D6986A`, ruddy `#CC8959`, crease `#C88C62`, shadow `#BF8766`, age `#C98E66`, lips
+     `#BD8372`, mouth_inner; eyes open ~12 mm slit with 13 mm steel-blue iris `#467097` + limbal ring + catchlight;
+     sandy-brown brows `#8E7A5C/#9C8763` (4,168 f, 156 tufts/side); full swept-back golden-blond hair (low hairline,
+     covered temples/sides over ear tops, quiff top z 1.969 ?0.145 wide, 28,812 f / 57.5k tris, `#C8AD82/#DDD0AC/#A98F6A`
+     coherent zones + locks/wisps/nape flip); lash lines scanned from eyelid margins; larger beveled teeth/tongue/bag.
+   - Body/clothing (v2): open-front unbuttoned 2-button navy jacket (broad padded shoulders, low gut, hem z 0.775) with
+     sculpted drape/fold field + seams + back vent + hem roll + pocket flaps + welt + 2 horn buttons/buttonholes + 4 cuff
+     buttons/sleeve; same-cloth notch lapels; smooth shirt + snug spread collar; 88 mm deep-crimson tie `#B62B1F`
+     (knot/dimple/folds/tip z 0.9165) + belt/buckle/loops; 18.8x11.2 mm waving flag pin; one-piece sleeve lofts +
+     elbow/wrist folds + cuffs + cufflinks; full-cut creased trousers + `TrouserSeat`; cap-toe oxfords (sole/welt/heel/
+     laces/eyelets, rough 0.19); tiny 0.224 hands kept per earlier user requirement (base hand subsurf dropped
+     26.4k -> 13.2k tris).
+   - Rig: **99 bones** (55 existing kept + 44 new deform: `spine.01`, `neck.01`, `belly`, `tie.knot`+`tie.01..03`,
+     `lapel.L/R`, `hem.F/B.L/R`, `hair.quiff/side.L/R/back`, `jowl.L/R`, `cheek.L/R`, `eyelid.upper/lower.L/R`,
+     `lip.upper/lower.L/R`, `mouth.corner.L/R`, `nose.tip`, `nostril.L/R`, `tongue.01/.02`, `ear.L/R`, `clavicle.L/R`,
+     `upper_arm.twist.L/R`, `toe.L/R`). All 35 skinned meshes weighted by coordinate fields (`head_weight_field`,
+     `hair_weight_field`, `cloth_weight_field`, ...) with v3 mask nudges (nose tip/nostrils/cheek/hair ellipsoids);
+     4 influences max (1/64 quantised), 0 unweighted; blood-stream strip chest-locked. **Tie clip fix:** `Tie` and
+     `TieKnot` use the same cloth field as the shirt/belly/jacket (not the tie chain) so the lower tie can never sink
+     into the shirt when spine/chest/belly bend (`tie.knot`/`tie.01..03` stay in the skeleton/keyed but carry no
+     weights). `tools/trump_anthem/verify_rig.py` audits the rig from a .blend.
+   - `bake_trump_anthem.py`: split spine/neck bends, clavicle 38% shoulder lift + protraction, twist 40% elbow, toes
+     counter-flex, spring secondary (lapels, hem panels, belly, jowls, hair, ears), face-bone keys (eyelids, lips,
+     corners, cheeks, nose, tongue) + blinks/micro-saccades; salute/heart hand clearance fixed (3.8 cm / 5.0 cm);
+     `anthem_face.json` byte-identical (SHA256 4A7B05A9...8F0A2).
+   - Big screen quality: `screen_vp` 1280x720 with `size_2d_override` 640x360 (crisp title/clock/close-up canvas),
+     `face_vp` 1024x576 (was 480x270); `boss_hall._screen_shader` cells 640x360 soft-edged (was 256x144 + 0.86 cell
+     mask), faint scanlines, lighter beat pulse + vignette (0.26) ? removes the blocky LED look (boss fight screen
+     shares the shader).
+   - Tri budget: 367,467 GLB tris = head+face 158.4k + hair 57.5k + brows/lashes/eyes/teeth ~15k + body/clothes
+     ~119k + hands 13.2k + blobs (~3.3k). Dossier/audit/refs in `<temp>/opencode/trump_v2/` (not committed).
+4. Voices: `tools/trump_anthem/gen_voices.py` (XTTS-v2 in `tts_venv`, announcer + Trump thanks; a4 is "singing the
    Star-Spangled Banner!", existing wavs skipped) then `python tools/trump_anthem/prep_anthem_audio.py`
    (gaps/echo/EQ, thanks mouth envelope, copies song + gunshot). `python tools/trump_anthem/gen_prelude.py` writes
    the 14.4 s intro bed `prelude.wav`; `python tools/trump_anthem/gen_anthem_bed.py` writes the full-song
@@ -399,7 +408,7 @@ at **9 fps** on the RX 580 / i5-3570K QA machine while `announce` ran at 24. Iso
 morph tracks. Result (QA, vsync off): intro/announce 80-88 fps, singing 39-52 fps, thanks/wave/stumble/lift 51-82 fps;
 full real-time run 108 s wall. `face_vp` is 480x270 and only renders during sing/thanks/wave; viewport MSAA is off.
 
-## Performance (2026-12-18 v2, 365k tris / 99 bones)
+## Performance (2026-12-18 v2/v3, 367k tris / 99 bones)
 QA vsync-off on the RX 580 box, quiet machine, windowed `anthem fail 2.0 1.6`:
 - baseline 511k / 55 bones: intro/announce 540-565 fps (body static), singing 145-159 fps.
 - v2 365k / 99 bones: intro/announce 342-359 fps, singing 111-137 fps, dead 127 fps.
@@ -413,6 +422,10 @@ QA vsync-off on the RX 580 box, quiet machine, windowed `anthem fail 2.0 1.6`:
   age_spot 31k -> 2k, shadow 17k -> 0.6k), total 768,601 -> 459,805; 140 -> 232 meshes (draw-call cost ~= morph
   saving, fps neutral; kept for lower vertex work).
 
+v3 final (367,467 tris, 230 meshes incl. split head materials, 1024x576 face feed + 1280x720 screen canvas,
+tie cloth-field fix): intro ~322 fps, singing 85-113 fps, dead ~105 fps (vs baseline 511k 540-565 / 145-159;
+v2 365k 342-359 / 111-137 before the big-screen upgrade). The higher-res close-up feed + 230 draw calls cost
+~20-25% of singing fps; all still comfortably above 60.
 ## Framerate (2026-12-16: why it was bad, and the split fix)
 The 160-bone rig logged at startup is `scripts/hero3d.gd`'s `art/character_skinned.glb`; the hero is NOT rendered in
 first person (`main.gd` sets `hero3d.vp UPDATE_DISABLED` when `boss.first_person`). Trump's own GLB has **55 skin

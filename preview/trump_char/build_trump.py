@@ -43,18 +43,18 @@ def mat(name, hexcol, rough=0.6, metal=0.0, spec=0.5):
     b.inputs["Metallic"].default_value = metal
     MATS[name] = m; return m
 
-SKIN = mat("skin", "CF9368", 0.54)
-SKIN_RUDDY = mat("skin_ruddy", "C68760", 0.54)
-SKIN_CREASE = mat("skin_crease", "C38A65", 0.66)
-SKIN_SHADOW = mat("skin_shadow", "BD896C", 0.60)
-SKIN_AGE = mat("skin_age_spot", "C78E68", 0.58)
-LIPS = mat("lips", "B26C66", 0.46)
+SKIN = mat("skin", "D6986A", 0.56)
+SKIN_RUDDY = mat("skin_ruddy", "CC8959", 0.55)
+SKIN_CREASE = mat("skin_crease", "C88C62", 0.64)
+SKIN_SHADOW = mat("skin_shadow", "BF8766", 0.60)
+SKIN_AGE = mat("skin_age_spot", "C98E66", 0.58)
+LIPS = mat("lips", "BD8372", 0.50)
 MOUTH_IN = mat("mouth_inner", "150A0B", 1.0)
 TEETH = mat("teeth", "D8CDB6", 0.44)
 TONGUE = mat("tongue", "8E4444", 0.6)
-EYE_WHITE = mat("eye_sclera", "D4CDC0", 0.42)
-EYE_IRIS = mat("eye_iris", "557C96", 0.45)
-EYE_IRIS_OUT = mat("eye_iris_outer", "2A3E4E", 0.45)
+EYE_WHITE = mat("eye_sclera", "DAD4C8", 0.42)
+EYE_IRIS = mat("eye_iris", "467097", 0.45)
+EYE_IRIS_OUT = mat("eye_iris_outer", "28455C", 0.45)
 PUPIL = mat("eye_pupil", "000000", 1.0)
 EYE_LIGHT = mat("eye_catchlight", "FFFFFF", 0.1)
 LASH = mat("lash", "2A1D14", 0.60)
@@ -73,11 +73,11 @@ for _key, _val in (("Emission Color", (1, 1, 1, 1)), ("Emission Strength", 1.4))
     if _key in _b.inputs:
         try: _b.inputs[_key].default_value = _val
         except Exception: pass
-HAIR_A = mat("hair", "BFA788", 0.76)
-HAIR_HI = mat("hair_highlight", "D9C4A6", 0.74)
-HAIR_SH = mat("hair_shadow", "9C8770", 0.80)
-BROW = mat("eyebrow", "AA9674", 0.74)
-BROW_HI = mat("eyebrow_light", "C6B596", 0.72)
+HAIR_A = mat("hair", "C8AD82", 0.76)
+HAIR_HI = mat("hair_highlight", "DDD0AC", 0.72)
+HAIR_SH = mat("hair_shadow", "A98F6A", 0.80)
+BROW = mat("eyebrow", "8E7A5C", 0.72)
+BROW_HI = mat("eyebrow_light", "9C8763", 0.72)
 SUIT = mat("suit_navy", "14263F", 0.72)
 SUIT_HI = mat("suit_lapel", "213A5D", 0.68)
 SHIRT = mat("shirt_white", "F3F1EA", 0.62)
@@ -263,7 +263,7 @@ def mdist(X, Z, pts):
 
 # real-Trump front midline profile targets (z -> y of the frontmost skin), tuned against 2025/2026 reference photos
 PROFILE_Z = np.array([1.548, 1.560, 1.575, 1.590, 1.604, 1.616, 1.626, 1.634, 1.642, 1.650, 1.658, 1.667, 1.676, 1.684, 1.690, 1.696, 1.700, 1.705, 1.710, 1.714, 1.719, 1.724, 1.729, 1.734, 1.739, 1.745, 1.752, 1.760, 1.768, 1.776, 1.785, 1.794, 1.802, 1.810, 1.820, 1.834, 1.850, 1.866, 1.882, 1.897, 1.908])
-PROFILE_Y = np.array([-0.030, -0.044, -0.056, -0.062, -0.064, -0.067, -0.074, -0.092, -0.114, -0.130, -0.138, -0.138, -0.134, -0.133, -0.137, -0.143, -0.145, -0.141, -0.144, -0.141, -0.136, -0.133, -0.138, -0.148, -0.157, -0.158, -0.152, -0.144, -0.136, -0.130, -0.126, -0.123, -0.127, -0.130, -0.128, -0.122, -0.115, -0.106, -0.091, -0.070, -0.045])
+PROFILE_Y = np.array([-0.030, -0.044, -0.056, -0.062, -0.064, -0.067, -0.074, -0.092, -0.114, -0.130, -0.138, -0.138, -0.136, -0.136, -0.139, -0.144, -0.146, -0.142, -0.146, -0.143, -0.138, -0.134, -0.138, -0.148, -0.157, -0.158, -0.152, -0.144, -0.136, -0.130, -0.126, -0.123, -0.127, -0.130, -0.128, -0.122, -0.115, -0.106, -0.091, -0.070, -0.045])
 
 NL_FOLD = [(0.0235, 1.7295), (0.0275, 1.7200), (0.0320, 1.7100), (0.0368, 1.7000), (0.0406, 1.6890), (0.0436, 1.6780), (0.0458, 1.6670)]
 ML_FOLD = [(0.0312, 1.7005), (0.0345, 1.6920), (0.0385, 1.6800), (0.0420, 1.6660), (0.0452, 1.6520), (0.0470, 1.6400)]
@@ -276,8 +276,8 @@ CROW = [(40.0, 0.0115, 0.00095), (20.0, 0.0150, 0.00105), (0.0, 0.0140, 0.00095)
 def _forehead_lines(X, Z):
     """returns list of (zline, depth, width) for the wavy frontalis furrows (shared by sculpt + material)."""
     out = []
-    for zc, amp, dep, wid, ph in ((1.8262, 0.0013, 0.00105, 0.00120, 0.3), (1.8392, 0.0015, 0.00125, 0.00132, 1.7),
-                                  (1.8520, 0.0015, 0.00115, 0.00128, 2.9), (1.8642, 0.0012, 0.00070, 0.00118, 0.9)):
+    for zc, amp, dep, wid, ph in ((1.8262, 0.0013, 0.00055, 0.00135, 0.3), (1.8392, 0.0015, 0.00068, 0.00145, 1.7),
+                                  (1.8520, 0.0015, 0.00060, 0.00140, 2.9), (1.8642, 0.0012, 0.00036, 0.00128, 0.9)):
         arc = 0.0030 * np.exp(-(X / 0.034) ** 2)
         wav = amp * np.sin(X * 52.0 + ph) * (0.6 + 0.4 * np.cos(X * 21.0 + ph * 1.3))
         out.append((zc + arc + wav, dep, wid))
@@ -286,7 +286,7 @@ def _forehead_lines(X, Z):
 def _mouth_zc(x):
     """mouth-line center height across the mouth (corners droop slightly)."""
     t = np.clip(np.abs(x) / 0.0300, 0.0, 1.0)
-    return M_Z + 0.0008 - 0.0022 * t ** 2.2
+    return M_Z + 0.0007 - 0.0007 * t ** 2.2
 
 def sculpt_macro(P):
     X, Y, Z = P[:, 0].copy(), P[:, 1].copy(), P[:, 2].copy()
@@ -320,22 +320,20 @@ def sculpt_macro(P):
     dY -= 0.0024 * b; dZ -= 0.0008 * b
     b = g2(ax, Z, 0.064, 1.800, 0.012, 0.016) * wf
     dY -= 0.0018 * b
-    b = g2(ax, Z, 0.036, 1.7978, 0.019, 0.0058) * wf            # upper lid sulcus hollow
-    dY += 0.0022 * b
-    b = g2(ax, Z, ex + 0.0015, 1.7910, 0.0145, 0.0034) * wf     # hooded upper lid droop
-    dZ -= 0.0020 * b; dY -= 0.0016 * b
-    b = g2(ax, Z, ex + 0.0040, 1.7892, 0.0110, 0.0019) * wf     # lid margin hanging over the outer eye
-    dZ -= 0.0022 * b; dY -= 0.0007 * b
-    b = g2(ax, Z, ex, 1.7978, 0.019, 0.0042) * wf               # puffy fold above the crease
-    dY -= 0.0026 * b
+    b = g2(ax, Z, 0.036, 1.8002, 0.019, 0.0052) * wf            # soft upper lid sulcus
+    dY += 0.0010 * b
+    b = g2(ax, Z, ex + 0.0005, 1.7900, 0.0125, 0.0030) * wf     # open, bright readable eye: lift the upper lid margin
+    dZ += 0.0034 * b; dY -= 0.0006 * b
+    b = g2(ax, Z, ex, 1.7992, 0.019, 0.0040) * wf               # gentle fold above the lid
+    dY -= 0.0013 * b
     b = g2(ax, Z, ex, 1.7752, 0.015, 0.0028) * wf               # lower lid roll
-    dY -= 0.0020 * b
-    b = g2(ax, Z, ex + 0.002, 1.7620, 0.0205, 0.0062) * wf      # eye bag / festoon
-    dY -= 0.0048 * b; dZ -= 0.0008 * b
+    dY -= 0.0014 * b
+    b = g2(ax, Z, ex + 0.002, 1.7595, 0.0210, 0.0062) * wf      # soft under-eye bag
+    dY -= 0.0036 * b; dZ -= 0.0006 * b
     # ---- 4) nose: wings, alar crease, nostrils, tip
     b = g2(ax, Z, 0.0198, 1.7212, 0.0088, 0.0080) * wf
     dY -= 0.0048 * b; dX += sx * 0.0036 * b
-    dY += 0.0022 * mline(X, Z, ALAR_CREASE, 0.0024) * wf
+    dY += 0.0017 * mline(X, Z, ALAR_CREASE, 0.0024) * wf
     b = g2(ax, Z, 0.0108, 1.7180, 0.0033, 0.0019) * wf          # nostril recess
     dY += 0.0017 * b; dZ += 0.0004 * b
     b = g2(ax, Z, 0.0, 1.7385, 0.0125, 0.0075) * wf             # bulbous tip
@@ -346,24 +344,24 @@ def sculpt_macro(P):
     dY -= 0.0007 * b
     # ---- 5) cheeks, nasolabial fold, marionette line
     b = g2(ax, Z, 0.052, 1.746, 0.022, 0.018) * wf
-    dY -= 0.0026 * b; dX += sx * 0.0022 * b
-    b = g2(ax, Z, 0.060, 1.712, 0.024, 0.026) * wf
-    dY -= 0.0010 * b; dX += sx * 0.0004 * b
-    dY += 0.0019 * mline(X, Z, NL_FOLD, 0.0034) * wf
+    dY -= 0.0032 * b; dX += sx * 0.0026 * b
+    b = g2(ax, Z, 0.056, 1.703, 0.026, 0.027) * wf              # full buccal / lower-cheek mass
+    dY -= 0.0030 * b; dX += sx * 0.0046 * b
+    b = g2(ax, Z, 0.068, 1.752, 0.018, 0.024) * wf              # full outer cheek / temple
+    dY -= 0.0013 * b; dX += sx * 0.0028 * b
+    dY += 0.0010 * mline(X, Z, NL_FOLD, 0.0034) * wf
     NL_OUT = [(p[0] + 0.0105, p[1] + 0.0045) for p in NL_FOLD]
-    dY -= 0.0008 * mline(X, Z, NL_OUT, 0.0105) * wf
-    dY += 0.0013 * mline(X, Z, ML_FOLD, 0.0030) * wf * (1.0 - sm((1.664 - Z) / 0.020))
-    b = g2(ax, Z, 0.060, 1.694, 0.015, 0.018) * wf              # slight hollow between cheek pad and jowl
-    dY += 0.0011 * b
+    dY -= 0.0005 * mline(X, Z, NL_OUT, 0.0105) * wf
+    dY += 0.00065 * mline(X, Z, ML_FOLD, 0.0030) * wf * (1.0 - sm((1.664 - Z) / 0.020))
     # ---- 6) mouth region: corners droop, muzzle, philtrum, lower lip
     b = g2(ax, Z, 0.0320, 1.7002, 0.0054, 0.0052) * wf
-    dY += 0.0028 * b; dZ -= 0.0015 * b
-    b = g2(X, Z, 0.0, 1.7145, 0.024, 0.0100) * wf
-    dY -= 0.0010 * b
+    dY += 0.0013 * b; dZ += 0.0002 * b
+    b = g2(X, Z, 0.0, 1.7138, 0.026, 0.0090) * wf               # fuller, smoother upper lip mound
+    dY -= 0.0017 * b
     b = g2(X, Z, 0.0, 1.7212, 0.0030, 0.0056) * wf
-    dY += 0.0019 * b
+    dY += 0.0016 * b
     b = g2(ax, Z, 0.0058, 1.7202, 0.0020, 0.0062) * wf
-    dY -= 0.0008 * b
+    dY -= 0.0007 * b
     b = g2(ax, Z, 0.0, 1.6975, 0.019, 0.0058) * wf
     dY -= 0.0012 * b
     # ---- 7) chin pad, cleft, pre-jowl groove
@@ -371,7 +369,7 @@ def sculpt_macro(P):
     dY -= 0.0024 * b; dZ -= 0.0010 * b
     b = g2(X, Z, 0.0, 1.6670, 0.0045, 0.0075) * wf
     dY += 0.0018 * b
-    dY += 0.0022 * mline(X, Z, [(0.0240, 1.6420), (0.0285, 1.6520), (0.0320, 1.6630), (0.0335, 1.6740)], 0.0035) * wf
+    dY += 0.0012 * mline(X, Z, [(0.0240, 1.6420), (0.0285, 1.6520), (0.0320, 1.6630), (0.0335, 1.6740)], 0.0035) * wf
     # ---- 8) jowls, jaw corners, double chin / wattle (3D on base coords)
     b = g3(X, Y, Z, (0.070, -0.078, 1.652), (0.030, 0.038, 0.032))
     dX += sx * 0.0100 * b; dZ -= 0.0095 * b; dY -= 0.0036 * b
@@ -431,8 +429,8 @@ def sculpt_fine(P):
     for zc in (1.8326, 1.8456, 1.8582):
         arc = 0.0030 * np.exp(-(X / 0.034) ** 2)
         g = np.exp(-((Z - zc - arc) / 0.0024) ** 2) * fw
-        dY -= 0.00020 * g
-    for zc, xa, xb, dpp in ((1.8328, -0.042, 0.006, 0.00052), (1.8462, -0.006, 0.040, 0.00050), (1.8588, -0.034, 0.018, 0.00046), (1.8712, -0.026, 0.030, 0.00042)):
+        dY -= 0.00010 * g
+    for zc, xa, xb, dpp in ((1.8328, -0.042, 0.006, 0.00028), (1.8462, -0.006, 0.040, 0.00027), (1.8588, -0.034, 0.018, 0.00024), (1.8712, -0.026, 0.030, 0.00022)):
         arc_ = 0.0030 * np.exp(-(X / 0.034) ** 2)
         zl_ = zc + arc_ + 0.0009 * np.sin(X * 70.0 + zc * 40.0)
         g = np.exp(-((Z - zl_) / 0.0010) ** 2) * sm((xb - X) / 0.012) * sm((X - xa) / 0.012) * wf * sm((Z - 1.802) / 0.008)
@@ -441,9 +439,9 @@ def sculpt_fine(P):
     for x0, tilt in ((0.0062, 0.0055), (-0.0062, -0.0055)):
         xl = x0 + tilt * (Z - 1.800) + 0.0005 * np.sin(Z * 380.0 + x0 * 900.0)
         g = np.exp(-((X - xl) / 0.00125) ** 2) * sm((Z - 1.7905) / 0.006) * sm((1.8170 - Z) / 0.006) * wf
-        dY += 0.00145 * g
+        dY += 0.00078 * g
     g = np.exp(-((Z - (1.7932 + 0.0008 * np.cos(X * 190.0))) / 0.00135) ** 2) * sm((0.0170 - ax) / 0.006) * wf
-    dY += 0.0012 * g
+    dY += 0.0006 * g
     # crow's feet
     for ang_deg, ln, dep in CROW:
         a_ = math.radians(ang_deg)
@@ -451,25 +449,24 @@ def sculpt_fine(P):
         p1x, p1z = p0x + ln * math.cos(a_), p0z + ln * math.sin(a_)
         g, _d = mline_d(ax, Z, [(p0x, p0z), (p1x, p1z)], 0.00105)
         g *= sm((ax - (ex + 0.0120)) / 0.0035) * wf
-        dY += dep * g
+        dY += 0.45 * dep * g
     # under-eye: tear trough, outer bag crease, lower lid crease, upper lid crease
-    dY += 0.0013 * mline(X, Z, TEAR_ARC, 0.0013) * wf
-    dY += 0.0009 * mline(X, Z, [(0.0295, 1.7518), (0.0390, 1.7492), (0.0490, 1.7545)], 0.0012) * wf
-    dY += 0.0010 * mline(X, Z, LID_LOW, 0.0010) * wf
-    dY += 0.0011 * mline(X, Z, LID_UP, 0.0010) * wf
+    dY += 0.0007 * mline(X, Z, TEAR_ARC, 0.0013) * wf
+    dY += 0.00045 * mline(X, Z, [(0.0295, 1.7518), (0.0390, 1.7492), (0.0490, 1.7545)], 0.0012) * wf
+    dY += 0.00040 * mline(X, Z, LID_LOW, 0.0010) * wf
     # nasolabial + marionette sharp grooves
-    dY += 0.0011 * mline(X, Z, NL_FOLD, 0.0015) * wf
-    dY += 0.0010 * mline(X, Z, ML_FOLD, 0.0015) * wf * (1.0 - sm((1.664 - Z) / 0.018))
-    dY += 0.0009 * mline(X, Z, [(0.0335, 1.7025), (0.0360, 1.6995), (0.0378, 1.6958)], 0.0014) * wf
+    dY += 0.00058 * mline(X, Z, NL_FOLD, 0.0017) * wf
+    dY += 0.00048 * mline(X, Z, ML_FOLD, 0.0016) * wf * (1.0 - sm((1.664 - Z) / 0.018))
+    dY += 0.00048 * mline(X, Z, [(0.0335, 1.7025), (0.0360, 1.6995), (0.0378, 1.6958)], 0.0014) * wf
     # chin crease / mentalis
-    dY += 0.0007 * mline(X, Z, [(0.0, 1.6835), (0.010, 1.6848), (0.021, 1.6872)], 0.0016) * wf
+    dY += 0.0005 * mline(X, Z, [(0.0, 1.6835), (0.010, 1.6848), (0.021, 1.6872)], 0.0016) * wf
     # lips: cupid's bow peaks + central dip + corner folds
     b = g2(ax, Z, 0.0058, 1.7124, 0.0038, 0.0028) * wf
     dY -= 0.0009 * b
     b = g2(X, Z, 0.0, 1.7126, 0.0030, 0.0022) * wf
     dY += 0.0007 * b
     b = g2(ax, Z, 0.0318, 1.7035, 0.0022, 0.0055) * wf
-    dY += 0.0012 * b
+    dY += 0.0006 * b
     # neck creases + platysma bands
     g = np.exp(-((Z - (1.5900 + 0.0020 * np.sin(X * 120.0) + 0.020 * ax)) / 0.0024) ** 2) * sm((0.052 - ax) / 0.022) * sm((0.000 - Y) / 0.03) * sm((Z - 1.560) / 0.010)
     dY += 0.0016 * g
@@ -542,7 +539,7 @@ cx_ = C[:, 0]; cy_ = C[:, 1]; cz_ = C[:, 2]; axc = np.abs(cx_)
 wM = 0.0320
 u = np.clip(cx_ / (wM * 1.10), -1, 1); k = np.sqrt(np.clip(1 - u * u, 0, 1)); dz = cz_ - _mouth_zc(cx_)
 # anatomical vermilion: thin upper lip with cupid's bow, fuller lower lip, tapered drooping corners
-top_l = (0.0062 - 0.0012 * np.exp(-(u / 0.15) ** 2) + 0.0018 * np.exp(-((np.abs(u) - 0.27) / 0.24) ** 2)) * k ** 0.58
+top_l = (0.0069 - 0.0009 * np.exp(-(u / 0.15) ** 2) + 0.0016 * np.exp(-((np.abs(u) - 0.28) / 0.26) ** 2)) * k ** 0.56
 bot_l = 0.0098 * k ** 0.78
 front_f = (cy_ < -0.070) & (NF[:, 1] < 0.55) & (axc < 0.0325) & (cy_ > -0.200)
 lipmask = (dz > -bot_l) & (dz < top_l) & front_f & (k > 0.06)
@@ -566,32 +563,32 @@ inside[RIM_MASK] = True
 crease = np.zeros(len(C), dtype=bool)
 _frontc = (cy_ < -0.060) & (NF[:, 1] < 0.50)
 for zline, dep, wid in _forehead_lines(cx_, cz_):
-    crease |= (np.abs(cz_ - zline) < 0.00110) & (axc < 0.050) & _frontc & (cz_ > 1.806)
+    crease |= (np.abs(cz_ - zline) < 0.00080) & (axc < 0.050) & _frontc & (cz_ > 1.806)
 for x0, tilt in ((0.0062, 0.0055), (-0.0062, -0.0055)):
     xl = x0 + tilt * (cz_ - 1.800)
-    crease |= (np.abs(cx_ - xl) < 0.00105) & (cz_ > 1.792) & (cz_ < 1.815) & _frontc
+    crease |= (np.abs(cx_ - xl) < 0.00085) & (cz_ > 1.792) & (cz_ < 1.815) & _frontc
 crease |= (np.abs(cz_ - 1.7932) < 0.00085) & (axc < 0.016) & _frontc
 for ang_deg, ln, dep in CROW:
     a_ = math.radians(ang_deg)
     p0x, p0z = ex + 0.0125, ez - 0.0005
     p1x, p1z = p0x + ln * math.cos(a_), p0z + ln * math.sin(a_)
     g_, d_ = mline_d(axc, cz_, [(p0x, p0z), (p1x, p1z)], 0.0010)
-    crease |= (g_ > 0.58) & (axc > ex + 0.0145) & _frontc
-crease |= (mdist(cx_, cz_, NL_FOLD) < 0.00145) & _frontc & (cy_ < -0.075)
-crease |= (mdist(cx_, cz_, ML_FOLD) < 0.00135) & _frontc & (cy_ < -0.075) & (cz_ > 1.6630 + 0.012 * np.clip((axc - 0.040) / 0.010, 0, 1))
-crease |= (mdist(cx_, cz_, ALAR_CREASE) < 0.0011) & _frontc
+    crease |= (g_ > 0.66) & (axc > ex + 0.0145) & _frontc
+crease |= (mdist(cx_, cz_, NL_FOLD) < 0.00095) & _frontc & (cy_ < -0.075)
+crease |= (mdist(cx_, cz_, ML_FOLD) < 0.00090) & _frontc & (cy_ < -0.075) & (cz_ > 1.6630 + 0.012 * np.clip((axc - 0.040) / 0.010, 0, 1))
+crease |= (mdist(cx_, cz_, ALAR_CREASE) < 0.0009) & _frontc
 g_neck = np.abs(cz_ - (1.5900 + 0.0020 * np.sin(cx_ * 120.0) + 0.020 * axc)) < 0.0010
 crease |= g_neck & (axc < 0.048) & (cy_ < -0.02)
 idx[crease & (idx == 0)] = 4
 # ruddy sun-flushed zones: cheeks, nose, ears, neck
-rud = (g2(axc, cz_, 0.051, 1.728, 0.028, 0.024) + 0.85 * g2(axc, cz_, 0.0, 1.738, 0.015, 0.013) +
-       0.45 * g2(axc, cz_, 0.064, 1.696, 0.024, 0.028) + 0.45 * g2(cx_, cz_, 0.0, 1.602, 0.036, 0.026))
+rud = (g2(axc, cz_, 0.050, 1.730, 0.026, 0.021) + 0.90 * g2(axc, cz_, 0.0, 1.738, 0.017, 0.014) +
+       0.60 * g2(axc, cz_, 0.060, 1.700, 0.020, 0.024))
 rud += 1.2 * ((axc > 0.081) & (cz_ > 1.728) & (cz_ < 1.822) & (cy_ > -0.052) & (cy_ < 0.040)).astype(float)
-idx[(rud > 0.50) & (idx == 0)] = 3
+rud_n = 0.06 * np.sin(cx_ * 230.0 + cz_ * 150.0) * np.sin(cz_ * 280.0 - cx_ * 110.0 + 0.6)
+idx[((rud + rud_n) > 0.60) & (idx == 0)] = 3
 # dark under-eye circles / sockets + nostrils + mouth-corner shadow
-sh_eye = g2(axc, cz_, ex + 0.001, 1.7625, 0.0165, 0.0062) * (NF[:, 1] < 0.35)
 sh_nos = g2(axc, cz_, 0.0108, 1.7188, 0.0027, 0.0012) * (cz_ < 1.7230)
-shadow = (sh_eye > 0.52) | (sh_nos > 0.50)
+shadow = (sh_nos > 0.50)
 idx[shadow & (idx == 0)] = 5
 
 # mottled sun-damaged skin: irregular slightly darker tan blotches on forehead / temples / cheeks
@@ -653,7 +650,7 @@ def eye_objects(tag, side, excl):
     out.append(ob)
     mn, mx = q.min(0), q.max(0); ec = (mn + mx) * 0.5; rr = (mx - mn) * 0.5
     r_avg = float((rr[0] + rr[2]) * 0.5)
-    iris_r = min(0.0059, r_avg * 0.44, float(rr[0]) * 0.44, float(rr[2]) * 0.44)
+    iris_r = min(0.0064, r_avg * 0.48, float(rr[0]) * 0.48, float(rr[2]) * 0.48)
     pupil_r = iris_r * 0.40
     th_iris = math.asin(iris_r / r_avg); th_pup = math.asin(pupil_r / r_avg)
     out.append(_eye_cap(f"eye_iris_outer_{tag}", ec, rr, th_iris * 0.80, th_iris, EYE_IRIS_OUT, out=0.00016, rings=2))
@@ -664,7 +661,7 @@ def eye_objects(tag, side, excl):
     nx = (gx - ec[0]) / rr[0]; nz = (gz - ec[2]) / rr[2]
     ny = -math.sqrt(max(0.0, 1.0 - nx * nx - nz * nz))
     gc = np.array([gx + 0.0005 * nx, ec[1] + rr[1] * ny - 0.00048, gz + 0.0005 * nz])
-    bm = bmesh.new(); rc = 0.0010
+    bm = bmesh.new(); rc = 0.00115
     vs = [bm.verts.new((gc[0] + math.cos(a) * rc, gc[1] - 0.0002, gc[2] + math.sin(a) * rc)) for a in [2 * math.pi * k / 14 for k in range(14)]]
     bm.faces.new(vs); ob = bm_object(f"eye_glint_{tag}", bm, EYE_LIGHT); out.append(ob)
     for o in out: o.name = o.name
@@ -714,7 +711,7 @@ for v in bm.verts:
 bag = bm_object("MouthBag", bm, MOUTH_IN)
 
 
-# ------------------------------------------------------------------ hair: swept comb-over shell + layered strand locks + flyaways
+# ------------------------------------------------------------------ hair: full swept-back Trump wave (shell + embedded strand locks + flyaways)
 import random
 _rng = random.Random(20261218)
 HAIR_C = Vector((0.0, 0.010, 1.792))
@@ -750,9 +747,10 @@ def skin_y(x, z, default=-0.12):
     if hit[0] is None or hit[0].y > -0.05: return default
     return hit[0].y
 
-# hairline elevation (deg) vs azimuth (deg): high forehead, receding temples, sideburn in front of the ear, over/behind ear, nape
+# hairline elevation (deg) vs azimuth (deg): FULL Trump hairline — low on the forehead, filled temples (no recession),
+# sideburn in front of the ear, sides draped over the ears' tops, tapered nape.
 HL_LON = [0, 14, 26, 36, 44, 50, 55, 58, 64, 72, 80, 90, 98, 106, 116, 130, 146, 163, 180]
-HL_LAT = [33.5, 35.0, 39.0, 45.5, 45.0, 37.0, 20.0, 2.0, 8.0, 13.0, 14.5, 11.0, 3.0, -9.0, -25.0, -39.0, -50.0, -58.0, -62.5]
+HL_LAT = [29.0, 28.6, 28.2, 27.6, 26.5, 24.0, 19.0, 12.0, 4.0, 0.0, 1.0, 1.0, -3.0, -12.0, -24.0, -36.0, -46.5, -55.0, -60.0]
 
 def hairline_lat(lon):
     return float(np.interp(abs(lon), HL_LON, HL_LAT))
@@ -771,27 +769,35 @@ def cr(ctrl, t):
 def _G(lon, lat, lo0, la0, slo, sla):
     return math.exp(-((lon - lo0) / slo) ** 2 - ((lat - la0) / sla) ** 2)
 
-# ---------------- hair shell: the overall Trump comb-over volume (quiff front-left, side wings, tapered nape)
+def hair_zone(t, lo, la):
+    """colour zone shared by the shell, locks and wisps: 1 highlight (top/front fan), 2 shadow (low rim/back), 0 base."""
+    alo = abs(lo)
+    if la < 1.5: return 2
+    if alo > 106.0 and la < 14.0: return 2
+    if (-76.0 < lo < 104.0 and la > 40.0) or (-24.0 < lo < 46.0 and la > 26.0):
+        return 1
+    return 0
+
+# ---------------- hair shell: full swept-back wave volume (front quiff, side wings over the ears, back fullness, nape flip)
 def shell_lift(lon, lat):
     latm = hairline_lat(lon)
-    base = 0.0050 + 0.0085 * _sm1((lat - latm) / 12.0)
-    base += 0.026 * _G(lon, lat, 24, 60, 44, 20)        # front quiff mass
-    base += 0.016 * _G(lon, lat, -28, 56, 26, 18)       # his right front swell
-    base += 0.014 * _G(lon, lat, 66, 40, 23, 14)        # his left roll / wing above the ear
-    base += 0.010 * _G(lon, lat, -64, 36, 20, 15)       # his right side puff
-    base += 0.017 * _G(abs(lon), lat, 177, -28, 24, 13) # nape flip / ducktail at the back
-    base += 0.011 * _G(abs(lon), lat, 168, 24, 34, 34)  # back fullness
-    base += 0.006 * _G(lon, lat, 20, 80, 60, 12)        # top center lift
-    edge = 0.16 + 0.84 * _sm1((lat - latm) / 7.5)
-    # sculpted strand ridges on the under-layer (flowing with the sweep)
+    base = 0.0070 + 0.0100 * _sm1((lat - latm) / 12.0)
+    base += 0.025 * _G(lon, lat, 16, 54, 46, 21)        # front quiff / pompadour mass
+    base += 0.020 * _G(lon, lat, -28, 52, 27, 18)       # his right front swell (where the wave starts)
+    base += 0.020 * _G(lon, lat, 62, 38, 24, 16)        # his left roll / wing above the ear
+    base += 0.016 * _G(lon, lat, -64, 32, 22, 18)       # his right side puff
+    base += 0.007 * _G(lon, lat, 0, 78, 70, 14)         # top centre
+    base += 0.014 * _G(abs(lon), lat, 170, 26, 38, 34)  # back fullness
+    base += 0.016 * _G(abs(lon), lat, 177, -24, 24, 13) # nape flip / ducktail
+    edge = 0.22 + 0.78 * _sm1((lat - latm) / 7.0)
     sw = 1.0 if lon >= 0 else -1.0
-    ridge = 0.00035 * math.sin(math.radians(24.0 * lon - 7.0 * lat * (0.55 + 0.45 * sw)) + 1.0 * math.sin(math.radians(3.0 * lon)))
+    ridge = 0.00040 * math.sin(math.radians(24.0 * lon - 7.0 * lat * (0.55 + 0.45 * sw)) + 1.0 * math.sin(math.radians(3.0 * lon)))
     return max(0.0008, (base + ridge) * edge)
 
 def shell_out(lon, lat):
-    return (0.008 * _G(lon, lat, 66, 40, 22, 14) + 0.005 * _G(lon, lat, -64, 36, 20, 15) + 0.014 * _G(abs(lon), lat, 178, -29, 22, 13))
+    return (0.012 * _G(lon, lat, 62, 38, 24, 16) + 0.010 * _G(lon, lat, -64, 32, 22, 18) + 0.013 * _G(abs(lon), lat, 178, -26, 22, 13))
 
-SLON, SLAT = 150, 34
+SLON, SLAT = 156, 36
 hair_bm = bmesh.new()
 rows = []
 for j in range(SLAT + 1):
@@ -803,28 +809,44 @@ for j in range(SLAT + 1):
         p, _d = scalp_pt(lon, lat, shell_lift(lon, lat) - 0.0012, shell_out(lon, lat))
         row.append(hair_bm.verts.new(p))
     rows.append(row)
+
+def _zone_of_point(p):
+    dx = p.x - HAIR_C.x; dy = p.y - HAIR_C.y; dz = p.z - HAIR_C.z
+    lo = math.degrees(math.atan2(dx, -dy)); la = math.degrees(math.atan2(dz, math.hypot(dx, dy)))
+    return hair_zone(0.0, lo, la)
+
 for j in range(SLAT):
     for i in range(SLON):
         a = rows[j][i]; b = rows[j][(i + 1) % SLON]; c = rows[j + 1][(i + 1) % SLON]; d = rows[j + 1][i]
         try:
-            f = hair_bm.faces.new((a, b, c, d)); f.smooth = True; f.material_index = 0
+            f = hair_bm.faces.new((a, b, c, d)); f.smooth = True
+            f.material_index = _zone_of_point((a.co + b.co + c.co + d.co) * 0.25)
         except ValueError:
             pass
 _pole = hair_bm.verts.new(scalp_pt(0.0, 89.99, shell_lift(0.0, 89.99) - 0.0012, 0.0)[0])
 for i in range(SLON):
     try:
-        f = hair_bm.faces.new((rows[SLAT][i], rows[SLAT][(i + 1) % SLON], _pole)); f.smooth = True; f.material_index = 0
+        f = hair_bm.faces.new((rows[SLAT][i], rows[SLAT][(i + 1) % SLON], _pole)); f.smooth = True; f.material_index = 1
     except ValueError:
         pass
 
-# ---------------- lock ribbons (flat overlapping strand locks hugging the shell)
+# ---------------- lock ribbons (flat overlapping strand locks embedded in the shell)
 HP_SINGLE = [0.0, 0.60, 0.88, 1.0, 0.88, 0.60, 0.0]
 HP_TWIN = [0.0, 0.68, 0.94, 0.86, 0.94, 0.68, 0.0]
 A_PROF = [-1.0, -0.68, -0.34, 0.0, 0.34, 0.68, 1.0]
 
+def _zone_range(ctrl, nseg, wave, phase):
+    zr = []
+    for k in range(nseg):
+        lo, la = cr(ctrl, (k + 0.5) / nseg)
+        if wave:
+            lo += wave * math.sin(2.1 * math.pi * (k + 0.5) / nseg + phase)
+            la += wave * 0.45 * math.cos(1.6 * math.pi * (k + 0.5) / nseg + phase * 1.3)
+        zr.append(hair_zone(0.0, lo, la))
+    return zr
+
 def add_lock(ctrl, width, thick, top_fn, out_fn, mat_idx, nseg=16, twin=True, root_w=0.62, tip_w=0.24, wave=0.0, phase=0.0):
-    """top_fn(t, lon, lat) -> height of the lock's ridge top above the hair shell. Lock edges sink below the shell
-    (top - thickness), roots/tips tuck in, so locks read as raised strand clumps embedded in one continuous mass."""
+    """top_fn(t, lon, lat) -> height of the lock's ridge top above the hair shell. Edges/roots/tips tuck below the shell."""
     hp = HP_TWIN if twin else HP_SINGLE
     P = []; Nn = []
     for k in range(nseg + 1):
@@ -844,6 +866,7 @@ def add_lock(ctrl, width, thick, top_fn, out_fn, mat_idx, nseg=16, twin=True, ro
         else: tg = P[k + 1] - P[k - 1]
         if tg.length < 1e-9: tg = Vector((0, 0, 1))
         T.append(tg.normalized())
+    zr = _zone_range(ctrl, nseg, wave, phase) if callable(mat_idx) else None
     rows = []
     for k in range(nseg + 1):
         t = k / nseg
@@ -860,15 +883,15 @@ def add_lock(ctrl, width, thick, top_fn, out_fn, mat_idx, nseg=16, twin=True, ro
             row.append(hair_bm.verts.new(P[k] + off))
         rows.append(row)
     for k in range(nseg):
+        mi = zr[k] if zr is not None else mat_idx
         for ai in range(6):
             a = rows[k][ai]; b = rows[k + 1][ai]; c = rows[k + 1][ai + 1]; d = rows[k][ai + 1]
             try:
-                f = hair_bm.faces.new((a, d, c, b)); f.smooth = True; f.material_index = mat_idx
+                f = hair_bm.faces.new((a, d, c, b)); f.smooth = True; f.material_index = mi
             except ValueError:
                 pass
 
 def top_arch(t, peak, root=-0.0032, tip=-0.0042, tp=0.5, pw=0.85):
-    """protrusion profile: tucked root, ridge peaking around t=tp, tucked tip."""
     if t < tp:
         u = _sm1(t / tp)
         return root + (peak - root) * (u ** pw)
@@ -901,23 +924,16 @@ def add_wisp(p0, d_out, length, rad0, rad1, nseg=6, mat_idx=1, curl=0.35, segs=3
                 pass
 
 rnd = _rng.uniform
-def phase_dummy(lo, la):
-    return math.sin(lo * 0.13 + la * 0.07) * 0.05
 
-def lat0_dummy(v):
-    return v
-
-
-# --- F1: short hairline locks lying along the hairline (soft edge + swept-back roots on the forehead)
-for i in range(32):
-    lon0 = -62.0 + i * 3.6 + rnd(-0.9, 0.9)
-    lat0 = hairline_lat(lon0) + 0.2
-    ln = rnd(15.0, 22.0) * (0.85 if lon0 < -30 else 1.0)
+# --- F1: hairline locks lying along the low hairline (soft visible hairline + swept-back roots on the forehead)
+for i in range(34):
+    lon0 = -64.0 + i * 3.8 + rnd(-0.9, 0.9)
+    lat0 = hairline_lat(lon0) + 0.3
+    ln = rnd(16.0, 24.0) * (0.85 if lon0 < -34 else 1.0)
     ctrl = [(lon0, lat0), (lon0 + 2.4 + rnd(-0.8, 0.8), lat0 + ln * 0.36), (lon0 + 7.5 + rnd(-1.5, 1.5), lat0 + ln * 0.72), (lon0 + 14.0 + rnd(-2, 2), lat0 + ln)]
-    pk = rnd(0.0017, 0.0029)
-    top = lambda t, lo, la, P=pk: top_arch(t, P, root=-0.0012, tip=-0.0042, tp=0.42, pw=0.8)
-    mat_ = 1 if (-12.0 < lon0 < 28.0 and i % 5 == 0) else 0
-    add_lock(ctrl, rnd(0.0100, 0.0140), rnd(0.0022, 0.0030), top, lambda t: 0.0, mat_, nseg=11, twin=bool(rnd(0, 1) < 0.45), wave=0.5, phase=rnd(0, 6))
+    pk = rnd(0.0013, 0.0024)
+    top = lambda t, lo, la, P=pk: top_arch(t, P, root=-0.0006, tip=-0.0042, tp=0.42, pw=0.8)
+    add_lock(ctrl, rnd(0.0115, 0.0160), rnd(0.0026, 0.0036), top, lambda t: 0.0, hair_zone, nseg=11, twin=bool(rnd(0, 1) < 0.45), wave=0.55, phase=rnd(0, 6))
 
 # --- F2: main top sweep (from the front hairline, up over the crown, spiralling left and down the back-left)
 for i in range(40):
@@ -926,61 +942,56 @@ for i in range(40):
     ctrl = [(lon0, lat0), (lon0 + 10.0, lat0 + 0.42 * (79.0 - lat0)), (lon0 + 34.0 + rnd(-3, 4), 78.0 + rnd(-2.5, 3.0)),
             (lon0 + 68.0 + rnd(-5, 5), 74.0 + rnd(-3, 3)), (lon0 + 104.0 + rnd(-5, 5), 58.0 + rnd(-5, 4)),
             (min(179.0, lon0 + 138.0), 33.0 + rnd(-6, 6)), (min(179.5, lon0 + 152.0), 14.0 + rnd(-5, 5))]
-    pk = rnd(0.0016, 0.0032) + 0.0012 * math.exp(-(lon0 / 40.0) ** 2)
-    top = lambda t, lo, la, P=pk: top_arch(t, P, root=-0.0042, tip=-0.0048, tp=0.36 + 0.06 * math.sin(phase_dummy(lo, la)), pw=0.9)
-    mat_ = 1 if (i % 4 == 0 and -24.0 < lon0 < 30.0) else 0
-    add_lock(ctrl, rnd(0.0115, 0.0165), rnd(0.0030, 0.0044), top, lambda t: 0.0, mat_, nseg=18, twin=bool(rnd(0, 1) < 0.72), wave=0.8, phase=rnd(0, 6))
+    pk = rnd(0.0018, 0.0036) + 0.0018 * math.exp(-(lon0 / 40.0) ** 2)
+    top = lambda t, lo, la, P=pk: top_arch(t, P, root=-0.0042, tip=-0.0048, tp=0.36 + 0.06 * math.sin(lo * 0.13 + la * 0.07) * 0.05, pw=0.9)
+    add_lock(ctrl, rnd(0.0115, 0.0165), rnd(0.0030, 0.0044), top, lambda t: 0.0, hair_zone, nseg=18, twin=bool(rnd(0, 1) < 0.72), wave=0.8, phase=rnd(0, 6))
 
-# --- F2b: his right front/top locks sweeping up over the right crown and down the right-back (mirror flow)
+# --- F2b: his right front/top locks sweeping up over the right crown and down the right-back
 for i in range(14):
     lon0 = -68.0 + i * 2.2 + rnd(-0.8, 0.8)
     lat0 = hairline_lat(lon0) + rnd(2.0, 4.5)
     ctrl = [(lon0, lat0), (lon0 - 4.0, lat0 + 0.45 * (79.0 - lat0)), (lon0 - 7.0 + rnd(-2, 2), 77.5 + rnd(-2.5, 2.5)),
             (lon0 - 16.0 + rnd(-3, 3), 71.0 + rnd(-3, 3)), (lon0 - 50.0 + rnd(-4, 4), 57.0 + rnd(-4, 4)),
             (lon0 - 92.0 + rnd(-4, 4), 36.0 + rnd(-5, 5)), (max(-179.5, lon0 - 110.0), 15.0 + rnd(-5, 5))]
-    pk = rnd(0.0015, 0.0030)
-    top = lambda t, lo, la, P=pk: top_arch(t, P, root=-0.0042, tip=-0.0048, tp=0.36 + 0.06 * math.sin(phase_dummy(lo, la)), pw=0.9)
-    mat_ = 1 if (i % 4 == 1) else 0
-    add_lock(ctrl, rnd(0.0115, 0.0160), rnd(0.0030, 0.0044), top, lambda t: 0.0, mat_, nseg=18, twin=bool(rnd(0, 1) < 0.7), wave=0.8, phase=rnd(0, 6))
+    pk = rnd(0.0017, 0.0034)
+    top = lambda t, lo, la, P=pk: top_arch(t, P, root=-0.0042, tip=-0.0048, tp=0.36 + 0.06 * math.sin(lo * 0.13 + la * 0.07) * 0.05, pw=0.9)
+    add_lock(ctrl, rnd(0.0115, 0.0160), rnd(0.0030, 0.0044), top, lambda t: 0.0, hair_zone, nseg=18, twin=bool(rnd(0, 1) < 0.7), wave=0.8, phase=rnd(0, 6))
 
 # --- F3: the front swoop crest (rises at the front, rolls over to his left, flares slightly above the left ear)
 for i in range(26):
-    lon0 = -42.0 + i * 2.75 + rnd(-0.9, 0.9)
+    lon0 = -44.0 + i * 2.9 + rnd(-0.9, 0.9)
     lat0 = hairline_lat(lon0) + rnd(0.8, 2.2)
-    q = _G(lon0, 60, 6, 60, 24, 20)
-    a_end = 76.0 + rnd(-5, 5)
+    q = _G(lon0, 60, 4, 60, 26, 20)
     ctrl = [(lon0, lat0), (lon0 + 7.5, lat0 + 0.46 * (76.0 - lat0)), (lon0 + 19.0 + rnd(-2, 2), 71.5 + rnd(-3, 3)),
             (lon0 + 39.0 + rnd(-4, 4), 72.5 + rnd(-3, 3)), (lon0 + 56.0 + rnd(-4, 4), 60.0 + rnd(-4, 4)),
             (lon0 + 70.0 + rnd(-4, 4), 48.0 + rnd(-4, 4)), (lon0 + 78.0 + rnd(-3, 3), 38.0 + rnd(-4, 3))]
-    pk = rnd(0.0052, 0.0085) * (0.85 + 0.22 * q)
+    pk = rnd(0.0060, 0.0105) * (0.85 + 0.22 * q)
     top = lambda t, lo, la, P=pk: top_arch(t, P, root=-0.0038, tip=-0.0058, tp=0.42, pw=0.8)
-    out = lambda t: 0.0030 * _sm1(t / 0.35) + 0.0075 * _sm1((t - 0.70) / 0.30)
-    mat_ = 1 if (i % 6 != 4) else 0
-    add_lock(ctrl, rnd(0.0105, 0.0155), rnd(0.0036, 0.0052), top, out, mat_, nseg=20, twin=bool(rnd(0, 1) < 0.7), wave=1.1, phase=rnd(0, 6))
+    out = lambda t: 0.0030 * _sm1(t / 0.35) + 0.0090 * _sm1((t - 0.70) / 0.30)
+    add_lock(ctrl, rnd(0.0110, 0.0160), rnd(0.0036, 0.0052), top, out, hair_zone, nseg=20, twin=bool(rnd(0, 1) < 0.7), wave=1.1, phase=rnd(0, 6))
 
-# --- F4: side locks sweeping back toward the rear (both sides) + sideburns
+# --- F4: side locks sweeping back over the ears (both sides) + sideburns in front of the ear
 for s in (1, -1):
-    for i in range(25):
-        a0 = 45.0 + i * 2.05 + rnd(-0.7, 0.7)
-        lon0 = s * a0; lat0 = hairline_lat(a0) + rnd(3.4, 6.0)
-        drop = 11.0 + rnd(-4, 6) + (lat0 - 20.0) * 0.18
+    for i in range(26):
+        a0 = 42.0 + i * 2.15 + rnd(-0.7, 0.7)
+        lon0 = s * a0; lat0 = hairline_lat(a0) + rnd(2.6, 5.6)
+        drop = 10.0 + rnd(-4, 6) + (lat0 - 22.0) * 0.16
         ctrl = [(lon0, lat0), (s * (a0 + 9.0), lat0 + 1.5 + rnd(-1.5, 1.5)), (s * (a0 + 22.0), lat0 - drop * 0.25),
                 (s * (a0 + 38.0), lat0 - drop * 0.62), (s * min(178.0, a0 + 56.0), lat0 - drop)]
-        pk = rnd(0.0017, 0.0030)
+        pk = rnd(0.0020, 0.0034)
         top = lambda t, lo, la, P=pk: top_arch(t, P, root=-0.0042, tip=-0.0048, tp=0.28, pw=0.9)
-        outw = 0.0020 if s > 0 else 0.0014
-        mat_ = 1 if (s > 0 and lat0 > 26 and i % 4 == 0) else 0
-        add_lock(ctrl, rnd(0.0105, 0.0150), rnd(0.0026, 0.0038), top, lambda t, o=outw: o * math.sin(math.pi * t) ** 0.8, mat_, nseg=16, twin=bool(rnd(0, 1) < 0.55), wave=0.55, phase=rnd(0, 6))
+        outw = 0.0024 if s > 0 else 0.0018
+        add_lock(ctrl, rnd(0.0105, 0.0155), rnd(0.0028, 0.0040), top, lambda t, o=outw: o * math.sin(math.pi * t) ** 0.8, hair_zone, nseg=16, twin=bool(rnd(0, 1) < 0.55), wave=0.55, phase=rnd(0, 6))
     for i in range(6):
         a0 = 52.0 + i * 6.0 + rnd(-1, 1)
         lon0 = s * a0; lat0 = hairline_lat(a0) + rnd(1.0, 2.6)
         le = max(hairline_lat(a0 + 20.0) - 1.5, lat0 - 22.0)
         ctrl = [(lon0, lat0), (s * (a0 + 5.0), lat0 - 4.0), (s * (a0 + 12.0), lat0 - 11.0), (s * (a0 + 20.0), le)]
-        pk = rnd(0.0032, 0.0042)
+        pk = rnd(0.0032, 0.0044)
         top = lambda t, lo, la, P=pk: top_arch(t, P, root=-0.0026, tip=-0.0042, tp=0.36)
-        add_lock(ctrl, rnd(0.0075, 0.0105), rnd(0.0028, 0.0038), top, lambda t: 0.0015 * math.sin(math.pi * t), 0 if rnd(0, 1) < 0.7 else 2, nseg=9, twin=False, wave=0.5, phase=rnd(0, 6))
+        add_lock(ctrl, rnd(0.0080, 0.0110), rnd(0.0028, 0.0038), top, lambda t: 0.0015 * math.sin(math.pi * t), 0 if rnd(0, 1) < 0.7 else 2, nseg=9, twin=False, wave=0.5, phase=rnd(0, 6))
 
-# --- F5: back / nape locks (swept diagonally down to the nape hairline, shorter towards the center)
+# --- F5: back / nape locks (swept diagonally down to the nape hairline, staggered roots hidden in the mass)
 for s in (1, -1):
     for i in range(25):
         a0 = 93.0 + i * 3.45 + rnd(-1.6, 1.6)
@@ -992,37 +1003,37 @@ for s in (1, -1):
                 (s * min(179.0, a0 + 7.0), lat_hi + (lat_lo - lat_hi) * 0.72), (s * min(179.5, a0 + 5.0), lat_lo), (s * a0, le)]
         pk = rnd(0.0016, 0.0028)
         top = lambda t, lo, la, P=pk: top_arch(t, P, root=-0.0044, tip=-0.0040, tp=0.42, pw=0.9)
-        mat_ = 2 if (le < -18.0 and i % 3 == 0) else (1 if i % 5 == 2 else 0)
-        add_lock(ctrl, rnd(0.0105, 0.0145), rnd(0.0025, 0.0037), top, lambda t: 0.0, mat_, nseg=16, twin=bool(rnd(0, 1) < 0.6), wave=0.6, phase=rnd(0, 6), tip_w=0.30)
+        add_lock(ctrl, rnd(0.0105, 0.0145), rnd(0.0025, 0.0037), top, lambda t: 0.0, hair_zone, nseg=16, twin=bool(rnd(0, 1) < 0.6), wave=0.6, phase=rnd(0, 6), tip_w=0.30)
 
 # --- F6: flyaway wisps (top crest, left wing, right side puff, back, nape, forehead hairline)
-def wisp_at(lon, lat, lift_extra, dir_lon, dir_lat, length, r0, r1, mat_idx=1, curl=0.35, out_extra=0.0):
+def wisp_at(lon, lat, lift_extra, dir_lon, dir_lat, length, r0, r1, mat_idx=None, curl=0.35, out_extra=0.0):
     p0, d0 = scalp_pt(lon, lat, shell_lift(lon, lat) + lift_extra, shell_out(lon, lat) + out_extra)
     q1, _ = scalp_pt(lon + dir_lon, lat + dir_lat, shell_lift(lon + dir_lon, lat + dir_lat) + lift_extra + 0.004, shell_out(lon + dir_lon, lat + dir_lat))
     dvec = (q1 - p0)
     if dvec.length < 1e-6: dvec = d0.copy()
     dvec.normalize()
     dvec = (dvec * 0.72 + d0 * 0.28).normalized()
+    if mat_idx is None: mat_idx = hair_zone(0.0, lon, lat)
     add_wisp(p0, dvec, length, r0, r1, nseg=6, mat_idx=mat_idx, curl=curl)
 
 for k in range(26):        # top / crest
     lon = rnd(-26, 56); lat = rnd(58, 82)
-    wisp_at(lon, lat, rnd(0.006, 0.012), rnd(10, 22), rnd(-4, 8), rnd(0.026, 0.046), rnd(0.0010, 0.0016), 0.0004, 1 if rnd(0, 1) < 0.75 else 0, curl=rnd(0.15, 0.5))
+    wisp_at(lon, lat, rnd(0.007, 0.014), rnd(10, 22), rnd(-4, 8), rnd(0.028, 0.048), rnd(0.0010, 0.0016), 0.0004, curl=rnd(0.15, 0.5))
 for k in range(10):        # his left wing
-    lon = rnd(56, 90); lat = rnd(26, 54)
-    wisp_at(lon, lat, rnd(0.004, 0.009), rnd(8, 18), rnd(-8, 2), rnd(0.024, 0.042), rnd(0.0010, 0.0015), 0.0004, 1, curl=rnd(0.1, 0.4), out_extra=rnd(0.0, 0.004))
-for k in range(7):         # his right side puff
-    lon = rnd(-92, -58); lat = rnd(20, 48)
-    wisp_at(lon, lat, rnd(0.003, 0.007), rnd(-16, -6), rnd(-8, 2), rnd(0.022, 0.038), rnd(0.0009, 0.0014), 0.0004, 1 if rnd(0, 1) < 0.5 else 0, curl=rnd(0.15, 0.45), out_extra=rnd(0.0, 0.003))
+    lon = rnd(56, 92); lat = rnd(24, 52)
+    wisp_at(lon, lat, rnd(0.005, 0.011), rnd(8, 18), rnd(-8, 2), rnd(0.026, 0.044), rnd(0.0010, 0.0015), 0.0004, curl=rnd(0.1, 0.4), out_extra=rnd(0.0, 0.005))
+for k in range(8):         # his right side puff
+    lon = rnd(-94, -58); lat = rnd(18, 46)
+    wisp_at(lon, lat, rnd(0.004, 0.009), rnd(-16, -6), rnd(-8, 2), rnd(0.024, 0.040), rnd(0.0009, 0.0014), 0.0004, curl=rnd(0.15, 0.45), out_extra=rnd(0.0, 0.004))
 for k in range(8):         # back / crown
     lon = rnd(112, 176) * (1 if rnd(0, 1) < 0.5 else -1); lat = rnd(-8, 46)
-    wisp_at(lon, lat, rnd(0.003, 0.007), (6 if lon > 0 else -6) + rnd(-4, 4), rnd(-10, 4), rnd(0.022, 0.038), rnd(0.0009, 0.0014), 0.0004, 1 if rnd(0, 1) < 0.45 else 0, curl=rnd(0.2, 0.5))
+    wisp_at(lon, lat, rnd(0.004, 0.009), (6 if lon > 0 else -6) + rnd(-4, 4), rnd(-10, 4), rnd(0.024, 0.040), rnd(0.0009, 0.0014), 0.0004, curl=rnd(0.2, 0.5))
 for k in range(12):        # nape ends
     lon = rnd(122, 178) * (1 if rnd(0, 1) < 0.5 else -1); lat = hairline_lat(lon) + rnd(1, 8)
-    wisp_at(lon, lat, rnd(0.000, 0.002), 1.6 if lon > 0 else -1.6, rnd(-9, -3), rnd(0.016, 0.028), rnd(0.0008, 0.0012), 0.0003, 0 if rnd(0, 1) < 0.5 else 1, curl=rnd(0.3, 0.6))
+    wisp_at(lon, lat, rnd(0.001, 0.003), 1.6 if lon > 0 else -1.6, rnd(-9, -3), rnd(0.016, 0.028), rnd(0.0008, 0.0012), 0.0003, curl=rnd(0.3, 0.6))
 for k in range(14):        # soft hairline wisps lying on the forehead / temples
-    lon = rnd(-48, 46); lat = hairline_lat(lon) + rnd(0.8, 3.2)
-    wisp_at(lon, lat, rnd(-0.0020, 0.0000), rnd(-14, 14), rnd(4, 13), rnd(0.010, 0.019), rnd(0.0007, 0.0011), 0.0003, 1 if rnd(0, 1) < 0.6 else 0, curl=rnd(0.1, 0.3))
+    lon = rnd(-50, 46); lat = hairline_lat(lon) + rnd(0.8, 3.2)
+    wisp_at(lon, lat, rnd(-0.0012, 0.0004), rnd(-14, 14), rnd(4, 13), rnd(0.012, 0.022), rnd(0.0008, 0.0012), 0.0003, curl=rnd(0.1, 0.3))
 
 hair_me = bpy.data.meshes.new("TrumpHair"); hair_bm.to_mesh(hair_me); hair_bm.free()
 for p_ in hair_me.polygons: p_.use_smooth = True
@@ -1059,7 +1070,7 @@ def add_tube(bm, pts, radii, segs=4, mat_idx=0):
     except ValueError:
         pass
 
-BROW_PATH = [(0.0076, 1.7964), (0.0180, 1.8008), (0.0302, 1.8038), (0.0424, 1.8036), (0.0538, 1.8008), (0.0646, 1.7956)]
+BROW_PATH = [(0.0082, 1.7976), (0.0182, 1.8018), (0.0304, 1.8048), (0.0426, 1.8046), (0.0542, 1.8018), (0.0652, 1.7966)]
 
 def brow_mesh(side):
     brng = random.Random(771 + (1 if side > 0 else 2))
@@ -1069,7 +1080,7 @@ def brow_mesh(side):
         x, z = cr(BROW_PATH, t)
         return x * side, z
     def bh(t):
-        return 0.0040 + 0.0032 * math.sin(math.pi * min(1.0, t / 0.86)) ** 0.8
+        return 0.0048 + 0.0032 * math.sin(math.pi * min(1.0, t / 0.86)) ** 0.8
     # base pad: soft raised brow cushion
     rows = []; nseg = 14; across = 5; A_ = [-1.0, -0.55, 0.0, 0.55, 1.0]; H_ = [0.0, 0.75, 1.0, 0.75, 0.0]
     for k in range(nseg + 1):
@@ -1078,7 +1089,7 @@ def brow_mesh(side):
         for ai, a in enumerate(A_):
             px = x * (1.0 + 0.0); pz = z + a * h
             # pad curves back into the brow ridge at its edges
-            py = skin_y(px, pz) - 0.00035 - 0.0011 * H_[ai] * (0.6 + 0.4 * math.sin(math.pi * min(1.0, t + 0.1)))
+            py = skin_y(px, pz) - 0.00045 - 0.0017 * H_[ai] * (0.6 + 0.4 * math.sin(math.pi * min(1.0, t + 0.1)))
             if abs(side * px) < 0.0001: pass
             row.append(bm.verts.new((px, py, pz)))
         rows.append(row)
@@ -1090,7 +1101,7 @@ def brow_mesh(side):
             except ValueError:
                 pass
     # hair tufts
-    for i in range(140):
+    for i in range(156):
         t = brng.betavariate(1.55, 1.35)
         t = 0.02 + 0.96 * t
         bx, bz = bpos(t)
@@ -1105,7 +1116,7 @@ def brow_mesh(side):
         else:
             ang = brng.uniform(-6.0, 22.0)
         ang = math.radians(ang) * side
-        ln = brng.uniform(0.0068, 0.0106) * (1.0 if t < 0.72 else 0.84)
+        ln = brng.uniform(0.0074, 0.0116) * (1.0 if t < 0.72 else 0.86)
         npts = 4; pts = []; rad = []
         # tip tends toward the brow centerline tangent (hairs comb along the brow)
         tx, tz = bpos(min(1.0, t + 0.08)); tx0, tz0 = bpos(max(0.0, t - 0.02))
@@ -1117,11 +1128,11 @@ def brow_mesh(side):
             dx = dx0 * (1.0 - 0.45 * s) + tvx * 0.45 * s
             dzz = dz_hair * (1.0 - 0.55 * s) + tvz * 0.55 * s
             px = x0 + dx * ln * s; pz = z0 + dzz * ln * s + 0.0006 * math.sin(math.pi * s) * (1.0 if t < 0.5 else 0.4)
-            lift_ = 0.00035 + 0.00125 * math.sin(math.pi * min(1.0, s * 1.15)) * (0.4 + 0.6 * math.sin(math.pi * min(1.0, t + 0.08)))
+            lift_ = 0.00045 + 0.00155 * math.sin(math.pi * min(1.0, s * 1.15)) * (0.4 + 0.6 * math.sin(math.pi * min(1.0, t + 0.08)))
             py = skin_y(side * px, pz) - lift_
             pts.append(Vector((px, py, pz)))
-            rad.append((0.00072 - 0.00044 * s) * (0.85 + 0.3 * math.sin(math.pi * min(1.0, t + 0.1))))
-        add_tube(bm, pts, rad, segs=4, mat_idx=1 if brng.random() < 0.30 else 0)
+            rad.append((0.00086 - 0.00050 * s) * (0.85 + 0.3 * math.sin(math.pi * min(1.0, t + 0.1))))
+        add_tube(bm, pts, rad, segs=4, mat_idx=1 if brng.random() < 0.28 else 0)
     me = bpy.data.meshes.new("brow_" + ("L" if side > 0 else "R")); bm.to_mesh(me); bm.free()
     for p_ in me.polygons: p_.use_smooth = True
     me.materials.append(BROW); me.materials.append(BROW_HI)
@@ -2387,13 +2398,13 @@ def head_weight_field(ob):
         eu = nsm((z - (ez - 0.0005)) / 0.0075)
         f["eyelid.upper." + sd] = 0.62 * em * eu
         f["eyelid.lower." + sd] = 0.55 * em * (1.0 - eu)
-    f["cheek.L"] = 0.48 * sbump(P, (0.058, -0.100, 1.722), (0.034, 0.040, 0.030))
-    f["cheek.R"] = 0.48 * sbump(P, (-0.058, -0.100, 1.722), (0.034, 0.040, 0.030))
+    f["cheek.L"] = 0.48 * sbump(P, (0.058, -0.108, 1.722), (0.034, 0.040, 0.030))
+    f["cheek.R"] = 0.48 * sbump(P, (-0.058, -0.108, 1.722), (0.034, 0.040, 0.030))
     jowl_m = nsm((1.720 - z) / 0.032) * nsm((z - 1.598) / 0.030) * nsm((ax - 0.032) / 0.020) * nsm((0.038 - y) / 0.030)
     f["jowl.L"] = 0.55 * jowl_m * sideL; f["jowl.R"] = 0.55 * jowl_m * sideR
-    f["nose.tip"] = 0.72 * sbump(P, (0.0, -0.142, 1.724), (0.026, 0.026, 0.024))
-    f["nostril.L"] = 0.70 * sbump(P, (0.0195, -0.132, 1.710), (0.0135, 0.020, 0.0135))
-    f["nostril.R"] = 0.70 * sbump(P, (-0.0195, -0.132, 1.710), (0.0135, 0.020, 0.0135))
+    f["nose.tip"] = 0.72 * sbump(P, (0.0, -0.148, 1.736), (0.028, 0.030, 0.025))
+    f["nostril.L"] = 0.70 * sbump(P, (0.013, -0.134, 1.719), (0.014, 0.022, 0.014))
+    f["nostril.R"] = 0.70 * sbump(P, (-0.013, -0.134, 1.719), (0.014, 0.022, 0.014))
     ear_yz = nsm((z - 1.722) / 0.016) * nsm((1.848 - z) / 0.020) * nsm((y + 0.052) / 0.016) * nsm((0.050 - y) / 0.014)
     f["ear.L"] = 0.78 * nsm((x - 0.086) / 0.007) * ear_yz
     f["ear.R"] = 0.78 * nsm((-x - 0.086) / 0.007) * ear_yz
@@ -2414,10 +2425,11 @@ def hair_weight_field(ob):
     P = _ob_pos(ob); x, y, z = P[:, 0], P[:, 1], P[:, 2]
     names = ["head", "hair.quiff", "hair.side.L", "hair.side.R", "hair.back"]
     W = np.zeros((len(P), len(names)), dtype=np.float64)
-    W[:, 1] = 0.72 * nsm((1.0 - ((x - 0.015) / 0.095) ** 2 - ((y + 0.045) / 0.068) ** 2 - ((z - 1.888) / 0.055) ** 2) * 2.0)
-    W[:, 2] = 0.55 * nsm((1.0 - ((x - 0.085) / 0.048) ** 2 - ((y - 0.015) / 0.080) ** 2 - ((z - 1.830) / 0.072) ** 2) * 2.0)
-    W[:, 3] = 0.48 * nsm((1.0 - ((x + 0.085) / 0.048) ** 2 - ((y - 0.015) / 0.080) ** 2 - ((z - 1.830) / 0.072) ** 2) * 2.0)
-    W[:, 4] = 0.60 * nsm((1.0 - (x / 0.090) ** 2 - ((y - 0.085) / 0.058) ** 2 - ((z - 1.805) / 0.090) ** 2) * 2.0)
+    W[:, 1] = 0.72 * nsm((1.0 - ((x - 0.015) / 0.090) ** 2 - ((y + 0.040) / 0.075) ** 2 - ((z - 1.918) / 0.062) ** 2) * 2.0)
+    W[:, 2] = 0.55 * nsm((1.0 - ((x - 0.086) / 0.062) ** 2 - ((y - 0.000) / 0.090) ** 2 - ((z - 1.832) / 0.066) ** 2) * 2.0)
+    W[:, 3] = 0.48 * nsm((1.0 - ((x + 0.086) / 0.062) ** 2 - ((y - 0.000) / 0.090) ** 2 - ((z - 1.832) / 0.066) ** 2) * 2.0)
+    W[:, 4] = np.maximum(0.60 * nsm((1.0 - (x / 0.095) ** 2 - ((y - 0.090) / 0.062) ** 2 - ((z - 1.822) / 0.095) ** 2) * 2.0),
+                     0.55 * nsm((1.0 - (x / 0.075) ** 2 - ((y - 0.088) / 0.062) ** 2 - ((z - 1.725) / 0.058) ** 2) * 2.0))
     s = W[:, 1:].sum(1)
     sc = np.where(s > 0.90, 0.90 / np.maximum(s, 1e-9), 1.0)
     W[:, 1:] *= sc[:, None]
@@ -2548,8 +2560,10 @@ def assign_body_part_weights(ob):
     elif ("Sleeve" in nm) or ("Cuff" in nm) or ("ShBall" in nm) or ("ElBall" in nm): assign_arm_weights(ob, side)
     elif nm.startswith("Trouser"): assign_leg_weights(ob, side)
     elif nm.startswith("Shoe"): assign_shoe_weights(ob, side)
-    elif nm.startswith("TieKnot"): assign_knot_weights(ob)
-    elif nm.startswith("Tie"): assign_tie_weights(ob)
+    elif nm.startswith("TieKnot"): assign_torso_weights(ob)   # 2026-12-18 tie clip fix: tie + knot follow the SAME cloth
+    elif nm.startswith("Tie"): assign_torso_weights(ob)       # field as the shirt/belly/jacket so the lower tie can never sink
+                                                              # into the shirt when spine/chest/belly bend (was tie.01-03 chain
+                                                              # spring-lagging behind chest -> lower tie vanished inside the shirt)
     elif nm.startswith("Lapel"): assign_lapel_weights(ob, side)
     elif nm.startswith("pin_"): assign_lapel_weights(ob, "L")
     elif nm.startswith("ShirtCollar"): assign_collar_weights(ob)
@@ -2592,7 +2606,7 @@ BONES = {
     "jaw": ((0, 0.015, 1.742), (0, -0.085, 1.655), "head"),
     "tongue.01": ((0, -0.086, 1.6875), (0, -0.099, 1.6875), "jaw"),
     "tongue.02": ((0, -0.099, 1.6875), (0, -0.113, 1.6885), "tongue.01"),
-    "nose.tip": ((0, -0.120, 1.727), (0, -0.150, 1.722), "head"),
+    "nose.tip": ((0, -0.130, 1.735), (0, -0.159, 1.744), "head"),
     "brow.L": ((0.038, -0.128, 1.802), (0.038, -0.150, 1.804), "head"),
     "brow.R": ((-0.038, -0.128, 1.802), (-0.038, -0.150, 1.804), "head"),
     "eye.L": ((0.036, -0.097, 1.785), (0.036, -0.120, 1.785), "head"),
@@ -2632,9 +2646,9 @@ for side, sx in (("L", 1), ("R", -1)):
     BONES[f"lip.upper.{side}"] = ((0.004 * sx, M_Y - 0.006, M_Z + 0.002), (0.028 * sx, M_Y - 0.008, M_Z + 0.007), "head")
     BONES[f"lip.lower.{side}"] = ((0.004 * sx, M_Y - 0.006, M_Z - 0.002), (0.028 * sx, M_Y - 0.008, M_Z - 0.007), "head")
     BONES[f"mouth.corner.{side}"] = (mx((0.031, M_Y - 0.005, M_Z)), mx((0.046, M_Y - 0.004, M_Z + 0.002)), "head")
-    BONES[f"cheek.{side}"] = (mx((0.052, -0.090, 1.725)), mx((0.066, -0.116, 1.712)), "head")
-    BONES[f"jowl.{side}"] = (mx((0.062, -0.070, 1.668)), mx((0.070, -0.078, 1.625)), "jaw")
-    BONES[f"nostril.{side}"] = (mx((0.010, -0.124, 1.712)), mx((0.022, -0.140, 1.708)), "head")
+    BONES[f"cheek.{side}"] = (mx((0.052, -0.100, 1.723)), mx((0.066, -0.118, 1.713)), "head")
+    BONES[f"jowl.{side}"] = (mx((0.068, -0.080, 1.670)), mx((0.076, -0.078, 1.622)), "jaw")
+    BONES[f"nostril.{side}"] = (mx((0.011, -0.126, 1.719)), mx((0.022, -0.136, 1.719)), "head")
     BONES[f"ear.{side}"] = (mx((0.080, 0.004, 1.765)), mx((0.104, 0.012, 1.805)), "head")
 BONES.update(FINGER_BONES)
 

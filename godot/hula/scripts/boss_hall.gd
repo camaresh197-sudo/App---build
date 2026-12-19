@@ -938,13 +938,15 @@ void fragment() {
 	float st = UV.x * 1.3 + UV.y * 0.6 - song_t * 0.15;
 	vec3 bg = hsv(fract(st * 0.35 + song_t * 0.03), 0.7, 0.18 + 0.1 * smoothstep(0.4, 0.5, abs(fract(st * 3.0) - 0.5)));
 	vec3 col = mix(bg, c.rgb, c.a);
-	vec2 g = fract(UV * vec2(256.0, 144.0)) - 0.5;
-	col *= 0.86 + 0.14 * smoothstep(0.5, 0.2, max(abs(g.x), abs(g.y)));
-	col *= 0.94 + 0.06 * sin(UV.y * 900.0);
+	// 2026-12-18 big-screen quality pass: fine 640x360 LED cell grid with soft edges (was 256x144 with a 0.86 cell mask,
+	// which read blocky on the 28 m quad), very faint scanlines, gentler beat pulse + vignette
+	vec2 g = fract(UV * vec2(640.0, 360.0)) - 0.5;
+	col *= 0.95 + 0.05 * smoothstep(0.5, 0.18, max(abs(g.x), abs(g.y)));
+	col *= 0.985 + 0.015 * sin(UV.y * 1440.0);
 	float pb = exp(-mod(song_t, beat) * 9.0);
-	col *= 1.05 + 0.12 * pb;
+	col *= 1.02 + 0.08 * pb;
 	vec2 v = UV - 0.5;
-	col *= 1.0 - 0.45 * dot(v, v);
+	col *= 1.0 - 0.26 * dot(v, v);
 	ALBEDO = col;
 }
 """

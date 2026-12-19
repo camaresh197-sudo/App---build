@@ -231,13 +231,16 @@ func _ready() -> void:
 	env.fog_enabled = true; env.fog_light_color = Color("2a1438"); env.fog_density = 0.006
 	var we := WorldEnvironment.new(); we.environment = env; vp.add_child(we)
 	# the big screen's feed: a 2D canvas viewport (timer / title / live close-up + messages)
-	screen_vp = SubViewport.new(); screen_vp.size = Vector2i(640, 360); screen_vp.transparent_bg = true
+	# big screen: 2D canvas at 640x360 logical coords (ScreenDraw) rasterised at 1280x720, and a 1024x576 close-up feed
+	# (was 640x360 / 480x270 -> the LED wall read blocky on the 28 m quad; 2026-12-18 quality pass)
+	screen_vp = SubViewport.new(); screen_vp.size = Vector2i(1280, 720); screen_vp.size_2d_override = Vector2i(640, 360); screen_vp.size_2d_override_stretch = true
+	screen_vp.transparent_bg = true
 	screen_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if qa_audio_only else SubViewport.UPDATE_ALWAYS
 	add_child(screen_vp)
 	screen_draw = ScreenDraw.new(); screen_draw.a = self; screen_vp.add_child(screen_draw)
 	close_vp = screen_vp
 	# live close-up camera on the screen
-	face_vp = SubViewport.new(); face_vp.size = Vector2i(480, 270); face_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	face_vp = SubViewport.new(); face_vp.size = Vector2i(1024, 576); face_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	face_vp.world_3d = vp.world_3d
 	add_child(face_vp)
 	face_cam = Camera3D.new(); face_cam.fov = CLOSE_FOV; face_cam.cull_mask = 1; face_cam.near = 0.1
