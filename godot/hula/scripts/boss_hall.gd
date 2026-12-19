@@ -77,6 +77,7 @@ var dots_mm: MultiMesh
 const PILLAR_HOLE_R := 21.0
 const PILLAR_INNER_ROWS := 6
 var pillar_mode := false
+var crowd_lite := false             # anthem level (set before build): cheaper crowd, see _seats()
 var roof_cap_root: Node3D            # breakable inner roof cap (skin + cap trusses/ribs); hidden by the Pillar after the roof break
 
 func build(parent: Node, b) -> void:
@@ -788,11 +789,19 @@ func _seats() -> void:
 						  [_bx(Vector3(0.48, 0.52, 0.07)), _xf(Vector3(0, 0.66, 0), Vector3(-0.12, 0, 0))],   # back, leaning back
 						  [_bx(Vector3(0.48, 0.07, 0.12)), _xf(Vector3(0, 0.93, 0.03))],          # padded top roll
 						  [_bx(Vector3(0.06, 0.62, 0.36)), _xf(Vector3(0.25, 0.31, -0.16))]])     # armrest and leg
-	var fan := _combine([[_bx(Vector3(0.4, 0.5, 0.26)), _xf(Vector3(0, 0.78, -0.25))],                # torso
-						 [_bx(Vector3(0.12, 0.1, 0.12)), _xf(Vector3(0, 1.07, -0.25))],               # neck
-						 [_sphere(0.115, 8, 4), _xf(Vector3(0, 1.22, -0.25))],                         # head (84-tri fan: far crowd)
-						 [_bx(Vector3(0.36, 0.14, 0.42)), _xf(Vector3(0, 0.55, -0.38))]])            # lap
-	var arm := _combine([[_bx(Vector3(0.08, 0.62, 0.08)), _xf(Vector3(0.18, 1.3, -0.25), Vector3(0, 0, -0.15))]])
+	var fan: ArrayMesh
+	var arm: ArrayMesh
+	if crowd_lite:
+		# anthem level: the shared hall is already culled to 64 cells / 8x4 heads (S124); the singer's level cuts the
+		# crowd further: torso + one 6x3 head sphere (no neck box, no lap box, no arm batch) -> 60 tris/fan vs 116 (+arm 12)
+		fan = _combine([[_bx(Vector3(0.4, 0.5, 0.26)), _xf(Vector3(0, 0.78, -0.25))],
+						[_sphere(0.125, 6, 3), _xf(Vector3(0, 1.16, -0.25))]])
+	else:
+		fan = _combine([[_bx(Vector3(0.4, 0.5, 0.26)), _xf(Vector3(0, 0.78, -0.25))],                # torso
+							 [_bx(Vector3(0.12, 0.1, 0.12)), _xf(Vector3(0, 1.07, -0.25))],               # neck
+							 [_sphere(0.115, 8, 4), _xf(Vector3(0, 1.22, -0.25))],                         # head (8x4 = 80-tri sphere)
+							 [_bx(Vector3(0.36, 0.14, 0.42)), _xf(Vector3(0, 0.55, -0.38))]])            # lap
+		arm = _combine([[_bx(Vector3(0.08, 0.62, 0.08)), _xf(Vector3(0.18, 1.3, -0.25), Vector3(0, 0, -0.15))]])
 	var phone := _bx(Vector3(0.08, 0.15, 0.015))
 	var sx: Array = []; var fx: Array = []; var fc: Array = []; var ax: Array = []; var ac: Array = []; var px: Array = []
 	var hero_row: int = B.HERO_ROW; var rows: int = B.ROWS
@@ -842,8 +851,10 @@ func _seats() -> void:
 				var rec := {"w": xf * Vector3(0, 0, -0.25), "row": i, "fi": fx.size(), "ai": -1, "pi": -1, "alive": true, "xf": fxf}
 				fx.append(fxf); fc.append(Color(h * 9.0, 0, 0, 0))
 				if h < 0.07:                                                       # a phone held up
-					rec.ai = ax.size(); rec.pi = px.size()
-					ax.append(fxf); ac.append(Color(h * 9.0, 0, 0, 0))
+					rec.pi = px.size()
+					if not crowd_lite:
+						rec.ai = ax.size()
+						ax.append(fxf); ac.append(Color(h * 9.0, 0, 0, 0))
 					px.append(fxf * _xf(Vector3(0.27, 1.66, -0.25)))
 				fans.append(rec)
 		for bi in range(1, AISLES + 1):                                        # aisle step lights
