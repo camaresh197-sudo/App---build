@@ -188,11 +188,13 @@ var started := false
 # v54 (user: "At the start of the level, the stage is the color of the pillar. There is a countdown timer of ten seconds...
 # the stage opens up... raises from the bottom of the pillar... Jeff and Patrick are aggressively making out... realize they
 # are on stage... Jeff gives a short intro"): INTRO s of pre-roll with the song clock held back, t runs from -INTRO to 0
-const INTRO := 25.0
-const CD_T0 := -25.0                   # the ten second countdown: 10 at CD_T0, 1 at CD_T0 + 9
-const RISE_T0 := -14.5                 # the stage's lift out of the shaft
-const RISE_T1 := -8.0
-const ANN_T := -15.0                   # the announcer
+# 2026-12-20: the intro blowjob (duo_blow, 10 s) runs from the moment the stage finishes rising (RISE_T1) until -8.0, so
+# the countdown / rise / announcer sit 10 s earlier and the count-in still lands at -4.43.
+const INTRO := 35.0
+const CD_T0 := -35.0                   # the ten second countdown: 10 at CD_T0, 1 at CD_T0 + 9
+const RISE_T0 := -24.5                 # the stage's lift out of the shaft
+const RISE_T1 := -18.0                 # duo_blow starts here and lasts 10 s
+const ANN_T := -25.0                   # the announcer
 const INTRO_PAUSE := 0.8               # a beat of quiet after the count-in, then the song starts as it always did
 var intro_t0 := 0.0
 var intro_on := false
@@ -760,8 +762,9 @@ func _spread_tick(c: Dictionary, dt: float) -> void:
 	var rate := SPREAD_RATE * (4.0 if in_pair else 1.0)
 	c.spr = move_toward(cur, want, rate * dt)
 # up close, both sway in the groove between moves (never the solo dance/sing loops: their arms reach through each other)
-# ---- v54 the pre-roll (t -25 .. 0): dark closed stage, ten second countdown, the announcer, the stage lifts out of the
-# shaft lighting up, Jeff and Patrick make out on it, notice the crowd, take their marks, Jeff counts in
+# ---- v54 the pre-roll (t -35 .. 0): dark closed stage, ten second countdown, the announcer, the stage lifts out of the
+# shaft lighting up, Jeff sucks Patrick off on it for 10 s after it finishes rising, notice the crowd, take their marks,
+# Jeff counts in
 func _intro_timeline(duo_j: Vector2, duo_p: Vector2, home_j: Vector2, home_p: Vector2) -> void:
 	at(CD_T0 - 0.05, func():
 		J.pos = duo_j; P.pos = duo_p; P.alpha = 1.0; _set_alpha(P, 1.0); P.node.visible = true
@@ -771,15 +774,18 @@ func _intro_timeline(duo_j: Vector2, duo_p: Vector2, home_j: Vector2, home_p: Ve
 	at(ANN_T, func(): ann_p.play(); _call("LADIES AND GENTLEMEN"))
 	at(RISE_T0, func(): m.shake = maxf(m.shake, 0.25); _call("STAGE UP"))
 	at(RISE_T1, func(): m.shake = maxf(m.shake, 0.3); m.snd.sfx("hit", 1.0))
-	# making out: duo_makeout (a kiss, heads rocking, hands on shoulders and ribs) twice, with smooches and hearts
-	var mt := -12.4
-	var names := ["duo_makeout", "duo_grope_pj", "duo_grope_jp"]
-	for nm in names:
-		var tt := mt
-		at(tt, func(): J.ap.stop(); P.ap.stop(); _duo(nm); _face(J, "smile", 0.8, 1.5); _face(P, "smile", 1.0, 1.5); _face(P, "tongue_out", 0.6, 1.2); _face(J, "bite", 0.6, 1.2))
-		for k in 5:
-			at(tt + 0.67 + 0.45 * k, func(): _hearts_at(J if k % 2 == 0 else P, 2); m.snd.sfx("pop", 0.35))
-		mt += float(moves.get(nm, {}).get("len", 1.55))
+	# the 10 s blowjob (duo_blow: Jeff drops to his knees and bobs while Patrick turns to him; Patrick finishes ~8.6 s in:
+	# he thrusts and shudders, Jeff pulls off, and both straighten up to their marks before the clip ends)
+	var bt := RISE_T1
+	at(bt, func():
+		J.ap.stop(); P.ap.stop(); _duo("duo_blow")
+		_face(J, "smile", 0.8, 2.0); _face(J, "tongue_out", 0.7, 2.0)
+		_face(P, "smile", 0.8, 2.0); _face(P, "brow_up_L", 0.6, 2.0); _face(P, "brow_up_R", 0.6, 2.0))
+	at(bt + 8.62, func():
+		m.snd.sfx("moan", 1.0)
+		for i in 4: at_now(0.11 * i, _spurt3)
+		_face(P, "surprised", 0.8, 1.2); _face(J, "smile", 0.9, 1.2))
+	var mt := bt + 10.0
 	# they notice
 	var tn := mt + 0.1
 	at(tn, func():
@@ -1965,6 +1971,13 @@ func _hand3() -> Vector3:
 	return _fp_stage(P.pos + Vector2(-0.3 * U, -0.9 * U), float(P.z))
 func _drop3(w: Vector3, v: Vector3) -> void:
 	props.append({"k": "fall", "w": w, "v": v, "sd": randf() * 100.0, "ang": randf() * TAU, "spin": randf_range(-4.0, 4.0), "life": 60.0, "age": 0.0})
+# Patrick's finish in the intro blow (duo_blow): white spurts out of his crotch that fall and bead on the deck
+func _spurt3() -> void:
+	var src: Vector3 = _bone_w(P, "hips") + Vector3(-0.30, -0.26, 0.22)
+	for i in 7:
+		props.append({"k": "drip", "w": src + Vector3(randf_range(-0.08, 0.08), randf_range(-0.04, 0.04), randf_range(-0.08, 0.08)),
+			"v": Vector3(randf_range(-1.6, 0.3), randf_range(0.7, 2.2), randf_range(0.2, 1.3)),
+			"life": randf_range(0.9, 1.6), "age": 0.0, "r": randf_range(0.025, 0.05), "c": Color("fff7fb")})
 func _pile() -> Array:
 	return props.filter(func(o): return o.k == "log")
 func _props(dt: float) -> void:
