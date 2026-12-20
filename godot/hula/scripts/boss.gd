@@ -173,6 +173,18 @@ var J := {}
 var P := {}
 var t := 0.0                           # song time, s (0 = the song's first downbeat)
 var started := false
+# v54 (user: "At the start of the level, the stage is the color of the pillar. There is a countdown timer of ten seconds...
+# the stage opens up... raises from the bottom of the pillar... Jeff and Patrick are aggressively making out... realize they
+# are on stage... Jeff gives a short intro"): INTRO s of pre-roll with the song clock held back, t runs from -INTRO to 0
+const INTRO := 25.0
+const CD_T0 := -25.0                   # the ten second countdown: 10 at CD_T0, 1 at CD_T0 + 9
+const RISE_T0 := -14.5                 # the stage's lift out of the shaft
+const RISE_T1 := -8.0
+const ANN_T := -15.0                   # the announcer
+const JIN_T := -4.9                    # Jeff's "one, two, three" ends at the song's first beat
+var intro_on := false
+var ann_p: AudioStreamPlayer
+var jin_p: AudioStreamPlayer
 var rows_t: Array = []                 # start time of each victory row
 var tl: Array = []                     # [time, Callable] choreography, sorted
 var tl_i := 0
@@ -185,7 +197,7 @@ var sparks: Array = []                 # 2D bits: hit sparks, hearts floating up
 # palm's path, a hit-stop (both freeze HS_T, then catch up), speed lines and a shock ring round the palm,
 # a word, a real slap sound (make_sfx.py), a jolt of the view, then the hearts ring from
 # the contact point
-const SLAPS := {"duo_spank_pj": ["P", [0, 1]], "duo_spank_jp": ["J", [0]], "duo_shit": ["P", [1]]}
+const SLAPS := {"duo_spank_pj": ["P", [0, 1]], "duo_spank_jp": ["J", [0]]}
 const SLAP_WORDS := ["SMACK!", "SLAP!", "WHAP!", "SMACK!"]
 const HS_T := 0.07                     # hit-stop
 const SLAP_CLEAR := 0.45               # m (before BOSS_S): no effect inside this radius of the palm
@@ -306,6 +318,13 @@ func _ready() -> void:
 		var md = JSON.parse_string(mf.get_as_text())
 		if typeof(md) == TYPE_DICTIONARY: moves = md
 	_resize()
+	intro_on = FP and INTRO > 0.0 and OS.get_environment("BOSS_NO_INTRO") != "1"
+	if intro_on:
+		for pd in [["announcer", -1.0], ["jeff_intro", 0.0]]:
+			var ap := AudioStreamPlayer.new(); ap.stream = load("res://audio/boss_intro/%s.ogg" % pd[0]); ap.volume_db = float(pd[1])
+			ap.bus = "Vox" if AudioServer.get_bus_index("Vox") >= 0 else "Master"; add_child(ap)
+			if pd[0] == "announcer": ann_p = ap
+			else: jin_p = ap
 	var R: float = m._right()
 	J.pos = Vector2(R * 0.5 - 115.0, -60.0)
 	P.pos = Vector2(R * 0.5 + 115.0, FOOT_Y)
@@ -509,7 +528,11 @@ func _timeline() -> void:
 		var rr := r
 		at(clip_t0(r), func(): _sing(c, rr))
 	# intro: Jeff drops onto the stage, lands with a STILETTO STOMP and tips his hat
-	at(0.0, func(): _move(J, Vector2(home_j.x, -60.0), home_j, 0.0, 1.45, true); _call("JEFF"))
+	if intro_on:
+		_intro_timeline(duo_j, duo_p, home_j, home_p)
+		at(0.0, func(): _call("JEFF"))
+	else:
+		at(0.0, func(): _move(J, Vector2(home_j.x, -60.0), home_j, 0.0, 1.45, true); _call("JEFF"))
 	at(1.45, func(): _shot(J, "hat_tip"))
 	# A0 "I am Jeff and I'm so gay": he vogues (hands framing his face, then the strike) and strikes on "gay"
 	at(word_t(1, 6) - hit_of("vogue", 0), func(): _shot(J, "vogue", 0.1))
@@ -520,9 +543,13 @@ func _timeline() -> void:
 	# on his mark right after it; they fall into step (the groove: side by side, hips swaying, arms dancing) as Jeff arrives, 0.3 s
 	# before the squeeze. (Before this the hat tip overlapped the walk and read as a slide.)
 	var t_in := clip_t0(5) - 0.42
-	at(t_in, func():
-		P.pos = duo_p; P.node.visible = true; _fade(P, 0.0, 1.0, 1.45); _hearts_at(P, 6); _call("PATRICK")
-	)
+	if intro_on:                                                # already on stage since the intro: he runs over to Jeff
+		at(t_in, func(): _hearts_at(P, 6); _call("PATRICK"))
+		_go(P, duo_p, t_in, t_in + 1.5, "run_man", 0.0, "duo_groove", 0.0, 0.0)
+	else:
+		at(t_in, func():
+			P.pos = duo_p; P.node.visible = true; _fade(P, 0.0, 1.0, 1.45); _hearts_at(P, 6); _call("PATRICK")
+		)
 	_go(J, duo_j, t_in, t_in + 1.5, "run_man", 0.0, "duo_groove", 0.0, 0.0)   # dances over to Patrick instead of walking
 	at(t_in + 1.5, func(): _duo_base())
 	# A4 "Jake's mom plays with Jeff all day": Patrick cups Jeff's crotch on "Jeff" and gives it three squeezes
@@ -691,6 +718,7 @@ func _spread_tick(c: Dictionary, dt: float) -> void:
 	var nxt := 1e9
 	for pt in pair_t:
 		if float(pt) > t - 0.05: nxt = float(pt); break
+	if t < 0.0: nxt = t                                              # the intro's making out stays close
 	var in_pair: bool = String(c.shot).begins_with("duo_") and not (c.shot in SPREAD_OK)
 	var free: bool = (c.shot == "" or c.shot in SPREAD_OK) and c.base == "duo_groove" and c.mv.size() != 4
 	var want := 0.0
@@ -700,6 +728,46 @@ func _spread_tick(c: Dictionary, dt: float) -> void:
 	var rate := SPREAD_RATE * (4.0 if in_pair else 1.0)
 	c.spr = move_toward(cur, want, rate * dt)
 # up close, both sway in the groove between moves (never the solo dance/sing loops: their arms reach through each other)
+# ---- v54 the pre-roll (t -25 .. 0): dark closed stage, ten second countdown, the announcer, the stage lifts out of the
+# shaft lighting up, Jeff and Patrick make out on it, notice the crowd, take their marks, Jeff counts in
+func _intro_timeline(duo_j: Vector2, duo_p: Vector2, home_j: Vector2, home_p: Vector2) -> void:
+	at(CD_T0 - 0.05, func():
+		J.pos = duo_j; P.pos = duo_p; P.alpha = 1.0; _set_alpha(P, 1.0); P.node.visible = true
+		J.yaw = 0.0; P.yaw = 0.0; _duo_base())
+	for i in 10:
+		at(CD_T0 + float(i), func(): m.snd.sfx("hit", 0.7))
+	at(ANN_T, func(): ann_p.play(); _call("LADIES AND GENTLEMEN"))
+	at(RISE_T0, func(): m.shake = maxf(m.shake, 0.25); _call("STAGE UP"))
+	at(RISE_T1, func(): m.shake = maxf(m.shake, 0.3); m.snd.sfx("hit", 1.0))
+	# making out: the two grope moves, back to back, with smooches and hearts
+	var mt := -13.0
+	var names := ["duo_grope_pj", "duo_grope_jp", "duo_grope_pj", "duo_grope_jp", "duo_grope_pj"]
+	for nm in names:
+		var tt := mt
+		at(tt, func(): _duo(nm); _face(J, "smile", 0.8, 1.5); _face(P, "smile", 1.0, 1.5); _face(P, "tongue_out", 0.6, 1.2); _face(J, "bite", 0.6, 1.2))
+		for k in 3:
+			at(tt + 0.35 + 0.45 * k, func(): _hearts_at(J if k % 2 == 0 else P, 2); m.snd.sfx("pop", 0.35))
+		mt += float(moves.get(nm, {}).get("len", 1.55))
+	# they notice
+	var tn := mt + 0.15
+	at(tn, func():
+		_shot(J, "double_take", 0.1); _surprise(J, 1.8); _surprise(P, 1.8); _call("OH!"); m.snd.sfx("pop", 0.9))
+	_go(J, home_j, tn + 1.0, tn + 1.8, "walk", 0.0, "idle", 0.0)
+	_go(P, home_p, tn + 1.0, tn + 1.8, "walk", 0.0, "idle", 0.0)
+	at(JIN_T, func():
+		jin_p.play(); J.clip = "INTRO"; J.clip_t0 = t; J.sang = true; _base(J, "sing")
+		lyric = lips["INTRO"].text; lyric_words = lips["INTRO"].words; lyric_t0 = t
+		_face(J, "smile", 1.0, 5.0); _face(J, "brow_up_L", 0.7, 5.0); _face(J, "brow_up_R", 0.7, 5.0))
+	at(-0.05, func(): _base(J, "idle"); J.sang = false; _call("1 2 3!"))
+func _intro_tick() -> void:
+	if t >= 0.0:
+		intro_on = false
+		hall.rise_def = 0.0; hall.dark = 0.0
+		return
+	var k := smoothstep(RISE_T0, RISE_T1, t)
+	hall.rise_def = DECK * (1.0 - k)
+	hall.dark = 1.0 - smoothstep(RISE_T0, RISE_T1 + 1.0, t)
+
 func _duo_base() -> void:
 	J.yaw = 0.0; P.yaw = 0.0
 	_base(J, "duo_groove"); _base(P, "duo_groove")
@@ -743,14 +811,23 @@ func _chorus(hold_row: int, duo_j: Vector2, duo_p: Vector2, fin: bool, mode := 1
 		_face(P, "smile", 1.0, 2.0); _face(P, "derp", 0.6, 2.0)
 	)
 	at(c1 + 46.0 / 30.0, func(): m.snd.sfx("fart", 0.6); _call("STINK CLOUD"); _stink(2 if not fin else 3))
-	at(c1 + hit_of("duo_shit", 1), func(): _call("BOOTY SLAP"); _face(J, "peek", 1.0, 0.6))
+	# v54 (user: "He shits shorter... Patrick spreads his ass and shoves his head between his ass cheeks so he is joyfully
+	# getting shit on"): Jeff keeps pushing for 2 s more with Patrick's face in the cleft; a turd lands on it every push
+	at(c1 + hit_of("duo_shit", 1), func():
+		if dead_j or dead_p: return
+		m.snd.sfx("pop", 0.8); _call("FACE FIRST"); _face(J, "peek", 1.0, 0.6)
+		_face(P, "smile", 1.0, 2.0); _face(P, "tongue_out", 0.8, 1.6))
+	for i in 3:
+		at(c1 + (56.0 + 6.0 * i) / 30.0, func():
+			if dead_j or dead_p: return
+			_turds(2 if not fin else 3); m.snd.sfx("plop", 0.7); _stink(1); _hearts_at(P, 3); _face(J, "AI", 0.8, 0.5))
 	at(c1 + hit_of("duo_shit", 2), func():
 		if dead_j or dead_p: return
-		m.snd.sfx("pop", 0.8); _hearts(anus(J), 6); _blush(J, 2.0); _call("BUTT KISS")
+		m.snd.sfx("pop", 0.8); _hearts(anus(J), 6); _blush(J, 2.0); _call("SO HAPPY")
 		_face(J, "brow_up_L", 1.0, 1.0); _face(J, "brow_up_R", 1.0, 1.0); _face(J, "smile", 0.6, 1.2)
 	)
-	for i in 2:                                                   # the smell lingers round the kiss
-		at(c1 + (72.0 + 8.0 * i) / 30.0, func(): _stink(2 if not fin else 3))
+	for i in 2:                                                   # the smell lingers round the cleft
+		at(c1 + (76.0 + 6.0 * i) / 30.0, func(): _stink(2 if not fin else 3))
 	# E2 "I suck on dick all day": Jeff daydreams, hands under his chin; he starts drooling on "suck" (DROOL RAIN off his
 	# lip) and bites his lip on "dick"; Patrick fires the t-shirt cannon and - v53 - DANCES around the stage while firing.
 	var t_stow := rt(r0 + 8) - 0.35
@@ -813,6 +890,10 @@ func tick(dt: float) -> void:
 		if close_vp: close_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	if not started:
 		started = true
+		# hold the song back INTRO s (not when the QA shotter has skipped into it: skip= moves beat_t before the first tick)
+		if intro_on and m.snd.now - m.snd.beat_t < 1.0:
+			m.snd.next_t += INTRO; m.snd.beat_t += INTRO; m.snd.bar_t += INTRO
+		else: intro_on = false
 	t = m.snd.now - m.snd.beat_t
 	if not song_ended and t >= SONG_END - 0.25:
 		song_ended = true
@@ -831,7 +912,9 @@ func tick(dt: float) -> void:
 		plane_up = fp_back * tan(deg_to_rad(LOOK_UP + look - RET_DOWN))
 		_fp_cam()
 	_bullets(dt)
-	if FP: _props(dt); hall.tick(t)
+	if FP:
+		if intro_on: _intro_tick()
+		_props(dt); hall.tick(t)
 	for c in [J, P]: _update_char(c, dt)
 	if FP:
 		_cannon_tick(dt)
@@ -1543,6 +1626,15 @@ func draw_hud(R: float) -> void:
 		if FP: cy = _pj(Vector3(0, DECK - 1.2, EDGE)).y + 6.0           # v47: on the stage's front, under the lip
 		m.draw_string(f, Vector2(R * 0.5 - tw * 0.5 + 2, cy + 2), call_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(0, 0, 0, a * 0.6))
 		m.draw_string(f, Vector2(R * 0.5 - tw * 0.5, cy), call_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 0.85, 0.3, a))
+	if intro_on and t < CD_T0 + 10.0:                           # the ten second countdown, big over the dark stage
+		var n := clampi(int(ceil(CD_T0 + 10.0 - t)), 1, 10)
+		var fr := fposmod(t - CD_T0, 1.0)
+		var sz := int(150.0 * (1.0 + 0.25 * exp(-fr * 7.0)))
+		var txt := str(n)
+		var w := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+		var cyy: float = float(m.FH) * 0.36
+		m.draw_string(f, Vector2(R * 0.5 - w * 0.5 + 4, cyy + 4), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(0, 0, 0, 0.7))
+		m.draw_string(f, Vector2(R * 0.5 - w * 0.5, cyy), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(1.0, 0.45, 0.85, 0.5 + 0.5 * (1.0 - fr)))
 	# the line being sung, word by word, at the foot of the screen
 	if lyric != "" and t - lyric_t0 < 3.6:
 		var x := 0.0

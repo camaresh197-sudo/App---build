@@ -64,6 +64,8 @@ const HOVER_A := 0.12                   # m
 const HOVER_T := 4.6                    # s a bob
 const LIGHT_COLS := [Color("ff2a3a"), Color("2aff6a"), Color("3a6bff"), Color("ffe23a"), Color("ff3ad8"), Color("ffffff"), Color("3afff0"), Color("ff8a2a")]
 var hover := 0.0
+var rise_def := 0.0                    # v54 intro: m the stage still has to lift (the room and camera ride this much higher)
+var dark := 0.0                        # v54 intro: 1 = the stage is unlit (the colour of its shaft)
 var base: Node3D
 var float_root: Node3D
 var cur: Node3D                          # where _add / _multi put things
@@ -86,12 +88,13 @@ func tick(t: float) -> void:
 	fan_mat.set_shader_parameter("song_t", t)
 	var pulse := 0.6 + 0.4 * absf(sin(t * PI / beat))
 	lip_mat.set_shader_parameter("glow", 1.2 + 0.9 * pulse)
-	for m in neon_mats: (m as ShaderMaterial).set_shader_parameter("beat", 0.8 + 0.5 * pulse)
+	for m in neon_mats: (m as ShaderMaterial).set_shader_parameter("beat", (0.8 + 0.5 * pulse) * (1.0 - dark))
+	screen_mat.set_shader_parameter("dim", 1.0 - dark)
 	screen_mat.set_shader_parameter("song_t", t)
 	# v49 the hover: the room (and boss.gd's camera) go down as the stage would go up
 	# Use the tick time, not wall time: fast/offline (--fixed-fps) renders must keep the same motion.
 	var now := t
-	hover = HOVER_A * sin(now * TAU / HOVER_T)
+	hover = HOVER_A * sin(now * TAU / HOVER_T) - rise_def
 	root.position.y = -hover
 	# v50 (user: "Those lights shouldn't circle. They should just have the spotlights move around the arena"): the fixtures
 	# under the stage stay put; only each head's beam sweeps round the arena (yaw, alternate ways per ring) and in and out
@@ -792,6 +795,7 @@ render_mode unshaded, cull_back;
 uniform sampler2D feed : source_color, filter_linear;
 uniform float song_t = 0.0;
 uniform float beat = 0.42;
+uniform float dim = 1.0;
 vec3 hsv(float h, float s, float v) { vec3 k = clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); return v * mix(vec3(1.0), k, s); }
 void fragment() {
 	vec4 c = texture(feed, UV);
@@ -805,7 +809,7 @@ void fragment() {
 	col *= 1.05 + 0.12 * pb;
 	vec2 v = UV - 0.5;
 	col *= 1.0 - 0.45 * dot(v, v);
-	ALBEDO = col;
+	ALBEDO = col * dim;
 }
 """
 	return s
