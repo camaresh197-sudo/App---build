@@ -188,14 +188,16 @@ var started := false
 # v54 (user: "At the start of the level, the stage is the color of the pillar. There is a countdown timer of ten seconds...
 # the stage opens up... raises from the bottom of the pillar... Jeff and Patrick are aggressively making out... realize they
 # are on stage... Jeff gives a short intro"): INTRO s of pre-roll with the song clock held back, t runs from -INTRO to 0
-# 2026-12-20 (user: "As the stage rises he is mid act. He doesn't start it after the stage rises"): the 10 s intro
-# blowjob (duo_blow) starts 1.8 s before the stage lifts, so Jeff is already bobbing as it comes up; it ends at -6.3,
-# when the old make-out end sat, so the notice, walk home and count-in (-4.43) keep their original timing.
-const INTRO := 25.0
-const CD_T0 := -25.0                   # the ten second countdown: 10 at CD_T0, 1 at CD_T0 + 9
-const RISE_T0 := -14.5                 # the stage's lift out of the shaft
-const RISE_T1 := -8.0
-const ANN_T := -15.0                   # the announcer
+# 2026-12-20 (user: "As the stage rises he is mid act. He doesn't start it after the stage rises", then "Have the
+# visible length of the action to be the same. Just extend it, but only add on the non visible time"): duo_blow is
+# 11.8 s - a 1.8 s hidden lead-in (kneel-down in the dark) plus the full 10 s of action. It starts at -18.1, the stage
+# lifts at -16.3 as the action begins, and it ends at -6.3, when the old make-out end sat, so the notice, walk home and
+# count-in (-4.43) keep their original timing. The pre-roll is 1.8 s longer, all of it before the lift.
+const INTRO := 26.8
+const CD_T0 := -26.8                   # the ten second countdown: 10 at CD_T0, 1 at CD_T0 + 9
+const RISE_T0 := -16.3                 # the stage's lift out of the shaft (duo_blow's visible action starts here)
+const RISE_T1 := -9.8
+const ANN_T := -16.8                   # the announcer
 const INTRO_PAUSE := 0.8               # a beat of quiet after the count-in, then the song starts as it always did
 var intro_t0 := 0.0
 var intro_on := false
@@ -763,9 +765,9 @@ func _spread_tick(c: Dictionary, dt: float) -> void:
 	var rate := SPREAD_RATE * (4.0 if in_pair else 1.0)
 	c.spr = move_toward(cur, want, rate * dt)
 # up close, both sway in the groove between moves (never the solo dance/sing loops: their arms reach through each other)
-# ---- v54 the pre-roll (t -25 .. 0): dark closed stage, ten second countdown, the announcer, the stage lifts out of the
-# shaft lighting up with Jeff already sucking Patrick off on it (mid act as it rises, ~0.3 s left after it is up), notice
-# the crowd, take their marks, Jeff counts in
+# ---- v54 the pre-roll (t -26.8 .. 0): dark closed stage, ten second countdown, the announcer, the stage lifts out of
+# the shaft lighting up with Jeff already sucking Patrick off on it (mid act as it rises), notice the crowd, take their
+# marks, Jeff counts in
 func _intro_timeline(duo_j: Vector2, duo_p: Vector2, home_j: Vector2, home_p: Vector2) -> void:
 	at(CD_T0 - 0.05, func():
 		J.pos = duo_j; P.pos = duo_p; P.alpha = 1.0; _set_alpha(P, 1.0); P.node.visible = true
@@ -775,19 +777,20 @@ func _intro_timeline(duo_j: Vector2, duo_p: Vector2, home_j: Vector2, home_p: Ve
 	at(ANN_T, func(): ann_p.play(); _call("LADIES AND GENTLEMEN"))
 	at(RISE_T0, func(): m.shake = maxf(m.shake, 0.25); _call("STAGE UP"))
 	at(RISE_T1, func(): m.shake = maxf(m.shake, 0.3); m.snd.sfx("hit", 1.0))
-	# the 10 s blowjob (duo_blow: Jeff drops to his knees and bobs while Patrick turns to him; Patrick finishes ~8.6 s in:
-	# he thrusts and shudders, Jeff pulls off, and both straighten up to their marks before the clip ends).
-	# Starts 1.8 s before the stage lifts (dark, during the last countdown seconds) so he is mid-act as it rises.
-	var bt := -16.3
+	# the 10 s blowjob (duo_blow, 11.8 s: a 1.8 s hidden lead-in then the full 10 s of action: Jeff drops to his knees
+	# and bobs while Patrick turns to him; Patrick finishes ~8.6 s into the action: he thrusts and shudders, Jeff pulls
+	# off, and both straighten up to their marks before the clip ends). The lead-in runs in the dark countdown tail, so
+	# the stage's lift catches the action already going and the visible length is unchanged.
+	var bt := -18.1
 	at(bt, func():
 		J.ap.stop(); P.ap.stop(); _duo("duo_blow")
 		_face(J, "smile", 0.8, 2.0); _face(J, "tongue_out", 0.7, 2.0)
 		_face(P, "smile", 0.8, 2.0); _face(P, "brow_up_L", 0.6, 2.0); _face(P, "brow_up_R", 0.6, 2.0))
-	at(bt + 8.62, func():
+	at(bt + 10.42, func():
 		m.snd.sfx("moan", 1.0)
 		for i in 4: at_now(0.11 * i, _spurt3)
 		_face(P, "surprised", 0.8, 1.2); _face(J, "smile", 0.9, 1.2))
-	var mt := bt + 10.0
+	var mt := bt + 11.8
 	# they notice
 	var tn := mt + 0.1
 	at(tn, func():

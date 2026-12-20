@@ -1,4 +1,6 @@
-"""duo_blow: the intro blowjob (10 s) for Jeff (kneeling, bobbing) and Patrick (standing, cums ~8.7 s).
+"""duo_blow: the intro blowjob (11.8 s = 1.8 s hidden lead-in + the 10 s action) for Jeff (kneeling, bobbing) and
+Patrick (standing, cums ~8.7 s into the action). The lead-in holds the standing start pose while the stage is still dark;
+the stage's rise begins exactly as the action does, so the whole 10 s of action stays visible (user, 2026-12-20).
 Authored directly on the two GLB rigs with tools/pillar_anims glb_io/anims (no Blender needed to bake).
 All coordinates below are stage coordinates relative to JEFF's node (Jeff base at x=0, Patrick base at +GAP=0.75 m)."""
 import os, sys
@@ -103,7 +105,9 @@ def pulse(t, t0, attack, hold, release):
     return 0.0
 
 # ================================================================== CHOREOGRAPHY CONSTANTS
-DUR = 10.0
+LEAD = 1.8                                      # hidden lead-in: the clip starts this long before the stage lifts, so
+                                                # the kneel-down is in the dark and the visible action keeps its 10 s
+DUR = 10.0 + LEAD
 # ---- Patrick
 P_YAW = -55.0
 P_ROOT = np.array([-0.04, -0.030, 0.015])      # world root offset from his node during the act
@@ -448,20 +452,21 @@ def duo_pose(t):
     global _KNEEL0
     key = round(float(t), 5)
     if key in _CACHE: return _CACHE[key]
+    u = t - LEAD if t > LEAD else 0.0            # the first LEAD s are the hidden lead-in (the stage is still dark)
     info = {}
-    pp_body = p_body(t)
-    if t >= BOB_START - 1e-9:
-        jp = j_kneel_full(t, pp_body, info)
+    pp_body = p_body(u)
+    if u >= BOB_START - 1e-9:
+        jp = j_kneel_full(u, pp_body, info)
     else:
         if _KNEEL0 is None:
             _KNEEL0 = j_kneel_full(BOB_START, p_body(BOB_START), {})
         A = j_stand_pose0()
-        w = sstep(0.0, BOB_START, t)
+        w = sstep(0.0, BOB_START, u)
         # turn/drop: ease in a little slower at the start
         jp = pose_lerp(A, _KNEEL0, w)
-    pp = p_arms(pp_body, jp, t, info)
-    if t > 9.05:                      # both straighten up to their standing marks before the clip hands back to duo_groove
-        w = sstep(9.05, 9.92, t)
+    pp = p_arms(pp_body, jp, u, info)
+    if u > 9.05:                      # both straighten up to their standing marks before the clip hands back to duo_groove
+        w = sstep(9.05, 9.92, u)
         jp = pose_lerp(jp, j_stand_pose0(), w)
         pp = pose_lerp(pp, p_stand_pose0(), w)
     _CACHE[key] = (jp, pp, info)
@@ -491,7 +496,7 @@ if __name__ == '__main__':
     else:
         # quick sanity probe
         for t in (0.0, 0.35, 0.7, 1.04, 2.32, 4.5, 7.35, 7.68, 8.02, 8.58, 8.8, 9.3, 9.99):
-            jp, pp, info = duo_pose(t)
+            jp, pp, info = duo_pose(t + LEAD)
             C, d = _crotch_and_normal(pp)
             m = pt_on(Jr, jp, 'head', J_MOUTH)
             print('t %5.2f J mouth %s  P crotch(stage) %s  info %s' % (
