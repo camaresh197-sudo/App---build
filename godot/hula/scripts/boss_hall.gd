@@ -66,6 +66,11 @@ const LIGHT_COLS := [Color("ff2a3a"), Color("2aff6a"), Color("3a6bff"), Color("f
 var hover := 0.0
 var rise_def := 0.0                    # v54 intro: m the stage still has to lift (the room and camera ride this much higher)
 var dark := 0.0                        # v54 intro: 1 = the stage is unlit (the colour of its shaft)
+var lid_open := 1.0                    # v55 intro: 0 = the shaft's lid is shut, 1 = slid open (and gone once the stage has passed)
+var spot_k := 1.0                      # v55 intro: 0 = every spot off (none on the spot where the bosses will stand), 1 = on
+var rig: Node3D                        # the screen, its truss and the spot pods (hidden while the stage is still deep in the shaft)
+var lid_l: Node3D
+var lid_r: Node3D
 var base: Node3D
 var float_root: Node3D
 var cur: Node3D                          # where _add / _multi put things
@@ -93,8 +98,10 @@ func build(parent: Node, b) -> void:
 		cur = root; _room(); _seats(); _lights(); _pillar_rim_rubble()
 		cur = root
 		return
-	cur = root; _room(); _shaft(); _seats(); _lights()
-	cur = float_root; _stage(); _screen(); _spots()
+	cur = root; _room(); _shaft(); _lid(); _seats(); _lights()
+	cur = float_root; _stage()
+	rig = Node3D.new(); rig.name = "Rig"; float_root.add_child(rig)
+	cur = rig; _screen(); _spots()
 	cur = root
 
 func tick(t: float) -> void:
@@ -113,6 +120,7 @@ func tick(t: float) -> void:
 	var now := t
 	hover = HOVER_A * sin(now * TAU / HOVER_T) - rise_def
 	root.position.y = -hover
+	_lid_tick()
 	# v50 (user: "Those lights shouldn't circle. They should just have the spotlights move around the arena"): the fixtures
 	# under the stage stay put; only each head's beam sweeps round the arena (yaw, alternate ways per ring) and in and out
 	for h in heads:
@@ -572,6 +580,60 @@ func _shaft() -> void:
 	var blen := Vector3(rr * (cos(0.0) - cos(TAU / SHAFT_POSTS)), bdy, rr * sin(TAU / SHAFT_POSTS)).length()
 	_multi_split(_bx(Vector3(0.1, 0.1, blen)), br, steel)
 
+# v55 (user: "Have a non lit, same colors and style as pillar, open up for the stage"): the shaft's lid, two half discs of the
+# shaft's own near-black steel and violet wall with girders across, shut while the ten second timer runs. It parts when the
+# timer hits 0 (lid_open 0..1: the halves slide out along x), the stage rises through, and the halves sink out of sight.
+const LID_T := 0.35
+func _lid_half(sgn: float) -> Node3D:
+	var D: float = B.DECK
+	var top := D - ST_DEPTH - SHAFT_GAP
+	var R := SHAFT_R + 0.2
+	var n := 36
+	var half := Node3D.new(); half.position = Vector3(0, 0, ST_CZ); half.rotation.y = 0.0 if sgn > 0.0 else PI
+	root.add_child(half)
+	var prev := cur; cur = half
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in n:
+		var a0 := -PI * 0.5 + PI * float(i) / n; var a1 := -PI * 0.5 + PI * float(i + 1) / n
+		var p0 := Vector3(R * cos(a0), 0, R * sin(a0)); var p1 := Vector3(R * cos(a1), 0, R * sin(a1))
+		var u := Vector3(0, LID_T, 0)
+		for v in [Vector3.ZERO + u, p1 + u, p0 + u,  Vector3.ZERO, p0, p1,  p0, p0 + u, p1 + u,  p0, p1 + u, p1]: st.add_vertex(v + Vector3(0, top, 0))
+	for v in [Vector3(0, 0, -R), Vector3(0, LID_T, -R), Vector3(0, LID_T, R),  Vector3(0, 0, -R), Vector3(0, LID_T, R), Vector3(0, 0, R)]: st.add_vertex(v + Vector3(0, top, 0))
+	var wall := StandardMaterial3D.new(); wall.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; wall.albedo_color = Color(0.09, 0.07, 0.24)
+	wall.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_add(st.commit(), Vector3.ZERO, wall)
+	var steel := _mat(Color("141019"), 0.35, 0.7)
+	var xs: Array = []
+	var yb := top + LID_T + 0.08
+	var nb := 18                                                   # the rim band round the arc, as the shaft's bands
+	var seg := PI * R / nb * 1.06
+	for i in nb:
+		var a := -PI * 0.5 + PI * (float(i) + 0.5) / nb
+		xs.append(_xf(Vector3((R - 0.2) * cos(a), yb, (R - 0.2) * sin(a)), Vector3(0, -a - PI * 0.5, 0)))
+	_multi_split(_bx(Vector3(seg, 0.2, 0.4)), xs, steel)
+	var gx: Array = []                                             # girders across (along z) and the spine along x
+	for gxp in [0.12, R * 0.3, R * 0.58, R * 0.84]:
+		var hl := sqrt(maxf(R * R - gxp * gxp, 0.1)) * 2.0 - 0.4
+		gx.append(_xf(Vector3(gxp, yb + 0.06, 0)))
+		gx[gx.size() - 1] = Transform3D(Basis.IDENTITY.scaled(Vector3(1, 1, hl)), Vector3(gxp, yb + 0.06, 0))
+	_multi_split(_bx(Vector3(0.3, 0.2, 1.0)), gx, steel)
+	_add(_bx(Vector3(R - 0.3, 0.2, 0.3)), Vector3((R - 0.3) * 0.5, yb + 0.06, 0), steel)
+	cur = prev
+	return half
+func _lid() -> void:
+	lid_l = _lid_half(-1.0); lid_r = _lid_half(1.0)
+func _lid_tick() -> void:
+	if lid_l == null: return
+	var D: float = B.DECK
+	var done := lid_open >= 1.0 and rise_def < 0.2                   # the stage has passed: the halves are gone
+	lid_l.visible = not done; lid_r.visible = not done
+	if done: return
+	var sh := (SHAFT_R + 0.5) * clampf(lid_open, 0.0, 1.0)
+	var sink := 9.0 * smoothstep(0.55, 0.98, 1.0 - rise_def / D) if lid_open >= 1.0 else 0.0
+	# local +x is outwards on both halves (the left one is turned round)
+	lid_r.position = Vector3(sh, -sink, ST_CZ); lid_l.position = Vector3(-sh, -sink, ST_CZ)
+	if rig != null: rig.visible = rise_def < D * 0.6
+
 func _stage() -> void:
 	var D: float = B.DECK
 	var steel := _mat(Color("141019"), 0.35, 0.7)
@@ -752,7 +814,7 @@ func _spots() -> void:
 		var d: Array = defs[i]
 		var back := i >= 4
 		if i < 2: continue                                                 # v51 (user: "Just the ones attached to the monitor"): the two pods at the screen's top corners are gone; the two middle pods and the back follow spots stay
-		var par: Node3D = root if back else float_root
+		var par: Node3D = root if back else rig
 		if not back:                                                       # the pod: a dark drum with a lift ring under it
 			var cy := CylinderMesh.new(); cy.top_radius = 0.6; cy.bottom_radius = 0.5; cy.height = 0.5
 			var pm := MeshInstance3D.new(); pm.mesh = cy; pm.material_override = pod; pm.position = d[0] + Vector3(0, 0.45, 0); pm.layers = HALL_LAYER
@@ -769,9 +831,14 @@ func _spots() -> void:
 		var sl := SpotLight3D.new(); sl.light_color = c; sl.light_energy = 5.0 if back else 7.0; sl.spot_range = 60.0
 		sl.spot_angle = 7.0; sl.spot_attenuation = 0.3; sl.light_cull_mask = 1; sl.shadow_enabled = false
 		par.add_child(sl); sl.position = d[0]
-		spots.append({"piv": piv, "light": sl, "who": d[1], "par": par})
+		spots.append({"piv": piv, "light": sl, "who": d[1], "par": par, "shaft": shaft, "lens": lens, "e": sl.light_energy})
 func _spots_tick(now: float) -> void:
 	for s in spots:
+		var on: bool = spot_k > 0.001                                       # v55: dark until the bosses are on their marks
+		(s.light as SpotLight3D).visible = on; (s.shaft as MeshInstance3D).visible = on; (s.lens as MeshInstance3D).visible = on
+		if not on: continue
+		(s.light as SpotLight3D).light_energy = float(s.e) * spot_k
+		(s.shaft as MeshInstance3D).transparency = 1.0 - spot_k
 		var c: Dictionary = B.J if s.who == "J" else B.P
 		if not (c.node as Node3D).visible: c = B.J                         # Patrick away: everyone on Jeff
 		var n: Node3D = c.node

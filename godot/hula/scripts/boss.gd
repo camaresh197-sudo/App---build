@@ -190,8 +190,11 @@ var started := false
 # are on stage... Jeff gives a short intro"): INTRO s of pre-roll with the song clock held back, t runs from -INTRO to 0
 const INTRO := 25.0
 const CD_T0 := -25.0                   # the ten second countdown: 10 at CD_T0, 1 at CD_T0 + 9
-const RISE_T0 := -14.5                 # the stage's lift out of the shaft
+const LID_T0 := -15.0                  # the timer hits 0: the shaft's lid starts to part (nothing moves before this)
+const LID_T1 := -12.5
+const RISE_T0 := -13.0                 # the stage's lift out of the shaft, once the lid is mostly open
 const RISE_T1 := -8.0
+var spot_t := -5.0                     # the spots come on when the bosses are on their marks for the song
 const ANN_T := -15.0                   # the announcer
 const INTRO_PAUSE := 0.8               # a beat of quiet after the count-in, then the song starts as it always did
 var intro_t0 := 0.0
@@ -769,6 +772,7 @@ func _intro_timeline(duo_j: Vector2, duo_p: Vector2, home_j: Vector2, home_p: Ve
 	for i in 10:
 		at(CD_T0 + float(i), func(): m.snd.sfx("hit", 0.3))
 	at(ANN_T, func(): ann_p.play(); _call("LADIES AND GENTLEMEN"))
+	at(LID_T0, func(): m.shake = maxf(m.shake, 0.2); m.snd.sfx("hit", 0.8))
 	at(RISE_T0, func(): m.shake = maxf(m.shake, 0.25); _call("STAGE UP"))
 	at(RISE_T1, func(): m.shake = maxf(m.shake, 0.3); m.snd.sfx("hit", 1.0))
 	# making out: duo_makeout (a kiss, heads rocking, hands on shoulders and ribs) twice, with smooches and hearts
@@ -786,6 +790,7 @@ func _intro_timeline(duo_j: Vector2, duo_p: Vector2, home_j: Vector2, home_p: Ve
 		_shot(J, "double_take", 0.1); _surprise(J, 1.8); _surprise(P, 1.8); _call("OH!"); m.snd.sfx("pop", 0.9))
 	_go(J, home_j, tn + 0.6, tn + 1.1, "walk", 0.0, "idle", 0.0)
 	_go(P, home_p, tn + 0.6, tn + 1.1, "walk", 0.0, "idle", 0.0)
+	spot_t = tn + 1.1
 	var jin_t: float = -float(lips["INTRO"].frames.size()) / 30.0 - 0.1                     # his count-in ends 0.1 s before t = 0
 	at(jin_t, func():
 		jin_p.play(); J.clip = "INTRO"; J.clip_t0 = t; J.sang = true; _base(J, "sing")
@@ -796,6 +801,8 @@ func _intro_tick() -> void:
 	var k := smoothstep(RISE_T0, RISE_T1, t)
 	hall.rise_def = DECK * (1.0 - k)
 	hall.dark = 1.0 - smoothstep(RISE_T0, RISE_T1 + 1.0, t)
+	hall.lid_open = smoothstep(LID_T0, LID_T1, t)
+	hall.spot_k = smoothstep(spot_t, spot_t + 0.8, t)
 
 func _duo_base() -> void:
 	J.yaw = 0.0; P.yaw = 0.0
@@ -929,7 +936,7 @@ func tick(dt: float) -> void:
 			t = minf(ic - INTRO, -0.001)
 		else:
 			intro_on = false
-			hall.rise_def = 0.0; hall.dark = 0.0
+			hall.rise_def = 0.0; hall.dark = 0.0; hall.lid_open = 1.0; hall.spot_k = 1.0
 			m.snd.start_music("victory")
 			t = m.snd.now - m.snd.beat_t
 	else:
@@ -1774,6 +1781,39 @@ func draw_field(R: float) -> void:
 		m.hero3d.back = false
 	if stuck > 0.0: m.draw_rect(Rect2(m.player - Vector2(26, 6), Vector2(52, 12)), Color(0.85, 0.95, 1.0, 0.45))
 
+# one seven-segment LED digit (ghost segments faint, lit ones with a soft glow): the anthem's countdown, same look
+func _seg7(cx: float, cy: float, h: float, digit: int, col: Color) -> void:
+	var w := h * 0.56; var th := h * 0.14
+	var lit := {0: "abcdef", 1: "bc", 2: "abged", 3: "abgcd", 4: "fgbc", 5: "afgcd", 6: "afgecd", 7: "abc", 8: "abcdefg", 9: "abcdfg"}
+	var on: String = lit[digit]
+	var l := cx - w * 0.5; var r := cx + w * 0.5; var tp := cy - h * 0.5; var bt := cy + h * 0.5; var md := cy
+	var defs := {
+		"a": Rect2(l + th * 1.1, tp, w - 2.2 * th, th), "g": Rect2(l + th * 1.1, md - th * 0.5, w - 2.2 * th, th),
+		"d": Rect2(l + th * 1.1, bt - th, w - 2.2 * th, th),
+		"f": Rect2(l, tp + th, th, h * 0.5 - th * 1.6), "b": Rect2(r - th, tp + th, th, h * 0.5 - th * 1.6),
+		"e": Rect2(l, md + th * 0.6, th, h * 0.5 - th * 1.6), "c": Rect2(r - th, md + th * 0.6, th, h * 0.5 - th * 1.6)}
+	for key in "abcdefg":
+		var rc: Rect2 = defs[key]
+		if on.contains(key):
+			m.draw_rect(Rect2(rc.position - Vector2(2.0, 2.0), rc.size + Vector2(4.0, 4.0)), Color(col.r, col.g, col.b, 0.22))
+			m.draw_rect(rc, col)
+		else:
+			m.draw_rect(rc, Color(col.r, col.g, col.b, 0.08))
+func _clock(cx: float, cy: float, h: float, rem: int, tl: float) -> void:
+	var dw := h * 0.56; var gap := 10.0; var cwid := 14.0
+	var x := cx - (dw * 3.0 + cwid + gap * 3.0) * 0.5
+	var col := Color(1.0, 0.26, 0.18)
+	for chr in "0:%02d" % rem:
+		if chr == ":":
+			var ca := 1.0 if fposmod(tl, 1.0) < 0.55 else 0.25
+			var s2 := h * 0.115
+			m.draw_rect(Rect2(x + cwid * 0.5 - s2 * 0.5, cy - h * 0.22 - s2 * 0.5, s2, s2), Color(col.r, col.g, col.b, ca))
+			m.draw_rect(Rect2(x + cwid * 0.5 - s2 * 0.5, cy + h * 0.22 - s2 * 0.5, s2, s2), Color(col.r, col.g, col.b, ca))
+			x += cwid + gap
+		else:
+			_seg7(x + dw * 0.5, cy, h, int(chr), col)
+			x += dw + gap
+
 func draw_hud(R: float) -> void:
 	var f := ThemeDB.fallback_font
 	# no boss health bars (user: "Get rid of their health bars")
@@ -1785,15 +1825,15 @@ func draw_hud(R: float) -> void:
 		if FP: cy = clampf(_pj(Vector3(0, DECK - 1.2, EDGE)).y + 6.0, 36.0, m.FH - 48.0)   # v47: on the stage's front; stays on screen when he looks up/sideways
 		m.draw_string(f, Vector2(R * 0.5 - tw * 0.5 + 2, cy + 2), call_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(0, 0, 0, a * 0.6))
 		m.draw_string(f, Vector2(R * 0.5 - tw * 0.5, cy), call_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 0.85, 0.3, a))
-	if intro_on and t < CD_T0 + 10.0:                           # the ten second countdown, big over the dark stage
-		var n := clampi(int(ceil(CD_T0 + 10.0 - t)), 1, 10)
-		var fr := fposmod(t - CD_T0, 1.0)
-		var sz := int(150.0 * (1.0 + 0.25 * exp(-fr * 7.0)))
-		var txt := str(n)
-		var w := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
-		var cyy: float = float(m.FH) * 0.36
-		m.draw_string(f, Vector2(R * 0.5 - w * 0.5 + 4, cyy + 4), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(0, 0, 0, 0.7))
-		m.draw_string(f, Vector2(R * 0.5 - w * 0.5, cyy), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(1.0, 0.45, 0.85, 0.5 + 0.5 * (1.0 - fr)))
+	if intro_on and t < LID_T0 + 1.2:                            # v55: the ten second timer, a red seven-segment readout like the anthem's
+		var rem := clampi(int(ceil(CD_T0 + 10.0 - t)), 0, 10)
+		var ch: float = float(m.FH) * 0.26
+		var cw := ch * 0.56 * 3.0 + 14.0 + 10.0 * 3.0
+		var cx := R * 0.5; var cyy: float = float(m.FH) * 0.34
+		m.draw_rect(Rect2(cx - cw * 0.5 - 22.0, cyy - ch * 0.5 - 18.0, cw + 44.0, ch + 36.0), Color(0.03, 0.015, 0.08, 0.9))
+		m.draw_rect(Rect2(cx - cw * 0.5 - 22.0, cyy - ch * 0.5 - 18.0, cw + 44.0, ch + 36.0), Color(0.5, 0.1, 0.12, 0.8), false, 2.0)
+		var on := rem > 0 or fposmod(t - LID_T0, 0.4) < 0.25          # at 0:00 it blinks
+		if on: _clock(cx, cyy, ch, rem, t - CD_T0)
 	# the line being sung, word by word, at the foot of the screen
 	if lyric != "" and t - lyric_t0 < 3.6:
 		var x := R * 0.5 - _lyr_tot * 0.5
