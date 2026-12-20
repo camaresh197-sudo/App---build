@@ -339,6 +339,9 @@ def cmd_full(a):
     pa = os.path.join(os.path.dirname(HERE), "pillar_anims", "append_anims.py")          # the pillar level's 8 solo clips live in jeff_boss.glb too
     if os.path.isfile(pa):
         step("pillar clips", [sys.executable, pa, "--src", jeff, "--out", jeff], os.path.join(out, "pillar_anims.log"))
+    ib = os.path.join(HERE, "intro_blow.py")                                             # the intro blowjob (duo_blow, 10 s) in both glbs
+    if os.path.isfile(ib):
+        step("intro blow clip", [sys.executable, ib, "--bake", jeff, os.path.join(post, "patrick.glb")], os.path.join(out, "intro_blow.log"))
     data = json.load(open(moves_json))
     for k in JP_FIX:
         if k in data: data[k]["who"] = "JP"

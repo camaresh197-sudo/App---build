@@ -100,7 +100,9 @@ func build(parent: Node, b) -> void:
 		return
 	cur = root; _room(); _shaft(); _lid(); _seats(); _lights()
 	cur = float_root; _stage()
-	rig = Node3D.new(); rig.name = "Rig"; float_root.add_child(rig)
+	# v55 (user: "Don't make the led screen attached to the platform"): the screen, its truss and the pods hang from the room
+	# (the roof steel), not from the stage, so they stay put while the stage rises; _lid_tick keeps them bobbing as before
+	rig = Node3D.new(); rig.name = "Rig"; root.add_child(rig)
 	cur = rig; _screen(); _spots()
 	cur = root
 
@@ -120,6 +122,7 @@ func tick(t: float) -> void:
 	var now := t
 	hover = HOVER_A * sin(now * TAU / HOVER_T) - rise_def
 	root.position.y = -hover
+	if rig != null: rig.position.y = HOVER_A * sin(now * TAU / HOVER_T)     # = the old fixed-in-the-world place once the stage is up
 	_lid_tick()
 	# v50 (user: "Those lights shouldn't circle. They should just have the spotlights move around the arena"): the fixtures
 	# under the stage stay put; only each head's beam sweeps round the arena (yaw, alternate ways per ring) and in and out
@@ -624,15 +627,13 @@ func _lid() -> void:
 	lid_l = _lid_half(-1.0); lid_r = _lid_half(1.0)
 func _lid_tick() -> void:
 	if lid_l == null: return
-	var D: float = B.DECK
 	var done := lid_open >= 1.0 and rise_def < 0.2                   # the stage has passed: the halves are gone
 	lid_l.visible = not done; lid_r.visible = not done
 	if done: return
 	var sh := (SHAFT_R + 0.5) * clampf(lid_open, 0.0, 1.0)
-	var sink := 9.0 * smoothstep(0.55, 0.98, 1.0 - rise_def / D) if lid_open >= 1.0 else 0.0
+	var sink := 9.0 * smoothstep(0.55, 0.98, 1.0 - rise_def / float(B.DECK)) if lid_open >= 1.0 else 0.0
 	# local +x is outwards on both halves (the left one is turned round)
 	lid_r.position = Vector3(sh, -sink, ST_CZ); lid_l.position = Vector3(-sh, -sink, ST_CZ)
-	if rig != null: rig.visible = rise_def < D * 0.6
 
 func _stage() -> void:
 	var D: float = B.DECK
