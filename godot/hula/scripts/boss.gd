@@ -940,6 +940,7 @@ func tick(dt: float) -> void:
 		started = true
 		intro_t0 = m.snd.now
 	if intro_on:
+		if card != null and card_a == 0.0 and t == 0.0: card_a = 1.0           # the card is up from the very first frame
 		# the pre-roll has its own clock; the song (main.gd leaves it unstarted) starts after the count-in and a short pause,
 		# exactly as it always did, so t = now - beat_t from then on
 		var ic: float = m.snd.now - intro_t0
@@ -971,6 +972,7 @@ func tick(dt: float) -> void:
 	_bullets(dt)
 	if FP:
 		if intro_on: _intro_tick()
+		_card_tick()
 		_props(dt); hall.tick(t)
 	_update_char(J, dt); _update_char(P, dt)
 	if FP:
@@ -1793,7 +1795,7 @@ func draw_field(R: float) -> void:
 	if stuck > 0.0: m.draw_rect(Rect2(m.player - Vector2(26, 6), Vector2(52, 12)), Color(0.85, 0.95, 1.0, 0.45))
 
 # one seven-segment LED digit (ghost segments faint, lit ones with a soft glow): the anthem's countdown, same look
-func _seg7(cx: float, cy: float, h: float, digit: int, col: Color) -> void:
+func _seg7(cv: CanvasItem, cx: float, cy: float, h: float, digit: int, col: Color) -> void:
 	var w := h * 0.56; var th := h * 0.14
 	var lit := {0: "abcdef", 1: "bc", 2: "abged", 3: "abgcd", 4: "fgbc", 5: "afgcd", 6: "afgecd", 7: "abc", 8: "abcdefg", 9: "abcdfg"}
 	var on: String = lit[digit]
@@ -1806,11 +1808,11 @@ func _seg7(cx: float, cy: float, h: float, digit: int, col: Color) -> void:
 	for key in "abcdefg":
 		var rc: Rect2 = defs[key]
 		if on.contains(key):
-			m.draw_rect(Rect2(rc.position - Vector2(2.0, 2.0), rc.size + Vector2(4.0, 4.0)), Color(col.r, col.g, col.b, 0.22))
-			m.draw_rect(rc, col)
+			cv.draw_rect(Rect2(rc.position - Vector2(2.0, 2.0), rc.size + Vector2(4.0, 4.0)), Color(col.r, col.g, col.b, 0.22))
+			cv.draw_rect(rc, col)
 		else:
-			m.draw_rect(rc, Color(col.r, col.g, col.b, 0.08))
-func _clock(cx: float, cy: float, h: float, rem: int, tl: float) -> void:
+			cv.draw_rect(rc, Color(col.r, col.g, col.b, 0.08))
+func _clock(cv: CanvasItem, cx: float, cy: float, h: float, rem: int, tl: float) -> void:
 	var dw := h * 0.56; var gap := 10.0; var cwid := 14.0
 	var x := cx - (dw * 3.0 + cwid + gap * 3.0) * 0.5
 	var col := Color(1.0, 0.26, 0.18)
@@ -1818,11 +1820,11 @@ func _clock(cx: float, cy: float, h: float, rem: int, tl: float) -> void:
 		if chr == ":":
 			var ca := 1.0 if fposmod(tl, 1.0) < 0.55 else 0.25
 			var s2 := h * 0.115
-			m.draw_rect(Rect2(x + cwid * 0.5 - s2 * 0.5, cy - h * 0.22 - s2 * 0.5, s2, s2), Color(col.r, col.g, col.b, ca))
-			m.draw_rect(Rect2(x + cwid * 0.5 - s2 * 0.5, cy + h * 0.22 - s2 * 0.5, s2, s2), Color(col.r, col.g, col.b, ca))
+			cv.draw_rect(Rect2(x + cwid * 0.5 - s2 * 0.5, cy - h * 0.22 - s2 * 0.5, s2, s2), Color(col.r, col.g, col.b, ca))
+			cv.draw_rect(Rect2(x + cwid * 0.5 - s2 * 0.5, cy + h * 0.22 - s2 * 0.5, s2, s2), Color(col.r, col.g, col.b, ca))
 			x += cwid + gap
 		else:
-			_seg7(x + dw * 0.5, cy, h, int(chr), col)
+			_seg7(cv, x + dw * 0.5, cy, h, int(chr), col)
 			x += dw + gap
 
 func draw_hud(R: float) -> void:
@@ -1836,15 +1838,6 @@ func draw_hud(R: float) -> void:
 		if FP: cy = clampf(_pj(Vector3(0, DECK - 1.2, EDGE)).y + 6.0, 36.0, m.FH - 48.0)   # v47: on the stage's front; stays on screen when he looks up/sideways
 		m.draw_string(f, Vector2(R * 0.5 - tw * 0.5 + 2, cy + 2), call_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(0, 0, 0, a * 0.6))
 		m.draw_string(f, Vector2(R * 0.5 - tw * 0.5, cy), call_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 0.85, 0.3, a))
-	if intro_on and t < LID_T0 + 1.2:                            # v55: the ten second timer, a red seven-segment readout like the anthem's
-		var rem := clampi(int(ceil(CD_T0 + 10.0 - t)), 0, 10)
-		var ch: float = float(m.FH) * 0.26
-		var cw := ch * 0.56 * 3.0 + 14.0 + 10.0 * 3.0
-		var cx := R * 0.5; var cyy: float = float(m.FH) * 0.34
-		m.draw_rect(Rect2(cx - cw * 0.5 - 22.0, cyy - ch * 0.5 - 18.0, cw + 44.0, ch + 36.0), Color(0.03, 0.015, 0.08, 0.9))
-		m.draw_rect(Rect2(cx - cw * 0.5 - 22.0, cyy - ch * 0.5 - 18.0, cw + 44.0, ch + 36.0), Color(0.5, 0.1, 0.12, 0.8), false, 2.0)
-		var on := rem > 0 or fposmod(t - LID_T0, 0.4) < 0.25          # at 0:00 it blinks
-		if on: _clock(cx, cyy, ch, rem, t - CD_T0)
 	# the line being sung, word by word, at the foot of the screen
 	if lyric != "" and t - lyric_t0 < 3.6:
 		var x := R * 0.5 - _lyr_tot * 0.5
@@ -1906,6 +1899,38 @@ func _fp_cam() -> void:
 	else: cam.position = e
 	_cpos = cam.position; _cfw = -cam.transform.basis.z
 
+# v55 (user: "Timer should be attached to the screen. It should read The Jeff and Patrick gay show with the timer underneath it"):
+# the big screen shows this card (a 2D layer in the close-up viewport, over the transparent picture) through the countdown
+class ScreenCard extends Node2D:
+	var b
+	func _draw() -> void:
+		if b != null: b._draw_card(self)
+var card: ScreenCard
+var card_a := 0.0
+func _draw_card(cv: CanvasItem) -> void:
+	var f := ThemeDB.fallback_font
+	var a := 1.0                                                    # the layer's modulate carries the fade
+	cv.draw_rect(Rect2(0, 0, 640, 360), Color(0.05, 0.025, 0.11, a))
+	for i in 5:
+		cv.draw_rect(Rect2(0, 14 + i * 9, 640, 9), Color(0.86, 0.13, 0.18, (0.55 - i * 0.09) * a))
+		cv.draw_rect(Rect2(0, 300 + i * 9, 640, 9), Color(0.14, 0.22, 0.62, (0.45 - i * 0.08) * a))
+	# the lower strip is the part the hero's seat sees by default (as on the anthem's screen): the title, the timer underneath
+	cv.draw_rect(Rect2(0, 240, 640, 120), Color(0.03, 0.015, 0.08, 0.86 * a))
+	var l1 := "THE JEFF AND PATRICK GAY SHOW"
+	var w1 := f.get_string_size(l1, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
+	cv.draw_string_outline(f, Vector2(320.0 - w1 * 0.5, 274), l1, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, 6, Color(0.25, 0.0, 0.15, a))
+	cv.draw_string(f, Vector2(320.0 - w1 * 0.5, 274), l1, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(1.0, 0.83, 0.16, a))
+	var rem := clampi(int(ceil(CD_T0 + 10.0 - t)), 0, 10)
+	if rem > 0 or fposmod(t - LID_T0, 0.4) < 0.25:                # at 0:00 it blinks
+		_clock(cv, 320.0, 322.0, 54.0, rem, t - CD_T0)
+func _card_tick() -> void:
+	if card == null: return
+	var want := 1.0 if (intro_on and t < LID_T1 + 1.5) else 0.0
+	card_a = move_toward(card_a, want, 1.2 * get_process_delta_time())
+	card.visible = card_a > 0.002; card.modulate.a = card_a
+	if card.visible: card.queue_redraw()
+	hall.panel_on = card_a
+
 # ---------------------------------------------------------------- v48 the big screen's close-up
 func _close_setup() -> void:
 	close_vp = SubViewport.new()
@@ -1919,6 +1944,7 @@ func _close_setup() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color("c9b3ff"); env.ambient_light_energy = 0.55
 	close_cam.environment = env
 	close_vp.add_child(close_cam)
+	card = ScreenCard.new(); card.b = self; card.scale = Vector2(VS / 2.0, VS / 2.0); close_vp.add_child(card)
 	close_cam.position = Vector3(0, DECK + 5.0, 6.0)
 	_close_visible = true; _close_prev = true; _close_resume = false
 

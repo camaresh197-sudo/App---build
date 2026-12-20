@@ -66,6 +66,7 @@ const LIGHT_COLS := [Color("ff2a3a"), Color("2aff6a"), Color("3a6bff"), Color("f
 var hover := 0.0
 var rise_def := 0.0                    # v54 intro: m the stage still has to lift (the room and camera ride this much higher)
 var dark := 0.0                        # v54 intro: 1 = the stage is unlit (the colour of its shaft)
+var panel_on := 0.0                    # v55 intro: the screen shows its countdown card, so it is lit whatever `dark` says
 var lid_open := 1.0                    # v55 intro: 0 = the shaft's lid is shut, 1 = slid open (and gone once the stage has passed)
 var spot_k := 1.0                      # v55 intro: 0 = every spot off (none on the spot where the bosses will stand), 1 = on
 var rig: Node3D                        # the screen, its truss and the spot pods (hidden while the stage is still deep in the shaft)
@@ -115,7 +116,7 @@ func tick(t: float) -> void:
 	var pulse := 0.6 + 0.4 * absf(sin(t * PI / beat))
 	lip_mat.set_shader_parameter("glow", 1.2 + 0.9 * pulse)
 	for m in neon_mats: (m as ShaderMaterial).set_shader_parameter("beat", (0.8 + 0.5 * pulse) * (1.0 - dark))
-	screen_mat.set_shader_parameter("dim", 1.0 - dark)
+	screen_mat.set_shader_parameter("dim", 1.0 - dark * (1.0 - panel_on))
 	screen_mat.set_shader_parameter("song_t", t)
 	# v49 the hover: the room (and boss.gd's camera) go down as the stage would go up
 	# Use the tick time, not wall time: fast/offline (--fixed-fps) renders must keep the same motion.
