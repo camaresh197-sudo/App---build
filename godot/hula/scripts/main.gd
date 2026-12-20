@@ -149,7 +149,8 @@ func start_run(level_id := "", goal := 0) -> void:
 		# the boss fight: a fixed arena, the hero at the bottom, the victory song played once
 		boss = preload("res://scripts/boss.gd").new(); boss.m = self; add_child(boss)
 		player = Vector2(_right() * 0.5, 300); target = player
-		_want = "boss"; snd.stop_music(); snd.start_music("victory")
+		_want = "boss"; snd.stop_music()
+		if not boss.intro_on: snd.start_music("victory")      # with the intro, boss.gd starts the song when the count-in ends
 		return
 	if nd.has("pillar"):
 		# v51 The Pillar of Jeff: first-person robot suit, singing intro, circle + climb the pillar, duel Jeff on the center stage

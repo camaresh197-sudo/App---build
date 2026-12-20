@@ -193,7 +193,8 @@ const CD_T0 := -25.0                   # the ten second countdown: 10 at CD_T0, 
 const RISE_T0 := -14.5                 # the stage's lift out of the shaft
 const RISE_T1 := -8.0
 const ANN_T := -15.0                   # the announcer
-const JIN_T := -4.9                    # Jeff's "one, two, three" ends at the song's first beat
+const INTRO_PAUSE := 0.8               # a beat of quiet after the count-in, then the song starts as it always did
+var intro_t0 := 0.0
 var intro_on := false
 var ann_p: AudioStreamPlayer
 var jin_p: AudioStreamPlayer
@@ -766,13 +767,13 @@ func _intro_timeline(duo_j: Vector2, duo_p: Vector2, home_j: Vector2, home_p: Ve
 		J.pos = duo_j; P.pos = duo_p; P.alpha = 1.0; _set_alpha(P, 1.0); P.node.visible = true
 		J.yaw = 0.0; P.yaw = 0.0; _duo_base())
 	for i in 10:
-		at(CD_T0 + float(i), func(): m.snd.sfx("hit", 0.7))
+		at(CD_T0 + float(i), func(): m.snd.sfx("hit", 0.3))
 	at(ANN_T, func(): ann_p.play(); _call("LADIES AND GENTLEMEN"))
 	at(RISE_T0, func(): m.shake = maxf(m.shake, 0.25); _call("STAGE UP"))
 	at(RISE_T1, func(): m.shake = maxf(m.shake, 0.3); m.snd.sfx("hit", 1.0))
 	# making out: duo_makeout (a kiss, heads rocking, hands on shoulders and ribs) twice, with smooches and hearts
-	var mt := -12.3
-	var names := ["duo_makeout", "duo_makeout"]
+	var mt := -12.4
+	var names := ["duo_makeout", "duo_grope_pj", "duo_grope_jp"]
 	for nm in names:
 		var tt := mt
 		at(tt, func(): J.ap.stop(); P.ap.stop(); _duo(nm); _face(J, "smile", 0.8, 1.5); _face(P, "smile", 1.0, 1.5); _face(P, "tongue_out", 0.6, 1.2); _face(J, "bite", 0.6, 1.2))
@@ -783,18 +784,15 @@ func _intro_timeline(duo_j: Vector2, duo_p: Vector2, home_j: Vector2, home_p: Ve
 	var tn := mt + 0.1
 	at(tn, func():
 		_shot(J, "double_take", 0.1); _surprise(J, 1.8); _surprise(P, 1.8); _call("OH!"); m.snd.sfx("pop", 0.9))
-	_go(J, home_j, tn + 0.7, tn + 1.3, "walk", 0.0, "idle", 0.0)
-	_go(P, home_p, tn + 0.7, tn + 1.3, "walk", 0.0, "idle", 0.0)
-	at(JIN_T, func():
+	_go(J, home_j, tn + 0.6, tn + 1.1, "walk", 0.0, "idle", 0.0)
+	_go(P, home_p, tn + 0.6, tn + 1.1, "walk", 0.0, "idle", 0.0)
+	var jin_t: float = -float(lips["INTRO"].frames.size()) / 30.0 - 0.1                     # his count-in ends 0.1 s before t = 0
+	at(jin_t, func():
 		jin_p.play(); J.clip = "INTRO"; J.clip_t0 = t; J.sang = true; _base(J, "sing")
-		lyric = lips["INTRO"].text; lyric_words = lips["INTRO"].words; lyric_t0 = t
+		_set_lyric("INTRO", t)
 		_face(J, "smile", 1.0, 5.0); _face(J, "brow_up_L", 0.7, 5.0); _face(J, "brow_up_R", 0.7, 5.0))
 	at(-0.05, func(): _base(J, "idle"); J.sang = false; _call("1 2 3!"))
 func _intro_tick() -> void:
-	if t >= 0.0:
-		intro_on = false
-		hall.rise_def = 0.0; hall.dark = 0.0
-		return
 	var k := smoothstep(RISE_T0, RISE_T1, t)
 	hall.rise_def = DECK * (1.0 - k)
 	hall.dark = 1.0 - smoothstep(RISE_T0, RISE_T1 + 1.0, t)
@@ -922,11 +920,20 @@ func tick(dt: float) -> void:
 		if close_vp: close_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	if not started:
 		started = true
-		# hold the song back INTRO s (not when the QA shotter has skipped into it: skip= moves beat_t before the first tick)
-		if intro_on and m.snd.now - m.snd.beat_t < 1.0:
-			m.snd.next_t += INTRO; m.snd.beat_t += INTRO; m.snd.bar_t += INTRO
-		else: intro_on = false
-	t = m.snd.now - m.snd.beat_t
+		intro_t0 = m.snd.now
+	if intro_on:
+		# the pre-roll has its own clock; the song (main.gd leaves it unstarted) starts after the count-in and a short pause,
+		# exactly as it always did, so t = now - beat_t from then on
+		var ic: float = m.snd.now - intro_t0
+		if ic < INTRO + INTRO_PAUSE:
+			t = minf(ic - INTRO, -0.001)
+		else:
+			intro_on = false
+			hall.rise_def = 0.0; hall.dark = 0.0
+			m.snd.start_music("victory")
+			t = m.snd.now - m.snd.beat_t
+	else:
+		t = m.snd.now - m.snd.beat_t
 	if not song_ended and t >= SONG_END - 0.25:
 		song_ended = true
 		m.snd.end_song()
@@ -1153,7 +1160,9 @@ func _sing(c: Dictionary, r: int) -> void:
 	var k := clip_of(r)
 	c.clip = k; c.clip_t0 = clip_t0(r)
 	if c.base == "idle": c.sang = true; _base(c, "sing")
-	lyric = lips[k].text; lyric_words = lips[k].words; lyric_t0 = c.clip_t0
+	_set_lyric(k, c.clip_t0)
+func _set_lyric(k: String, t0: float) -> void:
+	lyric = lips[k].text; lyric_words = lips[k].words; lyric_t0 = t0
 	var cf := ThemeDB.fallback_font
 	_lyr_w.clear(); _lyr_tot = 0.0
 	for wd in lyric_words:

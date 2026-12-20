@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Boss intro voice lines (Wren v40, 2026-12-20): the announcer and Jeff's spoken "one, two, three".
+"""Boss intro voice lines (Wren v40, 2026-12-20): the announcer and Jeff's count-in.
 
-Piper (en_US-ryan-high for the announcer, en_US-bryce-medium for Jeff, the same voice the sung lines start from) ->
-godot/hula/audio/boss_intro/{announcer,jeff_intro}.ogg, plus Jeff's mouth track as clip "INTRO" in
-data_jeff_lipsync.json (envelope driven: the sung-line phone pipeline needs a sung note grid, these are spoken).
-Run: python3 tools/boss_intro/make_intro_audio.py --models DIR   (DIR holds the two .onnx + .onnx.json)
+Announcer: Piper en_US-ryan-high. Jeff: SoulX-Singer in his voice (prompt = tools/scratch/soulx's C4 prompt, targets
+built by this repo's soulx_meta2 style: one note per word), rendered offline, passed in as --jeff-wav. Both go to
+godot/hula/audio/boss_intro/{announcer,jeff_intro}.ogg; Jeff's mouth track is added as clip "INTRO" in
+data_jeff_lipsync.json (loudness envelope + vowel of each word: the sung-line phone pipeline needs the 0.42 s grid).
+Run: python3 tools/boss_intro/make_intro_audio.py --models DIR --jeff-wav GENERATED.wav
 """
 import argparse, json, os, subprocess, tempfile, wave
 import numpy as np
@@ -14,15 +15,17 @@ HULA = os.path.join(ROOT, "godot", "hula")
 LIPS = os.path.join(HULA, "data", "data_jeff_lipsync.json")
 LINES = {
     "announcer": ("en_US-ryan-high", "Ladies and gentlemen! It's time to give it up for Jeff and Patrick!", 0.95),
-    "jeff_intro": ("en_US-bryce-medium", "It's your gay idol Jeff! Get ready for my gayness! One, two, three!", 0.88),
+    "jeff_intro": (None, "It's your gay idol Jeff! Get ready for my gayness! One, two, three!", 1.0),
 }
 
-def speak(models, name):
+def speak(models, name, jeff_wav=None):
     model, text, ls = LINES[name]
     out = os.path.join(HULA, "audio", "boss_intro", name + ".ogg")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     wav = tempfile.mktemp(suffix=".wav")
-    subprocess.run(["piper", "-m", os.path.join(models, model + ".onnx"), "--length-scale", str(ls), "--output_file", wav],
+    if model is None:                                   # SoulX render: trim the silence, level it like the vox clips
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", jeff_wav, "-af", "silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse", "-ar", "44100", "-ac", "1", wav], check=True)
+    else: subprocess.run(["piper", "-m", os.path.join(models, model + ".onnx"), "--length-scale", str(ls), "--output_file", wav],
                    input=text.encode(), check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", wav, "-af", "loudnorm=I=-16:TP=-1.5", "-ar", "44100", "-ac", "1", "-c:a", "libvorbis", "-q:a", "5", out], check=True)
     return wav, text, out
@@ -62,9 +65,9 @@ def mouth(wav, text):
     return frames, ws
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(); ap.add_argument("--models", required=True); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument("--models", required=True); ap.add_argument("--jeff-wav", required=True); a = ap.parse_args()
     for nm in LINES:
-        wav, text, out = speak(a.models, nm)
+        wav, text, out = speak(a.models, nm, a.jeff_wav)
         print(nm, "->", out)
         if nm == "jeff_intro":
             fr, ws = mouth(wav, text)
