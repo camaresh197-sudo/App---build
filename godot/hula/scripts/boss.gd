@@ -762,11 +762,11 @@ func _spread_tick(c: Dictionary, dt: float) -> void:
 	var in_pair: bool = String(c.shot).begins_with("duo_") and not (c.shot in SPREAD_OK)
 	var free: bool = (c.shot == "" or c.shot in SPREAD_OK) and c.base == "duo_groove" and c.mv.size() != 4
 	var want := 0.0
-	if not in_pair and nxt - t > SPREAD_LEAD and (free or float(c.get("spr", 0.0)) > 0.0):
-		want = SPREAD if free else float(c.get("spr", 0.0))      # a solo shot or a walk keeps the current offset
-	var cur := float(c.get("spr", 0.0))
+	if not in_pair and nxt - t > SPREAD_LEAD and (free or float(c.get("spx", 0.0)) > 0.0):
+		want = SPREAD if free else float(c.get("spx", 0.0))      # a solo shot or a walk keeps the current offset
+	var cur := float(c.get("spx", 0.0))
 	var rate := SPREAD_RATE * (4.0 if in_pair else 1.0)
-	c.spr = move_toward(cur, want, rate * dt)
+	c.spx = move_toward(cur, want, rate * dt)
 # up close, both sway in the groove between moves (never the solo dance/sing loops: their arms reach through each other)
 # ---- v54 the pre-roll (t -26.8 .. 0): dark closed stage, ten second countdown, the announcer, the stage lifts out of
 # the shaft lighting up with Jeff already sucking Patrick off on it (mid act as it rises), notice the crowd, take their
@@ -1045,8 +1045,8 @@ func _update_char(c: Dictionary, dt: float) -> void:
 	var nd: Node3D = c.node
 	nd.position = _fp_stage(c.pos, float(c.z)) if FP else Vector3((c.pos.x - R * 0.5) / U, (m.FH * 0.5 - c.pos.y) / U, 0.0)
 	_spread_tick(c, dt)
-	if float(c.get("spr", 0.0)) != 0.0:
-		nd.position.x += (-1.0 if is_same(c, J) else 1.0) * float(c.spr) * (BOSS_S if FP else 1.0)
+	if float(c.get("spx", 0.0)) != 0.0:
+		nd.position.x += (-1.0 if is_same(c, J) else 1.0) * float(c.spx) * (BOSS_S if FP else 1.0)
 	nd.rotation.y = lerp_angle(nd.rotation.y, float(c.yaw), 1.0 - pow(0.001, dt))
 	if c.shot != "" and not c.hold and t >= c.shot_end:
 		c.shot = ""
