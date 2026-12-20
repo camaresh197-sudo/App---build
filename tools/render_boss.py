@@ -105,9 +105,13 @@ def main():
     ap.add_argument("--vs", type=float, default=None,
                     help="3D viewport pixels per field unit (game default 2.0 = 1544x720; default here 2*scale)")
     ap.add_argument("--msaa", action="store_true", help="keep the game's 2x MSAA on the 3D viewport (slower)")
-    ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) - 1),
-                    help="parallel video segment workers (default cpus-1)")
-    ap.add_argument("--preset", default="veryfast")
+    ap.add_argument("--jobs", type=int, default=max(1, os.cpu_count() or 2),
+                    help="parallel video segment workers (default all cpus: the audio pass is done in about a minute)")
+    ap.add_argument("--lp-threads", type=int, default=None,
+                    help="llvmpipe rasteriser threads per Godot process (default 1: one process per core beats N processes x N threads)")
+    ap.add_argument("--shader-cache", default="/tmp/boss_mesa_cache",
+                    help="Mesa shader cache dir, shared by all workers and kept between runs (empty = off)")
+    ap.add_argument("--preset", default="ultrafast")
     ap.add_argument("--crf", default="20")
     ap.add_argument("--keep", action="store_true")
     a = ap.parse_args()
@@ -125,7 +129,12 @@ def main():
         aw, ah = max(2, W // 8), max(2, H // 8)
         audio_avi = os.path.join(tmp, "audio.avi")
         ap_proj = make_project(tmp, "audio_proj", aw, ah, False)
-        env_a = dict(os.environ, BOSS_AUDIO_ONLY="1", BOSS_SKIP_HERO="1")
+        base_env = dict(os.environ, LP_NUM_THREADS=str(a.lp_threads or 1))
+        if a.shader_cache:
+            os.makedirs(a.shader_cache, exist_ok=True)
+            base_env.update(MESA_SHADER_CACHE_DIR=a.shader_cache, MESA_GLSL_CACHE_DIR=a.shader_cache,
+                            MESA_SHADER_CACHE_MAX_SIZE="1G")
+        env_a = dict(base_env, BOSS_AUDIO_ONLY="1", BOSS_SKIP_HERO="1")
         cmd_a = gcmd(godot, ap_proj, ["--write-movie", audio_avi, "--fixed-fps", str(fps), "--disable-vsync",
                                       "--quit-after", str(frames)], os.path.join(tmp, "qa_a"))
         la = open(os.path.join(tmp, "audio.log"), "wb")
@@ -140,7 +149,7 @@ def main():
                 s0 = f0 + (f1 - f0) * k // n; s1 = f0 + (f1 - f0) * (k + 1) // n
                 seg = os.path.join(tmp, f"seg{k}.mp4"); segs.append(seg)
                 vproj = make_project(tmp, f"video_proj{k}", vw, vh, True)
-                env_v = dict(os.environ, BOSS_SKIP_HERO="1", ANTHEM_RAW_OUT=seg, ANTHEM_RAW_FPS=str(a.fps),
+                env_v = dict(base_env, BOSS_SKIP_HERO="1", ANTHEM_RAW_THREADS="1", ANTHEM_RAW_OUT=seg, ANTHEM_RAW_FPS=str(a.fps),
                              ANTHEM_RAW_SIZE=f"{vw}x{vh}", ANTHEM_RAW_PRESET=a.preset, ANTHEM_RAW_CRF=str(a.crf),
                              ANTHEM_RAW_STATUS=os.path.join(tmp, f"st{k}.json"), ANTHEM_RAW_START=str(s0))
                 env_v["BOSS_VS"] = str(a.vs if a.vs else 2.0 * a.scale)
