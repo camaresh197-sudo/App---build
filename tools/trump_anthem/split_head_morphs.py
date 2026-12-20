@@ -1,8 +1,9 @@
 """Speed up the Trump model in Godot's GL Compatibility vertex shader: split the big morph-targeted head skin
-primitive (59,787 verts x 26 ARKit targets = 1.55M morph vertex evaluations/frame, most of them zero) into buckets
-of triangles that only carry the blend shapes that actually move them (static skull/hairline bucket carries none,
-mouth bucket ~8 shapes, eyes 3, brows 3, cheeks 2 ...). Same geometry/materials/skin, extra MeshInstance nodes named
-`head_0_skin_b*`; Godot's anthem.gd face driver maps blend shapes by name so it picks them up automatically.
+primitive into buckets of triangles that only carry the blend shapes that actually move them (static
+skull/hairline bucket carries none, mouth bucket ~8 shapes, eyes 3, brows 3, cheeks 2 ...). Same
+geometry/materials/skin, extra MeshInstance nodes named `head_0_skin_b*`; Godot's anthem.gd face driver maps
+blend shapes by name so it picks them up automatically. K=32 buckets since the 2026-12-18 1M-tri model
+(was 12 for the 511k-tri model).
 Usage: python tools/trump_anthem/split_head_morphs.py <trump_anthem.glb>"""
 import os, sys, json, struct, collections, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -12,8 +13,10 @@ import prune_glb_morphs as P
 def log(*a): print(*a, flush=True)
 
 EPS = 0.0002
-K_BUCKETS = 12
-MIN_WORK = 300000          # verts * targets: only split primitives doing more morph work than this
+K_BUCKETS = 32
+MIN_WORK = 3000            # verts * targets: split every head material primitive that does real morph work
+                           # (was 300000, which left head_4_skin_crease/lips/mouth_inner/shadow/age_spot unsplit:
+                           #  2026-12-18 merged v2 model carried 768k vertex-target work -> intro 166 fps)
 
 CT_NP = {5126: np.float32, 5123: np.uint16, 5125: np.uint32, 5121: np.uint8, 5120: np.int8, 5122: np.int16}
 CT_GL = {np.float32: 5126, np.uint16: 5123, np.uint32: 5125, np.uint8: 5121}
@@ -85,7 +88,9 @@ def split_mesh(doc, blob, builder, mi):
     # buckets: static first, then the most frequent triangle masks
     buckets = []         # [mask]
     if 0 in counts: buckets.append(0)
-    top = [mask for mask, _ in counts.most_common() if mask != 0][:K_BUCKETS]
+    # adaptive bucket count: small primitives (lips, creases, inner mouth) need fewer buckets than the big skin
+    k_use = max(3, min(K_BUCKETS, nv // 90))
+    top = [mask for mask, _ in counts.most_common() if mask != 0][:k_use]
     # avoid creating a bucket whose mask is a subset of an already chosen one? keep simple, all top
     for mk in top:
         if mk not in buckets: buckets.append(mk)

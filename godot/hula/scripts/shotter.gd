@@ -56,6 +56,10 @@ func _ready() -> void:
 		await _anthem_run(a, m)
 		get_tree().quit()
 		return
+	if a.size() > 2 and a[2] == "pillar":
+		await _pillar_run(a, m)
+		get_tree().quit()
+		return
 	var n := int(a[1])
 	if a.size() > 2 and a[2] == "anim":
 		# record the face: a[0]=out dir, a[3]=fps. Timeline of expressions below; one png per frame.
@@ -825,8 +829,8 @@ func _boss_run(a: Array, m) -> void:
 	if god: b.set_meta("god", true)
 	while m.boss and m.state == m.S.PLAY:
 		await get_tree().process_frame
-		if "look" in a:   # v48 QA: hold a drag past the top of the zone (the look-up)
-			m.touch_id = 0; m.target = Vector2(m._right() * 0.5, b.HERO_TOP - b.LOOK_DRAG)
+		if "look" in a:   # v50: the look is its own drag; the hero overdrag no longer moves the camera
+			b.look = b.LOOK_MAX
 		if "save" in a:   # v49 QA: tap every other t-shirt halfway through its flight (main.gd's path: boss.tap)
 			for o in b.props:
 				if o.k == "shirt" and not o.get("done", false) and b.t - float(o.t0) > b.SHIRT_T * 0.5 and int(o.fan) % 2 == 0:
@@ -871,6 +875,76 @@ func _boss_run(a: Array, m) -> void:
 	print("boss: hits ", b.hit_log)
 	print("boss: shirts saved=%d fans lost=%d" % [b.shirts_saved, b.fans_lost])
 	print("boss: end t=%.2f state=%s hits=%d dmg=%.0f min_hp=%.0f max_hp=%.0f died_t=%.2f dmg_j=%.0f dmg_p=%.0f" % [b.t, m.state, b.hits_taken, b.dmg_taken, min_hp, float(m.deck.st.max_hp), died_t, b.dmg_j, b.dmg_p])
+
+# ---------- The Pillar of Jeff QA: args out_dir 0 pillar <times|-> [bot] [god] [climb[=h]] [fight[=hp]] [cage] [finish] [skip=S] [full]
+# times: level times (b.t, s) to save frames at (comma separated; "-" = none, for headless bot runs).
+# bot plays the level (climb + fire + duet + guard + dash); god keeps the suit armor alive. climb/fight/cage/finish jump straight in.
+func _pillar_run(a: Array, m) -> void:
+	var times: Array = []
+	if a.size() > 3 and a[3] != "-":
+		for s in String(a[3]).split(","): times.append(float(s))
+	var bot := "bot" in a
+	var god := "god" in a
+	var out := String(a[0])
+	DirAccess.make_dir_recursive_absolute(out)
+	m.start_run("a3_4b", 0)
+	await get_tree().process_frame
+	var b = m.boss
+	if b == null:
+		print("pillar: NO BOSS NODE"); return
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	if OS.get_environment("PILLAR_AUDIO_ONLY") == "1":
+		get_viewport().disable_3d = true
+		if m is CanvasItem: (m as CanvasItem).visible = false
+		for n in get_tree().root.find_children("*", "SubViewport", true, false):
+			(n as SubViewport).render_target_update_mode = SubViewport.UPDATE_DISABLED
+	if god: b.set_meta("god", true)
+	if "nointroskip" in a: b.qa_bot_skip = false
+	for x in a:
+		var sx := String(x)
+		if sx == "climb": b.qa_jump("climb", 0.0)
+		elif sx.begins_with("climb="): b.qa_jump("climb", float(sx.substr(6)))
+		elif sx == "fight": b.qa_jump("fight", 2000.0)
+		elif sx.begins_with("fight="): b.qa_jump("fight", float(sx.substr(6)))
+		elif sx == "cage": b.qa_jump("fight", 1250.0)
+		elif sx == "finish": b.qa_jump("finish", 60.0)
+		elif sx.begins_with("skip="): b.qa_skip(float(sx.substr(5)))
+	if b.has_method("qa_info"): print("pillar: info ", b.qa_info())
+	if "touch" in a:
+		# v51 QA: exercise the on-screen hold zones (handle_touch), tap-to-fire and drag-look paths headlessly
+		if b.state == "intro": b.qa_jump("climb", 0)
+		await get_tree().process_frame
+		var e1 := InputEventScreenTouch.new(); e1.index = 7; e1.pressed = true
+		var e2 := InputEventScreenTouch.new(); e2.index = 8; e2.pressed = true
+		var e3 := InputEventScreenTouch.new(); e3.index = 7; e3.pressed = false
+		var e4 := InputEventScreenTouch.new(); e4.index = 8; e4.pressed = false
+		var r1: bool = b.handle_touch(e1, Vector2(660, 310))     # CLIMB hold
+		var r2: bool = b.handle_touch(e2, Vector2(40, 320))      # circle-left hold
+		print("pillar: touchtest press climb=%s left=%s -> hold_climb=%s hold_left=%s hold_other=%s" % [str(r1), str(r2), str(b.hold_climb), str(b.hold_left), str(b.hold_other)])
+		b.handle_touch(e3, Vector2(660, 310)); b.handle_touch(e4, Vector2(40, 320))
+		print("pillar: touchtest release -> hold_climb=%s hold_left=%s" % [str(b.hold_climb), str(b.hold_left)])
+		var y0: float = b.aim_yaw
+		b.look_by(Vector2(60, -20))
+		print("pillar: touchtest look_by -> aim_yaw %.3f -> %.3f pitch %.3f" % [y0, b.aim_yaw, b.aim_pitch])
+		var fired: bool = b.tap(Vector2(386, 180))
+		print("pillar: touchtest tap -> fired=%s fire_cd=%.2f score=%d" % [str(fired), b.fire_cd, b.score])
+	var ti := 0
+	var plan_cd := 0.0
+	while m.boss and m.state == m.S.PLAY and not b.finished:
+		await get_tree().process_frame
+		if bot:
+			plan_cd -= 1.0 / 60.0
+			if plan_cd <= 0.0:
+				plan_cd = 0.08
+				b.bot_step(0.08)
+		while ti < times.size() and b.t >= float(times[ti]):
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s/t%06.2f.png" % [out, float(times[ti])])
+			print("pillar: shot %.2f state=%s phase=%s t=%.2f armor=%.1f jeff=%.0f h=%.1f" % [float(times[ti]), str(b.state), str(b.phase), b.t, m.hp, b.jeff_hp, b.climb_h])
+			ti += 1
+		if b.t > 320.0 or (times.size() > 0 and ti >= times.size() and not "full" in a and not bot): break
+	print("pillar: end state=%s won=%s t=%.2f armor=%.1f jeff_hp=%.0f hits=%d score=%d duets=%d" % [str(m.state), str(m.won), b.t, m.hp, b.jeff_hp, b.hits_taken, b.score, b.duets_hit])
+	if b.has_method("qa_info"): print("pillar: info ", b.qa_info())
 
 # ---------- anthem pre-boss level QA: args out_dir 0 anthem <kill|fail> [speed] [kill_delay]
 # Saves frames at each stage of the level and exercises the shooter tap (kill) or the face-shot timeout (fail).

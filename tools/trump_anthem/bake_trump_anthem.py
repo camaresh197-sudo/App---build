@@ -129,6 +129,35 @@ BONE0 = {b_.name: b_.matrix_local.to_3x3() for b_ in rig.data.bones}
 REST_Q = {b_.name: b_.matrix_local.to_quaternion() for b_ in rig.data.bones}
 def wq(bn, axis, ang):
     rq = REST_Q[bn]; return rq.inverted() @ Quaternion(axis, ang) @ rq
+# ---------------- v2 rich rig (99 bones): spine/neck split, clavicle + arm-twist, toes, face bones, cloth/gut/hair springs
+CLAV_HEAD = {s: Vector(rig.data.bones[f"clavicle.{s}"].head_local) for s in ("L", "R")}
+CL_FRAC = 0.38                       # share of the shoulder-girdle lift taken by the clavicle (rest by 'shoulder')
+HEART_POLE_R = Vector((-0.86, -0.52, 1.00))   # elbow-down pole for the hand-on-heart gesture (keeps the sleeve off the chest)
+TAUQ = 2.0 * math.pi
+QSTAT = {}                           # per-clip max local rotation angle per bone (reporting / sanity)
+SPR = {}                             # secondary-motion springs: name -> [x, v]
+REST_M3 = {bn: rig.data.bones[bn].matrix_local.to_3x3().inverted() for bn in ("mouth.corner.L", "mouth.corner.R")}
+JAW_BONE_SCALE = 0.42                # the jaw bone now also drives the chin/jawline skin (jaw weights), so it shares the drop
+                                     # with the jawOpen/viseme blend shapes instead of adding a full extra rotation
+def _cl(v, lim): return max(-lim, min(lim, v))
+def _spr(name, k, c, target):
+    s = SPR.get(name)
+    if s is None: s = SPR[name] = [0.0, 0.0]
+    h = (1.0 / FPS) / 2.0
+    for _ in range(2):
+        s[1] += (k * (target - s[0]) - c * s[1]) * h
+        s[0] += s[1] * h
+    return s[0]
+class ChestAccel:
+    """Chest proxy point (rig object euler+loc, plus torso lean) -> second difference = acceleration in g."""
+    def __init__(self): self.p = []
+    def step(self, rx, ry, rz, lx, ly, lz, bend=0.0):
+        v = Euler((rx + bend, ry, rz), "XYZ").to_matrix() @ Vector((0.0, 0.0, 1.55))
+        self.p.append((lx + v.x, ly + v.y, lz + v.z))
+        if len(self.p) < 3: return (0.0, 0.0, 0.0)
+        p0, p1, p2 = self.p[-3], self.p[-2], self.p[-1]
+        f = FPS * FPS / 9.81
+        return ((p2[0] - 2 * p1[0] + p0[0]) * f, (p2[1] - 2 * p1[1] + p0[1]) * f, (p2[2] - 2 * p1[2] + p0[2]) * f)
 def bvec(side, bn):
     b_ = rig.data.bones[bn]; return Vector(b_.tail_local) - Vector(b_.head_local)
 S0 = {s: Vector(rig.data.bones[f"upper_arm.{s}"].head_local) for s in ("L", "R")}
@@ -146,16 +175,17 @@ POLE_REST = {s: _pole_rest(s) for s in ("L", "R")}
 POLE_ACT_PT = {"R": Vector((-0.95, -0.20, 1.22)), "L": Vector((0.95, -0.22, 1.28))}
 def pole_act(side, dr):
     p_ = POLE_ACT_PT[side] - S0[side]; return (p_ - dr * p_.dot(dr)).normalized()
-def solve_arm(side, W, w, q_sh_world=None):
-    S = S0[side]
-    if q_sh_world is not None:
-        # the shoulder/clavicle now rotates the arm socket up around its own head
-        S = SH_HEAD[side] + q_sh_world @ (S0[side] - SH_HEAD[side])
+def solve_arm(side, W, w, S=None, pole=None):
+    S = S0[side] if S is None else S
     l1, l2 = L1[side], L2[side]
     d = W - S; dist = max(0.03, min(d.length, l1 + l2 - 0.002)); dr = d.normalized()
     a = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist)
     h = math.sqrt(max(0.0, l1 * l1 - a * a))
-    B = (POLE_REST[side] * (1.0 - w) + pole_act(side, dr) * w).normalized()
+    if pole is None:
+        Bp = pole_act(side, dr)
+    else:
+        p_ = Vector(pole) - S0[side]; Bp = (p_ - dr * p_.dot(dr)).normalized()
+    B = (POLE_REST[side] * (1.0 - w) + Bp * w).normalized()
     E = S + dr * a + B * h
     return DUA[side].rotation_difference((E - S).normalized()), DFA[side].rotation_difference((W - E).normalized())
 def hand_quat(side, f, p_):
@@ -163,21 +193,25 @@ def hand_quat(side, f, p_):
     f0 = Vector((0, 0, -1)); p0 = Vector((-1, 0, 0)) if side == "L" else Vector((1, 0, 0))
     B0 = Matrix((f0, p0, f0.cross(p0))).transposed(); Bn = Matrix((f, p_, f.cross(p_))).transposed()
     return (Bn @ B0.transposed()).to_quaternion()
-def set_arm_pose(side, W, w_raise, q_hand_pose, q_sh_world=None):
-    q_ua, q_fa = solve_arm(side, W, w_raise, q_sh_world)
+def set_arm_pose(side, W, w_raise, q_hand_pose, S=None, q_parent=None, pole=None):
+    q_ua, q_fa = solve_arm(side, W, w_raise, S, pole)
     qh = Quaternion().slerp(q_hand_pose, w_raise)
-    if q_sh_world is not None:
-        # cancel the shoulder's parent rotation on the arm chain so IK still hits W while the shoulder cap lifts
-        qi = q_sh_world.inverted()
+    if q_parent is not None:
+        # cancel the shoulder-girdle parent rotation on the IK chain so the hand still hits W while the cap lifts
+        qi = q_parent.inverted()
         q_ua = qi @ q_ua; q_fa = qi @ q_fa; qh = qi @ qh
-    R0ua, R0fa, R0h = BONE0[f"upper_arm.{side}"], BONE0[f"forearm.{side}"], BONE0[f"hand.{side}"]
+    R0ua, R0fa, R0h, R0t = BONE0[f"upper_arm.{side}"], BONE0[f"forearm.{side}"], BONE0[f"hand.{side}"], BONE0[f"upper_arm.twist.{side}"]
     qu = q_ua.to_matrix(); qf = q_fa.to_matrix(); qhm = qh.to_matrix()
     Rl_ua = R0ua.inverted() @ qu @ R0ua
     Rl_fa = R0fa.inverted() @ qu.inverted() @ qf @ R0fa
     Rl_h = R0h.inverted() @ qf.inverted() @ qhm @ R0h
-    return Rl_ua.to_quaternion(), Rl_fa.to_quaternion(), Rl_h.to_quaternion()
+    dt = Quaternion().slerp(q_ua.inverted() @ q_fa, 0.40)      # twist bone takes 40% of the elbow bend
+    Rl_tw = R0t.inverted() @ dt.to_matrix() @ R0t
+    return Rl_ua.to_quaternion(), Rl_fa.to_quaternion(), Rl_h.to_quaternion(), Rl_tw.to_quaternion()
 
-SALUTE_W = Vector((-0.105, -0.140, 1.790)); SALUTE_F = Vector((0.93, 0.12, 0.34)); SALUTE_P = Vector((0.0, 0.39, -0.92))
+# Gesture targets checked for clearance against the head/jacket (posecheck): salute hand stays ~3.8 cm in front of the
+# right brow corner (x <= -0.060, clear of the eye), heart hand sits ~4 cm proud of the jacket (was buried behind the cuff)
+SALUTE_W = Vector((-0.116, -0.162, 1.778)); SALUTE_F = Vector((0.80, 0.07, 0.60)); SALUTE_P = Vector((0.0, 0.39, -0.92))
 FLIP_W = Vector((0.412, -0.300, 1.780)); FLIP_F = Vector((0.0, 0.0, 1.0)); FLIP_P = Vector((-0.12, 0.99, 0.0))
 Q_SALUTE = hand_quat("R", SALUTE_F, SALUTE_P); Q_FLIP = hand_quat("L", FLIP_F, FLIP_P)
 # the ear-shot flip: right arm out to his right (world -X), middle finger aimed toward his right where he looks
@@ -312,6 +346,7 @@ def begin(name):
     global LAST, PREVQ
     a = bpy.data.actions.new(name); rig.animation_data.action = a
     CUR["rig"] = a; CUR["w"] = {}; CUR["frames"] = []; CUR["name"] = name; LAST = {}; PREVQ = {}
+    SPR.clear(); QSTAT[name] = {}
 def end(name):
     # only the rig action goes to NLA: the face blend-shape weights are recorded to JSON and driven in GDScript
     tr = rig.animation_data.nla_tracks.new(); tr.name = name
@@ -326,6 +361,9 @@ def key_quat(pb, f, q):
     if last is not None and last.dot(q) < 0: q.negate()
     pb.rotation_mode = "QUATERNION"
     pb.rotation_quaternion = q; pb.keyframe_insert("rotation_quaternion", frame=f); PREVQ[pb.name] = q.copy()
+    st_ = QSTAT.setdefault(CUR["name"], {})
+    ang_ = 2.0 * math.acos(min(1.0, abs(q.w)))
+    if ang_ > st_.get(pb.name, 0.0): st_[pb.name] = ang_
 
 def kbv(name, f, val, thr=0.015):
     # record the blend-shape weight for the JSON face track (no Blender shape animation is exported)
@@ -358,7 +396,7 @@ def do_face(st, f, t, mt, et, bl, ear, gaze=(0.0, 0.04), jaw_scale=1.0):
         st["m"][k] += alpha_m * (mt.get(k, 0.0) - st["m"][k]); kbv(k, f, st["m"][k], 0.020)
     jt = sum(mt.get(k, 0.0) * d_ for k, d_ in JAWB.items()) * jaw_scale
     st["jaw"] += alpha_m * (jt - st["jaw"])
-    key_quat(jaw_pb, f, Quaternion((1, 0, 0), math.radians(st["jaw"])))
+    key_quat(jaw_pb, f, Quaternion((1, 0, 0), math.radians(st["jaw"] * JAW_BONE_SCALE)))
     for k in EXPR_KEYS: st["e"][k] += alpha_e * (et.get(k, 0.0) - st["e"][k])
     e = st["e"]
     kbv("browDownLeft", f, e["browD"]); kbv("browDownRight", f, e["browD"])
@@ -377,18 +415,71 @@ def do_face(st, f, t, mt, et, bl, ear, gaze=(0.0, 0.04), jaw_scale=1.0):
     dz = -0.013 * e["browD"] + 0.0090 * e["browI"] + 0.0060 * e["browO"]
     key_brow("brow.L", f, dz, -0.0060 * e["browD"] - 0.0020 * e["browI"])
     key_brow("brow.R", f, dz, 0.0060 * e["browD"] + 0.0020 * e["browI"])
-    key_eye("eye.L", f, gaze[0], gaze[1]); key_eye("eye.R", f, gaze[0], gaze[1])
+    # eye gaze: glance/look targets + micro-saccade jitter; eyes roll up slightly through a blink (Bell's phenomenon)
+    ms_y = 0.014 * math.sin(t * 11.3 + 0.7) * math.sin(t * 2.9 + 0.2)
+    ms_p = 0.010 * math.sin(t * 8.7 + 1.9) * math.sin(t * 3.7)
+    gy = gaze[0] + ms_y; gp = gaze[1] + ms_p - 0.07 * bl
+    key_eye("eye.L", f, gy, gp); key_eye("eye.R", f, gy, gp)
+    # ---------------- v2 facial bones: ride on top of the blend shapes with modest amplitudes (shapes keep doing the
+    # heavy lifting; bones add lids/lip-corner/cheek/nose/tongue secondary life that the JSON shape keys cannot)
+    m = st["m"]
+    def fq(bn, x=0.0, y=0.0, z=0.0): return wq(bn, (1, 0, 0), x) @ wq(bn, (0, 1, 0), y) @ wq(bn, (0, 0, 1), z)
+    def fl(bn, dx=0.0, dy=0.0, dz=0.0):
+        pb = rig.pose.bones[bn]; v_ = Vector((dx, dy, dz)); pb.location = REST_M3[bn] @ v_; pb.keyframe_insert("location", frame=f)
+        st_ = QSTAT.setdefault(CUR["name"], {}); ang_ = 2.0 * math.asin(min(1.0, v_.length / 2.0))
+        if ang_ > st_.get(bn, 0.0): st_[bn] = ang_
+    # eyelids (pivot on the eyeball centre: +X rotation slides the upper lid down, negative raises the lower lid)
+    eu = 0.50 * bl + 0.20 * e["squint"] + 0.06 * e["smile"] + 0.05 * e["cheekSq"] - 0.12 * e["wide"]
+    el = -(0.16 * e["squint"] + 0.12 * e["cheekSq"] + 0.08 * e["smile"] + 0.10 * bl) + 0.10 * e["wide"]
+    for sd in ("L", "R"):
+        key_quat(rig.pose.bones[f"eyelid.upper.{sd}"], f, wq(f"eyelid.upper.{sd}", (1, 0, 0), eu))
+        key_quat(rig.pose.bones[f"eyelid.lower.{sd}"], f, wq(f"eyelid.lower.{sd}", (1, 0, 0), el))
+    # lips: raise/lower each half about the armature Y axis at the lip line, pucker about Z; follow sneer/smile/frown/visemes
+    vAA, vE, vI, vO, vU = m["viseme_AA"], m["viseme_E"], m["viseme_I"], m["viseme_O"], m["viseme_U"]
+    vMB, vFV, vL, vJ = m["viseme_MBP"], m["viseme_FV"], m["viseme_L"], m["jawOpen"]
+    lip_up_raise = 0.20 * e["sneer"] + 0.09 * e["smile"] - 0.09 * e["frown"] + 0.04 * e["press"] + 0.05 * (vAA + vE) - 0.05 * vFV
+    lip_lo_drop = 0.07 * e["smile"] + 0.07 * e["sneer"] - 0.05 * e["press"] + 0.10 * vFV + 0.06 * vAA + 0.03 * vL
+    pucker = 0.13 * vO + 0.19 * vU + 0.05 * vMB
+    lip_lo_tuck = 0.10 * vMB + 0.08 * vI
+    for sd, sx_ in (("L", 1.0), ("R", -1.0)):
+        key_quat(rig.pose.bones[f"lip.upper.{sd}"], f, fq(f"lip.upper.{sd}", y=-sx_ * lip_up_raise, z=-sx_ * pucker))
+        key_quat(rig.pose.bones[f"lip.lower.{sd}"], f, fq(f"lip.lower.{sd}", y=-sx_ * (lip_lo_drop - lip_lo_tuck), z=-sx_ * pucker * 0.8))
+    # mouth corners: lift with smile / snarl, drop on frown, pinch inward with pucker (small translation, armature axes)
+    for sd, sx_ in (("L", 1.0), ("R", -1.0)):
+        dx = sx_ * (0.0014 * e["smile"] - 0.0006 * e["frown"] + 0.0007 * e["sneer"] - 0.0018 * pucker)
+        dz = 0.0026 * e["smile"] + 0.0014 * e["sneer"] - 0.0022 * e["frown"] - 0.0012 * e["press"]
+        dy = -0.0010 * e["smile"] - 0.0014 * e["press"] + 0.0008 * e["frown"] + 0.0018 * pucker
+        fl(f"mouth.corner.{sd}", dx, dy, dz)
+    # cheeks (lift with squint/smile, open on wide), nose tip + nostrils (snarl), tongue (lift/curl during speech)
+    ck = -0.30 * e["cheekSq"] - 0.20 * e["smile"] - 0.08 * e["squint"] + 0.10 * e["wide"] + 0.10 * e["press"]
+    for sd in ("L", "R"):
+        key_quat(rig.pose.bones[f"cheek.{sd}"], f, wq(f"cheek.{sd}", (1, 0, 0), ck))
+        key_quat(rig.pose.bones[f"nostril.{sd}"], f, wq(f"nostril.{sd}", (0, 1, 0), (-1.0 if sd == "L" else 1.0) * (0.20 * e["sneer"] + 0.08 * e["wide"])))
+    key_quat(rig.pose.bones["nose.tip"], f, wq("nose.tip", (1, 0, 0), -0.11 * e["sneer"] + 0.05 * e["wide"] - 0.03 * e["press"]))
+    speech = min(1.0, vAA + vE + vI + vO + vU + vL + vFV + vMB + 0.5 * vJ)
+    t_raise = 0.11 * vAA + 0.06 * vE + 0.10 * vL + 0.06 * vJ + 0.05 * vI
+    t_curl = 0.10 * vAA + 0.08 * vFV + 0.06 * vL + 0.05 * vE
+    t_sway = 0.05 * math.sin(TAUQ * t * 2.3) * speech
+    key_quat(rig.pose.bones["tongue.01"], f, wq("tongue.01", (1, 0, 0), -t_raise) @ wq("tongue.01", (0, 0, 1), t_sway))
+    key_quat(rig.pose.bones["tongue.02"], f, wq("tongue.02", (1, 0, 0), -t_curl - 0.5 * t_raise) @ wq("tongue.02", (0, 0, 1), 0.8 * t_sway))
     snap(f)
 
-def key_arm(side, W, w, q_hand_pose, fblend, ftgt, f, sh_ang=0.0):
-    # Raising the arm must also lift the shoulder/clavicle; otherwise the deltoid/shoulder cap flattens.
+def key_arm(side, W, w, q_hand_pose, fblend, ftgt, f, sh_ang=0.0, pole=None):
+    # Raising the arm lifts the shoulder girdle: the clavicle takes CL_FRAC of the lift about its head near the sternum,
+    # the shoulder bone the rest about the shoulder joint, so the whole trapezius / jacket cap follows the arm.
     dz = W.z - REST_W[side].z
     lift = 0.28 * max(0.0, min(1.0, dz / 0.86))
     signed = (sh_ang + lift) if side == "R" else -(sh_ang + lift)
-    q_sh_world = Quaternion((0, 1, 0), signed)
-    q_ua, q_fa, q_h = set_arm_pose(side, W, w, q_hand_pose, q_sh_world)
-    key_quat(rig.pose.bones[f"shoulder.{side}"], f, wq(f"shoulder.{side}", (0, 1, 0), signed))
+    reach = max(0.0, min(1.0, (REST_W[side].y - W.y) / 0.25))          # wrist reaching forward -> clavicle protracts
+    cl_z = (0.14 * reach) if side == "R" else -(0.14 * reach)
+    D1 = Quaternion((0, 0, 1), cl_z) @ Quaternion((0, 1, 0), signed * CL_FRAC)
+    D2 = Quaternion((0, 1, 0), signed * (1.0 - CL_FRAC))
+    S = CLAV_HEAD[side] + D1 @ (SH_HEAD[side] + D2 @ (S0[side] - SH_HEAD[side]) - CLAV_HEAD[side])
+    q_ua, q_fa, q_h, q_tw = set_arm_pose(side, W, w, q_hand_pose, S, D1 @ D2, pole)
+    key_quat(rig.pose.bones[f"clavicle.{side}"], f, wq(f"clavicle.{side}", (0, 0, 1), cl_z) @ wq(f"clavicle.{side}", (0, 1, 0), signed * CL_FRAC))
+    key_quat(rig.pose.bones[f"shoulder.{side}"], f, wq(f"shoulder.{side}", (0, 1, 0), signed * (1.0 - CL_FRAC)))
     key_quat(rig.pose.bones[f"upper_arm.{side}"], f, q_ua)
+    key_quat(rig.pose.bones[f"upper_arm.twist.{side}"], f, q_tw)
     key_quat(rig.pose.bones[f"forearm.{side}"], f, q_fa)
     key_quat(rig.pose.bones[f"hand.{side}"], f, q_h)
     for (s, dg, j, sgn, bn) in FING:
@@ -399,9 +490,87 @@ def key_arm(side, W, w, q_hand_pose, fblend, ftgt, f, sh_ang=0.0):
 def key_rest_arms(f):
     key_arm("R", REST_W["R"], 0.0, Q_SALUTE, 0.0, SALUTE_FING, f)
     key_arm("L", REST_W["L"], 0.0, Q_FLIP, 0.0, FLIP_FING, f)
-LEGS = ["thigh.L", "shin.L", "foot.L", "thigh.R", "shin.R", "foot.R"]
+
+def key_spine(f, x, y, z):
+    """Bend spread over 'spine' (lower back) + 'spine.01' (upper back); total rotation unchanged."""
+    k0 = 0.48
+    key_quat(rig.pose.bones["spine"], f, wq("spine", (1, 0, 0), k0 * x) @ wq("spine", (0, 1, 0), k0 * y) @ wq("spine", (0, 0, 1), k0 * z))
+    x1, y1, z1 = (1.0 - k0) * x, (1.0 - k0) * y, (1.0 - k0) * z
+    key_quat(rig.pose.bones["spine.01"], f, wq("spine.01", (1, 0, 0), x1) @ wq("spine.01", (0, 1, 0), y1) @ wq("spine.01", (0, 0, 1), z1))
+
+def key_neck_head(f, nk_x, nk_y, nk_z, hd_x, hd_y, hd_z):
+    """Neck turn/nod/tilt spread over neck (lower) + neck.01 (upper, with a lagged counter-swing spring so the head
+    leads and the neck settles); the head keeps its own rotation on top. Total static rotation is unchanged."""
+    lx = _cl(_spr("neck.lag.x", 150.0, 13.0, -0.24 * hd_x + 0.10 * nk_x), 0.10)
+    ly = _cl(_spr("neck.lag.y", 150.0, 13.0, -0.24 * hd_y + 0.10 * nk_y), 0.10)
+    lz = _cl(_spr("neck.lag.z", 120.0, 12.0, -0.20 * hd_z + 0.10 * nk_z), 0.10)
+    k0 = 0.42
+    key_quat(rig.pose.bones["neck"], f, wq("neck", (1, 0, 0), k0 * nk_x) @ wq("neck", (0, 1, 0), k0 * nk_y) @ wq("neck", (0, 0, 1), k0 * nk_z))
+    key_quat(rig.pose.bones["neck.01"], f, wq("neck.01", (1, 0, 0), (1.0 - k0) * nk_x + lx) @ wq("neck.01", (0, 1, 0), (1.0 - k0) * nk_y + ly) @ wq("neck.01", (0, 0, 1), (1.0 - k0) * nk_z + lz))
+    key_quat(rig.pose.bones["head"], f, wq("head", (0, 0, 1), hd_z) @ wq("head", (1, 0, 0), hd_x) @ wq("head", (0, 1, 0), hd_y))
+
+def key_legs(f, thL, shL, ftL, thR, shR, ftR, toe_k=0.55):
+    for bn, ang in (("thigh.L", thL), ("shin.L", shL), ("foot.L", ftL), ("thigh.R", thR), ("shin.R", shR), ("foot.R", ftR)):
+        key_quat(rig.pose.bones[bn], f, wq(bn, (1, 0, 0), ang))
+    # toes counter-flex against the foot roll (toe-off / stumble kicks), clamped so the shoe never folds over
+    for bn, ft in (("toe.L", ftL), ("toe.R", ftR)):
+        key_quat(rig.pose.bones[bn], f, wq(bn, (1, 0, 0), _cl(-toe_k * ft, 0.30)))
 def key_rest_legs(f):
-    for bn in LEGS: key_quat(rig.pose.bones[bn], f, Quaternion())
+    key_legs(f, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+
+def key_secondary(f, ax, ay, az, t=0.0, gain=1.0, hd=(0.0, 0.0, 0.0)):
+    """Cloth / gut / jowl / hair secondary motion driven by the chest acceleration proxy (g: +X left, +Y back, +Z up)
+    and the current head angles (hx nod, hy roll, hz yaw)."""
+    hx, hy, hz = hd
+    def K(bn, x=0.0, y=0.0, z=0.0):
+        key_quat(rig.pose.bones[bn], f, wq(bn, (1, 0, 0), x) @ wq(bn, (0, 1, 0), y) @ wq(bn, (0, 0, 1), z))
+    # tie chain: 3 segments with increasing swing toward the tip (floats forward/up when the body drops or is thrown back)
+    for bn, (k_, c_, kp_, kl_, kv_) in (
+            ("tie.01", (120.0, 11.0, 0.040, 0.026, 0.026)),
+            ("tie.02", (82.0, 8.2, 0.062, 0.042, 0.044)),
+            ("tie.03", (54.0, 6.4, 0.085, 0.058, 0.066))):
+        bias = 0.010 * math.sin(TAUQ * t / 1.9 + 0.4)
+        tx = _spr(bn + ".x", k_, c_, _cl(-(kp_ * ay + kv_ * az) * gain + bias, 0.50))
+        ty = _spr(bn + ".y", k_ * 1.2, c_, _cl(kl_ * ax * gain, 0.45))
+        K(bn, x=tx, y=ty)
+    K("tie.knot", x=0.35 * SPR["tie.01.x"][0], y=0.35 * SPR["tie.01.y"][0])
+    # lapels: small flaps off the chest
+    for sd in ("L", "R"):
+        bn = f"lapel.{sd}"
+        tx = _spr(bn + ".x", 90.0, 10.0, _cl(-(0.034 * ay + 0.020 * az) * gain, 0.26))
+        ty = _spr(bn + ".y", 100.0, 10.5, _cl(0.036 * ax * gain, 0.24))
+        K(bn, x=tx, y=ty)
+    # jacket hem: front/back panels flare on vertical accel, all panels trail horizontal accel + side flare
+    for qd, sgn_x, sgn_f in (("F.L", 1.0, 1.0), ("F.R", -1.0, 1.0), ("B.L", 1.0, -1.0), ("B.R", -1.0, -1.0)):
+        bn = f"hem.{qd}"
+        tx = _spr(bn + ".x", 66.0, 7.6, _cl((sgn_f * 0.040 * az - 0.032 * ay) * gain, 0.40))
+        ty = _spr(bn + ".y", 76.0, 8.4, _cl((0.042 * ax - sgn_x * 0.012 * az) * gain, 0.36))
+        K(bn, x=tx, y=ty)
+    # gut (belly bone, under-damped wobble on the beat / impacts)
+    bz = _spr("belly.x", 130.0, 8.2, _cl((0.060 * az - 0.030 * ay) * gain, 0.20))
+    by = _spr("belly.y", 140.0, 9.0, _cl(0.050 * ax * gain, 0.16))
+    K("belly", x=bz, y=by)
+    # jowls (children of jaw): flesh jiggle from accel + lag behind head nods / rolls
+    for sd in ("L", "R"):
+        bn = f"jowl.{sd}"
+        tx = _spr(bn + ".x", 165.0, 9.5, _cl((0.050 * az - 0.028 * ay) * gain - 0.28 * hx, 0.24))
+        ty = _spr(bn + ".y", 175.0, 10.0, _cl(0.042 * ax * gain - 0.26 * hy, 0.22))
+        K(bn, x=tx, y=ty)
+    # hair: quiff lifts on head nods / floats on drops, sides sway laterally, back trails nods
+    qx = _spr("hair.quiff.x", 130.0, 9.5, _cl((-0.040 * ay + 0.026 * az) * gain - 0.22 * hx + 0.008 * math.sin(TAUQ * t / 2.3), 0.20))
+    qy = _spr("hair.quiff.y", 140.0, 10.0, _cl(0.044 * ax * gain - 0.18 * hy, 0.20))
+    K("hair.quiff", x=qx, y=qy)
+    for sd, sx_ in (("L", 1.0), ("R", -1.0)):
+        bn = f"hair.side.{sd}"
+        tx = _spr(bn + ".x", 120.0, 9.2, _cl((-0.034 * ay + 0.020 * az) * gain - 0.16 * hx, 0.18))
+        ty = _spr(bn + ".y", 125.0, 9.4, _cl((0.036 * ax + sx_ * 0.010 * az) * gain - 0.16 * hy, 0.18))
+        K(bn, x=tx, y=ty)
+    bx = _spr("hair.back.x", 112.0, 8.8, _cl((-0.046 * ay + 0.030 * az) * gain + 0.24 * hx, 0.22))
+    by2 = _spr("hair.back.y", 118.0, 9.0, _cl(0.040 * ax * gain + 0.18 * hy, 0.20))
+    K("hair.back", x=bx, y=by2)
+    # ears: right ear twitches on accents; blown left ear moves half as much so the ear blobs stay put
+    K("ear.R", x=_spr("ear.R.x", 190.0, 7.5, _cl((0.022 * az + 0.016 * ax) * gain, 0.09)), z=_spr("ear.R.z", 180.0, 7.5, _cl(0.016 * ay * gain, 0.07)))
+    K("ear.L", x=_spr("ear.L.x", 190.0, 8.0, _cl(0.010 * az * gain, 0.045)), z=_spr("ear.L.z", 180.0, 8.0, _cl(0.010 * ay * gain, 0.04)))
 def key_rig_obj(f, rot, loc):
     rig.rotation_mode = "XYZ"
     rig.rotation_euler = rot; rig.location = loc
@@ -409,15 +578,18 @@ def key_rig_obj(f, rot, loc):
 
 # ================================================================ CLIP: stand (2 s idle loop)
 NAME = "stand"; begin(NAME); n = 48; FORCE = {0, n}
-st = new_state()
+st = new_state(); _acc = ChestAccel()
 for f in range(n + 1):
     t = f / FPS; ph = t / 2.0 * math.pi
     key_rest_arms(f); key_rest_legs(f)
     key_quat(rig.pose.bones["chest"], f, wq("chest", (1, 0, 0), 0.010 * math.sin(ph)))
-    key_quat(rig.pose.bones["spine"], f, wq("spine", (1, 0, 0), 0.007 * math.sin(ph)))
-    key_quat(rig.pose.bones["neck"], f, Quaternion())
-    key_quat(rig.pose.bones["head"], f, wq("head", (0, 0, 1), 0.020 * math.sin(ph)))
+    sp_x = 0.007 * math.sin(ph)
+    key_spine(f, sp_x, 0.003 * math.sin(ph + 0.6), 0.0)
+    hd_z = 0.020 * math.sin(ph)
+    key_neck_head(f, 0.0, 0.0, 0.004 * math.sin(ph), 0.0, 0.0, hd_z)
     key_rig_obj(f, (0, 0, 0), (0, 0, 0))
+    ax_, ay_, az_ = _acc.step(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, bend=sp_x + 0.5 * 0.010 * math.sin(ph))
+    key_secondary(f, ax_, ay_, az_, t, gain=4.5, hd=(0.0, 0.0, hd_z))
     do_face(st, f, t, {}, {"smile": 0.35, "cheekSq": 0.15, "browO": 0.12}, blink_at(t, [1.15]), False)
 end(NAME)
 
@@ -430,7 +602,7 @@ FIST_FING = {"index": [(0.25, 0, 0.80), (0, 0, 0.90), (0, 0, 0.55)], "middle": [
 OPEN_W_R = Vector((-0.560, -0.270, 1.680)); OPEN_W_L = Vector((0.560, -0.270, 1.680))
 Q_OPEN_R = hand_quat("R", Vector((-0.60, -0.50, 0.55)), Vector((0.0, 0.0, 1.0)))
 Q_OPEN_L = hand_quat("L", Vector((0.60, -0.50, 0.55)), Vector((0.0, 0.0, 1.0)))
-HEART_W_R = Vector((0.030, -0.235, 1.410)); Q_HEART_R = hand_quat("R", Vector((0.22, -0.04, 1.0)), Vector((0.0, 1.0, 0.0)))
+HEART_W_R = Vector((-0.048, -0.226, 1.386)); Q_HEART_R = hand_quat("R", Vector((0.34, 0.02, 1.0)), Vector((0.04, 1.0, 0.0)))
 FIST_W_R = Vector((-0.400, -0.240, 1.730)); Q_FIST_R = hand_quat("R", Vector((0.0, -0.25, 1.0)), Vector((0.0, -1.0, 0.0)))
 HIGH_W_R = Vector((-0.500, -0.170, 1.900)); HIGH_W_L = Vector((0.500, -0.170, 1.900))
 Q_HIGH_R = hand_quat("R", Vector((-0.38, -0.18, 0.92)), Vector((0.0, -1.0, 0.0)))
@@ -491,7 +663,7 @@ def sing_accent(t):
     return a
 
 
-st = new_state()
+st = new_state(); _acc = ChestAccel()
 log("sing frames", n)
 for f in range(n + 1):
     t = f / FPS
@@ -504,8 +676,7 @@ for f in range(n + 1):
     sh = dm * 0.022 * (0.5 + 0.5 * bp)               # shoulder pulse (key_arm also adds raise lift)
     # --- legs: rhythmic knee bounce, feet planted flat (thigh -a, shin +2a, foot -a), rig drops by the leg shortening
     ga = dm * (0.045 + 0.085 * (0.5 + 0.5 * math.sin(TAU * t / 1.42 + 0.25)) + 0.045 * (0.5 + 0.5 * math.sin(TAU * t / 0.71 + 0.9)))
-    for bn, ang in (("thigh.L", -ga), ("thigh.R", -ga), ("shin.L", 2.0 * ga), ("shin.R", 2.0 * ga), ("foot.L", -ga), ("foot.R", -ga)):
-        key_quat(rig.pose.bones[bn], f, wq(bn, (1, 0, 0), ang))
+    key_legs(f, -ga, 2.0 * ga, -ga, -ga, 2.0 * ga, -ga)
     drop = 0.8703 * (1.0 - math.cos(ga))
     # --- arms: relaxed swinging rest + phrase gestures (rest target blends into the gesture while its weight ramps)
     restR = REST_W["R"] + Vector((0.012 * math.sin(TAU * t / 3.3 + 0.4),
@@ -525,7 +696,7 @@ for f in range(n + 1):
             Wt += Vector((0.080 * math.sin(TAU * t / 0.75), 0.025 * math.sin(TAU * t / 1.5), 0.045 * math.sin(TAU * t / 0.75 + 0.6)))
         elif nm == "high":
             Wt += Vector((0.0, 0.0, 0.022 * math.sin(TAU * t / 2.2)))
-        key_arm("R", restR.lerp(Wt, wR), wR, Qg, wR, Fg, f, sh)
+        key_arm("R", restR.lerp(Wt, wR), wR, Qg, wR, Fg, f, sh, pole=(HEART_POLE_R if nm == "heart" else None))
     else:
         key_arm("R", restR, 0.0, Q_SALUTE, 0.0, SALUTE_FING, f, sh)
     gL, wL = pick_gesture(t, LG)
@@ -544,17 +715,16 @@ for f in range(n + 1):
     ch_x = dm * (0.018 + 0.022 * math.sin(TAU * t / 2.9 + 0.8) + 0.012 * bp) + (0.045 if inter else 0.0)
     ch_y = dm * (0.036 * gp + 0.012 * math.sin(TAU * t / 1.90 + 0.2))
     ch_z = dm * (0.040 * math.sin(TAU * t / 4.1 + 0.9) - 0.014 * gp)
-    key_quat(rig.pose.bones["spine"], f, wq("spine", (1, 0, 0), sp_x) @ wq("spine", (0, 1, 0), sp_y) @ wq("spine", (0, 0, 1), sp_z))
+    key_spine(f, sp_x, sp_y, sp_z)
     key_quat(rig.pose.bones["chest"], f, wq("chest", (1, 0, 0), ch_x) @ wq("chest", (0, 1, 0), ch_y) @ wq("chest", (0, 0, 1), ch_z))
     # --- neck + head: groove nod/roll + phrase accents + crowd glances; look-right and post-shot look kept
     nk_x = dm * 0.010 * math.sin(TAU * t / 2.3 + 0.4)
     nk_y = dm * 0.020 * gp
     nk_z = -0.26 * lk + dm * 0.035 * math.sin(TAU * t / 5.1 + 1.2)
-    key_quat(rig.pose.bones["neck"], f, wq("neck", (1, 0, 0), nk_x) @ wq("neck", (0, 1, 0), nk_y) @ wq("neck", (0, 0, 1), nk_z))
     hd_x = dm * (0.020 * math.sin(TAU * t / 1.42 + 0.5) + 0.016 * math.sin(TAU * t / 0.71 + 1.1) + 0.022 * acc)
     hd_y = dm * (0.050 * math.sin(TAU * t / 2.84 + 0.7))
     hd_z = 0.022 * math.sin(t * 0.62) + (0.05 if 18.25 <= t < L3_START else 0.0) - 0.42 * lk + dm * (0.085 * math.sin(TAU * t / 4.8 + 1.4) + 0.025 * math.sin(TAU * t / 2.6))
-    key_quat(rig.pose.bones["head"], f, wq("head", (0, 0, 1), hd_z) @ wq("head", (1, 0, 0), hd_x) @ wq("head", (0, 1, 0), hd_y))
+    key_neck_head(f, nk_x, nk_y, nk_z, hd_x, hd_y, hd_z)
     # --- whole body: weight shift left/right around the feet + groove drop; ear-shot flinch added on top
     fl = 0.0; tilt = 0.0
     if SHOT1 <= t < SHOT1 + 0.9:
@@ -564,6 +734,9 @@ for f in range(n + 1):
     rr_z = dm * 0.022 * math.sin(TAU * t / 4.1 + 0.5)
     rl_x = dm * 0.012 * math.sin(TAU * t / 1.42 + 0.5) + 0.006 * fl
     key_rig_obj(f, (rr_x, rr_y, rr_z), (rl_x, 0.0, -drop))
+    # --- secondary springs (tie, lapels, hem, belly, jowls, hair, ears) from the chest acceleration proxy
+    ax_, ay_, az_ = _acc.step(rr_x, rr_y, rr_z, rl_x, 0.0, -drop, bend=0.5 * (sp_x + ch_x))
+    key_secondary(f, ax_, ay_, az_, t, gain=6.0, hd=(hd_x, hd_y, hd_z))
     mt = mouth_target_song(t); et = emotion_song(t)
     bl = 0.0
     if (SHOT1 < t < L3_START) or et["wide"] >= 0.4: bl = 0.0
@@ -576,17 +749,20 @@ NAME = "thanks"; begin(NAME)
 d = json.load(open(os.path.join(T, "anthem_voice", "thanks_env.json")))
 env = d["env"]; dth = float(d["dur"])
 n = int(round((dth + 0.45) * FPS)); FORCE = {0, n}
-st = new_state()
+st = new_state(); _acc = ChestAccel()
 for f in range(n + 1):
     t = f / FPS
     e = float(env[min(f, len(env) - 1)]) if f < len(env) else 0.0
     key_rest_arms(f); key_rest_legs(f)
     nod = 0.030 * math.sin(t * 2.1) * e
-    key_quat(rig.pose.bones["spine"], f, wq("spine", (1, 0, 0), 0.008 * math.sin(t * 1.6)))
-    key_quat(rig.pose.bones["chest"], f, wq("chest", (1, 0, 0), 0.012 * math.sin(t * 1.6) + 0.5 * nod))
-    key_quat(rig.pose.bones["neck"], f, Quaternion())
-    key_quat(rig.pose.bones["head"], f, wq("head", (1, 0, 0), nod))
+    sp_x = 0.008 * math.sin(t * 1.6); ch_x = 0.012 * math.sin(t * 1.6) + 0.5 * nod
+    key_spine(f, sp_x, 0.004 * math.sin(t * 0.9), 0.0)
+    key_quat(rig.pose.bones["chest"], f, wq("chest", (1, 0, 0), ch_x))
+    yaw_e = 0.020 * math.sin(t * 0.8) * e
+    key_neck_head(f, 0.22 * nod, 0.0, 0.50 * yaw_e, 0.78 * nod, 0.0, 0.50 * yaw_e)
     key_rig_obj(f, (0.35 * nod, 0, 0), (0, 0, 0))
+    ax_, ay_, az_ = _acc.step(0.35 * nod, 0.0, 0.0, 0.0, 0.0, 0.0, bend=0.5 * (sp_x + ch_x))
+    key_secondary(f, ax_, ay_, az_, t, gain=5.5, hd=(nod, 0.0, yaw_e))
     mt = {"viseme_AA": 0.60 * e, "viseme_E": 0.20 * e, "viseme_O": 0.12 * e * (0.5 + 0.5 * math.sin(t * 7.3)),
           "viseme_MBP": 0.35 * max(0.0, 1.0 - 3.0 * e) * (0.5 + 0.5 * math.sin(t * 4.0)), "jawOpen": 0.22 * e}
     # proud smirk for "Make America great again" -> hard sneer/anger for "and fuck the fake news"
@@ -605,7 +781,7 @@ def wave_sw(t):
     for (s0, s1) in ((0.48, 2.08), (3.33, 4.93)):
         if s0 <= t <= s1: return 0.50 * math.sin(2.0 * math.pi * (t - s0) / 0.78)
     return 0.0
-st = new_state()
+st = new_state(); _acc = ChestAccel()
 for f in range(n + 1):
     t = f / FPS
     w = smooth_keys(t, WKEYS); sw_ = wave_sw(t)
@@ -615,11 +791,16 @@ for f in range(n + 1):
     key_arm("R", WR, w, qh, w, SALUTE_FING, f)
     key_arm("L", REST_W["L"], 0.0, Q_FLIP, 0.0, FLIP_FING, f)
     key_rest_legs(f)
-    key_quat(rig.pose.bones["spine"], f, wq("spine", (1, 0, 0), 0.006 * math.sin(t * 1.3)))
-    key_quat(rig.pose.bones["chest"], f, wq("chest", (1, 0, 0), 0.010 * math.sin(t * 1.3)))
-    key_quat(rig.pose.bones["neck"], f, Quaternion())
-    key_quat(rig.pose.bones["head"], f, wq("head", (0, 0, 1), 0.05 * w * math.sin(sw_ * 0.5) + 0.015 * math.sin(t * 0.8)))
-    key_rig_obj(f, (0, 0, 0), (0, 0, 0))
+    sway = w * math.sin(sw_ * 0.5)
+    sp_x = 0.006 * math.sin(t * 1.3); ch_x = 0.010 * math.sin(t * 1.3)
+    key_spine(f, sp_x, 0.004 * sway, 0.0)
+    key_quat(rig.pose.bones["chest"], f, wq("chest", (1, 0, 0), ch_x) @ wq("chest", (0, 1, 0), -0.010 * sway))
+    hd_z = 0.05 * sway + 0.015 * math.sin(t * 0.8)
+    key_neck_head(f, 0.0, 0.0, 0.55 * hd_z, 0.0, 0.0, 0.45 * hd_z)
+    rx_, ry_, rz_ = (0.0, 0.012 * sway, 0.0); lx_ = 0.010 * w * math.sin(sw_ * 0.5 + 0.4)
+    key_rig_obj(f, (rx_, ry_, rz_), (lx_, 0, 0))
+    ax_, ay_, az_ = _acc.step(rx_, ry_, rz_, lx_, 0.0, 0.0, bend=0.5 * (sp_x + ch_x))
+    key_secondary(f, ax_, ay_, az_, t, gain=6.0, hd=(0.0, 0.0, hd_z))
     et = {"smile": 0.72, "cheekSq": 0.42, "browO": 0.30, "browI": 0.08}
     do_face(st, f, t, {}, et, blink_at(t, [0.7, 2.65, 3.95, 5.15]), True)
 end(NAME)
@@ -627,7 +808,7 @@ end(NAME)
 # ================================================================ CLIP: stumble (backward stumble -> trips -> falls backward into the helicopter, lands on his back, feet kick)
 NAME = "stumble"; begin(NAME); T_TRIP = 1.50; T_HIT = 2.38; T_TOTAL = 3.85
 n = int(round(T_TOTAL * FPS)); FORCE = {0, n}
-st = new_state()
+st = new_state(); _acc = ChestAccel()
 TAU_ = 2.0 * math.pi
 STEPS = [(0.00, 0.44, 1), (0.44, 0.92, -1), (0.92, 1.40, 1)]   # backward lurches: right, left, right
 def clamp01(x): return max(0.0, min(1.0, x))
@@ -700,12 +881,7 @@ for f in range(n + 1):
             thR += 0.10 * max(0.0, kk)
         ftL = 0.15 * math.exp(-bt / 0.25) * math.cos(TAU_ * bt / 0.36)
         ftR = 0.12 * math.exp(-bt / 0.25) * math.cos(TAU_ * bt / 0.36)
-    key_quat(rig.pose.bones["thigh.L"], f, wq("thigh.L", (1, 0, 0), thL))
-    key_quat(rig.pose.bones["shin.L"], f, wq("shin.L", (1, 0, 0), shL))
-    key_quat(rig.pose.bones["foot.L"], f, wq("foot.L", (1, 0, 0), ftL))
-    key_quat(rig.pose.bones["thigh.R"], f, wq("thigh.R", (1, 0, 0), thR))
-    key_quat(rig.pose.bones["shin.R"], f, wq("shin.R", (1, 0, 0), shR))
-    key_quat(rig.pose.bones["foot.R"], f, wq("foot.R", (1, 0, 0), ftR))
+    key_legs(f, thL, shL, ftL, thR, shR, ftR)
 
     # ---- arms: fly up and windmill backwards, then flop out onto the floor at the impact
     rad = 0.36; cyy = -0.06; czz = 1.86
@@ -749,10 +925,11 @@ for f in range(n + 1):
         sp_ang = 0.10 * math.exp(-bt / 0.30) + 0.012 * math.sin(bt * 2.0) * math.exp(-bt / 1.5)
         ch_ang = 0.12 * math.exp(-bt / 0.30) + 0.015 * math.sin(bt * 2.0 + 0.4) * math.exp(-bt / 1.5)
         hd_ang = -0.10 + 0.30 * math.exp(-bt / 0.22) * abs(math.sin(TAU_ * bt / 0.45))
-    key_quat(rig.pose.bones["spine"], f, wq("spine", (1, 0, 0), sp_ang))
-    key_quat(rig.pose.bones["chest"], f, wq("chest", (1, 0, 0), ch_ang))
-    key_quat(rig.pose.bones["neck"], f, Quaternion())
-    key_quat(rig.pose.bones["head"], f, wq("head", (1, 0, 0), hd_ang))
+    key_spine(f, sp_ang, 0.25 * roll, 0.0)
+    key_quat(rig.pose.bones["chest"], f, wq("chest", (1, 0, 0), ch_ang) @ wq("chest", (0, 1, 0), 0.20 * roll))
+    key_neck_head(f, 0.25 * hd_ang, 0.0, 0.10 * roll, 0.75 * hd_ang, 0.0, 0.15 * roll)
+    ax_, ay_, az_ = _acc.step(ang, roll, 0.0, 0.0, 0.0, lift, bend=0.5 * (sp_ang + ch_ang))
+    key_secondary(f, ax_, ay_, az_, t, gain=1.1, hd=(hd_ang, 0.0, 0.0))
     mt = {"viseme_AA": 0.55, "jawOpen": 0.35}
     et = {"wide": 0.95, "browI": 1.0, "browO": 0.85, "sneer": 0.2}
     do_face(st, f, t, mt, et, 0.0, True)
@@ -760,7 +937,7 @@ end(NAME)
 
 # ================================================================ CLIP: death (face shot: topples backward)
 NAME = "death"; begin(NAME); n = int(round(2.8 * FPS)); FORCE = {0, n}
-st = new_state()
+st = new_state(); _acc = ChestAccel()
 for f in range(n + 1):
     t = f / FPS; tau = t
     ang = 0.0
@@ -776,14 +953,30 @@ for f in range(n + 1):
     key_arm("R", WRp, wA, Quaternion(), wA, SALUTE_FING, f)
     key_arm("L", WLp, wA, Quaternion(), wA, SALUTE_FING, f)
     key_rest_legs(f)
-    key_quat(rig.pose.bones["spine"], f, Quaternion())
+    key_spine(f, 0.0, 0.0, 0.0)
     key_quat(rig.pose.bones["chest"], f, Quaternion())
-    key_quat(rig.pose.bones["neck"], f, Quaternion())
-    key_quat(rig.pose.bones["head"], f, Quaternion())
+    key_neck_head(f, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+    ax_, ay_, az_ = _acc.step(ang, 0.0, 0.0, 0.0, 0.0, lift)
+    key_secondary(f, ax_, ay_, az_, t, gain=1.0, hd=(0.0, 0.0, 0.0))
     mt = {"viseme_AA": 0.55, "jawOpen": 0.25}
     et = {"wide": 1.0, "browI": 1.0, "browO": 0.92, "sneer": 0.2}
     do_face(st, f, t, mt, et, 0.0, True)
 end(NAME)
+
+# ---------------- rig animation report: max local rotation per bone per clip (degrees), written next to the outputs
+NEW_RIG_BONES = ["spine.01", "neck.01", "clavicle.L", "clavicle.R", "upper_arm.twist.L", "upper_arm.twist.R", "toe.L", "toe.R",
+                 "belly", "tie.knot", "tie.01", "tie.02", "tie.03", "lapel.L", "lapel.R", "hem.F.L", "hem.F.R", "hem.B.L", "hem.B.R",
+                 "hair.quiff", "hair.side.L", "hair.side.R", "hair.back", "jowl.L", "jowl.R", "cheek.L", "cheek.R",
+                 "eyelid.upper.L", "eyelid.upper.R", "eyelid.lower.L", "eyelid.lower.R", "lip.upper.L", "lip.upper.R",
+                 "lip.lower.L", "lip.lower.R", "mouth.corner.L", "mouth.corner.R", "nose.tip", "nostril.L", "nostril.R",
+                 "tongue.01", "tongue.02", "ear.L", "ear.R"]
+log("RIG QSTAT max local rotation deg  [stand sing thanks wave stumble death]:")
+for bn in NEW_RIG_BONES:
+    log("  %-19s %s" % (bn, " ".join("%5.1f" % math.degrees(QSTAT.get(nm, {}).get(bn, 0.0)) for nm in ("stand", "sing", "thanks", "wave", "stumble", "death"))))
+try:
+    json.dump({c: {b: round(math.degrees(a), 2) for b, a in d.items()} for c, d in QSTAT.items()}, open(os.path.join(os.path.dirname(os.path.abspath(OUT_GLB)), "rig_qstat.json"), "w"), indent=1)
+except Exception as e_:
+    log("qstat json skipped", e_)
 
 # ---------------- reset & export
 rig.animation_data.action = None; sk.animation_data.action = None

@@ -1,0 +1,144 @@
+{
+  "nodes": {
+    "plaza_ground": {
+      "color": "#0f1826",
+      "kind": "lit"
+    },
+    "floor_field": {
+      "color": "#1b3440",
+      "kind": "lit"
+    },
+    "floor_rings": {
+      "color": "#2f5f70",
+      "kind": "lit"
+    },
+    "floor_emblem": {
+      "color": "#14182e",
+      "kind": "lit"
+    },
+    "pit_hazard": {
+      "color": "#ffd23a",
+      "kind": "glow"
+    },
+    "floor_markings": {
+      "color": "#3f7d8f",
+      "kind": "lit"
+    },
+    "stands_lower": {
+      "color": "#2a2150",
+      "kind": "lit"
+    },
+    "stands_aisles": {
+      "color": "#3a3a70",
+      "kind": "lit"
+    },
+    "stand_neon": {
+      "color": "#ff5fae",
+      "kind": "neon"
+    },
+    "stand_neon_b": {
+      "color": "#3bd6ff",
+      "kind": "neon"
+    },
+    "ad_boards": {
+      "color": "#ff5fae",
+      "kind": "glow"
+    },
+    "ad_boards_b": {
+      "color": "#3bd6ff",
+      "kind": "glow"
+    },
+    "ad_boards_c": {
+      "color": "#ffd23a",
+      "kind": "glow"
+    },
+    "crowd_a": {
+      "color": "#7e5bb0",
+      "kind": "lit"
+    },
+    "crowd_b": {
+      "color": "#4a7fc4",
+      "kind": "lit"
+    },
+    "crowd_c": {
+      "color": "#c26a7a",
+      "kind": "lit"
+    },
+    "crowd_heads": {
+      "color": "#f0c3a2",
+      "kind": "lit"
+    },
+    "stands_upper": {
+      "color": "#232752",
+      "kind": "lit"
+    },
+    "upper_rail": {
+      "color": "#4a4b86",
+      "kind": "lit"
+    },
+    "banners": {
+      "color": "#ff6aa8",
+      "kind": "glow"
+    },
+    "banners_b": {
+      "color": "#3bd6ff",
+      "kind": "glow"
+    },
+    "roof_ring": {
+      "color": "#1e2444",
+      "kind": "lit"
+    },
+    "roof_ribs": {
+      "color": "#343a66",
+      "kind": "lit"
+    },
+    "roof_neon": {
+      "color": "#ff4fa8",
+      "kind": "neon"
+    },
+    "tower_steel": {
+      "color": "#272d58",
+      "kind": "lit"
+    },
+    "light_lamps": {
+      "color": "#fff4c8",
+      "kind": "sky"
+    },
+    "tower_neon": {
+      "color": "#3bd6ff",
+      "kind": "neon"
+    },
+    "gate_arches": {
+      "color": "#2f2860",
+      "kind": "lit"
+    },
+    "gate_neon": {
+      "color": "#3bd6ff",
+      "kind": "neon"
+    },
+    "jumbotron": {
+      "color": "#121830",
+      "kind": "lit"
+    },
+    "jumbo_screen": {
+      "color": "#3bd6ff",
+      "kind": "sky"
+    },
+    "jumbo_screen_b": {
+      "color": "#ff5fae",
+      "kind": "sky"
+    },
+    "jumbo_screen_c": {
+      "color": "#ffd23a",
+      "kind": "sky"
+    },
+    "mesas_far": {
+      "color": "#3f316b",
+      "kind": "lit"
+    },
+    "mesas_near": {
+      "color": "#235254",
+      "kind": "lit"
+    }
+  }
+}

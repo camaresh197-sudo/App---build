@@ -1,0 +1,679 @@
+{
+  "glb": "C:\\Users\\Camden\\Documents\\Default Project\\godot-build\\godot\\hula\\art\\pillar_arena.glb",
+  "glb_bytes": 3184248,
+  "palette": "C:\\Users\\Camden\\Documents\\Default Project\\godot-build\\godot\\hula\\art\\pillar_arena.json",
+  "node_count": 35,
+  "mesh_node_count": 35,
+  "material_count": 35,
+  "palette_keys": 35,
+  "missing_in_palette": [],
+  "missing_in_glb": [],
+  "bad_palette_entries": [],
+  "total_tris": 56696,
+  "total_verts": 117504,
+  "bounds_min": [
+    -150.0,
+    -0.18,
+    -150.0
+  ],
+  "bounds_max": [
+    150.0,
+    37.822,
+    150.0
+  ],
+  "center_clearance": {
+    "rule": "no vertex with r < 21 m may have y > 0.3 m",
+    "violations": 0,
+    "examples": [],
+    "max_y_inside_r21": 0.079
+  },
+  "floor_top_limit": {
+    "rule": "floor pieces inside r < 21 m must have y <= 0.08 m",
+    "violations": 0,
+    "examples": []
+  },
+  "ring_clearance": {
+    "rule": "non-floor structure starts at r >= 32 m",
+    "min_r_nonfloor_above_03": 33.07,
+    "min_r_any_above_03": 33.07,
+    "violations": 0,
+    "examples": []
+  },
+  "mesas_radial_span": {
+    "min": 97.048,
+    "max": 142.634
+  },
+  "nodes": {
+    "ad_boards": {
+      "tris": 240,
+      "verts": 480,
+      "bounds_min": [
+        -33.26,
+        0.28,
+        -33.26
+      ],
+      "bounds_max": [
+        33.26,
+        1.12,
+        33.26
+      ],
+      "palette": {
+        "color": "#ff5fae",
+        "kind": "glow"
+      }
+    },
+    "ad_boards_b": {
+      "tris": 240,
+      "verts": 480,
+      "bounds_min": [
+        -33.059,
+        0.28,
+        -33.059
+      ],
+      "bounds_max": [
+        33.059,
+        1.12,
+        33.059
+      ],
+      "palette": {
+        "color": "#3bd6ff",
+        "kind": "glow"
+      }
+    },
+    "ad_boards_c": {
+      "tris": 240,
+      "verts": 480,
+      "bounds_min": [
+        -33.26,
+        0.28,
+        -33.26
+      ],
+      "bounds_max": [
+        33.26,
+        1.12,
+        33.26
+      ],
+      "palette": {
+        "color": "#ffd23a",
+        "kind": "glow"
+      }
+    },
+    "banners": {
+      "tris": 144,
+      "verts": 288,
+      "bounds_min": [
+        -49.95,
+        18.855,
+        -49.95
+      ],
+      "bounds_max": [
+        49.95,
+        22.205,
+        49.95
+      ],
+      "palette": {
+        "color": "#ff6aa8",
+        "kind": "glow"
+      }
+    },
+    "banners_b": {
+      "tris": 144,
+      "verts": 288,
+      "bounds_min": [
+        -49.95,
+        18.855,
+        -49.95
+      ],
+      "bounds_max": [
+        49.95,
+        22.205,
+        49.95
+      ],
+      "palette": {
+        "color": "#3bd6ff",
+        "kind": "glow"
+      }
+    },
+    "crowd_a": {
+      "tris": 4056,
+      "verts": 8112,
+      "bounds_min": [
+        -53.215,
+        1.37,
+        -53.175
+      ],
+      "bounds_max": [
+        53.223,
+        16.949,
+        53.154
+      ],
+      "palette": {
+        "color": "#7e5bb0",
+        "kind": "lit"
+      }
+    },
+    "crowd_b": {
+      "tris": 3780,
+      "verts": 7560,
+      "bounds_min": [
+        -51.771,
+        1.37,
+        -51.735
+      ],
+      "bounds_max": [
+        51.694,
+        16.463,
+        51.74
+      ],
+      "palette": {
+        "color": "#4a7fc4",
+        "kind": "lit"
+      }
+    },
+    "crowd_c": {
+      "tris": 3900,
+      "verts": 7800,
+      "bounds_min": [
+        -53.219,
+        1.37,
+        -53.169
+      ],
+      "bounds_max": [
+        53.272,
+        17.079,
+        53.255
+      ],
+      "palette": {
+        "color": "#c26a7a",
+        "kind": "lit"
+      }
+    },
+    "crowd_heads": {
+      "tris": 10272,
+      "verts": 30816,
+      "bounds_min": [
+        -53.158,
+        1.908,
+        -53.091
+      ],
+      "bounds_max": [
+        53.21,
+        16.95,
+        53.162
+      ],
+      "palette": {
+        "color": "#f0c3a2",
+        "kind": "lit"
+      }
+    },
+    "floor_emblem": {
+      "tris": 1024,
+      "verts": 1536,
+      "bounds_min": [
+        -12.62,
+        0.02,
+        -12.62
+      ],
+      "bounds_max": [
+        12.62,
+        0.079,
+        12.62
+      ],
+      "palette": {
+        "color": "#14182e",
+        "kind": "lit"
+      }
+    },
+    "floor_field": {
+      "tris": 384,
+      "verts": 578,
+      "bounds_min": [
+        -35.2,
+        -0.04,
+        -35.2
+      ],
+      "bounds_max": [
+        35.2,
+        0.03,
+        35.2
+      ],
+      "palette": {
+        "color": "#1b3440",
+        "kind": "lit"
+      }
+    },
+    "floor_markings": {
+      "tris": 448,
+      "verts": 816,
+      "bounds_min": [
+        -28.791,
+        0.028,
+        -28.791
+      ],
+      "bounds_max": [
+        28.791,
+        0.066,
+        28.791
+      ],
+      "palette": {
+        "color": "#3f7d8f",
+        "kind": "lit"
+      }
+    },
+    "floor_rings": {
+      "tris": 2304,
+      "verts": 3744,
+      "bounds_min": [
+        -31.8,
+        0.024,
+        -31.8
+      ],
+      "bounds_max": [
+        31.8,
+        0.06,
+        31.8
+      ],
+      "palette": {
+        "color": "#2f5f70",
+        "kind": "lit"
+      }
+    },
+    "gate_arches": {
+      "tris": 960,
+      "verts": 1920,
+      "bounds_min": [
+        -62.2,
+        -0.05,
+        -62.2
+      ],
+      "bounds_max": [
+        62.2,
+        16.0,
+        62.2
+      ],
+      "palette": {
+        "color": "#2f2860",
+        "kind": "lit"
+      }
+    },
+    "gate_neon": {
+      "tris": 1088,
+      "verts": 1824,
+      "bounds_min": [
+        -62.13,
+        0.42,
+        -62.13
+      ],
+      "bounds_max": [
+        62.13,
+        15.625,
+        62.13
+      ],
+      "palette": {
+        "color": "#3bd6ff",
+        "kind": "neon"
+      }
+    },
+    "jumbo_screen": {
+      "tris": 48,
+      "verts": 96,
+      "bounds_min": [
+        -60.1,
+        27.4,
+        -6.7
+      ],
+      "bounds_max": [
+        60.1,
+        34.2,
+        6.7
+      ],
+      "palette": {
+        "color": "#3bd6ff",
+        "kind": "sky"
+      }
+    },
+    "jumbo_screen_b": {
+      "tris": 240,
+      "verts": 480,
+      "bounds_min": [
+        -60.16,
+        27.71,
+        -6.5
+      ],
+      "bounds_max": [
+        60.16,
+        33.91,
+        6.5
+      ],
+      "palette": {
+        "color": "#ff5fae",
+        "kind": "sky"
+      }
+    },
+    "jumbo_screen_c": {
+      "tris": 240,
+      "verts": 480,
+      "bounds_min": [
+        -60.16,
+        28.62,
+        -4.125
+      ],
+      "bounds_max": [
+        60.16,
+        29.02,
+        4.125
+      ],
+      "palette": {
+        "color": "#ffd23a",
+        "kind": "sky"
+      }
+    },
+    "jumbotron": {
+      "tris": 168,
+      "verts": 336,
+      "bounds_min": [
+        -60.39,
+        24.3,
+        -7.6
+      ],
+      "bounds_max": [
+        60.39,
+        35.2,
+        7.6
+      ],
+      "palette": {
+        "color": "#121830",
+        "kind": "lit"
+      }
+    },
+    "light_lamps": {
+      "tris": 2304,
+      "verts": 4608,
+      "bounds_min": [
+        -58.811,
+        33.678,
+        -58.811
+      ],
+      "bounds_max": [
+        58.811,
+        36.721,
+        58.811
+      ],
+      "palette": {
+        "color": "#fff4c8",
+        "kind": "sky"
+      }
+    },
+    "mesas_far": {
+      "tris": 504,
+      "verts": 896,
+      "bounds_min": [
+        -139.323,
+        -0.1,
+        -128.987
+      ],
+      "bounds_max": [
+        134.978,
+        32.0,
+        130.622
+      ],
+      "palette": {
+        "color": "#3f316b",
+        "kind": "lit"
+      }
+    },
+    "mesas_near": {
+      "tris": 384,
+      "verts": 684,
+      "bounds_min": [
+        -120.12,
+        -0.1,
+        -106.299
+      ],
+      "bounds_max": [
+        120.775,
+        17.0,
+        103.155
+      ],
+      "palette": {
+        "color": "#235254",
+        "kind": "lit"
+      }
+    },
+    "pit_hazard": {
+      "tris": 1696,
+      "verts": 2688,
+      "bounds_min": [
+        -12.56,
+        0.05,
+        -12.56
+      ],
+      "bounds_max": [
+        12.56,
+        0.079,
+        12.56
+      ],
+      "palette": {
+        "color": "#ffd23a",
+        "kind": "glow"
+      }
+    },
+    "plaza_ground": {
+      "tris": 384,
+      "verts": 578,
+      "bounds_min": [
+        -150.0,
+        -0.18,
+        -150.0
+      ],
+      "bounds_max": [
+        150.0,
+        -0.07,
+        150.0
+      ],
+      "palette": {
+        "color": "#0f1826",
+        "kind": "lit"
+      }
+    },
+    "roof_neon": {
+      "tris": 1024,
+      "verts": 1536,
+      "bounds_min": [
+        -66.1,
+        22.72,
+        -66.1
+      ],
+      "bounds_max": [
+        66.1,
+        24.14,
+        66.1
+      ],
+      "palette": {
+        "color": "#ff4fa8",
+        "kind": "neon"
+      }
+    },
+    "roof_ribs": {
+      "tris": 768,
+      "verts": 1536,
+      "bounds_min": [
+        -64.712,
+        21.57,
+        -64.712
+      ],
+      "bounds_max": [
+        64.712,
+        25.23,
+        64.712
+      ],
+      "palette": {
+        "color": "#343a66",
+        "kind": "lit"
+      }
+    },
+    "roof_ring": {
+      "tris": 1024,
+      "verts": 2048,
+      "bounds_min": [
+        -66.0,
+        21.95,
+        -66.0
+      ],
+      "bounds_max": [
+        66.0,
+        25.0,
+        66.0
+      ],
+      "palette": {
+        "color": "#1e2444",
+        "kind": "lit"
+      }
+    },
+    "stand_neon": {
+      "tris": 768,
+      "verts": 1536,
+      "bounds_min": [
+        -43.208,
+        1.4,
+        -43.208
+      ],
+      "bounds_max": [
+        43.208,
+        8.12,
+        43.208
+      ],
+      "palette": {
+        "color": "#ff5fae",
+        "kind": "neon"
+      }
+    },
+    "stand_neon_b": {
+      "tris": 1152,
+      "verts": 2304,
+      "bounds_min": [
+        -43.078,
+        2.96,
+        -43.078
+      ],
+      "bounds_max": [
+        43.078,
+        6.14,
+        43.078
+      ],
+      "palette": {
+        "color": "#3bd6ff",
+        "kind": "neon"
+      }
+    },
+    "stands_aisles": {
+      "tris": 1408,
+      "verts": 2304,
+      "bounds_min": [
+        -44.593,
+        -0.0,
+        -44.593
+      ],
+      "bounds_max": [
+        44.593,
+        7.96,
+        44.593
+      ],
+      "palette": {
+        "color": "#3a3a70",
+        "kind": "lit"
+      }
+    },
+    "stands_lower": {
+      "tris": 2368,
+      "verts": 3616,
+      "bounds_min": [
+        -44.593,
+        -0.0,
+        -44.593
+      ],
+      "bounds_max": [
+        44.593,
+        8.0,
+        44.593
+      ],
+      "palette": {
+        "color": "#2a2150",
+        "kind": "lit"
+      }
+    },
+    "stands_upper": {
+      "tris": 928,
+      "verts": 1440,
+      "bounds_min": [
+        -56.967,
+        8.0,
+        -56.967
+      ],
+      "bounds_max": [
+        56.967,
+        18.0,
+        56.967
+      ],
+      "palette": {
+        "color": "#232752",
+        "kind": "lit"
+      }
+    },
+    "tower_neon": {
+      "tris": 384,
+      "verts": 768,
+      "bounds_min": [
+        -58.877,
+        33.193,
+        -58.877
+      ],
+      "bounds_max": [
+        58.877,
+        37.401,
+        58.877
+      ],
+      "palette": {
+        "color": "#3bd6ff",
+        "kind": "neon"
+      }
+    },
+    "tower_steel": {
+      "tris": 9408,
+      "verts": 18816,
+      "bounds_min": [
+        -59.822,
+        -0.06,
+        -59.822
+      ],
+      "bounds_max": [
+        59.822,
+        37.822,
+        59.822
+      ],
+      "palette": {
+        "color": "#272d58",
+        "kind": "lit"
+      }
+    },
+    "upper_rail": {
+      "tris": 2272,
+      "verts": 4032,
+      "bounds_min": [
+        -57.165,
+        9.7,
+        -57.165
+      ],
+      "bounds_max": [
+        57.165,
+        19.08,
+        57.165
+      ],
+      "palette": {
+        "color": "#4a4b86",
+        "kind": "lit"
+      }
+    }
+  },
+  "ok": true
+}

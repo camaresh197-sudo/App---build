@@ -1,0 +1,348 @@
+{
+ "intro": {
+  "file": "res://audio/pillar/pillar_intro.ogg",
+  "len": 150.5714,
+  "bpm": 134.4,
+  "song_start": 22.0,
+  "marks": {
+   "rise_start": 1.5,
+   "rise_end": 8.8,
+   "lights_on": 9.2,
+   "getup": 11.6,
+   "sing_line": 14.6,
+   "sing_end": 20.4,
+   "fog": 20.6,
+   "drop": 22.0,
+   "s1": 22.0,
+   "s2": 36.2857,
+   "s3": 50.5714,
+   "s4": 64.8571,
+   "s5": 79.1429,
+   "s6": 93.4286,
+   "s7": 107.7143,
+   "s8": 122.0,
+   "s9": 136.2857,
+   "end": 150.5714
+  },
+  "captions": [
+   {
+    "t": 14.6,
+    "d": 5.6,
+    "text": "I'm not dead mother fucker. I'm gayest of all!",
+    "who": "jeff"
+   },
+   {
+    "t": 22.0,
+    "d": 5.9,
+    "text": "Jeff is gay, so gay — I'm the king of the show!",
+    "who": "jeff"
+   },
+   {
+    "t": 29.143,
+    "d": 5.9,
+    "text": "Gayness trumps all, I'm a fucking show!",
+    "who": "jeff"
+   },
+   {
+    "t": 36.286,
+    "d": 5.9,
+    "text": "Gayness is the best trait of all!",
+    "who": "jeff"
+   },
+   {
+    "t": 43.429,
+    "d": 5.9,
+    "text": "I am the king — and I'm ten feet tall!",
+    "who": "jeff"
+   },
+   {
+    "t": 50.571,
+    "d": 3.4,
+    "text": "I am ten feet tall tall tall!",
+    "who": "jeff"
+   },
+   {
+    "t": 54.143,
+    "d": 3.4,
+    "text": "Eat my giant robot ass!",
+    "who": "jeff"
+   },
+   {
+    "t": 57.714,
+    "d": 3.4,
+    "text": "Climb tin can — I'll shit from the top!",
+    "who": "jeff"
+   },
+   {
+    "t": 61.286,
+    "d": 3.4,
+    "text": "I could shit a rainbow — bow down!",
+    "who": "jeff"
+   },
+   {
+    "t": 64.857,
+    "d": 3.4,
+    "text": "GO! GO! GO!",
+    "who": "jeff"
+   },
+   {
+    "t": 68.429,
+    "d": 3.4,
+    "text": "GO! GO! GO!",
+    "who": "jeff"
+   },
+   {
+    "t": 72.0,
+    "d": 3.4,
+    "text": "GO! GO! GO!",
+    "who": "jeff"
+   },
+   {
+    "t": 75.571,
+    "d": 3.5,
+    "text": "GO! GO! GO! — GO!",
+    "who": "jeff"
+   },
+   {
+    "t": 79.143,
+    "d": 5.9,
+    "text": "Where did I get this suit? Oh well, let's climb!",
+    "who": "suit"
+   },
+   {
+    "t": 86.286,
+    "d": 5.9,
+    "text": "Up the tall pillar, a gay fucking guy!",
+    "who": "suit"
+   },
+   {
+    "t": 93.429,
+    "d": 3.4,
+    "text": "Suit up, suit up, here we come!",
+    "who": "suit"
+   },
+   {
+    "t": 97.0,
+    "d": 3.4,
+    "text": "My cock throbbing, feel it squirt!",
+    "who": "suit"
+   },
+   {
+    "t": 100.571,
+    "d": 3.4,
+    "text": "I'm so hard, not for this idol!",
+    "who": "suit"
+   },
+   {
+    "t": 104.143,
+    "d": 3.4,
+    "text": "Redline ready, watch me run!",
+    "who": "suit"
+   },
+   {
+    "t": 107.714,
+    "d": 5.9,
+    "text": "Hand over hand, up the redline!",
+    "who": "suit"
+   },
+   {
+    "t": 114.857,
+    "d": 5.9,
+    "text": "Power to the max — REDLINE ROCKET!",
+    "who": "suit"
+   },
+   {
+    "t": 122.0,
+    "d": 3.4,
+    "text": "I'm the best — yes, I'm coming for Jeff!",
+    "who": "suit"
+   },
+   {
+    "t": 125.571,
+    "d": 3.4,
+    "text": "Ten feet tall? I'm not impressed!",
+    "who": "suit"
+   },
+   {
+    "t": 129.143,
+    "d": 3.4,
+    "text": "One tall pillar, one giant step!",
+    "who": "suit"
+   },
+   {
+    "t": 132.714,
+    "d": 3.4,
+    "text": "Redline rocket, take the crown!",
+    "who": "suit"
+   },
+   {
+    "t": 136.286,
+    "d": 3.45,
+    "text": "GO! GO! GO!",
+    "who": "jeff"
+   },
+   {
+    "t": 139.857,
+    "d": 3.45,
+    "text": "GO! GO! GO!",
+    "who": "jeff"
+   },
+   {
+    "t": 143.429,
+    "d": 7.14,
+    "text": "GO! GO! GO! — REDLINE ROCKET!",
+    "who": "suit"
+   }
+  ]
+ },
+ "fight_loop": {
+  "file": "res://audio/pillar/pillar_fight_loop.ogg",
+  "bpm": 134.4,
+  "bars": 16,
+  "len": 28.571428571
+ },
+ "jeff_vox": [
+  {
+   "id": "taunt_1",
+   "file": "res://audio/pillar/vox_jeff_taunt_1.ogg",
+   "text": "Climb like a bitch, tin can — Jeff's up here getting gay!",
+   "dur": 2.418
+  },
+  {
+   "id": "taunt_2",
+   "file": "res://audio/pillar/vox_jeff_taunt_2.ogg",
+   "text": "I'm gay, I'm loud, and I'm covered in shit — bow down, suit!",
+   "dur": 2.478
+  },
+  {
+   "id": "taunt_3",
+   "file": "res://audio/pillar/vox_jeff_taunt_3.ogg",
+   "text": "Gayness trumps all, fuckface — deal with it!",
+   "dur": 1.734
+  },
+  {
+   "id": "taunt_4",
+   "file": "res://audio/pillar/vox_jeff_taunt_4.ogg",
+   "text": "Mmm, Jeff's so gay I could shit a rainbow!",
+   "dur": 1.844
+  },
+  {
+   "id": "taunt_5",
+   "file": "res://audio/pillar/vox_jeff_taunt_5.ogg",
+   "text": "That pillar's the only thing that'll touch you tonight, tin can!",
+   "dur": 2.383
+  },
+  {
+   "id": "taunt_6",
+   "file": "res://audio/pillar/vox_jeff_taunt_6.ogg",
+   "text": "No fair! My hat, bitch — that's so not gay!",
+   "dur": 1.864
+  },
+  {
+   "id": "taunt_7",
+   "file": "res://audio/pillar/vox_jeff_taunt_7.ogg",
+   "text": "Jeff's ten feet of gay steel, baby — suck on that!",
+   "dur": 2.078
+  },
+  {
+   "id": "taunt_8",
+   "file": "res://audio/pillar/vox_jeff_taunt_8.ogg",
+   "text": "Hurry up before I shit on your whole family!",
+   "dur": 1.819
+  },
+  {
+   "id": "taunt_9",
+   "file": "res://audio/pillar/vox_jeff_taunt_9.ogg",
+   "text": "You call that a punch? My grandma's ass hits harder!",
+   "dur": 2.228
+  },
+  {
+   "id": "taunt_10",
+   "file": "res://audio/pillar/vox_jeff_taunt_10.ogg",
+   "text": "Gayest thing on this tower — you're a tin dick!",
+   "dur": 2.273
+  },
+  {
+   "id": "taunt_11",
+   "file": "res://audio/pillar/vox_jeff_taunt_11.ogg",
+   "text": "Gayness is the best trait of all — you ain't got it, suit!",
+   "dur": 2.527
+  },
+  {
+   "id": "taunt_12",
+   "file": "res://audio/pillar/vox_jeff_taunt_12.ogg",
+   "text": "Eat shit and die, little suit — Jeff's the king up here!",
+   "dur": 2.388
+  },
+  {
+   "id": "shit_call",
+   "file": "res://audio/pillar/vox_jeff_shit_call.ogg",
+   "text": "Uh-oh! Jeff's gonna blow! Take cover, tin can — shit storm!",
+   "dur": 2.258
+  }
+ ],
+ "duets": [
+  {
+   "id": "duet_1",
+   "jeff_file": "res://audio/pillar/vox_jeff_duet_1.ogg",
+   "jeff_text": "Jeff is gay, so gay — come and play!",
+   "jeff_dur": 1.836,
+   "suit_file": "res://audio/pillar/vox_suit_duet_1.ogg",
+   "suit_text": "COMING UP! COMING UP! CLEAR THE WAY!",
+   "suit_dur": 1.588
+  },
+  {
+   "id": "duet_2",
+   "jeff_file": "res://audio/pillar/vox_jeff_duet_2.ogg",
+   "jeff_text": "Whose gayness trumps all? Say my name!",
+   "jeff_dur": 1.836,
+   "suit_file": "res://audio/pillar/vox_suit_duet_2.ogg",
+   "suit_text": "J-E-F-F! JEFF'S GAYNESS TRUMPS ALL!",
+   "suit_dur": 2.042
+  },
+  {
+   "id": "duet_3",
+   "jeff_file": "res://audio/pillar/vox_jeff_duet_3.ogg",
+   "jeff_text": "Sing with me, tin can — gay and proud!",
+   "jeff_dur": 1.861,
+   "suit_file": "res://audio/pillar/vox_suit_duet_3.ogg",
+   "suit_text": "BEEP BOOP BOP! I'M GAY AND PROUD!",
+   "suit_dur": 2.012
+  },
+  {
+   "id": "duet_4",
+   "jeff_file": "res://audio/pillar/vox_jeff_duet_4.ogg",
+   "jeff_text": "Gayness trumps all — now take your best shot!",
+   "jeff_dur": 1.831,
+   "suit_file": "res://audio/pillar/vox_suit_duet_4.ogg",
+   "suit_text": "REDLINE! REDLINE ROCKET! COMING IN HOT!",
+   "suit_dur": 2.156
+  }
+ ],
+ "barks": [
+  {
+   "id": "punch",
+   "file": "res://audio/pillar/vox_suit_bark_punch.ogg",
+   "text": "REDLINE ROCKET!",
+   "dur": 1.06
+  },
+  {
+   "id": "redline",
+   "file": "res://audio/pillar/vox_suit_bark_redline.ogg",
+   "text": "REDLINE!",
+   "dur": 1.06
+  },
+  {
+   "id": "hurt",
+   "file": "res://audio/pillar/vox_suit_bark_hurt.ogg",
+   "text": "ARGH! MY SUIT!",
+   "dur": 1.06
+  },
+  {
+   "id": "win",
+   "file": "res://audio/pillar/vox_suit_bark_win.ogg",
+   "text": "SUIT ONE! JEFF NONE!",
+   "dur": 1.218
+  }
+ ]
+}

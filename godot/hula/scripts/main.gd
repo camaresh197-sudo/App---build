@@ -37,11 +37,12 @@ var spawn_cd := 1.0
 var touch_id := -1
 var buttons: Array = []   # [Rect2, Callable]
 var shake := 0.0
+var draw_off := Vector2.ZERO        # this frame's shake offset (boss.gd's draw_set_transform resets restore it)
 var _restart_t := 0.0         # seconds spent at the title screen while a downloaded update waits
 var cheat := false             # the title cheat (6 taps on the title): all levels open, infinite health
 var boss: Node = null         # the Jeff and Patrick fight (scripts/boss.gd), while a boss node runs
-var audio_only := OS.get_environment("ANTHEM_AUDIO_ONLY") == "1" or OS.get_environment("BOSS_AUDIO_ONLY") == "1"   # MovieMaker audio-capture pass: no visuals
-var skip_hero := OS.get_environment("ANTHEM_SKIP_HERO") == "1" or OS.get_environment("BOSS_SKIP_HERO") == "1" or audio_only   # anthem QA: hero/menu art unused
+var audio_only := OS.get_environment("ANTHEM_AUDIO_ONLY") == "1" or OS.get_environment("BOSS_AUDIO_ONLY") == "1" or OS.get_environment("PILLAR_AUDIO_ONLY") == "1"   # MovieMaker audio-capture pass: no visuals
+var skip_hero := OS.get_environment("ANTHEM_SKIP_HERO") == "1" or OS.get_environment("BOSS_SKIP_HERO") == "1" or OS.get_environment("PILLAR_SKIP_HERO") == "1" or audio_only   # anthem QA: hero/menu art unused
 
 func _ready() -> void:
 	if audio_only:
@@ -60,6 +61,7 @@ func _ready() -> void:
 		cutscene = preload("res://scripts/cutscene.gd").new(); add_child(cutscene)
 	if "--boss" in OS.get_cmdline_user_args(): start_run.call_deferred("a3_4", 0)   # test: straight into the boss fight
 	if "--anthem" in OS.get_cmdline_user_args(): start_run.call_deferred("a3_3b", 0)   # test: straight into the pre-boss anthem level
+	if "--pillar" in OS.get_cmdline_user_args(): start_run.call_deferred("a3_4b", 0)   # test: straight into The Pillar of Jeff
 
 var snd: Node
 var cutscene: Node
@@ -77,13 +79,17 @@ func _input(e: InputEvent) -> void:
 	# so tapping a spot does nothing by itself and a drag moves him the same distance, like the HTML game.
 	# v50: on a computer the right mouse button drags the camera (the left one steers, as a touch)
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT: look_mouse = e.pressed
-	elif e is InputEventMouseMotion and look_mouse and boss and state == S.PLAY: boss.look_by(e.relative)
+	elif e is InputEventMouseMotion and look_mouse and boss and state == S.PLAY and not paused: boss.look_by(e.relative)
 	if e is InputEventScreenTouch:
 		var pos := _to_field(e.position)
 		if e.pressed:
 			# Skip cutscene on tap
 			if cutscene and cutscene.is_active():
 				cutscene.handle_tap(pos)
+				get_tree().root.set_input_as_handled()
+				return
+			# v51: The Pillar of Jeff owns its touch controls (hold buttons on screen; tap-anywhere fire / duet)
+			if state == S.PLAY and boss and boss.has_method("handle_touch") and boss.handle_touch(e, pos):
 				get_tree().root.set_input_as_handled()
 				return
 			if state == S.SECRET and menu.song_test_tab == 3 and menu.timing_grab(pos, e.index): return   # drag a word on the graph
@@ -100,6 +106,8 @@ func _input(e: InputEvent) -> void:
 				touch_id = e.index; touch_start = pos; player_start = player; target = player
 		elif e.index == menu.timing_drag_index and menu.timing_drag_index >= 0:
 			menu.timing_release()
+		elif boss and boss.has_method("handle_touch") and boss.handle_touch(e, pos):
+			get_tree().root.set_input_as_handled()
 		elif e.index == look_touch:
 			look_touch = -1
 		elif e.index == touch_id:
@@ -143,6 +151,12 @@ func start_run(level_id := "", goal := 0) -> void:
 		player = Vector2(_right() * 0.5, 300); target = player
 		_want = "boss"; snd.stop_music(); snd.start_music("victory")
 		return
+	if nd.has("pillar"):
+		# v51 The Pillar of Jeff: first-person robot suit, singing intro, circle + climb the pillar, duel Jeff on the center stage
+		boss = preload("res://scripts/pillar.gd").new(); boss.m = self; add_child(boss)
+		player = Vector2(_right() * 0.5, 300); target = player
+		_want = "boss"; snd.stop_music()
+		return
 	snd.start_music()
 
 func _end_boss() -> void:
@@ -184,6 +198,7 @@ func _process(dt: float) -> void:
 	var vm: int = int(Save.data.opt.music) * 100 + int(Save.data.opt.sfx)
 	if vm != _vm: _vm = vm; snd.set_volumes(int(Save.data.opt.music), int(Save.data.opt.sfx))
 	if cutscene: cutscene.update(dt)
+	if look_mouse and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT): look_mouse = false   # alt-tab lost the release
 	if paused:   # the pause menu: nothing moves (the song and the boss timeline are frozen in sound.gd), just redraw
 		queue_redraw(); return
 	if cheat and state == S.PLAY: hp = float(deck.st.max_hp)
@@ -324,6 +339,7 @@ func _finish(win: bool) -> void:
 	won = win
 	run_stars = 0
 	snd.stop_music()
+	if boss and boss.has_method("on_finish"): boss.on_finish()
 	if win:
 		run_stars = 1
 		var th: Array = map.star_thresholds()
@@ -360,7 +376,7 @@ func set_paused(on: bool) -> void:
 	if boss:
 		boss.process_mode = Node.PROCESS_MODE_DISABLED if on else Node.PROCESS_MODE_INHERIT
 		boss.set_viewports_frozen(on)
-	touch_id = -1; target = player
+	touch_id = -1; target = player; look_touch = -1
 
 func _pause_btn(R: float) -> void:
 	var r := Rect2(R - 46, 6, 38, 32)
@@ -395,8 +411,8 @@ func _draw() -> void:
 	buttons.clear()
 	if skip_hero and boss == null: return   # pre-level title draw in QA: hero3d/menu art were skipped
 	var R := _right()
-	var off := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 10.0
-	draw_set_transform(off)
+	draw_off = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 10.0
+	draw_set_transform(draw_off)
 	if boss and (state == S.PLAY or state == S.OVER or state == S.PICK): boss.draw_bg(R)
 	else: _sky(R)
 	if state == S.SECRET:
@@ -414,7 +430,9 @@ func _draw() -> void:
 	elif boss:
 		boss.draw_field(R)
 		if state == S.OVER: draw_rect(Rect2(0, 0, R, _vis_h()), Color(0.03, 0.03, 0.08, 0.7))
-		_hud(R); boss.draw_hud(R)   # no face close-up in the boss fight (user: "remove the portrait view of the hero")
+		if not (boss.has_method("hud_hidden") and boss.hud_hidden()):
+			_hud(R)   # v51: the Pillar cutscene draws its own screen (skip button, lyric cards); no HP/SCORE over it
+		boss.draw_hud(R)   # no face close-up in the boss fight (user: "remove the portrait view of the hero")
 		if state == S.OVER: _over(R)
 		if paused: _pause_menu(R)
 	else:

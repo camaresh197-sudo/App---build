@@ -9,7 +9,9 @@ const TRIM := {"guitar": 1.0, "bass": 1.0, "trumpet": 1.0, "violin": 1.0, "accor
 # shoot/coin/click under the music while hurt blared.
 const SFX_LVL := {"shoot": 0.5, "hit": 0.43, "pop": 0.25, "coin": 0.38, "click": 0.37, "hurt": 0.38, "beat": 0.35, "buy": 0.42, "power": 0.39, "level": 0.4, "trophy": 0.42, "trumpet": 0.4, "shield": 0.41, "boss": 0.4,
 	"fart": 0.4, "plop": 0.5, "splat": 0.32, "moan": 0.2, "slap": 0.6,   # boss.gd: Jeff shits his pants (tools/boss_duet/make_sfx.py)
-	"cock": 0.35, "cannon": 0.4, "whoosh": 0.3, "snatch": 0.42, "thud": 0.35}   # v49: Patrick's t-shirt cannon (same script)
+	"cock": 0.35, "cannon": 0.4, "whoosh": 0.3, "snatch": 0.42, "thud": 0.35,   # v49: Patrick's t-shirt cannon (same script)
+	# v51 The Pillar of Jeff (tools/pillar_audio, tools/boss_duet/make_sfx.py conventions)
+	"suitup": 0.5, "charge": 0.42, "punchfire": 0.55, "clank": 0.4, "servo": 0.28, "boost": 0.4, "spark": 0.42, "bonk": 0.55, "block": 0.45, "alarm": 0.38}
 # melodic instruments: [lowest root, highest root], roots every 2 semitones; each root has a second take "_2"
 const RANGE := {"guitar": [40, 88], "bass": [28, 64], "trumpet": [52, 88], "violin": [55, 99], "accordion": [48, 84], "pad": [40, 80], "choir": [48, 84], "bell": [60, 100], "grunt": [40, 50]}
 const NVOICE := 64             # 40 left the dense title sections one strum away from stealing; 64 keeps every tail
@@ -36,7 +38,8 @@ var vox_only := false         # test switch: only the sung clips play
 var solo_grunt := false       # test switch: only the grunt ad-libs play
 var mute_grunt := false       # test switch: mute the grunt ad-libs (vocal-ducking QA)
 var cur := "game"
-var boost := 1.0              # per-track gain, set in start_music() so the three songs are equally loud
+var boost := 1.0              # per-track vocal gain, set in start_music()
+var mus_boost := 1.0          # per-track instrument gain (victory band gets +6 dB independent of the voice)
 var playing := false
 var step := 0
 var next_t := 0.0
@@ -48,7 +51,7 @@ var vol_sfx := 0.8
 var have := false
 var _early := 0.008          # half a frame: a queued note fires on the frame nearest its time (set each frame)
 
-const MASTER_GAIN_DB := 6.0   # into the Master limiter (ceiling -0.5 dB); see _buses()
+const MASTER_GAIN_DB := 6.0   # into the Master limiter (ceiling -1.0 dB); see _buses()
 const DIALOGUE_DB := -5.04     # Dialogue bus: linear_to_db(0.56), Vox's level at the default music setting
 # victory was 6 dB louder (RMS) than the menu and game songs at 0.6, measured headless over 30 s each; boost
 # exists to make the three songs equally loud
@@ -118,10 +121,10 @@ func _buses() -> void:
 		AudioServer.add_bus_effect(mb, mc)
 		# Boss-song mix: duck under the vocal (sidechain Vox) and under SFX, then tone and widen.
 		var mdk := AudioEffectCompressor.new()
-		mdk.sidechain = &"Vox"; mdk.threshold = -24.0; mdk.ratio = 4.0; mdk.attack_us = 200.0; mdk.release_ms = 250.0
+		mdk.sidechain = &"Vox"; mdk.threshold = -12.0; mdk.ratio = 2.0; mdk.attack_us = 200.0; mdk.release_ms = 350.0
 		AudioServer.add_bus_effect(mb, mdk)
 		var mds := AudioEffectCompressor.new()
-		mds.sidechain = &"SFX"; mds.threshold = -24.0; mds.ratio = 3.0; mds.attack_us = 200.0; mds.release_ms = 150.0
+		mds.sidechain = &"SFX"; mds.threshold = -14.0; mds.ratio = 2.0; mds.attack_us = 200.0; mds.release_ms = 250.0
 		AudioServer.add_bus_effect(mb, mds)
 		var mhs := AudioEffectHighShelfFilter.new(); mhs.cutoff_hz = 6000.0; mhs.gain = 1.41
 		AudioServer.add_bus_effect(mb, mhs)
@@ -139,7 +142,7 @@ func _buses() -> void:
 	# SFX BUS - Punchy compression, dry
 	var sb := AudioServer.get_bus_index("SFX")
 	if AudioServer.get_bus_effect_count(sb) == 0:
-		var shp := AudioEffectHighPassFilter.new(); shp.cutoff_hz = 120.0
+		var shp := AudioEffectHighPassFilter.new(); shp.cutoff_hz = 60.0   # sub-rumble only: 120 Hz removed the body of thud/plop/cannon
 		AudioServer.add_bus_effect(sb, shp)
 		# Heavy compression to tame transients
 		var sc := AudioEffectCompressor.new()
@@ -156,16 +159,14 @@ func _buses() -> void:
 		vq.set_band_gain_db(7, 3.0); vq.set_band_gain_db(8, 2.0)
 		AudioServer.add_bus_effect(vb, vq)
 		var vc := AudioEffectCompressor.new()
-		vc.threshold = -22.0; vc.ratio = 3.0; vc.attack_us = 2000.0; vc.release_ms = 180.0; vc.gain = 0.0
+		vc.threshold = -18.0; vc.ratio = 2.5; vc.attack_us = 2000.0; vc.release_ms = 180.0; vc.gain = 0.0
 		AudioServer.add_bus_effect(vb, vc)
 		# Near-dry room: the vocals are already a multi-take render, and any
-		# more wet reads as a slap/echo behind the words.
+		# more wet reads as a slap/echo behind the words. (A 180 ms feedback delay added in v53 was an audible echo;
+		# the echo complaint was about this bus, so it is gone.)
 		var vr := AudioEffectReverb.new()
-		vr.room_size = 0.45; vr.damping = 0.75; vr.wet = 0.12; vr.dry = 1.0
+		vr.room_size = 0.45; vr.damping = 0.75; vr.wet = 0.08; vr.dry = 1.0
 		AudioServer.add_bus_effect(vb, vr)
-		var vd := AudioEffectDelay.new()
-		vd.tap1_active = true; vd.tap1_delay_ms = 180.0; vd.tap1_level_db = -16.5; vd.tap2_active = false; vd.feedback_active = true; vd.feedback_level_db = -14.0; vd.dry = 1.0
-		AudioServer.add_bus_effect(vb, vd)
 
 	# VOCAL GRUNT BUS - Separate compression for ad-libs
 	var gb := AudioServer.get_bus_index("VoxGrunt")
@@ -311,7 +312,8 @@ func play(name: String, o := {}) -> void:
 	v *= o.get("duck", 1.0)
 	p.bus = o.get("bus", "Music")
 	if name.begins_with("vox/"): p.bus = "Vox"
-	if p.bus == "Music" or p.bus == "Vox" or p.bus == "VoxGrunt": v *= boost
+	if p.bus == "Vox" or p.bus == "VoxGrunt": v *= boost
+	elif p.bus == "Music": v *= mus_boost
 	if p.bus == "Music" and cur == "menu" and playing: p.bus = MENU_BUS.get(name, "Music")   # the title song's stereo mix (group buses feed Music)
 	vbase[oi] = linear_to_db(maxf(0.0001, v)); p.volume_db = vbase[oi]
 	var dur: float = o.get("dur", 0.0)
@@ -340,7 +342,8 @@ func play_stream(stream: AudioStream, o := {}) -> void:
 	p.pitch_scale = o.get("rate", 1.0)
 	var v: float = o.get("v", 1.0)
 	p.bus = o.get("bus", "Vox")
-	if p.bus == "Music" or p.bus == "Vox" or p.bus == "VoxGrunt": v *= boost
+	if p.bus == "Vox" or p.bus == "VoxGrunt": v *= boost
+	elif p.bus == "Music": v *= mus_boost
 	vbase[oi] = linear_to_db(maxf(0.0001, v)); p.volume_db = vbase[oi]
 	var dur: float = o.get("dur", 0.0)
 	vstop[oi] = (now + dur) if dur > 0.0 else 0.0
@@ -371,7 +374,7 @@ func hit(name: String, dl: float, v: float, ref: float) -> void:
 # ---------- sfx ----------
 func sfx(n: String, vol := 1.0) -> void:
 	if not have: return
-	var gap: float = {"shoot": 0.09, "hit": 0.05, "pop": 0.04, "coin": 0.05}.get(n, 0.03)
+	var gap: float = {"shoot": 0.09, "hit": 0.05, "pop": 0.04, "coin": 0.05, "moan": 1.2, "fart": 1.4, "servo": 0.16, "clank": 0.12}.get(n, 0.03)
 	if last.has(n) and now - last[n] < gap: return
 	last[n] = now
 	# shoot/hit/pop/hurt have no sample of their own, so they borrow the closest one-shots. SFX_LVL sets the level
@@ -429,7 +432,9 @@ func start_music(track := "game") -> void:
 	if playing and cur == track: return
 	if playing: stop_music()
 	duck_gain = 1.0
-	cur = track; boost = 1.8 if track == "menu" else (VICTORY_BOOST if track == "victory" else 1.15); playing = true; step = 0; next_t = now + 0.08; beat_t = next_t; bar_t = beat_t
+	cur = track; boost = 1.8 if track == "menu" else (VICTORY_BOOST if track == "victory" else 1.15)
+	mus_boost = (VICTORY_BOOST * 2.0) if track == "victory" else boost   # the victory band sits ~9 dB under the menu/game beds; +6 dB balances it
+	playing = true; step = 0; next_t = now + 0.08; beat_t = next_t; bar_t = beat_t
 
 # word-timing preview: the victory track starts at a row of vic (its bar starts at next_t)
 func victory_row_of(sec: String, bar: int) -> int:
@@ -456,8 +461,11 @@ func end_song() -> void:
 
 func stop_music() -> void:
 	playing = false
+	later.clear()                 # drop notes queued up to LOOK_AHEAD ahead (and any delayed vox line)
+	var rel := now + 0.09         # > the 0.08 s release window in _process, so the fade really runs
 	for i in voices.size():
-		if voices[i].bus == "Music" or String(voices[i].bus).begins_with("M_"): vstop[i] = now + 0.01
+		var b := String(voices[i].bus)
+		if b == "Music" or b.begins_with("M_") or b == "Vox" or b == "VoxGrunt": vstop[i] = maxf(vstop[i], rel)
 
 # beats elapsed in the current track since beat 0, from the wall clock so it stays continuous and monotonic
 # even when the sequencer skips (victory step += 8) or the lag guard resets next_t.
@@ -692,7 +700,10 @@ func _tstep(st: int, dl: float) -> void:
 
 # ---------- victory fanfare (instrumental: the tune is carried by the lead instruments) ----------
 const VE := 0.105
-const VOX_GAIN := 1.4   # 2.4 pushed the Vox bus input to +2.4 dBFS (2852 clipped samples in a 70 s mix); 1.8 keeps it just under 0 dBFS
+const VOX_GAIN := 1.4   # voice-only gain (x victory boost 0.3): dry input peaks around -8.8 dBFS, headroom into the Vox compressor
+# per-line linear trims levelling the measured gated RMS of the SoulX and Piper clips (A0 +0.97 dB ... D2 -0.12 dB)
+const VOX_TRIM := {"A0": 1.119, "A2": 1.109, "E3": 1.064, "C6": 1.033, "D0": 1.104, "D6": 1.078, "E2": 0.968, "C4": 0.916,
+	"D4": 0.958, "E3fin": 0.952, "A4": 0.951, "A6": 0.964, "E0": 0.986, "E1": 0.987, "C0": 0.978, "C2": 0.978, "D2": 0.986}
 var have_vox := true
 # option 1: while a sung line is on, the bass, strums, bell and chord stabs step back so the voice sits clear.
 # The lines are two bars each, so a bar is "sung" when its own bar or the bar before starts a line.
@@ -749,7 +760,7 @@ func _vstep(st: int, dl: float) -> void:
 	if s % 4 == 2 and hy >= 1 and not thin: _strum(cv, dd, (s >> 2) % 2 == 0, 0.055 * hv)
 	if hy == 0 and s == 0: _strum(cv, dd, true, 0.07 * hv)
 	if s == 0 or (s == 8 and hy >= 1): _vtrp(cv, 12, VE * (7.0 if hy == 0 else 2.6), 0.04 if hy == 0 else 0.03, dd)
-	if hy >= 2 and s % 2 == 0: note("bell", int(cv[(s >> 1) % cv.size()]) + 24, VE * 1.5, 0.012, 0.02, dd)
+	if hy >= 2 and s % 2 == 0 and gd: note("bell", int(cv[(s >> 1) % cv.size()]) + 24, VE * 1.5, 0.012, 0.02, dd)
 	if hy >= 3 and s == 4: _vtrp(cv, 24, VE * 2.0, 0.02, dd)
 	if sec == "v-tag" and bar == 0 and s == 4: hit("clap", dd, 0.06, 0.05)
 	# --- how sections join: fills, pickups, arrivals, held chords, final ring-out ---
@@ -757,7 +768,9 @@ func _vstep(st: int, dl: float) -> void:
 	var fs: float = VFILL.get(sc, 0.0)
 	var sx := s + 8 if hold else s
 	var half := n >= 8 and bar == n / 2 - 1 and not hold
-	if (hold or (is_end and not pre)) and fs > 0.0 and not last:
+	# v-D's last bar runs straight into the final chorus (no hold row), so it carries its own fill/pickup
+	var fill_bar: bool = hold or (is_end and not pre) or (is_end and sec == "v-D" and bar == 7)
+	if fill_bar and fs > 0.0 and not last:
 		if sx == 6 or sx == 8: play("tom", {"v": (0.07 + 0.02 * fs) * minf(1.0, fs + 0.3) / 0.14 * SMP_MUS, "rate": (130.0 - (sx - 6) * 10.0) / 110.0, "dl": dd})
 		if sx == 10 and fs >= 0.8: play("tom", {"v": 0.08 * fs / 0.14 * SMP_MUS, "rate": 112.0 / 110.0, "dl": dd})
 		if sx >= 12:
@@ -765,7 +778,7 @@ func _vstep(st: int, dl: float) -> void:
 			if fs >= 1.0 and sx % 2 == 1: play("tom", {"v": 0.07 * fs / 0.14 * SMP_MUS, "rate": (100.0 - (sx - 12) * 6.0) / 110.0, "dl": dd})
 		if sx == 14 and fs >= 1.2: hit("snare", dd + VE * 0.5, 0.075, 0.07)
 	elif half and s >= 14: hit("snare", dd, 0.03 + (s - 14) * 0.015, 0.07)
-	if ((hold and s == 6) or (is_end and not pre and s == 14)) and not last and nxr != r: note("bass", nxr, VE * 1.6, 0.15, 0.17, dd)
+	if ((hold and s == 6) or (((is_end and not pre) or (is_end and sec == "v-D" and bar == 7)) and s == 14)) and not last and nxr != r: note("bass", nxr, VE * 1.6, 0.15, 0.17, dd)
 	if first and s == 0 and sc != "v-intro" and not hold:
 		var big := 0.3
 		if sc == "v-B" or sc == "v-F": big = 1.0 if fin else 0.8
@@ -793,7 +806,14 @@ func _vstep(st: int, dl: float) -> void:
 		if vk != "" and vox.has(vk):
 			# one clip per line: each clip is pre-rendered as a small detuned ensemble (choir), so a separate
 			# unison double is no longer played here (two takes at the same pitch comb-filtered into a metallic edge).
-			play("vox/" + str(vox[vk][0]), {"v": VOX_GAIN, "dl": maxf(0.0, dd - float(vox[vk][1]) + 0.01)})
+			# The lead is per clip (data_vox.json: measured onset + 10 ms); if a frame hitch makes us late, seek into
+			# the clip instead of clamping the delay to 0 (which started the whole line up to 140 ms behind the beat).
+			var d2: float = dl - float(vox[vk][1]) + 0.01
+			var vg: float = VOX_GAIN * float(VOX_TRIM.get(vk, 1.0))
+			if d2 > _early:
+				play("vox/" + str(vox[vk][0]), {"v": vg, "dl": d2})
+			else:
+				play("vox/" + str(vox[vk][0]), {"v": vg, "from": maxf(0.0, -d2)})
 	# --- sparse vocal ad-libs: a deep grunt from the same singer, on the bar's chord root (r) ---
 	if not hold and not last:
 		for g in VGRUNT:
@@ -809,6 +829,6 @@ func _vstep(st: int, dl: float) -> void:
 	# --- arrangement layer: pad + bell sparkle + bass approach ---
 	var brk := sec.ends_with("intro")
 	if s == 0 and not hold: for x in cv: note("pad", int(x), VE * 16, (0.009 + 0.004 * hy) * (1.6 if brk else 1.0), 0.009, dd, VE * 16 * 0.28)
-	if hy >= 1 and s % 4 == 1 and not (m > 0) and not hold and randf() < 0.6:
+	if hy >= 1 and s % 4 == 1 and not (m > 0) and not hold and gd and randf() < 0.6:
 		note("bell", int(cv[((s >> 1) + bar * 2) % cv.size()]) + (24 if hy >= 2 else 12), VE * 2.2, 0.02 * (0.85 + hy * 0.1), 0.02, dd)
 	if s == 15 and not is_end and nxr != r: note("bass", nxr + (-1 if nxr > r else 1), VE * 0.9, 0.1 * hv, 0.17, dd)

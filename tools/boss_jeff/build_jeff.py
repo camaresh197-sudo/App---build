@@ -1635,6 +1635,7 @@ def spread_key(o):
     brought the seat stain back as a dark sheet); the field is read at each vertex's own place"""
     base = o.data.shape_keys.key_blocks["Basis"]
     k = o.shape_key_add(name="spread", from_mix=False)
+    k.value = 0.0; k.slider_min = 0.0; k.slider_max = 1.0     # v57: default 1.0 exported the butt spread + stain shown in rest
     def field(p):
         if p.y <= 0.0 or not 0.76 < p.z < 1.02: return None
         h = glute_hull(p.x, p.z, 0.035)
@@ -2109,6 +2110,10 @@ tris = sum(len(p.vertices) - 2 for o in (jeff, face, stain) for p in o.data.poly
 unweighted = sum(1 for o in (jeff, face) for v in o.data.vertices if not v.groups)
 print("JEFF (body+face+stain) tris %d verts %d mats %d bones %d unweighted %d" % (tris, sum(len(o.data.vertices) for o in (jeff, face, stain)), len(jeff.data.materials), len(ALLB), unweighted))
 
+# every shape key starts at 0: glTF exports the current values as mesh.weights (spread was 1.0 in rest, W347)
+for _o in bpy.data.objects:
+    if _o.type == "MESH" and _o.data.shape_keys:
+        for _kb in _o.data.shape_keys.key_blocks: _kb.value = 0.0
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "jeff_boss.blend"))
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "jeff_boss.glb"), export_format="GLB", use_selection=False,
                           export_animation_mode="ACTIONS")

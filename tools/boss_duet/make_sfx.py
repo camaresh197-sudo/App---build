@@ -121,7 +121,7 @@ def cock(secs=0.7):
     for t0, g in [(0.0, 1.0), (0.12, 0.8)]:
         c0 = int(t0 * SR); tt = t[:n - c0]
         ring = (np.sin(2 * np.pi * 2300 * tt) + 0.6 * np.sin(2 * np.pi * 3700 * tt) + 0.3 * np.sin(2 * np.pi * 5200 * tt)) * np.exp(-tt / 0.025)
-        crack = hp(rng.standard_normal(len(tt)), 1500) * np.exp(-tt / 0.004)
+        crack = hp(rng.standard_normal(len(tt)), 1500) * np.exp(-tt / 0.004) * np.minimum(1.0, tt / 0.0005)   # 0.5 ms rise: no sample-0 pop
         x[c0:] += g * (0.5 * ring + 0.8 * crack)
     h0 = int(0.26 * SR); ht = t[:n - h0]
     env = np.minimum(1, ht / 0.25) * np.where(ht < 0.36, 1.0, np.exp(-(ht - 0.36) / 0.01))
@@ -158,7 +158,7 @@ def snatch(secs=0.5):
     the fabric going taut) and a bright two-note chime (E6, B6) so a save reads as a win"""
     n = int(SR * secs); t = np.arange(n) / SR
     noise = rng.standard_normal(n)
-    snap = hp(noise, 1200) * np.exp(-t / 0.003)
+    snap = hp(noise, 1200) * np.exp(-t / 0.003) * np.minimum(1.0, t / 0.0005)   # 0.5 ms rise: the file used to start on a +0.40 step
     whap = lp(noise, 1600, 2) * np.exp(-t / 0.04) * (1 + 0.5 * np.sin(2 * np.pi * 60 * t))
     chime = np.zeros(n)
     for t0, f in [(0.03, 1318.5), (0.11, 1975.5)]:
@@ -177,9 +177,10 @@ def thud(secs=0.7):
     creak[c0:] = bp(np.sign(np.sin(2 * np.pi * (180 + 40 * np.sin(2 * np.pi * 4 * tt)) * tt)), 900, 4.0) * np.exp(-tt / 0.12) * np.minimum(1, tt / 0.03)
     return 1.0 * body + 0.8 * smack / np.abs(smack).max() + 0.6 * crunch / max(1e-9, np.abs(crunch).max()) + 0.12 * creak / max(1e-9, np.abs(creak).max())
 
-def write(x, path, peak=0.89):
+def write(x, path, peak=0.84):          # 0.84 (-1.5 dBFS): room for Vorbis inter-sample overshoot (snatch was +0.45 dBFS true peak)
     x = hp(x, 35)
     x = x / np.abs(x).max() * peak
+    head = int(0.003 * SR); x[:head] *= np.linspace(0, 1, head)   # de-click: snatch/cock start on a step
     tail = int(0.02 * SR); x[-tail:] *= np.linspace(1, 0, tail)
     with tempfile.TemporaryDirectory() as d:
         wv = os.path.join(d, "x.wav")

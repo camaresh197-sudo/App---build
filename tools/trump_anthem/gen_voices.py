@@ -1,5 +1,5 @@
 """Generate the anthem level's two speech lines with the local XTTS-v2 voice model (CPU, tts_venv):
-  - announcer: "Ladies and gentlemen! / I present to you... / Donald Trump! / singing the Star-Spangled Banner!"
+  - announcer: "Ladies and gentlemen! / I present to you... / Donald J. Trump! / singing the Star-Spangled Banner!"
     (built-in XTTS speaker "Damien Black", slow speed 0.82, four phrases with dramatic pauses)
   - Trump's "Make America great again and fuck the fake news!" cloned from temp/opencode/trump_ref/ref0.wav
 Writes temp/opencode/anthem_voice/{a1..a4,thanks_0..2}.wav; tools/trump_anthem/prep_anthem_audio.py then
@@ -20,7 +20,7 @@ def log(*a): print("[%5.1fs]" % (time.time() - t0), *a, flush=True)
 tts = TTS("tts_models/multilingual/multi-dataset/xtts_v2").to("cpu")
 log("loaded")
 SPK = "Damien Black"
-PHRASES = [("a1", "Ladies and gentlemen!"), ("a2", "I present to you..."), ("a3", "Donald Trump!"), ("a4", "singing the Star-Spangled Banner!")]
+PHRASES = [("a1", "Ladies and gentlemen!"), ("a2", "I present to you..."), ("a3", "Donald J. Trump!"), ("a4", "singing the Star-Spangled Banner!")]
 for nm, tx in PHRASES:
     p = os.path.join(OUT, nm + ".wav")
     if os.path.exists(p): log("skip", p); continue

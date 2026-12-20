@@ -73,19 +73,36 @@ var ring_piv: Array = []                 # one pivot per light ring (turns)
 var heads: Array = []                    # {piv: beam pivot, tilt, ph}
 var spots: Array = []                    # {piv: cone pivot, light: SpotLight3D, who: "J"/"P", off}
 var dots_mm: MultiMesh
+# v56 Pillar of Jeff reuse: build the same stadium WITHOUT the duet's floating stage / screen / spots, with a breakable
+# roof cap over the centre (radius PILLAR_HOLE_R) and the lowest PILLAR_INNER_ROWS seating rows left out so the arena
+# floor + the pillar's seat-lift orbit (r 17.5) stay clear. boss.gd leaves this false (its hall is untouched).
+const PILLAR_HOLE_R := 21.0
+const PILLAR_INNER_ROWS := 6
+var pillar_mode := false
+var crowd_lite := false             # anthem level (set before build): cheaper crowd, see _seats()
+var roof_cap_root: Node3D            # breakable inner roof cap (skin + cap trusses/ribs); hidden by the Pillar after the roof break
 
 func build(parent: Node, b) -> void:
 	B = b
 	base = Node3D.new(); base.name = "Hall"; parent.add_child(base)
 	root = Node3D.new(); root.name = "Room"; base.add_child(root)
 	float_root = Node3D.new(); float_root.name = "Float"; base.add_child(float_root)
+	if pillar_mode:
+		# Pillar arena: the Jeff & Patrick duet hall shell only (room walls/floor, roof + trusses with the centre hole,
+		# steep horseshoe stands full of fans, coloured hall wash). No floating stage/shaft/screen/spots (the Pillar has its own).
+		cur = root; _room(); _seats(); _lights(); _pillar_rim_rubble()
+		cur = root
+		return
 	cur = root; _room(); _shaft(); _seats(); _lights()
 	cur = float_root; _stage(); _screen(); _spots()
 	cur = root
 
 func tick(t: float) -> void:
 	var beat: float = B.BEAT
-	fan_mat.set_shader_parameter("song_t", t)
+	if fan_mat: fan_mat.set_shader_parameter("song_t", t)
+	if pillar_mode:
+		# pillar arena: fans bob on the beat via the shader; no stage rig, no hover, no strobes
+		return
 	var pulse := 0.6 + 0.4 * absf(sin(t * PI / beat))
 	lip_mat.set_shader_parameter("glow", 1.2 + 0.9 * pulse)
 	for m in neon_mats: (m as ShaderMaterial).set_shader_parameter("beat", (0.8 + 0.5 * pulse) * (1.0 - dark))
@@ -131,10 +148,10 @@ func screen_in_view(cam: Camera3D) -> bool:
 	var y0: float = B.DECK + SCR_Y0
 	var h := SCR_W * 9.0 / 16.0
 	var z: float = B.STAGE_BACK + 0.26
-	for iy in 9:                            # bottom row first: the default view shows the screen's lower part
-		var wy := lerpf(y0 - 0.6, y0 + h + 0.6, iy / 8.0)
-		for ix in 9:
-			var w := Vector3(lerpf(-SCR_W * 0.5 - 0.6, SCR_W * 0.5 + 0.6, ix / 8.0), wy, z)
+	for iy in 5:                            # bottom row first: the default view shows the screen's lower part
+		var wy := lerpf(y0 - 0.6, y0 + h + 0.6, iy / 4.0)
+		for ix in 5:
+			var w := Vector3(lerpf(-SCR_W * 0.5 - 0.6, SCR_W * 0.5 + 0.6, ix / 4.0), wy, z)
 			if cam.is_position_behind(w): continue
 			var p := cam.unproject_position(w)
 			if p.x >= -80.0 and p.y >= -80.0 and p.x <= sz.x + 80.0 and p.y <= sz.y + 80.0: return true
@@ -148,9 +165,11 @@ func _glow(col: Color, energy := 2.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_color = col; m.emission_enabled = true; m.emission = col; m.emission_energy_multiplier = energy
 	return m
+func _hall_layer() -> int:
+	return 1 if pillar_mode else HALL_LAYER
 func _add(mesh: Mesh, pos: Vector3, mat: Material, rot := Vector3.ZERO) -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.position = pos; mi.rotation = rot
-	mi.material_override = mat; mi.layers = HALL_LAYER
+	mi.material_override = mat; mi.layers = _hall_layer()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	cur.add_child(mi)
 	return mi
@@ -163,23 +182,46 @@ func _multi(mesh: Mesh, xf: Array, mat: Material, custom := []) -> MultiMeshInst
 	for i in xf.size():
 		mm.set_instance_transform(i, xf[i])
 		if custom.size() > 0: mm.set_instance_custom_data(i, custom[i])
-	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.layers = HALL_LAYER
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.layers = _hall_layer()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	cur.add_child(mi)
 	return mi
 # A MultiMesh is frustum-culled as one box, so a single 3,500-fan ring is never culled even when the camera
-# (26 deg vertical fov in the boss fight) only sees the seats straight ahead.  Split the big ring batches into
-# angular sectors around the stage: off-screen sectors then cost no vertices, while every instance keeps its
-# exact transform, custom data and material.  Returns [[MultiMeshInstance3D, [global instance ids]], ...].
-const SECTORS := 8
-func _sector_of(xf: Transform3D) -> int:
-	var a := atan2(xf.origin.x, xf.origin.z - ST_CZ)
-	return clampi(int(floor((a + PI) / TAU * SECTORS)), 0, SECTORS - 1)
+# (26 deg vertical fov in the boss fight) only sees the seats straight ahead. The old 8 angular sectors were still
+# one wedge x all 35 rows: the camera sits inside the ring, so every wedge's AABB straddled it and all 6 fan/seat
+# batches were submitted in the default view (the 8x1 split culled nothing). Split by azimuth x radial band instead
+# (16 sectors x 4 bands = 64 cells, rows 1-9 / 10-21 / 22-28 / 29-35): the default view now submits ~11% of the
+# crowd, and every instance keeps its exact transform, custom data and material. Returns [[MMI, [instance ids]], ...].
+const SECTORS := 16
+const RBANDS := 4
+const CELLS := SECTORS * RBANDS
+func _cell_of(xf: Transform3D) -> int:
+	var o := xf.origin
+	var a := atan2(o.x, o.z - ST_CZ)
+	var sec := clampi(int(floor((a + PI) / TAU * SECTORS)), 0, SECTORS - 1)
+	var r := sqrt(o.x * o.x + (o.z - ST_CZ) * (o.z - ST_CZ))
+	var r0: float = B.EDGE + B.ROW0
+	var rp: float = B.ROW_P
+	var low_end: float = r0 + (float(B.ROWS) - 1.0) * rp
+	var up0: float = low_end + rp + float(B.UP_GAP)
+	var b1: float = r0 + 8.5 * rp                 # rows 1-9 -> 10
+	var b2: float = up0 - 0.5                     # lower back + concourse -> upper tier
+	var b3: float = up0 + 6.5 * rp                # upper rows 22-28 -> 29-35
+	var band := 0
+	if r >= b3: band = 3
+	elif r >= b2: band = 2
+	elif r >= b1: band = 1
+	if pillar_mode:
+		# Pillar's cameras see the whole bowl (Act 1 wide / climb looking up): use 4 azimuth sectors x 2 radial bands = 8 cells
+		# instead of 64 -> ~8x fewer MultiMeshInstance nodes to traverse per frame, still culled front/back
+		var sec4 := clampi(int(floor((a + PI) / TAU * 4.0)), 0, 3)
+		return (4 if band >= 2 else 0) + sec4
+	return band * SECTORS + sec
 func _multi_split(mesh: Mesh, xf: Array, mat: Material, custom: Array = []) -> Array:
 	var parts: Array = []
-	for _i in SECTORS: parts.append({"xf": [], "cu": [], "id": []})
+	for _i in CELLS: parts.append({"xf": [], "cu": [], "id": []})
 	for i in xf.size():
-		var p: Dictionary = parts[_sector_of(xf[i])]
+		var p: Dictionary = parts[_cell_of(xf[i])]
 		p.xf.append(xf[i]); p.id.append(i)
 		if custom.size() > 0: p.cu.append(custom[i])
 	var out: Array = []
@@ -258,9 +300,15 @@ func _room() -> void:
 	for sd in [-1.0, 1.0]:
 		var ex := _box(Vector3(0.9, 0.35, 0.1), _hz(sd * PI * 0.5, HALL_R - 0.35, 27.0), _glow(Color(0.2, 1.0, 0.35), 2.0))
 		ex.rotation.y = sd * PI * 0.5
-	var cc := CylinderMesh.new(); cc.top_radius = 5.0; cc.bottom_radius = HALL_R + 0.5; cc.height = ROOF_RISE + 0.6; cc.radial_segments = 96; cc.cap_top = false; cc.cap_bottom = false
 	var roof := _mat(Color("0e0614"), 1.0); roof.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_add(cc, Vector3(0, ROOF_EDGE + 0.5 + (ROOF_RISE) * 0.5, ST_CZ), roof)      # the roof's skin: a shallow cone over the trusses
+	if pillar_mode:
+		# roof skin: outer annulus only (from the breakable hole radius to the wall); the inner cap is a separate node
+		var oc := CylinderMesh.new(); oc.top_radius = PILLAR_HOLE_R; oc.bottom_radius = HALL_R + 0.5; oc.height = ROOF_RISE + 0.6
+		oc.radial_segments = 96; oc.cap_top = false; oc.cap_bottom = false
+		_add(oc, Vector3(0, ROOF_EDGE + 0.5 + (ROOF_RISE) * 0.5, ST_CZ), roof)
+	else:
+		var cc := CylinderMesh.new(); cc.top_radius = 5.0; cc.bottom_radius = HALL_R + 0.5; cc.height = ROOF_RISE + 0.6; cc.radial_segments = 96; cc.cap_top = false; cc.cap_bottom = false
+		_add(cc, Vector3(0, ROOF_EDGE + 0.5 + (ROOF_RISE) * 0.5, ST_CZ), roof)      # the roof's skin: a shallow cone over the trusses
 	_ceiling(); _wall_frames()
 
 # ---------------------------------------------------------------- v50 real-arena scaffolding
@@ -306,14 +354,15 @@ func _ceiling() -> void:
 		# the perimeter ring beam along the wall, joining the heads
 		var q2: Vector2 = bp[(k + 1) % n]
 		_truss(out, Vector3(q.x, _roof_y(re), q.y), Vector3(q2.x, _roof_y(rr_[(k + 1) % n]), q2.y), 3.0, 2.7, 0.18)
-	# the hub: a compression ring joining the primaries
-	var prim: Array = []
-	for k in range(0, n, 2): prim.append(k)
-	for m in prim.size():
-		var k0: int = prim[m]; var k1: int = prim[(m + 1) % prim.size()]
-		_truss(out, _hz(th_[k0], 5.0, _roof_y(5.0)), _hz(th_[k1], 5.0, _roof_y(5.0)), 3.0, 2.7, 0.18)
+	if not pillar_mode:
+		# the hub: a compression ring joining the primaries (pillar_mode: that ring is part of the breakable roof cap)
+		var prim: Array = []
+		for k in range(0, n, 2): prim.append(k)
+		for m in prim.size():
+			var k0: int = prim[m]; var k1: int = prim[(m + 1) % prim.size()]
+			_truss(out, _hz(th_[k0], 5.0, _roof_y(5.0)), _hz(th_[k1], 5.0, _roof_y(5.0)), 3.0, 2.7, 0.18)
 	# the rigging grid: rings hung 1 m under the radials, a node at each radial, a hanger at each crossing; a chord is
-	# only built when both its ends are inside the walls
+	# only built when both its ends are inside the walls (pillar_mode: ring 14 is inside the hole -> cap only)
 	for rr in [14.0, 28.0, 41.0]:
 		var ry := _roof_y(rr) - 4.0
 		for k in n:
@@ -321,7 +370,78 @@ func _ceiling() -> void:
 			if float(rr_[k]) < rr + 1.0 or float(rr_[k1]) < rr + 1.0: continue
 			_truss(out, _hz(th_[k], rr, ry), _hz(th_[k1], rr, ry), 1.4, 1.5, 0.12)
 			if k % 2 == 0 or rr > 14.0: out.append(_beam(_hz(th_[k], rr, ry + 1.0), _hz(th_[k], rr, ry), 0.12))
-	_multi_split(_bx(Vector3(1, 1, 1)), out, steel)
+	if not pillar_mode:
+		_multi_split(_bx(Vector3(1, 1, 1)), out, steel)
+		return
+	# pillar_mode: beams whose midpoint is inside the hole radius go into the breakable cap; the rest stay as the outer roof
+	var outer: Array = []; var inner: Array = []
+	for t in out:
+		var tf: Transform3D = t
+		var hx := tf.origin.x; var hz := tf.origin.z - ST_CZ
+		if sqrt(hx * hx + hz * hz) < PILLAR_HOLE_R: inner.append(t)
+		else: outer.append(t)
+	# ragged torn hole rim (always outside the cap): a broken ring beam + bent truss stubs + hanging roof panels round the hole
+	var rng := RandomNumberGenerator.new(); rng.seed = 56147
+	var rim_y := _roof_y(PILLAR_HOLE_R) - 1.5
+	for k in 36:
+		var a0 := TAU * float(k) / 36.0; var a1 := TAU * float(k + 1) / 36.0
+		outer.append(_beam(Vector3(sin(a0) * (PILLAR_HOLE_R + 0.25), rim_y + rng.randf_range(-0.25, 0.2), ST_CZ + cos(a0) * (PILLAR_HOLE_R + 0.25)),
+			Vector3(sin(a1) * (PILLAR_HOLE_R + 0.25), rim_y + rng.randf_range(-0.25, 0.2), ST_CZ + cos(a1) * (PILLAR_HOLE_R + 0.25)), 0.55))
+	for k in 22:
+		var a := TAU * float(k) / 22.0 + rng.randf_range(-0.1, 0.1)
+		var r0b := PILLAR_HOLE_R - rng.randf_range(0.2, 1.4)
+		var p0 := Vector3(sin(a) * r0b, rim_y + rng.randf_range(-0.2, 0.5), ST_CZ + cos(a) * r0b)
+		var ln := rng.randf_range(1.4, 3.8)
+		var twist := rng.randf_range(-0.9, 0.9)
+		var p1 := p0 + Vector3(sin(a) * cos(twist) * ln, -sin(twist) * ln - 0.5, cos(a) * cos(twist) * ln)
+		outer.append(_beam(p0, p1, rng.randf_range(0.16, 0.4)))
+	var panels: Array = []
+	for k in 24:
+		var a := TAU * float(k) / 24.0 + rng.randf_range(-0.09, 0.09)
+		var rp := PILLAR_HOLE_R + rng.randf_range(-1.2, 0.9)
+		panels.append(Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.5, 0.5), -a, rng.randf_range(0.4, 1.2))), Vector3(sin(a) * rp, _roof_y(rp) - rng.randf_range(0.6, 1.6), ST_CZ + cos(a) * rp)))
+	_multi_split(_bx(Vector3(1.0, 0.12, 1.0)), panels, _mat(Color("1a1026"), 0.95))
+	_multi_split(_bx(Vector3(1, 1, 1)), outer, steel)
+	# the breakable cap node: inner trusses + hub ring + inner skin + ribs (hidden as one node when the pillar punches through)
+	roof_cap_root = Node3D.new(); roof_cap_root.name = "RoofCap"; root.add_child(roof_cap_root)
+	cur = roof_cap_root
+	_multi_split(_bx(Vector3(1, 1, 1)), inner, steel)
+	_pillar_cap_skin(steel)
+	cur = root
+
+func _pillar_cap_skin(steel: Material) -> void:
+	# shallow cone cap from the roof hub to the hole radius, matching the outer roof skin slope, + hub ring and cap ribs
+	var roof := _mat(Color("110a1a"), 1.0); roof.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var y_hi := ROOF_EDGE + 0.5 + ROOF_RISE + 0.3
+	var y_lo := ROOF_EDGE + 0.5 + ROOF_RISE * 0.5 - 0.35
+	var c := CylinderMesh.new(); c.top_radius = 0.35; c.bottom_radius = PILLAR_HOLE_R; c.height = y_hi - y_lo
+	c.radial_segments = 64; c.cap_top = true; c.cap_bottom = true
+	_add(c, Vector3(0, (y_hi + y_lo) * 0.5, ST_CZ), roof)
+	var ribs: Array = []
+	var n := 40
+	for k in n:
+		var a0 := TAU * float(k) / n; var a1 := TAU * float(k + 1) / n
+		ribs.append(_beam(_hz(a0, 5.0, _roof_y(5.0) - 0.2), _hz(a1, 5.0, _roof_y(5.0) - 0.2), 0.42))
+	for k in 16:
+		var a := TAU * float(k) / 16.0
+		ribs.append(_beam(_hz(a, 5.0, _roof_y(5.0) - 0.15), _hz(a, PILLAR_HOLE_R - 0.3, _roof_y(PILLAR_HOLE_R - 0.3) - 0.1), 0.3))
+	# a hung ring of warm lamp beads under the cap (stage rig look, dies with the cap)
+	var beads: Array = []
+	for k in 24:
+		var a := TAU * float(k) / 24.0
+		beads.append(_xf(_hz(a, 9.5, _roof_y(9.5) - 2.2)))
+	_multi_split(_bx(Vector3(1, 1, 1)), ribs, steel)
+	_multi_split(_bx(Vector3(0.55, 0.55, 0.55)), beads, _glow(Color(1.0, 0.72, 0.4), 1.6))
+
+func _pillar_rim_rubble() -> void:
+	# dark broken concrete/steel wedges at the floor edge of the lowest remaining row (hides the seam of the inner cut rows)
+	var rng := RandomNumberGenerator.new(); rng.seed = 9921
+	var chunks: Array = []
+	var r := 20.6
+	for k in 18:
+		var a := TAU * float(k) / 18.0 + rng.randf_range(-0.08, 0.08)
+		chunks.append(Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.3, 0.3), -a, rng.randf_range(-0.2, 0.2))).scaled(Vector3(rng.randf_range(1.6, 3.4), rng.randf_range(0.5, 1.2), rng.randf_range(0.8, 1.6))), Vector3(sin(a) * r, 0.45, ST_CZ + cos(a) * r)))
+	_multi_split(_bx(Vector3(1, 1, 1)), chunks, _mat(Color("16101f"), 0.95))
 
 # v50 walls (Haiku research: 6.5-8.5 m column bays, horizontal girt bands, X bracing in alternate bays, dark steel, a
 # catwalk high up): exposed steel columns every ~8 m up each wall, girts every 5 m, an X in alternate bays on alternate
@@ -398,7 +518,7 @@ func _cone(len: float, r0: float, r1: float, col: Color) -> MeshInstance3D:
 	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = col
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.disable_receive_shadows = true
-	var mi := MeshInstance3D.new(); mi.mesh = cy; mi.material_override = m; mi.layers = HALL_LAYER
+	var mi := MeshInstance3D.new(); mi.mesh = cy; mi.material_override = m; mi.layers = _hall_layer()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.rotation = Vector3(-PI * 0.5, 0, 0); mi.position = Vector3(0, 0, -len * 0.5)
 	return mi
@@ -672,11 +792,19 @@ func _seats() -> void:
 						  [_bx(Vector3(0.48, 0.52, 0.07)), _xf(Vector3(0, 0.66, 0), Vector3(-0.12, 0, 0))],   # back, leaning back
 						  [_bx(Vector3(0.48, 0.07, 0.12)), _xf(Vector3(0, 0.93, 0.03))],          # padded top roll
 						  [_bx(Vector3(0.06, 0.62, 0.36)), _xf(Vector3(0.25, 0.31, -0.16))]])     # armrest and leg
-	var fan := _combine([[_bx(Vector3(0.4, 0.5, 0.26)), _xf(Vector3(0, 0.78, -0.25))],                # torso
-						 [_bx(Vector3(0.12, 0.1, 0.12)), _xf(Vector3(0, 1.07, -0.25))],               # neck
-						 [_sphere(0.115, 8, 4), _xf(Vector3(0, 1.22, -0.25))],                        # head (8x4: a dark silhouette from 15 m+, ~3,600 of them)
-						 [_bx(Vector3(0.36, 0.14, 0.42)), _xf(Vector3(0, 0.55, -0.38))]])            # lap
-	var arm := _combine([[_bx(Vector3(0.08, 0.62, 0.08)), _xf(Vector3(0.18, 1.3, -0.25), Vector3(0, 0, -0.15))]])
+	var fan: ArrayMesh
+	var arm: ArrayMesh
+	if crowd_lite:
+		# anthem level: the shared hall is already culled to 64 cells / 8x4 heads (S124); the singer's level cuts the
+		# crowd further: torso + one 6x3 head sphere (no neck box, no lap box, no arm batch) -> 60 tris/fan vs 116 (+arm 12)
+		fan = _combine([[_bx(Vector3(0.4, 0.5, 0.26)), _xf(Vector3(0, 0.78, -0.25))],
+						[_sphere(0.125, 6, 3), _xf(Vector3(0, 1.16, -0.25))]])
+	else:
+		fan = _combine([[_bx(Vector3(0.4, 0.5, 0.26)), _xf(Vector3(0, 0.78, -0.25))],                # torso
+							 [_bx(Vector3(0.12, 0.1, 0.12)), _xf(Vector3(0, 1.07, -0.25))],               # neck
+							 [_sphere(0.115, 8, 4), _xf(Vector3(0, 1.22, -0.25))],                         # head (8x4 = 80-tri sphere)
+							 [_bx(Vector3(0.36, 0.14, 0.42)), _xf(Vector3(0, 0.55, -0.38))]])            # lap
+		arm = _combine([[_bx(Vector3(0.08, 0.62, 0.08)), _xf(Vector3(0.18, 1.3, -0.25), Vector3(0, 0, -0.15))]])
 	var phone := _bx(Vector3(0.08, 0.15, 0.015))
 	var sx: Array = []; var fx: Array = []; var fc: Array = []; var ax: Array = []; var ac: Array = []; var px: Array = []
 	var hero_row: int = B.HERO_ROW; var rows: int = B.ROWS
@@ -693,6 +821,7 @@ func _seats() -> void:
 		var t := _xf(Vector3(rm * cos(a), 0, rm * sin(a)), Vector3(0, PI * 0.5 - a, 0))
 		steps.append(Transform3D(t.basis.scaled(Vector3((a1 - a0) / nc * rm * 1.03, y_conc, dp)), t.origin + Vector3(0, y_conc * 0.5, 0)))
 	for i in range(1, rows + int(B.UP_ROWS) + 1):
+		if pillar_mode and i <= PILLAR_INNER_ROWS: continue       # pillar arena: clear floor r < ~21 for pit + seat-lift orbit
 		var r := r0 + (i - 1) * rp; var y := (i - 1) * rise
 		if i > rows:                                                       # the upper tier, behind the concourse
 			var j := i - rows
@@ -715,17 +844,20 @@ func _seats() -> void:
 				var face := Vector3(0, PI * 0.5 - a, 0)                     # facing the stage's centre
 				var xf := _xf(Vector3(x, y, z), face)
 				sx.append(xf)
-				# the crowd: about half the seats, none in the hero's seat or right round it
+				# the crowd: ~68% of the seats (was 55%): +24% fans, paid for by the cheaper head + grid culling,
+				# none in the hero's seat or right round it
 				var h := _hash(i * 1.7 + a * 31.0, a * 13.0)
-				if h > 0.55: continue
+				if h > 0.68: continue
 				if i >= hero_row - 4 and i <= hero_row and absf(x) < 2.6 and z > 0.0: continue
 				var yaw := (_hash(a, i) - 0.5) * 0.4
 				var fxf := _xf(Vector3(x, y, z), face + Vector3(0, yaw, 0))
 				var rec := {"w": xf * Vector3(0, 0, -0.25), "row": i, "fi": fx.size(), "ai": -1, "pi": -1, "alive": true, "xf": fxf}
 				fx.append(fxf); fc.append(Color(h * 9.0, 0, 0, 0))
 				if h < 0.07:                                                       # a phone held up
-					rec.ai = ax.size(); rec.pi = px.size()
-					ax.append(fxf); ac.append(Color(h * 9.0, 0, 0, 0))
+					rec.pi = px.size()
+					if not crowd_lite:
+						rec.ai = ax.size()
+						ax.append(fxf); ac.append(Color(h * 9.0, 0, 0, 0))
 					px.append(fxf * _xf(Vector3(0.27, 1.66, -0.25)))
 				fans.append(rec)
 		for bi in range(1, AISLES + 1):                                        # aisle step lights
@@ -775,6 +907,14 @@ func _sphere(r: float, seg := 12, rings := 6) -> SphereMesh:
 	return s
 
 func _lights() -> void:
+	if pillar_mode:
+		# enclosed hall night look: colour pools over the floor/stands + a wash over the crowd (layer 1 in pillar mode)
+		for l in [[Vector3(-10, 3.0, 10.0), Color(1.0, 0.42, 0.8), 3.6, 50.0], [Vector3(10, 3.0, 10.0), Color(0.5, 0.5, 1.0), 3.6, 50.0],
+				  [Vector3(0, 18.0, 14.0), Color(0.7, 0.5, 0.95), 2.6, 52.0], [Vector3(0, 24.0, -22.0), Color(0.9, 0.5, 0.7), 2.2, 46.0]]:
+			var o := OmniLight3D.new(); o.position = l[0]; o.light_color = l[1]; o.light_energy = l[2]; o.omni_range = l[3]
+			o.omni_attenuation = 0.8; o.light_cull_mask = _hall_layer(); o.shadow_enabled = false
+			root.add_child(o)
+		return
 	var D: float = B.DECK
 	# the stage's coloured light spilling over the crowd, and a dim wash over the hall
 	for l in [[Vector3(-9, D + 1.0, 10.0), Color(1.0, 0.4, 0.8), 3.0, 45.0], [Vector3(9, D + 1.0, 10.0), Color(0.5, 0.5, 1.0), 3.0, 45.0],
@@ -802,13 +942,15 @@ void fragment() {
 	float st = UV.x * 1.3 + UV.y * 0.6 - song_t * 0.15;
 	vec3 bg = hsv(fract(st * 0.35 + song_t * 0.03), 0.7, 0.18 + 0.1 * smoothstep(0.4, 0.5, abs(fract(st * 3.0) - 0.5)));
 	vec3 col = mix(bg, c.rgb, c.a);
-	vec2 g = fract(UV * vec2(256.0, 144.0)) - 0.5;
-	col *= 0.86 + 0.14 * smoothstep(0.5, 0.2, max(abs(g.x), abs(g.y)));
-	col *= 0.94 + 0.06 * sin(UV.y * 900.0);
+	// 2026-12-18 big-screen quality pass: fine 640x360 LED cell grid with soft edges (was 256x144 with a 0.86 cell mask,
+	// which read blocky on the 28 m quad), very faint scanlines, gentler beat pulse + vignette
+	vec2 g = fract(UV * vec2(640.0, 360.0)) - 0.5;
+	col *= 0.95 + 0.05 * smoothstep(0.5, 0.18, max(abs(g.x), abs(g.y)));
+	col *= 0.985 + 0.015 * sin(UV.y * 1440.0);
 	float pb = exp(-mod(song_t, beat) * 9.0);
-	col *= 1.05 + 0.12 * pb;
+	col *= 1.02 + 0.08 * pb;
 	vec2 v = UV - 0.5;
-	col *= 1.0 - 0.45 * dot(v, v);
+	col *= 1.0 - 0.26 * dot(v, v);
 	ALBEDO = col * dim;
 }
 """

@@ -47,7 +47,14 @@ const STAGE_X := 10.0
 const STAGE_BACK := -7.0
 const PROS_TOP := DECK + 24.0
 const CLOSE_FOV := 26.0
-const CLOSE_SPAN := 2.6
+# close-up framing on the big screen (2026-12-18): the seat's default view sees only the bottom ~37% of the screen
+# (the window top cuts it at feed v ~0.63; the singer's own head hides the middle column from v ~0.86 down).
+# CLOSE_SPAN = metres of the giant shown top to bottom; CLOSE_AIM_UP = frame centre above the tracked head point
+# (local 1.80): the whole head (hair top local 1.97 .. chin 1.64) lands at feed v 0.66..0.83, i.e. 15-25 px inside
+# the window top and just above the real singer's hair, with brows/eyes/mouth below the blinking FIND THE SHOOTER
+# hint line (which then only crosses the hair/forehead).
+const CLOSE_SPAN := 5.45
+const CLOSE_AIM_UP := 1.35
 const HallScript := preload("res://scripts/boss_hall.gd")
 const ChopperScript := preload("res://scripts/chopper.gd")
 
@@ -154,21 +161,23 @@ var blood_mmi: MultiMeshInstance3D
 var flow_mm: MultiMesh                # rivulet beads running from the ear down the front/right of his suit to the shoes
 var flow_mmi: MultiMeshInstance3D
 const BLOOD_MAX := 64
-const FLOW_MAX := 160
-const FLOW_RATE := 13.0               # beads spawned per second at the ear (half the old flow)
+const FLOW_MAX := 220
+const FLOW_RATE := 13.0               # beads spawned per second at the ear (smaller, denser stream)
 const FLOW_SPEED := 1.35              # world metres per second down the suit path
-# path in trump-local units (x right, y up, z front; surface probed on the suit body, +0.01..0.02 proud of the cloth):
-# ear -> lobe -> collar -> chest -> belly -> jacket hem -> trouser leg -> shoe -> deck
+# path in trump-local units (x right, y up, z front; surface probed on the current suit body, ~0.014 local proud of the cloth):
+# ear wound -> lobe -> neck -> collar -> shirt/lapel -> chest -> belly -> jacket hem -> drop to trouser leg -> shoe -> deck
 const BLOOD_PATH := [
-	Vector3(0.105, 1.765, 0.032), Vector3(0.105, 1.728, 0.048), Vector3(0.086, 1.690, 0.070),
-	Vector3(0.076, 1.650, 0.092), Vector3(0.074, 1.615, 0.128), Vector3(0.100, 1.575, 0.148),
-	Vector3(0.105, 1.500, 0.180), Vector3(0.108, 1.440, 0.182), Vector3(0.108, 1.360, 0.190),
-	Vector3(0.108, 1.280, 0.216), Vector3(0.108, 1.200, 0.256), Vector3(0.108, 1.100, 0.296),
-	Vector3(0.108, 1.000, 0.302), Vector3(0.108, 0.900, 0.248), Vector3(0.108, 0.820, 0.162),
-	Vector3(0.108, 0.700, 0.148), Vector3(0.108, 0.600, 0.140), Vector3(0.108, 0.500, 0.128),
-	Vector3(0.108, 0.400, 0.116), Vector3(0.108, 0.300, 0.108), Vector3(0.108, 0.200, 0.100),
-	Vector3(0.108, 0.120, 0.094), Vector3(0.108, 0.065, 0.186), Vector3(0.108, 0.030, 0.232),
-	Vector3(0.108, 0.002, 0.236),
+	Vector3(0.086, 1.775, 0.040), Vector3(0.085, 1.735, 0.040), Vector3(0.078, 1.700, 0.068),
+	Vector3(0.064, 1.668, 0.082), Vector3(0.062, 1.642, 0.096), Vector3(0.078, 1.620, 0.112),
+	Vector3(0.098, 1.600, 0.132), Vector3(0.104, 1.565, 0.145), Vector3(0.106, 1.500, 0.169),
+	Vector3(0.108, 1.440, 0.174), Vector3(0.108, 1.360, 0.179), Vector3(0.108, 1.280, 0.196),
+	Vector3(0.108, 1.200, 0.217), Vector3(0.108, 1.100, 0.240), Vector3(0.108, 1.000, 0.269),
+	Vector3(0.108, 0.930, 0.283), Vector3(0.108, 0.870, 0.280), Vector3(0.108, 0.810, 0.258),
+	Vector3(0.108, 0.775, 0.214), Vector3(0.108, 0.755, 0.146), Vector3(0.108, 0.735, 0.145),
+	Vector3(0.108, 0.690, 0.144), Vector3(0.108, 0.600, 0.137), Vector3(0.108, 0.500, 0.124),
+	Vector3(0.108, 0.400, 0.113), Vector3(0.108, 0.300, 0.107), Vector3(0.108, 0.200, 0.102),
+	Vector3(0.108, 0.120, 0.097), Vector3(0.108, 0.090, 0.117), Vector3(0.108, 0.060, 0.214),
+	Vector3(0.108, 0.030, 0.246), Vector3(0.108, 0.004, 0.238),
 ]
 var blood_path_s := PackedFloat32Array()
 var blood_path_len := 0.0
@@ -183,6 +192,10 @@ var splash_step := 0
 const SPLASH_MAX := 140
 var bleed_t := 0.0                     # seconds since the ear shot (drives the growing wobble)
 var gore_mats: Array = []
+var gore_blobs: Array = []              # lumpy tissue/blood cloud+chunk meshes for the head burst
+var gore_shards: Array = []             # jagged bone/skull/hair shard meshes
+var gore_light: OmniLight3D
+var gore_light_e := 0.0
 # face animation (blend-shape weights) comes from data/data_anthem_face.json instead of GLB morph tracks:
 # in GL Compatibility every morph target of a surface is evaluated in the vertex shader, so the pruned GLB's split
 # meshes only carry the shapes that really move them and the weights are set per frame here
@@ -190,6 +203,7 @@ var face_data := {}
 var face_mesh := {}
 var face_cur := {}
 var _face_clip := ""
+var _idle_seek_t := 0.0               # stand-idle seek accumulator (seeking the 99-bone rig costs ~2.5 ms/frame)
 # skeleton helpers for the blood-loss knee buckle + keeping the blood stream glued to the suit surface
 var skel: Skeleton3D
 var hips_idx := -1
@@ -224,28 +238,39 @@ func _ready() -> void:
 	env.fog_enabled = true; env.fog_light_color = Color("2a1438"); env.fog_density = 0.006
 	var we := WorldEnvironment.new(); we.environment = env; vp.add_child(we)
 	# the big screen's feed: a 2D canvas viewport (timer / title / live close-up + messages)
-	screen_vp = SubViewport.new(); screen_vp.size = Vector2i(640, 360); screen_vp.transparent_bg = true
+	# big screen: 2D canvas at 640x360 logical coords (ScreenDraw) rasterised at 1280x720, and a 1024x576 close-up feed
+	# (was 640x360 / 480x270 -> the LED wall read blocky on the 28 m quad; 2026-12-18 quality pass)
+	screen_vp = SubViewport.new(); screen_vp.size = Vector2i(1280, 720); screen_vp.size_2d_override = Vector2i(640, 360); screen_vp.size_2d_override_stretch = true
+	screen_vp.transparent_bg = true
 	screen_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if qa_audio_only else SubViewport.UPDATE_ALWAYS
 	add_child(screen_vp)
 	screen_draw = ScreenDraw.new(); screen_draw.a = self; screen_vp.add_child(screen_draw)
 	close_vp = screen_vp
 	# live close-up camera on the screen
-	face_vp = SubViewport.new(); face_vp.size = Vector2i(480, 270); face_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	face_vp = SubViewport.new(); face_vp.size = Vector2i(1024, 576); face_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	face_vp.world_3d = vp.world_3d
 	add_child(face_vp)
 	face_cam = Camera3D.new(); face_cam.fov = CLOSE_FOV; face_cam.cull_mask = 1; face_cam.near = 0.1
 	var fenv := Environment.new(); fenv.background_mode = Environment.BG_COLOR; fenv.background_color = Color("170822")
-	fenv.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; fenv.ambient_light_color = Color("b49be8"); fenv.ambient_light_energy = 0.26
-	fenv.tonemap_mode = Environment.TONE_MAPPER_FILMIC; fenv.tonemap_exposure = 0.82
+	# 2026-12-18 close-up tone: the feed ran a FILMIC tonemap at exposure 0.82 and a lavender ambient (b49be8, 0.26) on
+	# top of the three white/warm stage lights; that lifted the skin's green/blue and washed the face out (screen
+	# skin median 205,163,127 vs the model's D49B7A = 212,155,122 albedo; saturation .375 vs .425). Linear tonemap at
+	# exposure 1.0 with a warm-neutral ambient keeps the feed at the authored colour (median ~209,154,112, sat ~.44).
+	# Only the close-up camera's environment changes: the stage view, lights and the boss hall screen are untouched.
+	fenv.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; fenv.ambient_light_color = Color("f5d9c4"); fenv.ambient_light_energy = 0.20
+	fenv.tonemap_mode = Environment.TONE_MAPPER_LINEAR; fenv.tonemap_exposure = 1.0
 	face_cam.environment = fenv
 	face_vp.add_child(face_cam)
 	# the hall, floating stage and screen (boss_hall.gd, unchanged)
-	hall = HallScript.new(); hall.build(vp, self)
+	hall = HallScript.new(); hall.crowd_lite = true; hall.build(vp, self)
 	# the boss fight's follow spots (all aimed at "J"+"P" = Trump here, two white rear cones on top of each other) blow
 	# out the singer and wash the screen: off in the anthem level, Trump keeps the three soft directional lights above
 	for sp in hall.spots:
 		if sp.get("piv") != null: (sp.piv as Node3D).visible = false
-		if sp.get("light") != null: (sp.light as SpotLight3D).light_energy = 0.0
+		if sp.get("light") != null:
+			(sp.light as SpotLight3D).light_energy = 0.0
+			(sp.light as SpotLight3D).visible = false      # hidden too: zero-energy visible lights still cost work per frame
+	hall.spots.clear()                                      # and stop _spots_tick() moving the dead cones every frame
 	# Trump
 	_setup_audio()
 	trump = (ResourceLoader.load("res://art/trump_anthem.glb") as PackedScene).instantiate()
@@ -314,6 +339,7 @@ func _restart() -> void:
 	mode = "intro"; tl = 0.0; song_t = 0.0; find_t = 0.0; ear_done = false
 	shooter_dead = false; dead = false; finished = false; msg_on = false; find_msg_t = -1.0; down_t = -1.0
 	_last_num = -1; look = 0.0; look_yaw = 0.0; hall_t = 0.0; _intro_bip = -1
+	_idle_seek_t = 0.0
 	bleed_t = 0.0; splash_fx.clear(); splash_step = 0
 	_reset_hips()
 	trump.position = TRUMP_POS; trump.rotation = Vector3.ZERO
@@ -463,6 +489,15 @@ func tick(dt: float) -> void:
 		hall.hover = 0.12 * sin(hall_t * TAU / 4.6)   # _fp_cam and the camera only need the hover amount
 	else:
 		hall.tick(hall_t)
+	if not qa_audio_only and not qa_freeze and (mode == "intro" or mode == "announce"):
+		# play the baked 2 s `stand` idle loop during the 5 s countdown + announcer (in sync with the face JSON
+		# which already uses fposmod(tl, 2.0)); before this it was only seeked under the qa_anim test flag, so the
+		# body stood frozen at stand frame 0 for the whole intro/announce. Seeking the 99-bone rig costs ~2.5 ms
+		# per call, so the subtle idle is sampled at ~12 Hz instead of every frame (intro 160 -> ~400 fps).
+		_idle_seek_t += dt
+		if _idle_seek_t >= 0.084:
+			_idle_seek_t = 0.0
+			ap.seek(fposmod(tl, 2.0), true)
 	if qa_anim == 1:
 		ap.seek(fposmod(hall_t, 2.0), true)
 	# the close-up feed only needs rendering while the screen is showing it
@@ -552,19 +587,27 @@ func _knee_buckle() -> void:
 	skel.force_update_all_bone_transforms()
 
 func _suit_skin(p: Vector3) -> Vector3:
-	# a point on the suit surface (trump-local rest coords) follows the bone that owns it, so the blood stream stays
-	# glued to the cloth through the wobble, knee buckle and hip drop
+	# a point on the suit surface (trump-local rest coords) follows the bone that actually owns it (the jacket torso is
+	# skinned rigidly to chest down to the hem, head/neck to head, trousers to thigh/shin, shoes to foot), so the blood
+	# stream stays glued to the cloth through the groove sway, wobble, knee buckle, hip drop and stumble
 	if skel == null or skin_idx.is_empty(): return p
-	var nm := "hips"
-	if p.y >= 1.66: nm = "head"
-	elif p.y >= 1.28: nm = "chest"
-	elif p.y >= 0.94: nm = "spine"
-	elif p.y >= 0.54: nm = "thigh.L"
-	elif p.y >= 0.14: nm = "shin.L"
+	var nm := "chest"
+	if p.y >= 1.655: nm = "head"
+	elif p.y >= 0.752: nm = "chest"
+	elif p.y >= 0.525: nm = "thigh.L"
+	elif p.y >= 0.10: nm = "shin.L"
 	else: nm = "foot.L"
 	if not skin_idx.has(nm): return p
 	var idx: int = int(skin_idx[nm])
 	return skel.get_bone_global_pose(idx) * (skin_inv[nm] * p)
+
+func _suit_world(p: Vector3) -> Vector3:
+	# transform through the Skeleton3D node itself: the clips animate the rig object (groove drop/sway, ear-shot
+	# flinch, stumble pitch/roll/lift), which is NOT part of trump.to_global() and would otherwise leave the stream
+	# hovering off the body
+	var q := _suit_skin(p)
+	if skel != null: return skel.global_transform * q
+	return trump.global_transform * p
 
 func _recoil_env(rt: float) -> float:
 	# quick snap back then settle (slight recoil, mostly over in ~0.4 s)
@@ -623,8 +666,6 @@ func _start_wave() -> void:
 func _start_stumble() -> void:
 	mode = "stumble"; tl = 0.0; splash_step = 0
 	_reset_hips()
-	flow_beads.clear()
-	if flow_mm: flow_mm.visible_instance_count = 0
 	chopper.position = CHOP_POS
 	_set_clip("stumble", 0.0)
 
@@ -855,8 +896,21 @@ func _chopper_tick(dt: float) -> void:
 
 # ---------------------------------------------------------------- gore (face shot) + ear drops
 func _init_gore() -> void:
-	for c in [Color("8e0c10"), Color("350508"), Color("c2161a"), Color("d69a7c"), Color("b7a17b"), Color("efe6d0"), Color("b4566a"), Color("c9a9a6")]:
-		gore_mats.append(_mat3(c, 0.45))
+	# 16 materials: 0-3 blood (wet), 4-8 skin/tissue/fat/meat, 9-10 bone/skull, 11-13 hair, 14 sclera, 15 iris
+	for cd in [["8e0c10", 0.16], ["350508", 0.22], ["c2161a", 0.14], ["6b0a0e", 0.2],
+			["d69a7c", 0.5], ["b4566a", 0.42], ["c9a9a6", 0.55], ["e8b4a0", 0.5], ["7a2a30", 0.45],
+			["efe6d0", 0.35], ["d9cfb4", 0.45], ["c8b28a", 0.75], ["9a876a", 0.8], ["ddd0ac", 0.7],
+			["f0ece0", 0.15], ["2f4d6e", 0.2]]:
+		gore_mats.append(_mat3(Color(String(cd[0])), float(cd[1])))
+	# lumpy noisy-sphere blob meshes (clouds/chunks) + jagged shard meshes (bone/skull/hair) for the head burst
+	for i in 8:
+		gore_blobs.append(_blob_mesh(1100 + i * 7, 0.2 + 0.035 * float(i % 4), 0.0, 14, 9))
+	for i in 6:
+		gore_shards.append(_blob_mesh(2200 + i * 11, 0.3, 0.85, 12, 8))
+	gore_light = OmniLight3D.new(); gore_light.light_color = Color("ff6a4a"); gore_light.light_energy = 0.0
+	gore_light.omni_range = 16.0; gore_light.omni_attenuation = 1.2; gore_light.shadow_enabled = false
+	gore_light.light_cull_mask = 1; gore_light.visible = false; gore_light.position = Vector3(0, DECK + 5.0, TRUMP_Z)
+	vp.add_child(gore_light); gore_light_e = 0.0
 	# two cheap MultiMeshes (one draw call each): the pool of flattened puddles on the deck under him, and the beads
 	# oozing from his ear down the suit that feed it
 	var bm := SphereMesh.new(); bm.radius = 1.0; bm.height = 2.0; bm.radial_segments = 8; bm.rings = 4
@@ -902,63 +956,173 @@ func _clear_fx() -> void:
 	for g in gore:
 		if is_instance_valid(g.n): g.n.queue_free()
 	gore.clear()
+	if gore_light: gore_light.visible = false; gore_light_e = 0.0
 	flow_beads.clear(); flow_cd = 0.0; pool_progress = 0.0; splash_fx.clear(); splash_step = 0
 	if blood_mm: blood_mm.visible_instance_count = 0
 	if flow_mm: flow_mm.visible_instance_count = 0
 	if splash_mm: splash_mm.visible_instance_count = 0
 
+func _blob_mesh(seed_: int, rough: float, spike: float, seg := 14, rings := 9) -> ArrayMesh:
+	# lumpy sphere for the head-burst clouds/chunks (radial low-frequency harmonics + optional sharp spikes)
+	var rng := RandomNumberGenerator.new(); rng.seed = seed_
+	var waves: Array = []
+	for k in 5:
+		waves.append([Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)).normalized(),
+			rng.randf_range(1.3, 4.2), rng.randf_range(0.0, TAU), rng.randf_range(0.35, 1.0)])
+	var sd1 := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)).normalized()
+	var sd2 := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)).normalized()
+	var rows: Array = []
+	for j in rings + 1:
+		var th := PI * float(j) / float(rings)
+		var row: Array = []
+		for i in seg:
+			var ph := TAU * float(i) / float(seg)
+			var d := Vector3(sin(th) * cos(ph), cos(th), sin(th) * sin(ph))
+			var r := 1.0
+			for w in waves:
+				r += rough * float(w[3]) * 0.45 * sin(float(w[1]) * d.dot(w[0]) + float(w[2]))
+			if spike > 0.0:
+				r += spike * (0.55 * pow(maxf(0.0, d.dot(sd1)), 5.0) + 0.35 * pow(maxf(0.0, d.dot(sd2)), 7.0))
+			row.append(d * r)
+		rows.append(row)
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in rings:
+		for i in seg:
+			var i2 := (i + 1) % seg
+			var pa: Vector3 = rows[j][i]; var pb: Vector3 = rows[j][i2]
+			var pc: Vector3 = rows[j + 1][i2]; var pd: Vector3 = rows[j + 1][i]
+			st.add_vertex(pa); st.add_vertex(pc); st.add_vertex(pb)
+			st.add_vertex(pa); st.add_vertex(pd); st.add_vertex(pc)
+	st.generate_normals()
+	return st.commit()
+
+func _spawn_splat(pos: Vector3, size: float, mat_i: int) -> Dictionary:
+	var n := MeshInstance3D.new()
+	n.mesh = gore_blobs[int(absf(pos.x * 13.0 + pos.z * 7.0)) % gore_blobs.size()]
+	n.material_override = gore_mats[clampi(mat_i, 0, 3)]
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.layers = 1
+	n.position = Vector3(pos.x, DECK + 0.012, pos.z)
+	n.rotation = Vector3(0.0, absf(pos.x * 3.1 + pos.z * 1.7), 0.0)
+	n.scale = Vector3(size, 0.11, size * 0.78)
+	vp.add_child(n)
+	return {"k": "splat", "n": n, "t": 0.0, "life": 1.8, "sz": size, "r": size, "p": n.position}
+
 func _spawn_gore(c: Vector3) -> void:
+	# detailed face-shot burst: red flash + lumpy blood clouds/mist + tissue chunks + pale skull/bone shards +
+	# blond hair clumps + both eyeballs + fine spray; chunks/bones that land leave dark blood splats on the deck
 	var rng := RandomNumberGenerator.new(); rng.seed = 7703
-	# big quick blood clouds
+	if gore_light:
+		gore_light.position = c; gore_light.visible = true; gore_light_e = 9.0
+	var ring := _sph3(1.0, c, gore_mats[1], vp)
+	ring.mesh = gore_blobs[0]
+	ring.scale = Vector3(0.5, 0.36, 0.5)
+	gore.append({"k": "cloud", "n": ring, "p": c, "v": Vector3(0.0, 0.5, 0.3), "r": rng.randf_range(0.62, 0.86), "t": 0.0, "life": 0.3, "spin": Vector3(0.6, 0.9, 0.0)})
+	for i in 14:
+		var n := _sph3(1.0, c, gore_mats[[0, 2, 1, 3, 8][i % 5]], vp)
+		n.mesh = gore_blobs[(i + 1) % gore_blobs.size()]
+		var dir := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.35, 1.0), rng.randf_range(-0.2, 1.0)).normalized()
+		var rr := rng.randf_range(0.15, 0.4)
+		n.scale = Vector3.ONE * rr
+		n.rotation = Vector3(rng.randf_range(-PI, PI), rng.randf_range(-PI, PI), rng.randf_range(-PI, PI))
+		gore.append({"k": "cloud", "n": n, "p": c + dir * rng.randf_range(0.05, 0.3), "v": dir * rng.randf_range(1.2, 4.2), "r": rr, "t": 0.0, "life": rng.randf_range(0.24, 0.48), "spin": Vector3(rng.randf_range(-3, 3), rng.randf_range(-3, 3), rng.randf_range(-3, 3))})
+	for i in 22:
+		var n := _sph3(1.0, c, gore_mats[[2, 0, 3][i % 3]], vp)
+		n.mesh = gore_blobs[(i + 3) % gore_blobs.size()]
+		var dir := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.3, 1.0), rng.randf_range(0.0, 1.0)).normalized()
+		var rr := rng.randf_range(0.05, 0.13)
+		n.scale = Vector3.ONE * rr
+		gore.append({"k": "cloud", "n": n, "p": c + dir * rng.randf_range(0.05, 0.25), "v": dir * rng.randf_range(4.5, 10.0), "r": rr, "t": 0.0, "life": rng.randf_range(0.18, 0.4), "spin": Vector3.ZERO})
+	for i in 46:
+		var sc := rng.randf_range(0.045, 0.15) * (1.45 if i < 6 else 1.0)
+		var n := _sph3(1.0, c, gore_mats[[0, 2, 4, 5, 8, 6, 7, 3, 5, 4][i % 10]], vp)
+		n.mesh = gore_blobs[(i * 3) % gore_blobs.size()]
+		var dir := (Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.1, 1.0), rng.randf_range(-0.15, 1.0)).normalized() + Vector3(0.25, 0.55, 0.6)).normalized()
+		n.scale = Vector3(sc * rng.randf_range(0.75, 1.3), sc * rng.randf_range(0.7, 1.25), sc * rng.randf_range(0.75, 1.35))
+		gore.append({"k": "chunk", "n": n, "p": c + dir * rng.randf_range(0.05, 0.3), "v": dir * rng.randf_range(4.0, 13.0), "r": sc, "t": 0.0, "life": rng.randf_range(1.5, 2.3), "spin": Vector3(rng.randf_range(-11, 11), rng.randf_range(-11, 11), rng.randf_range(-11, 11)), "landed": false})
 	for i in 12:
-		var n := _sph3(1.0, c, gore_mats[[0, 2, 1, 3, 6, 7][i % 6]], vp)
-		var dir := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.4, 1.0), rng.randf_range(-0.4, 1.0)).normalized()
-		gore.append({"k": "cloud", "n": n, "p": c, "v": dir * rng.randf_range(0.8, 2.6), "r": rng.randf_range(0.55, 1.05), "t": 0.0, "life": rng.randf_range(0.28, 0.5), "spin": Vector3.ZERO})
-	# chunks
-	for i in 44:
-		var sc := rng.randf_range(0.06, 0.19) * (1.5 if i < 6 else 1.0)
-		var n := _sph3(sc, c, gore_mats[i % gore_mats.size()], vp, Vector3(rng.randf_range(0.8, 1.5), rng.randf_range(0.6, 1.2), rng.randf_range(0.7, 1.4)))
-		var dir := (Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.2, 1.0), rng.randf_range(-0.2, 1.0)).normalized() + Vector3(0.25, 0.55, 0.55)).normalized()
-		var sp := rng.randf_range(4.0, 12.0)
-		gore.append({"k": "chunk", "n": n, "p": c + dir * rng.randf_range(0.05, 0.3), "v": dir * sp, "r": sc, "t": 0.0, "life": rng.randf_range(1.6, 2.4), "spin": Vector3(rng.randf_range(-9, 9), rng.randf_range(-9, 9), rng.randf_range(-9, 9)), "landed": false})
-	# fine spray
-	for i in 60:
-		var sc := rng.randf_range(0.022, 0.055)
-		var n := _sph3(sc, c, gore_mats[i % 3], vp, Vector3(1.0, 0.8, 1.7))
-		var dir := (Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.1, 1.0), rng.randf_range(-0.1, 1.0)).normalized() + Vector3(0.25, 0.6, 0.6)).normalized()
-		gore.append({"k": "drop", "n": n, "p": c + dir * rng.randf_range(0.05, 0.35), "v": dir * rng.randf_range(8.0, 19.0), "r": sc, "t": 0.0, "life": rng.randf_range(0.7, 1.2), "spin": Vector3.ZERO, "landed": false})
+		var sc := rng.randf_range(0.05, 0.11)
+		var n := _sph3(1.0, c, gore_mats[9 + (i % 2)], vp)
+		n.mesh = gore_shards[i % gore_shards.size()]
+		var dir := (Vector3(rng.randf_range(-1, 1), rng.randf_range(0.0, 1.0), rng.randf_range(-0.2, 1.0)).normalized() + Vector3(0.15, 0.5, 0.45)).normalized()
+		n.scale = Vector3(sc * rng.randf_range(0.7, 1.4), sc * rng.randf_range(0.35, 0.7), sc * rng.randf_range(0.5, 1.0))
+		gore.append({"k": "bone", "n": n, "p": c + dir * rng.randf_range(0.08, 0.3), "v": dir * rng.randf_range(5.0, 14.0), "r": sc * 0.7, "t": 0.0, "life": rng.randf_range(1.4, 2.2), "spin": Vector3(rng.randf_range(-16, 16), rng.randf_range(-16, 16), rng.randf_range(-16, 16)), "landed": false})
+	for i in 10:
+		var sc := rng.randf_range(0.035, 0.075)
+		var n := _sph3(1.0, c, gore_mats[11 + (i % 3)], vp)
+		n.mesh = gore_shards[(i + 2) % gore_shards.size()]
+		var dir := (Vector3(rng.randf_range(-1, 1), rng.randf_range(0.0, 1.0), rng.randf_range(-0.2, 1.0)).normalized() + Vector3(0.2, 0.6, 0.4)).normalized()
+		n.scale = Vector3(sc * 1.3, sc * 0.55, sc * 0.8)
+		gore.append({"k": "hair", "n": n, "p": c + dir * rng.randf_range(0.05, 0.2), "v": dir * rng.randf_range(3.0, 9.0), "r": sc * 0.6, "t": 0.0, "life": rng.randf_range(1.3, 2.0), "spin": Vector3(rng.randf_range(-9, 9), rng.randf_range(-9, 9), rng.randf_range(-9, 9)), "landed": false})
+	for i in 120:
+		var sc := rng.randf_range(0.011, 0.03)
+		var n := _sph3(sc, c, gore_mats[[2, 0, 3][i % 3]], vp)
+		n.scale = Vector3(1.0, 0.85, 1.5)
+		var dir := (Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.15, 1.0), rng.randf_range(-0.1, 1.0)).normalized() + Vector3(0.25, 0.6, 0.65)).normalized()
+		gore.append({"k": "drop", "n": n, "p": c + dir * rng.randf_range(0.05, 0.35), "v": dir * rng.randf_range(9.0, 22.0), "r": sc, "t": 0.0, "life": rng.randf_range(0.6, 1.15), "spin": Vector3.ZERO, "landed": false})
+	for ei in 2:
+		var eb := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.05; sm.height = 0.10; sm.radial_segments = 16; sm.rings = 10
+		eb.mesh = sm; eb.material_override = gore_mats[14]; eb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; eb.layers = 1
+		eb.position = c; vp.add_child(eb)
+		var ir := MeshInstance3D.new(); var im := SphereMesh.new(); im.radius = 0.025; im.height = 0.05; im.radial_segments = 12; im.rings = 6
+		ir.mesh = im; ir.material_override = gore_mats[15]; ir.position = Vector3(0, 0, 0.036); ir.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		eb.add_child(ir)
+		var dir := Vector3(rng.randf_range(-0.7, 0.7), rng.randf_range(0.1, 1.0), rng.randf_range(0.2, 1.0)).normalized()
+		gore.append({"k": "eye", "n": eb, "p": c, "v": dir * rng.randf_range(4.5, 7.0), "r": 0.05, "t": 0.0, "life": rng.randf_range(1.5, 1.9), "spin": Vector3(rng.randf_range(-8, 8), rng.randf_range(-8, 8), rng.randf_range(-8, 8)), "landed": false})
 
 func _gore_tick(dt: float) -> void:
+	if gore_light and gore_light_e > 0.0:
+		gore_light_e = maxf(0.0, gore_light_e - dt * (34.0 + gore_light_e * 4.0))
+		gore_light.light_energy = gore_light_e
+		if gore_light_e <= 0.0: gore_light.visible = false
 	if gore.is_empty(): return
 	var keep: Array = []
+	var add: Array = []
 	for g in gore:
-		g.t += dt
+		g.t = float(g.t) + dt
 		var u: float = float(g.t) / float(g.life)
 		var in_n: MeshInstance3D = g.n
 		if u >= 1.0:
 			in_n.queue_free(); continue
-		if g.k == "cloud":
-			var rr: float = float(g.r) * (0.35 + 1.05 * sqrt(minf(1.0, u * 2.6)))
+		var kind: String = String(g.k)
+		if kind == "cloud":
+			var rr: float = float(g.r) * (0.45 + 1.15 * sqrt(minf(1.0, u * 2.8)))
 			in_n.position = (g.p as Vector3) + (g.v as Vector3) * float(g.t)
-			var fade := 1.0 - smoothstep(0.35, 1.0, u)
+			var fade := 1.0 - smoothstep(0.3, 1.0, u)
 			in_n.scale = Vector3.ONE * rr * fade
+			var sp: Vector3 = g.spin
+			if sp != Vector3.ZERO: in_n.rotation += sp * dt
+		elif kind == "splat":
+			var pop := clampf(float(g.t) / 0.06, 0.0, 1.0)
+			var fade2 := 1.0 - smoothstep(float(g.life) - 0.35, float(g.life), float(g.t))
+			var sz: float = float(g.sz)
+			in_n.scale = Vector3(sz * (0.55 + 0.45 * pop) * fade2, 0.11 * fade2, sz * 0.78 * pop * fade2)
 		else:
 			if not g.get("landed", false):
 				var v: Vector3 = g.v
 				v.y -= 9.8 * dt
 				g.v = v
-				var p: Vector3 = g.p + v * dt
-				var floor_y: float = DECK + float(g.r) if p.z < 12.6 else -1000.0
+				var p: Vector3 = (g.p as Vector3) + v * dt
+				var floor_y: float = DECK + float(g.r) * 0.55 if p.z < 12.6 else -1000.0
 				if p.y <= floor_y:
 					p.y = floor_y; g.landed = true; g.p = p
+					if kind != "drop" and p.z < 12.6:
+						add.append(_spawn_splat(Vector3(p.x, DECK, p.z), clampf(float(g.r) * 2.6, 0.07, 0.34), int(absf(p.x * 17.0 + p.z * 11.0)) % 4))
 				else:
 					g.p = p
 			in_n.position = g.p
-			if g.k == "chunk":
-				in_n.rotation.x += float(g.spin.x) * dt; in_n.rotation.y += float(g.spin.y) * dt; in_n.rotation.z += float(g.spin.z) * dt
-				var fs := 1.0 if u < 0.8 else (1.0 - (u - 0.8) / 0.2)
-				in_n.scale = in_n.scale.lerp(Vector3.ONE * maxf(0.01, fs), 0.5) if u > 0.8 else in_n.scale
+			if kind == "drop":
+				in_n.scale = Vector3(1.0, 0.85, 1.6)
+			elif kind == "eye":
+				var sp2: Vector3 = g.spin
+				in_n.rotation += sp2 * dt
+			else:
+				var sp3: Vector3 = g.spin
+				in_n.rotation += sp3 * dt
+				if u > 0.82:
+					in_n.scale = in_n.scale.lerp(Vector3.ZERO, clampf((u - 0.82) / 0.18 * 0.5, 0.0, 0.6))
 		keep.append(g)
+	if not add.is_empty(): keep.append_array(add)
 	gore = keep
 
 func _blood_path_at(sd: float) -> Vector3:
@@ -981,13 +1145,13 @@ func _drops_tick(dt: float) -> void:
 		bleed_t += dt
 		if mode in ["sing", "thanks", "wave", "stumble"]:
 			pool_progress = minf(float(BLOOD_MAX), pool_progress + dt * (float(BLOOD_MAX) / 62.0))
-		if mode in ["sing", "thanks", "wave"] and blood_path_len > 0.0:
+		if mode in ["sing", "thanks", "wave", "stumble", "lift"] and blood_path_len > 0.0:
 			var ds := FLOW_SPEED * dt / BOSS_S
 			flow_cd -= dt
 			while flow_cd <= 0.0:
 				flow_cd += 1.0 / FLOW_RATE
-				flow_beads.append({"s": maxf(0.0, -flow_cd * FLOW_SPEED / BOSS_S), "r": randf_range(0.010, 0.017),
-					"sh": randf_range(0.0, 1.0), "wob": randf_range(-0.006, 0.006), "ph": randf_range(0.0, TAU)})
+				flow_beads.append({"s": maxf(0.0, -flow_cd * FLOW_SPEED / BOSS_S), "r": randf_range(0.0055, 0.0105),
+					"sh": randf_range(0.0, 1.0), "wob": randf_range(-0.011, 0.011), "ph": randf_range(0.0, TAU)})
 			var keep: Array = []
 			for b in flow_beads:
 				b.s = float(b.s) + ds
@@ -997,6 +1161,9 @@ func _drops_tick(dt: float) -> void:
 		else:
 			flow_beads.clear()
 		if not qa_audio_only: _update_blood_mm()
+	elif not flow_beads.is_empty():
+		flow_beads.clear()
+		if flow_mm and not qa_audio_only: flow_mm.visible_instance_count = 0
 
 func _update_blood_mm() -> void:
 	if blood_mm:
@@ -1024,7 +1191,7 @@ func _update_blood_mm() -> void:
 			var b: Dictionary = flow_beads[i]
 			var sd: float = float(b.s)
 			var lp: Vector3 = _blood_path_at(sd) + Vector3(float(b.wob) * sin(sd * 7.0 + float(b.ph)), 0.0, -0.004)
-			var wp: Vector3 = trump.to_global(_suit_skin(lp))
+			var wp: Vector3 = _suit_world(lp)
 			var r2: float = float(b.r) * BOSS_S
 			var sc2 := Vector3(r2, r2 * 1.8, r2)
 			flow_mm.set_instance_transform(i, Transform3D(Basis.from_scale(sc2), wp))
@@ -1073,11 +1240,13 @@ func _splash_tick(dt: float) -> void:
 func _update_face_cam(dt: float) -> void:
 	if face_cam == null: return
 	if not (mode in ["sing", "thanks", "wave"]): return
-	var head := trump.to_global(_suit_skin(Vector3(0.0, 1.80, 0.0)))
+	var head := _suit_world(Vector3(0.0, 1.80, 0.0))
 	var dist := CLOSE_SPAN * 0.5 / tan(deg_to_rad(CLOSE_FOV * 0.5))
-	var sway := Vector3(sin(hall_t * 0.7) * 0.25, sin(hall_t * 0.53) * 0.12, 0.0)
+	# small drift of the virtual camera (was +-0.25/0.12 m at the old 5.6 m distance; scaled down with the wider shot so
+	# the head stays inside the visible band of the screen)
+	var sway := Vector3(sin(hall_t * 0.7) * 0.10, sin(hall_t * 0.53) * 0.035, 0.0)
 	# the seat's default view sees the screen's lower part: keep his head low in the picture so it reads from the seats
-	var aim := head + Vector3(0.0, 0.46, 0.0)
+	var aim := head + Vector3(0.0, CLOSE_AIM_UP, 0.0)
 	var want := aim + Vector3(0.0, 0.35, dist) + sway
 	var k := 1.0 - pow(0.02, maxf(dt, 0.001))
 	if face_cam.position.distance_to(want) > 20.0: k = 1.0
@@ -1093,20 +1262,21 @@ func draw_field(R: float) -> void:
 
 func draw_hud(R: float) -> void:
 	var f := ThemeDB.fallback_font
-	# the blinking FIND THE SHOOTER message (twice): huge over the scene
+	# the blinking FIND THE SHOOTER message (twice = the two blinks): huge over the scene, one line
+	# (the old `for li in 2` loop drew the same string twice, 36 px apart, and a second copy sat on the big screen)
 	if msg_on:
 		var a := 1.0
 		var txt := "FIND THE SHOOTER"
 		var fs := 34
 		var tw := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		for li in 2:
-			var y: float = m.FH * 0.5 + 6.0 + li * 36.0
-			m.draw_rect(Rect2(R * 0.5 - tw * 0.5 - 22, y - fs * 0.75, tw + 44, fs + 10), Color(0, 0, 0, 0.55 * a))
-			m.draw_string_outline(f, Vector2(R * 0.5 - tw * 0.5, y), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 8, Color(0.35, 0, 0, 0.9 * a))
-			m.draw_string(f, Vector2(R * 0.5 - tw * 0.5, y), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.22, 0.18, a))
-		# also mirror it on the stage screen
-	if mode == "sing" and ear_done and not dead and not shooter_dead:
-		# small reminder at the top only: no ring/arrow marker shows where the shooter is
+		var y: float = m.FH * 0.5 + 14.0
+		m.draw_rect(Rect2(R * 0.5 - tw * 0.5 - 22, y - fs * 0.82, tw + 44, fs + 14), Color(0, 0, 0, 0.55 * a))
+		m.draw_string_outline(f, Vector2(R * 0.5 - tw * 0.5, y), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 8, Color(0.35, 0, 0, 0.9 * a))
+		m.draw_string(f, Vector2(R * 0.5 - tw * 0.5, y), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.22, 0.18, a))
+		# also mirrored on the stage screen (one line, see ScreenDraw._draw)
+	if mode == "sing" and ear_done and not dead and not shooter_dead and not msg_on:
+		# small reminder at the top only: no ring/arrow marker shows where the shooter is (hidden while the big
+		# FIND THE SHOOTER overlay is up so the two texts do not overlap)
 		if fposmod(find_t, 0.85) < 0.62 or find_t < 1.44:
 			var hint := "FIND THE SHOOTER - TAP HIM"
 			var hw := f.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
@@ -1189,7 +1359,7 @@ class ScreenDraw extends Node2D:
 		if mode == "intro" or mode == "announce":
 			_bg_fancy()
 			# the title card, once, centred on the big screen (was printed twice: top and in the lower strip)
-			_ct(176, "DONALD TRUMP", 54, Color(1, 1, 1, 0.94), 8)
+			_ct(176, "DONALD J. TRUMP", 54, Color(1, 1, 1, 0.94), 8)
 			_ct(222, "THE STAR-SPANGLED BANNER", 27, Color("ffd32a"), 6)
 			# lower strip (the part the hero's seat sees by default): countdown / LIVE TONIGHT, no repeated title
 			draw_rect(Rect2(0, 232, 640, 128), Color(0.03, 0.015, 0.08, 0.86))
@@ -1204,11 +1374,10 @@ class ScreenDraw extends Node2D:
 		else:
 			_bg_fancy()
 			draw_rect(Rect2(0, 232, 640, 128), Color(0.03, 0.015, 0.08, 0.86))
-			_ct(278, "DONALD TRUMP", 42, Color("ffffff"), 8)
+			_ct(278, "DONALD J. TRUMP", 42, Color("ffffff"), 8)
 			_ct(322, "THE STAR-SPANGLED BANNER", 23, Color("ffd32a"), 5)
 		if mode != "dead" and a.msg_on:
 			draw_rect(Rect2(0, 222, 640, 138), Color(0, 0, 0, 0.72))
-			_ct(278, "FIND THE SHOOTER", 48, Color(1.0, 0.25, 0.2), 10, Color(0.3, 0, 0))
-			_ct(344, "FIND THE SHOOTER", 48, Color(1.0, 0.25, 0.2), 10, Color(0.3, 0, 0))
+			_ct(300, "FIND THE SHOOTER", 48, Color(1.0, 0.25, 0.2), 10, Color(0.3, 0, 0))
 		if mode == "dead":
 			draw_rect(full, Color(0.12, 0.01, 0.02, 0.86))

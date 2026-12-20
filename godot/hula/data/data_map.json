@@ -124,6 +124,15 @@
           "open": true
         },
         {
+          "id": "a3_4b",
+          "name": "THE PILLAR OF JEFF",
+          "target": 0,
+          "spawn": 1.0,
+          "speed": 1.0,
+          "pillar": true,
+          "open": true
+        },
+        {
           "id": "a3_5",
           "name": "Sky's Edge Rise",
           "target": 924,

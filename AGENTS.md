@@ -69,6 +69,7 @@ One section for everything that touches git, builds or the phone.
 - **Git lessons (Wren v5):** pull right before you push (`git pull --rebase origin godot`, push again). If a push is denied with 403, call `add_repo` with `access: push`; the repo moved to `App---build` but the old URL still redirects. After an interrupted tool call, check `git status`, `git log` and `git ls-remote origin <branch>` before anything else: the command may already have run.
 - Never edit CI or push anything that triggers a build or publish unless the user asked for that exact change.
 
+- **Lesson (Greg v14):** saved triangles are a named budget: say which model gets them; a MultiMesh ring needs azimuth x radial-band cells to cull with the camera inside it; spring gain g = k * trail_time (g 0.04-0.08 gave sub-degree, invisible motion).
 - **Lesson (Wren v35):** `draw_texture_rect` with a negative width mirrors in place (still drawn from `position` rightward); never add the width to the position to flip. Check any sprite against its hitbox by painting markers on an xvfb frame. Before wiring an effect to a state (`S.PLAY`), print in a headless run that it happens there (the thrust only runs on the title).
 
 ## Where things are

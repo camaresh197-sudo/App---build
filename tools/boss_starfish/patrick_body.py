@@ -9,7 +9,7 @@ from mathutils import Vector, Matrix, Quaternion
 
 HIP_F, SH_Z, NECK_TOP = 0.80, 1.152, 1.26
 KNEE_Z, ANK_Z = 0.444, 0.142
-SIDES = 20
+SIDES = 24
 
 MATS = {}
 def mat(name, hexcol, rough=0.6, metal=0.0):
@@ -84,23 +84,26 @@ def build_body():
     prism(p, 0.856, 0.888, 0.184, 0.184, BLACK, sides=24, sy=0.73, rings=3)
     for k in range(7):
         x = -0.09 + 0.03 * k
-        squircle(p, (x, -0.185, 0.872), (0.011, 0.007, 0.011), METAL, n=2.0, nu=12, nv=8)
+        # sit on the belt's elliptical front, not 4 cm in front of it (they used to float at y=-0.185)
+        by = -0.73 * math.sqrt(max(0.0, 0.184 * 0.184 - x * x))
+        squircle(p, (x, by - 0.004, 0.872), (0.011, 0.007, 0.011), METAL, n=2.0, nu=12, nv=8)
     p.done()
-    # the belly: peeks under the tee, not a bump in front of it (tee front is y ~ -0.147)
+    # the belly: peeks below the tee hem, tucked behind the tee front above it (was 15 mm proud at the waist)
     p = Part("belly", [SKIN])
-    ball(p, (0, -0.030, 0.938), (0.200, 0.130, 0.086), SKIN, nu=24, nv=14)
+    ball(p, (0, -0.022, 0.925), (0.200, 0.112, 0.076), SKIN, nu=28, nv=16)
     p.done()
-    # ---- short tee (flat-ish front for the paper print) and its shoulders
+    # ---- short tee: an 8-gon with a FLAT front facet for the paper print (a0=22.5 deg puts a vertex-free facet at -Y,
+    # so the front is the apothem _tee_front_y() in patrick_print.py expects instead of a centre ridge cutting the print)
     p = Part("tee", [TEE])
-    prism(p, 0.960, 1.170, 0.222, 0.238, TEE, sides=8, sy=0.62, rings=6)
-    prism(p, 1.170, 1.188, 0.234, 0.150, TEE, sides=12, sy=0.62, rings=3)
+    prism(p, 0.960, 1.170, 0.222, 0.238, TEE, sides=8, sy=0.62, rings=10, a0=math.radians(22.5))
+    prism(p, 1.170, 1.188, 0.238, 0.150, TEE, sides=12, sy=0.62, rings=3, a0=math.radians(15.0))
     p.done()
     # ---- open vest: a strip from front-left round the back to front-right, studs on both edges.
     # -Y is 270 deg, so the gap is centred there: strip starts at 327.5 and runs 245 deg.
     p = Part("vest", [VEST, METAL])
     a0 = math.radians(295.0); span = math.radians(310.0)
-    prism(p, 0.942, 1.176, 0.238, 0.252, VEST, sides=22, sy=0.64, rings=6, caps=False, a0=a0, span=span)
-    prism(p, 1.176, 1.200, 0.252, 0.176, VEST, sides=22, sy=0.68, rings=3, caps=False, a0=a0, span=span)
+    prism(p, 0.942, 1.176, 0.238, 0.252, VEST, sides=22, sy=0.64, rings=10, caps=False, a0=a0, span=span)
+    prism(p, 1.176, 1.200, 0.252, 0.176, VEST, sides=22, sy=0.68, rings=5, caps=False, a0=a0, span=span)
     for a in (a0 + math.radians(2), a0 + span - math.radians(2)):
         for k in range(5):
             z = 0.985 + 0.036 * k
@@ -129,10 +132,18 @@ def build_body():
     for s, sx in (("L", 1), ("R", -1)):
         hip = Vector((0.100 * sx, 0.0, HIP_F)); knee = Vector((0.110 * sx, -0.020, KNEE_Z)); ank = Vector((0.120 * sx, 0.0, ANK_Z))
         p = Part("thigh_" + s, [JEANS])
-        tube(p, hip, knee, 0.096, 0.069, JEANS, sides=SIDES, rings=12, bulge=0.03)
+        tube(p, hip, knee, 0.096, 0.069, JEANS, sides=SIDES, rings=16, bulge=0.03)
+        p.done()
+        # rigid ball joints (like the suit sleeves / elbows): a ball at the pivot cannot collapse when the child bends,
+        # and stops the fat thigh/shin cap planes from swinging out through the pelvis or crossing at a deep knee bend
+        p = Part("hipjoint_" + s, [JEANS])
+        ball(p, hip, (0.094, 0.094, 0.094), JEANS, nu=24, nv=14)
+        p.done()
+        p = Part("kneejoint_" + s, [JEANS])
+        ball(p, knee, (0.069, 0.069, 0.069), JEANS, nu=24, nv=14)
         p.done()
         p = Part("shin_" + s, [JEANS])
-        tube(p, knee, ank, 0.067, 0.049, JEANS, sides=SIDES, rings=12, bulge=0.02)
+        tube(p, knee, ank, 0.067, 0.049, JEANS, sides=SIDES, rings=16, bulge=0.02)
         p.done()
         p = Part("knee_rip_" + s, [SKIN])
         ball(p, (knee.x, knee.y - 0.086, knee.z), (0.034, 0.004, 0.030), SKIN, nu=16, nv=10)
@@ -157,19 +168,25 @@ def build_body():
     for s, sx in (("L", 1), ("R", -1)):
         sh = Vector((0.220 * sx, 0.0, SH_Z)); el = Vector((0.360 * sx, 0.0, 0.950))
         wr = Vector((0.480 * sx, -0.030, 0.756)); tip = Vector((0.520 * sx, -0.040, 0.684))
+        d = (tip - wr).normalized()
         p = Part("sleeve_" + s, [TEE])
-        tube(p, Vector((0.190 * sx, 0.0, 1.176)), Vector((0.300 * sx, 0.0, 1.048)), 0.086, 0.070, TEE, rings=5)
+        tube(p, Vector((0.190 * sx, 0.0, 1.176)), Vector((0.300 * sx, 0.0, 1.048)), 0.086, 0.070, TEE, rings=8)
+        p.done()
+        p = Part("shoulderjoint_" + s, [TEE])
+        ball(p, sh, (0.063, 0.063, 0.063), TEE, nu=22, nv=12)             # rigid to the upper arm: covers the tee/sleeve seam
         p.done()
         p = Part("upperarm_" + s, [SKIN, SPOT])
-        tube(p, sh, el, 0.063, 0.051, SKIN, rings=12, bulge=0.02)
+        tube(p, sh, el, 0.063, 0.051, SKIN, rings=16, bulge=0.02)
         p.done()
         p = Part("forearm_" + s, [SKIN, SPOT])
-        tube(p, el, wr, 0.051, 0.030, SKIN, rings=12, bulge=0.015)
-        tube(p, wr, wr + d * 0.030, 0.030, 0.012, SKIN, rings=3)          # stub hidden inside the palm
+        tube(p, el, wr, 0.051, 0.030, SKIN, rings=16, bulge=0.015)
+        tube(p, wr, wr + d * 0.030, 0.030, 0.012, SKIN, rings=3)          # stub hidden inside the palm (d was unset on L)
         p.done()
-        p = Part("armjoint_" + s, [SKIN])
-        ball(p, el, (0.051, 0.051, 0.051), SKIN, nu=18, nv=10)
-        ball(p, wr, (0.031, 0.031, 0.031), SKIN, nu=16, nv=10)
+        p = Part("elbowjoint_" + s, [SKIN])
+        ball(p, el, (0.052, 0.052, 0.052), SKIN, nu=22, nv=12)           # rigid to upperarm
+        p.done()
+        p = Part("wristjoint_" + s, [SKIN])
+        ball(p, wr, (0.031, 0.031, 0.031), SKIN, nu=18, nv=10)            # rigid to forearm
         p.done()
         p = Part("wristband_" + s, [VEST, METAL])
         q = (wr - el).normalized()
@@ -186,7 +203,6 @@ def build_body():
             ball(p, (c.x, c.y - r_ * 0.90, c.z), (r_ * 0.30, r_ * 0.10, r_ * 0.30), SPOT, nu=12, nv=8)
         p.done()
         # chunky hand (W270 concept sheet): palm, four two-segment fingers, thumb
-        d = (tip - wr).normalized()
         n = Vector((-sx, 0, 0)); n = (n - d * n.dot(d)).normalized()
         a = d.cross(n).normalized()
         if a.y > 0: a = -a
@@ -234,9 +250,12 @@ def build_body():
     P = [Vector(p_) for p_ in catmull(pts, 4)]
     F = ptframes(P, Vector((0, 0, 1)))
     n = len(P) - 1
-    rows = tube_rows(P, F, 16, lambda i, a: 0.060 * (1 - 0.90 * (i / n)) + 0.005)
+    rows = tube_rows(P, F, 24, lambda i, a: 0.060 * (1 - 0.90 * (i / n)) + 0.005)
     R = p.grid(rows, SKIN)
     p.fan(R[-1], Vector(pts[-1]), SKIN)
+    for c_, sz in (((0.056, 0.294, 0.865), (0.019, 0.008, 0.019)), ((0.094, 0.325, 0.974), (0.016, 0.007, 0.016)),
+                   ((0.098, 0.311, 1.080), (0.011, 0.005, 0.011))):
+        ball(p, c_, sz, SPOT, nu=12, nv=8)
     p.done()
     return [o for o in bpy.context.scene.objects if o.type == "MESH"]
 

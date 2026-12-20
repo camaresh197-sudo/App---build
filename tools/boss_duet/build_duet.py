@@ -739,6 +739,76 @@ if want("duo_grope_pj"):
          p_in() + [(9, PG_STEP), (11, PG_NEAR), (14, PG_CUP), (18, PG_SQ), (22, PG_CUP), (26, PG_SQ), (30, PG_CUP), (33, PG_NEAR), (35, PG_BACK[0]), (37, PG_BACK[1])] + p_out(46),
          hits=[14, 22, 30], allow=[("hips", "hand.R"), ("thigh", "hand.R"), ("hand.L", "head"), ("forearm.L", "head")])
 
+# ---- duo_makeout (v54, user: "Jeff and Patrick are aggressively making out and groping each other"): they turn to face
+# each other (Jeff at -x faces +x), Jeff bends and Patrick tips his head up until their lips meet; they work their
+# mouths (the heads rock side to side on a beat), Jeff holds Patrick's head in both hands and Patrick clutches Jeff's chest. Used by the pre-roll in boss.gd (the loop is 3 s, chained twice).
+if want("duo_makeout"):
+    JMOUTH, PMOUTH = jh(0.0, -0.17, 1.70), (0.017, -0.16, 1.413)
+    def face_dir(C, yaw, mouth):
+        """+1 when yawing C's root by `yaw` turns its mouth toward +x"""
+        C.apply(grounded(C, {"Root": [("Z", yaw)]}))
+        return C.posed("head", mouth).x - C.posed("head", (0, 0, mouth[2])).x
+    J.apply({}); P.apply({})
+    JY = 78 if face_dir(J, 78, JMOUTH) > 0 else -78                 # Jeff (left) faces +x
+    PY = -78 if face_dir(P, -78, PMOUTH) < 0 else 78                # Patrick (right) faces -x
+    print("   makeout yaws J %d P %d" % (JY, PY))
+    def mk_j(s, tilt=0.0, extra=None):
+        k = s / 60.0
+        return grounded(J, merge({"Root": [("Z", JY)], "hips": [("X", s * 0.55)], "spine": [("X", s * 0.25)], "chest": [("X", s * 0.1)],
+                                  "neck": [("X", -s * 0.18)], "head": [("X", -s * 0.2), ("Z", tilt)],
+                                  "thigh.L": [("X", -34 * k)], "thigh.R": [("X", -34 * k)], "shin.L": [("X", 52 * k)], "shin.R": [("X", 52 * k)],
+                                  "foot.L": [("X", -10 * k)], "foot.R": [("X", -10 * k)], "cape.0": [("Y", 20)]}, extra or {}))
+    def mk_p(tilt=0.0, up=0.0, extra=None):
+        return grounded(P, merge({"Root": [("Z", PY)], "spine": [("X", -4 - up * 0.3)], "neck": [("X", -14 - up)], "head": [("X", -10 - up * 0.6), ("Z", tilt)],
+                                  "tail": [("Z", 25)], "tail_tip": [("Z", 15)]}, extra or {}))
+    # Patrick's kissing pose first; Jeff bends until his mouth is at Patrick's mouth height, then Patrick steps in on x
+    PK0 = mk_p(-10)
+    pm = P.apply(PK0) or P.posed("head", PMOUTH)
+    best = None
+    for sj in range(10, 64, 2):
+        q = mk_j(sj, 10)
+        J.apply(q); jm = J.posed("head", JMOUTH)
+        if best is None or abs(jm.z - pm.z) < best[0]: best = (abs(jm.z - pm.z), sj)
+    SJ = best[1]
+    print("   makeout Jeff bend %d miss z %.3f" % (SJ, best[0]))
+    JK = mk_j(SJ, 10)
+    J.apply(JK); jm = J.posed("head", JMOUTH)
+    P.apply(PK0); pm = P.posed("head", PMOUTH)
+    r = PK0["_root"] if "_root" in PK0 else (0, 0, 0)
+    LIPS_GAP = 0.012
+    PK = dict(PK0); PK["_root"] = (r[0] + jm.x - pm.x + LIPS_GAP, r[1], r[2] + (jm.y - pm.y))      # _root[2] is world +Y (Char.apply)
+    PK = grounded(P, PK)
+    P.apply(PK); pm = P.posed("head", PMOUTH)
+    print("   makeout lips Jeff", tuple(round(v, 3) for v in jm), "Patrick", tuple(round(v, 3) for v in pm))
+    # the rock: heads tip the other way and press, a beat later
+    JK2 = grounded(J, add(JK, {"head": [("Z", -22), ("X", 3)], "neck": [("Z", -6)]}))
+    PK2 = grounded(P, add(PK, {"head": [("Z", 22), ("X", 3)], "neck": [("Z", 6)]}))
+    # hands: Jeff's both on the sides of Patrick's head, both of Patrick's hands clutching Jeff's ribs
+    J.apply(JK); P.apply(PK)
+    def jh_on(pose, side, x):
+        return solve_arm(J, pose, side, lambda: touch(P, "chest", pat_pt("chest", x, 0.0, 1.22), (0, 0, -1), J.hand_off + 0.01)[0],
+                         avoid_of((J, side)), out=0.06)
+    JKH, _, jm1 = jh_on(JK, "L", 0.15)
+    JKH, _, jm2 = jh_on(JKH, "R", -0.15)
+    print("   makeout Jeff hands miss L %.3f R %.3f" % (jm1, jm2))
+    J.apply(JKH)
+    PKH, _, pm1 = solve_arm(P, PK, "L", lambda: touch(J, "chest", (-0.14, -0.10, 1.40), (-1, 0, 0), P.hand_off)[0], avoid_of((P, "L")))
+    PKH, _, pm2 = solve_arm(P, PKH, "R", lambda: touch(J, "chest", (0.14, -0.10, 1.40), (-1, 0, 0), P.hand_off)[0], avoid_of((P, "R")))
+    print("   makeout Patrick hands miss L %.3f R %.3f" % (pm1, pm2))
+    JKH2 = grounded(J, add(JKH, {"head": [("Z", -22), ("X", 3)], "neck": [("Z", -6)]}))
+    PKH2 = grounded(P, add(PKH, {"head": [("Z", 22), ("X", 3)], "neck": [("Z", 6)]}))
+    JKH_APP = grounded(J, merge(JKH, {"hips": [("X", SJ * 0.55 * 0.4)], "spine": [("X", SJ * 0.25 * 0.4)]}))
+    PKH_APP = add(PKH, {"_root": (0.10, 0, 0), "head": [("X", 6)]})
+    HANDS = ("hand", "forearm", "thumb", "index", "middle", "ring", "pinky")
+    MK_ALLOW = [(a, b) for a in HANDS for b in ("chest", "shoulder", "upperarm", "neck", "head", "spine") + HANDS] + \
+               [(a, b) for a in ("chest", "shoulder", "upperarm", "spine", "hips", "neck", "head") for b in HANDS] + \
+               [("forearm", "?"), ("upperarm", "?"), ("upperarm", "head")]
+    pair("duo_makeout",
+         j_in() + [(14, JKH_APP), (20, JKH), (27, JKH2), (34, JKH), (41, JKH2), (48, JKH), (55, JKH2), (62, JKH), (69, JKH2), (76, JKH), (80, JKH_APP)] + j_out(90),
+         p_in() + [(14, PKH_APP), (20, PKH), (27, PKH2), (34, PKH), (41, PKH2), (48, PKH), (55, PKH2), (62, PKH), (69, PKH2), (76, PKH), (80, PKH_APP)] + p_out(90),
+         hits=[20, 34, 48, 62, 76],
+         allow=[("head", "head"), ("neck", "head"), ("head", "neck"), ("hat", "head"), ("head", "hat")] + MK_ALLOW)
+
 # ---- duo_pat_pj (D0 "dick ... balls"): Jeff wilts; Patrick tilts his head in sympathy and pats his crotch gently, twice
 if want("duo_pat_pj"):
     WILT = grounded(J, {"Root": [("Z", 25)], "spine": [("X", 10)], "chest": [("X", 12)], "neck": [("X", 18)], "head": [("X", 8), ("Y", -6)],
@@ -756,7 +826,7 @@ if want("duo_pat_pj"):
     PP_BACK = pull_in(P, PP_UP, usol, "R", P.posed("chest", pat_pt("chest", -0.12, -0.3, 0.9)), avoid_of((J, None), (P, "R")))   # v38: 0.9, was 1.0
     PP_STEP, _, _ = solve_arm(P, PP, "R", lambda: P.posed("chest", pat_pt("chest", -0.12, -0.3, 0.9)), avoid_of((J, None), (P, "R")))
     pair("duo_pat_pj",
-         j_in() + [(10, WILT), (30, WILT_SIGH), (50, WILT), (62, WILT)] + j_out(70),
+         j_in() + [(10, WILT), (30, WILT_SIGH), (50, WILT), (58, WILT)] + j_out(70),   # 58: 6 frames to rise out of WILT (was a 2-frame snap at 62->64)
          p_in() + [(8, merge(PP_STEP, P_ARM_DN)), (10, PP_STEP), (11, PP_UP), (14, PP_ON), (19, PP_UP), (25, PP_UP), (39, PP_ON), (44, PP_UP), (56, PP_UP), (58, PP_BACK[0]), (61, PP_BACK[1]), (63, GP_PULL[1]), (66, GP_PULL[0]), (70, GP)],
          hits=[14, 39], allow=[("hips", "hand.R"), ("thigh", "hand.R")])
 
@@ -1153,7 +1223,7 @@ if want("duo_dream"):
          j_in() + [(9, JD_RISE), (12, JD_A), (17, JD_B), (23, JD_A), (29, JD_B), (35, JD_A), (42, JD_BITE), (46, JD_BITE2), (50, JD_BITE), (55, JD_B), (61, JD_A)]
                   + FL + [(91, merge(flip(-360, "spring", -0.03), J_SIDE_L)), (93, GJ_SIDE)] + j_out(100),
          # v38: Patrick steps off to his spot by frame 9, before Jeff's left arm swings up past his head to the clasp
-         [(0, GP), (2, GP_PULL[0]), (4, GP_PULL[1]), (6, P_DOWN), (9, grounded(P, PX))] + jumps + [(86, PX_OPEN), (88, P_DOWN)] + p_out(100),   # v38: the shared way back
+         [(0, GP), (2, GP_PULL[0]), (4, GP_PULL[1]), (6, P_DOWN), (9, grounded(P, PX))] + jumps + [(86, PX_OPEN), (90, P_DOWN)] + p_out(100),   # v38: the shared way back (90: 4 frames for the 0.31 m planted step back)
          hits=list(mid_jumps), plift=dream_lift, jair=(67, 85, 0.5))
 
 # ---- duo_punch (the finale, "I'm dead from DICK on this day"): the old solo punch had Patrick turn side-on and step in

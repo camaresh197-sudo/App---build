@@ -16,11 +16,13 @@ Entry point: `godot/hula/scripts/sound.gd` (~7k tokens whole; get line anchors f
 - Drums: `kick[_2/_3]`, `snare[_2/_3]`, `hat`, `tom`, `shaker`, `clap`, `cymbal`.
   One-shots without a sample of their own borrow the closest drum (see `sfx()`).
 - `TRIM` = per-instrument balance; `SFX_LVL` = one-shot level; `SMP_MUS` scales sequencer
-  notes. `boost` = per-track gain set in `start_music()` (menu/title 1.8, game 1.15,
-  victory 0.6), applied to the Music, Vox and VoxGrunt buses only.
-- Buses: seven, all → Master (hard limiter, −0.5 dB ceiling): Music, SFX, Vox, VoxGrunt,
-  Cutscene, Ambient, UI. Per-bus effects and routing are in `AUDIO_BUS_ARCHITECTURE.md`.
-  Ambient and UI are created with effects but nothing routes to them yet.
+  notes. `boost` = per-track voice gain set in `start_music()` (menu/title 1.8, game 1.15,
+  victory 0.3), applied to the Vox and VoxGrunt buses; `mus_boost` is the Music-bus gain
+  (equal to `boost` except victory, where it is `VICTORY_BOOST * 2.0` = 0.6 so the band sits
+  under the voice instead of ~9 dB below the menu/game beds).
+- Buses: Master (hard limiter, -1.0 dB ceiling) + Music, SFX, Vox, VoxGrunt, Dialogue,
+  Cutscene, AnthemVox, AnthemMusic. Per-bus effects and routing are in
+  `AUDIO_BUS_ARCHITECTURE.md`.
 - `set_volumes()` is the player-facing mix: the music slider sets Music, Vox and VoxGrunt
   (each ×0.7, muted at 0); the SFX slider sets SFX. It does not touch Cutscene, Ambient or UI.
 - `have` is gated on `res://audio/kick.ogg`; with no assets pack the game runs silent
@@ -49,8 +51,10 @@ the chord root used for bass/grunt pitch; `fifth` is the alternate bass note.
 
 - Victory lyrics: one clip per line, `audio/vox/<id>.ogg` (`A0`, `B7`, `tag2`, …), keyed
   in `data_vox.json`; the words live in `data_lyrics.json`. Lines start on bar 0 of their
-  section; each clip is pre-rolled by its lead-in so the first syllable lands on the
-  downbeat, and plays at `VOX_GAIN` (1.8) on the Vox bus.
+  section; each clip is pre-rolled by its own measured lead-in (`data_vox.json`, 0.09-0.23 s,
+  same value read by `boss.gd` `clip_t0()` and `sound.gd` `_vstep()`) so the first syllable
+  lands on the downbeat, and plays at `VOX_GAIN` (1.4, plus per-line `VOX_TRIM`) on the Vox
+  bus. On a late frame `_vstep` seeks into the clip with `from` instead of delaying the onset.
 - The clips are rendered, not recorded: Piper speech is re-pitched to the song's melody
   with WORLD (`tools/piper_sing.py`). The originals are backed up in
   `tools/vox_backup/originals/` (`--restore` puts them back).
@@ -263,7 +267,7 @@ real time and prints PRE/POST peak/RMS/crest/clip plus music-bus levels, and wri
 
 ## Gotchas
 
-- **"There's an echo."** Check the Vox bus before the clips: `AudioEffectReverb` at 15% wet with a 0.5 room reads as a slap behind a single dry lead. The clips themselves carry no delay (verify with an envelope autocorrelation at 50–300 ms); they are one dry take by design.
+- **"There's an echo."** Check the Vox bus before the clips: reverb at 15% wet with a 0.5 room reads as a slap behind a single dry lead, and a bus `AudioEffectDelay` is an outright echo. The v53 180 ms feedback delay was removed 2026-12-17 (wet lowered to 0.08). The clips themselves carry no delay (verify with an envelope autocorrelation at 50-300 ms); they are one dry take by design.
 - **"It stutters between words."** Measure holes, don't guess: 15–80 ms unvoiced gaps inside a line are the singer's fault (fixed by the legato pass), while 150 ms+ gaps are commas and musical rests and should stay. `vox_note_check.py` reports run counts; the spectrogram of a clip makes the holes obvious.
 - **"Robotic."** A dead-flat plateau is the tell: `vox_note_check.py` wander near 0 cents. The singer adds per-note detune, scoops, vibrato and drift; if it comes back, check that the humanise step still runs after the plateau loop.
 - **Piper needs a pad id after every phoneme.** Piper voices are trained on `^ _ p1 _ p2 _ ... pn _ $`
@@ -284,10 +288,11 @@ real time and prints PRE/POST peak/RMS/crest/clip plus music-bus levels, and wri
   no real change; don't commit that churn (`git checkout -- '*.import'`).
 - New samples need `--import` before `load()` sees them; the bank is loaded by `res://`
   path (case-sensitive), not by UID.
-- The Vox bus runs a compressor (−10 dB, 1.5:1): `VOX_GAIN` 2.4 pushed the input to
-  +2.4 dBFS and clipped 2852 samples in a 70 s mix; 1.8 puts it at −0.1 dBFS with 0
-  clipped. The victory grunt ad-libs are removed (they read as pops); the VoxGrunt bus
-  and `audio/grunt_r*` stay for other uses.
+- The Vox bus runs a compressor (-18 dB, 2.5:1; near-dry reverb 0.08, no delay). Measured
+  2026-12-17 on the full boss song: RMS -23.7 dBFS, integrated -20.4 LUFS, peak -1.00 dBFS,
+  0 clipped samples. The old 180 ms feedback delay (added in v53) was an audible echo and is
+  removed. The victory grunt ad-libs are removed (they read as pops); the VoxGrunt bus and
+  `audio/grunt_r*` stay for other uses.
 
 
 ## Rules (moved from AGENTS.md 2026-12-10, unchanged)
