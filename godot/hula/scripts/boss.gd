@@ -22,6 +22,13 @@ const CAM_D := 12.0                    # camera distance; the fov is set so the 
 var VS := float(OS.get_environment("BOSS_VS")) if OS.get_environment("BOSS_VS") != "" else 2.0
 const FOOT_Y := 168.0                  # the stage: bosses' feet
 const HERO_TOP := 200.0                # the hero stays below this
+# between paired moves the two ease SPREAD m (each, before BOSS_S) further apart so the groove/holds are not shoulder to
+# shoulder (user, 2026-12-20: "Fix shoulder to shoulder"); back to GAP SPREAD_LEAD s before every paired move starts
+const SPREAD := 0.2
+const SPREAD_LEAD := 0.5
+const SPREAD_RATE := 0.8               # m per second while easing
+const SPREAD_OK := ["duo_pop", "duo_line"]   # paired moves with no touch: they keep the spread
+var pair_t: Array = []                 # start times of every paired (duo_*) move, filled by _pair_mark while scheduling
 const GAP := 0.75                      # metres between the two up close (build_duet.py GAP: the paired moves are solved there)
 const BEAT := 0.42                     # the victory song's beat (sound.gd VE * 4)
 const SONG_END := 86.52                # the last row's end; the song is stopped here instead of looping
@@ -474,7 +481,7 @@ func at(time: float, fn: Callable) -> void:
 
 # ---------------------------------------------------------------- the choreography (one block per section of the song)
 func _timeline() -> void:
-	tl.clear()
+	tl.clear(); pair_t.clear()
 	var R: float = m._right()
 	var cx := R * 0.5
 	var home_j := Vector2(cx - 115.0, FOOT_Y)
@@ -575,7 +582,7 @@ func _timeline() -> void:
 	# D2 "Stuck deep in Jakes ass": Patrick spanks Jeff's bent-over butt on "ass"
 	_duo_at(word_t(39, 4), "duo_spank_pj")
 	# D4 "Oh woah is me": Jeff swoons, hand to his forehead; Patrick takes his other hand and swings it to comfort him; tears rain
-	at(clip_t0(41), func(): _duo("duo_console"); _sad(J, 3.3))
+	_pair_mark(clip_t0(41)); at(clip_t0(41), func(): _duo("duo_console"); _sad(J, 3.3))
 	at(word_t(41, 2), func(): _kiss(P); _hearts_at(J, 6); _blush(P, 2.0))
 	at(68.75, func(): _duo("duo_pop"))
 	# D6 "Fucking retard im gay Jeff": angry, Jeff spanks Patrick on "gay", stomps on "Jeff"
@@ -591,6 +598,7 @@ func _timeline() -> void:
 	# head into Jeff's chest); Jeff folds, kneels and falls on his face, Patrick hops back and stands there smug
 	var hit_t := word_t(51, 3)
 	var t_punch := hit_t - hit_of("duo_punch", 0)
+	_pair_mark(t_punch)
 	at(minf(word_t(51, 1), t_punch - 0.05), func():
 		_clear_bullets(); J.hold = false; P.hold = false; _base(J, "idle"); _base(P, "idle")
 		_move(J, J.pos, duo_j3, t, t_punch); _move(P, P.pos, duo_p3, t, t_punch)
@@ -672,7 +680,25 @@ func _duo(name: String) -> void:
 			at_now(th, _slap_fx.bind(hitter, on))
 # schedule a paired move so its touch i lands at time tc
 func _duo_at(tc: float, name: String, i := 0) -> void:
+	_pair_mark(tc - hit_of(name, i))
 	at(tc - hit_of(name, i), func(): _duo(name))
+func _pair_mark(t0: float) -> void:
+	pair_t.append(t0)
+	pair_t.sort()
+# how far (each, m before BOSS_S) c stands out from the GAP spot right now: SPREAD in the groove between paired moves,
+# 0 during them and for SPREAD_LEAD s before each one
+func _spread_tick(c: Dictionary, dt: float) -> void:
+	var nxt := 1e9
+	for pt in pair_t:
+		if float(pt) > t - 0.05: nxt = float(pt); break
+	var in_pair: bool = String(c.shot).begins_with("duo_") and not (c.shot in SPREAD_OK)
+	var free: bool = (c.shot == "" or c.shot in SPREAD_OK) and c.base == "duo_groove" and c.mv.size() != 4
+	var want := 0.0
+	if not in_pair and nxt - t > SPREAD_LEAD and (free or float(c.get("spr", 0.0)) > 0.0):
+		want = SPREAD if free else float(c.get("spr", 0.0))      # a solo shot or a walk keeps the current offset
+	var cur := float(c.get("spr", 0.0))
+	var rate := SPREAD_RATE * (4.0 if in_pair else 1.0)
+	c.spr = move_toward(cur, want, rate * dt)
 # up close, both sway in the groove between moves (never the solo dance/sing loops: their arms reach through each other)
 func _duo_base() -> void:
 	J.yaw = 0.0; P.yaw = 0.0
@@ -681,7 +707,7 @@ func _duo_base() -> void:
 func _duo_bumps(r: int, w: int) -> void:
 	_duo_bumps_from(word_t(r, w) - hit_of("duo_hipbump", 2))
 func _duo_bumps_from(t0: float) -> void:
-	at(t0, func(): _duo("duo_hipbump"); _call("HIP BUMP"))
+	_pair_mark(t0); at(t0, func(): _duo("duo_hipbump"); _call("HIP BUMP"))
 	for i in 3:
 		at(t0 + hit_of("duo_hipbump", i), func(): _bump_ring(); m.snd.sfx("hit", 0.8); m.shake = maxf(m.shake, 0.12))   # v40: a thump and a jolt on contact
 
@@ -706,7 +732,7 @@ func _chorus(hold_row: int, duo_j: Vector2, duo_p: Vector2, fin: bool, mode := 1
 	# done by "today" (STINK CLOUD), Patrick slaps his seat once (BOOTY SLAP) and kisses it (BUTT KISS)
 	var c1 := clip_t0(r0 + 2)
 	var t_shit := word_t(r0 + 2, 1)
-	at(c1, func(): _duo("duo_shit"); _face(J, "brow_up_L", 1.0, 0.7); _face(J, "brow_up_R", 1.0, 0.7); _face(J, "bite", 0.7, 0.7))
+	_pair_mark(c1); at(c1, func(): _duo("duo_shit"); _face(J, "brow_up_L", 1.0, 0.7); _face(J, "brow_up_R", 1.0, 0.7); _face(J, "bite", 0.7, 0.7))
 	at(t_shit, func():
 		_poop(true); _face(J, "peek", 1.0, 0.9); _face(J, "AI", 0.8, 0.6)
 		_face_grow(J, "stain", 1.0, t_shit, t_shit + 1.0, rt(r0 + 8))
@@ -773,7 +799,7 @@ func _chorus(hold_row: int, duo_j: Vector2, duo_p: Vector2, fin: bool, mode := 1
 		var c3 := clip_t0(r0 + 6)
 		if not FP: _duo_bumps_from(c3)
 		var tq := c3 + float(moves.get("duo_hipbump", {}).get("len", 2.13))
-		at(tq, func(): _duo("duo_grope_jp"); _call("HONK"))
+		_pair_mark(tq); at(tq, func(): _duo("duo_grope_jp"); _call("HONK"))
 		at(word_t(r0 + 6, 3), func(): _face(P, "surprised", 1.0, 0.6))
 		for i in 3:
 			at(tq + hit_of("duo_grope_jp", i), func(): _hearts_at(P, 4); _face(P, "smile", 1.0, 0.5); _face(P, "tongue_out", 0.6, 0.4))
@@ -875,6 +901,9 @@ func _update_char(c: Dictionary, dt: float) -> void:
 	var R: float = m._right()
 	var nd: Node3D = c.node
 	nd.position = _fp_stage(c.pos, float(c.z)) if FP else Vector3((c.pos.x - R * 0.5) / U, (m.FH * 0.5 - c.pos.y) / U, 0.0)
+	_spread_tick(c, dt)
+	if float(c.get("spr", 0.0)) != 0.0:
+		nd.position.x += (-1.0 if is_same(c, J) else 1.0) * float(c.spr) * (BOSS_S if FP else 1.0)
 	nd.rotation.y = lerp_angle(nd.rotation.y, float(c.yaw), 1.0 - pow(0.001, dt))
 	if c.shot != "" and not c.hold and t >= c.shot_end:
 		c.shot = ""
