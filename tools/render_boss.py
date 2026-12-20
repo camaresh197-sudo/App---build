@@ -122,6 +122,7 @@ def main():
     ap.add_argument("--preset", default="ultrafast")
     ap.add_argument("--crf", default="20")
     ap.add_argument("--keep", action="store_true")
+    ap.add_argument("--no-import", action="store_true", help="skip the Godot re-import before rendering")
     a = ap.parse_args()
     out = os.path.abspath(a.out)
     godot = ra.find_godot()
@@ -129,6 +130,12 @@ def main():
     if a.audio_only:
         fps = 60                                # the real game ticks ~60/s: closest to normal SFX scheduling
     frames = int(round(a.end * fps))
+    # the temp projects symlink the repo's .godot cache and never import: re-import first, or renders silently use
+    # stale models (W349: the 12-15 cache hid every GLB change of 12-18). Quick when nothing changed.
+    if not a.no_import:
+        ti = time.time()
+        r = subprocess.run([godot, "--headless", "--path", ra.HULA, "--import"], capture_output=True, text=True)
+        print(f"import: rc {r.returncode}, {time.time() - ti:.1f} s")
     tmp = tempfile.mkdtemp(prefix="boss_render_")
     t0 = time.time()
     ok = False
