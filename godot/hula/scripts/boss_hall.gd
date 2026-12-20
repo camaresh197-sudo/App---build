@@ -671,7 +671,7 @@ func _seats() -> void:
 						  [_bx(Vector3(0.06, 0.62, 0.36)), _xf(Vector3(0.25, 0.31, -0.16))]])     # armrest and leg
 	var fan := _combine([[_bx(Vector3(0.4, 0.5, 0.26)), _xf(Vector3(0, 0.78, -0.25))],                # torso
 						 [_bx(Vector3(0.12, 0.1, 0.12)), _xf(Vector3(0, 1.07, -0.25))],               # neck
-						 [_sphere(0.115), _xf(Vector3(0, 1.22, -0.25))],                              # head
+						 [_sphere(0.115, 8, 4), _xf(Vector3(0, 1.22, -0.25))],                        # head (8x4: a dark silhouette from 15 m+, ~3,600 of them)
 						 [_bx(Vector3(0.36, 0.14, 0.42)), _xf(Vector3(0, 0.55, -0.38))]])            # lap
 	var arm := _combine([[_bx(Vector3(0.08, 0.62, 0.08)), _xf(Vector3(0.18, 1.3, -0.25), Vector3(0, 0, -0.15))]])
 	var phone := _bx(Vector3(0.08, 0.15, 0.015))
@@ -767,8 +767,8 @@ func _place_fan(i: int, up: float) -> void:
 	(f.fm as MultiMesh).set_instance_transform(int(f.fi), xf)
 	if int(f.ai) >= 0: (f.am as MultiMesh).set_instance_transform(int(f.ai), xf)
 	if int(f.pi) >= 0: (f.pm as MultiMesh).set_instance_transform(int(f.pi), xf * _xf(Vector3(0.27, 1.66, -0.25)))
-func _sphere(r: float) -> SphereMesh:
-	var s := SphereMesh.new(); s.radius = r; s.height = r * 2.0; s.radial_segments = 12; s.rings = 6
+func _sphere(r: float, seg := 12, rings := 6) -> SphereMesh:
+	var s := SphereMesh.new(); s.radius = r; s.height = r * 2.0; s.radial_segments = seg; s.rings = rings
 	return s
 
 func _lights() -> void:
