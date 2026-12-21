@@ -585,7 +585,7 @@ func _shaft() -> void:
 	_multi_split(_bx(Vector3(0.1, 0.1, blen)), br, steel)
 
 # v55 (user: "Have a non lit, same colors and style as pillar, open up for the stage"): the shaft's lid, two half discs of the
-# shaft's own near-black steel and violet wall with girders across, shut while the ten second timer runs. It parts when the
+# shaft's own near-black steel and violet wall with girders across, shut while the countdown timer runs. It parts when the
 # timer hits 0 (lid_open 0..1: the halves slide out along x), the stage rises through, and the halves sink out of sight.
 const LID_T := 0.35
 func _lid_half(sgn: float) -> Node3D:

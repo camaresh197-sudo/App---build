@@ -124,7 +124,7 @@ J_ROOT_Y0 = -0.46
 J_FOOT_PITCH = 148.0
 # bobbing cycles: periods (s) and depth amplitudes
 BOB_PERIODS = [0.68, 0.64, 0.60, 0.57, 0.54, 0.52, 0.50, 0.48, 0.46, 0.44, 0.42, 0.40, 0.40]
-BOB_AMPS = [0.76, 0.90, 1.00, 0.90, 1.00, 0.94, 1.00, 1.04, 0.96, 1.00, 1.06, 1.10, 1.14]
+BOB_AMPS = [0.70, 0.84, 0.96, 0.94, 1.02, 1.00, 1.06, 1.12, 1.16, 1.24, 1.32, 1.42, 1.52]   # ramps up aggressive toward the end
 BOB_START = KNEEL_T
 BOB_END = BOB_START + sum(BOB_PERIODS)         # 7.35 (last cycle ends OUT)
 SWALLOW_T1 = 7.68                               # final out -> in stroke (goes deep and stays)
@@ -424,27 +424,51 @@ def p_arms_down(pp_body):
 def p_stand_pose0():
     return p_arms_down(p_body(0.0))
 
+def _hand_delta(side, fdir, pnorm):
+    """world rotation delta for a hand whose fingers point fdir and whose palm faces pnorm (rest = arms at side,
+    palms toward the thighs), so the grip reads as the palm pressed on the head, not the back of the hand"""
+    d0 = unit(sP.ad[side]['d0h'])
+    n0 = np.array([-1.0 if side == 'L' else 1.0, 0.0, 0.0])
+    n0 = unit(n0 - float(n0 @ d0) * d0)
+    c0 = np.cross(d0, n0)
+    f = unit(fdir)
+    pn = unit(pnorm - float(pnorm @ f) * f)
+    c = np.cross(f, pn)
+    M0 = np.stack([d0, n0, c0], axis=1)
+    M1 = np.stack([f, pn, c], axis=1)
+    return M1 @ M0.T
+
 def p_arms(pp_body, jp, t, info):
-    """Patrick's hands on Jeff's head (following the bob); after the climax his right arm drops to his side"""
+    """Patrick's hands grip the sides of Jeff's head and push/pull it in rhythm with the bob; after the climax his
+    right arm drops to his side"""
     rel = sstep(8.98, 9.52, t)
     # palms on J's far (+X) and near (-X) skull sides, stage coords -> P-local (subtract GAP in x)
     pL = pt_on(Jr, jp, 'head', J_HEAD_L) + np.array([-GAP, 0, 0])
     pR = pt_on(Jr, jp, 'head', J_HEAD_R) + np.array([-GAP, 0, 0])
     Dh = bone_delta(Jr, jp, 'head')
     # P right hand (far shoulder) -> J's left side (far); P left hand (near shoulder) -> J's right side (near), no cross-reach
-    dirR_J = Dh @ unit([-0.30, -0.32, 0.90]); dirL_J = Dh @ unit([0.30, -0.32, 0.90])
-    # gentle grip: press in a touch on in-strokes
-    dep = min(max(j_depth(t), 0.0), 1.1)
-    press = 0.004 * dep
-    dirR_J[:] = dirR_J  # (kept explicit)
+    # fingers wrap round the back of the skull (down-back) so the wrist only bends ~25-40 deg (was 90-110 forward)
+    dirR_J = Dh @ unit([-0.12, -0.42, -0.90]); dirL_J = Dh @ unit([0.12, -0.42, -0.90])
+    inR = Dh @ np.array([-1.0, 0.0, 0.0]); inL = Dh @ np.array([1.0, 0.0, 0.0])
+    hR = _hand_delta('R', dirR_J, inR); hL = _hand_delta('L', dirL_J, inL)
+    # grip: squeeze the palms in on in-strokes, harder as the bob gets more aggressive toward the end
+    aggr = sstep(3.0, BOB_END, t)
+    dep = min(max(j_depth(t), 0.0), 1.6)
+    press = 0.004 * min(dep, 1.0) * (0.6 + 0.9 * aggr)
+    pL = pL + inR * press
+    pR = pR + inL * press
     tR = pL - dirR_J * P_PALM; tL = pR - dirL_J * P_PALM
-    tR[0] += -0.004 * press / 0.004 * 0.0
     q = clone(pp_body)
-    q, wR, missR = arm_ik_world(Pr, sP, q, 'R', tR, pole=unit([-0.48, -0.55, -0.50]), hand_dir=dirR_J)
-    q, wL, missL = arm_ik_world(Pr, sP, q, 'L', tL, pole=unit([0.50, -0.55, 0.52]), hand_dir=dirL_J)
+    q, wR, missR = arm_ik_world(Pr, sP, q, 'R', tR, pole=unit([0.50, -0.35, -0.75]), hand_dir=hR)
+    q, wL, missL = arm_ik_world(Pr, sP, q, 'L', tL, pole=unit([0.50, -0.35, 0.75]), hand_dir=hL)
     info['P_miss'] = max(info.get('P_miss', 0.0), missR, missL)
-    q = _arm_mix(p_arms_down(pp_body), q, 'L', sstep(0.34, 0.80, t))
-    q = _arm_mix(p_arms_down(pp_body), q, 'R', sstep(0.34, 0.80, t))
+    base = p_arms_down(pp_body)
+    w = sstep(0.34, 0.80, t)
+    out = clone(base)
+    for side in ('L', 'R'):
+        for b in ('upperarm.' + side, 'forearm.' + side, 'hand.' + side):
+            out['E'][b] = mat_slerp(base['E'].get(b, I3), q['E'].get(b, I3), w)
+    q = out
     if rel > 0.0:
         hang = p_arms_down(pp_body)
         q = _arm_mix(q, hang, 'R', rel)

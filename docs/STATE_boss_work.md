@@ -1,8 +1,35 @@
-# State: boss-work (Patrick flicker) — 2026-12-21 (updated: FIXED in boss.gd, needs phone build/verify)
+# State: boss-work — 2026-12-21 (fd628a3 committed on branch; origin/godot +7 pillar commits; timer + blow hands/wrists/spit uncommitted)
 
-- Seen (user phone stills u0/u1): closeup + stage Patrick speckled/mottled, spots dark instead of yellow; user says clothes change colours constantly, mouth and eyes flicker. Jeff clean in the same shots. Desktop render (24-bit) was clean.
-- Root cause (confirmed): `boss.gd` left Patrick on transparent override materials (`TRANSPARENCY_ALPHA_DEPTH_PRE_PASS`) for the whole intro — `_ready` did `_set_alpha(P, 0.0)` and `_intro_timeline` brought him back with `_set_alpha(P, 1.0)` instead of `_clear_alpha`; only Patrick gets `_set_alpha` in the intro. See `docs/FINDINGS.md` S164 (and S163 correction: earlier 3 µm layer numbers were bogus).
-- Fix landed (uncommitted): `godot/hula/scripts/boss.gd` — `_ready`: `P.alpha = 0.0; _clear_alpha(P)`; `_intro_timeline`: `_set_alpha(P, 1.0)` → `_clear_alpha(P)`; `cam.near = 0.3`, `close_cam.near = 0.3; close_cam.far = 30.0`. `tools/render_boss.py`: `-vsync 0` → `-fps_mode passthrough` (ffmpeg 9).
-- Ruled out: not textures (only `tee_paper`); not animation data; not the desktop depth buffer; geometry layers not the primary cause (clamped probe: spots protrude 2–6 mm, pupils/iris/lips/mouth are shared-vertex bands of one mesh, clothes gaps 2–5 mm). No `patrick.glb` rebuild done/needed so far.
-- Verified: render 10–15 s and 37.5–43 s (`%TEMP%\opencode\cmp\fixA*`, `fixC*`) clean, no near-plane clipping; smoke pending; phone stills pending.
-- Next: run smoke (`godot --headless --path godot/hula --quit-after 120 -- --smoke`), then commit and let user build to phone to confirm flicker gone.
+## Patrick flicker (done, committed fd628a3)
+- Cause: `boss.gd` left Patrick on transparent override materials during the intro (`_set_alpha`), see FINDINGS S164.
+- Fix in `fd628a3` (tree clean in boss-work): `_clear_alpha(P)` in `_ready`/`_intro_timeline`, `cam.near=0.3`, `close_cam.near=0.3 far=30`; `tools/render_boss.py` ffmpeg 9 `-fps_mode passthrough`.
+- Verified on desktop frames (`cmp\fixA/C/D`, `song1_*.png`); smoke test still pending; phone stills pending.
+- Ruled out: textures, animation data, desktop depth buffer, primary geometry layer issue.
+
+## Full-song render audit (done, S165)
+- No saved boss/duet video renders exist on disk (sweep of project, `%TEMP%\opencode\cmp`, user folders, git since 2026-12-01). Fresh silent headless render used: `%TEMP%\opencode\cmp\blowcheck\clip.mp4` (4 identical 118.25 s loops, 772x360 stills at 4 fps in `blowcheck\st\`, 1892 stills).
+- Sheets in `%TEMP%\opencode\cmp\audit_probe\`: `s000`, `pre1-3`, `s038..s108`, `bar_0..5` (bottom bar strips, 0.5 s), `fin1-3`, `mid1`.
+- Result: all 25 lyric lines in order, 2 bars each; 16 callouts/moves fire on their lines; finale GROIN PUNCH 112-113 → Jeff doubled 114-115 → Patrick falls 115.5-116.5 → empty 117.
+- UNVERIFIED: audio (clip has no audio track); phone-level look.
+
+## 5 s timer + anthem announcer (done, uncommitted, S166)
+- User: "Timer only needs to be 5 seconds long. Use the same announcer we had for the trump level."
+- `boss.gd`: `CD_SECS := 5.0`, `INTRO := 22.97` (was 27.97), `LID_T0 := CD_T0 + CD_SECS`; everything from the lid on stays at its old song-relative time; 5 hit clicks; card 0:05..0:01 then 0:00 blink.
+- `announcer.ogg` rebuilt with the anthem's XTTS-v2 voice "Damien Black" speed 0.82 (`tools/boss_intro/gen_announcer_xtts.py` -> `%TEMP%\opencode\boss_intro_voice`, then `make_intro_audio.py --announcer`, PA chain copied from `tools/trump_anthem/prep_anthem_audio.py`): 5.46 s, active RMS -12.8 dB (anthem announce.wav -12.4 dB).
+- Verified: `--import` rc0, `--smoke` rc0 no SCRIPT ERROR; renders `cmp\timer5` (12 s stills), `cmp\timer5b` (24 fps 1.5-5.5 s), `cmp\audit_probe\timer5b.png`, audio-only wav `cmp\timer5\a.wav` (announcer starts 5.0 s). Gotcha: blank single frames at parallel-segment starts are a render_boss artifact, not the game.
+- Not committed / not pushed; phone still unverified.
+
+## Blow hands on Jeff's head, push/pull, aggressive end (done, uncommitted, S167)
+- User: "Patrick should be gripping the side of Jeff's head during the blow and pushing his head down" / "Pushing his head closer to him" / "Pulling I guess" / "keep the push and pull in rhythm with Jeff" / "More agressive toward the end".
+- Root cause hands were never on head: `p_arms` called `_arm_mix(p_arms_down, q, 'L')` then again for 'R', resetting to arms-down; IK targets were fine.
+- Fix in `tools/boss_duet/intro_blow.py`: single base + per-side slerp; explicit 3x3 `_hand_delta` keeps palms on the head (inward 0.99) with fingers wrapping cheek; inward palm press on in-strokes scaled by `aggr=sstep(3.0,BOB_END,t)`; `BOB_AMPS` ramps 0.70→1.52 (was 0.76→1.14) so push/pull deepens in rhythm toward the end. Re-baked `jeff_boss.glb` + `patrick.glb`.
+- Verified: `dev.py verify` ok (52/39 anims, boss.gd check-only rc0); 24 fps renders `cmp\pushblow2` + sheets `cmp\audit_probe\pb2_last.png`, `pb2_deep.png` show hand gripping side of head and deep aggressive strokes 11.7-13 s. Not phone-tested.
+- Gotcha: blank single frames in render stills are parallel-segment starts in `render_boss.py`, not game.
+
+## Blow wrists + saliva leak (done, uncommitted, S168/S169)
+- Wrists: fingers now wrap the back of the skull `[±0.12,-0.42,-0.90]`, poles `[0.50,-0.35,±0.75]`; wrist flex 23-40° (was 90-112°), `P_miss` 0. Sheet `cmp\audit_probe\ws3_wrist2.png`. Re-baked both GLBs.
+- Spit: `boss.gd` 3D droplets (`_spit_build` Spit root + head-bone `SpitBead`; `_spit_tick` with `_blow_depth` copy of intro_blow `j_depth`): emits u 3.82-8.92, rate `(1.5+42*deep^1.4)/s`, radius 0.018-0.030+0.014*deep, wet bead grows (0.25+2.4*deep)/s; more at full push-in / held deep 7.7-8.6 s. Sheet `cmp\audit_probe\ws3_deep.png`, `ws3_out.png` (render `cmp\wrists_spit\clip3.mp4`). 2D props drops did NOT show in close-up (layer-1 meshes only) — used meshes.
+- Verified: dev.py verify ok (52/39 anims, check-only rc0), headless --boss 1300 frames rc0 no SCRIPT ERROR. Constants duplicated in boss.gd — sync if BOB_* change.
+
+## Next
+- Commit + rebase onto origin/godot (+7 pillar commits; overlap only comment edit in `boss_hall.gd`) and push to `godot` (user said "Push"); then phone check flicker + timer/voice + blow hands/wrists/spit.
