@@ -49,11 +49,11 @@ const PROS_TOP := DECK + 24.0
 const CLOSE_FOV := 26.0
 # close-up framing on the big screen (2026-12-21, user: "Still way too small. You don't get the point of a big screen"): the
 # head fills the screen. CLOSE_SPAN = metres of the giant shown top to bottom (the head, hair top to chin, is about 0.9 of
-# that at 1.0, so 1.4 gives a head ~65% of the screen's height); CLOSE_AIM_UP = frame centre above the tracked head point.
+# that at 1.0, so 1.2 gives a head ~75% of the screen's height, centred; looking up at it is the point of a big screen).
 # (Before: 5.45 / 1.35, a small head kept inside the seat's default window band at the bottom of the screen.)
 var SCR_RAISE := 2.2                 # m the big screen sits higher than the boss level's, so its lower edge clears his head from the seat
-const CLOSE_SPAN := 1.4
-const CLOSE_AIM_UP := 0.28
+const CLOSE_SPAN := 1.2
+const CLOSE_AIM_UP := 0.0
 const HallScript := preload("res://scripts/boss_hall.gd")
 const ChopperScript := preload("res://scripts/chopper.gd")
 
