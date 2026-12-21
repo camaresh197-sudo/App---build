@@ -63,3 +63,20 @@ py tools/pillar_anims/append_anims.py --src $b --out godot/hula/art/jeff_boss.gl
 Note: `--src`/`--out` must not be the same file when the source already has the pillar clips; the tool
 refuses to double-append. Blender's scene fps is set to 30 before import so frames equal keys (frame 72 =
 2.4 s).
+
+
+## Rev 2 (2026-12-21): big-range dances (`dance.py`)
+
+User: "Jeff's dance moves are really stiff ... he is super limber ... rework everything he does." Cause: the old gesture clips moved a few
+degrees and `pillar_cast` was a one-shot that froze in its end pose for most of S2/S3. `dance.py` replaces them with **parameter tracks**
+(hips/spine wave/neck/head/arms by elevation+azimuth/feet) baked at 30 fps; 8-beat loops are exactly 107 frames (3.567 s, played at 0.9987x
+by `_jdance` so they land on 134.4 BPM). New clips: `pillar_dance_groove` (hip circles, spine wave, figure-8 arms), `_disco` (Travolta
+diagonals, heel kick), `_vogue` (hand frames, duck walk, deep dip), `_hype` (jumps, fist pumps, straight-leg high kick), `_spin`
+(pirouette in arabesque -> side splits -> pop). Reworked same-name clips: `pillar_point`, `pillar_beckon`, `pillar_clap_sing` (4-beat
+loops, 1.8 s) and one-shots `pillar_cast` (thrust lands 0.42 s), `pillar_throw` (release 0.60 s), `pillar_stagger`. `pillar_defeat` and
+`pillar_shit` are unchanged. `clips.register()` appends them via `dance.register_dance`, so a fresh `append_anims.py` build gets them.
+Installed GLB: `python3 tools/pillar_anims/append_dance.py --src <glb with old clips> --out <new glb>` (drops the same-named old
+animations; their BIN bytes stay as dead weight, ~0.7 MB). Check: `render_check.py ... pillar_dance_groove,...` + `make_sheets.py`.
+Author rules: rx(+) forward, rz(+) toward Jeff's right, ry(+) toward his left; arm theta 0 down/90 out/180 up, phi 0 side/+90 forward;
+`mirror()` swaps L/R; feet are IK targets (`fX_lift` raises them, so a jump needs `ry` AND the same lift); never leave the cape/hat to
+velocity unclamped (jumps threw the cape horizontal).

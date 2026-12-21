@@ -109,8 +109,8 @@ const POSE_SKY := {"torso": Vector3(-9, -6, 0), "head": Vector3(4, 6, 0), "shoul
 const CHORUS_S6 := [[POSE_HERO, POSE_HERO2], [POSE_HERO, POSE_HERO2], [POSE_DOUBLE, POSE_HERO], [POSE_SKY, POSE_HERO2]]
 const CHORUS_S8 := [[POSE_HERO, POSE_HERO2], [POSE_SKY, POSE_HERO2], [POSE_DOUBLE, POSE_HERO], [POSE_SKY, POSE_DOUBLE]]
 const JFALL := {"pillar_point": "point", "pillar_beckon": "double_take", "pillar_clap_sing": "sing", "pillar_cast": "vogue", "pillar_throw": "thrust",
-	"pillar_stagger": "hit", "pillar_shit": "duo_shit", "pillar_defeat": "knockout", "pillar_idle": "idle"}
-const JLOOPS := ["pillar_point", "pillar_beckon", "pillar_clap_sing", "pillar_idle", "idle", "dance", "sing", "twerk", "spin_drop"]
+	"pillar_stagger": "hit", "pillar_dance_groove": "dance", "pillar_dance_disco": "disco_point", "pillar_dance_vogue": "vogue", "pillar_dance_hype": "dance", "pillar_dance_spin": "spin_drop", "pillar_shit": "duo_shit", "pillar_defeat": "knockout", "pillar_idle": "idle"}
+const JLOOPS := ["pillar_point", "pillar_beckon", "pillar_clap_sing", "pillar_dance_groove", "pillar_dance_disco", "pillar_dance_vogue", "pillar_dance_hype", "pillar_dance_spin", "pillar_idle", "idle", "dance", "sing", "twerk", "spin_drop"]
 const CLIMB_SEQ := [
 	["shit", "bolts", "notes", "sweep"],                              # phase 0: 4-15 m
 	["sweep", "volley", "shit", "notes", "twin_sweep", "bolts"],      # phase 1: 15-30 m
@@ -2770,6 +2770,26 @@ func _jplay(nm: String, blend := 0.18, speed := 1.0, force := false) -> void:
 
 var jeff_cur := ""
 
+# Jeff's dance clips are authored on the 134.4 BPM grid (8 or 4 beats): play them locked to the song so the hits land on the beat.
+# tsec = seconds since the drop (mk_s1; every section start is a whole number of beats from it)
+const JDANCE_IDLE := ["pillar_dance_groove", "pillar_dance_disco", "pillar_beckon", "pillar_dance_vogue", "pillar_dance_hype", "pillar_clap_sing", "pillar_dance_spin", "pillar_point"]
+var _idle_clock := 0.0
+func _jdance(nm: String, tsec: float, blend := 0.2) -> void:
+	if jap == null or not jap.has_animation(nm):
+		_jplay(nm, blend)
+		return
+	var ln: float = jap.get_animation(nm).length
+	var nbt: float = maxf(1.0, roundf(ln / BEAT2))
+	var want: float = fposmod(tsec / BEAT2, nbt) / nbt * ln
+	if jeff_cur != nm:
+		jap.play(nm, blend)
+		jeff_cur = nm
+		jap.seek(want, true)
+	else:
+		var d: float = fposmod(jap.current_animation_position - want + ln * 0.5, ln) - ln * 0.5
+		if absf(d) > 0.12: jap.seek(want, false)
+	jap.speed_scale = ln / (nbt * BEAT2)
+
 # hold a clip at an exact time (speed 0 + seek): used for Jeff's face-down duo_punch end pose and rewinding it to get up
 func _jhold(clip: String, at: float) -> void:
 	if jap == null or not jap.has_animation(clip): return
@@ -3129,19 +3149,19 @@ func _intro_scene(tm: float) -> void:
 		_petal_v = 0.45
 		if u < 0.36:
 			# wide front: he throws his arms open (clap-sing)
-			_jplay("pillar_clap_sing", 0.2, 1.0)
+			_jdance("pillar_dance_groove" if te < 8.0 * BEAT2 else "pillar_dance_disco", te)
 			_jface(Vector3(0.5, TOP_Y + 3.4, 13.0), 1.0, true)
 			var ua := u / 0.36
 			_set_cam(Vector3(0.6 * sin(te * 0.6), TOP_Y + 3.35 + 0.2 * ua, 13.4 - 1.0 * ua), Vector3(0, TOP_Y + 3.35, 0), 56.0)
 		elif u < 0.70:
 			# close-up: he points down at you (tight on his face/hat; aimed below the raised sign so the sign is out of frame)
-			_jplay("pillar_point", 0.25, 1.0)
+			_jdance("pillar_point", te, 0.25)
 			_jface(Vector3(1.0, TOP_Y + 2.7, 5.0), 1.0, true)
 			var ub := (u - 0.36) / 0.34
 			_set_cam(Vector3(1.1 - 0.35 * ub, TOP_Y + 3.30 - 0.04 * ub, 3.7 - 0.25 * ub), Vector3(0, TOP_Y + 2.72, 0), 36.0)
 		else:
 			# low angle from the lip: beckoning "come up here, little suit"
-			_jplay("pillar_beckon", 0.25, 1.0)
+			_jdance("pillar_beckon" if te < 28.0 * BEAT2 else "pillar_dance_vogue", te, 0.25)
 			_jface(Vector3(1.4, TOP_Y + 2.4, 11.0), 1.0, true)
 			var uc := (u - 0.70) / 0.30
 			_set_cam(Vector3(1.4 - 0.4 * uc, TOP_Y + 1.0 + 0.3 * uc, 11.2 - 0.8 * uc), Vector3(0, TOP_Y + 3.5, 0), 54.0)
@@ -3173,17 +3193,14 @@ func _intro_scene(tm: float) -> void:
 		if jeff: jeff.position = Vector3(0, TOP_Y, 0)
 		if shot == 0:
 			_set_jscale(JSCALE_SMALL); _armor_set_vis(0)
-			if bt2 < 2.0:
-				_jplay("pillar_clap_sing", 0.2, 1.0, s2_new)
-			else:
-				_jplay("pillar_cast", 0.2, 1.2, jeff_cur != "pillar_cast")
+			_jdance("pillar_dance_groove", t2 + 32.0 * BEAT2)
 			_jface(Vector3(0.6, TOP_Y + 3.0, 12.0), 1.0, true)
 			_set_cam(Vector3(0.9 + 0.25 * sin(tm * 0.9), TOP_Y + 3.15, 12.2), Vector3(0.0, TOP_Y + 3.05, 0.0), 56.0)
 		elif shot == 1:
 			# CUT 1 (beat 4, 38.07 s): starts bare; pauldrons + arms (grp 2) fly in from off-screen and land at ~0.45 s
 			_set_jscale(JSCALE_SMALL); _armor_set_vis(1 << 2)
 			_armor_fly(2, s_t)
-			_jplay("pillar_cast", 0.15, 0.9, s2_new)
+			_jdance("pillar_dance_disco", t2 + 32.0 * BEAT2, 0.15)
 			_jface(Vector3(-1.3, TOP_Y + 2.45, 4.6), 1.0, true)
 			if _s2_fx_step != 1 and s_t >= 0.46:
 				_s2_fx_step = 1
@@ -3195,7 +3212,7 @@ func _intro_scene(tm: float) -> void:
 			_armor_fly(0, s_t + 0.06)
 			_armor_fly(1, s_t - 0.10)
 			_armor_fly(3, s_t - 0.22)
-			_jplay("pillar_cast", 0.15, 0.9, s2_new)
+			_jdance("pillar_dance_vogue", t2 + 32.0 * BEAT2, 0.15)
 			_jface(Vector3(0.55, TOP_Y + 2.3, 3.35), 1.0, true)
 			if _s2_fx_step != 2 and s_t >= 0.56:
 				_s2_fx_step = 2
@@ -3205,7 +3222,7 @@ func _intro_scene(tm: float) -> void:
 			# CUT 3 (beat 12, 41.64 s): crown / helmet (grp 4) flies in and lands; face centred in frame
 			_set_jscale(JSCALE_SMALL); _armor_set_vis(31)
 			_armor_fly(4, s_t)
-			_jplay("pillar_cast", 0.15, 0.9, s2_new)
+			_jdance("pillar_dance_groove", t2 + 32.0 * BEAT2, 0.15)
 			var hy3: float = 1.74 * JSCALE_SMALL + 0.08
 			_jface(Vector3(0.2, TOP_Y + hy3, 4.0), 1.0, true)
 			if _s2_fx_step != 3 and s_t >= 0.46:
@@ -3216,7 +3233,7 @@ func _intro_scene(tm: float) -> void:
 			# CUT 4 (beat 16, 43.43 s): floor-level low-angle push-in; foreground dancers for scale; he grows from
 			# JSCALE_SMALL to JSCALE over beats 16-24 (3.57 s) until he towers over the frame; sign readable above
 			_set_jscale(jsc2); _armor_set_vis(31)
-			_jplay("pillar_cast", 0.2, 0.85, s2_new)
+			_jdance("pillar_dance_hype", t2 + 32.0 * BEAT2)
 			_jface(Vector3(1.2, TOP_Y + 1.0, 6.5), 1.0, true)
 			if _s2_fx_step != 20 and bt2 >= 20.0:
 				_s2_fx_step = 20
@@ -3243,7 +3260,7 @@ func _intro_scene(tm: float) -> void:
 		else:
 			# CUT 5 (beat 24 = 47.0 s): hero close-up as he sings "I'm ten feet tall"; sign above stays out of frame
 			_set_jscale(JSCALE); _armor_set_vis(31)
-			_jplay("pillar_cast", 0.2, 0.9, s2_new)
+			_jdance("pillar_clap_sing", t2 + 32.0 * BEAT2)
 			_jface(Vector3(0.45, TOP_Y + 4.4, 5.5), 1.0, true)
 			for bbi2 in [24, 28]:
 				var bb: int = int(bbi2)
@@ -3274,27 +3291,24 @@ func _intro_scene(tm: float) -> void:
 		match sub:
 			0:
 				# low-angle tower shot: Jeff casts / flexes against the sunset
-				_jplay("pillar_cast", 0.2, 1.0)
+				_jdance("pillar_dance_vogue", t3 + 64.0 * BEAT2)
 				_jface(Vector3(2.0, TOP_Y + 2.0, 12.0), 1.0, true)
 				_set_cam(Vector3(2.2 + 1.0 * s3, TOP_Y + 0.8, 12.8 - 1.0 * s3), Vector3(0, TOP_Y + 3.5, 0), 56.0)
 			1:
 				# close arc around the heart core and the giant fists
-				_jplay("pillar_beckon", 0.2, 1.0)
+				_jdance("pillar_dance_groove", t3 + 64.0 * BEAT2)
 				_jface(Vector3(0.5, TOP_Y + 3.0, 9.0), 1.0, true)
 				var a3 := -0.5 + 0.28 * s3
 				_set_cam(Vector3(sin(a3) * 8.8, TOP_Y + 2.3, cos(a3) * 8.8), Vector3(0, TOP_Y + 3.1, 0), 58.0)
 			2:
 				# wide beside the 238 m tower: the hall roof + shaft far below, Jeff high on the stage pointing down
-				_jplay("pillar_point", 0.2, 1.0)
+				_jdance("pillar_dance_disco", t3 + 64.0 * BEAT2)
 				_jface(Vector3(0.0, TOP_Y + 3.0, 26.0), 1.0, true)
 				_speed_v = 0.35
 				_set_cam(Vector3(14.0 - 1.6 * s3, 78.0 + 2.0 * s3, 44.0 - 3.0 * s3), Vector3(0, lerpf(TOP_Y - 55.0, TOP_Y + 2.5, smoothstep(0.0, 0.9, s3)), 0), 58.0)
 			_:
 				# dramatic three-quarter low angle, cast into a wide stance
-				if s3 < 0.45:
-					_jplay("pillar_cast", 0.2, 0.9, s3 < 0.04)
-				else:
-					_jplay("pillar_beckon", 0.2, 1.0)
+				_jdance("pillar_dance_hype" if s3 < 0.5 else "pillar_dance_spin", t3 + 64.0 * BEAT2)
 				_jface(Vector3(1.0, TOP_Y + 3.0, 11.0), 1.0, true)
 				var a4 := 0.55 - 0.3 * s3
 				_set_cam(Vector3(sin(a4) * 11.2, TOP_Y + 1.2 + 0.3 * s3, cos(a4) * 11.2), Vector3(0, TOP_Y + 3.2, 0), 55.0)
@@ -3778,9 +3792,10 @@ func _intro_scene(tm: float) -> void:
 			_petal_v = 0.45
 			var beat9b := exp(-fposmod(tm - mk_s9 - half9, BEAT2 * 2.0) * 5.5)
 			_flash_v = maxf(0.2 if _beat_hit(mk_s9 + half9, tm, BEAT2 * 2.0) else 0.0, maxf(0.17 * beat9b, 0.12 * smoothstep(0.8, 1.0, ub)))
-			if ub < 0.4: _jplay("pillar_cast", 0.2, 0.9, ub < 0.04)
-			elif ub < 0.72: _jplay("pillar_beckon", 0.2, 1.0)
-			else: _jplay("pillar_point", 0.2, 1.0)
+			var t9b: float = tm - mk_s1
+			if ub < 0.4: _jdance("pillar_dance_hype", t9b)
+			elif ub < 0.72: _jdance("pillar_point", t9b)
+			else: _jdance("pillar_beckon", t9b)
 			_jface(Vector3(2.0, TOP_Y + 2.4, 11.0), 1.0, true)
 			var s9sh := Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * 0.07 * beat9b
 			_set_cam(Vector3(2.0 - 1.3 * ub, TOP_Y + 2.0 + 0.35 * ub, 14.2 - 1.3 * ub) + s9sh, Vector3(0, TOP_Y + 3.5 + 0.1 * ub, 0), 56.0 - 2.0 * ub + 2.2 * beat9b, 0.015 * sin(tm * 2.2))
@@ -3980,7 +3995,8 @@ func _climb_tick(dt: float) -> void:
 				_climb_release(climb_atk)
 				climb_atk = ""
 	if not duet_active and climb_atk == "" and not beam_on and jstagger_t <= 0.0:
-		_jplay("pillar_beckon", 0.3, 1.0)
+		_idle_clock += dt
+		_jdance(str(JDANCE_IDLE[int(_idle_clock / (8.0 * BEAT2)) % JDANCE_IDLE.size()]), _idle_clock, 0.3)
 	# --- taunt chatter
 	if taunt_cd <= 0.0 and not duet_active and climb_atk == "" and jstagger_t <= 0.0:
 		taunt_cd = randf_range(10.0, 15.0)
@@ -4796,7 +4812,8 @@ func _fight_tick(dt: float) -> void:
 	elif fight_phase == "duel" and not cage_done and jeff_hp <= 1300.0 and not duet_active:
 		_start_cage()
 	elif not duet_active and fight_atk == "" and jstagger_t <= 0.0 and not bass_on and laser_state == "" and pending.is_empty():
-		_jplay("pillar_beckon", 0.3, 1.0)
+		_idle_clock += dt
+		_jdance(str(JDANCE_IDLE[int(_idle_clock / (8.0 * BEAT2)) % JDANCE_IDLE.size()]), _idle_clock, 0.3)
 	_try_fire(dt)
 	_fight_cam(dt)
 	_jface(_cpos, dt)

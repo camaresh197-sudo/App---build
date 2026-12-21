@@ -28,6 +28,9 @@ def register(rig, clips):
         ("pillar_defeat", 3.5, pillar_defeat),
         ("pillar_shit", 2.8, pillar_shit),
     ])
+    # rev 2 (2026-12-21): the big-range dance set + reworked gesture clips replace the same-named stiff ones above
+    import dance
+    dance.register_dance(CLIPS)
 
 
 # ============================================================================ shared helpers
