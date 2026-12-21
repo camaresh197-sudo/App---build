@@ -8,8 +8,8 @@ s5/s6 hero lines (s2a, s2b, s3c, s3b) updated; Jeff takes re-rendered by soulx_m
 WAVs re-rendered by build_vox_piper.py --suit-song. Marks/length/caption times unchanged (28 captions).
 Voice split (revision 4): Jeff = SoulX-Singer (Act 1, s1, s2, s3 tower taunts, s4 GO cards, s9 first two GO cards);
 HERO = SUIT robot voice (Piper ryan-high + robotize chain, WORK/suit_song/*.wav from build_vox_piper.py --suit-song)
-for every first-person hero line: s5, the 4-line choruses s6 + s8, s7 (incl. "REDLINE ROCKET!"), and the s9
-REDLINE ROCKET hits. Captions mark hero lines who="suit".
+for every first-person hero line: s5, the 4-line choruses s6 + s8, s7 (incl. "Thrusters on!"), and the s9
+"Die you idol!". Captions mark hero lines who="suit".
 Writes WORK/intro_captions.json, WORK/intro_marks.json.
 
 Usage: python build_songs.py [--work DIR] [--soulx2 DIR] [--soulx1 DIR] [--only intro|loop] [--no-vox]
@@ -320,9 +320,9 @@ HERO_LINES = [
     (56, "s6a", "I'm the best — yes, I'm coming for Jeff!", 3.4),
     (58, "s6c", "Ten feet tall? I'm not impressed!", 3.4),
     (60, "s6b", "One tall pillar, one annoying fag!", 3.4),
-    (62, "s6d", "Redline rocket, take the crown!", 3.4),
+    (62, "s6d", "Thrusters on, take the crown!", 3.4),
 ]
-# rev 6: s9 finale "Die you idol!" (Jeff, SoulX die_idol) starts this many seconds after the bar-68 downbeat
+# rev 7: s9 finale "Die you idol!" (SUIT voice, suit_song die_idol) starts this many seconds after the bar-68 downbeat
 DIE_IDOL_AT = 1.55
 # rev 5 user lyric sheet tower taunts (SoulX ts3_1..4 takes in soulx5/out)
 TOWER_TEXT = [
@@ -564,7 +564,7 @@ def build_intro(work, soulx3, soulx2, soulx1, no_vox=False):
             snare_roll(S, t_bar + 8 * S16, BEAT * 2.0, 0.28, 0.82, 4)
             tom_fill(S, t_bar + 14 * S16, beats=0.5, gain=0.75, hits=4)
             continue
-        if a == 8 and i == 6:                         # S9 bar 70 (between REDLINE ROCKET hits)
+        if a == 8 and i == 6:                         # S9 bar 70 (between the finale hits)
             drum_bar(S, t_bar, "chorus", energy=0.98, crash=False, ghost=True)
             gtr_bar(S, t_bar, ch, "X.xxX.xxX.xxX.xx", gain=0.95)
             bass_bar(S, t_bar, ch, "hook")
@@ -596,9 +596,9 @@ def build_intro(work, soulx3, soulx2, soulx1, no_vox=False):
             V.go(S, tb(bar) - 0.006, "go3", gain=1.0)
         V.go(S, tb(30) + 1.30, "go1", gain=0.95, echo=True)             # "... — GO!" on the 4th s4 card
         # s9 finale card 3 (rev 6): "GO! GO! GO!" (go3 above, bar 68) then Jeff shouts "Die you idol!" at bar 68+1.55
-        y = V.get("die_idol")
+        y = SV.get("die_idol")                                  # rev 7: the SUIT robot voice says it
         if y is None:
-            print("  WARNING missing vox die_idol")
+            print("  WARNING missing suit_song die_idol")
         else:
             t0 = tb(68) + DIE_IDOL_AT
             S.add("vocals", t0, y, gain=1.10)
@@ -698,7 +698,7 @@ def intro_captions():
     # s9 (slot 8, old finale): 2 Jeff GO cards + hero catchphrase card
     add(bar(64), 3.45, "GO! GO! GO!")
     add(bar(66), 3.45, "GO! GO! GO!")
-    add(bar(68), 5.3, "GO! GO! GO! Die you idol!", who="jeff")
+    add(bar(68), 5.3, "GO! GO! GO! Die you idol!", who="suit")
     return caps
 
 

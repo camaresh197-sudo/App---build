@@ -172,7 +172,7 @@
    {
     "t": 132.714,
     "d": 3.4,
-    "text": "Redline rocket, take the crown!",
+    "text": "Thrusters on, take the crown!",
     "who": "suit"
    },
    {
@@ -191,7 +191,7 @@
     "t": 143.429,
     "d": 7.14,
     "text": "GO! GO! GO! Die you idol!",
-    "who": "jeff"
+    "who": "suit"
    }
   ]
  },
@@ -315,15 +315,15 @@
    "jeff_text": "Gayness trumps all — now take your best shot!",
    "jeff_dur": 1.831,
    "suit_file": "res://audio/pillar/vox_suit_duet_4.ogg",
-   "suit_text": "REDLINE! REDLINE ROCKET! COMING IN HOT!",
-   "suit_dur": 2.156
+   "suit_text": "THRUSTERS ON! FULL THRUSTERS! COMING IN HOT!",
+   "suit_dur": 2.251
   }
  ],
  "barks": [
   {
    "id": "punch",
    "file": "res://audio/pillar/vox_suit_bark_punch.ogg",
-   "text": "REDLINE ROCKET!",
+   "text": "THRUSTERS ON!",
    "dur": 1.06
   },
   {

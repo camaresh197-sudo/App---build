@@ -261,8 +261,8 @@ SUIT_CLIPS = {
     "duet_1": ("vox_suit_duet_1", [("COMING UP!", 0.5, 0.80), ("COMING UP!", 1.5, 0.80), ("CLEAR THE WAY!", 2.5, 0.80)]),
     "duet_2": ("vox_suit_duet_2", [("J, E, F, F!", 0.5, 0.55), ("JEFF'S GAYNESS TRUMPS ALL!", 2.0, 0.61)]),
     "duet_3": ("vox_suit_duet_3", [("BEEP BOOP BOP!", 0.0, 0.80), ("I'M GAY AND PROUD!", 2.0, 0.80)]),
-    "duet_4": ("vox_suit_duet_4", [("RED LINE!", 0.0, 0.80), ("RED LINE ROCKET!", 1.5, 0.78), ("COMING IN HOT!", 2.5, 0.80)]),
-    "punch": ("vox_suit_bark_punch", [("RED LINE ROCKET!", 2.5, 0.86)]),   # rev 4: semi 2.5 / ls .86 keeps "line" clear (1.5/.78 -> "light")
+    "duet_4": ("vox_suit_duet_4", [("THRUSTERS ON!", 0.0, 0.80), ("FULL THRUSTERS!", 1.5, 0.78), ("COMING IN HOT!", 2.5, 0.80)]),
+    "punch": ("vox_suit_bark_punch", [("THRUSTERS ON!", 2.5, 0.86)]),   # rev 7: the old REDLINE ROCKET catchphrase is gone
     "redline": ("vox_suit_bark_redline", [("RED LINE!", 0.5, 0.72)]),
     "hurt": ("vox_suit_bark_hurt", [("AAARGH!", 2.5, 0.85), ("MY SUIT!", -0.5, 0.82)]),
     "win": ("vox_suit_bark_win", [("SUIT WON!", 0.5, 0.80), ("JEFF NONE!", 2.0, 0.80)]),
@@ -271,8 +271,8 @@ SUIT_TEXT = {
     "duet_1": "COMING UP! COMING UP! CLEAR THE WAY!",
     "duet_2": "J-E-F-F! JEFF'S GAYNESS TRUMPS ALL!",
     "duet_3": "BEEP BOOP BOP! I'M GAY AND PROUD!",
-    "duet_4": "REDLINE! REDLINE ROCKET! COMING IN HOT!",
-    "punch": "REDLINE ROCKET!",
+    "duet_4": "THRUSTERS ON! FULL THRUSTERS! COMING IN HOT!",
+    "punch": "THRUSTERS ON!",
     "redline": "REDLINE!",
     "hurt": "ARGH! MY SUIT!",
     "win": "SUIT ONE! JEFF NONE!",
@@ -299,8 +299,9 @@ SUIT_SONG = {
     "s6a": [("I'M THE BEST!", 1.5, 0.78), ("YES, I'M COMING FOR JEFF!", 2.5, 0.82)],
     "s6c": [("TEN FEET TALL?", 1.0, 0.86), ("I'M NOT IMPRESSED!", 2.5, 0.86)],
     "s6b": [("ONE TALL PILLAR,", 1.0, 0.86), ("ONE ANNOYING FAG!", 2.5, 0.84)],
-    "s6d": [("RED LINE ROCKET,", 1.0, 0.86), ("TAKE THE CROWN!", 2.5, 0.84)],
-    # rev 6: the s9 finale "REDLINE ROCKET!" hits are gone; card 3 is Jeff's "GO! GO! GO! Die you idol!" (SoulX die_idol)
+    "s6d": [("THRUSTERS ON,", 1.0, 0.86), ("TAKE THE CROWN!", 2.5, 0.84)],
+    # rev 7: the s9 finale "REDLINE ROCKET!" hits are gone; card 3 is "GO! GO! GO!" (Jeff) + "Die you idol!" in the SUIT robot voice
+    "die_idol": [("DIE, YOU IDOL!", 2.5, 0.84)],
 }
 
 

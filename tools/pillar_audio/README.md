@@ -16,6 +16,15 @@ Vorbis), soft vocal-forward bed, same 18 intro marks, 28 captions. Gameplay loop
 - The old punch catchphrase is retired; the new catchphrase is **"REDLINE ROCKET!"** (display text; hero/Suit voice).
   For Piper TTS it is spelled "RED LINE ROCKET" (Piper hears "REDLINE" as "relay").
 
+## Revision 7 — 2026-12-21 follow-up (no more REDLINE ROCKET; "Die you idol!" is the robot)
+
+- Every "red line rocket" is gone: S7 line 2 "Power to the max, Thrusters on!", S8 line 4 "Thrusters on, take the crown!" (`s6d`),
+  the S7 banner reads "THRUSTERS ON!", gameplay `vox_suit_duet_4` = "THRUSTERS ON! FULL THRUSTERS! COMING IN HOT!" and
+  `vox_suit_bark_punch` = "THRUSTERS ON!" (re-rendered with `build_vox_piper.py --clips=duet_4,punch`, installed by hand).
+- "Die you idol!" (finale card 3, bar 68 + 1.55 s) is now the SUIT robot voice (`suit_song/die_idol`), caption `who: "suit"`;
+  the SoulX `die_idol` target in `soulx_meta8.py` is no longer used.
+- The stage speaker stacks and the "JEFF LIVE!" sign are not built (`SHOW_STAGE_PROPS = false` in pillar.gd).
+
 ## Revision 6 — user lyric sheet 2026-12-21 (Linux/CPU rebuild; same 28 cards/times)
 
 The earlier WORK dir (soulx1..5, suit_song) lived on another PC, so **every Jeff intro line was re-rendered** into

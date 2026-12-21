@@ -1,7 +1,7 @@
 extends Node
 # The Pillar of Jeff (v51): first-person robot-suit boss level.
 #   intro  : crazy singing opening cutscene, in-engine 3D (sunset ridge -> green fog -> blue spiral -> black spotlight
-#            suit assembly -> whip-cut part study + REDLINE ROCKET -> Jeff's verse -> sunburst suit pose -> race up the
+#            suit assembly -> whip-cut part study + THRUSTERS ON -> Jeff's verse -> sunburst suit pose -> race up the
 #            pillar -> face-off), lyric cards driven by data/data_pillar_audio.json
 #   climb  : orbit the pillar base (circle left/right) and slowly climb it (hold up) under Jeff's attacks (note bolts,
 #            note rain, SHIT STORM, spotlight sweep); shoot Jeff to stagger him; call-and-response DUETS with Jeff
@@ -9,6 +9,7 @@ extends Node
 #            SOUND CAGE + 3 amps, duet #4, then the SUPER PUNCH finisher into pillar_defeat
 #   finish : victory (main._finish(true)); armor 0 / timer 0 -> main._finish(false)
 # Owns a SubViewport + World3D (like boss.gd/anthem.gd). Built from primitives + jeff_boss.glb + robot_suit.glb.
+const SHOW_STAGE_PROPS := false   # the stage speaker stacks + the "JEFF LIVE!" sign (removed on request, 2026-12-21)
 const TOP_Y := 238.0             # deck top of the center stage (Jeff's feet): ~200 m above the duet-hall roof hub (~38.5)
 const PILLAR_R := 4.2
 const STAGE_R := 9.0
@@ -154,10 +155,10 @@ const FALL_CAPS := [
 	{"t": 122, "d": 3.4, "text": "I'm the best — yes, I'm coming for Jeff!", "who": "suit"},
 	{"t": 125.571, "d": 3.4, "text": "Ten feet tall? I'm not impressed!", "who": "suit"},
 	{"t": 129.143, "d": 3.4, "text": "One tall pillar, one annoying fag!", "who": "suit"},
-	{"t": 132.714, "d": 3.4, "text": "Redline rocket, take the crown!", "who": "suit"},
+	{"t": 132.714, "d": 3.4, "text": "Thrusters on, take the crown!", "who": "suit"},
 	{"t": 136.286, "d": 3.45, "text": "GO! GO! GO!", "who": "jeff"},
 	{"t": 139.857, "d": 3.45, "text": "GO! GO! GO!", "who": "jeff"},
-	{"t": 143.429, "d": 7.14, "text": "GO! GO! GO! Die you idol!", "who": "jeff"},
+	{"t": 143.429, "d": 7.14, "text": "GO! GO! GO! Die you idol!", "who": "suit"},
 ]
 
 var m: Node2D
@@ -233,7 +234,6 @@ var cage_node: Node3D
 var amp_nodes: Array = []
 var dancer_grp: Node3D
 var dancers: Array = []
-var _d_meshes: Dictionary = {}
 var suit_parts: Dictionary = {}
 var suit_rest: Dictionary = {}
 var _frozen := false
@@ -410,7 +410,7 @@ var sun_meta: Dictionary = {}
 var sun_rot0: Dictionary = {}
 var arena_node: Node3D
 var arena_loaded := false
-# intro FX state (pillar rise surges, armour slam, suit assembly, redline rocket)
+# intro FX state (pillar rise surges, armour slam, suit assembly, thrusters on)
 const RISE_DROP := -(TOP_Y + 16.0) # whole pillar (sign / lantern crest ~ TOP_Y+9) starts hidden below the floor (≈ -254 m travel)
 const HALL_ROOF_R := 21.0          # roof hole radius in the reused Jeff & Patrick song hall (clears the r 17.5 seat-lift orbit + stage r 9)
 const ROOF_TOP_HIT := 36.5         # world y where the rising stage's crest (sign / lanterns at local TOP_Y+8.8) meets the roof cap
@@ -786,15 +786,16 @@ func _build_world() -> void:
 	_tor(stage_grp, STAGE_R - 0.42, STAGE_R - 0.08, Vector3(0, TOP_Y - 1.58, 0), C_CYAN, Vector3.ZERO, "neon", 52)
 	_cyl(stage_grp, 3.1, 3.1, 0.05, Vector3(0, TOP_Y + 0.03, 0), Color("2a3568"), Vector3.ZERO, "lit", 32)
 	_tor(stage_grp, 3.0, 3.25, Vector3(0, TOP_Y + 0.06, 0), C_YEL, Vector3.ZERO, "neon", 40)
-	# stage speaker stacks
+	# stage speaker stacks (user 2026-12-21: no speakers and no JEFF LIVE sign on the stage - the dancers take that space; SHOW_STAGE_PROPS = true brings them back)
+	var spk_grp := Node3D.new(); spk_grp.name = "StageSpeakers"; stage_grp.add_child(spk_grp)
 	for k in 3:
 		var aq := PI + (float(k) - 1.0) * 1.0
 		var sp := Vector3(sin(aq) * 6.7, TOP_Y, cos(aq) * 6.7)
-		_box(stage_grp, Vector3(2.3, 2.9, 1.6), sp + Vector3(0, 1.45, 0), Color("15121f"), Vector3(0, rad_to_deg(aq), 0))
+		_box(spk_grp, Vector3(2.3, 2.9, 1.6), sp + Vector3(0, 1.45, 0), Color("15121f"), Vector3(0, rad_to_deg(aq), 0))
 		var fc := Vector3(-sin(aq), 0, -cos(aq))
 		for yy in [0.85, 2.05]:
-			_cyl(stage_grp, 0.72, 0.62, 0.3, sp + fc * 0.85 + Vector3(0, yy, 0), Color("2d2d44"), Vector3(90, rad_to_deg(aq), 0), "lit", 14)
-		_box(stage_grp, Vector3(2.35, 0.22, 1.65), sp + Vector3(0, 2.98, 0), C_CYAN if k % 2 == 0 else C_PINK, Vector3(0, rad_to_deg(aq), 0), "neon")
+			_cyl(spk_grp, 0.72, 0.62, 0.3, sp + fc * 0.85 + Vector3(0, yy, 0), Color("2d2d44"), Vector3(90, rad_to_deg(aq), 0), "lit", 14)
+		_box(spk_grp, Vector3(2.35, 0.22, 1.65), sp + Vector3(0, 2.98, 0), C_CYAN if k % 2 == 0 else C_PINK, Vector3(0, rad_to_deg(aq), 0), "neon")
 	# fake volumetric spotlight cones from the stage rim: soft, one-sided alpha cones that fade to nothing at BOTH ends
 	# (cull_back: no open-mouth inner circle; blend_mix: overlapping beams do not sum into a glare)
 	var beam_sh := Shader.new()
@@ -828,6 +829,8 @@ func _build_world() -> void:
 	sign_grp.add_child(lb)
 	for k in 3:
 		_sph(sign_grp, 0.42, Vector3(-5.1 + float(k) * 5.1, TOP_Y + 8.55, -7.9), C_PINK if k != 1 else C_YEL, "sky", 10)
+	if not SHOW_STAGE_PROPS:
+		spk_grp.free(); sign_grp.free(); sign_grp = null     # sign_grp stays null: every other use is guarded by `if sign_grp:`
 	_build_dancers()
 	# climb beam (spotlight sweep) + markers, hidden until used
 	beam_mesh = _cyl(world, 0.62, 0.62, 11.0, Vector3(0, 0, 0), Color("ff5fae"), Vector3.ZERO, "neon", 12)
@@ -873,34 +876,49 @@ func _build_seat_lift() -> void:
 		br.rotation_degrees = Vector3(-24.0, 0, 0)
 	_build_seat_hero()
 
+# The seated hero is the real vaquero (hero3d.gd: the jacket, hat, hair and rebuilt face of the in-game hero), not the raw
+# character_skinned.glb (old head, no wardrobe: user 2026-12-21 "old hero model"). hero3d builds the whole character in its
+# own SubViewport; we take its control rig (`root`) + the skinned glb scene (`rig_scene`) out of that viewport and hang them on
+# the seat. The pose code's `back` flag turns him half a turn so he faces -Z, the way the seat's eye looks.
+var _seat_h3d = null
 func _build_seat_hero() -> void:
 	if seat_lift == null or seat_hero != null: return
-	if not ResourceLoader.exists("res://art/character_skinned.glb"): return
-	var ps: PackedScene = ResourceLoader.load("res://art/character_skinned.glb")
-	if ps == null: return
-	var n: Node3D = ps.instantiate()
-	if n == null: return
-	n.name = "SeatHero"
-	n.visible = false
-	# Verified from character_skinned.glb: rest already faces -Z (foot_l z=-0.072 < ankle_l z=-0.009),
-	# pelvis y=0.80 / hip y=0.771 -> offset y=-0.16 drops hips onto seat cushion top (y=0.56), back near backrest (z=0.62).
-	n.position = Vector3(0.0, -0.16, 0.14)
-	n.rotation = Vector3.ZERO
-	seat_lift.add_child(n)
-	seat_hero = n
-	for c in n.find_children("*", "Skeleton3D", true, false):
-		var sk := c as Skeleton3D
-		if sk == null: continue
-		# hip_l / knee_l rest local_X_in_world is exact [1, 0, 0] (thigh_l/shin_l are tilted diagonally)
-		for bn in ["hip_l", "hip_r"]:
-			var bi := sk.find_bone(bn)
-			if bi >= 0:
-				sk.set_bone_pose_rotation(bi, sk.get_bone_rest(bi).basis.get_rotation_quaternion() * Quaternion(Vector3.RIGHT, -1.48))
-		for bn in ["knee_l", "knee_r"]:
-			var bi := sk.find_bone(bn)
-			if bi >= 0:
-				sk.set_bone_pose_rotation(bi, sk.get_bone_rest(bi).basis.get_rotation_quaternion() * Quaternion(Vector3.RIGHT, 1.48))
-		break
+	var hs = load("res://scripts/hero3d.gd")
+	if hs == null: return
+	var h = hs.new()
+	add_child(h)                                   # _ready builds the character
+	if h.root == null or h.vp == null:
+		h.queue_free(); return
+	h.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED   # its own (now empty) viewport never needs to draw
+	h.portrait_on = false
+	h.back = true                                  # faces -Z (his eyes are the seat camera)
+	h.yaw = 0.0
+	var pivot := Node3D.new(); pivot.name = "SeatHero"
+	seat_lift.add_child(pivot)
+	var seat_was := seat_lift.visible
+	seat_lift.visible = true                       # _rig_sync copies "is every parent visible" onto the skinned meshes: do it while the chain is visible
+	for nd in [h.root, h.rig_scene]:
+		if nd != null and nd.get_parent() != null:
+			nd.get_parent().remove_child(nd)
+			pivot.add_child(nd)
+	# seated pose: pose() once (arms, spine, head), then fold the legs: hips forward, knees back
+	h.pose(0.0)
+	for sd in ["l", "r"]:
+		var d := -1.0 if sd == "l" else 1.0
+		(h.j["hip_" + sd] as Node3D).rotation = Vector3(-1.50, 0.0, -0.05 * d)
+		(h.j["knee_" + sd] as Node3D).rotation = Vector3(1.50, 0.0, 0.0)
+		(h.j["ankle_" + sd] as Node3D).rotation = Vector3(0.0, 0.0, 0.0)
+	(h.j["pelvis"] as Node3D).rotation = Vector3.ZERO
+	(h.j["pelvis"] as Node3D).position = Vector3(0.0, 0.82, 0.0)
+	h._rig_sync()
+	seat_lift.visible = seat_was
+	pivot.position = Vector3(0.0, SEAT_HERO_DY, SEAT_HERO_DZ)
+	pivot.visible = false
+	seat_hero = pivot
+	_seat_h3d = h
+
+const SEAT_HERO_DY := -0.28      # hips onto the cushion top (y 0.56): pelvis joint is 0.82 above his feet
+const SEAT_HERO_DZ := 0.20       # a little forward of the backrest (z 0.62)
 
 # ---------------------------------------------------------------- the stadium: Jeff & Patrick song hall (boss_hall.gd) in pillar mode
 func _build_hall() -> void:
@@ -1481,36 +1499,27 @@ func _update_sky_dressing(tm: float) -> void:
 		n.scale = Vector3.ONE * (b * vdim * (0.62 + 0.38 * sin(tm * float(st.sp) + float(st.ph))))
 	_planet.rotate_object_local(Vector3(0, 1, 0), 0.0012)
 
-# ---------------------------------------------------------------- backup dancers: a random low-poly, low-res camp troupe around Jeff
-# (8 dancers, 4 per flank on the left/right arcs of the centre stage; the front cone stays clear of Jeff + the fight camera)
-const D_SKINS := ["f6c9a0", "e8a878", "c98755", "8d5a3b", "6b4429", "ffd6c0"]
-const D_HAIRS := ["2b1a12", "141118", "e8c14a", "b5402a", "7a3fd0", "ff69c8", "9ad7ff", "37e08a"]
-const D_CAMP := ["ff2d6f", "ff5fae", "3bd6ff", "ffd23a", "ff8a1f", "8a4fff", "4dff6a", "ffffff", "1c1c1c"]
+# ---------------------------------------------------------------- backup dancers: 7 skinned camp dancers + the undead Patrick
+# (user 2026-12-21: double the quality, real meshes on primitive bone rigs so they can dance fluidly). Meshes + rigs are built by
+# pillar_dancers.gd; the dance styles below still write to Node3D "control joints" (pelvis, torso, head, arm_*, elbow_*, hand_*,
+# leg_*, knee_*, ankle_*) and DancerScript.sync() copies them onto the bones. Each dancer cycles three styles (16-beat blocks,
+# 2-beat crossfade) so the moves flow into each other instead of looping one pose.
+const DancerScript := preload("res://scripts/pillar_dancers.gd")
 const LOOP_BEATS := 64.0           # 16 bars per loop (28.5714 s at 134.4 BPM)
-
-func _dmesh(kind: String) -> Mesh:
-	if _d_meshes.has(kind): return _d_meshes[kind]
-	var m: Mesh
-	if kind == "ball":
-		var s := SphereMesh.new(); s.radius = 0.5; s.height = 1.0; s.radial_segments = 6; s.rings = 4; m = s
-	elif kind == "cone":
-		var c := CylinderMesh.new(); c.top_radius = 0.0; c.bottom_radius = 0.5; c.height = 1.0; c.radial_segments = 6; c.rings = 1; m = c
-	elif kind == "disc":
-		var d := CylinderMesh.new(); d.top_radius = 0.5; d.bottom_radius = 0.5; d.height = 1.0; d.radial_segments = 8; d.rings = 1; m = d
-	else:
-		var b := BoxMesh.new(); b.size = Vector3.ONE; m = b
-	_d_meshes[kind] = m
-	return m
-
-func _dpart(parent: Node3D, kind: String, pos: Vector3, size: Vector3, col: Color, mk := "lit") -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = _dmesh(kind)
-	mi.material_override = _get_mat(col, mk)
-	mi.position = pos
-	mi.scale = size
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(mi)
-	return mi
+const UNDEAD_IDX := 6              # which dancer slot is the undead Patrick
+const TRASHY_IDX := 4              # the very pregnant, super trashy mama (user: "I like the pregnant one ... make her look super trashy"); slot 4 is also a foreground dancer in the 43 s shot
+const DANCE_BLOCK := 16.0
+const DANCE_FADE := 2.0
+const STYLE_ZOMBIE := 10
+var _dance_t := 0.0
+var _d_beat := 0.0
+var _d_f := 0.0
+var _d_sgn := 1.0
+var _d_quad := 0
+var _d_up := 0.0
+var _d_pulse := 0.0
+var _d_s2 := 0.0
+var _d_beat2 := 0.0
 
 func _build_dancers() -> void:
 	dancers.clear()
@@ -1520,114 +1529,243 @@ func _build_dancers() -> void:
 	var sd := OS.get_environment("PILLAR_SEED")
 	if sd != "": rng.seed = int(sd)
 	else: rng.randomize()
+	var lit := StandardMaterial3D.new()
+	lit.vertex_color_use_as_albedo = true; lit.roughness = 0.74; lit.metallic = 0.0
+	var glow := StandardMaterial3D.new()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; glow.vertex_color_use_as_albedo = true
 	var styles := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
 	for i in range(styles.size() - 1, 0, -1):
 		var j := rng.randi_range(0, i)
 		var tmp = styles[i]; styles[i] = styles[j]; styles[j] = tmp
 	var si := 0
+	var di := 0
 	for side in [1.0, -1.0]:
 		for k in 4:
 			var ang: float = side * (1.30 + float(k) * 0.245 + rng.randf_range(-0.035, 0.035))
 			var r_a: float = [5.75, 7.45, 5.9, 7.5][k] + rng.randf_range(-0.15, 0.15)
 			var r_b: float = [7.45, 5.75, 7.5, 5.9][k] + rng.randf_range(-0.15, 0.15)
-			_dancer_build(rng, ang, r_a, r_b, int(styles[si % styles.size()]), side)
-			si += 1
+			var style := int(styles[si % styles.size()])
+			var dd := {}
+			if di == UNDEAD_IDX:
+				dd = DancerScript.build_patrick(dancer_grp, STYLE_ZOMBIE, side)
+			if dd.is_empty():
+				if di == TRASHY_IDX: style = 6           # shimmy + jazz hands for the trashy mama
+				dd = DancerScript.build(dancer_grp, rng, style, side, lit, glow, di == TRASHY_IDX)
+			if int(dd["style"]) == STYLE_ZOMBIE:
+				pass
+			else:
+				si += 1
+			var xa := sin(ang) * r_a; var za := cos(ang) * r_a
+			var xb := sin(ang) * r_b; var zb := cos(ang) * r_b
+			dd["yaw"] = atan2(-0.42 * sin(ang), 1.0 - 0.42 * cos(ang))
+			dd["pa"] = Vector2(xa, za); dd["pb"] = Vector2(xb, zb)
+			dd["agitate"] = rng.randf_range(0.85, 1.12)
+			# the dancer's three-style playlist (own style first; twerk only as the own style)
+			var pool := [0, 1, 2, 3, 5, 6, 7, 8, 9]
+			pool.erase(int(dd["style"]))
+			var p1: int = pool[rng.randi() % pool.size()]
+			pool.erase(p1)
+			var p2: int = pool[rng.randi() % pool.size()]
+			dd["seq"] = [int(dd["style"]), p1, p2]
+			dd["off"] = float(rng.randi_range(0, 7))          # desync the blocks between dancers
+			dancers.append(dd)
+			di += 1
+	var tri_total := 0
+	for dd2 in dancers: tri_total += int(dd2.get("tris", 0))
+	print("pillar dancers: %d, %d triangles total (%d each on average)" % [dancers.size(), tri_total, tri_total / maxi(1, dancers.size())])
 
-func _dancer_build(rng: RandomNumberGenerator, ang: float, r_a: float, r_b: float, style: int, side: float) -> void:
-	var root := Node3D.new(); root.name = "Dancer"; dancer_grp.add_child(root)
-	var sc := rng.randf_range(0.9, 1.1)
-	var skin := Color(D_SKINS[rng.randi() % D_SKINS.size()])
-	var hair := Color(D_HAIRS[rng.randi() % D_HAIRS.size()])
-	var top_col := Color(D_CAMP[rng.randi() % D_CAMP.size()])
-	var shirtless := rng.randf() < 0.4
-	if shirtless: top_col = skin
-	var short_col := Color(D_CAMP[rng.randi() % D_CAMP.size()])
-	var boot_col := Color(D_CAMP[rng.randi() % D_CAMP.size()])
-	var acc := Color(D_CAMP[rng.randi() % D_CAMP.size()])
-	var wf := rng.randf_range(0.92, 1.14)
-	var husky := rng.randf() < 0.28
-	# legs (root children so the pelvis can pop / twerk)
-	var leg_l := Node3D.new(); root.add_child(leg_l); leg_l.position = Vector3(-0.15, 0.92, 0)
-	var leg_r := Node3D.new(); root.add_child(leg_r); leg_r.position = Vector3(0.15, 0.92, 0)
-	for lg in [leg_l, leg_r]:
-		_dpart(lg, "box", Vector3(0, -0.43, 0), Vector3(0.22, 0.86, 0.24), skin)
-		_dpart(lg, "box", Vector3(0, -0.30, 0), Vector3(0.245, 0.34, 0.265), short_col)
-		_dpart(lg, "box", Vector3(0, -0.86, 0.05), Vector3(0.27, 0.17, 0.44), boot_col)
-	# pelvis + low-poly booty
-	var pelvis := Node3D.new(); root.add_child(pelvis); pelvis.position = Vector3(0, 0.92, 0)
-	_dpart(pelvis, "box", Vector3(0, 0.02, 0), Vector3(0.48 * wf, 0.30, 0.30), short_col)
-	_dpart(pelvis, "ball", Vector3(0, -0.02, -0.115), Vector3(0.46 * wf, 0.36, 0.38), short_col)
-	# torso
-	var torso := Node3D.new(); pelvis.add_child(torso); torso.position = Vector3(0, 0.20, 0)
-	var tw := 0.50 * wf * (1.12 if husky else 1.0)
-	var td := 0.28 * (1.22 if husky else 1.0)
-	_dpart(torso, "box", Vector3(0, 0.26, 0), Vector3(tw, 0.52, td), top_col)
-	if shirtless:
-		_dpart(torso, "box", Vector3(-0.14 * wf, 0.26, td * 0.5 + 0.012), Vector3(0.055, 0.53, 0.03), Color("16161c"))
-		_dpart(torso, "box", Vector3(0.14 * wf, 0.26, td * 0.5 + 0.012), Vector3(0.055, 0.53, 0.03), Color("16161c"))
-		_dpart(torso, "box", Vector3(0, 0.34, td * 0.5 + 0.022), Vector3(tw + 0.02, 0.08, 0.03), acc)
-	elif rng.randf() < 0.6:
-		_dpart(torso, "box", Vector3(0, 0.30, td * 0.5 + 0.014), Vector3(tw * 0.96, 0.11, 0.03), acc)
-	if husky:
-		_dpart(torso, "ball", Vector3(0, 0.10, td * 0.5 - 0.03), Vector3(tw * 0.92, 0.40, 0.30), top_col)
-	if rng.randf() < 0.45:
-		_dpart(torso, "box", Vector3(0, 0.515, td * 0.5 + 0.02), Vector3(0.20, 0.08, 0.06), acc)
-	# arms (shoulder + elbow + hand, wristband)
-	var arm_l := Node3D.new(); torso.add_child(arm_l); arm_l.position = Vector3(-0.33 * wf, 0.47, 0)
-	var arm_r := Node3D.new(); torso.add_child(arm_r); arm_r.position = Vector3(0.33 * wf, 0.47, 0)
-	var elbow_l := Node3D.new(); arm_l.add_child(elbow_l); elbow_l.position = Vector3(0, -0.34, 0)
-	var elbow_r := Node3D.new(); arm_r.add_child(elbow_r); elbow_r.position = Vector3(0, -0.34, 0)
-	var sleeve := skin if shirtless else top_col
-	for pair in [[arm_l, elbow_l], [arm_r, elbow_r]]:
-		var a: Node3D = pair[0]; var el: Node3D = pair[1]
-		_dpart(a, "box", Vector3(0, -0.16, 0), Vector3(0.17, 0.34, 0.19), sleeve)
-		_dpart(el, "box", Vector3(0, -0.15, 0), Vector3(0.145, 0.32, 0.165), skin)
-		_dpart(el, "ball", Vector3(0, -0.345, 0), Vector3(0.19, 0.19, 0.19), skin)
-		if rng.randf() < 0.6:
-			_dpart(el, "box", Vector3(0, -0.25, 0), Vector3(0.165, 0.07, 0.18), acc)
-	# head + face
-	var head := Node3D.new(); torso.add_child(head); head.position = Vector3(0, 0.56, 0)
-	if style != 4 and rng.randf() < 0.72:
-		var pen_col := Color(["ff2d6f", "ffd23a", "3bd6ff", "4dff6a", "ff8a1f", "ff69f0", "ffffff"][rng.randi() % 7])
-		var pen_arm: Node3D = elbow_r if rng.randf() < 0.5 else elbow_l
-		_dpart(pen_arm, "box", Vector3(0, -0.56, 0.03), Vector3(0.06, 0.42, 0.06), pen_col, "sky")
-		_dpart(pen_arm, "box", Vector3(0, -0.37, 0.03), Vector3(0.075, 0.06, 0.075), Color("16161c"))
-		_dpart(pen_arm, "box", Vector3(0, -0.78, 0.03), Vector3(0.09, 0.05, 0.09), Color("16161c"))
-	_dpart(head, "ball", Vector3(0, 0.14, 0), Vector3(0.35, 0.37, 0.35), skin)
-	_dpart(head, "ball", Vector3(0, 0.255, -0.035), Vector3(0.37, 0.24, 0.37), hair)
-	_dpart(head, "box", Vector3(0, 0.045, 0.172), Vector3(0.085, 0.032, 0.03), Color("e0356f"))
-	if rng.randf() < 0.7:
-		_dpart(head, "box", Vector3(0, 0.075, 0.172), Vector3(0.17, 0.045, 0.035), hair)
-		_dpart(head, "box", Vector3(-0.085, 0.085, 0.168), Vector3(0.07, 0.03, 0.03), hair)
-		_dpart(head, "box", Vector3(0.085, 0.085, 0.168), Vector3(0.07, 0.03, 0.03), hair)
-	if rng.randf() < 0.55:
-		_dpart(head, "box", Vector3(0, 0.17, 0.172), Vector3(0.30, 0.085, 0.05), Color("0e0e16"))
-		_dpart(head, "box", Vector3(0, 0.17, 0.16), Vector3(0.34, 0.02, 0.04), acc)
-	var hat := rng.randi_range(0, 5)
-	if hat == 1:
-		_dpart(head, "disc", Vector3(0, 0.31, 0), Vector3(0.98, 0.05, 0.98), acc)
-		_dpart(head, "cone", Vector3(0, 0.44, 0), Vector3(0.46, 0.26, 0.46), acc)
-		_dpart(head, "disc", Vector3(0, 0.335, 0), Vector3(0.50, 0.04, 0.50), C_YEL)
-	elif hat == 2:
-		_dpart(head, "ball", Vector3(0, 0.30, -0.02), Vector3(0.40, 0.20, 0.40), acc)
-		_dpart(head, "box", Vector3(0, 0.265, 0.22), Vector3(0.34, 0.035, 0.26), acc)
-	elif hat == 3:
-		_dpart(head, "cone", Vector3(0, 0.50, 0), Vector3(0.28, 0.42, 0.28), acc)
-		_dpart(head, "ball", Vector3(0, 0.73, 0), Vector3(0.11, 0.11, 0.11), C_YEL)
-	elif hat == 4:
-		_dpart(head, "ball", Vector3(0, 0.285, -0.02), Vector3(0.41, 0.20, 0.41), Color("16161c"))
-		_dpart(head, "box", Vector3(0, 0.25, 0.20), Vector3(0.26, 0.035, 0.14), Color("16161c"))
-	elif hat == 5:
-		_dpart(head, "box", Vector3(0, 0.245, 0), Vector3(0.385, 0.06, 0.385), acc)
-		_dpart(head, "cone", Vector3(-0.075, 0.345, 0.0), Vector3(0.15, 0.16, 0.05), C_PINK)
-		_dpart(head, "cone", Vector3(0.075, 0.345, 0.0), Vector3(0.15, 0.16, 0.05), C_PINK)
-		_dpart(head, "ball", Vector3(0, 0.345, 0.02), Vector3(0.07, 0.07, 0.07), C_PINK)
-	var xa := sin(ang) * r_a; var za := cos(ang) * r_a
-	var xb := sin(ang) * r_b; var zb := cos(ang) * r_b
-	var yw := atan2(-0.42 * sin(ang), 1.0 - 0.42 * cos(ang))
-	dancers.append({"root": root, "pelvis": pelvis, "torso": torso, "head": head, "arm_l": arm_l, "arm_r": arm_r,
-		"elbow_l": elbow_l, "elbow_r": elbow_r, "leg_l": leg_l, "leg_r": leg_r, "style": style, "sc": sc,
-		"pa": Vector2(xa, za), "pb": Vector2(xb, zb), "agitate": rng.randf_range(0.85, 1.12), "side": side, "yaw": yw})
+# one style's pose for one dancer, written on the control joints. Returns (dx, bob, extra yaw).
+func _dance_pose(dd: Dictionary, style: int) -> Vector3:
+	var energy: float = dd["agitate"]
+	var beat := _d_beat; var f := _d_f; var sgn := _d_sgn; var quad := _d_quad
+	var up := _d_up; var pulse := _d_pulse; var s2 := _d_s2; var beat2 := _d_beat2
+	var pelvis: Node3D = dd["pelvis"]; pelvis.position = Vector3(0, 0.92, 0); pelvis.rotation = Vector3.ZERO
+	var torso: Node3D = dd["torso"]; torso.rotation = Vector3.ZERO
+	var head: Node3D = dd["head"]; head.rotation = Vector3.ZERO
+	var al: Node3D = dd["arm_l"]; al.rotation = Vector3.ZERO
+	var ar: Node3D = dd["arm_r"]; ar.rotation = Vector3.ZERO
+	var el: Node3D = dd["elbow_l"]; el.rotation = Vector3.ZERO
+	var er: Node3D = dd["elbow_r"]; er.rotation = Vector3.ZERO
+	var hl: Node3D = dd["hand_l"]; hl.rotation = Vector3.ZERO
+	var hr: Node3D = dd["hand_r"]; hr.rotation = Vector3.ZERO
+	var ll: Node3D = dd["leg_l"]; ll.rotation = Vector3.ZERO
+	var lr: Node3D = dd["leg_r"]; lr.rotation = Vector3.ZERO
+	var kl: Node3D = dd["knee_l"]; kl.rotation = Vector3.ZERO
+	var kr: Node3D = dd["knee_r"]; kr.rotation = Vector3.ZERO
+	var anl: Node3D = dd["ankle_l"]; anl.rotation = Vector3.ZERO
+	var anr: Node3D = dd["ankle_r"]; anr.rotation = Vector3.ZERO
+	var bob := 0.0
+	var dx := 0.0
+	var yaw_x := 0.0
+	match style:
+		0:  # step-touch + side raise
+			bob = 0.06 * up * energy
+			dx = 0.42 * s2
+			pelvis.rotation.z = -0.16 * s2
+			torso.rotation.z = 0.12 * s2
+			torso.rotation.y = 0.26 * s2
+			head.rotation.z = 0.12 * s2
+			head.rotation.x = -0.10 * up
+			al.rotation.z = -deg_to_rad(lerpf(42.0, 138.0, maxf(0.0, sgn)))
+			ar.rotation.z = deg_to_rad(lerpf(42.0, 138.0, maxf(0.0, -sgn)))
+			al.rotation.x = -0.12; ar.rotation.x = -0.12
+			el.rotation.x = -0.35 * up; er.rotation.x = -0.35 * up
+			ll.rotation.x = -0.22 * maxf(0.0, s2); lr.rotation.x = -0.22 * maxf(0.0, -s2)
+			ll.rotation.z = -0.12 * maxf(0.0, s2); lr.rotation.z = 0.12 * maxf(0.0, -s2)
+		1:  # overhead clap + hip pop
+			bob = 0.05 * up * energy
+			dx = 0.10 * sgn * up
+			pelvis.rotation.z = 0.22 * sgn * up
+			torso.rotation.z = -0.10 * sgn * up
+			head.rotation.x = -0.12 * up
+			head.rotation.z = 0.10 * sgn * up
+			var th := lerpf(2.55, 3.22, pulse)
+			al.rotation.z = -th; ar.rotation.z = th
+			al.rotation.x = -0.12; ar.rotation.x = -0.12
+			ll.rotation.x = -0.10 * up; lr.rotation.x = -0.10 * up
+			ll.rotation.z = -0.06 * up; lr.rotation.z = 0.06 * up
+		2:  # disco point (Saturday-night fever)
+			bob = 0.06 * up * energy
+			pelvis.rotation.z = 0.16 * sgn
+			torso.rotation.z = -0.10 * sgn
+			torso.rotation.y = 0.24 * sgn
+			head.rotation.y = 0.28 * sgn
+			head.rotation.x = -0.08
+			if sgn > 0.0:
+				ar.rotation.z = deg_to_rad(150.0); ar.rotation.x = -0.25
+				er.rotation.z = 0.10
+				al.rotation.z = -0.55; el.rotation.z = 1.65
+			else:
+				al.rotation.z = -deg_to_rad(150.0); al.rotation.x = -0.25
+				el.rotation.z = -0.10
+				ar.rotation.z = 0.55; er.rotation.z = -1.65
+			ll.rotation.x = -0.12 * up; lr.rotation.x = -0.12 * up
+		3:  # vogue (angular arm frames snapped on the beat)
+			bob = 0.04 * up * energy
+			pelvis.rotation.z = 0.14 * sgn
+			torso.rotation.y = 0.32 if (quad == 0 or quad == 3) else -0.32
+			head.rotation.z = 0.14 if (quad == 1 or quad == 2) else -0.14
+			head.rotation.y = -0.22 if (quad == 0 or quad == 3) else 0.22
+			if quad == 0:
+				ar.rotation.z = 3.0; al.rotation.z = -1.57; el.rotation.z = 1.57
+			elif quad == 1:
+				al.rotation.z = -1.57; ar.rotation.z = 1.57; el.rotation.z = 1.57; er.rotation.z = -1.57
+			elif quad == 2:
+				al.rotation.z = -3.0; ar.rotation.z = 1.57; er.rotation.z = -1.57
+			else:
+				al.rotation.z = -2.25; ar.rotation.z = 2.25; el.rotation.z = 1.9; er.rotation.z = -1.9
+			if quad == 0: ll.rotation.x = -0.35 + 0.25 * pulse
+			if quad == 2: lr.rotation.x = -0.35 + 0.25 * pulse
+			ll.rotation.z = -0.05; lr.rotation.z = 0.05
+		4:  # twerk (turned round, bent over, low-poly booty bounce at double time)
+			yaw_x = PI
+			var w2 := sin(beat2)
+			bob = -0.24 + 0.08 * (0.5 - 0.5 * cos(beat2))
+			dx = 0.05 * w2
+			torso.rotation.x = 1.05 + 0.07 * w2
+			head.rotation.x = -0.72
+			pelvis.rotation.z = 0.30 * w2 * energy
+			pelvis.position.y = 0.92 + 0.03 * sin(beat2 + 0.8)
+			ll.rotation.x = -0.42; lr.rotation.x = -0.42
+			ll.rotation.z = -0.18; lr.rotation.z = 0.18
+			al.rotation.x = -0.55; ar.rotation.x = -0.55
+			al.rotation.z = -0.30; ar.rotation.z = 0.30
+			el.rotation.x = -0.25; er.rotation.x = -0.25
+		5:  # running man
+			bob = 0.07 * up * energy
+			torso.rotation.x = 0.12
+			torso.rotation.y = 0.10 * sgn
+			head.rotation.x = -0.08
+			var lift_l := up if sgn > 0.0 else 0.12 * up
+			var lift_r := up if sgn < 0.0 else 0.12 * up
+			ll.rotation.x = lerpf(0.28, -0.95, lift_l)
+			lr.rotation.x = lerpf(0.28, -0.95, lift_r)
+			al.rotation.x = lerpf(-0.25, -1.15, lift_r); al.rotation.z = -0.22
+			ar.rotation.x = lerpf(-0.25, -1.15, lift_l); ar.rotation.z = 0.22
+			el.rotation.x = -1.35; er.rotation.x = -1.35
+		6:  # shimmy (fast shoulder/hip shake, jazz hands)
+			var w := sin(beat2)
+			bob = 0.04 * up * energy
+			dx = 0.12 * w
+			pelvis.rotation.z = 0.24 * w
+			torso.rotation.z = -0.20 * sin(beat2 + 0.7)
+			head.rotation.z = 0.14 * sin(beat2 + 1.2)
+			al.rotation.z = -(1.05 + 0.20 * w); ar.rotation.z = (1.05 - 0.20 * w)
+			el.rotation.z = 0.55 + 0.35 * w; er.rotation.z = -0.55 + 0.35 * w
+			al.rotation.x = -0.15; ar.rotation.x = -0.15
+			ll.rotation.x = -0.10 * up; lr.rotation.x = -0.10 * up
+		8:  # idol frame-face: arm up beside the eye, hip cocked, back-leg flick
+			bob = 0.04 * up * energy
+			pelvis.rotation.z = 0.24 if sgn > 0.0 else -0.14
+			torso.rotation.z = -0.12 * sgn
+			torso.rotation.y = 0.18 * sgn
+			head.rotation.z = -0.24 * sgn
+			head.rotation.x = -0.06
+			al.rotation.z = -1.25; al.rotation.x = -0.45; el.rotation.z = 2.25; el.rotation.x = -0.40
+			ar.rotation.z = 0.55; er.rotation.z = -1.65
+			if sgn > 0.0:
+				lr.rotation.x = 0.85 * pulse
+			else:
+				ll.rotation.x = 0.85 * pulse
+		9:  # heart hands: arms arc overhead into a heart, push on the beat
+			bob = 0.05 * up * energy
+			pelvis.rotation.z = 0.16 * sgn * up
+			torso.rotation.z = -0.08 * sgn * up
+			head.rotation.z = 0.16 * sgn * up
+			head.rotation.x = -0.10 * up
+			var push := 0.25 * pulse
+			al.rotation.z = -(2.32 + push); ar.rotation.z = (2.32 + push)
+			el.rotation.z = 2.05; er.rotation.z = -2.05
+			al.rotation.x = -0.2; ar.rotation.x = -0.2
+			ll.rotation.x = -0.10 * up; lr.rotation.x = -0.10 * up
+		10:  # undead shuffle: arms out front, head lolling, lurching step (the undead Patrick's own move)
+			bob = 0.03 * up * energy
+			dx = 0.16 * s2
+			torso.rotation.x = 0.20 + 0.05 * up
+			torso.rotation.y = 0.18 * s2
+			head.rotation.z = 0.32 * sin(PI * beat * 0.5)
+			head.rotation.x = 0.22
+			al.rotation.x = -1.35 + 0.10 * sgn; ar.rotation.x = -1.35 - 0.10 * sgn
+			al.rotation.z = -0.10; ar.rotation.z = 0.10
+			el.rotation.x = -0.35; er.rotation.x = -0.35
+			hl.rotation.x = 0.55; hr.rotation.x = 0.55
+			ll.rotation.x = -0.45 * maxf(0.0, s2); lr.rotation.x = -0.45 * maxf(0.0, -s2)
+			pelvis.rotation.z = -0.10 * s2
+		_:  # the robot (snapped right-angle poses on the beat)
+			bob = 0.03 * up
+			dx = 0.03 * sin(TAU * f * 4.0)
+			torso.rotation.y = 0.26 if quad % 2 == 0 else -0.26
+			head.rotation.y = 0.38 if quad % 2 == 0 else -0.38
+			pelvis.rotation.z = 0.07 * sgn
+			if quad == 0:
+				al.rotation.z = -1.57; el.rotation.z = 1.57; ar.rotation.z = 1.57; er.rotation.z = -1.57
+			elif quad == 1:
+				al.rotation.x = -1.57; el.rotation.z = 1.57; ar.rotation.z = 1.57
+			elif quad == 2:
+				al.rotation.z = -1.57; el.rotation.z = -1.57; ar.rotation.x = -1.57; er.rotation.z = -1.57
+			else:
+				al.rotation.z = -2.0; ar.rotation.z = 2.0; el.rotation.z = -1.2; er.rotation.z = 1.2
+	# follow-through shared by every style: knees bend when a leg lifts and on every bounce, ankles keep the feet level,
+	# wrists trail the forearms, the head leans into the torso
+	var dip := 0.20 * (1.0 - up) * energy
+	var lift_l := clampf(-ll.rotation.x, 0.0, 1.4)
+	var lift_r := clampf(-lr.rotation.x, 0.0, 1.4)
+	kl.rotation.x = 0.10 + dip + 0.95 * lift_l
+	kr.rotation.x = 0.10 + dip + 0.95 * lift_r
+	anl.rotation.x = -(ll.rotation.x + kl.rotation.x) * 0.55
+	anr.rotation.x = -(lr.rotation.x + kr.rotation.x) * 0.55
+	hl.rotation.x += 0.18 * sin(beat2 * 0.5) + 0.30 * el.rotation.x * -0.4
+	hr.rotation.x += 0.18 * sin(beat2 * 0.5 + 1.1) + 0.30 * er.rotation.x * -0.4
+	hl.rotation.z += 0.15 * sin(beat2 * 0.5 + 0.6); hr.rotation.z -= 0.15 * sin(beat2 * 0.5 + 1.7)
+	head.rotation.x += 0.10 * torso.rotation.x
+	return Vector3(dx, bob, yaw_x)
+
+func _dance_snapshot(dd: Dictionary) -> Array:
+	var out: Array = []
+	for jn in DancerScript.JOINTS:
+		out.append(((dd[jn] as Node3D).basis).get_rotation_quaternion())
+	out.append((dd["pelvis"] as Node3D).position)
+	return out
 
 func _dance_tick() -> void:
 	if dancer_grp == null: return
@@ -1642,12 +1780,13 @@ func _dance_tick() -> void:
 	if beat < 0.0: beat = 0.0
 	var f := fposmod(beat, 1.0)
 	var bi := int(floor(beat))
-	var sgn := 1.0 if bi % 2 == 0 else -1.0
-	var quad := ((bi % 4) + 4) % 4
-	var up := 0.5 - 0.5 * cos(TAU * f)
-	var pulse := exp(-f * 4.2)
-	var s2 := sin(PI * beat)
-	var beat2 := TAU * beat * 2.0
+	_d_beat = beat; _d_f = f
+	_d_sgn = 1.0 if bi % 2 == 0 else -1.0
+	_d_quad = ((bi % 4) + 4) % 4
+	_d_up = 0.5 - 0.5 * cos(TAU * f)
+	_d_pulse = exp(-f * 4.2)
+	_d_s2 = sin(PI * beat)
+	_d_beat2 = TAU * beat * 2.0
 	var phrase := 32.0
 	var ph_i := int(floor(beat / phrase))
 	var since := beat - float(ph_i) * phrase
@@ -1657,157 +1796,30 @@ func _dance_tick() -> void:
 		var root: Node3D = dd["root"]
 		var pa: Vector2 = dd["pa"]; var pb: Vector2 = dd["pb"]
 		var pp: Vector2 = pa.lerp(pb, mixv)
-		var energy: float = dd["agitate"]
 		root.position = Vector3(pp.x, TOP_Y, pp.y)
-		root.rotation = Vector3(0.0, float(dd["yaw"]), 0.0)
 		root.scale = Vector3.ONE * float(dd["sc"])
-		var pelvis: Node3D = dd["pelvis"]; pelvis.position = Vector3(0, 0.92, 0); pelvis.rotation = Vector3.ZERO
-		var torso: Node3D = dd["torso"]; torso.rotation = Vector3.ZERO
-		var head: Node3D = dd["head"]; head.rotation = Vector3.ZERO
-		var al: Node3D = dd["arm_l"]; al.rotation = Vector3.ZERO
-		var ar: Node3D = dd["arm_r"]; ar.rotation = Vector3.ZERO
-		var el: Node3D = dd["elbow_l"]; el.rotation = Vector3.ZERO
-		var er: Node3D = dd["elbow_r"]; er.rotation = Vector3.ZERO
-		var ll: Node3D = dd["leg_l"]; ll.rotation = Vector3.ZERO
-		var lr: Node3D = dd["leg_r"]; lr.rotation = Vector3.ZERO
-		var bob := 0.0
-		var dx := 0.0
-		match int(dd["style"]):
-			0:  # step-touch + side raise
-				bob = 0.06 * up * energy
-				dx = 0.42 * s2
-				pelvis.rotation.z = -0.16 * s2
-				torso.rotation.z = 0.12 * s2
-				torso.rotation.y = 0.26 * s2
-				head.rotation.z = 0.12 * s2
-				head.rotation.x = -0.10 * up
-				al.rotation.z = -deg_to_rad(lerpf(42.0, 138.0, maxf(0.0, sgn)))
-				ar.rotation.z = deg_to_rad(lerpf(42.0, 138.0, maxf(0.0, -sgn)))
-				al.rotation.x = -0.12; ar.rotation.x = -0.12
-				el.rotation.x = -0.35 * up; er.rotation.x = -0.35 * up
-				ll.rotation.x = -0.22 * maxf(0.0, s2); lr.rotation.x = -0.22 * maxf(0.0, -s2)
-				ll.rotation.z = -0.12 * maxf(0.0, s2); lr.rotation.z = 0.12 * maxf(0.0, -s2)
-			1:  # overhead clap + hip pop
-				bob = 0.05 * up * energy
-				dx = 0.10 * sgn * up
-				pelvis.rotation.z = 0.22 * sgn * up
-				torso.rotation.z = -0.10 * sgn * up
-				head.rotation.x = -0.12 * up
-				head.rotation.z = 0.10 * sgn * up
-				var th := lerpf(2.55, 3.22, pulse)
-				al.rotation.z = -th; ar.rotation.z = th
-				al.rotation.x = -0.12; ar.rotation.x = -0.12
-				ll.rotation.x = -0.10 * up; lr.rotation.x = -0.10 * up
-				ll.rotation.z = -0.06 * up; lr.rotation.z = 0.06 * up
-			2:  # disco point (Saturday-night fever)
-				bob = 0.06 * up * energy
-				pelvis.rotation.z = 0.16 * sgn
-				torso.rotation.z = -0.10 * sgn
-				torso.rotation.y = 0.24 * sgn
-				head.rotation.y = 0.28 * sgn
-				head.rotation.x = -0.08
-				if sgn > 0.0:
-					ar.rotation.z = deg_to_rad(150.0); ar.rotation.x = -0.25
-					er.rotation.z = 0.10
-					al.rotation.z = -0.55; el.rotation.z = 1.65
-				else:
-					al.rotation.z = -deg_to_rad(150.0); al.rotation.x = -0.25
-					el.rotation.z = -0.10
-					ar.rotation.z = 0.55; er.rotation.z = -1.65
-				ll.rotation.x = -0.12 * up; lr.rotation.x = -0.12 * up
-			3:  # vogue (angular arm frames snapped on the beat)
-				bob = 0.04 * up * energy
-				pelvis.rotation.z = 0.14 * sgn
-				torso.rotation.y = 0.32 if (quad == 0 or quad == 3) else -0.32
-				head.rotation.z = 0.14 if (quad == 1 or quad == 2) else -0.14
-				head.rotation.y = -0.22 if (quad == 0 or quad == 3) else 0.22
-				if quad == 0:
-					ar.rotation.z = 3.0; al.rotation.z = -1.57; el.rotation.z = 1.57
-				elif quad == 1:
-					al.rotation.z = -1.57; ar.rotation.z = 1.57; el.rotation.z = 1.57; er.rotation.z = -1.57
-				elif quad == 2:
-					al.rotation.z = -3.0; ar.rotation.z = 1.57; er.rotation.z = -1.57
-				else:
-					al.rotation.z = -2.25; ar.rotation.z = 2.25; el.rotation.z = 1.9; er.rotation.z = -1.9
-				if quad == 0: ll.rotation.x = -0.35 + 0.25 * pulse
-				if quad == 2: lr.rotation.x = -0.35 + 0.25 * pulse
-				ll.rotation.z = -0.05; lr.rotation.z = 0.05
-			4:  # twerk (turned round, bent over, low-poly booty bounce at double time)
-				root.rotation.y = float(dd["yaw"]) + PI
-				var w2 := sin(beat2)
-				bob = -0.24 + 0.08 * (0.5 - 0.5 * cos(beat2))
-				dx = 0.05 * w2
-				torso.rotation.x = 1.05 + 0.07 * w2
-				head.rotation.x = -0.72
-				pelvis.rotation.z = 0.30 * w2 * energy
-				pelvis.position.y = 0.92 + 0.03 * sin(beat2 + 0.8)
-				ll.rotation.x = -0.42; lr.rotation.x = -0.42
-				ll.rotation.z = -0.18; lr.rotation.z = 0.18
-				al.rotation.x = -0.55; ar.rotation.x = -0.55
-				al.rotation.z = -0.30; ar.rotation.z = 0.30
-				el.rotation.x = -0.25; er.rotation.x = -0.25
-			5:  # running man
-				bob = 0.07 * up * energy
-				torso.rotation.x = 0.12
-				torso.rotation.y = 0.10 * sgn
-				head.rotation.x = -0.08
-				var lift_l := up if sgn > 0.0 else 0.12 * up
-				var lift_r := up if sgn < 0.0 else 0.12 * up
-				ll.rotation.x = lerpf(0.28, -0.95, lift_l)
-				lr.rotation.x = lerpf(0.28, -0.95, lift_r)
-				al.rotation.x = lerpf(-0.25, -1.15, lift_r); al.rotation.z = -0.22
-				ar.rotation.x = lerpf(-0.25, -1.15, lift_l); ar.rotation.z = 0.22
-				el.rotation.x = -1.35; er.rotation.x = -1.35
-			6:  # shimmy (fast shoulder/hip shake, jazz hands)
-				var w := sin(beat2)
-				bob = 0.04 * up * energy
-				dx = 0.12 * w
-				pelvis.rotation.z = 0.24 * w
-				torso.rotation.z = -0.20 * sin(beat2 + 0.7)
-				head.rotation.z = 0.14 * sin(beat2 + 1.2)
-				al.rotation.z = -(1.05 + 0.20 * w); ar.rotation.z = (1.05 - 0.20 * w)
-				el.rotation.z = 0.55 + 0.35 * w; er.rotation.z = -0.55 + 0.35 * w
-				al.rotation.x = -0.15; ar.rotation.x = -0.15
-				ll.rotation.x = -0.10 * up; lr.rotation.x = -0.10 * up
-			8:  # idol frame-face: arm up beside the eye, hip cocked, back-leg flick
-				bob = 0.04 * up * energy
-				pelvis.rotation.z = 0.24 if sgn > 0.0 else -0.14
-				torso.rotation.z = -0.12 * sgn
-				torso.rotation.y = 0.18 * sgn
-				head.rotation.z = -0.24 * sgn
-				head.rotation.x = -0.06
-				al.rotation.z = -1.25; al.rotation.x = -0.45; el.rotation.z = 2.25; el.rotation.x = -0.40
-				ar.rotation.z = 0.55; er.rotation.z = -1.65
-				if sgn > 0.0:
-					lr.rotation.x = 0.85 * pulse
-				else:
-					ll.rotation.x = 0.85 * pulse
-			9:  # heart hands: arms arc overhead into a heart, push on the beat
-				bob = 0.05 * up * energy
-				pelvis.rotation.z = 0.16 * sgn * up
-				torso.rotation.z = -0.08 * sgn * up
-				head.rotation.z = 0.16 * sgn * up
-				head.rotation.x = -0.10 * up
-				var push := 0.25 * pulse
-				al.rotation.z = -(2.32 + push); ar.rotation.z = (2.32 + push)
-				el.rotation.z = 2.05; er.rotation.z = -2.05
-				al.rotation.x = -0.2; ar.rotation.x = -0.2
-				ll.rotation.x = -0.10 * up; lr.rotation.x = -0.10 * up
-			_:  # the robot (snapped right-angle poses on the beat)
-				bob = 0.03 * up
-				dx = 0.03 * sin(TAU * f * 4.0)
-				torso.rotation.y = 0.26 if quad % 2 == 0 else -0.26
-				head.rotation.y = 0.38 if quad % 2 == 0 else -0.38
-				pelvis.rotation.z = 0.07 * sgn
-				if quad == 0:
-					al.rotation.z = -1.57; el.rotation.z = 1.57; ar.rotation.z = 1.57; er.rotation.z = -1.57
-				elif quad == 1:
-					al.rotation.x = -1.57; el.rotation.z = 1.57; ar.rotation.z = 1.57
-				elif quad == 2:
-					al.rotation.z = -1.57; el.rotation.z = -1.57; ar.rotation.x = -1.57; er.rotation.z = -1.57
-				else:
-					al.rotation.z = -2.0; ar.rotation.z = 2.0; el.rotation.z = -1.2; er.rotation.z = 1.2
-		root.position += Vector3(dx, bob, 0.0)
+		var seq: Array = dd["seq"]
+		var bt := beat + float(dd["off"])
+		var blk := int(floor(bt / DANCE_BLOCK))
+		var inb := bt - float(blk) * DANCE_BLOCK
+		var cur: int = seq[blk % seq.size()]
+		var nxt: int = seq[(blk + 1) % seq.size()]
+		var w := smoothstep(DANCE_BLOCK - DANCE_FADE, DANCE_BLOCK, inb)
+		var r1: Vector3 = _dance_pose(dd, cur)
+		var res := r1
+		if w > 0.001 and nxt != cur:
+			var s1 := _dance_snapshot(dd)
+			var r2: Vector3 = _dance_pose(dd, nxt)
+			var s2n := _dance_snapshot(dd)
+			for ji in DancerScript.JOINTS.size():
+				var q: Quaternion = (s1[ji] as Quaternion).slerp(s2n[ji] as Quaternion, w)
+				(dd[DancerScript.JOINTS[ji]] as Node3D).basis = Basis(q)
+			(dd["pelvis"] as Node3D).position = (s1[DancerScript.JOINTS.size()] as Vector3).lerp(s2n[DancerScript.JOINTS.size()] as Vector3, w)
+			res = r1.lerp(r2, w)
+			res.z = lerp_angle(r1.z, r2.z, w)
+		root.rotation = Vector3(0.0, float(dd["yaw"]) + res.z, 0.0)
+		root.position += Vector3(res.x, res.y, 0.0)
+		DancerScript.sync(dd, beat)
 
 
 func _load_jeff() -> void:
@@ -3522,7 +3534,7 @@ func _intro_scene(tm: float) -> void:
 				_last_step = 100 + li6
 				_sfx("spark", 0.45)
 	elif tm < mk_s8:
-		# ===== S7 (107.71-122.0): whip-cut part study ("Hand on my dick, up the pillar!") -> REDLINE ROCKET dash (red-hot streaks, banner, flash, shake)
+		# ===== S7 (107.71-122.0): whip-cut part study ("Hand on my dick, up the pillar!") -> THRUSTERS ON dash (red-hot streaks, banner, flash, shake)
 		_void(true)
 		_glow_set(true, 0.5)
 		suit.visible = true; suit.scale = Vector3.ONE; _suit_all()
@@ -3629,7 +3641,7 @@ func _intro_scene(tm: float) -> void:
 				# banner fires on the beat-8 cut (camera 2 keeps his hat around frame y ~200, title sits at y 40-110)
 				if bd >= 8.0 and not _s7_banner_fired:
 					_s7_banner_fired = true
-					_banner("REDLINE ROCKET!", Color("ff6a1f"), 2.2)
+					_banner("THRUSTERS ON!", Color("ff6a1f"), 2.2)
 		_burst_v = 0.0
 	elif tm < mk_s9:
 		# ===== S8 (122.0-136.29): "I'm the best — yes, I'm coming for Jeff!" — grand sunburst hero pose, arm pumps, petals,
@@ -5338,7 +5350,7 @@ func _intro_draw(R: float) -> void:
 			for k in 3:
 				m.draw_rect(Rect2(0, float(m.FH) - (60.0 + 50.0 * float(k)) * rs, R, 3.0 + 3.0 * float(k)), Color(1.0, 0.22, 0.16, (0.16 - 0.04 * float(k)) * rs * (0.6 + 0.4 * sin(tm * 26.0))))
 	if _streak_v > 0.01:
-		# redline rocket streaks radiating from the dash focal point (S7 REDLINE ROCKET dash + S9a chase + S4c dive)
+		# thrusters on streaks radiating from the dash focal point (S7 THRUSTERS ON dash + S9a chase + S4c dive)
 		var vx: float = cx
 		var vy: float = m.FH * 0.54
 		for i in 28:
@@ -5410,7 +5422,7 @@ func _intro_draw(R: float) -> void:
 	_draw_intro_captions(R, tm)
 	if banner_t > 0.0 and banner_txt != "":
 		var ba0 := clampf(banner_t / 0.25, 0.0, 1.0)
-		var is_rr := banner_txt == "REDLINE ROCKET!"
+		var is_rr := banner_txt == "THRUSTERS ON!"
 		# no red disc behind the REDLINE banner; banner sits at the top, clear of SKIP and (by its timing) clear of the suit
 		var bsz0 := int((36.0 if is_rr else 22.0) + (6.0 if is_rr else 0.0) * clampf(1.0 - fmod(tm - (mk_s4 + (mk_s5 - mk_s4) * 0.5 + 1.1), BEAT * 2.0) / 0.2, 0.0, 1.0))
 		_out_text(banner_txt, cx + randf_range(-1.5, 1.5) if is_rr else cx, 48.0 if is_rr else 92.0, bsz0, Color(banner_col, ba0), 1)
@@ -5424,8 +5436,8 @@ func _draw_intro_captions(R: float, tm: float) -> void:
 		var a := clampf(minf((tm - ct) / 0.1, (ct + cd - tm) / 0.16), 0.0, 1.0)
 		var txt: String = str(c.get("text", ""))
 		var who: String = str(c.get("who", "suit"))
-		if txt.begins_with("GO") or txt.begins_with("REDLINE ROCKET"):
-			var big := txt.begins_with("REDLINE ROCKET")
+		if txt.begins_with("GO") or txt.begins_with("THRUSTERS ON"):
+			var big := txt.begins_with("THRUSTERS ON")
 			var age := tm - ct
 			var beat_len := BEAT * 2.0
 			var pop := 1.0 + 0.26 * maxf(0.0, 1.0 - fmod(age, beat_len) / 0.2)

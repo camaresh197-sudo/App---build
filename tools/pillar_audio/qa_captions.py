@@ -117,11 +117,11 @@ def main():
         add(t + dt, go1, 0.95 * g)
     starts.append((t, t + len(go1) / SR, "GO! (4th s4 card)", "jeff"))
     # s9 (rev 6): Jeff "Die you idol!" after go3 at bar 68 + hero lines
-    di = jget("die_idol")
+    di = sget("die_idol")
     t = tb(68) + bs.DIE_IDOL_AT; add(t, di, 1.10)
     for edt, eg in ((0.29, 0.26), (0.58, 0.10)):
         add(t + edt, di, 1.10 * eg)
-    starts.append((t, t + len(di) / SR, "Die you idol!", "jeff"))
+    starts.append((t, t + len(di) / SR, "Die you idol!", "suit"))
     for bar, sid, txt, d in bs.HERO_LINES:
         y = sget(sid); t = tb(bar) - 0.004; add(t, y)
         for dt, g in ((0.29, 0.18), (0.58, 0.07)):

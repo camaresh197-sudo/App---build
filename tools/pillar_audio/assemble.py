@@ -49,9 +49,9 @@ TEXT = {
         ("duet_1", "Jeff is gay, so gay — come and play!", "COMING UP! COMING UP! CLEAR THE WAY!"),
         ("duet_2", "Whose gayness trumps all? Say my name!", "J-E-F-F! JEFF'S GAYNESS TRUMPS ALL!"),
         ("duet_3", "Sing with me, tin can — gay and proud!", "BEEP BOOP BOP! I'M GAY AND PROUD!"),
-        ("duet_4", "Gayness trumps all — now take your best shot!", "REDLINE! REDLINE ROCKET! COMING IN HOT!"),
+        ("duet_4", "Gayness trumps all — now take your best shot!", "THRUSTERS ON! FULL THRUSTERS! COMING IN HOT!"),
     ],
-    "barks": [("punch", "REDLINE ROCKET!"), ("redline", "REDLINE!"), ("hurt", "ARGH! MY SUIT!"), ("win", "SUIT ONE! JEFF NONE!")],
+    "barks": [("punch", "THRUSTERS ON!"), ("redline", "REDLINE!"), ("hurt", "ARGH! MY SUIT!"), ("win", "SUIT ONE! JEFF NONE!")],
 }
 
 
