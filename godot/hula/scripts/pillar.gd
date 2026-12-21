@@ -2987,6 +2987,9 @@ func _park_seat() -> void:
 		seat_lift.rotation = Vector3.ZERO
 	if seat_hero: seat_hero.visible = false
 
+func _mama_ready() -> bool:
+	return dancer_grp != null and dancers.size() > TRASHY_IDX and str(dancers[TRASHY_IDX].get("kind", "")) == "mama"
+
 func _intro_scene(tm: float) -> void:
 	# resets per frame; the shots below set their own overlay strengths
 	_fog_v = 0.0; _flash_v = 0.0; _spot_v = 0.0; _speed_v = 0.0; _bars_v = 0.0; _petal_v = 0.0; _fade_v = 0.0; _burst_v = 0.0
@@ -3256,7 +3259,7 @@ func _intro_scene(tm: float) -> void:
 			# two foreground dancers tracking beside the camera (scale reference: lower corners, clear of Jeff)
 			if dancers.size() >= 5:
 				var drl: Node3D = dancers[0]["root"]
-				var drr: Node3D = dancers[4]["root"]
+				var drr: Node3D = dancers[5 if dancers.size() > 5 else 4]["root"]      # not the mama (slot 4): she stays behind Jeff
 				var pl := Vector3(cam4.x - 2.6, TOP_Y, cam4.z - 4.0)
 				var pr := Vector3(cam4.x + 2.6, TOP_Y, cam4.z - 4.0)
 				drl.position = pl
@@ -3342,6 +3345,23 @@ func _intro_scene(tm: float) -> void:
 				seat_lift.position = Vector3(0.0, 0.0 + 0.06 * absf(sin(tm * 14.0)) * ua, 13.0)
 			_set_cam(Vector3(2.4 * sin(tm * 0.6), 1.5 + 0.25 * ua, 8.4 - 0.8 * ua), Vector3(0.0, 1.25, 13.0), 42.0)
 			_aim_stage_spot(Vector3(0, 0, 1))
+		elif t4 >= 16.0 * BEAT2 and t4 < b_end and _mama_ready():
+			# third GO! card (72.0 s, 2.9 beats): Jeff is the subject (centred, whole, never covered); the mama yells GO! GO! GO!
+			# as a background dancer BEHIND him, never in front (user: "Background dancer. Not infront of him"). Small punch-in on each GO
+			var tg := t4 - 16.0 * BEAT2
+			var mdd: Dictionary = dancers[TRASHY_IDX]
+			var mr3: Node3D = mdd["root"]
+			mr3.position = Vector3(-2.35, TOP_Y, -1.5)
+			mr3.rotation = Vector3(0.0, 0.25, 0.0)
+			var pin := 0.0
+			for gt in [0.06, 0.31, 0.58]: pin += smoothstep(float(gt), float(gt) + 0.07, tg)
+			_flash_v = maxf(_flash_v, 0.4 * (1.0 - clampf(tg / 0.12, 0.0, 1.0)))
+			var jh4: float = 1.74 * JSCALE_SMALL
+			_set_cam(Vector3(-0.35, TOP_Y + jh4 * 0.62, 6.3 - 0.22 * pin), Vector3(-0.35, TOP_Y + jh4 * 0.58, 0.0), 41.0, 0.015 * (pin - 1.5))
+			MamaScript._eyes(mdd, (tm - mk_drop) / BEAT2)
+			_aim_stage_spot(Vector3(0, 0, 1))
+			if sign_grp: sign_grp.visible = false
+			_petal_v = 0.5
 		elif t4 < b_end:
 			# b) green fog energy core (void): NO suit mesh here — only a pulsing visor-slit + heart ember of light burning in
 			# the fog (the Steel Suit is not shown until its parts fly together in the S5 assembly)
