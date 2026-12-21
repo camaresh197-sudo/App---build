@@ -1,0 +1,170 @@
+name: Render Dancer Sheets
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sheet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: godot
+
+      - name: Install system deps (xvfb, mesa)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb libegl1 libgl1 libxi6 libxkbcommon0 libxxf86vm1 libxfixes3 libxrender1 libsm6 libgl1-mesa-dri
+
+      - name: Install Godot 4.6.3
+        run: |
+          wget -q "https://github.com/godotengine/godot/releases/download/4.6.3-stable/Godot_v4.6.3-stable_linux.x86_64.zip"
+          unzip -q "Godot_v4.6.3-stable_linux.x86_64.zip"
+          sudo mv "Godot_v4.6.3-stable_linux.x86_64" /usr/local/bin/godot
+          godot --version
+
+      - name: Import Godot project
+        working-directory: godot/hula
+        run: |
+          godot --headless --import || true
+
+      - name: Write temporary dancer sheet script
+        run: |
+          cat > godot/hula/_dancer_sheet.gd << 'GDSCRIPT'
+          extends SceneTree
+
+          const PD = preload("res://scripts/pillar_dancers.gd")
+
+          var _frame := 0
+          var _vp: SubViewport
+          var _cam: Camera3D
+          var _out_dir := ""
+          var _troupe: Array = []
+
+          func _init() -> void:
+          	_out_dir = ProjectSettings.globalize_path("res://").path_join("../../out")
+          	DirAccess.make_dir_recursive_absolute(_out_dir)
+
+          	var root_n := Node3D.new()
+          	get_root().add_child(root_n)
+
+          	_vp = SubViewport.new()
+          	_vp.size = Vector2i(1400, 900)
+          	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+          	_vp.own_world_3d = true
+          	root_n.add_child(_vp)
+
+          	var env := Environment.new()
+          	env.background_mode = Environment.BG_COLOR
+          	env.background_color = Color("262238")
+          	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+          	env.ambient_light_color = Color("d8d4ec")
+          	env.ambient_light_energy = 0.72
+          	var we := WorldEnvironment.new()
+          	we.environment = env
+          	_vp.add_child(we)
+
+          	var key := DirectionalLight3D.new()
+          	key.rotation_degrees = Vector3(-32, 26, 0)
+          	key.light_energy = 1.15
+          	_vp.add_child(key)
+
+          	var rim := DirectionalLight3D.new()
+          	rim.rotation_degrees = Vector3(-18, -145, 0)
+          	rim.light_color = Color("b6d8ff")
+          	rim.light_energy = 0.55
+          	_vp.add_child(rim)
+
+          	_cam = Camera3D.new()
+          	_cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+          	_cam.size = 6.2
+          	_cam.position = Vector3(0.0, 2.35, 10.0)
+          	_cam.look_at(Vector3(0.0, 2.35, 0.0), Vector3.UP)
+          	_vp.add_child(_cam)
+
+          	var lit := StandardMaterial3D.new()
+          	lit.vertex_color_use_as_albedo = true
+          	lit.roughness = 0.62
+          	lit.metallic = 0.05
+
+          	var glow := StandardMaterial3D.new()
+          	glow.vertex_color_use_as_albedo = true
+          	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+          	var rng := RandomNumberGenerator.new()
+          	rng.seed = 20261221
+          	# Build 2 rows: top = neutral standing, bottom = mid-dance
+          	for row in 2:
+          		var y := 2.95 if row == 0 else 0.25
+          		var row_rng := RandomNumberGenerator.new()
+          		row_rng.seed = 4242
+          		var xs := [-4.4, -3.0, -1.6, -0.2, 1.2, 2.6, 4.1]
+          		for i in xs.size():
+          			var dd: Dictionary
+          			if i == 6:
+          				dd = PD.build_patrick(_vp, 0, 1.0)
+          			else:
+          				var is_trashy := (i == 2)
+          				dd = PD.build(_vp, row_rng, i, 1.0, lit, glow, is_trashy)
+          			if dd.is_empty(): continue
+          			var r: Node3D = dd["root"]
+          			r.position = Vector3(float(xs[i]), y, 0.0)
+          			r.scale = Vector3.ONE * (float(dd.get("sc", 1.0)) * 0.92)
+          			if row == 1:
+          				var pel: Node3D = dd["pelvis"]
+          				var tor: Node3D = dd["torso"]
+          				var hed: Node3D = dd["head"]
+          				var al: Node3D = dd["arm_l"]
+          				var ar: Node3D = dd["arm_r"]
+          				var el: Node3D = dd["elbow_l"]
+          				var er: Node3D = dd["elbow_r"]
+          				var ll: Node3D = dd["leg_l"]
+          				var lr: Node3D = dd["leg_r"]
+          				pel.rotation.z = -0.18 if i % 2 == 0 else 0.18
+          				tor.rotation = Vector3(0.08, 0.22 if i % 2 == 0 else -0.22, 0.12 if i % 2 == 0 else -0.12)
+          				hed.rotation = Vector3(-0.08, -0.16 if i % 2 == 0 else 0.16, 0.10 if i % 2 == 0 else -0.10)
+          				al.rotation = Vector3(-0.22, 0.0, -2.15 if i % 2 == 0 else -1.10)
+          				ar.rotation = Vector3(-0.22, 0.0, 1.10 if i % 2 == 0 else 2.15)
+          				el.rotation = Vector3(-0.55, 0.0, 0.55)
+          				er.rotation = Vector3(-0.55, 0.0, -0.55)
+          				ll.rotation = Vector3(-0.26, 0.0, -0.10)
+          				lr.rotation = Vector3(0.18, 0.0, 0.10)
+          			PD.sync(dd, 1.5 if row == 1 else 0.0)
+          			_troupe.append(dd)
+
+          func _process(_d: float) -> bool:
+          	_frame += 1
+          	if _frame == 6:
+          		_vp.get_texture().get_image().save_png(_out_dir.path_join("dancers_sheet.png"))
+          		# Switch to close-up of the top row procedural dancers (trashy mama + neighbours)
+          		_cam.size = 2.6
+          		_cam.position = Vector3(-1.4, 4.05, 8.0)
+          		_cam.look_at(Vector3(-1.4, 4.05, 0.0), Vector3.UP)
+          	elif _frame == 12:
+          		_vp.get_texture().get_image().save_png(_out_dir.path_join("dancers_closeup.png"))
+          		# Close-up of the dancing shoulders & chest harnesses (bottom row)
+          		_cam.size = 2.8
+          		_cam.position = Vector3(-0.8, 1.35, 8.0)
+          		_cam.look_at(Vector3(-0.8, 1.35, 0.0), Vector3.UP)
+          	elif _frame == 18:
+          		_vp.get_texture().get_image().save_png(_out_dir.path_join("dancers_dance_closeup.png"))
+          		print("DONE dancer sheets saved to ", _out_dir)
+          		return true
+          	return false
+          GDSCRIPT
+
+      - name: Render dancer sheets
+        working-directory: godot/hula
+        run: |
+          xvfb-run -a godot --path . --rendering-driver opengl3 -s res://_dancer_sheet.gd
+
+      - name: Upload dancer sheet PNGs
+        uses: actions/upload-artifact@v4
+        with:
+          name: dancer-sheets-${{ github.run_number }}
+          path: out/dancers_*.png
+          retention-days: 14
