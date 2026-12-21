@@ -1505,6 +1505,7 @@ func _update_sky_dressing(tm: float) -> void:
 # leg_*, knee_*, ankle_*) and DancerScript.sync() copies them onto the bones. Each dancer cycles three styles (16-beat blocks,
 # 2-beat crossfade) so the moves flow into each other instead of looping one pose.
 const DancerScript := preload("res://scripts/pillar_dancers.gd")
+const MamaScript := preload("res://scripts/pillar_mama.gd")      # skinned Blender mama (slot TRASHY_IDX); the procedural one is the fallback
 const LOOP_BEATS := 64.0           # 16 bars per loop (28.5714 s at 134.4 BPM)
 const UNDEAD_IDX := 6              # which dancer slot is the undead Patrick
 const TRASHY_IDX := 4              # the very pregnant, super trashy mama (user: "I like the pregnant one ... make her look super trashy"); slot 4 is also a foreground dancer in the 43 s shot
@@ -1548,6 +1549,8 @@ func _build_dancers() -> void:
 			var dd := {}
 			if di == UNDEAD_IDX:
 				dd = DancerScript.build_patrick(dancer_grp, STYLE_ZOMBIE, side)
+			elif di == TRASHY_IDX:
+				dd = MamaScript.build(dancer_grp, side)
 			if dd.is_empty():
 				if di == TRASHY_IDX: style = 6           # shimmy + jazz hands for the trashy mama
 				dd = DancerScript.build(dancer_grp, rng, style, side, lit, glow, di == TRASHY_IDX)
@@ -1798,6 +1801,10 @@ func _dance_tick() -> void:
 		var pp: Vector2 = pa.lerp(pb, mixv)
 		root.position = Vector3(pp.x, TOP_Y, pp.y)
 		root.scale = Vector3.ONE * float(dd["sc"])
+		if str(dd.get("kind", "")) == "mama":
+			root.rotation = Vector3(0.0, float(dd["yaw"]), 0.0)
+			MamaScript.tick(dd, beat, intro_t if state == "intro" else -1.0)
+			continue
 		var seq: Array = dd["seq"]
 		var bt := beat + float(dd["off"])
 		var blk := int(floor(bt / DANCE_BLOCK))

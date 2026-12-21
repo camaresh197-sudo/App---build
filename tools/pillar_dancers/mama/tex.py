@@ -46,7 +46,9 @@ def normal_from(h, P, mask, strength=1.0):
     n = np.stack([-gx, gy, np.ones_like(h)], -1); return n / np.linalg.norm(n, axis=2, keepdims=True)
 
 
+METAL = .30        # the stage has no reflection probe: full metal renders black in the compatibility renderer
 def save(name, img, size=None):
+    if name.endswith("_orm"): img = img * [1, 1, METAL]
     im = Image.fromarray((np.clip(img, 0, 1) * 255 + .5).astype(np.uint8))
     if size and im.size[0] != size: im = im.resize((size, size), Image.BOX if name.endswith("orm") else Image.LANCZOS)
     im.save(os.path.join(OUT, name + ".png"), optimize=True)
