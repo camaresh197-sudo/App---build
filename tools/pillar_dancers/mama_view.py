@@ -15,10 +15,11 @@ meshes = [o for o in bpy.data.objects if o.type == "MESH"]
 if VC:
     for o in meshes:
         for i, m in enumerate(o.data.materials):
-            m.use_nodes = True; nt = m.node_tree
-            bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+            m.use_nodes = True; nt = m.node_tree; nt.nodes.clear()
+            bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled"); ou = nt.nodes.new("ShaderNodeOutputMaterial")
             ca = nt.nodes.new("ShaderNodeVertexColor"); ca.layer_name = "Color"
             nt.links.new(ca.outputs["Color"], bsdf.inputs["Base Color"]); bsdf.inputs["Roughness"].default_value = 0.6
+            nt.links.new(bsdf.outputs[0], ou.inputs[0])
 scn.render.engine = "CYCLES"; scn.cycles.samples = 24; scn.cycles.use_denoising = True; scn.cycles.device = "CPU"
 scn.render.resolution_x, scn.render.resolution_y = RES
 w = bpy.data.worlds.new("w"); scn.world = w; w.use_nodes = True
