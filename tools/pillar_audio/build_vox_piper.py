@@ -287,20 +287,20 @@ SUIT_SONG = {
     "s2a": [("WHERE DID I GET THIS SUIT? OH WELL, LET'S CLIMB!", 0.5, 0.86)],
     "s2b": [("UP THE TALL PILLAR, A GAY FUCKING GUY!", 0.5, 0.86)],
     # s6 (bars 40, 42, 44, 46): 4-line hero chorus 1 — rev 5 changed lines 2 ("My cock throbbing, feel it squirt!") and 3
-    "s3a": [("SUIT UP!", 0.0, 0.78), ("SUIT UP!", 1.5, 0.78), ("HERE WE COME!", 2.5, 0.84)],
-    "s3c": [("MY COCK THROBBING, FEEL IT SQUIRT!", 0.5, 0.80)],
-    "s3b": [("I'M SO HARD, NOT FOR THIS IDOL!", 1.0, 0.92)],
-    "s3d": [("RED LINE READY,", 0.5, 0.86), ("WATCH ME RUN!", 2.5, 0.86)],
+    # rev 6 user lyric sheet (2026-12-21): s3a "here I come", s3c "watch it grow", s3b "but not for this idol", s3d "powerful guns"
+    "s3a": [("SUIT UP!", 0.0, 0.78), ("SUIT UP!", 1.5, 0.78), ("HERE I COME!", 2.5, 0.84)],
+    "s3c": [("MY COCK THROBBING, WATCH IT GROW!", 0.5, 0.80)],
+    "s3b": [("I'M SO HARD, BUT NOT FOR THIS IDOL!", 1.0, 0.90)],
+    "s3d": [("I'M SO HORNY,", 0.5, 0.86), ("THESE POWERFUL GUNS!", 2.5, 0.86)],
     # s7 (bars 48, 52): hero chorus / catchphrase
-    "s4a": [("HAND OVER HAND,", 0.5, 0.86), ("UP THE RED LINE!", 2.5, 0.86)],
-    "s4b": [("POWER TO THE MAX,", 0.5, 0.84), ("RED LINE ROCKET!", 3.0, 0.90)],
+    "s4a": [("HAND ON MY DICK,", 0.5, 0.86), ("UP THE PILLAR!", 2.5, 0.86)],
+    "s4b": [("POWER TO THE MAX,", 0.5, 0.84), ("THRUSTERS ON!", 3.0, 0.90)],
     # s8 (bars 56, 58, 60, 62): 4-line hero chorus 2
     "s6a": [("I'M THE BEST!", 1.5, 0.78), ("YES, I'M COMING FOR JEFF!", 2.5, 0.82)],
     "s6c": [("TEN FEET TALL?", 1.0, 0.86), ("I'M NOT IMPRESSED!", 2.5, 0.86)],
-    "s6b": [("ONE TALL PILLAR,", 1.0, 0.86), ("ONE GIANT STEP!", 2.5, 0.84)],
+    "s6b": [("ONE TALL PILLAR,", 1.0, 0.86), ("ONE ANNOYING FAG!", 2.5, 0.84)],
     "s6d": [("RED LINE ROCKET,", 1.0, 0.86), ("TAKE THE CROWN!", 2.5, 0.84)],
-    # s9 finale hits (played at bar 68+1.55, bar 68+3.55, bar 68+5.33): hero catchphrase shout
-    "rocket": [("RED LINE ROCKET!", 3.0, 0.92)],
+    # rev 6: the s9 finale "REDLINE ROCKET!" hits are gone; card 3 is Jeff's "GO! GO! GO! Die you idol!" (SoulX die_idol)
 }
 
 

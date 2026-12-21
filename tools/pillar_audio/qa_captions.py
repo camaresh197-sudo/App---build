@@ -64,7 +64,7 @@ def main():
 
     # first hit wins (same order as build_songs.Vox): soulx5 = rev-5 lyric sheet takes (a1_v5, intro_s5_b, s2b_v5, ts3_1..4),
     # soulx4 = rev-4 pace re-renders, soulx3, soulx2, soulx1
-    dirs = [os.path.join(work, "soulx5", "out"), os.path.join(work, "soulx4", "out"), os.path.join(work, "soulx3", "out"),
+    dirs = [os.path.join(work, "soulx8", "out"), os.path.join(work, "soulx5", "out"), os.path.join(work, "soulx4", "out"), os.path.join(work, "soulx3", "out"),
             os.path.join(work, "soulx2", "out"), os.path.join(TMP, "pillar_soulx", "out")]
 
     def jget(name):
@@ -116,13 +116,12 @@ def main():
     for dt, g in ((0.29, 0.26), (0.58, 0.10)):
         add(t + dt, go1, 0.95 * g)
     starts.append((t, t + len(go1) / SR, "GO! (4th s4 card)", "jeff"))
-    # s9 REDLINE ROCKET hits + hero lines
-    rk = sget("rocket")
-    for k, dt in enumerate(bs.ROCKET_HITS):
-        t = tb(68) + dt; g0 = 1.04 + 0.03 * k; add(t, rk, g0)
-        for edt, eg in ((0.29, 0.26), (0.58, 0.10)):
-            add(t + edt, rk, g0 * eg)
-        starts.append((t, t + len(rk) / SR, "REDLINE ROCKET hit %d" % (k + 1), "suit"))
+    # s9 (rev 6): Jeff "Die you idol!" after go3 at bar 68 + hero lines
+    di = jget("die_idol")
+    t = tb(68) + bs.DIE_IDOL_AT; add(t, di, 1.10)
+    for edt, eg in ((0.29, 0.26), (0.58, 0.10)):
+        add(t + edt, di, 1.10 * eg)
+    starts.append((t, t + len(di) / SR, "Die you idol!", "jeff"))
     for bar, sid, txt, d in bs.HERO_LINES:
         y = sget(sid); t = tb(bar) - 0.004; add(t, y)
         for dt, g in ((0.29, 0.18), (0.58, 0.07)):

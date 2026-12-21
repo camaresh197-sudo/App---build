@@ -302,7 +302,7 @@ ARR = [4, 7, 6, 0, 1, 2, 3, 5, 8]
 # Act 1 (14.6) uses a1_v5 (rev5 lyric).  slot2 = 4 tower taunts ts3_1..4 (rev5 takes in soulx5/out).
 LINES = {
     (0, 0): "intro_s5_a", (0, 1): "intro_s5_b",
-    (1, 0): "a1", (1, 1): "s2b_v5",
+    (1, 0): "a1", (1, 1): "s2b_v6",
 }
 # HERO lines (SUIT robot voice, WORK/suit_song/<wav>.wav from build_vox_piper.py --suit-song):
 # (bar, wav id, display text, caption duration).  s5 = bars 32, 36; s6 = 4-line chorus bars 40, 42, 44, 46;
@@ -311,25 +311,25 @@ LINES = {
 HERO_LINES = [
     (32, "s2a", "Where did I get this suit? Oh well, let's climb!", 5.9),
     (36, "s2b", "Up the tall pillar, a gay fucking guy!", 5.9),
-    (40, "s3a", "Suit up, suit up, here we come!", 3.4),
-    (42, "s3c", "My cock throbbing, feel it squirt!", 3.4),
-    (44, "s3b", "I'm so hard, not for this idol!", 3.4),
-    (46, "s3d", "Redline ready, watch me run!", 3.4),
-    (48, "s4a", "Hand over hand, up the redline!", 5.9),
-    (52, "s4b", "Power to the max — REDLINE ROCKET!", 5.9),
+    (40, "s3a", "Suit up, suit up, here I come!", 3.4),
+    (42, "s3c", "My cock throbbing, watch it grow!", 3.4),
+    (44, "s3b", "I'm so hard, but not for this idol!", 3.4),
+    (46, "s3d", "I'm so horny, these powerful guns!", 3.4),
+    (48, "s4a", "Hand on my dick, up the pillar!", 5.9),
+    (52, "s4b", "Power to the max, Thrusters on!", 5.9),
     (56, "s6a", "I'm the best — yes, I'm coming for Jeff!", 3.4),
     (58, "s6c", "Ten feet tall? I'm not impressed!", 3.4),
-    (60, "s6b", "One tall pillar, one giant step!", 3.4),
+    (60, "s6b", "One tall pillar, one annoying fag!", 3.4),
     (62, "s6d", "Redline rocket, take the crown!", 3.4),
 ]
-# s9 finale hero catchphrase hits: seconds after the bar-68 downbeat (bar 68+1.55, bar 70, final downbeat bar 71); SUIT voice
-ROCKET_HITS = (1.55, 3.55, 5.33)
+# rev 6: s9 finale "Die you idol!" (Jeff, SoulX die_idol) starts this many seconds after the bar-68 downbeat
+DIE_IDOL_AT = 1.55
 # rev 5 user lyric sheet tower taunts (SoulX ts3_1..4 takes in soulx5/out)
 TOWER_TEXT = [
     "I am ten feet tall tall tall!",
-    "Eat my giant robot ass!",
-    "Climb tin can — I'll shit from the top!",
-    "I could shit a rainbow — bow down!",
+    "Eat my robot anus!",
+    "Try to climb, I'll shit you right down!",
+    "I could shit a rainbow, bow down!",
 ]
 
 
@@ -340,9 +340,10 @@ def sec_t(s, half=0):
 def build_intro(work, soulx3, soulx2, soulx1, no_vox=False):
     N = N_INTRO
     S = Song(N, tail_s=1.5)
-    # Jeff SoulX takes, first hit wins: soulx5 = rev-5 lyric sheet (a1_v5, intro_s5_b, s2b_v5, ts3_1..4);
+    # Jeff SoulX takes, first hit wins: soulx8 = rev-6 lyric sheet 2026-12-21 (ALL intro lines, see soulx_meta8.py); older dirs = fallbacks;
+    # (rev 5 comment:) soulx5 = rev-5 lyric sheet (a1_v5, intro_s5_b, s2b_v5, ts3_1..4);
     # soulx4 = rev-4 pace re-renders; soulx3 = tower taunts/taunts; soulx2 = a1 (36.286), go1, go3; soulx1 = intro_s5_a
-    V = Vox([os.path.join(work, "soulx5", "out"), os.path.join(work, "soulx4", "out"), soulx3, soulx2, soulx1])
+    V = Vox([os.path.join(work, "soulx8", "out"), os.path.join(work, "soulx5", "out"), os.path.join(work, "soulx4", "out"), soulx3, soulx2, soulx1])
     SV = SuitVox(os.path.join(work, "suit_song"))  # HERO lines: Piper ryan-high + robot chain (new WAVs)
     K = kit()
 
@@ -594,16 +595,15 @@ def build_intro(work, soulx3, soulx2, soulx1, no_vox=False):
         for bar in (24, 26, 28, 30, 64, 66, 68):
             V.go(S, tb(bar) - 0.006, "go3", gain=1.0)
         V.go(S, tb(30) + 1.30, "go1", gain=0.95, echo=True)             # "... — GO!" on the 4th s4 card
-        # s9 finale REDLINE ROCKET hits (SUIT voice): bar 68+1.55, bar 70, final downbeat bar 71
-        yr = SV.get("rocket")
-        if yr is None:
-            print("  WARNING missing suit_song rocket")
+        # s9 finale card 3 (rev 6): "GO! GO! GO!" (go3 above, bar 68) then Jeff shouts "Die you idol!" at bar 68+1.55
+        y = V.get("die_idol")
+        if y is None:
+            print("  WARNING missing vox die_idol")
         else:
-            for k, dt in enumerate(ROCKET_HITS):
-                t0 = tb(68) + dt; g0 = 1.04 + 0.03 * k
-                S.add("vocals", t0, yr, gain=g0)
-                for edt, eg, pan in ((0.29, 0.26, -0.45), (0.58, 0.10, 0.45)):
-                    S.add("vocals", t0 + edt, yr, gain=g0 * eg, pan=pan)
+            t0 = tb(68) + DIE_IDOL_AT
+            S.add("vocals", t0, y, gain=1.10)
+            for edt, eg, pan in ((0.29, 0.26, -0.45), (0.58, 0.10, 0.45)):
+                S.add("vocals", t0 + edt, y, gain=1.10 * eg, pan=pan)
         # s3 Giant Robot Jeff tower taunts (slot 2, bars 16, 18, 20, 22; Jeff)
         for k, bar in enumerate((16, 18, 20, 22)):
             y = V.get("ts3_%d" % (k + 1))
@@ -680,10 +680,10 @@ def intro_captions():
     add(14.6, 5.6, "I'm not dead mother fucker. I'm gayest of all!")
     # s1 (slot 0, old S5): Jeff on stage
     add(sec(0, 0), 5.9, "Jeff is gay, so gay — I'm the king of the show!")
-    add(sec(0, 1), 5.9, "Gayness trumps all, I'm a fucking show!")
+    add(sec(0, 1), 5.9, "Gayness trumps all, I'm a fucking fag!")
     # s2 (slot 1, old S8): grows into Giant Robot Jeff
     add(sec(1, 0), 5.9, "Gayness is the best trait of all!")
-    add(sec(1, 1), 5.9, "I am the king — and I'm ten feet tall!")
+    add(sec(1, 1), 5.9, "I am the Fag, and I'm ten feet tall!")
     # s3 (slot 2, old S7 groove+break): 4 tower taunts, one per 4 bars (Jeff)
     for k in range(4):
         add(bar(16 + 2 * k), 3.4, TOWER_TEXT[k])
@@ -698,7 +698,7 @@ def intro_captions():
     # s9 (slot 8, old finale): 2 Jeff GO cards + hero catchphrase card
     add(bar(64), 3.45, "GO! GO! GO!")
     add(bar(66), 3.45, "GO! GO! GO!")
-    add(bar(68), 5.3, "GO! GO! GO! — REDLINE ROCKET!", who="suit")
+    add(bar(68), 5.3, "GO! GO! GO! Die you idol!", who="jeff")
     return caps
 
 

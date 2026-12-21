@@ -1,4 +1,4 @@
-# pillar_audio — audio for "The Pillar of Jeff" (revision 5: user lyric sheet + Jeff pace pass; rev-4 hero SUIT lines, 4-line choruses, REDLINE ROCKET)
+# pillar_audio — audio for "The Pillar of Jeff" (revision 6: user lyric sheet 2026-12-21; below: revision 5: user lyric sheet + Jeff pace pass; rev-4 hero SUIT lines, 4-line choruses, REDLINE ROCKET)
 
 All audio is synthesized by the scripts in this folder (numpy/scipy synth; SoulX-Singer for Jeff's lines;
 Piper TTS + robot chain for the hero SUIT's voiced lines and clips). Kept from earlier revisions: 134.4 BPM
@@ -15,6 +15,37 @@ Vorbis), soft vocal-forward bed, same 18 intro marks, 28 captions. Gameplay loop
   `WORK/suit_song/*.wav` and mixed straight into the intro; they are not separate installed oggs. Captions: `who:"suit"`.
 - The old punch catchphrase is retired; the new catchphrase is **"REDLINE ROCKET!"** (display text; hero/Suit voice).
   For Piper TTS it is spelled "RED LINE ROCKET" (Piper hears "REDLINE" as "relay").
+
+## Revision 6 — user lyric sheet 2026-12-21 (Linux/CPU rebuild; same 28 cards/times)
+
+The earlier WORK dir (soulx1..5, suit_song) lived on another PC, so **every Jeff intro line was re-rendered** into
+`WORK/soulx8` (`soulx_meta8.py` -> `soulx_run.py`, SoulX CPU, ~12 s/line at 10 steps, prompt = `audio/vox/C4.ogg`) and
+`build_vox_piper.py --suit-song` re-rendered the hero SUIT WAVs (needs `tools/models/en_US-ryan-high.onnx*`, git-ignored).
+`soulx_run.py` now defaults to the `tools/fetch_banks.sh soulx` cache (`~/.cache/hula-render/soulx/{repo,model}`).
+Rebuild: `python3 soulx_meta8.py W; python3 soulx_run.py --prompt_wav W/soulx8/prompt.wav --prompt_meta W/soulx8/prompt.json
+--targets W/soulx8/index.json --target_dir W/soulx8/targets --out_dir W/soulx8/out --n_steps 10` (venv python);
+`python3 build_vox_piper.py --suit-song W; python3 build_songs.py --work W --only intro; python3 qa_captions.py --work W`.
+
+| t (s) | Voice | New lyric | Take |
+|---|---|---|---|
+| 29.143 | Jeff | Gayness trumps all, I'm a fucking fag! | `intro_s5_b` |
+| 43.429 | Jeff | I am the Fag, and I'm ten feet tall! | `s2b_v6` |
+| 54.143 | Jeff | Eat my robot anus! | `ts3_2` |
+| 57.714 | Jeff | Try to climb, I'll shit you right down! | `ts3_3` |
+| 61.286 | Jeff | I could shit a rainbow, bow down! (comma, not a dash) | `ts3_4` |
+| 93.429 | SUIT | Suit up, suit up, here I come! | `s3a` |
+| 97.000 | SUIT | My cock throbbing, watch it grow! | `s3c` |
+| 100.571 | SUIT | I'm so hard, but not for this idol! | `s3b` |
+| 104.143 | SUIT | I'm so horny, these powerful guns! | `s3d` |
+| 107.714 | SUIT | Hand on my dick, up the pillar! | `s4a` |
+| 114.857 | SUIT | Power to the max, Thrusters on! | `s4b` |
+| 129.143 | SUIT | One tall pillar, one annoying fag! | `s6b` |
+| 143.429 | Jeff | GO! GO! GO! Die you idol! (`go3` at bar 68, `die_idol` at +1.55 s; the three suit REDLINE ROCKET hits are gone) | `die_idol` |
+
+Unchanged text (re-rendered, so the takes differ slightly from rev 5): 14.6 a1_v5, 22.0 intro_s5_a, 36.286 a1, 50.571 ts3_1, GO cards go1/go3,
+SUIT s2a/s2b/s6a/s6c/s6d. Gameplay taunts, duets, barks and the fight loop are untouched. `pillar.gd` `INTRO_CAPS` and
+`data_pillar_audio.json` captions carry the new text. The S7 `REDLINE ROCKET!` banner in pillar.gd is a visual, still on screen.
+QA: `qa_captions.py` 0 hard collisions, caption vocal check OK. Unheard by the user at write.
 
 ## Revision 5 — user lyric sheet (changed intro lines; everything else unchanged, same 28 cards/times)
 

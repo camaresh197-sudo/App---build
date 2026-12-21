@@ -6,8 +6,10 @@ Usage (soulx_venv python): python soulx_run.py --prompt_wav P.wav --prompt_meta 
 """
 import os, sys, json, time, argparse, warnings
 warnings.filterwarnings("ignore")
-T = os.path.join(os.environ["TEMP"], "opencode")
-REPO = os.path.join(T, "soulx_local", "SoulX-Singer-81aeb3ae772c70093c3de74dc23c92d983801ae4")
+# Linux/cache layout (tools/fetch_banks.sh soulx): ~/.cache/hula-render/soulx/{repo,model}; override with SOULX_REPO / SOULX_MODEL.
+_C = os.path.join(os.path.expanduser("~"), ".cache", "hula-render", "soulx")
+REPO = os.environ.get("SOULX_REPO", os.path.join(_C, "repo"))
+MODEL_PT = os.environ.get("SOULX_MODEL", os.path.join(_C, "model", "model.pt"))
 sys.path.insert(0, REPO)
 import numpy as np, torch, soundfile as sf
 import soulxsinger.utils.audio_utils as _au
@@ -48,7 +50,7 @@ torch.manual_seed(args.seed); np.random.seed(args.seed)
 t0 = time.time()
 config = load_config(os.path.join(REPO, "soulxsinger", "config", "soulxsinger.yaml"))
 model = SoulXSinger(config)
-ckpt = torch.load(os.path.join(T, "soulx_local", "model.pt"), map_location="cpu", weights_only=False)
+ckpt = torch.load(MODEL_PT, map_location="cpu", weights_only=False)
 model.load_state_dict(ckpt["state_dict"], strict=True)
 model.eval()
 print("loaded ckpt", round(time.time() - t0, 1), flush=True)

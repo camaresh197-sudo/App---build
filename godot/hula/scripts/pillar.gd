@@ -132,32 +132,32 @@ const RIDGE_POS := Vector3(10.5, 0.62, 31.0)
 const FALL_CAPS := [
 	{"t": 14.6, "d": 5.6, "text": "I'm not dead mother fucker. I'm gayest of all!", "who": "jeff"},
 	{"t": 22, "d": 5.9, "text": "Jeff is gay, so gay — I'm the king of the show!", "who": "jeff"},
-	{"t": 29.143, "d": 5.9, "text": "Gayness trumps all, I'm a fucking show!", "who": "jeff"},
+	{"t": 29.143, "d": 5.9, "text": "Gayness trumps all, I'm a fucking fag!", "who": "jeff"},
 	{"t": 36.286, "d": 5.9, "text": "Gayness is the best trait of all!", "who": "jeff"},
-	{"t": 43.429, "d": 5.9, "text": "I am the king — and I'm ten feet tall!", "who": "jeff"},
+	{"t": 43.429, "d": 5.9, "text": "I am the Fag, and I'm ten feet tall!", "who": "jeff"},
 	{"t": 50.571, "d": 3.4, "text": "I am ten feet tall tall tall!", "who": "jeff"},
-	{"t": 54.143, "d": 3.4, "text": "Eat my giant robot ass!", "who": "jeff"},
-	{"t": 57.714, "d": 3.4, "text": "Climb tin can — I'll shit from the top!", "who": "jeff"},
-	{"t": 61.286, "d": 3.4, "text": "I could shit a rainbow — bow down!", "who": "jeff"},
+	{"t": 54.143, "d": 3.4, "text": "Eat my robot anus!", "who": "jeff"},
+	{"t": 57.714, "d": 3.4, "text": "Try to climb, I'll shit you right down!", "who": "jeff"},
+	{"t": 61.286, "d": 3.4, "text": "I could shit a rainbow, bow down!", "who": "jeff"},
 	{"t": 64.857, "d": 3.4, "text": "GO! GO! GO!", "who": "jeff"},
 	{"t": 68.429, "d": 3.4, "text": "GO! GO! GO!", "who": "jeff"},
 	{"t": 72, "d": 3.4, "text": "GO! GO! GO!", "who": "jeff"},
 	{"t": 75.571, "d": 3.5, "text": "GO! GO! GO! — GO!", "who": "jeff"},
 	{"t": 79.143, "d": 5.9, "text": "Where did I get this suit? Oh well, let's climb!", "who": "suit"},
 	{"t": 86.286, "d": 5.9, "text": "Up the tall pillar, a gay fucking guy!", "who": "suit"},
-	{"t": 93.429, "d": 3.4, "text": "Suit up, suit up, here we come!", "who": "suit"},
-	{"t": 97, "d": 3.4, "text": "My cock throbbing, feel it squirt!", "who": "suit"},
-	{"t": 100.571, "d": 3.4, "text": "I'm so hard, not for this idol!", "who": "suit"},
-	{"t": 104.143, "d": 3.4, "text": "Redline ready, watch me run!", "who": "suit"},
-	{"t": 107.714, "d": 5.9, "text": "Hand over hand, up the redline!", "who": "suit"},
-	{"t": 114.857, "d": 5.9, "text": "Power to the max — REDLINE ROCKET!", "who": "suit"},
+	{"t": 93.429, "d": 3.4, "text": "Suit up, suit up, here I come!", "who": "suit"},
+	{"t": 97, "d": 3.4, "text": "My cock throbbing, watch it grow!", "who": "suit"},
+	{"t": 100.571, "d": 3.4, "text": "I'm so hard, but not for this idol!", "who": "suit"},
+	{"t": 104.143, "d": 3.4, "text": "I'm so horny, these powerful guns!", "who": "suit"},
+	{"t": 107.714, "d": 5.9, "text": "Hand on my dick, up the pillar!", "who": "suit"},
+	{"t": 114.857, "d": 5.9, "text": "Power to the max, Thrusters on!", "who": "suit"},
 	{"t": 122, "d": 3.4, "text": "I'm the best — yes, I'm coming for Jeff!", "who": "suit"},
 	{"t": 125.571, "d": 3.4, "text": "Ten feet tall? I'm not impressed!", "who": "suit"},
-	{"t": 129.143, "d": 3.4, "text": "One tall pillar, one giant step!", "who": "suit"},
+	{"t": 129.143, "d": 3.4, "text": "One tall pillar, one annoying fag!", "who": "suit"},
 	{"t": 132.714, "d": 3.4, "text": "Redline rocket, take the crown!", "who": "suit"},
 	{"t": 136.286, "d": 3.45, "text": "GO! GO! GO!", "who": "jeff"},
 	{"t": 139.857, "d": 3.45, "text": "GO! GO! GO!", "who": "jeff"},
-	{"t": 143.429, "d": 7.14, "text": "GO! GO! GO! — REDLINE ROCKET!", "who": "suit"},
+	{"t": 143.429, "d": 7.14, "text": "GO! GO! GO! Die you idol!", "who": "jeff"},
 ]
 
 var m: Node2D
@@ -3428,7 +3428,7 @@ func _intro_scene(tm: float) -> void:
 		_flash_v = maxf(_flash_v, 0.32 * exp(-age * 8.0))
 		if _beat_hit(mk_s5, tm, BEAT2 * 2.0): _flash_v = maxf(_flash_v, 0.2)
 	elif tm < mk_s7:
-		# ===== S6 (93.43-107.71): "Suit up, suit up, here we come!" — fists + boots slam on, the suit SPINS -> sunburst reveal.
+		# ===== S6 (93.43-107.71): "Suit up, suit up, here I come!" — fists + boots slam on, the suit SPINS -> sunburst reveal.
 		_void(true)
 		_glow_set(true, 0.42)
 		suit.visible = true; suit.scale = Vector3.ONE
@@ -3522,7 +3522,7 @@ func _intro_scene(tm: float) -> void:
 				_last_step = 100 + li6
 				_sfx("spark", 0.45)
 	elif tm < mk_s8:
-		# ===== S7 (107.71-122.0): whip-cut part study ("Hand over hand, up the redline!") -> REDLINE ROCKET dash (red-hot streaks, banner, flash, shake)
+		# ===== S7 (107.71-122.0): whip-cut part study ("Hand on my dick, up the pillar!") -> REDLINE ROCKET dash (red-hot streaks, banner, flash, shake)
 		_void(true)
 		_glow_set(true, 0.5)
 		suit.visible = true; suit.scale = Vector3.ONE; _suit_all()
