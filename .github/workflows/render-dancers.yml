@@ -15,6 +15,13 @@ jobs:
         with:
           ref: godot
 
+      - name: Cache Godot 4.6.3 binary
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-bin
+          key: godot-linux-4.6.3
+
       - name: Install system deps (xvfb, mesa)
         run: |
           sudo apt-get update -q
@@ -22,9 +29,14 @@ jobs:
 
       - name: Install Godot 4.6.3
         run: |
-          wget -q "https://github.com/godotengine/godot/releases/download/4.6.3-stable/Godot_v4.6.3-stable_linux.x86_64.zip"
-          unzip -q "Godot_v4.6.3-stable_linux.x86_64.zip"
-          sudo mv "Godot_v4.6.3-stable_linux.x86_64" /usr/local/bin/godot
+          if [ ! -x ~/godot-bin/godot ]; then
+            mkdir -p ~/godot-bin
+            wget -q "https://github.com/godotengine/godot/releases/download/4.6.3-stable/Godot_v4.6.3-stable_linux.x86_64.zip"
+            unzip -q "Godot_v4.6.3-stable_linux.x86_64.zip"
+            mv "Godot_v4.6.3-stable_linux.x86_64" ~/godot-bin/godot
+            chmod +x ~/godot-bin/godot
+          fi
+          sudo ln -sf ~/godot-bin/godot /usr/local/bin/godot
           godot --version
 
       - name: Import Godot project
@@ -44,6 +56,8 @@ jobs:
           var _cam: Camera3D
           var _out_dir := ""
           var _troupe: Array = []
+          var _stage: Node3D
+          var _mama_stage: Node3D
 
           func _init() -> void:
           	_out_dir = ProjectSettings.globalize_path("res://").path_join("../../out")
@@ -95,11 +109,9 @@ jobs:
           	glow.vertex_color_use_as_albedo = true
           	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
-          	var stage := Node3D.new()
-          	_vp.add_child(stage)
+          	_stage = Node3D.new()
+          	_vp.add_child(_stage)
 
-          	var rng := RandomNumberGenerator.new()
-          	rng.seed = 20261221
           	# Build 2 rows: top = neutral standing, bottom = mid-dance
           	for row in 2:
           		var y := 2.95 if row == 0 else 0.25
@@ -109,10 +121,10 @@ jobs:
           		for i in xs.size():
           			var dd: Dictionary
           			if i == 6:
-          				dd = PD.build_patrick(stage, 0, 1.0)
+          				dd = PD.build_patrick(_stage, 0, 1.0)
           			else:
           				var is_trashy := (i == 2)
-          				dd = PD.build(stage, row_rng, i, 1.0, lit, glow, is_trashy)
+          				dd = PD.build(_stage, row_rng, i, 1.0, lit, glow, is_trashy)
           			if dd.is_empty(): continue
           			var r: Node3D = dd["root"]
           			if row == 0: print("DANCER ", i, " trashy=", (i == 2), " kind=", dd.get("kind", ""), " tris=", dd.get("tris", 0))
@@ -140,18 +152,34 @@ jobs:
           			PD.sync(dd, 1.5 if row == 1 else 0.0)
           			_troupe.append(dd)
 
+          	# Dedicated 3-view Pregnant Mama turnaround stage (front / side / back)
+          	_mama_stage = Node3D.new()
+          	_mama_stage.visible = false
+          	_vp.add_child(_mama_stage)
+          	var mxs := [-1.45, 0.0, 1.45]
+          	var myaws := [0.0, PI * 0.5, PI]
+          	for mi in 3:
+          		var mrng := RandomNumberGenerator.new(); mrng.seed = 4242
+          		var mdd := PD.build(_mama_stage, mrng, 2, 1.0, lit, glow, true)
+          		var mr: Node3D = mdd["root"]
+          		mr.position = Vector3(float(mxs[mi]), 0.0, 0.0)
+          		mr.rotation = Vector3(0.0, float(myaws[mi]), 0.0)
+          		PD.sync(mdd, 0.0)
+
           func _process(_d: float) -> bool:
           	_frame += 1
           	if _frame == 6:
           		_vp.get_texture().get_image().save_png(_out_dir.path_join("dancers_sheet.png"))
-          		# Switch to close-up of the top row procedural dancers (trashy mama + neighbours)
-          		_cam.size = 2.6
-          		_cam.position = Vector3(-1.4, 4.05, 8.0)
-          		_cam.look_at(Vector3(-1.4, 4.05, 0.0), Vector3.UP)
+          		_stage.visible = false
+          		_mama_stage.visible = true
+          		_cam.size = 2.65
+          		_cam.position = Vector3(0.0, 1.12, 8.0)
+          		_cam.look_at(Vector3(0.0, 1.12, 0.0), Vector3.UP)
           	elif _frame == 12:
-          		_vp.get_texture().get_image().save_png(_out_dir.path_join("dancers_closeup.png"))
-          		# Close-up of the dancing shoulders & chest harnesses (bottom row)
+          		_vp.get_texture().get_image().save_png(_out_dir.path_join("mama_turnaround.png"))
           		_cam.size = 2.8
+          		_stage.visible = true
+          		_mama_stage.visible = false
           		_cam.position = Vector3(-0.8, 1.35, 8.0)
           		_cam.look_at(Vector3(-0.8, 1.35, 0.0), Vector3.UP)
           	elif _frame == 18:
@@ -170,5 +198,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: dancer-sheets-${{ github.run_number }}
-          path: out/dancers_*.png
+          path: out/*.png
           retention-days: 14
