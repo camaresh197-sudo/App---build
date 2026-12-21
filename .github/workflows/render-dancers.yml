@@ -115,6 +115,7 @@ jobs:
           				dd = PD.build(stage, row_rng, i, 1.0, lit, glow, is_trashy)
           			if dd.is_empty(): continue
           			var r: Node3D = dd["root"]
+          			if row == 0: print("DANCER ", i, " trashy=", (i == 2), " kind=", dd.get("kind", ""), " tris=", dd.get("tris", 0))
           			r.position = Vector3(float(xs[i]), y, 0.0)
           			r.scale = Vector3.ONE * (float(dd.get("sc", 1.0)) * 0.92)
           			if row == 1:
