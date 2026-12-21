@@ -177,12 +177,17 @@ jobs:
           		_cam.look_at(Vector3(0.0, 1.12, 0.0), Vector3.UP)
           	elif _frame == 12:
           		_vp.get_texture().get_image().save_png(_out_dir.path_join("mama_turnaround.png"))
+          		_cam.size = 1.15
+          		_cam.position = Vector3(-1.45, 1.62, 8.0)
+          		_cam.look_at(Vector3(-1.45, 1.62, 0.0), Vector3.UP)
+          	elif _frame == 18:
+          		_vp.get_texture().get_image().save_png(_out_dir.path_join("mama_face_details.png"))
           		_cam.size = 2.8
           		_stage.visible = true
           		_mama_stage.visible = false
           		_cam.position = Vector3(-0.8, 1.35, 8.0)
           		_cam.look_at(Vector3(-0.8, 1.35, 0.0), Vector3.UP)
-          	elif _frame == 18:
+          	elif _frame == 24:
           		_vp.get_texture().get_image().save_png(_out_dir.path_join("dancers_dance_closeup.png"))
           		print("DONE dancer sheets saved to ", _out_dir)
           		return true
