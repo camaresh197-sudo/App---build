@@ -1,0 +1,195 @@
+name: Build & Render Pregnant Mama GLB
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-mama:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: godot
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: 'pip'
+
+      - name: Cache Godot 4.6.3 binary
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-bin
+          key: godot-linux-4.6.3
+
+      - name: Install system deps (xvfb, mesa, fonts)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb libegl1 libgl1 libxi6 libxkbcommon0 libxxf86vm1 libxfixes3 libxrender1 libsm6 libgl1-mesa-dri fonts-dejavu-core
+
+      - name: Install bpy 5.3.0 & Pillow
+        run: |
+          python -m pip install -q bpy==5.3.0 pillow
+
+      - name: Build pregnant_mama.glb in headless Blender
+        run: |
+          mkdir -p out
+          python -I tools/pillar_dancers/build_pregnant_mama.py --out godot/hula/art/pregnant_mama.glb
+          cp godot/hula/art/pregnant_mama.glb out/pregnant_mama.glb
+
+      - name: Install Godot 4.6.3
+        run: |
+          if [ ! -x ~/godot-bin/godot ]; then
+            mkdir -p ~/godot-bin
+            wget -q "https://github.com/godotengine/godot/releases/download/4.6.3-stable/Godot_v4.6.3-stable_linux.x86_64.zip"
+            unzip -q "Godot_v4.6.3-stable_linux.x86_64.zip"
+            mv "Godot_v4.6.3-stable_linux.x86_64" ~/godot-bin/godot
+            chmod +x ~/godot-bin/godot
+          fi
+          sudo ln -sf ~/godot-bin/godot /usr/local/bin/godot
+
+      - name: Import GLB in Godot
+        working-directory: godot/hula
+        run: |
+          godot --headless --import || true
+
+      - name: Render GLB Turnaround, Close-Up & Mid-Dance in Godot
+        working-directory: godot/hula
+        run: |
+          cat > _mama_glb_sheet.gd << 'GDSCRIPT'
+          extends SceneTree
+
+          var _frame := 0
+          var _vp: SubViewport
+          var _cam: Camera3D
+          var _out_dir := ""
+          var _turn_root: Node3D
+          var _dance_root: Node3D
+
+          func _spawn_mama(parent: Node3D, pos: Vector3, yaw: float, dance: bool) -> void:
+          	var ps := load("res://art/pregnant_mama.glb") as PackedScene
+          	if ps == null:
+          		push_error("Failed to load res://art/pregnant_mama.glb")
+          		return
+          	var inst := ps.instantiate() as Node3D
+          	inst.position = pos
+          	inst.rotation = Vector3(0.0, yaw, 0.0)
+          	parent.add_child(inst)
+          	if dance:
+          		var sks := inst.find_children("*", "Skeleton3D", true, false)
+          		if not sks.is_empty():
+          			var sk := sks[0] as Skeleton3D
+          			for pair in [
+          				["hips", Vector3(0.0, 0.0, 0.16)],
+          				["spine", Vector3(0.06, 0.18, -0.10)],
+          				["chest", Vector3(0.04, 0.12, -0.06)],
+          				["head", Vector3(-0.08, -0.18, 0.10)],
+          				["upperarm.L", Vector3(-0.25, 0.0, -1.45)],
+          				["forearm.L", Vector3(-0.45, 0.0, 0.55)],
+          				["upperarm.R", Vector3(-0.18, 0.0, 0.85)],
+          				["forearm.R", Vector3(-0.60, 0.0, -0.45)],
+          				["thigh.L", Vector3(-0.24, 0.0, -0.10)],
+          				["shin.L", Vector3(0.28, 0.0, 0.0)],
+          				["thigh.R", Vector3(0.18, 0.0, 0.10)],
+          				["ponytail_1", Vector3(0.18, 0.25, 0.0)],
+          				["ponytail_2", Vector3(0.22, 0.30, 0.0)],
+          			]:
+          				var bi := sk.find_bone(str(pair[0]))
+          				if bi >= 0:
+          					var p0 := sk.get_bone_pose_rotation(bi)
+          					var e: Vector3 = pair[1]
+          					sk.set_bone_pose_rotation(bi, p0 * Quaternion.from_euler(e))
+
+          func _init() -> void:
+          	_out_dir = ProjectSettings.globalize_path("res://").path_join("../../out")
+          	DirAccess.make_dir_recursive_absolute(_out_dir)
+
+          	var root_n := Node3D.new()
+          	get_root().add_child(root_n)
+
+          	_vp = SubViewport.new()
+          	_vp.size = Vector2i(1440, 860)
+          	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+          	_vp.own_world_3d = true
+          	root_n.add_child(_vp)
+
+          	var env := Environment.new()
+          	env.background_mode = Environment.BG_COLOR
+          	env.background_color = Color("262238")
+          	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+          	env.ambient_light_color = Color("dfdcf0")
+          	env.ambient_light_energy = 0.65
+          	var we := WorldEnvironment.new()
+          	we.environment = env
+          	_vp.add_child(we)
+
+          	var key := DirectionalLight3D.new()
+          	key.rotation_degrees = Vector3(-30, 28, 0)
+          	key.light_energy = 1.25
+          	_vp.add_child(key)
+
+          	var fill := DirectionalLight3D.new()
+          	fill.rotation_degrees = Vector3(-12, -38, 0)
+          	fill.light_color = Color("ffe6d2")
+          	fill.light_energy = 0.48
+          	_vp.add_child(fill)
+
+          	var rim := DirectionalLight3D.new()
+          	rim.rotation_degrees = Vector3(-22, -155, 0)
+          	rim.light_color = Color("b6d8ff")
+          	rim.light_energy = 0.70
+          	_vp.add_child(rim)
+
+          	_cam = Camera3D.new()
+          	_cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+          	_cam.size = 2.35
+          	_cam.position = Vector3(0.0, 1.02, 8.0)
+          	_cam.look_at(Vector3(0.0, 1.02, 0.0), Vector3.UP)
+          	_vp.add_child(_cam)
+
+          	_turn_root = Node3D.new()
+          	_vp.add_child(_turn_root)
+          	_spawn_mama(_turn_root, Vector3(-1.35, 0.0, 0.0), 0.0, false)
+          	_spawn_mama(_turn_root, Vector3(0.0, 0.0, 0.0), PI * 0.5, false)
+          	_spawn_mama(_turn_root, Vector3(1.35, 0.0, 0.0), PI, false)
+
+          	_dance_root = Node3D.new()
+          	_dance_root.visible = false
+          	_vp.add_child(_dance_root)
+          	_spawn_mama(_dance_root, Vector3(-0.70, 0.0, 0.0), 0.15, true)
+          	_spawn_mama(_dance_root, Vector3(0.70, 0.0, 0.0), PI - 0.18, true)
+
+          func _process(_d: float) -> bool:
+          	_frame += 1
+          	if _frame == 6:
+          		_vp.get_texture().get_image().save_png(_out_dir.path_join("mama_glb_turnaround.png"))
+          		_cam.size = 0.92
+          		_cam.position = Vector3(-1.35, 1.54, 8.0)
+          		_cam.look_at(Vector3(-1.35, 1.54, 0.0), Vector3.UP)
+          	elif _frame == 12:
+          		_vp.get_texture().get_image().save_png(_out_dir.path_join("mama_glb_closeup.png"))
+          		_turn_root.visible = false
+          		_dance_root.visible = true
+          		_cam.size = 2.25
+          		_cam.position = Vector3(0.0, 1.00, 8.0)
+          		_cam.look_at(Vector3(0.0, 1.00, 0.0), Vector3.UP)
+          	elif _frame == 18:
+          		_vp.get_texture().get_image().save_png(_out_dir.path_join("mama_glb_dance.png"))
+          		print("DONE GLB renders saved to ", _out_dir)
+          		return true
+          	return false
+          GDSCRIPT
+          xvfb-run -a godot --path . --rendering-driver opengl3 -s res://_mama_glb_sheet.gd
+
+      - name: Upload GLB and showcase PNGs
+        uses: actions/upload-artifact@v4
+        with:
+          name: pregnant-mama-glb-${{ github.run_number }}
+          path: |
+            out/pregnant_mama.glb
+            out/mama_glb_*.png
+          retention-days: 14
