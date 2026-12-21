@@ -332,6 +332,7 @@ func _ready() -> void:
 	add_child(vp)
 	cam = Camera3D.new()
 	cam.keep_aspect = Camera3D.KEEP_HEIGHT
+	cam.near = 0.3                     # 6x depth precision over the 0.05 default: mobile z-fighting on layered meshes
 	cam.fov = rad_to_deg(2.0 * atan((m.FH * 0.5 / U) / CAM_D))
 	cam.position = Vector3(0, 0, CAM_D)
 	vp.add_child(cam)
@@ -385,7 +386,7 @@ func _ready() -> void:
 	var R: float = m._right()
 	J.pos = Vector2(R * 0.5 - 115.0, -60.0)
 	P.pos = Vector2(R * 0.5 + 115.0, FOOT_Y)
-	P.alpha = 0.0; _set_alpha(P, 0.0); P.node.visible = false
+	P.alpha = 0.0; _clear_alpha(P); P.node.visible = false
 	_base(J, "idle"); _base(P, "idle")
 	_rows()
 	_timeline()
@@ -806,7 +807,7 @@ func _spread_tick(c: Dictionary, dt: float) -> void:
 # marks, Jeff counts in
 func _intro_timeline(duo_j: Vector2, duo_p: Vector2, home_j: Vector2, home_p: Vector2) -> void:
 	at(CD_T0 - 0.05, func():
-		J.pos = duo_j; P.pos = duo_p; P.alpha = 1.0; _set_alpha(P, 1.0); P.node.visible = true
+		J.pos = duo_j; P.pos = duo_p; P.alpha = 1.0; _clear_alpha(P); P.node.visible = true
 		J.yaw = 0.0; P.yaw = 0.0; _duo_base())
 	for i in 10:
 		at(CD_T0 + float(i), func(): m.snd.sfx("hit", 0.3))
@@ -1981,6 +1982,7 @@ func _close_setup() -> void:
 	close_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(close_vp)
 	close_cam = Camera3D.new(); close_cam.fov = CLOSE_FOV; close_cam.cull_mask = 1   # the bosses only, not the hall
+	close_cam.near = 0.3; close_cam.far = 30.0
 	var env := Environment.new(); env.background_mode = Environment.BG_CLEAR_COLOR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color("c9b3ff"); env.ambient_light_energy = 0.55
 	close_cam.environment = env
