@@ -95,6 +95,9 @@ jobs:
           	glow.vertex_color_use_as_albedo = true
           	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
+          	var stage := Node3D.new()
+          	_vp.add_child(stage)
+
           	var rng := RandomNumberGenerator.new()
           	rng.seed = 20261221
           	# Build 2 rows: top = neutral standing, bottom = mid-dance
@@ -106,10 +109,10 @@ jobs:
           		for i in xs.size():
           			var dd: Dictionary
           			if i == 6:
-          				dd = PD.build_patrick(_vp, 0, 1.0)
+          				dd = PD.build_patrick(stage, 0, 1.0)
           			else:
           				var is_trashy := (i == 2)
-          				dd = PD.build(_vp, row_rng, i, 1.0, lit, glow, is_trashy)
+          				dd = PD.build(stage, row_rng, i, 1.0, lit, glow, is_trashy)
           			if dd.is_empty(): continue
           			var r: Node3D = dd["root"]
           			r.position = Vector3(float(xs[i]), y, 0.0)
