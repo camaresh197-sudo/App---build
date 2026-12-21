@@ -148,6 +148,14 @@ const CAN_S := 1.25                    # the cannon's size over the giant's scal
 var cannon: Node3D
 var can_ik: SkeletonModifier3D          # TwoBoneIK3D: both arms onto the grips, faded in by influence
 var can := {"on": false, "k": 0.0, "fan": -1, "kick": 0.0}
+# v56: Patrick's finish leaves a bead of cum on Jeff's lip (his left corner, head-bone space in model metres), carried by
+# the head bone so it shows in the stage view and the big screen's close-up; it stays through the intro and his whole
+# first verse (user: "left there longer") and slowly melts away at 8.4 s (A2 ends 8.28)
+var lip_drop: BoneAttachment3D
+var lip_drop_parts: Array = []
+var lipdrop_s := 0.0
+var lipdrop_want := 0.0
+const LIPDROP := Vector3(0.022, 0.053, 0.139)
 var shirts_saved := 0
 var fans_lost := 0
 var fp_f := 1.0                       # focal length, field units
@@ -188,19 +196,20 @@ var started := false
 # v54 (user: "At the start of the level, the stage is the color of the pillar. There is a countdown timer of ten seconds...
 # the stage opens up... raises from the bottom of the pillar... Jeff and Patrick are aggressively making out... realize they
 # are on stage... Jeff gives a short intro"): INTRO s of pre-roll with the song clock held back, t runs from -INTRO to 0
-# 2026-12-20 (user: "As the stage rises he is mid act. He doesn't start it after the stage rises", then "Have the
-# visible length of the action to be the same. Just extend it, but only add on the non visible time"): duo_blow is
-# 11.8 s - a 1.8 s hidden lead-in (kneel-down in the dark) plus the full 10 s of action. It starts at -18.1, the stage
-# lifts at -16.3 as the action begins, and it ends at -6.3, when the old make-out end sat, so the notice, walk home and
-# count-in (-4.43) keep their original timing. The pre-roll is 1.8 s longer, all of it before the lift.
-const INTRO := 26.8
-const CD_T0 := -26.8                   # the ten second countdown: 10 at CD_T0, 1 at CD_T0 + 9
+# 2026-12-20 (user: "As the stage rises he is mid act..." then pause + 30% slower count-in, and "some of the liquid left on
+# Jeff's lip after the first animation"): duo_blow is 11.8 s - a 1.8 s hidden lead-in (kneel-down in the dark) plus the
+# full 10 s of action. It starts at -19.27, the stage lifts at -17.47 as the action begins, and it ends at -7.47. The
+# count-in is re-cut (0.45 s pause + count-in 28% slower, tools/boss_intro/make_intro_audio.py) to 5.5 s, ending 0.1 s
+# before t = 0; all the pre-roll landmarks moved 1.17 s earlier with it so the notice, walk home and beat before the
+# count-in keep their spacing. The pre-roll is 1.17 s longer (27.97 s), all before the stage lifts.
+const INTRO := 27.97
+const CD_T0 := -INTRO                  # the ten second countdown: 10 at CD_T0, 1 at CD_T0 + 9
 const LID_T0 := CD_T0 + 10.0           # the timer hits 0: the shaft's lid starts to part (nothing moves before this)
 const LID_T1 := LID_T0 + 1.8
-const RISE_T0 := -16.3                 # the stage's lift out of the shaft (duo_blow's visible action starts here)
-const RISE_T1 := -9.8
+const RISE_T0 := LID_T0 + 0.5          # the stage's lift out of the shaft (duo_blow's visible action starts here)
+const RISE_T1 := RISE_T0 + 6.5
 var spot_t := -5.0                     # the spots come on when the bosses are on their marks for the song
-const ANN_T := -16.8                   # the announcer
+const ANN_T := LID_T0                  # the announcer
 const INTRO_PAUSE := 0.8               # a beat of quiet after the count-in, then the song starts as it always did
 var intro_t0 := 0.0
 var intro_on := false
@@ -235,6 +244,7 @@ var call_w := 0.0
 var lyric := ""
 var lyric_words: Array = []
 var lyric_t0 := 0.0
+var lyric_dur := 3.6                   # the intro's re-cut count-in runs 5.5 s, so the line stays up for the last word
 var _lyr_w: Array = []
 var _lyr_tot := 0.0
 var dmg_j := 0.0
@@ -339,6 +349,7 @@ func _ready() -> void:
 		if FP: _cannon_build()
 	_load_lips("res://data/data_jeff_lipsync.json", J)
 	_load_lips("res://data/data_patrick_lipsync.json", P)
+	if FP: _lipdrop_build()
 	var mf := FileAccess.open("res://data/data_boss_moves.json", FileAccess.READ)
 	if mf:
 		var md = JSON.parse_string(mf.get_as_text())
@@ -768,7 +779,7 @@ func _spread_tick(c: Dictionary, dt: float) -> void:
 	var rate := SPREAD_RATE * (4.0 if in_pair else 1.0)
 	c.spx = move_toward(cur, want, rate * dt)
 # up close, both sway in the groove between moves (never the solo dance/sing loops: their arms reach through each other)
-# ---- v54 the pre-roll (t -26.8 .. 0): dark closed stage, ten second countdown, the announcer, the stage lifts out of
+# ---- v54 the pre-roll (t -27.97 .. 0): dark closed stage, ten second countdown, the announcer, the stage lifts out of
 # the shaft lighting up with Jeff already sucking Patrick off on it (mid act as it rises), notice the crowd, take their
 # marks, Jeff counts in
 func _intro_timeline(duo_j: Vector2, duo_p: Vector2, home_j: Vector2, home_p: Vector2) -> void:
@@ -781,11 +792,9 @@ func _intro_timeline(duo_j: Vector2, duo_p: Vector2, home_j: Vector2, home_p: Ve
 	at(LID_T0, func(): m.shake = maxf(m.shake, 0.2); m.snd.sfx("hit", 0.8))
 	at(RISE_T0, func(): m.shake = maxf(m.shake, 0.25); _call("STAGE UP"))
 	at(RISE_T1, func(): m.shake = maxf(m.shake, 0.3); m.snd.sfx("hit", 1.0))
-	# the 10 s blowjob (duo_blow, 11.8 s: a 1.8 s hidden lead-in then the full 10 s of action: Jeff drops to his knees
-	# and bobs while Patrick turns to him; Patrick finishes ~8.6 s into the action: he thrusts and shudders, Jeff pulls
-	# off, and both straighten up to their marks before the clip ends). The lead-in runs in the dark countdown tail, so
-	# the stage's lift catches the action already going and the visible length is unchanged.
-	var bt := -18.1
+	# 1.8 s hidden lead-in before the lift, so the stage's rise catches the action already going and the visible length
+	# is unchanged (bt = RISE_T0 - 1.8, clip ends bt + 11.8).
+	var bt := RISE_T0 - 1.8
 	at(bt, func():
 		J.ap.stop(); P.ap.stop(); _duo("duo_blow")
 		_face(J, "smile", 0.8, 2.0); _face(J, "tongue_out", 0.7, 2.0)
@@ -793,6 +802,7 @@ func _intro_timeline(duo_j: Vector2, duo_p: Vector2, home_j: Vector2, home_p: Ve
 	at(bt + 10.42, func():
 		m.snd.sfx("moan", 1.0)
 		for i in 4: at_now(0.11 * i, _spurt3)
+		_lipdrop(true)                                            # some of it stays on Jeff's lip after the blow
 		_face(P, "surprised", 0.8, 1.2); _face(J, "smile", 0.9, 1.2))
 	var mt := bt + 11.8
 	# they notice
@@ -808,6 +818,7 @@ func _intro_timeline(duo_j: Vector2, duo_p: Vector2, home_j: Vector2, home_p: Ve
 		_set_lyric("INTRO", t)
 		_face(J, "smile", 1.0, 5.0); _face(J, "brow_up_L", 0.7, 5.0); _face(J, "brow_up_R", 0.7, 5.0))
 	at(-0.05, func(): _base(J, "idle"); J.sang = false; _call("1 2 3!"))
+	at(8.4, func(): _lipdrop(false))                     # stays through the notice, walk, count-in and his first verse (A0 1.60-4.97, A2 4.92-8.28), then melts away
 func _intro_tick() -> void:
 	var k := smoothstep(RISE_T0, RISE_T1, t)
 	hall.rise_def = DECK * (1.0 - k)
@@ -976,6 +987,7 @@ func tick(dt: float) -> void:
 		_props(dt); hall.tick(t)
 	_update_char(J, dt); _update_char(P, dt)
 	if FP:
+		_lipdrop_tick(dt)
 		_cannon_tick(dt)
 		if close_vp and not qa_audio_only and not get_tree().root.has_meta("qa_skip_render"):
 			# the screen feed cannot be seen while he looks down/sideways: skip rendering it
@@ -1183,6 +1195,8 @@ func _sing(c: Dictionary, r: int) -> void:
 	_set_lyric(k, c.clip_t0)
 func _set_lyric(k: String, t0: float) -> void:
 	lyric = lips[k].text; lyric_words = lips[k].words; lyric_t0 = t0
+	lyric_dur = 3.6
+	if not lyric_words.is_empty(): lyric_dur = maxf(3.6, float(lyric_words[lyric_words.size() - 1][2]) + 0.15)
 	var cf := ThemeDB.fallback_font
 	_lyr_w.clear(); _lyr_tot = 0.0
 	for wd in lyric_words:
@@ -1839,7 +1853,7 @@ func draw_hud(R: float) -> void:
 		m.draw_string(f, Vector2(R * 0.5 - tw * 0.5 + 2, cy + 2), call_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(0, 0, 0, a * 0.6))
 		m.draw_string(f, Vector2(R * 0.5 - tw * 0.5, cy), call_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 0.85, 0.3, a))
 	# the line being sung, word by word, at the foot of the screen
-	if lyric != "" and t - lyric_t0 < 3.6:
+	if lyric != "" and t - lyric_t0 < lyric_dur:
 		var x := R * 0.5 - _lyr_tot * 0.5
 		for i in lyric_words.size():
 			var on := t - lyric_t0 >= float(lyric_words[i][1])
@@ -2049,6 +2063,35 @@ func _spurt3() -> void:
 		props.append({"k": "drip", "w": src + Vector3(randf_range(-0.08, 0.08), randf_range(-0.04, 0.04), randf_range(-0.08, 0.08)),
 			"v": Vector3(randf_range(-1.6, 0.3), randf_range(0.7, 2.2), randf_range(0.2, 1.3)),
 			"life": randf_range(0.9, 1.6), "age": 0.0, "r": randf_range(0.025, 0.05), "c": Color("fff7fb")})
+# v56 (user: "There should be some of the liquid left on Jeff's lip after the first animation"): a bead of Patrick's cum
+# caught on the corner of Jeff's mouth. BoneAttachment3D on the head bone carries it through the blow, the notice, the
+# walk home, the count-in and his first verse (A0, A2) in both the stage view and the big screen close-up; it melts away at 8.4.
+func _lipdrop_build() -> void:
+	if J.is_empty() or J.get("sk") == null: return
+	var sk: Skeleton3D = J.sk
+	var ba := BoneAttachment3D.new(); ba.name = "LipDrop"
+	ba.bone_name = "head"; ba.bone_idx = sk.find_bone("head")
+	sk.add_child(ba)
+	lip_drop = ba
+	var mt := _cmat(Color("ffffff"), 0.0, 0.12)
+	mt.emission_enabled = true; mt.emission = Color("ffffff"); mt.emission_energy_multiplier = 0.45
+	# the bead on the corner of his lower lip and one heavier drop hanging toward the goatee
+	for d in [[0.0098, LIPDROP], [0.0062, LIPDROP + Vector3(0.003, -0.017, -0.002)]]:
+		var sp := SphereMesh.new(); sp.radius = float(d[0]); sp.height = float(d[0]) * 2.0
+		sp.radial_segments = 16; sp.rings = 8
+		var mi := MeshInstance3D.new(); mi.mesh = sp; mi.material_override = mt; mi.position = d[1]
+		mi.layers = 1
+		ba.add_child(mi); lip_drop_parts.append(mi)
+	lip_drop.visible = false
+func _lipdrop(on: bool) -> void:
+	lipdrop_want = 1.0 if on else 0.0
+	if lip_drop != null and on: lip_drop.visible = true
+func _lipdrop_tick(dt: float) -> void:
+	if lip_drop == null: return
+	lipdrop_s = move_toward(lipdrop_s, lipdrop_want, dt / (0.25 if lipdrop_want > lipdrop_s else 1.1))   # grows in at the finish, melts slowly after his verse
+	var sc := maxf(0.001, lipdrop_s)
+	for mi in lip_drop_parts: (mi as MeshInstance3D).scale = Vector3.ONE * sc
+	if lipdrop_want <= 0.0 and lipdrop_s <= 0.001: lip_drop.visible = false
 func _pile() -> Array:
 	return props.filter(func(o): return o.k == "log")
 func _props(dt: float) -> void:
