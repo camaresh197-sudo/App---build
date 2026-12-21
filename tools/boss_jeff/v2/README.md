@@ -1,0 +1,7 @@
+# Jeff v2 (art/jeff_boss.glb)
+Needs Blender 5.2, numpy/scipy/PIL and the public MPFB2 data (see `../../pillar_dancers/mama/README.md`).
+1. `blender -b --factory-startup -P geo.py` -> `g.blend` + `g.npz` (body.py fits MakeHuman's CC0 male to Jeff's bones, build_parts.py makes hat, hair, clothes; `src.blend` = armature, hands, face parts of the first model). Arguments: file header.
+2. `python3 tex.py g.npz TEX 1` -> painted atlases.
+3. `blender -b --factory-startup -P export.py -- g.blend TEX gm.blend mesh.glb`
+4. `python3 splice.py RIG.glb mesh.glb OUT.glb`: RIG = any earlier jeff_boss.glb (`git show 3ae4eb4e:godot/hula/art/jeff_boss.glb`). Its nodes, skin and 57 clips are kept; only meshes, materials and images change. Never round-trip the rig through Blender.
+Textures must import VRAM-compressed (14 MB; 87 MB otherwise). For new texture files, add `[importer_defaults] texture={"compress/mode": 2, "mipmaps/generate": true}` to project.godot for the first import, then remove it.
