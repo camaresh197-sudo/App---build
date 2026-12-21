@@ -909,6 +909,7 @@ def build_outfit_and_accessories(mat_bra, mat_bra_trim, mat_shorts, mat_belt, ma
     bm_bw = bmesh.new()
     bm_bs = bmesh.new()
     bm_bg = bmesh.new()
+    bm_bgld = bmesh.new()
     bm_gps = bmesh.new()
     bm_lr = bmesh.new()
     bm_lg = bmesh.new()
@@ -933,7 +934,7 @@ def build_outfit_and_accessories(mat_bra, mat_bra_trim, mat_shorts, mat_belt, ma
                 add_box(bm_bg, (hx, -0.076, qz + 0.018), (0.058, 0.010, 0.008))
         # Lime-green padded forefoot strap + side buckle + rear pink heel pull-tab
         add_torus(bm_bg, (hx, -0.075, 0.098), 0.058, 0.011, maj_segs=14, min_segs=5, rot=Euler((-0.62, 0.0, 0.0)))
-        add_box(bm_gld, (hx + side * 0.060, -0.066, 0.092), (0.014, 0.024, 0.024))
+        add_box(bm_bgld, (hx + side * 0.060, -0.066, 0.092), (0.014, 0.024, 0.024))
         add_torus(bm_bp, (hx, 0.072, 0.214), 0.016, 0.005, maj_segs=10, min_segs=4, rot=Euler((0.0, math.pi * 0.5, 0.0)))
 
     # Deluxe GPS Ankle Monitor on RIGHT ankle (x = +0.105)
@@ -949,6 +950,7 @@ def build_outfit_and_accessories(mat_bra, mat_bra_trim, mat_shorts, mat_belt, ma
         new_obj("Mama_BootsWhite", bm_bw, mat_white),
         new_obj("Mama_BootsSole", bm_bs, mat_sole),
         new_obj("Mama_BootsGreen", bm_bg, mat_green),
+        new_obj("Mama_BootsGold", bm_bgld, mat_gold),
         new_obj("Mama_GPSMonitor", bm_gps, mat_dark),
         new_obj("Mama_GPSLedRed", bm_lr, mat_led_red),
         new_obj("Mama_GPSLedGrn", bm_lg, mat_led_grn),
@@ -1039,7 +1041,7 @@ def weight_mesh(obj, arm_obj):
             w["hips"] = 0.15
         elif nm in ("Mama_GPSMonitor", "Mama_GPSLedRed", "Mama_GPSLedGrn"):
             w["shin.R"] = 1.0
-        elif nm in ("Mama_BootsPink", "Mama_BootsWhite", "Mama_BootsSole", "Mama_BootsGreen"):
+        elif nm in ("Mama_BootsPink", "Mama_BootsWhite", "Mama_BootsSole", "Mama_BootsGreen", "Mama_BootsGold"):
             sd = "L" if p.x < 0.0 else "R"
             if p.z > 0.165:
                 t = smoothstep(0.155, 0.215, p.z)
