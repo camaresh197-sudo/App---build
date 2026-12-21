@@ -58,6 +58,7 @@ jobs:
         run: |
           mkdir -p out/stills
           xvfb-run -a python3 tools/render_pillar.py out/pillar.mp4 \
+            --workers 1 \
             --start "${{ inputs.start }}" \
             --end "${{ inputs.end }}" \
             --fps "${{ inputs.fps }}" \
