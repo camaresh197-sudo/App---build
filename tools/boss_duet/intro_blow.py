@@ -43,7 +43,7 @@ def bone_delta(rig, pose, bone):
     return M[:3, :3] @ rig.W0[k].T
 
 # rest markers (glTF coords: X left, Y up, Z front)
-J_MOUTH = np.array([0.0, 1.71, 0.135])      # lips centre (front)
+J_MOUTH = np.array([0.0, 1.696, 0.112])      # open-mouth centre (jaw down ~20 deg: upper lip stays ~1.713, lower lip drops to ~1.679, front z ~0.10-0.135)
 P_CROTCH = np.array([0.0, 0.706, 0.145])    # jeans bulge front
 P_HIP_L = np.array([0.168, 0.648, 0.070])    # P left thigh front, below the fly (palms grip his thighs, clear of the cock)
 P_HIP_R = np.array([-0.168, 0.648, 0.070])   # P right thigh front
@@ -111,7 +111,8 @@ LEAD = 1.8                                      # hidden lead-in: the clip start
                                                 # the kneel-down is in the dark and the visible action keeps its 10 s
 DUR = 10.0 + LEAD
 # ---- Patrick
-P_YAW = -55.0
+P_YAW = -98.0                                    # facing Jeff along Jeff's own yaw: the shaft comes straight at Jeff in the
+                                                 # profile the big-screen camera sees (was -55: the shaft crossed Jeff's jaw)
 P_ROOT = np.array([-0.04, -0.030, 0.015])      # world root offset from his node during the act
 P_TURN_T = 0.55                                 # turn from front to face Jeff
 P_FEET = 0.175                                  # half distance of the ankles
@@ -136,10 +137,10 @@ BUCK_AMP = [0.80, 0.92, 1.05, 1.25]
 COCK_ROOT = np.array([0.0, 0.700, 0.120])
 COCK_AXIS = np.array([0.0, 0.34, 1.0]) / np.sqrt(1.0 + 0.34 * 0.34)
 COCK_LEN = 0.186
-COCK_IN = 0.052                                  # lips-front marker along the shaft at depth 1 (lips 1.5 cm out of the fly)
-COCK_OUT = COCK_LEN + 0.004                      # pulled back to the glans tip: lips round the tip
-J_LEAN_OUT = np.array([24.0, 27.0, 18.0])
-J_LEAN_IN = np.array([31.0, 34.0, 23.0])
+COCK_IN = 0.116                                  # lips-front marker along the shaft at depth 1 (glans base is 0.120: the whole glans sits in the mouth, shaft at the lips)
+COCK_OUT = 0.172                                 # pulled back to the glans tip: the front 1.4 cm of the glans stays between the lips (never leaves the mouth)
+J_LEAN_OUT = np.array([17.0, 19.0, 12.0])        # a shallower bend so the lifted head can face the shaft (was 24/27/18)
+J_LEAN_IN = np.array([22.0, 24.0, 16.0])
 J_HEAD_OUT = np.array([-10.0, -4.0, 0.0, 0.0])  # neck_rx, head_rx, head_ry, head_rz
 J_HEAD_IN = np.array([-18.0, -8.0, 0.0, 0.0])
 
@@ -286,12 +287,34 @@ def _cock_frame(pp_body):
     ax = bone_delta(Pr, pp_body, 'hips') @ COCK_AXIS
     return base, ax / np.linalg.norm(ax)
 
+def _head_fwd(lean, head):
+    body = j_block(J_YAW, np.zeros(3), lean, head)
+    f = bone_delta(Jr, body, 'head') @ np.array([0.0, 0.0, 1.0])
+    return f / np.linalg.norm(f)
+
+def _aim_head(lean, head, ax):
+    """turn/tilt Jeff's head (rx, ry) so his mouth faces straight down the shaft: the lips go round the shaft axis and the
+    glans goes into the open mouth, instead of the shaft crossing his jaw and poking out under the chin"""
+    h = np.array(head, float)
+    tgt = -np.asarray(ax, float); tgt = tgt / np.linalg.norm(tgt)
+    for _ in range(24):
+        f = _head_fwd(lean, h)
+        err = tgt - f
+        if float(err @ err) < 1e-10: break
+        J = np.zeros((3, 2))
+        for k, col in ((0, 1), (1, 2)):
+            dh = np.zeros(4); dh[col] += 0.25
+            J[:, k] = (_head_fwd(lean, h + dh) - _head_fwd(lean, h - dh)) / 0.5
+        d, *_ = np.linalg.lstsq(J, err, rcond=None)
+        h[1] += float(np.clip(d[0], -12.0, 12.0)); h[2] += float(np.clip(d[1], -12.0, 12.0))
+    return h
+
 def _j_kneel_ref():
     """reference: mouth at mid-stroke (d=0.5), mid lean/head -> the pelvis root the fixed knees sit under"""
     pp = _p_ref()
     base, ax = _cock_frame(pp)
     target = base + ax * 0.5 * (COCK_OUT + COCK_IN)
-    lean = 0.5 * (J_LEAN_OUT + J_LEAN_IN); head = 0.5 * (J_HEAD_OUT + J_HEAD_IN)
+    lean = 0.5 * (J_LEAN_OUT + J_LEAN_IN); head = _aim_head(lean, 0.5 * (J_HEAD_OUT + J_HEAD_IN), ax)
     body = j_block(J_YAW, np.zeros(3), lean, head)
     m0 = pt_on(Jr, body, 'head', J_MOUTH)
     return target - m0
@@ -408,13 +431,13 @@ def p_arms(pp_body, jp, t, info):
     pL = pt_on(Jr, jp, 'head', J_HEAD_L) + np.array([-GAP, 0, 0])
     pR = pt_on(Jr, jp, 'head', J_HEAD_R) + np.array([-GAP, 0, 0])
     Dh = bone_delta(Jr, jp, 'head')
-    # P right hand -> J +X side (far); P left hand -> J -X side (near)
-    dirR_J = Dh @ unit([-0.15, -0.32, 0.94]); dirL_J = Dh @ unit([0.15, -0.32, 0.94])
+    # P right hand (far shoulder) -> J's left side (far); P left hand (near shoulder) -> J's right side (near), no cross-reach
+    dirR_J = Dh @ unit([-0.30, -0.32, 0.90]); dirL_J = Dh @ unit([0.30, -0.32, 0.90])
     # gentle grip: press in a touch on in-strokes
     dep = min(max(j_depth(t), 0.0), 1.1)
     press = 0.004 * dep
     dirR_J[:] = dirR_J  # (kept explicit)
-    tR = pR - dirR_J * P_PALM; tL = pL - dirL_J * P_PALM
+    tR = pL - dirR_J * P_PALM; tL = pR - dirL_J * P_PALM
     tR[0] += -0.004 * press / 0.004 * 0.0
     q = clone(pp_body)
     q, wR, missR = arm_ik_world(Pr, sP, q, 'R', tR, pole=unit([-0.48, -0.55, -0.50]), hand_dir=dirR_J)
@@ -437,6 +460,7 @@ def j_kneel_full(t, pp_body, info):
         cyc = (t - BOB_START) / 0.55
         head[3] += 1.2 * np.sin(np.pi * cyc)
     base, ax = _cock_frame(pp_body)
+    head = _aim_head(lean, head, ax)
     target = base + ax * (COCK_OUT - (COCK_OUT - COCK_IN) * dep)
     # settle a little lower / back on his heels after pulling off
     if t > PULL_T1:

@@ -287,6 +287,7 @@ var moves := {}                        # data_boss_moves.json: move -> {who, len
 const AK_J := {
 	"AI": {"jawOpen": .55, "mouthLowerDown_LR": .20, "mouthUpperUp_LR": .10, "mouthStretch_LR": .10},
 	"open": {"jawOpen": .55, "mouthLowerDown_LR": .20, "mouthUpperUp_LR": .10, "mouthStretch_LR": .10},
+	"suck": {"jawOpen": 1.0, "mouthLowerDown_LR": .55, "mouthUpperUp_LR": .25, "mouthPucker": .10},  # wide open for the blow: jaw 20 deg + lips part ~4.8 cm round the 4.3 cm glans
 	"E": {"jawOpen": .15, "mouthStretch_LR": .55, "mouthSmile_LR": .25, "mouthUpperUp_LR": .10, "mouthLowerDown_LR": .10},
 	"O": {"jawOpen": .30, "mouthFunnel": .80, "mouthPucker": .15},
 	"U": {"jawOpen": .10, "mouthPucker": .85, "mouthFunnel": .35},
@@ -818,8 +819,10 @@ func _intro_timeline(duo_j: Vector2, duo_p: Vector2, home_j: Vector2, home_p: Ve
 	var bt := RISE_T0 - 1.8
 	at(bt, func():
 		J.ap.stop(); P.ap.stop(); _duo("duo_blow")
-		_face(J, "smile", 0.8, 2.0); _face(J, "tongue_out", 0.7, 2.0)
+		_face(J, "smile", 0.8, 5.6); _face(J, "tongue_out", 0.7, 5.5)
 		_face(P, "smile", 0.8, 2.0); _face(P, "brow_up_L", 0.6, 2.0); _face(P, "brow_up_R", 0.6, 2.0))
+	at(RISE_T0 + 3.55, func():                                   # just before the cock pops out: Jeff's mouth opens wide round it
+		_face(J, "suck", 1.0, 5.2))
 	at(RISE_T0 + 3.70, func(): _cock_whip())                 # out through the fly with a spring pop as Jeff pulls back
 	at(RISE_T0 + 9.12, func(): _cock_tuck())                 # slid back into his pants as they straighten up after the finish
 	at(bt + 10.42, func():
@@ -2162,8 +2165,10 @@ func _cock_build() -> void:
 	pivot.scale = Vector3.ONE * 0.001
 	ba.visible = false
 func _cock_mesh() -> ArrayMesh:
-	var prof := [[0.0, 0.024], [0.016, 0.032], [0.058, 0.0325], [0.106, 0.0310], [0.120, 0.0315], [0.128, 0.0385],
-		[0.139, 0.0405], [0.151, 0.0375], [0.163, 0.0290], [0.174, 0.0180], [0.182, 0.0075]]
+	# 0.66x radial vs v57: glans 4.3 cm across, shaft 3.5 cm - fits between Jeff's lips when his jaw is open (was 6.5 cm and stayed outside
+	# the closed mouth / poked past the chin)
+	var prof := [[0.0, 0.0127], [0.016, 0.0169], [0.058, 0.0172], [0.106, 0.0164], [0.120, 0.0166], [0.128, 0.0203],
+		[0.139, 0.0214], [0.151, 0.0198], [0.163, 0.0153], [0.174, 0.0095], [0.182, 0.0040]]
 	var seg := 18
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
