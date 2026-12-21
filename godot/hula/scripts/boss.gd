@@ -156,6 +156,22 @@ var lip_drop_parts: Array = []
 var lipdrop_s := 0.0
 var lipdrop_want := 0.0
 const LIPDROP := Vector3(0.022, 0.053, 0.139)
+# v57 (user: the blow read as "doing something to the air" / "How is there a liquid if it's to his pants?", then "have
+# it whipped out and then he tucks it into his pants after"): Patrick's cock out through an open fly in the jeans for
+# duo_blow only, so Jeff's mouth is round something and the spurts have a source. Runtime lathe mesh on his hips bone
+# (model rest coords match tools/boss_duet/intro_blow.py COCK_*); it springs out when the pair rises into frame and
+# tucks back into the fly as they straighten up at the end.
+var cock: BoneAttachment3D
+var cock_pivot: Node3D
+var cock_fly: Node3D
+var cock_bi := -1
+var cock_tip := Vector3.ZERO
+var cock_clock := 0.0
+var cock_whip_t := 1e9
+var cock_tuck_t := 1e9
+const COCK_ROOT := Vector3(0.0, 0.700, 0.120)
+const COCK_AXIS := Vector3(0.0, 0.3219, 0.9468)
+const COCK_LEN := 0.186
 var shirts_saved := 0
 var fans_lost := 0
 var fp_f := 1.0                       # focal length, field units
@@ -349,7 +365,9 @@ func _ready() -> void:
 		if FP: _cannon_build()
 	_load_lips("res://data/data_jeff_lipsync.json", J)
 	_load_lips("res://data/data_patrick_lipsync.json", P)
-	if FP: _lipdrop_build()
+	if FP: _lipdrop_build(); _cock_build()
+	if OS.get_environment("BOSS_COCK_DBG") == "1":
+		_cock_whip(); (J.node as Node3D).visible = false
 	var mf := FileAccess.open("res://data/data_boss_moves.json", FileAccess.READ)
 	if mf:
 		var md = JSON.parse_string(mf.get_as_text())
@@ -747,6 +765,9 @@ func _duo(name: String) -> void:
 		if cannon: cannon.visible = false
 	J.yaw = 0.0; P.yaw = 0.0
 	_shot(J, name, 0.12); _shot(P, name, 0.12)
+	if name == "duo_blow":
+		cock_whip_t = 1e9; cock_tuck_t = 1e9
+		if cock != null: cock.visible = false
 	if SLAPS.has(name):
 		var hitter: Dictionary = J if SLAPS[name][0] == "J" else P
 		var on: Dictionary = P if is_same(hitter, J) else J
@@ -799,6 +820,8 @@ func _intro_timeline(duo_j: Vector2, duo_p: Vector2, home_j: Vector2, home_p: Ve
 		J.ap.stop(); P.ap.stop(); _duo("duo_blow")
 		_face(J, "smile", 0.8, 2.0); _face(J, "tongue_out", 0.7, 2.0)
 		_face(P, "smile", 0.8, 2.0); _face(P, "brow_up_L", 0.6, 2.0); _face(P, "brow_up_R", 0.6, 2.0))
+	at(RISE_T0 + 3.70, func(): _cock_whip())                 # out through the fly with a spring pop as Jeff pulls back
+	at(RISE_T0 + 9.12, func(): _cock_tuck())                 # slid back into his pants as they straighten up after the finish
 	at(bt + 10.42, func():
 		m.snd.sfx("moan", 1.0)
 		for i in 4: at_now(0.11 * i, _spurt3)
@@ -988,6 +1011,7 @@ func tick(dt: float) -> void:
 	_update_char(J, dt); _update_char(P, dt)
 	if FP:
 		_lipdrop_tick(dt)
+		_cock_tick(dt)
 		_cannon_tick(dt)
 		if close_vp and not qa_audio_only and not get_tree().root.has_meta("qa_skip_render"):
 			# the screen feed cannot be seen while he looks down/sideways: skip rendering it
@@ -2056,13 +2080,20 @@ func _hand3() -> Vector3:
 	return _fp_stage(P.pos + Vector2(-0.3 * U, -0.9 * U), float(P.z))
 func _drop3(w: Vector3, v: Vector3) -> void:
 	props.append({"k": "fall", "w": w, "v": v, "sd": randf() * 100.0, "ang": randf() * TAU, "spin": randf_range(-4.0, 4.0), "life": 60.0, "age": 0.0})
-# Patrick's finish in the intro blow (duo_blow): white spurts out of his crotch that fall and bead on the deck
+# v57: Patrick's finish in the intro blow (duo_blow): white spurts out of the exposed cock tip, onto Jeff, then down to
+# bead on the deck
 func _spurt3() -> void:
-	var src: Vector3 = _bone_w(P, "hips") + Vector3(-0.30, -0.26, 0.22)
-	for i in 7:
-		props.append({"k": "drip", "w": src + Vector3(randf_range(-0.08, 0.08), randf_range(-0.04, 0.04), randf_range(-0.08, 0.08)),
-			"v": Vector3(randf_range(-1.6, 0.3), randf_range(0.7, 2.2), randf_range(0.2, 1.3)),
-			"life": randf_range(0.9, 1.6), "age": 0.0, "r": randf_range(0.025, 0.05), "c": Color("fff7fb")})
+	var src: Vector3 = _bone_w(P, "hips") + Vector3(-0.20, -0.03, 0.12)
+	if P.has("skel") and cock_bi >= 0 and (P.skel as Node3D).is_inside_tree():
+		var sk: Skeleton3D = P.skel
+		src = (sk.global_transform * sk.get_bone_global_pose(cock_bi)) * cock_tip
+	var aim: Vector3 = _bone_w(J, "head", Vector3(0.0, 0.03, 0.13)) - src
+	if aim.length() < 0.05: aim = Vector3(-0.75, 0.15, 0.55)
+	aim = aim.normalized()
+	for i in 9:
+		var v := aim * randf_range(0.7, 2.2) + Vector3(randf_range(-0.45, 0.45), randf_range(0.15, 0.9), randf_range(-0.35, 0.45))
+		props.append({"k": "drip", "w": src + Vector3(randf_range(-0.012, 0.012), randf_range(-0.012, 0.012), randf_range(-0.012, 0.012)),
+			"v": v, "life": randf_range(0.9, 1.6), "age": 0.0, "r": randf_range(0.020, 0.042), "c": Color("fff7fb")})
 # v56 (user: "There should be some of the liquid left on Jeff's lip after the first animation"): a bead of Patrick's cum
 # caught on the corner of Jeff's mouth. BoneAttachment3D on the head bone carries it through the blow, the notice, the
 # walk home, the count-in and his first verse (A0, A2) in both the stage view and the big screen close-up; it melts away at 8.4.
@@ -2092,6 +2123,99 @@ func _lipdrop_tick(dt: float) -> void:
 	var sc := maxf(0.001, lipdrop_s)
 	for mi in lip_drop_parts: (mi as MeshInstance3D).scale = Vector3.ONE * sc
 	if lipdrop_want <= 0.0 and lipdrop_s <= 0.001: lip_drop.visible = false
+# v57: the exposed cock for duo_blow (dark open fly + skin-toned shaft/glans out of Patrick's jeans bulge), on his hips
+# bone in rest-model coords so it follows the thrusts and bob. Built once; springs out when the pair rise into view and
+# tucks back into the jeans as they straighten up after the finish.
+func _cock_build() -> void:
+	if P.is_empty() or P.get("sk") == null: return
+	var sk: Skeleton3D = P.sk
+	var bi := sk.find_bone("hips")
+	if bi < 0: return
+	cock_bi = bi
+	var rest := sk.get_bone_global_rest(bi)
+	var ba := BoneAttachment3D.new(); ba.name = "Cock"
+	ba.bone_name = "hips"; ba.bone_idx = bi
+	sk.add_child(ba)
+	cock = ba
+	var holder := Node3D.new(); holder.name = "CockFrame"; holder.transform = rest.affine_inverse()
+	ba.add_child(holder)
+	cock_tip = rest.affine_inverse() * (COCK_ROOT + COCK_AXIS * COCK_LEN)     # hips-local tip for _spurt3
+	# open fly: dark slit of denim over the bulge, behind the shaft base (its own pivot so it can shut after the shaft)
+	var flyp := Node3D.new(); flyp.name = "FlyPivot"; flyp.position = COCK_ROOT
+	holder.add_child(flyp)
+	cock_fly = flyp
+	var sp := SphereMesh.new(); sp.radius = 1.0; sp.height = 2.0; sp.radial_segments = 20; sp.rings = 10
+	var flym := MeshInstance3D.new(); flym.mesh = sp; flym.material_override = _cmat(Color("0c0208"), 0.0, 0.9)
+	flym.position = Vector3(0.0, 0.716, 0.141) - COCK_ROOT; flym.scale = Vector3(0.034, 0.070, 0.016)
+	flyp.add_child(flym)
+	flyp.scale = Vector3.ONE * 0.001
+	# the shaft + glans: lathed tube along local +Z, rotated onto COCK_AXIS
+	var pivot := Node3D.new(); pivot.name = "CockPivot"; pivot.position = COCK_ROOT
+	holder.add_child(pivot)
+	cock_pivot = pivot
+	var mt := _cmat(Color(0.3392, 0.0097, 0.2428).linear_to_srgb(), 0.0, 0.32)
+	mt.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var cm := MeshInstance3D.new(); cm.mesh = _cock_mesh(); cm.material_override = mt
+	cm.position = COCK_AXIS * 0.002
+	cm.basis = Basis(Vector3(1, 0, 0), -atan2(COCK_AXIS.y, COCK_AXIS.z))
+	pivot.add_child(cm)
+	pivot.scale = Vector3.ONE * 0.001
+	ba.visible = false
+func _cock_mesh() -> ArrayMesh:
+	var prof := [[0.0, 0.024], [0.016, 0.032], [0.058, 0.0325], [0.106, 0.0310], [0.120, 0.0315], [0.128, 0.0385],
+		[0.139, 0.0405], [0.151, 0.0375], [0.163, 0.0290], [0.174, 0.0180], [0.182, 0.0075]]
+	var seg := 18
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings: Array = []
+	var vn := 0
+	for i in prof.size():
+		var j0: int = maxi(i - 1, 0); var j1: int = mini(i + 1, prof.size() - 1)
+		var slope: float = -(float(prof[j1][1]) - float(prof[j0][1])) / maxf(0.0001, float(prof[j1][0]) - float(prof[j0][0]))
+		var ring: Array = []
+		for k in seg:
+			var a := TAU * float(k) / float(seg)
+			st.set_normal(Vector3(cos(a), sin(a), slope).normalized())
+			st.add_vertex(Vector3(cos(a) * float(prof[i][1]), sin(a) * float(prof[i][1]), float(prof[i][0])))
+			ring.append(vn); vn += 1
+		rings.append(ring)
+	st.set_normal(Vector3(0, 0, 1)); st.add_vertex(Vector3(0, 0, COCK_LEN)); var tipi := vn; vn += 1
+	st.set_normal(Vector3(0, 0, -1)); st.add_vertex(Vector3(0, 0, 0)); var basei := vn; vn += 1
+	for i in prof.size() - 1:
+		for k in seg:
+			var a0: int = rings[i][k]; var a1: int = rings[i][(k + 1) % seg]
+			var b0: int = rings[i + 1][k]; var b1: int = rings[i + 1][(k + 1) % seg]
+			st.add_index(a0); st.add_index(b0); st.add_index(a1)
+			st.add_index(a1); st.add_index(b0); st.add_index(b1)
+	for k in seg:
+		st.add_index(int(rings[prof.size() - 1][k])); st.add_index(tipi); st.add_index(int(rings[prof.size() - 1][(k + 1) % seg]))
+		st.add_index(int(rings[0][(k + 1) % seg])); st.add_index(basei); st.add_index(int(rings[0][k]))
+	return st.commit()
+func _cock_whip() -> void:
+	cock_whip_t = cock_clock
+	cock_tuck_t = 1e9
+	if cock != null: cock.visible = true
+	if FP and m.snd != null: m.snd.sfx("pop", 0.55)
+func _cock_tuck() -> void:
+	cock_tuck_t = cock_clock
+func _cock_tick(dt: float) -> void:
+	if cock == null or cock_pivot == null or cock_fly == null: return
+	cock_clock += dt
+	var s := 0.0; var f := 0.0
+	var wt := cock_clock - cock_whip_t
+	var tt := cock_clock - cock_tuck_t
+	if tt >= 0.0:
+		var u := clampf(tt / 0.32, 0.0, 1.0)
+		s = 1.0 - u * u * (3.0 - 2.0 * u)                     # slides back inside the jeans
+		f = 1.0 - clampf((tt - 0.12) / 0.24, 0.0, 1.0)        # fly shuts behind it
+	elif wt >= 0.0:
+		var u := clampf(wt / 0.26, 0.0, 1.0)
+		var b := u - 1.0
+		s = 1.0 + 2.70158 * b * b * b + 1.70158 * b * b       # ease-out-back: springs out past full, settles with a wobble
+		f = clampf(wt / 0.14, 0.0, 1.0)
+	cock_pivot.scale = Vector3.ONE * (s if s > 0.001 else 0.001)
+	cock_fly.scale = Vector3.ONE * (f if f > 0.001 else 0.001)
+	if s <= 0.001 and f <= 0.001: cock.visible = false
 func _pile() -> Array:
 	return props.filter(func(o): return o.k == "log")
 func _props(dt: float) -> void:

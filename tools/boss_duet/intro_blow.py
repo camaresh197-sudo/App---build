@@ -1,6 +1,8 @@
-"""duo_blow: the intro blowjob (11.8 s = 1.8 s hidden lead-in + the 10 s action) for Jeff (kneeling, bobbing) and
-Patrick (standing, cums ~8.7 s into the action). The lead-in holds the standing start pose while the stage is still dark;
-the stage's rise begins exactly as the action does, so the whole 10 s of action stays visible (user, 2026-12-20).
+"""duo_blow: the intro blowjob (11.8 s = 1.8 s hidden lead-in + the 10 s action) for Jeff (kneeling, mouth working
+Patrick's exposed cock: it comes out through an open fly in his jeans, matched by the runtime mesh in boss.gd
+_cock_build) and Patrick (standing, cums ~8.7 s into the action, spurts from that tip). The lead-in holds the standing
+start pose while the stage is still dark; the stage's rise begins exactly as the action does, so the whole 10 s of
+action stays visible (user, 2026-12-20).
 Authored directly on the two GLB rigs with tools/pillar_anims glb_io/anims (no Blender needed to bake).
 All coordinates below are stage coordinates relative to JEFF's node (Jeff base at x=0, Patrick base at +GAP=0.75 m)."""
 import os, sys
@@ -43,8 +45,8 @@ def bone_delta(rig, pose, bone):
 # rest markers (glTF coords: X left, Y up, Z front)
 J_MOUTH = np.array([0.0, 1.71, 0.135])      # lips centre (front)
 P_CROTCH = np.array([0.0, 0.706, 0.145])    # jeans bulge front
-P_HIP_L = np.array([0.207, 0.790, 0.005])   # P left hip side (palm target)
-P_HIP_R = np.array([-0.207, 0.790, 0.005])  # P right hip side
+P_HIP_L = np.array([0.168, 0.648, 0.070])    # P left thigh front, below the fly (palms grip his thighs, clear of the cock)
+P_HIP_R = np.array([-0.168, 0.648, 0.070])   # P right thigh front
 J_HEAD_L = np.array([0.144, 1.795, -0.025]) # J left side of skull (palm target, far from camera in J yaw 82)
 J_HEAD_R = np.array([-0.144, 1.795, -0.025])# J right side of skull (near camera)
 
@@ -129,9 +131,13 @@ PULL_T0 = 8.58                                  # Jeff pulls off; Patrick's spur
 PULL_T1 = 8.96
 BUCK_T = [7.72, 8.02, 8.32, 8.58]              # Patrick's thrusts during the climax
 BUCK_AMP = [0.80, 0.92, 1.05, 1.25]
-# mouth stroke along Patrick's front normal
-OUT_OFF = 0.135                                 # mouth marker distance from crotch front at OUT (d=0)
-STROKE = 0.102                                  # how much closer at IN (d=1)
+# mouth stroke along Patrick's exposed cock (the runtime mesh in boss.gd _cock_build, same root/axis/length; rest coords
+# relative to Patrick: the shaft comes out of the open fly in front of the jeans bulge, angled slightly up)
+COCK_ROOT = np.array([0.0, 0.700, 0.120])
+COCK_AXIS = np.array([0.0, 0.34, 1.0]) / np.sqrt(1.0 + 0.34 * 0.34)
+COCK_LEN = 0.186
+COCK_IN = 0.052                                  # lips-front marker along the shaft at depth 1 (lips 1.5 cm out of the fly)
+COCK_OUT = COCK_LEN + 0.004                      # pulled back to the glans tip: lips round the tip
 J_LEAN_OUT = np.array([24.0, 27.0, 18.0])
 J_LEAN_IN = np.array([31.0, 34.0, 23.0])
 J_HEAD_OUT = np.array([-10.0, -4.0, 0.0, 0.0])  # neck_rx, head_rx, head_ry, head_rz
@@ -274,12 +280,17 @@ def _crotch_and_normal(pp):
     d = D @ np.array([0.0, 0.0, 1.0]); d = d / np.linalg.norm(d)
     return C, d
 
+def _cock_frame(pp_body):
+    """cock root (in Jeff's stage frame) and shaft axis for Patrick's posed body"""
+    base = pt_on(Pr, pp_body, 'hips', COCK_ROOT) + np.array([GAP, 0.0, 0.0])
+    ax = bone_delta(Pr, pp_body, 'hips') @ COCK_AXIS
+    return base, ax / np.linalg.norm(ax)
+
 def _j_kneel_ref():
     """reference: mouth at mid-stroke (d=0.5), mid lean/head -> the pelvis root the fixed knees sit under"""
     pp = _p_ref()
-    C, d = _crotch_and_normal(pp)
-    Cj = C + np.array([GAP, 0, 0])
-    target = Cj + d * (OUT_OFF - STROKE * 0.5)
+    base, ax = _cock_frame(pp)
+    target = base + ax * 0.5 * (COCK_OUT + COCK_IN)
     lean = 0.5 * (J_LEAN_OUT + J_LEAN_IN); head = 0.5 * (J_HEAD_OUT + J_HEAD_IN)
     body = j_block(J_YAW, np.zeros(3), lean, head)
     m0 = pt_on(Jr, body, 'head', J_MOUTH)
@@ -360,8 +371,8 @@ def j_arms(p, pp_body, t, info):
     hipL = pt_on(Pr, pp_body, 'hips', P_HIP_L)        # P-local; +GAP -> stage
     hipR = pt_on(Pr, pp_body, 'hips', P_HIP_R)
     Dp = bone_delta(Pr, pp_body, 'hips')
-    dirR_J = Dp @ unit([-0.42, -0.10, 0.90])          # J right hand on P left hip, wrapping to the front
-    dirL_J = Dp @ unit([0.42, -0.10, 0.90])           # J left hand on P right hip
+    dirR_J = Dp @ unit([-0.55, -0.16, 0.82])           # J right hand round P's left thigh, clear below the crotch
+    dirL_J = Dp @ unit([0.55, -0.16, 0.82])            # J left hand round P's right thigh
     palmR = np.array([hipL[0] + GAP, hipL[1], hipL[2]])
     palmL = np.array([hipR[0] + GAP, hipR[1], hipR[2]])
     # own thighs (relaxed) in J model coords
@@ -425,9 +436,8 @@ def j_kneel_full(t, pp_body, info):
     if t < BOB_END:
         cyc = (t - BOB_START) / 0.55
         head[3] += 1.2 * np.sin(np.pi * cyc)
-    C, d = _crotch_and_normal(pp_body)
-    Cj = C + np.array([GAP, 0, 0])
-    target = Cj + d * (OUT_OFF - STROKE * dep)
+    base, ax = _cock_frame(pp_body)
+    target = base + ax * (COCK_OUT - (COCK_OUT - COCK_IN) * dep)
     # settle a little lower / back on his heels after pulling off
     if t > PULL_T1:
         s = sstep(PULL_T1, PULL_T1 + 0.5, t)
@@ -497,10 +507,11 @@ if __name__ == '__main__':
         # quick sanity probe
         for t in (0.0, 0.35, 0.7, 1.04, 2.32, 4.5, 7.35, 7.68, 8.02, 8.58, 8.8, 9.3, 9.99):
             jp, pp, info = duo_pose(t + LEAD)
-            C, d = _crotch_and_normal(pp)
+            base, ax = _cock_frame(pp)
             m = pt_on(Jr, jp, 'head', J_MOUTH)
-            print('t %5.2f J mouth %s  P crotch(stage) %s  info %s' % (
-                t, np.round(m, 3), np.round(C + np.array([GAP, 0, 0]), 3),
+            print('t %5.2f J mouth %s  cock base %s tip %s  ax %s  mouth-along %.3f  info %s' % (
+                t, np.round(m, 3), np.round(base, 3), np.round(base + ax * COCK_LEN, 3), np.round(ax, 3),
+                float((m - base) @ ax),
                 {k: round(v, 4) for k, v in info.items()}))
         print('J_REF_ROOT', np.round(J_REF_ROOT, 3))
         print('bob peaks', BOB_PEAKS)
