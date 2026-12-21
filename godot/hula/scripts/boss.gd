@@ -217,10 +217,14 @@ var started := false
 # full 10 s of action. It starts at -19.27, the stage lifts at -17.47 as the action begins, and it ends at -7.47. The
 # count-in is re-cut (0.45 s pause + count-in 28% slower, tools/boss_intro/make_intro_audio.py) to 5.5 s, ending 0.1 s
 # before t = 0; all the pre-roll landmarks moved 1.17 s earlier with it so the notice, walk home and beat before the
-# count-in keep their spacing. The pre-roll is 1.17 s longer (27.97 s), all before the stage lifts.
-const INTRO := 27.97
-const CD_T0 := -INTRO                  # the ten second countdown: 10 at CD_T0, 1 at CD_T0 + 9
-const LID_T0 := CD_T0 + 10.0           # the timer hits 0: the shaft's lid starts to part (nothing moves before this)
+# count-in keep their spacing. The pre-roll became 27.97 s then; the 5 s timer below makes it 22.97 s.
+# 2026-12-21 (user: "Timer only needs to be 5 seconds long. Use the same announcer we had for the trump level"): the
+# countdown card runs CD_SECS = 5 s (0:05 .. 0:00) instead of 10 s, so the pre-roll is 5 s shorter; everything from the
+# lid opening on (LID_T0, rise, duo_blow, notice, count-in) keeps its old time relative to the song.
+const INTRO := 22.97
+const CD_SECS := 5.0                   # the countdown card's length: 0:05 at CD_T0 .. 0:00 at LID_T0
+const CD_T0 := -INTRO                  # the countdown starts with the level: 5 at CD_T0, 1 at CD_T0 + 4
+const LID_T0 := CD_T0 + CD_SECS        # the timer hits 0: the shaft's lid starts to part (nothing moves before this)
 const LID_T1 := LID_T0 + 1.8
 const RISE_T0 := LID_T0 + 0.5          # the stage's lift out of the shaft (duo_blow's visible action starts here)
 const RISE_T1 := RISE_T0 + 6.5
@@ -367,7 +371,7 @@ func _ready() -> void:
 		if FP: _cannon_build()
 	_load_lips("res://data/data_jeff_lipsync.json", J)
 	_load_lips("res://data/data_patrick_lipsync.json", P)
-	if FP: _lipdrop_build(); _cock_build()
+	if FP: _lipdrop_build(); _cock_build(); _spit_build()
 	if OS.get_environment("BOSS_COCK_DBG") == "1":
 		_cock_whip(); (J.node as Node3D).visible = false
 	var mf := FileAccess.open("res://data/data_boss_moves.json", FileAccess.READ)
@@ -768,7 +772,8 @@ func _duo(name: String) -> void:
 	J.yaw = 0.0; P.yaw = 0.0
 	_shot(J, name, 0.12); _shot(P, name, 0.12)
 	if name == "duo_blow":
-		cock_whip_t = 1e9; cock_tuck_t = 1e9
+		cock_whip_t = 1e9; cock_tuck_t = 1e9; spit_acc = 0.0; spit_wet = 0.0
+		if spit_bead != null: spit_bead.visible = false
 		if cock != null: cock.visible = false
 	if SLAPS.has(name):
 		var hitter: Dictionary = J if SLAPS[name][0] == "J" else P
@@ -802,14 +807,14 @@ func _spread_tick(c: Dictionary, dt: float) -> void:
 	var rate := SPREAD_RATE * (4.0 if in_pair else 1.0)
 	c.spx = move_toward(cur, want, rate * dt)
 # up close, both sway in the groove between moves (never the solo dance/sing loops: their arms reach through each other)
-# ---- v54 the pre-roll (t -27.97 .. 0): dark closed stage, ten second countdown, the announcer, the stage lifts out of
+# ---- v54 the pre-roll (t -22.97 .. 0): dark closed stage, five second countdown, the announcer, the stage lifts out of
 # the shaft lighting up with Jeff already sucking Patrick off on it (mid act as it rises), notice the crowd, take their
 # marks, Jeff counts in
 func _intro_timeline(duo_j: Vector2, duo_p: Vector2, home_j: Vector2, home_p: Vector2) -> void:
 	at(CD_T0 - 0.05, func():
 		J.pos = duo_j; P.pos = duo_p; P.alpha = 1.0; _clear_alpha(P); P.node.visible = true
 		J.yaw = 0.0; P.yaw = 0.0; _duo_base())
-	for i in 10:
+	for i in int(CD_SECS):
 		at(CD_T0 + float(i), func(): m.snd.sfx("hit", 0.3))
 	at(ANN_T, func(): ann_p.play(); _call("LADIES AND GENTLEMEN"))
 	at(LID_T0, func(): m.shake = maxf(m.shake, 0.2); m.snd.sfx("hit", 0.8))
@@ -1016,6 +1021,7 @@ func tick(dt: float) -> void:
 	if FP:
 		_lipdrop_tick(dt)
 		_cock_tick(dt)
+		_spit_tick(dt)
 		_cannon_tick(dt)
 		if close_vp and not qa_audio_only and not get_tree().root.has_meta("qa_skip_render"):
 			# the screen feed cannot be seen while he looks down/sideways: skip rendering it
@@ -1962,7 +1968,7 @@ func _draw_card(cv: CanvasItem) -> void:
 	var w1 := f.get_string_size(l1, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
 	cv.draw_string_outline(f, Vector2(320.0 - w1 * 0.5, 274), l1, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, 6, Color(0.25, 0.0, 0.15, a))
 	cv.draw_string(f, Vector2(320.0 - w1 * 0.5, 274), l1, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(1.0, 0.83, 0.16, a))
-	var rem := clampi(int(ceil(CD_T0 + 10.0 - t)), 0, 10)
+	var rem := clampi(int(ceil(CD_T0 + CD_SECS - t)), 0, int(CD_SECS))
 	if rem > 0 or fposmod(t - LID_T0, 0.4) < 0.25:                # at 0:00 it blinks
 		_clock(cv, 320.0, 322.0, 54.0, rem, t - CD_T0)
 func _card_tick() -> void:
@@ -2223,6 +2229,109 @@ func _cock_tick(dt: float) -> void:
 	cock_pivot.scale = Vector3.ONE * (s if s > 0.001 else 0.001)
 	cock_fly.scale = Vector3.ONE * (f if f > 0.001 else 0.001)
 	if s <= 0.001 and f <= 0.001: cock.visible = false
+# v58 (user: "Spit should be leaking out of Jeff's mouth too. More when the item is all the way pushed in"): clear saliva
+# drips off Jeff's lower lip corners through the blow; the drip rate follows the animation's depth curve (intro_blow.py
+# j_depth: BOB_PERIODS/BOB_AMPS per cycle up to BOB_END, held deep after the swallow) so it pours at full push-in.
+const SPIT_PERIODS := [0.68, 0.64, 0.60, 0.57, 0.54, 0.52, 0.50, 0.48, 0.46, 0.44, 0.42, 0.40, 0.40]
+const SPIT_AMPS := [0.70, 0.84, 0.96, 0.94, 1.02, 1.00, 1.06, 1.12, 1.16, 1.24, 1.32, 1.42, 1.52]
+const SPIT_BOB0 := 0.70
+const SPIT_BOB_END := 7.35
+const SPIT_T1 := 7.68
+const SPIT_PULL0 := 8.58
+const SPIT_PULL1 := 8.96
+var spit_root: Node3D
+var spit_mesh: SphereMesh
+var spit_mat: StandardMaterial3D
+var spit_drops: Array = []
+var spit_bead: BoneAttachment3D
+var spit_bead_parts: Array = []
+var spit_wet := 0.0
+var spit_acc := 0.0
+func _blow_depth(u: float) -> float:
+	if u <= SPIT_BOB0: return 0.0
+	if u < SPIT_BOB_END:
+		var acc := SPIT_BOB0
+		for i in SPIT_PERIODS.size():
+			var T: float = float(SPIT_PERIODS[i])
+			if u < acc + T or i == SPIT_PERIODS.size() - 1:
+				var f := clampf((u - acc) / T, 0.0, 1.0)
+				return (0.5 - 0.5 * cos(TAU * f)) * float(SPIT_AMPS[i])
+			acc += T
+	if u < SPIT_T1: return 1.10 * smoothstep(SPIT_BOB_END, SPIT_T1, u)
+	if u < SPIT_PULL0: return 1.10 + 0.02 * sin(TAU * 1.6 * (u - SPIT_T1))
+	if u < SPIT_PULL1: return 1.10 + (0.10 - 1.10) * smoothstep(SPIT_PULL0, SPIT_PULL1, u)
+	return 0.10 - 0.03 * smoothstep(9.2, 9.8, u)
+# 3D droplets under vp (layer 1) so they show in the stage view and the big-screen close-up alike
+func _spit_build() -> void:
+	spit_root = Node3D.new(); spit_root.name = "Spit"; vp.add_child(spit_root)
+	spit_mesh = SphereMesh.new(); spit_mesh.radius = 1.0; spit_mesh.height = 2.0; spit_mesh.radial_segments = 16; spit_mesh.rings = 8
+	spit_mat = _cmat(Color("eef8ff"), 0.0, 0.08)
+	spit_mat.emission_enabled = true; spit_mat.emission = Color("cfe8ff"); spit_mat.emission_energy_multiplier = 0.35
+	# a wet bead welling on the lower-lip corners and hanging under it (carried by the head bone like the cum bead)
+	if J.is_empty() or J.get("sk") == null: return
+	var sk: Skeleton3D = J.sk
+	spit_bead = BoneAttachment3D.new(); spit_bead.name = "SpitBead"
+	spit_bead.bone_name = "head"; spit_bead.bone_idx = sk.find_bone("head")
+	sk.add_child(spit_bead)
+	for d in [[Vector3(-0.025, 0.049, 0.138), 0.0095], [Vector3(-0.027, 0.028, 0.136), 0.0070],
+			[Vector3(0.024, 0.051, 0.138), 0.0075], [Vector3(0.025, 0.034, 0.137), 0.0055]]:
+		var sp := MeshInstance3D.new(); sp.mesh = spit_mesh; sp.material_override = spit_mat; sp.layers = 1
+		sp.position = d[0]; sp.scale = Vector3.ONE * 0.001
+		spit_bead.add_child(sp); spit_bead_parts.append([sp, float(d[1])])
+	spit_bead.visible = false
+func _spit_drop(off: Vector3, r: float, deep: float) -> void:
+	if spit_root == null: return
+	var mi := MeshInstance3D.new(); mi.mesh = spit_mesh; mi.material_override = spit_mat; mi.layers = 1
+	var w: Vector3 = _bone_w(J, "head", off)
+	mi.position = w; mi.scale = Vector3(r, r * (1.2 + 0.8 * deep), r)
+	spit_root.add_child(mi)
+	spit_drops.append({"mi": mi, "w": w, "r": r, "life": randf_range(0.85, 1.2),
+		"v": Vector3(randf_range(-0.25, 0.25), randf_range(-0.55, -0.15), randf_range(-0.25, 0.25))})
+func _spit_tick(dt: float) -> void:
+	if spit_root != null:
+		var live: Array = []
+		for o in spit_drops:
+			o.life = float(o.life) - dt
+			var w: Vector3 = o.w; var v: Vector3 = o.v
+			if w.y > DECK + 0.015:
+				v.y -= 9.8 * dt; w += v * dt
+				if w.y <= DECK + 0.015: w.y = DECK + 0.015; v = Vector3.ZERO
+				o.w = w; o.v = v
+			var mi: MeshInstance3D = o.mi
+			mi.position = w
+			var s: float = float(o.r) * clampf(float(o.life) / 0.22, 0.0, 1.0)
+			mi.scale = Vector3(s, s * (1.25 + minf(1.4, v.length() * 0.6)), s)
+			if float(o.life) > 0.0: live.append(o)
+			else: mi.queue_free()
+		spit_drops = live
+	var u: float = t - RISE_T0                 # visible blow action clock (intro_blow.py)
+	var deep := 0.0; var fade := 0.0
+	if u >= 3.82 and u <= 8.92:
+		var dep: float = _blow_depth(u)
+		deep = clampf((dep - 0.30) / 0.72, 0.0, 1.0)               # 0 on out-strokes, 1 all the way pushed in / held
+		fade = smoothstep(3.82, 4.06, u) * (1.0 - smoothstep(8.58, 8.90, u))
+	if fade > 0.0 and not dead_p:
+		spit_wet = minf(1.35, spit_wet + dt * (0.25 + 2.4 * deep) * fade)
+	else:
+		spit_wet = maxf(0.0, spit_wet - dt * 2.2)
+	var ws := clampf(spit_wet, 0.0, 1.35)
+	if spit_bead != null:
+		spit_bead.visible = ws > 0.02
+		for p in spit_bead_parts: (p[0] as MeshInstance3D).scale = Vector3.ONE * float(p[1]) * ws
+	if fade <= 0.0: return
+	var rate: float = (1.5 + 42.0 * pow(deep, 1.4)) * fade
+	if rate <= 0.05: return
+	spit_acc += rate * dt
+	while spit_acc >= 1.0:
+		spit_acc -= 1.0
+		var off: Vector3
+		var pick := randf()
+		if pick < 0.42: off = Vector3(-0.025, 0.043, 0.140)             # his right corner (near camera)
+		elif pick < 0.78: off = Vector3(0.024, 0.047, 0.138)            # his left corner
+		else: off = Vector3(randf_range(-0.018, 0.018), 0.033, 0.146)   # hangs off the lower lip
+		off += Vector3(randf_range(-0.005, 0.005), randf_range(-0.005, 0.005), randf_range(-0.004, 0.004))
+		_spit_drop(off, randf_range(0.018, 0.030) + 0.014 * deep, deep)
+		spit_wet = maxf(0.25, spit_wet - randf_range(0.08, 0.16))
 func _pile() -> Array:
 	return props.filter(func(o): return o.k == "log")
 func _props(dt: float) -> void:

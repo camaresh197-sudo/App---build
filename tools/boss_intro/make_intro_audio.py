@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Boss intro voice lines: the announcer and Jeff's count-in.
 
-Announcer: Piper en_US-ryan-high. Jeff: SoulX-Singer in his voice (prompt = tools/scratch/soulx's C4 prompt, targets
+Announcer (2026-12-21, user: "Use the same announcer we had for the trump level"): the anthem level's XTTS-v2
+announcer ("Damien Black", speed 0.82, phrases written by tools/boss_intro/gen_announcer_xtts.py), run through the
+same PA chain as tools/trump_anthem/prep_anthem_audio.py (trim, level, slap echo, band filter, presence, soft knee,
+fade). The old Piper en_US-ryan-high line was replaced. Jeff: SoulX-Singer in his voice (prompt = tools/scratch/soulx's C4 prompt, targets
 built by this repo's soulx_meta2 style: one note per word), rendered offline. The raw SoulX render is kept as
 tools/boss_intro/jeff_intro_raw.ogg (4.35 s). It goes to godot/hula/audio/boss_intro/{announcer,jeff_intro}.ogg.
 
@@ -16,21 +19,26 @@ tools/boss_jeff/lipsync.py), full-strength vowels opened by the loudness envelop
 count-in reads as words and not just an envelope (the first ten words' spans are the raw render's energy dips, the
 count-in's are its landmarks scaled by the stretch and the pause). Frames are 30 fps from the start of the clip file.
 
-Run (full rebuild, needs Piper + a fresh SoulX render):
-  python3 tools/boss_intro/make_intro_audio.py --models DIR --jeff-wav GENERATED.wav
+Run (full rebuild, needs a fresh SoulX render; announcer comes from the XTTS phrase wavs):
+  python3 tools/boss_intro/make_intro_audio.py --jeff-wav GENERATED.wav
+Regenerate the announcer only from the XTTS phrase wavs (tools/boss_intro/gen_announcer_xtts.py, no SoulX):
+  python3 tools/boss_intro/make_intro_audio.py --announcer
 Re-cut Jeff's line from the kept raw ogg (no Piper, no SoulX):
   python3 tools/boss_intro/make_intro_audio.py --retime
 """
 import argparse, json, math, os, subprocess, tempfile, wave
 import numpy as np
+import soundfile as sf
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+SR24 = 24000
 HERE = os.path.dirname(os.path.abspath(__file__))
 HULA = os.path.join(ROOT, "godot", "hula")
 LIPS = os.path.join(HULA, "data", "data_jeff_lipsync.json")
 RAW_OGG = os.path.join(HERE, "jeff_intro_raw.ogg")
+announcer_wavs = os.path.join(os.environ.get("TEMP", tempfile.gettempdir()), "opencode", "boss_intro_voice")
 LINES = {
-    "announcer": ("en_US-ryan-high", "Ladies and gentlemen! It's time to give it up for Jeff and Patrick!", 0.95),
+    "announcer": (None, "Ladies and gentlemen! It's time to give it up for Jeff and Patrick!", 1.0),
     "jeff_intro": (None, "It's your gay idol Jeff! Get ready for my gayness! One, two, three!", 1.0),
 }
 # the raw SoulX line's landmarks (seconds): "gayness!" ends and the count-in begins at SPLIT; the count-in words start
@@ -136,12 +144,61 @@ def encode(final_wav, out_ogg):
                     "-ar", "44100", "-ac", "1", "-c:a", "libvorbis", "-q:a", "5", out_ogg], check=True)
 
 
-def speak_piper(models, name, text, ls, out):
-    wav = tempfile.mktemp(suffix=".wav")
-    subprocess.run(["piper", "-m", os.path.join(models, name + ".onnx"), "--length-scale", str(ls), "--output_file", wav],
-                   input=text.encode(), check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    encode(wav, out)
-    os.remove(wav)
+def _pa_trim(y, thr_db=-42.0, pad=0.03):
+    e = np.abs(y); pk = e.max() + 1e-9; thr = pk * 10 ** (thr_db / 20.0)
+    nz = np.nonzero(e > thr)[0]
+    if len(nz) == 0: return y
+    a = max(0, nz[0] - int(pad * SR24)); b = min(len(y), nz[-1] + int(0.10 * SR24))
+    out = y[a:b].copy()
+    f = int(0.008 * SR24); out[:f] *= np.linspace(0, 1, f); out[-f:] *= np.linspace(1, 0, f)
+    return out
+
+
+def install_announcer():
+    """XTTS 'Damien Black' phrase wavs (gen_announcer_xtts.py) -> the anthem's PA chain -> audio/boss_intro/announcer.ogg
+    (chain copied from tools/trump_anthem/prep_anthem_audio.py so both levels' announcers match)"""
+    import scipy.signal as ss
+    root = announcer_wavs
+    global HULA
+    # phrase wavs are 24 kHz mono float
+    def load(nm):
+        y, sr = sf.read(os.path.join(root, nm))
+        if y.ndim > 1: y = y.mean(axis=1)
+        y = y.astype(np.float64)
+        if sr != SR24: y = ss.resample_poly(y, SR24, sr)
+        return y
+    def rms(y): return float(np.sqrt(np.mean(y ** 2) + 1e-12))
+    phr = [_pa_trim(load("a1.wav")), _pa_trim(load("a2.wav"))]
+    gaps = [0.50]
+    parts = [phr[0]]
+    for i, g in enumerate(gaps):
+        parts.append(np.zeros(int(g * SR24))); parts.append(phr[i + 1])
+    ann = np.concatenate(parts)
+    ann *= 0.16 / max(rms(ann), 1e-6)
+    echo = np.zeros(len(ann) + int(0.9 * SR24))
+    echo[:len(ann)] += ann
+    for dly, g, lo, hi in ((0.14, 0.30, 300, 3500), (0.31, 0.16, 250, 2800), (0.52, 0.08, 200, 2200)):
+        d = int(dly * SR24)
+        tap = ss.sosfilt(ss.butter(2, [lo, hi], btype="band", fs=SR24, output="sos"), ann)
+        echo[d:d + len(ann)] += tap * g
+    echo = ss.sosfilt(ss.butter(2, [110, 7500], btype="band", fs=SR24, output="sos"), echo)
+    hp = ss.sosfilt(ss.butter(2, 2400, btype="high", fs=SR24, output="sos"), echo)
+    echo = echo + 0.25 * hp
+    echo = np.tanh(echo * 1.6) / np.tanh(1.6)
+    echo = echo / (np.abs(echo).max() + 1e-9) * 0.94
+    f = int(0.5 * SR24); echo[-f:] *= np.linspace(1, 0, f) ** 1.3
+    tdir = tempfile.mkdtemp(prefix="boss_ann_")
+    try:
+        wav = os.path.join(tdir, "announce.wav")
+        sf.write(wav, echo.astype(np.float32), SR24, subtype="PCM_16")
+        out_ogg = os.path.join(HULA, "audio", "boss_intro", "announcer.ogg")
+        os.makedirs(os.path.dirname(out_ogg), exist_ok=True)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", wav, "-ar", "44100", "-ac", "1",
+                        "-c:a", "libvorbis", "-q:a", "5", out_ogg], check=True)
+        print("announcer ->", out_ogg, "%.2f s (phrases %s)" % (len(echo) / SR24, [round(len(p) / SR24, 2) for p in phr]))
+    finally:
+        for fn in os.listdir(tdir): os.remove(os.path.join(tdir, fn))
+        os.rmdir(tdir)
 
 
 def mouth(wav, text):
@@ -215,7 +272,11 @@ def install_intro_wav(raw_wav, text):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--models"); ap.add_argument("--jeff-wav"); ap.add_argument("--retime", action="store_true")
+    ap.add_argument("--announcer", action="store_true", help="rebuild announcer.ogg from the XTTS phrase wavs only")
     a = ap.parse_args()
+    if a.announcer:
+        install_announcer()
+        return
     if a.retime:
         tdir = tempfile.mkdtemp(prefix="boss_intro_")
         try:
@@ -225,11 +286,9 @@ def main():
             for fn in os.listdir(tdir): os.remove(os.path.join(tdir, fn))
             os.rmdir(tdir)
         return
-    if not a.models or not a.jeff_wav:
-        ap.error("--models and --jeff-wav are required unless --retime is given")
-    model, text, ls = LINES["announcer"]
-    speak_piper(a.models, model, text, ls, os.path.join(HULA, "audio", "boss_intro", "announcer.ogg"))
-    print("announcer ->", os.path.join(HULA, "audio", "boss_intro", "announcer.ogg"))
+    if not a.jeff_wav:
+        ap.error("--jeff-wav is required unless --retime or --announcer is given")
+    install_announcer()
     tdir = tempfile.mkdtemp(prefix="boss_intro_")
     try:
         raw = os.path.join(tdir, "raw.wav"); trim_level(a.jeff_wav, raw)
