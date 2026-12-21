@@ -212,6 +212,7 @@ var fill: DirectionalLight3D
 var spot: SpotLight3D
 var stage_spot: SpotLight3D
 var seat_lift: Node3D
+var seat_hero: Node3D
 var stage_grp: Node3D
 var pillar_grp: Node3D
 var jsc := JSCALE
@@ -698,33 +699,6 @@ func _pal_key(nodes: Dictionary, nm: String, pn: String) -> String:
 				best = ks; bl = ks.length()
 	return best
 
-func _load_arena() -> void:
-	if not ResourceLoader.exists("res://art/pillar_arena.glb"): return
-	var ps: PackedScene = ResourceLoader.load("res://art/pillar_arena.glb")
-	if ps == null: return
-	var n: Node3D = ps.instantiate()
-	world.add_child(n)
-	arena_node = n
-	arena_loaded = true
-	var pal: Dictionary = _load_palette("res://art/pillar_arena.json").get("nodes", {})
-	for c in n.find_children("*", "MeshInstance3D", true, false):
-		var m := c as MeshInstance3D
-		if m == null: continue
-		var nm := String(m.name)
-		var pn := String(m.get_parent().name) if m.get_parent() != null else nm
-		var key := _pal_key(pal, nm, pn)
-		if key != "":
-			var ent: Dictionary = pal[key]
-			var col := Color(str(ent.get("color", "#2a2f55")))
-			var kind := str(ent.get("kind", "lit"))
-			m.material_override = _get_mat(col, "lit" if kind == "lit" else "sky")
-		else:
-			m.material_override = _get_mat(Color("2a2f55"), "lit")
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		# arena is static, far away and huge: no need to cull per frame
-		if m.get_parent() != null and String(m.get_parent().name).begins_with("Arena"):
-			pass
-
 func _load_sunburst() -> bool:
 	if not ResourceLoader.exists("res://art/pillar_sunburst.glb"): return false
 	var ps: PackedScene = ResourceLoader.load("res://art/pillar_sunburst.glb")
@@ -897,6 +871,36 @@ func _build_seat_lift() -> void:
 		_box(seat_lift, Vector3(0.26, 0.09, 0.03), Vector3(1.08 * side, 1.7, -1.14), C_CYAN, Vector3.ZERO, "neon")
 		var br := _box(seat_lift, Vector3(0.1, 0.1, 2.9), Vector3(1.46 * side, 1.45, 0.0), steel)
 		br.rotation_degrees = Vector3(-24.0, 0, 0)
+	_build_seat_hero()
+
+func _build_seat_hero() -> void:
+	if seat_lift == null or seat_hero != null: return
+	if not ResourceLoader.exists("res://art/character_skinned.glb"): return
+	var ps: PackedScene = ResourceLoader.load("res://art/character_skinned.glb")
+	if ps == null: return
+	var n: Node3D = ps.instantiate()
+	if n == null: return
+	n.name = "SeatHero"
+	n.visible = false
+	# Verified from character_skinned.glb: rest already faces -Z (foot_l z=-0.072 < ankle_l z=-0.009),
+	# pelvis y=0.80 / hip y=0.771 -> offset y=-0.16 drops hips onto seat cushion top (y=0.56), back near backrest (z=0.62).
+	n.position = Vector3(0.0, -0.16, 0.14)
+	n.rotation = Vector3.ZERO
+	seat_lift.add_child(n)
+	seat_hero = n
+	for c in n.find_children("*", "Skeleton3D", true, false):
+		var sk := c as Skeleton3D
+		if sk == null: continue
+		# hip_l / knee_l rest local_X_in_world is exact [1, 0, 0] (thigh_l/shin_l are tilted diagonally)
+		for bn in ["hip_l", "hip_r"]:
+			var bi := sk.find_bone(bn)
+			if bi >= 0:
+				sk.set_bone_pose_rotation(bi, sk.get_bone_rest(bi).basis.get_rotation_quaternion() * Quaternion(Vector3.RIGHT, -1.48))
+		for bn in ["knee_l", "knee_r"]:
+			var bi := sk.find_bone(bn)
+			if bi >= 0:
+				sk.set_bone_pose_rotation(bi, sk.get_bone_rest(bi).basis.get_rotation_quaternion() * Quaternion(Vector3.RIGHT, 1.48))
+		break
 
 # ---------------------------------------------------------------- the stadium: Jeff & Patrick song hall (boss_hall.gd) in pillar mode
 func _build_hall() -> void:
@@ -1373,32 +1377,6 @@ func _set_sky_mood(tm: float) -> void:
 	sky_mat.ground_horizon_color = grh
 
 # armour slam: newly revealed groups pop out from ~0.2 scale with spin + overshoot bounce, then settle exactly on their rest transform
-func _armor_slam(st: int, t_since: float, step_t: float) -> void:
-	for e in armor_meshes:
-		var nd: MeshInstance3D = e[0]
-		var g := int(e[1])
-		var tf: Transform3D = e[2]
-		if g > st or g > 4:
-			if nd.transform != tf: nd.transform = tf
-			continue
-		var age := t_since - float(g) * step_t
-		if age < 0.0 or age > 0.36:
-			if nd.transform != tf: nd.transform = tf
-			continue
-		var u := age / 0.36
-		var f := 1.0
-		if u < 0.42:
-			f = lerpf(0.2, 1.18, 1.0 - pow(1.0 - u / 0.42, 2.2))
-		elif u < 0.72:
-			f = lerpf(1.18, 0.94, (u - 0.42) / 0.30)
-		else:
-			f = lerpf(0.94, 1.0, (u - 0.72) / 0.28)
-		var sg := 1.0 if tf.origin.x >= 0.0 else -1.0
-		var push := 1.0 - smoothstep(0.0, 0.5, u)
-		var off := Vector3(sg * 0.62, 0.5, 0.86).normalized() * push * 0.62
-		var spin := Basis.from_euler(Vector3(0.9, 1.4, 0.6) * (1.0 - smoothstep(0.0, 0.55, u)))
-		nd.transform = Transform3D(tf.basis * spin * Basis.from_scale(Vector3.ONE * f), tf.origin + off)
-
 func _armor_set_vis(mask: int) -> void:
 	# exact armour-group visibility: bit g = group g visible (groups 0 torso core, 1 jacket/chest, 2 arms, 3 belt/shorts/legs, 4 hat/helmet)
 	for e in armor_meshes:
@@ -2789,21 +2767,6 @@ func _jhold(clip: String, at: float) -> void:
 	jap.speed_scale = 0.0
 	jap.seek(clampf(at, 0.0, maxf(0.0, jap.get_animation(clip).length - 0.01)), true)
 
-func _j_stagger(secs: float) -> void:
-	jstagger_t = maxf(jstagger_t, secs)
-	climb_atk = ""
-	climb_wind = 0.0
-	fight_atk = ""
-	fight_wind = 0.0
-	_clear_laser()
-	bass_on = false
-	_beam_off()
-	volley_t = 0.0
-	volley_armed = false
-	_climb_clean_pending = false
-	pending.clear()
-	_jplay("pillar_stagger", 0.1, 1.0, true)
-
 func _beam_off() -> void:
 	beam_on = false
 	beam_dual = false
@@ -2983,6 +2946,7 @@ func _park_seat() -> void:
 		seat_lift.visible = true
 		seat_lift.position = Vector3(0.0, 0.0, 13.0)
 		seat_lift.rotation = Vector3.ZERO
+	if seat_hero: seat_hero.visible = false
 
 func _intro_scene(tm: float) -> void:
 	# resets per frame; the shots below set their own overlay strengths
@@ -3340,6 +3304,7 @@ func _intro_scene(tm: float) -> void:
 			# a) the seat pod wakes up
 			var ua := clampf(t4 / a_end, 0.0, 1.0)
 			_flash_v = maxf(_flash_v, 0.2 if _beat_hit(mk_s4 + 0.3, tm, BEAT2 * 2.0) else 0.0)
+			if seat_hero: seat_hero.visible = true
 			if seat_lift:
 				seat_lift.position = Vector3(0.0, 0.0 + 0.06 * absf(sin(tm * 14.0)) * ua, 13.0)
 			_set_cam(Vector3(2.4 * sin(tm * 0.6), 1.5 + 0.25 * ua, 8.4 - 0.8 * ua), Vector3(0.0, 1.25, 13.0), 42.0)
@@ -4442,9 +4407,6 @@ func _run_pending(p: Dictionary) -> void:
 		bolts.append(b)
 		_sfx("whoosh", 0.6)
 
-func _spawn_bolt_free_last_as_orb() -> void:
-	pass
-
 # ---------------------------------------------------------------- DUET mechanic
 func _start_duet(i: int) -> void:
 	if i < 0 or i >= duets.size():
@@ -4570,14 +4532,6 @@ func _hurt(dmg: float, label := "") -> void:
 	if m.get("shake") != null: m.shake = maxf(m.shake, 0.3 if not guard_on else 0.15)
 	if label != "" and not guard_on:
 		_popup(_cpos + _cfw * 2.5 + Vector3(0, 0.6, 0), label, Color("ff5a6a"))
-
-func _hurt_fixed(dmg: float) -> void:
-	if finished: return
-	if has_meta("god"):
-		m.hp = maxf(m.hp, 1.0); return
-	m.hp = maxf(0.0, m.hp - dmg)
-	hurt_flash = 1.0
-	if m.get("shake") != null: m.shake = maxf(m.shake, 0.3)
 
 func _try_fire(dt: float) -> void:
 	if state != "fight": return
@@ -4908,9 +4862,6 @@ func _fight_release(kind: String) -> void:
 		"laser":
 			# windup handles the warning; nothing here
 			fight_atk_cd = 2.6 + randf() * 0.4
-
-func _run_pending2(p: Dictionary) -> void:
-	pass
 
 func _update_laser(dt: float) -> void:
 	if laser_state == "":
@@ -5516,7 +5467,7 @@ func _draw_intro_captions(R: float, tm: float) -> void:
 				lines.append([str(parts[pi]), nc, nw, i == normals.size() - 1 and pi == 0])
 		if lines.size() > 3: lines = lines.slice(lines.size() - 3)
 		var fnt := ThemeDB.fallback_font
-		var y0 := 340.0 - float(lines.size() - 1) * 22.0
+		var y0 := 332.0 - float(lines.size() - 1) * 22.0
 		for li in lines.size():
 			var y := y0 + float(li) * 22.0
 			var lt := str(lines[li][0]); var lc: Color = lines[li][1]; var lw := str(lines[li][2])

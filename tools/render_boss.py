@@ -202,7 +202,7 @@ def main():
                 os.makedirs(a.stills, exist_ok=True)
                 for f in os.listdir(a.stills):
                     if f.startswith("still_"): os.remove(os.path.join(a.stills, f))
-                subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", vid, "-vsync", "0",
+                subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", vid, "-fps_mode", "passthrough",
                                 os.path.join(a.stills, "still_%04d.png")], check=True)
                 step = a.every / a.fps
                 print(f"stills: {len(os.listdir(a.stills))} PNGs in {a.stills}; still_NNNN is at {a.start:.2f} s + (NNNN-1) x {step:.3f} s")

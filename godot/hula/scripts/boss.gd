@@ -148,6 +148,30 @@ const CAN_S := 1.25                    # the cannon's size over the giant's scal
 var cannon: Node3D
 var can_ik: SkeletonModifier3D          # TwoBoneIK3D: both arms onto the grips, faded in by influence
 var can := {"on": false, "k": 0.0, "fan": -1, "kick": 0.0}
+# v56: Patrick's finish leaves a bead of cum on Jeff's lip (his left corner, head-bone space in model metres), carried by
+# the head bone so it shows in the stage view and the big screen's close-up; it stays through the intro and his whole
+# first verse (user: "left there longer") and slowly melts away at 8.4 s (A2 ends 8.28)
+var lip_drop: BoneAttachment3D
+var lip_drop_parts: Array = []
+var lipdrop_s := 0.0
+var lipdrop_want := 0.0
+const LIPDROP := Vector3(0.022, 0.053, 0.139)
+# v57 (user: the blow read as "doing something to the air" / "How is there a liquid if it's to his pants?", then "have
+# it whipped out and then he tucks it into his pants after"): Patrick's cock out through an open fly in the jeans for
+# duo_blow only, so Jeff's mouth is round something and the spurts have a source. Runtime lathe mesh on his hips bone
+# (model rest coords match tools/boss_duet/intro_blow.py COCK_*); it springs out when the pair rises into frame and
+# tucks back into the fly as they straighten up at the end.
+var cock: BoneAttachment3D
+var cock_pivot: Node3D
+var cock_fly: Node3D
+var cock_bi := -1
+var cock_tip := Vector3.ZERO
+var cock_clock := 0.0
+var cock_whip_t := 1e9
+var cock_tuck_t := 1e9
+const COCK_ROOT := Vector3(0.0, 0.700, 0.120)
+const COCK_AXIS := Vector3(0.0, 0.3219, 0.9468)
+const COCK_LEN := 0.186
 var shirts_saved := 0
 var fans_lost := 0
 var fp_f := 1.0                       # focal length, field units
@@ -188,19 +212,20 @@ var started := false
 # v54 (user: "At the start of the level, the stage is the color of the pillar. There is a countdown timer of ten seconds...
 # the stage opens up... raises from the bottom of the pillar... Jeff and Patrick are aggressively making out... realize they
 # are on stage... Jeff gives a short intro"): INTRO s of pre-roll with the song clock held back, t runs from -INTRO to 0
-# 2026-12-20 (user: "As the stage rises he is mid act. He doesn't start it after the stage rises", then "Have the
-# visible length of the action to be the same. Just extend it, but only add on the non visible time"): duo_blow is
-# 11.8 s - a 1.8 s hidden lead-in (kneel-down in the dark) plus the full 10 s of action. It starts at -18.1, the stage
-# lifts at -16.3 as the action begins, and it ends at -6.3, when the old make-out end sat, so the notice, walk home and
-# count-in (-4.43) keep their original timing. The pre-roll is 1.8 s longer, all of it before the lift.
-const INTRO := 26.8
-const CD_T0 := -26.8                   # the ten second countdown: 10 at CD_T0, 1 at CD_T0 + 9
+# 2026-12-20 (user: "As the stage rises he is mid act..." then pause + 30% slower count-in, and "some of the liquid left on
+# Jeff's lip after the first animation"): duo_blow is 11.8 s - a 1.8 s hidden lead-in (kneel-down in the dark) plus the
+# full 10 s of action. It starts at -19.27, the stage lifts at -17.47 as the action begins, and it ends at -7.47. The
+# count-in is re-cut (0.45 s pause + count-in 28% slower, tools/boss_intro/make_intro_audio.py) to 5.5 s, ending 0.1 s
+# before t = 0; all the pre-roll landmarks moved 1.17 s earlier with it so the notice, walk home and beat before the
+# count-in keep their spacing. The pre-roll is 1.17 s longer (27.97 s), all before the stage lifts.
+const INTRO := 27.97
+const CD_T0 := -INTRO                  # the ten second countdown: 10 at CD_T0, 1 at CD_T0 + 9
 const LID_T0 := CD_T0 + 10.0           # the timer hits 0: the shaft's lid starts to part (nothing moves before this)
 const LID_T1 := LID_T0 + 1.8
-const RISE_T0 := -16.3                 # the stage's lift out of the shaft (duo_blow's visible action starts here)
-const RISE_T1 := -9.8
+const RISE_T0 := LID_T0 + 0.5          # the stage's lift out of the shaft (duo_blow's visible action starts here)
+const RISE_T1 := RISE_T0 + 6.5
 var spot_t := -5.0                     # the spots come on when the bosses are on their marks for the song
-const ANN_T := -16.8                   # the announcer
+const ANN_T := LID_T0                  # the announcer
 const INTRO_PAUSE := 0.8               # a beat of quiet after the count-in, then the song starts as it always did
 var intro_t0 := 0.0
 var intro_on := false
@@ -235,6 +260,7 @@ var call_w := 0.0
 var lyric := ""
 var lyric_words: Array = []
 var lyric_t0 := 0.0
+var lyric_dur := 3.6                   # the intro's re-cut count-in runs 5.5 s, so the line stays up for the last word
 var _lyr_w: Array = []
 var _lyr_tot := 0.0
 var dmg_j := 0.0
@@ -261,6 +287,7 @@ var moves := {}                        # data_boss_moves.json: move -> {who, len
 const AK_J := {
 	"AI": {"jawOpen": .55, "mouthLowerDown_LR": .20, "mouthUpperUp_LR": .10, "mouthStretch_LR": .10},
 	"open": {"jawOpen": .55, "mouthLowerDown_LR": .20, "mouthUpperUp_LR": .10, "mouthStretch_LR": .10},
+	"suck": {"jawOpen": 1.0, "mouthLowerDown_LR": .55, "mouthUpperUp_LR": .25, "mouthPucker": .10},  # wide open for the blow: jaw 20 deg + lips part ~4.8 cm round the 4.3 cm glans
 	"E": {"jawOpen": .15, "mouthStretch_LR": .55, "mouthSmile_LR": .25, "mouthUpperUp_LR": .10, "mouthLowerDown_LR": .10},
 	"O": {"jawOpen": .30, "mouthFunnel": .80, "mouthPucker": .15},
 	"U": {"jawOpen": .10, "mouthPucker": .85, "mouthFunnel": .35},
@@ -305,6 +332,7 @@ func _ready() -> void:
 	add_child(vp)
 	cam = Camera3D.new()
 	cam.keep_aspect = Camera3D.KEEP_HEIGHT
+	cam.near = 0.3                     # 6x depth precision over the 0.05 default: mobile z-fighting on layered meshes
 	cam.fov = rad_to_deg(2.0 * atan((m.FH * 0.5 / U) / CAM_D))
 	cam.position = Vector3(0, 0, CAM_D)
 	vp.add_child(cam)
@@ -339,6 +367,9 @@ func _ready() -> void:
 		if FP: _cannon_build()
 	_load_lips("res://data/data_jeff_lipsync.json", J)
 	_load_lips("res://data/data_patrick_lipsync.json", P)
+	if FP: _lipdrop_build(); _cock_build()
+	if OS.get_environment("BOSS_COCK_DBG") == "1":
+		_cock_whip(); (J.node as Node3D).visible = false
 	var mf := FileAccess.open("res://data/data_boss_moves.json", FileAccess.READ)
 	if mf:
 		var md = JSON.parse_string(mf.get_as_text())
@@ -355,7 +386,7 @@ func _ready() -> void:
 	var R: float = m._right()
 	J.pos = Vector2(R * 0.5 - 115.0, -60.0)
 	P.pos = Vector2(R * 0.5 + 115.0, FOOT_Y)
-	P.alpha = 0.0; _set_alpha(P, 0.0); P.node.visible = false
+	P.alpha = 0.0; _clear_alpha(P); P.node.visible = false
 	_base(J, "idle"); _base(P, "idle")
 	_rows()
 	_timeline()
@@ -736,6 +767,9 @@ func _duo(name: String) -> void:
 		if cannon: cannon.visible = false
 	J.yaw = 0.0; P.yaw = 0.0
 	_shot(J, name, 0.12); _shot(P, name, 0.12)
+	if name == "duo_blow":
+		cock_whip_t = 1e9; cock_tuck_t = 1e9
+		if cock != null: cock.visible = false
 	if SLAPS.has(name):
 		var hitter: Dictionary = J if SLAPS[name][0] == "J" else P
 		var on: Dictionary = P if is_same(hitter, J) else J
@@ -768,12 +802,12 @@ func _spread_tick(c: Dictionary, dt: float) -> void:
 	var rate := SPREAD_RATE * (4.0 if in_pair else 1.0)
 	c.spx = move_toward(cur, want, rate * dt)
 # up close, both sway in the groove between moves (never the solo dance/sing loops: their arms reach through each other)
-# ---- v54 the pre-roll (t -26.8 .. 0): dark closed stage, ten second countdown, the announcer, the stage lifts out of
+# ---- v54 the pre-roll (t -27.97 .. 0): dark closed stage, ten second countdown, the announcer, the stage lifts out of
 # the shaft lighting up with Jeff already sucking Patrick off on it (mid act as it rises), notice the crowd, take their
 # marks, Jeff counts in
 func _intro_timeline(duo_j: Vector2, duo_p: Vector2, home_j: Vector2, home_p: Vector2) -> void:
 	at(CD_T0 - 0.05, func():
-		J.pos = duo_j; P.pos = duo_p; P.alpha = 1.0; _set_alpha(P, 1.0); P.node.visible = true
+		J.pos = duo_j; P.pos = duo_p; P.alpha = 1.0; _clear_alpha(P); P.node.visible = true
 		J.yaw = 0.0; P.yaw = 0.0; _duo_base())
 	for i in 10:
 		at(CD_T0 + float(i), func(): m.snd.sfx("hit", 0.3))
@@ -781,18 +815,21 @@ func _intro_timeline(duo_j: Vector2, duo_p: Vector2, home_j: Vector2, home_p: Ve
 	at(LID_T0, func(): m.shake = maxf(m.shake, 0.2); m.snd.sfx("hit", 0.8))
 	at(RISE_T0, func(): m.shake = maxf(m.shake, 0.25); _call("STAGE UP"))
 	at(RISE_T1, func(): m.shake = maxf(m.shake, 0.3); m.snd.sfx("hit", 1.0))
-	# the 10 s blowjob (duo_blow, 11.8 s: a 1.8 s hidden lead-in then the full 10 s of action: Jeff drops to his knees
-	# and bobs while Patrick turns to him; Patrick finishes ~8.6 s into the action: he thrusts and shudders, Jeff pulls
-	# off, and both straighten up to their marks before the clip ends). The lead-in runs in the dark countdown tail, so
-	# the stage's lift catches the action already going and the visible length is unchanged.
-	var bt := -18.1
+	# 1.8 s hidden lead-in before the lift, so the stage's rise catches the action already going and the visible length
+	# is unchanged (bt = RISE_T0 - 1.8, clip ends bt + 11.8).
+	var bt := RISE_T0 - 1.8
 	at(bt, func():
 		J.ap.stop(); P.ap.stop(); _duo("duo_blow")
-		_face(J, "smile", 0.8, 2.0); _face(J, "tongue_out", 0.7, 2.0)
+		_face(J, "smile", 0.8, 5.6); _face(J, "tongue_out", 0.7, 5.5)
 		_face(P, "smile", 0.8, 2.0); _face(P, "brow_up_L", 0.6, 2.0); _face(P, "brow_up_R", 0.6, 2.0))
+	at(RISE_T0 + 3.55, func():                                   # just before the cock pops out: Jeff's mouth opens wide round it
+		_face(J, "suck", 1.0, 5.2))
+	at(RISE_T0 + 3.70, func(): _cock_whip())                 # out through the fly with a spring pop as Jeff pulls back
+	at(RISE_T0 + 9.12, func(): _cock_tuck())                 # slid back into his pants as they straighten up after the finish
 	at(bt + 10.42, func():
 		m.snd.sfx("moan", 1.0)
 		for i in 4: at_now(0.11 * i, _spurt3)
+		_lipdrop(true)                                            # some of it stays on Jeff's lip after the blow
 		_face(P, "surprised", 0.8, 1.2); _face(J, "smile", 0.9, 1.2))
 	var mt := bt + 11.8
 	# they notice
@@ -808,6 +845,7 @@ func _intro_timeline(duo_j: Vector2, duo_p: Vector2, home_j: Vector2, home_p: Ve
 		_set_lyric("INTRO", t)
 		_face(J, "smile", 1.0, 5.0); _face(J, "brow_up_L", 0.7, 5.0); _face(J, "brow_up_R", 0.7, 5.0))
 	at(-0.05, func(): _base(J, "idle"); J.sang = false; _call("1 2 3!"))
+	at(8.4, func(): _lipdrop(false))                     # stays through the notice, walk, count-in and his first verse (A0 1.60-4.97, A2 4.92-8.28), then melts away
 func _intro_tick() -> void:
 	var k := smoothstep(RISE_T0, RISE_T1, t)
 	hall.rise_def = DECK * (1.0 - k)
@@ -976,6 +1014,8 @@ func tick(dt: float) -> void:
 		_props(dt); hall.tick(t)
 	_update_char(J, dt); _update_char(P, dt)
 	if FP:
+		_lipdrop_tick(dt)
+		_cock_tick(dt)
 		_cannon_tick(dt)
 		if close_vp and not qa_audio_only and not get_tree().root.has_meta("qa_skip_render"):
 			# the screen feed cannot be seen while he looks down/sideways: skip rendering it
@@ -1183,6 +1223,8 @@ func _sing(c: Dictionary, r: int) -> void:
 	_set_lyric(k, c.clip_t0)
 func _set_lyric(k: String, t0: float) -> void:
 	lyric = lips[k].text; lyric_words = lips[k].words; lyric_t0 = t0
+	lyric_dur = 3.6
+	if not lyric_words.is_empty(): lyric_dur = maxf(3.6, float(lyric_words[lyric_words.size() - 1][2]) + 0.15)
 	var cf := ThemeDB.fallback_font
 	_lyr_w.clear(); _lyr_tot = 0.0
 	for wd in lyric_words:
@@ -1839,7 +1881,7 @@ func draw_hud(R: float) -> void:
 		m.draw_string(f, Vector2(R * 0.5 - tw * 0.5 + 2, cy + 2), call_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(0, 0, 0, a * 0.6))
 		m.draw_string(f, Vector2(R * 0.5 - tw * 0.5, cy), call_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 0.85, 0.3, a))
 	# the line being sung, word by word, at the foot of the screen
-	if lyric != "" and t - lyric_t0 < 3.6:
+	if lyric != "" and t - lyric_t0 < lyric_dur:
 		var x := R * 0.5 - _lyr_tot * 0.5
 		for i in lyric_words.size():
 			var on := t - lyric_t0 >= float(lyric_words[i][1])
@@ -1940,6 +1982,7 @@ func _close_setup() -> void:
 	close_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(close_vp)
 	close_cam = Camera3D.new(); close_cam.fov = CLOSE_FOV; close_cam.cull_mask = 1   # the bosses only, not the hall
+	close_cam.near = 0.3; close_cam.far = 30.0
 	var env := Environment.new(); env.background_mode = Environment.BG_CLEAR_COLOR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color("c9b3ff"); env.ambient_light_energy = 0.55
 	close_cam.environment = env
@@ -2042,13 +2085,144 @@ func _hand3() -> Vector3:
 	return _fp_stage(P.pos + Vector2(-0.3 * U, -0.9 * U), float(P.z))
 func _drop3(w: Vector3, v: Vector3) -> void:
 	props.append({"k": "fall", "w": w, "v": v, "sd": randf() * 100.0, "ang": randf() * TAU, "spin": randf_range(-4.0, 4.0), "life": 60.0, "age": 0.0})
-# Patrick's finish in the intro blow (duo_blow): white spurts out of his crotch that fall and bead on the deck
+# v57: Patrick's finish in the intro blow (duo_blow): white spurts out of the exposed cock tip, onto Jeff, then down to
+# bead on the deck
 func _spurt3() -> void:
-	var src: Vector3 = _bone_w(P, "hips") + Vector3(-0.30, -0.26, 0.22)
-	for i in 7:
-		props.append({"k": "drip", "w": src + Vector3(randf_range(-0.08, 0.08), randf_range(-0.04, 0.04), randf_range(-0.08, 0.08)),
-			"v": Vector3(randf_range(-1.6, 0.3), randf_range(0.7, 2.2), randf_range(0.2, 1.3)),
-			"life": randf_range(0.9, 1.6), "age": 0.0, "r": randf_range(0.025, 0.05), "c": Color("fff7fb")})
+	var src: Vector3 = _bone_w(P, "hips") + Vector3(-0.20, -0.03, 0.12)
+	if P.has("skel") and cock_bi >= 0 and (P.skel as Node3D).is_inside_tree():
+		var sk: Skeleton3D = P.skel
+		src = (sk.global_transform * sk.get_bone_global_pose(cock_bi)) * cock_tip
+	var aim: Vector3 = _bone_w(J, "head", Vector3(0.0, 0.03, 0.13)) - src
+	if aim.length() < 0.05: aim = Vector3(-0.75, 0.15, 0.55)
+	aim = aim.normalized()
+	for i in 9:
+		var v := aim * randf_range(0.7, 2.2) + Vector3(randf_range(-0.45, 0.45), randf_range(0.15, 0.9), randf_range(-0.35, 0.45))
+		props.append({"k": "drip", "w": src + Vector3(randf_range(-0.012, 0.012), randf_range(-0.012, 0.012), randf_range(-0.012, 0.012)),
+			"v": v, "life": randf_range(0.9, 1.6), "age": 0.0, "r": randf_range(0.020, 0.042), "c": Color("fff7fb")})
+# v56 (user: "There should be some of the liquid left on Jeff's lip after the first animation"): a bead of Patrick's cum
+# caught on the corner of Jeff's mouth. BoneAttachment3D on the head bone carries it through the blow, the notice, the
+# walk home, the count-in and his first verse (A0, A2) in both the stage view and the big screen close-up; it melts away at 8.4.
+func _lipdrop_build() -> void:
+	if J.is_empty() or J.get("sk") == null: return
+	var sk: Skeleton3D = J.sk
+	var ba := BoneAttachment3D.new(); ba.name = "LipDrop"
+	ba.bone_name = "head"; ba.bone_idx = sk.find_bone("head")
+	sk.add_child(ba)
+	lip_drop = ba
+	var mt := _cmat(Color("ffffff"), 0.0, 0.12)
+	mt.emission_enabled = true; mt.emission = Color("ffffff"); mt.emission_energy_multiplier = 0.45
+	# the bead on the corner of his lower lip and one heavier drop hanging toward the goatee
+	for d in [[0.0098, LIPDROP], [0.0062, LIPDROP + Vector3(0.003, -0.017, -0.002)]]:
+		var sp := SphereMesh.new(); sp.radius = float(d[0]); sp.height = float(d[0]) * 2.0
+		sp.radial_segments = 16; sp.rings = 8
+		var mi := MeshInstance3D.new(); mi.mesh = sp; mi.material_override = mt; mi.position = d[1]
+		mi.layers = 1
+		ba.add_child(mi); lip_drop_parts.append(mi)
+	lip_drop.visible = false
+func _lipdrop(on: bool) -> void:
+	lipdrop_want = 1.0 if on else 0.0
+	if lip_drop != null and on: lip_drop.visible = true
+func _lipdrop_tick(dt: float) -> void:
+	if lip_drop == null: return
+	lipdrop_s = move_toward(lipdrop_s, lipdrop_want, dt / (0.25 if lipdrop_want > lipdrop_s else 1.1))   # grows in at the finish, melts slowly after his verse
+	var sc := maxf(0.001, lipdrop_s)
+	for mi in lip_drop_parts: (mi as MeshInstance3D).scale = Vector3.ONE * sc
+	if lipdrop_want <= 0.0 and lipdrop_s <= 0.001: lip_drop.visible = false
+# v57: the exposed cock for duo_blow (dark open fly + skin-toned shaft/glans out of Patrick's jeans bulge), on his hips
+# bone in rest-model coords so it follows the thrusts and bob. Built once; springs out when the pair rise into view and
+# tucks back into the jeans as they straighten up after the finish.
+func _cock_build() -> void:
+	if P.is_empty() or P.get("sk") == null: return
+	var sk: Skeleton3D = P.sk
+	var bi := sk.find_bone("hips")
+	if bi < 0: return
+	cock_bi = bi
+	var rest := sk.get_bone_global_rest(bi)
+	var ba := BoneAttachment3D.new(); ba.name = "Cock"
+	ba.bone_name = "hips"; ba.bone_idx = bi
+	sk.add_child(ba)
+	cock = ba
+	var holder := Node3D.new(); holder.name = "CockFrame"; holder.transform = rest.affine_inverse()
+	ba.add_child(holder)
+	cock_tip = rest.affine_inverse() * (COCK_ROOT + COCK_AXIS * COCK_LEN)     # hips-local tip for _spurt3
+	# open fly: dark slit of denim over the bulge, behind the shaft base (its own pivot so it can shut after the shaft)
+	var flyp := Node3D.new(); flyp.name = "FlyPivot"; flyp.position = COCK_ROOT
+	holder.add_child(flyp)
+	cock_fly = flyp
+	var sp := SphereMesh.new(); sp.radius = 1.0; sp.height = 2.0; sp.radial_segments = 20; sp.rings = 10
+	var flym := MeshInstance3D.new(); flym.mesh = sp; flym.material_override = _cmat(Color("0c0208"), 0.0, 0.9)
+	flym.position = Vector3(0.0, 0.716, 0.141) - COCK_ROOT; flym.scale = Vector3(0.034, 0.070, 0.016)
+	flyp.add_child(flym)
+	flyp.scale = Vector3.ONE * 0.001
+	# the shaft + glans: lathed tube along local +Z, rotated onto COCK_AXIS
+	var pivot := Node3D.new(); pivot.name = "CockPivot"; pivot.position = COCK_ROOT
+	holder.add_child(pivot)
+	cock_pivot = pivot
+	var mt := _cmat(Color(0.3392, 0.0097, 0.2428).linear_to_srgb(), 0.0, 0.32)
+	mt.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var cm := MeshInstance3D.new(); cm.mesh = _cock_mesh(); cm.material_override = mt
+	cm.position = COCK_AXIS * 0.002
+	cm.basis = Basis(Vector3(1, 0, 0), -atan2(COCK_AXIS.y, COCK_AXIS.z))
+	pivot.add_child(cm)
+	pivot.scale = Vector3.ONE * 0.001
+	ba.visible = false
+func _cock_mesh() -> ArrayMesh:
+	# 0.66x radial vs v57: glans 4.3 cm across, shaft 3.5 cm - fits between Jeff's lips when his jaw is open (was 6.5 cm and stayed outside
+	# the closed mouth / poked past the chin)
+	var prof := [[0.0, 0.0127], [0.016, 0.0169], [0.058, 0.0172], [0.106, 0.0164], [0.120, 0.0166], [0.128, 0.0203],
+		[0.139, 0.0214], [0.151, 0.0198], [0.163, 0.0153], [0.174, 0.0095], [0.182, 0.0040]]
+	var seg := 18
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings: Array = []
+	var vn := 0
+	for i in prof.size():
+		var j0: int = maxi(i - 1, 0); var j1: int = mini(i + 1, prof.size() - 1)
+		var slope: float = -(float(prof[j1][1]) - float(prof[j0][1])) / maxf(0.0001, float(prof[j1][0]) - float(prof[j0][0]))
+		var ring: Array = []
+		for k in seg:
+			var a := TAU * float(k) / float(seg)
+			st.set_normal(Vector3(cos(a), sin(a), slope).normalized())
+			st.add_vertex(Vector3(cos(a) * float(prof[i][1]), sin(a) * float(prof[i][1]), float(prof[i][0])))
+			ring.append(vn); vn += 1
+		rings.append(ring)
+	st.set_normal(Vector3(0, 0, 1)); st.add_vertex(Vector3(0, 0, COCK_LEN)); var tipi := vn; vn += 1
+	st.set_normal(Vector3(0, 0, -1)); st.add_vertex(Vector3(0, 0, 0)); var basei := vn; vn += 1
+	for i in prof.size() - 1:
+		for k in seg:
+			var a0: int = rings[i][k]; var a1: int = rings[i][(k + 1) % seg]
+			var b0: int = rings[i + 1][k]; var b1: int = rings[i + 1][(k + 1) % seg]
+			st.add_index(a0); st.add_index(b0); st.add_index(a1)
+			st.add_index(a1); st.add_index(b0); st.add_index(b1)
+	for k in seg:
+		st.add_index(int(rings[prof.size() - 1][k])); st.add_index(tipi); st.add_index(int(rings[prof.size() - 1][(k + 1) % seg]))
+		st.add_index(int(rings[0][(k + 1) % seg])); st.add_index(basei); st.add_index(int(rings[0][k]))
+	return st.commit()
+func _cock_whip() -> void:
+	cock_whip_t = cock_clock
+	cock_tuck_t = 1e9
+	if cock != null: cock.visible = true
+	if FP and m.snd != null: m.snd.sfx("pop", 0.55)
+func _cock_tuck() -> void:
+	cock_tuck_t = cock_clock
+func _cock_tick(dt: float) -> void:
+	if cock == null or cock_pivot == null or cock_fly == null: return
+	cock_clock += dt
+	var s := 0.0; var f := 0.0
+	var wt := cock_clock - cock_whip_t
+	var tt := cock_clock - cock_tuck_t
+	if tt >= 0.0:
+		var u := clampf(tt / 0.32, 0.0, 1.0)
+		s = 1.0 - u * u * (3.0 - 2.0 * u)                     # slides back inside the jeans
+		f = 1.0 - clampf((tt - 0.12) / 0.24, 0.0, 1.0)        # fly shuts behind it
+	elif wt >= 0.0:
+		var u := clampf(wt / 0.26, 0.0, 1.0)
+		var b := u - 1.0
+		s = 1.0 + 2.70158 * b * b * b + 1.70158 * b * b       # ease-out-back: springs out past full, settles with a wobble
+		f = clampf(wt / 0.14, 0.0, 1.0)
+	cock_pivot.scale = Vector3.ONE * (s if s > 0.001 else 0.001)
+	cock_fly.scale = Vector3.ONE * (f if f > 0.001 else 0.001)
+	if s <= 0.001 and f <= 0.001: cock.visible = false
 func _pile() -> Array:
 	return props.filter(func(o): return o.k == "log")
 func _props(dt: float) -> void:

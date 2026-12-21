@@ -1,0 +1,8 @@
+# State: boss-work (Patrick flicker) — 2026-12-21 (updated: FIXED in boss.gd, needs phone build/verify)
+
+- Seen (user phone stills u0/u1): closeup + stage Patrick speckled/mottled, spots dark instead of yellow; user says clothes change colours constantly, mouth and eyes flicker. Jeff clean in the same shots. Desktop render (24-bit) was clean.
+- Root cause (confirmed): `boss.gd` left Patrick on transparent override materials (`TRANSPARENCY_ALPHA_DEPTH_PRE_PASS`) for the whole intro — `_ready` did `_set_alpha(P, 0.0)` and `_intro_timeline` brought him back with `_set_alpha(P, 1.0)` instead of `_clear_alpha`; only Patrick gets `_set_alpha` in the intro. See `docs/FINDINGS.md` S164 (and S163 correction: earlier 3 µm layer numbers were bogus).
+- Fix landed (uncommitted): `godot/hula/scripts/boss.gd` — `_ready`: `P.alpha = 0.0; _clear_alpha(P)`; `_intro_timeline`: `_set_alpha(P, 1.0)` → `_clear_alpha(P)`; `cam.near = 0.3`, `close_cam.near = 0.3; close_cam.far = 30.0`. `tools/render_boss.py`: `-vsync 0` → `-fps_mode passthrough` (ffmpeg 9).
+- Ruled out: not textures (only `tee_paper`); not animation data; not the desktop depth buffer; geometry layers not the primary cause (clamped probe: spots protrude 2–6 mm, pupils/iris/lips/mouth are shared-vertex bands of one mesh, clothes gaps 2–5 mm). No `patrick.glb` rebuild done/needed so far.
+- Verified: render 10–15 s and 37.5–43 s (`%TEMP%\opencode\cmp\fixA*`, `fixC*`) clean, no near-plane clipping; smoke pending; phone stills pending.
+- Next: run smoke (`godot --headless --path godot/hula --quit-after 120 -- --smoke`), then commit and let user build to phone to confirm flicker gone.
