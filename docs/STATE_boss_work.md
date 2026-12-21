@@ -32,4 +32,4 @@
 - Verified: dev.py verify ok (52/39 anims, check-only rc0), headless --boss 1300 frames rc0 no SCRIPT ERROR. Constants duplicated in boss.gd — sync if BOB_* change.
 
 ## Next
-- Commit + rebase onto origin/godot (+7 pillar commits; overlap only comment edit in `boss_hall.gd`) and push to `godot` (user said "Push"); then phone check flicker + timer/voice + blow hands/wrists/spit.
+- Done: c0abe12 pushed to `godot` (rebased onto 9559f62; verify + import + smoke + 1300-frame headless --boss clean). Phone check flicker + timer/voice + blow hands/wrists/spit.
