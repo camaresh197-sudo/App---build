@@ -18,7 +18,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-          cache: 'pip'
+
+      - name: Cache pip wheels (bpy, pillow)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-bpy-5.3.0-pillow
 
       - name: Cache Godot 4.6.3 binary
         uses: actions/cache@v4
