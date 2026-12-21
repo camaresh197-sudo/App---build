@@ -309,7 +309,7 @@ static func build(parent: Node3D, rng: RandomNumberGenerator, style: int, side: 
 	if trashy:
 		husky = true; shirtless = false
 		wf = 1.08
-		top_col = Color("ffd23a"); short_col = Color("5f8fd8"); boot_col = Color("ff2d9a"); acc = Color("ffd23a"); hair = Color("f2dd8e")
+		top_col = Color("5cc628"); short_col = Color("f03e88"); boot_col = Color("f23c90"); acc = Color("5cc628"); hair = Color("6b3822")
 	var iris := Color(IRIS[rng.randi() % IRIS.size()])
 	var lip := Color("d9356b")
 	var dark := Color("16161c")
@@ -392,32 +392,25 @@ static func build(parent: Node3D, rng: RandomNumberGenerator, style: int, side: 
 		mb.ellipsoid(Vector3(0.110 * tw * sx, 1.588, -0.006), Vector3(0.118, 0.050, 0.082), trap_col, b_tor, 10, 6, Basis(Vector3(0, 0, 1), -0.38 * sx), b_nek, 0.28)
 
 	if trashy:
-		# Big smooth round pregnant belly + recessed navel & gold barbell ring + subtle stretch lines
+		# Big smooth round pregnant belly + recessed navel & gold barbell ring + dangling pink gem
 		mb.ellipsoid(Vector3(0, 1.135, 0.112), Vector3(0.230, 0.202, 0.226), skin, b_tor, 16, 10, Basis.IDENTITY, b_pel, 0.16, 0.05)
-		mb.ellipsoid(Vector3(0, 1.105, 0.338), Vector3(0.015, 0.018, 0.009), skin_ao, b_tor, 8, 5)
+		mb.ellipsoid(Vector3(0, 1.105, 0.338), Vector3(0.015, 0.018, 0.009), skin_ao, b_tor, 7, 5)
 		mb.ring_torus(Vector3(0, 1.112, 0.340), 0.016, 0.0045, gold, b_tor, Basis(Vector3.RIGHT, PI * 0.5), 12, 5)
-		mb.ellipsoid(Vector3(0, 1.095, 0.347), Vector3(0.009, 0.011, 0.006), Color("ff4aa8"), b_tor, 6, 4)
-		# Tube-top contoured bust + clean leopard spots hugging the front ellipse & bust
+		mb.ellipsoid(Vector3(0, 1.095, 0.347), Vector3(0.010, 0.012, 0.007), Color("ff4aa8"), b_tor, 6, 4)
+		# Green strapless bandeau bra + symmetrical silver nipple piercing barbell studs
+		var bra_trim := Color("347c18")
 		for sxx: float in [-1.0, 1.0]:
-			mb.ellipsoid(Vector3(0.095 * wf * sxx, 1.395, 0.096), Vector3(0.098, 0.080, 0.082), top_col, b_tor, 12, 8, Basis.IDENTITY, -1, 0.0, 0.06)
-		# Top & bottom hem trims on leopard tube top (curved band_arc!)
-		mb.band_arc(1.268, 1.288, 0.230 * tw, 0.145 * td, 0.232 * tw, 0.146 * td, 0.008, 0.0, PI, dark, b_tor, -1, 0.0, 20)
-		mb.band_arc(1.486, 1.506, 0.253 * tw, 0.145 * td, 0.252 * tw, 0.144 * td, 0.008, 0.0, PI, dark, b_tor, -1, 0.0, 20)
-		for k in 22:
-			var an := rng.randf_range(-1.32, 1.32)
-			var yy := rng.randf_range(1.305, 1.468)
-			var rx_l := lerpf(0.232, 0.253, (yy - 1.27) / 0.23) * tw
-			var rz_l := lerpf(0.145, 0.152, sin(PI * (yy - 1.27) / 0.23)) * td
-			var sp_n := Vector3(sin(an), 0.0, cos(an))
-			var sp_p := Vector3(sin(an) * rx_l, yy, cos(an) * rz_l) + sp_n * 0.004
-			var s_r := rng.randf_range(0.017, 0.026)
-			mb.ellipsoid(sp_p, Vector3(s_r, s_r * 0.68, 0.004), Color("241208"), b_tor, 5, 3, Basis(Vector3.UP, an))
-			mb.ellipsoid(sp_p + sp_n * 0.0018, Vector3(s_r * 0.46, s_r * 0.34, 0.003), Color("b86f1c"), b_tor, 5, 3, Basis(Vector3.UP, an))
-		# Curved tramp stamp on lower back (follows rear torso ellipse!)
-		mb.ellipsoid(Vector3(0, 1.075, -0.134 * td - 0.004), Vector3(0.018, 0.038, 0.006), Color("28388a"), b_tor, 8, 5)
+			var bx := 0.095 * wf * sxx
+			mb.ellipsoid(Vector3(bx, 1.395, 0.098), Vector3(0.098, 0.080, 0.084), top_col, b_tor, 12, 8, Basis.IDENTITY, -1, 0.0, 0.07)
+			# Silver nipple piercing barbell studs showing cleanly on the green bandeau
+			mb.box(Vector3(bx, 1.396, 0.181), Vector3(0.032, 0.0045, 0.0045), silver, b_tor)
+			mb.ellipsoid(Vector3(bx - 0.016, 1.396, 0.182), Vector3(0.0068, 0.0068, 0.0068), silver, b_tor, 6, 4)
+			mb.ellipsoid(Vector3(bx + 0.016, 1.396, 0.182), Vector3(0.0068, 0.0068, 0.0068), silver, b_tor, 6, 4)
+		mb.band_arc(1.268, 1.286, 0.230 * tw, 0.145 * td, 0.232 * tw, 0.146 * td, 0.008, 0.0, PI, bra_trim, b_tor, -1, 0.0, 16)
+		mb.band_arc(1.486, 1.504, 0.253 * tw, 0.145 * td, 0.252 * tw, 0.144 * td, 0.008, 0.0, PI, bra_trim, b_tor, -1, 0.0, 16)
+		# Minimal tribal wing flourishes flanking the "Daddy" lower-back Label3D tattoo
 		for wx: float in [-1.0, 1.0]:
-			mb.ellipsoid(Vector3(0.048 * wx, 1.088, -0.128 * td - 0.004), Vector3(0.040, 0.022, 0.006), Color("28388a"), b_tor, 8, 5, Basis(Vector3(0, 0, 1), 0.35 * wx))
-			mb.ellipsoid(Vector3(0.095 * wx, 1.072, -0.118 * td - 0.004), Vector3(0.028, 0.014, 0.005), Color("28388a"), b_tor, 7, 4, Basis(Vector3(0, 0, 1), -0.18 * wx))
+			mb.ellipsoid(Vector3(0.105 * wx, 1.076, -0.118 * td - 0.004), Vector3(0.026, 0.009, 0.004), Color("1f2654"), b_tor, 6, 4, Basis(Vector3(0, 0, 1), 0.22 * wx))
 	if shirtless:
 		# Sculpted pecs, subtle abs/rib shadow & collarbone + CURVED leather harness (NO floating planks!)
 		for sx: float in [-1.0, 1.0]:
@@ -451,7 +444,7 @@ static func build(parent: Node3D, rng: RandomNumberGenerator, style: int, side: 
 		mb.band_arc(1.015, 1.045, 0.190 * tw, 0.128 * td, 0.194 * tw, 0.130 * td, 0.010, 0.0, PI, top_col.darkened(0.18), b_tor, -1, 0.0, 18)
 
 	# Contoured wrap-around belt + metallic rounded buckle
-	mb.band_arc(0.992, 1.046, 0.192 * tw, 0.130 * td, 0.192 * tw, 0.130 * td, 0.014, 0.0, PI, acc.darkened(0.15) if not trashy else Color("2a2018"), b_tor, b_pel, 0.28, 20)
+	mb.band_arc(0.992, 1.046, 0.192 * tw, 0.130 * td, 0.192 * tw, 0.130 * td, 0.014, 0.0, PI, acc.darkened(0.15) if not trashy else Color("4c1830"), b_tor, b_pel, 0.28, 16)
 	mb.box(Vector3(0, 1.019, 0.142 * td + 0.006), Vector3(0.068, 0.056, 0.016), gold, b_tor)
 	mb.box(Vector3(0, 1.019, 0.145 * td + 0.009), Vector3(0.044, 0.036, 0.014), dark, b_tor)
 
@@ -466,11 +459,17 @@ static func build(parent: Node3D, rng: RandomNumberGenerator, style: int, side: 
 	# ---- neck + sculpted collarbones + chain / choker
 	mb.tube([Vector3(0, 1.56, 0), Vector3(0, 1.64, 0), Vector3(0, 1.72, 0)], [Vector2(0.072, 0.070), Vector2(0.058, 0.056), Vector2(0.060, 0.058)], [skin_d, skin, skin_ao], b_nek, b_tor, b_hed, 14, false, false)
 	if trashy:
-		for ci in 3:
-			var cy := 1.585 - 0.032 * float(ci)
-			var cr := 0.092 + 0.014 * float(ci)
-			mb.ring_torus(Vector3(0, cy, 0.010), cr, 0.009, gold, b_tor, Basis(Vector3.RIGHT, 0.18), 20, 7, 1.0, 0.96)
-		mb.ellipsoid(Vector3(0, 1.485, 0.156), Vector3(0.024, 0.032, 0.010), gold, b_tor, 10, 6)
+		# Black leather studded choker + 8 silver studs + center silver O-ring
+		mb.ring_torus(Vector3(0, 1.622, 0.0), 0.068, 0.012, dark, b_nek, Basis.IDENTITY, 16, 6)
+		for si2 in 8:
+			var sa2 := TAU * float(si2) / 8.0
+			mb.ellipsoid(Vector3(sin(sa2) * 0.079, 1.622, cos(sa2) * 0.079), Vector3(0.007, 0.007, 0.007), silver, b_nek, 5, 4)
+		mb.ring_torus(Vector3(0, 1.610, 0.084), 0.015, 0.004, silver, b_nek, Basis(Vector3.RIGHT, PI * 0.5), 12, 5)
+		# Layered gold curb necklaces below choker
+		for ci in 2:
+			var cy := 1.572 - 0.030 * float(ci)
+			var cr := 0.096 + 0.015 * float(ci)
+			mb.ring_torus(Vector3(0, cy, 0.010), cr, 0.0085, gold, b_tor, Basis(Vector3.RIGHT, 0.20), 16, 6, 1.0, 0.96)
 	elif rng.randf() < 0.6:
 		mb.ring_torus(Vector3(0, 1.605, 0.0), 0.076, 0.011, acc, b_nek, Basis.IDENTITY, 14, 5)
 		if not shirtless:
@@ -498,7 +497,7 @@ static func build(parent: Node3D, rng: RandomNumberGenerator, style: int, side: 
 			Vector2(0.068, 0.070),
 		], [short_col, short_col, short_col.darkened(0.16), skin_d, skin, skin], bt, b_pel, bk, 12, false, false, 0.35, 0.65)
 		# Rounded shorts hem cuff
-		mb.ring_torus(Vector3(hx, 0.72, 0), 0.098, 0.012, short_col.darkened(0.14) if not trashy else Color("d8e6ff"), bt, Basis.IDENTITY, 16, 6)
+		mb.ring_torus(Vector3(hx, 0.72, 0), 0.098, 0.012, short_col.darkened(0.14) if not trashy else Color("ff7cb4"), bt, Basis.IDENTITY, 14, 5)
 		# Knee cap blend ball
 		mb.ellipsoid(Vector3(hx, 0.46, 0.006), Vector3(0.064, 0.056, 0.060), skin, bk, 10, 6, Basis.IDENTITY, bt, 0.45)
 		# Shin + calf bulge + sock trim + boot shaft
@@ -521,18 +520,35 @@ static func build(parent: Node3D, rng: RandomNumberGenerator, style: int, side: 
 		], [skin, skin, skin_d, acc, acc, boot_col, boot_col.darkened(0.10)], bk, bt, ba, 12, false, true, 0.30, 0.68)
 		# Boot cuff collar ring
 		mb.ring_torus(Vector3(hx, 0.185, 0), 0.062, 0.010, boot_col.lightened(0.10), ba, Basis.IDENTITY, 14, 6)
-		# Contoured foot / boot vamp / rounded toe box / stacked sole
-		mb.ellipsoid(Vector3(hx, 0.058, 0.048), Vector3(0.058, 0.052, 0.120), boot_col, ba, 14, 10)
-		mb.ellipsoid(Vector3(hx, 0.044, 0.132), Vector3(0.052, 0.036, 0.056), boot_col.lightened(0.10), ba, 12, 8)
-		mb.ellipsoid(Vector3(hx, 0.016, 0.050), Vector3(0.062, 0.020, 0.140), dark, ba, 14, 6)
 		if trashy:
-			# Chunky pink platform + stiletto heel + gold anklet ring
-			mb.ellipsoid(Vector3(hx, 0.042, 0.068), Vector3(0.062, 0.034, 0.118), boot_col.darkened(0.26), ba, 14, 7)
-			mb.tube([Vector3(hx, 0.085, -0.065), Vector3(hx, 0.0, -0.078)], [Vector2(0.022, 0.022), Vector2(0.014, 0.014)], [dark, dark], ba, -1, -1, 10, true, true)
-			mb.ring_torus(Vector3(hx, 0.195, 0.0), 0.058, 0.008, gold, bk, Basis.IDENTITY, 16, 6)
+			# Heavily padded chunky quilted pink/white/green platform shoes (no stilettos!)
+			var pad_w := Color("f5f3f8")
+			mb.ellipsoid(Vector3(hx, 0.026, 0.048), Vector3(0.074, 0.030, 0.148), pad_w, ba, 14, 7)             # thick chunky white platform sole
+			mb.box(Vector3(hx, 0.014, 0.046), Vector3(0.132, 0.022, 0.255), Color("d6d2de"), ba)                  # flat chunky sole tread base
+			mb.ellipsoid(Vector3(hx, 0.072, 0.052), Vector3(0.068, 0.050, 0.132), boot_col, ba, 12, 8)            # padded pink upper
+			mb.ellipsoid(Vector3(hx, 0.060, 0.142), Vector3(0.062, 0.040, 0.058), boot_col.lightened(0.10), ba, 10, 6)
+			# Bright green forefoot strap across padded shoe
+			mb.ring_torus(Vector3(hx, 0.095, 0.075), 0.058, 0.010, acc, ba, Basis(Vector3.RIGHT, 0.65), 12, 5)
+			# 3 puffy quilted pink cushion rings up the padded boot shaft + white padded front panels
+			for qi in 3:
+				var qy := 0.115 + 0.038 * float(qi)
+				mb.ring_torus(Vector3(hx, qy, 0.0), 0.066, 0.020, boot_col.lightened(0.08 if qi == 2 else 0.0), ba, Basis.IDENTITY, 14, 6)
+				mb.ellipsoid(Vector3(hx, qy, 0.064), Vector3(0.036, 0.018, 0.022), pad_w, ba, 8, 5)
+			if sd == "l":
+				# Gold ankle bracelet on left ankle
+				mb.ring_torus(Vector3(hx, 0.228, 0.0), 0.058, 0.0085, gold, bk, Basis.IDENTITY, 14, 5)
+			else:
+				# GPS ankle monitor on right ankle (black strap + grey tracker box + glowing red LED!)
+				mb.ring_torus(Vector3(hx, 0.242, 0.0), 0.060, 0.011, dark, bk, Basis.IDENTITY, 14, 5)
+				mb.box(Vector3(hx + 0.068, 0.246, 0.004), Vector3(0.046, 0.072, 0.062), Color("32343e"), bk)
+				mb.box(Vector3(hx + 0.090, 0.246, 0.004), Vector3(0.010, 0.054, 0.046), Color("1e2028"), bk)
+				mg.ellipsoid(Vector3(hx + 0.094, 0.264, 0.018), Vector3(0.007, 0.007, 0.007), Color("ff2424"), bk, 6, 4)
 		else:
+			# Contoured foot / boot vamp / rounded toe box / stacked sole
+			mb.ellipsoid(Vector3(hx, 0.058, 0.048), Vector3(0.058, 0.052, 0.120), boot_col, ba, 12, 8)
+			mb.ellipsoid(Vector3(hx, 0.044, 0.132), Vector3(0.052, 0.036, 0.056), boot_col.lightened(0.10), ba, 10, 6)
+			mb.ellipsoid(Vector3(hx, 0.016, 0.050), Vector3(0.062, 0.020, 0.140), dark, ba, 12, 5)
 			mb.box(Vector3(hx, 0.026, -0.065), Vector3(0.104, 0.036, 0.068), dark, ba)
-			# Angled boot lace/buckle strap
 			mb.ring_torus(Vector3(hx, 0.095, 0.028), 0.056, 0.008, acc, ba, Basis(Vector3.RIGHT, 0.45), 12, 5)
 
 	# ---- arms: seated socket deltoids + smooth bicep/elbow/forearm + wrist cuffs + natural hand
@@ -578,8 +594,10 @@ static func build(parent: Node3D, rng: RandomNumberGenerator, style: int, side: 
 			Vector2(0.043, 0.044),
 			Vector2(0.043, 0.044),
 		], [fa, fa, fa.darkened(0.06), acc if not trashy else gold, acc if not trashy else gold], be, ba2, bh, 11, false, false, 0.35, 0.65)
-		# Wrist bangle / cuff ring
-		mb.ring_torus(Vector3(ax, 0.968, 0), 0.045, 0.009, gold if trashy else acc, be, Basis.IDENTITY, 14, 6)
+		# Wrist bangle / cuff ring (stacked gold bangles for trashy mama)
+		mb.ring_torus(Vector3(ax, 0.966, 0), 0.045, 0.0085, gold if trashy else acc, be, Basis.IDENTITY, 12, 5)
+		if trashy:
+			mb.ring_torus(Vector3(ax, 0.985, 0), 0.047, 0.008, gold, be, Basis.IDENTITY, 12, 5)
 		# Natural hand: rounded palm + thumb + 4 slightly curled tapered fingers
 		var hy := 0.94
 		mb.ellipsoid(Vector3(ax, hy - 0.044, 0.004), Vector3(0.042, 0.052, 0.021), skin, bh, 12, 8)
@@ -654,6 +672,15 @@ static func build(parent: Node3D, rng: RandomNumberGenerator, style: int, side: 
 		mb.ellipsoid(hc + Vector3(0.016, -0.094, mz + 0.042), Vector3(0.042, 0.042, 0.042), Color("ff93cc"), b_hed, 12, 8, Basis.IDENTITY, -1, 0.0, 0.07)
 		mb.ellipsoid(hc + Vector3(0.030, -0.080, mz + 0.072), Vector3(0.011, 0.007, 0.004), Color("ffffff"), b_hed, 5, 3)
 		mb.ellipsoid(hc + Vector3(0.007, -0.108, mz + 0.073), Vector3(0.006, 0.004, 0.003), Color("ffd8ec"), b_hed, 5, 3)
+		# Eyebrow / eyelid barbell piercing (outer brow arch)
+		var ebz := _hz(hrx, hry, hrz, -0.088, 0.078) + 0.007
+		mb.box(hc + Vector3(-0.088, 0.078, ebz), Vector3(0.004, 0.022, 0.004), silver, b_hed, Basis(Vector3(0, 0, 1), 0.25))
+		mb.ellipsoid(hc + Vector3(-0.091, 0.089, ebz + 0.001), Vector3(0.005, 0.005, 0.005), silver, b_hed, 6, 4)
+		mb.ellipsoid(hc + Vector3(-0.085, 0.067, ebz + 0.001), Vector3(0.005, 0.005, 0.005), silver, b_hed, 6, 4)
+		# Silver nostril hoop ring
+		mb.ring_torus(hc + Vector3(-0.020, -0.036, nz + 0.011), 0.009, 0.0024, silver, b_hed, Basis(Vector3(0, 0, 1), PI * 0.5), 10, 4)
+		# Silver lower-lip ring (offset cleanly beside the bubblegum bubble)
+		mb.ring_torus(hc + Vector3(-0.028, -0.104, mz + 0.012), 0.010, 0.0025, silver, b_hed, Basis(Vector3(0, 0, 1), PI * 0.5), 10, 4)
 
 	# ---- hair (multi-layered, organic silhouettes — NO smooth egg afro!)
 	var hstyle := rng.randi_range(0, 6)
@@ -702,17 +729,33 @@ static func build(parent: Node3D, rng: RandomNumberGenerator, style: int, side: 
 				mb.ellipsoid(hc + Vector3(0.106 * hx3, 0.178, -0.022), Vector3(0.064, 0.062, 0.062), hair_hi, b_hed, 10, 7)
 				mb.ring_torus(hc + Vector3(0.106 * hx3, 0.145, -0.022), 0.044, 0.011, acc, b_hed, Basis.IDENTITY, 12, 5)
 				mb.ellipsoid(hc + Vector3(0.088 * hx3, 0.095, 0.118), Vector3(0.036, 0.048, 0.024), hair, b_hed, 8, 5, Basis(Vector3(0, 0, 1), 0.45 * hx3))
-		7:   # trashy mama: cohesive teased bleached bouffant + subtle roots + sleek bangs + SMOOTH GOLD HOOP EARRINGS!
-			mb.ellipsoid(hc + Vector3(0, 0.088, -0.018), Vector3(hrx + 0.010, hry * 0.68, hrz + 0.010), Color("4a3018"), b_hed, 14, 8)
-			mb.ellipsoid(hc + Vector3(0, 0.162, -0.048), Vector3(0.205, 0.175, 0.192), hair, b_hed, 16, 10, Basis.IDENTITY, -1, 0.0, 0.07)
-			mb.ellipsoid(hc + Vector3(0, 0.245, -0.028), Vector3(0.168, 0.118, 0.160), hair_hi, b_hed, 14, 8)
-			mb.ellipsoid(hc + Vector3(0, -0.030, -0.145), Vector3(0.192, 0.228, 0.100), hair_d, b_hed, 12, 8, Basis.IDENTITY, b_nek, 0.28)
+		7:   # pregnant mama (matches concept art): brown + hot-pink streaked high ponytail, neon green scrunchie, gold hoops
+			var h_pink := Color("ff2d8f")
+			var h_pink_hi := Color("ff6cb4")
+			mb.ellipsoid(hc + Vector3(0, 0.078, -0.024), Vector3(hrx + 0.014, hry * 0.78, hrz + 0.014), hair, b_hed, 16, 10, Basis.IDENTITY, -1, 0.0, 0.06)
+			# Sleek swept brown + hot-pink bangs framing forehead & cheeks
 			for hx5: float in [-1.0, 1.0]:
-				mb.ellipsoid(hc + Vector3(0.158 * hx5, -0.008, -0.020), Vector3(0.048, 0.132, 0.098), hair, b_hed, 10, 7)
-				mb.ellipsoid(hc + Vector3(0.072 * hx5, 0.118, 0.116), Vector3(0.076, 0.028, 0.028), hair_hi, b_hed, 9, 6, Basis(Vector3(0, 0, 1), 0.30 * hx5))
-				# Real smooth gold hoop earrings anchored cleanly at the earlobe
-				mb.ring_torus(hc + Vector3(0.164 * hx5, -0.106, -0.004), 0.066, 0.008, gold, b_hed, Basis(Vector3(0, 0, 1), PI * 0.5) * Basis(Vector3.RIGHT, 0.12 * hx5), 16, 6)
-			mb.ring_torus(hc + Vector3(0, 0.228, -0.126), 0.050, 0.018, Color("39ff6a"), b_hed, Basis(Vector3.RIGHT, 0.9), 12, 6)
+				mb.ellipsoid(hc + Vector3(0.082 * hx5, 0.126, 0.102), Vector3(0.078, 0.036, 0.044), hair if hx5 < 0 else h_pink, b_hed, 9, 6, Basis(Vector3(0, 0, 1), 0.42 * hx5))
+				mb.ellipsoid(hc + Vector3(0.126 * hx5, 0.052, 0.054), Vector3(0.038, 0.088, 0.046), h_pink if hx5 > 0 else hair, b_hed, 8, 5, Basis(Vector3(0, 0, 1), -0.18 * hx5))
+				mb.ellipsoid(hc + Vector3(0.146 * hx5, -0.012, -0.032), Vector3(0.044, 0.118, 0.082), hair_d, b_hed, 9, 6)
+				# Big smooth gold hoop earrings anchored cleanly at the earlobe
+				mb.ring_torus(hc + Vector3(0.164 * hx5, -0.104, -0.004), 0.064, 0.008, gold, b_hed, Basis(Vector3(0, 0, 1), PI * 0.5) * Basis(Vector3.RIGHT, 0.12 * hx5), 16, 6)
+			# Bright neon green scrunchie high on the crown
+			mb.ring_torus(hc + Vector3(0, 0.205, -0.068), 0.056, 0.022, Color("47eb55"), b_hed, Basis(Vector3.RIGHT, 0.55), 14, 6)
+			# Full flared high ponytail crown puff + strictly descending brown/pink locks (smooth normals, swings with neck!)
+			mb.ellipsoid(hc + Vector3(0, 0.265, -0.105), Vector3(0.118, 0.095, 0.110), hair, b_hed, 12, 8, Basis(Vector3.RIGHT, -0.42), -1, 0.0, 0.08)
+			mb.ellipsoid(hc + Vector3(0.036, 0.280, -0.098), Vector3(0.056, 0.068, 0.062), h_pink, b_hed, 9, 6, Basis(Vector3.RIGHT, -0.40))
+			mb.ellipsoid(hc + Vector3(-0.042, 0.272, -0.104), Vector3(0.050, 0.064, 0.058), h_pink_hi, b_hed, 9, 6, Basis(Vector3.RIGHT, -0.45))
+			mb.tube([hc + Vector3(0, 0.255, -0.125), hc + Vector3(0, 0.135, -0.215), hc + Vector3(0, -0.055, -0.235), hc + Vector3(0, -0.235, -0.195)],
+				[Vector2(0.095, 0.085), Vector2(0.122, 0.092), Vector2(0.102, 0.072), Vector2(0.030, 0.024)],
+				[hair, hair_d, h_pink, h_pink_hi], b_hed, -1, b_nek, 12, false, true)
+			for pk in 5:
+				var pxo := float(pk - 2) * 0.044
+				var pc := h_pink if pk % 2 == 1 else hair
+				var ptc := h_pink_hi if pk % 2 == 1 else h_pink
+				mb.tube([hc + Vector3(pxo * 0.6, 0.250 - 0.012 * absf(float(pk - 2)), -0.135), hc + Vector3(pxo * 1.15, 0.085, -0.235), hc + Vector3(pxo * 0.95, -0.155 - 0.02 * float(pk % 2), -0.220)],
+					[Vector2(0.042, 0.040), Vector2(0.048, 0.040), Vector2(0.015, 0.015)],
+					[pc, ptc, h_pink_hi], b_hed, -1, b_nek, 8, false, true)
 		_:   # sculpted spiky flare
 			mb.ellipsoid(hc + Vector3(0, 0.072, -0.028), Vector3(hrx + 0.012, hry * 0.76, hrz + 0.012), hair, b_hed, 16, 8)
 			for k in 10:
@@ -786,6 +829,33 @@ static func build(parent: Node3D, rng: RandomNumberGenerator, style: int, side: 
 	sk.add_child(mi)
 	mi.skin = sk.create_skin_from_rest_transforms()
 	mi.skeleton = NodePath("..")
+	if trashy:
+		var ba_tor := BoneAttachment3D.new(); ba_tor.name = "DaddyTattoo"; ba_tor.bone_name = "torso"
+		sk.add_child(ba_tor)
+		var lbl_d := Label3D.new()
+		lbl_d.text = "Daddy"
+		lbl_d.font_size = 34
+		lbl_d.pixel_size = 0.0017
+		lbl_d.modulate = Color("1f2654")
+		lbl_d.outline_size = 4
+		lbl_d.outline_modulate = Color("0c1026")
+		lbl_d.double_sided = false
+		lbl_d.position = Vector3(0.0, -0.044, -0.160)
+		lbl_d.rotation = Vector3(0.0, PI, 0.0)
+		ba_tor.add_child(lbl_d)
+		var ba_pel := BoneAttachment3D.new(); ba_pel.name = "JuicyButt"; ba_pel.bone_name = "pelvis"
+		sk.add_child(ba_pel)
+		var lbl_j := Label3D.new()
+		lbl_j.text = "Juicy"
+		lbl_j.font_size = 44
+		lbl_j.pixel_size = 0.0023
+		lbl_j.modulate = Color("fff6d6")
+		lbl_j.outline_size = 8
+		lbl_j.outline_modulate = Color("b6821c")
+		lbl_j.double_sided = false
+		lbl_j.position = Vector3(0.0, -0.024, -0.208)
+		lbl_j.rotation = Vector3(0.0, PI, 0.0)
+		ba_pel.add_child(lbl_j)
 
 	# ---- control joints (the dance styles write to these; sync() copies them to the bones)
 	var jn := {}
