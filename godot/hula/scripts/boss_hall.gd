@@ -157,7 +157,7 @@ func screen_in_view(cam: Camera3D) -> bool:
 	var vp := cam.get_viewport()
 	if vp == null: return true
 	var sz := Vector2(vp.size)
-	var y0: float = B.DECK + SCR_Y0
+	var y0: float = _scr_y0()
 	var h := SCR_W * 9.0 / 16.0
 	var z: float = B.STAGE_BACK + 0.26
 	for iy in 5:                            # bottom row first: the default view shows the screen's lower part
@@ -753,9 +753,14 @@ void fragment() {
 	# v50 (user: "get rid of that"): the lift glow rings and the blue light under the hub are gone
 
 # ---------------------------------------------------------------- v48 the big screen and its strobes, v49 floating over the stage's back
+# the screen's bottom edge over the stage: SCR_Y0 over the deck, plus the level's own SCR_RAISE if it has one (anthem, user
+# 2026-12-21: "raise the big screen a little bit so its lower part is above where the top of his head is")
+func _scr_y0() -> float:
+	var up = B.get("SCR_RAISE")
+	return float(B.DECK) + SCR_Y0 + (float(up) if up != null else 0.0)
 func _screen() -> void:
 	var D: float = B.DECK; var SB: float = B.STAGE_BACK
-	var h := SCR_W * 9.0 / 16.0; var y0 := D + SCR_Y0; var z := SB + 0.25
+	var h := SCR_W * 9.0 / 16.0; var y0 := _scr_y0(); var z := SB + 0.25
 	# the frame: a black bezel a little bigger than the picture, a glowing edge round it
 	_box(Vector3(SCR_W + 0.8, h + 0.8, 0.3), Vector3(0, y0 + h * 0.5, z - 0.17), _mat(Color("060309"), 0.6))
 	var edge := _glow(Color(1.0, 0.35, 0.8), 2.2)

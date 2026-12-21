@@ -47,14 +47,13 @@ const STAGE_X := 10.0
 const STAGE_BACK := -7.0
 const PROS_TOP := DECK + 24.0
 const CLOSE_FOV := 26.0
-# close-up framing on the big screen (2026-12-18): the seat's default view sees only the bottom ~37% of the screen
-# (the window top cuts it at feed v ~0.63; the singer's own head hides the middle column from v ~0.86 down).
-# CLOSE_SPAN = metres of the giant shown top to bottom; CLOSE_AIM_UP = frame centre above the tracked head point
-# (local 1.80): the whole head (hair top local 1.97 .. chin 1.64) lands at feed v 0.66..0.83, i.e. 15-25 px inside
-# the window top and just above the real singer's hair, with brows/eyes/mouth below the blinking FIND THE SHOOTER
-# hint line (which then only crosses the hair/forehead).
-const CLOSE_SPAN := 5.45
-const CLOSE_AIM_UP := 1.35
+# close-up framing on the big screen (2026-12-21, user: "Still way too small. You don't get the point of a big screen"): the
+# head fills the screen. CLOSE_SPAN = metres of the giant shown top to bottom (the head, hair top to chin, is about 0.9 of
+# that at 1.0, so 1.4 gives a head ~65% of the screen's height); CLOSE_AIM_UP = frame centre above the tracked head point.
+# (Before: 5.45 / 1.35, a small head kept inside the seat's default window band at the bottom of the screen.)
+var SCR_RAISE := 2.2                 # m the big screen sits higher than the boss level's, so its lower edge clears his head from the seat
+const CLOSE_SPAN := 1.4
+const CLOSE_AIM_UP := 0.28
 const HallScript := preload("res://scripts/boss_hall.gd")
 const ChopperScript := preload("res://scripts/chopper.gd")
 
