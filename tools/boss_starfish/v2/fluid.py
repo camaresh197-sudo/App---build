@@ -8,6 +8,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation as R
 from scipy.ndimage import gaussian_filter1d
 from scipy.signal import bilinear, lfilter
+import os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../boss_duet")); import moves
 A = np.array; d = open(sys.argv[1], "rb").read(); n_ = struct.unpack("<I", d[12:16])[0]; G = json.loads(d[20:20 + n_]); BIN = bytearray(d[28 + n_:])
 TOUCH = {"duo_blow", "duo_console", "duo_dream", "duo_grope_jp", "duo_grope_pj", "duo_hipbump", "duo_makeout", "duo_pat_pj", "duo_punch", "duo_shit", "duo_spank_jp", "duo_spank_pj", "throw", "self_punch", "blow_kiss"}
 SOFT = {"hit", "slapped", "knockout", "idle", "point", "wave", "punch", "slap", "dead_drop", "walk"}          # half strength
@@ -92,7 +93,9 @@ for an in G["animations"]:
         if len(v) != T: j = np.clip(np.searchsorted(t, tm + 1e-5) - 1, 0, len(v) - 1); assert len(v) <= 2, (nm, len(v)); v = v[j]
         if k == "rotation": L[i] = R.from_quat(v)
         else: P[i] = v
-    og, op = fk(L, P); cyc = max((L[i][0].inv() * L[i][-1]).magnitude() for i in ORD) < .03; to = nm in TOUCH; k = 0. if to else .5 if nm in SOFT else 1.; O = dict(L); hp = I["hips"]
+    au = nm in moves.NAMES["P"]
+    if au: tm, L, P = moves.pose(nm, "P", I, RQ, RT, ORD, PAR, grest, fk); T = len(tm); dt = tm[1]; tin = put(tm[:, None], "SCALAR"); an["channels"] = []          # authored, see ../../boss_duet/moves.py
+    og, op = fk(L, P); cyc = max((L[i][0].inv() * L[i][-1]).magnitude() for i in ORD) < .03; to = nm in TOUCH or au; k = 0. if to else .5 if nm in SOFT else 1.; O = dict(L); hp = I["hips"]
     if k:
         # weight over the standing leg, hip up on that side
         s = np.tanh((op[I["foot.R"]][:, 1] - op[I["foot.L"]][:, 1]) / .03); s = smooth(s, 2.2, cyc)
@@ -134,12 +137,12 @@ for an in G["animations"]:
     ng, np_ = fk(L, P); rep.append((nm, cyc, max(np.linalg.norm(np_[I["foot." + q]] - op[I["foot." + q]], axis=1).max() for q in "LR"), max(np.linalg.norm(np_[I["hand." + q]] - op[I["hand." + q]], axis=1).max() for q in "LR")))
     # write back
     ch = {(c["target"]["node"], c["target"]["path"]): c for c in an["channels"]}
-    for i in ORD:
+    for i in ([j for j in ORD if j in SK["joints"]] if au else ORD):
         for path, new, old in (("rotation", L[i].as_quat(), O[i].as_quat()), ("translation", P[i], None)):
             if path == "rotation":
-                if L[i] is O.get(i) and N[i]["name"] not in NEW: continue
+                if not au and L[i] is O.get(i) and N[i]["name"] not in NEW: continue
                 s = np.sign((new[1:] * new[:-1]).sum(1)); s[s == 0] = 1; new = new.copy(); new[1:] *= np.cumprod(s)[:, None]
-            elif N[i]["name"] not in ("hips", "belly", "butt.L", "butt.R"): continue
+            elif N[i]["name"] not in ("hips", "belly", "butt.L", "butt.R") + (("Root",) if au else ()): continue
             S.append(dict(input=tin, output=put(new, "VEC4" if path == "rotation" else "VEC3"), interpolation="LINEAR"))
             if (i, path) in ch: ch[(i, path)]["sampler"] = len(S) - 1
             else: an["channels"].append(dict(sampler=len(S) - 1, target=dict(node=i, path=path)))

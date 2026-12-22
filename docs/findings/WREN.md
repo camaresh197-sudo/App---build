@@ -715,3 +715,6 @@ Jeff's shorts had no panel between the legs and his hidden stain mesh (blend sha
 
 ### W365 (2026-12-22) Undo procedural bone offsets before the timeline runs, not after
 boss.gd put last frame's offsets back (_blend_restore etc.) in _update_char, after the timeline had already started a new clip; that overwrote the new clip's first pose, the blend measured a zero gap, and the arm snapped 40 cm one frame later. All four restores now run at the top of tick(), before any timeline call. Any new procedural layer must do the same.
+
+### W366 (2026-12-22) Hand-written dance moves: three things that made them look broken were not the choreography
+(1) Jeff's finger joints sat bunched at the knuckles (pinky joints 1 mm apart), so no clip could ever make a fist or a point; hands.py now holds the measured joints and weights. Look at a hand close up before blaming a pose. (2) A clip whose start pose matches the previous clip's hand position can still whip: the upper arm was rolled 176 degrees about itself, so the blend spun the arm. Compare local rotations, not positions; `roll` in moves.py starts from the old roll and unwinds it. (3) Hiking one hip lifts the pelvis; both feet floated 6 cm until the hips dropped with it. pose() prints LEG TOO SHORT.

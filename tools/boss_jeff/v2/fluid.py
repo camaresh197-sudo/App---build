@@ -30,7 +30,7 @@ def grest(i):
     a, b = grest(PAR[i]); return a * r, a.apply(t) + b
 # ------------------------------------------------------------------ new bones; head in Blender metres, rest axes = world
 g = lambda x, y, z: A([x, z, -y], float)
-CU = "chest_up"; sys.path.insert(0, __file__.rsplit("/", 1)[0] if "/" in __file__ else "."); from atlas import BONES; import twerk
+CU = "chest_up"; sys.path.insert(0, __file__.rsplit("/", 1)[0] if "/" in __file__ else "."); from atlas import BONES; import twerk, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../boss_duet")); import moves
 NEW = {n: (p, None if h is None else g(*h)) for n, (p, h) in BONES.items()}
 ibm = acc(SK["inverseBindMatrices"])
 for n, (p, h) in NEW.items():
@@ -41,6 +41,11 @@ for n, (p, h) in NEW.items():
     N.append(dict(name=n, translation=list(map(float, a.inv().apply(h - b))), rotation=list(map(float, a.inv().as_quat())))); i = len(N) - 1; IX[n] = i; PAR[i] = IX[p]; N[IX[p]].setdefault("children", []).append(i); SK["joints"].append(i); m = np.eye(4); m[3, :3] = -h; ibm = np.vstack([ibm, m.ravel()])
 MOVED = {IX[n] for n in ("neck", "shoulder.L", "shoulder.R", "cape.0")}; OFF = A(N[IX[CU]]["translation"])            # chest -> chest_up -> neck, shoulders, cape
 for i in MOVED: N[IX["chest"]]["children"].remove(i); N[IX[CU]].setdefault("children", []).append(i); PAR[i] = IX[CU]; N[i]["translation"] = list(map(float, A(N[i]["translation"]) - OFF))
+import hands                                                                                         # finger joints where the fingers bend, see hands.py
+for n, h in sorted(hands.joints().items(), key=lambda x: x[0].split(".")[1]):
+    i = IX[n]; r0, p0 = grest(i); a, b = grest(PAR[i]); N[i]["translation"] = list(map(float, a.inv().apply(h - b))); k = SK["joints"].index(i); m = ibm[k].reshape(4, 4).T.copy(); D = np.eye(4); D[:3, :3] = r0.as_matrix(); D[:3, 3] = p0; D2 = D.copy(); D2[:3, 3] = h; ibm = ibm.copy(); ibm[k] = (np.linalg.inv(D2) @ D @ m).T.ravel()
+FJI = {IX[n] for n in hands.joints()}
+for an in G["animations"]: an["channels"] = [c for c in an["channels"] if not (c["target"]["path"] == "translation" and c["target"].get("node") in FJI)]
 SK["inverseBindMatrices"] = put(ibm, "MAT4")
 ORD = []
 def walk(i): ORD.append(i); [walk(c) for c in N[i].get("children", []) if "mesh" not in N[c]]
@@ -151,8 +156,8 @@ for an in G["animations"]:
         if len(v) != T: j = np.clip(np.searchsorted(t, tm + 1e-5) - 1, 0, len(v) - 1); assert len(v) <= 2, (nm, len(v)); v = v[j]
         if k == "rotation": L[i] = R.from_quat(v)
         else: P[i] = v - OFF if i in MOVED else v
-    au = nm == "twerk"
-    if au: tm, L, P = twerk.pose(I, RQ, RT, ORD, PAR, grest, fk); T = len(tm); dt = tm[1]; tin = put(tm[:, None], "SCALAR"); an["channels"] = []          # authored, see twerk.py
+    au = nm == "twerk" or nm in moves.NAMES["J"]
+    if au: tm, L, P = twerk.pose(I, RQ, RT, ORD, PAR, grest, fk) if nm == "twerk" else moves.pose(nm, "J", I, RQ, RT, ORD, PAR, grest, fk); T = len(tm); dt = tm[1]; tin = put(tm[:, None], "SCALAR"); an["channels"] = []          # authored, see twerk.py and ../../boss_duet/moves.py
     OL, OP = L, P; gap = max((L[i][0].inv() * L[i][-1]).magnitude() for i in ORD); cyc = gap < .03
     if nm in LOOP and not cyc:                                                                       # loops that did not meet: the last 8 frames bend onto frame 0
         w = ss(T - 9, T - 1, np.arange(T)); cyc = True

@@ -197,7 +197,7 @@ const BEAT_LOOPS := ["dance", "sing", "duo_groove", "run_man", "grapevine_l", "g
 # one-shots that dance: [speed, the clip's main accent (s into the clip)]. The speed puts the clip's own accents a beat (or half a
 # beat) apart, and _step() starts it so that the main accent lands exactly on a beat of the song
 const STEPS := {"floss": [0.992, 0.0], "disco_point": [0.992, 0.0], "duo_line": [0.952, 0.42], "duo_pop": [1.0, 0.38], "twerk": [1.0, 0.378],
-	"thrust": [0.952, 0.9], "vogue": [1.03, 0.72], "whip": [1.31, 0.85], "spin_drop": [1.0, 1.25], "hat_tip": [1.0, 0.35], "blow_kiss": [1.0, 0.92]}
+	"thrust": [0.952, 0.9], "vogue": [1.0, 0.69], "whip": [1.31, 0.85], "spin_drop": [1.0, 1.25], "hat_tip": [1.0, 0.35], "blow_kiss": [1.0, 0.92]}
 const LOOPS := ["idle", "dance", "sing", "walk", "wilt", "duo_groove", "frolic", "sashay", "waddle", "stomp",
 	"grapevine_r", "grapevine_l", "run_man", "floss", "disco_point"]
 const BROWN := Color("7a4a1c")

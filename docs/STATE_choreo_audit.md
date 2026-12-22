@@ -13,3 +13,7 @@ User 2026-12-22: "His hands are clipping through his leg" -> twerk.py PALM/BACK/
 User 2026-12-22: "What is he supposed to be smacking? It looks like his hip" -> palm (not wrist) aimed at the right cheek (twerk.py SN/SF/SO/SD).
 User 2026-12-22: "several points where they are too close and their arms bump into each other awkwardly" -> _personal_space in boss.gd: outside real touches no arm crosses the plane halfway between them. tools/boss_arm_bumps.py: 3.8 s of clipping -> 0.3 s (stray frames). Real touches unchanged (<1.5 cm).
 Only the twerk is a new move; the other clips are the old ones, eased and retimed.
+User 2026-12-22: "Rebuild those three first, then push" = rebuild vogue (Jeff), duo_hipbump (both), disco_point (Patrick) from scratch like the twerk, then push to godot (go-ahead given for everything unpushed).
+User 2026-12-22, on the three rebuilds: "They should look like professional dancers. If you need to do research, use a sonnet subagent".
+DONE: tools/boss_duet/moves.py has the three moves (weight first, hits a touch early, overshoot, breathing holds); research in docs/research/pro_dance.md. Jeff's finger joints and weights fixed for every clip (hands.py). Start whips of all three gone; bumps at .60 1.02 1.44 s, hips 0-1 cm apart; vogue accent .69.
+Still quick to start (not rebuilt): run_man, grapevine_l, blow_kiss, duo_pat_pj, thrust. Next: whatever the user asks.
