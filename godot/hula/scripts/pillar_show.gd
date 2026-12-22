@@ -1310,20 +1310,23 @@ func s9(tm: float, b: float) -> void:
 			L._jdance("pillar_beckon", ts)
 			L._jface(Vector3(0, TOP - 6.0, 16.0), 1.0, true)
 			cam(Vector3(5.6 - 0.3 * (b - 8.0), TOP + 2.0, 13.4), Vector3(0, TOP + 2.6, 5.6), 52.0, 0.05)
-		elif b < 23.4:                                                # backs up to the edge and makes good on S3
-			L.jeff.position = Vector3(0, TOP, 8.2); L.jeff.rotation.y = PI
-			L._jplay("pillar_shit", 0.0, 0.9)
-			L._jface(Vector3(12.0, TOP + 2.0, 11.0), 1.0, true)
+		elif b < 23.4:                                                # makes good on S3: squats out over the lip, aimed at the hero
+			L.jeff.position = Vector3(0, TOP, L.STAGE_R - 0.25); L.jeff.rotation.y = 0.0   # feet on the lip; the clip turns his back out
+			L._jplay("pillar_shit", 0.0, 0.0)
+			L.jap.seek(clampf(tm - (L.mk_s9 + 20.0 * BT), 0.0, 1.3), true)      # and holds the deepest squat
+			L._jface(Vector3(4.0, TOP - 12.0, SUIT_Z), 1.0, true)
 			var sl := 22.0
 			var a := maxf(0.0, (b - sl) * BT)
-			if b >= sl:
-				turd.visible = true; turd.scale = Vector3.ONE * lerpf(0.25, 1.1, clampf(a * 5.0, 0.0, 1.0))
-				turd.position = Vector3(0, TOP + 1.6 - 15.0 * a * a, 9.6 + 1.2 * a)
-				turd.rotation = Vector3(a * 4.0, a * 6.0, 0)
+			var anus := (_jbone("glute.L") + _jbone("glute.R")) * 0.5 + Vector3(0, -0.30, 0.10)
+			if b >= 21.4:                                             # comes out, then drops toward him
+				var sc := 0.75 * smoothstep(21.4, sl, b)
+				turd.visible = true; turd.scale = Vector3.ONE * sc
+				turd.position = anus + Vector3(0, -1.1 * sc - 11.0 * a * a, 3.5 * a)
+				turd.rotation = Vector3(a * 3.0, a * 5.0, 0)
 			if once("drop", tm, L.mk_s9 + sl * BT):
 				L._sfx("splat", 1.0); L._sfx("whoosh", 1.0); shake(0.6)
-				L._popup(Vector3(1.0, TOP + 2.6, 9.8), "PLOP!", L.C_YEL)
-			cam(Vector3(7.6, TOP + 1.2, 10.4), Vector3(0.0, TOP + 1.7, 8.7), 52.0, -0.04)
+				L._popup(anus + Vector3(0, -0.4, 1.3), "PLOP!", L.C_YEL)
+			cam(Vector3(10.5, TOP + 0.7, 10.8), Vector3(0.0, TOP + 0.9, 9.3), 46.0, -0.03)
 		else:                                                         # "Get off my stage, bitch!"
 			L._jdance("pillar_point", ts)
 			L._jface(Vector3(1.0, TOP, 14.0), 1.0, true)
