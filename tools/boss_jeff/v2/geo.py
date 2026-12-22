@@ -7,11 +7,14 @@ from mathutils.bvhtree import BVHTree
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import body
 from body import ss
-from atlas import TAGS, T, RECT, CARD, MATS
+from atlas import TAGS, T, RECT, CARD, MATS, BONES
 from parts import P, grid, torus, ball, curve, frame          # shared with the mama (path added by body.py)
 OUT = os.path.abspath(sys.argv[sys.argv.index("--") + 1]); rng = np.random.default_rng(11)
 bpy.ops.wm.open_mainfile(filepath=os.path.join(HERE, "src.blend"))
 col = bpy.context.scene.collection; ao = next(o for o in bpy.data.objects if o.type == "ARMATURE")
+bpy.context.view_layer.objects.active = ao; bpy.ops.object.mode_set(mode="EDIT")
+for n, (p, h) in BONES.items(): e = ao.data.edit_bones.new(n); e.parent = ao.data.edit_bones[p]; e.head = e.parent.head if h is None else h; e.tail = e.head + Vector((0, 0, .04))
+bpy.ops.object.mode_set(mode="OBJECT")
 BN = [b.name for b in ao.data.bones]; BI = {n: i for i, n in enumerate(BN)}; NB = len(BN); HEAD = {b.name: np.array(b.head_local) for b in ao.data.bones}
 SRC = lambda n: next(o for o in bpy.data.objects if o.name.startswith(n))
 def B(d):
@@ -88,7 +91,7 @@ def reduce(V, F, tg, ratio, keep=None):
 def keepf(P):
     m = np.exp(-(((P[:, 0]) / .042) ** 4 + ((P[:, 2] - 1.712) / .034) ** 4)) * (P[:, 1] < -.07); e = np.exp(-(((np.abs(P[:, 0]) - .047) / .028) ** 4 + ((P[:, 2] - 1.834) / .020) ** 4)) * (P[:, 1] < -.06); n = np.exp(-((P[:, 0] / .030) ** 4 + ((P[:, 2] - 1.770) / .024) ** 4)) * (P[:, 1] < -.10); return np.clip(np.maximum(np.maximum(m, e), n), 0, 1)
 cen = np.array([SV2[f].mean(0) for f in SF]); ok = cen[:, 2] > 1.578                                   # the flared neck skirt goes: the new neck and the bandana take over
-V1, F1, T1 = reduce(SV2, [f for f, k in zip(SF, ok) if k], [t for t, k in zip(ST, ok) if k], .40, keepf)
+V1, F1, T1 = reduce(SV2, [f for f, k in zip(SF, ok) if k], [t for t, k in zip(ST, ok) if k], .57, keepf)
 W1, K1 = ride(V1)
 def scalpline(p):
     """> 0 inside the hair"""
@@ -125,13 +128,13 @@ def add(V, F, U, tag, W, K=None):
     n = sum(len(v) for v in VV); VV.append(np.asarray(V)); FF.extend([[i + n for i in f] for f in F]); UU.extend(U); TT.extend([tag] * len(F)); WW.append(np.asarray(W)); KK.append(K or {})
 def cyl_uv(V, F, rect, c=(0, .02), zr=None):
     x0, x1, y0, y1 = rect; V = np.asarray(V); a = np.arctan2(V[:, 0] - c[0], -(V[:, 1] - c[1])); a = (a - a.min()) / max(np.ptp(a), 1e-6); z = (V[:, 2] - V[:, 2].min()) / max(np.ptp(V[:, 2]), 1e-6); return [[(x0 + (x1 - x0) * (.02 + .96 * a[i]), y0 + (y1 - y0) * (.02 + .96 * z[i])) for i in f] for f in F]
-for t, r in (("mouth", .75), ("teeth", .28), ("gums", .35), ("tongue", .7)):
+for t, r in (("mouth", .9), ("teeth", .28), ("gums", .5), ("tongue", .9)):
     v, f, w, k = FS[t]; v2, f2, _ = reduce(v, f, [0] * len(f), r); from mathutils.kdtree import KDTree
     kd = KDTree(len(v)); [kd.insert(Vector(tuple(map(float, q))), i) for i, q in enumerate(v)]; kd.balance(); ix = [kd.find(Vector(tuple(map(float, q))))[1] for q in v2]
     add(v2, f2, cyl_uv(v2, f2, RECT[t], (0, -.03)), T[t], w[ix], {n: q[ix] for n, q in k.items()})
 EYE = {}
 for s, sx in (("L", 1), ("R", -1)):                                                                     # eyes: 320-triangle balls, painted from the front
-    ev = np.array([v.co[:] for v in SRC("Jeff_11").data.vertices]); ev = ev[ev[:, 0] * sx > 0]; c = (ev.min(0) + ev.max(0)) / 2; r = np.ptp(ev[:, 0]) / 2; EYE[s] = c; n, m = 18, 11; V = [c + [0, -r, 0]]; F = []
+    ev = np.array([v.co[:] for v in SRC("Jeff_11").data.vertices]); ev = ev[ev[:, 0] * sx > 0]; c = (ev.min(0) + ev.max(0)) / 2; r = np.ptp(ev[:, 0]) / 2; EYE[s] = c; n, m = 24, 14; V = [c + [0, -r, 0]]; F = []
     for i in range(1, m):
         t = math.pi * i / m * .62; V += [c + r * np.array([math.sin(t) * math.cos(q), -math.cos(t), math.sin(t) * math.sin(q)]) for q in np.linspace(0, 2 * math.pi, n, endpoint=False)]
     F += [[0, 1 + j, 1 + (j + 1) % n] for j in range(n)] + [[1 + (i - 1) * n + j, 1 + i * n + j, 1 + i * n + (j + 1) % n, 1 + (i - 1) * n + (j + 1) % n] for i in range(1, m - 1) for j in range(n)]
@@ -160,6 +163,7 @@ trunk = (SB[:, 2] < 1.52) * (1 - ss(1.52, 1.58, SB[:, 2])); SB += (SB - sm) * .5
 uvb = bd["UV"][FTs]; x0, x1, y0, y1 = RECT["body"]
 uvb = np.stack([x0 + (x1 - x0) * uvb[..., 0], y0 + (y1 - y0) * uvb[..., 1]], -1)
 sk = make("Jeff", SB, inv[Fs], uvb, [T["skin"]] * len(Fs), [MATS.index("body")] * len(Fs), WM[used])
+bpy.context.view_layer.objects.active = sk; sk.select_set(True); m_ = sk.modifiers.new("s", "SUBSURF"); m_.levels = 1; bpy.ops.object.modifier_apply(modifier="s")
 bm = bmesh.new(); bm.from_mesh(sk.data); LT = bm.faces.layers.int["tag"]; DL = bm.verts.layers.deform.verify(); ARMV = [sk.vertex_groups[n + s].index for n in ("upperarm", "forearm", "hand") for s in (".L", ".R")]; ctr = lambda f: f.calc_center_median()
 def cut(field, okf):
     val = {}
@@ -180,7 +184,7 @@ def torso(f): return all(sum(v[DL].get(i, 0) for i in ARMV) < .60 for v in f.ver
 from atlas import top_t, top_b, sh_w, sh_h
 f_top = lambda p: min(top_t(p.x, p.y) - p.z, p.z - top_b(p.x, p.y)); f_sh = lambda p: min(sh_w(p.x, p.y) - p.z, p.z - sh_h(p.x, p.y))
 SHORTS = None
-for fld, t, off, its in ((f_top, "top", .0060, 26), (f_sh, "shorts", .0070, 10)):
+for fld, t, off, its in ((f_top, "top", .0060, 80), (f_sh, "shorts", .0070, 32)):
     cut(fld, torso); cut(lambda p: fld(p) - .011, torso); reg = [f for f in bm.faces if torso(f) and fld(ctr(f)) > 0]
     for f in reg: f[LT] = T[t]
     bm.normal_update(); bs = set(reg); vs = {v for f in reg for v in f.verts}; edge = {v for v in vs if any(f not in bs for f in v.link_faces)}; it = [v for v in vs if v not in edge]; fl = {v: fld(v.co) for v in vs}
@@ -199,6 +203,7 @@ for fld, t, off, its in ((f_top, "top", .0060, 26), (f_sh, "shorts", .0070, 10))
         elif isinstance(g, bmesh.types.BMFace): g[LT] = T[t]
 bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
 bm.to_mesh(sk.data); bm.free(); sk.data.polygons.foreach_set("use_smooth", np.ones(len(sk.data.polygons), bool))
+import relief; relief.sculpt(sk, T, body.J)
 def arrays(o):
     V = np.array([v.co[:] for v in o.data.vertices]); F = [list(p.vertices) for p in o.data.polygons]; W = np.zeros((len(V), NB)); gi = [BI[g.name] for g in o.vertex_groups]
     for v in o.data.vertices:
@@ -215,7 +220,7 @@ def inward(c, d, lift, tree=abvh, far=.6):
 
 # hands: the old ones (real CC0 hands, contacts with Patrick are tuned to them)
 hv, hf, hw, _ = pull(SRC("Jeff_0_skin"), False); hc = np.array([hv[f].mean(0) for f in hf]); q = (np.abs(hc[:, 0]) > .5) & (along(hc) > .270)
-v, f, t = reduce(hv, [a for a, k in zip(hf, q) if k], [T["skin"]] * int(q.sum()), .34); u_ = sorted({i for a in f for i in a}); inv = {i: k for k, i in enumerate(u_)}; v = v[u_]; f = [[inv[i] for i in a] for a in f]
+v, f, t = reduce(hv, [a for a, k in zip(hf, q) if k], [T["skin"]] * int(q.sum()), .44); u_ = sorted({i for a in f for i in a}); inv = {i: k for k, i in enumerate(u_)}; v = v[u_]; f = [[inv[i] for i in a] for a in f]
 from mathutils.kdtree import KDTree
 kd = KDTree(len(hv)); [kd.insert(Vector(tuple(map(float, p))), i) for i, p in enumerate(hv)]; kd.balance(); w = hw[[kd.find(Vector(tuple(map(float, p))))[1] for p in v]]
 hands = make("Hands", v, f, [[(0, 0)] * 3] * len(f), t, [MATS.index("body")] * len(f), w); bpy.ops.object.select_all(action="DESELECT"); bpy.context.view_layer.objects.active = hands; hands.select_set(True)
@@ -225,13 +230,13 @@ u = np.zeros(len(hands.data.loops) * 2); hands.data.uv_layers[0].data.foreach_ge
 # =================================================================== parts
 import build_parts
 fullb = bvh_of(S, F[sel])
-ctx = dict(fullb=fullb, P=P, NB=NB, BI=BI, B=B, T=T, HEAD=HEAD, hit=hit, inward=inward, skinw=skinw, abvh=abvh, bbvh=bbvh, hbvh=hbvh, FB=FB, face_near=face_near, along=along, rng=rng, EYE=EYE, scalpline=scalpline, bV=bV, bF=bF, bW=bW, btag=btag, SRC=SRC, pull=pull, body=body)
+ctx = dict(fullb=fullb, P=P, NB=NB, BI=BI, B=B, T=T, HEAD=HEAD, hit=hit, inward=inward, skinw=skinw, abvh=abvh, bbvh=bbvh, hbvh=hbvh, topbvh=bvh_of(bV, [f for f, t in zip(bF, btag) if t == T["top"]]), FB=FB, face_near=face_near, along=along, rng=rng, EYE=EYE, scalpline=scalpline, bV=bV, bF=bF, bW=bW, btag=btag, SRC=SRC, pull=pull, body=body)
 out = build_parts.build(ctx)
 def obj(name, p, mat, K=None, W=None): return make(name, p.v, p.f, p.u, p.t, [MATS.index(mat)] * len(p.f), np.array(p.w) if W is None else W, K)
 o_cloth = obj("Cloth", out["cloth"], "cloth"); o_hair = obj("Hair", out["hair"], "cards"); o_lens = obj("Lens", out["lens"], "lens")
 fh = out["facehair"]; W_, K_ = ride(np.array(fh.v)); o_fh = obj("Jeff_facehair", fh, "cards", K_, W_)
 # old lashes, halved; they carry the blink shapes
-v, f, w, k = pull(SRC("Jeff_face_9")); v2, f2, _ = reduce(v, f, [0] * len(f), .55); kd = KDTree(len(v)); [kd.insert(Vector(tuple(map(float, p))), i) for i, p in enumerate(v)]; kd.balance(); ix = [kd.find(Vector(tuple(map(float, p))))[1] for p in v2]
+v, f, w, k = pull(SRC("Jeff_face_9")); v2, f2, _ = reduce(v, f, [0] * len(f), .75); kd = KDTree(len(v)); [kd.insert(Vector(tuple(map(float, p))), i) for i, p in enumerate(v)]; kd.balance(); ix = [kd.find(Vector(tuple(map(float, p))))[1] for p in v2]
 x0, x1, y0, y1 = CARD["dark"]; o_l = make("Lash", v2, f2, [[((x0 + x1) / 2, (y0 + y1) / 2)] * 3] * len(f2), [T["lash"]] * len(f2), [MATS.index("cards")] * len(f2), w[ix], {n: d[ix] for n, d in k.items()})
 # stain (seat patch + drips) and the shorts it sags with; hidden inside him at rest
 stv, stf, stt, stu, stw, stk = out["stain"]
@@ -242,6 +247,25 @@ for o in list(bpy.data.objects):
     if o.type == "MESH" and o.name.startswith("Jeff_") and o.name.split("_")[1][:1].isdigit() or o.name.startswith(("Jeff_face_", "Jeff_stain_")): bpy.data.objects.remove(o)
 def join(a, *bs):
     bpy.ops.object.select_all(action="DESELECT"); [b.select_set(True) for b in (a,) + bs]; bpy.context.view_layer.objects.active = a; bpy.ops.object.join(); return a
+bpy.context.view_layer.objects.active = sk; m_ = sk.modifiers.new("d", "DECIMATE"); m_.ratio = .452; bpy.ops.object.modifier_apply(modifier="d"); sk.data.polygons.foreach_set("use_smooth", np.ones(len(sk.data.polygons), bool))          # triangles go where the relief is
+def loosen(V, W):
+    """hand part of the old weights to the new bones, by place, so skin, clothes and jewellery stay together"""
+    W = W.copy(); x, y, z = V.T; ax = np.abs(x)
+    def move(src, dst, m):
+        for n in src: d = W[:, BI[n]] * m; W[:, BI[n]] -= d; W[:, BI[dst]] += d
+    move(["chest"], "chest_up", ss(1.30, 1.46, z))
+    for sf in (".L", ".R"):
+        sd = (x > 0) if sf == ".L" else (x < 0)
+        for a, b, q0, q1 in (("upperarm", "forearm", .80, .10), ("forearm", "hand", .25, .95), ("thigh", "shin", .80, .10), ("shin", "foot", .30, .95)): A_, B_ = HEAD[a + sf], HEAD[b + sf]; u = B_ - A_; move([a + sf], a + "_twist" + sf, ss(q0, q1, (V - A_) @ u / (u @ u)))
+        move(["hips", "spine", "thigh" + sf, "thigh_twist" + sf], "glute" + sf, .62 * np.exp(-(((ax - .080) / .060) ** 2 + ((z - .895) / .055) ** 2)) * ss(.0, .06, y) * sd)
+        move(["chest", "chest_up", "spine"], "pec" + sf, .65 * np.exp(-(((ax - .072) / .055) ** 2 + ((z - 1.365) / .050) ** 2)) * ss(-.02, -.08, y) * sd)
+    return W
+for o in (face, sk, hands, o_cloth, o_hair, o_lens, o_fh, o_l, o_st): V_, _, W_ = arrays(o); setw(o, loosen(V_, W_))
+from collections import Counter
+for o in (face, sk, hands, o_cloth, o_hair, o_fh, o_l):
+    q = Counter()
+    for p, a in zip(o.data.polygons, o.data.attributes["tag"].data): q[a.value] += len(p.vertices) - 2
+    print("PART  tags", o.name, {k: q[v] for k, v in T.items() if q[v]})
 # ambient occlusion per vertex, before joining
 allo = [face, sk, hands, o_cloth, o_hair]; vv, ff_ = [], []
 for o in allo: n = len(vv); vv += [v.co[:] for v in o.data.vertices]; ff_ += [[n + i for i in p.vertices] for p in o.data.polygons]

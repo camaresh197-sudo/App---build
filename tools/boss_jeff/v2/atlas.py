@@ -14,3 +14,10 @@ def top_t(x, y): return (1.425 + .022 * g(abs(x) - .085, .045) - .030 * g(x, .03
 def top_b(x, y): return 1.195 - .022 * g(x, .05) * (y < 0)
 def sh_w(x, y): return .985 + .012 * _s(-.04, .08, y) - .018 * _s(-.03, -.10, y)
 def sh_h(x, y): return .842 + .010 * _s(.0, .08, y) + .030 * _s(.10, .20, abs(x))
+# bones fluid.py adds to the 63 of the first rig: name -> (parent, head in Blender metres; None = same place and axes as the parent)
+BONES = {"chest_up": ("chest", (0, 0, 1.40))}
+for q, sx in (("L", 1), ("R", -1)):
+    BONES.update({"upperarm_twist." + q: ("upperarm." + q, None), "forearm_twist." + q: ("forearm." + q, None), "thigh_twist." + q: ("thigh." + q, None), "shin_twist." + q: ("shin." + q, None),
+                  "glute." + q: ("hips", (sx * .085, .10, .90)), "pec." + q: ("chest_up", (sx * .075, -.09, 1.375)), "earring." + q: ("head", (sx * .131, .012, 1.778)), "wing." + q: ("cape.1", (sx * .22, .17, 1.20)),
+                  "chain." + q: ("hips", (sx * .12, -.05, .968)), "tassel." + q: ("shin." + q, (sx * .12, -.085, .512)), "fringe." + q: ("spine", (sx * .150, 0, 1.200))})
+BONES.update({"fringe.F": ("spine", (0, -.105, 1.190)), "fringe.B": ("spine", (0, .095, 1.200)), "mullet.1": ("head", (0, .100, 1.745)), "mullet.2": ("mullet.1", (0, .125, 1.660)), "pendant": ("chest_up", (0, -.095, 1.470)), "plume": ("hat", (.122, .035, 1.977))})

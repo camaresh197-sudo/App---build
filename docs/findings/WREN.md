@@ -703,3 +703,9 @@ User: "Jeff's dance moves are really stiff ... super limber ... rework everythin
 - In every dance the shoulders, wrists, fingers, twist bones and chest_up had constant tracks. `tools/boss_starfish/v2/fluid.py` works on the GLB (no Blender, 5 s, all 39 clips): late spine, weight shift with IK-pinned feet, shoulders that follow the arms, spring lag on wrists and fingers, 10 new swinging bones.
 - Springs are solved as a linear filter (`lfilter`, three laps on loops so the seam matches); stepping them with scipy Rotations took over 100 s without finishing.
 - The same script idea would fit Jeff's boss clips.
+
+### W362 (2026-12-22) Jeff's stiffness was timing, not range
+Measure before restyling a clip: per-frame hand speed showed 40-60 cm/frame for 4-5 frames, then exactly 0.0 for 4-10 frames, plus single-frame teleports of 80-110 cm (duo_hipbump, duo_grope_pj, pillar_shit, pillar_cast). A gaussian ease of each joint track (width chosen per clip by a hand-jerk limit, 60% of the lost swing put back as overshoot) cut hand jerk 2-5x with length and beat unchanged. Swing gain must be taken around a slow drift, not around the clip's mean pose, or full turns (spin_drop) flip. Pillar "loop" clips did not close (disco 10 deg, spin 71 deg): fluid.py bends the last 8 frames onto frame 0.
+
+### W363 (2026-12-22) Rebuilding a character: list the user's requests in the OLD builder first
+Jeff v2 replaced his pink butt-cheek glasses (user: "Can you make his glasses pink butt cheeks?") with hearts, because the brief was written from renders and the stale header of build_jeff.py ("heart shades"); the user caught it. Before remaking any model run `grep -rn 'user' tools/<old builder>/` and tick every quoted request off against the new one. Also found lost, but since fa71c8c8, before v2: Jeff's cheek-spread bones and shape (boss.gd still looks for `butt.L` and `spread`).

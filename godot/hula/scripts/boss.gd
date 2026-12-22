@@ -424,9 +424,18 @@ func _char(path: String, who: String, h: float) -> Dictionary:
 				if b == "jaw" or b.begins_with("tongue") or b.begins_with("eye.") or b.begins_with("lidU.") or b.begins_with("lidL.") or b.begins_with("shades"):
 					a.remove_track(ti); cut += 1
 		if cut: print("BOSS %s: %d face-bone tracks dropped" % [who, cut])
+		smooth_tracks(c.ap)
 	_ak_bind(c)
 	_spring_setup(c)
 	return c
+
+# Clips are keyed at 30 per second; straight lines between keys kink every second frame at 60 fps, a curve through them does not.
+static func smooth_tracks(ap: AnimationPlayer) -> void:
+	for an in ap.get_animation_list():
+		var a: Animation = ap.get_animation(an)
+		for ti in a.get_track_count():
+			if a.track_get_type(ti) in [Animation.TYPE_ROTATION_3D, Animation.TYPE_POSITION_3D] and a.track_get_interpolation_type(ti) == Animation.INTERPOLATION_LINEAR and a.track_get_key_count(ti) > 2:
+				a.track_set_interpolation_type(ti, Animation.INTERPOLATION_CUBIC)
 
 # v46: find the ARKit face (shape index per mesh, once) and the face bones
 func _ak_bind(c: Dictionary) -> void:

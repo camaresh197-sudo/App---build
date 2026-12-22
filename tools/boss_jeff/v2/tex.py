@@ -99,7 +99,7 @@ def body():
     A = mix(A, hx("b85e48"), .30 * g2(z - .55, .03) * leg * (y < 0) + .25 * ((Q - el) ** 2).sum(-1).__lt__(.0025)); tr_ = ss(.55, .95, noise(P, 1000, 3)) * g2(x, .010) * ss(1.03, 1.00, z) * fr * ss(.965, .975, z); A = mix(A, hx("5a3826"), .6 * tr_)
     oil = ss(.2, .9, no @ np.array([.0, -.6, .8])); R -= .09 * oil * skm; gl = ss(1.35, 1.75, noise(P, 1300)) * ss(-.1, .7, fbm(P, 14)) * (z > 1.40) * skm; A = mix(A, hx("ffe6f6"), .8 * gl); R -= .15 * gl                                      # body glitter on chest and shoulders
     # tattoos: starfish heart with banner on the left arm, stars down the right, lips on the right thigh
-    L1 = (x > 0) & arm; q = (an + 1.15 + math.pi) % (2 * math.pi) - math.pi; hu, hv = q * .050 / .036, -(s1 - .180) / .036; f = heartf(hu, hv); ins = (np.abs(hu) < 1.5) & (np.abs(hv) < 1.6) & L1; A = mix(A, hx("e01850"), .90 * ss(.06, -.06, f) * ins); A = mix(A, hx("20101c"), .9 * ins * ss(.40, .06, np.abs(f)) * (np.abs(f) < .4)); sa = np.arctan2(hu, hv - .05); sr = np.hypot(hu, hv - .05); star = ss(.03, -.03, sr - (.44 + .20 * np.cos(5 * sa))) * ins; A = mix(A, hx("ff9ac0"), .95 * star)
+    L1 = (x > 0) & arm; q = (an + 1.15 + math.pi) % (2 * math.pi) - math.pi; hu, hv = q * .050 / .036, -(s1 - .180) / .036; f = heartf(hu, hv); ins = (np.abs(hu) < 1.5) & (np.abs(hv) < 1.6) & L1; A = mix(A, hx("e01850"), .90 * ss(.06, -.06, f) * ins); A = mix(A, hx("20101c"), .9 * ins * ss(.13, .05, np.abs(f))); sa = np.arctan2(hu, hv - .05); sr = np.hypot(hu, hv - .05); star = ss(.03, -.03, sr - (.44 + .20 * np.cos(5 * sa))) * ins; A = mix(A, hx("ff9ac0"), .95 * star)
     for ox in (-.10, .10): A = mix(A, hx("20101c"), ss(.065, .045, np.hypot(hu - ox, hv - .12)) * ins)
     A = mix(A, hx("20101c"), ss(.035, .02, np.abs(np.hypot(hu, hv - .02) - .14)) * (hv < -.02) * ins); bn = (np.abs(hu) < 1.42) & (np.abs(hv + 1.05 + .08 * np.sin(hu * 2)) < .30) & L1; A = np.where(bn[..., None], hx("f6e2b8"), A); im = Image.new("L", (620, 120), 0); ImageDraw.Draw(im).text((310, 62), "PATRICK", font=ImageFont.truetype(FONT, 118), fill=255, anchor="mm"); tx = sample(im, .5 + hu / 2.7, .5 + (hv + 1.05 + .08 * np.sin(hu * 2)) / .50) * bn; A = mix(A, hx("20101c"), .95 * tx); A = mix(A, hx("20101c"), .9 * (bn & (np.abs(np.abs(hv + 1.05 + .08 * np.sin(hu * 2)) - .275) < .03)))
     R1 = (x < 0) & arm
@@ -110,7 +110,7 @@ def body():
     b_ = tg == T["top"]; tt = np.where(y < -.02, 1.425 + .022 * g2(ax - .085, .045) - .030 * g2(x, .030), 1.425 - .035 * ss(-.02, .06, y)); bt = 1.195 - .022 * g2(x, .05) * (y < 0); dt, db = tt - z, z - bt; ang = np.arctan2(x, -(y + .01)); per_ = ang * .165; s_ = .0082; row = np.floor(z / (s_ * .8)); u = (per_ / s_ + .5 * (row % 2)) % 1 - .5; v = (z / (s_ * .8)) % 1 - .5; rd = np.hypot(u, v * .85); rv = np.sin((np.floor(per_ / s_ + .5 * (row % 2)) * 12.9898 + row * 78.233)) * 43758.5453; rv = rv - np.floor(rv); disc = ss(.52, .44, rd)
     C = mix(np.broadcast_to(hx("c00a62"), P.shape), hx("ff2f98"), disc * (.45 + .55 * rv)); C = mix(C, hx("ffc4e6"), .85 * disc * ss(.86, .93, rv)); C = mix(C, hx("ffffff"), .6 * disc * g2(rd - .30, .10) * (v > 0)); C = mix(C, hx("7a0440"), .55 * ss(.25, .5, rd)); HT = .0009 * disc * (1 - rd) + .0007 * disc * (rv - .5) * u * 2; RT = .22 + .15 * rv; MT = .9 * disc
     bone = np.zeros_like(R)
-    for a0 in (0.42, .95, 1.6, 2.4): bone = np.maximum(bone, ss(.0042, .0034, np.abs(np.abs(ang) - a0 - .10 * (z - 1.3) * 2) * .165))
+    # the boning is geometry since v3 (build_parts.clothes_extra)
     pipe = np.maximum(np.maximum(ss(.0085, .0075, dt), ss(.0085, .0075, db)), bone * .9); C = mix(C, mix(np.broadcast_to(hx("ffc23c"), P.shape), hx("fff0b0"), .5 + .5 * np.sin((per_ + z) * 1500)), pipe); HT = HT * (1 - pipe) + pipe * (.0016 + .0003 * np.sin((per_ + z) * 1500)); A = np.where(b_[..., None], C, A); H = np.where(b_, HT, H); R = np.where(b_, RT, R); M = np.where(b_, np.maximum(MT, pipe), M)
     # ---- shorts: gold lame with stretch folds, lace-up fly, side stars, cheeky hem
     q_ = tg == T["shorts"]; w1 = .985 + .012 * ss(-.04, .08, y) - .018 * ss(-.03, -.10, y); h1 = .842 + .010 * ss(0, .08, y) + .030 * ss(.10, .20, ax); fan = np.arctan2(ax - .02, z - .82); fold = np.sin(fan * 26 + 2.5 * noise(P, 22)) * np.exp(-np.hypot(ax - .03, z - .86) / .06) * .9 + .7 * noise(P * [.6, .6, 1.6], 42) + .5 * np.sin((z + .25 * ax) * 230 + 3 * noise(P, 16)) * ss(.09, .17, ax)
@@ -175,7 +175,9 @@ def cards():
 
 
 def lens():
-    N = 256; vv, uu = np.meshgrid(1 - (np.arange(N) + .5) / N, (np.arange(N) + .5) / N, indexing="ij"); C = mix(np.broadcast_to(hx("ff2a92"), (N, N, 3)), hx("ff9a3c"), ss(.55, .1, vv)); C = mix(C, hx("a020d0"), ss(.6, .95, vv)); al = .42 + .30 * ss(.35, .85, vv); st = ss(.045, .03, np.abs((uu + vv * .55) - .62)) + .7 * ss(.018, .008, np.abs((uu + vv * .55) - .72)); C = mix(C, np.ones(3), .8 * st); save("lens_albedo", np.dstack([C, np.clip(al + .25 * st, 0, 1)]))
+    """pink bottoms: a soft light on each cheek, a darker crack, the thigh crease; nearly opaque, his eyes only show when the shades slide down"""
+    N = 512; vv, uu = np.meshgrid(1 - (np.arange(N) + .5) / N, (np.arange(N) + .5) / N, indexing="ij"); x, y = (uu - .5) / .96 * 3.2, (vv - .5) / .96 * 3.2; ax = np.abs(x); C = mix(np.broadcast_to(hx("ff4f9f"), (N, N, 3)), hx("e0287c"), ss(.55, 1.05, np.hypot(ax - .60, y + .05))); C = mix(C, hx("ffa6cf"), .85 * np.exp(-((ax - .68) / .42) ** 2 - ((y - .12) / .36) ** 2)); C = mix(C, hx("ffffff"), .80 * np.exp(-((ax - .82) / .13) ** 2 - ((y - .26) / .09) ** 2))
+    cr = ss(.085, .030, ax + .05 * ss(.2, .6, y)) * ss(.72, .40, y); C = mix(C, hx("d02070"), .75 * ss(.30, .04, ax)); C = mix(C, hx("8a0c44"), cr); save("lens_albedo", np.dstack([C, np.clip(.93 + cr, 0, 1)]))
 
 
 if __name__ == "__main__":
