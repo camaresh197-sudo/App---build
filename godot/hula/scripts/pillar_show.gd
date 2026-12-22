@@ -1174,9 +1174,9 @@ func s9(tm: float, b: float) -> void:
 			L.suit.visible = false
 			var u := (b - 24.0) / 2.4
 			var jh: float = 1.72 * L.JSCALE
-			cam(Vector3(1.3 - 0.5 * u, TOP + jh - 0.6, 6.2 - 0.6 * u), Vector3(0, TOP + jh - 0.35, 0), 42.0, 0.03)
+			cam(Vector3(1.3 - 0.5 * u, TOP + jh - 1.9, 5.8 - 0.6 * u), Vector3(0, TOP + jh - 0.45, 0), 42.0, 0.03)
 	elif b < 27.9:
-		# all the way down, shedding parts
+		# all the way down, thrusters coughing
 		_arena(); parts(9)
 		gl(0.2)
 		var u := (b - 26.4) / 1.5
@@ -1184,16 +1184,19 @@ func s9(tm: float, b: float) -> void:
 		var c := Vector3(1.5 * sin(u * 5.0), y, 14.0)
 		var ks := Moves.at("tum tum2", b * 2.0)
 		suit(c, 0.0, ks, 1.0, {}, Vector3(u * 9.0, 0, u * 6.0))
-		_scatter(ks, 0.35 + 2.2 * u, tm)
+		var cough := fposmod(tm * 7.0, 1.0) < 0.35
+		if cough:
+			L._flames_set(true, Vector3(0, -1, 0), 0.7, 1.0, 0.3)
+			L._spark_at(c + Vector3(0, 1.6, 0), Color("8a8a9a"), 4)
 		face("sad", tm)
 		L._speed_v = 0.8
 		cam(c + Vector3(1.8, 5.2, 2.4), c + Vector3(-0.2, -3.0, -1.0), 58.0, 0.5 * u)
 		if once("dn2", tm, L.mk_s9 + 26.4 * BT): L._sfx("whoosh", 1.0)
 	else:
-		# CRASH: the hero is back in his chair, the suit is back in pieces
+		# CRASH into the chair he started from: the suit holds, the thrusters don't. So he takes the lift.
 		_arena(); parts(9)
 		L._park_seat()
-		L.seat_lift.visible = true; L.seat_hero.visible = true
+		L.seat_lift.visible = true; L.seat_hero.visible = false
 		var t0: float = L.mk_s9 + 28.0 * BT
 		var a := tm - t0
 		var o: Vector3 = L.seat_lift.position
@@ -1202,55 +1205,25 @@ func s9(tm: float, b: float) -> void:
 			L._popup(o + Vector3(1.4, 3.2, 0), "CRASH!", L.C_YEL)
 			L._ring_burst(tm, 1.0, 12.0, 0.7, L.C_YEL, o, 0.25, false)
 			for i in 3: L._spark_at(o + Vector3(0, 1.0, -0.6), [L.C_ORG, L.C_YEL, Color("8a8a9a")][i], 20)
+		if once("dead", tm, t0 + 1.15):
+			L._sfx("spark", 1.0)
+			L._banner("THRUSTERS OFFLINE. TAKE THE LIFT!", Color("ff6a1f"), 1.6)
 		flash(tm, t0, 0.8, 0.25)
 		var drop := maxf(0.0, -a) * 60.0
-		var bn := 0.45 * pop(a, 4.0) * absf(sin(a * 11.0)) if a > 0.0 else 0.0
-		L.seat_hero.position = Vector3(0, L.SEAT_HERO_DY + drop + bn, L.SEAT_HERO_DZ)
+		var bn := 0.30 * pop(a, 4.0) * absf(sin(a * 11.0)) if a > 0.0 else 0.0
 		L.seat_lift.position.y += -0.12 * pop(a, 7.0) * cos(a * 30.0) if a > 0.0 else 0.0
-		_wreck(o, a)
-		face("sad", tm, 0.35 + 0.65 * step_f(0.25, fposmod(tm * 5.0, 1.0)))
-		var u := clampf(a / 1.7, 0.0, 1.0)
-		cam((o + Vector3(0.95 - 0.35 * u, 1.45 + 0.15 * u, -3.65 + 0.25 * u)) + jit(0.16 * pop(a, 6.0)), o + Vector3(0.1, 1.05, 0.1), 60.0, 0.05 * pop(a, 5.0) * sin(a * 40.0))
+		var ks: Array
+		var k_w := smoothstep(0.15, 0.45, a) * (1.0 - smoothstep(1.0, 1.25, a))        # "Ow! My ass!"
+		ks = Moves.mix(Moves.at("sit", 0.0, true), Moves.at("sitow", 0.0, true), k_w)
+		if a > 1.15: ks = Moves.mix(ks, Moves.at("sitlook", 0.0, true), smoothstep(1.15, 1.45, a))
+		suit(o + Vector3(0, 0.02 + drop + bn, 0.12), PI, ks, 0.78)
+		face("sad" if a < 1.15 else "angry", tm, 0.35 + 0.65 * step_f(0.25, fposmod(tm * 5.0, 1.0)) if a < 0.6 else 1.0)
+		if a > 0.3 and fposmod(tm * 9.0, 1.0) < 0.2: L._spark_at(o + Vector3(0.45 * signf(sin(tm * 23.0)), 1.2, 0.7), Color("8a8a9a"), 3)
+		var u := clampf(a / 1.8, 0.0, 1.0)
+		cam((o + Vector3(1.7 - 0.8 * u, 1.55 + 0.25 * u, -4.1 + 0.3 * u)) + jit(0.16 * pop(a, 6.0)), o + Vector3(0.0, 1.15 + 0.25 * smoothstep(1.2, 1.7, a), 0.1), 47.0, 0.05 * pop(a, 5.0) * sin(a * 40.0))
 	L._flash_v = maxf(L._flash_v, smoothstep(0.0, 1.0, (tm - (L.mk_end - 0.40)) / 0.38))
 
 static func _climb(u: float) -> Vector3:
 	var a := -0.6 + TAU * 0.92 * u
 	var r := lerpf(7.6, 10.5, smoothstep(0.75, 1.0, u))
 	return Vector3(sin(a) * r, lerpf(40.0, TOP - 9.0, pow(clampf(u, -0.02, 1.02) + 0.02, 1.1)), cos(a) * r)
-
-func _scatter(ks: Array, d: float, tm: float) -> void:             # parts drifting off the body
-	var g := Moves.suit_globals(ks, L.suit_rest, L.suit_par, ORDER)
-	for i in ORDER.size():
-		var nm: String = ORDER[i]
-		if nm in ["pelvis", "torso"] or not g.has(nm): continue
-		var h := fposmod(float(i) * 0.618, 1.0); var a := TAU * fposmod(float(i) * 0.755, 1.0)
-		var t: Transform3D = g[nm]
-		var o := Vector3(sin(a), 0.6 + h, cos(a)) * d * (0.4 + h)
-		g[nm] = Transform3D(t.basis * Basis.from_euler(Vector3(h, a, h * 2.0) * d * 1.4), t.origin + o)
-	put(g)
-
-func _wreck(o: Vector3, a: float) -> void:                         # the parts rain down round the chair and stay where they drop
-	L.suit.transform = Transform3D.IDENTITY
-	var g := {}
-	for i in ORDER.size():
-		var nm: String = ORDER[i]
-		var h := fposmod(float(i) * 0.618, 1.0); var h2 := fposmod(float(i) * 0.755, 1.0)
-		var an := TAU * h2
-		var p := o + Vector3(sin(an) * (2.3 + 1.6 * h), 0.0, cos(an) * (2.3 + 1.6 * h))
-		var gnd := 0.24
-		if nm in ["neck", "head", "visor", "crest_V", "ear_L", "ear_R"]:
-			# the head rolls to a stop in front of the chair, eyes flickering
-			var u := 1.0 - pow(1.0 - clampf(a / 0.9, 0.0, 1.0), 2.0)
-			var hb := Basis.from_euler(Vector3(0.75, -0.25, 0.25 + 5.0 * (1.0 - u)))
-			var hp := o + Vector3(1.0 + 1.2 * (1.0 - u), 0.30 + maxf(0.0, -a) * 60.0 + 0.7 * pop(a, 3.0) * absf(sin(a * 9.0)), -1.75)
-			var hd := Transform3D(hb.scaled(Vector3.ONE * 1.15), hp)
-			if nm == "neck": g[nm] = hd.translated_local(Vector3(0, -0.02, 0))
-			elif nm == "head": g[nm] = hd
-			else: g[nm] = hd * (L.suit_rest[nm] as Transform3D)
-			continue
-		var t0 := 0.02 + 0.28 * h
-		var y := gnd + maxf(0.0, t0 - a) * 45.0
-		if a > t0: y += 0.9 * h2 * pop(a - t0, 4.0) * absf(sin((a - t0) * 12.0))
-		var sp := maxf(0.0, 1.0 - a * 1.2)
-		g[nm] = Transform3D(Basis.from_euler(Vector3(1.4 * h + 8.0 * sp, an, 1.5 * h2 + 6.0 * sp)), Vector3(p.x, y, p.z))
-	put(g)

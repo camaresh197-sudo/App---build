@@ -7,6 +7,9 @@ extends RefCounted
 const LEAD := 0.30
 #        pelvis offset        pelvis rot      torso rot        head rot         hand l                hand r               foot l              foot r
 const K := {
+"sit": [Vector3(0,-.62,-.06), Vector3(-6,0,0), Vector3(-10,0,0), Vector3(-6,0,0), Vector3(-.60,-.30,.30), Vector3(.60,-.30,.30), Vector3(-.30,.06,.70), Vector3(.30,.06,.70)],
+"sitow": [Vector3(0,-.56,-.06), Vector3(-10,0,4), Vector3(-16,0,6), Vector3(-26,0,8), Vector3(-.80,.55,.10), Vector3(.34,-.55,-.05), Vector3(-.36,.22,.72), Vector3(.30,.06,.70)],
+"sitlook": [Vector3(0,-.62,-.06), Vector3(-6,0,0), Vector3(-14,0,0), Vector3(-34,0,0), Vector3(-.60,-.30,.30), Vector3(.60,.10,.45), Vector3(-.30,.06,.70), Vector3(.30,.06,.70)],
 "rest": [Vector3(0,-.03,0), Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3(-.62,-.50,.16), Vector3(.62,-.50,.16), Vector3(-.27,0,0), Vector3(.27,0,0)],
 "hips": [Vector3(0,-.05,0), Vector3.ZERO, Vector3(-5,0,0), Vector3(-4,0,0), Vector3(-.36,-.42,.14), Vector3(.36,-.42,.14), Vector3(-.36,0,0), Vector3(.36,0,0)],
 "step": [Vector3(-.24,-.10,0), Vector3(0,10,4), Vector3(5,12,-8), Vector3(0,-10,5), Vector3(-1.02,.14,.25), Vector3(-.10,-.10,.56), Vector3(-.58,0,.02), Vector3(.18,0,-.04)],
