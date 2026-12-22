@@ -104,7 +104,7 @@ static func heart() -> ArrayMesh:                        # 2 wide, faces +Z
 		for i in nu:
 			for j in nv:
 				var p: Array = [f.call(i, j), f.call(i + 1, j), f.call(i + 1, j + 1), f.call(i, j + 1)]
-				for v in [p[0], p[2], p[1], p[0], p[3], p[2]]: st.add_vertex(v)
+				for v in [p[0], p[1], p[2], p[0], p[2], p[3]]: st.add_vertex(v)      # wound outward: the other way round only the back wall shows
 		st.index(); st.generate_normals()
 		_m["heart"] = st.commit()
 	return _m["heart"]
@@ -256,6 +256,33 @@ void fragment() {
 	ALPHA = clamp(gl * 0.75 * fl + core * 0.8, 0.0, 1.0) * col.a;
 }"""
 
+# the sky of the climb: a tunnel of aurora ribbons and stars winding up to the stage (seen from inside, one draw call)
+const VORTEX := """shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+uniform vec3 lo : source_color = vec3(1.0, 0.4, 0.5);
+uniform vec3 mid : source_color = vec3(0.4, 0.1, 0.6);
+uniform vec3 hi : source_color = vec3(0.05, 0.03, 0.2);
+uniform float climb = 0.0;
+uniform float beat = 0.0;
+uniform float rush = 0.0;
+uniform float alpha = 1.0;
+uniform sampler2D nz : repeat_enable, filter_linear;
+float h1(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+float vn(vec2 p) { return texture(nz, p).r; }            // 16 x 16 cells, tiles
+void fragment() {
+	float v = 1.0 - UV.y; float y = v * 9.0 + climb * 0.022;
+	float u = fract(UV.x + v * 0.55 + TIME * 0.006);
+	float n = vn(vec2(u, y * 0.07 - TIME * 0.003)) * 0.6 + vn(vec2(u * 2.0, y * 0.16 + TIME * 0.005)) * 0.4;
+	float rib = pow(smoothstep(0.38, 0.95, n), 1.5);
+	float fine = 0.55 + 0.45 * vn(vec2(u * 10.0, y * 0.045 + TIME * 0.012));
+	vec3 base = mix(lo, mid, smoothstep(0.0, 0.42, v)); base = mix(base, hi, smoothstep(0.38, 0.95, v));
+	vec3 c = base * (0.70 + 0.45 * n) + mix(lo, vec3(0.35, 0.95, 1.0), smoothstep(0.3, 0.8, vn(vec2(u, y * 0.04 + 0.37)))) * rib * fine * (0.85 + 0.30 * exp(-fract(beat) * 3.0));
+	vec2 g = vec2(u * 120.0, y * 16.0); vec2 id = vec2(mod(floor(g.x), 120.0), floor(g.y)); vec2 q = fract(g) - 0.5 - (vec2(h1(id), h1(id + 7.0)) - 0.5) * 0.6;
+	float st = step(0.80, h1(id + 3.0)); q.y *= mix(1.0, 0.18, rush);
+	c += vec3(1.0, 0.92, 0.98) * st * smoothstep(0.13, 0.0, length(q)) * (0.6 + 0.4 * sin(TIME * 4.0 + h1(id) * 40.0)) * smoothstep(0.1, 0.4, v) * (1.0 + rush);
+	ALBEDO = c; ALPHA = alpha * smoothstep(0.0, 0.10, v) * (1.0 - smoothstep(0.93, 1.0, v));
+}"""
+
 # dance-floor lane: fills outward while it arms, burns when it goes off
 const LANE := """shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, fog_disabled, cull_disabled;
@@ -323,6 +350,19 @@ static func beam(parent: Node3D, r: float, l: float, col: Color, seg := 14) -> M
 	if not _m.has(k): _m[k] = _cyl(r, r, l, seg, false)
 	var mi := node(parent, _m[k], _m["beammt"]); mi.set_instance_shader_parameter("col", col)
 	return mi
+
+static func noise_tex() -> ImageTexture:                  # tiling value noise, baked once: cheap on a phone
+	if _m.has("nz"): return _m["nz"]
+	var r := RandomNumberGenerator.new(); r.seed = 11; var g: Array = []
+	for i in 256: g.append(r.randf())
+	var im := Image.create(128, 128, false, Image.FORMAT_L8)
+	for y in 128:
+		for x in 128:
+			var i := x / 8; var j := y / 8; var fx := smoothstep(0.0, 1.0, float(x % 8) / 8.0); var fy := smoothstep(0.0, 1.0, float(y % 8) / 8.0)
+			var v := lerpf(lerpf(g[j * 16 + i], g[j * 16 + (i + 1) % 16], fx), lerpf(g[((j + 1) % 16) * 16 + i], g[((j + 1) % 16) * 16 + (i + 1) % 16], fx), fy)
+			im.set_pixel(x, y, Color(v, v, v))
+	_m["nz"] = ImageTexture.create_from_image(im)
+	return _m["nz"]
 
 static func batch(parent: Node3D, mesh: Mesh, xf: Array, col: Array, mt: Material = null) -> MultiMeshInstance3D:      # one draw call for many; col = unshaded instance colours
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = not col.is_empty(); mm.mesh = mesh; mm.instance_count = xf.size()

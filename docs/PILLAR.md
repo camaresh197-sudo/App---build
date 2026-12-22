@@ -40,7 +40,21 @@ Bloom (`_glow_set`) is for the hero shots only and is off in gameplay.
 **Dressing** (`pillar.gd dress` = a second `pillar_show.gd`): the climb's sky changes with height (`CLIMB_SKY`: dusk, pink, violet with
 stars, blue, sunset) and passes a cloud layer, quarter-height rings, balloons, the show's blimp, a mirror ball and fireworks. In view are
 the suit's forearms and fists (`fp_hands`, a jab per shot, raised on guard). The duel has the cutscene's LED floor, beams and cloud sea, and the
-crew dancing in one unison arc behind Jeff. On the finisher the suit flies in, uppercuts him and poses while the crew cheers (`finisher`).
+crew dancing in one unison arc behind Jeff. 
+
+**Climb course and boss rounds** (2026-12-22, `scripts/pillar_play.gd` = `pillar.gd play`; meshes and shaders in `scripts/pillar_fx.gd`):
+- *Climb* (`COURSE`): lines of boost rings (+speed, +TURBO), mirror-tile walls (circle to the gap or PUNCH through), laser spinners, a mirror
+  ball to punch to pieces, gold notes to punch back at Jeff (never below `CLIMB_FLOOR`). TURBO (SHIFT / button, meter full) = a ram through everything.
+  Behind it all the aurora vortex (`Fx.VORTEX`, colours by height in `VCOL`, noise baked once in a 128 px texture).
+- *Boss*, 3 x 1000 HP, a 4 s transition between rounds (`start_trans`), own sky, floor, attack list (`SEQ`) and music layer each:
+  1 **POPSTAR JEFF** notes, laser, shit, bass; gold notes go back with a well-timed GUARD. 2 **DJ JEFF** plays behind decks with headphones on
+  (`_booth_tick`): sound cage + 3 amps (twice), throws records, dance-floor lanes burn on the beat (strip above the hands shows them).
+  3 **HEARTBREAKER JEFF** the shell blows off, his real head and arms, heart exposed: guard on the ring as he lunges = parry, heart open, big damage;
+  dash the heartquake rings and the sweeping love beam. HP 0: mash (F / E / SPACE / tap) to grab the heart.
+- *Outro* (`scripts/pillar_outro.gd`, 42.8 s, skippable): he rips the heart out, Jeff shrinks and sings himself to death over it with the crew holding
+  candles, the hero crushes it (glitter), Jeff drops, sits up for "...Encore?", drops again. Song, captions, lips and marks come from
+  `tools/pillar_audio/build_outro.py WORK` (`data/data_pillar_outro.json`); every cut is on a mark. In the outro Jeff's AnimationPlayer runs in MANUAL
+  mode: poses are held frames and bones may be moved on top.
 
 2. **Climb ("stage lift")** — you start seated in the ride seat: the parked seat pod lifts off at the pillar base and circles the
    238 m pillar (TOP_Y 238 = ~200 m above the hall roof hub) at r = 17.5 m (**about a minute to the top**: A/D or ◀ ▶ circle; hold W/Space/▲ to rise at 3.94 m/s = 236 m in ~60 s; hold S/↓ at 8 m/s for a fast vertical drop (dodges a lane/volley but costs ~2 s to regain).
@@ -109,14 +123,12 @@ crew dancing in one unison arc behind Jeff. On the finisher the suit flies in, u
 3. **Center stage duel** — camera on the stage (r = 8.4 m, 3/4 front arc, Jeff drifting on a 1.25 m sway):
    A/D or ◀ ▶ strafe, SPACE/SHIFT or DASH (3.8 m, 0.36 s i-frames, 22 oil), Q or GUARD (16 oil/s, ×0.22), click/F/FIRE (22 dmg, 0.28 s,
    ×1.5 on staggered Jeff, +combo score), E/tap/SING: duet. **No timer** — only armour 0 loses (main's HP bar, 100).
-   Jeff HP 2000 (7-seg plaque) + COMBO counter. Moves: **rings** (3 lead-aimed orbs — "DODGE!" prompt when one is close), **LASER LOCK!**
+   Jeff HP 3 x 1000 (see *Climb course and boss rounds*) + COMBO counter. Moves: **rings** (3 lead-aimed orbs — "DODGE!" prompt when one is close), **LASER LOCK!**
    (warn "MOVE!" → lock "LOCKED — DODGE!" → fire), **SHIT STORM!** (3 lobbed turds), **BASS DROP! GUARD!** (twerk → shockwave with
-   shrinking guard ring + "GUARD! [Q] or DASH" prompt; guard/dash or −16). At 1300 HP: **SOUND CAGE!** — pink cage + 3 amps (5 hits each,
-   ring-pip HUD meters); break all → −150, stagger, +500. At ≤850: **duet 4** (−220 + stagger on answer). At 0: **SUPER PUNCH!!!**
-   (camera lunge, flash, confetti, `pillar_defeat` sitting KO) → `main._finish(true)`. Stars from armour (3 at ≥70, 2 at ≥40).
+   shrinking guard ring + "GUARD! [Q] or DASH" prompt; guard/dash or −16). In round 2: **SOUND CAGE!** — pink cage + 3 amps (5 hits each,
+   ring-pip HUD meters); break all → −150, stagger, +500; **duet 4** (−220 + stagger on answer). At 0: mash, outro → `main._finish(true)`. Stars from armour (3 at ≥70, 2 at ≥40).
    Duel ambience: two beat-synced 3D stage rings breathing on `loop_t`/`BEAT2` (`_ensure_fight_fx` / `_fight_fx_tick`), a faint
-   rotating 2D stage-spotlight cross, warm beat bloom + stage-rim arcs, a pink SOUND CAGE frame pulse, and a SUPER PUNCH shockwave
-   ring / starburst + double confetti burst.
+   rotating 2D stage-spotlight cross, warm beat bloom + stage-rim arcs, a pink SOUND CAGE frame pulse.
 
 ## Controls
 
@@ -126,10 +138,11 @@ crew dancing in one unison arc behind Jeff. On the finisher the suit flies in, u
 | Rise / descend (climb) | hold W / ↑ / SPACE; S / ↓ down | hold ▲ CLIMB; (no down button) |
 | Fire (duel only) | click, hold LMB, or F | tap anywhere or hold FIRE (not shown in climb) |
 | Aim / look | RMB-drag | drag outside the buttons |
+| Punch / TURBO (climb) | F or click / SHIFT | PUNCH / TURBO buttons |
 | Dash (fight) | SPACE or SHIFT | DASH button |
 | Guard (fight) | hold Q | hold GUARD |
 | Duet answer | E (or click) | SING button (or tap) |
-| Skip intro | SPACE / ENTER / click | SKIP button (top right) |
+| Skip intro / outro | SPACE / ENTER / click | SKIP button (top right) |
 | Pause | ESC / P | main's pause button (not shown during the intro) |
 
 `main.gd`: `handle_touch` hook in `_input` (hold zones), `hud_hidden()` hides main's HP/SCORE HUD during the intro, `--pillar` flag,
@@ -236,6 +249,8 @@ crew dancing in one unison arc behind Jeff. On the finisher the suit flies in, u
   at 27.5 s; `--import` rc 0 and `--smoke` 0 SCRIPT ERROR; `PILLAR_DBG=1` logs duets/attacks; `qa_info` prints atk counts/clean
   dodges/milestones/bands.
   (Never pass frame `times` with `--headless`: screenshots await `RenderingServer.frame_post_draw`, pass `-` instead.)
+- Since 2026-12-22 the bot also plays the course and the rounds (`bot_climb`, `bot_fight`): full climb + fight + outro wins at t ≈ 154 s without god,
+  100 HP left; `PILLAR_BOT_LAZY=1` (never punches or parries) wins with 39 HP. Args: `trans=2|3`, `grab`, `finish=SEC`, and `ocut` + times = outro stills by song time.
 - Frames: `… OUT 0 pillar "1.2,4.6,25.0"` with a display (`skip=S` jumps `intro_t`/`t` to S); `climb bot god`, `fight bot god`, `cage`,
   `finish`, `climb=30`, `fight=1400`.
 - Video/audio: `py tools/render_pillar.py out.mp4 --end 248 [--scale 1.0]` (`bot god nointroskip`, full cutscene + 60 s climb to the 238 m stage + duel; v9 preview `preview/pillar_qa/pillar_preview_v9.mp4`, 248 s window, audio 238.38 s, RMS -19.3 dBFS, peak -0.93 dBFS, 0 clipped).

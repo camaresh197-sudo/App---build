@@ -6,7 +6,7 @@ extends Node
 #   climb  : orbit the pillar base (circle left/right) and slowly climb it (hold up) under Jeff's attacks (note bolts,
 #            note rain, SHIT STORM, spotlight sweep); shoot Jeff to stagger him; call-and-response DUETS with Jeff
 #   fight  : center stage duel: strafe the stage, shoot, guard, dash; Jeff's rings/laser/bass drop/shit storm, the pink
-#            SOUND CAGE + 3 amps, duet #4, then the SUPER PUNCH finisher into pillar_defeat
+#            three rounds (pillar_play.gd), then he rips the heart out and Jeff sings himself to death (pillar_outro.gd)
 #   finish : victory (main._finish(true)); armor 0 / timer 0 -> main._finish(false)
 # Owns a SubViewport + World3D (like boss.gd/anthem.gd). Built from primitives + jeff_boss.glb + robot_suit.glb.
 const RobotShell := preload("res://scripts/robot_shell.gd")
@@ -35,7 +35,7 @@ const CLIMB_FOG_COL := Color("ffa863")   # warm golden haze while the top is hid
 const CLIMB_FOG_EN := 1.2
 const CLIMB_CLEAR_Y := CLIMB_Y1 - 20.0   # climb_h where the haze has fully cleared (the top is revealed)
 const CLIMB_SKY := [   # [height, haze, sky top, horizon]
-	[0.0, Color("ffa863"), Color("130c3c"), Color("ff6f30")], [45.0, Color("ffa863"), Color("130c3c"), Color("ff6f30")],
+	[0.0, Color("ff6fb0"), Color("130c3c"), Color("ff6f30")], [45.0, Color("ff6fb0"), Color("130c3c"), Color("ff6f30")],
 	[90.0, Color("ff6f9e"), Color("2a0f52"), Color("ff4f86")], [135.0, Color("6a48c8"), Color("06082a"), Color("5a2ea8")],
 	[180.0, Color("3a86cc"), Color("0a1846"), Color("2fb4c8")], [225.0, Color("ffa863"), Color("130c3c"), Color("ff6f30")]]
 const CLIMB_HAZE_HOLD := 70.0            # haze stays full until CLIMB_CLEAR_Y - this, then fades out over the last 70 m

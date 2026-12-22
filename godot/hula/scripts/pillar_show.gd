@@ -120,6 +120,7 @@ render_mode unshaded, depth_draw_never, shadows_disabled, fog_disabled, cull_dis
 uniform sampler2D n : repeat_enable, filter_linear_mipmap;
 uniform float dim = 1.0;
 uniform vec4 tint = vec4(1.0);
+uniform float eye = 0.0;
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
@@ -132,7 +133,7 @@ void fragment() {
 	vec3 c = mix(vec3(0.20, 0.09, 0.34), vec3(1.0, 0.52, 0.50), lit);
 	c = mix(c, vec3(1.0, 0.80, 0.56), smoothstep(0.65, 1.0, lit));
 	ALBEDO = mix(c, vec3(1.0, 0.50, 0.24), smoothstep(0.35, 1.0, far) * 0.85) * dim * tint.rgb;
-	ALPHA = mix(smoothstep(0.30, 0.52, d), 1.0, smoothstep(0.2, 0.7, far)) * smoothstep(1.0, 0.86, length(q) / 440.0) * 0.96;
+	ALPHA = mix(1.0, 0.12 + 0.88 * smoothstep(22.0, 75.0, length(q)), eye) * mix(smoothstep(0.30, 0.52, d), 1.0, smoothstep(0.2, 0.7, far)) * smoothstep(1.0, 0.86, length(q) / 440.0) * 0.96;
 }""")
 	cm.set_shader_parameter("n", nt)
 	var pl := PlaneMesh.new(); pl.size = Vector2(880, 880)
@@ -586,7 +587,7 @@ func gameplay(beat: float, tm: float, climb_h: float, climbing: bool) -> void:
 	clouds.position.y = TOP - 44.0 if climbing else TOP - 22.0
 	if not climbing: clouds.visible = true
 	bow_arc.visible = false
-	(clouds.material_override as ShaderMaterial).set_shader_parameter("dim", 0.55 if climbing else 1.0)   # hazards stay readable
+	(clouds.material_override as ShaderMaterial).set_shader_parameter("dim", 0.55 if climbing else 1.0); (clouds.material_override as ShaderMaterial).set_shader_parameter("eye", 1.0 if climbing else 0.0)   # hazards stay readable
 	_sky_props_tick(tm, climb_h, climbing)
 
 func duel_crew(beat: float, tm: float, az: float, cheer := false) -> void:
@@ -615,34 +616,6 @@ func duel_crew(beat: float, tm: float, az: float, cheer := false) -> void:
 			Moves.crew_apply(dd, p)
 			L.DancerScript.sync(dd, beat)
 			Moves.crew_hips(dd)
-
-# the finisher: the suit comes back for that slap, uppercuts him, lands and takes the applause
-func finisher(ft: float, az: float, tm: float) -> void:
-	if L.suit == null or not is_instance_valid(L.suit): return
-	parts(9)
-	var tc := Vector3(sin(az), 0, cos(az))                        # toward the camera
-	var rt := Vector3(cos(az), 0, -sin(az))                       # screen right
-	var hit := Vector3(0, TOP + 0.7, 0) + tc * 1.9 + rt * 0.35
-	var land := Vector3(0, TOP, 0) + tc * 2.3 - rt * 2.1
-	if L.jeff and ft > 0.42: L.jeff.position.z = -1.7 * (1.0 - exp(-(ft - 0.42) * 7.0))      # it moves him
-	if ft < 0.42:
-		var u := pow(ft / 0.42, 1.5)
-		var p0 := tc * 5.2 + rt * 1.8 + Vector3(0, TOP - 3.0, 0)
-		suit(p0.lerp(hit, u), az + PI, Moves.at("flyfist - -", u, false), 1.1, {}, Vector3.ZERO)
-		L._flames_set(true, Vector3(0, -1, 0), 1.8, 1.2, 0.2)
-		face("angry", tm)
-	elif ft < 1.7:
-		var u := (ft - 0.42) / 1.28
-		var p := hit.lerp(land, smoothstep(0.0, 1.0, u)) + Vector3(0, 1.9 * sin(PI * u), 0)
-		suit(p, lerp_angle(az + PI, az, smoothstep(0.2, 0.8, u)), Moves.at("flyfist - fly -", u * 3.0, false), 1.1)
-		if ft < 0.9: L._flames_set(true, Vector3(0, -1, 0), 1.2, 1.0, 0.2)
-		else: L._flames_off()
-		face("smug", tm)
-	else:
-		var b := (ft - 1.7) / BT
-		suit(land, az + 0.15, Moves.at("crouch flex flexs ~flexs boxc ~boxc flex ptfwd", b, false), 1.1)
-		face("wink" if ft > 2.9 else "smug", tm)
-		L._flames_off()
 
 # things to pass on the way up: quarter-height rings, party balloons, the show's blimp, a mirror ball
 var sky_props: Node3D = null

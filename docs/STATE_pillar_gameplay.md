@@ -1,5 +1,4 @@
-# STATE: pillar gameplay + 3-phase boss + outro (started 2026-12-22 14:17 UTC, two-hour box)
-Plan (in work):
-- New file `scripts/pillar_play.gd` (class held by pillar.gd as `play`): climb course (rings, breakable walls, spinners, mirror ball, TURBO, punch back gold notes), boss phases, better meshes/shaders.
-- Phases, 1000 HP each: 1 POPSTAR (gold notes to punch back), 2 DJ (cage + amps + dance-floor lanes on the beat), 3 HEARTBREAKER (armour off, heart exposed, lunges to parry, shock rings to dash). HP 0 -> mash to grab the heart -> outro.
-- New file `scripts/pillar_outro.gd`: heart rip + Jeff's death ballad (`audio/pillar/pillar_outro.ogg`, built by `tools/pillar_audio/build_outro.py WORK`, takes from `soulx_meta9.py`; WORK used: /tmp/pw/ou).
+# STATE: pillar gameplay + 3-phase boss + outro (2026-12-22)
+Done and tested (bots normal + lazy, smoke, touch, stills): climb course, vortex sky, 3 rounds with DJ booth, heart-rip outro. Details: docs/PILLAR.md > Climb course and boss rounds, W373.
+Not pushed. Before a push: merge origin/godot (14b6806c, boss duet), re-import, rerun bots.
+Ruled out: resync to audio in bot runs; `knockout` head-lift for "Encore?" (hat hides the face, uses pillar_defeat sit instead).

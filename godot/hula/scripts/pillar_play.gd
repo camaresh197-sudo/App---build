@@ -158,6 +158,7 @@ func _spawn_course() -> void:
 				L._banner_force("MIRROR BALL!  PUNCH IT!", Color("9fe8ff"), 2.0); L._sfx("alarm", 1.0)
 				L._jplay("pillar_throw", 0.1, 1.0, true)
 
+var told_ring := false; var told_od := false
 func climb(dt: float, h0: float) -> void:                 # h0 = height before this frame's move
 	var h: float = L.climb_h; var th: float = L.th
 	if od_t > 0.0:
@@ -165,6 +166,8 @@ func climb(dt: float, h0: float) -> void:                 # h0 = height before t
 		if od_t <= 0.0: L.climb_mercy = maxf(L.climb_mercy, 0.8)
 	flash_ring = maxf(0.0, flash_ring - dt * 2.5)
 	_spawn_course()
+	if not told_ring and not rings.is_empty(): told_ring = true; L._banner("CLIMB THROUGH THE RINGS!  THEY CHARGE YOUR TURBO", Color("9fe8ff"), 1.8)
+	if od >= 100.0 and not told_od: told_od = true; L._banner_force("TURBO READY!  RAM THROUGH EVERYTHING", Color("ffd23e"), 1.8)
 	# rings
 	var kr: Array = []
 	for r in rings:
@@ -335,6 +338,25 @@ func note_home(b: Dictionary) -> void:                    # a returned note reac
 		if randf() < 0.5: call_jeff("rude")
 
 # ================================================================ BOSS
+# ================================================================ the sky of the climb
+const VCOL := [   # height, low, middle, high
+	[0.0, Color("ff5a7a"), Color("7a1e8c"), Color("1a0a48")], [60.0, Color("ff3f9d"), Color("5a1a9a"), Color("140a44")],
+	[110.0, Color("a23cff"), Color("2c1890"), Color("060626")], [160.0, Color("2fa0e8"), Color("1a2a9a"), Color("08103c")], [205.0, Color("ff7a3c"), Color("8a2080"), Color("130c3c")], [240.0, Color("ff6f30"), Color("8a2060"), Color("130c3c")]]
+var vort: MeshInstance3D
+func _vortex() -> void:
+	if L.state != "climb":
+		if vort: vort.visible = false
+		return
+	if vort == null:
+		var c := CylinderMesh.new(); c.top_radius = 30.0; c.bottom_radius = 150.0; c.height = 420.0; c.radial_segments = 48; c.rings = 8; c.cap_top = false; c.cap_bottom = false
+		vort = Fx.node(L.world, c, Fx.sm(Fx.VORTEX)); (vort.material_override as ShaderMaterial).render_priority = -100; vort.extra_cull_margin = 1000.0; vort.material_override.set_shader_parameter("nz", Fx.noise_tex())
+	var h: float = L.climb_h; vort.visible = true; vort.position = Vector3(0, h + 150.0, 0)
+	var i := 1
+	while i < VCOL.size() - 1 and h > float(VCOL[i][0]): i += 1
+	var u := smoothstep(float(VCOL[i - 1][0]), float(VCOL[i][0]), h); var mt: ShaderMaterial = vort.material_override
+	for k in 3: mt.set_shader_parameter(["lo", "mid", "hi"][k], (VCOL[i - 1][k + 1] as Color).lerp(VCOL[i][k + 1], u))
+	mt.set_shader_parameter("climb", h); mt.set_shader_parameter("beat", beat()); mt.set_shader_parameter("rush", clampf(od_t, 0.0, 1.0)); mt.set_shader_parameter("alpha", 1.0 - smoothstep(205.0, 232.0, h))
+
 var booth: Node3D; var cans: Node3D; var plates: Array = []; var bars: Array = []; var booth_k := 0.0
 func _booth_make() -> void:                                # round 2: he plays behind his own decks, headphones on
 	booth = Node3D.new(); L.world.add_child(booth)
@@ -438,6 +460,7 @@ func fight(dt: float) -> void:
 	if L.guard_on: guard_age += dt
 	else: guard_age = 0.0
 	card_t = maxf(0.0, card_t - dt)
+	if ph == 3 and trans <= 0.0 and heart and not heart.visible: heart.visible = true
 	bolt_l = maxf(0.0, bolt_l - dt * 3.0)
 	_heart_tick(dt)
 	if trans > 0.0: _trans_tick(dt); return
@@ -520,9 +543,11 @@ func cam(dt: float) -> void:
 func _heart_on(on: bool) -> void:
 	if heart == null:
 		var ba := BoneAttachment3D.new(); L.jskel.add_child(ba); ba.bone_name = "chest"
-		heart = Node3D.new(); ba.add_child(heart); heart.position = Vector3(0.0, 0.075, 0.20)
-		heart_mt = Fx.RobotShell.material(); heart_mt.set_shader_parameter("use_vertex", false); heart_mt.set_shader_parameter("paint", Vector3(1.0, 0.03, 0.16)); heart_mt.set_shader_parameter("gloss", 0.95)
-		heart_mi = Fx.node(heart, Fx.heart(), heart_mt); heart_mi.scale = Vector3.ONE * 0.115
+		heart = Node3D.new(); ba.add_child(heart); heart.position = Vector3(0.0, 0.03, 0.262)      # in front of the breastplate, which hides anything nearer
+		Fx.node(heart, Fx._cyl(0.20, 0.215, 0.03, 32), L._get_mat(Color("14060f"), "sky"), Vector3(0, 0.005, -0.035), Vector3(90, 0, 0))
+		Fx.node(heart, Fx._tor(0.195, 0.225, 40, 8), Fx.paint(Color("ffc531"), 1.0), Vector3(0, 0.005, -0.022), Vector3(90, 0, 0))
+		heart_mt = Fx.RobotShell.material(); heart_mt.set_shader_parameter("use_vertex", false); heart_mt.set_shader_parameter("paint", Vector3(0.80, 0.0, 0.05)); heart_mt.set_shader_parameter("gloss", 0.95)
+		heart_mi = Fx.node(heart, Fx.heart(), heart_mt); heart_mi.scale = Vector3.ONE * 0.13
 		Fx.halo(heart, 0.62, Color(1.0, 0.15, 0.35, 0.85)).name = "glow"
 	heart.visible = on
 
@@ -534,9 +559,9 @@ func _heart_tick(dt: float) -> void:
 	if heart == null or not heart.visible: return
 	var open := heart_t > 0.0 or grab_t > 0.0
 	var k := beat_k()
-	heart_mi.scale = Vector3.ONE * 0.115 * ((1.45 if open else 1.0) + (0.30 if open else 0.16) * k)
-	heart_mt.set_shader_parameter("glow", (1.1 if open else 0.25) + 0.8 * k); heart_mt.set_shader_parameter("hit", 0.35 * clampf(L.jflash, 0.0, 1.0) if open else 0.0)
-	(heart.get_node("glow") as MeshInstance3D).set_instance_shader_parameter("col", Color(1.0, 0.2, 0.4, (1.0 if open else 0.35) * (0.6 + 0.4 * k)))
+	heart_mi.scale = Vector3.ONE * 0.13 * ((1.18 if open else 1.0) + (0.22 if open else 0.16) * k)
+	heart_mt.set_shader_parameter("glow", (0.35 if open else 0.12) + 0.45 * k); heart_mt.set_shader_parameter("hit", 0.35 * clampf(L.jflash, 0.0, 1.0) if open else 0.0)
+	(heart.get_node("glow") as MeshInstance3D).set_instance_shader_parameter("col", Color(1.0, 0.12, 0.3, (0.6 if open else 0.25) * (0.5 + 0.5 * k)))
 	if heart_t > 0.0:
 		heart_t -= dt
 		if heart_t <= 0.0: L._popup(heart.global_position, "HEART CLOSED", Color("c9c9d9"))
@@ -655,7 +680,7 @@ func _lunge_tick(dt: float) -> void:
 			perfects += 1; lg["stay"] = 3.0; L.guard_on = false; hit_jeff(60.0); L.score += 400; L.oil = minf(100.0, L.oil + 45.0)
 			L._popup(L._cpos + L._cfw * 3.0, "PERFECT PARRY! +400", Color("ffd23e")); L._sfx("block", 1.0); L._sfx("bonk", 1.0)
 			if L.m.get("shake") != null: L.m.shake = maxf(L.m.shake, 0.5)
-			L._jplay("groin_hit", 0.08, 0.7, true); open_heart(3.0); call_jeff("rude")
+			L._jplay("pillar_stagger", 0.08, 0.35, true); open_heart(3.0); call_jeff("rude")
 		elif L.invuln > 0.0 or not near:
 			lg["stay"] = 1.5; L._popup(L._cpos + L._cfw * 3.0, "DODGED!", Color("3bd6ff")); L._jplay("pillar_stagger", 0.1, 0.8, true); open_heart(1.5)
 		elif L.guard_on: L._hurt(20.0, ""); lg["stay"] = 0.4
@@ -700,8 +725,8 @@ func _beam_tick(dt: float) -> void:
 # ---- the end: his heart is loose. Mash
 func start_grab() -> void:
 	clear_fight(); L._clear_bolts(); L._clear_laser(); L.bass_on = false; L.fight_atk = ""; L.jstagger_t = 0.0
-	grab_t = 0.001; grab = 0.0; L.fight_phase = "grab"; _heart_on(true); L.combo_t = 0.0
-	L.jeff.position = Vector3(0, L.TOP_Y, 0); L._jplay("groin_hit", 0.1, 0.8, true); L._sfx("punchfire", 1.0)
+	grab_t = 0.001; grab = 0.0; card_t = 0.0; L.fight_phase = "grab"; _heart_on(true); L.combo_t = 0.0
+	L.jeff.position = Vector3(0, L.TOP_Y, 0); L._jplay("pillar_stagger", 0.1, 0.6, true); L._sfx("punchfire", 1.0)
 	L._banner_force("HIS HEART IS LOOSE!", Color("ff5f8a"), 1.8)
 	set_layer("")
 
@@ -714,14 +739,14 @@ func mash() -> bool:
 func _grab_tick(dt: float) -> void:
 	grab_t += dt
 	grab = clampf(grab + dt * (7.0 if grab_t > 3.0 else -5.0), 0.0, 100.0)
-	if grab_t > 0.75: L._jhold("groin_hit", 0.8 + 0.06 * sin(grab_t * 22.0) * grab / 100.0)
+	if grab_t > 0.75: L._jhold("pillar_stagger", 0.5 + 0.06 * sin(grab_t * 22.0) * grab / 100.0)
 	if grab >= 100.0: grab_t = 0.0; L.start_outro()
 
 # ================================================================ looks: skies, floor, shaft
 const SKY := [[Color("130c3c"), Color("ff6f30"), Color("ff8a3a"), Color(1, 1, 1)], [Color("130c3c"), Color("ff6f30"), Color("ff8a3a"), Color(1, 1, 1)],
 	[Color("050326"), Color("7a22e8"), Color("2a5cff"), Color(0.42, 0.40, 1.15)], [Color("120106"), Color("ff1f1a"), Color("a80d1c"), Color(0.95, 0.22, 0.24)]]
 func visuals(_dt: float) -> void:
-	_booth_tick(_dt)
+	_booth_tick(_dt); _vortex()
 	var b := beat()
 	if L.shaft_mt: L.shaft_mt.set_shader_parameter("beat", b)
 	if L.play_cage_mt: L.play_cage_mt.set_shader_parameter("beat", b)

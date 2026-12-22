@@ -49,7 +49,7 @@ func _init(level) -> void:
 	hglow = Fx.halo(heart, 3.4, Color(1.0, 0.15, 0.35, 0.8)); heart.visible = false
 	wire_mt = Fx.paint(Color("3a2f55"), 0.9); wires = Fx.node(L.world, ImmediateMesh.new(), wire_mt)
 	var ba := BoneAttachment3D.new(); L.jskel.add_child(ba); ba.bone_name = "chest"          # what is left in his chest: a dark socket that sparks
-	hole = Node3D.new(); ba.add_child(hole); hole.position = Vector3(0.0, 0.075, 0.172); hole.visible = false
+	hole = Node3D.new(); ba.add_child(hole); hole.position = Vector3(0.0, 0.03, 0.235); hole.visible = false
 	Fx.node(hole, Fx._sph(0.085, 18), L._get_mat(Color("0a0410"), "sky")).scale = Vector3(1.0, 1.0, 0.35)
 	Fx.node(hole, Fx._tor(0.075, 0.105, 28, 8), Fx.paint(Color("ff5fae"), 1.0, 0.5), Vector3(0, 0, 0.012), Vector3(90, 0, 0))
 	Fx.halo(hole, 0.45, Color(0.3, 0.8, 1.0, 0.5)).name = "spk"
@@ -121,16 +121,17 @@ func tick(dt: float) -> void:
 	var hrip := _heart_socket()
 	if t < rip:                                                                      # ---- he reaches in
 		var u := smoothstep(grab - 0.14, grab, t); var tug := clampf((t - grab) / (rip - grab), 0.0, 1.0)
-		L._jhold("pillar_stagger", 0.5 + (0.05 * sin(t * 40.0) * tug if t > grab else 0.0)); hrip = _heart_socket()
+		L._jhold("pillar_stagger", 0.5 + (0.02 * sin(t * 40.0) * tug if t > grab else 0.0)); hrip = _heart_socket()
+		if L.play.heart_mi: L.play.heart_mi.position.z = 0.17 * tug * tug
 		sp = C + tc * (4.3 - 1.55 * smoothstep(0.7, grab, t) + 0.10 * sin(t * 34.0) * tug) - rt * 0.55
 		sk = Moves.mix(_arm("wind", Vector3(.62, .10, -.55)), _arm("ptfwd", Vector3(-.05, .10, .84)), u)
 		S.suit(sp, syaw, sk, 1.25, {}, Vector3.ZERO); S.face("angry", t)
-		if u > 0.0: _touch(sp, syaw, sk, hrip + tc * (0.30 + 0.12 * tug), u)
+		if u > 0.0: _touch(sp, syaw, sk, L.play.heart_mi.global_position + tc * 0.34, u)
 		S.sad = 0.6 * u
 		heart.visible = false; L.play._heart_on(true); L.play.heart_mi.scale = Vector3.ONE * (0.15 + 0.03 * beat_k() + 0.05 * tug)
-		L.play.heart_mt.set_shader_parameter("glow", 1.0 + tug); (L.play.heart.get_node("glow") as MeshInstance3D).set_instance_shader_parameter("col", Color(1.0, 0.2, 0.4, 0.7 + 0.3 * tug))
+		L.play.heart_mt.set_shader_parameter("glow", 0.5 + 0.5 * tug); (L.play.heart.get_node("glow") as MeshInstance3D).set_instance_shader_parameter("col", Color(1.0, 0.2, 0.4, 0.7 + 0.3 * tug))
 		if t < grab - 0.05: cam_p = C + rt * (5.6 - 0.7 * t) + tc * 2.6 + Vector3(0, 1.5, 0); cam_t = C + tc * 1.5 + Vector3(0, 1.75, 0); fov = 46.0
-		else: cam_p = hrip + rt * (2.5 - 0.5 * tug) + tc * 1.5 + Vector3(0, 0.45, 0) + S.jit(0.03 * tug); cam_t = hrip + tc * 0.4; fov = 40.0; roll = 0.06
+		else: cam_p = hrip + rt * (3.3 - 0.6 * tug) + tc * 0.55 + Vector3(0, 0.10, 0) + S.jit(0.03 * tug); cam_t = hrip + tc * 0.35 + Vector3(0, 0.15, 0); fov = 44.0; roll = 0.06
 		if S.once("in", t, grab): S.shake(0.6); L._flash_v = 0.6; L._spark_at(hrip, Color("ff5f8a"), 26)
 		if t > grab and fposmod(t, 0.12) < dt: L._spark_at(hrip, [Color("7fe9ff"), Color("ffd23e")][randi() % 2], 7)
 	elif t < song:                                                                   # ---- and rips it out
@@ -158,12 +159,12 @@ func tick(dt: float) -> void:
 		match br:
 			0:                                                                       # "My heart! My big gay beating heart!" on his knees, reaching for it
 				_clip("groin_hit", 1.0 + 0.10 * sin(t * 2.0)); cam_p = head + tc * (2.6 - 0.5 * u) + rt * 0.75 + Vector3(0, -0.10, 0); cam_t = head + hd * 0.4; fov = 40.0
-				sp = C + tc * 2.4 - rt * 1.55; sya = az - 1.1; sk = _arm("hips", Vector3(.10, .22, .66)); fov = 46.0
-				cam_t = cam_t - rt * 0.28
+				sp = C + tc * 0.75 - rt * 2.05; sya = az + 1.15; sk = _arm("hips", Vector3(.10, .12, .74)); fov = 50.0
+				cam_t = cam_t - rt * 0.55 + Vector3(0, 0.05, 0); cam_p += tc * 0.5
 			1:                                                                       # "I was a legend! I was a work of art!" up on his feet, hand to his brow
 				_clip("woe", 0.6 + 2.2 * u); cam_p = C + tc * (7.4 - 0.9 * u) + rt * (1.3 - 2.0 * u) + Vector3(0, 0.9, 0); cam_t = C + Vector3(0, 1.75, 0) - rt * 0.8; fov = 48.0; sp = C + tc * 0.9 - rt * 3.1; sya = az + 1.0
 			2:                                                                       # "Dim the lights and play my song": they do
-				_clip("sing", 0.45 + 0.5 * u); cam_p = C + tc * (5.0 - 0.6 * u) - rt * (1.9 - 1.0 * u) + Vector3(0, 2.4, 0); cam_t = C + tc * 0.5 + Vector3(0, 1.9, 0); fov = 40.0; sp = C + tc * 1.8 + rt * 3.2; sya = az + 0.9
+				_clip("sing", 0.45 + 0.5 * u); cam_p = C + tc * (5.8 - 0.6 * u) - rt * (1.9 - 1.0 * u) + Vector3(0, 2.0, 0); cam_t = C + tc * 0.5 + Vector3(0, 2.05, 0); fov = 44.0; sp = C + tc * 1.8 + rt * 3.2; sya = az + 0.9
 			3:                                                                       # "bury me in my sparkly thong!"
 				_clip("hat_tip", clampf(1.45 * u, 0.0, 1.4)); cam_p = head + tc * (2.9 - 0.5 * u) - rt * 0.5 + Vector3(0, 0.05, 0); cam_t = head + hd * 0.3 - Vector3(0, 0.15, 0); fov = 40.0; roll = 0.05
 			4:
@@ -173,7 +174,7 @@ func tick(dt: float) -> void:
 					_clip("pillar_point", 0.9 + 0.5 * (u - 0.4)); cam_p = C + tc * (0.6 + 2.6 - 0.5 * u) + rt * 0.7 + Vector3(0, 0.45, 0); cam_t = C + tc * 0.7 + Vector3(0, 0.30 + 0.5 * smoothstep(0.7, 1.0, u), 0); fov = 40.0
 					if fposmod(t, 0.3) < dt: L._spark_at(C + tc * 0.9 + rt * randf_range(-0.4, 0.4) + Vector3(0, 0.25, 0), Color("ffe9a0"), 4)
 			5:                                                                       # "So cold... so gay..." nobody moves but the hero, who is waiting
-				_clip("wilt", 0.6 + 2.0 * u); S.eyes_shut = 0.55; cam_p = C + tc * 5.6 + rt * (0.4 - 0.5 * u) + Vector3(0, 1.75, 0); cam_t = C + tc * 1.8 - rt * 0.75 + Vector3(0, 1.72, 0); fov = 46.0
+				_clip("wilt", 0.6 + 2.0 * u); S.eyes_shut = 0.55; cam_p = C + tc * 6.6 + rt * (0.4 - 0.5 * u) + Vector3(0, 1.75, 0); cam_t = C + tc * 1.8 - rt * 0.75 + Vector3(0, 1.98, 0); fov = 48.0
 				sp = C + tc * 1.5 - rt * 2.2; sya = az - 0.35; sk = Moves.mix(_arm("hips", Vector3(.30, .26, .52)), _arm("hands", Vector3(.30, .30, .56), Vector3(-.36, -.42, .14)), 0.5 + 0.5 * sin(t * 2.4))
 			_:                                                                       # "Gayness... never... DIES!"
 				var v := clampf((t - bar(6)) / (pop - bar(6)), 0.0, 1.0); var up := smoothstep(0.30, 0.42, v)
@@ -227,6 +228,8 @@ func tick(dt: float) -> void:
 		hmi.scale = Vector3(1.0 - 0.45 * sq, 1.0 + 0.5 * sq, 1.0 - 0.3 * sq) * 0.36 * (1.0 + 0.16 * k + (0.05 * sin(t * 60.0) if sq > 0.02 else 0.0))
 		hmt.set_shader_parameter("glow", 0.35 + 0.9 * k + 1.5 * sq); hglow.set_instance_shader_parameter("col", Color(1.0, 0.15 + 0.5 * sq, 0.35, 0.40 + 0.4 * k + 0.2 * sq))
 	var im := wires.mesh as ImmediateMesh; im.clear_surfaces()
+	if t > grab and t < rip:                                                             # his heart on its cables, coming out
+		for i in 7: _wire(im, L.play.heart_mi.global_position + Vector3(0, 0.22 * sin(float(i) * 2.4), 0) + rt * 0.16 * cos(float(i) * 2.4), hrip + Vector3(0, 0.30 * sin(float(i) * 2.4), 0) + rt * 0.24 * cos(float(i) * 2.4), 0.03, 0.028)
 	if heart.visible and t < bar(1.0):                                                  # torn cables: stretched to breaking, then dangling from the heart
 		for i in 5:
 			var a := heart.position + Vector3(sin(float(i) * 2.1) * 0.16, -0.22, 0.06 * cos(float(i) * 3.0))
@@ -250,7 +253,7 @@ static func step_noise(x: float) -> float: return 1.0 if fposmod(sin(floor(x * 1
 
 func _touch(sp: Vector3, yaw: float, k: Array, at: Vector3, w: float) -> void:      # step in and lift the fist until it is AT the point
 	var q := k.duplicate(); var pos := sp
-	for i in 3:
+	for i in 7:
 		var e: Vector3 = (at - S.part_pos("fist_R")) * w; pos += Vector3(e.x, 0, e.z); q[5] = (q[5] as Vector3) + Vector3(0, e.y / 1.25, 0)
 		S.suit(pos, yaw, q, 1.25, {}, Vector3.ZERO)
 
