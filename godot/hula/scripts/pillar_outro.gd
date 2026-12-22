@@ -198,7 +198,7 @@ func tick(dt: float) -> void:
 		var kt := t - fall
 		if kt < 0.0: _clip("spin_drop", 1.45)
 		elif t < float(mk["encore"]) - 0.15 or t > float(mk["drop"]) + 0.28: _clip("knockout", clampf(0.35 + kt * 1.15, 0.35, 1.85))
-		else: _sit(smoothstep(0.0, 0.22, t - float(mk["encore"]) + 0.15) * (1.0 - smoothstep(0.0, 0.26, t - float(mk["drop"]))))
+		else: _lift_head(smoothstep(0.0, 0.22, t - float(mk["encore"]) + 0.15) * (1.0 - smoothstep(0.0, 0.26, t - float(mk["drop"]))))
 		S.sad = 1.0 if t < float(mk["encore"]) - 0.2 else 0.0; S.eyes_shut = 1.0 if t < float(mk["encore"]) - 0.1 or t > float(mk["drop"]) else 0.0
 		if S.once("pop", t, pop): S.shake(0.8); L._flash_v = 0.9; glit_t = 0.0; glit.visible = true; glit.position = _hp
 		if S.once("thud", t, fall + 0.85): S.shake(0.9); L._ring_burst(t, 1.0, 5.0, 0.6, Color("ff9ad0"), C + tc * 1.5); _puff(C + tc * 1.8)
@@ -209,7 +209,7 @@ func tick(dt: float) -> void:
 		elif t < float(mk["encore"]) - 0.2:                                            # "Show's over."
 			sk = Moves.at("dust dust2 dust dust2", (t - float(mk["over"])) / 0.45, true); cam_p = sp + tc * 3.0 + rt * 0.9 + Vector3(0, 1.9, 0); cam_t = sp + Vector3(0, 2.35, 0); fov = 40.0; S.face("smug", t)
 		elif t < float(mk["park"]) - 0.15:                                             # "...Encore?"
-			sk = Moves.key("rest"); sk.append(0.0); var h: Vector3 = S._jbone("head"); h = Vector3(L.jeff.position.x, TOP + 1.1, L.jeff.position.z) + tc * 0.6; cam_p = h + tc * 4.2 + rt * 1.2 + Vector3(0, 0.2, 0); cam_t = h; fov = 42.0; sya = az + 0.5
+			sk = Moves.key("rest"); sk.append(0.0); var h: Vector3 = S._jbone("head"); h.y = TOP + 0.45; cam_p = h + tc * 2.7 + rt * 0.7 + Vector3(0, 0.55, 0); cam_t = h + Vector3(0, 0.16, 0); fov = 42.0; sya = az + 0.5
 		elif t < float(mk["end"]) - 2.45:                                              # "Huh. So, where do I park this thing?"
 			sk = Moves.at("look - shrug - wag wag2 shrug", (t - float(mk["park"])) / 0.40, false); cam_p = sp + tc * 4.3 + rt * 0.6 + Vector3(0, 1.7, 0); cam_t = sp + Vector3(0, 1.9, 0); fov = 42.0; S.face("surprise", t)
 		else:                                                                           # curtain call: one foot up, everybody cheers
@@ -257,12 +257,15 @@ func _touch(sp: Vector3, yaw: float, k: Array, at: Vector3, w: float) -> void:  
 		var e: Vector3 = (at - S.part_pos("fist_R")) * w; pos += Vector3(e.x, 0, e.z); q[5] = (q[5] as Vector3) + Vector3(0, e.y / 1.25, 0)
 		S.suit(pos, yaw, q, 1.25, {}, Vector3.ZERO)
 
-func _sit(w: float) -> void:                        # he bolts upright for one more word, then drops dead again
-	_clip("pillar_defeat", 2.6); var sk: Skeleton3D = L.jskel; var q: Array = []; var o: Array = []
-	for b in sk.get_bone_count(): q.append(sk.get_bone_pose_rotation(b)); o.append(sk.get_bone_pose_position(b))
-	_clip("knockout", 1.85)
-	for b in sk.get_bone_count():
-		sk.set_bone_pose_rotation(b, sk.get_bone_pose_rotation(b).slerp(q[b], w)); sk.set_bone_pose_position(b, sk.get_bone_pose_position(b).lerp(o[b], w))
+func _lift_head(w: float) -> void:                  # flat on his face: only his head comes up for one more word, then drops
+	_clip("knockout", 1.85); var sk: Skeleton3D = L.jskel
+	for q in [["neck", 36.0, 24.0], ["head", 42.0, 30.0]]:                # [bone, up, turned to the audience]
+		var b: int = sk.find_bone(q[0])
+		if b < 0: continue
+		var side: Vector3 = (sk.get_bone_global_pose(b).basis.inverse() * Vector3.RIGHT).normalized()      # his left-right axis, seen from the bone
+		sk.set_bone_pose_rotation(b, sk.get_bone_pose_rotation(b) * Quaternion(side, -deg_to_rad(float(q[1]) * w)))
+		var up: Vector3 = (sk.get_bone_global_pose(b).basis.inverse() * Vector3.UP).normalized()
+		sk.set_bone_pose_rotation(b, sk.get_bone_pose_rotation(b) * Quaternion(up, -deg_to_rad(float(q[2]) * w)))
 
 func _clip(nm: String, at: float) -> void: L._jhold(nm, at)
 

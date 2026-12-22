@@ -52,7 +52,7 @@ crew dancing in one unison arc behind Jeff.
   3 **HEARTBREAKER JEFF** the shell blows off, his real head and arms, heart exposed: guard on the ring as he lunges = parry, heart open, big damage;
   dash the heartquake rings and the sweeping love beam. HP 0: mash (F / E / SPACE / tap) to grab the heart.
 - *Outro* (`scripts/pillar_outro.gd`, 42.8 s, skippable): he rips the heart out, Jeff shrinks and sings himself to death over it with the crew holding
-  candles, the hero crushes it (glitter), Jeff drops, sits up for "...Encore?", drops again. Song, captions, lips and marks come from
+  candles, the hero crushes it (glitter), Jeff drops, lifts only his head for "...Encore?", drops again. Song, captions, lips and marks come from
   `tools/pillar_audio/build_outro.py WORK` (`data/data_pillar_outro.json`); every cut is on a mark. In the outro Jeff's AnimationPlayer runs in MANUAL
   mode: poses are held frames and bones may be moved on top.
 
