@@ -626,6 +626,16 @@ var sky_props: Node3D = null
 var _blimp: Node3D
 var _mirror: Node3D
 var _fw := -1
+func _batch(parent: Node3D, mesh: Mesh, xf: Array, col: Array) -> void:     # one draw call for a swarm of like pieces
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = mesh
+	mm.instance_count = xf.size()
+	for i in xf.size():
+		mm.set_instance_transform(i, xf[i]); mm.set_instance_color(i, col[i])
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; parent.add_child(mi)
+
 func _build_sky_props() -> void:
 	sky_props = Node3D.new(); L.world.add_child(sky_props)
 	var cols := [Color("ff4fa3"), Color("ffd23e"), Color("39d5ff"), Color("8cff6a"), Color("b86bff")]
@@ -637,14 +647,17 @@ func _build_sky_props() -> void:
 			var lb := Label3D.new(); lb.text = "%d M" % (60 * (i + 1)); lb.font_size = 160; lb.pixel_size = 0.012
 			lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED; lb.modulate = cols[i]; lb.outline_size = 36
 			lb.position = Vector3(sin(a) * 7.6, y + 0.4, cos(a) * 7.6); sky_props.add_child(lb)
+	var bx: Array = []; var bc: Array = []
 	for i in 18:
 		var a := float(i) * 2.4
 		var bp := Vector3(sin(a) * (11.0 + float(i % 4) * 3.0), 48.0 + float(i) * 4.3, cos(a) * (11.0 + float(i % 4) * 3.0))
 		var col: Color = cols[i % cols.size()]
 		for q in 3:
 			var o := Vector3(0.9 * float(q - 1), 0.5 * float(q % 2), 0.3 * float(q % 2))
-			L._sph(sky_props, 0.62, bp + o, cols[(i + q) % cols.size()], "sky", 10, Vector3(1.0, 1.25, 1.0))
+			bx.append(Transform3D(Basis.from_scale(Vector3(1.0, 1.25, 1.0)), bp + o)); bc.append(cols[(i + q) % cols.size()])
 		L._box(sky_props, Vector3(0.04, 2.2, 0.04), bp + Vector3(0, -1.7, 0), col, Vector3.ZERO, "neon")
+	var sm := SphereMesh.new(); sm.radius = 0.62; sm.height = 1.24; sm.radial_segments = 10; sm.rings = 5
+	_batch(sky_props, sm, bx, bc)
 	_blimp = Node3D.new(); sky_props.add_child(_blimp); _blimp.position.y = 152.0
 	var hull := Node3D.new(); _blimp.add_child(hull); hull.position = Vector3(22.0, 0, 0)
 	L._sph(hull, 3.0, Vector3.ZERO, Color("ff5fa8"), "sky", 18, Vector3(1.0, 1.0, 2.5))
@@ -657,13 +670,15 @@ func _build_sky_props() -> void:
 		lb.outline_size = 40; lb.position = Vector3(float(sx) * 3.2, 0, 0); lb.rotation.y = float(sx) * PI * 0.5; hull.add_child(lb)
 	_mirror = Node3D.new(); sky_props.add_child(_mirror); _mirror.position = Vector3(-13.0, 202.0, -9.0)
 	L._sph(_mirror, 3.0, Vector3.ZERO, Color("6a6f9a"), "sky", 20)
+	var tx: Array = []; var tc: Array = []
 	for i in 90:                                                   # mirror tiles on a golden-angle spiral
 		var y := 1.0 - 2.0 * (float(i) + 0.5) / 90.0
 		var a := float(i) * 2.39996
 		var n := Vector3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y))
 		var c: Color = Color("ffffff") if i % 7 == 0 else (cols[i % cols.size()].lightened(0.45) if i % 3 == 0 else Color("b9c2ee"))
-		var tile: MeshInstance3D = L._box(_mirror, Vector3(0.55, 0.55, 0.08), n * 3.02, c, Vector3.ZERO, "sky")
-		tile.basis = Basis.looking_at(n, Vector3.UP if absf(n.y) < 0.95 else Vector3.RIGHT)
+		tx.append(Transform3D(Basis.looking_at(n, Vector3.UP if absf(n.y) < 0.95 else Vector3.RIGHT), n * 3.02)); tc.append(c)
+	var tm := BoxMesh.new(); tm.size = Vector3(0.55, 0.55, 0.08)
+	_batch(_mirror, tm, tx, tc)
 
 func _sky_props_tick(tm: float, climb_h: float, climbing: bool) -> void:
 	if sky_props == null: _build_sky_props()
