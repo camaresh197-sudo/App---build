@@ -17,3 +17,4 @@ Plan: cut the head/ear waste, spend it on a new outfit (charro suit, boots, somb
 - 2026-12-22 user: "Do his nose too". Eyes (LID_SHADER, lashes, lid shadow), lips (jaw on the drawn copy) and age done, tuning.
 - HERO DONE, committed locally, NOT pushed (waiting for the user's go-ahead). 285k tris (was 378k), 33 meshes (was 81), pose 3.6 ms (was 9.3). Checked: title, run, pillar seat, hat recolour, 0 script errors.
 - Next, only if the user says go on: smooth the title-screen dance (changes between moves are 0.2 s cuts through the hula, timed in seconds instead of bars; the restart of the cycle jumps; disco and flex arms snap). Leave the thrust move and its prop alone (sexual content), and say so.
+- 2026-12-22 user: "Push it, then smooth the title screen dance" -> hero pushed; dance work GO.
