@@ -134,15 +134,16 @@ jobs:
 
           	var env := Environment.new()
           	env.background_mode = Environment.BG_COLOR
-          	env.background_color = Color("262238")
+          	env.background_color = Color("242034")
           	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-          	env.ambient_light_color = Color("e6e2f4")
-          	env.ambient_light_energy = 0.70
+          	env.ambient_light_color = Color("cbc6e4")
+          	env.ambient_light_energy = 0.38
+          	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
           	var we := WorldEnvironment.new(); we.environment = env; _vp.add_child(we)
 
-          	var key := DirectionalLight3D.new(); key.rotation_degrees = Vector3(-28, 26, 0); key.light_energy = 1.25; _vp.add_child(key)
-          	var fill := DirectionalLight3D.new(); fill.rotation_degrees = Vector3(-12, -38, 0); fill.light_color = Color("ffe6d6"); fill.light_energy = 0.50; _vp.add_child(fill)
-          	var rim := DirectionalLight3D.new(); rim.rotation_degrees = Vector3(-22, -155, 0); rim.light_color = Color("b6d8ff"); rim.light_energy = 0.75; _vp.add_child(rim)
+          	var key := DirectionalLight3D.new(); key.rotation_degrees = Vector3(-34, 34, 0); key.light_energy = 1.45; _vp.add_child(key)
+          	var fill := DirectionalLight3D.new(); fill.rotation_degrees = Vector3(-14, -48, 0); fill.light_color = Color("ffdcc8"); fill.light_energy = 0.42; _vp.add_child(fill)
+          	var rim := DirectionalLight3D.new(); rim.rotation_degrees = Vector3(-20, -150, 0); rim.light_color = Color("9ec8ff"); rim.light_energy = 0.85; _vp.add_child(rim)
 
           	_cam = Camera3D.new()
           	_cam.projection = Camera3D.PROJECTION_ORTHOGONAL
