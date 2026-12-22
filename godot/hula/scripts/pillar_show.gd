@@ -1311,10 +1311,15 @@ func s9(tm: float, b: float) -> void:
 			L._jface(Vector3(0, TOP - 6.0, 16.0), 1.0, true)
 			cam(Vector3(5.6 - 0.3 * (b - 8.0), TOP + 2.0, 13.4), Vector3(0, TOP + 2.6, 5.6), 52.0, 0.05)
 		elif b < 23.4:                                                # makes good on S3: squats out over the lip, aimed at the hero
-			L.jeff.position = Vector3(0, TOP, L.STAGE_R - 0.25); L.jeff.rotation.y = 0.0   # feet on the lip; the clip turns his back out
+			L.jeff.position = Vector3(0, TOP, L.STAGE_R - 0.25); L.jeff.rotation.y = -0.571   # the clip's squat is yawed 33 deg: this levels the boots and aims the rear
 			L._jplay("pillar_shit", 0.0, 0.0)
 			L.jap.seek(clampf(tm - (L.mk_s9 + 20.0 * BT), 0.0, 1.3), true)      # and holds the deepest squat
 			L._jface(Vector3(4.0, TOP - 12.0, SUIT_Z), 1.0, true)
+			var dz := 0.0                                             # BOTH boots on the deck, heels just inside the rim
+			for n in ["foot.L", "foot.R"]:
+				var f := _jbone(n)
+				dz = minf(dz, sqrt(maxf(0.0, pow(L.STAGE_R - 0.45, 2.0) - f.x * f.x)) - f.z)
+			L.jeff.position.z += dz
 			var sl := 22.0
 			var a := maxf(0.0, (b - sl) * BT)
 			var anus := (_jbone("glute.L") + _jbone("glute.R")) * 0.5 + Vector3(0, -0.30, 0.10)
