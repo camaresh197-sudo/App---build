@@ -546,6 +546,41 @@ func crew(beat: float, tm: float) -> void:
 			DS.sync(dd, beat)
 			Moves.crew_hips(dd)
 
+# ---- gameplay dressing: the same stage and crew carry on into the duel (a second instance built by pillar.gd)
+const DUEL_MOVES := ["groove", "disco", "vogue", "hype", "run", "cheer", "point", "sway"]
+func gameplay(beat: float, tm: float, climb_h: float, climbing: bool) -> void:
+	_stage_look(beat, false, 1.0)
+	clouds.visible = climbing and climb_h > TOP - 120.0
+	clouds.position.y = TOP - 44.0 if climbing else TOP - 22.0
+	if not climbing: clouds.visible = true
+	bow_arc.visible = false
+
+func duel_crew(beat: float, tm: float, az: float) -> void:
+	var blk := int(floor(beat / 8.0))
+	var move: String = DUEL_MOVES[posmod(blk, DUEL_MOVES.size())]
+	for i in L.dancers.size():
+		var dd: Dictionary = L.dancers[i]
+		var root: Node3D = dd["root"]
+		var kind := str(dd.get("kind", ""))
+		var k := float(PAIR[i % 8]); var s := 1.0 if i < 4 else -1.0
+		var a := az + PI + s * (0.30 + 0.27 * k)
+		var pos := Vector3(sin(a) * 6.9, TOP, cos(a) * 6.9)
+		root.position = pos
+		root.scale = Vector3.ONE * float(dd["sc"]) * 1.2
+		root.rotation = Vector3(0, az, 0)                          # facing the player
+		if kind == "mama": L.MamaScript.tick(dd, beat, tm)
+		elif kind == "hybrid": L.HybridScript.tick(dd, beat, tm)
+		elif kind == "goofy": L.GoofyScript.tick(dd, beat, tm)
+		else:
+			var p := Moves.at(move, beat)
+			var w := smoothstep(7.4, 8.0, beat - float(blk) * 8.0)
+			if w > 0.0: p = Moves.mix(p, Moves.at(DUEL_MOVES[posmod(blk + 1, DUEL_MOVES.size())], beat), w)
+			if s < 0.0: p = Moves.mirror(p)
+			root.rotation.y += float(p[9])
+			Moves.crew_apply(dd, p)
+			L.DancerScript.sync(dd, beat)
+			Moves.crew_hips(dd)
+
 # ================================================================ scenes
 # Act 1 close coverage once the pillar has arrived (pillar.gd still plays the rise, the lights and Jeff's clips)
 func _jbone(nm: String) -> Vector3:

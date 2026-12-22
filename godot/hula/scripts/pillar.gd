@@ -31,6 +31,10 @@ const CLIMB_FOG_EN0 := 0.55
 const CLIMB_FOG_COL := Color("ffa863")   # warm golden haze while the top is hidden
 const CLIMB_FOG_EN := 1.2
 const CLIMB_CLEAR_Y := CLIMB_Y1 - 20.0   # climb_h where the haze has fully cleared (the top is revealed)
+const CLIMB_SKY := [   # [height, haze, sky top, horizon]
+	[0.0, Color("ffa863"), Color("130c3c"), Color("ff6f30")], [45.0, Color("ffa863"), Color("130c3c"), Color("ff6f30")],
+	[90.0, Color("ff6f9e"), Color("2a0f52"), Color("ff4f86")], [135.0, Color("6a48c8"), Color("06082a"), Color("5a2ea8")],
+	[180.0, Color("3a86cc"), Color("0a1846"), Color("2fb4c8")], [225.0, Color("ffa863"), Color("130c3c"), Color("ff6f30")]]
 const CLIMB_HAZE_HOLD := 70.0            # haze stays full until CLIMB_CLEAR_Y - this, then fades out over the last 70 m
 const SEAT_EYE := 1.15           # seated eye height over the lift deck (the ride seat the hero starts in)
 const CIRCLE_SPD := 1.15
@@ -194,6 +198,7 @@ var dancers: Array = []
 var suit_rig: Dictionary = {}
 var show = null                    # pillar_show.gd: the cutscene's staging (freed when the climb starts)
 var stage_cones: Array = []        # the old soft cones: gameplay only, the show has its own beams
+var dress = null                   # pillar_show.gd again, for the stage, clouds and crew during gameplay
 var alert_v := 0.0                 # S4 red alert overlay
 var suit_parts: Dictionary = {}
 var suit_rest: Dictionary = {}
@@ -1624,6 +1629,12 @@ func _dance_tick() -> void:
 	if state == "intro" and show != null:
 		show.crew(maxf(0.0, (intro_t - mk_drop) / BEAT2), intro_t)
 		return
+	if state != "intro" and dress != null:
+		var gb: float = fmod(loop_t, 28.571428571) / BEAT2
+		var cp: Vector3 = cam.global_position
+		dress.gameplay(gb, loop_t, climb_h, state == "climb")
+		dress.duel_crew(gb, loop_t, atan2(cp.x, cp.z))
+		return
 	var beat := 0.0
 	if state == "intro":
 		beat = (intro_t - mk_drop) / BEAT2
@@ -2403,6 +2414,8 @@ func _start_climb(from_intro: bool) -> void:
 		suit.scale = Vector3.ONE
 	if show != null:
 		show.stop(); show = null
+	if dress == null:
+		dress = ShowScript.new(); dress.L = self; dress._build_stage()
 	for sc in stage_cones: sc.visible = true
 	alert_v = 0.0
 	_suit_disable()
@@ -3028,7 +3041,22 @@ func _climb_haze() -> void:
 	var hz := 1.0 - rv
 	env.fog_density = lerpf(CLIMB_FOG_BASE, CLIMB_FOG_TOP, hz)
 	env.fog_sky_affect = CLIMB_FOG_SKY * hz
-	env.fog_light_color = CLIMB_FOG_COL0.lerp(CLIMB_FOG_COL, hz)
+	# the sky changes with height: amber dusk, pink, violet night with stars, a blue dawn, then the sunset the stage lives in
+	var band := CLIMB_FOG_COL
+	var top := Color("130c3c"); var hor := Color("ff6f30")
+	for i in range(1, CLIMB_SKY.size()):
+		if climb_h <= float(CLIMB_SKY[i][0]) or i == CLIMB_SKY.size() - 1:
+			var u := smoothstep(float(CLIMB_SKY[i - 1][0]), float(CLIMB_SKY[i][0]), climb_h)
+			band = (CLIMB_SKY[i - 1][1] as Color).lerp(CLIMB_SKY[i][1], u)
+			top = (CLIMB_SKY[i - 1][2] as Color).lerp(CLIMB_SKY[i][2], u)
+			hor = (CLIMB_SKY[i - 1][3] as Color).lerp(CLIMB_SKY[i][3], u)
+			break
+	if sky_mat:
+		sky_mat.sky_top_color = top; sky_mat.sky_horizon_color = hor; sky_mat.ground_horizon_color = hor.lightened(0.12)
+	if state == "climb" and _stars_root:
+		if climb_h > 70.0 and climb_h < CLIMB_CLEAR_Y: _update_sky_dressing(t)
+		elif climb_h <= 70.0: _stars_root.visible = false
+	env.fog_light_color = CLIMB_FOG_COL0.lerp(band, hz)
 	env.fog_light_energy = lerpf(CLIMB_FOG_EN0, CLIMB_FOG_EN, hz)
 
 func _climb_cam(dt: float) -> void:
