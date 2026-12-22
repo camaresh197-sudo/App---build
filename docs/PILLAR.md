@@ -9,42 +9,31 @@ Quick start: `godot --path godot/hula -- --pillar` (or via the map: The Reckonin
 First-person boss fight vs **GIANT ROBOT JEFF** as the hero's robot suit (**STEEL SUIT**, the Hula Vaquero hero as a chunky
 super-robot, `art/robot_suit.glb`), set inside the **Jeff & Patrick song hall** reused as the Pillar stadium (`scripts/boss_hall.gd` in `pillar_mode`; the open `art/pillar_arena.glb` stadium is no longer loaded).
 
-### Opening cutscene (150.57 s = 3— the v1 50 s; skippable) — flow: pillar rises — Jeff up — Jeff grows into a robot — HERO TRANSFORMS (big emphasis) — gameplay
+### Opening cutscene (150.57 s, skippable) — restaged 2026-12-22
 
-Rendered live in the level's own SubViewport. The whole song is 20 % slower (134.4 BPM, beat 0.4464 s, 8-bar section 14.2857 s).
-**Voices (rev 4):** Jeff's lines (Act 1, S1-S3, S4/S9 "GO!" hooks) are SoulX-Singer Jeff; every **hero** line (S5-S8 + the last S9 card) is
-the hero SUIT's robot voice (Piper ryan-high + ring-mod, same as the suit barks/duet answers) — first-person hero lines are never in
-Jeff's voice. Both hero choruses (S6, S8) are **4 caption lines** each ("Suit up, suit up, here we come!" / "My cock throbbing, feel it
-squirt!" / "I'm so hard, not for this idol!" / "Redline ready, watch me run!" and "I'm the best — yes, I'm coming for Jeff!" /
-"Ten feet tall? I'm not impressed!" / "One tall pillar, one giant step!" / "Redline rocket, take the crown!"). The old "PILLAR PUNCH"
-line is retired: S7 line 2 is **"Power to the max — REDLINE ROCKET!"**, S9 card 3 is **"GO! GO! GO! — REDLINE ROCKET!"** (suit voice,
-rocket hits), and the gameplay barks/duet 4 also say REDLINE ROCKET.
-`data/data_pillar_audio.json` drives it: `intro.marks` (rise_start 1.5, rise_end 8.8, lights_on 9.2, getup 11.6, sing_line 14.6,
-sing_end 20.4, fog 20.6, drop 22.0, s1 22.0, s2 36.2857, s3 50.5714, s4 64.8571, s5 79.1429, s6 93.4286, s7 107.7143, s8 122.0,
-s9 136.2857, end 150.5714) and `intro.captions` (**28 cards**: 26 from the JSON + 2 grey narrator cards added by the level; caption
-panels are tinted per voice: Jeff pink, SUIT cyan with a SUIT tag, narrator grey).
-
-**Presentation (v6):** dusk sky dressing = 84 twinkling 3D stars + a ringed planet (hidden in the black void shots and in gameplay);
-**selective bloom** (`_glow_set`: glow ADDITIVE + ACES tonemap) is switched on only for the hero shots — S4b energy core (0.5),
-S5 assembly (0.42), S6/S7/S8/S9a (sunburst/hero 1.0+line/beat pops, whip cuts 0.5, REDLINE dash 0.9-1.65, chase 0.55) — and is off
-in every gameplay frame. S6 and S8 4-line choruses each have 4 distinct pose pairs (`CHORUS_S6` / `CHORUS_S8` from POSE_HERO,
-POSE_HERO2, POSE_DOUBLE, POSE_SKY), per-line camera moves, sunburst spin-kick/pulse and a light-ring/sparkle pop on every caption
-line; big GO/REDLINE cards sit on dark backing panels. S7 REDLINE ROCKET = dash flash (not a white-out) with twin 4-layer thruster
-flame cones + exhaust streak + red/orange speed streaks; S2 gets a 0.55 s wind-up snap before the first armour pop and a cyan
-eruption hoop on the final stage; S9b pushes in lower with sweeping 2D stage beams and a rising rematch strobe.
+Rendered live in the level's own SubViewport. 134.4 BPM, beat 0.4464 s, 32 beats (14.2857 s) per section.
+**Code:** `scripts/pillar_show.gd` stages everything from the drop on (`scene(tm)`; Act 1 and S2 stay in `pillar.gd _intro_scene`);
+`scripts/pillar_moves.gd` is the dance engine (key poses + 2-bone IK, planted feet, one pose per beat, used by the crew and the suit);
+`scripts/robot_shell.gd` dresses robot Jeff and the hero suit. `_start_climb()` calls `show.stop()`: everything the show moves or
+shows must be put back there (skipping and playing to the end must leave the same state).
+**Voices:** Jeff = SoulX-Singer Jeff; every hero line = the suit's robot voice. Texts: `data/data_pillar_audio.json` `intro.captions` (30 cards)
+and `FALL_CAPS` in pillar.gd (same list, fallback). Section times: `intro.marks`.
+**Mouths:** `data/data_pillar_lips.json` (made by `tools/pillar_audio/lips.py` from the vocal takes) moves Jeff's jaw and the suit's LED mouth.
+**Crew:** 8 dancers in formations (V, line, wings, arc), one move for all per 8-beat block (`CREW` table), the two sides mirrored.
+Bloom (`_glow_set`) is for the hero shots only and is off in gameplay.
 
 | Time (s) | Beat | What you see |
 |---|---|---|
 | 0.0–22.0 | **Act 1 — the 238 m pillar rises through the hall roof / Jeff is alive** | Enclosed duet-hall stadium: steep horseshoe stands full of fans, walls, roof trusses + a breakable roof cap (lamp-bead ring) over the centre. 0–1.5 s: wide empty-hall shot from the upper tier (roof cap intact, pillar hidden below the floor at `RISE_DROP = -(TOP_Y+16) = -254`, nothing peeks over the pit). 1.5–8.8 s: the pillar rises **~254 m in one smooth continuous push** (C2 smootherstep + 1.8 % settle, no stepped bursts; streaming shockwave rings every 0.62 s, 44 rock chunks with scaled arcs, fast dust columns, glowing base cracks, rumble + continuous shake); at `ROOF_BREAK_RU` 0.172 (≈3.7 s, `ROOF_TOP_HIT` 36.5) the stage crest **punches through the roof cap** — cap hidden, 34 roof shards burst/rain down, dust puffs at the hole, shockwave ring, flash + strong shake, a dusk light shaft pours through the torn hole and the ragged truss rim stays open while the stage shoots ~200 m up into the sky. Camera ride: opening spectator shot in the upper tier → drift in to the roof break → dart up through the hole and chase the stage up the shaft (~3.6 m above the deck, wind streaks) → settle on the stage-front framing by ≈10.5 s; lamps come on at 9.2 s. **Jeff lies face-down/hunched in the end pose of `duo_punch`** (how Patrick's groin punch left him, held frozen), then rewinds the clip to push himself up (11.6–13.1 s), points and sings **"I'm not dead mother fucker. I'm gayest of all!"** (14.6–20.4 s); green fog 20.6–22.0 s. |
-| 22.0–36.3 | **S1 Jeff verse #1** | Normal-size Jeff alive on the stage: wide clap-sing — close-up point — low-angle beckon ("Jeff is gay, so gay — I'm the king of the show!" / "Gayness trumps all, I'm a fucking show!"). Hero not on stage; the backup dancers pop in at the drop. |
+| 22.0–36.3 | **S1 the show opens** | LED dance floor, thin beams, a sea of clouds. The crew comes up on lifts pair by pair into a V; tracking shot; Jeff close-up; low shot with everyone in one line. |
 | 36.3–50.6 | **S2 Jeff reprise — GIANT ROBOT JEFF** | "Gayness is the best trait of all!" / "I am the king — and I'm ten feet tall!" — from —41.7 s his mech armour **slams on group by group** (5 stages): each group pops in with an overshoot bounce (scale 0.2–1.18–1), spin/offset, flash, shockwave ring, sparks, "CLANK!" popups, camera kick/FOV/roll; his scale swells 1.55 — 2.6 and he flexes. **No hero suit on screen.** |
-| 50.6–64.9 | **S3 Giant Robot Jeff taunts** | 4 crude tower-taunt cards (4 set-ups: low-angle cast, close arc around heart core/fists, wide beside the 238 m tower (hall roof + shaft far below, stars/ringed planet, Jeff high on top), dramatic 3/4). |
-| 64.9–79.1 | **S4 Hero transformation begins — the suit is NOT shown yet** | 3.5 s: the **seat pod** on the arena floor wakes up (front 3/4 shot) — 4.9 s: black void + green fog with only a glowing energy core / visor slit + heart ember (no suit mesh — the hero is still pure energy) — 5.9 s: an energy **comet streak** dives down the neon energy-ring tunnel toward the arena (arena floor & hazard pit clearly visible below). This is the first time the suit appears as parts, in S5. |
-| 79.1–93.4 | **S5 Assembly (fly-in slam)** | Black-spotlight void: torso — core/beads — backpack/thrusters (flies in from behind, pack view) — head/visor/crest (close-up) — arms/forearms (orbit). Every newly revealed part **flies/slides in from off-screen with spin and an overshoot bounce into its exact rest pose**, with clank, flash, spark burst, shockwave ring, shake and a per-step camera push/swoop. |
-| 93.4–107.7 | **S6 Suit up — spin — SUNBURST REVEAL** | Fists then legs/boots fly in and slam on (steps 5-6: fist close-up, low-angle leg rise with the same fly-in/settle FX) — full suit spins like a top — flash — hero pose on the **layered sunburst set** (`art/pillar_sunburst.glb`: 3 ray families, coral/gold discs, halo rings, bead ring, stars, clouds, pedestal; 3D + 2D glow/sparkles/petals) with the 4-line chorus. |
-| 107.7–122.0 | **S7 Whip cuts — REDLINE ROCKET** | 16 colour-bar whip cuts (face, chest core, fist, boot, back/thrusters, wide) — wind-up — **REDLINE ROCKET** lunge with red/orange streak overlays, boost/whoosh sfx, roll, flash, shake and the "REDLINE ROCKET!" banner. |
-| 122.0–136.3 | **S8 Grand sunburst hero pose** | 4-line chorus (see above) — slow push on the sunburst set, arm pumps on the bars, petals, confetti sparks; at the end the suit launches upward. |
-| 136.3–150.6 | **S9 Finale — gameplay** | 7 s: chase-cam behind the suit **rocketing up around the pillar** (thruster dive pose, speed streaks, arena below) — cut: **Giant Robot Jeff looms on the stage** (low-angle cast / beckon / point) — "GO! GO! GO! — REDLINE ROCKET!" — white flash — gameplay. Every `_void(true)` shot hides the sun disc, pillar, stage, Jeff, seat and beams (no yellow orb / arena leaks in the black shots). |
+| 50.6–64.9 | **S3 taunts, one picture per line** | "tall tall tall": he grows on each word. "Robot anus": rocket blast knocks his left side of the crew over. "Try to climb": a googly-eyed turd falls down the shaft and lands by the hero's chair. "Rainbow": rainbow over the stage, the crew bows in a ripple. |
+| 64.9–79.1 | **S4 why he gets the suit** | Red alert at the chair; suit parts come down along the tower like meteors; Jeff and the crew shout GO; the parts dive round the pillar into the arena. |
+| 79.1–93.4 | **S5 hangar assembly** | Hangar with equaliser walls and scanner rings. Head first (it looks round, confused), then chest, pack, arms; each stage tries itself out. |
+| 93.4–107.7 | **S6 suit up, sunburst dance** | Fists, legs, it ratchets up to full height, spins, then dances in front of the sunburst set. |
+| 107.7–122.0 | **S7 parts check, launch** | Fist / boot / chest checks, charge, out through the hangar roof and up through the arena floor. |
+| 122.0–136.3 | **S8 dance battle** | Landing; suit and Jeff answer each other line by line; "THRUSTERS ON!"; launch. |
+| 136.3–150.6 | **S9 why the climb starts at the bottom** | He flies up the pillar while Jeff bombs him, rises over the edge, face-off, "Die you idol!", Jeff slaps him out of the air: "Get off my stage, bitch!" He falls, loses the suit, lands in the chair: "Ow! My ass!" White flash, gameplay. |
 
 ### Gameplay
 
@@ -100,6 +89,7 @@ eruption hoop on the final stage; S9b pushes in lower with sweeping 2D stage bea
 - **Random each run** (`PILLAR_SEED=N` for a repeatable set): skin tone, dyed hair, top/bottoms/boots/accessory colours (camp palette
   + skin/harness shirtless option), husky vs slim build, height 0.9–1.1, mustache, lips, shutter shades, hat (none / sombrero /
   cap / party cone / leather cap / headband+bow), and a glowing **penlight** in one hand on ~72% of them (unshaded neon stick).
+- *(The three points below are GAMEPLAY only; in the cutscene `pillar_show.gd crew()` drives the dancers.)*
 - **Dance to the beat (134.4 BPM, `BEAT2`)**: intro beat = `(intro_t − mk_drop) / BEAT2` (they pop in at the drop 22.0 s; hidden
   before it), gameplay beat = `loop_t` since `_loop_start()` (reset on each loop wrap, 16 bars). 10 styles → 8 picked per show:
   step-touch + side raise, overhead clap + hip pop, disco point (Saturday-night fever), vogue arm frames, twerk (turned round,

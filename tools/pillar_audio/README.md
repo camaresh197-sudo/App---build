@@ -16,6 +16,15 @@ Vorbis), soft vocal-forward bed, same 18 intro marks, 28 captions. Gameplay loop
 - The old punch catchphrase is retired; the new catchphrase is **"REDLINE ROCKET!"** (display text; hero/Suit voice).
   For Piper TTS it is spelled "RED LINE ROCKET" (Piper hears "REDLINE" as "relay").
 
+## Revision 8 — 2026-12-22 (cutscene restaging; 30 cards, same marks)
+
+- S7 line 2 is "Power to the max, up through the roof!" (`s4b`; "Thrusters on" was said twice). New: Jeff "Get off my stage, bitch!"
+  (SoulX `off_stage`, `OFF_STAGE_AT` 24.0 beats after s9) and suit "Ow! My ass!" (`my_ass`, `MY_ASS_AT` 28.7).
+- `build_vox_piper.py --suit-song --ids=a,b WORK` renders only the named lines. SoulX needs its own Python
+  (`/root/.cache/hula-render/soulx/venv/bin/python soulx_run.py ...`).
+- After any vocal change: `build_songs.py --work WORK --only intro`, then `lips.py --work WORK` (mouth data), then `qa_captions.py --work WORK`;
+  copy WORK/intro_captions.json into `data_pillar_audio.json` and `FALL_CAPS`.
+
 ## Revision 7 — 2026-12-21 follow-up (no more REDLINE ROCKET; "Die you idol!" is the robot)
 
 - Every "red line rocket" is gone: S7 line 2 "Power to the max, Thrusters on!", S8 line 4 "Thrusters on, take the crown!" (`s6d`),

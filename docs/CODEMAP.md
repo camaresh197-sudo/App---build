@@ -7,23 +7,31 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
 
 | File | Lines | ~Tokens |
 |---|---:|---:|
-| `scripts/anthem.gd` | 1228 | 14715 |
-| `scripts/boss.gd` | 2304 | 34277 |
-| `scripts/boss_hall.gd` | 849 | 12944 |
+| `scripts/anthem.gd` | 1382 | 17419 |
+| `scripts/boss.gd` | 3015 | 44938 |
+| `scripts/boss_hall.gd` | 1050 | 16199 |
 | `scripts/card_deck.gd` | 112 | 890 |
 | `scripts/chopper.gd` | 212 | 3021 |
 | `scripts/cutscene.gd` | 298 | 2492 |
 | `scripts/cutscene_scene.gd` | 79 | 576 |
-| `scripts/hero3d.gd` | 3534 | 57905 |
+| `scripts/hero3d.gd` | 3884 | 63877 |
 | `scripts/legacy.gd` | 10 | 126 |
-| `scripts/main.gd` | 598 | 6964 |
-| `scripts/map.gd` | 238 | 1955 |
+| `scripts/main.gd` | 614 | 7261 |
+| `scripts/map.gd` | 238 | 1975 |
 | `scripts/menu.gd` | 1516 | 19414 |
+| `scripts/pillar.gd` | 5168 | 58781 |
+| `scripts/pillar_dancers.gd` | 1110 | 16808 |
+| `scripts/pillar_goofy.gd` | 184 | 1995 |
+| `scripts/pillar_hybrid.gd` | 196 | 2173 |
+| `scripts/pillar_mama.gd` | 175 | 2278 |
+| `scripts/pillar_moves.gd` | 286 | 4922 |
+| `scripts/pillar_show.gd` | 1214 | 15893 |
 | `scripts/psola.gd` | 149 | 1148 |
+| `scripts/robot_shell.gd` | 166 | 1859 |
 | `scripts/save.gd` | 28 | 345 |
 | `scripts/scene_generator.gd` | 135 | 901 |
-| `scripts/shotter.gd` | 1308 | 17608 |
-| `scripts/sound.gd` | 832 | 11822 |
+| `scripts/shotter.gd` | 1407 | 19018 |
+| `scripts/sound.gd` | 834 | 11890 |
 | `scripts/updater.gd` | 181 | 2091 |
 | `scripts/voice_manager.gd` | 72 | 606 |
 
@@ -64,101 +72,104 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
   47  const STAGE_BACK
   48  const PROS_TOP
   49  const CLOSE_FOV
-  50  const CLOSE_SPAN
-  51  const HallScript
-  52  const ChopperScript
-  55  const T_INTRO
-  56  const EAR_T
-  57  const SONG_END
-  58  const FIND_TIME
-  59  const TRUMP_Z
-  60  const TRUMP_POS
-  61  const HEAD_UP
-  62  const STUMBLE_YAW
-  63  const CHOP_HOVER
-  64  const CHOP_Y
-  65  const CHOP_POS
-  66  const STUMBLE_RUN
-  67  const STUMBLE_SLIDE
-  68  const STUMBLE_CONTACT_T
-  69  const STUMBLE_TRIP_T
-  70  const STUMBLE_HIT_T
-  71  const SHOOTER_POS
-  72  const GLINT_R
-  74  const EAR_NODES
-  75  const NECK_NODES
-  76  const HEAD_NODES
- 156  const BLOOD_MAX
- 157  const FLOW_MAX
- 158  const FLOW_RATE
- 159  const FLOW_SPEED
- 162  const BLOOD_PATH
- 185  const SPLASH_MAX
- 204  const LEG_LEN
- 206  func _ready() -> void
- 275  func _load_face() -> void
- 295  func _apply_face(clip: String, t: float) -> void
- 318  func _restart() -> void
- 337  func _setup_audio() -> void
- 356  func _set_clip(nm: String, at := 0.0) -> void
- 363  func _hide(names: Array, hidden: bool) -> void
- 376  func _stop_audio() -> void
- 381  func look_by(rel: Vector2) -> void
- 384  func _core() -> Vector2
- 386  func _hov() -> float
- 388  func _fp_plane(p: Vector2) -> Vector3
- 390  func _fp_cam() -> void
- 398  func _pj(w: Vector3) -> Vector3
- 403  func _resize() -> void
- 415  func tick(dt: float) -> void
- 489  func _start_song() -> void
- 498  func _sing_tick(dt: float) -> void
- 515  func _skel_init() -> void
- 530  func _reset_hips() -> void
- 535  func _knee_buckle() -> void
- 559  func _suit_skin(p: Vector3) -> Vector3
- 574  func _suit_world(p: Vector3) -> Vector3
- 582  func _recoil_env(rt: float) -> float
- 587  func _wobble_angles() -> Vector3
- 597  func _apply_sway() -> void
- 613  func _ear_event() -> void
- 619  func _kill_shooter() -> void
- 624  func _start_thanks() -> void
- 631  func _start_wave() -> void
- 636  func _start_stumble() -> void
- 642  func _start_lift() -> void
- 647  func _stumble_tick(dt: float) -> void
- 692  func _lift_tick(dt: float) -> void
- 707  func _face_death() -> void
- 720  func _death_tick(dt: float) -> void
- 729  func _build_shooter() -> void
- 752  func _pick_shooter_spot() -> Vector3
- 777  func _place_shooter() -> void
- 795  func _shooter_tick(dt: float) -> void
- 804  func _shooter_screen() -> Vector3
- 807  func tap(p: Vector2) -> bool
- 819  func _mat3(col: Color, rough := 0.7, metal := 0.0) -> StandardMaterial3D
- 821  func _box3(size: Vector3, pos: Vector3, mat: Material, parent: Node, rot := Vector3.ZERO) -> MeshI...
- 825  func _sph3(r: float, pos: Vector3, mat: Material, parent: Node, scl := Vector3.ONE) -> MeshInstance3D
- 830  func _cylm(rt: float, rb: float, h: float, pos: Vector3, mat: Material, parent: Node, rot := Vecto...
- 836  func _cyl_between(p0: Vector3, p1: Vector3, r0: float, r1: float, mat: Material, parent: Node, seg...
- 845  func _tube(r: float, h: float, pos: Vector3, mat: Material, parent: Node, seg := 24) -> MeshInstan...
- 853  func _build_chopper() -> void
- 862  func _chopper_tick(dt: float) -> void
- 868  func _init_gore() -> void
- 912  func _clear_fx() -> void
- 921  func _spawn_gore(c: Vector3) -> void
- 942  func _gore_tick(dt: float) -> void
- 975  func _blood_path_at(sd: float) -> Vector3
- 986  func _drops_tick(dt: float) -> void
-1015  func _update_blood_mm() -> void
-1048  func _spawn_splash(center: Vector2, n: int, power: float) -> void
-1060  func _splash_tick(dt: float) -> void
-1087  func _update_face_cam(dt: float) -> void
-1102  func draw_bg(_R: float) -> void
-1105  func draw_field(R: float) -> void
-1108  func draw_hud(R: float) -> void
-1136  func set_viewports_frozen(on: bool) -> void
+  55  const CLOSE_SPAN
+  56  const CLOSE_AIM_UP
+  57  const HallScript
+  58  const ChopperScript
+  61  const T_INTRO
+  62  const EAR_T
+  63  const SONG_END
+  64  const FIND_TIME
+  65  const TRUMP_Z
+  66  const TRUMP_POS
+  67  const HEAD_UP
+  68  const STUMBLE_YAW
+  69  const CHOP_HOVER
+  70  const CHOP_Y
+  71  const CHOP_POS
+  72  const STUMBLE_RUN
+  73  const STUMBLE_SLIDE
+  74  const STUMBLE_CONTACT_T
+  75  const STUMBLE_TRIP_T
+  76  const STUMBLE_HIT_T
+  77  const SHOOTER_POS
+  78  const GLINT_R
+  80  const EAR_NODES
+  81  const NECK_NODES
+  82  const HEAD_NODES
+ 162  const BLOOD_MAX
+ 163  const FLOW_MAX
+ 164  const FLOW_RATE
+ 165  const FLOW_SPEED
+ 168  const BLOOD_PATH
+ 191  const SPLASH_MAX
+ 215  const LEG_LEN
+ 217  func _ready() -> void
+ 294  func _load_face() -> void
+ 314  func _apply_face(clip: String, t: float) -> void
+ 337  func _restart() -> void
+ 357  func _setup_audio() -> void
+ 376  func _set_clip(nm: String, at := 0.0) -> void
+ 383  func _hide(names: Array, hidden: bool) -> void
+ 396  func _stop_audio() -> void
+ 401  func look_by(rel: Vector2) -> void
+ 404  func _core() -> Vector2
+ 406  func _hov() -> float
+ 408  func _fp_plane(p: Vector2) -> Vector3
+ 410  func _fp_cam() -> void
+ 418  func _pj(w: Vector3) -> Vector3
+ 423  func _resize() -> void
+ 435  func tick(dt: float) -> void
+ 518  func _start_song() -> void
+ 527  func _sing_tick(dt: float) -> void
+ 544  func _skel_init() -> void
+ 559  func _reset_hips() -> void
+ 564  func _knee_buckle() -> void
+ 588  func _suit_skin(p: Vector3) -> Vector3
+ 603  func _suit_world(p: Vector3) -> Vector3
+ 611  func _recoil_env(rt: float) -> float
+ 616  func _wobble_angles() -> Vector3
+ 626  func _apply_sway() -> void
+ 642  func _ear_event() -> void
+ 648  func _kill_shooter() -> void
+ 653  func _start_thanks() -> void
+ 660  func _start_wave() -> void
+ 665  func _start_stumble() -> void
+ 671  func _start_lift() -> void
+ 676  func _stumble_tick(dt: float) -> void
+ 721  func _lift_tick(dt: float) -> void
+ 736  func _face_death() -> void
+ 749  func _death_tick(dt: float) -> void
+ 758  func _build_shooter() -> void
+ 781  func _pick_shooter_spot() -> Vector3
+ 806  func _place_shooter() -> void
+ 824  func _shooter_tick(dt: float) -> void
+ 833  func _shooter_screen() -> Vector3
+ 836  func tap(p: Vector2) -> bool
+ 848  func _mat3(col: Color, rough := 0.7, metal := 0.0) -> StandardMaterial3D
+ 850  func _box3(size: Vector3, pos: Vector3, mat: Material, parent: Node, rot := Vector3.ZERO) -> MeshI...
+ 854  func _sph3(r: float, pos: Vector3, mat: Material, parent: Node, scl := Vector3.ONE) -> MeshInstance3D
+ 859  func _cylm(rt: float, rb: float, h: float, pos: Vector3, mat: Material, parent: Node, rot := Vecto...
+ 865  func _cyl_between(p0: Vector3, p1: Vector3, r0: float, r1: float, mat: Material, parent: Node, seg...
+ 874  func _tube(r: float, h: float, pos: Vector3, mat: Material, parent: Node, seg := 24) -> MeshInstan...
+ 882  func _build_chopper() -> void
+ 891  func _chopper_tick(dt: float) -> void
+ 897  func _init_gore() -> void
+ 954  func _clear_fx() -> void
+ 964  func _blob_mesh(seed_: int, rough: float, spike: float, seg := 14, rings := 9) -> ArrayMesh
+ 998  func _spawn_splat(pos: Vector3, size: float, mat_i: int) -> Dictionary
+1010  func _spawn_gore(c: Vector3) -> void
+1072  func _gore_tick(dt: float) -> void
+1127  func _blood_path_at(sd: float) -> Vector3
+1138  func _drops_tick(dt: float) -> void
+1167  func _update_blood_mm() -> void
+1200  func _spawn_splash(center: Vector2, n: int, power: float) -> void
+1212  func _splash_tick(dt: float) -> void
+1239  func _update_face_cam(dt: float) -> void
+1256  func draw_bg(_R: float) -> void
+1259  func draw_field(R: float) -> void
+1262  func draw_hud(R: float) -> void
+1291  func set_viewports_frozen(on: bool) -> void
 ```
 
 ## `scripts/boss.gd`
@@ -168,229 +179,300 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
   25  const CAM_D
   29  const FOOT_Y
   30  const HERO_TOP
-  31  const GAP
-  32  const BEAT
-  33  const SONG_END
-  35  const HERO_R
-  40  const FP
-  49  const FP_FOV
-  52  const BOSS_S
-  53  const DECK
-  62  const EDGE
-  63  const ROW0
-  64  const ROW_P
-  65  const ROW_RISE
-  66  const ROWS
-  70  const UP_GAP
-  71  const UP_ROWS
-  72  const UP_RISE
-  73  const UP_STEP
-  74  const HERO_ROW
-  75  const EYE_Z
-  78  const SEAT_EYE
-  79  const EYE
-  80  const KH
-  81  const LOOK_UP
-  84  const RET_DOWN
-  85  const SEAT_TOP
-  86  const FP_YC
-  87  const G_DROP
-  88  const G_TOSS
-  89  const TOSS_T
-  92  const TOSS_SPEED
-  93  const TOSS_R
-  94  const TURD_R
-  95  const STAGE_X
-  96  const STAGE_BACK
-  97  const PROS_TOP
- 102  const LOOK_MAX
- 103  const LOOK_DRAG
- 105  const LOOK_DOWN
- 112  const LOOK_SENS
- 113  const YAW_MAX
- 114  func look_by(rel: Vector2) -> void
- 121  const CLOSE_FOV
- 122  const CLOSE_SPAN
- 133  const CAN_EVERY
- 134  const SHIRT_T
- 135  const SHIRT_W
- 136  const SHIRT_ARC
- 137  const SHIRT_COLS
- 138  const CAN_REAR
- 139  const CAN_STOW
- 140  const CAN_S
- 157  const HallScript
- 159  const DMG
- 160  const KISS_DMG
- 161  const IFRAMES
- 162  const HP_J
- 163  const HP_P
- 164  const JEFF_LINES
- 165  const BEAT_LOOPS
- 166  const LOOPS
- 168  const BROWN
- 170  const POO
- 171  const POO_SHEEN
- 172  const RAINBOW
- 193  const SLAPS
- 194  const SLAP_WORDS
- 195  const HS_T
- 196  const SLAP_CLEAR
- 233  const AK_J
- 252  const AK_P
- 267  const FB_J
- 268  const FB_P
- 270  func _ready() -> void
- 328  func _char(path: String, who: String, h: float) -> Dictionary
- 362  func _ak_bind(c: Dictionary) -> void
- 398  func _ak_apply(c: Dictionary, w: Dictionary) -> void
- 450  func _fb_rot(sk: Skeleton3D, b: Array, ax: Vector3, ang: float) -> void
- 452  func _fb_rot2(sk: Skeleton3D, b: Array, yaw: float, pitch: float) -> void
- 455  func _load_lips(path: String, c: Dictionary) -> void
- 463  func _resize() -> void
- 467  func _rows() -> void
- 474  func rt(r: int) -> float
- 478  func clip_of(r: int) -> String
- 485  func clip_t0(r: int) -> float
- 489  func word_t(r: int, i: int) -> float
- 495  func at(time: float, fn: Callable) -> void
- 499  func _timeline() -> void
- 639  func _pile_spot(fallback: float) -> float
- 645  func _groin_hit() -> void
- 653  const STRIDE_M
- 655  func _go(c: Dictionary, to: Vector2, t0: float, t1: float, anim := "walk", z1 := 0.0, base := "idl...
- 683  func hit_of(name: String, i: int) -> float
- 687  func _duo(name: String) -> void
- 705  func _duo_at(tc: float, name: String, i := 0) -> void
- 708  func _duo_base() -> void
- 712  func _duo_bumps(r: int, w: int) -> void
- 714  func _duo_bumps_from(t0: float) -> void
- 722  func _chorus(hold_row: int, duo_j: Vector2, duo_p: Vector2, fin: bool, mode := 1) -> void
- 814  func tick(dt: float) -> void
- 874  func _on_beat(_b: int) -> void
- 877  func _row_at(tm: float) -> int
- 883  func _update_char(c: Dictionary, dt: float) -> void
- 929  func _spring_restore(c: Dictionary) -> void
- 935  func _springs_apply(dt: float) -> void
- 945  func _spring_setup(c: Dictionary) -> void
- 969  func _springs(c: Dictionary, dt: float) -> void
-1016  func _play(c: Dictionary, name: String, blend := 0.2, speed := 1.0) -> void
-1023  func _base(c: Dictionary, name: String) -> void
-1029  func _shot(c: Dictionary, name: String, blend := 0.12, speed := 1.0, from := 0.0, dur := 0.0, hold...
-1040  func _sing(c: Dictionary, r: int) -> void
-1051  func _move(c: Dictionary, from: Vector2, to: Vector2, t0: float, t1: float, drop := false, z1 := 0...
-1055  func _look(c: Dictionary, side: int) -> void
-1060  func _face(c: Dictionary, shape: String, w: float, secs: float) -> void
-1063  func _face_grow(c: Dictionary, shape: String, w: float, g0: float, g1: float, t_end: float) -> void
-1065  func _blush(c: Dictionary, secs: float) -> void
-1068  func _sad(c: Dictionary, secs: float) -> void
-1071  func _surprise(c: Dictionary, secs: float) -> void
-1075  func _face_update(c: Dictionary) -> void
-1114  func _fade(c: Dictionary, a0: float, a1: float, secs: float) -> void
-1116  func _set_alpha(c: Dictionary, a: float) -> void
-1138  func _orig_a(c: Dictionary, msh: MeshInstance3D, s: int) -> float
-1142  func _clear_alpha(c: Dictionary) -> void
-1147  func _call(s: String) -> void
-1151  func eye(c: Dictionary) -> Vector2
-1153  func mouth(c: Dictionary) -> Vector2
-1155  func butt(c: Dictionary) -> Vector2
-1159  func anus(c: Dictionary) -> Vector2
-1164  func core() -> Vector2
-1167  func _b(p: Vector2, v: Vector2, kind: String, r := 5.0, col := Color.WHITE, extra := {}) -> void
-1174  func _ell(c: Vector2, rx: float, ry: float, col: Color) -> void
-1182  func _turd(p: Vector2, r: float, ang: float, sd := 0.0, sq := 0.0, a := 1.0, ln := 0.0) -> void
-1199  func _turd_build(sd: float, r: float, ln: float) -> Array
-1235  func _puddle(p: Vector2, rx: float, ry: float, sd: float, dir: float, a: float) -> void
-1246  func _heart_shades(spd := 1.0) -> void
-1253  func _cape_fan(n: int, spd: float) -> void
-1262  func _stomp(c: Dictionary, n: int, spd: float) -> void
-1272  func _star_spin(until: float, arms: int) -> void
-1276  func _star_tick(st: Dictionary) -> void
-1283  func _tape(n: int) -> void
-1291  func _jdrool(until: float, every: float) -> void
-1293  func _jdrool_tick() -> void
-1298  func _poop(big: bool) -> void
-1303  func _turds(n: int) -> void
-1315  func _turd_out() -> void
-1322  func _seat_drip(n: int) -> void
-1331  func _stink(n: int) -> void
-1339  func _kiss(c: Dictionary) -> void
-1344  func _booty(on: Dictionary, at_p := Vector2(-1e9, -1e9)) -> void
-1358  func _slap_fx(hitter: Dictionary, on: Dictionary) -> void
-1368  func _skel(c: Dictionary)
-1374  func _bone_w(c: Dictionary, b: String, off := Vector3.ZERO) -> Vector3
-1383  func _palm(c: Dictionary, side: String) -> Vector3
-1386  func _field_of(w: Vector3) -> Vector2
-1388  func _slap_draw() -> void
-1432  func _bump_ring() -> void
-1443  func _limp_hearts(n: int) -> void
-1447  func _tears(secs: float) -> void
-1450  func _tear_tick() -> void
-1457  func _clear_bullets() -> void
-1466  func at_now(delay: float, fn: Callable) -> void
-1473  func _hearts_at(c: Dictionary, n: int) -> void
-1475  func _hearts(p: Vector2, n: int) -> void
-1478  func _stars_burst(p: Vector2) -> void
-1483  func _hero(dt: float) -> void
-1494  func _bullets(dt: float) -> void
-1552  func _hurt(d: float) -> void
-1560  func _bars() -> void
-1569  func draw_bg(R: float) -> void
-1597  func draw_field(R: float) -> void
-1656  func draw_hud(R: float) -> void
-1675  func _heart(p: Vector2, r: float, col: Color) -> void
-1680  func _heart_make() -> Texture2D
-1694  func _star(p: Vector2, r: float, rot: float, col: Color) -> void
-1702  func _fp_stage(p: Vector2, z := 0.0) -> Vector3
-1704  func _fp_plane(p: Vector2) -> Vector3
-1707  func _hov() -> float
-1710  func _plane_field(w: Vector3) -> Vector2
-1713  func _fp_s(p: Vector2, y0: float) -> float
-1716  func _fp_w(p: Vector2, s: float) -> Vector3
-1718  func _fp_cam() -> void
-1729  func _close_setup() -> void
-1746  func set_viewports_frozen(on: bool) -> void
-1752  func on_finish() -> void
-1761  func _singer() -> Dictionary
-1779  func _close_cam(dt: float) -> void
-1802  func _pj(w: Vector3) -> Vector3
-1807  func _pl(a: Vector3, b: Vector3, col: Color, w: float) -> void
-1815  func _pq(pts: Array, col: Color) -> void
-1829  func _anus3() -> Vector3
-1831  func _hand3() -> Vector3
-1836  func _drop3(w: Vector3, v: Vector3) -> void
-1838  func _pile() -> Array
-1840  func _props(dt: float) -> void
-1901  func _props_draw(stage: bool) -> void
-1953  func _tread(w: Vector3) -> float
-1965  func _shadow(w: Vector3, r: float) -> void
-1973  func _toss_at(tr: float) -> void
-1982  func _pick() -> void
-1991  func _release() -> void
-2008  const SPREAD_SLIDE
-2009  const TOSS_GONE
-2010  const TOSS_FADE
-2011  const AIR
-2012  func _cannon_build() -> void
-2039  func _cmat(c: Color, metal: float, rough: float) -> StandardMaterial3D
-2042  func _cyl(r: float, h: float) -> CylinderMesh
-2045  func _bxm(s: Vector3) -> BoxMesh
-2048  func _cpart(msh: Mesh, pos: Vector3, rot_deg: Vector3, mt: Material) -> void
-2053  func _cannon_at(t0: float, t1: float) -> void
-2061  func _cannon_draw() -> void
-2066  func _cannon_aim() -> void
-2069  func _cannon_fire() -> void
-2084  func _cannon_stow() -> void
-2092  func _fan_chest(i: int) -> Vector3
-2095  func _pick_fan() -> int
-2109  func _fan_hit(o: Dictionary) -> Array
-2128  func tap(p: Vector2) -> bool
-2140  func _save(o: Dictionary) -> void
-2149  func _cannon_tick(dt: float) -> void
-2177  func _laser_draw() -> void
-2188  func _tshirt(p: Vector2, w: float, ang: float, col: Color, a: float) -> void
-2199  func _fp_ss(p: Vector2) -> float
-2202  func _fp_field(R: float) -> void
+  33  const SPREAD
+  34  const SPREAD_LEAD
+  35  const SPREAD_RATE
+  36  const SPREAD_OK
+  38  const GAP
+  39  const BEAT
+  40  const SONG_END
+  42  const HERO_R
+  47  const FP
+  56  const FP_FOV
+  59  const BOSS_S
+  60  const DECK
+  69  const EDGE
+  70  const ROW0
+  71  const ROW_P
+  72  const ROW_RISE
+  73  const ROWS
+  77  const UP_GAP
+  78  const UP_ROWS
+  79  const UP_RISE
+  80  const UP_STEP
+  81  const HERO_ROW
+  82  const EYE_Z
+  85  const SEAT_EYE
+  86  const EYE
+  87  const KH
+  88  const LOOK_UP
+  91  const RET_DOWN
+  92  const SEAT_TOP
+  93  const FP_YC
+  94  const G_DROP
+  95  const G_TOSS
+  96  const TOSS_T
+  99  const TOSS_SPEED
+ 100  const TOSS_R
+ 101  const TURD_R
+ 102  const STAGE_X
+ 103  const STAGE_BACK
+ 104  const PROS_TOP
+ 109  const LOOK_MAX
+ 110  const LOOK_DRAG
+ 112  const LOOK_DOWN
+ 119  const LOOK_SENS
+ 120  const YAW_MAX
+ 121  func look_by(rel: Vector2) -> void
+ 128  const CLOSE_FOV
+ 129  const CLOSE_SPAN
+ 140  const CAN_EVERY
+ 141  const SHIRT_T
+ 142  const SHIRT_W
+ 143  const SHIRT_ARC
+ 144  const SHIRT_COLS
+ 145  const CAN_REAR
+ 146  const CAN_STOW
+ 147  const CAN_S
+ 158  const LIPDROP
+ 172  const COCK_ROOT
+ 173  const COCK_AXIS
+ 174  const COCK_LEN
+ 188  const HallScript
+ 190  const DMG
+ 191  const KISS_DMG
+ 192  const IFRAMES
+ 193  const HP_J
+ 194  const HP_P
+ 195  const JEFF_LINES
+ 196  const BEAT_LOOPS
+ 199  const STEPS
+ 201  const LOOPS
+ 203  const BROWN
+ 205  const POO
+ 206  const POO_SHEEN
+ 207  const RAINBOW
+ 228  const INTRO
+ 229  const CD_SECS
+ 230  const CD_T0
+ 231  const LID_T0
+ 232  const LID_T1
+ 233  const RISE_T0
+ 234  const RISE_T1
+ 236  const ANN_T
+ 237  const INTRO_PAUSE
+ 254  const SLAPS
+ 255  const SLAP_WORDS
+ 256  const HS_T
+ 257  const SLAP_CLEAR
+ 295  const AK_J
+ 315  const AK_P
+ 330  const FB_J
+ 331  const FB_P
+ 333  func _ready() -> void
+ 402  func _char(path: String, who: String, h: float) -> Dictionary
+ 437  static func smooth_tracks(ap: AnimationPlayer) -> void
+ 445  func _ak_bind(c: Dictionary) -> void
+ 481  func _ak_apply(c: Dictionary, w: Dictionary) -> void
+ 534  func _fb_rot(sk: Skeleton3D, b: Array, ax: Vector3, ang: float) -> void
+ 536  func _fb_rot2(sk: Skeleton3D, b: Array, yaw: float, pitch: float) -> void
+ 539  func _load_lips(path: String, c: Dictionary) -> void
+ 547  func _resize() -> void
+ 551  func _rows() -> void
+ 558  func rt(r: int) -> float
+ 562  func clip_of(r: int) -> String
+ 569  func clip_t0(r: int) -> float
+ 573  func word_t(r: int, i: int) -> float
+ 579  func at(time: float, fn: Callable) -> void
+ 583  func _timeline() -> void
+ 737  func _pile_spot(fallback: float) -> float
+ 743  func _groin_hit() -> void
+ 751  const STRIDE_M
+ 753  func _go(c: Dictionary, to: Vector2, t0: float, t1: float, anim := "walk", z1 := 0.0, base := "idl...
+ 782  func hit_of(name: String, i: int) -> float
+ 786  func _duo(name: String) -> void
+ 809  func _duo_at(tc: float, name: String, i := 0) -> void
+ 812  func _pair_mark(t0: float) -> void
+ 817  func _spread_tick(c: Dictionary, dt: float) -> void
+ 834  func _intro_timeline(duo_j: Vector2, duo_p: Vector2, home_j: Vector2, home_p: Vector2) -> void
+ 875  func _intro_tick() -> void
+ 882  func _duo_base() -> void
+ 886  func _duo_bumps(r: int, w: int) -> void
+ 888  func _duo_bumps_from(t0: float) -> void
+ 896  func _chorus(hold_row: int, duo_j: Vector2, duo_p: Vector2, fin: bool, mode := 1) -> void
+ 994  func tick(dt: float) -> void
+1077  func _on_beat(_b: int) -> void
+1080  func _row_at(tm: float) -> int
+1086  func _update_char(c: Dictionary, dt: float) -> void
+1136  func _spring_restore(c: Dictionary) -> void
+1145  const ARM_GAP
+1146  const ARM_SOFT
+1147  const ARM_TURN
+1149  func _arms_setup(c: Dictionary) -> void
+1159  func _arms_restore(c: Dictionary) -> void
+1163  func _touching(c: Dictionary) -> bool
+1167  func _personal_space(dt: float) -> void
+1177  func _arms_keep(c: Dictionary, n: Vector3, mid: Vector3, sc: float, dt: float) -> void
+1208  const JIGGLE_J
+1209  const JIGGLE_P
+1210  func _jiggle_setup(c: Dictionary) -> void
+1218  func _jiggle_restore(c: Dictionary) -> void
+1221  func _jiggle(c: Dictionary, dt: float) -> void
+1245  func _jiggle_hit(c: Dictionary, w: Vector3, power := 1.0) -> void
+1257  func _self_slap() -> void
+1266  func _blend_setup(c: Dictionary) -> void
+1281  func _blend_go(c: Dictionary, k: float) -> void
+1284  func _blend_restore(c: Dictionary) -> void
+1289  static func _rv(q: Quaternion) -> Vector3
+1293  static func _rq(v: Vector3) -> Quaternion
+1296  func _blend_apply(c: Dictionary, dt: float) -> void
+1323  func _springs_apply(dt: float) -> void
+1335  func _spring_setup(c: Dictionary) -> void
+1359  func _springs(c: Dictionary, dt: float) -> void
+1406  func _play(c: Dictionary, name: String, _blend := 0.2, speed := 1.0) -> void
+1413  func _base(c: Dictionary, name: String) -> void
+1419  func _shot(c: Dictionary, name: String, _blend := 0.12, speed := 1.0, from := 0.0, dur := 0.0, hol...
+1431  func _step(beat: float, c, name: String) -> void
+1437  func _beat_of(tm: float) -> float: return roundf(tm / BEAT)
+1439  func _sing(c: Dictionary, r: int) -> void
+1444  func _set_lyric(k: String, t0: float) -> void
+1454  func _move(c: Dictionary, from: Vector2, to: Vector2, t0: float, t1: float, drop := false, z1 := 0...
+1458  func _look(c: Dictionary, side: int) -> void
+1463  func _face(c: Dictionary, shape: String, w: float, secs: float) -> void
+1466  func _face_grow(c: Dictionary, shape: String, w: float, g0: float, g1: float, t_end: float) -> void
+1468  func _blush(c: Dictionary, secs: float) -> void
+1471  func _sad(c: Dictionary, secs: float) -> void
+1474  func _surprise(c: Dictionary, secs: float) -> void
+1478  func _face_update(c: Dictionary) -> void
+1517  func _fade(c: Dictionary, a0: float, a1: float, secs: float) -> void
+1519  func _set_alpha(c: Dictionary, a: float) -> void
+1541  func _orig_a(c: Dictionary, msh: MeshInstance3D, s: int) -> float
+1545  func _clear_alpha(c: Dictionary) -> void
+1550  func _call(s: String) -> void
+1554  func eye(c: Dictionary) -> Vector2
+1556  func mouth(c: Dictionary) -> Vector2
+1558  func butt(c: Dictionary) -> Vector2
+1562  func anus(c: Dictionary) -> Vector2
+1567  func core() -> Vector2
+1570  func _b(p: Vector2, v: Vector2, kind: String, r := 5.0, col := Color.WHITE, extra := {}) -> void
+1577  func _ell(c: Vector2, rx: float, ry: float, col: Color) -> void
+1585  func _turd(p: Vector2, r: float, ang: float, sd := 0.0, sq := 0.0, a := 1.0, ln := 0.0) -> void
+1602  func _turd_build(sd: float, r: float, ln: float) -> Array
+1638  func _puddle(p: Vector2, rx: float, ry: float, sd: float, dir: float, a: float) -> void
+1649  func _heart_shades(spd := 1.0) -> void
+1656  func _cape_fan(n: int, spd: float) -> void
+1665  func _stomp(c: Dictionary, n: int, spd: float) -> void
+1675  func _star_spin(until: float, arms: int) -> void
+1679  func _star_tick(st: Dictionary) -> void
+1686  func _tape(n: int) -> void
+1694  func _jdrool(until: float, every: float) -> void
+1696  func _jdrool_tick() -> void
+1701  func _poop(big: bool) -> void
+1706  func _turds(n: int) -> void
+1718  func _turd_out() -> void
+1725  func _seat_drip(n: int) -> void
+1734  func _stink(n: int) -> void
+1742  func _kiss(c: Dictionary) -> void
+1747  func _booty(on: Dictionary, at_p := Vector2(-1e9, -1e9)) -> void
+1761  func _slap_fx(hitter: Dictionary, on: Dictionary) -> void
+1771  func _skel(c: Dictionary)
+1777  func _bone_w(c: Dictionary, b: String, off := Vector3.ZERO) -> Vector3
+1786  func _palm(c: Dictionary, side: String) -> Vector3
+1789  func _field_of(w: Vector3) -> Vector2
+1791  func _slap_draw() -> void
+1835  func _bump_ring() -> void
+1846  func _limp_hearts(n: int) -> void
+1850  func _tears(secs: float) -> void
+1853  func _tear_tick() -> void
+1860  func _clear_bullets() -> void
+1869  func at_now(delay: float, fn: Callable) -> void
+1876  func _hearts_at(c: Dictionary, n: int) -> void
+1878  func _hearts(p: Vector2, n: int) -> void
+1881  func _stars_burst(p: Vector2) -> void
+1886  func _hero(dt: float) -> void
+1897  func _bullets(dt: float) -> void
+1955  func _hurt(d: float) -> void
+1963  func _bars() -> void
+1972  func draw_bg(R: float) -> void
+2000  func draw_field(R: float) -> void
+2060  func _seg7(cv: CanvasItem, cx: float, cy: float, h: float, digit: int, col: Color) -> void
+2077  func _clock(cv: CanvasItem, cx: float, cy: float, h: float, rem: int, tl: float) -> void
+2092  func draw_hud(R: float) -> void
+2111  func _heart(p: Vector2, r: float, col: Color) -> void
+2116  func _heart_make() -> Texture2D
+2130  func _star(p: Vector2, r: float, rot: float, col: Color) -> void
+2138  func _fp_stage(p: Vector2, z := 0.0) -> Vector3
+2140  func _fp_plane(p: Vector2) -> Vector3
+2143  func _hov() -> float
+2146  func _plane_field(w: Vector3) -> Vector2
+2149  func _fp_s(p: Vector2, y0: float) -> float
+2152  func _fp_w(p: Vector2, s: float) -> Vector3
+2154  func _fp_cam() -> void
+2172  func _draw_card(cv: CanvasItem) -> void
+2188  func _card_tick() -> void
+2197  func _close_setup() -> void
+2216  func set_viewports_frozen(on: bool) -> void
+2222  func on_finish() -> void
+2231  func _singer() -> Dictionary
+2249  func _close_cam(dt: float) -> void
+2272  func _pj(w: Vector3) -> Vector3
+2277  func _pl(a: Vector3, b: Vector3, col: Color, w: float) -> void
+2285  func _pq(pts: Array, col: Color) -> void
+2299  func _anus3() -> Vector3
+2301  func _hand3() -> Vector3
+2306  func _drop3(w: Vector3, v: Vector3) -> void
+2310  func _spurt3() -> void
+2325  func _lipdrop_build() -> void
+2342  func _lipdrop(on: bool) -> void
+2345  func _lipdrop_tick(dt: float) -> void
+2354  func _cock_build() -> void
+2389  func _cock_mesh() -> ArrayMesh
+2421  func _cock_whip() -> void
+2426  func _cock_tuck() -> void
+2428  func _cock_tick(dt: float) -> void
+2449  const SPIT_PERIODS
+2450  const SPIT_AMPS
+2451  const SPIT_BOB0
+2452  const SPIT_BOB_END
+2453  const SPIT_T1
+2454  const SPIT_PULL0
+2455  const SPIT_PULL1
+2464  func _blow_depth(u: float) -> float
+2479  func _spit_build() -> void
+2496  func _spit_drop(off: Vector3, r: float, deep: float) -> void
+2504  func _spit_tick(dt: float) -> void
+2549  func _pile() -> Array
+2551  func _props(dt: float) -> void
+2612  func _props_draw(stage: bool) -> void
+2664  func _tread(w: Vector3) -> float
+2676  func _shadow(w: Vector3, r: float) -> void
+2684  func _toss_at(tr: float) -> void
+2693  func _pick() -> void
+2702  func _release() -> void
+2719  const SPREAD_SLIDE
+2720  const TOSS_GONE
+2721  const TOSS_FADE
+2722  const AIR
+2723  func _cannon_build() -> void
+2750  func _cmat(c: Color, metal: float, rough: float) -> StandardMaterial3D
+2753  func _cyl(r: float, h: float) -> CylinderMesh
+2756  func _bxm(s: Vector3) -> BoxMesh
+2759  func _cpart(msh: Mesh, pos: Vector3, rot_deg: Vector3, mt: Material) -> void
+2764  func _cannon_at(t0: float, t1: float) -> void
+2772  func _cannon_draw() -> void
+2777  func _cannon_aim() -> void
+2780  func _cannon_fire() -> void
+2795  func _cannon_stow() -> void
+2803  func _fan_chest(i: int) -> Vector3
+2806  func _pick_fan() -> int
+2820  func _fan_hit(o: Dictionary) -> Array
+2839  func tap(p: Vector2) -> bool
+2851  func _save(o: Dictionary) -> void
+2860  func _cannon_tick(dt: float) -> void
+2888  func _laser_draw() -> void
+2899  func _tshirt(p: Vector2, w: float, ang: float, col: Color, a: float) -> void
+2910  func _fp_ss(p: Vector2) -> float
+2913  func _fp_field(R: float) -> void
 ```
 
 ## `scripts/boss_hall.gd`
@@ -421,53 +503,63 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
   63  const HOVER_A
   64  const HOVER_T
   65  const LIGHT_COLS
-  75  func build(parent: Node, b) -> void
-  84  func tick(t: float) -> void
- 123  func screen_in_view(cam: Camera3D) -> bool
- 141  func _mat(col: Color, rough := 0.9, metal := 0.0) -> StandardMaterial3D
- 144  func _glow(col: Color, energy := 2.0) -> StandardMaterial3D
- 148  func _add(mesh: Mesh, pos: Vector3, mat: Material, rot := Vector3.ZERO) -> MeshInstance3D
- 154  func _box(size: Vector3, pos: Vector3, mat: Material, rot := Vector3.ZERO) -> MeshInstance3D
- 157  func _multi(mesh: Mesh, xf: Array, mat: Material, custom := []) -> MultiMeshInstance3D
- 173  const SECTORS
- 174  const RBANDS
- 175  const CELLS
- 176  func _cell_of(xf: Transform3D) -> int
- 193  func _multi_split(mesh: Mesh, xf: Array, mat: Material, custom: Array = []) -> Array
- 206  func _slots(chunks: Array) -> Dictionary
- 214  func _combine(parts: Array) -> ArrayMesh
- 219  func _bx(size: Vector3) -> BoxMesh
- 221  func _xf(pos: Vector3, rot := Vector3.ZERO) -> Transform3D
- 223  func _hash(a: float, b: float) -> float
- 227  func _hz(th: float, r: float, y: float) -> Vector3:      # a point on the horseshoe: th from the h...
- 232  func _bpts() -> Array
- 251  func _room() -> void
- 283  func _beam(a: Vector3, b: Vector3, w: float) -> Transform3D
- 289  func _truss(out: Array, p0: Vector3, p1: Vector3, depth: float, panel: float, w: float) -> void
- 304  const CEIL_STEEL
- 305  func _roof_y(r: float) -> float:                         # the roof's top-chord height at radius r...
- 307  func _ceiling() -> void
- 344  func _wall_frame(out: Array, o: Vector3, t: Vector3, n: Vector3, length: float, bay: float) -> void
- 367  func _wall_frames() -> void
- 407  func _ring_xf(r: float, a: float, y: float) -> Transform3D:      # a beam's centre on a circle, it...
- 409  func _cone(len: float, r0: float, r1: float, col: Color) -> MeshInstance3D
- 426  const SHAFT_GAP
- 427  const SHAFT_R
- 429  const SHAFT_POSTS
- 430  const SHAFT_BANDS
- 431  func _shaft() -> void
- 470  func _stage() -> void
- 587  func _screen() -> void
- 640  func _spots() -> void
- 668  func _spots_tick(now: float) -> void
- 685  func _seats() -> void
- 768  func kill_fan(i: int) -> void
- 778  func set_hop(i: int, on: bool) -> void
- 783  func _place_fan(i: int, up: float) -> void
- 789  func _sphere(r: float, seg := 12, rings := 6) -> SphereMesh
- 793  func _lights() -> void
- 804  func _screen_shader() -> Shader
- 831  func _fan_shader() -> Shader
+  85  const PILLAR_HOLE_R
+  86  const PILLAR_INNER_ROWS
+  91  func build(parent: Node, b) -> void
+ 110  func tick(t: float) -> void
+ 155  func screen_in_view(cam: Camera3D) -> bool
+ 173  func _mat(col: Color, rough := 0.9, metal := 0.0) -> StandardMaterial3D
+ 176  func _glow(col: Color, energy := 2.0) -> StandardMaterial3D
+ 180  func _hall_layer() -> int
+ 182  func _add(mesh: Mesh, pos: Vector3, mat: Material, rot := Vector3.ZERO) -> MeshInstance3D
+ 188  func _box(size: Vector3, pos: Vector3, mat: Material, rot := Vector3.ZERO) -> MeshInstance3D
+ 191  func _multi(mesh: Mesh, xf: Array, mat: Material, custom := []) -> MultiMeshInstance3D
+ 207  const SECTORS
+ 208  const RBANDS
+ 209  const CELLS
+ 210  func _cell_of(xf: Transform3D) -> int
+ 232  func _multi_split(mesh: Mesh, xf: Array, mat: Material, custom: Array = []) -> Array
+ 245  func _slots(chunks: Array) -> Dictionary
+ 253  func _combine(parts: Array) -> ArrayMesh
+ 258  func _bx(size: Vector3) -> BoxMesh
+ 260  func _xf(pos: Vector3, rot := Vector3.ZERO) -> Transform3D
+ 262  func _hash(a: float, b: float) -> float
+ 266  func _hz(th: float, r: float, y: float) -> Vector3:      # a point on the horseshoe: th from the h...
+ 271  func _bpts() -> Array
+ 290  func _room() -> void
+ 328  func _beam(a: Vector3, b: Vector3, w: float) -> Transform3D
+ 334  func _truss(out: Array, p0: Vector3, p1: Vector3, depth: float, panel: float, w: float) -> void
+ 349  const CEIL_STEEL
+ 350  func _roof_y(r: float) -> float:                         # the roof's top-chord height at radius r...
+ 352  func _ceiling() -> void
+ 424  func _pillar_cap_skin(steel: Material) -> void
+ 448  func _pillar_rim_rubble() -> void
+ 461  func _wall_frame(out: Array, o: Vector3, t: Vector3, n: Vector3, length: float, bay: float) -> void
+ 484  func _wall_frames() -> void
+ 524  func _ring_xf(r: float, a: float, y: float) -> Transform3D:      # a beam's centre on a circle, it...
+ 526  func _cone(len: float, r0: float, r1: float, col: Color) -> MeshInstance3D
+ 543  const SHAFT_GAP
+ 544  const SHAFT_R
+ 546  const SHAFT_POSTS
+ 547  const SHAFT_BANDS
+ 548  func _shaft() -> void
+ 590  const LID_T
+ 591  func _lid_half(sgn: float) -> Node3D
+ 627  func _lid() -> void
+ 629  func _lid_tick() -> void
+ 639  func _stage() -> void
+ 758  func _scr_y0() -> float
+ 761  func _screen() -> void
+ 814  func _spots() -> void
+ 842  func _spots_tick(now: float) -> void
+ 864  func _seats() -> void
+ 958  func kill_fan(i: int) -> void
+ 968  func set_hop(i: int, on: bool) -> void
+ 973  func _place_fan(i: int, up: float) -> void
+ 979  func _sphere(r: float, seg := 12, rings := 6) -> SphereMesh
+ 983  func _lights() -> void
+1002  func _screen_shader() -> Shader
+1032  func _fan_shader() -> Shader
 ```
 
 ## `scripts/card_deck.gd`
@@ -563,305 +655,333 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
  179  func jacket_tex() -> ImageTexture
  199  -- the model --
  200  func _build() -> void
- 346  const GLB_PATH
- 348  func _apply_glb() -> void
- 371  -- the rig comes from the file --
- 376  const RIG_GLB
- 377  const RIG_REF
- 390  const TEETH
- 391  const HOOP
- 396  func _load_rig() -> void
- 517  const HANDS_FROM_CODE
- 518  func _hand_part(nm: String) -> bool:      # a mesh name or bone name + "_" under a hand bone: hand...
- 523  func _code_part(n: Node) -> bool
- 535  const SLEEVE_K
- 537  func _rig_sync() -> void
- 562  -- portrait: a close-up of the face (no hat) drawn in the HUD so expressions are readable --
- 563  const PS
- 571  func _layer(n: Node, layer: int) -> void
- 575  func _portrait() -> void
- 581  func ptex() -> Texture2D: return pvp.get_texture()
- 583  -- life: moods, reactions, where he looks, talking --
- 596  const BLINK
- 598  func mood(n: String) -> void
- 604  func react(n: String, secs := 0.7) -> void
- 607  -- face --
- 624  const SPR
- 629  const LIP_N
- 632  const HEAD_FROM_CODE
- 633  const HAIR_ON
- 634  const HEAD_A
- 635  const HEAD_B
- 636  const HEAD_C
- 637  const EYE_X
- 638  const EYE_Y
- 639  const EYE_Z
- 640  const EYE_R
- 641  const EYE_R0
- 643  const IRIS_R
- 645  const PUPIL_R
- 646  const TOOTH_U
- 647  const TOOTH_L
- 648  const TOOTH_H
- 649  const TOOTH_D
- 650  const TOOTH_GAP
- 654  const JAW_P
- 655  const JAW_OPEN
- 658  const MOUTH_DY
- 659  const BROW_LOW
- 660  const BROW_IN_MIN
- 661  const MOUTH_K
- 663  func _load_expr() -> void
- 672  func expr_names() -> Array: return expr_db.keys()
- 674  func set_expr(name: String, snap := false) -> void
- 678  func _set_target(name: String, snap := false) -> void
- 688  func hz(x: float, y: float) -> float
- 696  func _head_mesh(skin: StandardMaterial3D) -> ArrayMesh
- 775  func _face_pt(p: Vector3) -> Vector3
- 779  func _face_pt_raw(p: Vector3) -> Vector3
- 833  func _seg_dist(p: Vector2, a: Vector2, b: Vector2) -> float
- 840  func _skin_z(x: float, y: float) -> float
- 844  -- the ear (v23 rebuild; side reference 26363c1e for size and place, the user's ear topology for the parts) --
- 849  const EAR_YC
- 850  const EAR_ZC
- 851  const EAR_RY
- 852  const EAR_RZ
- 853  const EAR_TILT
- 856  func _ear_x(y: float, z: float) -> float
- 863  func _skin_eval(y: float, z: float, dished: bool) -> Vector3
- 867  func _skin_side(yf: float, zf: float, dished := true) -> Vector3
- 884  func _ear_frame(u: float, v: float) -> Vector2
- 888  func _ear_r(u: float, v: float) -> float
- 893  func _seg_d(p: Vector2, a: Vector2, b: Vector2) -> float
- 898  func _g2(u: float, v: float, cu: float, cv: float, ru: float, rv: float) -> float
- 902  func _ear_base(u: float, v: float) -> float
- 906  func _ear_helix_mask(u: float, v: float) -> float
- 913  func _ear_relief(u: float, v: float) -> float
- 937  func _ear_bowl(u: float, v: float) -> float
- 940  func _ear(head: Node3D, skin: StandardMaterial3D, sx: float) -> void
-1020  const EAR_HELIX
-1021  func _ear_helix(head: Node3D, skin: StandardMaterial3D, sx: float, lat: Callable) -> void
-1072  func _ear_dish(p: Vector3) -> Vector3
-1075  func _socket_pt(p: Vector3) -> Vector3
-1087  func _face(head: Node3D, skin: StandardMaterial3D, white: StandardMaterial3D, black: StandardMater...
-1245  func _cap(r: float, ang: float, with_uv: bool, rings := 10, seg := 32) -> ArrayMesh
-1271  const HAIR_MED
-1272  func _med_hair() -> void
-1289  func _hair_cap(A: float, B: float, C: float, y_front: float, y_side: float, y_back: float, thick :...
-1304  func _hair_pt(A: float, B: float, C: float, y_front: float, y_side: float, y_back: float, thick: f...
-1314  func _lidmesh(r: float, upper: bool, base: Color, shade: Color) -> ArrayMesh
-1344  func _tube(mi: MeshInstance3D, pts: Array, rad: Array, ry := 1.0, ring := 8) -> void
-1367  func _skin_tex() -> ImageTexture
-1381  func _tooth_tex() -> ImageTexture:         # a single tooth: ivory body, shaded incisal edge at v=...
-1395  func _iris_tex() -> ImageTexture
-1417  const FSOFT
-1423  func _raw(k: String) -> float: return float(fx.get(k, 0.0)) + float(fo.get(k, 0.0))
-1424  func _pose_v(k: String) -> float: return _raw(k) + float(_cp.get(k, 0.0))
-1425  func _fp(k: String) -> float: return _pose_v(k) + float(fc.get(k, 0.0))
-1430  func _couple(dt: float) -> void
-1460  func _apply_face() -> void
-1704  func face_update() -> void
-1774  func _mouth_meshes() -> void
-1794  func _set_hide(mi: MeshInstance3D, v: float) -> void
-1802  func _fp_raw(k: String) -> float: return float(fx.get(k, 0.0))
-1804  func _thin_torus() -> TorusMesh
-1807  -- pose --
-1821  const MUSCLE
-1827  const L1
-1828  const L2
-1829  const FOOT_Y
-1830  const FOOT_X
-1831  const BPS
-1832  const BAR
-1833  const SALSA_BEATS
-1834  const FLEX_BEATS
-1835  const POWER_BEATS
-1836  const THRUST_BEATS
-1837  const SAL_ZL
-1838  const SAL_ZR
-1839  const SAL_W
-1840  const CLAP_XL
-1841  const CLAP_XR
-1842  const CLAP_W
-1847  const CLAP_ON
-1848  const CLAP_OFF
-1849  const DISCO_A
-1850  const DISCO_C
-1857  func _muscle(key: String, fam: String, exact: Vector3) -> Vector3
-1875  func _neutral() -> Dictionary
-1879  const MKEYS
-1880  func _mix(a: Dictionary, b: Dictionary, k: float) -> Dictionary
-1885  func _move_hula(phase: float, bank: float) -> Dictionary
-1899  func _kf(v: Array, b: float, tr: float) -> float:      # keyframes on whole beats (cyclic): the mo...
-1903  func _kl(v: Array, b: float, tr: float) -> float:      # 0..1 lift of a foot travelling between _k...
-1908  func _arm_mir(a: Array, d: float) -> Array:            # right-arm values [sx, sy, sz, ex, ez, hx,...
-1914  func _sd(i: int) -> float:       # alternating side per beat
-1917  func _al(a: Array, b: Array, m: float) -> Array:      # blends two arm arrays; a 7-value arm meets...
-1933  const ARM_X_REST
-1934  const GRIP_HIPS_OUT
-1937  const GRIP_HIPS_IN
-1940  const GRIP_FLEX
-1943  const GRIP_DISCO_W
-1946  const GRIP_DISCO_A
-1950  func _ft(d: float, lift := 0.0, out := 0.0, wide := 0.0, fwd := 0.0) -> Vector3:      # a foot tar...
-1953  -- gestures: dance moves --
-1965  const GMOOD
-1973  const CYC
-1974  func gesture(n: String) -> void
-1980  func _phrase_origin() -> float
-1985  func _gstep() -> void
-2018  const MICRO
-2019  func _life(dt: float) -> void
-2030  func _move(n: String, b: float) -> Dictionary:       # b = the move's local beat position, off the...
-2241  const THRUST_PROP_FULL
-2242  const THRUST_PROP_SPAWN
-2245  const DROP_POOL
-2246  const TIP_LOCAL
-2261  func _bps() -> float
-2263  func _thrust_gb() -> float
-2265  func _squirt_roll(gb: float) -> void
-2278  const SQUIRT_LEN
-2279  func _thrust_prop_update() -> void
-2306  func _drops_update(on: bool) -> void
-2343  func live_drops() -> Array
-2354  func squirt_land(vp_y: float) -> Array
-2374  func consume_drop(k: int) -> void
-2381  func _thrust_tw(bp: float) -> Array
-2394  func _spine_set(r: Vector3) -> void:       # the bend is shared between the lumbar and the mid-spine
-2399  func _leg_ik(side: String, d: float, tgt: Vector3, out: float, pitch: float) -> void
-2419  func pose(phase: float, bank := 0.0, wave := 1.0, hurt := 0.0) -> void
-2469  func _hand_joints(side: String, d: float, ph: float, wave: float) -> void
-2491  func _hand_web(side: String) -> void
-2508  -- arms --
-2512  const A_SHZ
-2513  const A_SHX
-2514  const A_ELZ
-2515  const A_ELX
-2516  const A_HDZ
-2523  func arm_kick(n: String, secs := 0.6) -> void
-2525  func arm_clear() -> void
-2529  const ARM_K
-2534  func _arm(side: String, d: float, phase: float, bank: float, wave: float, hurt: float) -> void
-2579  func _arm_set(side: String, d: float, sx: float, sy: float, sz: float, ex: float, ez: float, hx: f...
-2594  -- the arms go round the sombrero, not through it --
-2601  const HAT_CLEAR
-2602  const HC_SZ
-2604  const HC_EZ
-2605  const HC_R
-2606  const HC_BRIM_R
-2607  const HC_BRIM_FLAT
-2608  const HC_BRIM_UP
-2609  const HC_BRIM_T
-2610  const HC_CROWN_R
-2611  const HC_CROWN_H
-2614  func _hat_gap(hn: Node3D, sc: float, p: Vector3, r: float) -> float
-2623  func _arm_gap(side: String, hn: Node3D, sc: float) -> float
-2637  func _hat_clear(side: String, d: float, sx: float, sy: float, sz: float, ex: float, ez: float, hx:...
-2660  -- secondary motion: the hat and the hair lag behind the body and get thrown by the arms --
-2663  func _secondary(phase: float, c: float) -> void
-2692  func set_hoop(col_a: Color, col_b: Color) -> void
-2695  const HAT_COL
-2697  func set_cos(hat_i: int, hoop_i: int, defs: Dictionary) -> void
-2710  func _lip_bead_meshes() -> Array
-2716  func _lip_slab_meshes() -> Array
-2723  func _lip_mat() -> Material
-2735  -- v23 mouth: lips, skin and interior share one jaw-weight rule --
-2747  func _mouth_lat(xn: float, dn: float) -> float
-2753  func _mouth_capture() -> void
-2793  func _skin_shape(V: PackedVector3Array, N0: PackedVector3Array, th: float) -> Array
-2806  func _skin_jaw(th: float) -> void
-2832  const MOUTH_SHADER
-2844  func _mouth_interior(th: float, tg: float) -> void
-2888  -- v23 skull shape (front: 231f403e; side and back: the user's profile references; units: head space, E = 0.08) --
-2896  const HAT_FIT
-2897  const HAT_BACK
-2898  const HAT_LIFT
-2899  const HEAD_FWD
-2900  const HEAD_LIFT
-2907  const CHIN_T
-2908  const SKULL_TOP
-2909  const SKULL_W
-2912  const SKULL_LOW
-2914  const SKULL_BACK_T
-2916  const SKULL_FRONT_T
-2918  const SKULL_UP
-2920  const JAW_G
-2921  const JAW_C
-2925  const JAW_ANG_T
-2926  const NAPE_Y
-2927  const JAW_D
-2928  const JAW_D_CHIN
-2929  const JAW_R
-2931  const NAPE_D
-2936  func _ring_phi(r: int, rings: int) -> float
-2953  func _seg_th(i: int, seg: int) -> float
-2972  func _skull_tabs() -> void
-2987  func _tab_at(ys: PackedFloat32Array, vs: PackedFloat32Array, y: float) -> float
-3000  func _cr_table(tab: Array, x: float) -> float
-3014  func _skull_low(y: float) -> float
-3020  func _skull_dome(y_new: float) -> float
-3024  func _skull_s(y_old: float, y_new: float) -> float
-3033  func _jaw_line_xz(x: float, z: float) -> float
-3040  func _jaw_line(z: float) -> float
-3043  func _skull_warp(p: Vector3) -> Vector3
-3113  -- v23 nose (side reference 26363c1e, front reference 231f403e; head space) --
-3117  const NOSE_P
-3118  const NOSE_W
-3120  func _smax(a: float, b: float, k: float) -> float
-3124  -- v26 i lips: sculpted into the head skin (user, 2026-12-04: "The lips suck too", with reference face meshes) --
-3129  const LIP_Y
-3130  const LIP_XC
-3131  const LIP_CW
-3132  const MUST_TIP
-3133  const MUST_OFF
-3136  func _lip_up_h(u: float) -> float
-3142  func _lip_lo_h(u: float) -> float
-3146  func _lip_mask(x: float, y: float) -> float
-3153  func _lip_h(x: float, y: float) -> float
-3190  const NB_Y
-3191  const NB_K
-3192  const NB_D0
-3193  const NB_FW
-3194  const NB_HT
-3195  const NB_WC
-3196  const NB_GULL
-3197  const NB_KU
-3198  const NB_KUN
-3199  const NOST_X
-3200  const NOST_Z
-3201  const NOST_A
-3202  const NOST_B
-3203  const NOST_ROT
-3204  const NOST_AMP
-3205  const ALAR_CREASE
-3208  func _nb_k(ax: float) -> float
-3211  func _nb_floor(ax: float) -> float
-3215  func _nb_w(eta: float) -> float
-3219  func _nostril(x: float, y: float) -> float
-3229  func _nose_h(x: float, y: float) -> float
-3257  -- v23 neck, eyebrows and mustache (drawn by the code) --
-3262  const NECK_T
-3272  func _neck_relief(y: float, dn: Vector2) -> float
-3281  func _neck_row(y: float, col: int) -> float
-3286  func _build_neck() -> void
-3333  -- v23 neck skin: the neck bends between the chest and the head --
-3340  const NECK_SKIN_DRIVERS
-3341  const NECK_SKIN_HEAD_PITCH
-3342  const NECK_SKIN_JAW
-3346  func _chest_rest(nd: Node3D) -> Transform3D
-3357  func _build_neck_skin() -> void
-3402  func _neck_skin_sync() -> void
-3414  const FZ_X0
-3415  const FZ_Y0
-3416  const FZ_D
-3417  const FZ_NX
-3418  const FZ_NY
-3419  func _front_z(x: float, y: float) -> float
-3448  func _strand(mi: MeshInstance3D, pts: Array, hh: Array, th: float) -> void
-3483  func _cr_pts(cps: Array, n: int) -> Array
-3493  const BROW_DY
-3495  func _hair_mi(nm: String) -> MeshInstance3D
-3504  func _hair_meshes() -> void
+ 352  const GLB_PATH
+ 354  func _apply_glb() -> void
+ 377  -- the rig comes from the file --
+ 382  const RIG_GLB
+ 383  const RIG_REF
+ 396  const TEETH
+ 397  const HOOP
+ 402  func _load_rig() -> void
+ 523  const HANDS_FROM_CODE
+ 524  func _hand_part(nm: String) -> bool:      # a mesh name or bone name + "_" under a hand bone: hand...
+ 529  func _code_part(n: Node) -> bool
+ 541  const SLEEVE_K
+ 545  const OUTFIT
+ 546  const OUTFIT_GLB
+ 552  func _load_outfit() -> void
+ 580  func _hair_aa(m: Material) -> void:      # cut-out hairs with soft edges: the anti-aliasing decide...
+ 583  func _fit_replaces(nm: String) -> bool
+ 589  func _fit_sync() -> void
+ 599  func _rig_sync() -> void
+ 626  -- portrait: a close-up of the face (no hat) drawn in the HUD so expressions are readable --
+ 627  const PS
+ 635  func _layer(n: Node, layer: int) -> void
+ 639  func _portrait() -> void
+ 645  func ptex() -> Texture2D: return pvp.get_texture()
+ 647  -- life: moods, reactions, where he looks, talking --
+ 660  const BLINK
+ 662  func mood(n: String) -> void
+ 668  func react(n: String, secs := 0.7) -> void
+ 671  -- face --
+ 688  const SPR
+ 693  const LIP_N
+ 696  const HEAD_FROM_CODE
+ 697  const HAIR_ON
+ 698  const HEAD_A
+ 699  const HEAD_B
+ 700  const HEAD_C
+ 701  const EYE_X
+ 702  const EYE_Y
+ 703  const EYE_Z
+ 704  const EYE_R
+ 705  const EYE_R0
+ 707  const IRIS_R
+ 709  const PUPIL_R
+ 710  const TOOTH_U
+ 711  const TOOTH_L
+ 712  const TOOTH_H
+ 713  const TOOTH_D
+ 714  const TOOTH_GAP
+ 718  const JAW_P
+ 719  const JAW_OPEN
+ 722  const MOUTH_DY
+ 723  const BROW_LOW
+ 724  const BROW_IN_MIN
+ 725  const MOUTH_K
+ 727  func _load_expr() -> void
+ 736  func expr_names() -> Array: return expr_db.keys()
+ 738  func set_expr(name: String, snap := false) -> void
+ 742  func _set_target(name: String, snap := false) -> void
+ 752  func hz(x: float, y: float) -> float
+ 760  const FACE_TEX
+ 762  func _head_mesh(skin: StandardMaterial3D) -> ArrayMesh
+ 869  func _face_pt(p: Vector3) -> Vector3
+ 873  func _face_pt_raw(p: Vector3) -> Vector3
+ 927  func _seg_dist(p: Vector2, a: Vector2, b: Vector2) -> float
+ 934  func _skin_z(x: float, y: float) -> float
+ 938  -- the ear (v23 rebuild; side reference 26363c1e for size and place, the user's ear topology for the parts) --
+ 943  const EAR_YC
+ 944  const EAR_ZC
+ 945  const EAR_RY
+ 946  const EAR_RZ
+ 947  const EAR_TILT
+ 950  func _ear_x(y: float, z: float) -> float
+ 957  func _skin_eval(y: float, z: float, dished: bool) -> Vector3
+ 961  func _skin_side(yf: float, zf: float, dished := true) -> Vector3
+ 978  func _ear_frame(u: float, v: float) -> Vector2
+ 982  func _ear_r(u: float, v: float) -> float
+ 987  func _seg_d(p: Vector2, a: Vector2, b: Vector2) -> float
+ 992  func _g2(u: float, v: float, cu: float, cv: float, ru: float, rv: float) -> float
+ 996  func _ear_base(u: float, v: float) -> float
+1000  func _ear_helix_mask(u: float, v: float) -> float
+1007  func _ear_relief(u: float, v: float) -> float
+1031  func _ear_bowl(u: float, v: float) -> float
+1034  func _ear(head: Node3D, skin: StandardMaterial3D, sx: float) -> void
+1114  const EAR_HELIX
+1115  func _ear_helix(head: Node3D, skin: StandardMaterial3D, sx: float, lat: Callable) -> void
+1166  func _ear_dish(p: Vector3) -> Vector3
+1169  func _socket_pt(p: Vector3) -> Vector3
+1181  func _face(head: Node3D, skin: StandardMaterial3D, white: StandardMaterial3D, black: StandardMater...
+1348  func _cap(r: float, ang: float, with_uv: bool, rings := 10, seg := 32) -> ArrayMesh
+1374  const HAIR_MED
+1375  func _med_hair() -> void
+1392  func _hair_cap(A: float, B: float, C: float, y_front: float, y_side: float, y_back: float, thick :...
+1407  func _hair_pt(A: float, B: float, C: float, y_front: float, y_side: float, y_back: float, thick: f...
+1419  func _lid_edge(upper: bool, th: float) -> float
+1423  func _lidmesh(r: float, upper: bool, _base: Color, _shade: Color) -> ArrayMesh
+1460  func _nostril_mesh() -> ArrayMesh
+1485  func _lashes(r: float, upper: bool, side: float) -> ArrayMesh
+1511  func _lid_shadow() -> ArrayMesh
+1531  const LID_SHADER
+1562  func _lid_mat(key: String, upper: bool, side: float) -> Material
+1581  func _tube(mi: MeshInstance3D, pts: Array, rad: Array, ry := 1.0, ring := 8) -> void
+1604  func _skin_tex() -> ImageTexture
+1618  func _tooth_tex() -> ImageTexture:         # a single tooth: ivory body, shaded incisal edge at v=...
+1632  func _iris_tex() -> ImageTexture
+1654  const FSOFT
+1660  func _raw(k: String) -> float: return float(fx.get(k, 0.0)) + float(fo.get(k, 0.0))
+1661  func _pose_v(k: String) -> float: return _raw(k) + float(_cp.get(k, 0.0))
+1662  func _fp(k: String) -> float: return _pose_v(k) + float(fc.get(k, 0.0))
+1667  func _couple(dt: float) -> void
+1697  func _apply_face() -> void
+1944  func face_update() -> void
+2016  func _mouth_meshes() -> void
+2036  func _set_hide(mi: MeshInstance3D, v: float) -> void
+2044  func _fp_raw(k: String) -> float: return float(fx.get(k, 0.0))
+2046  func _thin_torus() -> TorusMesh
+2049  -- pose --
+2063  const MUSCLE
+2069  const L1
+2070  const L2
+2071  const FOOT_Y
+2072  const FOOT_X
+2073  const BPS
+2074  const BAR
+2075  const SALSA_BEATS
+2076  const FLEX_BEATS
+2077  const POWER_BEATS
+2078  const THRUST_BEATS
+2079  const SAL_ZL
+2080  const SAL_ZR
+2081  const SAL_W
+2082  const CLAP_XL
+2083  const CLAP_XR
+2084  const CLAP_W
+2089  const CLAP_ON
+2090  const CLAP_OFF
+2091  const DISCO_A
+2092  const DISCO_C
+2099  func _muscle(key: String, fam: String, exact: Vector3) -> Vector3
+2117  func _neutral() -> Dictionary
+2121  const MKEYS
+2122  func _mix(a: Dictionary, b: Dictionary, k: float) -> Dictionary
+2129  func _hand_over(a: Dictionary, b: Dictionary, x: float) -> Dictionary
+2142  const GDEF
+2143  func _gmix(a: Dictionary, b: Dictionary, k: float) -> Dictionary
+2150  func _move_hula(phase: float, bank: float) -> Dictionary
+2164  func _ss(a: float, b: float, x: float) -> float:      # smootherstep: no jump in speed or in accel...
+2168  func _give(f: float) -> float:      # the knees' give on a beat, f = 0..1 through the beat: 1 on i...
+2171  func _bez(a: Array, m: Array, b: Array, k: float) -> Array:      # an arm path from a to b bent to...
+2174  func _kf(v: Array, b: float, tr: float) -> float:      # keyframes on whole beats (cyclic): the mo...
+2178  func _kl(v: Array, b: float, tr: float) -> float:      # 0..1 lift of a foot travelling between _k...
+2183  func _arm_mir(a: Array, d: float) -> Array:            # right-arm values [sx, sy, sz, ex, ez, hx,...
+2189  func _sd(i: int) -> float:       # alternating side per beat
+2192  func _al(a: Array, b: Array, m: float) -> Array:      # blends two arm arrays; a 7-value arm meets...
+2208  const ARM_X_REST
+2209  const GRIP_HIPS_OUT
+2212  const GRIP_HIPS_IN
+2215  const GRIP_FLEX
+2218  const GRIP_DISCO_W
+2221  const GRIP_DISCO_A
+2225  func _ft(d: float, lift := 0.0, out := 0.0, wide := 0.0, fwd := 0.0) -> Vector3:      # a foot tar...
+2228  -- gestures: dance moves --
+2240  const GMOOD
+2246  const CYC
+2249  const X_BEATS
+2250  const X_LEAD
+2251  const X_SECS
+2257  func _cyc_left() -> float:      # seconds until the cycle hands over to its next move
+2260  func gesture(n: String) -> void
+2266  func _phrase_origin() -> float
+2271  func _gstep() -> void
+2304  const MICRO
+2305  func _life(dt: float) -> void
+2316  func _move(n: String, b: float) -> Dictionary:       # b = the move's local beat position, off the...
+2527  const THRUST_PROP_FULL
+2528  const THRUST_PROP_SPAWN
+2531  const DROP_POOL
+2532  const TIP_LOCAL
+2547  func _bps() -> float
+2549  func _thrust_gb() -> float
+2551  func _squirt_roll(gb: float) -> void
+2564  const SQUIRT_LEN
+2565  func _thrust_prop_update() -> void
+2592  func _drops_update(on: bool) -> void
+2629  func live_drops() -> Array
+2640  func squirt_land(vp_y: float) -> Array
+2660  func consume_drop(k: int) -> void
+2667  func _thrust_tw(bp: float) -> Array
+2680  func _spine_set(r: Vector3) -> void:       # the bend is shared between the lumbar and the mid-spine
+2685  func _leg_ik(side: String, d: float, tgt: Vector3, out: float, pitch: float) -> void
+2705  func pose(phase: float, bank := 0.0, wave := 1.0, hurt := 0.0) -> void
+2761  func _hand_joints(side: String, d: float, ph: float, wave: float) -> void
+2783  func _hand_web(side: String) -> void
+2800  -- arms --
+2804  const A_SHZ
+2805  const A_SHX
+2806  const A_ELZ
+2807  const A_ELX
+2808  const A_HDZ
+2815  func arm_kick(n: String, secs := 0.6) -> void
+2817  func arm_clear() -> void
+2821  const ARM_K
+2826  func _arm(side: String, d: float, phase: float, bank: float, wave: float, hurt: float) -> void
+2872  func _arm_set(side: String, d: float, sx: float, sy: float, sz: float, ex: float, ez: float, hx: f...
+2887  -- the arms go round the sombrero, not through it --
+2894  const HAT_CLEAR
+2895  const HC_SZ
+2897  const HC_EZ
+2898  const HC_R
+2899  const HC_BRIM_R
+2900  const HC_BRIM_FLAT
+2901  const HC_BRIM_UP
+2902  const HC_BRIM_T
+2903  const HC_CROWN_R
+2904  const HC_CROWN_H
+2907  func _hat_gap(hn: Node3D, sc: float, p: Vector3, r: float) -> float
+2916  func _arm_gap(side: String, hn: Node3D, sc: float) -> float
+2930  func _hat_clear(side: String, d: float, sx: float, sy: float, sz: float, ex: float, ez: float, hx:...
+2953  -- secondary motion: the hat and the hair lag behind the body and get thrown by the arms --
+2956  func _secondary(phase: float, c: float) -> void
+2985  func set_hoop(col_a: Color, col_b: Color) -> void
+2988  const HAT_COL
+2990  func set_cos(hat_i: int, hoop_i: int, defs: Dictionary) -> void
+3003  func _lip_bead_meshes() -> Array
+3009  func _lip_slab_meshes() -> Array
+3016  func _lip_mat() -> Material
+3028  -- v23 mouth: lips, skin and interior share one jaw-weight rule --
+3040  func _mouth_lat(xn: float, dn: float) -> float
+3046  func _mouth_capture() -> void
+3088  func _skin_shape(V: PackedVector3Array, N0: PackedVector3Array, th: float) -> Array
+3102  func _skin_jaw(th: float) -> void
+3132  const MOUTH_SHADER
+3144  func _mouth_interior(th: float, tg: float) -> void
+3188  -- v23 skull shape (front: 231f403e; side and back: the user's profile references; units: head space, E = 0.08) --
+3196  const HAT_FIT
+3197  const HAT_BACK
+3198  const HAT_LIFT
+3199  const HEAD_FWD
+3200  const HEAD_LIFT
+3207  const CHIN_T
+3208  const SKULL_TOP
+3209  const SKULL_W
+3212  const SKULL_LOW
+3214  const SKULL_BACK_T
+3216  const SKULL_FRONT_T
+3218  const SKULL_UP
+3220  const JAW_G
+3221  const JAW_C
+3225  const JAW_ANG_T
+3226  const NAPE_Y
+3227  const JAW_D
+3228  const JAW_D_CHIN
+3229  const JAW_R
+3231  const NAPE_D
+3236  func _ring_phi(r: int, rings: int) -> float
+3253  func _seg_th(i: int, seg: int) -> float
+3272  func _skull_tabs() -> void
+3287  func _tab_at(ys: PackedFloat32Array, vs: PackedFloat32Array, y: float) -> float
+3300  func _cr_table(tab: Array, x: float) -> float
+3314  func _skull_low(y: float) -> float
+3320  func _skull_dome(y_new: float) -> float
+3324  func _skull_s(y_old: float, y_new: float) -> float
+3333  func _jaw_line_xz(x: float, z: float) -> float
+3340  func _jaw_line(z: float) -> float
+3343  func _skull_warp(p: Vector3) -> Vector3
+3413  -- v23 nose (side reference 26363c1e, front reference 231f403e; head space) --
+3417  const NOSE_P
+3418  const NOSE_W
+3420  func _smax(a: float, b: float, k: float) -> float
+3424  -- v26 i lips: sculpted into the head skin (user, 2026-12-04: "The lips suck too", with reference face meshes) --
+3429  const LIP_Y
+3430  const LIP_XC
+3431  const LIP_CW
+3432  const MUST_TIP
+3433  const MUST_OFF
+3436  func _lip_up_h(u: float) -> float
+3442  func _lip_lo_h(u: float) -> float
+3446  func _lip_mask(x: float, y: float) -> float
+3453  func _lip_h(x: float, y: float) -> float
+3490  const NB_Y
+3491  const NB_K
+3492  const NB_D0
+3493  const NB_FW
+3494  const NB_HT
+3495  const NB_WC
+3496  const NB_GULL
+3497  const NB_KU
+3498  const NB_KUN
+3499  const NOST_X
+3500  const NOST_Z
+3501  const NOST_A
+3502  const NOST_B
+3503  const NOST_ROT
+3504  const NOST_AMP
+3505  const ALAR_CREASE
+3508  func _nb_k(ax: float) -> float
+3511  func _nb_floor(ax: float) -> float
+3515  func _nb_w(eta: float) -> float
+3519  func _nostril(x: float, y: float) -> float
+3529  func _nose_h(x: float, y: float) -> float
+3557  -- v23 neck, eyebrows and mustache (drawn by the code) --
+3562  const NECK_T
+3572  func _neck_relief(y: float, dn: Vector2) -> float
+3581  func _neck_row(y: float, col: int) -> float
+3586  func _build_neck() -> void
+3634  -- v23 neck skin: the neck bends between the chest and the head --
+3641  const NECK_SKIN_DRIVERS
+3642  const NECK_SKIN_HEAD_PITCH
+3643  const NECK_SKIN_JAW
+3647  func _chest_rest(nd: Node3D) -> Transform3D
+3658  func _build_neck_skin() -> void
+3711  func _neck_skin_sync() -> void
+3724  const FZ_X0
+3725  const FZ_Y0
+3726  const FZ_D
+3727  const FZ_NX
+3728  const FZ_NY
+3729  func _front_z(x: float, y: float) -> float
+3758  func _strand(mi: MeshInstance3D, pts: Array, hh: Array, th: float) -> void
+3795  func _cr_pts(cps: Array, n: int) -> Array
+3805  const BROW_DY
+3810  const HAIR_EPS
+3811  const HAIR_PER_FRAME
+3812  func _hair_err(nm: String, pts: Array) -> float
+3821  func _hair_mi(nm: String) -> MeshInstance3D
+3837  func _hair_meshes() -> void
+3858  func _brow_mesh(nm: String, bp: Array) -> void
+3874  func _must_mesh(nm: String, line: Array) -> void
 ```
 
 ## `scripts/legacy.gd`
@@ -881,38 +1001,38 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
   13  const Menu
   14  const Map
   47  func _ready() -> void
-  74  func _input(e: InputEvent) -> void
- 115  func _to_field(p: Vector2) -> Vector2
- 118  func start_run(level_id := "", goal := 0) -> void
- 149  func _end_boss() -> void
- 152  func open_map() -> void
- 159  func _process(dt: float) -> void
- 285  func _xp_need() -> float
- 289  func _open_pick() -> void
- 296  func _take_pick(i: int) -> void
- 310  func _director(dt: float) -> void
- 324  func _finish(win: bool) -> void
- 348  func _back_to_map() -> void
- 359  func set_paused(on: bool) -> void
- 368  func _pause_btn(R: float) -> void
- 376  func _pause_menu(R: float) -> void
- 385  func _right() -> float
- 390  func _fps(R: float) -> void
- 397  func _draw() -> void
- 443  func _vis_h() -> float
- 446  func _below(R: float, col: Color) -> void
- 450  func _sky(R: float) -> void
- 466  func _hero(p: Vector2, tm: float, k := 1.0) -> void
- 477  func _sticky_drops(top_left: Vector2, ww: float, hh: float) -> void
- 486  func _ship(sh: Dictionary) -> void
- 498  func _btn(r: Rect2, label: String, col: Color, fn: Callable, fs := 22) -> void
- 507  func _menu(R: float) -> void
- 517  func _toast(R: float) -> void
- 524  func _hud(R: float) -> void
- 539  func _portrait_hud() -> void
- 546  func _pick(R: float) -> void
- 566  func _wrap(text: String, f: Font, fs: int, w: float) -> Array
- 578  func _over(R: float) -> void
+  75  func _input(e: InputEvent) -> void
+ 122  func _to_field(p: Vector2) -> Vector2
+ 125  func start_run(level_id := "", goal := 0) -> void
+ 163  func _end_boss() -> void
+ 166  func open_map() -> void
+ 173  func _process(dt: float) -> void
+ 299  func _xp_need() -> float
+ 303  func _open_pick() -> void
+ 310  func _take_pick(i: int) -> void
+ 324  func _director(dt: float) -> void
+ 338  func _finish(win: bool) -> void
+ 362  func _back_to_map() -> void
+ 373  func set_paused(on: bool) -> void
+ 382  func _pause_btn(R: float) -> void
+ 390  func _pause_menu(R: float) -> void
+ 399  func _right() -> float
+ 404  func _fps(R: float) -> void
+ 411  func _draw() -> void
+ 459  func _vis_h() -> float
+ 462  func _below(R: float, col: Color) -> void
+ 466  func _sky(R: float) -> void
+ 482  func _hero(p: Vector2, tm: float, k := 1.0) -> void
+ 493  func _sticky_drops(top_left: Vector2, ww: float, hh: float) -> void
+ 502  func _ship(sh: Dictionary) -> void
+ 514  func _btn(r: Rect2, label: String, col: Color, fn: Callable, fs := 22) -> void
+ 523  func _menu(R: float) -> void
+ 533  func _toast(R: float) -> void
+ 540  func _hud(R: float) -> void
+ 555  func _portrait_hud() -> void
+ 562  func _pick(R: float) -> void
+ 582  func _wrap(text: String, f: Font, fs: int, w: float) -> Array
+ 594  func _over(R: float) -> void
 ```
 
 ## `scripts/map.gd`
@@ -1071,6 +1191,475 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
 1461  func secret(R: float, t: float) -> void
 ```
 
+## `scripts/pillar.gd`
+
+```text
+  12  const RobotShell
+  13  const SHOW_STAGE_PROPS
+  14  const TOP_Y
+  15  const PILLAR_R
+  16  const STAGE_R
+  17  const JR
+  18  const ORBIT_R
+  19  const CLIMB_Y0
+  20  const CLIMB_Y1
+  21  const CLIMB_SPD
+  22  const CLIMB_DN
+  23  const CLIMB_PACE
+  24  const CLIMB_BEAM_SPD
+  25  const CLIMB_BEAM_SPD2
+  26  const CLIMB_FOG_TOP
+  27  const CLIMB_FOG_BASE
+  28  const CLIMB_FOG_SKY
+  29  const CLIMB_FOG_COL0
+  30  const CLIMB_FOG_EN0
+  31  const CLIMB_FOG_COL
+  32  const CLIMB_FOG_EN
+  33  const CLIMB_CLEAR_Y
+  34  const CLIMB_HAZE_HOLD
+  35  const SEAT_EYE
+  36  const CIRCLE_SPD
+  37  const FIGHT_R
+  38  const FIGHT_ARC
+  39  const FIGHT_SPD
+  40  const DASH_T
+  41  const DASH_LEN
+  42  const DASH_OIL
+  43  const FOV
+  44  const JEFF_MAX
+  45  const SHOT_CD
+  46  const SHOT_DMG
+  47  const JSCALE
+  48  const JSCALE_SMALL
+  49  const JFACE_OFF
+  51  const BEAT
+  53  const S6_SPIN_START_BEATS
+  54  const S6_SPIN_BEATS
+  56  const SIGN_LIFT_HI
+  57  const SIGN_LIFT_S9B
+  59  const C_RED
+  60  const C_BLUE
+  61  const C_CYAN
+  62  const C_PINK
+  63  const C_YEL
+  64  const C_ORG
+  65  const C_GRN
+  66  const C_BROWN
+  67  const C_WHITE
+  68  const PART_NAMES
+  71  const JFALL
+  73  const JLOOPS
+  74  const CLIMB_SEQ
+  79  const CLIMB_STAGE_H
+  80  const CLIMB_MILESTONES
+  86  const CLIMB_BANDS
+  87  const CLIMB_BAND_Y
+  88  const CLIMB_BAND_DY
+  89  const FIGHT_SEQ
+  90  const DUET_H
+  91  const AMP_POS
+  92  const RIDGE_POS
+  93  const FALL_CAPS
+ 369  const RISE_DROP
+ 370  const HALL_ROOF_R
+ 371  const ROOF_TOP_HIT
+ 372  const ROOF_BREAK_RU
+ 373  const HallScript
+ 446  func _ready() -> void
+ 467  func build_probe() -> void
+ 470  func _vs_scale() -> float
+ 476  func _build_vp() -> void
+ 550  func vs_reset() -> void
+ 554  func _resize_vp() -> void
+ 562  func _get_mat(col: Color, kind: String) -> StandardMaterial3D
+ 585  func _mi(parent: Node, mesh: Mesh, pos: Vector3, col: Color, kind := "lit", rot := Vector3.ZERO) -...
+ 595  func _box(parent: Node, size: Vector3, pos: Vector3, col: Color, rot := Vector3.ZERO, kind := "lit...
+ 599  func _cyl(parent: Node, r_top: float, r_bot: float, h: float, pos: Vector3, col: Color, rot := Vec...
+ 603  func _sph(parent: Node, r: float, pos: Vector3, col: Color, kind := "lit", seg := 14, sc := Vector...
+ 609  func _tor(parent: Node, r_in: float, r_out: float, pos: Vector3, col: Color, rot := Vector3.ZERO, ...
+ 614  func _load_palette(path: String) -> Dictionary
+ 625  func _pal_key(nodes: Dictionary, nm: String, pn: String) -> String
+ 637  func _load_sunburst() -> bool
+ 677  func _build_world() -> void
+ 778  func _build_seat_lift() -> void
+ 819  func _build_seat_hero() -> void
+ 855  const SEAT_HERO_DY
+ 856  const SEAT_HERO_DZ
+ 859  func _build_hall() -> void
+ 868  func _hall_aftermath() -> void
+ 884  func _build_rise_fx() -> void
+ 990  func _rise_progress(tm: float) -> float
+1000  func _rise_surge(tm: float) -> float
+1006  func _roof_break_time() -> float
+1017  func _update_rise_fx(tm: float) -> void
+1146  func _ring_burst(t0: float, r0: float, r1: float, dur: float, col: Color, pos := Vector3.ZERO, y :...
+1152  func _jring(t0: float, r0: float, r1: float, dur: float, col: Color) -> void
+1155  func _suit_ring(t0: float, col: Color) -> void
+1161  func _update_fx_rings(tm: float) -> void
+1201  func _set_rise_lamps(tm: float) -> void
+1224  func _lights_on_blink(tm: float) -> float
+1230  func _sky_base() -> void
+1236  func _set_sky_mood(tm: float) -> void
+1254  func _armor_set_vis(mask: int, body := false) -> void
+1263  func _armor_fly(grp: int, age: float, dur: float = 0.62) -> void
+1274  func _glow_set(on: bool, k := 1.0) -> void
+1297  func _build_stars() -> void
+1331  func _update_sky_dressing(tm: float) -> void
+1346  const DancerScript
+1347  const ShowScript
+1348  const MamaScript
+1349  const HybridScript
+1350  const GoofyScript
+1351  const HYBRID_IDX
+1352  const GOOFY_IDX
+1353  const UNDEAD_IDX
+1354  const TRASHY_IDX
+1355  const DANCE_BLOCK
+1356  const DANCE_FADE
+1357  const STYLE_ZOMBIE
+1367  func _build_dancers() -> void
+1427  func _dance_pose(dd: Dictionary, style: int) -> Vector3
+1612  func _dance_snapshot(dd: Dictionary) -> Array
+1619  func _dance_tick() -> void
+1688  func _load_jeff() -> void
+1711  func _build_robot_jeff() -> void
+1722  func _jbody_show(on: bool) -> void
+1728  func _find_named(root: Node, nm: String) -> Node3D
+1738  func _load_suit() -> void
+1767  func _build_flames() -> void
+1808  func _flames_off() -> void
+1813  func _flames_set(on: bool, dir: Vector3, length: float, width: float, splay: float = 0.0) -> void
+1834  func _placeholder_suit() -> Node3D
+1870  func _suit_online() -> bool
+1873  func _suit_disable() -> void
+1885  func _s2_clank(tm: float, pos: Vector3, col: Color) -> void
+1893  func _suit_pose(d: Dictionary) -> void
+1906  func _void(on: bool) -> void
+1941  func _build_burst() -> void
+1945  func _build_burst_legacy() -> void
+1960  func _build_cage() -> void
+1969  func _build_amps() -> void
+1984  func _load_audio_data() -> void
+2032  func _setup_audio() -> void
+2046  func _loop_again() -> void
+2051  func _loop_start() -> void
+2058  func _loop_stop() -> void
+2062  func _say_jeff(id: String, alt := 0) -> void
+2070  func _say_shit() -> void
+2074  func _say_suit(id: String) -> void
+2079  func _play_vox(file: String, v: Dictionary, p: AudioStreamPlayer) -> bool
+2091  func _sfx(n: String, vol := 1.0) -> void
+2095  func _input(event: InputEvent) -> void
+2107  func _zone_at(pos: Vector2) -> String
+2123  func _apply_zone(z: String, on: bool) -> void
+2136  func _clear_holds() -> void
+2140  func handle_touch(e: InputEvent, pos: Vector2) -> bool
+2165  func look_by(rel: Vector2) -> void
+2171  func tap(pos: Vector2) -> bool
+2187  func tick(dt: float) -> void
+2204  func _update_fx(dt: float) -> void
+2241  func _banner(txt: String, col: Color, dur := 1.6) -> void
+2244  func _popup(world_pos: Vector3, txt: String, col: Color) -> void
+2248  func _jchest() -> float
+2251  func _set_jscale(v: float) -> void
+2255  func _robot_set(on: bool) -> void
+2258  func _armor_stage(st: int) -> void
+2261  func _jhas(nm: String) -> bool
+2264  func _jplay(nm: String, blend := 0.18, speed := 1.0, force := false) -> void
+2279  const JDANCE_IDLE
+2281  func _jdance(nm: String, tsec: float, blend := 0.2) -> void
+2298  func _jhold(clip: String, at: float) -> void
+2306  func _beam_off() -> void
+2312  func _clear_laser() -> void
+2316  func _clear_bolts() -> void
+2323  const BEAT2
+2325  func _intro_tick(dt: float, raw_dt: float = -1.0) -> void
+2377  func _skip_intro() -> void
+2381  func _start_climb(from_intro: bool) -> void
+2464  func _set_cam(pos: Vector3, target: Vector3, fov := FOV, roll := 0.0) -> void
+2473  func _update_cam_cache() -> void
+2479  func _park_seat() -> void
+2486  func _mama_ready() -> bool
+2489  func _intro_scene(tm: float) -> void
+2809  func _aim_stage_spot(out_dir: Vector3) -> void
+2819  func _jface(target_pos: Vector3, dt: float, snap := false) -> void
+2828  func _climb_tick(dt: float) -> void
+2971  func _ensure_climb_fx() -> void
+2981  func _climb_fx_show(on: bool) -> void
+2986  func _climb_fx_tick() -> void
+2997  func _ensure_fight_fx() -> void
+3006  func _fight_fx_show(on: bool) -> void
+3011  func _fight_fx_tick(dt: float) -> void
+3021  func _climb_haze() -> void
+3033  func _climb_cam(dt: float) -> void
+3051  func _climb_windup(kind: String) -> void
+3091  func _climb_clean_after(secs: float) -> void
+3095  func _ensure_beam2() -> void
+3100  func _drop_aim_y(speed: float) -> float
+3105  func _climb_release(kind: String) -> void
+3209  func _update_beam(dt: float) -> void
+3232  func _spawn_bolt(kind: String, origin: Vector3, target: Vector3, speed: float, radius: float, col:...
+3252  func _spawn_drop(ang: float, y_imp: float, speed: float, kind: String, radius: float, col: Color) ...
+3262  func bolt_add(b: Dictionary) -> void
+3267  func _update_bolts(dt: float) -> void
+3324  func _bolt_impact(b: Dictionary) -> void
+3353  func _run_pending(p: Dictionary) -> void
+3388  func _start_duet(i: int) -> void
+3410  func chest_or_self() -> Vector3
+3414  func _duet_hit() -> void
+3441  func _duet_miss() -> void
+3456  func _do_sing() -> void
+3461  func _update_duet(dt: float) -> void
+3480  func _meta_god_ok() -> bool
+3483  func _hurt(dmg: float, label := "") -> void
+3513  func _try_fire(dt: float) -> void
+3521  func _aim_dir(pos: Vector3, base_target: Vector3) -> Vector3
+3533  func _ang_between(a: Vector3, b: Vector3) -> float
+3536  func _fist_world() -> Vector3
+3543  func _fire() -> void
+3603  func _aim_yaw_save_hack() -> void
+3606  func _spark_at(w: Vector3, col: Color, n: int) -> void
+3611  func _damage_amp(i: int) -> void
+3634  func _enter_fight() -> void
+3666  func _fight_tick(dt: float) -> void
+3774  func _fight_cam(dt: float) -> void
+3801  func _fight_windup(kind: String) -> void
+3824  func _fight_release(kind: String) -> void
+3844  func _update_laser(dt: float) -> void
+3875  func _closest_on_seg(p: Vector3, a: Vector3, b: Vector3) -> Vector3
+3882  func _update_bass(dt: float) -> void
+3902  func _start_cage() -> void
+3923  func _banner_force(txt: String, col: Color, dur: float) -> void
+3926  func _cage_break() -> void
+3939  func _start_finish() -> void
+3964  func _cage_break_clear() -> void
+3969  func _fight_finish_tick(dt: float) -> void
+3984  func _win() -> void
+3995  func _ell(c: Vector2, rx: float, ry: float, col: Color, rot := 0.0) -> void
+4002  func _soft_tex() -> GradientTexture2D
+4018  func _soft_blob(c: Vector2, rad: float, aspect: float, col: Color) -> void
+4022  func _out_text(txt: String, x: float, y: float, size: int, col: Color, align := 0) -> void
+4030  func _wrap_text(txt: String, size: int, maxw: float) -> Array
+4043  func _seed_petals() -> void
+4054  func _seg7(x: float, y: float, h: float, digits: String, col: Color, w: float) -> void
+4073  func draw_bg(R: float) -> void
+4076  func _proj(w: Vector3) -> Vector3
+4083  func draw_field(R: float) -> void
+4094  func _intro_draw(R: float) -> void
+4246  func _draw_intro_captions(R: float, tm: float) -> void
+4315  func _play_draw(R: float) -> void
+4775  func _draw_duet_card(R: float) -> void
+4801  func _tbtn(rect: Rect2, label: String, col: Color, active: bool, icon := "", fs := 11) -> void
+4816  func _draw_touch_climb(R: float) -> void
+4824  func _draw_touch_fight(R: float) -> void
+4835  func draw_hud(R: float) -> void
+4933  func hud_hidden() -> bool
+4937  func set_viewports_frozen(on: bool) -> void
+4948  func on_finish() -> void
+4956  func qa_skip(s: float) -> void
+4963  func qa_jump(what: String, v: float) -> void
+5002  func qa_info() -> String
+5008  func _bot_aim_at(w: Vector3) -> void
+5020  func _bot_climb_dir() -> float
+5053  func _bot_bolt_hits(b: Dictionary, traj: Array, step: float) -> bool
+5079  func _bot_climb_pen(dir: float) -> float
+5117  func bot_step(dt: float) -> void
+```
+
+## `scripts/pillar_dancers.gd`
+
+```text
+  16  const SKINS
+  17  const HAIRS
+  18  const CAMP
+  19  const IRIS
+  20  const JOINTS
+  23  const BONE_OF
+ 284  static func _col(rng: RandomNumberGenerator, list: Array) -> Color
+ 287  static func _hz(rx: float, ry: float, rz: float, x: float, y: float) -> float
+ 290  static func build(parent: Node3D, rng: RandomNumberGenerator, style: int, side: float, lit: Material, glo...
+ 966  static func sync(dd: Dictionary, beat := 0.0) -> void
+ 989  const PATRICK_GLB
+ 990  const PAT_SCALE
+ 991  const PAT_MAP
+ 998  static func build_patrick(parent: Node3D, style: int, side: float) -> Dictionary
+1067  static func _pose_from_delta(bb: Dictionary, delta: Quaternion) -> Quaternion
+1071  static func _sync_patrick(dd: Dictionary, beat: float) -> void
+```
+
+## `scripts/pillar_goofy.gd`
+
+```text
+   4  const GLB
+   5  const LIPS
+   6  const SCALE
+   7  const BLOCK
+   8  const FADE
+   9  const BEAT_S
+  10  const CLIPS
+  14  const INTRO
+  21  const LOOP
+  22  const MOOD
+  35  static func build(parent: Node3D, side: float) -> Dictionary
+  85  static func _hash(n: float) -> float
+  88  static func clip_at(block: int, intro: bool) -> String
+  92  static func tick(dd: Dictionary, beat: float, song_t: float) -> void
+ 103  static func _pose(dd: Dictionary, a: String, b: String, w: float, ph: float) -> void
+ 121  static func _eyes(dd: Dictionary, beat: float) -> void
+ 136  static func _blink(t: float) -> float
+ 142  static func _face(dd: Dictionary, a: String, b: String, w: float, beat: float, song_t: float) -> void
+```
+
+## `scripts/pillar_hybrid.gd`
+
+```text
+   5  const GLB
+   6  const LIPS
+   7  const SCALE
+   8  const BLOCK
+   9  const FADE
+  10  const BEAT_S
+  11  const CLIPS
+  16  const INTRO
+  23  const LOOP
+  24  const MOOD
+  37  static func build(parent: Node3D, side: float) -> Dictionary
+  87  static func _hash(n: float) -> float
+  90  static func clip_at(block: int, intro: bool) -> String
+  94  static func tick(dd: Dictionary, beat: float, song_t: float) -> void
+ 105  static func _pose(dd: Dictionary, a: String, b: String, w: float, ph: float) -> void
+ 122  static func _eyes(dd: Dictionary, beat: float) -> void
+ 144  static func _blink(t: float) -> float
+ 153  static func _face(dd: Dictionary, a: String, b: String, w: float, beat: float, song_t: float) -> void
+```
+
+## `scripts/pillar_mama.gd`
+
+```text
+   6  const GLB
+   7  const LIPS
+   8  const SCALE
+   9  const BLOCK
+  10  const FADE
+  11  const BEAT_S
+  12  const CLIPS
+  14  const INTRO
+  16  const LOOP
+  17  const MOOD
+  20  static func build(parent: Node3D, side: float) -> Dictionary
+  67  static func _hash(n: float) -> float
+  70  static func clip_at(block: int, intro: bool) -> String
+  75  static func tick(dd: Dictionary, beat: float, song_t: float) -> void
+  86  static func _pose(dd: Dictionary, a: String, b: String, w: float, ph: float) -> void
+ 104  static func _eyes(dd: Dictionary, beat: float) -> void
+ 126  static func _blink(t: float) -> float
+ 136  static func _face(dd: Dictionary, a: String, b: String, w: float, beat: float, song_t: float) -> void
+```
+
+## `scripts/pillar_moves.gd`
+
+```text
+   7  const LEAD
+   9  const K
+  55  const MOVES
+  73  static func keys_of(prog: String) -> PackedStringArray
+  82  static func _mir(v: Vector3) -> Vector3: return Vector3(-v.x, v.y, v.z)
+  83  static func _mrot(v: Vector3) -> Vector3: return Vector3(v.x, -v.y, -v.z)
+  84  static func _out(h: Vector3) -> float: return smoothstep(-0.12, 0.30, h.y)
+  87  static func key(nm: String) -> Array
+  95  static func spring(s: float) -> float:           # damped step response: reaches 1 a third of a beat afte...
+ 100  static func _reach(a: Vector3, b: Vector3, e: float, sh: Vector3) -> Vector3
+ 109  static func _arc(u: Vector3, v: Vector3, e: float) -> Vector3
+ 114  static func at(prog: String, beat: float, loop := true) -> Array
+ 149  static func mix(a: Array, b: Array, w: float) -> Array
+ 157  static func mirror(k: Array) -> Array
+ 161  const SUIT
+ 162  const CREW
+ 164  static func _eu(d: Vector3) -> Basis: return Basis.from_euler(d * (PI / 180.0))
+ 166  static func _frame(dir: Vector3, zax: Vector3) -> Basis:         # -Y along dir, Z as near to zax as it gets
+ 173  static func _ik(a: Vector3, t: Vector3, l1: float, l2: float, pole: Vector3) -> Array:   # -> [middle joi...
+ 184  static func solve(k: Array, D: Dictionary) -> Dictionary
+ 240  static func crew_apply(dd: Dictionary, k: Array) -> void
+ 249  static func crew_hips(dd: Dictionary) -> void
+ 255  static func _raw(b: Basis) -> Basis
+ 259  static func suit_globals(k0: Array, rest: Dictionary, par: Dictionary, order: Array) -> Dictionary
+```
+
+## `scripts/pillar_show.gd`
+
+```text
+   8  const Moves
+   9  const RobotShell
+  10  const BT
+  11  const TOP
+  12  const LIPS
+  13  const SUIT_Z
+  14  const ORDER
+  17  const STAGE
+  20  const LAND_B
+  21  const FLY
+  39  static func _sm(code: String) -> ShaderMaterial
+  44  func _add(parent: Node, mesh: Mesh, pos: Vector3, mt: Material, rot := Vector3.ZERO) -> MeshInstan...
+  50  static func _cylm(rt: float, rb: float, h: float, seg := 32, caps := true) -> CylinderMesh
+  55  func build(level) -> void
+  64  func _build_stage() -> void
+ 157  func _build_bay() -> void
+ 233  func _build_props() -> void
+ 276  func props_off() -> void
+ 282  func stop() -> void
+ 294  func _stage_look(beat: float, cloudy := true, beam := 1.0) -> void
+ 305  func once(id: String, tm: float, t0: float) -> bool:              # true in the first frame after ...
+ 310  func shake(v: float) -> void
+ 313  func flash(tm: float, t0: float, a: float, d := 0.18) -> void
+ 316  static func pop(x: float, k := 6.0) -> float: return exp(-x * k) if x >= 0.0 else 0.0
+ 317  static func jit(a: float) -> Vector3: return Vector3(randf_range(-1, 1), randf_range(-1, 1), 0.0) * a
+ 319  func lip(who: String, t: float) -> Vector2:                       # x = how open, y = how round
+ 329  func jeff_mouth(t: float) -> void
+ 350  func _suit_meshes() -> void
+ 360  func parts(upto: int, only := {}) -> void:                        # which assembly stages show (ch...
+ 368  func put(g: Dictionary) -> void:                                  # part transforms in the suit ro...
+ 375  func suit(pos: Vector3, yaw: float, k: Array, sc := 1.0, ages := {}, tilt := Vector3.ZERO) -> void
+ 400  func face(f: String, t: float, power := 1.0, k := 0.35) -> void
+ 405  func gl(k: float) -> void: L._glow_set(true, k)
+ 407  func part_pos(nm: String) -> Vector3: return (L.suit_parts[nm] as Node3D).global_position
+ 409  func spot(p: Vector3, at: Vector3, e := 8.0) -> void
+ 414  func swarm(c: Vector3, fw: Vector3, spread: float, sc: float, tm: float, tail: float, stretch := 1...
+ 432  const PAIR
+ 433  func _form(nm: String, i: int) -> Array:          # -> [x, z, yaw]
+ 450  const CREW
+ 459  func crew(beat: float, tm: float) -> void
+ 514  func scene(tm: float) -> bool
+ 534  func _on_stage(sc: float, robot: bool) -> void
+ 544  func cam(p: Vector3, t: Vector3, fov: float, roll := 0.0) -> void: L._set_cam(p, t, fov, roll)
+ 547  func s1(tm: float, b: float) -> void
+ 579  func s3(tm: float, b: float) -> void
+ 676  func s4(tm: float, b: float) -> void
+ 736  static func _dive(u: float) -> Vector3
+ 740  func _in_bay(tm: float, scan := 1.0) -> void
+ 752  func _roof(age: float, at: Vector3, sc: float) -> void:           # twelve plates; age >= 0: blown...
+ 764  func _clank(tm: float, st: int, pos: Vector3, txt := "CLANK!") -> void
+ 771  func _build_state(tm: float, b5: float) -> Array
+ 782  func _kick(b5: float) -> float:                                   # camera kick of the latest landing
+ 789  func s5(tm: float, b: float) -> void
+ 828  static func step_f(e: float, x: float) -> float: return 1.0 if x >= e else 0.0
+ 831  const S6A
+ 832  const S6B
+ 833  func s6(tm: float, b: float) -> void
+ 871  func _sunburst(tm: float, c: float, t0: float) -> void
+ 884  func s7(tm: float, b: float) -> void
+ 961  static func _hang(a: float) -> float: return 10.0 * a - 2.8 * a * a      # up through the floor, a long h...
+ 963  func _arena() -> void
+ 972  const S8A
+ 973  const S8B
+ 974  const S8C
+ 975  const S8D
+ 976  func s8(tm: float, b: float) -> void
+1040  func s9(tm: float, b: float) -> void
+1174  static func _climb(u: float) -> Vector3
+1179  func _scatter(ks: Array, d: float, tm: float) -> void:             # parts drifting off the body
+1190  func _wreck(o: Vector3, a: float) -> void:                         # the parts rain down round the...
+```
+
 ## `scripts/psola.gd`
 
 ```text
@@ -1079,6 +1668,19 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
   70  static func _gain_at(segs: Array, t: float) -> float
   77  static func psola(x: PackedFloat32Array, sr: float, f0: PackedFloat32Array, h: int, segs: Array) -> Packe...
  125  static func apply(wav: AudioStreamWAV, segs: Array) -> AudioStreamWAV
+```
+
+## `scripts/robot_shell.gd`
+
+```text
+   4  const CODE
+  59  static func shader() -> Shader
+  64  static func material() -> ShaderMaterial
+  69  static func attach(path: String, skel: Skeleton3D) -> Array
+  89  const LED
+ 136  const FACES
+ 140  static func dress_suit(suit: Node3D) -> Dictionary
+ 158  static func suit_face(rig: Dictionary, face: String, blink: float, mouth: float, power := 1.0, k := 1.0) ...
 ```
 
 ## `scripts/save.gd`
@@ -1114,27 +1716,28 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
 ```text
    5  const SEED
    6  func _ready() -> void
- 790  func _boss_run(a: Array, m) -> void
- 877  func _anthem_run(a: Array, m) -> void
-1022  func _aim_at(b, target: Vector3) -> void
-1033  func _boss_bot(m, b, blind := 0.0) -> void
-1065  -- audio QA helpers (used by the "mix" mode) --
-1066  func _db(x: float) -> float
-1071  func _audio_report(tag: String, x: PackedVector2Array, sr: int) -> void
-1092  func _audio_wav(path: String, x: PackedVector2Array, sr: int) -> void
-1106  -- hipgrip: solve a hand-on-hip grip against the posed suit --
-1107  const HG_PALM_ANG
-1108  const HG_PALM_OFF
-1109  const HG_FING_Z
-1110  const HG_THUMB_Z
-1111  const HG_ABIN
-1116  func _hg_measure(hg) -> void
-1156  func _hg_r(y: float, ang_deg: float) -> float:      # torso radius at pelvis-frame height y and an...
-1164  func _hg_inside(p: Vector3, rad: float) -> float:     # how far a sphere at p (pelvis frame) sinks...
-1169  func _hg_set(hg, side: String, d: float, p: Array, curl: float) -> void
-1181  func _hg_cost(hg, side: String, d: float, p: Array, curl: float, part: int, rep: Dictionary) -> float
-1254  func _hg_descend(hg, side: String, d: float, p0: Array, idx: Array, lo: Array, hi: Array, curl: fl...
-1269  func _hg_solve(hg, side: String, d: float, eval_only: bool, vals: String) -> Dictionary
+ 794  func _boss_run(a: Array, m) -> void
+ 882  func _pillar_run(a: Array, m) -> void
+ 976  func _anthem_run(a: Array, m) -> void
+1121  func _aim_at(b, target: Vector3) -> void
+1132  func _boss_bot(m, b, blind := 0.0) -> void
+1164  -- audio QA helpers (used by the "mix" mode) --
+1165  func _db(x: float) -> float
+1170  func _audio_report(tag: String, x: PackedVector2Array, sr: int) -> void
+1191  func _audio_wav(path: String, x: PackedVector2Array, sr: int) -> void
+1205  -- hipgrip: solve a hand-on-hip grip against the posed suit --
+1206  const HG_PALM_ANG
+1207  const HG_PALM_OFF
+1208  const HG_FING_Z
+1209  const HG_THUMB_Z
+1210  const HG_ABIN
+1215  func _hg_measure(hg) -> void
+1255  func _hg_r(y: float, ang_deg: float) -> float:      # torso radius at pelvis-frame height y and an...
+1263  func _hg_inside(p: Vector3, rad: float) -> float:     # how far a sphere at p (pelvis frame) sinks...
+1268  func _hg_set(hg, side: String, d: float, p: Array, curl: float) -> void
+1280  func _hg_cost(hg, side: String, d: float, p: Array, curl: float, part: int, rep: Dictionary) -> float
+1353  func _hg_descend(hg, side: String, d: float, p0: Array, idx: Array, lo: Array, hi: Array, curl: fl...
+1368  func _hg_solve(hg, side: String, d: float, eval_only: bool, vals: String) -> Dictionary
 ```
 
 ## `scripts/sound.gd`
@@ -1144,70 +1747,70 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
    5  const SMP_MUS
    6  const TRIM
   10  const SFX_LVL
-  14  const RANGE
-  15  const NVOICE
-  16  const VOX_VOICE
-  52  const MASTER_GAIN_DB
-  53  const DIALOGUE_DB
-  56  const VICTORY_BOOST
-  58  func _ready() -> void
-  81  func _buses() -> void
- 208  -- menu mix: the title song's instrument groups --
- 212  const MENU_BUS
- 216  const MENU_GROUPS
- 220  func _menu_buses() -> void
- 237  func set_volumes(music10: int, sfx10: int) -> void
- 254  -- sample bank --
- 255  func _stream(key: String) -> AudioStream
- 264  func _pick(name: String, midi: int) -> Array:   # -> [stream, root] or []
- 280  func play(name: String, o := {}) -> void
- 326  func play_stream(stream: AudioStream, o := {}) -> void
- 352  func stop_vox() -> void
- 358  func _keep_after_stop(e) -> bool
- 368  func note(name: String, midi: int, dur: float, v: float, ref: float, dl := 0.0, att := 0.0) -> voi...
- 369  func hit(name: String, dl: float, v: float, ref: float) -> void
- 372  -- sfx --
- 373  func sfx(n: String, vol := 1.0) -> void
- 390  -- cutscene audio --
- 393  func play_cutscene_audio(audio_path: String) -> void
- 412  func stop_cutscene_audio() -> void
- 416  -- music --
- 422  const BEAT_SECS
- 423  const BEATS_BAR
- 424  func start_music(track := "game") -> void
- 438  func victory_row_of(sec: String, bar: int) -> int
- 444  func victory_row_step(row: int) -> int
- 450  func start_victory_at(row: int, step_off: int = 0) -> void
- 457  func end_song() -> void
- 460  func stop_music() -> void
- 472  func beat_pos() -> float
- 479  func bar_pos() -> float
- 483  func beat_secs() -> float
- 486  func beats_per_bar() -> int
- 489  func is_playing() -> bool
- 495  func set_paused(on: bool) -> void
- 499  func _process(dt: float) -> void
- 532  func _harmony(m: int, v: Array, r: int) -> int
- 540  func _strum(v: Array, dl: float, down: bool, vol: float) -> void
- 546  const ARP
- 547  const STRUMV
- 548  func _step(st: int, dl: float) -> void
- 619  -- title song (ranchera polka, 16 sixteenth-steps per bar) --
- 620  const TE
- 621  func _lead(kind: String, m: int, dur: float, dl: float, v: Array) -> void
- 630  func _tstep(st: int, dl: float) -> void
- 699  -- victory fanfare (instrumental: the tune is carried by the lead instruments) --
- 700  const VE
- 701  const VOX_GAIN
- 703  const VOX_TRIM
- 708  const DUCK_SUNG
- 710  const LOOK_AHEAD
- 711  func _vox_key(sec: String, bar: int) -> String
- 721  const VFILL
- 724  const VGRUNT
- 725  const VGRUNT_V
- 726  func _vtrp(cv: Array, add: int, dur: float, v: float, dl: float) -> void
- 729  func _vstep(st: int, dl: float) -> void
+  16  const RANGE
+  17  const NVOICE
+  18  const VOX_VOICE
+  54  const MASTER_GAIN_DB
+  55  const DIALOGUE_DB
+  58  const VICTORY_BOOST
+  60  func _ready() -> void
+  83  func _buses() -> void
+ 210  -- menu mix: the title song's instrument groups --
+ 214  const MENU_BUS
+ 218  const MENU_GROUPS
+ 222  func _menu_buses() -> void
+ 239  func set_volumes(music10: int, sfx10: int) -> void
+ 256  -- sample bank --
+ 257  func _stream(key: String) -> AudioStream
+ 266  func _pick(name: String, midi: int) -> Array:   # -> [stream, root] or []
+ 282  func play(name: String, o := {}) -> void
+ 328  func play_stream(stream: AudioStream, o := {}) -> void
+ 354  func stop_vox() -> void
+ 360  func _keep_after_stop(e) -> bool
+ 370  func note(name: String, midi: int, dur: float, v: float, ref: float, dl := 0.0, att := 0.0) -> voi...
+ 371  func hit(name: String, dl: float, v: float, ref: float) -> void
+ 374  -- sfx --
+ 375  func sfx(n: String, vol := 1.0) -> void
+ 392  -- cutscene audio --
+ 395  func play_cutscene_audio(audio_path: String) -> void
+ 414  func stop_cutscene_audio() -> void
+ 418  -- music --
+ 424  const BEAT_SECS
+ 425  const BEATS_BAR
+ 426  func start_music(track := "game") -> void
+ 440  func victory_row_of(sec: String, bar: int) -> int
+ 446  func victory_row_step(row: int) -> int
+ 452  func start_victory_at(row: int, step_off: int = 0) -> void
+ 459  func end_song() -> void
+ 462  func stop_music() -> void
+ 474  func beat_pos() -> float
+ 481  func bar_pos() -> float
+ 485  func beat_secs() -> float
+ 488  func beats_per_bar() -> int
+ 491  func is_playing() -> bool
+ 497  func set_paused(on: bool) -> void
+ 501  func _process(dt: float) -> void
+ 534  func _harmony(m: int, v: Array, r: int) -> int
+ 542  func _strum(v: Array, dl: float, down: bool, vol: float) -> void
+ 548  const ARP
+ 549  const STRUMV
+ 550  func _step(st: int, dl: float) -> void
+ 621  -- title song (ranchera polka, 16 sixteenth-steps per bar) --
+ 622  const TE
+ 623  func _lead(kind: String, m: int, dur: float, dl: float, v: Array) -> void
+ 632  func _tstep(st: int, dl: float) -> void
+ 701  -- victory fanfare (instrumental: the tune is carried by the lead instruments) --
+ 702  const VE
+ 703  const VOX_GAIN
+ 705  const VOX_TRIM
+ 710  const DUCK_SUNG
+ 712  const LOOK_AHEAD
+ 713  func _vox_key(sec: String, bar: int) -> String
+ 723  const VFILL
+ 726  const VGRUNT
+ 727  const VGRUNT_V
+ 728  func _vtrp(cv: Array, add: int, dur: float, v: float, dl: float) -> void
+ 731  func _vstep(st: int, dl: float) -> void
 ```
 
 ## `scripts/updater.gd`

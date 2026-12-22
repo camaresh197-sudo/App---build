@@ -34,7 +34,6 @@ const CLIMB_CLEAR_Y := CLIMB_Y1 - 20.0   # climb_h where the haze has fully clea
 const CLIMB_HAZE_HOLD := 70.0            # haze stays full until CLIMB_CLEAR_Y - this, then fades out over the last 70 m
 const SEAT_EYE := 1.15           # seated eye height over the lift deck (the ride seat the hero starts in)
 const CIRCLE_SPD := 1.15
-const ORBIT_AIM_DEG := 3.1       # Jeff's chest sits this far above the screen centre while climbing (inside the hit cone)
 const FIGHT_R := 8.4
 const FIGHT_ARC := 1.05
 const FIGHT_SPD := 1.3
@@ -48,30 +47,14 @@ const SHOT_DMG := 22.0
 const JSCALE := 2.6              # GIANT ROBOT JEFF on the center stage (about 5.65 m tall)
 const JSCALE_SMALL := 1.55       # normal-sized Jeff in the cutscene before he grows into his robot self
 const JFACE_OFF := 0.0           # yaw tweak if the model's forward is not +Z
-const SUIT_P := Vector3.ZERO
 # intro timeline (134.4 BPM, beat 0.446428571 s, bar 1.785714 s; matches tools/pillar_audio + the default captions below)
 const BEAT := 0.446428571
 # sub-shot boundaries on the 134.4 BPM grid (32 beats per section): S5 stages, S6 fists -> spin -> sunburst
-const S5_STAGE_BEATS := [0.0, 6.0, 13.0, 19.0, 26.0]
-const S6_FIST_BEATS := 4.0
 const S6_SPIN_START_BEATS := 10.0
 const S6_SPIN_BEATS := 6.0
 # stage sign lift: clears GIANT ROBOT JEFF's head/antennas in S1-S3 (4.35 m) and S9b (2.9 m under the top title); 0 in Act 1
 const SIGN_LIFT_HI := 4.35
 const SIGN_LIFT_S9B := 2.9
-# restaged intro poses: S2 crouch, S7 charge/rocket, S9a chase set (arm reach, leg kick, roll, look up)
-const POSE_CHARGE := {"torso": Vector3(34, 0, 0), "head": Vector3(-30, 0, 0), "shoulder_R": Vector3(-50, 0, -28), "forearm_R": Vector3(64, 0, 0), "fist_R": Vector3(10, 0, 0),
-	"shoulder_L": Vector3(-50, 0, 28), "forearm_L": Vector3(64, 0, 0), "fist_L": Vector3(10, 0, 0), "thigh_L": Vector3(66, 0, 10), "shin_L": Vector3(-108, 0, 0), "thigh_R": Vector3(66, 0, -10), "shin_R": Vector3(-108, 0, 0)}
-const POSE_ROCKET := {"torso": Vector3(-6, 0, 0), "head": Vector3(-18, 0, 0), "shoulder_L": Vector3(0, 0, 14), "shoulder_R": Vector3(0, 0, -14), "forearm_L": Vector3(6, 0, 0), "forearm_R": Vector3(6, 0, 0),
-	"thigh_L": Vector3(-6, 0, 3), "thigh_R": Vector3(-6, 0, -3), "shin_L": Vector3(10, 0, 0), "shin_R": Vector3(10, 0, 0)}
-const POSE_REACH := {"torso": Vector3(-10, 10, 0), "head": Vector3(-18, -12, 0), "shoulder_R": Vector3(162, 0, -14), "forearm_R": Vector3(18, 0, 0), "fist_R": Vector3(10, 0, 0),
-	"shoulder_L": Vector3(-42, 0, 34), "forearm_L": Vector3(46, 0, -18), "thigh_L": Vector3(-28, 0, 8), "shin_L": Vector3(34, 0, 0), "thigh_R": Vector3(14, 0, -6), "shin_R": Vector3(22, 0, 0)}
-const POSE_KICK := {"torso": Vector3(-18, -14, 6), "head": Vector3(-16, 10, 0), "shoulder_R": Vector3(52, 0, -42), "forearm_R": Vector3(24, 0, 0),
-	"shoulder_L": Vector3(-34, 0, 48), "forearm_L": Vector3(30, 0, 0), "thigh_L": Vector3(64, 0, 10), "shin_L": Vector3(-8, 0, 0), "thigh_R": Vector3(-22, 0, -6), "shin_R": Vector3(30, 0, 0)}
-const POSE_ROLL := {"torso": Vector3(24, 0, 0), "head": Vector3(12, 0, 0), "shoulder_R": Vector3(86, 0, -16), "forearm_R": Vector3(78, 0, 0),
-	"shoulder_L": Vector3(86, 0, 16), "forearm_L": Vector3(78, 0, 0), "thigh_L": Vector3(46, 0, 8), "shin_L": Vector3(-64, 0, 0), "thigh_R": Vector3(42, 0, -8), "shin_R": Vector3(-58, 0, 0)}
-const POSE_LOOK := {"torso": Vector3(-8, 6, 0), "head": Vector3(-30, 10, 0), "shoulder_R": Vector3(-18, 0, -24), "forearm_R": Vector3(26, 0, 0),
-	"shoulder_L": Vector3(-18, 0, 24), "forearm_L": Vector3(26, 0, 0), "thigh_L": Vector3(-10, 0, 6), "shin_L": Vector3(20, 0, 0), "thigh_R": Vector3(8, 0, -6), "shin_R": Vector3(14, 0, 0)}
 
 const C_RED := Color("d62828")
 const C_BLUE := Color("1d4ed8")
@@ -82,33 +65,9 @@ const C_ORG := Color("ff8a1f")
 const C_GRN := Color("4dff6a")
 const C_BROWN := Color("7a4a1c")
 const C_WHITE := Color("f1f1e6")
-const C_VIOLET := Color("3a2166")
-const C_NAVY := Color("141b3d")
-const C_SKY_TOP := Color("1b1450")
-const C_SKY_HOR := Color("ff6a2b")
 const PART_NAMES := ["pelvis", "torso", "chest_core", "beads", "backpack", "thruster_L", "thruster_R", "neck", "head", "visor", "crest_V", "ear_L", "ear_R",
 	"shoulder_L", "shoulder_R", "upperarm_L", "upperarm_R", "forearm_L", "forearm_R", "fist_L", "fist_R",
 	"thigh_L", "thigh_R", "shin_L", "shin_R", "foot_L", "foot_R"]
-const STAGE_OF := {"pelvis": 0, "torso": 0, "chest_core": 1, "beads": 1, "backpack": 2, "thruster_L": 2, "thruster_R": 2,
-	"neck": 3, "head": 3, "visor": 3, "crest_V": 3, "ear_L": 3, "ear_R": 3,
-	"shoulder_L": 4, "shoulder_R": 4, "upperarm_L": 4, "upperarm_R": 4, "forearm_L": 4, "forearm_R": 4,
-	"fist_L": 5, "fist_R": 5, "thigh_L": 6, "thigh_R": 6, "shin_L": 6, "shin_R": 6, "foot_L": 6, "foot_R": 6}
-# suit poses: part -> local euler degrees on top of the rest pose (see docs/PILLAR_ROBOT_SUIT.md for axes)
-const POSE_STAND := {}
-const POSE_LOOKUP := {"head": Vector3(15, 0, 0), "torso": Vector3(4, 0, 0), "shoulder_L": Vector3(0, 0, 6), "shoulder_R": Vector3(0, 0, -6)}
-const POSE_HERO := {"torso": Vector3(-5, -8, 0), "head": Vector3(8, 14, 0), "shoulder_R": Vector3(156, 0, 0), "forearm_R": Vector3(10, 0, 0), "fist_R": Vector3(12, 0, 0),
-	"shoulder_L": Vector3(-10, 0, 30), "forearm_L": Vector3(98, 0, -22), "thigh_L": Vector3(0, 0, 10), "thigh_R": Vector3(0, 0, -6)}
-const POSE_HERO2 := {"torso": Vector3(-5, 8, 0), "head": Vector3(8, -14, 0), "shoulder_L": Vector3(156, 0, 0), "forearm_L": Vector3(10, 0, 0), "fist_L": Vector3(12, 0, 0),
-	"shoulder_R": Vector3(-10, 0, -30), "forearm_R": Vector3(98, 0, 22), "thigh_L": Vector3(0, 0, 6), "thigh_R": Vector3(0, 0, -10)}
-const POSE_DIVE := {"torso": Vector3(-14, 0, 0), "head": Vector3(16, 0, 0), "shoulder_L": Vector3(-58, 0, 26), "shoulder_R": Vector3(-58, 0, -26), "forearm_L": Vector3(14, 0, 0), "forearm_R": Vector3(14, 0, 0), "thigh_L": Vector3(-12, 0, 6), "thigh_R": Vector3(-12, 0, -6), "shin_L": Vector3(18, 0, 0), "shin_R": Vector3(12, 0, 0)}
-const POSE_HIPS := {"torso": Vector3(-3, 0, 0), "head": Vector3(4, 0, 0), "shoulder_L": Vector3(-12, 0, 30), "forearm_L": Vector3(98, 0, -24), "shoulder_R": Vector3(-12, 0, -30), "forearm_R": Vector3(98, 0, 24)}
-const POSE_DOUBLE := {"torso": Vector3(-6, 0, 0), "head": Vector3(6, 0, 0), "shoulder_R": Vector3(156, 0, -18), "forearm_R": Vector3(12, 0, 0), "fist_R": Vector3(12, 0, 0),
-	"shoulder_L": Vector3(156, 0, 18), "forearm_L": Vector3(12, 0, 0), "fist_L": Vector3(12, 0, 0), "thigh_L": Vector3(0, 0, 12), "thigh_R": Vector3(0, 0, -12)}
-const POSE_SKY := {"torso": Vector3(-9, -6, 0), "head": Vector3(4, 6, 0), "shoulder_R": Vector3(184, 0, -8), "forearm_R": Vector3(4, 0, 0), "fist_R": Vector3(0, 0, 0),
-	"shoulder_L": Vector3(-10, 0, 32), "forearm_L": Vector3(100, 0, -24), "thigh_L": Vector3(0, 0, 12), "thigh_R": Vector3(0, 0, -10)}
-# one signature pose pair per chorus caption line (alternating every 4 beats = BEAT2 * 4)
-const CHORUS_S6 := [[POSE_HERO, POSE_HERO2], [POSE_HERO, POSE_HERO2], [POSE_DOUBLE, POSE_HERO], [POSE_SKY, POSE_HERO2]]
-const CHORUS_S8 := [[POSE_HERO, POSE_HERO2], [POSE_SKY, POSE_HERO2], [POSE_DOUBLE, POSE_HERO], [POSE_SKY, POSE_DOUBLE]]
 const JFALL := {"pillar_point": "point", "pillar_beckon": "double_take", "pillar_clap_sing": "sing", "pillar_cast": "vogue", "pillar_throw": "thrust",
 	"pillar_stagger": "hit", "pillar_dance_groove": "dance", "pillar_dance_disco": "disco_point", "pillar_dance_vogue": "vogue", "pillar_dance_hype": "dance", "pillar_dance_spin": "spin_drop", "pillar_shit": "duo_shit", "pillar_defeat": "knockout", "pillar_idle": "idle"}
 const JLOOPS := ["pillar_point", "pillar_beckon", "pillar_clap_sing", "pillar_dance_groove", "pillar_dance_disco", "pillar_dance_vogue", "pillar_dance_hype", "pillar_dance_spin", "pillar_idle", "idle", "dance", "sing", "twerk", "spin_drop"]
@@ -169,7 +128,6 @@ var first_person := true
 var qa_audio_only := false
 var qa_dbg := OS.get_environment("PILLAR_DBG") == "1"
 var qa_bot_skip := true           # QA bot: skip the intro after 2.2 s (shotter `nointroskip` keeps it for video renders)
-var qa_skip_render := false
 var state := "intro"             # intro -> climb -> fight
 var phase := "intro"
 var t := 0.0                     # level clock (s)
@@ -201,7 +159,6 @@ var _intro_wall_last: int = 0
 var _intro_win_wall: float = 0.0
 var _intro_win_raw: float = 0.0
 var _intro_realtime: bool = true
-var just_t: float = 0.0
 var finished := false
 var won := false
 
@@ -257,7 +214,6 @@ var vox_p: AudioStreamPlayer
 var vox_p2: AudioStreamPlayer
 var loop_on := false
 var loop_t := 0.0
-var vox_t := 0.0
 var vox_dur := 0.0
 var vox2_t := 0.0
 
@@ -288,7 +244,6 @@ var splat_t := 0.0
 var dash_fx := 0.0
 var jflash := 0.0
 var jstagger_t := 0.0
-var jhits_t := 0.0
 var climb_stage := 0
 var climb_atk_cd := 3.0
 var climb_atk := ""
@@ -319,7 +274,6 @@ var climb_hit_pulse := 0.0
 var _climb_tell_t := 0.0
 var _climb_rings: Array = []
 var _beat_rings: Array = []
-var _qa_bot_nodesc := OS.get_environment("PILLAR_BOT_NODESC") == "1"
 var _qa_bot_nodge := OS.get_environment("PILLAR_BOT_NODGE") == "1"   # QA probe: climb straight up in-lane to confirm hazards can hit
 var _climb_clean_pending := false
 var _climb_clean_t := 0.0
@@ -395,11 +349,8 @@ var banner_t := 0.0
 var banner_col := Color.WHITE
 var _cpos := Vector3.ZERO
 var _cfw := Vector3.FORWARD
-var _vac_pos := Vector3(0, 0, 0)
-var _vac_fwd := Vector3.FORWARD
 var _petals: Array = []
 var _splat_spots: Array = []
-var _x_bg := ""
 var _burst_v := 0.0
 var _fog_v := 0.0
 var _flash_v := 0.0
@@ -452,30 +403,13 @@ var _rise_lamp_mat: StandardMaterial3D
 var _ring_i := 0
 var _suit_rings: Array = []
 var _sring_i := 0
-var _comet: Node3D
-var _comet_v := 0.0                 # S4c comet overlay amount (glow + dive streaks); _streak_v stays S7/S9a only
-var _comet_p := Vector3.ZERO        # S4c comet world position this frame (projected in _intro_draw)
-var _comet_fw := Vector3.FORWARD    # S4c comet travel direction (world)
 var suit_par: Dictionary = {}
-var _asm_st := -1
-var _asm_age := 99.0
-var _asm_prev_st := -1
-var _asm_prev_age := 99.0
 var _act1_flags := 0
-var _core_v := 0.0
-var _core_s := 1.0
-var _streak_v := 0.0
 var _rocket_v := 0.0
 var _line_pop := 0.0
-var _s9b_v := 0.0
-var _s6_power_fired: bool = false
-var _s7_wind_fired: bool = false
-var _s7_dash_fired: bool = false
-var _s7_punch_fired: bool = false
 var _s5_stage_seen: int = -1
 var _s5_fx_step: int = -1
 var _s2_fx_step: int = -1
-var _s7_launch_t0: float = -99.0
 var _s7_banner_fired: bool = false
 var _flame_L: MeshInstance3D
 var _flame_R: MeshInstance3D
@@ -507,10 +441,6 @@ var _bot_t := 0.0
 var _bot_dir := 1.0
 var _bot_dodge_t := 0.0
 var _bot_dodge_dir := 1.0
-var _bot_aim_target := Vector3.ZERO
-var _bot_cage_aim := -1
-var _j_stagger_anim_t := 0.0
-var _j_idle_resume := 0.0
 
 # ---------------------------------------------------------------- setup
 func _ready() -> void:
@@ -1020,38 +950,6 @@ func _build_rise_fx() -> void:
 		vp.add_child(rj)
 		_suit_rings.append({"n": rj, "mat": mt2, "t0": -99.0, "dur": 0.6, "r0": 1.2, "r1": 4.6, "col": Color(1.0, 0.85, 0.3, 0.95)})
 	_rise_lamp_mat = _get_mat(Color("fff4c8"), "sky")
-	# redline comet for the S4c dive (energy streak, NO suit mesh: the suit first exists as parts flying together in S5)
-	# one continuous surface of revolution (white-hot head + smooth tapering flame tail, ~400 tris) + additive flame sheath
-	_comet = Node3D.new(); _comet.name = "Comet"; _comet.visible = false
-	vp.add_child(_comet)
-	var comet_mat := StandardMaterial3D.new()
-	comet_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	comet_mat.vertex_color_use_as_albedo = true
-	comet_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var comet_mi := MeshInstance3D.new(); comet_mi.mesh = _make_comet_mesh(); comet_mi.material_override = comet_mat
-	comet_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_comet.add_child(comet_mi)
-	# warm halo: camera-facing additive quad with a radial gradient fading to alpha 0 at the rim (no hard polygon edge)
-	var hgrad := Gradient.new()
-	hgrad.offsets = PackedFloat32Array([0.0, 0.35, 0.7, 1.0])
-	hgrad.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 0.95, 0.85, 0.55), Color(1, 0.85, 0.65, 0.16), Color(1, 0.8, 0.55, 0.0)])
-	var htex := GradientTexture2D.new()
-	htex.gradient = hgrad; htex.width = 64; htex.height = 64
-	htex.fill = GradientTexture2D.FILL_RADIAL; htex.fill_from = Vector2(0.5, 0.5); htex.fill_to = Vector2(1.0, 0.5)
-	var hq := QuadMesh.new(); hq.size = Vector2(2.9, 2.9)
-	var hmat := StandardMaterial3D.new()
-	hmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	hmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	hmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	hmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	hmat.billboard_keep_scale = true
-	hmat.albedo_color = Color(1.0, 0.6, 0.26, 0.55)
-	hmat.albedo_texture = htex
-	hmat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	hmat.disable_receive_shadows = true
-	var comet_halo := MeshInstance3D.new(); comet_halo.mesh = hq; comet_halo.material_override = hmat
-	comet_halo.position = Vector3(0, 0, 0.16); comet_halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_comet.add_child(comet_halo)
 	# ---- hall roof-break FX: shards blown off the roof cap, dust puffs at the hole, dusk light shaft pouring through
 	var shard_box := BoxMesh.new(); shard_box.size = Vector3(2.4, 0.22, 1.6)
 	var shard_beam := BoxMesh.new(); shard_beam.size = Vector3(0.35, 0.35, 2.8)
@@ -1088,53 +986,6 @@ func _build_rise_fx() -> void:
 	world.add_child(_hole_shaft)
 	_build_stars()
 	_fx_ready = true
-
-func _make_comet_mesh() -> ArrayMesh:
-	# surface of revolution around Z (Godot look_at: +Z = travel): rounded white-hot nose at z>0, flame tail tapering to a
-	# point down -Z. Vertex-colour gradient white -> yellow -> orange -> red in the redline palette (unshaded, 14 x 14 verts).
-	var prof := [
-		[0.66, 0.0, Color(1.0, 1.0, 0.97)],
-		[0.60, 0.16, Color(1.0, 1.0, 0.97)],
-		[0.48, 0.34, Color(1.0, 1.0, 0.96)],
-		[0.30, 0.47, Color(1.0, 0.99, 0.92)],
-		[0.08, 0.53, Color(1.0, 0.97, 0.82)],
-		[-0.20, 0.53, Color(1.0, 0.93, 0.62)],
-		[-0.55, 0.47, Color(1.0, 0.824, 0.227)],
-		[-0.95, 0.39, Color(1.0, 0.66, 0.16)],
-		[-1.38, 0.31, Color(1.0, 0.5, 0.13)],
-		[-1.85, 0.23, Color(1.0, 0.4, 0.15)],
-		[-2.3, 0.16, Color(1.0, 0.24, 0.2)],
-		[-2.75, 0.10, Color(1.0, 0.18, 0.22)],
-		[-3.12, 0.05, Color(1.0, 0.24, 0.12)],
-		[-3.42, 0.0, Color(1.0, 0.54, 0.14)],
-	]
-	var segs := 14
-	var verts := PackedVector3Array()
-	var cols := PackedColorArray()
-	var idx := PackedInt32Array()
-	for row in prof.size():
-		var pz: float = float(prof[row][0])
-		var pr: float = float(prof[row][1])
-		var pc: Color = prof[row][2]
-		for s in segs:
-			var a := TAU * float(s) / float(segs)
-			verts.append(Vector3(cos(a) * pr, sin(a) * pr, pz))
-			cols.append(pc)
-	for row in prof.size() - 1:
-		for s in segs:
-			var i0 := row * segs + s
-			var i1 := row * segs + (s + 1) % segs
-			var i2 := i0 + segs
-			var i3 := i1 + segs
-			idx.append_array([i0, i2, i1, i1, i2, i3])
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = verts
-	arr[Mesh.ARRAY_COLOR] = cols
-	arr[Mesh.ARRAY_INDEX] = idx
-	var am := ArrayMesh.new()
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	return am
 
 func _rise_progress(tm: float) -> float:
 	# ONE smooth continuous rise (mk_rise_s 1.5 -> mk_rise_e 8.8): C2 smootherstep ease-in/out + a gentle ~1.8 % settle
@@ -1497,7 +1348,6 @@ const ShowScript := preload("res://scripts/pillar_show.gd")
 const MamaScript := preload("res://scripts/pillar_mama.gd")      # skinned Blender mama (slot TRASHY_IDX); the procedural one is the fallback
 const HybridScript := preload("res://scripts/pillar_hybrid.gd")  # skinned MakeHuman Jeff x Living Patrick hybrid (slot HYBRID_IDX)
 const GoofyScript := preload("res://scripts/pillar_goofy.gd")    # skinned MakeHuman goofy adult drooling dancer (slot GOOFY_IDX)
-const LOOP_BEATS := 64.0           # 16 bars per loop (28.5714 s at 134.4 BPM)
 const HYBRID_IDX := 0              # Jeff x Living Patrick hybrid (front-left slot, opposite Pregnant Mama)
 const GOOFY_IDX := 5               # goofy adult drooling dancer (front-right slot, opposite Hybrid)
 const UNDEAD_IDX := 6              # which dancer slot is the undead Patrick
@@ -1505,7 +1355,6 @@ const TRASHY_IDX := 4              # the very pregnant, super trashy mama (user:
 const DANCE_BLOCK := 16.0
 const DANCE_FADE := 2.0
 const STYLE_ZOMBIE := 10
-var _dance_t := 0.0
 var _d_beat := 0.0
 var _d_f := 0.0
 var _d_sgn := 1.0
@@ -1836,7 +1685,6 @@ func _dance_tick() -> void:
 		root.position += Vector3(res.x, res.y, 0.0)
 		DancerScript.sync(dd, beat)
 
-
 func _load_jeff() -> void:
 	if ResourceLoader.exists("res://art/jeff_boss.glb"):
 		var ps: PackedScene = ResourceLoader.load("res://art/jeff_boss.glb")
@@ -1876,11 +1724,6 @@ func _jbody_show(on: bool) -> void:
 	jbody_on = on
 	for bm in jbody:
 		(bm as MeshInstance3D).visible = on and bool((bm as Node).get_meta("vis0", true))
-
-func _armor_glow(gain: float, pulse := 0.0, hit := 0.0) -> void:
-	for e in armor_meshes:
-		var mt := (e[0] as MeshInstance3D).material_override as ShaderMaterial
-		mt.set_shader_parameter("glow_gain", gain); mt.set_shader_parameter("pulse", pulse); mt.set_shader_parameter("hit", hit)
 
 func _find_named(root: Node, nm: String) -> Node3D:
 	if root == null: return null
@@ -2039,15 +1882,6 @@ func _suit_disable() -> void:
 	suit.set_process_unhandled_input(false)
 	print("pillar: suit_off visible=%s process_mode=%d in_tree=%s children=%d" % [str(suit.visible), suit.process_mode, str(suit.is_inside_tree()), suit.get_child_count()])
 
-func _suit_assembly(st: int) -> void:
-	if not _suit_online(): return
-	if suit_parts.has("root"):
-		suit.visible = true; return
-	for nm in suit_parts:
-		var want: bool = int(STAGE_OF.get(nm, 0)) <= st
-		var nd: Node3D = suit_parts[nm]
-		if nd.visible != want: nd.visible = want
-
 func _s2_clank(tm: float, pos: Vector3, col: Color) -> void:
 	_sfx("clank", 1.0)
 	_flash_v = maxf(_flash_v, 0.5)
@@ -2055,15 +1889,6 @@ func _s2_clank(tm: float, pos: Vector3, col: Color) -> void:
 	_spark_at(pos, col, 16)
 	_popup(pos + Vector3(0.0, 0.5, 0.25), "CLANK!", C_YEL)
 	_jring(tm, 1.4, 5.4, 0.56, col)
-
-func _suit_land_age(st: int) -> float:
-	# age (s) at which the last part of assembly stage st lands in _suit_slam (u = 0.62 of dur 0.46, after the per-part stagger)
-	var land: float = 0.0
-	for nm in suit_parts:
-		if int(STAGE_OF.get(nm, 0)) != st: continue
-		var h: float = float(absi(hash(nm)) % 997) / 997.0
-		land = maxf(land, h * 0.13 + 0.62 * 0.46)
-	return land
 
 func _suit_pose(d: Dictionary) -> void:
 	if not _suit_online(): return
@@ -2077,60 +1902,6 @@ func _suit_pose(d: Dictionary) -> void:
 			nd.transform = rest
 	# slam-in animation for the just-revealed assembly step (applied on top of this frame's pose, never persisted:
 	# every _suit_pose() call rewrites all parts from rest first, so nothing can stay offset)
-	if _asm_st >= 0 and _asm_age < 0.75: _suit_slam(_asm_st, _asm_age)
-	if _asm_prev_st >= 0 and _asm_prev_age < 0.75: _suit_slam(_asm_prev_st, _asm_prev_age)
-
-func _suit_parent_basis(nm: String) -> Basis:
-	var b := Basis.IDENTITY
-	var chain: Array = []
-	var cur: String = str(suit_par.get(nm, ""))
-	var guard := 0
-	while cur != "" and guard < 8:
-		var pn: Node3D = suit_parts.get(cur, null)
-		if pn == null: break
-		chain.push_front(pn.transform.basis)
-		cur = str(suit_par.get(cur, ""))
-		guard += 1
-	for cb in chain: b = b * cb
-	return b
-
-func _suit_slam(st: int, age: float) -> void:
-	if not _suit_online() or suit_parts.has("root"): return
-	var dur := 0.46
-	# pass 1: snapshot rest transforms + parent bases (before any part is moved)
-	var todo: Array = []
-	for nm in suit_parts:
-		if int(STAGE_OF.get(nm, 0)) != st: continue
-		var nd: Node3D = suit_parts[nm]
-		var h := float(absi(hash(nm)) % 997) / 997.0
-		var a := age - h * 0.13
-		if a >= dur: continue
-		todo.append([nm, nd, nd.transform, _suit_parent_basis(nm), h, a])
-	# pass 2: fly in from off-screen with spin, overshoot on impact, bounce back to rest
-	for it in todo:
-		var nd: Node3D = it[1]
-		var tf: Transform3D = it[2]
-		var pb: Basis = it[3]
-		var h: float = it[4]
-		var a: float = it[5]
-		var u := clampf(a / dur, 0.0, 1.0)
-		var e := 1.0 - pow(1.0 - clampf(u / 0.62, 0.0, 1.0), 2.4)
-		var inv := 1.0 - e
-		var side := 1.0 if h > 0.5 else -1.0
-		var off := Vector3(side * (2.4 + 1.6 * h) + sin(inv * PI) * 1.0 * side, 1.0 + 1.7 * h, 2.6 + 1.1 * (1.0 - h)) * inv
-		var f := 1.0
-		if u > 0.62:
-			var s := (u - 0.62) / 0.38
-			f = 1.0 + 0.24 * exp(-4.4 * s) * cos(s * PI * 2.2)
-			off += Vector3(-side * 0.2, -0.18, 0.32) * (1.0 - smoothstep(0.0, 1.0, s)) * 0.6
-		else:
-			f = lerpf(0.26, 1.24, e)
-		var spin := Basis.from_euler(Vector3((1.0 - h) * 2.8, side * 3.4, h * 2.6) * inv)
-		nd.transform = Transform3D(tf.basis * spin * Basis.from_scale(Vector3.ONE * f), tf.origin + pb.inverse() * off)
-
-func _suit_all() -> void:
-	if not _suit_online() or suit_parts.has("root"): return
-	for nm in suit_parts: (suit_parts[nm] as Node3D).visible = true
 
 func _void(on: bool) -> void:
 	if on:
@@ -2639,7 +2410,6 @@ func _start_climb(from_intro: bool) -> void:
 	if sign_grp:
 		sign_grp.position.y = SIGN_LIFT_S9B
 		sign_grp.visible = true
-	if _comet: _comet.visible = false
 	if _stars_root: _stars_root.visible = false
 	_glow_set(false)
 	if arena_node: arena_node.visible = true
@@ -2648,8 +2418,7 @@ func _start_climb(from_intro: bool) -> void:
 	_hall_aftermath()
 	_sky_base()
 	if _rise_lamp_mat: _rise_lamp_mat.albedo_color = Color("fff4c8")
-	_act1_flags = 0; _core_v = 0.0; _core_s = 1.0; _streak_v = 0.0; _rocket_v = 0.0; _line_pop = 0.0; _s9b_v = 0.0; _comet_v = 0.0
-	_asm_st = -1; _asm_age = 99.0; _asm_prev_st = -1; _asm_prev_age = 99.0
+	_act1_flags = 0; _rocket_v = 0.0; _line_pop = 0.0
 	_fog_v = 0.0; _flash_v = 0.0; _spot_v = 0.0; _speed_v = 0.0; _bars_v = 0.0; _petal_v = 0.0; _fade_v = 0.0; _burst_v = 0.0
 	intro_t = int_ilen
 	if intro_p.playing: intro_p.stop()
@@ -2706,9 +2475,6 @@ func _update_cam_cache() -> void:
 	_cpos = cam.global_position
 	_cfw = -cam.global_basis.z.normalized()
 
-func _beat_hit(t0: float, tm: float, period: float) -> bool:
-	return tm >= t0 and fposmod(tm - t0, period) < 0.09
-
 # seat pod parked at the arena floor centre-front (used in the hero-transformation setup shots)
 func _park_seat() -> void:
 	if seat_lift:
@@ -2723,14 +2489,12 @@ func _mama_ready() -> bool:
 func _intro_scene(tm: float) -> void:
 	# resets per frame; the shots below set their own overlay strengths
 	_fog_v = 0.0; _flash_v = 0.0; _spot_v = 0.0; _speed_v = 0.0; _bars_v = 0.0; _petal_v = 0.0; _fade_v = 0.0; _burst_v = 0.0
-	_core_v = 0.0; _core_s = 1.0; _streak_v = 0.0; _rocket_v = 0.0; _line_pop = 0.0; _s9b_v = 0.0; _comet_v = 0.0
+	_rocket_v = 0.0; _line_pop = 0.0
 	_glow_set(false)
 	_flames_off()
-	_asm_st = -1; _asm_age = 99.0; _asm_prev_st = -1; _asm_prev_age = 99.0
 	if tm < mk_s5: _s5_stage_seen = -1; _s5_fx_step = -1
 	if tm < mk_s2 or tm >= mk_s3: _s2_fx_step = -1
 	if tm < mk_s7 or tm >= mk_s8:
-		_s7_launch_t0 = -99.0
 		_s7_banner_fired = false
 	if sign_grp:
 		var sg_lift: float = 0.0
@@ -2738,7 +2502,6 @@ func _intro_scene(tm: float) -> void:
 		elif tm >= mk_s9 and tm < mk_end: sg_lift = SIGN_LIFT_S9B
 		sign_grp.position.y = sg_lift
 		if not sign_grp.visible: sign_grp.visible = true
-	if _comet: _comet.visible = false
 	# repeated QA / restart: a fresh intro pass brings the hero suit back online; gameplay (climb/fight) never does
 	if suit != null and is_instance_valid(suit) and suit.process_mode == Node.PROCESS_MODE_DISABLED and state == "intro":
 		suit.process_mode = Node.PROCESS_MODE_INHERIT
@@ -4343,80 +4106,6 @@ func _intro_draw(R: float) -> void:
 			var gx := cx + sin(tm * 0.9 + float(i) * 2.4) * R * 0.33
 			var gy := 170.0 + cos(tm * 0.6 + float(i) * 1.1) * 120.0
 			_soft_blob(Vector2(gx, gy), 52.0, 1.0, Color(0.6, 1.0, 0.7, 0.26 * _fog_v))
-	if _core_v > 0.01:
-		# S4b: spectral visor-slit + heart-ember light burning in the green fog (no suit mesh): beat pulse, ripple rings, wisps
-		var ccx: float = cx
-		var ccy: float = m.FH * 0.5 + 4.0
-		var cs: float = _core_s
-		var bpc: float = exp(-fposmod(tm - mk_s4, BEAT2 * 2.0) * 7.0)
-		var pu := (0.84 + 0.16 * sin(tm * 9.0)) * cs * (1.0 + 0.06 * bpc)
-		# soft-edged halo and core glow (radial gradient blobs instead of stacked hard discs)
-		_soft_blob(Vector2(ccx, ccy + 6.0), 160.0 * pu, 1.0, Color(0.35, 1.0, 0.5, 0.55 * _core_v))
-		_soft_blob(Vector2(ccx, ccy + 6.0), 95.0 * pu, 1.0, Color(0.5, 1.0, 0.62, 0.45 * _core_v))
-		_soft_blob(Vector2(ccx, ccy + 6.0), 170.0 * pu, 1.0, Color(0.75, 1.0, 0.82, 0.22 * _core_v))
-		# beat ripple rings expanding from the heart ember
-		for rpk in 2:
-			var rpu: float = fposmod(fposmod(tm - mk_s4, BEAT2 * 4.0) / (BEAT2 * 4.0) + 0.5 * float(rpk), 1.0)
-			m.draw_arc(Vector2(ccx, ccy + 10.0), (52.0 + rpu * 150.0) * cs, 0.0, TAU, 40, Color(0.55, 1.0, 0.68, 0.42 * (1.0 - rpu) * _core_v), 2.5)
-		# orbiting green energy wisps
-		for k in 4:
-			var wa := tm * 1.9 + float(k) * TAU / 4.0
-			var wpts := PackedVector2Array()
-			for j in 7:
-				var wj := float(j) / 6.0
-				var wr := (74.0 + float(j) * 14.0 + 12.0 * sin(tm * 3.0 + float(k) * 2.0)) * cs
-				var wang := wa + wj * 0.9
-				wpts.append(Vector2(ccx + cos(wang) * wr * 1.15, ccy + 8.0 + sin(wang) * wr * 0.74))
-			m.draw_polyline(wpts, Color(0.5, 1.0, 0.66, 0.34 * _core_v * (0.6 + 0.4 * sin(float(k) * 1.7 + tm * 2.0))), 3.0)
-		for k in 12:
-			var a := tm * 1.5 + float(k) * TAU / 12.0
-			var r0 := 54.0 * cs + 8.0 * sin(tm * 4.0 + float(k))
-			var r1 := r0 + (44.0 + 20.0 * sin(tm * 6.0 + float(k) * 1.7)) * cs
-			m.draw_line(Vector2(ccx, ccy + 10.0) + Vector2(cos(a), sin(a) * 0.8) * r0, Vector2(ccx, ccy + 10.0) + Vector2(cos(a), sin(a) * 0.8) * r1, Color(0.55, 1.0, 0.68, (0.4 + 0.3 * bpc) * _core_v), 2.5)
-		for sgn in [-1.0, 1.0]:
-			var v0 := Vector2(ccx + sgn * 8.0 * cs, ccy - 10.0 * cs)
-			var v1 := Vector2(ccx + sgn * 62.0 * cs * (0.9 + 0.1 * pu), ccy - 15.0 * cs)
-			m.draw_line(v0, v1, Color(0.25, 0.95, 0.55, 0.55 * _core_v), 14.0 * cs + 2.0)
-			m.draw_line(v0, v1, Color(0.85, 1.0, 0.92, 0.95 * _core_v), 6.0 * cs + 1.0)
-			m.draw_line(v0, v1, Color(1, 1, 1, 0.95 * _core_v), 2.5 * cs + 0.5)
-		var hb := (1.0 + 0.14 * sin(tm * 12.0) + 0.28 * bpc) * cs
-		_soft_blob(Vector2(ccx, ccy + 42.0 * cs), 46.0 * hb, 1.0, Color(1.0, 0.25, 0.3, 0.55 * _core_v))
-		m.draw_circle(Vector2(ccx, ccy + 42.0 * cs), 16.0 * hb, Color(1.0, 0.3, 0.36, 0.9 * _core_v))
-		m.draw_circle(Vector2(ccx, ccy + 42.0 * cs), 7.5 * hb, Color(1.0, 0.92, 0.65, 0.95 * _core_v))
-	if _comet_v > 0.01:
-		# S4c redline comet: thin soft motion streaks hugging the tail, parallel to the true dive velocity (projected from
-		# the comet and a point ahead of it); each streak fades to nothing at both ends and streams back behind the comet
-		var qh := _proj(_comet_p)
-		var qa := _proj(_comet_p + _comet_fw * 2.0)
-		if qh.z > 0.0 and qa.z > 0.0:
-			var hp := Vector2(qh.x, qh.y)
-			var cdir := Vector2(qa.x, qa.y) - hp
-			if cdir.length_squared() > 0.01:
-				cdir = cdir.normalized()
-				var cperp := Vector2(-cdir.y, cdir.x)
-				var ccols2 := [Color(1.0, 0.2, 0.16), Color(1.0, 0.42, 0.14), Color(1.0, 0.78, 0.28), Color(1.0, 0.3, 0.42), Color(1.0, 0.55, 0.18)]
-				for i in 14:
-					var h1 := fposmod(float(i) * 0.6180339 + 0.13, 1.0)
-					var h2 := fposmod(float(i) * 0.7548777 + 0.31, 1.0)
-					var h3 := fposmod(float(i) * 0.5698403 + 0.57, 1.0)
-					var u := fposmod(tm * (1.1 + 0.8 * h2) + h1, 1.0)
-					var cst: Color = ccols2[i % 5]
-					var side := 1.0 if i % 2 == 0 else -1.0
-					var lat := side * (3.0 + 24.0 * h2) * (0.7 + 0.5 * u)
-					var s0 := u * (70.0 + 70.0 * h3) - 14.0
-					var slen := 34.0 + 58.0 * h1
-					var sw := 1.5 + 1.1 * h2
-					var ca := smoothstep(0.0, 0.12, u) * (1.0 - smoothstep(0.66, 1.0, u)) * _comet_v
-					var prev := Vector2.ZERO
-					for k in 6:
-						var tt := float(k) / 5.0
-						var p := hp - cdir * (s0 + slen * tt) + cperp * lat * (1.0 - 0.12 * tt)
-						if k > 0:
-							var tm2 := (tt + float(k - 1) / 5.0) * 0.5
-							var a := ca * sin(PI * tm2)
-							m.draw_line(prev, p, Color(cst.r, cst.g, cst.b, 0.6 * a), sw)
-							m.draw_line(prev, p, Color(1.0, 0.96, 0.88, 0.28 * a), sw * 0.45)
-						prev = p
 	if _spot_v > 0.01:
 		var pts2 := PackedVector2Array([Vector2(cx - 26.0, -10.0), Vector2(cx + 26.0, -10.0), Vector2(cx + 150.0, 330.0), Vector2(cx - 150.0, 330.0)])
 		m.draw_colored_polygon(pts2, Color(1.0, 0.94, 0.82, 0.10 * _spot_v))
@@ -4488,84 +4177,6 @@ func _intro_draw(R: float) -> void:
 			var cyy := fposmod(cy0 + tm * cspd, 384.0) - 12.0
 			var cxx2 := cxx + sin(tm * 2.2 + cph) * 16.0
 			_ell(Vector2(cxx2, cyy), 5.0, 2.4, Color(ccol.r, ccol.g, ccol.b, 0.85 * _burst_v), tm * 3.5 + cph)
-	if tm >= mk_s7 and tm < mk_s8 and _s7_launch_t0 > 0.0 and suit != null:
-		# S7 LAUNCH FX v2: brief light/smoke burst at the launch point (gone within 0.6 s), speed streaks streaming down
-		# around the suit on both cameras, and soft glow attached to the two back thrusters (no free-floating blob)
-		var tl7: float = tm - _s7_launch_t0
-		if tl7 >= 0.0:
-			var burn: float = clampf(tl7 * 4.0, 0.0, 1.0)
-			if tl7 < 0.6:
-				var q0 := _proj(Vector3(0.0, 0.25, 0.0))
-				if q0.z > 0.0:
-					var base := Vector2(q0.x, q0.y)
-					var e1: float = clampf(tl7 / 0.25, 0.0, 1.0)
-					if e1 < 1.0:
-						_soft_blob(base, 40.0 + 150.0 * e1, 1.0, Color(1.0, 0.86, 0.55, 0.9 * (1.0 - e1) * (1.0 - e1)))
-						m.draw_arc(base, 24.0 + 150.0 * e1, 0.0, TAU, 40, Color(1.0, 0.9, 0.66, 0.7 * (1.0 - e1)), 4.0 + 4.0 * (1.0 - e1))
-					var e2: float = clampf(tl7 / 0.55, 0.0, 1.0)
-					if e2 < 1.0:
-						for i in 7:
-							var ha: float = float(i) * 0.897 + 0.3
-							var hr: float = (16.0 + 58.0 * e2) * (0.55 + 0.45 * absf(sin(ha * 2.1)))
-							var hp := base + Vector2(cos(ha) * hr * 1.35, absf(sin(ha)) * hr * 0.55 - 12.0 * e2)
-							_soft_blob(hp, 30.0 + 38.0 * e2, 1.0, Color(1.0, 0.74, 0.46, 0.5 * (1.0 - e2)))
-			# speed streaks streaming down the screen around the suit (both cameras; follows him as he climbs)
-			var qs := _proj(suit.position + Vector3(0.0, 1.0, 0.0))
-			if qs.z > 0.0:
-				var cxs: float = clampf(qs.x, 90.0, float(R) - 90.0)
-				for i in 22:
-					var hh1: float = fposmod(float(i) * 0.6180339 + 0.21, 1.0)
-					var hh2: float = fposmod(float(i) * 0.7548777 + 0.47, 1.0)
-					var hh3: float = fposmod(float(i) * 0.5698403 + 0.63, 1.0)
-					var lat: float = (hh1 - 0.5) * 300.0
-					var yy: float = fposmod(tl7 * (900.0 + 520.0 * hh2) + hh3 * 440.0, 440.0) - 40.0
-					var slen: float = 46.0 + 62.0 * hh2
-					var sx0: float = cxs + lat - 0.10 * lat * burn
-					var sa: float = sin(clampf((yy + 40.0) / 440.0, 0.0, 1.0) * PI) * burn * 0.5
-					var scol: Color = Color(1.0, 0.86, 0.55) if i % 3 != 0 else Color(1.0, 0.44, 0.20)
-					m.draw_line(Vector2(sx0, yy), Vector2(sx0, yy + slen), Color(scol.r, scol.g, scol.b, sa), 1.6 + 1.4 * hh3)
-					m.draw_line(Vector2(sx0, yy + slen * 0.25), Vector2(sx0, yy + slen * 0.75), Color(1.0, 0.98, 0.9, sa * 0.8), 1.0)
-			# soft glow attached to the two back thrusters (thruster_L/R world positions); nothing when they are off-screen
-			if suit.visible:
-				var gf: float = clampf(tl7 * 6.0, 0.0, 1.0)
-				for si in 2:
-					var tnd: Node3D = suit_parts.get("thruster_L" if si == 0 else "thruster_R", null)
-					if tnd == null: continue
-					var qt := _proj(tnd.global_position + Vector3(0.0, -0.35, 0.0))
-					if qt.z <= 0.0: continue
-					_soft_blob(Vector2(qt.x, qt.y), 36.0, 1.0, Color(1.0, 0.5, 0.18, 0.42 * gf))
-					_soft_blob(Vector2(qt.x, qt.y), 19.0, 1.0, Color(1.0, 0.88, 0.58, 0.5 * gf))
-	if _s9b_v > 0.01:
-		# S9b: sweeping stage spotlight beams fanning up from the stage + rising red rematch strobe before the white flash
-		var u9b: float = _s9b_v
-		var beam_cols := [Color(1.0, 0.42, 0.78), Color(0.3, 0.86, 1.0), Color(1.0, 0.84, 0.36), Color(1.0, 0.5, 0.22)]
-		for bi2 in 4:
-			var ba := tm * (0.8 + 0.15 * float(bi2)) + float(bi2) * 1.9
-			var tx := cx + (float(bi2) - 1.5) * R * 0.2 + sin(ba) * R * 0.13
-			var ty := 46.0 + 26.0 * cos(ba * 1.3)
-			var bx := cx + (float(bi2) - 1.5) * R * 0.24
-			var by := float(m.FH) + 30.0
-			var bcol: Color = beam_cols[bi2 % 4]
-			var bwid := 46.0 + 12.0 * sin(ba * 0.7)
-			m.draw_colored_polygon(PackedVector2Array([Vector2(bx - 16.0, by), Vector2(bx + 16.0, by), Vector2(tx + bwid, ty), Vector2(tx - bwid, ty)]), Color(bcol.r, bcol.g, bcol.b, (0.085 + 0.05 * u9b) * (0.75 + 0.25 * sin(tm * 9.0 + float(bi2)))))
-		var rs := smoothstep(0.72, 0.98, u9b)
-		if rs > 0.01:
-			for k in 3:
-				m.draw_rect(Rect2(0, float(m.FH) - (60.0 + 50.0 * float(k)) * rs, R, 3.0 + 3.0 * float(k)), Color(1.0, 0.22, 0.16, (0.16 - 0.04 * float(k)) * rs * (0.6 + 0.4 * sin(tm * 26.0))))
-	if _streak_v > 0.01:
-		# thrusters on streaks radiating from the dash focal point (S7 THRUSTERS ON dash + S9a chase + S4c dive)
-		var vx: float = cx
-		var vy: float = m.FH * 0.54
-		for i in 28:
-			var a := float(i) * TAU / 28.0 + 0.11 * sin(float(i) * 3.7)
-			var rr0 := 78.0 + fposmod(tm * 980.0 + float(i) * 61.0, 240.0)
-			var rr1 := rr0 + 80.0 + float(i % 4) * 36.0
-			var cst: Color = [Color(1.0, 0.2, 0.16), Color(1.0, 0.42, 0.14), Color(1.0, 0.78, 0.28), Color(1.0, 0.3, 0.42)][i % 4]
-			var p0 := Vector2(vx + cos(a) * rr0 * 1.4, vy + sin(a) * rr0 * 0.8)
-			var p1 := Vector2(vx + cos(a) * rr1 * 1.4, vy + sin(a) * rr1 * 0.8)
-			m.draw_line(p0, p1, Color(cst.r, cst.g, cst.b, 0.5 * _streak_v), 4.0 + 1.6 * float(i % 3))
-			m.draw_line(p0, p1, Color(1, 1, 1, 0.34 * _streak_v), 1.5)
-		m.draw_circle(Vector2(vx, vy), 64.0, Color(1.0, 0.28, 0.18, 0.2 * _streak_v))
 	if tm > mk_rise_s and tm < mk_rise_e + 0.6:
 		# Act 1: 2D spark streaks anchored at the pit rim, emitted continuously while the pillar rises smoothly
 		var cyc_s := 0.5

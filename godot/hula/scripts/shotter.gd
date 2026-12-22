@@ -932,11 +932,26 @@ func _pillar_run(a: Array, m) -> void:
 		# stills of the cutscene by SONG time: no audio clock, jump close to each time, run a few frames, shoot
 		b.qa_bot_skip = false
 		if b.intro_p: b.intro_p.stop()
+		if "perf" in a:                       # CPU cost of the staging per song second (works headless), worst 10 first
+			b.set_process(false)
+			var rows: Array = []
+			for sec in range(22, 150):
+				b.intro_t = float(sec); var t0 := Time.get_ticks_usec(); var worst := 0
+				for k in 30:
+					var tk := Time.get_ticks_usec(); var tm: float = float(sec) + float(k) / 30.0
+					b.show.crew((tm - b.mk_drop) / b.BEAT2, tm); b.show.scene(tm)
+					worst = maxi(worst, Time.get_ticks_usec() - tk)
+				rows.append([float(Time.get_ticks_usec() - t0) / 30000.0, sec, float(worst) / 1000.0])
+			rows.sort_custom(func(x, y): return x[0] > y[0])
+			var tot := 0.0
+			for r in rows: tot += r[0]
+			print("pillar: perf mean %.2f ms/frame; worst [ms, second, max]: %s" % [tot / rows.size(), str(rows.slice(0, 10))]); return
 		for tq in times:
 			if float(tq) - float(b.intro_t) > 0.7: b.qa_skip(float(tq) - 0.5)
 			while b.state == "intro" and b.intro_t < float(tq): await get_tree().process_frame
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png("%s/t%06.2f.png" % [out, float(tq)])
+			print("pillar: cut %.2f draws=%d tris=%dk" % [float(tq), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000])
 		print("pillar: cut done"); return
 	var ti := 0
 	var plan_cd := 0.0

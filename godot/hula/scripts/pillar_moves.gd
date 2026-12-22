@@ -96,12 +96,19 @@ static func spring(s: float) -> float:           # damped step response: reaches
 	if s <= 0.0: return 0.0
 	return 1.0 - exp(-6.4 * s) * (cos(7.0 * s) + 0.914 * sin(7.0 * s))
 
-static func _reach(a: Vector3, b: Vector3, e: float, sh: Vector3) -> Vector3:   # hands swing round the shoulder instead of cutting through the body
+# hands swing round the shoulder instead of cutting through the body; a straight up-to-down swap goes round the front
+static func _reach(a: Vector3, b: Vector3, e: float, sh: Vector3) -> Vector3:
 	var u := a - sh; var v := b - sh
-	var w := u.lerp(v, e)
-	var ln := lerpf(u.length(), v.length(), e)
-	if w.length() < 0.04: w = Vector3(0, 0, 0.04)
-	return sh + w.normalized() * maxf(ln, 0.12)
+	var ln := maxf(lerpf(u.length(), v.length(), e), 0.12)
+	if u.length() < 0.01 or v.length() < 0.01: return sh + u.lerp(v, e)
+	u = u.normalized(); v = v.normalized()
+	if u.angle_to(v) < 2.2: return sh + _arc(u, v, e) * ln
+	var m := (u + v + Vector3(0, 0, 0.9) + Vector3(signf(sh.x) * 0.5, 0, 0)).normalized()
+	return sh + (_arc(u, m, e * 2.0) if e < 0.5 else _arc(m, v, e * 2.0 - 1.0)) * ln
+
+static func _arc(u: Vector3, v: Vector3, e: float) -> Vector3:
+	var ax := u.cross(v)
+	return u.rotated(ax.normalized(), u.angle_to(v) * e) if ax.length() > 1e-4 else v
 
 # the pose of a program at a beat (counted from its first key); loop = repeat it
 static func at(prog: String, beat: float, loop := true) -> Array:
@@ -144,7 +151,7 @@ static func mix(a: Array, b: Array, w: float) -> Array:
 	if w >= 1.0: return b
 	var o: Array = []
 	for j in 8: o.append((a[j] as Vector3).lerp(b[j], w))
-	o.append((a[8] as Vector2).lerp(b[8], w)); o.append(lerpf(a[9], b[9], w))
+	o.append((a[8] as Vector2).lerp(b[8], w)); o.append(lerp_angle(a[9], b[9], w))
 	return o
 
 static func mirror(k: Array) -> Array:

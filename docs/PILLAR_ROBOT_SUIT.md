@@ -1,5 +1,10 @@
 # STEEL SUIT — Hula Vaquero hero mech (Pillar)
 
+> **2026-12-22: new model.** The level loads `art/robot_suit.glb` (`tools/pillar_robots/robot_suit.py`, 196k tris, one material + an LED visor face;
+> `RobotShell.dress_suit / suit_face`). Node names, parents and rest pose below still hold, so sections 1-3 are current; the looks, materials,
+> pose cheat sheet and assembly order (4-7) describe the old GLB. Poses now come from `scripts/pillar_moves.gd` (hand and foot targets, IK).
+> Robot Jeff: `art/robot_jeff.glb` (`tools/pillar_robots/robot_jeff.py`, 162k tris, 5 skinned groups on Jeff's own bones).
+
 The Pillar robot suit is now a **mech version of the game's hero, Hula Vaquero**: the 1980s super-robot keeps the hero's cream charro sombrero (red band + gold trim), black hair locks/sideburns, warm bronze face with big expressive eyes and a handlebar mustache, red charro jacket with gold vine embroidery and white shirt bib, brown leather belt/boots, white/gold necklace and twin thrusters — in the same chunky toy proportions as before (big round cream fists, big round sombrero-concho shoulder discs, big black/leather boots). The green striped hula hoop was **removed per user** (no hoop geometry, brackets or pegs; belt, serape roll and waist trims stay intact).
 
 * **Revision:** hero-mech re-skin/re-design. **Node names, hierarchy, pivots, rest transforms and facing are unchanged** from the previous delivered GLB.

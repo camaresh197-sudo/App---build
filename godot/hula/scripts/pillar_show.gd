@@ -281,6 +281,8 @@ func props_off() -> void:
 # gameplay: everything of the show goes away
 func stop() -> void:
 	props_off()
+	if L.seat_hero:                                              # the crash ends on the last frame: his hat would fill the climb view
+		L.seat_hero.visible = false; L.seat_hero.position = Vector3(0, L.SEAT_HERO_DY, L.SEAT_HERO_DZ)
 	for n in [deck, clouds, bow_arc, gas, tails, bay, bay_roof, splat, turd]:
 		if n != null and is_instance_valid(n): n.queue_free()
 	for b in beams: b.queue_free()
@@ -470,15 +472,16 @@ func crew(beat: float, tm: float) -> void:
 			var e := Moves.spring((beat - 0.5 - 0.75 * k) * 0.75)
 			pos.y -= 3.3 * (1.0 - e)
 		if blk == 2: lag = 0.5 * k                                # canon: the vogue frames run outward along the line
+		if blk == 9: root.set_meta("bb", -1.0)
 		if blk == 9 and s < 0.0 and kind != "mama":               # S3b: the blast throws his left side off their feet
 			var b := beat - 72.0 - 2.3 - 0.12 * k
 			if b > 0.0:
 				var u := clampf(b / 3.2, 0.0, 1.0)
 				pos += Vector3(s * (1.9 + 0.5 * k), 0, -1.0 + 0.5 * k) * (1.0 - pow(1.0 - u, 2.0))
 				pos.y += maxf(0.0, 4.2 * b * (1.0 - b / 2.6))
-				tilt = -TAU * smoothstep(0.0, 2.6, b); roll = s * 0.8 * sin(b * 2.0) * (1.0 - u)
-				move = "tum tum2 tum tum2"
-				if b > 2.6: tilt = -1.45; pos.y += 0.25; move = "tum2 -"
+				tilt = -(TAU + 1.45) * smoothstep(0.0, 2.7, b); roll = s * 0.8 * sin(b * 2.0) * (1.0 - u)
+				pos.y += 0.25 * smoothstep(2.0, 2.7, b)
+				root.set_meta("bb", b)
 		if blk == 11:                                             # S3d: the bow runs out from Jeff in a ripple
 			yaw = atan2(-pos.x, -pos.z - 1.0) * 0.55
 			var bb := beat - 88.0 - 3.0 - 0.45 * k
@@ -498,6 +501,8 @@ func crew(beat: float, tm: float) -> void:
 			else:
 				p = Moves.at(move, beat - lag)
 				var w := smoothstep(7.4, 8.0, beat - float(blk) * 8.0)
+				if blk == 9 and float(root.get_meta("bb")) > 0.0:
+					p = Moves.mix(p, Moves.at("tum tum2 tum tum2 -", float(root.get_meta("bb")), false), smoothstep(0.0, 0.4, float(root.get_meta("bb"))))
 				if w > 0.0 and blk + 1 < CREW.size() and blk != 9 and blk != 10: p = Moves.mix(p, Moves.at(CREW[blk + 1][1], beat), w)
 			if s < 0.0: p = Moves.mirror(p)                       # the two sides mirror each other
 			root.rotation.y += float(p[9])
@@ -881,7 +886,6 @@ func s7(tm: float, b: float) -> void:
 		_in_bay(tm, 0.0)
 		gl(0.30)
 		parts(9)
-	L._s7_launch_t0 = -99.0
 	if b < 16.0:
 		var i := int(b / 2.0); var c := b - 2.0 * float(i)
 		if once("cut%d" % i, tm, L.mk_s7 + float(i) * 2.0 * BT): L._sfx("whoosh" if i % 2 == 0 else "clank", 0.7)

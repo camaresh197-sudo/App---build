@@ -6,13 +6,20 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
 
 | File | Lines | ~Tokens |
 |---|---:|---:|
-| `tools\piper_sing.py` | 1543 | 18793 |
-| `tools\boss_duet\build_duet.py` | 1800 | 37651 |
-| `tools\boss_jeff\build_jeff.py` | 2192 | 36809 |
-| `tools\trump_anthem\bake_trump_anthem.py` | 815 | 11642 |
-| `tools\wb\wb.py` | 806 | 9860 |
+| `tools/piper_sing.py` | 1543 | 18793 |
+| `tools/boss_duet/build_duet.py` | 1877 | 39111 |
+| `tools/boss_jeff/build_jeff.py` | 2192 | 36809 |
+| `tools/boss_jeff/v2/build_parts.py` | 410 | 13397 |
+| `tools/pillar_anims/clips.py` | 885 | 11874 |
+| `tools/pillar_audio/build_songs.py` | 854 | 11398 |
+| `tools/pillar_dancers/build_hybrid.py` | 871 | 10557 |
+| `tools/pillar_dancers/build_pregnant_mama.py` | 1226 | 14960 |
+| `tools/pillar_dancers/goofy/parts.py` | 1034 | 13136 |
+| `tools/pillar_dancers/hybrid/parts.py` | 917 | 10914 |
+| `tools/pillar_suit/build_suit.py` | 2070 | 22573 |
+| `tools/trump_anthem/bake_trump_anthem.py` | 1008 | 15308 |
 
-## `tools\piper_sing.py`
+## `tools/piper_sing.py`
 
 ```text
   87  def phonics
@@ -62,7 +69,7 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
 1517    def done
 ```
 
-## `tools\boss_duet\build_duet.py`
+## `tools/boss_duet/build_duet.py`
 
 ```text
   32  def arg
@@ -120,38 +127,43 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
  680  def p_out
  681  def jarm
  714  def p_grope_base
- 770    def bump
- 810    def bumps
- 858    def hold_pt
- 867    def hold
- 899    def jhands
- 919    def jbent
- 944    def cheek
- 951    def phands
- 965    def arm_len
-1002    def phands_on
-1076  def dream_lift
-1089    def arms
-1098    def clasp
-1109    def heart
-1124    def clap
-1141    def flip
-1285    def sd
-1298    def sd_spin
-1338    def sda
-1343    def sdf
-1361    def sa
-1414    def sk
-1490  def _dk
-1529  def _gv_keys
-1544  def _rm_keys
-1674  def _psec
-1695    def _jl
-1696    def _pl
-1710  def plant_log
+ 747    def face_dir
+ 755    def mk_j
+ 761    def mk_p
+ 788    def jh_on
+ 840    def bump
+ 880    def bumps
+ 928    def hold_pt
+ 937    def hold
+ 970    def jhands
+ 990    def jbent
+1016    def cheek
+1023    def phands
+1037    def arm_len
+1074    def phands_on
+1101    def kiss_bend
+1153  def dream_lift
+1166    def arms
+1175    def clasp
+1186    def heart
+1201    def clap
+1218    def flip
+1362    def sd
+1375    def sd_spin
+1415    def sda
+1420    def sdf
+1438    def sa
+1491    def sk
+1567  def _dk
+1606  def _gv_keys
+1621  def _rm_keys
+1751  def _psec
+1772    def _jl
+1773    def _pl
+1787  def plant_log
 ```
 
-## `tools\boss_jeff\build_jeff.py`
+## `tools/boss_jeff/build_jeff.py`
 
 ```text
   32  def mat
@@ -251,7 +263,295 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
 2158    def lowest
 ```
 
-## `tools\trump_anthem\bake_trump_anthem.py`
+## `tools/boss_jeff/v2/build_parts.py`
+
+```text
+   7  def unit
+   8  def heart2
+  13  def _bottom
+  18  def butt2
+  28  def heart
+  36  def heart_ring
+  43  def fixband
+  50  def tube
+  57  def lock
+  70  def card
+  78  def link
+  83  def chain
+  90  def studs
+  94  def star
+ 102  def build
+ 107    def crown
+ 113    def brim
+ 129    def on
+ 131    def pol
+ 151    def nk
+ 215    def around
+ 315  def hat_extra
+ 327  def clothes_extra
+ 377  def boot_extra
+ 399  def cape_extra
+ 401    def at
+```
+
+## `tools/pillar_anims/clips.py`
+
+```text
+  17  def register
+  37  def torso
+  44  def hat_cape
+  53  def index_point
+  73  def curl_fingers
+  83  def foot_path
+ 103  def turn_foot
+ 114  def ground_lift
+ 122  def ready_pose
+ 133  def _point_pose
+ 147  def _lhand_hip
+ 155  def _rarm_up
+ 165  def _rarm_point
+ 175  def _rarm_mid
+ 185  def pillar_point
+ 193    def hit
+ 245  def pillar_beckon
+ 246    def base
+ 258    def folded
+ 263    def wide
+ 270    def hands_in
+ 320  def pillar_clap_sing
+ 348  def pillar_cast
+ 349    def feet
+ 354    def wipe
+ 365    def push
+ 378    def relax
+ 403  def pillar_throw
+ 404    def feet
+ 408    def hold
+ 416    def windup
+ 429    def heave
+ 439    def release
+ 449    def follow
+ 459    def recover
+ 490  def pillar_stagger
+ 491    def P
+ 576  def pillar_defeat
+ 577    def P
+ 724  def pillar_shit
+ 725    def yaw_at
+ 731    def P
+```
+
+## `tools/pillar_audio/build_songs.py`
+
+```text
+  46  def gtr_hit
+  61  def gtr_bar
+  81  def bass_note
+  88  def bass_bar
+  99  def arp_note
+ 106  def arp_bar
+ 117  def pad_chord
+ 131  def brass_stab
+ 143  def lead_note
+ 153  def kit
+ 171  def drum_bar
+ 195  def tom_fill
+ 205  def snare_roll
+ 213  def crash_at
+ 218  def load_mono
+ 227  def level_vox
+ 236  class Vox
+ 239    def __init__
+ 243    def path
+ 250    def get
+ 258    def go
+ 268  class SuitVox
+ 271    def __init__
+ 274    def get
+ 339  def sec_t
+ 343  def build_intro
+ 353    def tb
+ 356    def sweep
+ 683  def intro_captions
+ 717  def intro_marks
+ 729  def build_loop
+ 797  def write_ogg
+ 816  def audio_stats
+ 821  def main
+```
+
+## `tools/pillar_dancers/build_hybrid.py`
+
+```text
+  36  def srgb_to_lin
+  37    def lin
+  43  def make_mat
+  70  def lerp_rgb
+  80  def generate_textures
+ 210  def new_obj
+ 222  def add_loft
+ 255  def add_uv_sphere
+ 262  def add_torus
+ 279  def add_cone
+ 285  def add_subsurf
+ 294  def build_body
+ 339  def build_limbs
+ 447  def build_head
+ 565  def build_outfit
+ 689  def build_armature
+ 728  def smoothstep
+ 733  def weight_mesh
+ 814  def main
+```
+
+## `tools/pillar_dancers/build_pregnant_mama.py`
+
+```text
+  40  def srgb_to_lin
+  41    def lin
+  47  def make_mat
+  71  def load_font
+  89  def generate_textures
+ 269  def new_obj
+ 281  def add_loft
+ 320  def add_uv_sphere
+ 327  def add_torus
+ 350  def add_box
+ 357  def add_subsurf
+ 366  def build_body
+ 453  def build_limbs
+ 534  def build_head
+ 657  def make_hair_ribbon
+ 681  def build_hair
+ 750  def build_outfit_and_accessories
+ 964  def build_armature
+1006  def smoothstep
+1011  def weight_mesh
+1157  def main
+```
+
+## `tools/pillar_dancers/goofy/parts.py`
+
+```text
+  45  class P
+  46    def __init__
+  54    def add
+  65  def frame
+  75  def grid
+ 113  def torus
+ 132  def ball
+ 143  def box
+ 159  def tube
+ 173  def ribbon
+ 189  def curve
+ 201  def lock
+ 224  def mhuv
+ 238  def build
+ 248    def B
+ 271    def skinw
+ 280    def hit
+ 301    def on_skull
+```
+
+## `tools/pillar_dancers/hybrid/parts.py`
+
+```text
+  33  class P
+  34    def __init__
+  42    def add
+  53  def frame
+  63  def grid
+ 101  def torus
+ 120  def ball
+ 131  def tube_beaded
+ 148  def curve
+ 160  def lock
+ 187  def star_medal
+ 208  def mhuv
+ 222  def build
+ 233    def B
+ 250    def skinw
+ 259    def hit
+ 265    def snap
+ 284    def on_skull
+ 400    def around_z
+ 429    def pearl_strand
+ 613    def sash_w
+ 659    def tail_w
+```
+
+## `tools/pillar_suit/build_suit.py`
+
+```text
+  34  def srgb_to_linear
+  40  def hex_lin
+  68  def make_materials
+  95  class MB
+  98    def __init__
+ 104    def add_raw
+ 131    def add_bm
+ 142    def absorb
+ 150    def mirrored_x
+ 158    def add_mirror_pair
+ 162    def rotate
+ 165    def transform
+ 169    def bbox
+ 176  def rot
+ 195  def add_box
+ 212  def add_rbox
+ 231  def add_rbox_between
+ 249  def add_cyl
+ 264  def add_cyl_axis
+ 270  def add_ico
+ 284  def add_loft
+ 305  def oct_ring_y
+ 319  def oct_ring_xy
+ 332  def loft_y
+ 343  def oval_ring_y
+ 352  def loft_z
+ 362  def add_lathe
+ 393  def add_torus
+ 439  def add_prism
+ 459  def add_tube
+ 491  def catmull_open
+ 507  def add_curve_tube
+ 525  def curve_points
+ 533  def add_sweep
+ 586  def add_rope
+ 606  def add_helix
+ 625  def add_stud
+ 646  def add_bar
+ 659  def front_z
+ 721  def build_pelvis
+ 794  def build_torso
+ 914  def build_chest_core
+ 938  def catmull_closed
+ 954  def build_beads
+1012  def build_backpack
+1073  def build_thruster_L
+1078    def P
+1125  def build_neck
+1137  def build_head
+1264    def shell_r
+1299  def build_visor
+1326  def build_crest_V
+1427  def build_ear_L
+1443  def build_shoulder_L
+1488  def build_upperarm_L
+1519  def build_forearm_L
+1560  def build_fist_L
+1662  def build_thigh_L
+1705  def build_shin_L
+1739  def build_foot_L
+1831  def build_thruster_foot_L
+1848  def part_specs
+1929  def g2b
+1934  def clear_scene
+1943  def mb_to_mesh
+1969  def main
+```
+
+## `tools/trump_anthem/bake_trump_anthem.py`
 
 ```text
   27  def log
@@ -266,80 +566,48 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
  120  def lerp
  121  def smooth_keys
  130  def wq
- 132  def bvec
- 142  def _pole_rest
- 147  def pole_act
- 149  def solve_arm
- 161  def hand_quat
- 166  def set_arm_pose
- 211  def phone_vis
- 243  def mouth_target_song
- 252  def hl
- 254  def emotion_song
- 291  def blink_at
- 298  def glance
- 311  def begin
- 315  def end
- 323  def key_quat
- 330  def kbv
- 334  def snap
- 338  def key_brow
- 342  def key_eye
- 353  def new_state
- 356  def do_face
- 383  def key_arm
- 399  def key_rest_arms
- 403  def key_rest_legs
- 405  def key_rig_obj
- 444  def wseg
- 475  def pick_gesture
- 484  def sing_accent
- 604  def wave_sw
- 633  def clamp01
- 634  def sm
- 712    def wind
-```
-
-## `tools\wb\wb.py`
-
-```text
-  31  def log
-  35  class quiet
-  37    def __enter__
-  40    def __exit__
-  44  def open_file
-  49  def renders
-  54  def meshes
-  59  def world_bounds
-  68  def inward_share
-  79  def cmd_info
-  95    def flag
- 148  def g2b
- 153  def godot_light_dir
- 162  def srgb_lin
- 167  def stage
- 217  def aim_game
- 224  def aim
- 231  def contact_sheet
- 246  def cmd_render
- 280  def mirror
- 287  def cmd_measure
- 311  def cmd_export
- 330  def bvh
- 336  def cmd_pen
- 356  def _region
- 363  def _weight
- 377  def _vec
- 382  def _apply
- 406  def cmd_edit
- 509  def before_after
- 534  def _overlap_pairs
- 535    def tree
- 549  def cmd_sweep
- 573    def pose_frame
- 636  def _mask_from_image
- 651  def _fill_rows
- 661  def cmd_compare
- 737  def cmd_selftest
- 749  def main
+ 142  def _cl
+ 143  def _spr
+ 151  class ChestAccel
+ 153    def __init__
+ 154    def step
+ 161  def bvec
+ 171  def _pole_rest
+ 176  def pole_act
+ 178  def solve_arm
+ 191  def hand_quat
+ 196  def set_arm_pose
+ 245  def phone_vis
+ 277  def mouth_target_song
+ 286  def hl
+ 288  def emotion_song
+ 325  def blink_at
+ 332  def glance
+ 345  def begin
+ 350  def end
+ 358  def key_quat
+ 368  def kbv
+ 372  def snap
+ 376  def key_brow
+ 380  def key_eye
+ 391  def new_state
+ 394  def do_face
+ 426    def fq
+ 427    def fl
+ 467  def key_arm
+ 490  def key_rest_arms
+ 494  def key_spine
+ 501  def key_neck_head
+ 512  def key_legs
+ 518  def key_rest_legs
+ 521  def key_secondary
+ 525    def K
+ 574  def key_rig_obj
+ 616  def wseg
+ 647  def pick_gesture
+ 656  def sing_accent
+ 780  def wave_sw
+ 814  def clamp01
+ 815  def sm
+ 888    def wind
 ```
