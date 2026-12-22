@@ -928,6 +928,16 @@ func _pillar_run(a: Array, m) -> void:
 		print("pillar: touchtest look_by -> aim_yaw %.3f -> %.3f pitch %.3f" % [y0, b.aim_yaw, b.aim_pitch])
 		var fired: bool = b.tap(Vector2(386, 180))
 		print("pillar: touchtest tap -> fired=%s fire_cd=%.2f score=%d" % [str(fired), b.fire_cd, b.score])
+	if "cut" in a:
+		# stills of the cutscene by SONG time: no audio clock, jump close to each time, run a few frames, shoot
+		b.qa_bot_skip = false
+		if b.intro_p: b.intro_p.stop()
+		for tq in times:
+			if float(tq) - float(b.intro_t) > 0.7: b.qa_skip(float(tq) - 0.5)
+			while b.state == "intro" and b.intro_t < float(tq): await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s/t%06.2f.png" % [out, float(tq)])
+		print("pillar: cut done"); return
 	var ti := 0
 	var plan_cd := 0.0
 	while m.boss and m.state == m.S.PLAY and not b.finished:

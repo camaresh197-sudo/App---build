@@ -9,6 +9,7 @@ extends Node
 #            SOUND CAGE + 3 amps, duet #4, then the SUPER PUNCH finisher into pillar_defeat
 #   finish : victory (main._finish(true)); armor 0 / timer 0 -> main._finish(false)
 # Owns a SubViewport + World3D (like boss.gd/anthem.gd). Built from primitives + jeff_boss.glb + robot_suit.glb.
+const RobotShell := preload("res://scripts/robot_shell.gd")
 const SHOW_STAGE_PROPS := false   # the stage speaker stacks + the "JEFF LIVE!" sign (removed on request, 2026-12-21)
 const TOP_Y := 238.0             # deck top of the center stage (Jeff's feet): ~200 m above the duet-hall roof hub (~38.5)
 const PILLAR_R := 4.2
@@ -218,12 +219,9 @@ var stage_grp: Node3D
 var pillar_grp: Node3D
 var jsc := JSCALE
 var jskel: Skeleton3D
-var jarmor: Dictionary = {}
-var jrest: Dictionary = {}
+var jbody: Array = []
+var jbody_on := true
 var armor_meshes: Array = []
-var armor_all := false
-var am_sph_lods: Dictionary = {}
-var am_rbox_cache: Dictionary = {}
 var world: Node3D
 var jeff: Node3D
 var jap: AnimationPlayer
@@ -1395,41 +1393,24 @@ func _set_sky_mood(tm: float) -> void:
 	sky_mat.ground_horizon_color = grh
 
 # armour slam: newly revealed groups pop out from ~0.2 scale with spin + overshoot bounce, then settle exactly on their rest transform
-func _armor_set_vis(mask: int) -> void:
-	# exact armour-group visibility: bit g = group g visible (groups 0 torso core, 1 jacket/chest, 2 arms, 3 belt/shorts/legs, 4 hat/helmet)
+func _armor_set_vis(mask: int, body := false) -> void:
+	# exact armour-group visibility: bit g = group g visible. body = keep Jeff himself visible although the shell is complete
 	for e in armor_meshes:
 		var nd: MeshInstance3D = e[0]
 		var want: bool = ((mask >> int(e[1])) & 1) == 1
 		if nd.visible != want: nd.visible = want
-		if not want:
-			var tf: Transform3D = e[2]
-			if nd.transform != tf: nd.transform = tf
+		(nd.material_override as ShaderMaterial).set_shader_parameter("fly", 0.0)
+	_jbody_show(body or mask != 31)
 
 func _armor_fly(grp: int, age: float, dur: float = 0.62) -> void:
-	# group grp flies in from off-screen (small, spinning, far offset toward the camera) and is seen landing with an
-	# overshoot bounce; u = 0.72 of dur is the contact moment, after dur every piece is exactly back on its rest transform
-	var a: float = maxf(age, 0.0)
-	var active: bool = a < dur
+	# the parts of group grp fly in from all sides toward the body (each part has its own path in the shader) and land at 0.72 of dur
+	var u: float = clampf(maxf(age, 0.0) / (dur * 0.72), 0.0, 1.0)
 	for e in armor_meshes:
 		if int(e[1]) != grp: continue
 		var nd: MeshInstance3D = e[0]
-		var tf: Transform3D = e[2]
-		if not active:
-			nd.transform = tf
-			continue
-		var u: float = a / dur
-		var e_in: float = 1.0 - pow(1.0 - clampf(u / 0.72, 0.0, 1.0), 2.4)
-		var inv: float = 1.0 - e_in
-		var h: float = float(absi(hash(String(nd.name))) % 997) / 997.0
-		var sg: float = 1.0 if tf.origin.x >= 0.0 else -1.0
-		var dir := Vector3(sg * (1.3 + 0.9 * h), 0.9 + 0.9 * h, 1.9 + 1.1 * (1.0 - h)).normalized()
-		var off: Vector3 = dir * (2.8 + 1.4 * h) * inv
-		var f: float = lerpf(0.24, 1.0, e_in)
-		if u > 0.72:
-			var s: float = (u - 0.72) / 0.28
-			f = 1.0 + 0.20 * exp(-4.2 * s) * cos(s * PI * 2.0)
-		var spin: Basis = Basis.from_euler(Vector3(1.7, 2.6, 1.1) * (inv * (1.0 if h > 0.5 else -1.0)))
-		nd.transform = Transform3D(tf.basis * spin * Basis.from_scale(Vector3.ONE * f), tf.origin + off)
+		if age < 0.0: nd.visible = false
+		(nd.material_override as ShaderMaterial).set_shader_parameter("fly", pow(1.0 - u, 1.6))
+		(nd.material_override as ShaderMaterial).set_shader_parameter("hit", 0.55 * exp(-maxf(age - dur * 0.72, 0.0) * 9.0) if u >= 1.0 else 0.0)
 
 # selective glow/tonemap for the hero-reveal shots only (glow stays OFF for gameplay: zero extra passes in climb/fight)
 func _glow_set(on: bool, k := 1.0) -> void:
@@ -1865,285 +1846,30 @@ func _load_jeff() -> void:
 		_jplay("pillar_beckon", 0.0, 1.0, true)
 	_build_robot_jeff()
 
-# ---- GIANT ROBOT JEFF: pink/gold/heart mech armour bolted onto Jeff's bones (BoneAttachment3D -> follows every animation)
-func _ba(bone: String) -> BoneAttachment3D:
-	if jarmor.has(bone): return jarmor[bone]
-	if jskel == null: return null
-	var idx := jskel.find_bone(bone)
-	if idx < 0: return null
-	var ba := BoneAttachment3D.new()
-	ba.bone_name = bone
-	jskel.add_child(ba)
-	jarmor[bone] = ba
-	jrest[bone] = jskel.get_bone_global_rest(idx)
-	return ba
-
-func _aj(bone: String, mesh: Mesh, pos_m: Vector3, col: Color, kind: String, rot := Vector3.ZERO, grp := 0, scl := Vector3.ONE) -> void:
-	var ba := _ba(bone)
-	if ba == null: return
-	var r: Transform3D = jrest[bone]
-	var des := Transform3D(Basis.from_euler(rot * (PI / 180.0)) * Basis.from_scale(scl), pos_m)
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = _get_mat(col, kind)
-	mi.transform = r.affine_inverse() * des
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	ba.add_child(mi)
-	armor_meshes.append([mi, grp, mi.transform])
-	mi.visible = armor_all
-
-func _amesh_box(sz: Vector3, bone: String, pos: Vector3, col: Color, kind := "lit", rot := Vector3.ZERO, grp := 0) -> void:
-	var bm := BoxMesh.new(); bm.size = sz
-	_aj(bone, bm, pos, col, kind, rot, grp)
-
-func _amesh_cyl(rt: float, rb: float, h: float, bone: String, pos: Vector3, col: Color, kind := "lit", rot := Vector3.ZERO, grp := 0, seg := 16, rings := 1) -> void:
-	var cm := CylinderMesh.new(); cm.top_radius = rt; cm.bottom_radius = rb; cm.height = h; cm.radial_segments = seg; cm.rings = rings
-	_aj(bone, cm, pos, col, kind, rot, grp)
-
-func _amesh_sph(r: float, bone: String, pos: Vector3, col: Color, kind := "sky", grp := 0, seg := 12, rings := 0) -> void:
-	var sm := SphereMesh.new(); sm.radius = r; sm.height = r * 2.0; sm.radial_segments = seg; sm.rings = rings if rings > 0 else maxi(4, seg / 2)
-	_aj(bone, sm, pos, col, kind, Vector3.ZERO, grp)
-
-func _amesh_tor(ri: float, ro: float, bone: String, pos: Vector3, col: Color, kind := "lit", rot := Vector3.ZERO, grp := 0, n_rings := 24, n_rseg := 8, scl := Vector3.ONE) -> void:
-	var tm := TorusMesh.new(); tm.inner_radius = ri; tm.outer_radius = ro; tm.rings = n_rings; tm.ring_segments = n_rseg
-	_aj(bone, tm, pos, col, kind, rot, grp, scl)
-
-# ellipsoid: shared unit spheres per LOD (res 0..6 = 16x8/24x12/32x16/48x24/64x32/96x48/128x64 -> 288/624/1088/2400/4224/9408/16512 tris) scaled by rad
-func _am_sph_mesh(rs: int, rg: int) -> SphereMesh:
-	var key := "%d|%d" % [rs, rg]
-	if am_sph_lods.has(key): return am_sph_lods[key]
-	var sm := SphereMesh.new(); sm.radius = 1.0; sm.height = 2.0; sm.radial_segments = rs; sm.rings = rg
-	am_sph_lods[key] = sm
-	return sm
-
-func _amesh_ell(rad: Vector3, bone: String, pos: Vector3, col: Color, kind := "lit", rot := Vector3.ZERO, grp := 0, res := 1) -> void:
-	var cfg: Array = [[16, 8], [24, 12], [32, 16], [48, 24], [64, 32], [96, 48], [128, 64], [56, 28]][clampi(res, 0, 7)]
-	_aj(bone, _am_sph_mesh(int(cfg[0]), int(cfg[1])), pos, col, kind, rot, grp, rad)
-
-# rounded mech plate: true beveled box (subdivided cube: inner box + radius-r sphere sweep -> flat faces, rounded edges/corners),
-# indexed smooth normals, cached per size/bevel/res; n subdivisions per face -> 12*n*n tris (n=4:192, 5:300, 6:432, 7:588)
-func _am_rbox_mesh(sz: Vector3, bev: float, n: int) -> ArrayMesh:
-	var key := "%s|%.2f|%d" % [str(sz.snapped(Vector3(0.001, 0.001, 0.001))), bev, n]
-	if am_rbox_cache.has(key): return am_rbox_cache[key]
-	var h := sz * 0.5
-	var r := minf(minf(h.x, h.y), h.z) * clampf(bev, 0.05, 0.5)
-	var ih := Vector3(maxf(h.x - r, 0.0), maxf(h.y - r, 0.0), maxf(h.z - r, 0.0))
-	var ts: Array = []
-	for k in n + 1:
-		ts.append(sin(PI * 0.5 * (2.0 * float(k) / float(n) - 1.0)))
-	var faces := [
-		[Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0)],
-		[Vector3(0, 0, -1), Vector3(-1, 0, 0), Vector3(0, 1, 0)],
-		[Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)],
-		[Vector3(-1, 0, 0), Vector3(0, -1, 0), Vector3(0, 0, 1)],
-		[Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, 1)],
-		[Vector3(0, -1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)],
-	]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for fc in faces:
-		var nrm: Vector3 = fc[0]; var ta: Vector3 = fc[1]; var tb: Vector3 = fc[2]
-		var pts: Array = []
-		for k in n + 1:
-			for l in n + 1:
-				var c := nrm * h + ta * (float(ts[k]) * h.dot(ta.abs())) + tb * (float(ts[l]) * h.dot(tb.abs()))
-				var inn := Vector3(clampf(c.x, -ih.x, ih.x), clampf(c.y, -ih.y, ih.y), clampf(c.z, -ih.z, ih.z))
-				var d := c - inn
-				pts.append(inn + d.normalized() * r)
-		for k in n:
-			for l in n:
-				var p00: Vector3 = pts[k * (n + 1) + l]; var p10: Vector3 = pts[(k + 1) * (n + 1) + l]
-				var p01: Vector3 = pts[k * (n + 1) + l + 1]; var p11: Vector3 = pts[(k + 1) * (n + 1) + l + 1]
-				for tri in [[p00, p10, p11], [p00, p11, p01]]:
-					var v0: Vector3 = tri[0]; var v1: Vector3 = tri[1]; var v2: Vector3 = tri[2]
-					if (v1 - v0).cross(v2 - v0).dot(v0 + v1 + v2) > 0.0:
-						var tv := v1; v1 = v2; v2 = tv
-					st.add_vertex(v0); st.add_vertex(v1); st.add_vertex(v2)
-	st.index()
-	st.generate_normals()
-	var mesh := st.commit() as ArrayMesh
-	am_rbox_cache[key] = mesh
-	return mesh
-
-func _amesh_rbox(sz: Vector3, bone: String, pos: Vector3, col: Color, kind := "lit", rot := Vector3.ZERO, grp := 0, bev := 0.34, n := 5) -> void:
-	_aj(bone, _am_rbox_mesh(sz, bev, n), pos, col, kind, rot, grp)
-
+# ---- GIANT ROBOT JEFF: a full robot shell on Jeff's own skeleton (tools/pillar_robots/robot_jeff.py -> art/robot_jeff.glb).
+# Five skinned groups (0 torso core, 1 jacket + heart, 2 arms, 3 hips + legs, 4 head + hat + wings), one shader, one draw call each.
+# Jeff's own body shows while the shell is still incomplete and is hidden once every group is on.
 func _build_robot_jeff() -> void:
 	if jeff == null: return
 	var sks := jeff.find_children("*", "Skeleton3D", true, false)
 	if sks.is_empty(): return
 	jskel = sks[0]
-	jarmor.clear(); jrest.clear(); armor_meshes.clear(); armor_all = false
-	var tris_j := 0
-	for jm in jeff.find_children("*", "MeshInstance3D", true, false):
-		var jmesh: Mesh = (jm as MeshInstance3D).mesh
-		if jmesh: tris_j += jmesh.get_faces().size() / 3
-	# GIANT ROBOT JEFF = Jeff as a 1980s camp super-robot: his pink hat + pink glasses + hair/mustache/lips stay visible,
-	# hot-pink strapless bustier + gold heart (his crop top), gold metallic shorts + heart buckle, pink thigh-high sock armour
-	# with white hearts, white cowboy boots w/ gold toes + spurs, pink jacket lapels, rainbow serape fan, asymmetric gold/blue
-	# wrist cuffs (his bracelets); 500k-tri budget = high-res spheres/tori/cylinders + beveled plates.
-	var P := Color("ff4fa8"); var PM := Color("d81b7a"); var PL := Color("fff2dc"); var W := Color("f6f2ff")
-	var G := Color("ffd23a"); var G2 := Color("f5a81c"); var DG := Color("b87a12"); var ST := Color("8f97bd"); var DK := Color("241a36")
-	var HE := Color("ff3b5c"); var CY := Color("3bd6ff"); var RB := Color("ff7a1f"); var RG := Color("58e36a"); var BL := Color("4b9bff"); var VI := Color("9b5cff")
-	# ===== grp 0: Jeff torso core - cream robot torso + hot-pink strapless bustier plate + bust bulge, dark-gold heart emblem
-	# with glowing pink core, cream robot midriff (ab plate, waist pistons, navel gem), dark jetpack + twin steel thrusters
-	_amesh_ell(Vector3(0.37, 0.3, 0.23), "chest", Vector3(0, 1.35, 0.0), PL, "lit", Vector3.ZERO, 0, 5)
-	_amesh_rbox(Vector3(0.62, 0.36, 0.15), "chest", Vector3(0, 1.365, 0.19), PM, "lit", Vector3.ZERO, 0, 0.34, 10)
-	_amesh_ell(Vector3(0.3, 0.115, 0.125), "chest", Vector3(0, 1.45, 0.2), PM, "lit", Vector3.ZERO, 0, 4)
-	_amesh_ell(Vector3(0.135, 0.14, 0.08), "chest", Vector3(0, 1.365, 0.295), DG, "lit", Vector3.ZERO, 0, 5)
-	for hx in [-0.074, 0.074]:
-		_amesh_ell(Vector3(0.078, 0.08, 0.07), "chest", Vector3(hx, 1.44, 0.3), DG, "lit", Vector3.ZERO, 0, 4)
-	_amesh_ell(Vector3(0.085, 0.09, 0.045), "chest", Vector3(0, 1.37, 0.36), HE, "sky", Vector3.ZERO, 0, 3)
-	for hx in [-0.05, 0.05]:
-		_amesh_ell(Vector3(0.048, 0.05, 0.04), "chest", Vector3(hx, 1.423, 0.368), HE, "sky", Vector3.ZERO, 0, 2)
-	_amesh_sph(0.032, "chest", Vector3(-0.04, 1.43, 0.412), PL, "sky", 0, 24, 12)
-	_amesh_ell(Vector3(0.27, 0.16, 0.19), "spine", Vector3(0, 1.065, 0.02), PL, "lit", Vector3.ZERO, 0, 4)
-	_amesh_rbox(Vector3(0.32, 0.075, 0.1), "spine", Vector3(0, 1.03, 0.165), PL, "lit", Vector3.ZERO, 0, 0.42, 8)
-	for sg in [1.0, -1.0]:
-		_amesh_cyl(0.032, 0.032, 0.15, "spine", Vector3(0.165 * sg, 1.075, 0.02), ST, "lit", Vector3.ZERO, 0, 32, 6)
-		_amesh_tor(0.036, 0.056, "spine", Vector3(0.165 * sg, 1.075, 0.02), G, "lit", Vector3.ZERO, 0, 24, 8)
-	_amesh_rbox(Vector3(0.5, 0.42, 0.24), "chest", Vector3(0, 1.36, -0.26), DK, "lit", Vector3.ZERO, 0, 0.35, 8)
-	_amesh_rbox(Vector3(0.56, 0.09, 0.28), "chest", Vector3(0, 1.585, -0.26), P, "lit", Vector3.ZERO, 0, 0.4, 6)
-	_amesh_rbox(Vector3(0.3, 0.2, 0.05), "chest", Vector3(0, 1.36, -0.4), G, "lit", Vector3.ZERO, 0, 0.4, 6)
-	_amesh_box(Vector3(0.16, 0.06, 0.04), "chest", Vector3(0, 1.36, -0.425), CY, "sky", Vector3.ZERO, 0)
-	for sg in [1.0, -1.0]:
-		_amesh_cyl(0.1, 0.14, 0.4, "chest", Vector3(0.23 * sg, 1.16, -0.44), ST, "lit", Vector3.ZERO, 0, 48, 8)
-		_amesh_tor(0.1, 0.145, "chest", Vector3(0.23 * sg, 0.985, -0.44), G, "lit", Vector3.ZERO, 0, 48, 16)
-		_amesh_cyl(0.085, 0.0, 0.3, "chest", Vector3(0.23 * sg, 0.83, -0.44), RB, "sky", Vector3.ZERO, 0, 40, 8)
-		_amesh_sph(0.07, "chest", Vector3(0.23 * sg, 0.93, -0.44), CY, "sky", 0, 32, 16)
-	# ===== grp 1: jacket + trim - gold sweetheart neckline + hem, rainbow serape stripes, pink open-jacket lapels with gold
-	# braid + embroidery swirls + conchos, bolo-tie brooch
-	for sg in [1.0, -1.0]:
-		_amesh_rbox(Vector3(0.2, 0.06, 0.08), "chest", Vector3(0.15 * sg, 1.5, 0.30), G, "lit", Vector3(0, 0, 18 * sg), 1, 0.42, 8)
-	_amesh_rbox(Vector3(0.62, 0.055, 0.16), "chest", Vector3(0, 1.195, 0.17), G, "lit", Vector3.ZERO, 1, 0.42, 8)
-	_amesh_box(Vector3(0.36, 0.024, 0.035), "spine", Vector3(0, 1.17, 0.222), HE, "sky", Vector3.ZERO, 1)
-	_amesh_box(Vector3(0.36, 0.024, 0.035), "spine", Vector3(0, 1.145, 0.222), G, "sky", Vector3.ZERO, 1)
-	_amesh_box(Vector3(0.36, 0.024, 0.035), "spine", Vector3(0, 1.12, 0.218), RG, "sky", Vector3.ZERO, 1)
-	_amesh_box(Vector3(0.36, 0.024, 0.035), "spine", Vector3(0, 1.095, 0.214), BL, "sky", Vector3.ZERO, 1)
-	for sg in [1.0, -1.0]:
-		_amesh_rbox(Vector3(0.11, 0.42, 0.08), "chest", Vector3(0.25 * sg, 1.36, 0.27), P, "lit", Vector3(0, 14 * sg, 5 * sg), 1, 0.38, 8)
-		_amesh_rbox(Vector3(0.03, 0.36, 0.04), "chest", Vector3(0.202 * sg, 1.36, 0.30), G, "lit", Vector3(0, 14 * sg, 5 * sg), 1, 0.42, 8)
-		_amesh_tor(0.035, 0.055, "chest", Vector3(0.262 * sg, 1.445, 0.315), G, "lit", Vector3(90, 0, 0), 1, 40, 12)
-		_amesh_sph(0.024, "chest", Vector3(0.256 * sg, 1.5, 0.312), G2, "lit", 1, 20, 10)
-		_amesh_sph(0.024, "chest", Vector3(0.256 * sg, 1.25, 0.312), G2, "lit", 1, 20, 10)
-	_amesh_tor(0.03, 0.055, "chest", Vector3(0, 1.535, 0.30), G, "lit", Vector3(90, 0, 0), 1, 48, 16)
-	_amesh_ell(Vector3(0.032, 0.034, 0.03), "chest", Vector3(0, 1.535, 0.315), HE, "sky", Vector3.ZERO, 1, 1)
-	# ===== grp 2: pauldrons + arms - pink dome pauldrons with gold equator ring, MINI PINK COWBOY HAT (brim, crown, gold band,
-	# heart buckle, pink feather) on each shoulder, gold spike fin + heart pom, heart emblem; steel ball joints, piston biceps
-	# with gold bands, pink sleeve gauntlets + pearl cuffs, gold elbow cuffs, asymmetric bracelet cuffs (R gold / L blue like
-	# Jeff's wristbands), pearl boxing-glove fists with gold cuffs, pink knuckle plates + heart gems + studs
-	for sg in [1.0, -1.0]:
-		var ub := "upperarm.L" if sg > 0 else "upperarm.R"
-		var sx: float = 0.27 * sg
-		_amesh_sph(0.15, ub, Vector3(sx, 1.5, 0.0), DK, "lit", 2, 40, 20)
-		_amesh_ell(Vector3(0.24, 0.21, 0.25), ub, Vector3(sx + 0.07 * sg, 1.53, 0.0), P, "lit", Vector3.ZERO, 2, 5)
-		_amesh_tor(0.2, 0.255, ub, Vector3(sx + 0.06 * sg, 1.53, 0.0), G, "lit", Vector3(0, 0, 90), 2, 64, 24)
-		_amesh_cyl(0.17, 0.185, 0.03, ub, Vector3(sx + 0.1 * sg, 1.775, 0.015), P, "lit", Vector3(0, 0, -14 * sg), 2, 48, 3)
-		_amesh_cyl(0.078, 0.105, 0.11, ub, Vector3(sx + 0.088 * sg, 1.835, 0.015), P, "lit", Vector3(0, 0, -14 * sg), 2, 44, 6)
-		_amesh_tor(0.082, 0.112, ub, Vector3(sx + 0.098 * sg, 1.802, 0.015), G, "lit", Vector3(0, 0, -14 * sg), 2, 40, 12)
-		_amesh_sph(0.032, ub, Vector3(sx + 0.098 * sg, 1.8, 0.122), HE, "sky", 2, 24, 12)
-		_amesh_cyl(0.011, 0.017, 0.17, ub, Vector3(sx + 0.1 * sg, 1.94, -0.018), P, "lit", Vector3(-18, 0, -12 * sg), 2, 20, 4)
-		_amesh_cyl(0.0, 0.085, 0.26, ub, Vector3(sx + 0.26 * sg, 1.72, -0.06), G, "lit", Vector3(0, 0, -42 * sg), 2, 36, 6)
-		_amesh_sph(0.06, ub, Vector3(sx + 0.25 * sg, 1.7, 0.04), HE, "sky", 2, 28, 14)
-		_amesh_tor(0.07, 0.105, ub, Vector3(sx + 0.07 * sg, 1.52, 0.24), G, "lit", Vector3(90, 0, 0), 2, 40, 12)
-		_amesh_ell(Vector3(0.06, 0.062, 0.05), ub, Vector3(sx + 0.07 * sg, 1.525, 0.255), HE, "sky", Vector3.ZERO, 2, 1)
-		_amesh_cyl(0.07, 0.085, 0.24, ub, Vector3(0.375 * sg, 1.36, 0.0), ST, "lit", Vector3(0, 0, 31 * sg), 2, 36, 6)
-		_amesh_tor(0.08, 0.115, ub, Vector3(0.405 * sg, 1.315, 0.0), G, "lit", Vector3(0, 0, 31 * sg), 2, 32, 12)
-	for sg in [1.0, -1.0]:
-		var fb := "forearm.L" if sg > 0 else "forearm.R"
-		var hb := "hand.L" if sg > 0 else "hand.R"
-		var rz: float = 31.0 * sg
-		_amesh_sph(0.11, fb, Vector3(0.47 * sg, 1.22, 0.0), ST, "lit", 2, 40, 20)
-		_amesh_rbox(Vector3(0.22, 0.32, 0.24), fb, Vector3(0.555 * sg, 1.095, 0.0), P, "lit", Vector3(0, 0, rz), 2, 0.34, 10)
-		_amesh_rbox(Vector3(0.24, 0.17, 0.26), fb, Vector3(0.578 * sg, 1.06, 0.0), PL, "lit", Vector3(0, 0, rz), 2, 0.38, 8)
-		_amesh_tor(0.12, 0.165, fb, Vector3(0.5 * sg, 1.175, 0.0), G, "lit", Vector3(0, 0, rz), 2, 48, 16)
-		_amesh_tor(0.135, 0.19, fb, Vector3(0.618 * sg, 1.003, 0.026), G if sg < 0 else BL, "lit", Vector3(0, 0, rz), 2, 48, 16)
-		_amesh_ell(Vector3(0.05, 0.06, 0.04), fb, Vector3(0.6 * sg, 1.065, 0.145), HE, "sky", Vector3(0, 0, rz), 2, 2)
-		_amesh_ell(Vector3(0.2, 0.22, 0.2), hb, Vector3(0.665 * sg, 0.925, 0.05), W, "lit", Vector3(0, 0, rz), 2, 6)
-		_amesh_tor(0.19, 0.235, hb, Vector3(0.645 * sg, 0.965, 0.04), G, "lit", Vector3(0, 0, rz), 2, 48, 16)
-		_amesh_rbox(Vector3(0.15, 0.13, 0.06), hb, Vector3(0.665 * sg, 0.93, 0.235), P, "lit", Vector3(0, 0, rz), 2, 0.4, 7)
-		_amesh_ell(Vector3(0.05, 0.052, 0.04), hb, Vector3(0.67 * sg, 0.925, 0.28), HE, "sky", Vector3(0, 0, rz), 2, 1)
-		_amesh_sph(0.024, hb, Vector3(0.641 * sg, 0.97, 0.272), G, "lit", 2, 16, 8)
-		_amesh_sph(0.024, hb, Vector3(0.689 * sg, 0.89, 0.272), G, "lit", 2, 16, 8)
-	# ===== grp 3: gold metallic shorts + oval gold belt + heart buckle + studs + pink tassets/chaps, leg pistons + gold shorts-leg
-	# rings, pink thigh-high sock cuisses + white sock bands, gold knee caps + heart gems, pink sock greaves with white heart
-	# emblems, gold ankle cuffs, white robot cowboy boots with gold sole/toe cap, toe light, buckle gem, gold spur straps + rowels
-	_amesh_rbox(Vector3(0.42, 0.24, 0.3), "hips", Vector3(0, 0.93, 0.0), DK, "lit", Vector3.ZERO, 3, 0.35, 8)
-	_amesh_ell(Vector3(0.275, 0.185, 0.21), "hips", Vector3(0, 0.935, 0.01), G2, "lit", Vector3.ZERO, 3, 5)
-	_amesh_tor(0.22, 0.28, "hips", Vector3(0, 1.005, 0.0), G, "lit", Vector3.ZERO, 3, 64, 24, Vector3(1.1, 1.0, 0.8))
-	_amesh_tor(0.07, 0.105, "hips", Vector3(0, 0.98, 0.235), G, "lit", Vector3(90, 0, 0), 3, 48, 16)
-	_amesh_ell(Vector3(0.06, 0.065, 0.045), "hips", Vector3(0, 0.98, 0.245), HE, "sky", Vector3.ZERO, 3, 2)
-	_amesh_rbox(Vector3(0.4, 0.24, 0.07), "hips", Vector3(0, 0.84, -0.19), P, "lit", Vector3(12, 0, 0), 3, 0.4, 8)
-	for sg in [1.0, -1.0]:
-		_amesh_sph(0.03, "hips", Vector3(0.17 * sg, 1.005, 0.2), G2, "lit", 3, 20, 10)
-		_amesh_rbox(Vector3(0.09, 0.3, 0.32), "hips", Vector3(0.3 * sg, 0.84, 0.0), P, "lit", Vector3(0, 0, 16 * sg), 3, 0.4, 10)
-		_amesh_rbox(Vector3(0.1, 0.06, 0.34), "hips", Vector3(0.345 * sg, 0.72, 0.0), G, "lit", Vector3(0, 0, 16 * sg), 3, 0.42, 8)
-		_amesh_sph(0.03, "hips", Vector3(0.345 * sg, 0.853, 0.0), HE, "sky", 3, 20, 10)
-	for sg in [1.0, -1.0]:
-		var tb := "thigh.L" if sg > 0 else "thigh.R"
-		var sb := "shin.L" if sg > 0 else "shin.R"
-		var ftb := "foot.L" if sg > 0 else "foot.R"
-		var lx: float = 0.125 * sg
-		_amesh_cyl(0.095, 0.11, 0.26, tb, Vector3(0.13 * sg, 0.82, 0.01), ST, "lit", Vector3.ZERO, 3, 40, 8)
-		_amesh_tor(0.1, 0.14, tb, Vector3(0.13 * sg, 0.89, 0.0), G, "lit", Vector3.ZERO, 3, 40, 12)
-		_amesh_ell(Vector3(0.155, 0.185, 0.165), tb, Vector3(0.13 * sg, 0.645, 0.02), P, "lit", Vector3.ZERO, 3, 5)
-		_amesh_tor(0.145, 0.188, tb, Vector3(0.13 * sg, 0.735, 0.02), PL, "lit", Vector3.ZERO, 3, 48, 16)
-		_amesh_sph(0.105, sb, Vector3(lx, 0.52, 0.03), ST, "lit", 3, 36, 18)
-		_amesh_ell(Vector3(0.1, 0.12, 0.08), sb, Vector3(lx, 0.53, 0.13), G, "lit", Vector3.ZERO, 3, 3)
-		_amesh_ell(Vector3(0.048, 0.052, 0.04), sb, Vector3(lx, 0.535, 0.2), HE, "sky", Vector3.ZERO, 3, 1)
-		_amesh_rbox(Vector3(0.25, 0.34, 0.27), sb, Vector3(lx, 0.35, 0.02), P, "lit", Vector3.ZERO, 3, 0.34, 10)
-		_amesh_ell(Vector3(0.036, 0.036, 0.025), sb, Vector3(lx, 0.36, 0.175), PL, "lit", Vector3.ZERO, 3, 0)
-		_amesh_ell(Vector3(0.026, 0.026, 0.022), sb, Vector3(lx - 0.028, 0.388, 0.17), PL, "lit", Vector3.ZERO, 3, 0)
-		_amesh_ell(Vector3(0.026, 0.026, 0.022), sb, Vector3(lx + 0.028, 0.388, 0.17), PL, "lit", Vector3.ZERO, 3, 0)
-		_amesh_tor(0.15, 0.2, sb, Vector3(lx, 0.215, 0.015), G, "lit", Vector3.ZERO, 3, 48, 16)
-		_amesh_rbox(Vector3(0.34, 0.19, 0.46), ftb, Vector3(lx, 0.105, 0.05), PL, "lit", Vector3.ZERO, 3, 0.34, 10)
-		_amesh_rbox(Vector3(0.37, 0.07, 0.52), ftb, Vector3(lx, 0.035, 0.06), G, "lit", Vector3.ZERO, 3, 0.42, 8)
-		_amesh_rbox(Vector3(0.32, 0.13, 0.14), ftb, Vector3(lx, 0.075, 0.3), G, "lit", Vector3.ZERO, 3, 0.38, 8)
-		_amesh_sph(0.045, ftb, Vector3(lx, 0.085, 0.375), CY, "sky", 3, 24, 12)
-		_amesh_tor(0.032, 0.055, ftb, Vector3(lx, 0.175, 0.283), G, "lit", Vector3(90, 0, 0), 3, 32, 10)
-		_amesh_ell(Vector3(0.03, 0.032, 0.028), ftb, Vector3(lx, 0.175, 0.29), HE, "sky", Vector3.ZERO, 3, 1)
-		_amesh_rbox(Vector3(0.36, 0.04, 0.06), ftb, Vector3(lx, 0.13, -0.19), G, "lit", Vector3.ZERO, 3, 0.42, 5)
-		_amesh_tor(0.03, 0.06, ftb, Vector3(lx, 0.08, -0.225), G, "lit", Vector3(90, 0, 0), 3, 24, 8)
-		_amesh_sph(0.022, ftb, Vector3(lx, 0.08, -0.232), HE, "sky", 3, 16, 8)
-	# ===== grp 4: Jeff's own pink hat robot-ified (gold hat band + conchos + heart buckle, slim antennae w/ orbs), his pink
-	# glasses kept visible inside thin glowing cyan robot eye-rims, open gold headset arms, pink cheek-guard fins, rainbow
-	# serape fan (red/orange/yellow/green/blue/violet panels + gold tassels + clasp) on the back, back thruster nozzles + flames
-	_amesh_tor(0.112, 0.152, "hat", Vector3(0, 2.03, -0.06), G, "lit", Vector3.ZERO, 4, 64, 24)
-	_amesh_tor(0.035, 0.06, "hat", Vector3(0, 2.03, 0.072), G, "lit", Vector3(90, 0, 0), 4, 32, 10)
-	_amesh_ell(Vector3(0.04, 0.042, 0.03), "hat", Vector3(0, 2.032, 0.082), HE, "sky", Vector3.ZERO, 4, 1)
-	for sg in [1.0, -1.0]:
-		_amesh_sph(0.026, "hat", Vector3(0.066 * sg, 2.03, 0.05), G2, "lit", 4, 20, 10)
-		_amesh_sph(0.026, "hat", Vector3(0.113 * sg, 2.03, 0.0), G2, "lit", 4, 20, 10)
-	for sg in [1.0, -1.0]:
-		_amesh_cyl(0.016, 0.024, 0.32, "hat", Vector3(0.225 * sg, 2.17, -0.02), G, "lit", Vector3(0, 0, -24 * sg), 4, 24, 5)
-		_amesh_sph(0.055, "hat", Vector3(0.305 * sg, 2.335, -0.02), P if sg > 0 else CY, "sky", 4, 28, 14)
-	for sg in [1.0, -1.0]:
-		_amesh_tor(0.031, 0.041, "head", Vector3(0.056 * sg, 1.822, 0.152), CY, "sky", Vector3(90, 0, 0), 4, 48, 16, Vector3(1.18, 1.0, 0.76))
-	for sg in [1.0, -1.0]:
-		_amesh_cyl(0.012, 0.012, 0.19, "head", Vector3(0.128 * sg, 1.835, 0.04), G, "lit", Vector3(-95, -14 * sg, 0), 4, 20, 4)
-		_amesh_sph(0.02, "head", Vector3(0.152 * sg, 1.826, -0.055), CY, "sky", 4, 16, 8)
-		_amesh_rbox(Vector3(0.03, 0.1, 0.085), "head", Vector3(0.148 * sg, 1.715, 0.005), P, "lit", Vector3.ZERO, 4, 0.4, 6)
-	var fan_cols := [HE, RB, G, RG, BL, VI]
-	var fan_ang := [-52.0, -31.0, -10.0, 10.0, 31.0, 52.0]
-	for fi in 6:
-		var fa: float = fan_ang[fi]
-		var far: float = deg_to_rad(fa)
-		var fcz: float = -0.452 - 0.018 * float(fi)
-		var fcx: float = sin(far) * 0.225
-		var fcy: float = 1.815 + (cos(far) - 1.0) * 0.085
-		_amesh_ell(Vector3(0.086, 0.42, 0.07), "chest", Vector3(fcx, fcy, fcz), fan_cols[fi], "lit", Vector3(0, 0, -fa), 4, 7)
-		_amesh_sph(0.052, "chest", Vector3(fcx + sin(far) * 0.42, fcy + cos(far) * 0.42, fcz), G, "lit", 4, 32, 16)
-	_amesh_rbox(Vector3(0.46, 0.07, 0.12), "chest", Vector3(0, 1.44, -0.435), G, "lit", Vector3.ZERO, 4, 0.4, 6)
-	for sg in [1.0, -1.0]:
-		_amesh_tor(0.06, 0.09, "chest", Vector3(0.32 * sg, 1.46, -0.43), G, "lit", Vector3(0, 0, 22 * sg), 4, 40, 12)
-		_amesh_cyl(0.0, 0.085, 0.34, "chest", Vector3(0.384 * sg, 1.302, -0.43), RB, "sky", Vector3(0, 0, 22 * sg), 4, 36, 8)
-		_amesh_sph(0.055, "chest", Vector3(0.36 * sg, 1.39, -0.43), CY, "sky", 4, 28, 14)
-	var tris_a := 0
-	for e in armor_meshes:
-		var am: Mesh = (e[0] as MeshInstance3D).mesh
-		if am: tris_a += am.get_faces().size() / 3
-	print("pillar: robotjeff armour=%d tris jeff=%d tris total=%d prims=%d" % [tris_a, tris_j, tris_a + tris_j, armor_meshes.size()])
+	jbody = jeff.find_children("*", "MeshInstance3D", true, false)
+	for bm in jbody: (bm as Node).set_meta("vis0", (bm as MeshInstance3D).visible)
+	armor_meshes = RobotShell.attach("res://art/robot_jeff.glb", jskel)
+	print("pillar: robotjeff groups=%d" % armor_meshes.size())
 	_robot_set(false)
+
+func _jbody_show(on: bool) -> void:
+	if jbody_on == on: return
+	jbody_on = on
+	for bm in jbody:
+		(bm as MeshInstance3D).visible = on and bool((bm as Node).get_meta("vis0", true))
+
+func _armor_glow(gain: float, pulse := 0.0, hit := 0.0) -> void:
+	for e in armor_meshes:
+		var mt := (e[0] as MeshInstance3D).material_override as ShaderMaterial
+		mt.set_shader_parameter("glow_gain", gain); mt.set_shader_parameter("pulse", pulse); mt.set_shader_parameter("hit", hit)
 
 func _find_named(root: Node, nm: String) -> Node3D:
 	if root == null: return null
@@ -2763,19 +2489,10 @@ func _set_jscale(v: float) -> void:
 	if jeff: jeff.scale = Vector3.ONE * v
 
 func _robot_set(on: bool) -> void:
-	armor_all = on
-	for e in armor_meshes:
-		var nd: Node3D = e[0]
-		nd.visible = on
-		if e.size() > 2: nd.transform = e[2]
+	_armor_set_vis(31 if on else 0)
 
 func _armor_stage(st: int) -> void:
-	armor_all = st >= 4
-	for e in armor_meshes:
-		var nd: Node3D = e[0]
-		var vis: bool = int(e[1]) <= st
-		if nd.visible != vis: nd.visible = vis
-		if not vis and e.size() > 2: nd.transform = e[2]
+	_armor_set_vis((1 << (mini(st, 4) + 1)) - 1)
 
 func _jhas(nm: String) -> bool:
 	return jap != null and jap.has_animation(nm)
