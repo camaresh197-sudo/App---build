@@ -26,3 +26,8 @@ Music length and section grid stay the same.
 - Lyrics: keep the user's own lines; change only "Power to the max, Thrusters on!" (said twice) and add Jeff "Get off my stage, bitch!" + suit "Ow, my ass!" at the end.
 - Suit dance = foot and hand targets + 2-bone IK, so feet stay planted.
 - Neon strips of the pillar stick 0.6 m out of the stage floor (the little pink/yellow blocks): shorten.
+
+## Second pass (user 2026-12-22 ~06:25 UTC: 2 hours, "do whatever you want", until ~08:25)
+- Done + committed: S5 suit built round the hero; S9 crash into the chair; Act 1 close coverage; gameplay stage/crew/sky/sky props;
+  finisher uppercut; first-person fists; S4 hero looks up.
+- Left: full tests + skip/natural state check, re-render video, send it, ask about push.
