@@ -322,6 +322,8 @@ func stop() -> void:
 	for n in [deck, clouds, bow_arc, gas, tails, bay, bay_roof, splat, turd]:
 		if n != null and is_instance_valid(n): n.queue_free()
 	for b in beams: b.queue_free()
+	for n in _fp: n.queue_free()
+	_fp = []
 	beams = []; deck = null; clouds = null; bow_arc = null; gas = null; tails = null; bay = null; bay_roof = null; splat = null; turd = null
 	for mi in _jfaces:
 		for bi in (mi as MeshInstance3D).get_blend_shape_count(): mi.set_blend_shape_value(bi, 0.0)
@@ -609,6 +611,37 @@ func finisher(ft: float, az: float, tm: float) -> void:
 		suit(land, az + 0.15, Moves.at("crouch flex flexs ~flexs boxc ~boxc flex ptfwd", b, false), 1.1)
 		face("wink" if ft > 2.9 else "smug", tm)
 		L._flames_off()
+
+# first person: you are in the suit. Its forearms and fists sit in view; each shot throws the next fist
+var _fp: Array = []
+var _fp_side := 0
+var _fp_last := 0.0
+var _fp_punch := [0.0, 0.0]
+func fp_hands(on: bool, fire: float, dt: float, t: float, climb_v: float, guard: bool) -> void:
+	if _fp.is_empty():
+		for sd in ["L", "R"]:
+			var src: Node3D = L.suit_parts.get("forearm_" + sd)
+			if src == null: return
+			var n: Node3D = src.duplicate()
+			L.cam.add_child(n)
+			for mi in n.find_children("*", "MeshInstance3D", true, false):
+				(mi as MeshInstance3D).layers = 1; (mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_fp.append(n)
+	if fire > _fp_last + 0.05:
+		_fp_side = 1 - _fp_side; _fp_punch[_fp_side] = 1.0
+	_fp_last = fire
+	for i in 2:
+		var n: Node3D = _fp[i]
+		n.visible = on
+		_fp_punch[i] = maxf(0.0, _fp_punch[i] - dt * 5.0)
+		var x := -1.0 if i == 0 else 1.0
+		var jab: float = sin(PI * _fp_punch[i])
+		# climbing: hand over hand on the lift rails
+		var bob := sin(t * 7.0 + (PI if i == 1 else 0.0)) * 0.06 * clampf(absf(climb_v) * 0.25, 0.0, 1.0)
+		var p := Vector3(x * (0.92 - 0.42 * jab), -0.78 + bob + 0.34 * jab, -1.05 - 0.75 * jab)
+		var rx := 1.95 + 0.2 * jab
+		if guard: p = Vector3(x * 0.34, -0.50, -1.0); rx = 2.75
+		n.transform = Transform3D(Basis.from_euler(Vector3(rx, x * (0.32 - 0.25 * jab), 0)), p)
 
 # ================================================================ scenes
 # Act 1 close coverage once the pillar has arrived (pillar.gd still plays the rise, the lights and Jeff's clips)

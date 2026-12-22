@@ -1636,6 +1636,7 @@ func _dance_tick() -> void:
 		var fin: bool = state == "fight" and fight_phase == "finish"
 		dress.duel_crew(gb, loop_t, atan2(cp.x, cp.z), fin and fin_t > 1.4)
 		if fin: dress.finisher(fin_t, fa, t)
+		dress.fp_hands((state == "climb" or state == "fight") and not fin, fire_cd, get_process_delta_time(), t, climb_vel if state == "climb" else 0.0, state == "fight" and guard_on)
 		return
 	var beat := 0.0
 	if state == "intro":
