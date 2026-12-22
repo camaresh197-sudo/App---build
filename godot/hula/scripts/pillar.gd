@@ -2366,6 +2366,7 @@ func _intro_tick(dt: float, raw_dt: float = -1.0) -> void:
 	var step_dt: float = dt if first_tick else maxf(raw_dt, dt)
 	_intro_sim_t += step_dt
 	var next_t: float = intro_t + step_dt
+	if OS.get_environment("ANTHEM_RAW_OUT") != "": _intro_realtime = false    # offline render: the frame clock, not the audio's wall clock
 	var audio_live: bool = intro_p != null and intro_p.stream != null and intro_p.playing and not intro_p.stream_paused
 	if audio_live and _intro_realtime:
 		var pos: float = intro_p.get_playback_position()
