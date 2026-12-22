@@ -13,7 +13,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation as R
 from scipy.interpolate import PchipInterpolator
 A = np.array; B = .42; X, Y, Z = np.eye(3); rad = np.radians
-NAMES = {"J": ("dance", "vogue", "disco_point", "duo_hipbump", "run_man", "grapevine_l", "grapevine_r", "blow_kiss"), "P": ("dance", "disco_point", "duo_hipbump", "run_man", "grapevine_l", "grapevine_r")}
+NAMES = {"J": ("dance", "vogue", "disco_point", "duo_hipbump", "run_man", "floss", "grapevine_l", "grapevine_r", "blow_kiss"), "P": ("dance", "disco_point", "duo_hipbump", "run_man", "floss", "grapevine_l", "grapevine_r")}
 HITS = (.60, 1.02, 1.44)
 unit = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 def ss(a, b, x): t = np.clip((np.asarray(x, float) - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
@@ -160,15 +160,103 @@ FI = lambda sx: (-sx * .10, .55, .83, -sx, 0, 0); FST = (.95, 1.)
 
 
 def run_man(who):
+    """v59 "Lock Strut" (replaces the arm-pumping running man): travels forward 0.40 m a beat on a smooth heel-toe glide,
+    with sharp locking shapes that hit on the beats and hold while the body pops: beat 1 R arm locks up-right / L low,
+    beat 2 the shape sharpens as the weight switches, beat 3 the deepest plie with R hand across the brow and L blade low,
+    beat 4 pops up into a double forward point, arms fold to the ribs on the and."""
     S = 1. if who == "J" else .86; t, clock = looped(); wr = lambda sh: np.mod(clock(sh), 4.)
-    fw = lambda sx: (sx * .20, -.42, .88, -sx * .20, .72, .66); bk = lambda sx: (sx * .42, -.52, -.74, sx * .06, -.42, .91); mid = lambda sx: (sx * .40, -.90, .10, -sx * .05, -.15, .98); hi = lambda sx: (sx * .22, .52, .82, sx * .02, .97, .24)
-    #  L foot lands in front: right arm punches, hips and chest wind against each other
-    d = lambda y, a=fw: dict(hip=(.030, y, .02), hrot=(9, -13, -6), torso=(15, 17, 5), head=(1, -4, -2), armR=a(-1), armL=bk(1), handR=FI(-1), handL=FI(1), gripL=FST, gripR=FST)
-    u = lambda y: dict(hip=(.035, y, -.01), hrot=(-7, 3, -9), torso=(1, 0, 7), head=(-6, 0, -3), armR=mid(-1), armL=mid(1), handR=FI(-1), handL=FI(1), gripL=FST, gripR=FST)
-    e = -.05; st = [(e, "hit", .42, d(-.115)), (.50, "via", 0, u(-.045)), (1 + e, "hit", .42, flip(d(-.115))), (1.50, "via", 0, flip(u(-.045))), (2 + e, "hit", .42, dict(d(-.155), torso=(24, 20, 6))), (2.50, "via", 0, u(-.075)), (3 + e, "hit", .42, dict(flip(d(-.095, hi)), torso=(4, -20, -9), head=(-13, 6, 5))), (3.50, "via", 0, flip(u(-.035)))]
-    f, lag = phrase(51, st, clock, loop=4.); v = (0, -TRAVEL / S); z = .155 / S
-    f["footL"] = feet([(0, .95, .10, z, 8), (2, 2.95, .10, z, 8)], wr, v, .33, 42); f["footR"] = feet([(1, 1.95, -.10, z, -8), (3, 3.95, -.10, z, -8)], wr, v, .33, 42)
-    return dict(S=S, t=t, f=f, lag=dict(lag, foot=0), knee=(.16, .16), ik={"L": [], "R": []})
+    e = -.05; z = .16 / S if who == "J" else .24 / S; xs = .10 / S; v = (0, -TRAVEL / S); stn = 1.45 if who == "J" else 1.10
+    hR0 = (-.30, .86, .44, 0, -.22, .98); gR0 = (.05, .12)
+    hl0 = (.84, -.30, .45, 0, -.95, .30); gl0 = (.08, .16)
+    p0 = dict(hip=(.030, -.060, .012), hrot=(0, 5, -2), torso=(-2, 5, -3), head=(-4, -6, 0),
+              armR=(-.55, .55, .63, -.35, .80, .48), handR=hR0, gripR=gR0,
+              armL=(.80, -.35, .49, .82, -.32, .48), handL=hl0, gripL=gl0,
+              footL=(.11, .10, 0, 10, 0), footR=(-.09, .02, 0, -8, 22))
+    p0v = dict(hip=(.018, -.100, .006), hrot=(3, 3, -1), torso=(4, 3, -1), head=(-1, -4, 0),
+               armR=(-.58, .48, .66, -.30, .82, .48), handR=hR0, gripR=gR0,
+               armL=(.82, -.38, .42, .84, -.34, .40), handL=hl0, gripL=gl0,
+               footL=(.11, .10, 0, 10, 0), footR=(-.09, .02, 0, -8, 10))
+    p1 = dict(hip=(-.035, -.065, .012), hrot=(-1, -3, 1), torso=(-3, -5, 2), head=(-3, -2, 0),
+              armR=(-.58, .62, .53, -.38, .86, .34), handR=(-.34, .89, .30, 0, -.15, .99), gripR=gR0,
+              armL=(.84, -.30, .44, .86, -.26, .38), handL=hl0, gripL=gl0,
+              footL=(.10, .02, 0, 8, 18), footR=(-.10, .10, 0, -10, 0))
+    p1v = dict(hip=(-.012, -.100, .008), hrot=(4, -1, 0), torso=(5, -2, 0), head=(0, 0, 0),
+               armR=(-.68, .42, .60, .25, .52, .82), handR=(.26, .55, .79, 0, -.35, .94), gripR=gR0,
+               armL=(.85, -.38, .28, .88, -.34, .24), handL=hl0, gripL=gl0,
+               footL=(.10, .02, 0, 8, 4), footR=(-.10, .10, 0, -10, 0))
+    p2 = dict(hip=(.035, -.115, .015), hrot=(6, 2, 0), torso=(8, 3, 0), head=(8, -3, 0),
+              armR=(-.85, .30, .42, .75, .20, .45), handR=(.80, .16, .40, 0, -.98, -.18), gripR=(.08, .15),
+              armL=(.85, -.50, .15, .88, -.42, .12), handL=(.86, -.48, .14, 0, -.90, .42), gripL=(.05, .10),
+              footL=(.11, .10, 0, 10, 0), footR=(-.09, .02, 0, -8, 26))
+    p2v = dict(hip=(.028, -.098, .012), hrot=(4, 1, 0), torso=(5, 1, 0), head=(3, -1, 0),
+               armR=(-.62, .34, .70, .05, .42, .90), handR=(.04, .44, .90, 0, 0, 1), gripR=gR0,
+               armL=(.78, -.22, .58, .60, .05, .80), handL=(.62, .08, .78, 0, -.2, .97), gripL=gl0,
+               footL=(.11, .10, 0, 10, 0), footR=(-.09, .02, 0, -8, 12))
+    p3 = dict(hip=(-.020, -.035, .015), hrot=(-4, 0, 1), torso=(-6, -1, 2), head=(-3, 0, 0),
+              armR=(-.50, .30, .81, -.50, .30, .81), handR=(-.48, .28, .83, 0, 0, 1), gripR=(.05, .10),
+              armL=(.50, .30, .81, .50, .30, .81), handL=(.48, .28, .83, 0, 0, 1), gripL=(.05, .10),
+              footL=(.10, .02, 0, 8, 16), footR=(-.10, .10, 0, -10, 0))
+    p3v = dict(hip=(-.008, -.085, .010), hrot=(4, 0, 0), torso=(5, 0, 0), head=(0, 0, 0),
+               armR=(-.55, -.72, -.42, .55, -.15, .82), handR=(.55, -.15, .82, 0, -.5, -.86), gripR=(.2, .3),
+               armL=(.55, -.72, -.42, -.55, -.15, .82), handL=(-.55, -.15, .82, 0, -.5, -.86), gripL=(.2, .3),
+               footL=(.10, .02, 0, 8, 22), footR=(-.10, .10, 0, -10, 0))
+    st = [(e, "hit", .28, p0), (.50, "via", 0, p0v), (1 + e, "hit", .28, p1), (1.50, "via", 0, p1v),
+          (2 + e, "hit", .26, p2), (2.50, "via", 0, p2v), (3 + e, "hit", .28, p3), (3.50, "via", 0, p3v)]
+    f, lag = phrase(51, st, clock, loop=4.); f["footL"] = feet([(0, stn, xs, z, 8), (2, 2 + stn, xs, z, 8)], wr, v, .065, 26)
+    f["footR"] = feet([(1, 1 + stn, -xs, z, -8), (3, 3 + stn, -xs, z, -8)], wr, v, .065, 26)
+    return dict(S=S, t=t, f=f, lag=dict(lag, foot=0), knee=(.22, .22), ik={"L": [], "R": []})
+
+
+def floss(who):
+    """v59 "The Frame-Off" (replaces the floss arm swings, research docs/research/pro_dance.md): 4-beat in-place loop,
+    held geometric frames with body pops. Outer arm locks high (beat 1), the body pops under it as the weight switches
+    (beat 2), both hands frame the face (beat 3), outer arm cuts low while the inner arm stays crossed at the waist
+    (beat 4). Jeff is the left dancer (outer = R); Patrick is the mirror image."""
+    S = 1. if who == "J" else .86; t, clock = looped()
+    F = lambda x, z, l=0, y=0, h=0: (x, z, l, y, h)
+    fi = F(.10, .02, 0, 10, 0); fo = F(-.30, .02, 0, -34, 0); to = F(-.32, .02, 0, -42, 34); ti = F(.10, .02, 0, 10, 30)
+    hiR = dict(armR=(-.78, .58, .18, -.35, .92, .18), handR=(-.28, .94, .18, 0, .08, .99), gripR=(.05, .12))
+    lcL = dict(armL=(.10, -.84, .36, -.72, -.46, .42), handL=(-.82, -.40, .38, 0, -.92, .38), gripL=(.10, .18))
+    face = dict(armL=(.62, -.55, .30, -.42, .82, .38), handL=(-.35, .88, .28, 0, 0, 1), gripL=(.05, .10),
+                armR=(-.62, -.55, .30, .42, .82, .38), handR=(.35, .88, .28, 0, 0, 1), gripR=(.05, .10))
+    # beat 1: HIGH FRAME (main accent)
+    a0 = dict(hip=(.055, -.075, .012), hrot=(-2, -8, -5), torso=(-5, -12, -6), head=(-3, -16, -7),
+              footL=fi, footR=to, **hiR, **lcL)
+    # and 1: rebound down, silhouette holds
+    a0v = dict(hip=(.045, -.125, .010), hrot=(3, -6, -2), torso=(5, -10, -2), head=(0, -12, -3),
+               footL=fi, footR=F(-.32, .02, 0, -42, 6),
+               armR=(-.82, .50, .26, -.38, .90, .20), handR=(-.30, .92, .20, 0, .08, .99), gripR=(.05, .12), **lcL)
+    # beat 2: FRAME POP (body hit; arms keep their shape, weight to the outer leg)
+    a1 = dict(hip=(-.060, -.120, .008), hrot=(5, -8, -6), torso=(9, -10, -7), head=(8, -12, -5),
+              footL=ti, footR=fo,
+              armR=(-.86, .52, .10, -.30, .95, .10), handR=(-.30, .93, .14, 0, .08, .99), gripR=(.05, .12), **lcL)
+    # and 2: rebound, hands pass the sternum, palms in, elbows leading
+    a1v = dict(hip=(0, -.080, .006), hrot=(3, -3, 0), torso=(5, -4, 0), head=(0, -5, 0),
+               footL=F(.10, .02, 0, 10, 12), footR=fo,
+               armL=(.34, -.76, .46, -.36, .52, .75), handL=(-.25, .62, .62, 0, -.3, -.95), gripL=(.08, .14),
+               armR=(-.34, -.76, .46, .36, .52, .75), handR=(.25, .62, .62, 0, -.3, -.95), gripR=(.08, .14))
+    # beat 3: CROWN / FACE FRAME (second accent, unison)
+    a2 = dict(hip=(0, -.045, .015), hrot=(-5, 0, 2), torso=(-8, 0, 3), head=(-7, -4, -8),
+              footL=fi, footR=fo, **face)
+    # and 3: elbows peel down, wrists flick open, hips sink toward the inner leg
+    a2v = dict(hip=(.040, -.105, .010), hrot=(2, -3, 0), torso=(5, -5, -1), head=(-2, -6, -3),
+               footL=fi, footR=fo,
+               armR=(-.72, -.42, .52, -.20, .48, .84), handR=(.10, .55, .72, 0, -.4, .9), gripR=(.06, .12),
+               armL=(.50, -.62, .52, -.10, -.15, .96), handL=(-.12, -.20, .95, 0, -.8, .3), gripL=(.08, .14))
+    # beat 4: LOW BLADE LOCK (low hit; outer arm cuts low, inner hand at the waist)
+    loR = dict(armR=(-.55, -.72, .28, -.82, .12, .45), handR=(-.86, .18, .42, -.15, -.45, .88), gripR=(.05, .10))
+    a3 = dict(hip=(.060, -.140, .012), hrot=(2, -8, -7), torso=(5, -14, -8), head=(4, -16, -8),
+              footL=fi, footR=fo, **loR, **lcL)
+    # and 4: rebound, outer elbow lifts first, forearm arcs up/out to HIGH, inner hand glued at the waist
+    a3v = dict(hip=(.030, -.065, .010), hrot=(-2, -6, 0), torso=(-2, -8, -2), head=(-2, -10, -2),
+               footL=fi, footR=fo,
+               armR=(-.78, .34, .30, -.62, .62, .48), handR=(-.52, .74, .30, 0, .08, .99), gripR=(.05, .12), **lcL)
+    st = [(0, "hit", .28, a0), (.5, "via", 0, a0v), (1, "hit", .28, a1), (1.5, "via", 0, a1v),
+          (2, "hit", .26, a2), (2.5, "via", 0, a2v), (3, "hit", .28, a3), (3.5, "via", 0, a3v)]
+    if who == "P":
+        st = [(b, k, g, flip(d)) for b, k, g, d in st]
+    f, lag = phrase(51, st, clock, loop=4.)
+    return dict(S=S, t=t, f=f, lag=lag, knee=(.30, .30), ik={"L": [], "R": []})
 
 
 def grapevine(who, right=True):
@@ -247,7 +335,7 @@ def dance(who):
     return dict(S=S, t=t, f=f, lag=lag, knee=(.34, .34), ik={"L": [], "R": []})
 
 
-MOVES = {"dance": dance, "vogue": vogue, "disco_point": disco, "duo_hipbump": bump, "run_man": run_man, "grapevine_r": grapevine, "grapevine_l": lambda w: grapevine(w, False), "blow_kiss": blow_kiss}
+MOVES = {"dance": dance, "vogue": vogue, "disco_point": disco, "duo_hipbump": bump, "run_man": run_man, "floss": floss, "grapevine_r": grapevine, "grapevine_l": lambda w: grapevine(w, False), "blow_kiss": blow_kiss}
 WRIST_MAX = float(os.environ.get("WRIST_MAX", "70"))                                                                   # degrees the hand may fold off the forearm
 def wrist_limit(fw, k, sx):
     """the fingers direction is a world aim: when the hand lags a fast arm swing it can point back along the forearm. Rotate it about the
