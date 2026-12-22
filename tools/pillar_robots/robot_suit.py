@@ -4,7 +4,7 @@ import sys,json,struct,numpy as np
 from shapes import *
 R_='#ea1c30';RD='#8f0f1e';W='#fbf1df';G='#ffc233';K='#1b1a26';S='#b3bccf';C='#33e0ff';A_='#ff9d1c';B='#7a3d16';T='#3a2140';HR='#2a1c1a'
 SR=['#ea1c30','#ff8a1f','#ffd92e','#28c46a','#1fa0ff']
-PIV={'pelvis':(None,(0,1.43,0)),'torso':('pelvis',(0,.16,0)),'chest_core':('torso',(0,.33,.255)),'beads':('torso',(0,.56,.01)),'backpack':('torso',(0,.36,-.27)),
+PIV={'pelvis':(None,(0,1.43,0)),'groin':('pelvis',(0,-.02,.0)),'torso':('pelvis',(0,.16,0)),'chest_core':('torso',(0,.33,.255)),'beads':('torso',(0,.56,.01)),'backpack':('torso',(0,.36,-.27)),
  'neck':('torso',(0,.60,0)),'head':('neck',(0,.10,.01)),'visor':('head',(0,.17,.0)),'crest_V':('head',(0,.315,0)),
  'thruster_@':('backpack',(.20,-.06,-.09)),'ear_@':('head',(.178,.14,0)),'shoulder_@':('torso',(.455,.47,0)),'upperarm_@':('shoulder_@',(0,0,0)),'forearm_@':('upperarm_@',(.085,-.40,0)),'fist_@':('forearm_@',(.048,-.355,.0)),
  'thigh_@':('pelvis',(.185,-.06,0)),'shin_@':('thigh_@',(0,-.60,0)),'foot_@':('shin_@',(0,-.56,0)),'thruster_foot_@':('foot_@',(0,-.12,-.10))}
@@ -20,7 +20,6 @@ def L(vf,d,R=None): return ((vf[0]@np.asarray(R).T if R is not None else vf[0])+
 H=np.array
 # ------------------------------------------------ pelvis: dark hips, charro belt, sun buckle, side skirts
 P(Y([(-.20,.06,.06),(-.19,.13,.12),(-.12,.21,.165),(-.02,.235,.180),(.06,.215,.165),(.075,.19,.14)],56,2.8),K,'pelvis',.5)
-P(Y([(-.215,.03,.07),(-.20,.075,.115),(-.12,.115,.182),(-.02,.12,.196),(.03,.10,.185),(.035,.06,.15)],48,3.),R_,'pelvis',.9)
 P(Y([(.022,.20,.15),(.026,.236,.183),(.04,.242,.189),(.094,.242,.189),(.108,.236,.183),(.112,.20,.15)],64,2.8),B,'pelvis',.55)
 for y in (.030,.104): P(torus((0,y,0),.239,.186,.008,seg=64,k=8,n=2.8),G,'pelvis',1.)
 for i in range(14):
@@ -30,6 +29,13 @@ sk=poly([(-.115,.055),(.115,.055),(.135,-.15),(.05,-.215),(-.05,-.215),(-.135,-.
 bw=lambda r:(lambda v:np.stack([np.sin(v[:,0]/r)*(r+v[:,2]),v[:,1],np.cos(v[:,0]/r)*(r+v[:,2])-r],1))
 for q,col,t,g in ((1.,G,.018,1.),(.88,R_,.026,.9),(.50,W,.034,.8)): P2(L(plate(sk*q+[0,-.035*(1-q)*2],t,.005,warp=bw(.16)),(.232,.01,.0),rot('z',13)@rot('y',90)),col,'pelvis',g)
 P2(L(plate(star(4,.42)*.038,.012,.003,dome=.004),(.302,-.075,0),rot('z',13)@rot('y',90)),G,'pelvis',1.)
+# ------------------------------------------------ groin guard: its own armour piece; a shell between the legs, a flat shield in front, two hinges that lock on the belt
+P(Y([(-.200,.03,.07),(-.185,.075,.118),(-.10,.112,.186),(.0,.122,.198),(.040,.112,.192),(.046,.07,.15)],48,3.),R_,'groin',.9)
+gs=poly([(-.120,.030),(.120,.030),(.112,-.050),(.062,-.135),(0,-.172),(-.062,-.135),(-.112,-.050)],7)
+for q,col,t,g in ((1.,G,.016,1.),(.88,R_,.024,.9),(.56,K,.030,.6)): P(L(plate(gs*q+[0,-.055*(1-q)],t,.005,warp=bw(.26)),(0,0,.192),rot('x',5)),col,'groin',g)
+P(L(plate(star(4,.42)*.040,.012,.003,dome=.004),(0,-.055,.222),rot('x',5)),G,'groin',1.)
+for y in (.004,-.052): P2(ell((.098,y,.198),(.010,.010,.010),12,8),S,'groin',1.)
+P2(rbox((.128,.040,.176),(.040,.052,.034),.3),S,'groin',1.); P2(ell((.128,.040,.196),(.012,.012,.010),14,8),G,'groin',1.)
 # ------------------------------------------------ torso: ribbed waist, big V chest, charro lapels
 for i in range(4):
     y=-.055+.052*i; r=.165+.012*i

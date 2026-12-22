@@ -11,13 +11,14 @@ const BT := 60.0 / 134.4
 const TOP := 238.0
 const LIPS := "res://data/data_pillar_lips.json"
 const SUIT_Z := 15.0            # where the suit stands in the arena (S8), in front of the pillar
-const ORDER := ["pelvis", "torso", "chest_core", "beads", "backpack", "thruster_L", "thruster_R", "neck", "head", "visor", "crest_V", "ear_L", "ear_R",
+const ORDER := ["pelvis", "groin", "torso", "chest_core", "beads", "backpack", "thruster_L", "thruster_R", "neck", "head", "visor", "crest_V", "ear_L", "ear_R",
 	"shoulder_L", "shoulder_R", "upperarm_L", "upperarm_R", "forearm_L", "forearm_R", "fist_L", "fist_R", "thigh_L", "thigh_R", "shin_L", "shin_R", "foot_L", "foot_R"]
-# assembly order: from the boots up, around the hero; the helmet comes down over his head last
-const STAGE := {"foot_L": 0, "foot_R": 0, "shin_L": 1, "shin_R": 1, "pelvis": 2, "thigh_L": 2, "thigh_R": 2, "torso": 3, "chest_core": 3, "beads": 3,
-	"backpack": 4, "thruster_L": 4, "thruster_R": 4, "shoulder_L": 4, "shoulder_R": 4, "upperarm_L": 4, "upperarm_R": 4, "forearm_L": 4, "forearm_R": 4,
-	"fist_L": 5, "fist_R": 5, "neck": 6, "head": 6, "visor": 6, "crest_V": 6, "ear_L": 6, "ear_R": 6}
-const LAND_B := [1.0, 6.0, 12.0, 18.0, 24.0, 33.0, 36.0]      # beat (from S5) each stage hits home
+# assembly order: the helmet first (from then on he sings in the suit's voice), then from the boots up, the fists last
+const STAGE := {"head": 0, "visor": 0, "crest_V": 0, "ear_L": 0, "ear_R": 0, "foot_L": 1, "foot_R": 1, "shin_L": 2, "shin_R": 2, "pelvis": 3, "thigh_L": 3, "thigh_R": 3,
+	"groin": 4, "torso": 5, "chest_core": 5, "beads": 5, "neck": 5, "backpack": 6, "thruster_L": 6, "thruster_R": 6, "shoulder_L": 6, "shoulder_R": 6,
+	"upperarm_L": 6, "upperarm_R": 6, "forearm_L": 6, "forearm_R": 6, "fist_L": 7, "fist_R": 7}
+const PRE := 3.0                                                # beats of the hangar before S5's first word: the helmet has to be on by then
+const LAND_B := [-1.0, 3.0, 7.0, 11.0, 14.0, 18.0, 24.0, 33.0]      # beat (from S5) each stage hits home
 const HERO_UP := 0.08                                           # the boots' soles
 const FLY := 0.46
 
@@ -283,17 +284,17 @@ func props_off() -> void:
 # gameplay: everything of the show goes away
 # the real hero, standing in the hangar while the suit is built round him (borrowed from the chair; stop() gives him back)
 var _hero_home := false
-func hero_stand(k: Array, lift: float, tm: float, fists := 0.0) -> void:      # in dance pose k; the suit's parts ride on the same joints
+func hero_stand(k: Array, lift: float, tm: float, fists := 0.0, helmet := false) -> void:      # in dance pose k; the suit's parts ride on the same joints
 	var h = L._seat_h3d; var pv: Node3D = L.seat_hero
 	if h == null or pv == null: return
 	if pv.get_parent() != bay:
 		pv.get_parent().remove_child(pv); bay.add_child(pv); _hero_home = false
 	pv.visible = true; pv.position = Vector3(0, lift, 0); pv.rotation = Vector3(0, PI + float(k[9]), 0)      # (his rig is built facing the seat's way)
-	h.talk = lip("suit", tm).x                                   # he sings his own line
 	h.pose(0.0, 0.0, 0.0)
 	var J := Moves.hero_joints(k)
 	for nm in J["loc"]: (h.j[nm] as Node3D).basis = J["loc"][nm]
 	(h.j["pelvis"] as Node3D).position = J["p"]
+	if helmet: (h.j["head"] as Node3D).scale = Vector3.ONE * 0.3      # his head and hat are inside the helmet now
 	for sd in ["l", "r"]:
 		for nm in ["thigh_", "shin_", "foot_", "toe_", "uarm_", "fore_", "hand_"]: (h.j[nm + sd] as Node3D).rotation = Vector3.ZERO
 		var c := -lerpf(0.35, 1.45, fists)
@@ -310,6 +311,7 @@ func hero_sit() -> void:
 		pv.get_parent().remove_child(pv); L.seat_lift.add_child(pv)
 	pv.visible = false; pv.rotation = Vector3.ZERO; pv.position = Vector3(0, L.SEAT_HERO_DY, L.SEAT_HERO_DZ)
 	h.look = Vector2.ZERO; h.talk = 0.0
+	(h.j["head"] as Node3D).scale = Vector3.ONE
 	for nm in ["spine", "spine2", "chest", "neck", "neck2", "clav_l", "clav_r"]: (h.j[nm] as Node3D).rotation = Vector3.ZERO
 	h.pose(0.0)
 	for sd in ["l", "r"]:
@@ -450,7 +452,8 @@ func suit(pos: Vector3, yaw: float, k: Array, sc := 1.0, ages := {}, tilt := Vec
 			var sd := 1.0 if i % 2 == 0 else -1.0
 			var off := Vector3(sd * (2.6 + 1.6 * h), 1.2 + 1.8 * h, -2.8 - 1.2 * h) * (1.0 - e)
 			var tw := Vector3((1.0 - h) * 2.8, sd * 3.4, h * 2.6)
-			if int(st) == 6: off = Vector3(0, 1.7 * (1.0 - e), 0); tw = Vector3.ZERO      # the helmet comes straight down over his head
+			if int(st) == 0: off = Vector3(0, 1.7 * (1.0 - e), 0); tw = Vector3.ZERO      # the helmet comes straight down over his head
+			if int(st) == 4: off = Vector3(0, -0.25, -2.4) * (1.0 - e); tw = Vector3(0, 0, 3.0)      # the groin guard flies straight in from the front and locks on the belt
 			var f := lerpf(0.3, 1.2, e)
 			if u > 0.62: f = 1.0 + 0.22 * exp(-4.4 * (u - 0.62) / 0.38) * cos((u - 0.62) / 0.38 * PI * 2.2)
 			if u >= 1.0: f = 1.0
@@ -778,14 +781,14 @@ func scene(tm: float) -> bool:
 	if tm < _last_tm - 0.05 or tm > _last_tm + 1.5: _fired.clear()
 	_last_tm = tm
 	props_off()
-	if tm < L.mk_s5 or tm >= L.mk_s6 + 4.0 * BT: hero_sit()
+	if tm < L.mk_s5 - PRE * BT or tm >= L.mk_s6 + 4.0 * BT: hero_sit()
 	var done := true
 	if tm < L.mk_s1: done = false
 	elif tm < L.mk_s2: s1(tm, (tm - L.mk_s1) / BT)
 	elif tm < L.mk_s3:
 		_stage_look((tm - L.mk_s1) / BT); done = false
 	elif tm < L.mk_s4: s3(tm, (tm - L.mk_s3) / BT)
-	elif tm < L.mk_s5: s4(tm, (tm - L.mk_s4) / BT)
+	elif tm < L.mk_s5 - PRE * BT: s4(tm, (tm - L.mk_s4) / BT)
 	elif tm < L.mk_s6: s5(tm, (tm - L.mk_s5) / BT)
 	elif tm < L.mk_s7: s6(tm, (tm - L.mk_s6) / BT)
 	elif tm < L.mk_s8: s7(tm, (tm - L.mk_s7) / BT)
@@ -986,7 +989,7 @@ func s4(tm: float, b: float) -> void:
 	else:
 		# ride with them: round the pillar, down, and into the floor
 		var c := b - 20.0
-		var u := clampf(c / 11.6, 0.0, 1.0)
+		var u := clampf(c / (11.8 - PRE), 0.0, 1.0)
 		var sp := _dive(u); var fw := (_dive(minf(u + 0.01, 1.0)) - _dive(maxf(u - 0.01, 0.0))).normalized()
 		if L.seat_lift: L.seat_lift.visible = false
 		swarm(sp, fw, 2.3 - 1.0 * u, 1.7, tm, 5.0, 1.0)
@@ -1028,19 +1031,19 @@ func _roof(age: float, at: Vector3, sc: float) -> void:           # twelve plate
 
 func _clank(tm: float, st: int, pos: Vector3, txt := "CLANK!") -> void:
 	L._sfx("clank", 1.0); shake(0.28)
-	L._spark_at(pos, [L.C_CYAN, L.C_ORG, L.C_YEL, L.C_PINK, L.C_CYAN, L.C_PINK, L.C_YEL][st], 18)
+	L._spark_at(pos, [L.C_CYAN, L.C_ORG, L.C_YEL, L.C_PINK][st % 4], 18)
 	L._popup(pos + Vector3(0.95 if st % 2 == 0 else -0.95, 0.35, 0.4), txt, L.C_YEL)
-	L._suit_ring(tm, [L.C_CYAN, L.C_ORG, L.C_YEL, L.C_PINK, L.C_CYAN, L.C_PINK, L.C_YEL][st])
+	L._suit_ring(tm, [L.C_CYAN, L.C_ORG, L.C_YEL, L.C_PINK][st % 4])
 
 # state of the assembly at a beat counted from S5: [last stage shown, {stage: age}], with the clank of every landing
 func _build_state(tm: float, b5: float) -> Array:
 	var up := -1; var ages := {}
-	for st in 7:
+	for st in LAND_B.size():
 		var t0: float = L.mk_s5 + float(LAND_B[st]) * BT - 0.41
 		if tm < t0: continue
 		up = st; ages[st] = tm - t0
 		if once("land%d" % st, tm, t0 + 0.38):
-			_clank(tm, st, Vector3(0, [0.15, 0.4, 0.8, 1.2, 1.35, 0.9, 1.7][st], 0.35), "SUIT UP!" if st == 6 else "CLANK!")
+			_clank(tm, st, Vector3(0, [1.7, 0.15, 0.4, 0.8, 0.8, 1.2, 1.35, 0.9][st], 0.35), "SUIT UP!" if st == 7 else "CLANK!")
 		flash(tm, t0 + 0.38, 0.32)
 	return [up, ages]
 
@@ -1051,27 +1054,34 @@ func _kick(b5: float) -> float:                                   # camera kick 
 	return v
 
 # ---- S5: the hangar. The hero dances; every part locks onto the limb it belongs to and moves with it from then on
-const S5A := "rest - hands - shrug - rest knee ~knee stomp ~stomp boxb - step ~step clap ~clap shrug - hips ptup ~ptup boxb - - flex flexs ~flexs boxc ~boxc flex ptfwd"
+const S5A := "look - rest rest crownup - hands shrug - rest - knee ~knee stomp boxb - step ~step clap ~clap shrug - hips ptup ~ptup boxb - - flex flexs ~flexs boxc ~boxc flex ptfwd"
 func s5(tm: float, b: float) -> void:
 	_in_bay(tm, 0.06)
 	gl(0.22)
 	var bs := _build_state(tm, b)
 	parts(bs[0])
-	var ks := Moves.at(S5A, b, false)
+	var ks := Moves.at(S5A, b + PRE, false)
 	var kick := _kick(b)
-	var up := HERO_UP * Moves.spring((b - float(LAND_B[0])) * 0.9)                  # the boots lift him by their soles
+	var up := HERO_UP * Moves.spring((b - float(LAND_B[1])) * 0.9)                  # the boots lift him by their soles
 	suit(Vector3(0, up, 0), 0.0, ks, 1.0, bs[1], Vector3.ZERO, 0.0)
-	hero_stand(ks, up, tm, smoothstep(24.6, 25.0, b))
+	hero_stand(ks, up, tm, smoothstep(24.6, 25.0, b), b >= float(LAND_B[0]) - 0.02)
+	face("wide" if b < 2.0 else ("ready" if b < 12.0 else ("happy" if b < 24.0 else "smug")), tm, smoothstep(-0.9, -0.2, b))      # the eyes light up as it locks
 	spot(Vector3(2.4, 5.4, 4.6), Vector3(0, 1.1, 0))
 	var sh := jit(0.08 * kick)
 	var fk := 5.0 * kick
-	if b < 6.0:                                                                      # alone, then the boots
-		var u := b / 6.0
+	if b < 2.0:                                                                      # the helmet, then his first words out of it
+		var u := (b + PRE) / (2.0 + PRE)
+		cam(Vector3(0.7 - 0.5 * u, 1.50, 2.5 - 0.25 * u) + sh, Vector3(0, 1.55, 0), 44.0 + fk)
+	elif b < 6.0:                                                                    # the boots
+		var u := (b - 2.0) / 4.0
 		cam(Vector3(0.9 - 0.5 * u, 0.95, 3.7 - 0.4 * u) + sh, Vector3(0, 0.88, 0), 46.0 + fk)
 	elif b < 12.0:                                                                   # low: shins, and he tries them out
 		var u := (b - 6.0) / 6.0
 		cam(Vector3(-1.9 + 0.9 * u, 0.70, 3.3) + sh, Vector3(0, 0.75 + 0.2 * u, 0), 48.0 + fk)
-	elif b < 18.0:                                                                   # the hips close
+	elif b < 15.0:                                                                   # the groin guard locks on the belt
+		var u := (b - 12.0) / 3.0
+		cam(Vector3(1.0 - 0.4 * u, 0.95, 2.6 - 0.2 * u) + sh, Vector3(0, 1.0, 0), 46.0 + fk)
+	elif b < 18.0:                                                                   # steps back and shows it
 		var u := (b - 12.0) / 6.0
 		cam(Vector3(1.7 - 0.7 * u, 1.2, 3.3) + sh, Vector3(0, 1.0, 0), 46.0 + fk)
 	elif b < 24.0:                                                                   # the chest closes round him
@@ -1103,7 +1113,7 @@ func s6(tm: float, b: float) -> void:
 		if b >= 12.0: sp = TAU * 3.0 * smoothstep(12.6, 16.0, b)
 		var up := HERO_UP * maxf(0.0, 1.0 - own)
 		suit(Vector3(0, up, 0), sp, ks, 1.0, bs[1], Vector3.ZERO, own if b < 12.0 else 1.0)
-		if b + 32.0 < float(LAND_B[6]) - 0.02: hero_stand(ks, up, tm, 1.0)
+		if b + 32.0 < float(LAND_B[7]) - 0.02: hero_stand(ks, up, tm, 1.0, true)
 		else: hero_sit()
 		face("happy" if b < 4.0 else ("angry" if b < 8.0 else ("wide" if b < 12.0 else "smug")), tm)
 		spot(Vector3(2.2, 5.0, 4.6), Vector3(0, 1.3, 0))

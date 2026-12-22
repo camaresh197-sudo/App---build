@@ -69,7 +69,7 @@ const C_ORG := Color("ff8a1f")
 const C_GRN := Color("4dff6a")
 const C_BROWN := Color("7a4a1c")
 const C_WHITE := Color("f1f1e6")
-const PART_NAMES := ["pelvis", "torso", "chest_core", "beads", "backpack", "thruster_L", "thruster_R", "neck", "head", "visor", "crest_V", "ear_L", "ear_R",
+const PART_NAMES := ["pelvis", "groin", "torso", "chest_core", "beads", "backpack", "thruster_L", "thruster_R", "neck", "head", "visor", "crest_V", "ear_L", "ear_R",
 	"shoulder_L", "shoulder_R", "upperarm_L", "upperarm_R", "forearm_L", "forearm_R", "fist_L", "fist_R",
 	"thigh_L", "thigh_R", "shin_L", "shin_R", "foot_L", "foot_R"]
 const JFALL := {"pillar_point": "point", "pillar_beckon": "double_take", "pillar_clap_sing": "sing", "pillar_cast": "vogue", "pillar_throw": "thrust",
