@@ -314,6 +314,13 @@ func hero_sit() -> void:
 	h._rig_sync()
 	_hero_home = true
 
+# seated, but awake: turns and tips his head (S4). hero_sit() puts it straight again
+func hero_glance(yaw: float, pitch: float) -> void:
+	var h = L._seat_h3d
+	if h == null or L.seat_hero == null: return
+	(h.j["head"] as Node3D).rotation = Vector3(pitch, yaw, 0.0)
+	h._rig_sync()
+
 func stop() -> void:
 	props_off()
 	hero_sit()
@@ -845,6 +852,8 @@ func s4(tm: float, b: float) -> void:
 	if b < 8.0:
 		# red alert at the chair, one punch-in per GO
 		L.seat_hero.visible = true
+		if b < 4.0: hero_glance(0.75 * sin(PI * b * 0.75), 0.05)                       # what's that noise?
+		else: hero_glance(0.1 * sin(tm * 9.0), -0.45 * Moves.spring(b - 4.2))          # oh. UP there
 		var al := 0.5 + 0.5 * cos(TAU * b * 0.5)
 		for q in 4:
 			if once("alarm%d" % q, tm, L.mk_s4 + float(q) * 2.0 * BT): L._sfx("alarm" if q < 2 else "charge", 0.7)
