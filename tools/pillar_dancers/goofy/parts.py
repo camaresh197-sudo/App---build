@@ -536,10 +536,11 @@ def build(c):
             p_lerp = p0 * (1.0 - ty) + p1 * ty
             dome_z = 0.016 * math.sin(ty * math.pi) * (0.35 + 0.65 * abs(math.sin(a)))
             p_cand = p_lerp + np.array([0.0, 0.0, dome_z])
-            # Raycast straight down onto shoulder/clavicle surface so fabric hugs cleanly ABOVE skin!
-            h_top, _ = hit(np.array([p_cand[0], p_cand[1], SH_Z_S + 0.22]), (0.0, 0.0, -1.0), tree=bvh)
-            if h_top[2] > SH_Z_S - 0.02 and p_cand[2] < h_top[2] + 0.011:
+            # Raycast straight down strictly from below chin/ears (SH_Z_S + 0.080) onto shoulder/clavicle surface!
+            h_top, _ = hit(np.array([p_cand[0], p_cand[1], SH_Z_S + 0.080]), (0.0, 0.0, -1.0), tree=bvh)
+            if (SH_Z_S - 0.02) < h_top[2] < (SH_Z_S + 0.066) and p_cand[2] < h_top[2] + 0.011:
                 p_cand[2] = h_top[2] + 0.011
+            p_cand[2] = min(p_cand[2], SH_Z_S + 0.070)
             ring.append(p_cand)
             rw.append(skinw(p_cand))
         sh_rows.append(ring)
@@ -578,21 +579,20 @@ def build(c):
     col_w = [skinw(q) for r in col_rows for q in r]
     grid(acc, col_rows, T["shirt_teal"], np.array(col_w), RECT["shirt_teal"], close=True)
 
-    # Detailed giant metallic silver safety pin pinning the ripped left chest (+X)
-    p_sp1, n_sp1 = hit(np.array([0.020, -0.45, SH_Z_S - 0.018]), (0, 1, 0), tree=bvh_torso)
-    p_sp2, n_sp2 = hit(np.array([0.070, -0.45, SH_Z_S + 0.024]), (0, 1, 0), tree=bvh_torso)
-    p_sp1 = p_sp1 + n_sp1 * 0.026
-    p_sp2 = p_sp2 + n_sp2 * 0.024
+    # Detailed giant metallic silver safety pin anchored directly ON the outer front-left orange chest surface!
+    # angs starts at pi (back), so front-center is index n_ang//2 = 22, front-left (+X) is indices 24..27
+    p_sp1 = sh_rows[n_body - 2][24] + np.array([0.0, -0.006, 0.0])
+    p_sp2 = sh_rows[n_body + 1][27] + np.array([0.0, -0.006, 0.0])
     w_sp = skinw(0.5 * (p_sp1 + p_sp2))
     d_sp = p_sp2 - p_sp1
     d_sp_u = d_sp / max(np.linalg.norm(d_sp), 1e-8)
     perp_sp = np.cross(d_sp_u, np.array([0, -1, 0]))
     perp_sp /= max(np.linalg.norm(perp_sp), 1e-8)
-    tube(acc, [p_sp1, p_sp2], 0.0026, 0.0022, T["silver"], lambda a, b: w_sp, RECT["silver"], k=6)
-    tube(acc, [p_sp1 + perp_sp * 0.012, p_sp2 + perp_sp * 0.012], 0.0024, 0.0024, T["silver"], lambda a, b: w_sp, RECT["silver"], k=6)
-    torus(acc, p_sp1 + perp_sp * 0.006, (0, -1, 0), 0.0068, 0.0025, T["silver"], w_sp, RECT["silver"], n=12, k=5)
-    torus(acc, p_sp1 + perp_sp * 0.006 + np.array([0, -0.0026, 0]), (0, -1, 0), 0.0064, 0.0021, T["silver"], w_sp, RECT["silver"], n=12, k=5)
-    box(acc, p_sp2 + perp_sp * 0.006, d_sp_u, (0.0085, 0.0042, 0.0105), T["silver"], w_sp, RECT["silver"])
+    tube(acc, [p_sp1, p_sp2], 0.0028, 0.0024, T["silver"], lambda a, b: w_sp, RECT["silver"], k=6)
+    tube(acc, [p_sp1 + perp_sp * 0.012, p_sp2 + perp_sp * 0.012], 0.0025, 0.0025, T["silver"], lambda a, b: w_sp, RECT["silver"], k=6)
+    torus(acc, p_sp1 + perp_sp * 0.006, (0, -1, 0), 0.0068, 0.0026, T["silver"], w_sp, RECT["silver"], n=12, k=5)
+    torus(acc, p_sp1 + perp_sp * 0.006 + np.array([0, -0.0026, 0]), (0, -1, 0), 0.0064, 0.0022, T["silver"], w_sp, RECT["silver"], n=12, k=5)
+    box(acc, p_sp2 + perp_sp * 0.006, d_sp_u, (0.0085, 0.0044, 0.0110), T["silver"], w_sp, RECT["silver"])
 
     # Seamlessly seated mismatched ragged short sleeves: LEFT (+X) = TEAL, RIGHT (-X) = PURPLE!
     for s, sx, tag_sl, rect_sl in (("l", 1, T["shirt_teal"], RECT["shirt_teal"]), ("r", -1, T["shirt_purple"], RECT["shirt_purple"])):
