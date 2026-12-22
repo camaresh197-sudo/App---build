@@ -693,3 +693,8 @@ User: "Jeff's dance moves are really stiff ... super limber ... rework everythin
 
 ## W359 (Wren v40, 2026-12-21) Jeff v2: new meshes spliced into the old GLB, so rig and clips stay untouched
 `tools/boss_jeff/v2/` (README there): 215,818 -> 60,078 tris, 38 -> 9 surfaces, 68.6 -> 25.8 ms/frame alone on the software renderer. LESSONS: (1) `splice.py` swaps meshes/materials/images and remaps joints by name; a Blender round trip would change bone rests. (2) GLB textures import uncompressed (87 MB); VRAM compression makes it 14 MB, set through a temporary `importer_defaults`. (3) Angle-based unwrap collapses on a face with loose lip pieces: lay each piece out separately. (4) The hat bone tips up to 33 deg (45 when hit): hair under the brim must follow the hat bone above the hairline and stay under the brim plane, or it pokes through.
+
+### W360 (2026-12-22) Patrick v2: detail from textures, speed from fewer surfaces
+- 148,406 tris / 20 surfaces -> 51,351 / 3; alone on the software renderer 49.6 -> 23.2 ms/frame. Same splice as Jeff (W359), so rig, clips and face shapes are unchanged.
+- Skin that looked right in Blender turned pink under the boss spots; it had to be painted about 30% darker. Judge skin colour in a boss render, not in Blender.
+- Perf timings taken while renders run are useless (old 62, new 46 ms); rerun with nothing else going.
