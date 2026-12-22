@@ -1507,8 +1507,10 @@ func _update_sky_dressing(tm: float) -> void:
 const DancerScript := preload("res://scripts/pillar_dancers.gd")
 const MamaScript := preload("res://scripts/pillar_mama.gd")      # skinned Blender mama (slot TRASHY_IDX); the procedural one is the fallback
 const HybridScript := preload("res://scripts/pillar_hybrid.gd")  # skinned MakeHuman Jeff x Living Patrick hybrid (slot HYBRID_IDX)
+const GoofyScript := preload("res://scripts/pillar_goofy.gd")    # skinned MakeHuman goofy adult drooling dancer (slot GOOFY_IDX)
 const LOOP_BEATS := 64.0           # 16 bars per loop (28.5714 s at 134.4 BPM)
 const HYBRID_IDX := 0              # Jeff x Living Patrick hybrid (front-left slot, opposite Pregnant Mama)
+const GOOFY_IDX := 5               # goofy adult drooling dancer (front-right slot, opposite Hybrid)
 const UNDEAD_IDX := 6              # which dancer slot is the undead Patrick
 const TRASHY_IDX := 4              # the very pregnant, super trashy mama (user: "I like the pregnant one ... make her look super trashy"); slot 4 is also a foreground dancer in the 43 s shot
 const DANCE_BLOCK := 16.0
@@ -1555,6 +1557,8 @@ func _build_dancers() -> void:
 				dd = MamaScript.build(dancer_grp, side)
 			elif di == HYBRID_IDX:
 				dd = HybridScript.build(dancer_grp, side)
+			elif di == GOOFY_IDX:
+				dd = GoofyScript.build(dancer_grp, side)
 			if dd.is_empty():
 				if di == TRASHY_IDX: style = 6           # shimmy + jazz hands for the trashy mama
 				dd = DancerScript.build(dancer_grp, rng, style, side, lit, glow, di == TRASHY_IDX)
@@ -1812,6 +1816,10 @@ func _dance_tick() -> void:
 		if str(dd.get("kind", "")) == "hybrid":
 			root.rotation = Vector3(0.0, float(dd["yaw"]), 0.0)
 			HybridScript.tick(dd, beat, intro_t if state == "intro" else -1.0)
+			continue
+		if str(dd.get("kind", "")) == "goofy":
+			root.rotation = Vector3(0.0, float(dd["yaw"]), 0.0)
+			GoofyScript.tick(dd, beat, intro_t if state == "intro" else -1.0)
 			continue
 		var seq: Array = dd["seq"]
 		var bt := beat + float(dd["off"])
