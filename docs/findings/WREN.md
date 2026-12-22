@@ -736,3 +736,6 @@ Robots: one shader with vertex-colour paint, gloss/glow in UV, a fake studio ref
 
 ### W371 (2026-12-22) Pillar gameplay reuses pillar_show.gd; hero/suit state after the cutscene
 `pillar.gd dress` is a SECOND pillar_show instance (stage, crew, sky props, first-person fists, finisher); the cutscene's `show` is freed at `_start_climb()`, so anything it reparents (the real hero goes into the hangar with `hero_stand`) must be put back by `hero_sit()`. Checked by printing hero parent/pose, lift and suit after the full 150 s intro (`nointroskip`, headless, ~110 s) and after `climb`: identical. Hero head: negative pitch = look UP. Swarms of like pieces: one MultiMesh.
+
+### W372 (2026-12-22) Fitting the suit on the hero: per-limb, never by moving him
+Suit hips are at 1.37 m, the hero's at 0.78 m, and the ratios differ per limb (legs 1.66, torso 1.3, arms 1.2-1.36), so no single scale or lift lines them up. Pose both from ONE key: `Moves.hero_joints(k)` (his joints) and `Moves.worn_globals(k)` (each part on his joint with its own scale, `WEAR`); blend to `suit_globals` with `own` 0..1 to grow. The suit's arms splay outward at rest, his hang straight: rotate the part to match. Hands above the shoulder need x >= 1.02 or they cut his hat brim.

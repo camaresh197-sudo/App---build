@@ -239,6 +239,71 @@ static func solve(k: Array, D: Dictionary) -> Dictionary:
 		r["hip_" + nm] = H
 	return r
 
+# ---- the hero himself (hero3d.gd's control rig, root space, facing +Z): same keys, his own size
+const HERO := {"s": 0.62, "h": 0.82, "tor": 0.07, "sh": Vector2(.22, .42), "ua": Vector2(0, -.30), "fa": Vector2(0, -.30), "hip": Vector2(.10, -.04), "th": .36, "sn": .34, "ank": .08}
+
+# -> {"loc": joint -> basis in its parent, "p": pelvis position, "at": joint -> transform in root space}
+static func hero_joints(k0: Array) -> Dictionary:
+	var k := k0.duplicate()
+	for i in 2:                                                   # raised hands stay outside his hat's brim
+		var hd: Vector3 = k[4 + i]; var q := -1.0 if i == 0 else 1.0
+		hd.x = q * maxf(hd.x * q, lerpf(hd.x * q, 1.02, smoothstep(0.15, 0.42, hd.y)))
+		k[4 + i] = hd
+	var r := solve(k, HERO)
+	var half := Basis(Quaternion.IDENTITY.slerp((r["torso"] as Basis).get_rotation_quaternion(), 0.5))      # the back bends at the waist and the chest
+	var bp: Basis = r["pelvis"]
+	var loc := {"pelvis": bp, "spine": half, "spine2": Basis.IDENTITY, "chest": half, "neck": Basis.IDENTITY, "neck2": Basis.IDENTITY, "head": r["head"]}
+	var at := {}
+	at["pelvis"] = Transform3D(bp, r["p"])
+	var sp: Transform3D = at["pelvis"] * Transform3D(half, Vector3(0, .07, 0))
+	at["chest"] = sp * Transform3D(half, Vector3(0, .30, 0))
+	at["head"] = at["chest"] * Transform3D(r["head"], Vector3(0, .43, .04))
+	for s in ["l", "r"]:
+		var g := -1.0 if s == "l" else 1.0
+		var arm: Basis = r["arm_" + s]
+		loc["clav_" + s] = Basis.IDENTITY; loc["shoulder_" + s] = arm; loc["elbow_" + s] = r["elbow_" + s]
+		var sh := Vector3(.22 * g, .12, 0)
+		at["pad_" + s] = at["chest"] * Transform3D(Basis(Quaternion.IDENTITY.slerp(arm.get_rotation_quaternion(), 0.5)), sh)
+		at["shoulder_" + s] = at["chest"] * Transform3D(arm, sh)
+		at["elbow_" + s] = at["shoulder_" + s] * Transform3D(r["elbow_" + s], Vector3(0, -.30, 0))
+		at["hand_" + s] = at["elbow_" + s] * Transform3D(Basis.IDENTITY, Vector3(0, -.30, 0))
+		loc["hip_" + s] = bp.inverse() * (r["leg_" + s] as Basis); loc["knee_" + s] = r["knee_" + s]; loc["ankle_" + s] = r["ankle_" + s]
+		at["hip_" + s] = at["pelvis"] * Transform3D(loc["hip_" + s], Vector3(.10 * g, -.04, 0))
+		at["knee_" + s] = at["hip_" + s] * Transform3D(r["knee_" + s], Vector3(0, -.36, 0))
+		at["ankle_" + s] = at["knee_" + s] * Transform3D(r["ankle_" + s], Vector3(0, -.34, 0))
+	return {"loc": loc, "p": r["p"], "at": at}
+
+# suit part -> [hero joint, scale, offset in the joint's frame]: every part sits on HIS limb, at his size
+const WEAR := {
+	"pelvis": ["pelvis", Vector3(.70, .68, .84), Vector3(0, 0, 0)], "torso": ["chest", Vector3(.70, .76, .84), Vector3(0, -.30, 0)],
+	"head": ["head", Vector3(.66, .66, .66), Vector3(0, -.13, 0)],
+	"shoulder": ["pad", Vector3(.72, .72, .72), Vector3.ZERO], "upperarm": ["shoulder", Vector3(.95, .74, .95), Vector3.ZERO],
+	"forearm": ["elbow", Vector3(.72, .82, .72), Vector3.ZERO], "fist": ["hand", Vector3(.78, .78, .78), Vector3.ZERO],
+	"thigh": ["hip", Vector3(.76, .60, .78), Vector3.ZERO], "shin": ["knee", Vector3(.72, .61, .72), Vector3.ZERO], "foot": ["ankle", Vector3(.68, .60, .68), Vector3.ZERO],
+}
+
+# the same pose, worn: part name -> transform in the suit's own space (raw, front = -Z)
+static func worn_globals(k: Array, rest: Dictionary, par: Dictionary, order: Array) -> Dictionary:
+	var at: Dictionary = hero_joints(k)["at"]
+	var half := Basis(Vector3.UP, PI)
+	var out := {}
+	for nm in order:
+		if not rest.has(nm): continue
+		var bare: String = nm.left(-2) if nm.ends_with("_L") or nm.ends_with("_R") else nm
+		if WEAR.has(bare):
+			var w: Array = WEAR[bare]
+			var jn: String = w[0] if bare == nm else str(w[0]) + ("_l" if nm.ends_with("_L") else "_r")
+			var b := Basis.from_scale(w[1])
+			if bare == "upperarm" or bare == "forearm":              # the suit's arms splay outward at rest, his hang straight
+				var a: Vector2 = SUIT["ua"] if bare == "upperarm" else SUIT["fa"]
+				b = Basis(Quaternion(Vector3(a.x * (1.0 if nm.ends_with("_L") else -1.0), a.y, 0).normalized(), Vector3.DOWN)) * b
+			var t: Transform3D = at[jn]
+			out[nm] = Transform3D(half, Vector3.ZERO) * t * Transform3D(half * b, w[2])
+		else:
+			var pn := str(par.get(nm, ""))
+			out[nm] = (out[pn] as Transform3D) * (rest[nm] as Transform3D) if out.has(pn) else rest[nm]
+	return out
+
 # ---- crew: onto the control joints of a DancerScript dancer (thighs hang on the root there, so they follow the hips by position)
 static func crew_apply(dd: Dictionary, k: Array) -> void:
 	var r := solve(k, CREW)
