@@ -133,7 +133,7 @@ const AMP_POS := [Vector3(-4.9, TOP_Y, 1.2), Vector3(0.0, TOP_Y, 4.4), Vector3(4
 const RIDGE_POS := Vector3(10.5, 0.62, 31.0)
 const FALL_CAPS := [
 	{"t": 14.6, "d": 5.6, "text": "I'm not dead mother fucker. I'm gayest of all!", "who": "jeff"},
-	{"t": 22, "d": 5.9, "text": "Jeff is gay, so gay — I'm the king of the show!", "who": "jeff"},
+	{"t": 22.0, "d": 5.9, "text": "Jeff is gay, so gay — I'm the king of the show!", "who": "jeff"},
 	{"t": 29.143, "d": 5.9, "text": "Gayness trumps all, I'm a fucking fag!", "who": "jeff"},
 	{"t": 36.286, "d": 5.9, "text": "Gayness is the best trait of all!", "who": "jeff"},
 	{"t": 43.429, "d": 5.9, "text": "I am the Fag, and I'm ten feet tall!", "who": "jeff"},
@@ -143,23 +143,25 @@ const FALL_CAPS := [
 	{"t": 61.286, "d": 3.4, "text": "I could shit a rainbow, bow down!", "who": "jeff"},
 	{"t": 64.857, "d": 3.4, "text": "GO! GO! GO!", "who": "jeff"},
 	{"t": 68.429, "d": 3.4, "text": "GO! GO! GO!", "who": "jeff"},
-	{"t": 72, "d": 3.4, "text": "GO! GO! GO!", "who": "jeff"},
+	{"t": 72.0, "d": 3.4, "text": "GO! GO! GO!", "who": "jeff"},
 	{"t": 75.571, "d": 3.5, "text": "GO! GO! GO! — GO!", "who": "jeff"},
 	{"t": 79.143, "d": 5.9, "text": "Where did I get this suit? Oh well, let's climb!", "who": "suit"},
 	{"t": 86.286, "d": 5.9, "text": "Up the tall pillar, a gay fucking guy!", "who": "suit"},
 	{"t": 93.429, "d": 3.4, "text": "Suit up, suit up, here I come!", "who": "suit"},
-	{"t": 97, "d": 3.4, "text": "My cock throbbing, watch it grow!", "who": "suit"},
+	{"t": 97.0, "d": 3.4, "text": "My cock throbbing, watch it grow!", "who": "suit"},
 	{"t": 100.571, "d": 3.4, "text": "I'm so hard, but not for this idol!", "who": "suit"},
 	{"t": 104.143, "d": 3.4, "text": "I'm so horny, these powerful guns!", "who": "suit"},
 	{"t": 107.714, "d": 5.9, "text": "Hand on my dick, up the pillar!", "who": "suit"},
-	{"t": 114.857, "d": 5.9, "text": "Power to the max, Thrusters on!", "who": "suit"},
-	{"t": 122, "d": 3.4, "text": "I'm the best — yes, I'm coming for Jeff!", "who": "suit"},
+	{"t": 114.857, "d": 5.9, "text": "Power to the max, up through the roof!", "who": "suit"},
+	{"t": 122.0, "d": 3.4, "text": "I'm the best — yes, I'm coming for Jeff!", "who": "suit"},
 	{"t": 125.571, "d": 3.4, "text": "Ten feet tall? I'm not impressed!", "who": "suit"},
 	{"t": 129.143, "d": 3.4, "text": "One tall pillar, one annoying fag!", "who": "suit"},
 	{"t": 132.714, "d": 3.4, "text": "Thrusters on, take the crown!", "who": "suit"},
 	{"t": 136.286, "d": 3.45, "text": "GO! GO! GO!", "who": "jeff"},
 	{"t": 139.857, "d": 3.45, "text": "GO! GO! GO!", "who": "jeff"},
-	{"t": 143.429, "d": 7.14, "text": "GO! GO! GO! Die you idol!", "who": "suit"},
+	{"t": 143.429, "d": 3.1, "text": "GO! GO! GO! Die you idol!", "who": "suit"},
+	{"t": 147.0, "d": 2.0, "text": "Get off my stage, bitch!", "who": "jeff"},
+	{"t": 149.098, "d": 1.3, "text": "Ow! My ass!", "who": "suit"},
 ]
 
 var m: Node2D
@@ -233,6 +235,9 @@ var amp_nodes: Array = []
 var dancer_grp: Node3D
 var dancers: Array = []
 var suit_rig: Dictionary = {}
+var show = null                    # pillar_show.gd: the cutscene's staging (freed when the climb starts)
+var stage_cones: Array = []        # the old soft cones: gameplay only, the show has its own beams
+var alert_v := 0.0                 # S4 red alert overlay
 var suit_parts: Dictionary = {}
 var suit_rest: Dictionary = {}
 var _frozen := false
@@ -515,6 +520,7 @@ func _ready() -> void:
 	_build_world()
 	_load_jeff()
 	_load_suit()
+	show = ShowScript.new(); show.build(self)
 	_build_burst()
 	_build_cage()
 	_build_amps()
@@ -765,7 +771,7 @@ func _build_world() -> void:
 	# vertical neon strips alternating around the pillar
 	for k in 4:
 		var av := TAU * float(k) / 4.0 + 0.785
-		_box(pillar_grp, Vector3(0.34, ph - 2.0, 0.2), Vector3(sin(av) * 4.62, 2.4 + ph * 0.5, cos(av) * 4.62), C_PINK if k % 2 == 0 else C_YEL, Vector3(0, rad_to_deg(av), 0), "neon")
+		_box(pillar_grp, Vector3(0.34, ph - 4.0, 0.2), Vector3(sin(av) * 4.62, 2.4 + ph * 0.5, cos(av) * 4.62), C_PINK if k % 2 == 0 else C_YEL, Vector3(0, rad_to_deg(av), 0), "neon")
 	# ground speaker towers around the base (outside the orbit)
 	for k in 4:
 		var aw := TAU * float(k) / 4.0 + 1.05
@@ -808,7 +814,7 @@ func _build_world() -> void:
 		bcm.cap_top = false; bcm.cap_bottom = false
 		var cone := MeshInstance3D.new(); cone.mesh = bcm; cone.material_override = beam_mat; cone.position = cp
 		cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		stage_grp.add_child(cone)
+		stage_grp.add_child(cone); cone.visible = false; stage_cones.append(cone)
 		cone.rotation = Vector3(0, -ac, 0) * Basis.from_euler(Vector3(deg_to_rad(-24.0), 0, 0))
 	# neon sign behind Jeff (own node so the intro can lift it clear of giant robot Jeff)
 	sign_grp = Node3D.new(); sign_grp.name = "Sign"; stage_grp.add_child(sign_grp)
@@ -1487,6 +1493,7 @@ func _update_sky_dressing(tm: float) -> void:
 # leg_*, knee_*, ankle_*) and DancerScript.sync() copies them onto the bones. Each dancer cycles three styles (16-beat blocks,
 # 2-beat crossfade) so the moves flow into each other instead of looping one pose.
 const DancerScript := preload("res://scripts/pillar_dancers.gd")
+const ShowScript := preload("res://scripts/pillar_show.gd")
 const MamaScript := preload("res://scripts/pillar_mama.gd")      # skinned Blender mama (slot TRASHY_IDX); the procedural one is the fallback
 const HybridScript := preload("res://scripts/pillar_hybrid.gd")  # skinned MakeHuman Jeff x Living Patrick hybrid (slot HYBRID_IDX)
 const GoofyScript := preload("res://scripts/pillar_goofy.gd")    # skinned MakeHuman goofy adult drooling dancer (slot GOOFY_IDX)
@@ -1765,6 +1772,9 @@ func _dance_tick() -> void:
 	var showing: bool = state != "intro" or intro_t >= mk_drop
 	if dancer_grp.visible != showing: dancer_grp.visible = showing
 	if not showing or dancers.is_empty(): return
+	if state == "intro" and show != null:
+		show.crew(maxf(0.0, (intro_t - mk_drop) / BEAT2), intro_t)
+		return
 	var beat := 0.0
 	if state == "intro":
 		beat = (intro_t - mk_drop) / BEAT2
@@ -2620,6 +2630,10 @@ func _start_climb(from_intro: bool) -> void:
 		suit.position = RIDGE_POS
 		suit.rotation = Vector3.ZERO
 		suit.scale = Vector3.ONE
+	if show != null:
+		show.stop(); show = null
+	for sc in stage_cones: sc.visible = true
+	alert_v = 0.0
 	_suit_disable()
 	_flames_off()
 	if sign_grp:
@@ -2744,7 +2758,11 @@ func _intro_scene(tm: float) -> void:
 	for kb in [mk_s1, mk_s2, mk_s3, mk_s4, mk_s5, mk_s6, mk_s7, mk_s8, mk_s9]:
 		if tm >= kb and tm < kb + 0.14:
 			_flash_v = maxf(_flash_v, 0.38 * (1.0 - (tm - kb) / 0.14))
-	if tm < mk_drop:
+	alert_v = 0.0
+	var staged: bool = show != null and show.scene(tm)        # every section but Act 1 and S2 is staged in pillar_show.gd
+	if staged:
+		pass
+	elif tm < mk_drop:
 		# ===== ACT 1 (0 -> 22 s): inside the Jeff & Patrick song hall (reused stadium: steep horseshoe stands full of fans,
 		# walls, roof trusses + breakable roof cap). Empty + readable in the wide opening shot (0-1.5 s); then the pillar
 		# rises out of the floor pit in ONE smooth continuous push (1.5-8.8 s, eased, no stepped bursts: streaming shockwave
@@ -2861,37 +2879,6 @@ func _intro_scene(tm: float) -> void:
 		_fog_v = clampf((tm - mk_fog) / maxf(0.15, mk_drop - mk_fog), 0.0, 1.0) * 0.95
 		_fade_v = clampf(1.0 - tm / 0.7, 0.0, 1.0)
 		if _last_step != 0: _last_step = 0
-	elif tm < mk_s2:
-		# ===== S1 (Jeff verse #1, 22.0-36.29): normal-size Jeff alive on the centre stage, singing & taunting the hero below.
-		_void(false)
-		if suit: suit.visible = false
-		if seat_lift: seat_lift.visible = false
-		_set_jscale(JSCALE_SMALL); _robot_set(false)
-		if jeff: jeff.position = Vector3(0, TOP_Y, 0); jeff.rotation = Vector3.ZERO
-		var te := tm - mk_s1
-		var sec := mk_s2 - mk_s1
-		var u := clampf(te / sec, 0.0, 1.0)
-		_flash_v = maxf(_flash_v, 0.15 if _beat_hit(mk_s1 + 1.2, tm, BEAT2 * 2.0) else 0.0)
-		_petal_v = 0.45
-		if u < 0.36:
-			# wide front: he throws his arms open (clap-sing)
-			_jdance("pillar_dance_groove" if te < 8.0 * BEAT2 else "pillar_dance_disco", te)
-			_jface(Vector3(0.5, TOP_Y + 3.4, 13.0), 1.0, true)
-			var ua := u / 0.36
-			_set_cam(Vector3(0.6 * sin(te * 0.6), TOP_Y + 3.35 + 0.2 * ua, 13.4 - 1.0 * ua), Vector3(0, TOP_Y + 3.35, 0), 56.0)
-		elif u < 0.70:
-			# close-up: he points down at you (tight on his face/hat; aimed below the raised sign so the sign is out of frame)
-			_jdance("pillar_point", te, 0.25)
-			_jface(Vector3(1.0, TOP_Y + 2.7, 5.0), 1.0, true)
-			var ub := (u - 0.36) / 0.34
-			_set_cam(Vector3(1.1 - 0.35 * ub, TOP_Y + 3.30 - 0.04 * ub, 3.7 - 0.25 * ub), Vector3(0, TOP_Y + 2.72, 0), 36.0)
-		else:
-			# low angle from the lip: beckoning "come up here, little suit"
-			_jdance("pillar_beckon" if te < 28.0 * BEAT2 else "pillar_dance_vogue", te, 0.25)
-			_jface(Vector3(1.4, TOP_Y + 2.4, 11.0), 1.0, true)
-			var uc := (u - 0.70) / 0.30
-			_set_cam(Vector3(1.4 - 0.4 * uc, TOP_Y + 1.0 + 0.3 * uc, 11.2 - 0.8 * uc), Vector3(0, TOP_Y + 3.5, 0), 54.0)
-		_aim_stage_spot(Vector3(0, 0, 1))
 	elif tm < mk_s3:
 		# ===== S2 (36.29-50.57) RESTAGE v2: bare Jeff sings line 1, then on-beat cuts (beats 4 / 8 / 12 / 16 / 24):
 		#  shot 1 (beat 4): starts BARE; arms (grp 2) fly in from off-screen and are seen landing (~0.45 s)
@@ -2999,551 +2986,6 @@ func _intro_scene(tm: float) -> void:
 			_set_cam(Vector3(0.6 - 0.35 * s5u, TOP_Y + 4.2, 5.5), Vector3(0.0, TOP_Y + 4.38, 0.0), 37.0, 0.012 * sin(tm * 1.8))
 			_petal_v = 0.5
 		_aim_stage_spot(Vector3(sin(tm * 0.8) * 0.35, 0, 1).normalized())
-	elif tm < mk_s4:
-		# ===== S3 (50.57-64.86): GIANT ROBOT JEFF taunts the hero from the top of the tower (4 crude taunt cards, 4 set-ups).
-		_void(false)
-		if suit: suit.visible = false
-		_park_seat()
-		_set_jscale(JSCALE); _armor_stage(4)
-		if jeff: jeff.position = Vector3(0, TOP_Y, 0)
-		var t3 := tm - mk_s3
-		var sec3 := mk_s4 - mk_s3
-		var u3 := clampf(t3 / sec3, 0.0, 1.0)
-		var sub := mini(3, int(u3 * 4.0))
-		var s3 := clampf(u3 * 4.0 - float(sub), 0.0, 1.0)
-		_flash_v = maxf(_flash_v, 0.18 if _beat_hit(mk_s3, tm, BEAT2 * 2.0) else 0.0)
-		_petal_v = 0.3 if sub != 2 else 0.0
-		_aim_stage_spot(Vector3(sin(t3 * 0.5), 0, 1).normalized())
-		match sub:
-			0:
-				# low-angle tower shot: Jeff casts / flexes against the sunset
-				_jdance("pillar_dance_vogue", t3 + 64.0 * BEAT2)
-				_jface(Vector3(2.0, TOP_Y + 2.0, 12.0), 1.0, true)
-				_set_cam(Vector3(2.2 + 1.0 * s3, TOP_Y + 0.8, 12.8 - 1.0 * s3), Vector3(0, TOP_Y + 3.5, 0), 56.0)
-			1:
-				# close arc around the heart core and the giant fists
-				_jdance("pillar_dance_groove", t3 + 64.0 * BEAT2)
-				_jface(Vector3(0.5, TOP_Y + 3.0, 9.0), 1.0, true)
-				var a3 := -0.5 + 0.28 * s3
-				_set_cam(Vector3(sin(a3) * 8.8, TOP_Y + 2.3, cos(a3) * 8.8), Vector3(0, TOP_Y + 3.1, 0), 58.0)
-			2:
-				# wide beside the 238 m tower: the hall roof + shaft far below, Jeff high on the stage pointing down
-				_jdance("pillar_dance_disco", t3 + 64.0 * BEAT2)
-				_jface(Vector3(0.0, TOP_Y + 3.0, 26.0), 1.0, true)
-				_speed_v = 0.35
-				_set_cam(Vector3(14.0 - 1.6 * s3, 78.0 + 2.0 * s3, 44.0 - 3.0 * s3), Vector3(0, lerpf(TOP_Y - 55.0, TOP_Y + 2.5, smoothstep(0.0, 0.9, s3)), 0), 58.0)
-			_:
-				# dramatic three-quarter low angle, cast into a wide stance
-				_jdance("pillar_dance_hype" if s3 < 0.5 else "pillar_dance_spin", t3 + 64.0 * BEAT2)
-				_jface(Vector3(1.0, TOP_Y + 3.0, 11.0), 1.0, true)
-				var a4 := 0.55 - 0.3 * s3
-				_set_cam(Vector3(sin(a4) * 11.2, TOP_Y + 1.2 + 0.3 * s3, cos(a4) * 11.2), Vector3(0, TOP_Y + 3.2, 0), 55.0)
-	elif tm < mk_s5:
-		# ===== S4 (64.86-79.14): HERO TRANSFORMATION BEGINS (big emphasis).
-		#   a) 0-3.5 s: the seat pod at the arena base hums and glows before the hero launches his transformation
-		#   b) 3.5-8.4 s: black void + green fog: the STEEL SUIT face rises out of the fog and ignites
-		#   c) 8.4-14.29 s: the suit DIVES through neon energy rings down onto the arena (the pit & floor read clearly below)
-		_void(false)
-		if suit: suit.visible = false
-		_park_seat()
-		_set_jscale(JSCALE_SMALL); _robot_set(false)
-		if jeff: jeff.position = Vector3(0, TOP_Y, 0); jeff.rotation = Vector3.ZERO
-		var t4 := tm - mk_s4
-		var sec4 := mk_s5 - mk_s4
-		var a_end := sec4 * 0.245          # 3.5 s
-		var b_end := sec4 * 0.59           # 8.43 s
-		if t4 < a_end:
-			# a) the seat pod wakes up
-			var ua := clampf(t4 / a_end, 0.0, 1.0)
-			_flash_v = maxf(_flash_v, 0.2 if _beat_hit(mk_s4 + 0.3, tm, BEAT2 * 2.0) else 0.0)
-			if seat_hero: seat_hero.visible = true
-			if seat_lift:
-				seat_lift.position = Vector3(0.0, 0.0 + 0.06 * absf(sin(tm * 14.0)) * ua, 13.0)
-			_set_cam(Vector3(2.4 * sin(tm * 0.6), 1.5 + 0.25 * ua, 8.4 - 0.8 * ua), Vector3(0.0, 1.25, 13.0), 42.0)
-			_aim_stage_spot(Vector3(0, 0, 1))
-		elif t4 >= 16.0 * BEAT2 and t4 < b_end and _mama_ready():
-			# third GO! card (72.0 s, 2.9 beats): Jeff is the subject (centred, whole, never covered); the mama yells GO! GO! GO!
-			# as a background dancer BEHIND him, never in front (user: "Background dancer. Not infront of him"). Small punch-in on each GO
-			var tg := t4 - 16.0 * BEAT2
-			var mdd: Dictionary = dancers[TRASHY_IDX]
-			var mr3: Node3D = mdd["root"]
-			mr3.position = Vector3(-2.35, TOP_Y, -1.5)
-			mr3.rotation = Vector3(0.0, 0.25, 0.0)
-			var pin := 0.0
-			for gt in [0.06, 0.31, 0.58]: pin += smoothstep(float(gt), float(gt) + 0.07, tg)
-			_flash_v = maxf(_flash_v, 0.4 * (1.0 - clampf(tg / 0.12, 0.0, 1.0)))
-			var jh4: float = 1.74 * JSCALE_SMALL
-			_set_cam(Vector3(-0.35, TOP_Y + jh4 * 0.62, 6.3 - 0.22 * pin), Vector3(-0.35, TOP_Y + jh4 * 0.58, 0.0), 41.0, 0.015 * (pin - 1.5))
-			MamaScript._eyes(mdd, (tm - mk_drop) / BEAT2)
-			_aim_stage_spot(Vector3(0, 0, 1))
-			if sign_grp: sign_grp.visible = false
-			_petal_v = 0.5
-		elif t4 < b_end:
-			# b) green fog energy core (void): NO suit mesh here — only a pulsing visor-slit + heart ember of light burning in
-			# the fog (the Steel Suit is not shown until its parts fly together in the S5 assembly)
-			_void(true)
-			if suit: suit.visible = false
-			if seat_lift: seat_lift.visible = false
-			_glow_set(true, 0.5 + 0.15 * exp(-fposmod(tm, BEAT2 * 2.0) * 5.0))
-			var ub := clampf((t4 - a_end) / (b_end - a_end), 0.0, 1.0)
-			_fog_v = 1.0 - 0.68 * smoothstep(0.22, 0.95, ub)
-			_core_v = smoothstep(0.06, 0.3, ub) * (1.0 - 0.3 * smoothstep(0.82, 1.0, ub))
-			_core_s = 0.7 + 0.46 * smoothstep(0.0, 0.84, ub) + 0.06 * exp(-fposmod(tm - mk_s4 - a_end, BEAT2 * 2.0) * 7.0)
-			_flash_v = maxf(_flash_v, 0.38 if ub < 0.06 else (0.22 if _beat_hit(mk_s4 + a_end, tm, BEAT2 * 2.0) else 0.0))
-			var csh := Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * 0.06 * exp(-ub * 5.0)
-			_core_v = clampf(_core_v + 0.12 * exp(-ub * 7.0) + 0.10 * exp(-fposmod(tm - mk_s4 - a_end, BEAT2 * 2.0) * 9.0), 0.0, 1.0)
-			_set_cam(Vector3(0.28 * sin(ub * 5.0), 2.32 + 0.05 * ub, 4.6 - 2.0 * ub) + csh, Vector3(0.0, 2.05 + 0.22 * ub, 0.0), lerpf(48.0, 38.0, smoothstep(0.0, 0.92, ub)), 0.02 * sin(ub * 28.0) * exp(-ub * 4.0))
-			if _last_step != 5 and ub > 0.3:
-				_last_step = 5; _sfx("power", 0.7); _sfx("charge", 0.6)
-		else:
-			# c) dive: a blazing REDLINE energy comet plunges down the outside of the pillar toward the arena floor (warm head
-			# glow + dive streaks trailing from the comet's projected position; arena, pit and pillar read clearly below; no suit mesh yet)
-			var uc2 := clampf((t4 - b_end) / (sec4 - b_end), 0.0, 1.0)
-			_void(false)
-			_park_seat()
-			if jeff: jeff.position = Vector3(0, TOP_Y, 0); jeff.rotation = Vector3.ZERO
-			_set_jscale(JSCALE_SMALL); _robot_set(false)
-			if suit: suit.visible = false
-			_comet_v = 1.0
-			_flash_v = maxf(_flash_v, 0.55 if uc2 < 0.07 else (0.18 if _beat_hit(mk_s4 + b_end, tm, BEAT2 * 2.0) else 0.0))
-			var ad := -0.75 + 0.62 * uc2
-			var rad := Vector3(sin(ad), 0.0, cos(ad))
-			var tang := Vector3(cos(ad), 0.0, -sin(ad))
-			var fw := (tang * 0.72 - rad * 0.58).normalized()
-			var sp := Vector3(sin(ad) * ORBIT_R, lerpf(120.0, 3.4, pow(uc2, 1.25)), cos(ad) * ORBIT_R)
-			# true velocity = derivative of sp along the shot (camera still uses fw above); comet +Z and streaks follow it:
-			# head leads down toward the arena floor, tail streams back up along the pillar
-			var ucn := minf(uc2 + 0.01, 1.0)
-			var adn := -0.75 + 0.62 * ucn
-			var vf := Vector3(sin(adn) * ORBIT_R, lerpf(120.0, 3.4, pow(ucn, 1.25)), cos(adn) * ORBIT_R) - sp
-			if vf.length_squared() < 0.0001:
-				var ucp := maxf(uc2 - 0.01, 0.0)
-				var adp := -0.75 + 0.62 * ucp
-				vf = sp - Vector3(sin(adp) * ORBIT_R, lerpf(120.0, 3.4, pow(ucp, 1.25)), cos(adp) * ORBIT_R)
-			if vf.length_squared() < 0.0001: vf = Vector3.DOWN
-			vf = vf.normalized()
-			_comet_p = sp
-			_comet_fw = vf
-			if _comet:
-				_comet.visible = true
-				_comet.position = sp
-				_comet.scale = Vector3(1.0 + 0.06 * sin(tm * 29.0), 1.0 - 0.05 * sin(tm * 29.0), 1.0 + 0.05 * sin(tm * 21.0))
-				var vup := Vector3.UP if absf(vf.dot(Vector3.UP)) < 0.92 else Vector3(0.0, 0.0, 1.0)
-				_comet.look_at(sp - vf, vup)
-				_comet.rotate_object_local(Vector3(0, 1, 0), 0.09 * sin(tm * 17.0))
-			var cam_p := sp - fw * 4.8 - rad * 0.3 + Vector3(0.0, 3.2, 0.0)
-			var cam_t := sp + fw * 6.0 + rad * (-1.5) + Vector3(0.0, -4.2, 0.0)
-			_set_cam(cam_p, cam_t, 68.0)
-	elif tm < mk_s6:
-		# ===== S5 (79.14-93.43): black-spotlight assembly — the Steel Suit does not exist until its parts rocket in from
-		# off-screen, spin, overshoot and slam onto the body one stage at a time (0 torso, 1 core/beads, 2 pack/thrusters,
-		# 3 head/visor/crest, 4 arms), each with a clank, sparks, ring, flash, shake and its own camera push/swoop.
-		_void(true)
-		_glow_set(true, 0.42)
-		suit.visible = true; suit.scale = Vector3.ONE
-		var beat5: float = clampf((tm - mk_s5) / BEAT2, 0.0, 31.999)
-		var st: int = 0
-		for i5 in S5_STAGE_BEATS.size():
-			if beat5 >= float(S5_STAGE_BEATS[i5]): st = i5
-		var st_beat0: float = float(S5_STAGE_BEATS[st])
-		var st_beat1: float = 32.0 if st == 4 else float(S5_STAGE_BEATS[st + 1])
-		var stage_d: float = maxf(0.01, (st_beat1 - st_beat0) * BEAT2)
-		var age: float = clampf(tm - mk_s5 - st_beat0 * BEAT2, 0.0, stage_d)
-		var sa := clampf(age / stage_d, 0.0, 1.0)
-		var kick := exp(-age * 9.5)
-		if st != _s5_stage_seen:
-			_s5_stage_seen = st
-		# CLANK! text, spark ring, flash and clank sound fire when the stage's parts have actually landed (not while flying in)
-		if _s5_fx_step != st and age >= _suit_land_age(st):
-			_s5_fx_step = st
-			_last_step = st
-			_sfx("clank", 0.95)
-			if m.get("shake") != null: m.shake = maxf(m.shake, 0.24)
-			_spark_at(Vector3(0.0, 1.2 + 0.35 * float(st), 0.3), [C_CYAN, C_YEL, C_PINK, C_CYAN, C_ORG][st], 16)
-			_popup(Vector3(0.9 * (1.0 if st % 2 == 0 else -1.0), 2.35, 0.6), "CLANK!", C_YEL)
-			_suit_ring(tm, [C_CYAN, C_YEL, C_PINK, C_CYAN, C_ORG][st])
-		_suit_assembly(st)
-		var prev_age: float = 99.0
-		if st > 0:
-			prev_age = age + (st_beat0 - float(S5_STAGE_BEATS[st - 1])) * BEAT2
-		_asm_st = st; _asm_age = age; _asm_prev_st = st - 1; _asm_prev_age = prev_age
-		_suit_pose({"shoulder_L": Vector3(0, 0, 22), "shoulder_R": Vector3(0, 0, -22), "head": Vector3(0, 18 * sin(tm * 1.1), 0)})
-		suit.position = Vector3(0, 0.22 + 0.04 * sin(tm * 1.7), 0)
-		suit.rotation = Vector3(0, PI + deg_to_rad(0.4 + (tm - mk_s5) * 0.42), 0)
-		spot.visible = true
-		spot.light_energy = 8.0
-		_spot_v = 1.0
-		var csh := Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * 0.2 * kick
-		var croll := 0.028 * sin(age * 46.0) * kick
-		var cfov := 6.5 * kick
-		match st:
-			0:
-				spot.position = Vector3(2.4, 5.4, 4.6); spot.look_at(Vector3(0, 1.5, 0), Vector3.UP)
-				_set_cam(Vector3(0.35 * sin(tm * 1.2), 1.62 - 0.08 * sa, 4.6 - 0.85 * sa) + csh, Vector3(0, 1.5, 0) + csh * 0.5, 46.0 + cfov, croll)
-			1:
-				spot.position = Vector3(1.4, 4.2, 4.8); spot.look_at(Vector3(0, 1.95, 0), Vector3.UP)
-				_set_cam(Vector3(0.3 * sin(tm * 1.5), 2.02 + 0.05 * sa, 2.95 - 0.35 * sa) + csh * 0.5, Vector3(0.02, 1.92, 0.2), 40.0 + cfov, croll)
-			2:
-				var oa2 := lerpf(PI - 0.62, PI + 0.12, sa)
-				spot.position = Vector3(1.6, 5.2, -4.6); spot.look_at(Vector3(0, 1.85, 0), Vector3.UP)
-				_set_cam(Vector3(sin(oa2) * 4.0, 2.05 + 0.12 * sa, cos(oa2) * 4.0) + csh, Vector3(0, 1.85, 0), 44.0 + cfov, croll)
-			3:
-				spot.position = Vector3(2.0, 4.8, 4.6); spot.look_at(Vector3(0, 2.5, 0), Vector3.UP)
-				_set_cam(Vector3(0.45 - 0.55 * sa, 2.72, 2.75 - 0.3 * sa) + csh * 0.5, Vector3(0, 2.58, 0.02), 40.0 + cfov, croll)
-			_:
-				var oa4 := lerpf(0.55, -0.35, sa)
-				spot.position = Vector3(2.4, 5.4, 4.6); spot.look_at(Vector3(0, 1.7, 0), Vector3.UP)
-				_set_cam(Vector3(sin(oa4) * 4.9, 1.95 + 0.15 * sa, cos(oa4) * 4.9) + csh, Vector3(0, 1.76, 0), 46.0 + cfov, croll)
-		_flash_v = maxf(_flash_v, 0.32 * exp(-age * 8.0))
-		if _beat_hit(mk_s5, tm, BEAT2 * 2.0): _flash_v = maxf(_flash_v, 0.2)
-	elif tm < mk_s7:
-		# ===== S6 (93.43-107.71): "Suit up, suit up, here I come!" — fists + boots slam on, the suit SPINS -> sunburst reveal.
-		_void(true)
-		_glow_set(true, 0.42)
-		suit.visible = true; suit.scale = Vector3.ONE
-		var tf := tm - mk_s6
-		var fist_t: float = BEAT2 * S6_FIST_BEATS
-		var spin_t: float = BEAT2 * S6_SPIN_START_BEATS
-		var spin_len: float = BEAT2 * S6_SPIN_BEATS
-		if tf < spin_t:
-			# final assembly steps 5 (fists) and 6 (legs/boots) with the same fly-in slam, sparks, ring and camera kick
-			var st2: int = 5 if tf < fist_t else 6
-			var step_d2: float = fist_t
-			var age2: float = tf if st2 == 5 else tf - fist_t
-			var sa2: float = clampf(age2 / maxf(0.01, step_d2 if st2 == 5 else spin_t - fist_t), 0.0, 1.0)
-			var kick2 := exp(-age2 * 9.5)
-			if st2 != _last_step:
-				_last_step = st2
-				_sfx("clank" if st2 < 6 else "suitup", 1.0)
-				_flash_v = 0.55
-				if m.get("shake") != null: m.shake = maxf(m.shake, 0.3)
-				_spark_at(Vector3(0.2, 1.1 if st2 == 5 else 0.6, 0.3), C_YEL if st2 == 5 else C_ORG, 18)
-				_popup(Vector3(0.8 if st2 == 5 else -0.9, 2.0 if st2 == 5 else 1.0, 0.6), "CLANK!" if st2 == 5 else "SUIT UP!", C_YEL if st2 == 5 else C_CYAN)
-				_suit_ring(tm, C_PINK if st2 == 5 else C_CYAN)
-			_suit_assembly(st2)
-			_asm_st = st2; _asm_age = age2; _asm_prev_st = st2 - 1; _asm_prev_age = age2 + step_d2
-			_suit_pose({"shoulder_L": Vector3(0, 0, 30), "shoulder_R": Vector3(0, 0, -30), "head": Vector3(0, 18 * sin(tm * 1.1), 0)})
-			suit.position = Vector3(0, 0.22 + 0.04 * sin(tm * 1.7), 0)
-			suit.rotation = Vector3(0, PI + deg_to_rad(0.4 + (tm - mk_s5) * 0.42), 0)
-			spot.visible = true
-			spot.light_energy = 8.0
-			_spot_v = 1.0
-			var csh2 := Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * 0.2 * kick2
-			var croll2 := 0.028 * sin(age2 * 46.0) * kick2
-			if st2 == 5:
-				spot.position = Vector3(2.2, 4.8, 4.4); spot.look_at(Vector3(0, 1.2, 0), Vector3.UP)
-				_set_cam(Vector3(0.45 * sin(tm * 1.6), 1.95 + 0.22 * sa2, 3.7 - 0.55 * sa2) + csh2, Vector3(0.06, 1.62, 0.12), 48.0 + 5.0 * kick2, croll2)
-			else:
-				spot.position = Vector3(1.9, 4.0, 5.0); spot.look_at(Vector3(0, 1.0, 0), Vector3.UP)
-				_set_cam(Vector3(0.3 * sin(tm * 1.3), 0.95 + 0.95 * sa2, 4.9 - 0.55 * sa2) + csh2, Vector3(0, 1.08 + 0.55 * sa2, 0), 50.0 + 6.5 * kick2, croll2)
-			_flash_v = maxf(_flash_v, 0.32 * kick2)
-		elif tf < spin_t + spin_len:
-			# spin like a top, thrusters blazing
-			_s6_power_fired = false
-			_suit_all()
-			var u5: float = (tf - spin_t) / maxf(0.01, spin_len)
-			_suit_pose({"shoulder_L": Vector3(0, 0, 34), "shoulder_R": Vector3(0, 0, -34), "head": Vector3(0, 0, 0)})
-			suit.position = Vector3(0, 0.2 + 0.3 * u5, 0)
-			suit.rotation = Vector3(0, PI + deg_to_rad((tf - spin_t) * 170.0), 0)
-			spot.visible = true
-			spot.position = Vector3(1.6, 5.2, 5.2); spot.look_at(Vector3(0, 1.4, 0), Vector3.UP)
-			_spot_v = 1.0
-			_flash_v = maxf(_flash_v, 0.25 if _beat_hit(mk_s6 + spin_t, tm, BEAT2 * 2.0) else 0.0)
-			_set_cam(Vector3(sin(0.2) * 5.3, 1.55, cos(0.2) * 5.3), Vector3(0, 1.45, 0), 46.0)
-		else:
-			# SUNBURST REVEAL — chorus lines 3 & 4 ("Built like thunder..." / "Redline ready...") each get their own pose pair
-			# (CHORUS_S6), camera arc + push-in, sunburst rotation surge and pop, all landing on the 8-beat caption times.
-			_suit_all()
-			suit.visible = true; suit.scale = Vector3.ONE
-			var t_sb: float = tf - spin_t - spin_len
-			var line_d := BEAT2 * 8.0
-			var li6 := clampi(int((tm - mk_s6) / line_d), 0, 3)
-			var la6 := tm - mk_s6 - float(li6) * line_d
-			var ls6 := clampf(la6 / line_d, 0.0, 1.0)
-			var pop6 := exp(-la6 * 3.6)
-			_line_pop = pop6
-			var beat6 := exp(-fposmod(tm, BEAT2 * 2.0) * 6.0)
-			_glow_set(true, 1.0 + 0.28 * pop6 + 0.12 * beat6)
-			var pair6: Array = CHORUS_S6[li6]
-			var pump6 := int((tm - mk_s6) / (BEAT2 * 4.0)) % 2 == 1
-			_suit_pose(pair6[1] if pump6 else pair6[0])
-			suit.rotation = Vector3(0, PI + deg_to_rad(-16.0 + 10.0 * sin(t_sb * 0.5) + (12.0 * sin(ls6 * PI) if li6 >= 3 else -8.0 * sin(ls6 * PI))), 0)
-			suit.position = Vector3(0, 0.10 + 0.05 * sin(tm * 5.0) + 0.06 * beat6 + 0.10 * pop6, 0)
-			# front key light (same white key as the S5 assembly) so the red armour reads bright against the sunburst
-			spot.visible = true
-			spot.light_energy = 8.0
-			spot.position = Vector3(2.4, 5.4, 4.8); spot.look_at(Vector3(0, 1.45, 0), Vector3.UP)
-			fill.light_energy = 0.55
-			_burst_v = 1.0
-			_petal_v = 0.9 + 0.1 * pop6
-			_flash_v = maxf(_flash_v, maxf(0.9 * clampf(1.0 - t_sb / 0.4, 0.0, 1.0), maxf(0.18 if _beat_hit(mk_s6 + spin_t + spin_len, tm, BEAT2 * 2.0) else 0.0, 0.30 * pop6)))
-			var lc6 := Vector3.ZERO
-			if li6 <= 2:
-				lc6 = Vector3(sin((0.55 + ls6 * 0.5) * PI) * 1.35, 1.44 + 0.18 * ls6, 5.7 - 0.75 * ls6)
-			else:
-				lc6 = Vector3(sin((-0.55 - ls6 * 0.55) * PI) * 1.25, 1.36 - 0.10 * ls6, 5.45 - 0.8 * ls6)
-			var lsh6 := Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * 0.12 * pop6
-			_set_cam(lc6 + lsh6, Vector3(0, 1.55 + 0.05 * ls6, 0), lerpf(49.0, 45.0, ls6) + 4.5 * pop6 + 1.2 * beat6, 0.025 * sin(tm * 40.0) * pop6 + 0.012 * sin(tm * 2.1))
-			if not _s6_power_fired and t_sb < 0.42:
-				_s6_power_fired = true
-				_sfx("power", 0.8)
-			if t_sb > 0.9 and _last_step != 100 + li6:
-				_last_step = 100 + li6
-				_sfx("spark", 0.45)
-	elif tm < mk_s8:
-		# ===== S7 (107.71-122.0): whip-cut part study ("Hand on my dick, up the pillar!") -> THRUSTERS ON dash (red-hot streaks, banner, flash, shake)
-		_void(true)
-		_glow_set(true, 0.5)
-		suit.visible = true; suit.scale = Vector3.ONE; _suit_all()
-		var td := tm - mk_s7
-		var cut := (mk_s8 - mk_s7) * 0.5
-		if td < cut:
-			_s7_wind_fired = false
-			_s7_dash_fired = false
-			_s7_punch_fired = false
-			var cper := cut / 16.0
-			var k := int(td / cper) % 6
-			var pk := td - float(int(td / cper)) * cper
-			if k != _last_step:
-				_last_step = k
-				_flash_v = 0.5
-				_sfx("whoosh", 0.85)
-			_bars_v = 1.0 if pk < 0.2 else 0.4
-			spot.visible = true
-			spot.position = Vector3(2.2, 4.6, 4.4); spot.look_at(Vector3(0, 1.4, 0), Vector3.UP)
-			_spot_v = 0.7
-			suit.rotation = Vector3(0, PI + deg_to_rad(20.0 * sin(tm * 1.6)), 0)
-			suit.position = Vector3(0, 0, 0)
-			_suit_pose({"head": Vector3(-4, 12 * sin(tm * 2.2), 0), "shoulder_L": Vector3(0, 0, 24), "shoulder_R": Vector3(0, 0, -24)})
-			match k:
-				0: _set_cam(Vector3(0.45 + 0.3 * sin(tm * 4), 2.2, 1.55), Vector3(0, 2.22, 0), 40.0)
-				1: _set_cam(Vector3(0.35, 1.68, 1.35), Vector3(0, 1.66, 0.3), 40.0)
-				2: _set_cam(Vector3(1.45, 1.05, 1.5 + 0.25 * sin(tm * 5)), Vector3(1.2, 0.98, 0), 42.0)
-				3: _set_cam(Vector3(0.9, 0.55, 1.9), Vector3(0.2, 0.5, 0), 44.0)
-				4: _set_cam(Vector3(-0.8, 1.9, -2.2), Vector3(0, 1.7, 0), 46.0)
-				_: _set_cam(Vector3(1.6 * sin(tm * 2.0), 1.7, 4.2), Vector3(0, 1.5, 0), 46.0)
-		else:
-			# S7 RESTAGE v2 (115-122 s):
-			#  beats 0-6 (114.86-117.54): FRONT 3/4 camera, crouch & charge — knees bend, body drops, arms pull back,
-			#      3D thruster flames splay out past his sides (visible from the front)
-			#  beat 6: ignition flash/ring; beat 7 (117.98): LAUNCH straight up; camera 1 tilts up after him
-			#  beat 8 (118.43): CUT on the beat to camera 2 (low outside angle that climbs with him); he stays in frame
-			#      with the 3D flame trail until the cut at 122.0; title appears at the cut, clear of his body
-			var bd: float = (td - cut) / BEAT2              # beats into the dash (0..16)
-			var tl: float = maxf(0.0, (bd - 7.0) * BEAT2)   # seconds since launch (beat 7 = 117.98 s)
-			var pre: float = clampf(bd / 6.0, 0.0, 1.0)     # crouch charge 0..1 (beats 0-6)
-			var deep: float = clampf((bd - 5.0) / 1.8, 0.0, 1.0)
-			var launched: bool = bd >= 7.0
-			_streak_v = 0.0
-			_bars_v = 0.30 * clampf(1.0 - tl * 1.6, 0.0, 1.0) + (0.16 if not launched else 0.0)
-			spot.visible = true
-			spot.light_energy = 8.0
-			_spot_v = 0.0
-			var cfl: float = pre * (0.5 + 0.5 * deep)
-			_glow_set(true, 0.6 + 0.5 * cfl + (0.45 * exp(-tl * 3.0) if launched else 0.0))
-			if not launched:
-				# FRONT 3/4 crouch + charge: body drops, knees bend, arms swept back; flames splay out past his sides
-				var shake_c := Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * (0.012 + 0.05 * deep)
-				suit.rotation = Vector3(deg_to_rad(-2.0 * cfl), PI + deg_to_rad(3.5 * sin(tm * 6.0) * cfl), 0.0)
-				suit.position = Vector3(0.0, -0.55 * cfl - 0.07 * deep * absf(sin(tm * 24.0)), 0.0)
-				_suit_pose(POSE_CHARGE)
-				var f_len: float = lerpf(0.45, 1.65, smoothstep(0.1, 0.95, clampf(bd / 6.0, 0.0, 1.0))) * (0.72 + 0.28 * deep)
-				_flames_set(true, Vector3(0.05 * sin(tm * 5.0), -1.0, -0.15), f_len * 1.15, 1.3, 0.9)
-				var cam_c := Vector3(0.55 + 0.12 * sin(tm * 1.1), 1.02 - 0.10 * pre, 4.35 - 0.3 * pre) + shake_c
-				_set_cam(cam_c, Vector3(0.0, 1.0 - 0.24 * cfl, 0.0), 46.0 + 2.0 * cfl, 0.01 * sin(tm * 34.0) * deep)
-				spot.position = Vector3(1.4, 3.6, 4.6); spot.look_at(Vector3(0.0, 1.0 - 0.2 * cfl, 0.0), Vector3.UP)
-				if deep > 0.25 and int(tm * 22.0) % 4 == 0:
-					_spark_at(Vector3(randf_range(-0.5, 0.5), 0.2, 0.3), C_ORG, 3)
-				if bd > 1.2 and not _s7_wind_fired:
-					_s7_wind_fired = true
-					_sfx("charge", 0.9)
-				if bd >= 6.0 and not _s7_dash_fired:
-					_s7_dash_fired = true
-					_flash_v = maxf(_flash_v, 0.42)
-					_sfx("boost", 0.9); _sfx("whoosh", 0.7)
-					_suit_ring(tm, C_ORG)
-					_spark_at(Vector3(0.0, 0.2, 0.3), C_YEL, 22)
-					if m.get("shake") != null: m.shake = maxf(m.shake, 0.35)
-			else:
-				# LAUNCH (beat 7) -> cut on beat 8 to camera 2, which climbs with him until 122.0
-				if not _s7_punch_fired:
-					_s7_punch_fired = true
-					_s7_launch_t0 = tm
-					_sfx("punchfire", 1.0)
-					if m.get("shake") != null: m.shake = 0.6
-					_suit_ring(tm, C_YEL)
-					_spark_at(Vector3(0.0, 0.25, 0.3), C_ORG, 26)
-				var sy: float = minf(6.0 * tl + 9.5 * tl * tl, 180.0)
-				suit.position = Vector3(0.0, sy - 0.16, 0.0)
-				suit.rotation = Vector3(deg_to_rad(-4.0 + 5.0 * sin(tl * 17.0)), PI, deg_to_rad(3.0 * sin(tl * 13.0)))
-				_suit_pose(POSE_ROCKET)
-				_flames_set(true, Vector3(0.0, -0.96, -0.22), 1.7 + 0.55 * clampf(tl * 1.5, 0.0, 1.0), 1.2, 0.16)
-				if bd < 8.0:
-					# CAMERA 1 (beat 7 to beat 8): low front 3/4, tilts up chasing him as he clears the top of frame
-					var ty: float = minf(maxf(0.76, sy - 0.25 - 0.4 * tl), 12.0)
-					var cy1: float = 0.92 + maxf(0.0, ty - 0.76) * 0.9
-					var cz1: float = 4.05 - 0.30 * clampf(tl / 0.45, 0.0, 1.0)
-					_set_cam(Vector3(0.55 - 0.15 * tl, cy1, cz1), Vector3(0.0, ty, 0.0), 48.0, 0.03 * sin(tl * 26.0) * exp(-tl * 2.0))
-					spot.position = Vector3(1.4, sy + 3.4, 4.6); spot.look_at(Vector3(0.0, sy + 1.1, 0.0), Vector3.UP)
-				else:
-					# CAMERA 2 (beat 8 to 16 = 118.43-122.0): low outside angle climbing with him; he rockets up past the
-					# camera and stays in frame with the 3D flame trail until the cut at 122.0
-					if _last_step != 320:
-						_last_step = 320
-						_flash_v = maxf(_flash_v, 0.2)
-					var c2y: float = maxf(1.45, sy - 3.1)
-					_set_cam(Vector3(4.4, c2y + 0.12 * sin(tl * 3.1), 4.6), Vector3(0.0, sy + 0.55, 0.0), 58.0, 0.02 * sin(tl * 1.8))
-					spot.position = Vector3(2.4, sy + 3.6, 4.4); spot.look_at(Vector3(0.0, sy + 1.1, 0.0), Vector3.UP)
-					_speed_v = 0.42
-				# banner fires on the beat-8 cut (camera 2 keeps his hat around frame y ~200, title sits at y 40-110)
-				if bd >= 8.0 and not _s7_banner_fired:
-					_s7_banner_fired = true
-					_banner("THRUSTERS ON!", Color("ff6a1f"), 2.2)
-		_burst_v = 0.0
-	elif tm < mk_s9:
-		# ===== S8 (122.0-136.29): "I'm the best — yes, I'm coming for Jeff!" — grand sunburst hero pose, arm pumps, petals,
-		# the suit lifts off at the end.
-		_void(true)
-		suit.visible = true; suit.scale = Vector3.ONE; _suit_all()
-		_burst_v = 1.0
-		# front key light (same white key as S5) so the red armour reads bright against the sunburst
-		spot.visible = true
-		spot.light_energy = 8.0
-		spot.position = Vector3(2.4, 5.4, 4.8); spot.look_at(Vector3(0, 1.45, 0), Vector3.UP)
-		fill.light_energy = 0.55
-		var te9 := tm - mk_s8
-		var sec9 := mk_s9 - mk_s8
-		var uf := clampf(te9 / sec9, 0.0, 1.0)
-		# four chorus lines (8 beats = 3.571 s each): own pose pair (CHORUS_S8), camera arc/push, sunburst surge + pop
-		var line_d9 := BEAT2 * 8.0
-		var li8 := clampi(int(te9 / line_d9), 0, 3)
-		var la8 := te9 - float(li8) * line_d9
-		var ls8 := clampf(la8 / line_d9, 0.0, 1.0)
-		var pop8 := exp(-la8 * 3.5)
-		_line_pop = pop8
-		var beat8 := exp(-fposmod(tm, BEAT2 * 2.0) * 5.5)
-		_glow_set(true, 1.0 + 0.28 * pop8 + 0.1 * beat8)
-		_petal_v = 1.0
-		var pair8: Array = CHORUS_S8[li8]
-		var pump8 := int(te9 / (BEAT2 * 4.0)) % 2 == 1
-		_suit_pose(pair8[1] if pump8 else pair8[0])
-		var lift := smoothstep(0.84, 1.0, uf)
-		suit.rotation = Vector3(0, PI + deg_to_rad(-18.0 + 30.0 * uf + 6.0 * sin(ls8 * PI) * (1.0 if li8 % 2 == 0 else -1.0)), 0)
-		suit.position = Vector3(0, 0.10 + 0.07 * absf(sin(te9 * PI / BEAT2)) + 0.07 * beat8 + 0.12 * pop8 + 3.2 * lift * lift, 0.0)
-		_flash_v = maxf(0.24 if _beat_hit(mk_s8, tm, BEAT2 * 2.0) else 0.0, maxf(0.5 * smoothstep(0.9, 1.0, uf), 0.32 * pop8))
-		var cam8 := Vector3.ZERO
-		match li8:
-			0:
-				cam8 = Vector3(lerpf(-0.35, 0.45, ls8), 1.52 + 0.10 * ls8, 6.7 - 0.75 * ls8)
-			1:
-				cam8 = Vector3(lerpf(1.15, -0.45, ls8), 1.30 + 0.22 * ls8, 6.25 - 0.55 * ls8)
-			2:
-				cam8 = Vector3(lerpf(-0.95, 0.55, ls8), 1.42 + 0.10 * ls8, 5.85 - 0.65 * ls8)
-			_:
-				cam8 = Vector3(lerpf(0.85, -0.35, ls8), 1.48 - 0.05 * ls8, 6.3 - 0.85 * ls8)
-		cam8.y += 1.45 * lift
-		var tgt8 := Vector3(0, 1.58 + 0.06 * sin(ls8 * PI) + 2.2 * lift, 0)
-		var sh8 := Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * 0.12 * pop8
-		_set_cam(cam8 + sh8, tgt8, lerpf(48.0, 44.0, ls8) + 4.0 * pop8 + 1.2 * beat8, 0.022 * sin(tm * 38.0) * pop8 + 0.012 * sin(tm * 1.7 + float(li8)))
-		if lift > 0.05:
-			_speed_v = 0.7 * lift
-			_burst_v = 1.0
-	elif tm < mk_end:
-		# ===== S9 (136.29-150.57): FINALE — "GO! GO! GO!" — the hero suit ROCKETS up around the pillar (a), then GIANT ROBOT
-		# JEFF looms on the stage (b) -> white flash -> gameplay in the seat pod at the base.
-		_void(false)
-		var t9 := tm - mk_s9
-		var sec10 := mk_end - mk_s9
-		var half9 := sec10 * 0.5
-		_park_seat()
-		if t9 < half9:
-			# a) S9a RESTAGE: filmed from OUTSIDE the pillar looking in — suit + pillar with its rings passing stay in
-			# frame the whole time; 2 camera angles (cut on beat 8 = 139.86 s); changing poses (arm reach / leg kick /
-			# barrel roll into the turn / look up); 3D thruster flames trail opposite to his travel; ends beside the
-			# stage rim so the cut to Jeff on the stage makes sense.
-			var ua := clampf(t9 / half9, 0.0, 1.0)
-			var bt9: float = t9 / BEAT2                       # beats 0..16
-			if jeff: jeff.position = Vector3(0, TOP_Y, 0); jeff.rotation = Vector3.ZERO
-			_set_jscale(JSCALE); _armor_stage(4)
-			suit.visible = true; suit.scale = Vector3.ONE; _suit_all()
-			_glow_set(true, 0.6)
-			_petal_v = 0.35
-			if bt9 >= 8.0 and bt9 < 8.6 and _last_step != 301:
-				_last_step = 301
-				_flash_v = maxf(_flash_v, 0.2)
-			# spiral path: one full lap around the pillar; radius opens near the top so he clears the stage edge
-			var a9: float = -0.4 + TAU * ua
-			var r9: float = lerpf(8.4, 10.4, smoothstep(0.72, 1.0, ua))
-			var y9: float = lerpf(48.0, TOP_Y - 1.6, pow(ua, 1.12))
-			var sp := Vector3(sin(a9) * r9, y9, cos(a9) * r9)
-			var ua2: float = minf(ua + 0.012, 1.0)
-			var a9n: float = -0.4 + TAU * ua2
-			var r9n: float = lerpf(8.4, 10.4, smoothstep(0.72, 1.0, ua2))
-			var sp2 := Vector3(sin(a9n) * r9n, lerpf(48.0, TOP_Y - 1.6, pow(ua2, 1.12)), cos(a9n) * r9n)
-			var tv: Vector3 = sp2 - sp
-			if tv.length_squared() < 0.000001: tv = Vector3(cos(a9), 0.0, -sin(a9))
-			var T: Vector3 = tv.normalized()
-			suit.position = sp
-			# pose cycle: 2 beats per pose, repeating (reach -> kick -> barrel roll into the turn -> look up)
-			var seg: int = int(floor(bt9 / 2.0)) % 4
-			var seg_u: float = clampf(bt9 / 2.0 - floor(bt9 / 2.0), 0.0, 1.0)
-			var pitch_x: float = 10.0
-			var roll_z: float = 0.0
-			match seg:
-				0:
-					_suit_pose(POSE_REACH)
-					pitch_x = 12.0
-					roll_z = -0.34
-				1:
-					_suit_pose(POSE_KICK)
-					pitch_x = 14.0
-					roll_z = -0.40
-				2:
-					_suit_pose(POSE_ROLL)
-					pitch_x = 20.0
-					roll_z = -0.30 + TAU * smoothstep(0.0, 1.0, seg_u)
-				_:
-					_suit_pose(POSE_LOOK)
-					pitch_x = -16.0
-					roll_z = -0.22
-			suit.rotation = Vector3(deg_to_rad(pitch_x), atan2(T.x, T.z) + PI, roll_z)
-			# 3D thruster flames trail opposite to his travel, biased downward so they read from the side cameras too
-			_flames_set(true, (-T * 0.55 + Vector3.DOWN * 0.8), 1.25, 1.1)
-			_speed_v = 0.35
-			_flash_v = maxf(_flash_v, 0.2 if _beat_hit(mk_s9, tm, BEAT2 * 2.0) else 0.0)
-			if bt9 < 8.0:
-				# CAMERA A (beats 0-8): side-on 3/4 from outside, slightly above; pillar on the right, suit on the left
-				var ca: float = a9 + 0.68
-				var cp := Vector3(sin(ca) * 14.8, y9 + 1.25, cos(ca) * 14.8)
-				var ct := Vector3(sin(a9 + 0.22) * 2.6, y9 + 0.25, cos(a9 + 0.22) * 2.6)
-				_set_cam(cp, ct, 54.0, 0.014 * sin(tm * 1.9))
-			else:
-				# CAMERA B (beats 8-16, 139.86-143.43 s): low outside angle looking UP along the shaft; suit stays fully
-				# in frame, rings rush past, and the stage rim slides into frame as he nears it
-				var cb: float = a9 + 0.42
-				var cp2 := Vector3(sin(cb) * 15.5, y9 - 3.0, cos(cb) * 15.5)
-				var ct2 := Vector3(sin(a9 + 0.12) * 2.0, lerpf(y9 + 0.35, TOP_Y + 0.6, smoothstep(0.82, 1.0, ua)), cos(a9 + 0.12) * 2.0)
-				_set_cam(cp2, ct2, 58.0, -0.018 * sin(tm * 1.6))
-			_burst_v = 0.0
-		else:
-			# b) GIANT ROBOT JEFF on the stage, roaring into the camera: low-angle push-in, sweeping stage beams, beat strobes
-			if suit: suit.visible = false
-			_set_jscale(JSCALE); _armor_stage(4)
-			if jeff: jeff.position = Vector3(0, TOP_Y, 0); jeff.rotation = Vector3.ZERO
-			var ub := clampf((t9 - half9) / (sec10 - half9), 0.0, 1.0)
-			_s9b_v = ub
-			_petal_v = 0.45
-			var beat9b := exp(-fposmod(tm - mk_s9 - half9, BEAT2 * 2.0) * 5.5)
-			_flash_v = maxf(0.2 if _beat_hit(mk_s9 + half9, tm, BEAT2 * 2.0) else 0.0, maxf(0.17 * beat9b, 0.12 * smoothstep(0.8, 1.0, ub)))
-			var t9b: float = tm - mk_s1
-			if ub < 0.4: _jdance("pillar_dance_hype", t9b)
-			elif ub < 0.72: _jdance("pillar_point", t9b)
-			else: _jdance("pillar_beckon", t9b)
-			_jface(Vector3(2.0, TOP_Y + 2.4, 11.0), 1.0, true)
-			var s9sh := Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * 0.07 * beat9b
-			_set_cam(Vector3(2.0 - 1.3 * ub, TOP_Y + 2.0 + 0.35 * ub, 14.2 - 1.3 * ub) + s9sh, Vector3(0, TOP_Y + 3.5 + 0.1 * ub, 0), 56.0 - 2.0 * ub + 2.2 * beat9b, 0.015 * sin(tm * 2.2))
-			_aim_stage_spot(Vector3(0.7 * sin(tm * 1.3), 0, 1).normalized())
-		_flash_v = maxf(_flash_v, clampf((tm - (mk_end - 0.45)) / 0.45, 0.0, 1.0))
 	else:
 		_void(false)
 		if suit: suit.visible = false
@@ -3555,6 +2997,7 @@ func _intro_scene(tm: float) -> void:
 		_flash_v = 1.0
 	if world.visible:
 		_aim_stage_spot(Vector3(0, 0, 1))
+	if show != null and jeff != null and jeff.visible: show.jeff_mouth(tm)
 	_update_fx_rings(tm)
 	if burst:
 		burst.visible = _burst_v > 0.01
@@ -5172,6 +4615,8 @@ func _intro_draw(R: float) -> void:
 			var al3 := clampf(float(pp.t) / 0.25, 0.0, 1.0)
 			var cc3: Color = pp.col; cc3.a = al3
 			_out_text(str(pp.text), qp.x, qp.y, 14, cc3, 1)
+	if alert_v > 0.01:
+		m.draw_rect(Rect2(0, 0, R, m.FH), Color(1.0, 0.05, 0.08, alert_v))
 	if _fade_v > 0.01:
 		m.draw_rect(Rect2(0, 0, R, m.FH), Color(0, 0, 0, _fade_v))
 	if _flash_v > 0.01:

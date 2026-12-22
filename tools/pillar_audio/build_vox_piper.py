@@ -294,7 +294,7 @@ SUIT_SONG = {
     "s3d": [("I'M SO HORNY,", 0.5, 0.86), ("THESE POWERFUL GUNS!", 2.5, 0.86)],
     # s7 (bars 48, 52): hero chorus / catchphrase
     "s4a": [("HAND ON MY DICK,", 0.5, 0.86), ("UP THE PILLAR!", 2.5, 0.86)],
-    "s4b": [("POWER TO THE MAX,", 0.5, 0.84), ("THRUSTERS ON!", 3.0, 0.90)],
+    "s4b": [("POWER TO THE MAX,", 0.5, 0.84), ("UP THROUGH THE ROOF!", 3.0, 0.88)],   # rev 8: he bursts out of the hangar here
     # s8 (bars 56, 58, 60, 62): 4-line hero chorus 2
     "s6a": [("I'M THE BEST!", 1.5, 0.78), ("YES, I'M COMING FOR JEFF!", 2.5, 0.82)],
     "s6c": [("TEN FEET TALL?", 1.0, 0.86), ("I'M NOT IMPRESSED!", 2.5, 0.86)],
@@ -302,12 +302,16 @@ SUIT_SONG = {
     "s6d": [("THRUSTERS ON,", 1.0, 0.86), ("TAKE THE CROWN!", 2.5, 0.84)],
     # rev 7: the s9 finale "REDLINE ROCKET!" hits are gone; card 3 is "GO! GO! GO!" (Jeff) + "Die you idol!" in the SUIT robot voice
     "die_idol": [("DIE, YOU IDOL!", 2.5, 0.84)],
+    # rev 8: he lands in the chair at the end
+    "my_ass": [("OW! MY ASS!", 1.0, 0.92)],
 }
 
 
 def render_suit_song(man):
     """Hero SUIT intro lines -> WORK/suit_song/<id>.wav (mono 44.1 kHz, finish_suit: RMS -15 dB, peak <= 0.87)."""
+    only = next((a.split("=", 1)[1].split(",") for a in sys.argv if a.startswith("--ids=")), None)   # --ids=s4b,my_ass : just these
     for sid, phrases in SUIT_SONG.items():
+        if only and sid not in only: continue
         y = finish_suit(suit_line(phrases))
         sf.write(os.path.join(WORK, "suit_song", sid + ".wav"), y.astype(np.float32), SR)
         man["suit_song"][sid] = {"dur": round(len(y) / SR, 3)}

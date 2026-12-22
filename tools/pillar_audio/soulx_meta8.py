@@ -30,6 +30,8 @@ T = {
     "ts3_3": W(("try", .22, 66), ("to", .12, 64), ("climb", .28, 66), ("ill", .19, 66), ("shit", .24, 66),
                ("you", .15, 64), ("right", .20, 64), ("down", .84, 64)),
     "die_idol": W(("die", .36, 68), ("you", .22, 66), ("idol", .90, 64)),
+    # rev 8 (2026-12-22): Jeff slaps the suit off the stage in the finale
+    "off_stage": W(("get", .20, 66), ("off", .24, 68), ("my", .18, 66), ("stage", .52, 68), ("bitch", .70, 64)),
 }
 # scale: go cards were rendered at 0.88 in rev 2; everything else at 1.0
 SCALE = {"go3": 0.88, "go1": 0.88}

@@ -316,7 +316,7 @@ HERO_LINES = [
     (44, "s3b", "I'm so hard, but not for this idol!", 3.4),
     (46, "s3d", "I'm so horny, these powerful guns!", 3.4),
     (48, "s4a", "Hand on my dick, up the pillar!", 5.9),
-    (52, "s4b", "Power to the max, Thrusters on!", 5.9),
+    (52, "s4b", "Power to the max, up through the roof!", 5.9),
     (56, "s6a", "I'm the best — yes, I'm coming for Jeff!", 3.4),
     (58, "s6c", "Ten feet tall? I'm not impressed!", 3.4),
     (60, "s6b", "One tall pillar, one annoying fag!", 3.4),
@@ -324,6 +324,9 @@ HERO_LINES = [
 ]
 # rev 7: s9 finale "Die you idol!" (SUIT voice, suit_song die_idol) starts this many seconds after the bar-68 downbeat
 DIE_IDOL_AT = 1.55
+# rev 8: Jeff slaps him off the stage on beat 23 of s9 and says OFF_STAGE; he lands in the chair on the final crash (bar 71) and says MY_ASS
+OFF_STAGE_AT = 24.0      # beats after the s9 downbeat
+MY_ASS_AT = 28.7
 # rev 5 user lyric sheet tower taunts (SoulX ts3_1..4 takes in soulx5/out)
 TOWER_TEXT = [
     "I am ten feet tall tall tall!",
@@ -604,6 +607,13 @@ def build_intro(work, soulx3, soulx2, soulx1, no_vox=False):
             S.add("vocals", t0, y, gain=1.10)
             for edt, eg, pan in ((0.29, 0.26, -0.45), (0.58, 0.10, 0.45)):
                 S.add("vocals", t0 + edt, y, gain=1.10 * eg, pan=pan)
+        for src, name, beat, eg in ((V, "off_stage", OFF_STAGE_AT, 0.20), (SV, "my_ass", MY_ASS_AT, 0.10)):
+            y = src.get(name)
+            if y is None:
+                print("  WARNING missing", name); continue
+            t0 = tb(64, beat)
+            S.add("vocals", t0, y, gain=1.12)
+            S.add("vocals", t0 + 0.27, y, gain=1.12 * eg, pan=-0.4)
         # s3 Giant Robot Jeff tower taunts (slot 2, bars 16, 18, 20, 22; Jeff)
         for k, bar in enumerate((16, 18, 20, 22)):
             y = V.get("ts3_%d" % (k + 1))
@@ -698,7 +708,9 @@ def intro_captions():
     # s9 (slot 8, old finale): 2 Jeff GO cards + hero catchphrase card
     add(bar(64), 3.45, "GO! GO! GO!")
     add(bar(66), 3.45, "GO! GO! GO!")
-    add(bar(68), 5.3, "GO! GO! GO! Die you idol!", who="suit")
+    add(bar(68), 3.1, "GO! GO! GO! Die you idol!", who="suit")
+    add(bar(64, OFF_STAGE_AT), 2.0, "Get off my stage, bitch!")
+    add(bar(64, MY_ASS_AT), 1.3, "Ow! My ass!", who="suit")
     return caps
 
 

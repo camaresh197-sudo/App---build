@@ -130,7 +130,7 @@ void fragment() {
 	a *= 0.86 + 0.14 * step(0.35, fract(UV.y * (UV.x < 1.5 ? 22.0 : 9.0)));
 	vec3 r = reflect(-normalize(VIEW), normalize(NORMAL));
 	col += vec3(0.30, 0.34, 0.5) * smoothstep(0.35, 0.75, r.y) * 0.5;
-	ALBEDO = mix(col, led * 1.25 + vec3(0.25) * a, clamp(a * power, 0.0, 1.0));
+	ALBEDO = mix(col, led * 0.92 + vec3(0.06) * a, clamp(a * power, 0.0, 1.0));
 }
 """
 const FACES := {   # open, tilt, arc, wide, smile

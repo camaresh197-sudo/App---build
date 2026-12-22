@@ -122,6 +122,9 @@ def main():
     for edt, eg in ((0.29, 0.26), (0.58, 0.10)):
         add(t + edt, di, 1.10 * eg)
     starts.append((t, t + len(di) / SR, "Die you idol!", "suit"))
+    for y, beat, eg, txt, who in ((jget("off_stage"), bs.OFF_STAGE_AT, 0.20, "Get off my stage, bitch!", "jeff"), (sget("my_ass"), bs.MY_ASS_AT, 0.10, "Ow! My ass!", "suit")):
+        t = tb(64, beat); add(t, y, 1.12); add(t + 0.27, y, 1.12 * eg)
+        starts.append((t, t + len(y) / SR, txt, who))
     for bar, sid, txt, d in bs.HERO_LINES:
         y = sget(sid); t = tb(bar) - 0.004; add(t, y)
         for dt, g in ((0.29, 0.18), (0.58, 0.07)):
