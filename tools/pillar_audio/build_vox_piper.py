@@ -304,6 +304,10 @@ SUIT_SONG = {
     "die_idol": [("DIE, YOU IDOL!", 2.5, 0.84)],
     # rev 8: he lands in the chair at the end
     "my_ass": [("OW! MY ASS!", 1.0, 0.92)],
+    # rev 9: the outro (build_outro.py)
+    "out_take": [("I'LL BE TAKING THIS!", 1.0, 0.90)],
+    "out_over": [("SHOW'S OVER.", 0.0, 0.95)],
+    "out_park": [("HUH. SO, WHERE DO I PARK THIS THING?", 0.5, 0.92)],
 }
 
 

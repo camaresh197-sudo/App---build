@@ -36,6 +36,7 @@ var meshes := {}                 # suit part -> its mesh nodes
 var _fired := {}
 var _last_tm := -1.0
 var _jaw := -1; var _jfaces: Array = []
+var sad := 0.0; var eyes_shut := 0.0      # the outro: Jeff grieves for himself
 
 # ================================================================ sets
 static func _sm(code: String) -> ShaderMaterial:
@@ -69,6 +70,7 @@ func _build_stage() -> void:
 render_mode unshaded, shadows_disabled;
 uniform float beat = 0.0;
 uniform float gain = 1.0;
+uniform vec4 tint = vec4(1.0);
 varying vec2 p;
 void vertex() { p = VERTEX.xz; }
 float h(vec2 q) { return fract(sin(dot(q, vec2(12.9, 78.2))) * 43758.5); }
@@ -85,7 +87,7 @@ void fragment() {
 	float k = mod(ring + floor(beat / 8.0), 3.0);
 	vec3 c = k < 0.5 ? vec3(1.0, 0.22, 0.60) : (k < 1.5 ? vec3(0.20, 0.72, 1.0) : vec3(0.52, 0.26, 1.0));
 	vec3 col = mix(vec3(0.05, 0.04, 0.13), c, 0.10 + 0.55 * wave + 0.38 * tw);
-	ALBEDO = mix(vec3(0.015, 0.012, 0.04), col, edge) * gain;
+	ALBEDO = mix(vec3(0.015, 0.012, 0.04), col, edge) * gain * tint.rgb;
 }""")
 	deck = _add(L.stage_grp, _cylm(8.62, 8.62, 0.02, 56), Vector3(0, TOP + 0.066, 0), deck_mat)
 	deck.visible = false
@@ -117,6 +119,7 @@ void fragment() {
 render_mode unshaded, depth_draw_never, shadows_disabled, fog_disabled, cull_disabled;
 uniform sampler2D n : repeat_enable, filter_linear_mipmap;
 uniform float dim = 1.0;
+uniform vec4 tint = vec4(1.0);
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
@@ -128,7 +131,7 @@ void fragment() {
 	float lit = clamp((d - 0.35) * 2.4 + (b - texture(n, q * 0.0125 + vec2(0.02, 0.03)).r) * 1.4, 0.0, 1.0);
 	vec3 c = mix(vec3(0.20, 0.09, 0.34), vec3(1.0, 0.52, 0.50), lit);
 	c = mix(c, vec3(1.0, 0.80, 0.56), smoothstep(0.65, 1.0, lit));
-	ALBEDO = mix(c, vec3(1.0, 0.50, 0.24), smoothstep(0.35, 1.0, far) * 0.85) * dim;
+	ALBEDO = mix(c, vec3(1.0, 0.50, 0.24), smoothstep(0.35, 1.0, far) * 0.85) * dim * tint.rgb;
 	ALPHA = mix(smoothstep(0.30, 0.52, d), 1.0, smoothstep(0.2, 0.7, far)) * smoothstep(1.0, 0.86, length(q) / 440.0) * 0.96;
 }""")
 	cm.set_shader_parameter("n", nt)
@@ -382,13 +385,13 @@ func lip(who: String, t: float) -> Vector2:                       # x = how open
 	return Vector2.ZERO
 
 # Jeff's mouth from the vocal takes: face shapes while he is himself, the shell's jaw when he is the robot. Called after his clip.
-func jeff_mouth(t: float) -> void:
+func jeff_mouth(t: float, v := Vector2(-1.0, 0.0)) -> void:
 	if L.jskel == null: return
 	if _jaw < 0:
 		_jaw = L.jskel.find_bone("jaw")
 		for mi in L.jbody:
 			if (mi as MeshInstance3D).find_blend_shape_by_name("jawOpen") >= 0: _jfaces.append(mi)
-	var v := lip("jeff", t)
+	if v.x < 0.0: v = lip("jeff", t)
 	if _jaw >= 0:
 		var r: Quaternion = L.jskel.get_bone_rest(_jaw).basis.get_rotation_quaternion()
 		L.jskel.set_bone_pose_rotation(_jaw, r * Quaternion(Vector3.RIGHT, deg_to_rad((13.0 if L.jbody_on else 24.0) * v.x)))
@@ -396,7 +399,8 @@ func jeff_mouth(t: float) -> void:
 	var bl := 1.0 - absf(clampf(fposmod(t, 3.4) / 0.09 - 1.0, -1.0, 1.0))
 	var w := {"jawOpen": 0.62 * v.x * (1.0 - 0.35 * v.y), "mouthFunnel": 0.75 * v.x * v.y, "mouthPucker": 0.35 * v.x * v.y, "mouthLowerDownLeft": 0.28 * v.x, "mouthLowerDownRight": 0.28 * v.x,
 		"mouthUpperUpLeft": 0.18 * v.x, "mouthUpperUpRight": 0.18 * v.x, "mouthStretchLeft": 0.25 * v.x * (1.0 - v.y), "mouthStretchRight": 0.25 * v.x * (1.0 - v.y),
-		"mouthSmileLeft": 0.35 * (1.0 - v.x), "mouthSmileRight": 0.35 * (1.0 - v.x), "eyeBlinkLeft": bl, "eyeBlinkRight": bl, "browOuterUpLeft": 0.5 * v.x, "browOuterUpRight": 0.3 * v.x}
+		"mouthSmileLeft": 0.35 * (1.0 - v.x) * (1.0 - sad), "mouthSmileRight": 0.35 * (1.0 - v.x) * (1.0 - sad), "mouthFrownLeft": 0.7 * sad, "mouthFrownRight": 0.7 * sad, "browInnerUp": 0.9 * sad,
+		"eyeBlinkLeft": maxf(bl, eyes_shut), "eyeBlinkRight": maxf(bl, eyes_shut), "browOuterUpLeft": 0.5 * v.x, "browOuterUpRight": 0.3 * v.x}
 	for mi in _jfaces:
 		for k in w:
 			var bi: int = (mi as MeshInstance3D).find_blend_shape_by_name(k)

@@ -10,6 +10,9 @@ extends Node
 #   finish : victory (main._finish(true)); armor 0 / timer 0 -> main._finish(false)
 # Owns a SubViewport + World3D (like boss.gd/anthem.gd). Built from primitives + jeff_boss.glb + robot_suit.glb.
 const RobotShell := preload("res://scripts/robot_shell.gd")
+const Fx := preload("res://scripts/pillar_fx.gd")
+const PlayScript := preload("res://scripts/pillar_play.gd")
+const OutroScript := preload("res://scripts/pillar_outro.gd")
 const SHOW_STAGE_PROPS := false   # the stage speaker stacks + the "JEFF LIVE!" sign (removed on request, 2026-12-21)
 const TOP_Y := 238.0             # deck top of the center stage (Jeff's feet): ~200 m above the duet-hall roof hub (~38.5)
 const PILLAR_R := 4.2
@@ -45,7 +48,7 @@ const DASH_T := 0.2
 const DASH_LEN := 3.8
 const DASH_OIL := 22.0
 const FOV := 58.0
-const JEFF_MAX := 2000.0
+const JEFF_MAX := 3000.0           # three phases of 1000 (pillar_play.gd)
 const SHOT_CD := 0.28
 const SHOT_DMG := 22.0
 const JSCALE := 2.6              # GIANT ROBOT JEFF on the center stage (about 5.65 m tall)
@@ -92,7 +95,7 @@ const CLIMB_BAND_Y := 6.0
 const CLIMB_BAND_DY := 12.0
 const FIGHT_SEQ := ["rings", "laser", "shit", "bass", "rings", "laser", "shit"]
 const DUET_H := [CLIMB_Y0 + 0.30 * (CLIMB_Y1 - CLIMB_Y0), CLIMB_Y0 + 0.56 * (CLIMB_Y1 - CLIMB_Y0), CLIMB_Y0 + 0.81 * (CLIMB_Y1 - CLIMB_Y0)]   # ~18.1 / 33.6 / 48.6 s
-const AMP_POS := [Vector3(-4.9, TOP_Y, 1.2), Vector3(0.0, TOP_Y, 4.4), Vector3(4.9, TOP_Y, 1.2)]
+const AMP_POS := [Vector3(-4.7, TOP_Y, -1.7), Vector3(0.0, TOP_Y, 4.3), Vector3(4.7, TOP_Y, -1.7)]
 const RIDGE_POS := Vector3(10.5, 0.62, 31.0)
 const FALL_CAPS := [
 	{"t": 14.6, "d": 5.6, "text": "I'm not dead mother fucker. I'm gayest of all!", "who": "jeff"},
@@ -198,6 +201,8 @@ var dancers: Array = []
 var suit_rig: Dictionary = {}
 var show = null                    # pillar_show.gd: the cutscene's staging (freed when the climb starts)
 var stage_cones: Array = []        # the old soft cones: gameplay only, the show has its own beams
+var play = null                    # pillar_play.gd: climb course, TURBO, boss phases
+var outro = null                   # pillar_outro.gd: the heart rip and his last song
 var dress = null                   # pillar_show.gd again, for the stage, clouds and crew during gameplay
 var alert_v := 0.0                 # S4 red alert overlay
 var suit_parts: Dictionary = {}
@@ -370,6 +375,7 @@ var sun_meta: Dictionary = {}
 var sun_rot0: Dictionary = {}
 var arena_node: Node3D
 var arena_loaded := false
+var shaft_mt: ShaderMaterial
 # intro FX state (pillar rise surges, armour slam, suit assembly, thrusters on)
 const RISE_DROP := -(TOP_Y + 16.0) # whole pillar (sign / lantern crest ~ TOP_Y+9) starts hidden below the floor (≈ -254 m travel)
 const HALL_ROOF_R := 21.0          # roof hole radius in the reused Jeff & Patrick song hall (clears the r 17.5 seat-lift orbit + stage r 9)
@@ -456,6 +462,7 @@ func _ready() -> void:
 	_load_jeff()
 	_load_suit()
 	show = ShowScript.new(); show.build(self)
+	play = PlayScript.new(self)
 	_build_burst()
 	_build_cage()
 	_build_amps()
@@ -693,16 +700,19 @@ func _build_world() -> void:
 	pillar_grp = Node3D.new(); pillar_grp.name = "Pillar"; world.add_child(pillar_grp)
 	# ---- the pillar
 	var ph := TOP_Y - 0.8
-	_cyl(pillar_grp, PILLAR_R, PILLAR_R * 1.02, ph, Vector3(0, ph * 0.5, 0), Color("2c4a6e"), Vector3.ZERO, "lit", 28)
+	shaft_mt = Fx.sm(Fx.SHAFT); shaft_mt.set_shader_parameter("base", ph * 0.5)
+	Fx.node(pillar_grp, Fx._cyl(PILLAR_R, PILLAR_R * 1.02, ph, 48), shaft_mt, Vector3(0, ph * 0.5, 0))
 	_cyl(pillar_grp, 8.2, 9.2, 2.4, Vector3(0, 1.2, 0), Color("1b2242"), Vector3.ZERO, "lit", 32)
 	_tor(pillar_grp, 8.1, 8.5, Vector3(0, 2.42, 0), C_CYAN, Vector3.ZERO, "neon", 48)
 	_tor(pillar_grp, 8.6, 8.95, Vector3(0, 0.08, 0), C_PINK, Vector3.ZERO, "neon", 48)
 	# neon bands every 4 m up the full 238 m shaft (y = 6 .. 234, 58 bands; top ones tuck under the stage skirt)
 	var n_bands := int(floor((ph - 8.0) / 4.0)) + 1
-	for k in n_bands:
+	var bx: Array = []; var bn: Array = []; var bc: Array = []
+	for k in n_bands:                                              # a collar every 4 m: steel ring with a light line under it (two draw calls for all)
 		var yb := 6.0 + float(k) * 4.0
-		_cyl(pillar_grp, 4.52, 4.52, 0.55, Vector3(0, yb, 0), Color("4a2f80") if k % 2 == 0 else Color("2f3c8a"), Vector3.ZERO, "lit", 24)
-		_cyl(pillar_grp, 4.56, 4.56, 0.16, Vector3(0, yb - 0.36, 0), C_CYAN if k % 2 == 0 else C_PINK, Vector3.ZERO, "neon", 24)
+		bx.append(Transform3D(Basis.IDENTITY, Vector3(0, yb, 0))); bn.append(Transform3D(Basis.IDENTITY, Vector3(0, yb - 0.30, 0))); bc.append(C_CYAN if k % 2 == 0 else C_PINK)
+	Fx.batch(pillar_grp, Fx._tor(4.36, 4.76, 40, 8), bx, [], Fx.paint(Color("6a5aa8"), 1.0))
+	Fx.batch(pillar_grp, Fx._tor(4.46, 4.64, 40, 6), bn, bc)
 	# vertical neon strips alternating around the pillar
 	for k in 4:
 		var av := TAU * float(k) / 4.0 + 0.785
@@ -773,7 +783,7 @@ func _build_world() -> void:
 		spk_grp.free(); sign_grp.free(); sign_grp = null     # sign_grp stays null: every other use is guarded by `if sign_grp:`
 	_build_dancers()
 	# climb beam (spotlight sweep) + markers, hidden until used
-	beam_mesh = _cyl(world, 0.62, 0.62, 11.0, Vector3(0, 0, 0), Color("ff5fae"), Vector3.ZERO, "neon", 12)
+	beam_mesh = Fx.beam(world, 0.75, 34.0, Color(1.0, 0.25, 0.65, 1.0), 18)
 	beam_mesh.visible = false
 	_build_seat_lift()
 	_build_rise_fx()
@@ -1633,10 +1643,9 @@ func _dance_tick() -> void:
 		var gb: float = fmod(loop_t, 28.571428571) / BEAT2
 		var cp: Vector3 = cam.global_position
 		dress.gameplay(gb, loop_t, climb_h, state == "climb")
-		var fin: bool = state == "fight" and fight_phase == "finish"
-		dress.duel_crew(gb, loop_t, atan2(cp.x, cp.z), fin and fin_t > 1.4)
-		if fin: dress.finisher(fin_t, fa, t)
-		dress.fp_hands((state == "climb" or state == "fight") and not fin, fire_cd, get_process_delta_time(), t, climb_vel if state == "climb" else 0.0, state == "fight" and guard_on)
+		if state == "outro": dress.fp_hands(false, 0.0, 0.01, t, 0.0, false); return      # (pillar_outro.gd stages everybody)
+		dress.duel_crew(gb, loop_t, atan2(cp.x, cp.z), play.trans > 0.0)
+		dress.fp_hands(play.trans <= 0.0 and play.grab_t <= 0.0, fire_cd, get_process_delta_time(), t, climb_vel if state == "climb" else 0.0, state == "fight" and guard_on)
 		return
 	var beat := 0.0
 	if state == "intro":
@@ -1974,22 +1983,30 @@ func _build_burst_legacy() -> void:
 func _build_cage() -> void:
 	cage_node = Node3D.new(); cage_node.name = "SoundCage"; cage_node.visible = false
 	world.add_child(cage_node)
-	for i in 12:
-		var a := TAU * float(i) / 12.0
-		_box(cage_node, Vector3(0.14, 5.6, 0.14), Vector3(sin(a) * 3.3, TOP_Y + 2.8, cos(a) * 3.3), Color("ff66e0"), Vector3.ZERO, "neon")
-	for yy in [TOP_Y + 0.5, TOP_Y + 3.0, TOP_Y + 5.5]:
-		_tor(cage_node, 3.22, 3.4, Vector3(0, yy, 0), Color("ff9df0") if yy != TOP_Y + 3.0 else Color("ff4fd8"), Vector3.ZERO, "neon", 36)
+	var mt := Fx.sm(Fx.CAGE); play_cage_mt = mt
+	for i in 16:
+		var a := TAU * float(i) / 16.0
+		Fx.node(cage_node, Fx._cyl(0.11, 0.11, 6.4, 10, false), mt, Vector3(sin(a) * 3.3, TOP_Y + 3.2, cos(a) * 3.3))
+	for yy in [0.12, 3.2, 6.4]:
+		Fx.node(cage_node, Fx._tor(3.16, 3.44, 56, 10), mt, Vector3(0, TOP_Y + float(yy), 0))
+	Fx.node(cage_node, Fx._tor(3.12, 3.5, 56, 10), Fx.paint(Color("3a3354"), 1.0), Vector3(0, TOP_Y + 0.06, 0))
 
+var play_cage_mt: ShaderMaterial
+var play_amp_mt: Array = []
 func _build_amps() -> void:
 	for i in AMP_POS.size():
 		var root := Node3D.new(); root.name = "Amp%d" % i
 		root.position = AMP_POS[i]; root.visible = false
 		world.add_child(root)
-		_box(root, Vector3(1.5, 1.8, 1.2), Vector3(0, 0.9, 0), Color("1a1628"))
-		_cyl(root, 0.66, 0.28, 0.34, Vector3(0, 1.0, 0.66), Color("2f2f4c"), Vector3(90, 0, 0), "lit", 16)
-		_sph(root, 0.22, Vector3(0, 1.0, 0.86), C_CYAN if i == 1 else C_PINK, "sky", 10)
-		_tor(root, 0.7, 0.82, Vector3(0, 1.0, 0.72), Color("ff66e0"), Vector3(90, 0, 0), "neon", 28)
-		_box(root, Vector3(1.62, 0.16, 1.3), Vector3(0, 1.86, 0), C_PINK, Vector3.ZERO, "neon")
+		# flight-cased speaker stack: two cones that kick, their light rings are its health
+		var mt := Fx.sm(Fx.SPEAKER); mt.set_shader_parameter("col", C_CYAN if i == 1 else C_PINK); play_amp_mt.append(mt)
+		Fx.node(root, Fx._box(Vector3(1.56, 2.5, 1.1)), Fx.paint(Color("1d1830"), 0.75), Vector3(0, 1.28, 0))
+		for yy in [0.72, 1.92]:
+			var q := QuadMesh.new(); q.size = Vector2(1.16, 1.16) if yy < 1.0 else Vector2(0.98, 0.98)
+			Fx.node(root, q, mt, Vector3(0, yy, 0.562))
+		for sx in [-1.0, 1.0]:
+			for yy in [0.08, 2.48]: Fx.node(root, Fx._box(Vector3(0.24, 0.16, 1.18)), Fx.paint(Color("c9ccd8"), 1.0), Vector3(sx * 0.70, yy, 0))
+			Fx.node(root, Fx._cyl(0.045, 0.045, 2.3, 8), Fx.paint(C_CYAN if i == 1 else C_PINK, 0.9, 1.0), Vector3(sx * 0.79, 1.28, 0.56))
 		root.rotation_degrees.y = rad_to_deg(atan2(-AMP_POS[i].x, FIGHT_R - AMP_POS[i].z))
 		amp_nodes.append(root)
 		amps.append({"node": root, "hp": 5, "alive": false})
@@ -2061,6 +2078,7 @@ func _loop_again() -> void:
 	if loop_on and not _frozen:
 		loop_t = 0.0
 		loop_p.play()
+		play.loop_again()
 
 func _loop_start() -> void:
 	if loop_p.stream == null: return
@@ -2113,19 +2131,25 @@ func _input(event: InputEvent) -> void:
 		if k == KEY_SPACE or k == KEY_ENTER or k == KEY_KP_ENTER:
 			if intro_t > 0.8: _skip_intro()
 		return
+	if state == "outro":
+		if k == KEY_SPACE or k == KEY_ENTER or k == KEY_KP_ENTER: outro.skip()
+		return
+	if k in [KEY_F, KEY_E, KEY_SPACE] and play.mash(): return
 	if k == KEY_E:
 		_do_sing()
 	elif state == "fight" and (k == KEY_SPACE or k == KEY_SHIFT):
 		_want_dash = true
 
 func _zone_at(pos: Vector2) -> String:
-	if state == "intro": return ""
+	if state == "intro" or state == "outro": return ""
 	var cx: float = m._right() * 0.5
 	if duet_active and duet_stage == "call" and Rect2(cx - 60, 260, 120, 40).has_point(pos): return "sing"
 	if state == "climb":
 		if Rect2(14, 296, 58, 54).has_point(pos): return "left"
 		if Rect2(80, 296, 58, 54).has_point(pos): return "right"
 		if Rect2(624, 288, 70, 62).has_point(pos): return "climb"
+		if Rect2(702, 288, 58, 62).has_point(pos): return "fire"
+		if play.turbo_rect().has_point(pos): return "turbo"
 	else:
 		if Rect2(14, 296, 58, 54).has_point(pos): return "left"
 		if Rect2(80, 296, 58, 54).has_point(pos): return "right"
@@ -2139,7 +2163,11 @@ func _apply_zone(z: String, on: bool) -> void:
 		"left": hold_left = on
 		"right": hold_right = on
 		"climb": hold_climb = on
-		"fire": hold_fire = on
+		"fire":
+			hold_fire = on
+			if on: play.mash()
+		"turbo":
+			if on: play.turbo()
 		"guard": hold_guard = on
 		"dash":
 			if on: _want_dash = true
@@ -2152,7 +2180,7 @@ func _clear_holds() -> void:
 	_touch_zone.clear()
 
 func handle_touch(e: InputEvent, pos: Vector2) -> bool:
-	if state == "intro": return false
+	if state == "intro" or state == "outro": return false
 	if e is InputEventScreenTouch:
 		if e.pressed:
 			var z := _zone_at(pos)
@@ -2191,8 +2219,15 @@ func tap(pos: Vector2) -> bool:
 	if duet_active and duet_stage == "call":
 		_do_sing()
 		return true
+	if state == "outro":
+		outro.skip()
+		return true
+	if play.mash(): return true
+	if state == "climb":
+		play.punch()
+		return true
 	if state == "fight":
-		if fire_cd <= 0.0:
+		if fire_cd <= 0.0 and play.trans <= 0.0:
 			_fire()
 		return true
 	return false
@@ -2213,6 +2248,9 @@ func tick(dt: float) -> void:
 			_climb_tick(dt)
 		elif state == "fight":
 			_fight_tick(dt)
+		elif state == "outro":
+			outro.tick(dt)
+		if play: play.visuals(dt)
 	_update_cam_cache()
 
 func _update_fx(dt: float) -> void:
@@ -2442,6 +2480,7 @@ func _start_climb(from_intro: bool) -> void:
 	if m.get("shake") != null: m.shake = 0.0
 	climb_h = CLIMB_Y0; th = 0.0; j_az = 0.0; aim_yaw = 0.0; aim_pitch = 0.0
 	_climb_haze()
+	play.reset_climb(climb_h)
 	_set_jscale(JSCALE)
 	_robot_set(true)
 	if pillar_grp: pillar_grp.position.y = 0.0; pillar_grp.visible = true
@@ -2860,10 +2899,14 @@ func _climb_tick(dt: float) -> void:
 	j_az = lerp_angle(j_az, th, 1.0 - pow(0.0002, dt))
 	if jeff: jeff.position = Vector3(sin(j_az) * JR, TOP_Y, cos(j_az) * JR)
 	var cv := 0.0
-	if up and not down: cv = CLIMB_SPD
+	if up and not down: cv = CLIMB_SPD * play.climb_mul()
+	if Input.is_key_pressed(KEY_SHIFT): play.turbo()
+	if hold_fire or Input.is_key_pressed(KEY_F) or (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not hold_other): play.punch()
 	elif down: cv = -CLIMB_DN
-	climb_vel = lerpf(climb_vel, cv, 1.0 - pow(0.0005, dt))
+	climb_vel = lerpf(climb_vel, cv, 1.0 - pow(0.0005 if climb_vel > -1.0 else 0.03, dt))
+	var h_was := climb_h
 	climb_h = clampf(climb_h + climb_vel * dt, CLIMB_Y0, CLIMB_Y1)
+	play.climb(dt, h_was)
 	_climb_haze()
 	_climb_fx_tick()
 	if climb_h >= CLIMB_Y1 - 0.02:
@@ -2935,12 +2978,12 @@ func _climb_tick(dt: float) -> void:
 			_dbg_t = 1.5
 			print("pillar: climb t=%.2f h=%.1f st=%d duet_active=%s duet_i=%d jstag=%.2f beam=%s bdual=%s atk=%s cd=%.2f volley=%.2f clean=%d" % [t, climb_h, climb_stage, str(duet_active), duet_i, jstagger_t, str(beam_on), str(beam_dual), climb_atk, climb_atk_cd, volley_t, climb_clean_n])
 	# duet triggers by height (never during a beam / note wall)
-	if not duet_active and jstagger_t <= 0.0 and duet_i < 3 and climb_h >= float(duet_h[duet_i]) and not beam_on and volley_t <= 0.0 and not volley_armed:
+	if not duet_active and jstagger_t <= 0.0 and duet_i < 3 and climb_h >= float(duet_h[duet_i]) and not beam_on and volley_t <= 0.0 and not volley_armed and not play.near_gate():
 		if qa_dbg: print("pillar: start duet i=%d at t=%.2f h=%.1f" % [duet_i, t, climb_h])
 		_start_duet(duet_i)
 	if not duet_active and jstagger_t <= 0.0 and not beam_on:
 		if climb_atk == "":
-			if volley_t <= 0.0:
+			if volley_t <= 0.0 and not play.near_gate() and play.od_t <= 0.0:
 				climb_atk_cd -= dt * CLIMB_PACE
 			if climb_atk_cd <= 0.0 and volley_t <= 0.0:
 				if _climb_seq_stage != climb_stage:
@@ -3076,7 +3119,7 @@ func _climb_cam(dt: float) -> void:
 	# zenith (look_at gimbal near world-up would spin the world as you circle); elevation eases off the clamp near the top
 	var flat := Vector3(chest.x - pos.x, 0.0, chest.z - pos.z)
 	var hd := maxf(0.5, flat.length())
-	var el := clampf(atan2(chest.y - pos.y, hd), 0.15, 1.15)
+	var el := clampf(atan2(chest.y - pos.y, hd), 0.15, 1.33)       # near the zenith: rings, walls and notes come down the middle of the view
 	var up_t := (flat / hd) * cos(el) + Vector3.UP * sin(el)
 	var dir := _aim_dir(pos, pos + up_t * 10.0)
 	_set_cam(pos, pos + dir, FOV + 2.6 * climb_kick, sin(t * 27.0) * 0.022 * climb_kick)
@@ -3127,7 +3170,7 @@ func _climb_clean_after(secs: float) -> void:
 
 func _ensure_beam2() -> void:
 	if beam2_mesh != null or world == null: return
-	beam2_mesh = _cyl(world, 0.62, 0.62, 11.0, Vector3.ZERO, C_CYAN, Vector3.ZERO, "neon", 12)
+	beam2_mesh = Fx.beam(world, 0.75, 34.0, Color(0.2, 0.8, 1.0, 1.0), 18)
 	beam2_mesh.visible = false
 
 func _drop_aim_y(speed: float) -> float:
@@ -3154,7 +3197,8 @@ func _climb_release(kind: String) -> void:
 				var origin := jp0 + Vector3(0, _jchest() + 0.6, 0) + Vector3(sin(ang), 0, cos(ang)) * 1.8
 				# constant flight time (~1.0-1.2 s): the fan streaks down out of the haze from Jeff and lands on the predicted lane
 				var bspd: float = clampf(origin.distance_to(target) / fl_t, 4.0, 260.0)
-				_spawn_bolt("note", origin, target, bspd, 0.5, C_PINK if i % 2 == 0 else C_YEL)
+				var gd: bool = i == n / 2
+				_spawn_bolt("note", origin, target, bspd, 0.5, Color("ffd23e") if gd else (C_PINK if i % 2 == 0 else C_CYAN), gd)
 			climb_atk_cd = 1.95 - 0.1 * float(climb_stage) + randf() * 0.2
 			climb_kick = maxf(climb_kick, 0.55)
 			_climb_clean_after(fl_t + 0.4)
@@ -3166,7 +3210,8 @@ func _climb_release(kind: String) -> void:
 			_jplay("pillar_throw", 0.1, 1.0, true)
 			_sfx("whoosh", 0.8)
 			for o in offs:
-				_spawn_drop(wrapf(base + float(o), -PI, PI), ny, nspd, "note", 0.5, C_CYAN if randf() < 0.5 else C_YEL)
+				var gd2: bool = o == offs[1]
+				_spawn_drop(wrapf(base + float(o), -PI, PI), ny, nspd, "note", 0.5, Color("ffd23e") if gd2 else (C_CYAN if randf() < 0.5 else C_PINK), gd2)
 			climb_atk_cd = 1.9 - 0.08 * float(climb_stage) + randf() * 0.2
 			climb_kick = maxf(climb_kick, 0.45)
 			_climb_clean_after(1.4)
@@ -3256,36 +3301,30 @@ func _update_beam(dt: float) -> void:
 		_beam_off()
 	if beam_on:
 		beam_mesh.visible = true
-		beam_mesh.position = Vector3(sin(beam_ang) * ORBIT_R, beam_y + 3.7, cos(beam_ang) * ORBIT_R)
+		beam_mesh.position = Vector3(sin(beam_ang) * ORBIT_R, beam_y + 9.0, cos(beam_ang) * ORBIT_R)
 	if beam2_mesh:
 		beam2_mesh.visible = beam_on and beam_dual
 		if beam_on and beam_dual:
-			beam2_mesh.position = Vector3(sin(beam_ang + PI) * ORBIT_R, beam_y + 3.7, cos(beam_ang + PI) * ORBIT_R)
+			beam2_mesh.position = Vector3(sin(beam_ang + PI) * ORBIT_R, beam_y + 9.0, cos(beam_ang + PI) * ORBIT_R)
 
-func _spawn_bolt(kind: String, origin: Vector3, target: Vector3, speed: float, radius: float, col: Color) -> void:
-	var node: MeshInstance3D = null
-	var mesh: Mesh
+func _spawn_bolt(kind: String, origin: Vector3, target: Vector3, speed: float, radius: float, col: Color, gold := false, look := "note") -> void:
+	var node: MeshInstance3D
 	if kind == "turd":
-		var sm := SphereMesh.new(); sm.radius = radius; sm.height = radius * 2.4; sm.radial_segments = 10; sm.rings = 6
-		mesh = sm
+		node = Fx.node(world, Fx.turd(), Fx.paint(Color("6b3a14"), 0.72, 0.18), origin); node.scale = Vector3.ONE * (radius / 0.62)
+		Fx.halo(node, 3.4, Color(0.75, 0.42, 0.08, 0.40))
 	else:
-		var sm2 := SphereMesh.new(); sm2.radius = radius; sm2.height = radius * 2.0; sm2.radial_segments = 10; sm2.rings = 6
-		mesh = sm2
-	node = MeshInstance3D.new(); node.mesh = mesh
-	node.material_override = _get_mat(col, "sky" if kind != "turd" else "lit")
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	world.add_child(node)
-	node.position = origin
+		var ds := look == "disc"
+		node = Fx.node(world, Fx.disc() if ds else (Fx.beamed() if randf() < 0.4 else Fx.note()), Fx.paint(col, 0.95, 0.8 if not gold else 1.2), origin)
+		node.scale = Vector3.ONE * (radius / 0.5) * (1.35 if gold else 1.0)
+		Fx.halo(node, 4.6 if gold else 3.0, Color(col.r, col.g, col.b, 0.75 if gold else 0.5))
 	var dir := (target - origin).normalized()
-	if kind == "turd":
-		dir = (target - origin).normalized()
 	bolt_add({"kind": kind, "n": node, "pos": origin, "vel": dir * speed, "r": radius, "t": 0.0, "life": 6.5, "grav": Vector3.ZERO,
-		"y_imp": 0.0, "ang": 0.0, "lob": false, "kill_t": 0.0, "spin": Vector3(randf() * 6.0, randf() * 6.0, randf() * 6.0)})
+		"y_imp": 0.0, "ang": 0.0, "lob": false, "kill_t": 0.0, "spin": Vector3(randf() * 6.0, randf() * 6.0, randf() * 6.0), "gold": gold, "look": look if kind != "turd" else "", "ph": randf() * 6.0})
 
-func _spawn_drop(ang: float, y_imp: float, speed: float, kind: String, radius: float, col: Color) -> void:
+func _spawn_drop(ang: float, y_imp: float, speed: float, kind: String, radius: float, col: Color, gold := false) -> void:
 	var origin := Vector3(sin(ang) * ORBIT_R, y_imp + 17.0, cos(ang) * ORBIT_R)
 	var target := Vector3(origin.x, y_imp - 15.0, origin.z)
-	_spawn_bolt(kind, origin, target, speed, radius, col)
+	_spawn_bolt(kind, origin, target, speed, radius, col, gold)
 	var b: Dictionary = bolts[bolts.size() - 1]
 	b["y_imp"] = y_imp
 	b["ang"] = ang
@@ -3301,7 +3340,16 @@ func _update_bolts(dt: float) -> void:
 	var keep: Array = []
 	for b in bolts:
 		b.t += dt
-		if b.kind == "lob":
+		if b.get("ret", false):                                     # punched back: home on Jeff
+			b.pos += b.vel * dt
+			if b.t >= float(b.fly):
+				if b.n: b.n.queue_free()
+				play.note_home(b)
+				continue
+			if b.n: _face_note(b)
+			keep.append(b)
+			continue
+		if b.kind == "lob" or b.get("lob", false):
 			b.vel += b.grav * dt
 			b.pos += b.vel * dt
 			if b.n: (b.n as Node3D).rotation += b.spin * dt
@@ -3310,7 +3358,7 @@ func _update_bolts(dt: float) -> void:
 				continue
 		else:
 			b.pos += b.vel * dt
-			if b.n: (b.n as Node3D).rotation += b.spin * dt
+			if b.n: _face_note(b)
 			if b.drop:
 				if b.pos.y <= b.y_imp:
 					_bolt_impact(b)
@@ -3327,6 +3375,9 @@ func _update_bolts(dt: float) -> void:
 				else:
 					got = b.pos.distance_to(_cpos) < hit_r
 				if got:
+					if b.get("gold", false) and state == "fight" and guard_on and play.guard_age < 0.42:
+						play.return_note(b); keep.append(b)
+						continue
 					if invuln <= 0.0 and not _meta_god_ok():
 						_hurt(11.0, "HIT!")
 					elif invuln > 0.0:
@@ -3354,9 +3405,18 @@ func _update_bolts(dt: float) -> void:
 			pk.append(p)
 	pending = pk
 
+func _face_note(b: Dictionary) -> void:                          # notes show you their face and sway; the rest tumble
+	var n: Node3D = b.n
+	n.position = b.pos
+	if str(b.get("look", "")) == "": n.rotation += b.spin * get_process_delta_time(); return
+	var sc := n.scale.x
+	var bs := cam.global_basis.orthonormalized() * Basis(Vector3(0, 0, 1), 0.35 * sin(float(b.t) * 7.0 + float(b.ph)))
+	if b.look == "disc": bs = bs * Basis.from_euler(Vector3(1.0, 0.0, 0.35)) * Basis(Vector3.UP, float(b.t) * 14.0)
+	n.basis = bs.scaled_local(Vector3.ONE * sc)
+
 func _bolt_impact(b: Dictionary) -> void:
 	if b.n: b.n.queue_free()
-	if b.kind == "lob":
+	if b.kind == "lob" or b.get("lob", false):
 		# fight lobbed turd: hits if near the player
 		if _cpos.distance_to(b.pos) < 1.9:
 			if guard_on:
@@ -3401,7 +3461,8 @@ func _run_pending(p: Dictionary) -> void:
 	if k == "orb":
 		var origin: Vector3 = p.o
 		var target: Vector3 = p.tgt
-		_spawn_bolt("note", origin, target, float(p.speed), 0.52, p.col)
+		if p.get("aim", false): target = _cpos
+		_spawn_bolt("note", origin, target, float(p.speed), 0.52, p.col, p.get("gold", false), str(p.get("look", "note")))
 		_sfx("whoosh", 0.7)
 	elif k == "lob":
 		var origin2: Vector3 = p.o
@@ -3410,9 +3471,8 @@ func _run_pending(p: Dictionary) -> void:
 		var vel: Vector3 = (target2 - origin2) / tf + Vector3(0, 0.5 * 9.8 * tf, 0)
 		var b := {"kind": "turd", "n": null, "pos": origin2, "vel": vel, "r": 0.6, "t": 0.0, "life": tf + 1.0, "grav": Vector3(0, -9.8, 0),
 			"y_imp": 0.0, "ang": 0.0, "lob": true, "kill_t": tf, "spin": Vector3(5.0, 3.0, 4.0), "drop": false}
-		var sm := SphereMesh.new(); sm.radius = 0.62; sm.height = 1.45; sm.radial_segments = 10; sm.rings = 6
-		var mi := MeshInstance3D.new(); mi.mesh = sm; mi.material_override = _get_mat(C_BROWN, "lit"); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		world.add_child(mi); mi.position = origin2
+		var mi := Fx.node(world, Fx.turd(), Fx.paint(Color("6b3a14"), 0.72, 0.18), origin2); mi.scale = Vector3.ONE * 1.1
+		Fx.halo(mi, 3.0, Color(0.75, 0.42, 0.08, 0.35))
 		b.n = mi
 		bolts.append(b)
 		_sfx("whoosh", 0.6)
@@ -3465,7 +3525,7 @@ func _duet_hit() -> void:
 		if duet_i == 3 and not duet4_done:
 			duet4_done = true
 			duet_retry = 0.0
-			jeff_hp = maxf(0.0, jeff_hp - 220.0)
+			play.hit_jeff(220.0)
 			_banner("DUET CRITICAL!", C_YEL, 1.5)
 		jstagger_t = maxf(jstagger_t, 2.2)
 		_jplay("pillar_stagger", 0.12, 1.0, true)
@@ -3515,7 +3575,7 @@ func _meta_god_ok() -> bool:
 
 func _hurt(dmg: float, label := "") -> void:
 	if finished: return
-	if state == "climb" and climb_mercy > 0.0: return
+	if state == "climb" and (climb_mercy > 0.0 or play.od_t > 0.0): return
 	if invuln > 0.0:
 		_popup(_cpos + _cfw * 2.2, "DODGED!", C_CYAN)
 		return
@@ -3619,9 +3679,8 @@ func _fire() -> void:
 			_popup(chest + Vector3(0, 1.2, 0), "SOUND CAGE!", Color("ff8df0"))
 			_sfx("block", 0.7)
 			return
-		var dmg := SHOT_DMG
-		if jstagger_t > 0.0: dmg *= 1.5
-		jeff_hp = maxf(0.0, jeff_hp - dmg)
+		var dmg: float = play.shot_dmg()
+		play.hit_jeff(dmg)
 		var b2 := 8 * mini(combo, 20)
 		score += int(dmg) + b2
 		_popup(chest + Vector3(randf_range(-1.0, 1.0), 1.2 + randf() * 0.6, 0), str(int(dmg)), C_YEL)
@@ -3688,6 +3747,7 @@ func _enter_fight() -> void:
 	climb_flash = 0.0; climb_kick = 0.0; climb_hit_pulse = 0.0; climb_band_pulse = 0.0; _climb_tell_t = 0.0
 	_climb_fx_show(false)
 	_fight_fx_show(true)
+	play.enter_fight()
 	fight_atk = ""; fight_wind = 0.0; fight_atk_cd = 2.7; fight_atk_i = 0; fatk_gap = 0.0
 	_jplay("pillar_beckon", 0.2, 1.0, true)
 	_banner("CENTER STAGE!", C_PINK, 1.6)
@@ -3735,9 +3795,10 @@ func _fight_tick(dt: float) -> void:
 	# --- Jeff idle drift
 	if jeff:
 		var tx := 0.0
-		if fight_phase == "duel": tx = sin(fight_t * 0.55) * 1.25
-		jeff.position.x = lerpf(jeff.position.x, tx, 1.0 - pow(0.05, dt))
-		jeff.position.z = 0.0
+		if fight_phase == "duel" and play.ph < 3: tx = sin(fight_t * 0.55) * 1.25
+		if not play.jeff_move(dt):
+			jeff.position.x = lerpf(jeff.position.x, tx, 1.0 - pow(0.05, dt))
+			jeff.position.y = TOP_Y; jeff.position.z = 0.0
 	if jstagger_t > 0.0:
 		jstagger_t -= dt
 		if jstagger_t <= 0.0 and fight_phase != "finish":
@@ -3747,10 +3808,10 @@ func _fight_tick(dt: float) -> void:
 	_update_duet(dt)
 	_update_bolts(dt)
 	_aim_stage_spot(Vector3(sin(fa), 0, cos(fa)))
-	if fight_phase == "finish":
-		_fight_finish_tick(dt)
-		_fight_cam(dt)
-		_jface(_cpos, dt)
+	play.fight(dt)
+	if state != "fight": return
+	if play.cam_over():
+		play.cam(dt); _jface(_cpos, dt); _void(false); _face_talk()
 		return
 	_update_laser(dt)
 	if bass_on:
@@ -3763,20 +3824,16 @@ func _fight_tick(dt: float) -> void:
 			fight_atk_cd = 2.3
 	else:
 		# duet 4 trigger in the duel
-		if not duet4_done and not duet_active and duet4_cd <= 0.0 and jeff_hp <= 850.0 and jeff_hp > 0.0 and jstagger_t <= 0.0 and not bass_on and laser_state == "" and fight_atk == "":
+		if not duet4_done and not duet_active and duet4_cd <= 0.0 and play.duet_ok() and jstagger_t <= 0.0 and not bass_on and laser_state == "" and fight_atk == "":
 			_start_duet(3)
-		var busy: bool = duet_active or jstagger_t > 0.0 or bass_on or laser_state != "" or pending.size() > 0
+		var busy: bool = duet_active or jstagger_t > 0.0 or bass_on or laser_state != "" or pending.size() > 0 or play.busy()
 		if fight_atk == "":
 			if not busy:
 				fight_atk_cd -= dt
 				if fight_atk_cd <= 0.0:
-					var kind := "rings"
-					if fight_phase == "cage": kind = "rings"
-					else:
-						kind = FIGHT_SEQ[fight_atk_i % FIGHT_SEQ.size()]
-						fight_atk_i += 1
+					var kind: String = play.next_atk()
 					fight_atk = kind
-					fight_wind = {"rings": 0.72, "laser": 0.2, "shit": 0.45, "bass": 0.55}.get(kind, 0.6)
+					fight_wind = play.wind(kind)
 					_fight_windup(kind)
 		else:
 			fight_wind -= dt
@@ -3789,20 +3846,23 @@ func _fight_tick(dt: float) -> void:
 		if jeff_ids.size() > 0:
 			_say_jeff(str(jeff_ids[randi() % jeff_ids.size()]), randi())
 	# --- phase checks
-	if jeff_hp <= 0.0:
-		_start_finish()
-	elif fight_phase == "duel" and not cage_done and jeff_hp <= 1300.0 and not duet_active:
-		_start_cage()
-	elif not duet_active and fight_atk == "" and jstagger_t <= 0.0 and not bass_on and laser_state == "" and pending.is_empty():
+	if play.check(): pass
+	elif not duet_active and fight_atk == "" and play.lg.is_empty() and play.sb.is_empty() and play.shocks.is_empty() and jstagger_t <= 0.0 and not bass_on and laser_state == "" and pending.is_empty():
 		_idle_clock += dt
 		_jdance(str(JDANCE_IDLE[int(_idle_clock / (8.0 * BEAT2)) % JDANCE_IDLE.size()]), _idle_clock, 0.3)
-	_try_fire(dt)
+	if fight_phase != "trans" and fight_phase != "grab": _try_fire(dt)
 	_fight_cam(dt)
 	_jface(_cpos, dt)
+	_face_talk()
 	# lose checks
 	if m.hp <= 0.0 and not has_meta("god"):
 		finished = false
 	_void(false)
+
+func _face_talk() -> void:                                     # with the helmet off (phase 3) his real mouth moves while he shouts
+	if play == null or play.ph < 3 or dress == null: return
+	var on: bool = vox_p != null and vox_p.playing
+	dress.jeff_mouth(t, Vector2(clampf(0.45 + 0.55 * sin(t * 19.0) * sin(t * 7.3), 0.0, 1.0), 0.5 + 0.5 * sin(t * 5.1)) if on else Vector2(0.0, 0.0))
 
 func _fight_cam(dt: float) -> void:
 	var bob := sin(t * 2.1) * 0.045
@@ -3811,7 +3871,7 @@ func _fight_cam(dt: float) -> void:
 	var pos := Vector3(FIGHT_R * sin(fa), eye_y + bob, FIGHT_R * cos(fa))
 	var jp := Vector3(jeff.position.x, TOP_Y, jeff.position.z)
 	var chest := jp + Vector3(0, _jchest(), 0)
-	if fight_phase == "finish":
+	if false:
 		var k := clampf(fin_t / 0.5, 0.0, 1.0)
 		var e2 := 1.0 - (1.0 - k) * (1.0 - k)
 		pos = pos.lerp(Vector3(sin(fa) * 6.0, eye_y + 0.15, cos(fa) * 6.0), e2)
@@ -3832,6 +3892,7 @@ func _fight_cam(dt: float) -> void:
 	_set_cam(pos, pos + dir, FOV)
 
 func _fight_windup(kind: String) -> void:
+	if play.windup(kind): return
 	match kind:
 		"rings":
 			_jplay("pillar_cast", 0.12, 1.0, true)
@@ -3855,6 +3916,7 @@ func _fight_windup(kind: String) -> void:
 			_banner("BASS DROP! GUARD!", C_YEL, 1.5)
 
 func _fight_release(kind: String) -> void:
+	if play.release(kind): return
 	var jp := Vector3(jeff.position.x, TOP_Y, jeff.position.z)
 	var chest := jp + Vector3(0, _jchest(), 0)
 	match kind:
@@ -3947,7 +4009,6 @@ func _start_cage() -> void:
 	for i in amps.size():
 		amps[i].hp = 5; amps[i].alive = true
 		if amp_nodes[i]: (amp_nodes[i] as Node3D).visible = true
-	_banner("SOUND CAGE! SHOOT THE AMPS!", C_PINK, 2.2)
 	_sfx("alarm", 1.0)
 	_banner_force("SOUND CAGE! SHOOT THE AMPS!", C_PINK, 2.4)
 	_popup(Vector3(0, TOP_Y + 3.0, 2.0), "CAGE!", C_PINK)
@@ -3960,67 +4021,35 @@ func _cage_break() -> void:
 	cage_on = false
 	if cage_node: cage_node.visible = false
 	fight_phase = "duel"
-	jeff_hp = maxf(0.0, jeff_hp - 150.0)
+	play.hit_jeff(120.0)
 	score += 500
 	_banner_force("CAGE BROKEN!", C_CYAN, 1.8)
 	_sfx("power", 1.0)
 	jstagger_t = maxf(jstagger_t, 2.2)
 	_jplay("pillar_stagger", 0.1, 1.0, true)
 	if m.get("shake") != null: m.shake = maxf(m.shake, 0.4)
-	if jeff_hp <= 0.0: _start_finish()
 
-func _start_finish() -> void:
-	if fight_phase == "finish": return
-	fight_phase = "finish"; phase = "finish"
-	fin_t = 0.0
-	_clear_bolts()
-	_clear_laser()
-	bass_on = false
-	duet_active = false; duet_stage = ""
-	cage_on = false
+func beat_of_outro(x: float) -> float: return maxf(0.0, (x - 5.2) / (BEAT2 * 2.0))
+
+func start_outro() -> void:                                    # pillar_outro.gd: he rips the heart out and Jeff sings himself to death
+	if state == "outro": return
+	state = "outro"; phase = "outro"
+	_clear_bolts(); _clear_laser(); bass_on = false; duet_active = false; duet_stage = ""; cage_on = false
 	if cage_node: cage_node.visible = false
 	for i in amps.size():
 		amps[i].alive = false
 		if amp_nodes[i]: (amp_nodes[i] as Node3D).visible = false
-	fight_atk = ""
-	jstagger_t = 0.0
-	jeff_hp = 0.0
-	confetti_t = 3.4
-	if suit:                                                     # the suit returns for the last punch
-		suit.visible = true; suit.process_mode = Node.PROCESS_MODE_INHERIT
-	_sfx("whoosh", 1.0)
-	score += 1500
-	_jplay("pillar_stagger", 0.1, 1.0, true)
-	_say_suit("punch")
-	_sfx("punchfire", 1.0)
-	if m.get("shake") != null: m.shake = maxf(m.shake, 0.5)
-	_banner_force("SUPER PUNCH!!!", C_YEL, 2.2)
-	_cage_break_clear()
-
-func _cage_break_clear() -> void:
-	for i in amps.size():
-		amps[i].alive = false
-		if amp_nodes[i]: (amp_nodes[i] as Node3D).visible = false
-
-func _fight_finish_tick(dt: float) -> void:
-	fin_t += dt
-	if not fin_done and fin_t >= 0.42:
-		fin_done = true
-		_jplay("pillar_defeat", 0.15, 1.0, true)
-		_sfx("bonk", 1.0)
-		_popup(Vector3(0, TOP_Y + 3.0, 1.5), "K.O.!", C_YEL)
-		_spark_at(Vector3(0, TOP_Y + 2.6, 0.5), C_YEL, 22)
-		_spark_at(Vector3(0, TOP_Y + 2.2, 0.5), C_PINK, 16)
-	if fin_t >= 2.3 and _last_step != 77:
-		_last_step = 77
-		_say_suit("win")
-	if not won and fin_t >= 3.9:
-		_win()
+	_fight_fx_show(false); _loop_stop(); play.set_layer(""); play.clear_fight()
+	for p in [vox_p, vox_p2]: (p as AudioStreamPlayer).stop()
+	jeff_hp = 0.0; jstagger_t = 0.0; score += 2500; banner_t = 0.0; hint_t = 0.0; popups.clear(); tracers.clear()
+	if suit: suit.visible = true; suit.process_mode = Node.PROCESS_MODE_INHERIT
+	outro = OutroScript.new(self)
 
 func _win() -> void:
 	if finished: return
 	finished = true; won = true
 	_loop_stop()
+	if outro: outro.stop()
 	if vox_p: vox_p.stop()
 	if vox_p2: vox_p2.stop()
 	if m.get("shake") != null: m.shake = 0.0
@@ -4349,6 +4378,9 @@ func _draw_intro_captions(R: float, tm: float) -> void:
 
 # ---------------------------------------------------------------- gameplay overlay
 func _play_draw(R: float) -> void:
+	if state == "outro":
+		outro.draw(R)
+		return
 	var cx := R * 0.5
 	var cy: float = m.FH * 0.5
 	if state == "climb":
@@ -4422,19 +4454,6 @@ func _play_draw(R: float) -> void:
 				var spy := fh - ph * fh * 0.34 * (0.4 + 0.6 * spd_t)
 				var spc: Color = [Color(0.55, 0.95, 1.0), Color(1, 1, 1), Color(1.0, 0.88, 0.5)][i % 3]
 				m.draw_circle(Vector2(spx, spy), (1.6 + float(i % 3) * 0.7) * (1.0 - ph * 0.5), Color(spc.r, spc.g, spc.b, (1.0 - ph) * 0.55 * spd_t))
-		# ambient arena life: faint 2D searchlight wedges sweeping the dark sky above the haze
-		var swa := 0.045 + 0.012 * float(climb_stage)
-		var bx_l := Vector2(R * 0.12, fh * 0.88)
-		var bx_r := Vector2(R * 0.88, fh * 0.88)
-		var ang_l := -1.22 + 0.26 * sin(t * 0.45)
-		var ang_r := -1.92 + 0.24 * sin(t * 0.37 + 1.7)
-		for sfi in 2:
-			var o := bx_l if sfi == 0 else bx_r
-			var an := ang_l if sfi == 0 else ang_r
-			var w0 := Vector2(cos(an - 0.085), sin(an - 0.085)) * 620.0
-			var w1 := Vector2(cos(an + 0.085), sin(an + 0.085)) * 620.0
-			var scol := Color(0.45, 0.9, 1.0) if sfi == 0 else Color(1.0, 0.55, 0.85)
-			m.draw_colored_polygon(PackedVector2Array([o, o + w0, o + (w0 + w1) * 0.5, o + w1]), Color(scol.r, scol.g, scol.b, swa))
 		# altitude wind streaks: stronger with speed + climb stage (reverse when descending)
 		if absf(climb_vel) > 0.25:
 			var sgn := signf(climb_vel)
@@ -4462,14 +4481,6 @@ func _play_draw(R: float) -> void:
 		var fh2: float = m.FH
 		var bt_f := fposmod(loop_t, BEAT2) / BEAT2
 		var bp_f := pow(1.0 - bt_f, 3.0)
-		# rotating stage-spotlight cross sweeping the sky behind Jeff (very faint, 2D)
-		var apex := Vector2(cx, fh2 * 0.24)
-		for k in 3:
-			var an := t * 0.42 + float(k) * TAU / 3.0
-			var w0 := Vector2(cos(an - 0.115), sin(an - 0.115)) * 560.0
-			var w1 := Vector2(cos(an + 0.115), sin(an + 0.115)) * 560.0
-			var wcol: Color = [C_PINK, C_CYAN, C_YEL][k]
-			m.draw_colored_polygon(PackedVector2Array([apex, apex + w0, apex + (w0 + w1) * 0.5 + Vector2(0, -30.0), apex + w1]), Color(wcol.r, wcol.g, wcol.b, 0.045 + 0.03 * bp_f))
 		# beat pulse: warm arena bloom + big stage-rim rings breathing from the bottom edge
 		if bp_f > 0.02:
 			m.draw_rect(Rect2(0, 0, R, fh2 * 0.30), Color(1.0, 0.82, 0.62, 0.05 * bp_f))
@@ -4570,7 +4581,7 @@ func _play_draw(R: float) -> void:
 			m.draw_circle(Vector2(qm.x, qm.y), 18.0 * mf, Color(1.0, 0.9, 0.5, 0.7))
 			m.draw_circle(Vector2(qm.x, qm.y), 8.0 * mf, Color(1, 1, 1, 0.95))
 	# reticle (duel only; the climb is climbing + dodging, no shooting)
-	if state == "fight":
+	if state == "fight" and not play.cam_over():
 		var rcol := Color(1, 1, 1, 0.9)
 		if guard_on: rcol = Color(0.45, 0.9, 1.0, 0.95)
 		if duet_active and duet_stage == "call": rcol = Color(1.0, 0.9, 0.35, 0.95)
@@ -4588,7 +4599,7 @@ func _play_draw(R: float) -> void:
 				var v2 := Vector2(cos(a2), sin(a2))
 				m.draw_line(Vector2(cx, cy) + v2 * 7.0, Vector2(cx, cy) + v2 * (13.0 + 6.0 * hm), hc, 2.6)
 	# lock-on brackets when the reticle is on Jeff (aim-assist window) + incoming danger prompts (duel only)
-	if state == "fight":
+	if state == "fight" and not play.cam_over():
 		var jc := Vector3(jeff.position.x, TOP_Y + _jchest(), jeff.position.z)
 		var toj := jc - _cpos
 		var dj := maxf(0.5, toj.length())
@@ -4767,43 +4778,7 @@ func _play_draw(R: float) -> void:
 		m.draw_rect(Rect2(0, 0, hp_t, m.FH), Color(1.0, 0.12, 0.16, 0.36 * hp_a))
 		m.draw_rect(Rect2(R - hp_t, 0, hp_t, m.FH), Color(1.0, 0.12, 0.16, 0.36 * hp_a))
 		m.draw_rect(Rect2(0, 0, R, m.FH), Color(1.0, 0.85, 0.85, 0.09 * hp_a))
-	# finish flash + SUPER PUNCH shockwave / starburst + confetti
-	if state == "fight" and fight_phase == "finish":
-		var fh3: float = m.FH
-		if fin_t < 0.55:
-			m.draw_rect(Rect2(0, 0, R, fh3), Color(1.0, 0.93, 0.97, 0.85 * (1.0 - fin_t / 0.55)))
-		if fin_t > 0.10 and fin_t < 1.5:
-			var hit_c := Vector2(cx, fh3 * 0.44)
-			var fk := clampf((fin_t - 0.10) / 1.4, 0.0, 1.0)
-			var fe := 1.0 - (1.0 - fk) * (1.0 - fk)
-			# expanding shockwave rings
-			for k in 3:
-				var rr := lerpf(40.0, R * 0.78, fe) - float(k) * 46.0 * fe
-				if rr > 6.0:
-					var ra2 := (1.0 - fk) * (0.55 - 0.13 * float(k))
-					m.draw_arc(hit_c, rr, 0.0, TAU, 40, Color(1.0, 0.92, 0.55, ra2), 5.0 - float(k))
-					m.draw_arc(hit_c, rr * 0.86, 0.0, TAU, 36, Color(1.0, 0.45, 0.75, ra2 * 0.6), 2.5)
-			# starburst rays
-			for k in 14:
-				var fa := TAU * float(k) / 14.0 + 0.22 * fin_t
-				var r0 := 26.0 + 80.0 * fe
-				var r1 := r0 + (90.0 + 50.0 * sin(float(k) * 2.3)) * (0.4 + 0.6 * fe) * (1.0 - fk * 0.55)
-				var rcol := Color(1.0, 0.95, 0.65, (1.0 - fk) * 0.8) if k % 2 == 0 else Color(1.0, 0.55, 0.82, (1.0 - fk) * 0.7)
-				m.draw_line(hit_c + Vector2(cos(fa), sin(fa)) * r0, hit_c + Vector2(cos(fa), sin(fa)) * r1, rcol, 4.5 if k % 2 == 0 else 3.0)
-			# gold star sparks flying out
-			for i in 26:
-				var fi3 := float(i)
-				var sa2 := TAU * fi3 / 26.0 + 0.4 + fi3 * 0.7
-				var sr := lerpf(20.0, R * (0.30 + 0.16 * fposmod(fi3 * 0.37, 1.0)), fe)
-				var sp2 := hit_c + Vector2(cos(sa2), sin(sa2)) * sr + Vector2(0, 70.0 * fk * fk)
-				var ssz := (3.0 + 2.5 * sin(fi3 * 1.7 + fin_t * 12.0)) * (1.0 - fk * 0.6)
-				_ell(sp2, ssz * 1.8, ssz * 0.8, Color(1.0, 0.9, 0.5, (1.0 - fk) * 0.9), fin_t * 3.0 + fi3)
-		if confetti_t > 0.0:
-			for i in 64:
-				var px2 := fposmod(float(i) * 97.3 + t * (44.0 + float(i % 5) * 22.0) + sin(t * 2.0 + float(i)) * 14.0, R + 20.0) - 10.0
-				var py2 := fposmod(float(i) * 53.7 + t * (96.0 + float(i % 7) * 30.0), 400.0) - 20.0
-				var ccol: Color = [C_PINK, C_CYAN, C_YEL, C_GRN, Color("ffffff")][i % 5]
-				_ell(Vector2(px2, py2), 4.5 + float(i % 3), 2.4, Color(ccol.r, ccol.g, ccol.b, 0.9), t * (2.0 + float(i % 4)) + float(i))
+	play.draw(R)
 	# duet karaoke card
 	if duet_active:
 		_draw_duet_card(R)
@@ -4874,8 +4849,12 @@ func draw_hud(R: float) -> void:
 			m._btn(Rect2(R - 100, 6, 92, 22), "SKIP ▶", Color("636e72", 0.9), Callable(self, "_skip_intro"), 10)
 		return
 	if finished: return
+	if state == "outro":
+		if outro.can_skip(): m._btn(Rect2(R - 100, 6, 92, 22), "SKIP ▶", Color("636e72", 0.9), Callable(outro, "skip"), 10)
+		return
 	var cx := R * 0.5
 	var f := ThemeDB.fallback_font
+	play.hud(R)
 	# --- Jeff HP plaque (top centre): name box + 7-seg digits
 	m.draw_rect(Rect2(cx - 132.0, 4.0, 264.0, 38.0), Color(0.03, 0.04, 0.11, 0.8))
 	m.draw_rect(Rect2(cx - 132.0, 4.0, 264.0, 38.0), Color(C_PINK, 0.85), false, 1.5)
@@ -4887,7 +4866,7 @@ func draw_hud(R: float) -> void:
 	m.draw_string(f, Vector2(cx + 90.0, 29.0), "HP", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(1, 1, 1, 0.62))
 	if combo >= 2:
 		var ca := clampf(combo_t / 0.4, 0.0, 1.0)
-		_out_text("COMBO x%d" % combo, cx, 54.0, 13, Color(1.0, 0.9, 0.35, ca), 1)
+		_out_text("COMBO x%d" % combo, cx, 66.0, 13, Color(1.0, 0.9, 0.35, ca), 1)
 	# --- right info box (climb % / cage amps / duel)
 	var rb := Rect2(cx + 138.0, 5.0, 72.0, 34.0)
 	m.draw_rect(rb, Color(0.03, 0.04, 0.11, 0.78))
@@ -4935,8 +4914,8 @@ func draw_hud(R: float) -> void:
 				var frac := clampf(float(amps[i].hp) / 5.0, 0.0, 1.0)
 				m.draw_arc(pc, 5.5, -PI * 0.5, -PI * 0.5 + TAU * frac, 16, C_PINK, 3.0)
 	else:
-		_out_text("STAGE", cx + 174.0, 17.0, 8, Color(0.7, 0.75, 0.9), 1)
-		_out_text("DUEL", cx + 174.0, 34.0, 14, C_PINK, 1)
+		_out_text("ROUND", cx + 174.0, 17.0, 8, Color(0.7, 0.75, 0.9), 1)
+		_out_text("%d / 3" % play.ph, cx + 174.0, 34.0, 14, C_PINK, 1)
 	# --- banner
 	if banner_t > 0.0 and banner_txt != "":
 		var ba := clampf(banner_t / 0.28, 0.0, 1.0)
@@ -4944,7 +4923,7 @@ func draw_hud(R: float) -> void:
 	# --- touch controls (drawn, and handled by handle_touch zones)
 	if state == "climb":
 		_draw_touch_climb(R)
-	elif fight_phase != "finish":
+	elif not play.cam_over():
 		_draw_touch_fight(R)
 		# OIL gauge above the right buttons
 		m.draw_rect(Rect2(636.0, 222.0, 124.0, 20.0), Color(0.03, 0.04, 0.11, 0.78))
@@ -4954,8 +4933,8 @@ func draw_hud(R: float) -> void:
 	#     crosses the DASH/GUARD/FIRE or CLIMB buttons
 	if hint_t > 0.0 and not duet_active and fight_phase != "finish":
 		var ha2 := clampf(hint_t / 1.0, 0.0, 1.0) * 0.9
-		var hl1 := "A/D or ◀ ▶: circle  ·  W / SPACE or ▲ hold: rise  ·  S: drop fast" if state == "climb" else "A/D or ◀ ▶: strafe  ·  SPACE or DASH: dash  ·  Q or GUARD: block"
-		var hl2 := "dodge Jeff's notes, shit storm and spotlight beams  ·  E or SING: duet" if state == "climb" else "click / F / FIRE: shoot  ·  E or SING: duet"
+		var hl1 := "A/D or ◀ ▶: circle  ·  W / SPACE or ▲ hold: rise  ·  click / F or PUNCH: punch  ·  SHIFT or TURBO: rush" if state == "climb" else "A/D or ◀ ▶: strafe  ·  SPACE or DASH: dash  ·  Q or GUARD: block"
+		var hl2 := "fly the rings to fill TURBO  ·  punch GOLD notes back at Jeff  ·  E or SING: duet" if state == "climb" else "click / F / FIRE: shoot  ·  GUARD just in time: parry, send GOLD notes back"
 		# dark backing plate behind both hint lines so they stay readable over the bright seat pod / pillar
 		var fnt_h: Font = ThemeDB.fallback_font
 		var hw1: float = fnt_h.get_string_size(hl1, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
@@ -4967,7 +4946,7 @@ func draw_hud(R: float) -> void:
 		_out_text(hl2, cx, 282.0, 10, Color(1, 1, 1, ha2), 1)
 
 func hud_hidden() -> bool:
-	return state == "intro" and not finished
+	return (state == "intro" or state == "outro") and not finished
 
 # ---------------------------------------------------------------- lifecycle
 func set_viewports_frozen(on: bool) -> void:
@@ -4977,12 +4956,14 @@ func set_viewports_frozen(on: bool) -> void:
 	_intro_win_raw = 0.0
 	if vp:
 		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if (on or qa_audio_only) else SubViewport.UPDATE_ALWAYS
-	for p in [intro_p, loop_p, vox_p, vox_p2]:
+	for p in [intro_p, loop_p, vox_p, vox_p2, play.layer if play else null, outro.p if outro else null]:
 		if p:
 			(p as AudioStreamPlayer).stream_paused = on
 
 func on_finish() -> void:
 	loop_on = false
+	if play: play.set_layer("")
+	if outro: outro.stop()
 	for p in [intro_p, loop_p, vox_p, vox_p2]:
 		if p: (p as AudioStreamPlayer).stop()
 	if jap: jap.active = false
@@ -5001,6 +4982,7 @@ func qa_jump(what: String, v: float) -> void:
 		if state == "intro" or state != "climb": _start_climb(true)
 		climb_h = clampf(v if v > 0.0 else CLIMB_Y0, CLIMB_Y0, CLIMB_Y1 - 0.6)
 		_climb_haze()
+		play.reset_climb(climb_h)
 		duet_h = DUET_H.duplicate()
 		duet_i = 0
 		while duet_i < 3 and float(duet_h[duet_i]) < climb_h + 1.5:
@@ -5031,9 +5013,18 @@ func qa_jump(what: String, v: float) -> void:
 		fight_atk_cd = 1.4
 		jeff_cur = ""
 		_jplay("pillar_beckon", 0.2, 1.0, true)
+		play.ph = 1 if jeff_hp > 2000.0 else (2 if jeff_hp > 1000.0 else 3); play.look = float(play.ph)
+		if play.ph == 2: play.cages = 1; _start_cage(); play.set_layer("club")
+		if play.ph == 3: play.shell_off(); play.set_layer("rage")
+	elif what == "trans":
+		qa_jump("fight", 2990.0 if v < 2.5 else 1990.0); cage_on = false; if cage_node: cage_node.visible = false
+		play.start_trans(int(v))
+	elif what == "grab":
+		qa_jump("fight", 500.0); play.start_grab()
 	elif what == "finish":
-		qa_jump("fight", 1.0)
-		_start_finish()
+		qa_jump("fight", 500.0)
+		start_outro()
+		if v > 0.0: outro.seek(v)
 
 func qa_info() -> String:
 	return "anims=%d new=%s suit=%d(%s) aud[%s,%s,%s] duets=%d caps=%d state=%s phase=%s t=%.2f intro=%.2f climb=%.1f jeff=%.0f armor=%.1f atks=%s clean=%d hits=%d" % [
@@ -5157,7 +5148,7 @@ func bot_step(dt: float) -> void:
 		return
 	if state == "climb":
 		# climbing + dodging only (no firing): circle out of beams / drops / bolts, drop under the twin sweep, run to the note-wall gap
-		var dir := 0.0 if _qa_bot_nodge else _bot_climb_dir()
+		var dir: float = 0.0 if _qa_bot_nodge else play.bot_climb(_bot_climb_dir())
 		var desc := false   # beams track the player's height now: circle WITH them instead of dropping under
 		_bot_down = false
 		hold_climb = true
@@ -5193,6 +5184,10 @@ func bot_step(dt: float) -> void:
 	hold_right = dir > 0.0
 	hold_guard = bass_on
 	hold_fire = true
+	var bo: Dictionary = play.bot_fight()
+	if bo.has("dir"): hold_left = bo["dir"] < 0.0; hold_right = bo["dir"] > 0.0
+	if bo.get("guard", false): hold_guard = true
+	if bo.has("dash"): _want_dash = bo["dash"]
 	hold_other = hold_left or hold_right or hold_guard
 	var ai := -1
 	for i in amps.size():

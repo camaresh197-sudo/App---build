@@ -1,0 +1,314 @@
+extends RefCounted
+# The end of the pillar level (user, 2026-12-22): the hero rips Jeff's heart out and Jeff sings himself to death over it.
+# One song (audio/pillar/pillar_outro.ogg, built by tools/pillar_audio/build_outro.py); every cut is timed on its marks. Skippable.
+const Fx := preload("res://scripts/pillar_fx.gd")
+const Moves := preload("res://scripts/pillar_moves.gd")
+const DATA := "res://data/data_pillar_outro.json"
+const TOP := 238.0
+
+var L; var S                     # pillar.gd, its `dress` (pillar_show.gd)
+var d := {}; var mk := {}
+var t := 0.0; var _t0 := 0.0
+var az := 0.0; var tc := Vector3.BACK; var rt := Vector3.RIGHT
+var p: AudioStreamPlayer
+var heart: Node3D; var hmi: MeshInstance3D; var hmt: ShaderMaterial; var hglow: MeshInstance3D
+var cables: Array = []; var wires: MeshInstance3D; var wire_mt: Material
+var hole: Node3D
+var flames: Array = []           # a candle for every dancer
+var glit: MultiMeshInstance3D; var gv: Array = []; var glit_t := -1.0
+var js := 2.6
+var dark := 0.0
+var _hb := 0.0
+var finished := false
+
+func _init(level) -> void:
+	L = level; S = L.dress
+	var j = JSON.parse_string(FileAccess.get_file_as_string(DATA)) if FileAccess.file_exists(DATA) else null
+	if j is Dictionary: d = j
+	mk = d.get("marks", {"grab": 1.65, "rip": 2.85, "song": 5.2, "bar": 3.5714, "squeeze": 32.97, "pop": 33.77, "fall": 34.02, "over": 35.87, "encore": 37.67, "drop": 38.77, "park": 39.87, "end": 42.77})
+	S.lips = d.get("lips", {}); S._fired.clear()
+	az = L.fa; tc = Vector3(sin(az), 0, cos(az)); rt = Vector3(cos(az), 0, -sin(az))
+	p = AudioStreamPlayer.new(); p.bus = "AnthemVox"; p.volume_db = -1.5; L.add_child(p)
+	var f := str(d.get("file", ""))
+	if f != "" and ResourceLoader.exists(f): p.stream = load(f); p.play()
+	L._armor_set_vis(9); L.play._heart_on(false)
+	if L.jap: L.jap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL      # every pose here is a held frame; bones may be moved on top of it
+	heart = Node3D.new(); L.world.add_child(heart)
+	hmt = Fx.RobotShell.material(); hmt.set_shader_parameter("use_vertex", false); hmt.set_shader_parameter("paint", Vector3(1.0, 0.03, 0.16)); hmt.set_shader_parameter("gloss", 0.95)
+	hmi = Fx.node(heart, Fx.heart(), hmt)
+	var gold := Fx.paint(Color("ffc531"), 1.0)                                  # gold valves and a gold band: a showman's heart
+	for q in [[-0.42, 0.62, 18.0, 0.20], [0.05, 0.40, -6.0, 0.17], [0.46, 0.66, -22.0, 0.20]]:
+		Fx.node(hmi, Fx._cyl(q[3], q[3] * 1.15, 0.5, 16), gold, Vector3(q[0], q[1], 0), Vector3(0, 0, q[2]))
+		Fx.node(hmi, Fx._tor(q[3] * 0.72, q[3] * 1.35, 20, 8), gold, Vector3(q[0], q[1], 0) + Vector3(-sin(deg_to_rad(q[2])), cos(deg_to_rad(q[2])), 0) * 0.25, Vector3(0, 0, q[2]))
+	var bx: Array = []; var bc: Array = []                                       # rhinestones
+	for i in 60:
+		var y := 1.0 - 2.0 * (float(i) + 0.5) / 60.0; var a := float(i) * 2.39996; var w := sqrt(1.0 - y * y)
+		var n := Vector3(cos(a) * w, y, sin(a) * w); var ax := absf(n.x)
+		bx.append(Transform3D(Basis.from_scale(Vector3.ONE * (0.7 + 0.5 * fposmod(float(i) * 0.37, 1.0))), Vector3(n.x * 1.03, n.y * 0.93 + 0.72 * pow(ax, 0.72) * (1.0 - 0.18 * ax) - 0.30, n.z * (0.57 + 0.10 * ax)))); bc.append(Color("ffd6e6") if i % 3 else Color("fff2b0"))
+	Fx.batch(hmi, Fx._sph(0.045, 6), bx, bc)
+	hglow = Fx.halo(heart, 3.4, Color(1.0, 0.15, 0.35, 0.8)); heart.visible = false
+	wire_mt = Fx.paint(Color("3a2f55"), 0.9); wires = Fx.node(L.world, ImmediateMesh.new(), wire_mt)
+	var ba := BoneAttachment3D.new(); L.jskel.add_child(ba); ba.bone_name = "chest"          # what is left in his chest: a dark socket that sparks
+	hole = Node3D.new(); ba.add_child(hole); hole.position = Vector3(0.0, 0.075, 0.172); hole.visible = false
+	Fx.node(hole, Fx._sph(0.085, 18), L._get_mat(Color("0a0410"), "sky")).scale = Vector3(1.0, 1.0, 0.35)
+	Fx.node(hole, Fx._tor(0.075, 0.105, 28, 8), Fx.paint(Color("ff5fae"), 1.0, 0.5), Vector3(0, 0, 0.012), Vector3(90, 0, 0))
+	Fx.halo(hole, 0.45, Color(0.3, 0.8, 1.0, 0.5)).name = "spk"
+	for dd in L.dancers:
+		var c := Node3D.new(); L.world.add_child(c); c.visible = false
+		Fx.node(c, Fx._cyl(0.035, 0.04, 0.24, 8), L._get_mat(Color("fff4dc"), "sky")); Fx.halo(c, 0.9, Color(1.0, 0.72, 0.25, 0.95)).position.y = 0.2; flames.append(c)
+	var g := MultiMesh.new(); g.transform_format = MultiMesh.TRANSFORM_3D; g.use_colors = true; g.mesh = Fx._box(Vector3(0.10, 0.10, 0.02)); g.instance_count = 420
+	for i in 420:
+		var v := Vector3(randfn(0.0, 1.0), randfn(0.3, 1.0), randfn(0.0, 1.0)).normalized() * randf_range(2.0, 9.5); gv.append([v, Vector3(randf(), randf(), randf()).normalized(), randf_range(4.0, 14.0)])
+		g.set_instance_color(i, [Color("ff2f6a"), Color("ffd23e"), Color.WHITE, Color("ff9ad0"), Color("7fe9ff")][i % 5])
+	glit = MultiMeshInstance3D.new(); glit.multimesh = g; var gm := StandardMaterial3D.new(); gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; gm.vertex_color_use_as_albedo = true; gm.vertex_color_is_srgb = true; gm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	glit.material_override = gm; glit.visible = false; L.world.add_child(glit)
+
+func stop() -> void:
+	if p: p.stop()
+
+func seek(v: float) -> void:
+	t = v
+	if p and p.stream: p.play(v)
+
+func can_skip() -> bool: return t > 1.0 and not finished
+func skip() -> void:
+	if can_skip(): _end()
+
+func _end() -> void:
+	if finished: return
+	finished = true; stop(); L._win()
+
+func bar(k: float) -> float: return float(mk["song"]) + k * float(mk["bar"])
+
+func beat_k() -> float:                                    # lub-dub at the ballad's pace
+	var f := fposmod((t - float(mk["song"])) / (float(mk["bar"]) * 0.5), 1.0) * 1.8
+	return exp(-f * 5.0) + 0.7 * (exp(-(f - 0.36) * 6.0) if f > 0.36 else 0.0)
+
+func _arm(base: String, r: Vector3, l := Vector3.INF) -> Array:      # a key pose with the right (and left) hand somewhere else
+	var k: Array = Moves.key(base); k.append(0.0); k[5] = r
+	if l != Vector3.INF: k[4] = l
+	k[8] = Vector2(Moves._out(k[4]), Moves._out(k[5]))
+	return k
+
+func _wire(im: ImmediateMesh, a: Vector3, b: Vector3, sag: float, w: float) -> void:      # hanging cable as a camera-facing ribbon
+	var side: Vector3 = (b - a).cross(L.cam.global_position - (a + b) * 0.5).normalized() * w
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for i in 13:
+		var u := float(i) / 12.0; var q := a.lerp(b, u) + Vector3(0, -sag * 4.0 * u * (1.0 - u), 0)
+		im.surface_set_normal(L.cam.global_basis.z); im.surface_add_vertex(q - side); im.surface_set_normal(L.cam.global_basis.z); im.surface_add_vertex(q + side)
+	im.surface_end()
+
+func tick(dt: float) -> void:
+	if finished: return
+	t += dt
+	if p and p.playing and not p.stream_paused:
+		var at := p.get_playback_position() + AudioServer.get_time_since_last_mix()
+		if absf(at - t) > 0.10 and not OS.has_feature("movie") and L.get_meta("noclock", false) == false: t = at
+	if t >= float(mk["end"]) - 0.03: _end(); return
+	var grab: float = mk["grab"]; var rip: float = mk["rip"]; var song: float = mk["song"]; var pop: float = mk["pop"]; var fall: float = mk["fall"]
+	S.gameplay(L.beat_of_outro(t), t, 238.0, false)
+	S.parts(9); L._void(false); L.jeff.visible = true
+	S.sad = 0.0; S.eyes_shut = 0.0
+	# he loses his power with his heart: the giant shrinks to the hero's size
+	js = lerpf(2.6, 1.72, smoothstep(rip, rip + 0.9, t)); L._set_jscale(js)
+	var jz := lerpf(0.0, 0.6, smoothstep(rip, rip + 0.9, t))
+	L.jeff.position = Vector3(0, TOP, 0) + tc * jz; L.jeff.rotation = Vector3(0, az, 0)
+	var sp := Vector3(0, TOP, 0) + tc * 3.9 - rt * 0.25; var syaw := az + PI; var sk: Array
+	var hand := "fist_R"; var hs := 0.30; var b := (t - song) / (float(mk["bar"]) / 4.0)      # b = half-time beats
+	dark = 0.0
+	var cam_p: Vector3; var cam_t: Vector3; var fov := 42.0; var roll := 0.0
+	var C := Vector3(0, TOP, 0)
+	var hrip := _heart_socket()
+	if t < rip:                                                                      # ---- he reaches in
+		var u := smoothstep(grab - 0.14, grab, t); var tug := clampf((t - grab) / (rip - grab), 0.0, 1.0)
+		L._jhold("pillar_stagger", 0.5 + (0.05 * sin(t * 40.0) * tug if t > grab else 0.0)); hrip = _heart_socket()
+		sp = C + tc * (4.3 - 1.55 * smoothstep(0.7, grab, t) + 0.10 * sin(t * 34.0) * tug) - rt * 0.55
+		sk = Moves.mix(_arm("wind", Vector3(.62, .10, -.55)), _arm("ptfwd", Vector3(-.05, .10, .84)), u)
+		S.suit(sp, syaw, sk, 1.25, {}, Vector3.ZERO); S.face("angry", t)
+		if u > 0.0: _touch(sp, syaw, sk, hrip + tc * (0.30 + 0.12 * tug), u)
+		S.sad = 0.6 * u
+		heart.visible = false; L.play._heart_on(true); L.play.heart_mi.scale = Vector3.ONE * (0.15 + 0.03 * beat_k() + 0.05 * tug)
+		L.play.heart_mt.set_shader_parameter("glow", 1.0 + tug); (L.play.heart.get_node("glow") as MeshInstance3D).set_instance_shader_parameter("col", Color(1.0, 0.2, 0.4, 0.7 + 0.3 * tug))
+		if t < grab - 0.05: cam_p = C + rt * (5.6 - 0.7 * t) + tc * 2.6 + Vector3(0, 1.5, 0); cam_t = C + tc * 1.5 + Vector3(0, 1.75, 0); fov = 46.0
+		else: cam_p = hrip + rt * (2.5 - 0.5 * tug) + tc * 1.5 + Vector3(0, 0.45, 0) + S.jit(0.03 * tug); cam_t = hrip + tc * 0.4; fov = 40.0; roll = 0.06
+		if S.once("in", t, grab): S.shake(0.6); L._flash_v = 0.6; L._spark_at(hrip, Color("ff5f8a"), 26)
+		if t > grab and fposmod(t, 0.12) < dt: L._spark_at(hrip, [Color("7fe9ff"), Color("ffd23e")][randi() % 2], 7)
+	elif t < song:                                                                   # ---- and rips it out
+		var u := t - rip
+		L.play._heart_on(false); hole.visible = true; heart.visible = true
+		L._jhold("pillar_stagger", 0.55)
+		if u > 0.42: L._jhold("groin_hit", 0.95)
+		S.sad = 1.0
+		sp = C + tc * (2.75 + 1.25 * smoothstep(0.0, 0.5, u)) - rt * 0.55
+		sk = Moves.mix(_arm("ptfwd", Vector3(-.05, .10, .84)), _arm("flex", Vector3(.36, .92, .16), Vector3(-.36, -.42, .14)), smoothstep(0.0, 0.42, u))
+		S.suit(sp, syaw + PI * 0.80 * smoothstep(0.35, 1.0, u), sk, 1.25, {}, Vector3.ZERO); S.face("smug", t)
+		var k := smoothstep(0.25, 0.9, u)
+		cam_p = (C + rt * 3.8 + tc * 2.6 + Vector3(0, 1.0, 0)).lerp(sp + tc * 5.0 + rt * 1.1 + Vector3(0, 0.9, 0), k); cam_t = (C + tc * 1.8 + Vector3(0, 2.0, 0)).lerp(sp + Vector3(0, 2.45, 0), k); fov = 50.0
+		if S.once("rip", t, rip): S.shake(0.9); L._flash_v = 0.9; L._spark_at(hrip, Color("ff2f5a"), 40); L._spark_at(hrip, Color("ffd23e"), 26)
+		if u < 1.6 and fposmod(t, 0.16) < dt: L._spark_at(_heart_socket(), Color("7fe9ff"), 8)
+	elif t < pop:                                                                    # ---- the ballad
+		heart.visible = true; hole.visible = true; S.sad = 1.0
+		var br := int(floor((t - song) / float(mk["bar"]))); var u := fposmod(t - song, float(mk["bar"])) / float(mk["bar"])
+		dark = smoothstep(bar(1.9), bar(2.4), t)
+		sp = C + tc * 3.0 - rt * 2.5; var sya := az - 0.9
+		var bored: Array = Moves.mix(_arm("hips", Vector3(.42, .10, .46)), _arm("shrug", Vector3(.46, .14, .42), Vector3(-.36, -.42, .14)), 0.5 + 0.5 * sin(t * 1.1))
+		sk = bored
+		var head: Vector3 = S._jbone("head"); var hd := Vector3(0, 0.12 * js, 0)
+		var jaz := 0.0
+		match br:
+			0:                                                                       # "My heart! My big gay beating heart!" on his knees, reaching for it
+				_clip("groin_hit", 1.0 + 0.10 * sin(t * 2.0)); cam_p = head + tc * (2.6 - 0.5 * u) + rt * 0.75 + Vector3(0, -0.10, 0); cam_t = head + hd * 0.4; fov = 40.0
+				sp = C + tc * 2.4 - rt * 1.55; sya = az - 1.1; sk = _arm("hips", Vector3(.10, .22, .66)); fov = 46.0
+				cam_t = cam_t - rt * 0.28
+			1:                                                                       # "I was a legend! I was a work of art!" up on his feet, hand to his brow
+				_clip("woe", 0.6 + 2.2 * u); cam_p = C + tc * (7.4 - 0.9 * u) + rt * (1.3 - 2.0 * u) + Vector3(0, 0.9, 0); cam_t = C + Vector3(0, 1.75, 0) - rt * 0.8; fov = 48.0; sp = C + tc * 0.9 - rt * 3.1; sya = az + 1.0
+			2:                                                                       # "Dim the lights and play my song": they do
+				_clip("sing", 0.45 + 0.5 * u); cam_p = C + tc * (5.0 - 0.6 * u) - rt * (1.9 - 1.0 * u) + Vector3(0, 2.4, 0); cam_t = C + tc * 0.5 + Vector3(0, 1.9, 0); fov = 40.0; sp = C + tc * 1.8 + rt * 3.2; sya = az + 0.9
+			3:                                                                       # "bury me in my sparkly thong!"
+				_clip("hat_tip", clampf(1.45 * u, 0.0, 1.4)); cam_p = head + tc * (2.9 - 0.5 * u) - rt * 0.5 + Vector3(0, 0.05, 0); cam_t = head + hd * 0.3 - Vector3(0, 0.15, 0); fov = 40.0; roll = 0.05
+			4:
+				if u < 0.40:                                                          # "Tell Patrick..."
+					_clip("duo_console", 0.8 + 2.0 * u); cam_p = head + tc * 2.2 + rt * 0.8; cam_t = head + hd * 0.4; fov = 38.0
+				else:                                                                 # "...he can't have my shoes!"
+					_clip("pillar_point", 0.9 + 0.5 * (u - 0.4)); cam_p = C + tc * (0.6 + 2.6 - 0.5 * u) + rt * 0.7 + Vector3(0, 0.45, 0); cam_t = C + tc * 0.7 + Vector3(0, 0.30 + 0.5 * smoothstep(0.7, 1.0, u), 0); fov = 40.0
+					if fposmod(t, 0.3) < dt: L._spark_at(C + tc * 0.9 + rt * randf_range(-0.4, 0.4) + Vector3(0, 0.25, 0), Color("ffe9a0"), 4)
+			5:                                                                       # "So cold... so gay..." nobody moves but the hero, who is waiting
+				_clip("wilt", 0.6 + 2.0 * u); S.eyes_shut = 0.55; cam_p = C + tc * 5.6 + rt * (0.4 - 0.5 * u) + Vector3(0, 1.75, 0); cam_t = C + tc * 1.8 - rt * 0.75 + Vector3(0, 1.72, 0); fov = 46.0
+				sp = C + tc * 1.5 - rt * 2.2; sya = az - 0.35; sk = Moves.mix(_arm("hips", Vector3(.30, .26, .52)), _arm("hands", Vector3(.30, .30, .56), Vector3(-.36, -.42, .14)), 0.5 + 0.5 * sin(t * 2.4))
+			_:                                                                       # "Gayness... never... DIES!"
+				var v := clampf((t - bar(6)) / (pop - bar(6)), 0.0, 1.0); var up := smoothstep(0.30, 0.42, v)
+				if up < 0.5: _clip("pillar_clap_sing", 0.5 + 1.2 * v)
+				else: _clip("spin_drop", 1.42 + 0.06 * sin(t * 30.0))
+				var orbit := -0.9 + 1.7 * v; var r := 5.4 + 3.0 * up
+				cam_p = C + (tc * cos(orbit) + rt * sin(orbit)) * r + Vector3(0, 0.6 + 3.2 * smoothstep(0.35, 1.0, v), 0); cam_t = C + tc * 0.4 + Vector3(0, 2.1 + 0.2 * up, 0); fov = 48.0; S.eyes_shut = up * 0.9
+				sp = C - tc * 1.2 - rt * 3.4; sya = az + 0.7
+				if fposmod(t, 0.45) < dt: L._spark_at(C + Vector3(randf_range(-6, 6), randf_range(4, 8), randf_range(-6, 0)), Color.from_hsv(randf(), 0.7, 1.0), 22)
+				if t > float(mk["squeeze"]) - 0.35:                                   # enough. he looks at the heart in his hand
+					var q := smoothstep(float(mk["squeeze"]), pop, t); sya = az - 0.25; sk = _arm("fist", Vector3(.26, .34, .56), Vector3(-.36, -.42, .14)); hs = 0.30 * (1.0 - 0.45 * q)
+					S.suit(sp, sya, sk, 1.25, {}, Vector3.ZERO); var hp: Vector3 = S.part_pos(hand)
+					cam_p = hp + tc * 1.9 + rt * 0.5 + Vector3(0, 0.1, 0) + S.jit(0.03 * q); cam_t = hp + Vector3(0, 0.22, 0) - rt * 0.05; fov = 44.0
+		L.jeff.rotation.y = az + jaz
+		S.suit(sp, sya, sk, 1.25, {}, Vector3.ZERO)
+		S.face("smug" if br < 2 else ("wink" if br == 3 and u > 0.6 else "ready"), t, 1.0)
+	else:                                                                             # ---- pop
+		heart.visible = false; hole.visible = true
+		dark = 1.0 - smoothstep(float(mk["over"]) - 0.5, float(mk["over"]) + 0.6, t)
+		sp = C + tc * 2.0 - rt * 3.0; var sya := az - 0.25
+		var kt := t - fall
+		if kt < 0.0: _clip("spin_drop", 1.45)
+		elif t < float(mk["encore"]) - 0.15 or t > float(mk["drop"]) + 0.28: _clip("knockout", clampf(0.35 + kt * 1.15, 0.35, 1.85))
+		else: _sit(smoothstep(0.0, 0.22, t - float(mk["encore"]) + 0.15) * (1.0 - smoothstep(0.0, 0.26, t - float(mk["drop"]))))
+		S.sad = 1.0 if t < float(mk["encore"]) - 0.2 else 0.0; S.eyes_shut = 1.0 if t < float(mk["encore"]) - 0.1 or t > float(mk["drop"]) else 0.0
+		if S.once("pop", t, pop): S.shake(0.8); L._flash_v = 0.9; glit_t = 0.0; glit.visible = true; glit.position = _hp
+		if S.once("thud", t, fall + 0.85): S.shake(0.9); L._ring_burst(t, 1.0, 5.0, 0.6, Color("ff9ad0"), C + tc * 1.5); _puff(C + tc * 1.8)
+		if S.once("thud2", t, float(mk["drop"]) + 0.25): S.shake(0.5); _puff(C + tc * 2.0)
+		if t < float(mk["over"]) - 0.25:                                              # he goes over like a tree
+			var u := (t - pop) / (float(mk["over"]) - 0.25 - pop); sk = _arm("fist", Vector3(.30, .30, .56), Vector3(-.36, -.42, .14))
+			cam_p = C + rt * 6.6 + tc * (3.4 - 0.5 * u) + Vector3(0, 1.0, 0); cam_t = C + tc * 1.4 - rt * 0.6 + Vector3(0, 1.5 - 0.6 * u, 0); fov = 46.0
+		elif t < float(mk["encore"]) - 0.2:                                            # "Show's over."
+			sk = Moves.at("dust dust2 dust dust2", (t - float(mk["over"])) / 0.45, true); cam_p = sp + tc * 3.0 + rt * 0.9 + Vector3(0, 1.9, 0); cam_t = sp + Vector3(0, 2.35, 0); fov = 40.0; S.face("smug", t)
+		elif t < float(mk["park"]) - 0.15:                                             # "...Encore?"
+			sk = Moves.key("rest"); sk.append(0.0); var h: Vector3 = S._jbone("head"); h = Vector3(L.jeff.position.x, TOP + 1.1, L.jeff.position.z) + tc * 0.6; cam_p = h + tc * 4.2 + rt * 1.2 + Vector3(0, 0.2, 0); cam_t = h; fov = 42.0; sya = az + 0.5
+		elif t < float(mk["end"]) - 2.45:                                              # "Huh. So, where do I park this thing?"
+			sk = Moves.at("look - shrug - wag wag2 shrug", (t - float(mk["park"])) / 0.40, false); cam_p = sp + tc * 4.3 + rt * 0.6 + Vector3(0, 1.7, 0); cam_t = sp + Vector3(0, 1.9, 0); fov = 42.0; S.face("surprise", t)
+		else:                                                                           # curtain call: one foot up, everybody cheers
+			var u := (t - float(mk["end"]) + 2.45) / 2.45; sp = C + tc * 2.5 - rt * 2.1; sya = az + 0.1
+			sk = Moves.at("crouch flexs - flex", u * 2.45 / 0.5, false); cam_p = C + tc * (7.5 + 5.0 * u) + rt * 1.2 + Vector3(0, 1.3 + 2.4 * u, 0); cam_t = C + tc * 1.0 + Vector3(0, 1.7, 0); fov = 50.0; S.face("wink", t)
+			if fposmod(t, 0.3) < dt: L._spark_at(C + Vector3(randf_range(-7, 7), randf_range(4, 8), randf_range(-6, 0)), Color.from_hsv(randf(), 0.8, 1.0), 26)
+		if t < float(mk["over"]) - 0.25: S.face("smug", t)
+		S.suit(sp, sya, sk, 1.25, {}, Vector3.ZERO)
+	S.jeff_mouth(t)
+	# the heart sits in his fist, beating
+	if heart.visible:
+		var hp: Vector3 = S.part_pos(hand) + Vector3(0, 0.30, 0); var k := beat_k(); _hp = hp
+		if t < rip + 0.25: hp = hrip.lerp(hp, smoothstep(0.0, 0.25, t - rip))
+		var sq: float = 1.0 - hs / 0.30
+		heart.position = hp; heart.rotation = Vector3(0, atan2(L.cam.global_position.x - hp.x, L.cam.global_position.z - hp.z) + 0.35 * sin(t * 1.3), 0.1 * sin(t * 2.1))
+		hmi.scale = Vector3(1.0 - 0.45 * sq, 1.0 + 0.5 * sq, 1.0 - 0.3 * sq) * 0.36 * (1.0 + 0.16 * k + (0.05 * sin(t * 60.0) if sq > 0.02 else 0.0))
+		hmt.set_shader_parameter("glow", 0.35 + 0.9 * k + 1.5 * sq); hglow.set_instance_shader_parameter("col", Color(1.0, 0.15 + 0.5 * sq, 0.35, 0.40 + 0.4 * k + 0.2 * sq))
+	var im := wires.mesh as ImmediateMesh; im.clear_surfaces()
+	if heart.visible and t < bar(1.0):                                                  # torn cables: stretched to breaking, then dangling from the heart
+		for i in 5:
+			var a := heart.position + Vector3(sin(float(i) * 2.1) * 0.16, -0.22, 0.06 * cos(float(i) * 3.0))
+			if t < rip + 0.32: _wire(im, a, hrip + Vector3(sin(float(i) * 1.7) * 0.08, cos(float(i) * 2.3) * 0.08, 0), 0.05, 0.022)
+			else: _wire(im, a, a + Vector3(0.14 * sin(t * 3.0 + float(i) * 1.9), -0.55 - 0.12 * float(i % 3), 0.10 * cos(t * 2.6 + float(i))), 0.03, 0.02)
+	if hole.visible: (hole.get_node("spk") as MeshInstance3D).set_instance_shader_parameter("col", Color(0.35, 0.8, 1.0, 0.7 * step_noise(t) * (1.0 if t < pop else 0.0)))
+	_crew(b)
+	_lights(dt)
+	if glit_t >= 0.0:
+		glit_t += dt; var g := glit.multimesh
+		for i in g.instance_count:
+			var q: Array = gv[i]; var dr := (1.0 - exp(-1.6 * glit_t)) / 1.6; var pos: Vector3 = (q[0] as Vector3) * dr + Vector3(0, -0.55 * glit_t * glit_t * 0.55, 0); pos.y = maxf(pos.y, TOP + 0.09 - glit.position.y)
+			g.set_instance_transform(i, Transform3D(Basis(q[1], glit_t * float(q[2])) * Basis.from_scale(Vector3.ONE * (1.0 - smoothstep(5.0, 8.0, glit_t))), pos))
+	L._update_fx_rings(t)
+	if cam_p == Vector3.ZERO: cam_p = C + tc * 8.0 + Vector3(0, 2, 0); cam_t = C + Vector3(0, 1.6, 0)
+	L._set_cam(cam_p, cam_t, fov, roll)
+	L._flash_v = maxf(0.0, L._flash_v - dt * 3.2)
+
+var _hp := Vector3.ZERO
+static func step_noise(x: float) -> float: return 1.0 if fposmod(sin(floor(x * 18.0) * 12.9898) * 43758.5, 1.0) > 0.55 else 0.15
+
+func _touch(sp: Vector3, yaw: float, k: Array, at: Vector3, w: float) -> void:      # step in and lift the fist until it is AT the point
+	var q := k.duplicate(); var pos := sp
+	for i in 3:
+		var e: Vector3 = (at - S.part_pos("fist_R")) * w; pos += Vector3(e.x, 0, e.z); q[5] = (q[5] as Vector3) + Vector3(0, e.y / 1.25, 0)
+		S.suit(pos, yaw, q, 1.25, {}, Vector3.ZERO)
+
+func _sit(w: float) -> void:                        # he bolts upright for one more word, then drops dead again
+	_clip("pillar_defeat", 2.6); var sk: Skeleton3D = L.jskel; var q: Array = []; var o: Array = []
+	for b in sk.get_bone_count(): q.append(sk.get_bone_pose_rotation(b)); o.append(sk.get_bone_pose_position(b))
+	_clip("knockout", 1.85)
+	for b in sk.get_bone_count():
+		sk.set_bone_pose_rotation(b, sk.get_bone_pose_rotation(b).slerp(q[b], w)); sk.set_bone_pose_position(b, sk.get_bone_pose_position(b).lerp(o[b], w))
+
+func _clip(nm: String, at: float) -> void: L._jhold(nm, at)
+
+func _heart_socket() -> Vector3:
+	return hole.global_position if hole and hole.is_inside_tree() else Vector3(0, TOP + 2.4, 0)
+
+func _puff(c: Vector3) -> void:
+	for i in 5: L._spark_at(c + Vector3(randf_range(-1, 1), 0.15, randf_range(-1, 1)), Color("ffd0e6"), 12)
+
+func _crew(b: float) -> void:                               # they stand round him with candles and sway; at the end they cheer
+	var after: bool = t > float(mk["end"]) - 2.5; var sing: bool = t > bar(1.5) and t < float(mk["pop"])
+	for i in L.dancers.size():
+		var dd: Dictionary = L.dancers[i]; var root: Node3D = dd["root"]; var kind := str(dd.get("kind", ""))
+		var s := 1.0 if i % 2 == 0 else -1.0; var a: float = az + PI + s * (0.34 + 0.36 * float(i / 2))
+		root.position = Vector3(sin(a) * 6.7, TOP, cos(a) * 6.7); root.scale = Vector3.ONE * float(dd["sc"]) * 1.2
+		root.rotation = Vector3(0, atan2(-root.position.x + tc.x * 1.0, -root.position.z + tc.z * 1.0), 0)
+		var bt: float = b if not after else b * 2.0
+		if kind == "mama": L.MamaScript.tick(dd, bt * 0.5, t)
+		elif kind == "hybrid": L.HybridScript.tick(dd, bt * 0.5, t)
+		elif kind == "goofy": L.GoofyScript.tick(dd, bt * 0.5, t)
+		else:
+			var k: Array = Moves.at("cheer" if after else "sway", bt, true) if after or not sing else Moves.mix(_arm("roof", Vector3(.22, .70, .30)), Moves.mirror(_arm("roof", Vector3(.22, .70, .30))), 0.5 + 0.5 * sin(PI * 0.5 * bt))
+			if not sing and not after: k = Moves.key("hands"); k.append(0.0)
+			Moves.crew_apply(dd, k); L.DancerScript.sync(dd, bt); Moves.crew_hips(dd)
+		var c: Node3D = flames[i]; c.visible = sing and dark > 0.2
+		if c.visible: c.position = root.position + Vector3(0, 2.62 * float(dd["sc"]), 0) + (Vector3(0, TOP, 0) - root.position).normalized() * 0.42 + rt * 0.25 * sin(PI * 0.5 * bt); c.scale = Vector3.ONE * (1.0 + 0.15 * sin(t * 21.0 + float(i) * 2.0))
+
+func _lights(_dt: float) -> void:                              # "dim the lights": the show goes dark round one spotlight
+	L.env.ambient_light_energy = lerpf(0.6, 0.22, dark); L.sun.light_energy = lerpf(1.35, 0.22, dark); L.fill.light_energy = lerpf(0.9, 0.16, dark)
+	L.sky_mat.sky_top_color = Color("120106").lerp(Color("02020a"), dark); L.sky_mat.sky_horizon_color = Color("ff3a26").lerp(Color("2a1050"), dark); L.sky_mat.ground_horizon_color = Color("a80d1c").lerp(Color("180a30"), dark)
+	S.clouds.material_override.set_shader_parameter("tint", Color(0.95, 0.35, 0.32).lerp(Color(0.16, 0.12, 0.34), dark)); S.deck_mat.set_shader_parameter("tint", Color(1.3, 0.35, 0.45).lerp(Color(0.30, 0.22, 0.50), dark))
+	for bm in S.beams: bm.visible = dark < 0.5
+	L.stage_spot.visible = true; L.stage_spot.light_energy = 5.5 + 5.0 * dark
+	var j: Vector3 = L.jeff.position; S.spot(j + tc * 3.5 + Vector3(0, 8.5, 0), j + Vector3(0, 1.4, 0), 4.0 + 9.0 * dark)
+
+# ---------------------------------------------------------------- 2D: letterbox, captions, last card
+func draw(R: float) -> void:
+	var m = L.m; var H: float = m.FH; var cx := R * 0.5
+	var k := smoothstep(0.0, 0.5, t) * (1.0 - smoothstep(float(mk["end"]) - 0.4, float(mk["end"]), t)); var bh := 30.0 * k
+	m.draw_rect(Rect2(0, 0, R, bh), Color.BLACK); m.draw_rect(Rect2(0, H - bh, R, bh), Color.BLACK)
+	for s in L.sparks:
+		var q: Vector3 = L._proj(s.w)
+		if q.z > 0.0: var al := clampf(float(s.t) / 0.35, 0.0, 1.0); m.draw_circle(Vector2(q.x, q.y) + s.p, 2.4 * al + 0.8, Color(s.col.r, s.col.g, s.col.b, al))
+	if L._flash_v > 0.01: m.draw_rect(Rect2(0, 0, R, H), Color(1.0, 0.9, 0.94, minf(0.9, L._flash_v)))
+	for c in d.get("captions", []):
+		var a := smoothstep(float(c["t"]) - 0.05, float(c["t"]) + 0.12, t) * (1.0 - smoothstep(float(c["t"]) + float(c["d"]) - 0.15, float(c["t"]) + float(c["d"]) + 0.05, t))
+		if a <= 0.01: continue
+		var jf: bool = c["who"] == "jeff"; L._out_text(str(c["text"]), cx, H - 40.0, 21 if jf else 19, Color(1.0, 0.72, 0.88, a) if jf else Color(0.65, 0.95, 1.0, a), 1)
+	var e: float = t - float(mk["end"]) + 2.2
+	if e > 0.0:
+		var z := 1.0 + 0.5 * exp(-e * 9.0); L._out_text("JEFF IS DEAD", cx, 92.0, int(44.0 * z), Color(1.0, 0.35, 0.55, smoothstep(0.0, 0.12, e)), 1)
+		L._out_text("(he would have loved this)", cx, 116.0, 14, Color(1, 1, 1, smoothstep(0.7, 0.9, e)), 1)

@@ -827,6 +827,7 @@ func _boss_run(a: Array, m) -> void:
 	var min_hp := 1e9
 	var died_t := -1.0
 	if god: b.set_meta("god", true)
+	b.set_meta("noclock", true)      # these runs are faster than real time: the outro must not follow the audio clock
 	while m.boss and m.state == m.S.PLAY:
 		await get_tree().process_frame
 		if "look" in a:   # v50: the look is its own drag; the hero overdrag no longer moves the camera
@@ -899,15 +900,19 @@ func _pillar_run(a: Array, m) -> void:
 		for n in get_tree().root.find_children("*", "SubViewport", true, false):
 			(n as SubViewport).render_target_update_mode = SubViewport.UPDATE_DISABLED
 	if god: b.set_meta("god", true)
+	b.set_meta("noclock", true)      # these runs are faster than real time: the outro must not follow the audio clock
 	if "nointroskip" in a: b.qa_bot_skip = false
 	for x in a:
 		var sx := String(x)
 		if sx == "climb": b.qa_jump("climb", 0.0)
 		elif sx.begins_with("climb="): b.qa_jump("climb", float(sx.substr(6)))
-		elif sx == "fight": b.qa_jump("fight", 2000.0)
+		elif sx == "fight": b.qa_jump("fight", 3000.0)
+		elif sx.begins_with("trans="): b.qa_jump("trans", float(sx.substr(6)))
+		elif sx == "grab": b.qa_jump("grab", 0.0)
+		elif sx.begins_with("finish="): b.set_meta("noclock", true); b.qa_jump("finish", float(sx.substr(7)))
 		elif sx.begins_with("fight="): b.qa_jump("fight", float(sx.substr(6)))
-		elif sx == "cage": b.qa_jump("fight", 1250.0)
-		elif sx == "finish": b.qa_jump("finish", 60.0)
+		elif sx == "cage": b.qa_jump("fight", 1950.0)
+		elif sx == "finish": b.qa_jump("finish", 0.0)
 		elif sx.begins_with("skip="): b.qa_skip(float(sx.substr(5)))
 	if b.has_method("qa_info"): print("pillar: info ", b.qa_info())
 	if "touch" in a:
@@ -928,6 +933,14 @@ func _pillar_run(a: Array, m) -> void:
 		print("pillar: touchtest look_by -> aim_yaw %.3f -> %.3f pitch %.3f" % [y0, b.aim_yaw, b.aim_pitch])
 		var fired: bool = b.tap(Vector2(386, 180))
 		print("pillar: touchtest tap -> fired=%s fire_cd=%.2f score=%d" % [str(fired), b.fire_cd, b.score])
+	if "ocut" in a:      # stills of the outro at song times
+		b.set_meta("noclock", true); b.qa_jump("finish", 0.0)
+		for tq in times:
+			if float(tq) - 0.35 > float(b.outro.t): b.outro.t = float(tq) - 0.35
+			while not b.finished and b.outro.t < float(tq): await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s/t%06.2f.png" % [out, float(tq)])
+		print("pillar: ocut done"); return
 	if "cut" in a:
 		# stills of the cutscene by SONG time: no audio clock, jump close to each time, run a few frames, shoot
 		b.qa_bot_skip = false
