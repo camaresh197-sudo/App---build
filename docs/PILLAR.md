@@ -33,7 +33,7 @@ Bloom (`_glow_set`) is for the hero shots only and is off in gameplay.
 | 93.4–107.7 | **S6 suit up, sunburst dance** | Helmet drops on his head, the suit powers up, ratchets to full height, spins and dances in front of the sunburst. |
 | 107.7–122.0 | **S7 parts check, launch** | Fist / boot / chest checks, charge, out through the hangar roof and up through the arena floor. |
 | 122.0–136.3 | **S8 dance battle** | Landing; suit and Jeff answer each other line by line; "THRUSTERS ON!"; launch. |
-| 136.3–150.6 | **S9 why the climb starts at the bottom** | He flies up the pillar while Jeff bombs him, face-off, "Die you idol!", Jeff slaps him out of the air: "Get off my stage, bitch!" Falling with coughing thrusters, he crashes into the seat lift still suited: "Ow! My ass!", "THRUSTERS OFFLINE. TAKE THE LIFT!" White flash, gameplay. |
+| 136.3–150.6 | **S9 why he takes the lift** | Liftoff from the dance-off; he never gets more than a third of the way. Jeff looks over the lip, swats a turd off the stage (the S3 threat), "Get off my stage, bitch!"; it splats the suit, thrusters die, he drops back down into the seat lift still suited: "Ow! My ass!", "THRUSTERS OFFLINE. TAKE THE LIFT!" White flash, gameplay. |
 
 ### Gameplay
 

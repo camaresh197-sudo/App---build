@@ -1292,120 +1292,90 @@ func s8(tm: float, b: float) -> void:
 		if c < 6.0: cam(P + Vector3(1.6 - 0.3 * c, 0.75, 5.4 - 0.12 * c) + jit(0.03 * smoothstep(4.0, 6.0, c)), P + Vector3(0, 1.65 - 0.25 * smoothstep(4.0, 5.0, c), 0), 54.0)
 		else: cam(P + Vector3(1.4, 0.5, 5.6) + jit(0.06), P + Vector3(0, 1.4 + y * 0.9, -0.8 * tl), 62.0, 0.05 * tl)
 
-# ---- S9: up the pillar, over the edge, the slap, and back into the chair
+# ---- S9: liftoff, Jeff sees him coming, the turd takes out the thrusters, and he drops into the lift seat.
+# He never reaches the top: that is the level the player still has to climb.
 func s9(tm: float, b: float) -> void:
 	var tb: float = (tm - L.mk_s1) / BT
 	parts(9)
-	if b < 11.0:
-		_arena(); parts(9)
-		gl(0.25)
-		L._petal_v = 0.0
-		flash(tm, L.mk_s9 + 6.0 * BT, 0.3)
-		var u := b / 11.0
-		var pos := _climb(u); var T := (_climb(u + 0.01) - _climb(u - 0.01)).normalized()
-		var seg := int(b / 2.0)
-		var roll := TAU * smoothstep(0.0, 1.6, b - 2.0 * float(seg)) if seg % 3 == 2 else 0.0
-		var ax := (Vector3.UP * 0.75 + T * 0.65).normalized()              # he flies head first, along his path
-		var out := Vector3(pos.x, 0, pos.z).normalized()
-		var bs := Basis(ax.cross(out).normalized() * -1.0, ax, out).orthonormalized()
-		if bs.determinant() < 0.0: bs.x = -bs.x
-		bs = bs * Basis(Vector3.UP, PI + roll)
-		var ks := Moves.at("flyfist - ~flyfist - fly - flyfist - ~flyfist - flyfist -", b, false)
-		suit(pos, 0.0, ks)
-		L.suit.transform = Transform3D(bs, pos)
-		face("angry", tm)
-		L._flames_set(true, -ax, 1.9, 1.3, 0.12)
-		L._speed_v = 0.35
-		# Jeff bombs him on the way up
-		for i in 3:
-			var tt := b - (1.5 + 3.0 * float(i))
-			if tt > -1.0 and tt < 1.2 and i == clampi(int(roundf((b - 1.5) / 3.0)), 0, 2):
-				var q := _climb((1.5 + 3.0 * float(i)) / 11.0) + Vector3(0, -tt * 22.0, 0) + out * 1.6
-				turd.visible = true; turd.position = q; turd.scale = Vector3.ONE * 1.3; turd.rotation = Vector3(tt * 3.0, tt * 4.0, 0)
-		var a := atan2(pos.x, pos.z)
-		if b < 6.0:
-			var ca := a + 0.62
-			cam(Vector3(sin(ca) * 14.0, pos.y + 2.2, cos(ca) * 14.0), Vector3(sin(a + 0.12) * 5.2, pos.y + 1.0, cos(a + 0.12) * 5.2), 48.0, 0.10)
-		else:
-			var ca := a - 0.35
-			cam(Vector3(sin(ca) * 13.0, pos.y - 3.6, cos(ca) * 13.0), Vector3(sin(a) * 6.0, pos.y + 1.7, cos(a) * 6.0), 54.0, -0.08)
-		return
-	# on top: Jeff in the middle of the stage, the suit comes over the front edge
-	var hz := 9.4
-	if b < 26.4:
+	var hit := 26.3
+	if (b >= 8.0 and b < 11.0) or (b >= 20.0 and b < 25.6):
+		# the top, far above: Jeff at the lip
 		_on_stage(L.JSCALE, true)
 		_stage_look(tb)
-		parts(9)
-		gl(0.16)
-		L._petal_v = 0.25
-		var slap: float = 22.9
+		L.jeff.position = Vector3(0, TOP, 6.2)
 		var ts: float = tm - L.mk_s1
-		for q in [16.0, 19.2, 22.0, 24.0]: flash(tm, L.mk_s9 + float(q) * BT, 0.3, 0.12)
-		# Jeff: dances, folds his arms at the guest, then the back of his hand
-		if b < 16.0: L._jdance("pillar_dance_hype", ts)
-		elif b < slap - 1.35: L._jdance("pillar_beckon", ts)
-		elif b < 24.4: L._jplay("slap", 0.12, 1.0)
-		else: L._jdance("pillar_point", ts)
-		L._jface(Vector3(0, TOP + 2.0, 12.0), 1.0, true)
-		# the suit
-		var p := Vector3(0, TOP + 1.3, hz if b >= 16.0 else 6.6)
-		var ks: Array; var yaw := PI; var tilt := Vector3.ZERO; var fc := "angry"
-		if b < 16.0:
-			p.y = TOP + lerpf(-7.0, 1.3, Moves.spring((b - 11.4) * 0.5))
-			ks = Moves.at("fly fly hover - hips hover", b - 11.0, false)
-		elif b < 21.4:
-			p.y += 0.12 * sin(tm * 3.0)
-			ks = Moves.at("hover hips ~wag2 hover wind - -", b - 16.0, false)
-		elif b < slap:
-			var u := pow((b - 21.4) / (slap - 21.4), 1.6)
-			p = p.lerp(Vector3(0.6, TOP + 2.1, 2.3), u)
-			ks = Moves.at("wind flyfist - -", b - 21.4 + 0.2, false)
-			tilt = Vector3(-0.9 * u, 0, 0)
-		else:
-			var a := (b - slap) * BT
-			p = Vector3(0.6 - 7.0 * a, TOP + 2.1 + 6.0 * a - 7.0 * a * a, 2.3 + 11.0 * a)
-			ks = Moves.at("tum tum2", (b - slap) * 1.5)
-			tilt = Vector3(7.0 * a, 0, 11.0 * a); fc = "sad"
-		suit(p, yaw, ks, 1.0, {}, tilt)
-		face(fc, tm)
-		if b < slap: L._flames_set(true, Vector3(0, -1, 0.25 if b < 21.4 else 1.2), 1.5 if b < 21.4 else 2.4, 1.2, 0.2)
-		if once("slap", tm, L.mk_s9 + slap * BT):
-			L._sfx("slap", 1.0); L._sfx("clank", 1.0); L._sfx("thud", 0.9); shake(1.0)
-			L._popup(Vector3(0.4, TOP + 3.6, 2.6), "SLAP!", L.C_YEL)
-			for i in 3: L._spark_at(Vector3(0.6, TOP + 2.8, 2.4), [L.C_YEL, L.C_CYAN, L.C_ORG][i], 20)
-		flash(tm, L.mk_s9 + slap * BT, 0.85, 0.22)
-		if b < 16.0:                                                  # from behind Jeff's boots: the suit rises over the edge
-			var u := (b - 11.0) / 5.0
-			cam(Vector3(3.3 - 0.5 * u, TOP + 1.2, -3.4), Vector3(0.5, TOP + 2.6, 7.0), 50.0)
-		elif b < 19.2:                                                # nose to nose, side on
-			cam(Vector3(10.4 - 0.2 * (b - 16.0), TOP + 2.0, 6.4), Vector3(0, TOP + 2.6, 4.9), 56.0)
-		elif b < 21.4:                                                # "Die, you idol!"
-			var u := (b - 19.2) / 2.2
-			cam(p + Vector3(1.0, 1.6, -3.4 + 0.7 * u), p + Vector3(0, 1.85, 0), 46.0, 0.04)
-		elif b < 24.0:                                                # the slap
-			cam(Vector3(7.6, TOP + 2.2, 6.0) + jit(0.25 * pop((b - slap) * BT, 5.0)), Vector3(0, TOP + 2.7, 2.6), 58.0, -0.05 * step_f(slap, b))
+		var jh: float = 1.72 * L.JSCALE
+		L._petal_v = 0.25
+		if b < 11.0:                                                  # "what is that noise": he looks over the edge
+			L._jdance("pillar_beckon", ts)
+			L._jface(Vector3(0, TOP - 6.0, 16.0), 1.0, true)
+			cam(Vector3(5.6 - 0.3 * (b - 8.0), TOP + 2.0, 13.4), Vector3(0, TOP + 2.6, 5.6), 52.0, 0.05)
+		elif b < 23.4:                                                # he swats one off the edge
+			if b < 21.2: L._jdance("pillar_point", ts)
+			else: L._jplay("slap", 0.12, 1.0)
+			L._jface(Vector3(0, TOP - 6.0, 16.0), 1.0, true)
+			var sl := 22.0
+			var a := maxf(0.0, (b - sl) * BT)
+			turd.visible = true; turd.scale = Vector3.ONE * 1.0
+			turd.position = Vector3(-1.6, TOP + 1.6 + 0.08 * sin(tm * 7.0), 9.6) + Vector3(-2.4 * a, 4.0 * a - 16.0 * a * a, 9.0 * a)
+			turd.rotation = Vector3(a * 9.0, a * 7.0, 0)
+			if once("swat", tm, L.mk_s9 + sl * BT):
+				L._sfx("slap", 1.0); L._sfx("whoosh", 1.0); shake(0.6)
+				L._popup(Vector3(-1.6, TOP + 2.7, 9.6), "SPIKE!", L.C_YEL)
+			cam(Vector3(7.4, TOP + 1.6, 12.6), Vector3(0.2, TOP + 2.7, 6.6), 54.0, -0.05)
 		else:                                                         # "Get off my stage, bitch!"
-			L.suit.visible = false
-			var u := (b - 24.0) / 2.4
-			var jh: float = 1.72 * L.JSCALE
-			cam(Vector3(1.3 - 0.5 * u, TOP + jh - 1.9, 5.8 - 0.6 * u), Vector3(0, TOP + jh - 0.45, 0), 42.0, 0.03)
-	elif b < 27.9:
-		# all the way down, thrusters coughing
+			L._jdance("pillar_point", ts)
+			L._jface(Vector3(1.0, TOP, 14.0), 1.0, true)
+			var u := (b - 23.4) / 2.2
+			cam(Vector3(1.3 - 0.4 * u, TOP + jh - 1.9, 12.0 - 0.5 * u), Vector3(0, TOP + jh - 0.45, 6.2), 42.0, 0.03)
+	elif b < 28.0:
 		_arena(); parts(9)
-		gl(0.2)
-		var u := (b - 26.4) / 1.5
-		var y := lerpf(200.0, 70.0, pow(u, 1.2))
-		var c := Vector3(1.5 * sin(u * 5.0), y, 14.0)
-		var ks := Moves.at("tum tum2", b * 2.0)
-		suit(c, 0.0, ks, 1.0, {}, Vector3(u * 9.0, 0, u * 6.0))
-		var cough := fposmod(tm * 7.0, 1.0) < 0.35
-		if cough:
-			L._flames_set(true, Vector3(0, -1, 0), 0.7, 1.0, 0.3)
-			L._spark_at(c + Vector3(0, 1.6, 0), Color("8a8a9a"), 4)
-		face("sad", tm)
-		L._speed_v = 0.8
-		cam(c + Vector3(1.8, 5.2, 2.4), c + Vector3(-0.2, -3.0, -1.0), 58.0, 0.5 * u)
-		if once("dn2", tm, L.mk_s9 + 26.4 * BT): L._sfx("whoosh", 1.0)
+		gl(0.22)
+		L._petal_v = 0.0
+		var y := _lift_y(minf(b, hit))
+		var c := Vector3(0.0, y, SUIT_Z)
+		var out := Vector3(0, 0, 1)
+		if b < hit:
+			# rising: fist up, shouting at the top of the pillar
+			var ks := Moves.at("fly - flyfist - fly - ~flyfist -", b, false) if b < 16.0 else Moves.at("flyfist - ~flyfist -", b, false)
+			suit(c, PI, ks)
+			face("angry", tm)
+			L._flames_set(true, Vector3(0, -1, 0), 2.0, 1.3, 0.12)
+			L._speed_v = 0.3
+			if b >= 25.6:                                             # here it comes
+				var u := (b - 25.6) / (hit - 25.6)
+				turd.visible = true; turd.scale = Vector3.ONE * 1.3
+				turd.position = c + Vector3(0, 2.4 + 16.0 * (1.0 - u * u), 0.2); turd.rotation = Vector3(u * 8.0, u * 11.0, 0)
+				face("sad", tm)
+				cam(c + Vector3(2.6, -0.6, 6.4), c + Vector3(0, 3.0, 0), 62.0, 0.06)
+			elif b < 8.0:
+				cam(c + Vector3(4.6, 1.0, 4.2), c + Vector3(0, 1.3, -0.4), 52.0, 0.08)
+			elif b < 16.0:                                            # from below
+				cam(c + Vector3(-2.6, -4.2, 4.4), c + Vector3(0, 1.8, -0.6), 56.0, -0.08)
+			else:                                                     # "Die, you idol!"
+				var u := clampf((b - 16.0) / 4.0, 0.0, 1.0)
+				cam(c + Vector3(1.0, 3.6 - 0.4 * u, -1.6 + 0.3 * u) + Vector3(1.2, 0, 3.0), c + Vector3(0, 1.7, 0), 46.0, 0.04)
+		else:
+			# direct hit: thrusters clogged, straight back down where he came from
+			var u := (b - hit) / (28.0 - hit)
+			y = lerpf(_lift_y(hit), 9.0, pow(u, 1.6))
+			c = Vector3(0.9 * sin(u * 6.0) * (1.0 - u), y, SUIT_Z)
+			var ks := Moves.at("tum tum2", b * 2.0)
+			suit(c, PI, ks, 1.0, {}, Vector3(0.5 * sin(u * 7.0), 0, 0.7 * sin(u * 9.0)))
+			face("sad", tm)
+			if fposmod(tm * 7.0, 1.0) < 0.35:
+				L._flames_set(true, Vector3(0, -1, 0), 0.6, 1.0, 0.3)
+				L._spark_at(c + Vector3(0, 1.6, 0.4), Color("8a8a9a"), 4)
+			else: L._flames_off()
+			turd.visible = true; turd.position = c + Vector3(0, 2.55, 0.1); turd.rotation = Vector3(0, 0.4, 0.15)
+			turd.scale = Vector3(1.4, 0.7, 1.4)
+			L._speed_v = 0.7
+			cam(c + Vector3(2.4, 1.8 + 1.6 * u, 6.2), c + Vector3(0, 1.2 - 1.0 * u, 0), 58.0, 0.25 * u)
+			if once("splat", tm, L.mk_s9 + hit * BT):
+				L._sfx("splat", 1.0); L._sfx("thud", 1.0); L._sfx("spark", 0.9); shake(1.0)
+				L._popup(c + Vector3(1.4, 2.8, 0.6), "SPLAT!", L.C_YEL)
+				for i in 2: L._spark_at(c + Vector3(0, 2.4, 0.5), [Color("7a4a22"), Color("8a8a9a")][i], 24)
+				L._sfx("whoosh", 1.0)
 	else:
 		# CRASH into the chair he started from: the suit holds, the thrusters don't. So he takes the lift.
 		_arena(); parts(9)
@@ -1437,7 +1407,5 @@ func s9(tm: float, b: float) -> void:
 		cam((o + Vector3(1.7 - 0.8 * u, 1.55 + 0.25 * u, -4.1 + 0.3 * u)) + jit(0.16 * pop(a, 6.0)), o + Vector3(0.0, 1.15 + 0.25 * smoothstep(1.2, 1.7, a), 0.1), 47.0, 0.05 * pop(a, 5.0) * sin(a * 40.0))
 	L._flash_v = maxf(L._flash_v, smoothstep(0.0, 1.0, (tm - (L.mk_end - 0.40)) / 0.38))
 
-static func _climb(u: float) -> Vector3:
-	var a := -0.6 + TAU * 0.92 * u
-	var r := lerpf(7.6, 10.5, smoothstep(0.75, 1.0, u))
-	return Vector3(sin(a) * r, lerpf(40.0, TOP - 9.0, pow(clampf(u, -0.02, 1.02) + 0.02, 1.1)), cos(a) * r)
+static func _lift_y(b: float) -> float:                          # picks up where S8 leaves him; a third of the way up at most
+	return 26.0 + 1.7 * b
