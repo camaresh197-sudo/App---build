@@ -1292,7 +1292,7 @@ func s8(tm: float, b: float) -> void:
 		if c < 6.0: cam(P + Vector3(1.6 - 0.3 * c, 0.75, 5.4 - 0.12 * c) + jit(0.03 * smoothstep(4.0, 6.0, c)), P + Vector3(0, 1.65 - 0.25 * smoothstep(4.0, 5.0, c), 0), 54.0)
 		else: cam(P + Vector3(1.4, 0.5, 5.6) + jit(0.06), P + Vector3(0, 1.4 + y * 0.9, -0.8 * tl), 62.0, 0.05 * tl)
 
-# ---- S9: liftoff, Jeff sees him coming, the turd takes out the thrusters, and he drops into the lift seat.
+# ---- S9: liftoff, Jeff sees him coming, shits off the edge and takes out the thrusters, and he drops into the lift seat.
 # He never reaches the top: that is the level the player still has to climb.
 func s9(tm: float, b: float) -> void:
 	var tb: float = (tm - L.mk_s1) / BT
@@ -1310,19 +1310,20 @@ func s9(tm: float, b: float) -> void:
 			L._jdance("pillar_beckon", ts)
 			L._jface(Vector3(0, TOP - 6.0, 16.0), 1.0, true)
 			cam(Vector3(5.6 - 0.3 * (b - 8.0), TOP + 2.0, 13.4), Vector3(0, TOP + 2.6, 5.6), 52.0, 0.05)
-		elif b < 23.4:                                                # he swats one off the edge
-			if b < 21.2: L._jdance("pillar_point", ts)
-			else: L._jplay("slap", 0.12, 1.0)
-			L._jface(Vector3(0, TOP - 6.0, 16.0), 1.0, true)
+		elif b < 23.4:                                                # backs up to the edge and makes good on S3
+			L.jeff.position = Vector3(0, TOP, 8.2); L.jeff.rotation.y = PI
+			L._jplay("pillar_shit", 0.0, 0.9)
+			L._jface(Vector3(12.0, TOP + 2.0, 11.0), 1.0, true)
 			var sl := 22.0
 			var a := maxf(0.0, (b - sl) * BT)
-			turd.visible = true; turd.scale = Vector3.ONE * 1.0
-			turd.position = Vector3(-1.6, TOP + 1.6 + 0.08 * sin(tm * 7.0), 9.6) + Vector3(-2.4 * a, 4.0 * a - 16.0 * a * a, 9.0 * a)
-			turd.rotation = Vector3(a * 9.0, a * 7.0, 0)
-			if once("swat", tm, L.mk_s9 + sl * BT):
-				L._sfx("slap", 1.0); L._sfx("whoosh", 1.0); shake(0.6)
-				L._popup(Vector3(-1.6, TOP + 2.7, 9.6), "SPIKE!", L.C_YEL)
-			cam(Vector3(7.4, TOP + 1.6, 12.6), Vector3(0.2, TOP + 2.7, 6.6), 54.0, -0.05)
+			if b >= sl:
+				turd.visible = true; turd.scale = Vector3.ONE * lerpf(0.25, 1.1, clampf(a * 5.0, 0.0, 1.0))
+				turd.position = Vector3(0, TOP + 1.6 - 15.0 * a * a, 9.6 + 1.2 * a)
+				turd.rotation = Vector3(a * 4.0, a * 6.0, 0)
+			if once("drop", tm, L.mk_s9 + sl * BT):
+				L._sfx("splat", 1.0); L._sfx("whoosh", 1.0); shake(0.6)
+				L._popup(Vector3(1.0, TOP + 2.6, 9.8), "PLOP!", L.C_YEL)
+			cam(Vector3(7.6, TOP + 1.2, 10.4), Vector3(0.0, TOP + 1.7, 8.7), 52.0, -0.04)
 		else:                                                         # "Get off my stage, bitch!"
 			L._jdance("pillar_point", ts)
 			L._jface(Vector3(1.0, TOP, 14.0), 1.0, true)
