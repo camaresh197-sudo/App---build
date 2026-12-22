@@ -1,0 +1,205 @@
+name: Build & Render Goofy Adult Dancer GLB
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-goofy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: godot
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Cache pip wheels (bpy, pillow, scipy, numpy)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-bpy-5.3.0-pillow-scipy
+
+      - name: Cache MPFB2 MakeHuman HM08 data (CC0)
+        uses: actions/cache@v4
+        with:
+          path: ~/mpfb2-data
+          key: mpfb2-data-v1
+
+      - name: Cache Godot 4.6.3 binary
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-bin
+          key: godot-linux-4.6.3
+
+      - name: Fetch MPFB2 MakeHuman HM08 data (CC0)
+        run: |
+          if [ ! -f ~/mpfb2-data/3dobjs/base.obj ]; then
+            rm -rf /tmp/mpfb2-clone ~/mpfb2-data
+            git clone --depth 1 --filter=blob:none --sparse https://github.com/makehumancommunity/mpfb2.git /tmp/mpfb2-clone
+            git -C /tmp/mpfb2-clone sparse-checkout set src/mpfb/data
+            mv /tmp/mpfb2-clone/src/mpfb/data ~/mpfb2-data
+            rm -rf /tmp/mpfb2-clone
+          fi
+
+      - name: Install system deps (xvfb, mesa)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb libegl1 libgl1 libxi6 libxkbcommon0 libxxf86vm1 libxfixes3 libxrender1 libsm6 libgl1-mesa-dri
+
+      - name: Install bpy 5.3.0, Pillow, SciPy, NumPy
+        run: |
+          python -m pip install -q bpy==5.3.0 pillow scipy numpy
+
+      - name: Build & Bake 10 Goofy Beat-Synced Dance Clips into goofy_dancer.glb
+        env:
+          MPFB_DATA: /home/runner/mpfb2-data
+        run: |
+          mkdir -p out /tmp/g_tex
+          python tools/pillar_dancers/goofy/geo.py /tmp/g_geo.blend
+          python tools/pillar_dancers/goofy/tex.py /tmp/g_geo.npz /tmp/g_tex 1
+          python tools/pillar_dancers/goofy/build.py /tmp/g_geo.blend /tmp/g_tex /tmp/goofy.blend godot/hula/art/goofy_dancer.glb
+          cp godot/hula/art/goofy_dancer.glb out/goofy_dancer.glb
+
+      - name: Install Godot 4.6.3
+        run: |
+          if [ ! -x ~/godot-bin/godot ]; then
+            mkdir -p ~/godot-bin
+            wget -q "https://github.com/godotengine/godot/releases/download/4.6.3-stable/Godot_v4.6.3-stable_linux.x86_64.zip"
+            unzip -q "Godot_v4.6.3-stable_linux.x86_64.zip"
+            mv "Godot_v4.6.3-stable_linux.x86_64" ~/godot-bin/godot
+            chmod +x ~/godot-bin/godot
+          fi
+          sudo ln -sf ~/godot-bin/godot /usr/local/bin/godot
+
+      - name: Import GLB in Godot
+        working-directory: godot/hula
+        run: |
+          godot --headless --import || true
+
+      - name: Render Turnaround, Close-Up & 6-Pose Goofy Dance Sheet in Godot
+        working-directory: godot/hula
+        run: |
+          cat > _goofy_sheet.gd << 'GDSCRIPT'
+          extends SceneTree
+
+          var _frame := 0
+          var _vp: SubViewport
+          var _cam: Camera3D
+          var _stage: Node3D
+          var _dance_stage: Node3D
+          var _out_dir := ""
+
+          func _find_ap(n: Node) -> AnimationPlayer:
+          	if n is AnimationPlayer:
+          		return n
+          	for c in n.get_children():
+          		var r := _find_ap(c)
+          		if r != null:
+          			return r
+          	return null
+
+          func _spawn(parent: Node3D, pos: Vector3, yaw: float, clip: String = "", seek_frac: float = 0.0) -> void:
+          	var ps := load("res://art/goofy_dancer.glb") as PackedScene
+          	if ps == null:
+          		push_error("Failed to load res://art/goofy_dancer.glb")
+          		return
+          	var inst := ps.instantiate() as Node3D
+          	inst.position = pos
+          	inst.rotation = Vector3(0.0, yaw, 0.0)
+          	parent.add_child(inst)
+          	if clip != "":
+          		var ap := _find_ap(inst)
+          		if ap != null and ap.has_animation(clip):
+          			var anim := ap.get_animation(clip)
+          			ap.play(clip)
+          			ap.seek(anim.length * seek_frac, true)
+          			ap.pause()
+
+          func _init() -> void:
+          	_out_dir = ProjectSettings.globalize_path("res://").path_join("../../out")
+          	DirAccess.make_dir_recursive_absolute(_out_dir)
+          	var root_n := Node3D.new()
+          	get_root().add_child(root_n)
+          	_vp = SubViewport.new()
+          	_vp.size = Vector2i(1440, 860)
+          	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+          	_vp.own_world_3d = true
+          	root_n.add_child(_vp)
+
+          	var env := Environment.new()
+          	env.background_mode = Environment.BG_COLOR
+          	env.background_color = Color("242034")
+          	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+          	env.ambient_light_color = Color("cbc6e4")
+          	env.ambient_light_energy = 0.38
+          	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+          	var we := WorldEnvironment.new(); we.environment = env; _vp.add_child(we)
+
+          	var key := DirectionalLight3D.new(); key.rotation_degrees = Vector3(-34, 34, 0); key.light_energy = 1.45; _vp.add_child(key)
+          	var fill := DirectionalLight3D.new(); fill.rotation_degrees = Vector3(-14, -48, 0); fill.light_color = Color("ffdcc8"); fill.light_energy = 0.42; _vp.add_child(fill)
+          	var rim := DirectionalLight3D.new(); rim.rotation_degrees = Vector3(-20, -150, 0); rim.light_color = Color("9ec8ff"); rim.light_energy = 0.85; _vp.add_child(rim)
+
+          	_cam = Camera3D.new()
+          	_cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+          	_cam.size = 1.85
+          	_cam.position = Vector3(0.0, 0.80, 8.0)
+          	_cam.look_at(Vector3(0.0, 0.80, 0.0), Vector3.UP)
+          	_vp.add_child(_cam)
+
+          	_stage = Node3D.new(); _vp.add_child(_stage)
+          	_spawn(_stage, Vector3(-1.05, 0.0, 0.0), 0.0)
+          	_spawn(_stage, Vector3(0.0, 0.0, 0.0), PI * 0.5)
+          	_spawn(_stage, Vector3(1.05, 0.0, 0.0), PI)
+
+          	_dance_stage = Node3D.new(); _dance_stage.visible = false; _vp.add_child(_dance_stage)
+          	var poses := [
+          		["goofy_flail", 0.14, Vector3(-2.05, 0.0, 0.0)],
+          		["goofy_chicken", 0.25, Vector3(-1.23, 0.0, 0.0)],
+          		["goofy_stumble", 0.14, Vector3(-0.41, 0.0, 0.0)],
+          		["goofy_robot", 0.06, Vector3(0.41, 0.0, 0.0)],
+          		["goofy_airguitar", 0.25, Vector3(1.23, 0.0, 0.0)],
+          		["goofy_finale", 0.14, Vector3(2.05, 0.0, 0.0)],
+          	]
+          	for p in poses:
+          		_spawn(_dance_stage, p[2], 0.0, p[0], p[1])
+
+          	var ap := _find_ap(_dance_stage.get_child(0))
+          	if ap != null:
+          		var anims := ap.get_animation_list()
+          		print("GODOT_CLIPS: ", anims.size(), " ", anims)
+
+          func _process(_d: float) -> bool:
+          	_frame += 1
+          	if _frame == 6:
+          		_vp.get_texture().get_image().save_png(_out_dir.path_join("goofy_turnaround.png"))
+          		_cam.size = 0.65
+          		_cam.position = Vector3(-1.05, 1.28, 8.0)
+          		_cam.look_at(Vector3(-1.05, 1.28, 0.0), Vector3.UP)
+          	elif _frame == 12:
+          		_vp.get_texture().get_image().save_png(_out_dir.path_join("goofy_closeup.png"))
+          		_stage.visible = false
+          		_dance_stage.visible = true
+          		_cam.size = 2.70
+          		_cam.position = Vector3(0.0, 0.78, 9.0)
+          		_cam.look_at(Vector3(0.0, 0.78, 0.0), Vector3.UP)
+          	elif _frame == 18:
+          		_vp.get_texture().get_image().save_png(_out_dir.path_join("goofy_dances.png"))
+          		return true
+          	return false
+          GDSCRIPT
+          xvfb-run -a godot --path . --rendering-driver opengl3 -s res://_goofy_sheet.gd
+
+      - name: Upload GLB and showcase PNGs
+        uses: actions/upload-artifact@v4
+        with:
+          name: goofy-dancer-glb-${{ github.run_number }}
+          path: |
+            out/goofy_dancer.glb
+            out/goofy_*.png
+          retention-days: 14
