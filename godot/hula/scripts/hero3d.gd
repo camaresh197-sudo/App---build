@@ -568,7 +568,9 @@ func _load_outfit() -> void:
 	for m in fit_scene.find_children("*", "MeshInstance3D", true, false):
 		var mi := m as MeshInstance3D
 		if String(mi.name).begins_with("hair_top"): fit_top = mi; cam.cull_mask &= ~4
-		if String(mi.name).begins_with("hair_"): _hair_aa(mi.mesh.surface_get_material(0))
+		if String(mi.name).begins_with("hair_"):
+			var hm := mi.mesh.surface_get_material(0) as BaseMaterial3D      # a low cut-off: at the size the game draws him the hair ends broke up into dots
+			if hm != null: hm.alpha_scissor_threshold = 0.12; hm.albedo_color = Color(0.78, 0.75, 0.75)
 		if String(mi.name).begins_with("sombrero"):
 			fit_hat = mi; mi.layers = 2                                         # layer 2 = not in the portrait
 			for si in mi.mesh.get_surface_count():
