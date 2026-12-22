@@ -547,6 +547,38 @@ func crew(beat: float, tm: float) -> void:
 			Moves.crew_hips(dd)
 
 # ================================================================ scenes
+# Act 1 close coverage once the pillar has arrived (pillar.gd still plays the rise, the lights and Jeff's clips)
+func _jbone(nm: String) -> Vector3:
+	var sk: Skeleton3D = L.jskel
+	var i := sk.find_bone(nm) if sk else -1
+	return sk.global_transform * sk.get_bone_global_pose(i).origin if i >= 0 else Vector3(0, TOP + 2.2, 0)
+
+func act1(tm: float) -> void:
+	if tm < 10.3 or L.jeff == null: return
+	L._fog_v = 0.0
+	var h := _jbone("head")
+	var up := 0.0
+	if tm < L.mk_getup:                                                   # flat out: is he dead?
+		var u: float = (tm - 10.3) / (L.mk_getup - 10.3)
+		cam(h + Vector3(1.5 - 0.3 * u, 0.55, 2.0 - 0.45 * u), h + Vector3(0, 0.05, 0), 40.0, 0.06)
+	elif tm < 13.2:                                                       # no: up he gets
+		var u: float = smoothstep(L.mk_getup, 13.2, tm)
+		cam(Vector3(-3.4 + 0.9 * u, TOP + 0.7 + 0.5 * u, 4.6 - 0.4 * u), Vector3(0, lerpf(h.y, TOP + 1.8, 0.5), 0.3), 44.0)
+	elif tm < 14.6:
+		var u: float = (tm - 13.2) / 1.4
+		cam(Vector3(0.9 - 0.2 * u, TOP + 1.5, 6.4 - 0.7 * u), Vector3(0, TOP + 1.8, 0), 40.0)
+	elif tm < 17.4:                                                       # "I'm not dead, mother fucker" straight down the lens
+		var u: float = (tm - 14.6) / 2.8
+		cam(h + Vector3(0.45 - 0.25 * u, -0.12, 1.75 - 0.25 * u), h + Vector3(0, -0.06, 0), 38.0, -0.04)
+		flash(tm, 14.6, 0.35, 0.16)
+	elif tm < 20.5:                                                       # "I'm gayest of all": from the floor, he towers
+		var u: float = (tm - 17.4) / 3.1
+		cam(Vector3(2.0 - 1.2 * u, TOP + 0.35, 4.6 - 0.8 * u), Vector3(0, TOP + 1.95, 0), 48.0, 0.05 * (1.0 - u))
+		flash(tm, 17.4, 0.3, 0.14)
+	else:                                                                 # crane up and away into the drop
+		var u: float = smoothstep(20.5, L.mk_drop, tm)
+		cam(Vector3(0.8, TOP + 0.35, 3.8).lerp(Vector3(0.5, TOP + 6.5, 14.0), u), Vector3(0, TOP + 1.9 - 0.6 * u, 0), 48.0 + 8.0 * u)
+
 func scene(tm: float) -> bool:
 	if L.suit == null or not is_instance_valid(L.suit): return false
 	if tm < _last_tm - 0.05 or tm > _last_tm + 1.5: _fired.clear()

@@ -2760,6 +2760,7 @@ func _intro_scene(tm: float) -> void:
 		_flash_v = 1.0
 	if world.visible:
 		_aim_stage_spot(Vector3(0, 0, 1))
+	if show != null and tm < mk_drop: show.act1(tm)
 	if show != null and jeff != null and jeff.visible: show.jeff_mouth(tm)
 	_update_fx_rings(tm)
 	if burst:
