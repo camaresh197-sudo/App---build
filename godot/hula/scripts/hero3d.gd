@@ -25,7 +25,7 @@ func _ready() -> void:
 	vp.world_3d = World3D.new()   # explicit, so the portrait camera can share it
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(vp)
-	_world(); _rig(); _build(); _layer(j.hat, 2); _load_rig(); _med_hair(); _portrait(); _load_expr()
+	_world(); _rig(); _build(); _layer(j.hat, 2); _load_rig(); _load_outfit(); _med_hair(); _portrait(); _load_expr()
 
 func tex() -> Texture2D: return vp.get_texture()
 
@@ -272,6 +272,12 @@ func _build() -> void:
 	var neck2 := b("neck2")       # upper neck: the head turns on this, the neck bends in two places
 	var head := b("head"); head.scale = Vector3(1.22, 1.22, 1.22)
 	var skin_head: StandardMaterial3D = skin.duplicate(); skin_head.vertex_color_use_as_albedo = true
+	if ResourceLoader.exists(FACE_TEX % "face_albedo"):      # painted skin over the head's own UVs (tools/hero_outfit/face.py)
+		skin_head.uv1_scale = Vector3.ONE; skin_head.albedo_texture = load(FACE_TEX % "face_albedo"); skin_head.albedo_color = Color("c4824f")
+		skin_head.normal_enabled = true; skin_head.normal_texture = load(FACE_TEX % "face_normal"); skin_head.normal_scale = 1.0
+		skin_head.roughness = 1.0; skin_head.roughness_texture = load(FACE_TEX % "face_rough"); skin_head.metallic_specular = 0.42
+		skin_head.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP      # light wraps round soft skin: no flat dark side of the nose or underside
+		_neck_mat = skin.duplicate(); _neck_mat.vertex_color_use_as_albedo = true; _neck_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
 	fr.head = put(head, _head_mesh(skin), skin_head)
 	fr.jaw = put(b("jaw"), sphere(0.058), skin, Vector3(0, -0.06, 0.016) - JAW_P, Vector3(0.86, 0.72, 0.88))       # jaw, on the jaw bone
 	fr.jaw.visible = false       # rebuilt face: the jaw is not a separate sphere any more; the head skin carries the lower face
@@ -533,8 +539,54 @@ func _code_part(n: Node) -> bool:
 # The file's forearm (sleeve and shirt cuff) was 10-12 cm thick, wider than the 9.4 cm code palm: a wrist is ~6 cm.
 # The sleeve and cuff are skinned to fore_*, so _rig_sync scales that bone across (x, z) by this; the code hand is not scaled.
 const SLEEVE_K := 0.72
+# ---------- the outfit (tools/hero_outfit/): charro suit, belt, boots, sombrero and one-piece hands in ONE skinned file, about
+# 4 draws instead of the ~60 separate suit parts and finger capsules. Its skeleton is flat: every bone simply follows the control
+# joint of the same name, so it needs no rig reference. Flip OUTFIT to false to draw the old suit and capsule hands again.
+const OUTFIT := true
+const OUTFIT_GLB := "res://art/hero_outfit.glb"
+var fit_scene: Node3D = null
+var fit_skel: Skeleton3D = null
+var fit_bones: Array = []      # [skeleton bone index, control joint]
+var fit_hat: MeshInstance3D = null
+func _load_outfit() -> void:
+	if not OUTFIT or not ResourceLoader.exists(OUTFIT_GLB): return
+	var ps := load(OUTFIT_GLB) as PackedScene
+	if ps == null: return
+	fit_scene = ps.instantiate(); fit_scene.name = "HeroOutfitScene"
+	(rig_scene if rig_scene != null else root.get_parent()).add_child(fit_scene)      # rides with the suit file (the pillar seat moves that node)
+	for n in fit_scene.find_children("*", "Skeleton3D", true, false): fit_skel = n
+	if fit_skel == null: fit_scene.queue_free(); fit_scene = null; return
+	for i in fit_skel.get_bone_count():
+		var nd: Node3D = j.get(fit_skel.get_bone_name(i))
+		if nd != null: fit_bones.append([i, nd])
+	# the old suit, hat, belt, boots and hands stop drawing; the head, neck, eyes and hair stay
+	for m in vp.find_children("*", "MeshInstance3D", true, false):
+		if fit_scene.is_ancestor_of(m): continue
+		var nm := String(m.name)
+		if nm.begins_with("suit_") or _fit_replaces(nm): (m as MeshInstance3D).layers = 0
+	for m in fit_scene.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if String(mi.name).begins_with("sombrero"):
+			fit_hat = mi; mi.layers = 2                                         # layer 2 = not in the portrait
+			for si in mi.mesh.get_surface_count():
+				var mt := mi.mesh.surface_get_material(si)
+				if mt != null and mt.resource_name == "hat_felt": rig_hat_mats.append(mt)      # the wardrobe recolours the felt only, never the gold
+
+func _fit_replaces(nm: String) -> bool:
+	if _hand_part(nm) or nm.begins_with("hat_"): return true
+	for pre in ["chest_", "ankle_", "foot_", "toe_", "fore_", "thigh_", "shin_", "hip_", "knee_", "pelvis_", "shoulder_", "uarm_", "elbow_"]:
+		if nm.begins_with(pre): return true
+	return nm.begins_with("spine_") and int(nm.get_slice("_", 1)) <= 8 and _thrust_prop != null and nm != String(_thrust_prop.name)
+
+func _fit_sync() -> void:
+	if fit_skel == null: return
+	var inv := fit_skel.global_transform.affine_inverse()
+	for e in fit_bones: fit_skel.set_bone_pose(e[0], inv * (e[1] as Node3D).global_transform)
+	if fit_hat != null: fit_hat.visible = (j.hat as Node3D).is_visible_in_tree()
+
 # copy the control rig onto the loaded skeleton, and carry each part's visibility across
 func _rig_sync() -> void:
+	_fit_sync()
 	if rig_skel == null or rig_c.is_empty(): return
 	for name in rig_bone:
 		var nd: Node3D = j.get(name)
@@ -693,15 +745,17 @@ func hz(x: float, y: float) -> float:
 # Built as a UV sphere with shared vertices (no UVs needed - the skin has no texture) so the exported mesh stays small.
 # The triangle order matches Godot's own primitives (lathe/SphereMesh) and the normals are the negated face cross
 # product, which is the outward direction under that winding - the one convention that survives the glTF round-trip.
+const FACE_TEX := "res://art/hero_%s.png"
+var _neck_mat: StandardMaterial3D = null      # the neck has its own UVs, so it keeps the plain mottled skin
 func _head_mesh(skin: StandardMaterial3D) -> ArrayMesh:
-	var seg := 256; var rings := 188   # Wren v26 nose: 172 -> 188 so the nose band adds rows without thinning the mouth or crown   # v26 i: 216 x 140 -> 256 x 172 for the lip band, the rest of the head keeps its row spacing   # v23: 216 x 120 with the density packed at the face (about 1 x 1.8 mm there), so the nose and eyes resolve   # v23: 144 x 72 (was 96 x 48) so the crisp jawline is not cut into teeth by the grid   # v23: 72 rings (was 48) so the jaw edge and the taller crown do not facet   # v18: finer head so the ear dish edge does not show as a scallop
+	var seg := 208; var rings := 152   # hero detail pass: 256 x 188 -> 208 x 152 (a third fewer triangles), the fine detail is in hero_face_normal now   # Wren v26 nose: 172 -> 188 so the nose band adds rows without thinning the mouth or crown   # v26 i: 216 x 140 -> 256 x 172 for the lip band, the rest of the head keeps its row spacing   # v23: 216 x 120 with the density packed at the face (about 1 x 1.8 mm there), so the nose and eyes resolve   # v23: 144 x 72 (was 96 x 48) so the crisp jawline is not cut into teeth by the grid   # v23: 72 rings (was 48) so the jaw edge and the taller crown do not facet   # v18: finer head so the ear dish edge does not show as a scallop
 	var pts := PackedVector3Array(); var idx := PackedInt32Array()
 	# v20 Greg: vermilion tint zone (Wren's spec, updated 2026-11-30): reaches the lip edge - the top fade starts at
 	# the seam y -53.5 and is full by y -55.5; the 1.394 mm roll line at -58.5 is shading only, not a colour boundary.
 	# x envelope over the mouth width, commissures slightly darker, front of the face only. Colour rides as
 	# vertex colours on a duplicated skin material, so the plain skin used elsewhere is untouched.
 	var skin_col := skin.albedo_color
-	var lip_col := skin_col.darkened(0.34).lerp(Color("b5524a"), 0.58)
+	var lip_col := skin_col.darkened(0.24).lerp(Color("9d5748"), 0.46)
 	var ratio := Color(lip_col.r / skin_col.r, lip_col.g / skin_col.g, lip_col.b / skin_col.b, 1.0)
 	var cols := PackedColorArray(); cols.resize(2 + (rings - 1) * seg); cols.resize(0)
 	var _lip_tint := func(x: float, y: float, z: float, w: Vector3 = Vector3(0, 1, 0)) -> Color:
@@ -709,7 +763,7 @@ func _head_mesh(skin: StandardMaterial3D) -> ArrayMesh:
 		var lm := _lip_mask(w.x, w.y) * smoothstep(0.03, 0.06, w.z)
 		var t := 0.0 * yy + lm   # v26 i: the red of the lips is painted on the skin that carries them (w = the finished point)
 		var c := Color.WHITE.lerp(ratio, clampf(t, 0.0, 1.0))
-		c *= 1.0 - 0.85 * _nostril(x, y) * smoothstep(0.05, 0.08, z)   # v23: dark nostrils (front of the face only)
+		c *= 1.0 - 0.35 * _nostril(x, y) * smoothstep(0.05, 0.08, z)   # v23: dark nostrils (front of the face only)
 		# v25 stubble: a faint shave shadow over the upper lip, chin and jaw (a man in his thirties), clear of the cheeks
 		var stb := smoothstep(-0.022, -0.040, y) * smoothstep(-0.150, -0.120, y) * smoothstep(-0.03, 0.02, z)
 		stb *= 1.0 - smoothstep(0.050, 0.085, absf(x)) * smoothstep(-0.075, -0.05, y)      # the cheek above the jawline stays clean
@@ -717,7 +771,7 @@ func _head_mesh(skin: StandardMaterial3D) -> ArrayMesh:
 		# hanging from the chin between the pale sides of the neck: with the shadow there it read as a turkey neck (user, 2026-12-04)
 		if w.y < 0.0: stb *= 1.0 - smoothstep(0.002, 0.012, _jaw_line_xz(w.x, w.z) - w.y)
 		stb *= 1.0 - lm   # v26 i: no shave shadow on the red of the lips (it greyed them)
-		c = c.lerp(Color(0.66, 0.66, 0.71), 0.6 * stb)
+		c = c.lerp(Color(0.74, 0.73, 0.75), 0.45 * stb)
 		return c
 	pts.append(_face_pt(_socket_pt(Vector3(0, HEAD_B, 0))))             # north pole
 	cols.append(_lip_tint.call(0.0, HEAD_B, 0.0))
@@ -764,7 +818,35 @@ func _head_mesh(skin: StandardMaterial3D) -> ArrayMesh:
 	for i in ns.size():
 		var L := ns[i].length()
 		ns[i] = ns[i] / L if L > 0.000001 else Vector3.UP
+	# tangents for the painted skin (hero_face_normal): along u, with v pointing down the face
+	var tg := PackedFloat32Array(); tg.resize(pts.size() * 4)
+	for i in pts.size():
+		var T := Vector3(1, 0, 0); var wsg := 1.0
+		if i > 0 and i < south:
+			var r := (i - 1) / seg; var c := (i - 1) % seg
+			T = pts[1 + r * seg + (c + 1) % seg] - pts[1 + r * seg + (c + seg - 1) % seg]
+			T = (T - ns[i] * T.dot(ns[i])).normalized()
+			var up: Vector3 = (pts[1 + (r - 1) * seg + c] if r > 0 else pts[0]) - (pts[1 + (r + 1) * seg + c] if r < rings - 2 else pts[south])
+			wsg = 1.0 if ns[i].cross(T).dot(up) >= 0.0 else -1.0
+		tg[i * 4] = T.x; tg[i * 4 + 1] = T.y; tg[i * 4 + 2] = T.z; tg[i * 4 + 3] = wsg
+	# the seam: the last strip ran from u 0.996 back to 0 and squeezed the whole texture into it. Give it its own column at u = 1
+	var dup := pts.size()
+	for r in range(1, rings):
+		var i := 1 + (r - 1) * seg
+		pts.append(pts[i]); ns.append(ns[i]); cols.append(cols[i]); uvs.append(Vector2(uvs[i].x + 1.0, uvs[i].y))
+		for q in 4: tg.append(tg[i * 4 + q])
+	var tq := 0
+	while tq + 2 < idx.size():
+		var wrap := false
+		for q in 3:
+			if idx[tq + q] > 0 and idx[tq + q] < south and (idx[tq + q] - 1) % seg == seg - 1: wrap = true
+		if wrap:
+			for q in 3:
+				var k: int = idx[tq + q]
+				if k > 0 and k < south and (k - 1) % seg == 0: idx[tq + q] = dup + (k - 1) / seg
+		tq += 3
 	var arr := []; arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_TANGENT] = tg
 	arr[Mesh.ARRAY_VERTEX] = pts; arr[Mesh.ARRAY_NORMAL] = ns; arr[Mesh.ARRAY_TEX_UV] = uvs; arr[Mesh.ARRAY_COLOR] = cols; arr[Mesh.ARRAY_INDEX] = idx
 	var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	return am
@@ -960,7 +1042,7 @@ func _ear(head: Node3D, skin: StandardMaterial3D, sx: float) -> void:
 		var L: Array[Vector3] = LN if nrm else LP
 		var q := L[j0 * LU + i0].lerp(L[j0 * LU + i0 + 1], a).lerp(L[(j0 + 1) * LU + i0].lerp(L[(j0 + 1) * LU + i0 + 1], a), b)
 		return q.normalized() if nrm else q
-	var nu := 121; var nv := 169
+	var nu := 57; var nv := 79      # hero detail pass: was 121 x 169 = 80k triangles an ear
 	var pts := PackedVector3Array(); var cols := PackedColorArray(); var inside: Array[bool] = []
 	var bpts := PackedVector3Array()
 	for j in nv:
@@ -1087,12 +1169,13 @@ func _socket_pt(p: Vector3) -> Vector3:
 func _face(head: Node3D, skin: StandardMaterial3D, white: StandardMaterial3D, black: StandardMaterial3D) -> void:
 	var J := b("jaw")       # the lower jaw: everything below the mouth line hangs off this bone
 	var skin_d := mat(skin.albedo_color.darkened(0.16), 0.7)
-	var iris_m := mat(Color.WHITE, 0.3); iris_m.albedo_texture = _iris_tex(); iris_m.emission_enabled = true; iris_m.emission_texture = iris_m.albedo_texture; iris_m.emission_energy_multiplier = 0.45
+	var iris_m := mat(Color.WHITE, 0.3); iris_m.albedo_texture = load(FACE_TEX % "iris") if ResourceLoader.exists(FACE_TEX % "iris") else _iris_tex(); iris_m.emission_enabled = true; iris_m.emission_texture = iris_m.albedo_texture; iris_m.emission_energy_multiplier = 0.45
 	iris_m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var black_nc2 := mat(Color("050303"), 0.25); black_nc2.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var lid_base := skin.albedo_color   # v23: same as the skin, so the lids blend into it
 	var lidv_m := mat(Color.WHITE, 0.62); lidv_m.vertex_color_use_as_albedo = true; lidv_m.vertex_color_is_srgb = true; lidv_m.cull_mode = BaseMaterial3D.CULL_DISABLED; lidv_m.metallic_specular = 0.08   # v25: vertex_color_is_srgb: the lid colours are sRGB like the skin; read as linear they drew as pale patches round the eyes
 	var sclera_m := mat(Color("e8e3d8"), 0.45); sclera_m.metallic_specular = 0.06
+	if ResourceLoader.exists(FACE_TEX % "sclera"): sclera_m.albedo_texture = load(FACE_TEX % "sclera"); sclera_m.albedo_color = Color("f2eee6"); sclera_m.roughness = 0.22; sclera_m.metallic_specular = 0.35
 	var lid_m := mat(skin.albedo_color.lightened(0.04), 0.9); lid_m.metallic_specular = 0.05
 	var shine := mat(Color.WHITE, 0.1); shine.emission_enabled = true; shine.emission = Color.WHITE; shine.emission_energy_multiplier = 0.8
 	var lip_m := mat(skin.albedo_color.darkened(0.34).lerp(Color("b5524a"), 0.58), 0.5)
@@ -1142,12 +1225,20 @@ func _face(head: Node3D, skin: StandardMaterial3D, white: StandardMaterial3D, bl
 		fr["shine_" + sd] = put(_fb("shine_" + sd, head, ec), sphere(0.0019), shine, Vector3.ZERO, Vector3(1, 1, 0.35))
 		fr["shine2_" + sd] = put(_fb("shine2_" + sd, head, ec), sphere(0.0008), shine, Vector3.ZERO, Vector3(1, 1, 0.35))
 		var lu := b("lidu_" + sd); fr["lid_" + sd] = lu
-		put(lu, _lidmesh(EYE_R + 0.0022, true, lid_base, skin_d.albedo_color), lidv_m)
+		var lum: Material = _lid_mat("lidu_" + sd, true, s); var llm: Material = _lid_mat("lidl_" + sd, false, s)
+		put(lu, _lidmesh(EYE_R + 0.0022, true, lid_base, skin_d.albedo_color), lum if lum != null else lidv_m)
 		var ll := b("lidl_" + sd); fr["low_" + sd] = ll
-		put(ll, _lidmesh(EYE_R + 0.0026, false, lid_base, skin_d.albedo_color), lidv_m)   # 0.4 mm outside the upper lid: where they overlap on a shut eye it sits in front (same radius z-fought into stripes)
+		put(ll, _lidmesh(EYE_R + 0.0026, false, lid_base, skin_d.albedo_color), llm if llm != null else lidv_m)   # 0.4 mm outside the upper lid: where they overlap on a shut eye it sits in front (same radius z-fought into stripes)
+		var lash_m := mat(Color("0c0705"), 0.7); lash_m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var lsh_m := StandardMaterial3D.new(); lsh_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; lsh_m.vertex_color_use_as_albedo = true; lsh_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; lsh_m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		for ex_m in [[lu, _lashes(EYE_R + 0.0022, true, s), lash_m, "lash_u_"], [ll, _lashes(EYE_R + 0.0026, false, s), lash_m, "lash_l_"], [lu, _lid_shadow(), lsh_m, "lidshade_"]]:
+			var mx := MeshInstance3D.new(); mx.name = String(ex_m[3]) + sd; mx.mesh = ex_m[1]; mx.material_override = ex_m[2]
+			(ex_m[0] as Node3D).add_child(mx)
 		put(_fb("wet_" + sd, head, Vector3(ex, 0.006, 0.0945)), sphere(0.02), wet_m); fr["wet_" + sd] = b("wet_" + sd)
 		put(_fb("streak_" + sd, head, Vector3(ex * 1.12, -0.025, hz(ex * 1.12, -0.025) + 0.0015)), capsule(0.0024, 0.04), wet_m); fr["streak_" + sd] = b("streak_" + sd)
 		put(_fb("drop_" + sd, head, Vector3(ex * 1.12, -0.03, hz(ex * 1.12, -0.03) + 0.003)), sphere(0.0048), drop_m); fr["drop_" + sd] = b("drop_" + sd)
+	var nos_m := StandardMaterial3D.new(); nos_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; nos_m.vertex_color_use_as_albedo = true; nos_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; nos_m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var nos := MeshInstance3D.new(); nos.name = "nostrils"; nos.mesh = _nostril_mesh(); nos.material_override = nos_m; head.add_child(nos)
 	# brows: the ridge is a bone; inner / middle / outer pieces are small local offsets on it
 	for s: float in [-1.0, 1.0]:
 		var sd := "l" if s < 0 else "r"
@@ -1279,7 +1370,7 @@ func _med_hair() -> void:
 	for v in d.v: st.add_vertex(Vector3(float(v[0]), float(v[1]), float(v[2])))
 	for i in d.t: st.add_index(int(i))
 	st.generate_normals()
-	var m := mat(Color("15100d"), 0.72); m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var m := mat(Color("0c0806"), 0.8); m.cull_mode = BaseMaterial3D.CULL_DISABLED      # the dark undercoat below the locks (hero_outfit.glb)
 	var mi := MeshInstance3D.new(); mi.name = "medhair"; mi.mesh = st.commit(); mi.material_override = m
 	(j.head as Node3D).add_child(mi)
 
@@ -1311,27 +1402,39 @@ func _hair_pt(A: float, B: float, C: float, y_front: float, y_side: float, y_bac
 
 # an eyelid: a shell round the eyeball from its rim (the equator) up (upper) or down (lower). The rim is a great circle, so when the lid turns about the
 # eye's x axis the opening becomes a natural almond. Vertex colours paint the lash line, the lid crease and the pink waterline.
-func _lidmesh(r: float, upper: bool, base: Color, shade: Color) -> ArrayMesh:
-	var nth := 28; var nla := 16
-	var lmax := 1.0 if upper else 0.8   # v23: the lid shells end under the skin round the smaller socket
+# hero detail pass: the opening is an almond (the edges arch), the lid has a thickness (a rim down to the ball), and the colours are
+# multipliers for the skin (LID_SHADER paints the face's own skin on it and blends into it at the socket)
+func _lid_edge(upper: bool, th: float) -> float:
+	var k := pow(maxf(0.0, cos(clampf(th * 0.95, -PI / 2, PI / 2))), 1.2)
+	return 0.08 * k if upper else -0.09 * k
+
+func _lidmesh(r: float, upper: bool, _base: Color, _shade: Color) -> ArrayMesh:
+	var nth := 32; var nla := 16; var rim := 3
+	var lmax := 1.05 if upper else 0.95
 	var tmax := 1.75   # v23: the lids wrap further round the ball, so its sides never show past the corners
+	var up := 1.0 if upper else -1.0
 	var vs := PackedVector3Array(); var ns := PackedVector3Array(); var cs := PackedColorArray(); var idx := PackedInt32Array()
-	for li in nla + 1:
-		var lam := lmax * li / nla * (1.0 if upper else -1.0)
-		var al := absf(lam)
+	for li in range(-rim, nla + 1):
 		for ti in nth + 1:
 			var th := -tmax + 2.0 * tmax * ti / nth
+			var e := _lid_edge(upper, th)
+			var lam := e if li <= 0 else lerpf(e, lmax * up, float(li) / nla)
+			var al := absf(lam - e)
 			var p := Vector3(cos(lam) * sin(th), sin(lam), cos(lam) * cos(th))
-			vs.append(p * r); ns.append(p)
-			var c := base
-			if upper:
-				c = base.lerp(Color("140b07"), 1.0 - smoothstep(0.05, 0.115, al))               # lash line
-				c = c.lerp(shade, smoothstep(0.4, 0.46, al) * (1.0 - smoothstep(0.5, 0.58, al)) * 0.45)       # lid crease (v25: 0.8 drew a dark band once the colours were read as sRGB)
+			var c := Color.WHITE
+			if li < 0:                                                                    # the rim: from the ball out to the lid's front edge
+				var q := float(-li) / rim
+				vs.append(p * lerpf(r - 0.0003, EYE_R - 0.0004, q)); ns.append((Vector3(0, -up, 0) + p * 0.5).normalized())
+				c = Color(0.30, 0.17, 0.13) if upper else Color(0.97, 0.80, 0.73)
 			else:
-				c = base.lerp(Color("d98d88"), 1.0 - smoothstep(0.03, 0.075, al))              # waterline
-			c = c.lerp(shade, smoothstep(1.0, 1.4, absf(th)) * 0.2)                           # darker towards the eye corners (v25: was 0.5, read as dark crescents)
+				vs.append(p * (r - 0.0004 * (1.0 - smoothstep(0.0, 0.05, al)))); ns.append(p)
+				if upper:
+					c = c.lerp(Color(0.10, 0.06, 0.045), 1.0 - smoothstep(0.010, 0.042, al))               # lash line
+					c = c.lerp(Color(0.55, 0.44, 0.40), exp(-pow((al - 0.36) / 0.035, 2.0)) * 0.5)       # the fold
+				else:
+					c = c.lerp(Color(0.86, 0.66, 0.60), 1.0 - smoothstep(0.0, 0.07, al))
 			cs.append(c)
-	for li in nla:
+	for li in nla + rim:
 		for ti in nth:
 			var a := li * (nth + 1) + ti; var b := a + 1; var c2 := a + nth + 1; var d := c2 + 1
 			idx.append(a); idx.append(c2); idx.append(b); idx.append(b); idx.append(c2); idx.append(d)
@@ -1339,6 +1442,128 @@ func _lidmesh(r: float, upper: bool, base: Color, shade: Color) -> ArrayMesh:
 	arr[Mesh.ARRAY_VERTEX] = vs; arr[Mesh.ARRAY_NORMAL] = ns; arr[Mesh.ARRAY_COLOR] = cs; arr[Mesh.ARRAY_INDEX] = idx
 	var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	return am
+
+# the nostril openings: two soft-edged dark ovals lying on the floor of the nose (the head mesh's grid is too coarse there, painted
+# on it they came out ragged). Same oval as _nostril.
+func _nostril_mesh() -> ArrayMesh:
+	var vs := PackedVector3Array(); var cs := PackedColorArray(); var idx := PackedInt32Array()
+	var NR := 9; var NA := 28; var c := cos(NOST_ROT); var s := sin(NOST_ROT)
+	for sd in [-1.0, 1.0]:
+		var k0 := vs.size()
+		for ri in NR + 1:
+			var rr := 1.12 * ri / NR
+			for ai in NA:
+				var a := TAU * ai / NA
+				var u := rr * cos(a) * NOST_A; var v := rr * sin(a) * NOST_B
+				var ax := NOST_X + s * u + c * v; var zb := NOST_Z + c * u - s * v
+				var y := _nb_floor(ax) + maxf(zb, 0.0004) * _nb_k(ax)
+				var z := HEAD_C * sqrt(maxf(0.0, 1.0 - pow(ax / HEAD_A, 2.0) - pow(y / HEAD_B, 2.0)))
+				var p := _face_pt(_socket_pt(Vector3(ax * sd, y, z)))
+				vs.append(p + Vector3(0, -0.0004, 0.0004)); cs.append(Color(0.055, 0.022, 0.016, 0.97 * (1.0 - smoothstep(0.62, 1.08, rr))))
+		for ri in NR:
+			for ai in NA:
+				var a := k0 + ri * NA + ai; var b := k0 + ri * NA + (ai + 1) % NA
+				idx.append_array([a, a + NA, b, b, a + NA, b + NA])
+	var arr := []; arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = vs; arr[Mesh.ARRAY_COLOR] = cs; arr[Mesh.ARRAY_INDEX] = idx
+	var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return am
+
+# single hairs along the lid's edge, leaning outward (side = +1 right eye, -1 left)
+func _lashes(r: float, upper: bool, side: float) -> ArrayMesh:
+	var vs := PackedVector3Array(); var ns := PackedVector3Array(); var idx := PackedInt32Array()
+	var rng := RandomNumberGenerator.new(); rng.seed = 3
+	var n := 38 if upper else 22
+	for i in n:
+		var th := lerpf(-1.12, 1.12, (i + rng.randf_range(0.2, 0.8)) / n)
+		var out := th * side                                                           # > 0 toward the temple
+		var L := (0.0036 + 0.0012 * smoothstep(-0.6, 0.9, out)) * rng.randf_range(0.8, 1.1) if upper else 0.0017 * rng.randf_range(0.7, 1.1)
+		var lam := _lid_edge(upper, th)
+		var p := Vector3(cos(lam) * sin(th), sin(lam), cos(lam) * cos(th))
+		var tn := Vector3(cos(th), 0, -sin(th))
+		var lean := tn * (th * 0.45 + 0.18 * side + rng.randf_range(-0.12, 0.12))
+		var a := p * (r - 0.0006)
+		var m := a + (p * 0.75 + lean * 0.6 + Vector3(0, -0.30 if upper else -0.25, 0)) * L * 0.55
+		var e := m + (p * 0.45 + lean * 0.8 + Vector3(0, 0.75 if upper else -0.55, 0)) * L * 0.6
+		var w := 0.00026 if upper else 0.00015
+		var k := vs.size()
+		vs.append_array([a - tn * w, a + tn * w, m - tn * w * 0.7, m + tn * w * 0.7, e])
+		for q in 5: ns.append(p)
+		idx.append_array([k, k + 2, k + 1, k + 1, k + 2, k + 3, k + 2, k + 4, k + 3])
+	var arr := []; arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = vs; arr[Mesh.ARRAY_NORMAL] = ns; arr[Mesh.ARRAY_INDEX] = idx
+	var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return am
+
+# the upper lid's shadow on the eyeball: a thin dark shell that rides with the lid and fades out downward
+func _lid_shadow() -> ArrayMesh:
+	var vs := PackedVector3Array(); var cs := PackedColorArray(); var idx := PackedInt32Array()
+	var nth := 24; var nl := 6
+	for li in nl + 1:
+		for ti in nth + 1:
+			var th := -1.5 + 3.0 * ti / nth
+			var f := float(li) / nl
+			var lam := _lid_edge(true, th) + 0.03 - 0.34 * f
+			vs.append(Vector3(cos(lam) * sin(th), sin(lam), cos(lam) * cos(th)) * (EYE_R + 0.0016)); cs.append(Color(0.10, 0.05, 0.04, 0.85 * pow(1.0 - f, 1.3)))
+	for li in nl:
+		for ti in nth:
+			var a := li * (nth + 1) + ti; var c2 := a + nth + 1
+			idx.append_array([a, a + 1, c2, a + 1, c2 + 1, c2])
+	var arr := []; arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = vs; arr[Mesh.ARRAY_COLOR] = cs; arr[Mesh.ARRAY_INDEX] = idx
+	var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return am
+
+# the lids wear the face's own skin and take the skin's normal where they come out of the socket, so there is no edge
+# round them (they were smooth balls set in the face). lid_n = the skin's normal + how far the lid stands out of it (cm)
+const LID_SHADER := """
+shader_type spatial;
+render_mode cull_disabled, diffuse_lambert_wrap;
+uniform sampler2D lid_n : filter_linear, repeat_disable;
+uniform sampler2D lid_uv : filter_linear, repeat_disable;
+uniform sampler2D face : source_color, filter_linear_mipmap;
+uniform vec4 skin : source_color;
+uniform mat3 rot;
+uniform float side = 1.0;
+uniform float ext = 0.034;
+uniform vec3 soft = vec3(0.0, 0.1, 0.4);
+varying vec3 hp;
+varying vec3 hn;
+varying mat3 hv;
+void vertex() {
+	hp = rot * VERTEX; hn = rot * NORMAL;
+	hv = mat3(MODELVIEW_MATRIX) * transpose(rot);
+}
+void fragment() {
+	vec2 g = vec2(hp.x * side, hp.y) / ext * 0.5 + 0.5;
+	vec4 m = textureLod(lid_n, g, 0.0);
+	vec3 sn = vec3(m.x * side, m.y, m.z);
+	float k = smoothstep(0.0, 0.42, m.w);
+	vec4 uv = textureLod(lid_uv, g, 0.0);
+	ALBEDO = skin.rgb * textureLod(face, side > 0.0 ? uv.xy : uv.zw, 1.0).rgb * COLOR.rgb;
+	NORMAL = normalize(hv * normalize(mix(sn, normalize(normalize(hn) + soft), k)));
+	ROUGHNESS = 0.55; SPECULAR = 0.4;
+}
+"""
+var _lid_mats := {}
+var _lid_tex: Array = []
+func _lid_mat(key: String, upper: bool, side: float) -> Material:
+	if _lid_tex.is_empty():
+		var f := FileAccess.open("res://data/hero_lid.json", FileAccess.READ)
+		if f == null: return null
+		var d = JSON.parse_string(f.get_as_text())
+		if typeof(d) != TYPE_DICTIONARY: return null
+		var n := int(d.n); var a := PackedFloat32Array(); var u := PackedFloat32Array(); var v: Array = d.d
+		for i in n * n:
+			for q in 4: a.append(float(v[i * 8 + q])); u.append(float(v[i * 8 + 4 + q]))
+		_lid_tex = [ImageTexture.create_from_image(Image.create_from_data(n, n, false, Image.FORMAT_RGBAF, a.to_byte_array())), ImageTexture.create_from_image(Image.create_from_data(n, n, false, Image.FORMAT_RGBAF, u.to_byte_array())), float(d.e)]
+	var sh := Shader.new(); sh.code = LID_SHADER
+	var m := ShaderMaterial.new(); m.shader = sh
+	m.set_shader_parameter("lid_n", _lid_tex[0]); m.set_shader_parameter("lid_uv", _lid_tex[1]); m.set_shader_parameter("ext", _lid_tex[2])
+	m.set_shader_parameter("face", load(FACE_TEX % "face_albedo")); m.set_shader_parameter("skin", Color("c4824f")); m.set_shader_parameter("side", side)
+	m.set_shader_parameter("rot", Basis()); m.set_shader_parameter("soft", Vector3(0, 0.05, 0.35) if upper else Vector3(0, 0.45, 0.55))
+	_lid_mats[key] = m
+	return m
 
 # a smooth tube through a list of points, radius per point (elliptical: ry scales the radius in the up direction). Replaces the old chains of beads.
 func _tube(mi: MeshInstance3D, pts: Array, rad: Array, ry := 1.0, ring := 8) -> void:
@@ -1478,14 +1703,17 @@ func _apply_face() -> void:
 		var ew := _pose_v("ew")
 		var gxv := clampf(_pose_v("gx"), -1.2, 1.2); var gyv := clampf(_pose_v("gy"), -1.2, 1.2)
 		# upper lid edge: elevation above the middle of the eye (radians). The lid rides down a little when he looks down.
-		var au := lerpf(-0.16, 0.72, pow(lidv, 0.8)) + gyv * 0.15 + ew * 0.16 - blink * 0.12   # v23: almond opening (was up to 0.82: a round, staring eye); shut, it comes further down
-		var al := -0.38 + sq * 0.36 + _pose_v("wet") * 0.08 + blink * 0.55 - maxf(0.0, gyv) * 0.06
+		var shut := maxf(blink, 1.0 - smoothstep(0.0, 0.08, lidv))      # a wink holds the lid at 0 without a blink: it closes the same way
+		var au := lerpf(-0.16, 0.72, pow(lidv, 0.8)) + gyv * 0.15 + ew * 0.16 - shut * 0.12   # v23: almond opening (was up to 0.82: a round, staring eye); shut, it comes further down
+		var al := -0.38 + sq * 0.36 + _pose_v("wet") * 0.08 + shut * 0.55 - maxf(0.0, gyv) * 0.06
 		# shut eyes: the lower lid only rises to just over the upper lid's edge. Its shell covers 0.8 rad below its top,
 		# so raising it further (blink + squint put it at +0.17..+0.4) slid the whole band up and bared the bottom of the ball
-		al = lerpf(al, minf(al, au + 0.1), blink)
+		al = lerpf(al, minf(al, au + 0.24), shut)      # + 0.14 for the arched edges (_lid_edge)
 		var ec: Vector3 = fr["ec_" + sd]
 		(fr["lid_" + sd] as Node3D).rotation = Vector3(-au, 0, s * tilt)
 		(fr["low_" + sd] as Node3D).rotation = Vector3(-al, 0, s * tilt * lerpf(0.35, 1.0, blink))   # shut, it takes the upper lid's tilt, or a scowl opens a wedge at one corner
+		for lk in [["lidu_" + sd, "lid_" + sd], ["lidl_" + sd, "low_" + sd]]:
+			if _lid_mats.has(lk[0]): (_lid_mats[lk[0]] as ShaderMaterial).set_shader_parameter("rot", (fr[lk[1]] as Node3D).basis.orthonormalized())
 		var ball: Node3D = fr["white_" + sd]
 		ball.rotation = Vector3(-clampf(gyv * 0.4, -0.5, 0.5), clampf(gxv * 0.5, -0.65, 0.65) + s * 0.02, 0)
 		ball.scale = Vector3.ONE * (1.0 + ew * 0.05)
@@ -1558,7 +1786,7 @@ func _apply_face() -> void:
 	var w := 0.036 * MOUTH_K * (1.0 + 0.5 * _pose_v("mw")) * (1.0 - 0.45 * _pose_v("pu"))
 	var A := 0.010 + sm * (0.016 if sm > 0.0 else 0.022)
 	var sk := _pose_v("sk")
-	for i in LIP_N:
+	for i in (LIP_N if rig_skel == null else 0):      # the bead lips are hidden with the rig file: placing them cost 1 ms a frame
 		var t := float(i) / (LIP_N - 1) * 2.0 - 1.0
 		var t2 := t * t
 		var x := t * w
@@ -1717,7 +1945,9 @@ func face_update() -> void:
 		for key in fx_t:
 			var pr: Array = SPR.get(key, [12.0, 1.0])
 			var x: float = fx.get(key, 0.0); var v: float = fx_v.get(key, 0.0)
-			v += ((float(fx_t[key]) - x) * pr[0] * pr[0] - 2.0 * pr[1] * pr[0] * v) * hh
+			# implicit step: stable at any frame rate. The explicit one blew up to infinity below ~20 fps and took the brows and mustache with it
+			var wh: float = pr[0] * hh
+			v = (v + (float(fx_t[key]) - x) * pr[0] * wh) / (1.0 + 2.0 * pr[1] * wh + wh * wh)
 			fx[key] = x + v * hh; fx_v[key] = v
 	fo["tw1"] = sin(_clock * 3.1) * sin(_clock * 1.3 + 1.0); fo["tw2"] = sin(_clock * 2.3 + 2.0) * sin(_clock * 0.9)
 	var fam: String = expr_fam.get(expr_name, "calm")
@@ -2788,6 +3018,8 @@ var _skin_rest: Array = []
 var _skin_idx := PackedInt32Array()     # the skin vertices the jaw moves, and their weights (computed once)
 var _skin_w := PackedFloat32Array()
 var _skin_bs := false
+var _skin_shapes: Array = []            # the jaw blend shapes, for the drawn copy (_build_neck_skin)
+var _head_drawn: MeshInstance3D = null
 # the jaw's pull on the skin is baked into two blend shapes (half open, fully open) and mixed piecewise on the GPU:
 # within 0.2 mm of the true rotation, and nothing is rebuilt per frame
 func _skin_shape(V: PackedVector3Array, N0: PackedVector3Array, th: float) -> Array:
@@ -2801,6 +3033,7 @@ func _skin_shape(V: PackedVector3Array, N0: PackedVector3Array, th: float) -> Ar
 		NN[i] = N0[i].lerp(R * N0[i], w).normalized()
 	var arr: Array = []; arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = NV; arr[Mesh.ARRAY_NORMAL] = NN
+	if _skin_rest[Mesh.ARRAY_TANGENT] != null: arr[Mesh.ARRAY_TANGENT] = _skin_rest[Mesh.ARRAY_TANGENT]
 	return arr
 
 func _skin_jaw(th: float) -> void:
@@ -2815,16 +3048,20 @@ func _skin_jaw(th: float) -> void:
 			var p: Vector3 = V0[i]
 			var dn := (_mouth_y - p.y) / _mouth_cw
 			if dn <= 0.0: continue
-			var w := smoothstep(0.0, 0.12, dn) * _mouth_lat(absf(p.x - _mouth_xc) / _mouth_cw, dn) * smoothstep(0.0, 0.04, p.z)
+			var w := smoothstep(0.0, 0.07, dn) * _mouth_lat(absf(p.x - _mouth_xc) / _mouth_cw, dn) * smoothstep(0.0, 0.04, p.z)
+			w *= 1.0 - smoothstep(0.004, 0.024, _jaw_line_xz(p.x, p.z) - p.y)      # the throat below the jaw stays with the neck
 			if w > 0.0: _skin_idx.append(i); _skin_w.append(w)
 		var am := ArrayMesh.new()
 		am.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_RELATIVE
+		_skin_shapes = [_skin_shape(V0, N0, JAW_OPEN * 0.5), _skin_shape(V0, N0, JAW_OPEN)]
 		am.add_blend_shape("jaw_half"); am.add_blend_shape("jaw_full")
-		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _skin_rest, [_skin_shape(V0, N0, JAW_OPEN * 0.5), _skin_shape(V0, N0, JAW_OPEN)])
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _skin_rest, _skin_shapes)
 		mi.mesh = am
 	var t := clampf(th / JAW_OPEN, 0.0, 1.0)
-	mi.set_blend_shape_value(0, 2.0 * t if t <= 0.5 else 2.0 - 2.0 * t)
-	mi.set_blend_shape_value(1, 0.0 if t <= 0.5 else 2.0 * t - 1.0)
+	for m in [mi, _head_drawn]:
+		if m == null: continue
+		(m as MeshInstance3D).set_blend_shape_value(0, 2.0 * t if t <= 0.5 else 2.0 - 2.0 * t)
+		(m as MeshInstance3D).set_blend_shape_value(1, 0.0 if t <= 0.5 else 2.0 * t - 1.0)
 
 # the mouth interior: a strip between the upper lip's inner edge and the lower lip's inner edge (the same curve turned by
 # the jaw with the shared weight), so it closes exactly at the corners. Dark, with the tongue at the bottom middle. Its depth
@@ -3320,7 +3557,7 @@ func _build_neck() -> void:
 	var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	_neck = MeshInstance3D.new(); _neck.name = "neck_code"; _neck.mesh = am
 	var hm := (fr.head as MeshInstance3D).material_override as StandardMaterial3D
-	_neck.material_override = hm
+	_neck.material_override = _neck_mat if _neck_mat != null else hm
 	(fr.head as Node3D).get_parent().add_child(_neck)
 	_neck.transform = (fr.head as Node3D).transform
 	# the file's neck, brows and mustache give way to the code's
@@ -3329,6 +3566,7 @@ func _build_neck() -> void:
 		if nmn.begins_with("neck_") or nmn.begins_with("brow_") or nmn.begins_with("mustm_"):
 			(n as MeshInstance3D).layers = 0
 	_build_neck_skin()
+	_hair_meshes()      # a hero posed only once (the pillar seat) still gets his brows and mustache
 
 # ---------- v23 neck skin: the neck bends between the chest and the head ----------
 # The head mesh's skin runs down onto the neck (to y -0.181) and the code neck reaches into the collar (y -0.235), and both
@@ -3365,6 +3603,7 @@ func _build_neck_skin() -> void:
 	var ys: Array = []
 	for t in _nskin_rest: ys.append((t as Transform3D).origin.y)   # joint heights in chest space: chest 0, neck, neck2, head
 	var bottom := 0.13                                               # at and below this the skin is the chest's (the collar)
+	_skin_jaw(0.0)      # the jaw blend shapes have to exist before the copy is made: without them the drawn lower lip and chin never moved
 	for mi in [fr.head as MeshInstance3D, _neck]:
 		var mrest: Transform3D = _chest_rest(mi.get_parent() as Node3D) * mi.transform
 		var arr: Array = (mi.mesh as ArrayMesh).surface_get_arrays(0)
@@ -3389,12 +3628,19 @@ func _build_neck_skin() -> void:
 			bones[k * 4] = 0; bones[k * 4 + 1] = 1; bones[k * 4 + 2] = 2; bones[k * 4 + 3] = 3
 			wts[k * 4] = wc * r; wts[k * 4 + 1] = wn * r; wts[k * 4 + 2] = wn2 * r; wts[k * 4 + 3] = wh
 		arr[Mesh.ARRAY_BONES] = bones; arr[Mesh.ARRAY_WEIGHTS] = wts
-		var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		var src := mi.mesh as ArrayMesh
+		var am := ArrayMesh.new()
+		if src.get_blend_shape_count() > 0:
+			am.blend_shape_mode = src.blend_shape_mode
+			for bs in src.get_blend_shape_count(): am.add_blend_shape(src.get_blend_shape_name(bs))
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, _skin_shapes)
+		else: am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		var sk := Skin.new()
 		for bi in NECK_SKIN_DRIVERS.size(): sk.add_bind(bi, mrest)
 		var cp := MeshInstance3D.new(); cp.name = String(mi.name) + "_skinned"; cp.mesh = am
 		cp.material_override = mi.material_override; cp.layers = mi.layers
 		_nskel.add_child(cp)
+		if mi == fr.head: _head_drawn = cp
 		cp.skin = sk; cp.skeleton = NodePath("..")
 		mi.layers = 0
 	_neck_skin_sync()
@@ -3446,8 +3692,9 @@ func _front_z(x: float, y: float) -> float:
 # a flat strand lying on the skin: points along it (only x, y are used), half-heights across it; the cross-section is a
 # lens up to 'th' thick with its back face on the skin, so it reads as hair laid on the face, not a tube stuck to it
 func _strand(mi: MeshInstance3D, pts: Array, hh: Array, th: float) -> void:
-	var n := pts.size(); var ring := 12
-	var vs := PackedVector3Array(); var idx := PackedInt32Array()
+	var n := pts.size(); var ring := 10
+	var vs := PackedVector3Array(); var idx := PackedInt32Array(); var uv := PackedVector2Array(); var tn := PackedFloat32Array()
+	var sgx := 1.0 if (pts[n - 1] as Vector3).x > (pts[0] as Vector3).x else -1.0      # the texture's top edge is up on both sides of the face
 	for k in n:
 		var p: Vector3 = pts[k]
 		var tg: Vector3 = ((pts[mini(k + 1, n - 1)] as Vector3) - (pts[maxi(k - 1, 0)] as Vector3))
@@ -3460,6 +3707,7 @@ func _strand(mi: MeshInstance3D, pts: Array, hh: Array, th: float) -> void:
 			var lift := 0.0
 			if sin(a) > 0.0: lift = sin(a) * minf(th, h * 1.2)                      # the top face bulges out, the bottom lies on the skin
 			vs.append(Vector3(q.x, q.y, _front_z(q.x, q.y) - 0.0003 + lift))
+			uv.append(Vector2(float(k) / (n - 1), 0.5 - 0.5 * w * sgx)); tn.append_array([up.y, -up.x, 0.0, sgx])
 	for k in n - 1:
 		for r in ring:
 			var a := k * ring + r; var b := k * ring + (r + 1) % ring
@@ -3475,7 +3723,7 @@ func _strand(mi: MeshInstance3D, pts: Array, hh: Array, th: float) -> void:
 		if nk.z < 0.0: nk = -nk                                                    # facing the viewer (the strand is seen from the front)
 		ns[k] = nk.normalized() if nk.length() > 0.0000001 else Vector3(0, 0, 1)
 	var arr: Array = []; arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = vs; arr[Mesh.ARRAY_NORMAL] = ns; arr[Mesh.ARRAY_INDEX] = idx
+	arr[Mesh.ARRAY_VERTEX] = vs; arr[Mesh.ARRAY_NORMAL] = ns; arr[Mesh.ARRAY_INDEX] = idx; arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_TANGENT] = tn
 	var am := mi.mesh as ArrayMesh
 	am.clear_surfaces(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 
@@ -3492,10 +3740,30 @@ func _cr_pts(cps: Array, n: int) -> Array:
 
 const BROW_DY := 0.0135       # the brow line sits above the raised eyes (the expression maths still uses the old heights)
 var _hair: Dictionary = {}
+# the brows and the mustache are only rebuilt when their line has moved (0.15 mm), and at most two of the four a frame, the most
+# out of date first: rebuilding all four every frame was half the cost of the whole pose
+var _hair_was := {}
+const HAIR_EPS := 0.00015
+const HAIR_PER_FRAME := 2
+func _hair_err(nm: String, pts: Array) -> float:
+	if not _hair_was.has(nm): return 1.0
+	var was: Array = _hair_was[nm]; var e := 0.0
+	for q in pts:
+		if not (q as Vector3).is_finite(): return 0.0
+	for k in pts.size(): e = maxf(e, (pts[k] as Vector3).distance_to(was[k]))
+	return e
+
+var _hair_wide := false       # the hair textures are on: the ribbons get wider so the loose hairs have room round the solid middle
 func _hair_mi(nm: String) -> MeshInstance3D:
 	if not _hair.has(nm):
 		var mi := MeshInstance3D.new(); mi.name = nm; mi.mesh = ArrayMesh.new()
 		var m := StandardMaterial3D.new(); m.albedo_color = Color("1c130d"); m.roughness = 0.85; m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var tx := "brow" if nm.begins_with("brow") else "must"
+		if ResourceLoader.exists(FACE_TEX % tx):                                    # real hairs: a solid middle, loose hairs cut out at the edges
+			m.albedo_color = Color.WHITE; m.albedo_texture = load(FACE_TEX % tx); m.roughness = 0.62; m.metallic_specular = 0.22; m.albedo_color = Color(0.86, 0.74, 0.66)
+			m.normal_enabled = true; m.normal_texture = load(FACE_TEX % (tx + "_n"))
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; m.alpha_scissor_threshold = 0.35
+			_hair_wide = true
 		mi.material_override = m
 		(fr.head as Node3D).add_child(mi)
 		_hair[nm] = mi
@@ -3503,32 +3771,49 @@ func _hair_mi(nm: String) -> MeshInstance3D:
 
 func _hair_meshes() -> void:
 	if not _mouth_ready: return
+	var due: Array = []        # [error, mesh name, line points]
 	for sd in ["l", "r"]:
 		if not fr.has("browpts_" + sd): continue
 		var bp: Array = fr["browpts_" + sd]
-		var dy := Vector3(0.0, BROW_DY, 0.0)
-		var bi: Vector3 = (bp[0] as Vector3) + dy; var bm: Vector3 = (bp[1] as Vector3) + dy; var bo: Vector3 = (bp[2] as Vector3) + dy
-		var head_end := bi + (bi - bm) * 0.85                                       # the brow's head, near the nose
-		var tail := bo + (bo - bm) * 0.95                                           # the tail, past the outer corner of the eye
-		tail.y -= 0.003
-		var pts := _cr_pts([head_end, bi, bm, bo, tail], 22)
-		var hh: Array = []
-		for k in pts.size():
-			var t := float(k) / (pts.size() - 1)
-			# full at the head, thinning steadily to a fine tail
-			hh.append(0.0062 * pow(smoothstep(0.0, 0.10, t), 0.5) * lerpf(1.0, 0.24, pow(t, 1.3)) + 0.0004)
-		_strand(_hair_mi("browc_" + sd), pts, hh, 0.0024)
-	# the mustache: full under the nose, tapering out along the bead line to fine, upturned charro tips
+		due.append([_hair_err("browc_" + sd, bp), "browc_" + sd, bp.duplicate()])
 	for side in 2:
 		var pts: Array = []
 		for m in fr.must:
 			if (m[3] < 0.0) == (side == 0): pts.append((m[0] as Node3D).position)
-		if pts.size() < 3: continue
-		var mid: Vector3 = pts[0]; mid.x = -0.0025 * signf((pts[0] as Vector3).x)   # Wren v26: each half crosses the midline, so no crack between them
-		pts.push_front(mid)
-		var sm := _cr_pts(pts, 28)
-		var hh: Array = []
-		for k in sm.size():
-			var t := float(k) / (sm.size() - 1)
-			hh.append(0.0072 * pow(1.0 - t, 0.7) + 0.0005)
-		_strand(_hair_mi("mustc_" + str(side)), sm, hh, 0.0032)
+		if pts.size() >= 3: due.append([_hair_err("mustc_" + str(side), pts), "mustc_" + str(side), pts])
+	due.sort_custom(func(a, b): return a[0] > b[0])
+	var n := 0
+	for d in due:
+		var first: bool = float(d[0]) >= 1.0
+		if float(d[0]) < HAIR_EPS or (n >= HAIR_PER_FRAME and not first and not _snap): break
+		n += 1; _hair_was[d[1]] = (d[2] as Array).duplicate()
+		if String(d[1]).begins_with("brow"): _brow_mesh(d[1], d[2])
+		else: _must_mesh(d[1], d[2])
+
+func _brow_mesh(nm: String, bp: Array) -> void:
+	var dy := Vector3(0.0, BROW_DY, 0.0)
+	var bi: Vector3 = (bp[0] as Vector3) + dy; var bm: Vector3 = (bp[1] as Vector3) + dy; var bo: Vector3 = (bp[2] as Vector3) + dy
+	var head_end := bi + (bi - bm) * 0.85                                       # the brow's head, near the nose
+	var tail := bo + (bo - bm) * 0.95                                           # the tail, past the outer corner of the eye
+	tail.y -= 0.003
+	var pts := _cr_pts([head_end, bi, bm, bo, tail], 18)
+	var mi := _hair_mi(nm); var wide := 1.75 if _hair_wide else 1.0
+	var hh: Array = []
+	for k in pts.size():
+		var t := float(k) / (pts.size() - 1)
+		# full at the head, thinning steadily to a fine tail
+		hh.append((0.0062 * pow(smoothstep(0.0, 0.10, t), 0.5) * lerpf(1.0, 0.24, pow(t, 1.3)) + 0.0004) * wide)
+	_strand(mi, pts, hh, 0.0024)
+
+# the mustache: full under the nose, tapering out along the bead line to fine, upturned charro tips
+func _must_mesh(nm: String, line: Array) -> void:
+	var pts := line.duplicate()
+	var mid: Vector3 = pts[0]; mid.x = -0.0025 * signf((pts[0] as Vector3).x)   # Wren v26: each half crosses the midline, so no crack between them
+	pts.push_front(mid)
+	var sm := _cr_pts(pts, 24)
+	var mi := _hair_mi(nm); var wide := 1.45 if _hair_wide else 1.0
+	var hh: Array = []
+	for k in sm.size():
+		var t := float(k) / (sm.size() - 1)
+		hh.append((0.0072 * pow(1.0 - t, 0.7) + 0.0005) * wide)
+	_strand(mi, sm, hh, 0.0032)
