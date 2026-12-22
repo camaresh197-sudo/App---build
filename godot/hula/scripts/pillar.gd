@@ -3101,8 +3101,8 @@ func _climb_haze() -> void:
 	if sky_mat:
 		sky_mat.sky_top_color = top; sky_mat.sky_horizon_color = hor; sky_mat.ground_horizon_color = hor.lightened(0.12)
 	if state == "climb" and _stars_root:
-		if climb_h > 70.0 and climb_h < CLIMB_CLEAR_Y: _update_sky_dressing(t)
-		elif climb_h <= 70.0: _stars_root.visible = false
+		if climb_h > 200.0 and climb_h < CLIMB_CLEAR_Y: _update_sky_dressing(t)       # 84 spheres: below this the vortex has its own stars
+		elif climb_h <= 200.0: _stars_root.visible = false
 	env.fog_light_color = CLIMB_FOG_COL0.lerp(band, hz)
 	env.fog_light_energy = lerpf(CLIMB_FOG_EN0, CLIMB_FOG_EN, hz)
 
