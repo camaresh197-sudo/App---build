@@ -33,3 +33,8 @@
 
 ## Next
 - Done: c0abe12 pushed to `godot` (rebased onto 9559f62; verify + import + smoke + 1300-frame headless --boss clean). Phone check flicker + timer/voice + blow hands/wrists/spit.
+
+## duo_shit v55 (done 2026-12-22, S176)
+- v48 hold-cheeks/slap/kiss clip restored on v3/v2 rigs via tools/boss_duet/rebuild_shit.py (pair +26deg rigid yaw: J -90 side-on butt at Patrick, both turn to front f78-96; glute spread +-0.032m).
+- boss.gd E1 back to BOOTY SLAP / BUTT KISS; _pick only picks logs <=0.16m from hand (else spawn at hand) -> no poo warp.
+- Verified: import rc0, smoke rc0, renders %TEMP%/opencode/shit_new.mp4, shit_pair.png, toss_pick.mp4. Phone check pending.
