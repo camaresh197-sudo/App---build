@@ -56,7 +56,7 @@ jobs:
         run: |
           python -m pip install -q bpy==5.3.0 pillow scipy numpy
 
-      - name: Build jp_hybrid.glb (MakeHuman HM08 + PBR)
+      - name: Build & Bake 10 Beat-Synced Dance Clips into jp_hybrid.glb
         env:
           MPFB_DATA: /home/runner/mpfb2-data
         run: |
@@ -82,7 +82,7 @@ jobs:
         run: |
           godot --headless --import || true
 
-      - name: Render GLB Turnaround, Close-Up & 3/4 View in Godot
+      - name: Render Turnaround, Close-Up & 6-Pose Dance Contact Sheet in Godot
         working-directory: godot/hula
         run: |
           cat > _hybrid_sheet.gd << 'GDSCRIPT'
@@ -91,9 +91,20 @@ jobs:
           var _frame := 0
           var _vp: SubViewport
           var _cam: Camera3D
+          var _stage: Node3D
+          var _dance_stage: Node3D
           var _out_dir := ""
 
-          func _spawn(parent: Node3D, pos: Vector3, yaw: float) -> void:
+          func _find_ap(n: Node) -> AnimationPlayer:
+          	if n is AnimationPlayer:
+          		return n
+          	for c in n.get_children():
+          		var r := _find_ap(c)
+          		if r != null:
+          			return r
+          	return null
+
+          func _spawn(parent: Node3D, pos: Vector3, yaw: float, clip: String = "", seek_frac: float = 0.0) -> void:
           	var ps := load("res://art/jp_hybrid.glb") as PackedScene
           	if ps == null:
           		push_error("Failed to load res://art/jp_hybrid.glb")
@@ -102,6 +113,13 @@ jobs:
           	inst.position = pos
           	inst.rotation = Vector3(0.0, yaw, 0.0)
           	parent.add_child(inst)
+          	if clip != "":
+          		var ap := _find_ap(inst)
+          		if ap != null and ap.has_animation(clip):
+          			var anim := ap.get_animation(clip)
+          			ap.play(clip)
+          			ap.seek(anim.length * seek_frac, true)
+          			ap.pause()
 
           func _init() -> void:
           	_out_dir = ProjectSettings.globalize_path("res://").path_join("../../out")
@@ -133,10 +151,32 @@ jobs:
           	_cam.look_at(Vector3(0.0, 0.96, 0.0), Vector3.UP)
           	_vp.add_child(_cam)
 
-          	var stage := Node3D.new(); _vp.add_child(stage)
-          	_spawn(stage, Vector3(-1.25, 0.0, 0.0), 0.0)
-          	_spawn(stage, Vector3(0.0, 0.0, 0.0), PI * 0.5)
-          	_spawn(stage, Vector3(1.25, 0.0, 0.0), PI)
+          	# Stage 1: Clean rest turnaround (Front / Side / Back)
+          	_stage = Node3D.new(); _vp.add_child(_stage)
+          	_spawn(_stage, Vector3(-1.25, 0.0, 0.0), 0.0)
+          	_spawn(_stage, Vector3(0.0, 0.0, 0.0), PI * 0.5)
+          	_spawn(_stage, Vector3(1.25, 0.0, 0.0), PI)
+
+          	# Stage 2: 6-pose unique dance showcase (hidden until frame 12)
+          	_dance_stage = Node3D.new(); _dance_stage.visible = false; _vp.add_child(_dance_stage)
+          	var poses := [
+          		["hybrid_vogue", 0.06, Vector3(-2.35, 0.0, 0.0)],
+          		["hybrid_starfish", 0.07, Vector3(-1.41, 0.0, 0.0)],
+          		["hybrid_catwalk", 0.14, Vector3(-0.47, 0.0, 0.0)],
+          		["hybrid_tailwhip", 0.25, Vector3(0.47, 0.0, 0.0)],
+          		["hybrid_dip", 0.42, Vector3(1.41, 0.0, 0.0)],
+          		["hybrid_finale", 0.14, Vector3(2.35, 0.0, 0.0)],
+          	]
+          	for p in poses:
+          		_spawn(_dance_stage, p[2], 0.0, p[0], p[1])
+
+          	# Verify animation list
+          	var ap := _find_ap(_dance_stage.get_child(0))
+          	if ap != null:
+          		var anims := ap.get_animation_list()
+          		print("GODOT_CLIPS: ", anims.size(), " ", anims)
+          		for a in anims:
+          			print("  clip ", a, " len=", ap.get_animation(a).length)
 
           func _process(_d: float) -> bool:
           	_frame += 1
@@ -147,6 +187,13 @@ jobs:
           		_cam.look_at(Vector3(-1.25, 1.56, 0.0), Vector3.UP)
           	elif _frame == 12:
           		_vp.get_texture().get_image().save_png(_out_dir.path_join("hybrid_closeup.png"))
+          		_stage.visible = false
+          		_dance_stage.visible = true
+          		_cam.size = 3.20
+          		_cam.position = Vector3(0.0, 0.95, 9.0)
+          		_cam.look_at(Vector3(0.0, 0.95, 0.0), Vector3.UP)
+          	elif _frame == 18:
+          		_vp.get_texture().get_image().save_png(_out_dir.path_join("hybrid_dances.png"))
           		return true
           	return false
           GDSCRIPT
