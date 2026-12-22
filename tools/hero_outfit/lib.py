@@ -18,6 +18,10 @@ def fbm(P, f): return noise(P, f) * .55 + noise(P, f * 2.1, 3) * .3 + noise(P, f
 def st(X, Y): return np.stack([X, Y, 0 * X], -1)
 def unit(v): return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
 def curve(*k): k = A(k, float); f = PC(k[:, 0], k[:, 1:], axis=0); return lambda x: (lambda y: y[..., 0] if y.shape[-1] == 1 else y)(f(np.clip(x, k[0, 0], k[-1, 0])))
+_HL = curve((0, .124), (14, .125), (28, .132), (42, .134), (52, .120), (60, .097), (66, .073), (70.5, .040), (73.5, -.012), (76, -.022), (87, -.024), (90, .012), (94, .056), (99, .068), (113, .068), (121, .036), (128, -.010), (137, -.050), (152, -.080), (180, -.090))
+def hairline(P):
+    """head frame -> metres above the hairline (negative = bare skin), angle round the head in degrees (0 = front). A short charro cut: open temples, sideburns to the middle of the ear, clear of the ear, tapered nape"""
+    ph = np.degrees(np.arctan2(np.abs(P[..., 0]), P[..., 2] + .03)); return P[..., 1] - _HL(ph), ph
 def sup(th, n): c, s = np.cos(th), np.sin(th); return np.sign(s) * np.abs(s) ** (2 / n), np.sign(c) * np.abs(c) ** (2 / n)          # (side, front) of a superellipse, angle 0 = front
 
 

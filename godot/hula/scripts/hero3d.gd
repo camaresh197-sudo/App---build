@@ -548,6 +548,7 @@ var fit_scene: Node3D = null
 var fit_skel: Skeleton3D = null
 var fit_bones: Array = []      # [skeleton bone index, control joint]
 var fit_hat: MeshInstance3D = null
+var fit_top: MeshInstance3D = null      # the swept-back hair on top: it would stick through the hat, so with the hat on only the hatless portrait draws it (layer 3)
 func _load_outfit() -> void:
 	if not OUTFIT or not ResourceLoader.exists(OUTFIT_GLB): return
 	var ps := load(OUTFIT_GLB) as PackedScene
@@ -566,11 +567,16 @@ func _load_outfit() -> void:
 		if nm.begins_with("suit_") or _fit_replaces(nm): (m as MeshInstance3D).layers = 0
 	for m in fit_scene.find_children("*", "MeshInstance3D", true, false):
 		var mi := m as MeshInstance3D
+		if String(mi.name).begins_with("hair_top"): fit_top = mi; cam.cull_mask &= ~4
+		if String(mi.name).begins_with("hair_"): _hair_aa(mi.mesh.surface_get_material(0))
 		if String(mi.name).begins_with("sombrero"):
 			fit_hat = mi; mi.layers = 2                                         # layer 2 = not in the portrait
 			for si in mi.mesh.get_surface_count():
 				var mt := mi.mesh.surface_get_material(si)
 				if mt != null and mt.resource_name == "hat_felt": rig_hat_mats.append(mt)      # the wardrobe recolours the felt only, never the gold
+
+func _hair_aa(m: Material) -> void:      # cut-out hairs with soft edges: the anti-aliasing decides how much of each pixel a hair covers
+	if m is BaseMaterial3D: (m as BaseMaterial3D).alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE; (m as BaseMaterial3D).alpha_antialiasing_edge = 0.3
 
 func _fit_replaces(nm: String) -> bool:
 	if _hand_part(nm) or nm.begins_with("hat_"): return true
@@ -582,7 +588,10 @@ func _fit_sync() -> void:
 	if fit_skel == null: return
 	var inv := fit_skel.global_transform.affine_inverse()
 	for e in fit_bones: fit_skel.set_bone_pose(e[0], inv * (e[1] as Node3D).global_transform)
+	fit_skel.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)      # upload now, not after this frame (see _neck_skin_sync)
 	if fit_hat != null: fit_hat.visible = (j.hat as Node3D).is_visible_in_tree()
+	if fit_top != null and fit_hat != null:
+		fit_top.visible = portrait_on or not fit_hat.visible; fit_top.layers = 4 if fit_hat.visible else 1
 
 # copy the control rig onto the loaded skeleton, and carry each part's visibility across
 func _rig_sync() -> void:
@@ -598,6 +607,7 @@ func _rig_sync() -> void:
 		rig_skel.set_bone_pose_position(i, pose.origin)
 		rig_skel.set_bone_pose_rotation(i, pose.basis.get_rotation_quaternion())
 		rig_skel.set_bone_pose_scale(i, pose.basis.get_scale())
+	rig_skel.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
 	if not _mouth_ready: _mouth_capture()
 	if _mouth_ready and _neck == null: _build_neck()
 	for cm in rig_mesh:
@@ -628,8 +638,8 @@ func _portrait() -> void:
 	pvp = SubViewport.new(); pvp.size = Vector2i(PS, PS); pvp.transparent_bg = true; pvp.msaa_3d = Viewport.MSAA_4X
 	pvp.world_3d = vp.world_3d; pvp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(pvp)
-	pcam = Camera3D.new(); pcam.fov = 21.0; pcam.cull_mask = 1; pvp.add_child(pcam)
-	pcam.look_at_from_position(Vector3(0.0, 1.61, 1.12), Vector3(0, 1.54, 0))
+	pcam = Camera3D.new(); pcam.fov = 25.0; pcam.cull_mask = 1 | 4; pvp.add_child(pcam)
+	pcam.look_at_from_position(Vector3(0.0, 1.66, 1.12), Vector3(0, 1.615, 0))      # wide enough for the hair (it cut the head off above the brows)
 func ptex() -> Texture2D: return pvp.get_texture()
 
 # ---------- life: moods, reactions, where he looks, talking ----------
@@ -1361,7 +1371,7 @@ func _cap(r: float, ang: float, with_uv: bool, rings := 10, seg := 32) -> ArrayM
 # Added after _load_rig, so its hide pass leaves it drawn and no put(head, ...) name after it shifts (see the belt, W255).
 const HAIR_MED := true
 func _med_hair() -> void:
-	if not HAIR_MED: return
+	if not HAIR_MED or fit_top != null: return      # the outfit file brings its own hair
 	var f := FileAccess.open("res://data/hero_hair.json", FileAccess.READ)
 	if f == null: return
 	var d = JSON.parse_string(f.get_as_text())
@@ -3705,6 +3715,7 @@ func _neck_skin_sync() -> void:
 		_nskel.set_bone_pose_position(bi, p.origin)
 		_nskel.set_bone_pose_rotation(bi, p.basis.get_rotation_quaternion())
 		_nskel.set_bone_pose_scale(bi, p.basis.get_scale())
+	_nskel.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)      # upload the bones now: the engine does it after this frame is drawn (pose() runs inside _draw), and a skin one frame behind the head swallowed the brows, the eyes and the hair
 
 # depth of the front of the finished skin at (x, y), from the head mesh itself (sampled once on a 1.5 mm grid)
 var _fz := PackedFloat32Array()
@@ -3814,6 +3825,7 @@ func _hair_mi(nm: String) -> MeshInstance3D:
 			m.albedo_color = Color.WHITE; m.albedo_texture = load(FACE_TEX % tx); m.roughness = 0.62; m.metallic_specular = 0.22; m.albedo_color = Color(0.86, 0.74, 0.66)
 			m.normal_enabled = true; m.normal_texture = load(FACE_TEX % (tx + "_n"))
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; m.alpha_scissor_threshold = 0.35
+			_hair_aa(m)
 			_hair_wide = true
 		mi.material_override = m
 		(fr.head as Node3D).add_child(mi)
