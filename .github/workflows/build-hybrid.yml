@@ -1,0 +1,141 @@
+name: Build & Render Jeff x Patrick Hybrid GLB
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-hybrid:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: godot
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Cache pip wheels (bpy, pillow)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-bpy-5.3.0-pillow
+
+      - name: Cache Godot 4.6.3 binary
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-bin
+          key: godot-linux-4.6.3
+
+      - name: Install system deps (xvfb, mesa)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb libegl1 libgl1 libxi6 libxkbcommon0 libxxf86vm1 libxfixes3 libxrender1 libsm6 libgl1-mesa-dri
+
+      - name: Install bpy 5.3.0 & Pillow
+        run: |
+          python -m pip install -q bpy==5.3.0 pillow
+
+      - name: Build jp_hybrid.glb in headless Blender
+        run: |
+          mkdir -p out
+          python -I tools/pillar_dancers/build_hybrid.py --out godot/hula/art/jp_hybrid.glb
+          cp godot/hula/art/jp_hybrid.glb out/jp_hybrid.glb
+
+      - name: Install Godot 4.6.3
+        run: |
+          if [ ! -x ~/godot-bin/godot ]; then
+            mkdir -p ~/godot-bin
+            wget -q "https://github.com/godotengine/godot/releases/download/4.6.3-stable/Godot_v4.6.3-stable_linux.x86_64.zip"
+            unzip -q "Godot_v4.6.3-stable_linux.x86_64.zip"
+            mv "Godot_v4.6.3-stable_linux.x86_64" ~/godot-bin/godot
+            chmod +x ~/godot-bin/godot
+          fi
+          sudo ln -sf ~/godot-bin/godot /usr/local/bin/godot
+
+      - name: Import GLB in Godot
+        working-directory: godot/hula
+        run: |
+          godot --headless --import || true
+
+      - name: Render GLB Turnaround & Close-Up in Godot
+        working-directory: godot/hula
+        run: |
+          cat > _hybrid_sheet.gd << 'GDSCRIPT'
+          extends SceneTree
+
+          var _frame := 0
+          var _vp: SubViewport
+          var _cam: Camera3D
+          var _out_dir := ""
+
+          func _spawn(parent: Node3D, pos: Vector3, yaw: float) -> void:
+          	var ps := load("res://art/jp_hybrid.glb") as PackedScene
+          	if ps == null:
+          		push_error("Failed to load res://art/jp_hybrid.glb")
+          		return
+          	var inst := ps.instantiate() as Node3D
+          	inst.position = pos
+          	inst.rotation = Vector3(0.0, yaw, 0.0)
+          	parent.add_child(inst)
+
+          func _init() -> void:
+          	_out_dir = ProjectSettings.globalize_path("res://").path_join("../../out")
+          	DirAccess.make_dir_recursive_absolute(_out_dir)
+          	var root_n := Node3D.new()
+          	get_root().add_child(root_n)
+          	_vp = SubViewport.new()
+          	_vp.size = Vector2i(1440, 860)
+          	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+          	_vp.own_world_3d = true
+          	root_n.add_child(_vp)
+
+          	var env := Environment.new()
+          	env.background_mode = Environment.BG_COLOR
+          	env.background_color = Color("262238")
+          	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+          	env.ambient_light_color = Color("dfdcf0")
+          	env.ambient_light_energy = 0.65
+          	var we := WorldEnvironment.new(); we.environment = env; _vp.add_child(we)
+
+          	var key := DirectionalLight3D.new(); key.rotation_degrees = Vector3(-30, 28, 0); key.light_energy = 1.25; _vp.add_child(key)
+          	var fill := DirectionalLight3D.new(); fill.rotation_degrees = Vector3(-12, -38, 0); fill.light_color = Color("ffe6d2"); fill.light_energy = 0.48; _vp.add_child(fill)
+          	var rim := DirectionalLight3D.new(); rim.rotation_degrees = Vector3(-22, -155, 0); rim.light_color = Color("b6d8ff"); rim.light_energy = 0.72; _vp.add_child(rim)
+
+          	_cam = Camera3D.new()
+          	_cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+          	_cam.size = 2.35
+          	_cam.position = Vector3(0.0, 1.02, 8.0)
+          	_cam.look_at(Vector3(0.0, 1.02, 0.0), Vector3.UP)
+          	_vp.add_child(_cam)
+
+          	_spawn(_vp, Vector3(-1.35, 0.0, 0.0), 0.0)
+          	_spawn(_vp, Vector3(0.0, 0.0, 0.0), PI * 0.5)
+          	_spawn(_vp, Vector3(1.35, 0.0, 0.0), PI)
+
+          func _process(_d: float) -> bool:
+          	_frame += 1
+          	if _frame == 6:
+          		_vp.get_texture().get_image().save_png(_out_dir.path_join("hybrid_turnaround.png"))
+          		_cam.size = 0.92
+          		_cam.position = Vector3(-1.35, 1.56, 8.0)
+          		_cam.look_at(Vector3(-1.35, 1.56, 0.0), Vector3.UP)
+          	elif _frame == 12:
+          		_vp.get_texture().get_image().save_png(_out_dir.path_join("hybrid_closeup.png"))
+          		return true
+          	return false
+          GDSCRIPT
+          xvfb-run -a godot --path . --rendering-driver opengl3 -s res://_hybrid_sheet.gd
+
+      - name: Upload GLB and showcase PNGs
+        uses: actions/upload-artifact@v4
+        with:
+          name: jp-hybrid-glb-${{ github.run_number }}
+          path: |
+            out/jp_hybrid.glb
+            out/hybrid_*.png
+          retention-days: 14
