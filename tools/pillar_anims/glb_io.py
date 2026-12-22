@@ -248,9 +248,20 @@ class Rig:
         for j in self.joints:
             p = self.parent.get(j)
             self.jparent.append(self.jidx.get(self.names[p], -1) if p is not None else -1)
+        # joints are not guaranteed parent-first in the skin list (fluid.py appends chest_up/finger bones at the end):
+        # FK must run in parent-before-child order, not skin order
+        self.order = []
+        def _walk(k):
+            p = self.jparent[k]
+            if p >= 0 and p not in self.order:
+                _walk(p)
+            if k not in self.order:
+                self.order.append(k)
+        for k in range(self.J):
+            _walk(k)
         # rest world rotation & position of each joint
         self.W0 = np.zeros((self.J, 3, 3)); self.P0 = np.zeros((self.J, 3))
-        for k in range(self.J):
+        for k in self.order:
             R = qmat(self.rest_r[k]); p = self.jparent[k]
             if p < 0:
                 self.W0[k] = R; self.P0[k] = self.rest_t[k]
@@ -293,7 +304,7 @@ class Rig:
         if scale is None:
             scale = self.rest_s
         M = np.zeros((J, 4, 4)); M[:, 3, 3] = 1
-        for k in range(J):
+        for k in self.order:
             R = qmat(rot[k]) * scale[k]
             M[k, :3, :3] = R; M[k, :3, 3] = trans[k]
             p = self.jparent[k]
@@ -305,7 +316,7 @@ class Rig:
         """D[k] = world rotation delta of joint k relative to rest (3x3), from local quats (J,4)"""
         J = self.J
         D = np.zeros((J, 3, 3))
-        for k in range(J):
+        for k in self.order:
             R = qmat(rot[k]); p = self.jparent[k]
             W = R if p < 0 else D[p] @ self.W0[p] @ R  # W = D * W0  ->  D = W * W0^T
             D[k] = W @ self.W0[k].T
@@ -324,7 +335,7 @@ class Rig:
         trans[hk] = self.rest_t[hk] + hips_t
         rot = self.rest_r.copy()
         D = np.zeros((J, 3, 3))
-        for k in range(J):
+        for k in self.order:
             p = self.jparent[k]
             Ek = E.get(k, np.eye(3))
             Wp = np.eye(3) if p < 0 else self.W0[p]
@@ -341,9 +352,8 @@ class Rig:
         """sample an existing clip at time t -> pose dict (E-space) + raw channels"""
         ch = clip.sample(t)
         J = self.J
-        rot = np.array([ch[k, 'rotation'] for k in range(J)])
-        scl = np.array([ch[k, 'scale'] for k in range(J)])
-        trans = np.array([ch[k, 'translation'] for k in range(J)])
+        rot = np.array([ch.get((k, 'rotation'), self.rest_r[k]) for k in range(J)])
+        trans = np.array([ch.get((k, 'translation'), self.rest_t[k]) for k in range(J)])
         D = self.world_deltas(rot)
         E = {}
         for k in range(J):
