@@ -48,11 +48,11 @@ CHIN_Z = EYE_Z - 0.084
 MOUTH_Z = EYE_Z - 0.048
 HEAD_CY0 = EYE_Y + 0.058
 
-# Slightly exaggerate bulging asymmetrical eyeballs & crooked teeth
-for g_eye, sc_e, dz_e in (("helper-l-eye", 1.24, 0.0015), ("helper-r-eye", 1.14, -0.0010)):
+# Exaggerate bulging asymmetrical eyeballs & crooked teeth
+for g_eye, sc_e, dz_e in (("helper-l-eye", 1.28, 0.0018), ("helper-r-eye", 1.18, -0.0012)):
     eids = np.unique(F[G == g_eye])
     ec = S0[eids].mean(0)
-    S0[eids] = ec + (S0[eids] - ec) * sc_e + np.array([0.0, -0.0028, dz_e])
+    S0[eids] = ec + (S0[eids] - ec) * sc_e + np.array([0.0, -0.0032, dz_e])
 
 ut_ids = np.unique(F[G == "helper-upper-teeth"])
 lt_ids = np.unique(F[G == "helper-lower-teeth"])
@@ -253,7 +253,7 @@ TAGS = [
     "skin", "shorts", "scalp", "mouth", "socket", "eye", "teeth", "tongue", "lash",
     "hair", "shirt_orange", "shirt_teal", "shirt_purple", "neon_green", "silver", "duct_tape",
     "pocket", "wrist_red", "wrist_green", "sock_yel", "sock_dot", "brace_cyan", "brace_strap",
-    "shoe_red", "shoe_lime", "shoe_sole", "lace", "glass", "drool",
+    "brace_pad", "shoe_red", "shoe_lime", "shoe_sole", "shoe_toe", "belt_loop", "lace", "glass", "drool",
 ]
 T = {n: i for i, n in enumerate(TAGS)}
 
