@@ -709,3 +709,6 @@ Measure before restyling a clip: per-frame hand speed showed 40-60 cm/frame for 
 
 ### W363 (2026-12-22) Rebuilding a character: list the user's requests in the OLD builder first
 Jeff v2 replaced his pink butt-cheek glasses (user: "Can you make his glasses pink butt cheeks?") with hearts, because the brief was written from renders and the stale header of build_jeff.py ("heart shades"); the user caught it. Before remaking any model run `grep -rn 'user' tools/<old builder>/` and tick every quoted request off against the new one. Also found lost, but since fa71c8c8, before v2: Jeff's cheek-spread bones and shape (boss.gd still looks for `butt.L` and `spread`).
+
+### W364 (2026-12-22) Check a character from below and behind in a squat, not only standing
+Jeff's shorts had no panel between the legs and his hidden stain mesh (blend shape at 0) poked out under him; neither showed in any standing view. Hide a one-shape overlay mesh while its value is 0. Live jiggle needs both a runtime spring and enough skin weight: a clip-baked swing capped at 1 cm on .62 weights was invisible, a spring on the hips' real acceleration (about 3.2 Hz, damping .10, 5 cm) on .86 weights reads. Dance starts belong on beat numbers (_step), not typed seconds.

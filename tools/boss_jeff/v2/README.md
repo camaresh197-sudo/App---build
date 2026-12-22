@@ -1,6 +1,6 @@
 # Jeff v2/v3 (art/jeff_boss.glb), 99k triangles, 92 bones, 57 clips
 Needs Blender 5.2, numpy/scipy/PIL and the public MPFB2 data (see `../../pillar_dancers/mama/README.md`).
-0. `python3 fluid.py RIG.glb rig2.glb` -> the looser rig and eased clips (RIG = `git show 070793ca:godot/hula/art/jeff_boss.glb`, the 63-bone one; never feed it its own output).
+0. `python3 fluid.py RIG.glb rig2.glb` -> the looser rig and eased clips (RIG = `git show 070793ca:godot/hula/art/jeff_boss.glb`, the 63-bone one; never feed it its own output). It also swaps in the hand-written twerk from `twerk.py` (accents on the beat, slap at 2.058 s).
 1. `blender -b --factory-startup -P geo.py` -> `g.blend` + `g.npz` (body.py fits MakeHuman's CC0 male to Jeff's bones, build_parts.py makes hat, hair, clothes; `src.blend` = armature, hands, face parts of the first model). Arguments: file header.
 2. `python3 tex.py g.npz TEX 1` -> painted atlases.
 3. `blender -b --factory-startup -P export.py -- g.blend TEX gm.blend mesh.glb`

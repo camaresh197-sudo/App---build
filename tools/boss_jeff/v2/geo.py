@@ -257,7 +257,7 @@ def loosen(V, W):
     for sf in (".L", ".R"):
         sd = (x > 0) if sf == ".L" else (x < 0)
         for a, b, q0, q1 in (("upperarm", "forearm", .80, .10), ("forearm", "hand", .25, .95), ("thigh", "shin", .80, .10), ("shin", "foot", .30, .95)): A_, B_ = HEAD[a + sf], HEAD[b + sf]; u = B_ - A_; move([a + sf], a + "_twist" + sf, ss(q0, q1, (V - A_) @ u / (u @ u)))
-        move(["hips", "spine", "thigh" + sf, "thigh_twist" + sf], "glute" + sf, .62 * np.exp(-(((ax - .080) / .060) ** 2 + ((z - .895) / .055) ** 2)) * ss(.0, .06, y) * sd)
+        move(["hips", "spine", "thigh" + sf, "thigh_twist" + sf], "glute" + sf, .86 * np.exp(-(((ax - .082) / .072) ** 2 + ((z - .893) / .066) ** 2)) * ss(.0, .06, y) * sd)
         move(["chest", "chest_up", "spine"], "pec" + sf, .65 * np.exp(-(((ax - .072) / .055) ** 2 + ((z - 1.365) / .050) ** 2)) * ss(-.02, -.08, y) * sd)
     return W
 for o in (face, sk, hands, o_cloth, o_hair, o_lens, o_fh, o_l, o_st): V_, _, W_ = arrays(o); setw(o, loosen(V_, W_))

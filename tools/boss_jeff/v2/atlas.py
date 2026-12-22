@@ -13,7 +13,7 @@ def _s(a, b, x): t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * 
 def top_t(x, y): return (1.425 + .022 * g(abs(x) - .085, .045) - .030 * g(x, .030)) if y < -.02 else 1.425 - .035 * _s(-.02, .06, y)
 def top_b(x, y): return 1.195 - .022 * g(x, .05) * (y < 0)
 def sh_w(x, y): return .985 + .012 * _s(-.04, .08, y) - .018 * _s(-.03, -.10, y)
-def sh_h(x, y): return .842 + .010 * _s(.0, .08, y) + .030 * _s(.10, .20, abs(x))
+def sh_h(x, y): return .842 + .010 * _s(.0, .08, y) + .030 * _s(.10, .20, abs(x)) - .042 * _s(.042, .028, abs(x))          # the last term closes them between the legs
 # bones fluid.py adds to the 63 of the first rig: name -> (parent, head in Blender metres; None = same place and axes as the parent)
 BONES = {"chest_up": ("chest", (0, 0, 1.40))}
 for q, sx in (("L", 1), ("R", -1)):

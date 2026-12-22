@@ -30,7 +30,7 @@ def grest(i):
     a, b = grest(PAR[i]); return a * r, a.apply(t) + b
 # ------------------------------------------------------------------ new bones; head in Blender metres, rest axes = world
 g = lambda x, y, z: A([x, z, -y], float)
-CU = "chest_up"; sys.path.insert(0, __file__.rsplit("/", 1)[0] if "/" in __file__ else "."); from atlas import BONES
+CU = "chest_up"; sys.path.insert(0, __file__.rsplit("/", 1)[0] if "/" in __file__ else "."); from atlas import BONES; import twerk
 NEW = {n: (p, None if h is None else g(*h)) for n, (p, h) in BONES.items()}
 ibm = acc(SK["inverseBindMatrices"])
 for n, (p, h) in NEW.items():
@@ -151,11 +151,13 @@ for an in G["animations"]:
         if len(v) != T: j = np.clip(np.searchsorted(t, tm + 1e-5) - 1, 0, len(v) - 1); assert len(v) <= 2, (nm, len(v)); v = v[j]
         if k == "rotation": L[i] = R.from_quat(v)
         else: P[i] = v - OFF if i in MOVED else v
+    au = nm == "twerk"
+    if au: tm, L, P = twerk.pose(I, RQ, RT, ORD, PAR, grest, fk); T = len(tm); dt = tm[1]; tin = put(tm[:, None], "SCALAR"); an["channels"] = []          # authored, see twerk.py
     OL, OP = L, P; gap = max((L[i][0].inv() * L[i][-1]).magnitude() for i in ORD); cyc = gap < .03
     if nm in LOOP and not cyc:                                                                       # loops that did not meet: the last 8 frames bend onto frame 0
         w = ss(T - 9, T - 1, np.arange(T)); cyc = True
         for i in ORD: L[i] = L[i] * R.from_rotvec((L[i][-1].inv() * L[i][0]).as_rotvec()[None] * w[:, None]); P[i] = P[i] + (P[i][0] - P[i][-1]) * w[:, None]
-    o0r, o0 = fk(L, P); to = nm in TOUCH; k = 0. if to else .5 if nm in SOFT else 1.; hp = I["hips"]; SG.clear(); L, P = desnap(L, P, o0r, o0, cyc, dt, nm, to); og, op = fk(L, P); O = dict(L)
+    o0r, o0 = fk(L, P); to = nm in TOUCH or au; k = 0. if to else .5 if nm in SOFT else 1.; hp = I["hips"]; SG.clear(); L, P = (L, P) if au else desnap(L, P, o0r, o0, cyc, dt, nm, to); og, op = fk(L, P); O = dict(L)
     if k:
         # weight over the standing leg, hip up on that side
         s = np.tanh((op[I["foot.R"]][:, 1] - op[I["foot.L"]][:, 1]) / .03); s = smooth(s, 2.2, cyc)
@@ -198,10 +200,10 @@ for an in G["animations"]:
     ng, np_ = fk(L, P); rep.append((nm, cyc, max(np.linalg.norm(np_[I["foot." + q]] - o0[I["foot." + q]], axis=1).max() for q in "LR"), max(np.linalg.norm(np_[I["hand." + q]] - o0[I["hand." + q]], axis=1).max() for q in "LR"), max(SG, default=0), *[jerk(x[I["hand." + q]], cyc, dt) for q in "LR" for x in (o0, np_)]))
     # write back
     ch = {(c["target"]["node"], c["target"]["path"]): c for c in an["channels"]}
-    for i in ORD:
+    for i in ([j for j in ORD if j in SK["joints"]] if au else ORD):
         for path, new, old in (("rotation", L[i].as_quat(), O[i].as_quat()), ("translation", P[i], None)):
             if path == "rotation":
-                if L[i] is OL[i] and N[i]["name"] not in NEW and i not in MOVED: continue
+                if not au and L[i] is OL[i] and N[i]["name"] not in NEW and i not in MOVED: continue
                 s = np.sign((new[1:] * new[:-1]).sum(1)); s[s == 0] = 1; new = new.copy(); new[1:] *= np.cumprod(s)[:, None]
             elif i not in MOVED and N[i]["name"] not in ("Root", "hips", "glute.L", "glute.R", "pec.L", "pec.R"): continue
             S.append(dict(input=tin, output=put(new, "VEC4" if path == "rotation" else "VEC3"), interpolation="LINEAR"))

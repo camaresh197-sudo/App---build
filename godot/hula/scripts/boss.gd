@@ -193,7 +193,11 @@ const IFRAMES := 0.75
 const HP_J := 260.0                    # hits for Jeff's bar to reach its floor
 const HP_P := 200.0
 const JEFF_LINES := ["A0", "A2", "E2", "E3", "E3fin", "D0", "D4", "D6"]
-const BEAT_LOOPS := ["dance", "sing", "duo_groove"]  # 50 frames, stretched onto 4 beats
+const BEAT_LOOPS := ["dance", "sing", "duo_groove", "run_man", "grapevine_l", "grapevine_r", "floss", "disco_point"]  # 50 frames, stretched onto 4 beats
+# one-shots that dance: [speed, the clip's main accent (s into the clip)]. The speed puts the clip's own accents a beat (or half a
+# beat) apart, and _step() starts it so that the main accent lands exactly on a beat of the song
+const STEPS := {"floss": [0.992, 0.0], "disco_point": [0.992, 0.0], "duo_line": [0.952, 0.42], "duo_pop": [1.0, 0.38], "twerk": [1.0, 0.378],
+	"thrust": [0.952, 0.9], "vogue": [1.03, 0.72], "whip": [1.31, 0.85], "spin_drop": [1.0, 1.25], "hat_tip": [1.0, 0.35], "blow_kiss": [1.0, 0.92]}
 const LOOPS := ["idle", "dance", "sing", "walk", "wilt", "duo_groove", "frolic", "sashay", "waddle", "stomp",
 	"grapevine_r", "grapevine_l", "run_man", "floss", "disco_point"]
 const BROWN := Color("7a4a1c")
@@ -426,7 +430,7 @@ func _char(path: String, who: String, h: float) -> Dictionary:
 		if cut: print("BOSS %s: %d face-bone tracks dropped" % [who, cut])
 		smooth_tracks(c.ap)
 	_ak_bind(c)
-	_spring_setup(c)
+	_spring_setup(c); _blend_setup(c); _jiggle_setup(c)
 	return c
 
 # Clips are keyed at 30 per second; straight lines between keys kink every second frame at 60 fps, a curve through them does not.
@@ -499,6 +503,7 @@ func _ak_apply(c: Dictionary, w: Dictionary) -> void:
 			var bv := clampf(float(o.get(nm, 0.0)), 0.0, 1.0)
 			if not last.has(nm) or absf(float(last[nm]) - bv) > 0.0002:
 				msh.set_blend_shape_value(d[nm], bv); last[nm] = bv
+				if d.size() == 1 and (nm == "stain" or nm == "drool"): msh.visible = bv > 0.01       # nothing to see yet: at 0 the drips poked out from between his legs in a squat
 	if c.sk == null: return
 	var L: Dictionary = FB_J if c.who == "jeff" else FB_P
 	var fb: Dictionary = c.fb
@@ -609,25 +614,31 @@ func _timeline() -> void:
 		at(0.0, func(): _call("JEFF"))
 	else:
 		at(0.0, func(): _move(J, Vector2(home_j.x, -60.0), home_j, 0.0, 1.45, true); _call("JEFF"))
-	at(1.45, func(): _shot(J, "hat_tip"))
-	# A0 "I am Jeff and I'm so gay": he vogues (hands framing his face, then the strike) and strikes on "gay"
-	at(word_t(1, 6) - hit_of("vogue", 0), func(): _shot(J, "vogue", 0.1))
+	# v58 choreography audit: every dance step below is placed by beat number (beat n = n * 0.42 s) and lands on it (_step, STEPS)
+	at(0.0 if intro_on else 1.45, func(): _base(J, "dance"))                                       # both dance from the first downbeat; Patrick used to stand still for 8 s
+	if intro_on: at(0.0, func(): _base(P, "dance"))
+	_step(5, J, "hat_tip")
+	# A0 "I am Jeff and I'm so gay": he vogues (hands framing his face, then the strike) and strikes on "gay", with Patrick's whip
+	_step(10, J, "vogue")
+	if intro_on: _step(10, P, "whip")
 	at(word_t(1, 6), func(): _blush(J, 1.5))
-	# A2 "I like Jake's mom, cuz of Jake": hat tip on "mom", RAINBOW CAPE on the beats
-	at(word_t(3, 3), func(): _shot(J, "hat_tip"))
+	# A2 "I like Jake's mom, cuz of Jake": he blows her a kiss on "mom" (it was a second hat tip); Patrick flosses behind him
+	_step(15, J, "blow_kiss")
+	at(15 * BEAT, func(): _hearts_at(J, 6); _blush(J, 1.2))
+	if intro_on: _step(12, P, "floss")
 	# v52 (Greg): Jeff finishes his hat tip on "mom" before he moves, then struts over to Patrick, who materializes
 	# on his mark right after it; they fall into step (the groove: side by side, hips swaying, arms dancing) as Jeff arrives, 0.3 s
 	# before the squeeze. (Before this the hat tip overlapped the walk and read as a slide.)
-	var t_in := clip_t0(5) - 0.42
+	var t_in := 18 * BEAT; var t_meet := 22 * BEAT
 	if intro_on:                                                # already on stage since the intro: he runs over to Jeff
 		at(t_in, func(): _hearts_at(P, 6); _call("PATRICK"))
-		_go(P, duo_p, t_in, t_in + 1.5, "run_man", 0.0, "duo_groove", 0.0, 0.0)
+		_go(P, duo_p, t_in, t_meet, "run_man", 0.0, "duo_groove", 0.0, 0.0)
 	else:
 		at(t_in, func():
 			P.pos = duo_p; P.node.visible = true; _fade(P, 0.0, 1.0, 1.45); _hearts_at(P, 6); _call("PATRICK")
 		)
-	_go(J, duo_j, t_in, t_in + 1.5, "run_man", 0.0, "duo_groove", 0.0, 0.0)   # dances over to Patrick instead of walking
-	at(t_in + 1.5, func(): _duo_base())
+	_go(J, duo_j, t_in, t_meet, "run_man", 0.0, "duo_groove", 0.0, 0.0)   # dances over to Patrick instead of walking
+	at(t_meet, func(): _duo_base())
 	# A4 "Jake's mom plays with Jeff all day": Patrick cups Jeff's crotch on "Jeff" and gives it three squeezes
 	_duo_at(word_t(5, 4), "duo_grope_pj")
 	for i in 3:
@@ -635,37 +646,36 @@ func _timeline() -> void:
 	at(word_t(5, 4), func(): _call("SQUEEZE"))
 	# A6 "To make Jeff feel proud and gay": three hip bumps, the last on "gay", each one throwing a ring of hearts
 	_duo_bumps(7, 6)
+	_step(36, null, "duo_pop")                                      # and a pop on the downbeat after it
 	# hold: they come together for the chorus
 	_chorus(9, duo_j, duo_p, false, 1)
 	# v53 (Greg, user: "They just walk to new spots. That's not dancing"): verse C is a dance-off. Every stage move is a
-	# front-facing dance loop (grapevine / running man), every stop is a 4-beat phrase (thrust, twerk, spin/death drop,
-	# floss, disco point, blow kiss, double take), and nobody walks in profile between gags.
-	#   break (29.66): Patrick runs the running man to his wing to reload; Jeff grapevines downstage left.
-	#   P: throw 1 (32.42); grapevine in (33.18); FLOSS (34.10-35.77); run back to reload (35.80-36.50); throw 2 (38.20);
-	#      grapevine left (38.97-40.37); DISCO POINT (40.42-42.09); running man into the left-centre mark (42.14-44.31).
-	#   J: thrust on "bate" (31.85); TWERK (33.64-35.31); helicopter spin -> full BACKFLIP (lands on the DEATH DROP call) -> crouch -> ta-da (35.48-37.68);
-	#      blow kiss on "sandwich" (39.07); double take on "straight"; running man into the mark (43.56-44.31).
+	# front-facing dance loop, every stop is a 4-beat phrase, and nobody walks in profile between gags. By beat (v58):
+	#   P: run out to his wing 71-73; throw (release 77); grapevine in 79-81; FLOSS 81-85; run back 85-87; throw (release 91);
+	#      grapevine left 93-96; DISCO POINT 96-100; running man into the left-centre mark 100-104.8
+	#   J: grapevine downstage left 71-75; thrusts, the last on "bate" 78; jump-turn into a TWERK 80-84 (slaps his own cheek on 84); BACKFLIP landing on 88;
+	#      blow kiss on "sandwich" 93; double take on "straight"; running man into the mark. He dances between them (he used to idle).
 	var t_break := clip_t0(16) + float(moves.get("duo_hipbump", {}).get("len", 2.133)) + float(moves.get("duo_grope_jp", {}).get("len", 1.6)) + 0.03
-	_go(P, Vector2(p_wing, FOOT_Y), t_break, t_break + 0.99, "run_man", 0.0, "idle", -0.20, 0.0, 1.0)
-	_go(J, Vector2(j_show, FOOT_Y), t_break + 0.02, t_break + 1.95, "grapevine_l", 1.6, "idle", 0.35, 0.0)
+	_go(P, Vector2(p_wing, FOOT_Y), t_break, 73 * BEAT, "run_man", 0.0, "idle", -0.20, 0.0, 1.0)
+	_go(J, Vector2(j_show, FOOT_Y), 71 * BEAT, 75 * BEAT, "grapevine_l", 1.6, "dance", 0.35, 0.0)
 	# v47 TURD TOSS: two overhand throws at the hero, shifted so each wind-up starts after Patrick is back on his mark
 	if FP:
-		_toss_at(32.42)
-		_toss_at(38.20)
-	_go(P, Vector2(cx + 60.0, FOOT_Y), 33.18, 34.05, "grapevine_l", 1.2, "idle", -0.30, 0.0, 0.9)   # grapevine in
-	at(34.10, func(): _base(P, "idle"); _shot(P, "floss", 0.16))                                    # floss at Jeff's twerk
-	_go(P, Vector2(p_wing, FOOT_Y), 35.80, 36.50, "run_man", 0.0, "idle", 0.25, 0.0, 1.25)          # running man back to reload
-	_go(P, Vector2(cx + 22.0, FOOT_Y), 38.97, 40.37, "grapevine_l", 1.1, "idle", -0.30, 0.0)        # grapevine out again
-	at(40.42, func(): _base(P, "idle"); _shot(P, "disco_point", 0.16))                              # disco point at the death drop
-	_go(P, duo_p2, 42.14, 44.31, "run_man", 0.0, "duo_groove", 0.35, 0.0, 1.0)                      # running man onto his mark
-	at(33.64, func(): _base(J, "idle"); _shot(J, "twerk", 0.16); _call("TWERK"))
-	at(35.48, func(): _base(J, "idle"); _shot(J, "spin_drop", 0.14))
-	at(35.48 + hit_of("spin_drop", 0), func(): _call("DEATH DROP"))
-	_go(J, duo_j2, 43.56, 44.31, "run_man", 0.0, "duo_groove", 0.25, 0.0)
+		_toss_at(77 * BEAT)
+		_toss_at(91 * BEAT)
+	_go(P, Vector2(cx + 60.0, FOOT_Y), 79 * BEAT, 81 * BEAT, "grapevine_l", 1.2, "dance", -0.30, 0.0, 0.9)     # grapevine in
+	_step(81, P, "floss")                                                                             # floss beside Jeff's twerk
+	_go(P, Vector2(p_wing, FOOT_Y), 85 * BEAT, 87 * BEAT, "run_man", 0.0, "idle", 0.25, 0.0, 1.25)               # running man back to reload
+	_go(P, Vector2(cx + 22.0, FOOT_Y), 93 * BEAT, 96 * BEAT, "grapevine_l", 1.1, "dance", -0.30, 0.0)            # grapevine out again
+	_step(96, P, "disco_point")
+	_go(P, duo_p2, 100 * BEAT, 104.8 * BEAT, "run_man", 0.0, "duo_groove", 0.35, 0.0, 1.0)                      # running man onto his mark
+	_step(80, J, "twerk"); at(80 * BEAT, func(): _call("TWERK"))                                     # tools/boss_jeff/v2/twerk.py: lands on 80
+	at(84 * BEAT, _self_slap)                                                                         # and slaps his own right cheek on 84
+	_step(88, J, "spin_drop"); at(88 * BEAT, func(): _call("DEATH DROP"))
+	_go(J, duo_j2, 43.56, 104.8 * BEAT, "run_man", 0.0, "duo_groove", 0.25, 0.0)
 	# verse C, Patrick's: Jeff reacts
 	# "Jake is baked, Jeff wants to bate": Jeff blushes on "Jeff", hands behind his head, and thrusts; the last on "bate"
 	at(word_t(19, 3), func(): _blush(J, 2.6))
-	at(word_t(19, 6) - hit_of("thrust", 3), func(): _shot(J, "thrust", 0.12))
+	_step(78, J, "thrust")
 	at(word_t(23, 6) - 0.65, func(): _shot(J, "blow_kiss"))
 	at(word_t(23, 6), func(): _kiss(J))
 	# "What a shame hes so straight": Jeff's double take lands on "straight" (started a little earlier so the whole
@@ -673,15 +683,15 @@ func _timeline() -> void:
 	at(word_t(25, 5) - 1.15, func(): _shot(J, "double_take"))
 	at(word_t(25, 5) + 0.15, func(): _surprise(J, 1.5))
 	_chorus(27, duo_j2, duo_p2, false, 2)
-	# chorus 2 -> verse D: a side-by-side grapevine in unison (same direction, facing front, on beat 139 at 58.38), not a
+	# chorus 2 -> verse D: a side-by-side grapevine in unison (same direction, facing front, beats 138-142), not a
 	# profile walk. Jeff takes the downstage lane and Patrick the upstage lane so their silhouettes stay separate.
-	_go(J, duo_j3, 58.38, 59.98, "grapevine_r", 0.0, "duo_groove", 0.45, 0.0)
-	_go(P, duo_p3, 58.38, 59.98, "grapevine_r", 0.0, "duo_groove", -0.45, 0.0)
+	_go(J, duo_j3, 138 * BEAT, 142 * BEAT, "grapevine_r", 0.0, "duo_groove", 0.45, 0.0)
+	_go(P, duo_p3, 138 * BEAT, 142 * BEAT, "grapevine_r", 0.0, "duo_groove", -0.45, 0.0)
 	# D0 "I lost my limp dick and balls": Jeff wilts; Patrick pats his crotch in sympathy on "dick" and on "balls"
 	_duo_at(word_t(37, 4), "duo_pat_pj")
 	at(rt(37), func(): _sad(J, 3.2))
 	# a quick two-beat partner pop in every gap between the verse-D gags (the beats used to sit in the hold sway)
-	at(62.39, func(): _duo("duo_pop"))
+	_step(149, null, "duo_pop")
 	# D2 "Stuck deep in Jakes ass": Patrick spanks Jeff's bent-over butt on "ass"
 	_duo_at(word_t(39, 4), "duo_spank_pj")
 	# D4 "Oh woah is me": Jeff swoons, hand to his forehead; Patrick takes his other hand and swings it to comfort him; tears rain
@@ -689,12 +699,12 @@ func _timeline() -> void:
 	var t_console := maxf(clip_t0(41), word_t(39, 4) - hit_of("duo_spank_pj", 0) + float(moves.get("duo_spank_pj", {}).get("len", 2.2)))
 	_pair_mark(t_console); at(t_console, func(): _duo("duo_console"); _sad(J, 3.3))
 	at(word_t(41, 2), func(): _kiss(P); _hearts_at(J, 6); _blush(P, 2.0))
-	at(68.86, func(): _duo("duo_pop"))
+	_step(165, null, "duo_pop")
 	# D6 "Fucking retard im gay Jeff": angry, Jeff spanks Patrick on "gay", stomps on "Jeff"
 	at(rt(43), func(): _face(J, "brow_angry", 0.9, 1.2))
 	_duo_at(word_t(43, 3) + 0.03, "duo_spank_jp")
 	at(word_t(43, 3) + 0.03, func(): _blush(J, 2.0); _hearts_at(J, 6))
-	at(71.20, func(): _duo("duo_pop"))
+	_step(170, null, "duo_pop")
 	# final chorus: everything faster
 	at(rt(44) + 0.8, func(): finale = true)
 	_chorus(44, duo_j3, duo_p3, true, 3)
@@ -763,6 +773,7 @@ func _go(c: Dictionary, to: Vector2, t0: float, t1: float, anim := "walk", z1 :=
 		var stride: float = float(STRIDE_M.get(anim, 2.4))
 		var path_w := Vector2((to.x - from.x) * sc / U, z1 - z0).length()   # include depth travel, not just field-plane distance
 		c.mv_cad = clampf(path_w * loop_len / (maxf(0.05, t1 - t0) * stride) * mul, 0.55, 2.2)
+		c.mv_lock = 0.0 if not anim in BEAT_LOOPS else (2.0 if float(c.mv_cad) > 1.7 else 1.0)       # dance steps stay on the beat while they travel
 		_base(c, anim)
 	)
 
@@ -779,7 +790,8 @@ func _duo(name: String) -> void:
 		if can_ik: can_ik.influence = 0.0
 		if cannon: cannon.visible = false
 	J.yaw = 0.0; P.yaw = 0.0
-	_shot(J, name, 0.12); _shot(P, name, 0.12)
+	var spd: float = STEPS[name][0] if STEPS.has(name) else 1.0
+	_shot(J, name, 0.12, spd); _shot(P, name, 0.12, spd)
 	if name == "duo_blow":
 		cock_whip_t = 1e9; cock_tuck_t = 1e9; spit_acc = 0.0; spit_wet = 0.0
 		if spit_bead != null: spit_bead.visible = false
@@ -891,9 +903,9 @@ func _chorus(hold_row: int, duo_j: Vector2, duo_p: Vector2, fin: bool, mode := 1
 	if mode == 1:
 		_duo_at(word_t(r0, 2), "duo_spank_pj")
 		at(word_t(r0, 2), func(): _call("BOOTY SLAP"))
-		at(c0 + 2.47, func(): _duo("duo_pop"))
+		_step(_beat_of(c0 + 2.85), null, "duo_pop")
 	else:
-		at(c0, func(): _duo("duo_line"); _call("DANCE BREAK"))
+		_step(_beat_of(rt(r0)), null, "duo_line"); at(rt(r0), func(): _call("DANCE BREAK"))
 	# E1 "Jeff shit his pants today" (v39): Jeff holds it in, turns his back to Patrick and bends over; Patrick spreads his
 	# cheeks and Jeff pushes on "shit", "his" and "pants" (a fart, the stain spreading, TURD DROP out of his seat each time);
 	# done by "today" (STINK CLOUD), Patrick slaps his seat once (BOOTY SLAP) and kisses it (BUTT KISS)
@@ -953,22 +965,19 @@ func _chorus(hold_row: int, duo_j: Vector2, duo_p: Vector2, fin: bool, mode := 1
 	# P never travels left of his own mark while Jeff is on his: the two stay at least the duet GAP apart (the first
 	# pass swung P in front of Jeff and the cannon + star head covered him). He goes out to the right, dances there
 	# with the cannon, then runs/grapevines home.
-	if mode == 1:                                                                      # chorus 1, 22.74-28.02, honk 28.03
-		_go(P, Vector2(duo_p.x + 48.0, FOOT_Y), c2 + 0.20, c2 + 1.51, "run_man", 0.7, "idle", -0.25, 0.0, 1.0)
-		at(c2 + 1.58, func(): _base(P, "run_man"))                                     # running man with the cannon at far right (8 beats)
-		_go(P, duo_p, c2 + 4.94, c2 + 5.48, "run_man", 0.0, "idle", 0.25, 0.0, 1.3)     # sprints home for the honk
-		at(c2 + 3.48, func(): _base(J, "idle"); _shot(J, "floss", 0.2))                # Jeff flosses E3 while P is far right
-	elif mode == 2:                                                                    # chorus 2, 51.28-57.92, cross 58.38
-		_go(P, Vector2(duo_p.x + 52.0, FOOT_Y), c2 + 0.18, c2 + 1.45, "run_man", 0.7, "idle", -0.30, 0.0, 1.0)
-		at(c2 + 1.53, func(): _base(P, "run_man"))                                     # running man with the cannon at far right (two cycles)
-		_go(P, Vector2(duo_p.x + 18.0, FOOT_Y), c2 + 5.10, c2 + 6.25, "grapevine_l", 1.0, "idle", -0.30, 0.0)
-		_go(P, duo_p, c2 + 6.32, c2 + 6.82, "run_man", 0.0, "idle", 0.25, 0.0, 1.0)
-		at(c2 + 3.42, func(): _base(J, "idle"); _shot(J, "floss", 0.2))                # Jeff's E3 solo: floss, then
-		at(c2 + 5.12, func(): _base(J, "idle"); _shot(J, "disco_point", 0.16))         # the disco-point diva phrase
-	else:                                                                              # finale E2, 78.98-82.60, punch 82.99
-		_go(P, Vector2(duo_p.x + 34.0, FOOT_Y), c2 + 0.16, c2 + 1.38, "grapevine_r", 0.8, "idle", 0.25, 0.0)
-		at(c2 + 1.46, func(): _base(P, "run_man"))                                     # running man with the cannon (79.77/81.27 shots)
-		_go(P, duo_p, c2 + 2.58, c2 + 3.78, "run_man", 0.0, "idle", -0.20, 0.0, 1.0)
+	# v58: by beat from the E2 row; on E3 he flosses (and in chorus 2 disco-points) in unison with Jeff, the cannon on his arms
+	var b2 := _beat_of(rt(r0 + 4))
+	if mode == 1:                                                                      # chorus 1, honk 28.10
+		_go(P, Vector2(duo_p.x + 48.0, FOOT_Y), b2 * BEAT, (b2 + 4) * BEAT, "run_man", 0.7, "run_man", -0.25, 0.0, 1.0)     # out, and on the spot at far right
+		_step(b2 + 8, J, "floss"); at((b2 + 8) * BEAT, func(): _base(P, "floss"))
+		_go(P, duo_p, (b2 + 11) * BEAT, (b2 + 12.8) * BEAT, "run_man", 0.0, "duo_groove", 0.25, 0.0, 1.3)            # sprints home for the honk
+	elif mode == 2:                                                                    # chorus 2: he stays out there and meets Jeff in the crossing
+		_go(P, Vector2(duo_p.x + 52.0, FOOT_Y), b2 * BEAT, (b2 + 4) * BEAT, "run_man", 0.7, "run_man", -0.30, 0.0, 1.0)
+		_step(b2 + 8, J, "floss"); at((b2 + 8) * BEAT, func(): _base(P, "floss"))
+		_step(b2 + 12, J, "disco_point"); at((b2 + 12) * BEAT, func(): _base(P, "disco_point"))
+	else:                                                                              # finale E2, punch 82.99
+		_go(P, Vector2(duo_p.x + 34.0, FOOT_Y), b2 * BEAT, (b2 + 3) * BEAT, "grapevine_r", 0.8, "run_man", 0.25, 0.0)
+		_go(P, duo_p, (b2 + 6) * BEAT, (b2 + 9) * BEAT, "run_man", 0.0, "duo_groove", -0.20, 0.0, 1.0)
 	# E3 "Gay gay gay fuck im so gay" (fin: E3fin, handled by the finale): chorus 1 keeps the crotch honk on the last "gay";
 	# chorus 2 gives E3 to the two solo phrases scheduled above (Jeff floss -> disco point, Patrick dancing with the cannon).
 	if not fin and mode == 1:
@@ -1090,7 +1099,7 @@ func _update_char(c: Dictionary, dt: float) -> void:
 			var dv := pb - pa
 			if ctrl != null: dv = 2.0 * (1.0 - u) * ((ctrl as Vector2) - pa) + 2.0 * u * (pb - (ctrl as Vector2))
 			if dv.length_squared() > 0.0001: c.yaw = atan2(dv.x * (BOSS_S if FP else 1.0) / U, dv.y) * float(c.get("mv_face", 0.86))   # metres in both axes
-			c.aspd = float(c.get("mv_cad", 1.0)) * clampf(6.0 * u * (1.0 - u), 0.22, 1.55)
+			c.aspd = float(c.mv_lock) if float(c.get("mv_lock", 0.0)) > 0.0 else float(c.get("mv_cad", 1.0)) * clampf(6.0 * u * (1.0 - u), 0.22, 1.55)
 		if u >= 1.0:
 			var ma := String(c.get("mv_anim", "")); var mb := String(c.get("mv_base", "idle"))
 			c.mv = []; c.mz = []; c.drop = false; c.aspd = 1.0; c.mv_anim = ""; c.mv_ctrl = null
@@ -1115,7 +1124,7 @@ func _update_char(c: Dictionary, dt: float) -> void:
 			_clear_alpha(c)
 			if a <= 0.001: nd.visible = false
 	_face_update(c)
-	_spring_restore(c)
+	_spring_restore(c); _blend_restore(c); _jiggle_restore(c)
 
 # Runs in tick() BEFORE the AnimationPlayers: undo last frame's spring offset so a stopped (held) AnimationPlayer
 # cannot make _springs() read back its own output and compound it. The AnimationPlayer then writes this frame's keys,
@@ -1126,7 +1135,127 @@ func _spring_restore(c: Dictionary) -> void:
 	for sp in c.spr:
 		if bool(sp.bset): sk.set_bone_pose_rotation(int(sp.bi), sp.bq as Quaternion)
 
+# Live jiggle: a heavy soft mass on each cheek (and Jeff's chest), hung from the hips by an underdamped spring. It is thrown by the real
+# acceleration of the body whatever clip plays, squashes and stretches as it swings, and every slap kicks it (_jiggle_hit).
+# [bone, rad/s, damping ratio, furthest travel m, gain]
+const JIGGLE_J := [["glute.L", 20.5, 0.10, 0.050, 1.0], ["glute.R", 19.6, 0.10, 0.050, 1.0], ["pec.L", 27.0, 0.16, 0.012, 0.5], ["pec.R", 26.0, 0.16, 0.012, 0.5]]
+const JIGGLE_P := [["butt.L", 20.0, 0.11, 0.036, 0.9], ["butt.R", 19.0, 0.11, 0.036, 0.9]]
+func _jiggle_setup(c: Dictionary) -> void:
+	c.jig = []
+	var sk: Skeleton3D = c.get("sk")
+	if sk == null: return
+	for q in (JIGGLE_J if c.who == "jeff" else JIGGLE_P):
+		var bi := sk.find_bone(String(q[0]))
+		if bi >= 0: c.jig.append({"n": q[0], "bi": bi, "pb": sk.get_bone_parent(bi), "w": float(q[1]), "z": float(q[2]), "mx": float(q[3]), "g": float(q[4]),
+			"x": Vector3.ZERO, "v": Vector3.ZERO, "p": Vector3.ZERO, "pv": Vector3.ZERO, "a": Vector3.ZERO, "n0": 0, "bp": Vector3.ZERO, "set": false})
+func _jiggle_restore(c: Dictionary) -> void:
+	for j in c.get("jig", []):
+		if j.set: (c.sk as Skeleton3D).set_bone_pose_position(j.bi, j.bp)
+func _jiggle(c: Dictionary, dt: float) -> void:
+	if dt <= 0.0 or not c.has("jig") or not (c.node as Node3D).visible: return
+	var sk: Skeleton3D = c.sk; var sc := BOSS_S if FP else 1.0
+	for j in c.jig:
+		var pose := sk.get_bone_pose_position(j.bi); j.bp = pose; j.set = true
+		var g: Transform3D = sk.global_transform * sk.get_bone_global_pose(j.pb)
+		var pt: Vector3 = (g * sk.get_bone_rest(j.bi).origin) / sc                      # where the cheek hangs, in his own metres
+		var vel: Vector3 = (pt - (j.p as Vector3)) / dt
+		j.p = pt; j.n0 += 1
+		if j.n0 < 3 or dt > 0.12 or vel.length() > 12.0:                               # first frames, a hitch or a teleport: nothing swings
+			j.pv = Vector3.ZERO if vel.length() > 12.0 else vel; j.a = Vector3.ZERO; continue
+		j.a = (j.a as Vector3).lerp(((vel - (j.pv as Vector3)) / dt).limit_length(70.0), 1.0 - exp(-dt * 55.0)); j.pv = vel
+		var h := dt / 4.0
+		for k in 4:
+			j.v += (-(j.a as Vector3) * float(j.g) - (j.x as Vector3) * float(j.w) * float(j.w) - (j.v as Vector3) * 2.0 * float(j.z) * float(j.w)) * h
+			j.x += (j.v as Vector3) * h
+		var l: float = (j.x as Vector3).length(); var mx: float = j.mx
+		if l > 2.0 * mx: j.x = (j.x as Vector3) * (2.0 * mx / l); j.v = (j.v as Vector3) * 0.8
+		var d: Vector3 = (j.x as Vector3) * (mx * tanh(l / mx) / maxf(l, 1e-6))
+		var ld: Vector3 = g.basis.orthonormalized().inverse() * d
+		sk.set_bone_pose_position(j.bi, pose + ld)
+		var sy := clampf(1.0 + ld.y * 0.22 / mx, 0.76, 1.24)
+		sk.set_bone_pose_scale(j.bi, Vector3(1.0 / sqrt(sy), sy, 1.0 / sqrt(sy)))
+# a slap: kick the cheek nearest world point w, the other one less
+func _jiggle_hit(c: Dictionary, w: Vector3, power := 1.0) -> void:
+	var sk: Skeleton3D = c.get("sk")
+	if sk == null: return
+	var best := 1e9; var near = null
+	for j in c.get("jig", []):
+		if j.w > 24.0: continue
+		var d := (sk.global_transform * sk.get_bone_global_pose(j.bi)).origin.distance_to(w)
+		if d < best: best = d; near = j
+	for j in c.get("jig", []):
+		if j.w > 24.0: continue
+		var b: Basis = (sk.global_transform.basis * sk.get_bone_global_pose(j.pb).basis).orthonormalized()
+		j.v += b * Vector3(0.0, 1.3, 1.5) * power * (1.0 if is_same(j, near) else 0.45)
+func _self_slap() -> void:
+	if dead_j or peace: return
+	var w := _palm(J, "R")
+	m.snd.sfx("slap", 1.0); m.shake = maxf(m.shake, 0.12); _jiggle_hit(J, w, 1.3)
+	slaps.append({"w": w, "t0": t, "word": SLAP_WORDS[randi() % SLAP_WORDS.size()], "rot": randf() * TAU}); _blush(J, 2.0); _hearts_at(J, 6)      # no dodge ring: it is only a dance move
+
+# Momentum blending: when a singer changes clip, the gap between the pose he was in and the new clip's pose (and the speed he was
+# moving at) dies away smoothly on top of the new clip. The AnimationPlayer's own 0.12 s cross-fade whipped the hands across at
+# 10-26 m/s. k = how fast the gap closes (1/s): 10 = gone in about 0.45 s, 14 for moves that touch the other singer 0.47 s in.
+func _blend_setup(c: Dictionary) -> void:
+	c.ib = {"on": false, "go": false, "k": 10.0, "t": 0.0, "bones": PackedInt32Array(), "pos": PackedInt32Array(), "ap": [], "app": [], "x": [], "v": [], "xp": [], "vp": [], "l1": [], "l2": [], "p1": [], "p2": []}
+	var sk: Skeleton3D = c.get("sk")
+	if sk == null or c.ap == null: return
+	var seen := {}
+	for an in c.ap.get_animation_list():
+		var a: Animation = c.ap.get_animation(an)
+		for ti in a.get_track_count():
+			if a.track_get_type(ti) == Animation.TYPE_ROTATION_3D: seen[String(a.track_get_path(ti).get_concatenated_subnames())] = true
+	for b in seen:
+		var bi := sk.find_bone(b)
+		if bi >= 0 and not c.fb.has(b): c.ib.bones.append(bi)
+	for b in ["Root", "hips"]:
+		var bi := sk.find_bone(b)
+		if bi >= 0: c.ib.pos.append(bi)
+func _blend_go(c: Dictionary, k: float) -> void:
+	if c.has("ib"): c.ib.go = true; c.ib.k = k
+# before the AnimationPlayer: give back the clip's own pose, so a player that has stopped is not blended twice
+func _blend_restore(c: Dictionary) -> void:
+	if not c.has("ib") or not bool(c.ib.on): return
+	var sk: Skeleton3D = c.sk; var ib: Dictionary = c.ib
+	for i in ib.bones.size(): sk.set_bone_pose_rotation(ib.bones[i], ib.ap[i])
+	for i in ib.pos.size(): sk.set_bone_pose_position(ib.pos[i], ib.app[i])
+static func _rv(q: Quaternion) -> Vector3:
+	if q.w < 0.0: q = -q
+	var v := Vector3(q.x, q.y, q.z); var l := v.length()
+	return v * 2.0 if l < 1e-5 else v / l * (2.0 * atan2(l, q.w))
+static func _rq(v: Vector3) -> Quaternion:
+	var l := v.length()
+	return Quaternion.IDENTITY if l < 1e-6 else Quaternion(v / l, l)
+func _blend_apply(c: Dictionary, dt: float) -> void:
+	if dt <= 0.0 or not c.has("ib") or c.ib.bones.is_empty(): return
+	var sk: Skeleton3D = c.sk; var ib: Dictionary = c.ib; var n: int = ib.bones.size(); var np: int = ib.pos.size()
+	var q := []; var p := []
+	for bi in ib.bones: q.append(sk.get_bone_pose_rotation(bi))
+	for bi in ib.pos: p.append(sk.get_bone_pose_position(bi))
+	if ib.go:
+		ib.go = false
+		if dt < 0.12 and ib.l2.size() == n:
+			ib.on = true; ib.t = 0.0; ib.x = []; ib.v = []; ib.xp = []; ib.vp = []
+			for i in n:
+				ib.x.append(_rv((q[i] as Quaternion).inverse() * (ib.l1[i] as Quaternion)))
+				ib.v.append((_rv((ib.l2[i] as Quaternion).inverse() * (ib.l1[i] as Quaternion)) / dt).limit_length(9.0))
+			for i in np:
+				ib.xp.append((ib.p1[i] as Vector3) - (p[i] as Vector3)); ib.vp.append((((ib.p1[i] as Vector3) - (ib.p2[i] as Vector3)) / dt).limit_length(2.0))
+	if ib.on:
+		ib.t += dt; ib.ap = q.duplicate(); ib.app = p.duplicate()
+		var k: float = ib.k; var e := exp(-k * float(ib.t)); var fv := float(ib.t) * e; var fx := e + k * fv     # critically damped
+		for i in n:
+			q[i] = ((q[i] as Quaternion) * _rq((ib.x[i] as Vector3) * fx + (ib.v[i] as Vector3) * fv)).normalized()
+			sk.set_bone_pose_rotation(ib.bones[i], q[i])
+		for i in np:
+			p[i] = (p[i] as Vector3) + (ib.xp[i] as Vector3) * fx + (ib.vp[i] as Vector3) * fv
+			sk.set_bone_pose_position(ib.pos[i], p[i])
+		if k * float(ib.t) > 8.0: ib.on = false
+	ib.l2 = ib.l1; ib.l1 = q; ib.p2 = ib.p1; ib.p1 = p
+
 func _springs_apply(dt: float) -> void:
+	if not _frozen and J is Dictionary and P is Dictionary and not (J as Dictionary).is_empty() and not (P as Dictionary).is_empty():
+		_blend_apply(J, dt); _blend_apply(P, dt); _jiggle(J, dt); _jiggle(P, dt)
 	if _frozen or qa_audio_only: return
 	if not (J is Dictionary) or not (P is Dictionary): return
 	if (J as Dictionary).is_empty() or (P as Dictionary).is_empty(): return
@@ -1207,10 +1336,10 @@ func _springs(c: Dictionary, dt: float) -> void:
 		sk.set_bone_pose_rotation(bi, (tq * oq).normalized())   # always write base * offset (identity included)
 		if sk.has_method("force_update_all_bone_transforms"): sk.force_update_all_bone_transforms()
 
-func _play(c: Dictionary, name: String, blend := 0.2, speed := 1.0) -> void:
+func _play(c: Dictionary, name: String, _blend := 0.2, speed := 1.0) -> void:
 	if c.ap == null or not c.ap.has_animation(name): return
 	if name in BEAT_LOOPS: speed = (c.ap.get_animation(name).length / (4.0 * BEAT))
-	c.ap.play(name, blend, speed)
+	c.ap.play(name, 0.0, speed); _blend_go(c, 10.0)
 	if name in BEAT_LOOPS:   # land the loop's beats on the song's
 		c.ap.seek(fposmod(t, 4.0 * BEAT) * speed, true)
 
@@ -1220,9 +1349,9 @@ func _base(c: Dictionary, name: String) -> void:
 	if c.shot == "" and not keep: _play(c, name)   # keep an already-running loop's phase (in-place run_man -> travelling run_man)
 
 # a one-shot: plays, then returns to the base loop (hold = stay on its last frame)
-func _shot(c: Dictionary, name: String, blend := 0.12, speed := 1.0, from := 0.0, dur := 0.0, hold := false) -> void:
+func _shot(c: Dictionary, name: String, _blend := 0.12, speed := 1.0, from := 0.0, dur := 0.0, hold := false) -> void:
 	if c.ap == null or not c.ap.has_animation(name) or c.get("dead_anim", false): return
-	c.ap.play(name, blend, speed)
+	c.ap.play(name, 0.0, speed); _blend_go(c, 14.0 if name.begins_with("duo_") and not name in STEPS else 10.0)
 	if from > 0.0: c.ap.seek(from, true)
 	var ln: float = c.ap.get_animation(name).length
 	c.shot = name; c.aspd = 1.0
@@ -1230,6 +1359,15 @@ func _shot(c: Dictionary, name: String, blend := 0.12, speed := 1.0, from := 0.0
 	c.shot_end = t + (dur if dur > 0.0 else (ln - from) / speed)
 	c.hold = hold
 	if name in ["groin_hit", "self_punch"] or (name == "duo_punch" and is_same(c, J)): c.dead_anim = true
+
+# schedule a dance step: the clip's main accent (STEPS) lands on `beat`; c = J, P or null for both side by side
+func _step(beat: float, c, name: String) -> void:
+	var sp: float = STEPS[name][0]
+	at(beat * BEAT - float(STEPS[name][1]) / sp, func():
+		if c == null: _duo(name)
+		else: _shot(c, name, 0.12, sp))
+# the beat nearest to time tm
+func _beat_of(tm: float) -> float: return roundf(tm / BEAT)
 
 func _sing(c: Dictionary, r: int) -> void:
 	var k := clip_of(r)
@@ -1562,7 +1700,7 @@ func _slap_fx(hitter: Dictionary, on: Dictionary) -> void:
 	m.snd.sfx("slap", 1.0); m.shake = maxf(m.shake, 0.18)
 	hs_end = t + HS_T
 	slaps.append({"w": w, "t0": t, "word": SLAP_WORDS[randi() % SLAP_WORDS.size()], "rot": randf() * TAU})
-	_booty(on, _field_of(w))
+	_booty(on, _field_of(w)); _jiggle_hit(on, w)
 func _skel(c: Dictionary):
 	if not c.has("sk3"):
 		var a: Array = (c.node as Node).find_children("*", "Skeleton3D", true, false)
@@ -2594,7 +2732,7 @@ func _cannon_stow() -> void:
 	for i in hall.hop.keys(): if not flying.has(i): hall.set_hop(i, false)
 	if dead_p or peace: return
 	P.yaw = 0.0; P.aim_yaw = 0.0
-	at_now(0.45, func(): if not can.on and not dead_p and not peace: _base(P, "duo_groove"))
+	at_now(0.45, func(): if not can.on and not dead_p and not peace and P.mv.size() != 4: _base(P, "duo_groove"))
 func _fan_chest(i: int) -> Vector3:
 	return (hall.fans[i].w as Vector3) + Vector3(0, 0.9 + (0.5 if hall.hop.has(i) else 0.0), 0)
 # a live fan in front of the hero's aisle, near the middle; one he can see if there is one
