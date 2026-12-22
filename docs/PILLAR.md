@@ -51,13 +51,16 @@ crew dancing in one unison arc behind Jeff.
   (`_booth_tick`): sound cage + 3 amps (twice), throws records, dance-floor lanes burn on the beat (strip above the hands shows them).
   3 **HEARTBREAKER JEFF** the shell blows off, his real head and arms, heart exposed: guard on the ring as he lunges = parry, heart open, big damage;
   dash the heartquake rings and the sweeping love beam. HP 0: mash (F / E / SPACE / tap) to grab the heart.
-- *Outro* (`scripts/pillar_outro.gd`, 42.8 s, skippable): he rips the heart out, Jeff shrinks and sings himself to death over it with the crew holding
+- *Outro* (`scripts/pillar_outro.gd`, 46.1 s, skippable): he rips the heart out, Jeff shrinks and sings himself to death over it with the crew holding
   candles, the hero crushes it (glitter), Jeff drops, lifts only his head for "...Encore?", drops again. Song, captions, lips and marks come from
   `tools/pillar_audio/build_outro.py WORK` (`data/data_pillar_outro.json`); every cut is on a mark. In the outro Jeff's AnimationPlayer runs in MANUAL
   mode: poses are held frames and bones may be moved on top.
   Since the user's 2026-12-22 notes: his chest gushes cartoon blood (`_blood`: drop pool, two streams, splats, growing puddle), he sways (`_sway`) and his
   knees give (`_legs`, foot IK); he drops to his knees in "So cold... so gay...", sings "Gayness never dies" there, never stands again and falls on his face from them. Lying = `_lie()` + `_nod()`
   (chest and cheek ON the show deck, `DECK` = TOP + 0.078, checked per frame against the skinned vertices).
+  The heart is flesh (user: "His heart is real. Not mechanical"): `art/jeff_heart.glb` from `tools/pillar_heart/build_heart.py` (32.6k tris, vertex paint, UV = ventricle/atrium
+  weight) with `pillar_fx.gd` HEART (`beat`, `pre`, `crush`); also in his chest in the fight. It beats the hook "I am Jeff and I'm so gay" (`HOOK`: 7 even beats + rest = one
+  bar, on the hook's notes G B D G A F# D) from a CC0 heartbeat recording: one bar alone and loud (mark `beat` 5.0 s), then quiet under the song until `squeeze`. Length 46.1 s.
 
 2. **Climb ("stage lift")** — you start seated in the ride seat: the parked seat pod lifts off at the pillar base and circles the
    238 m pillar (TOP_Y 238 = ~200 m above the hall roof hub) at r = 17.5 m (**about a minute to the top**: A/D or ◀ ▶ circle; hold W/Space/▲ to rise at 3.94 m/s = 236 m in ~60 s; hold S/↓ at 8 m/s for a fast vertical drop (dodges a lane/volley but costs ~2 s to regain).

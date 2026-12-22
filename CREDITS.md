@@ -17,3 +17,8 @@ Scripts: `tools/scratch/soulx/` (make_meta.py, cut_takes.py, install_takes.py).
 
 `godot/hula/audio/sfx_fart.ogg`, `sfx_plop.ogg` and `sfx_splat.ogg` (Jeff shitting his pants in the boss fight) are
 synthesised from scratch by `tools/boss_duet/make_sfx.py` (no samples or recordings used).
+
+## Pillar outro heartbeat
+
+`tools/pillar_audio/heartbeat_cc0.flac` (Jeff's heart in `godot/hula/audio/pillar/pillar_outro.ogg`): "heartbeat single sound" by
+Independent.nu, https://opengameart.org/content/heartbeat-single-sound, CC0. Cut into its two beats and re-pitched by `tools/pillar_audio/build_outro.py`.

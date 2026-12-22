@@ -546,8 +546,7 @@ func _heart_on(on: bool) -> void:
 		heart = Node3D.new(); ba.add_child(heart); heart.position = Vector3(0.0, 0.03, 0.262)      # in front of the breastplate, which hides anything nearer
 		Fx.node(heart, Fx._cyl(0.20, 0.215, 0.03, 32), L._get_mat(Color("14060f"), "sky"), Vector3(0, 0.005, -0.035), Vector3(90, 0, 0))
 		Fx.node(heart, Fx._tor(0.195, 0.225, 40, 8), Fx.paint(Color("ffc531"), 1.0), Vector3(0, 0.005, -0.022), Vector3(90, 0, 0))
-		heart_mt = Fx.RobotShell.material(); heart_mt.set_shader_parameter("use_vertex", false); heart_mt.set_shader_parameter("paint", Vector3(0.80, 0.0, 0.05)); heart_mt.set_shader_parameter("gloss", 0.95)
-		heart_mi = Fx.node(heart, Fx.heart(), heart_mt); heart_mi.scale = Vector3.ONE * 0.13
+		heart_mt = Fx.heart_mat(); heart_mi = Fx.node(heart, Fx.heart(), heart_mt, Vector3(0, -0.01, 0)); heart_mi.scale = Vector3.ONE * 0.13      # flesh, in a gold frame
 		Fx.halo(heart, 0.62, Color(1.0, 0.15, 0.35, 0.85)).name = "glow"
 	heart.visible = on
 
@@ -559,8 +558,8 @@ func _heart_tick(dt: float) -> void:
 	if heart == null or not heart.visible: return
 	var open := heart_t > 0.0 or grab_t > 0.0
 	var k := beat_k()
-	heart_mi.scale = Vector3.ONE * 0.13 * ((1.18 if open else 1.0) + (0.22 if open else 0.16) * k)
-	heart_mt.set_shader_parameter("glow", (0.35 if open else 0.12) + 0.45 * k); heart_mt.set_shader_parameter("hit", 0.35 * clampf(L.jflash, 0.0, 1.0) if open else 0.0)
+	heart_mi.scale = Vector3.ONE * 0.13 * (1.22 if open else 1.0); heart_mt.set_shader_parameter("beat", k); heart_mt.set_shader_parameter("pre", exp(-fposmod(beat() + 0.18, 2.0) * 5.0))
+	heart_mt.set_shader_parameter("glow", (0.9 if open else 0.15) * (0.6 + 0.4 * k)); heart_mt.set_shader_parameter("hit", 0.35 * clampf(L.jflash, 0.0, 1.0) if open else 0.0)
 	(heart.get_node("glow") as MeshInstance3D).set_instance_shader_parameter("col", Color(1.0, 0.12, 0.3, (0.6 if open else 0.25) * (0.5 + 0.5 * k)))
 	if heart_t > 0.0:
 		heart_t -= dt

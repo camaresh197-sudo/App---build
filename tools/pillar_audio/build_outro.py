@@ -7,7 +7,8 @@ from scipy.signal import fftconvolve
 import build_songs as B
 from synthlib import *
 W2 = BAR * 2.0                       # one half-time bar, 3.5714 s
-T_GRAB, T_RIP, T_SONG = 1.65, 2.85, 5.20
+T_GRAB, T_RIP, T_BEAT = 1.65, 2.85, 5.00
+T_SONG = T_BEAT + W2                 # one bar of his heart alone, loud, before he sings
 bar = lambda k, q=0.0: T_SONG + k * W2 + q * BEAT * 2.0      # q = half-time beat 0..4
 T_SQUEEZE = bar(7, 3.1); T_POP = bar(8, 0.0); T_FALL = T_POP + 0.25
 T_OVER, T_ENC, T_DROP, T_PARK, T_END = T_POP + 2.1, T_POP + 3.9, T_POP + 5.0, T_POP + 6.1, T_POP + 9.0
@@ -30,8 +31,33 @@ def boom(f0=90, f1=36, d=0.5, g=1.0):
     n = secs(d); t = np.arange(n) / SR
     f = f1 + (f0 - f1) * np.exp(-t * 18)
     return np.tanh(2.0 * np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 9)) * g
-def beat2(S, t, g=1.0):
-    S.add("fx", t, boom(80, 40, .42), gain=1.7 * g); S.add("fx", t + 0.20, boom(66, 34, .36), gain=1.2 * g)
+# his heart beats the hook of the victory song, "I am Jeff and I'm so gay": seven even beats and a rest = one half-time bar, on the hook's own notes
+HOOK = [(0, .75), (4, .75), (7, 1.0), (0, .7), (2, .8), (-1, .8), (-5, 1.1)]      # (semitones from the first word, accent): G B D G A F# D
+def heartbeat():
+    """[lub, dub] from a real recording (heartbeat_cc0.flac, CREDITS.md), with overtones so a phone speaker can play it"""
+    y, sr = sf.read(os.path.join(os.path.dirname(os.path.abspath(__file__)), "heartbeat_cc0.flac"))
+    y = np.asarray(y, float); y = y.mean(1) if y.ndim > 1 else y
+    y = np.interp(np.arange(int(len(y) * SR / sr)) * sr / SR, np.arange(len(y)), y); out = []
+    for a, b in ((.17, .43), (.51, .80)):
+        z = y[secs(a):secs(b)].copy(); f = secs(.012); z[:f] *= np.linspace(0, 1, f); f = secs(.09); z[-f:] *= np.linspace(1, 0, f); z /= np.abs(z).max()
+        z = z + .55 * bp(np.tanh(5 * z), 130, 520, 2); out.append(z / np.abs(z).max())
+    return out
+def heart_track(n):
+    """loud once (the bar before the song), then quiet and in time until the fist closes"""
+    y = np.zeros(n); lub, dub = heartbeat()
+    for b in range(-1, 8):
+        for k, (st, ac) in enumerate(HOOK):
+            t = bar(b) + k * W2 / 8; r = 2 ** ((st - 1) / 12)
+            for z, dt, g in ((lub, 0, 1.0), (dub, .17, .5)):
+                z = np.interp(np.arange(int(len(z) / r)) * r, np.arange(len(z)), z); s = secs(t + dt)
+                y[s:s + len(z)] += z * g * ac * (1.0 if b < 0 else (.36, .36, .42, .50, .50, .42, .50, .50)[b])
+    return np.stack([y, y])
+def squelch(d, g=1.0, lo=180, hi=900, n=9):      # wet: bubbles over a smear of low noise
+    N = secs(d); y = bp(rng.standard_normal(N), lo, hi, 2) * np.sin(np.pi * np.linspace(0, 1, N)) ** 1.5 * .9
+    for _ in range(n):
+        m = secs(rng.uniform(.02, .06)); s = rng.integers(0, max(1, N - m)); x = np.arange(m) / m; f = rng.uniform(lo, hi) * (1 + rng.uniform(.4, 1.6) * x)
+        y[s:s + m] += np.sin(2 * np.pi * np.cumsum(f) / SR) * np.sin(np.pi * x) * .7
+    return y * g
 def noise(d, lo, hi, dec, g=1.0):
     n = secs(d); return bp(rng.standard_normal(n), lo, hi, 2) * np.exp(-np.arange(n) / SR * dec) * g
 def choir(S, t, notes, dur, g):
@@ -56,12 +82,12 @@ def outro(W):
     S = Song(secs(T_END), tail_s=0.0); K = B.kit(); caps = []; lips = {"jeff": [], "suit": []}
     P = lambda n, t, m, d, g=1.0, p=0.0: S.add("ballad", t, piano(m, d), gain=.5 * g, pan=p)
     # the rip
-    for t in (0.1, 0.95, 1.8, 2.5): beat2(S, t, 1.0)
     S.add("fx", 0, riser(T_GRAB, 90, 900, .6), gain=.5)
     S.add("fx", T_GRAB, boom(150, 40, .7), gain=2.2); S.add("fx", T_GRAB, noise(.5, 700, 6000, 12), gain=1.6)
-    for k in range(9): S.add("fx", T_GRAB + .25 + .1 * k + rng.uniform(0, .04), noise(.12, 900 + 250 * k, 7500, 34), gain=.9)       # cables straining
+    for k in range(4): S.add("fx", T_GRAB + .15 + .26 * k, squelch(.34, 1.0, 160 + 40 * k, 700 + 160 * k), gain=1.1)                  # it does not want to come
     S.add("fx", T_RIP, noise(.9, 400, 9000, 6), gain=2.0); S.add("fx", T_RIP, boom(220, 45, .9), gain=2.0); S.add("crash", T_RIP, K["crash"], gain=.9)
-    for k in range(14): S.add("fx", T_RIP + .05 + rng.uniform(0, 1.4), noise(.05, 3000, 12000, 80), gain=.7, pan=rng.uniform(-.8, .8))
+    S.add("fx", T_RIP, squelch(.7, 1.0, 200, 1500, 22), gain=1.8)
+    for k in range(8): S.add("fx", T_RIP + .5 + rng.uniform(0, 1.3), squelch(.07, 1.0, 500, 1100, 2), gain=.45, pan=rng.uniform(-.6, .6))      # drips
     # the ballad
     for b in range(8):
         t0 = bar(b); full = b in (3, 4, 6, 7); mid = b >= 2
@@ -85,14 +111,13 @@ def outro(W):
             for q in range(8) if b != 7 else (): S.add("hats", bar(b, q * .5), d_hat(False), gain=.4, pan=.25)
             if b in (2, 6): B.tom_fill(S, bar(b, 3.0), beats=2.0, gain=1.0, hits=8)
     # bar 5 stands still: only his heart
-    for q in (0, 1.35, 2.75): beat2(S, bar(5, q), .9)
     S.add("fx", bar(5, 2), riser(W2 / 2, 250, 6000, .4), gain=.7)
     # lead guitar answers
     for b, seq in ((3, ((3.3, 71, .5), (3.65, 73, .5))), (4, ((3.4, 76, .3), (3.7, 78, .35))), (7, ((1.0, 80, .9), (2.0, 83, .9)))):
         for q, m, d in seq: B.lead_note(S, bar(b, q), m, d, gain=.9)
     S.add("fx", bar(7, 1.6), riser(T_POP - bar(7, 1.6), 200, 8000, .7), gain=1.1)
     # squeeze, pop, silence, gags
-    for k in range(10): S.add("fx", T_SQUEEZE + .03 * k, noise(.09, 1200 + 200 * k, 8000, 40), gain=.8)
+    for k in range(10): S.add("fx", T_SQUEEZE + .06 * k, squelch(.16, 1.0, 220 + 40 * k, 900 + 120 * k, 5), gain=.9)
     S.add("fx", T_POP, boom(260, 38, 1.1), gain=2.6); S.add("fx", T_POP, noise(1.2, 1500, 13000, 5), gain=1.8); S.add("crash", T_POP, K["crash"], gain=1.2)
     for k in range(26):                                              # glitter
         m = 88 + int(rng.choice([0, 3, 7, 10, 12, 15])); S.add("fx", T_POP + .1 + 1.7 * rng.random() ** 1.5, piano(m, .15), gain=.22, pan=rng.uniform(-.9, .9))
@@ -120,10 +145,11 @@ def outro(W):
     bed = mix - S.vox_raw + pn + wet
     v = S.vox_raw; act = np.abs(v).max(0) > .02
     rb = np.sqrt(np.mean(bed[:, act] ** 2)); rv = np.sqrt(np.mean(v[:, act] ** 2)); bed *= min(1.0, rv / rb * 10 ** (-5.0 / 20)); print("bed trimmed to -5 dB under the voice; was %.1f dB" % (20 * np.log10(rv / rb)))
-    out = master((bed + v)[:, :secs(T_END)], target_rms_db=-17.5, peak_ceiling=.86, hshelf_db=4.0, mud_cut=.15)
+    hb = heart_track(n); hb *= rv * 5.0 / np.abs(hb).max()                       # set against his voice, after the bed
+    out = master((bed + v + hb)[:, :secs(T_END)], target_rms_db=-17.5, peak_ceiling=.86, hshelf_db=4.0, mud_cut=.15)
     f = secs(.5); out[:, -f:] *= np.linspace(1, 0, f)
     B.write_ogg(out, os.path.join(B.OUT, "pillar_outro.ogg"), q=5, max_peak=.92); B.audio_stats(out, "outro")
-    marks = dict(grab=T_GRAB, rip=T_RIP, song=T_SONG, bar=W2, squeeze=T_SQUEEZE, pop=T_POP, fall=T_FALL, over=T_OVER, encore=T_ENC, drop=T_DROP, park=T_PARK, end=T_END)
+    marks = dict(grab=T_GRAB, rip=T_RIP, beat=T_BEAT, song=T_SONG, bar=W2, squeeze=T_SQUEEZE, pop=T_POP, fall=T_FALL, over=T_OVER, encore=T_ENC, drop=T_DROP, park=T_PARK, end=T_END)
     json.dump({"file": "res://audio/pillar/pillar_outro.ogg", "marks": {k: round(v, 4) for k, v in marks.items()}, "captions": sorted(caps, key=lambda c: c["t"]), "lips": lips},
               open(os.path.join(B.ROOT, "godot/hula/data/data_pillar_outro.json"), "w"), separators=(",", ":"))
     print(marks)
