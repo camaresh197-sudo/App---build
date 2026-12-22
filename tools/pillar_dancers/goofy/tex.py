@@ -361,19 +361,19 @@ def acc():
             return C
         return fn
 
-    put("shirt_orange", shirt_tex("e0862c", "9e4e14"), lambda u, v: 0.0008 * n2 + 0.0005 * n1, 0.80, 0.0)
-    put("shirt_teal", shirt_tex("329c98", "1a6260"), lambda u, v: 0.0008 * n2 + 0.0005 * n1, 0.78, 0.0)
-    put("shirt_purple", shirt_tex("7c50a8", "4a286e"), lambda u, v: 0.0008 * n2 + 0.0005 * n1, 0.78, 0.0)
+    put("shirt_orange", shirt_tex("e0862c", "9e4e14"), lambda u, v: 0.00018 * n1 + 0.00005 * n2, 0.80, 0.0)
+    put("shirt_teal", shirt_tex("329c98", "1a6260"), lambda u, v: 0.00018 * n1 + 0.00005 * n2, 0.78, 0.0)
+    put("shirt_purple", shirt_tex("7c50a8", "4a286e"), lambda u, v: 0.00018 * n1 + 0.00005 * n2, 0.78, 0.0)
 
     # Neon-lime glasses & webbed belt
-    put("neon_green", lambda u, v: mix(flat("b4e826"), hx("d6ff48"), 0.30 * ss(0.2, 1.4, n1)), lambda u, v: 0.0004 * n2, 0.24, 0.05)
+    put("neon_green", lambda u, v: mix(flat("b4e826"), hx("d6ff48"), 0.30 * ss(0.2, 1.4, n1)), lambda u, v: 0.00015 * n2, 0.24, 0.05)
     put("silver", lambda u, v: mix(flat("dce2ec"), hx("8a96ac"), 0.35 * ss(-0.1, 1.3, n1)), 0.0, 0.16, 1.0)
-    put("duct_tape", lambda u, v: mix(flat("a4aab4"), hx("747a84"), 0.35 * ss(0.0, 1.4, n1)), lambda u, v: 0.0005 * n2, 0.34, 0.35)
-    put("pocket", lambda u, v: mix(flat("e6e0d4"), hx("b4aa98"), 0.35 * ss(0.0, 1.4, n1)), lambda u, v: 0.0006 * n2, 0.82, 0.0)
+    put("duct_tape", lambda u, v: mix(flat("a4aab4"), hx("747a84"), 0.35 * ss(0.0, 1.4, n1)), lambda u, v: 0.00015 * n2, 0.34, 0.35)
+    put("pocket", lambda u, v: mix(flat("e6e0d4"), hx("b4aa98"), 0.35 * ss(0.0, 1.4, n1)), lambda u, v: 0.00018 * n1, 0.82, 0.0)
 
     # Mismatched wristbands: frayed coral-red right; lime-green + duct-tape patch left
-    put("wrist_red", lambda u, v: mix(flat("d84c44"), hx("8e2620"), 0.35 * ss(-0.1, 1.3, n1)), lambda u, v: 0.0010 * n2, 0.86, 0.0)
-    put("wrist_green", lambda u, v: mix(mix(flat("58b83a"), hx("9aa2ac"), ss(0.32, 0.36, u) * ss(0.68, 0.64, u)), hx("2c681c"), 0.25 * ss(0.1, 1.4, n1)), lambda u, v: 0.0009 * n2, 0.72, 0.10)
+    put("wrist_red", lambda u, v: mix(flat("d84c44"), hx("8e2620"), 0.35 * ss(-0.1, 1.3, n1)), lambda u, v: 0.00025 * n2, 0.86, 0.0)
+    put("wrist_green", lambda u, v: mix(mix(flat("58b83a"), hx("9aa2ac"), ss(0.32, 0.36, u) * ss(0.68, 0.64, u)), hx("2c681c"), 0.25 * ss(0.1, 1.4, n1)), lambda u, v: 0.00025 * n2, 0.72, 0.10)
 
     # Slouchy yellow crew sock with twin purple stripes (right leg)
     def sock_y(u, v):
@@ -381,7 +381,7 @@ def acc():
         st = g2(np.abs(v - 0.78), 0.032) + g2(np.abs(v - 0.88), 0.032)
         return mix(C, hx("6c3c94"), 0.92 * np.clip(st, 0, 1))
 
-    put("sock_yel", sock_y, lambda u, v: 0.0008 * np.sin(u * 140) + 0.0005 * n2, 0.86, 0.0)
+    put("sock_yel", sock_y, lambda u, v: 0.00025 * np.sin(u * 120) + 0.00012 * n2, 0.86, 0.0)
 
     # Tall off-white polka-dot sock (left leg)
     def sock_d(u, v):
@@ -391,61 +391,57 @@ def acc():
         dots = ss(0.24, 0.18, np.hypot(du, dv))
         return mix(C, hx("d8463e"), 0.90 * dots)
 
-    put("sock_dot", sock_d, lambda u, v: 0.0007 * n2, 0.85, 0.0)
+    put("sock_dot", sock_d, lambda u, v: 0.00018 * n2, 0.85, 0.0)
 
     # Cyan orthopedic ankle brace + darker teal Velcro straps
-    put("brace_cyan", lambda u, v: mix(flat("3ec4dc"), hx("208ca6"), 0.30 * ss(0.0, 1.3, n1)), lambda u, v: 0.0003 * n2, 0.26, 0.05)
-    put("brace_strap", lambda u, v: mix(flat("1e7c96"), hx("104e62"), 0.35 * ss(0.0, 1.3, n1)), lambda u, v: 0.0007 * n2, 0.72, 0.0)
+    put("brace_cyan", lambda u, v: mix(flat("3ec4dc"), hx("208ca6"), 0.30 * ss(0.0, 1.3, n1)), lambda u, v: 0.00008 * n2, 0.26, 0.05)
+    put("brace_strap", lambda u, v: mix(flat("1e7c96"), hx("104e62"), 0.35 * ss(0.0, 1.3, n1)), lambda u, v: 0.00020 * n2, 0.72, 0.0)
 
     # Beat-up mismatched sneakers!
-    # Right sneaker: red canvas with yellow racing stripe & white toe cap
     def sh_r(u, v):
         C = mix(flat("d23632"), hx("881818"), 0.32 * ss(-0.1, 1.3, n1))
         stripe = g2(np.abs(v - 0.35), 0.055)
         C = mix(C, hx("e8c436"), 0.90 * stripe)
-        C = mix(C, hx("ece6dc"), 0.92 * ss(0.20, 0.12, v))  # worn white toe cap/rand
+        C = mix(C, hx("ece6dc"), 0.92 * ss(0.20, 0.12, v))
         return mix(C, hx("4e3e34"), 0.32 * ss(0.15, 0.0, v))
 
-    put("shoe_red", sh_r, lambda u, v: 0.0008 * n2, 0.62, 0.0)
+    put("shoe_red", sh_r, lambda u, v: 0.00022 * n2, 0.62, 0.0)
 
-    # Left sneaker: lime-green + purple panels + diagonal silver duct-tape repair patch!
     def sh_l(u, v):
         C = mix(flat("9cc44a"), hx("744c9e"), ss(0.45, 0.55, v))
         tape = g2(np.abs((u - 0.5) * 0.7 + (v - 0.45)), 0.075)
         C = mix(C, hx("a4acb8"), 0.92 * tape)
         return mix(C, hx("4c3e32"), 0.32 * ss(0.18, 0.0, v))
 
-    put("shoe_lime", sh_l, lambda u, v: 0.0008 * n2, 0.60, 0.08)
-    put("shoe_sole", lambda u, v: mix(flat("dcd4c4"), hx("7e7262"), 0.45 * ss(0.35, 0.0, v) + 0.25 * ss(0.1, 1.3, n1)), lambda u, v: 0.0012 * n2, 0.72, 0.0)
-    put("lace", lambda u, v: mix(flat("e8dfd0"), hx("a49884"), 0.35 * ss(0.0, 1.3, n1)), lambda u, v: 0.0006 * n2, 0.80, 0.0)
+    put("shoe_lime", sh_l, lambda u, v: 0.00022 * n2, 0.60, 0.08)
+    put("shoe_sole", lambda u, v: mix(flat("dcd4c4"), hx("7e7262"), 0.45 * ss(0.35, 0.0, v) + 0.25 * ss(0.1, 1.3, n1)), lambda u, v: 0.00035 * n2, 0.72, 0.0)
+    put("lace", lambda u, v: mix(flat("e8dfd0"), hx("a49884"), 0.35 * ss(0.0, 1.3, n1)), lambda u, v: 0.00018 * n2, 0.80, 0.0)
 
     X = np.stack([uu * 0.42, vv * 0.42, vv * 0], -1)
     save("acc_albedo", A)
-    save("acc_normal", normal_from(H, X, np.ones((N, N), bool), strength=1.6) * 0.5 + 0.5, N // 2)
+    save("acc_normal", normal_from(H, X, np.ones((N, N), bool), strength=1.2) * 0.5 + 0.5, N // 2)
     save("acc_orm", np.stack([np.ones((N, N)), R, M], -1), N // 2)
 
 
 def glass():
-    """RGBA texture: left half = translucent nerd eyeglass lenses w/ glint; right half = wet glistening drool!"""
+    """RGBA texture: left half = translucent nerd eyeglass lenses w/ glint; right half = wet glistening translucent drool!"""
     N = 512
     vv, uu = np.meshgrid(1.0 - (np.arange(N) + 0.5) / N, (np.arange(N) + 0.5) / N, indexing="ij")
     col = np.zeros((N, N, 3))
     alpha = np.zeros((N, N))
 
-    # Left half (u < 0.5): crystal eyeglass lens with crisp white diagonal reflection streak!
     ml = uu < 0.5
     glint = g2(np.abs((uu * 2.0 - 0.35) + (vv - 0.65) * 0.7), 0.08)
     col_l = mix(np.broadcast_to(hx("d8f4ff"), (N, N, 3)), hx("ffffff"), 0.85 * glint)
-    al_l = 0.14 + 0.36 * glint
+    al_l = 0.14 + 0.34 * glint
 
-    # Right half (u >= 0.5): wet translucent glistening drool strand + bright white specular highlight!
-    shine = g2(np.abs(((uu - 0.5) * 2.0) - 0.32), 0.14)
-    col_r = mix(np.broadcast_to(hx("e2f6ff"), (N, N, 3)), hx("ffffff"), 0.88 * shine)
-    al_r = 0.64 + 0.28 * shine
+    shine = g2(np.abs(((uu - 0.5) * 2.0) - 0.32), 0.12)
+    col_r = mix(np.broadcast_to(hx("d4f2ff"), (N, N, 3)), hx("ffffff"), 0.92 * shine)
+    al_r = 0.38 + 0.45 * shine
 
     col = np.where(ml[..., None], col_l, col_r)
     alpha = np.where(ml, al_l, al_r)
-    save("glass_albedo", np.dstack([col, np.clip(alpha, 0.10, 0.94)]))
+    save("glass_albedo", np.dstack([col, np.clip(alpha, 0.10, 0.86)]))
 
 
 def lash():

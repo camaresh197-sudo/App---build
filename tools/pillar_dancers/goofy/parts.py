@@ -329,51 +329,48 @@ def build(c):
     # ================================================================= 2. CHUNKY ROUND NEON-LIME NERD GLASSES + TRANSLUCENT LENSES
     el_s = S[np.unique(F[G == "helper-l-eye"])].mean(0)
     er_s = S[np.unique(F[G == "helper-r-eye"])].mean(0)
-    emid = 0.5 * (el_s + er_s)
-    # Slight comical tilt (left frame slightly higher!)
     g_y = float(min(el_s[1], er_s[1])) - 0.022
-    gl_c = np.array([float(el_s[0]) + 0.003, g_y, float(el_s[2]) + 0.002])
-    gr_c = np.array([float(er_s[0]) - 0.003, g_y, float(er_s[2]) - 0.002])
-    R_gl = 0.0325
+    gl_c = np.array([float(el_s[0]) + 0.007, g_y, float(el_s[2]) + 0.002])
+    gr_c = np.array([float(er_s[0]) - 0.007, g_y, float(er_s[2]) - 0.002])
+    R_gl = 0.0305
 
     for gc in (gl_c, gr_c):
-        # Chunky neon-lime circular frame
-        torus(acc, gc, (0, -1, 0), R_gl, 0.0058, T["neon_green"], hw, RECT["neon_green"], n=20, k=6)
-        # Translucent curved glass lens disk inside frame
+        torus(acc, gc, (0, -1, 0), R_gl, 0.0054, T["neon_green"], hw, RECT["neon_green"], n=20, k=6)
         lens_rows = [
             [gc + np.array([math.cos(th) * r_, -0.002 * (1 - r_ / R_gl), math.sin(th) * r_]) for th in np.linspace(0, 2 * math.pi, 16, endpoint=False)]
-            for r_ in (R_gl * 0.92, R_gl * 0.48, R_gl * 0.08)
+            for r_ in (R_gl * 0.90, R_gl * 0.45, R_gl * 0.08)
         ]
         grid(glass, lens_rows, T["glass"], hw, (0.04, 0.48, 0.04, 0.96), cap1=True)
 
-    # Curved neon-lime nose bridge connecting the two big circular lenses
-    p_br_l = gl_c + np.array([-R_gl * 0.94, 0, 0.003])
-    p_br_r = gr_c + np.array([R_gl * 0.94, 0, 0.003])
+    p_br_l = gl_c + np.array([-R_gl * 0.96, 0, 0.003])
+    p_br_r = gr_c + np.array([R_gl * 0.96, 0, 0.003])
     p_br_m = 0.5 * (p_br_l + p_br_r) + np.array([0, -0.005, 0.006])
-    tube(acc, [p_br_l, p_br_m, p_br_r], 0.0046, 0.0046, T["neon_green"], lambda a, b: hw, RECT["neon_green"], k=6)
+    tube(acc, [p_br_l, p_br_m, p_br_r], 0.0044, 0.0044, T["neon_green"], lambda a, b: hw, RECT["neon_green"], k=6)
 
-    # Neon-lime side temple arms sweeping back over his giant dumbo ears!
     for sx, gc in ((1, gl_c), (-1, gr_c)):
         p_t0 = gc + np.array([sx * R_gl * 0.98, 0.002, 0.004])
         p_t1 = np.array([sx * 0.095, gc[1] + 0.052, gc[2] + 0.004])
         p_t2 = np.array([sx * 0.092, gc[1] + 0.118, gc[2] + 0.002])
         p_t3 = np.array([sx * 0.084, gc[1] + 0.145, gc[2] - 0.022])
-        tube(acc, [p_t0, p_t1, p_t2, p_t3], 0.0042, 0.0032, T["neon_green"], lambda a, b: hw, RECT["neon_green"], k=5)
+        tube(acc, [p_t0, p_t1, p_t2, p_t3], 0.0040, 0.0030, T["neon_green"], lambda a, b: hw, RECT["neon_green"], k=5)
 
-    # ================================================================= 3. GLISTENING HANGING DROOL STRAND (GLASS MATERIAL + DROOL BONES!)
-    d_pts = curve([DROOL_TOP + np.array([0, 0.005, 0.004]), DROOL_TOP, DROOL_MID, DROOL_BOT], 14)
+    # ================================================================= 3. GLISTENING TRANSLUCENT DROOL STRAND (tucked inside mouth corner!)
+    dt0 = DROOL_TOP + np.array([0.002, 0.014, 0.003])
+    dt1 = DROOL_TOP + np.array([0.001, 0.006, -0.003])
+    dm1 = DROOL_MID + np.array([0.000, 0.004, 0.000])
+    db1 = DROOL_BOT + np.array([0.000, 0.003, 0.008])
+    d_pts = curve([dt0, dt1, dm1, db1], 14)
     d_rows = []
     d_ws = []
     for i_d, pt in enumerate(d_pts):
         t = i_d / (len(d_pts) - 1)
         d = d_pts[min(i_d + 1, len(d_pts) - 1)] - d_pts[max(i_d - 1, 0)]
         a_, b_, _ = frame(d, up=(0, 1, 0))
-        # Wide wet mouth-corner root -> thin stretching saliva string -> plump glistening teardrop drip at tip!
         if t < 0.72:
-            r = 0.0055 * (1 - t) + 0.0022 * t
+            r = 0.0034 * (1 - t) + 0.0014 * t
         else:
             u_d = (t - 0.72) / 0.28
-            r = 0.0022 + 0.0048 * math.sin(u_d * math.pi * 0.85)
+            r = 0.0014 + 0.0036 * math.sin(u_d * math.pi * 0.85)
         d_rows.append([pt + (a_ * math.cos(th) + b_ * math.sin(th)) * r for th in np.linspace(0, 2 * math.pi, 8, endpoint=False)])
         if t < 0.25:
             d_ws.append(B(head=1.0 - t * 2.0, drool_1=t * 2.0))
@@ -387,35 +384,30 @@ def build(c):
     # ================================================================= 4. BAGGY MANGLED BURNT-ORANGE CROP TEE + MISMATCHED RAGGED SLEEVES + SAFETY PIN
     SH_L = HEAD["upperarm_l"]
     SH_R = HEAD["upperarm_r"]
-    NECK_S = HEAD["neck_01"]
     SH_Z_S = float(SH_L[2])
     WAIST_Z_S = float(cz((0, 0, WAIST_Z0))[2])
-    SHIRT_BOT_Z = WAIST_Z_S + 0.048  # cropped right above belly button like concept!
+    SHIRT_BOT_Z = WAIST_Z_S + 0.048
 
-    # (a) Baggy orange shirt torso with rumpled folds & JAGGED RIPPED BOTTOM HEM!
     n_ang = 32
     n_z = 11
     sh_rows = []
     sh_ws = []
     angs = np.linspace(0, 2 * math.pi, n_ang, endpoint=False)
     for iz in range(n_z):
-        tv = iz / (n_z - 1)  # 0 = torn bottom hem, 1 = shoulder/collar top
+        tv = iz / (n_z - 1)
         ring = []
         rw = []
         for ia, a in enumerate(angs):
             d = np.array([math.sin(a), -math.cos(a), 0.0])
-            # Jagged torn bottom hem (sharp asymmetrical rips!)
-            rip_z = 0.024 * math.sin(a * 5.0 + 0.7) + 0.015 * math.cos(a * 11.0 - 0.3) + 0.010 * math.sin(a * 17.0)
+            rip_z = 0.022 * math.sin(a * 5.0 + 0.7) + 0.013 * math.cos(a * 11.0 - 0.3) + 0.008 * math.sin(a * 17.0)
             z_lo = SHIRT_BOT_Z + rip_z
-            # Scoop/torn neckline at top (slightly crooked & torn wider on left!)
-            z_hi = SH_Z_S + 0.055 - 0.036 * max(0.0, math.cos(a - 0.20)) ** 1.8 - 0.014 * max(0.0, -math.cos(a)) ** 2
+            z_hi = SH_Z_S + 0.056 - 0.032 * max(0.0, math.cos(a - 0.20)) ** 1.8 - 0.012 * max(0.0, -math.cos(a)) ** 2
             zz = z_lo * (1.0 - tv) + z_hi * tv
             h_, _ = hit(np.array([0.0, 0.0, zz]) + d * 0.45, -d)
-            # Limit radial hit so arms don't pull torso mesh sideways
-            rad_xy = min(float(np.hypot(h_[0], h_[1])), 0.148 if tv > 0.72 else 0.140)
+            rad_xy = min(float(np.hypot(h_[0], h_[1])), 0.145 if tv > 0.70 else 0.136)
             h_clamped = np.array([math.sin(a) * rad_xy, -math.cos(a) * rad_xy, zz])
-            # Baggy loose drape (extra loose & wavy at the tattered crop hem!)
-            bag = (0.026 * (1.0 - tv) + 0.008 * tv) + 0.006 * math.sin(a * 6.0 + tv * 2.5) * (1.0 - 0.5 * tv)
+            # Smooth soft cotton drape (no jagged zigzag folds!)
+            bag = (0.024 * (1.0 - tv) + 0.009 * tv) + 0.004 * math.sin(a * 5.0 + tv * 1.5) * (1.0 - 0.6 * tv)
             pt = h_clamped + d * bag
             ring.append(pt)
             rw.append(skinw(pt))
@@ -424,17 +416,16 @@ def build(c):
     sh_w_flat = [w_ for rw in sh_ws for w_ in rw]
     grid(acc, sh_rows, T["shirt_orange"], np.array(sh_w_flat), RECT["shirt_orange"], close=True)
 
-    # (b) Torn crooked teal collar rib hugging the neckline of the orange tee!
     col_pts = sh_rows[-1]
     col_rows = [
-        [q + np.array([0, 0, -0.012]) + (q - np.array([0, 0, q[2]])) * 0.03 for q in col_pts],
+        [q + np.array([0, 0, -0.011]) + (q - np.array([0, 0, q[2]])) * 0.03 for q in col_pts],
         [q + np.array([0, 0, 0.004]) + (q - np.array([0, 0, q[2]])) * 0.05 for q in col_pts],
         [q + np.array([0, 0, 0.006]) - (q - np.array([0, 0, q[2]])) * 0.04 for q in col_pts],
     ]
     col_w = [skinw(q) for r in col_rows for q in r]
     grid(acc, col_rows, T["shirt_teal"], np.array(col_w), RECT["shirt_teal"], close=True)
 
-    # (c) Giant metallic silver SAFETY PIN pinned diagonally across his left chest (+X)!
+    # Giant metallic silver safety pin across left chest (+X)
     p_sp1, n_sp1 = hit(np.array([0.022, -0.45, SH_Z_S - 0.022]), (0, 1, 0))
     p_sp2, n_sp2 = hit(np.array([0.072, -0.45, SH_Z_S + 0.022]), (0, 1, 0))
     p_sp1 = p_sp1 + n_sp1 * 0.022
@@ -448,12 +439,11 @@ def build(c):
     torus(acc, p_sp1 + perp_sp * 0.0055, (0, -1, 0), 0.0065, 0.0026, T["silver"], w_sp, RECT["silver"], n=10, k=4)
     ball(acc, p_sp2 + perp_sp * 0.0055, 0.0075, T["silver"], w_sp, RECT["silver"], n=7, m=4, sc=(1.2, 0.55, 0.85))
 
-    # (d) Mismatched ragged loose short sleeves: LEFT (+X) = TEAL, RIGHT (-X) = PURPLE!
+    # Mismatched ragged loose short sleeves seated cleanly into the shoulder seam: LEFT (+X) = TEAL, RIGHT (-X) = PURPLE!
     for s, sx, tag_sl, rect_sl in (("l", 1, T["shirt_teal"], RECT["shirt_teal"]), ("r", -1, T["shirt_purple"], RECT["shirt_purple"])):
         p_sh = HEAD["upperarm_" + s]
         p_el = HEAD["lowerarm_" + s]
-        # Start embedded inside shoulder seam (t=-0.08) to just above elbow (t=0.78)
-        sl_pts = [p_sh * (1 - t) + p_el * t for t in np.linspace(-0.08, 0.78, 8)]
+        sl_pts = [p_sh * (1 - t) + p_el * t for t in np.linspace(-0.14, 0.78, 8)]
         sl_rows = []
         sl_ws = []
         for i_s, pt in enumerate(sl_pts):
@@ -464,15 +454,14 @@ def build(c):
             for j in range(18):
                 ang = 2 * math.pi * j / 18
                 rd = a_ * math.cos(ang) + b_ * math.sin(ang)
-                # Loose hanging baggy sleeve radius + jagged torn cuff notch at the end!
-                rip_l = (0.016 * math.sin(ang * 5.0 + sx) + 0.010 * math.cos(ang * 9.0)) * (t ** 2)
-                r_sl = 0.048 + 0.012 * t + 0.004 * math.sin(ang * 4.0)
+                rip_l = (0.015 * math.sin(ang * 5.0 + sx) + 0.009 * math.cos(ang * 9.0)) * (t ** 2)
+                r_sl = 0.052 + 0.010 * t + 0.003 * math.sin(ang * 4.0)
                 ring.append(pt + d * (rip_l / max(np.linalg.norm(d), 1e-6)) + rd * r_sl)
             sl_rows.append(ring)
-            sl_ws.append(B(**{"upperarm_" + s: 1.0 - 0.15 * t, "spine_03": 0.15 * (1 - t)}))
+            sl_ws.append(B(**{"upperarm_" + s: 0.85 + 0.15 * t, "spine_03": 0.15 * (1 - t)}))
         grid(acc, sl_rows, tag_sl, np.array(sl_ws), rect_sl, close=True, flip=(sx < 0))
 
-    # ================================================================= 5. NEON-LIME BELT, BUCKLE, DUCT TAPE, FLOPPING TAIL & WHITE INSIDE-OUT POCKET
+    # ================================================================= 5. NEON-LIME BELT, BUCKLE, FLOPPING TAIL & WHITE INSIDE-OUT POCKET
     A_w = np.linspace(0, 2 * math.pi, 32, endpoint=False)
     wb_pts = []
     wb_ns = []
@@ -491,13 +480,11 @@ def build(c):
         wb_w_list.extend([skinw(q) for q in ring])
     grid(acc, wb_rows, T["neon_green"], np.array(wb_w_list), RECT["neon_green"], close=True)
 
-    # Metallic silver rectangular belt buckle at front center
     p_bk, n_bk = hit(np.array([0.0, -0.45, WAIST_Z_S]), (0, 1, 0))
     p_bk = p_bk + n_bk * 0.016
     wb_bk = skinw(p_bk)
     torus(acc, p_bk, (0, -1, 0), 0.020, 0.0045, T["silver"], wb_bk, RECT["silver"], n=12, k=4, sx=1.25)
 
-    # Flopping loose neon-lime belt tail hanging down at front-left (weighted to belt_tail!)
     bt_pts = curve([
         p_bk + np.array([0.026, -0.003, 0.002]),
         p_bk + np.array([0.055, -0.010, -0.026]),
@@ -515,7 +502,6 @@ def build(c):
         bt_ws.append(B(pelvis=1.0 - t, belt_tail=t))
     grid(acc, bt_rows, T["neon_green"], np.array(bt_ws), RECT["neon_green"], close=True, cap1=True)
 
-    # White inside-out pocket bag flopping out of left side of pink plaid shorts (+X)!
     p_pk, _ = hit(np.array([0.45, -0.02, WAIST_Z_S - 0.052]), (-1, 0, 0))
     pk_pts = [
         p_pk + np.array([0.006, 0.0, 0.005]),
@@ -531,7 +517,7 @@ def build(c):
         pk_rows.append([pt + np.array([math.cos(th) * rx_p, math.sin(th) * ry_p, 0]) for th in np.linspace(0, 2 * math.pi, 10, endpoint=False)])
     grid(acc, pk_rows, T["pocket"], skinw(p_pk), RECT["pocket"], cap0=True, cap1=True)
 
-    # ================================================================= 6. MISMATCHED WRISTBANDS (RED RIGHT, GREEN + DUCT-TAPE LEFT)
+    # ================================================================= 6. MISMATCHED WRISTBANDS
     for s, sx, tag_w, rect_w in (("r", -1, T["wrist_red"], RECT["wrist_red"]), ("l", 1, T["wrist_green"], RECT["wrist_green"])):
         p_wr = HEAD["hand_" + s]
         p_el = HEAD["lowerarm_" + s]
@@ -547,17 +533,16 @@ def build(c):
                 ang = 2 * math.pi * j / 14
                 rd = a_ * math.cos(ang) + b_ * math.sin(ang)
                 h_, _ = hit(pt + rd * 0.14, -rd)
-                dist = max(0.018, float(np.dot(h_ - pt, rd)))
+                dist = min(0.036, max(0.018, float(np.dot(h_ - pt, rd))))
                 ring.append(pt + rd * (dist + rad_k))
             wr_rows.append(ring)
             wr_ws.append(B(**{"lowerarm_" + s: 0.78, "hand_" + s: 0.22}))
         grid(acc, wr_rows, tag_w, np.array(wr_ws), rect_w, close=True, flip=(sx < 0))
         if s == "l":
-            # Silver button/duct-tape rivet on left green wristband
             pt_b = p_wr - d_wr * 0.025 + b_ * 0.032
             ball(acc, pt_b, 0.0075, T["silver"], B(lowerarm_l=0.8, hand_l=0.2), RECT["silver"], n=7, m=4)
 
-    # ================================================================= 7. MISMATCHED SOCKS + LEFT CYAN ANKLE BRACE + BEAT-UP MISMATCHED SNEAKERS
+    # ================================================================= 7. MISMATCHED SOCKS + CLEAN CYAN ANKLE BRACE + BEAT-UP SNEAKERS
     for s, sx in (("r", -1), ("l", 1)):
         fj = HEAD["foot_" + s]
         shin = HEAD["calf_" + s]
@@ -566,9 +551,8 @@ def build(c):
         wc = lambda z: B(**{"foot_" + s: 1.0 - float(ss(SOLE + 0.04, SOLE + 0.12, z)), "calf_" + s: float(ss(SOLE + 0.04, SOLE + 0.12, z))})
         ot = sx * 0.10
 
-        # (a) Mismatched socks hugging the spindly calves!
         z_sock_bot = SOLE + 0.055
-        z_sock_top = SOLE + (0.215 if s == "r" else 0.275)  # left polka-dot sock taller than slouchy right yellow sock!
+        z_sock_top = SOLE + (0.215 if s == "r" else 0.275)
         sock_rows = []
         sock_ws = []
         for iz, zz in enumerate(np.linspace(z_sock_bot, z_sock_top, 10)):
@@ -576,60 +560,48 @@ def build(c):
             k_c = (zz - fj[2]) / max(shin[2] - fj[2], 1e-4)
             cc = fj + (shin - fj) * k_c
             cc[2] = zz
-            # Slouchy bunched folds on right yellow sock, slight scrunch on left polka-dot sock
             slouch = (0.0055 * math.sin(t_s * 14.0) if s == "r" else 0.0022 * math.sin(t_s * 10.0)) + 0.0045
             ring = []
             for j in range(16):
                 ang = 2 * math.pi * j / 16
                 rd = np.array([math.sin(ang), -math.cos(ang), 0.0])
-                h_, _ = hit(cc + rd * 0.15, -rd)
-                dist = max(0.024, float(np.dot(h_ - cc, rd)))
+                h_, _ = hit(cc + rd * 0.14, -rd)
+                # Clamp radius strictly to left/right shin bounds so raycast NEVER jumps across to the other leg!
+                dist = min(0.040, max(0.024, float(np.dot(h_ - cc, rd))))
                 ring.append(cc + rd * (dist + slouch))
             sock_rows.append(ring)
             sock_ws.append(wc(zz))
         grid(acc, sock_rows, T["sock_yel"] if s == "r" else T["sock_dot"], np.array(sock_ws), RECT["sock_yel"] if s == "r" else RECT["sock_dot"], close=True)
 
-        # (b) CHUNKY CYAN ORTHOPEDIC ANKLE BRACE (AFO) on LEFT leg (+X) matching 2D concept 1:1!
+        # Clean molded cyan orthopedic ankle brace (AFO) on LEFT leg (+X) — clamped strictly around left ankle!
         if s == "l":
-            br_z0 = SOLE + 0.045
+            br_z0 = SOLE + 0.052
             br_z1 = SOLE + 0.215
             br_rows = []
             br_ws = []
-            # U-shaped rigid cyan shell wrapping the back & sides of the ankle/lower shin (open in front!)
             br_angs = np.linspace(math.pi * 0.34, math.pi * 1.66, 14)
             for iz, zz in enumerate(np.linspace(br_z0, br_z1, 8)):
+                t_b = iz / 7.0
                 k_c = (zz - fj[2]) / max(shin[2] - fj[2], 1e-4)
                 cc = fj + (shin - fj) * k_c
                 cc[2] = zz
-                row_out = []
-                for ang in br_angs:
-                    rd = np.array([math.sin(ang), -math.cos(ang), 0.0])
-                    h_, _ = hit(cc + rd * 0.16, -rd)
-                    dist = max(0.032, float(np.dot(h_ - cc, rd)))
-                    row_out.append(cc + rd * (dist + 0.0135))
+                r_shell = 0.044 + 0.003 * t_b
+                row_out = [cc + np.array([math.sin(ang) * r_shell * 0.96, -math.cos(ang) * r_shell * 1.06, 0.0]) for ang in br_angs]
                 br_rows.append(row_out)
                 br_ws.append(wc(zz))
             grid(acc, br_rows, T["brace_cyan"], np.array(br_ws), RECT["brace_cyan"], close=False)
 
-            # Two darker cyan Velcro wrap straps going ALL the way around the front of the brace!
             for z_st in (SOLE + 0.115, SOLE + 0.185):
                 k_c = (z_st - fj[2]) / max(shin[2] - fj[2], 1e-4)
                 cc = fj + (shin - fj) * k_c
                 cc[2] = z_st
                 st_rows = []
-                for dz_s, rad_s in ((-0.014, 0.011), (-0.014, 0.018), (0.014, 0.018), (0.014, 0.011)):
-                    ring = []
-                    for j in range(18):
-                        ang = 2 * math.pi * j / 18
-                        rd = np.array([math.sin(ang), -math.cos(ang), 0.0])
-                        h_, _ = hit(cc + rd * 0.16, -rd)
-                        dist = max(0.033, float(np.dot(h_ - cc, rd)))
-                        ring.append(cc + rd * (dist + rad_s) + np.array([0, 0, dz_s]))
+                for dz_s, rad_s in ((-0.013, 0.042), (-0.013, 0.050), (0.013, 0.050), (0.013, 0.042)):
+                    ring = [cc + np.array([math.sin(ang) * rad_s * 0.96, -math.cos(ang) * rad_s * 1.06, dz_s]) for ang in np.linspace(0, 2 * math.pi, 18, endpoint=False)]
                     st_rows.append(ring)
                 grid(acc, st_rows, T["brace_strap"], wc(z_st), RECT["brace_strap"], close=True)
-            # Side silver ankle hinge rivets on the cyan brace
             for sg in (-1, 1):
-                ball(acc, np.array([ax_ + sg * 0.048, fj[1] + 0.004, SOLE + 0.072]), 0.0075, T["silver"], wfoot, RECT["silver"], n=7, m=4)
+                ball(acc, np.array([ax_ + sg * 0.045, fj[1] + 0.004, SOLE + 0.072]), 0.0072, T["silver"], wfoot, RECT["silver"], n=7, m=4)
 
         # (c) Beat-up oversized goofy sneakers (RIGHT = red/yellow high-top; LEFT = lime/purple + duct-tape!)
         def pl(x, y, z):
