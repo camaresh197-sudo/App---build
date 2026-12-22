@@ -30,4 +30,5 @@ Music length and section grid stay the same.
 ## Second pass (user 2026-12-22 ~06:25 UTC: 2 hours, "do whatever you want", until ~08:25)
 - Done + committed: S5 suit built round the hero; S9 crash into the chair; Act 1 close coverage; gameplay stage/crew/sky/sky props;
   finisher uppercut; first-person fists; S4 hero looks up.
-- Left: full tests + skip/natural state check, re-render video, send it, ask about push.
+- DONE: smoke + fight/climb bots, skip/natural state check, offline-render clock fix, video sent, cloud dimming in the climb.
+- Left: push on the go-ahead.

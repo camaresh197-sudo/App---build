@@ -115,6 +115,7 @@ void fragment() {
 	var cm := _sm("""shader_type spatial;
 render_mode unshaded, depth_draw_never, shadows_disabled, fog_disabled, cull_disabled;
 uniform sampler2D n : repeat_enable, filter_linear_mipmap;
+uniform float dim = 1.0;
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
@@ -126,7 +127,7 @@ void fragment() {
 	float lit = clamp((d - 0.35) * 2.4 + (b - texture(n, q * 0.0125 + vec2(0.02, 0.03)).r) * 1.4, 0.0, 1.0);
 	vec3 c = mix(vec3(0.20, 0.09, 0.34), vec3(1.0, 0.52, 0.50), lit);
 	c = mix(c, vec3(1.0, 0.80, 0.56), smoothstep(0.65, 1.0, lit));
-	ALBEDO = mix(c, vec3(1.0, 0.50, 0.24), smoothstep(0.35, 1.0, far) * 0.85);
+	ALBEDO = mix(c, vec3(1.0, 0.50, 0.24), smoothstep(0.35, 1.0, far) * 0.85) * dim;
 	ALPHA = mix(smoothstep(0.30, 0.52, d), 1.0, smoothstep(0.2, 0.7, far)) * smoothstep(1.0, 0.86, length(q) / 440.0) * 0.96;
 }""")
 	cm.set_shader_parameter("n", nt)
@@ -564,6 +565,7 @@ func gameplay(beat: float, tm: float, climb_h: float, climbing: bool) -> void:
 	clouds.position.y = TOP - 44.0 if climbing else TOP - 22.0
 	if not climbing: clouds.visible = true
 	bow_arc.visible = false
+	(clouds.material_override as ShaderMaterial).set_shader_parameter("dim", 0.55 if climbing else 1.0)   # hazards stay readable
 	_sky_props_tick(tm, climb_h, climbing)
 
 func duel_crew(beat: float, tm: float, az: float, cheer := false) -> void:
