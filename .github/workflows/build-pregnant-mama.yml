@@ -89,25 +89,26 @@ jobs:
           		if not sks.is_empty():
           			var sk := sks[0] as Skeleton3D
           			for pair in [
-          				["hips", Vector3(0.0, 0.0, 0.16)],
-          				["spine", Vector3(0.06, 0.18, -0.10)],
-          				["chest", Vector3(0.04, 0.12, -0.06)],
-          				["head", Vector3(-0.08, -0.18, 0.10)],
-          				["upperarm.L", Vector3(-0.25, 0.0, -1.45)],
-          				["forearm.L", Vector3(-0.45, 0.0, 0.55)],
-          				["upperarm.R", Vector3(-0.18, 0.0, 0.85)],
-          				["forearm.R", Vector3(-0.60, 0.0, -0.45)],
-          				["thigh.L", Vector3(-0.24, 0.0, -0.10)],
-          				["shin.L", Vector3(0.28, 0.0, 0.0)],
-          				["thigh.R", Vector3(0.18, 0.0, 0.10)],
-          				["ponytail_1", Vector3(0.18, 0.25, 0.0)],
-          				["ponytail_2", Vector3(0.22, 0.30, 0.0)],
+          				["hips", Vector3(0.0, 0.0, 0.14)],
+          				["spine", Vector3(0.06, 0.14, -0.08)],
+          				["chest", Vector3(0.04, 0.10, -0.05)],
+          				["head", Vector3(-0.06, -0.14, 0.08)],
+          				["upperarm.L", Vector3(-0.18, 0.0, -0.85)],
+          				["forearm.L", Vector3(-0.35, 0.0, 0.45)],
+          				["upperarm.R", Vector3(-0.16, 0.0, 0.65)],
+          				["forearm.R", Vector3(-0.45, 0.0, -0.35)],
+          				["thigh.L", Vector3(-0.22, 0.0, -0.08)],
+          				["shin.L", Vector3(0.24, 0.0, 0.0)],
+          				["thigh.R", Vector3(0.14, 0.0, 0.08)],
+          				["ponytail_1", Vector3(0.10, 0.18, 0.0)],
+          				["ponytail_2", Vector3(0.14, 0.22, 0.0)],
           			]:
           				var bi := sk.find_bone(str(pair[0]))
           				if bi >= 0:
           					var p0 := sk.get_bone_pose_rotation(bi)
-          					var e: Vector3 = pair[1]
-          					sk.set_bone_pose_rotation(bi, p0 * Quaternion.from_euler(e))
+          					var gq := (sk.get_bone_global_pose(bi).basis * Basis(p0.inverse())).orthonormalized().get_rotation_quaternion()
+          					var dq := Quaternion.from_euler(pair[1] as Vector3)
+          					sk.set_bone_pose_rotation(bi, gq.inverse() * dq * gq * p0)
 
           func _init() -> void:
           	_out_dir = ProjectSettings.globalize_path("res://").path_join("../../out")
