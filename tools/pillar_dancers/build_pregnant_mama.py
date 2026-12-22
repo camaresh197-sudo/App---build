@@ -215,28 +215,25 @@ def generate_textures(tmp_dir):
     for sgn in (-1, 1):
         ex = 512 + sgn * 64
         # Soft rosy blush below cheeks
-        bdr.ellipse([ex + sgn * 16 - 46, 515 - 28, ex + sgn * 16 + 46, 515 + 28], fill=(235, 118, 148, 95))
+        bdr.ellipse([ex + sgn * 18 - 46, 560 - 28, ex + sgn * 18 + 46, 560 + 28], fill=(235, 118, 148, 95))
         # Dramatic sky-blue + turquoise eyeshadow blended above upper lid!
-        bdr.ellipse([ex - 42, 412, ex + 42, 464], fill=(42, 186, 255, 225))
-        bdr.ellipse([ex - 30, 424, ex + 30, 462], fill=(22, 130, 230, 200))
+        bdr.ellipse([ex - 42, 426, ex + 42, 476], fill=(42, 186, 255, 225))
+        bdr.ellipse([ex - 30, 438, ex + 30, 474], fill=(22, 130, 230, 200))
     blush_layer = blush_layer.filter(ImageFilter.GaussianBlur(radius=10))
     fimg.paste(blush_layer, (0, 0), blush_layer)
     fdr = ImageDraw.Draw(fimg)
     # Crisp winged black cat-eye eyeliner & arched dark-brown eyebrows
     for sgn in (-1, 1):
         ex = 512 + sgn * 64
-        # Winged black eyeliner
-        fdr.line([(ex - sgn * 32, 456), (ex, 444), (ex + sgn * 34, 452), (ex + sgn * 52, 434)], fill=(14, 12, 18), width=8)
-        fdr.line([(ex - sgn * 24, 474), (ex + sgn * 26, 470)], fill=(35, 25, 38), width=3)
-        # Sculpted arched dark-brown eyebrow
-        fdr.line([(ex - sgn * 32, 404), (ex + sgn * 8, 386), (ex + sgn * 42, 402)], fill=(78, 42, 24), width=11)
-    # Glossy hot-pink painted lips (NO bubblegum!) at py ~= 595
-    fdr.ellipse([512 - 42, 578, 512 + 42, 622], fill=(236, 36, 126))
-    fdr.ellipse([512 - 28, 572, 512 + 4, 598], fill=(242, 42, 132))
-    fdr.ellipse([512 - 4, 572, 512 + 28, 598], fill=(242, 42, 132))
-    fdr.line([(512 - 36, 597), (512 + 36, 597)], fill=(120, 14, 56), width=4)
-    # Glossy lip highlight
-    fdr.ellipse([512 - 14, 604, 512 + 16, 614], fill=(255, 190, 224))
+        fdr.line([(ex - sgn * 32, 468), (ex, 456), (ex + sgn * 34, 464), (ex + sgn * 52, 446)], fill=(14, 12, 18), width=8)
+        fdr.line([(ex - sgn * 24, 486), (ex + sgn * 26, 482)], fill=(35, 25, 38), width=3)
+        fdr.line([(ex - sgn * 32, 418), (ex + sgn * 8, 400), (ex + sgn * 42, 416)], fill=(78, 42, 24), width=11)
+    # Glossy hot-pink painted lips (NO bubblegum!) aligned dead-center at py ~= 695 (sculpted mouth z=-0.068)
+    fdr.ellipse([512 - 42, 678, 512 + 42, 722], fill=(236, 36, 126))
+    fdr.ellipse([512 - 28, 672, 512 + 4, 698], fill=(242, 42, 132))
+    fdr.ellipse([512 - 4, 672, 512 + 28, 698], fill=(242, 42, 132))
+    fdr.line([(512 - 36, 697), (512 + 36, 697)], fill=(120, 14, 56), width=4)
+    fdr.ellipse([512 - 14, 704, 512 + 16, 714], fill=(255, 190, 224))
     p_face = os.path.join(tmp_dir, "mama_face.png")
     fimg.save(p_face)
     paths["face"] = p_face
@@ -248,11 +245,11 @@ def generate_textures(tmp_dir):
         t = y / 511.0  # 0 = root, 1 = tip (dip-dyed hot pink!)
         for x in range(0, 512, 4):
             u = x / 511.0
-            # Alternating chunky hot-pink & rich warm brown streaks + glossy dip-dyed hot-pink tips
-            streak = math.sin(u * math.tau * 4.0)
-            pink_w = max(0.0, min(1.0, (t - 0.56) / 0.24))
-            if streak > 0.32:
-                pink_w = max(pink_w, 0.85)
+            # Rich dark-brown crown/bangs with bold hot-pink streaks & dip-dyed hot-pink tips
+            streak = math.sin(u * math.tau * 3.0)
+            pink_w = max(0.0, min(1.0, (t - 0.66) / 0.22))
+            if streak > 0.58 and t > 0.16:
+                pink_w = max(pink_w, 0.90)
             # Fine strand variation
             strand = 0.90 + 0.16 * math.sin(u * math.tau * 28.0)
             br_r, br_g, br_b = 104 * strand, 54 * strand, 30 * strand
@@ -466,10 +463,12 @@ def build_limbs(mat_skin, mat_nails):
         dir_f = (wri - elb).normalized()
 
         # Continuous arm loft from deep inside shoulder -> deltoid -> bicep -> elbow -> forearm -> wrist
+        # Smooth rounded deltoid cap sitting cleanly inside the sloped shoulder
+        add_uv_sphere(bm_s, sh + Vector((-side * 0.012, 0.0, -0.014)), (0.064, 0.060, 0.062), segs=12, rings=8)
         pts = [
-            (sh - dir_u * 0.045, 0.068, 0.066),
-            (sh, 0.064, 0.062),
-            (sh.lerp(elb, 0.35), 0.056, 0.055),
+            (sh + Vector((-side * 0.018, 0.0, -0.022)), 0.060, 0.058),
+            (sh.lerp(elb, 0.12), 0.058, 0.056),
+            (sh.lerp(elb, 0.38), 0.054, 0.053),
             (sh.lerp(elb, 0.72), 0.050, 0.049),
             (elb, 0.046, 0.046),
             (elb.lerp(wri, 0.32), 0.046, 0.046),
@@ -724,12 +723,14 @@ def build_hair(mat_hair, mat_scrunchie):
         # Fan outward at top, arch gracefully back (+Y) and cascade down with spiky tapered hot-pink tips!
         spread = 0.095 if k % 2 == 0 else 0.068
         drop = 0.42 + (0.06 if k % 3 == 0 else 0.0)
-        p0 = scr_c + Vector((rad_x * 0.024, rad_y * 0.020, 0.0))
-        p1 = scr_c + Vector((rad_x * spread * 0.65, 0.055 + rad_y * 0.040, 0.095 + 0.025 * (1.0 - abs(rad_x))))
-        p2 = scr_c + Vector((rad_x * spread * 1.25, 0.145 + rad_y * 0.045, 0.010 - 0.025 * abs(rad_x)))
-        p3 = scr_c + Vector((rad_x * spread * 1.15, 0.165 + rad_y * 0.035, -drop * 0.52))
-        p4 = scr_c + Vector((rad_x * spread * 0.92, 0.125 + rad_y * 0.028, -drop))
-        make_hair_ribbon(bm_h, uv, [p0, p1, p2, p3, p4], [0.028, 0.046, 0.052, 0.036, 0.005], [0.020, 0.030, 0.030, 0.020, 0.004], segs_u=6)
+        p0 = scr_c + Vector((rad_x * 0.022, rad_y * 0.018, 0.0))
+        p1 = scr_c + Vector((rad_x * spread * 0.45, 0.030 + rad_y * 0.028, 0.068 + 0.018 * (1.0 - abs(rad_x))))
+        p2 = scr_c + Vector((rad_x * spread * 0.85, 0.088 + rad_y * 0.040, 0.088 + 0.015 * (1.0 - abs(rad_x))))
+        p3 = scr_c + Vector((rad_x * spread * 1.18, 0.142 + rad_y * 0.045, 0.028 - 0.020 * abs(rad_x)))
+        p4 = scr_c + Vector((rad_x * spread * 1.20, 0.168 + rad_y * 0.038, -drop * 0.28))
+        p5 = scr_c + Vector((rad_x * spread * 1.10, 0.156 + rad_y * 0.032, -drop * 0.65))
+        p6 = scr_c + Vector((rad_x * spread * 0.88, 0.122 + rad_y * 0.024, -drop))
+        make_hair_ribbon(bm_h, uv, [p0, p1, p2, p3, p4, p5, p6], [0.026, 0.040, 0.048, 0.052, 0.044, 0.028, 0.004], [0.018, 0.026, 0.030, 0.030, 0.024, 0.016, 0.003], segs_u=6)
 
     o_hair = new_obj("Mama_Hair", bm_h, mat_hair)
 
@@ -773,7 +774,8 @@ def build_outfit_and_accessories(mat_bra, mat_bra_trim, mat_shorts, mat_belt, ma
                     d2 = bx * bx + bz * bz
                     if d2 < 1.0:
                         y -= math.pow(1.0 - d2, 0.78) * 0.088 * max(0.0, -cy)
-            ring.append(Vector((x * 1.03, y * 1.04 - (0.004 if cy < 0 else -0.004), z_use)))
+            belly_clr = 0.014 if (z < 1.335 and cy < -0.25) else 0.0
+            ring.append(Vector((x * 1.035, y * 1.045 - (0.008 + belly_clr if cy < 0 else -0.004), z_use)))
         brings.append(ring)
     add_loft(bm_bra, brings, cap_bot=False, cap_top=False)
     o_bra = new_obj("Mama_Bra", bm_bra, mat_bra)
@@ -1055,11 +1057,11 @@ def weight_mesh(obj, arm_obj):
             w["thigh.L" if p.x < 0.0 else "thigh.R"] = 0.7
             w["hips"] = 0.3
         elif nm == "Mama_Shorts":
-            if p.z < 0.82:
+            if p.z < 0.84:
                 sd = "L" if p.x < 0.0 else "R"
-                t = smoothstep(0.84, 0.73, p.z)
-                w["hips"] = 1.0 - t * 0.85
-                w["thigh." + sd] = t * 0.85
+                t = smoothstep(0.85, 0.73, p.z)
+                w["hips"] = 1.0 - t * 0.95
+                w["thigh." + sd] = t * 0.95
             else:
                 w["hips"] = 0.85
                 w["spine"] = 0.15
