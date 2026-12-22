@@ -19,3 +19,5 @@ Music length and section grid stay the same.
 - step 1
 - Stills by song time: add `cut` to the pillar shotter args (shotter.gd); my wrapper splits over 4 runs, 16 stills = 28 s.
 - Step 1 design: one GLB, 5 skinned meshes (grp 0..4 as today), rigid weights, one shader (vertex colour + UV = gloss/glow, fake studio reflection because the level has none), fly-in done in the vertex shader; his body mesh hidden once fully armoured.
+- DONE step 1: tools/pillar_robots/{shapes,glbout,robot_jeff}.py -> art/robot_jeff.glb (162k tris, 5 draw calls), scripts/robot_shell.gd (shader + attach), pillar.gd old 193-primitive armour deleted. `_armor_fly` drives the shader's `fly`; `_jbody_show` hides Jeff's own body when all 5 groups are on.
+- Jeff's mouth never moves in this level (no face code in pillar.gd at all): needs lip data from the final song.

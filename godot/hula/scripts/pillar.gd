@@ -232,6 +232,7 @@ var cage_node: Node3D
 var amp_nodes: Array = []
 var dancer_grp: Node3D
 var dancers: Array = []
+var suit_rig: Dictionary = {}
 var suit_parts: Dictionary = {}
 var suit_rest: Dictionary = {}
 var _frozen := false
@@ -1897,25 +1898,7 @@ func _load_suit() -> void:
 		if nd:
 			suit_parts[nm] = nd
 			suit_rest[nm] = nd.transform
-	# ankle joints: the GLB pivots foot_L/R at y -0.45 under shin_L/R and bridges the gap to the shin cuff only with its
-	# Suit_Dark (near-black) ankle sleeve + rod, which read as floating boots against the black void in the S7 low-angle
-	# cuts; recolour those near-black boot/shin surfaces as leather so the ankle reads as a joint everywhere the suit shows
-	var leather_mat: StandardMaterial3D = _get_mat(Color("8a5222"), "lit")
-	for sfx in ["L", "R"]:
-		for pn2 in ["shin_", "foot_"]:
-			var leg_nd: Node3D = suit_parts.get(pn2 + sfx, null)
-			var leg_mi := leg_nd as MeshInstance3D
-			if leg_mi == null: continue
-			var leg_mesh: Mesh = leg_mi.mesh
-			if leg_mesh == null: continue
-			for si in leg_mesh.get_surface_count():
-				var smat: Material = leg_mesh.surface_get_material(si)
-				var is_dark: bool = false
-				if smat is StandardMaterial3D:
-					var sc: Color = (smat as StandardMaterial3D).albedo_color
-					is_dark = sc.r < 0.08 and sc.g < 0.08 and sc.b < 0.08
-				if smat != null and String(smat.resource_name) == "Suit_Dark": is_dark = true
-				if is_dark: leg_mi.set_surface_override_material(si, leather_mat)
+	suit_rig = RobotShell.dress_suit(suit)
 	suit_par.clear()
 	var by_node := {}
 	for nm in suit_parts: by_node[suit_parts[nm]] = nm
