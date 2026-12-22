@@ -698,3 +698,8 @@ User: "Jeff's dance moves are really stiff ... super limber ... rework everythin
 - 148,406 tris / 20 surfaces -> 51,351 / 3; alone on the software renderer 49.6 -> 23.2 ms/frame. Same splice as Jeff (W359), so rig, clips and face shapes are unchanged.
 - Skin that looked right in Blender turned pink under the boss spots; it had to be painted about 30% darker. Judge skin colour in a boss render, not in Blender.
 - Perf timings taken while renders run are useless (old 62, new 46 ms); rerun with nothing else going.
+
+### W361 (2026-12-22) Patrick's dances were stiff because most bones never moved; fixed by post-processing the clips
+- In every dance the shoulders, wrists, fingers, twist bones and chest_up had constant tracks. `tools/boss_starfish/v2/fluid.py` works on the GLB (no Blender, 5 s, all 39 clips): late spine, weight shift with IK-pinned feet, shoulders that follow the arms, spring lag on wrists and fingers, 10 new swinging bones.
+- Springs are solved as a linear filter (`lfilter`, three laps on loops so the seam matches); stepping them with scipy Rotations took over 100 s without finishing.
+- The same script idea would fit Jeff's boss clips.
