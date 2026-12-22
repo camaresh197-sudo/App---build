@@ -13,7 +13,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation as R
 from scipy.interpolate import PchipInterpolator
 A = np.array; B = .42; X, Y, Z = np.eye(3); rad = np.radians
-NAMES = {"J": ("vogue", "disco_point", "duo_hipbump", "run_man", "grapevine_l", "grapevine_r", "blow_kiss"), "P": ("disco_point", "duo_hipbump", "run_man", "grapevine_l", "grapevine_r")}
+NAMES = {"J": ("dance", "vogue", "disco_point", "duo_hipbump", "run_man", "grapevine_l", "grapevine_r", "blow_kiss"), "P": ("dance", "disco_point", "duo_hipbump", "run_man", "grapevine_l", "grapevine_r")}
 HITS = (.60, 1.02, 1.44)
 unit = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 def ss(a, b, x): t = np.clip((np.asarray(x, float) - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
@@ -203,7 +203,61 @@ def blow_kiss(who):
 LIPS = (.0, .055, .165)                                                                                              # just off his lips, from the head joint
 
 
-MOVES = {"vogue": vogue, "disco_point": disco, "duo_hipbump": bump, "run_man": run_man, "grapevine_r": grapevine, "grapevine_l": lambda w: grapevine(w, False), "blow_kiss": blow_kiss}
+def dance(who):
+    """The groove they dance between the set pieces (replaces the old loop that just waved its hands up and down): 4 beats, a side
+    point with the hand on the hip, a scoop through the knees, the lunge and high point on the other side, a goalpost pop up
+    (elbows out, forearms up), a roll down, then a low open snap. One stance, the heels pop and drop: no sliding feet."""
+    S = 1. if who == "J" else .86; t, clock = looped()
+    F = lambda x, z, l=0, y=0, h=0: (x, z, l, y, h)
+    FL = lambda h=0: F(.12, 0, 0, 10, h); FR = lambda h=0: F(-.28, .04, 0, -22, h)                 # planted stance: left under him, right out to his right
+    p0 = dict(hip=(.085, -.080, .012), hrot=(-2, -6, 9), torso=(1, -16, -10), head=(-5, -26, 7),
+              armR=(-.86, -.26, .44, -.90, -.22, .38), handR=(-.82, -.36, .44, .05, -.15, .99), gripR=(.12, .18),
+              armL=HIP(1), handL=HH(1), gripL=(.30, .45), footL=FL(0), footR=FR(44))
+    p0v = dict(hip=(.0, -.145, -.005), hrot=(7, -2, 2), torso=(11, -4, -2), head=(3, -4, 1),
+               armR=(-.62, -.10, .78, -.20, .10, .97), handR=(-.15, .30, .94, .1, .1, .99), gripR=(.20, .30),
+               armL=(.56, -.20, .80, .10, .20, .97), handL=(.0, .35, .93, -.1, .1, .99), gripL=(.20, .30),
+               footL=FL(12), footR=FR(28))
+    p1 = dict(hip=(-.125, -.115, .018), hrot=(2, 10, -12), torso=(-2, 24, 13), head=(-6, 30, -8),
+              armL=(.60, .62, .48, .74, .60, .28), handL=(.70, .60, .35, -.05, -.2, .98), gripL=(.10, .16),
+              armR=(-.30, -.78, .54, .46, -.60, .64), handR=(.42, -.64, .62, .15, .05, .99), gripR=(.14, .22),
+              footL=FL(42), footR=FR(0))
+    p1v = dict(hip=(-.02, -.150, -.008), hrot=(10, 4, -2), torso=(14, 8, 2), head=(4, 8, -1),
+               armL=(.76, -.16, .64, .10, .44, .89), handL=(.0, .55, .84, -.1, .05, .99), gripL=(.30, .40),
+               armR=(-.72, -.10, .68, -.10, .55, .83), handR=(-.1, .6, .8, .1, .05, .99), gripR=(.30, .40),
+               footL=FL(20), footR=FR(12))
+    p2 = dict(hip=(.015, -.035, .022), hrot=(-7, 0, 2), torso=(-11, 0, -2), head=(-9, 0, 0),
+              armL=(.84, .10, .28, .46, .80, .30), handL=(.42, .82, .30, .05, 0, .99), gripL=(.05, .12),
+              armR=(-.84, .10, .28, -.46, .80, .30), handR=(-.42, .82, .30, -.05, 0, .99), gripR=(.05, .12),
+              footL=FL(0), footR=FR(0))
+    p2v = dict(hip=(0, -.155, -.02), hrot=(15, 0, 0), torso=(20, 0, 0), head=(9, 0, 0),
+               armL=(.56, -.46, .69, .22, -.18, .96), handL=(.1, -.2, .97, 0, .1, .99), gripL=(.15, .22),
+               armR=(-.56, -.46, .69, -.22, -.18, .96), handR=(-.1, -.2, .97, 0, .1, .99), gripR=(.15, .22),
+               footL=FL(0), footR=FR(0))
+    p3 = dict(hip=(0, -.095, .015), hrot=(-4, 0, 0), torso=(-6, 0, 0), head=(-6, 0, 0),
+              armL=(.80, -.42, .43, .86, -.30, .42), handL=(.84, -.28, .46, .05, .15, .98), gripL=(.08, .15),
+              armR=(-.80, -.42, .43, -.86, -.30, .42), handR=(-.84, -.28, .46, -.05, .15, .98), gripR=(.08, .15),
+              footL=FL(0), footR=FR(0))
+    p3v = dict(hip=(.03, -.140, -.005), hrot=(6, -4, 3), torso=(9, -10, -4), head=(2, -12, 2),
+               armR=(-.64, -.20, .74, -.74, .10, .66), handR=(-.6, .0, .8, .02, -.05, .99), gripR=(.12, .20),
+               armL=(.60, -.40, .70, -.05, -.10, .99), handL=(-.10, -.20, .97, -.1, .1, .99), gripL=(.30, .40),
+               footL=FL(4), footR=FR(38))
+    st = [(0, "hit", .28, p0), (.66, "via", 0, p0v), (1, "hit", .28, p1), (1.66, "via", 0, p1v), (2, "hit", .28, p2), (2.66, "via", 0, p2v),
+          (3, "hit", .28, p3), (3.66, "via", 0, p3v)]
+    f, lag = phrase(51, st, clock, loop=4.)
+    return dict(S=S, t=t, f=f, lag=lag, knee=(.34, .34), ik={"L": [], "R": []})
+
+
+MOVES = {"dance": dance, "vogue": vogue, "disco_point": disco, "duo_hipbump": bump, "run_man": run_man, "grapevine_r": grapevine, "grapevine_l": lambda w: grapevine(w, False), "blow_kiss": blow_kiss}
+WRIST_MAX = float(os.environ.get("WRIST_MAX", "70"))                                                                   # degrees the hand may fold off the forearm
+def wrist_limit(fw, k, sx):
+    """the fingers direction is a world aim: when the hand lags a fast arm swing it can point back along the forearm. Rotate it about the
+    wrist until the bend is WRIST_MAX, keeping the palm normal; the rest pose sits at 4-6 degrees."""
+    if WRIST_MAX <= 0: return k
+    k = k.copy(); d = unit(k[:, :3]); cs = (fw * d).sum(1); over = cs < np.cos(rad(WRIST_MAX))
+    if over.any():
+        ax = unit(np.cross(fw[over], d[over])); th = np.arccos(np.clip(cs[over], -1, 1)) - rad(WRIST_MAX)
+        d[over] = R.from_rotvec(-ax * th[:, None]).apply(d[over]); k[over, :3] = d[over]
+    return k
 def pose(name, who, I, RQ, RT, ORD, PAR, grest, fk):
     c = MOVES[name](who); S, t, f_, lg = c["S"], c["t"], c["f"], c["lag"]; T = len(t); c.update({k: f_[k](lg[k]) for k in ("hip", "hrot", "torso", "head")}); one = np.ones(T); G0 = {i: grest(i) for i in ORD}
     L = {i: R.from_quat(np.tile(RQ[i].as_quat(), (T, 1))) for i in ORD}; P = {i: np.tile(RT[i], (T, 1)) for i in ORD}
@@ -235,7 +289,7 @@ def pose(name, who, I, RQ, RT, ORD, PAR, grest, fk):
         ax = unit(w - p0); bend = (el - p0) - ((el - p0) * ax).sum(1, keepdims=True) * ax; two("upperarm." + q, "forearm." + q, "hand." + q, w, bend / l1 + .12 * A([sx * .6, -.5, -.6]), -Z)
         if "roll" in c:                                                                                 # upper arm rolled about itself, forearm rolled back: same pose, but it blends with the clip before
             z = R.from_rotvec(np.outer(rad(c["roll"][q]), Y)); L[a] = L[a] * z; L[m] = z.inv() * L[m]
-        k = f_["hand" + q](lg["hand"]); f0 = G0[fn("middle", 1, q)][1] - G0[ha][1]; n0 = np.cross(f0, G0[fn("index", 1, q)][1] - G0[fn("pinky", 1, q)][1]); n0 = unit(n0 * -np.sign(n0[0] * sx)); L[ha] = fk(L, P)[0][PAR[ha]].inv() * R.from_matrix(frame(k[:, :3], k[:, 3:]) @ np.swapaxes(frame(f0[None], n0[None]), 1, 2)) * G0[ha][0]
+        k = f_["hand" + q](lg["hand"]); f0 = G0[fn("middle", 1, q)][1] - G0[ha][1]; n0 = np.cross(f0, G0[fn("index", 1, q)][1] - G0[fn("pinky", 1, q)][1]); n0 = unit(n0 * -np.sign(n0[0] * sx)); gr, gp = fk(L, P); k = wrist_limit(unit(gp[ha] - gp[m]), k, sx); L[ha] = gr[PAR[ha]].inv() * R.from_matrix(frame(k[:, :3], k[:, 3:]) @ np.swapaxes(frame(f0[None], n0[None]), 1, 2)) * G0[ha][0]
         cx = unit(np.cross(f0, n0)); gk = f_["grip" + q](lg["grip"])                                                                  # fingers close toward the palm
         for fg in ("index", "middle", "ring", "pinky"):
             g = f_["grip" + q](lg["grip"] + {"index": 0, "middle": .012, "ring": .024, "pinky": .036}[fg])[:, 0 if fg == "index" else 1]
