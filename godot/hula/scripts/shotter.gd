@@ -980,7 +980,7 @@ func _pillar_run(a: Array, m) -> void:
 			get_viewport().get_texture().get_image().save_png("%s/t%06.2f.png" % [out, float(times[ti])])
 			print("pillar: shot %.2f state=%s phase=%s t=%.2f armor=%.1f jeff=%.0f h=%.1f" % [float(times[ti]), str(b.state), str(b.phase), b.t, m.hp, b.jeff_hp, b.climb_h])
 			ti += 1
-		if b.t > 320.0 or (times.size() > 0 and ti >= times.size() and not "full" in a and not bot): break
+		if b.t > 320.0 or (times.size() > 0 and ti >= times.size() and not "full" in a and (not bot or "stop" in a)): break
 	print("pillar: end state=%s won=%s t=%.2f armor=%.1f jeff_hp=%.0f hits=%d score=%d duets=%d" % [str(m.state), str(m.won), b.t, m.hp, b.jeff_hp, b.hits_taken, b.score, b.duets_hit])
 	if b.has_method("qa_info"): print("pillar: info ", b.qa_info())
 

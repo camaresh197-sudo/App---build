@@ -3579,6 +3579,7 @@ func _hurt(dmg: float, label := "") -> void:
 	if invuln > 0.0:
 		_popup(_cpos + _cfw * 2.2, "DODGED!", C_CYAN)
 		return
+	if state == "fight": dmg *= [1.0, 0.55, 0.5, 0.9][clampi(play.ph, 0, 3)]      # an idle player lasts about 20 s in any round
 	if guard_on:
 		dmg *= 0.22
 		_popup(_cpos + _cfw * 2.2, "BLOCKED!", C_CYAN)

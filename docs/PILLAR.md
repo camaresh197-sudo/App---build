@@ -250,7 +250,7 @@ crew dancing in one unison arc behind Jeff.
   dodges/milestones/bands.
   (Never pass frame `times` with `--headless`: screenshots await `RenderingServer.frame_post_draw`, pass `-` instead.)
 - Since 2026-12-22 the bot also plays the course and the rounds (`bot_climb`, `bot_fight`): full climb + fight + outro wins at t ≈ 154 s without god,
-  100 HP left; `PILLAR_BOT_LAZY=1` (never punches or parries) wins with 39 HP. Args: `trans=2|3`, `grab`, `finish=SEC`, and `ocut` + times = outro stills by song time.
+  100 HP left; `PILLAR_BOT_LAZY=1` (never punches or parries) wins with 39 HP; no input at all dies in 13-22 s in any round (`_hurt` scales damage per round). Args: `trans=2|3`, `grab`, `finish=SEC`, and `ocut` + times = outro stills by song time.
 - Frames: `… OUT 0 pillar "1.2,4.6,25.0"` with a display (`skip=S` jumps `intro_t`/`t` to S); `climb bot god`, `fight bot god`, `cage`,
   `finish`, `climb=30`, `fight=1400`.
 - Video/audio: `py tools/render_pillar.py out.mp4 --end 248 [--scale 1.0]` (`bot god nointroskip`, full cutscene + 60 s climb to the 238 m stage + duel; v9 preview `preview/pillar_qa/pillar_preview_v9.mp4`, 248 s window, audio 238.38 s, RMS -19.3 dBFS, peak -0.93 dBFS, 0 clipped).
