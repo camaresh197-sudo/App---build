@@ -342,6 +342,9 @@ def cmd_full(a):
     ib = os.path.join(HERE, "intro_blow.py")                                             # the intro blowjob (duo_blow, 10 s) in both glbs
     if os.path.isfile(ib):
         step("intro blow clip", [sys.executable, ib, "--bake", jeff, os.path.join(post, "patrick.glb")], os.path.join(out, "intro_blow.log"))
+    gp = os.path.join(HERE, "grope_pj.py")                                               # duo_grope_pj re-solved on the current bodies
+    if os.path.isfile(gp):
+        step("grope clip", [sys.executable, gp, "--bake", jeff, os.path.join(post, "patrick.glb")], os.path.join(out, "grope_pj.log"))
     data = json.load(open(moves_json))
     for k in JP_FIX:
         if k in data: data[k]["who"] = "JP"
