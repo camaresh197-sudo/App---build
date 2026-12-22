@@ -13,11 +13,12 @@ const LIPS := "res://data/data_pillar_lips.json"
 const SUIT_Z := 15.0            # where the suit stands in the arena (S8), in front of the pillar
 const ORDER := ["pelvis", "torso", "chest_core", "beads", "backpack", "thruster_L", "thruster_R", "neck", "head", "visor", "crest_V", "ear_L", "ear_R",
 	"shoulder_L", "shoulder_R", "upperarm_L", "upperarm_R", "forearm_L", "forearm_R", "fist_L", "fist_R", "thigh_L", "thigh_R", "shin_L", "shin_R", "foot_L", "foot_R"]
-# assembly order: the head comes first, so it can ask "Where did I get this suit?" with nothing under it
-const STAGE := {"neck": 0, "head": 0, "visor": 0, "crest_V": 0, "ear_L": 0, "ear_R": 0, "pelvis": 1, "torso": 1, "chest_core": 2, "beads": 2,
-	"backpack": 3, "thruster_L": 3, "thruster_R": 3, "shoulder_L": 4, "shoulder_R": 4, "upperarm_L": 4, "upperarm_R": 4, "forearm_L": 4, "forearm_R": 4,
-	"fist_L": 5, "fist_R": 5, "thigh_L": 6, "thigh_R": 6, "shin_L": 6, "shin_R": 6, "foot_L": 6, "foot_R": 6}
+# assembly order: from the boots up, around the hero; the helmet comes down over his head last
+const STAGE := {"foot_L": 0, "foot_R": 0, "shin_L": 1, "shin_R": 1, "pelvis": 2, "thigh_L": 2, "thigh_R": 2, "torso": 3, "chest_core": 3, "beads": 3,
+	"backpack": 4, "thruster_L": 4, "thruster_R": 4, "shoulder_L": 4, "shoulder_R": 4, "upperarm_L": 4, "upperarm_R": 4, "forearm_L": 4, "forearm_R": 4,
+	"fist_L": 5, "fist_R": 5, "neck": 6, "head": 6, "visor": 6, "crest_V": 6, "ear_L": 6, "ear_R": 6}
 const LAND_B := [1.0, 6.0, 12.0, 18.0, 24.0, 33.0, 36.0]      # beat (from S5) each stage hits home
+const HERO_UP := 0.60                                           # how far the legs jack him up
 const FLY := 0.46
 
 var L                            # pillar.gd
@@ -279,8 +280,43 @@ func props_off() -> void:
 	for b in beams: b.visible = false
 
 # gameplay: everything of the show goes away
+# the real hero, standing in the hangar while the suit is built round him (borrowed from the chair; stop() gives him back)
+var _hero_home := false
+func hero_stand(pos: Vector3, look := 0.0, arms := 0.0) -> void:
+	var h = L._seat_h3d; var pv: Node3D = L.seat_hero
+	if h == null or pv == null: return
+	if pv.get_parent() != bay:
+		pv.get_parent().remove_child(pv); bay.add_child(pv); _hero_home = false
+	pv.visible = true; pv.position = pos; pv.rotation = Vector3(0, PI, 0)
+	h.look = Vector2(look, 0.0)
+	h.pose(0.0, 0.0, 0.0)
+	for sd in ["l", "r"]:
+		var d := -1.0 if sd == "l" else 1.0
+		(h.j["shoulder_" + sd] as Node3D).rotation = Vector3(0.0, 0.0, d * (0.10 + 1.0 * arms))
+		(h.j["elbow_" + sd] as Node3D).rotation = Vector3(-0.15, 0.0, 0.0)
+	h._rig_sync()
+
+func hero_sit() -> void:
+	var h = L._seat_h3d; var pv: Node3D = L.seat_hero
+	if h == null or pv == null or _hero_home: return
+	if pv.get_parent() != L.seat_lift:
+		pv.get_parent().remove_child(pv); L.seat_lift.add_child(pv)
+	pv.visible = false; pv.rotation = Vector3.ZERO; pv.position = Vector3(0, L.SEAT_HERO_DY, L.SEAT_HERO_DZ)
+	h.look = Vector2.ZERO
+	h.pose(0.0)
+	for sd in ["l", "r"]:
+		var d := -1.0 if sd == "l" else 1.0
+		(h.j["hip_" + sd] as Node3D).rotation = Vector3(-1.50, 0.0, -0.05 * d)
+		(h.j["knee_" + sd] as Node3D).rotation = Vector3(1.50, 0.0, 0.0)
+		(h.j["ankle_" + sd] as Node3D).rotation = Vector3.ZERO
+	(h.j["pelvis"] as Node3D).rotation = Vector3.ZERO
+	(h.j["pelvis"] as Node3D).position = Vector3(0.0, 0.82, 0.0)
+	h._rig_sync()
+	_hero_home = true
+
 func stop() -> void:
 	props_off()
+	hero_sit()
 	if L.seat_hero:                                              # the crash ends on the last frame: his hat would fill the climb view
 		L.seat_hero.visible = false; L.seat_hero.position = Vector3(0, L.SEAT_HERO_DY, L.SEAT_HERO_DZ)
 	for n in [deck, clouds, bow_arc, gas, tails, bay, bay_roof, splat, turd]:
@@ -516,6 +552,7 @@ func scene(tm: float) -> bool:
 	if tm < _last_tm - 0.05 or tm > _last_tm + 1.5: _fired.clear()
 	_last_tm = tm
 	props_off()
+	if tm < L.mk_s5 or tm >= L.mk_s6 + 4.0 * BT: hero_sit()
 	var done := true
 	if tm < L.mk_s1: done = false
 	elif tm < L.mk_s2: s1(tm, (tm - L.mk_s1) / BT)
@@ -775,7 +812,7 @@ func _build_state(tm: float, b5: float) -> Array:
 		if tm < t0: continue
 		up = st; ages[st] = tm - t0
 		if once("land%d" % st, tm, t0 + 0.38):
-			_clank(tm, st, Vector3(0, [2.45, 1.7, 1.9, 1.9, 1.8, 1.3, 0.6][st], 0.35), "SUIT UP!" if st == 6 else "CLANK!")
+			_clank(tm, st, Vector3(0, [0.3, 0.8, 1.4, 1.8, 2.0, 1.2, 2.6][st], 0.35), "SUIT UP!" if st == 6 else "CLANK!")
 		flash(tm, t0 + 0.38, 0.32)
 	return [up, ages]
 
@@ -787,42 +824,45 @@ func _kick(b5: float) -> float:                                   # camera kick 
 
 # ---- S5: the hangar. The head turns up first and looks for the rest of itself
 func s5(tm: float, b: float) -> void:
-	_in_bay(tm)
-	gl(0.30)
+	_in_bay(tm, 0.25)
+	gl(0.22)
 	var bs := _build_state(tm, b)
 	parts(bs[0])
-	var prog := "rest"
 	var ks: Array
-	if b < 6.0: ks = Moves.at("shrug ~wag hands - wag2 ~wag2 rest", b, false)            # only the head shows: it looks round and down
-	elif b < 12.0: ks = Moves.at("flex hands - ~shrug shrug look", b - 6.0, false)
-	elif b < 18.0: ks = Moves.at("flex ~wag wag flex hands -", b - 12.0, false)
-	elif b < 24.0: ks = Moves.at("look boxb ~boxa boxa look -", b - 18.0, false)
+	if b < 24.0: ks = Moves.at("rest", b, true)
 	else: ks = Moves.at("flex flexs ~flexs boxc ~boxc flex ptfwd -", b - 24.0, false)
 	var kick := _kick(b)
-	ks[0] = Vector3(ks[0].x * 0.4, 0.05 * sin(tm * 2.0) - 0.10 * kick, 0)               # no legs yet: it hangs in the scanner rings
+	var up := HERO_UP * Moves.spring((b - float(LAND_B[1])) * 0.9)                  # the shins click in and hoist him
+	ks[0] = Vector3(0, 0.0, 0)
 	var yaw := 0.0
-	if b >= 18.0 and b < 24.0: yaw = lerpf(0.0, PI, smoothstep(17.4, 18.4, b)) * (1.0 - smoothstep(22.8, 23.8, b))
-	suit(Vector3(0, 0.12, 0), yaw, ks, 1.0, bs[1])
-	face("wide" if b < 3.0 else ("sad" if b < 6.0 else ("happy" if b < 12.0 else ("ready" if b < 24.0 else "smug"))), tm, clampf((b - 1.0) * 3.0, 0.0, 1.0) * (0.55 + 0.45 * step_f(0.3, fposmod(b * 7.0, 1.0)) if b < 1.8 else 1.0))
-	spot(Vector3(2.4, 5.4, 4.6), Vector3(0, 1.7, 0))
+	suit(Vector3(0, 0.0, 0), yaw, ks, 1.0, bs[1])
+	# he looks left, right, down at his boots, straight ahead
+	var lk := 0.0
+	if b < 1.0: lk = 0.0
+	elif b < 3.0: lk = 0.9
+	elif b < 5.0: lk = -0.9
+	elif b > 12.0 and b < 15.0: lk = 0.7
+	elif b > 15.0 and b < 18.0: lk = -0.7
+	hero_stand(Vector3(0, up - 0.02, 0), lk, 0.5 * Moves.spring((b - 6.0)) * (1.0 - Moves.spring(b - 22.0)))
+	spot(Vector3(2.4, 5.4, 4.6), Vector3(0, 1.5, 0))
 	var sh := jit(0.10 * kick)
 	var fk := 5.0 * kick
-	if b < 6.0:
+	if b < 6.0:                                                                      # alone, then the boots
 		var u := b / 6.0
-		cam(Vector3(0.7 - 0.9 * u, 1.75, 2.9 - 0.6 * u) + sh, Vector3(0, 2.32, 0), 44.0 + fk)
-	elif b < 12.0:
+		cam(Vector3(0.9 - 0.5 * u, 1.15, 3.9 - 0.4 * u) + sh, Vector3(0, 0.95, 0), 48.0 + fk)
+	elif b < 12.0:                                                                   # hoisted
 		var u := (b - 6.0) / 6.0
-		cam(Vector3(-1.6 + 1.1 * u, 1.55, 4.8 - 0.5 * u) + sh, Vector3(0, 1.95, 0), 44.0 + fk)
-	elif b < 18.0:
+		cam(Vector3(-2.2 + 0.9 * u, 0.7, 4.0) + sh, Vector3(0, 1.1 + 0.4 * u, 0), 48.0 + fk)
+	elif b < 18.0:                                                                   # the hips close
 		var u := (b - 12.0) / 6.0
-		cam(Vector3(1.0 - 0.6 * u, 1.75, 2.9 + 0.5 * u) + sh, Vector3(0, 1.98, 0), 42.0 + fk)
-	elif b < 24.0:
+		cam(Vector3(1.9 - 0.7 * u, 1.7, 3.6) + sh, Vector3(0, 1.6, 0), 46.0 + fk)
+	elif b < 24.0:                                                                   # the chest closes round him
 		var u := (b - 18.0) / 6.0
-		cam(Vector3(-1.3 + 0.8 * u, 2.3, 3.9 + 0.2 * u) + sh, Vector3(0, 1.95, 0), 43.0 + fk)
+		cam(Vector3(-0.9 + 0.6 * u, 2.2, 3.0 - 0.3 * u) + sh, Vector3(0, 2.0, 0), 40.0 + fk)
 	else:
 		var u := (b - 24.0) / 8.0
 		var a := lerpf(0.75, -0.35, smoothstep(0.0, 1.0, u))
-		cam(Vector3(sin(a) * 5.2, 1.5 + 0.2 * u, cos(a) * 5.2) + sh, Vector3(0, 1.72, 0), 46.0 + fk)
+		cam(Vector3(sin(a) * 5.2, 1.6 + 0.2 * u, cos(a) * 5.2) + sh, Vector3(0, 1.75, 0), 46.0 + fk)
 	flash(tm, L.mk_s5 + 12.0 * BT, 0.15); flash(tm, L.mk_s5 + 18.0 * BT, 0.15)
 
 static func step_f(e: float, x: float) -> float: return 1.0 if x >= e else 0.0
@@ -841,15 +881,17 @@ func s6(tm: float, b: float) -> void:
 		for q in [8.0, 9.0, 10.0, 11.0]:                              # "watch it grow": four ratchets up to full height
 			up += 0.05 * Moves.spring(b - float(q) + 0.2)
 			if once("grow%s" % q, tm, L.mk_s6 + float(q) * BT): L._sfx("clank", 0.8); L._suit_ring(tm, L.C_CYAN)
-		if b < 4.0: ks[0] = Vector3(0, 0.05 * sin(tm * 2.0), 0)
+		if b < 8.0: ks = Moves.at("rest", b, true)
 		var sp := 0.0
 		if b >= 12.0: sp = TAU * 3.0 * smoothstep(12.6, 16.0, b)
-		suit(Vector3(0, 0.12 * (1.0 - smoothstep(3.6, 4.0, b)), 0), sp, ks, 0.92 + up, bs[1])
+		suit(Vector3.ZERO, sp, ks, 1.0 + 0.6 * (up - 0.08) * float(b >= 8.0), bs[1])
+		if b + 32.0 < float(LAND_B[6]) - 0.02: hero_stand(Vector3(0, HERO_UP - 0.02, 0), 0.0, 0.0)
+		else: hero_sit()
 		face("happy" if b < 4.0 else ("angry" if b < 8.0 else ("wide" if b < 12.0 else "smug")), tm)
 		spot(Vector3(2.2, 5.0, 4.6), Vector3(0, 1.3, 0))
 		var k := _kick(b + 32.0)
 		flash(tm, L.mk_s6 + 8.0 * BT, 0.2); flash(tm, L.mk_s6 + 12.0 * BT, 0.2)
-		if b < 4.0: cam(Vector3(0.5 - 0.3 * b, 1.7, 4.1 - 0.12 * b) + jit(0.12 * k), Vector3(0, 1.75, 0), 48.0 + 5.0 * k)
+		if b < 4.0: cam(Vector3(0.5 - 0.3 * b, 2.1, 3.7 - 0.12 * b) + jit(0.12 * k), Vector3(0, 2.05, 0), 42.0 + 5.0 * k)
 		elif b < 8.0: cam(Vector3(1.5 - 0.15 * (b - 4.0), 0.45, 3.9) + jit(0.14 * k), Vector3(0, 0.95, 0), 50.0 + 6.0 * k)
 		elif b < 12.0: cam(Vector3(-0.8, 0.35 + 0.12 * (b - 8.0), 4.1 + 0.25 * (b - 8.0)), Vector3(0, 0.95 + 0.22 * (b - 8.0), 0), 52.0)
 		else:
