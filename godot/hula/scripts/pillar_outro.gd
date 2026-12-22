@@ -113,7 +113,7 @@ func tick(dt: float) -> void:
 	# he loses his power with his heart: the giant shrinks to the hero's size
 	js = lerpf(2.6, 1.72, smoothstep(rip, rip + 0.9, t)); L._set_jscale(js)
 	var jz := lerpf(0.0, 0.6, smoothstep(rip, rip + 0.9, t))
-	L.jeff.position = Vector3(0, TOP, 0) + tc * jz; L.jeff.rotation = Vector3(0, az, 0)
+	L.jeff.position = Vector3(0, DECK, 0) + tc * jz; L.jeff.rotation = Vector3(0, az, 0)
 	var sp := Vector3(0, TOP, 0) + tc * 3.9 - rt * 0.25; var syaw := az + PI; var sk: Array
 	var hand := "fist_R"; var hs := 0.30; var b := (t - song) / (float(mk["bar"]) / 4.0)      # b = half-time beats
 	dark = 0.0
@@ -204,9 +204,9 @@ func tick(dt: float) -> void:
 		if t < float(mk["over"]) - 0.25:                                              # still on his knees; he tips over them, flat on his face
 			var fd := clampf((kt - 0.08) / 0.77, 0.0, 1.0); fd = pow(fd, 2.4)
 			if kt > 0.85: fd = 1.0 - 0.07 * sin(PI * clampf((kt - 0.85) / 0.28, 0.0, 1.0))
-			_mixclip("sing", 0.6, "knockout", 1.85, smoothstep(0.45, 0.9, fd) * 0.9); _legs(1.0, 0.0, fd)
+			_mixclip("sing", 0.6, "knockout", 1.85, smoothstep(0.35, 0.9, fd)); _legs(1.0, 0.0, fd); var nd := smoothstep(0.75, 1.0, fd); _nod(NOD.x * nd, NOD.y * nd)
 			if kt < 0.5: _sway(0.8 * (1.0 - smoothstep(0.0, 0.5, kt)))
-		elif t < float(mk["encore"]) - 0.15 or t > float(mk["drop"]) + 0.28: _clip("knockout", clampf(0.35 + kt * 1.15, 0.35, 1.85))
+		elif t < float(mk["encore"]) - 0.15 or t > float(mk["drop"]) + 0.28: _lie(); _nod(NOD.x, NOD.y)
 		else: _lift_head(smoothstep(0.0, 0.22, t - float(mk["encore"]) + 0.15) * (1.0 - smoothstep(0.0, 0.26, t - float(mk["drop"]))))
 		S.sad = 1.0 if t < float(mk["encore"]) - 0.2 else 0.0; S.eyes_shut = 1.0 if t < float(mk["encore"]) - 0.1 or t > float(mk["drop"]) else 0.0
 		if S.once("pop", t, pop): S.shake(0.8); L._flash_v = 0.9; glit_t = 0.0; glit.visible = true; glit.position = _hp
@@ -268,7 +268,7 @@ func _touch(sp: Vector3, yaw: float, k: Array, at: Vector3, w: float) -> void:  
 		S.suit(pos, yaw, q, 1.25, {}, Vector3.ZERO)
 
 func _lift_head(w: float) -> void:                  # flat on his face: only his head comes up for one more word, then drops
-	_clip("knockout", 1.85); var sk: Skeleton3D = L.jskel
+	_lie(); _nod(NOD.x * (1.0 - w), NOD.y * (1.0 - w)); var sk: Skeleton3D = L.jskel
 	for q in [["neck", 36.0, 24.0], ["head", 42.0, 30.0]]:                # [bone, up, turned to the audience]
 		var b: int = sk.find_bone(q[0])
 		if b < 0: continue
@@ -293,6 +293,18 @@ func _set_global(sk: Skeleton3D, b: int, x: Transform3D) -> void:
 	var l: Transform3D = sk.get_bone_global_pose(sk.get_bone_parent(b)).affine_inverse() * x
 	sk.set_bone_pose_rotation(b, l.basis.get_rotation_quaternion())
 
+const NOD := Vector2(14.0, 14.0)                            # cheek on the floor
+const LIE := 0.195                                         # hip height when he lies flat (model units)
+func _nod(neck: float, head: float) -> void:               # degrees down, about his own left-right axis
+	var sk: Skeleton3D = L.jskel
+	for q in [["neck", neck], ["head", head], ["hat", -0.8 * neck]]:      # the brim gives way, or it would cut into the floor
+		var b := sk.find_bone(q[0]); var side := (sk.get_bone_global_pose(b).basis.inverse() * Vector3.RIGHT).normalized()
+		sk.set_bone_pose_rotation(b, sk.get_bone_pose_rotation(b) * Quaternion(side, deg_to_rad(float(q[1]))))
+	var ht := sk.find_bone("hat")                          # and it is pushed up his head, clear of the gold ring (from its rest: no clip moves this bone, so adding to the pose would pile up)
+	sk.set_bone_pose_position(ht, sk.get_bone_rest(ht).origin + sk.get_bone_global_pose(sk.get_bone_parent(ht)).basis.inverse() * Vector3(0, 0.065 * neck / NOD.x, 0))
+
+func _lie() -> void: _clip("knockout", 1.85); _legs(1.0, 0.0, 1.0)
+
 # kneel 0..1 = standing .. on both knees; dip = metres the knees give way (feet stay put); fall 0..1 = from the knees flat onto his face
 func _legs(kneel: float, dip: float, fall := 0.0) -> void:
 	if kneel <= 0.0 and dip <= 0.001: return
@@ -305,7 +317,7 @@ func _legs(kneel: float, dip: float, fall := 0.0) -> void:
 	var hb := h.basis.get_rotation_quaternion().slerp(sk.get_bone_global_rest(hips).basis.get_rotation_quaternion(), 0.8 * kneel)
 	if fall > 0.0:                                          # hips swing over the knees, which stay where they are
 		var a := fall * deg_to_rad(88.0); var kn := Vector3(hp.x, ky, 0.02); var r := Quaternion(Vector3.RIGHT, a)
-		hp = kn + r * (hp - kn) + Vector3(0, 0.05 * fall, 0); hb = r * hb
+		hp = kn + r * (hp - kn); hp.y = lerpf(hp.y, LIE, smoothstep(0.35, 1.0, fall)) + 0.05 * sin(PI * fall); hb = (r * hb).slerp(h.basis.get_rotation_quaternion(), smoothstep(0.5, 1.0, fall))      # ends in the knockout pose, chest on the floor
 	sk.set_bone_pose_position(hips, sk.get_bone_global_pose(sk.get_bone_parent(hips)).affine_inverse() * hp)
 	_set_global(sk, hips, Transform3D(Basis(hb), hp))
 	for i in 2:
@@ -332,6 +344,7 @@ func _sway(a: float) -> void:                              # light-headed: every
 		sk.set_bone_pose_rotation(b, sk.get_bone_pose_rotation(b) * Quaternion(z, a * k * 0.17 * (sin(t * 2.3 - ph) + 0.35 * sin(t * 3.7 - ph))) * Quaternion(x, a * k * 0.11 * sin(t * 1.7 - ph + 1.0)))
 
 # ---- blood: cartoon-red squirts on every beat his chest still thinks it has a heart
+const DECK := TOP + 0.078                                   # the show deck lies this far above TOP; he has to rest on it, not in it
 const DROPS := 620; const SPLATS := 260
 var drops: MultiMeshInstance3D; var dq: Array = []; var di := 0
 var splats: MultiMeshInstance3D; var sq: Array = []; var si := 0
