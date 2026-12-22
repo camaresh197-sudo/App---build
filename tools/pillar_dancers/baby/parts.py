@@ -298,126 +298,118 @@ def build(c):
         return np.array(h) + d * lift
 
     # ================================================================= 1. BACKWARDS LIME-GREEN & HOT-PINK MINI SNAPBACK CAP!
-    # Measure exact baby skull radii around cap band level so the cap fits like a glove!
-    cap_z0 = EYE_Z_S + 0.036
-    cap_z_top = H_TOP_S + 0.018
+    cap_z0 = EYE_Z_S + 0.029
+    cap_z_top = H_TOP_S + 0.026
     cap_angs = np.linspace(0, 2 * math.pi, 36, endpoint=False)
-    # Sample smooth skull silhouette at the cap band
     band_r = []
     for a in cap_angs:
         d = np.array([math.sin(a), -math.cos(a), 0.0])
-        h_, _ = hit(np.array([0.0, Cc[1], cap_z0 + 0.012]) + d * 0.35, -d, tree=bvh_skull)
+        h_, _ = hit(np.array([0.0, Cc[1], cap_z0 + 0.014]) + d * 0.35, -d, tree=bvh_skull)
         band_r.append(float(np.hypot(h_[0], h_[1] - Cc[1])))
     band_r = np.array(band_r)
     for _ in range(3):
         band_r = 0.25 * np.roll(band_r, -1) + 0.50 * band_r + 0.25 * np.roll(band_r, 1)
-    cap_rx = float(band_r.max()) + 0.011
-    cap_ry = float(band_r.mean()) + 0.012
+    cap_rx = float(band_r.max()) + 0.012
+    cap_ry = float(band_r.mean()) + 0.013
 
     # 6-panel rounded baseball cap dome with a cute arched FRONT KEYHOLE CUTOUT above the pink snapback strap!
     cap_rows = []
-    n_el = 10
+    n_el = 11
     for ie in range(n_el):
         te = ie / (n_el - 1)
-        # Dome profile: slightly vertical sides transitioning smoothly to rounded crown
         elev = te * (math.pi * 0.495)
-        r_sc = (math.cos(elev) ** 0.82)
-        z_base = cap_z0 + (cap_z_top - cap_z0) * (math.sin(elev) ** 0.88)
+        r_sc = (math.cos(elev) ** 0.78)
+        z_base = cap_z0 + (cap_z_top - cap_z0) * (math.sin(elev) ** 0.85)
         ring = []
         for ia, a in enumerate(cap_angs):
-            # Front keyhole cutout (around a = 0 / 2*pi, front -Y!) lifts the bottom edge into a classic snapback arch!
-            front_w = max(0.0, math.cos(a)) ** 4.5
-            keyhole = 0.036 * front_w * (1.0 - te) ** 2.2
-            # Back dips slightly lower above the flat back brim
-            back_dip = -0.010 * max(0.0, -math.cos(a)) ** 2.0 * (1.0 - te)
+            front_w = max(0.0, math.cos(a)) ** 4.0
+            keyhole = 0.044 * front_w * (1.0 - te) ** 2.0
+            back_dip = -0.008 * max(0.0, -math.cos(a)) ** 2.0 * (1.0 - te)
             zz = z_base + keyhole + back_dip
-            r_cur = (band_r[ia] + 0.012) * r_sc
+            r_cur = (band_r[ia] + 0.013) * r_sc
             ring.append(np.array([math.sin(a) * r_cur, Cc[1] - math.cos(a) * r_cur, zz]))
         cap_rows.append(ring)
     grid(acc, cap_rows, T["cap_green"], hw, RECT["cap_green"], close=True, cap1=True)
 
     # Cute hot-pink top cap button right on the crown!
-    ball(acc, np.array([0.0, Cc[1], cap_z_top + 0.004]), 0.011, T["cap_pink"], hw, RECT["cap_pink"], n=10, m=5, sc=(1.0, 1.0, 0.52))
+    ball(acc, np.array([0.0, Cc[1], cap_z_top + 0.004]), 0.0115, T["cap_pink"], hw, RECT["cap_pink"], n=10, m=5, sc=(1.0, 1.0, 0.52))
 
-    # Pink plastic snapback adjustment strap spanning cleanly across the front forehead cutout!
-    strap_angs = np.linspace(-0.56, 0.56, 12)
+    # Chunky pink plastic snapback adjustment strap spanning cleanly across the front forehead cutout!
+    strap_angs = np.linspace(-0.56, 0.56, 14)
     st_pts = [
-        np.array([math.sin(a) * (cap_rx * 0.96), Cc[1] - math.cos(a) * (cap_ry * 1.02), cap_z0 + 0.012])
+        np.array([math.sin(a) * (cap_rx * 0.96), Cc[1] - math.cos(a) * (cap_ry * 1.03), cap_z0 + 0.013])
         for a in strap_angs
     ]
-    ribbon(acc, st_pts, 0.0085, 0.0032, T["cap_pink"], lambda a, b: hw, RECT["cap_pink"], up=(0, 0, 1))
-    # Tiny raised snapback nub dots along the front pink strap!
+    ribbon(acc, st_pts, 0.0105, 0.0038, T["cap_pink"], lambda a, b: hw, RECT["cap_pink"], up=(0, 0, 1))
     for a_dot in np.linspace(-0.24, 0.24, 5):
-        p_d = np.array([math.sin(a_dot) * (cap_rx * 0.96), Cc[1] - math.cos(a_dot) * (cap_ry * 1.055), cap_z0 + 0.012])
-        ball(acc, p_d, 0.0024, T["cap_pink"], hw, RECT["cap_pink"], n=6, m=3)
+        p_d = np.array([math.sin(a_dot) * (cap_rx * 0.96), Cc[1] - math.cos(a_dot) * (cap_ry * 1.072), cap_z0 + 0.013])
+        ball(acc, p_d, 0.0026, T["cap_pink"], hw, RECT["cap_pink"], n=6, m=3)
 
     # Flat curved HOT-PINK BACKWARDS BRIM sticking cleanly out the BACK (+Y) of the snapback cap!
     brim_angs = np.linspace(math.pi * 0.64, math.pi * 1.36, 18)
     br_in, br_mid, br_out, br_out_b, br_in_b = [], [], [], [], []
     for a in brim_angs:
         d = np.array([math.sin(a), -math.cos(a), 0.0])
-        r0 = float(np.interp(a, cap_angs, band_r)) + 0.010
+        r0 = float(np.interp(a, cap_angs, band_r)) + 0.011
         ext = 0.072 * (math.sin((a - math.pi * 0.64) / (math.pi * 0.72) * math.pi) ** 0.55)
-        p0 = np.array([math.sin(a) * r0, Cc[1] - math.cos(a) * r0, cap_z0 - 0.004])
+        p0 = np.array([math.sin(a) * r0, Cc[1] - math.cos(a) * r0, cap_z0 - 0.002])
         p1 = p0 + d * (ext * 0.55) + np.array([0, 0, -0.004])
         p2 = p0 + d * ext + np.array([0, 0, -0.010])
-        br_in.append(p0 + np.array([0, 0, 0.003]))
-        br_mid.append(p1 + np.array([0, 0, 0.003]))
-        br_out.append(p2 + np.array([0, 0, 0.002]))
-        br_out_b.append(p2 + np.array([0, 0, -0.003]))
-        br_in_b.append(p0 + np.array([0, 0, -0.003]))
+        br_in.append(p0 + np.array([0, 0, 0.0035]))
+        br_mid.append(p1 + np.array([0, 0, 0.0035]))
+        br_out.append(p2 + np.array([0, 0, 0.0025]))
+        br_out_b.append(p2 + np.array([0, 0, -0.0035]))
+        br_in_b.append(p0 + np.array([0, 0, -0.0035]))
     grid(acc, [br_in, br_mid, br_out, br_out_b, br_in_b], T["cap_pink"], hw, RECT["cap_pink"], close=False)
 
-    # ================================================================= 2. FLUFFY MESSY BROWN & HOT-PINK TODDLER HAIR (peeking through keyhole & under cap!)
-    # (a) Playful brown-and-hot-pink cowlick locks poking right out of the front snapback keyhole!
+    # ================================================================= 2. FLUFFY MESSY BROWN & HOT-PINK TODDLER HAIR (hugging head cleanly under cap!)
+    # (a) Playful upright brown-and-hot-pink cowlick locks poking right up through the front snapback keyhole!
     for i_c, (dx, L_c, ang_c, w_c, st_c) in enumerate((
-        (-0.012, 0.044, -0.25, 0.013, 3),
-        (0.000, 0.048, 0.12, 0.014, 1),
-        (0.013, 0.040, 0.38, 0.012, 2),
-        (-0.022, 0.032, -0.45, 0.010, 0),
-        (0.022, 0.030, 0.50, 0.010, 3),
+        (-0.016, 0.052, -0.22, 0.015, 3),
+        (-0.002, 0.058, 0.08, 0.016, 1),
+        (0.014, 0.048, 0.34, 0.014, 2),
+        (-0.026, 0.038, -0.40, 0.012, 0),
+        (0.025, 0.036, 0.44, 0.012, 3),
     )):
-        p0 = np.array([dx, Cc[1] - cap_ry * 0.88, cap_z0 + 0.015])
+        p0 = np.array([dx, Cc[1] - cap_ry * 0.86, cap_z0 + 0.014])
         q = [
-            p0 + np.array([0, 0.010, -0.004]),
-            p0 + np.array([math.sin(ang_c) * L_c * 0.35, -0.016, L_c * 0.38]),
-            p0 + np.array([math.sin(ang_c) * L_c * 0.72, -0.018, L_c * 0.75]),
-            p0 + np.array([math.sin(ang_c) * L_c * 1.05, -0.008, L_c * 0.92]),
+            p0 + np.array([0, 0.012, -0.004]),
+            p0 + np.array([math.sin(ang_c) * L_c * 0.30, -0.018, L_c * 0.36]),
+            p0 + np.array([math.sin(ang_c) * L_c * 0.65, -0.022, L_c * 0.72]),
+            p0 + np.array([math.sin(ang_c) * L_c * 0.95, -0.010, L_c * 0.92]),
         ]
         lock(hair, q, w_c, w_c * 0.58, T["hair"], lambda a, b: hw, st_c, n=8, k=5, out=lambda q_: q_ - Cc, tip=0.05)
 
-    # (b) Cute forehead wispy bangs peeking gently below the pink front snapback strap!
+    # (b) Soft parted toddler bangs tucked neatly above his expressive eyebrows!
     for i_b, (dx, L_b, sw_b, st_b) in enumerate((
-        (-0.032, 0.028, -0.010, 0),
-        (-0.014, 0.030, -0.005, 3),
-        (0.006, 0.028, 0.008, 1),
-        (0.026, 0.026, 0.012, 2),
+        (-0.040, 0.022, -0.014, 0),
+        (-0.018, 0.020, -0.010, 3),
+        (0.016, 0.020, 0.012, 1),
+        (0.038, 0.022, 0.014, 2),
     )):
-        p0 = on_skull(np.array([dx, Cc[1] - cap_ry, cap_z0 + 0.006]), 0.004)
+        p0 = on_skull(np.array([dx, Cc[1] - cap_ry, cap_z0 + 0.010]), 0.004)
         q = [
-            p0 + np.array([0, 0.006, 0.006]),
-            p0 + np.array([sw_b * 0.4, -0.006, -L_b * 0.35]),
-            p0 + np.array([sw_b * 0.9, -0.008, -L_b * 0.72]),
-            p0 + np.array([sw_b * 1.3, -0.004, -L_b]),
+            p0 + np.array([0, 0.006, 0.008]),
+            p0 + np.array([sw_b * 0.45, -0.005, -L_b * 0.35]),
+            p0 + np.array([sw_b * 0.95, -0.006, -L_b * 0.75]),
+            p0 + np.array([sw_b * 1.25, -0.002, -L_b]),
         ]
-        lock(hair, q, 0.011, 0.006, T["hair"], lambda a, b: hw, st_b, n=7, k=5, out=lambda q_: q_ - Cc, tip=0.06)
+        lock(hair, q, 0.012, 0.006, T["hair"], lambda a, b: hw, st_b, n=7, k=5, out=lambda q_: q_ - Cc, tip=0.06)
 
-    # (c) Fluffy baby tufts peeking out around both sides & back under the snapback rim!
-    for i_h in range(20):
-        ang = math.pi * (0.36 + 1.28 * (i_h / 19.0))
+    # (c) Fluffy baby curls hanging DOWNWARD softly around sides & nape under the snapback rim (ZERO umbrella-spikes!)
+    for i_h in range(24):
+        ang = math.pi * (0.34 + 1.32 * (i_h / 23.0))
         sa, ca = math.sin(ang), math.cos(ang)
-        p0 = on_skull(np.array([sa * cap_rx, Cc[1] - ca * cap_ry, cap_z0 - 0.006]), 0.004)
-        rad_d = np.array([sa, -ca, -0.35])
-        rad_d /= np.linalg.norm(rad_d)
-        L_h = 0.038 + 0.010 * (i_h % 3 == 0)
-        flick = 0.012 * (1.0 if (i_h % 2 == 0) else -0.6)
+        p0 = on_skull(np.array([sa * cap_rx, Cc[1] - ca * cap_ry, cap_z0 + 0.002]), 0.003)
+        L_h = 0.048 + 0.012 * (i_h % 3 == 0)
+        out_r = 0.010 + 0.008 * (i_h % 2)
         q = [
             p0 + np.array([0, 0, 0.012]),
-            p0 + rad_d * (L_h * 0.42),
-            p0 + rad_d * (L_h * 0.80) + np.array([sa * flick * 0.5, -ca * flick * 0.5, -0.006]),
-            p0 + rad_d * L_h + np.array([sa * flick, -ca * flick, -0.002]),
+            p0 + np.array([sa * out_r * 0.4, -ca * out_r * 0.4, -L_h * 0.35]),
+            p0 + np.array([sa * out_r * 0.7, -ca * out_r * 0.7, -L_h * 0.72]),
+            p0 + np.array([sa * out_r * 1.3, -ca * out_r * 1.3, -L_h]),
         ]
-        lock(hair, q, 0.013, 0.007, T["hair"], lambda a, b: hw, i_h % 4, n=7, k=5, out=lambda q_: q_ - Cc, tip=0.05)
+        lock(hair, q, 0.014, 0.0075, T["hair"], lambda a, b: hw, i_h % 4, n=8, k=5, out=lambda q_: q_ - Cc, tip=0.05)
 
     # ================================================================= 3. OPEN CROPPED LIME-GREEN & HOT-PINK ZIP-UP TRACK JACKET!
     SH_L = HEAD["upperarm_l"]
@@ -425,23 +417,24 @@ def build(c):
     SH_Z_S = float(SH_L[2])
     SH_X_S = abs(float(SH_L[0]))
     SH_Y_S = float(SH_L[1])
-    J_BOT_Z = float(cz((0, 0, TEE_HEM_Z0))[2]) - 0.010
+    J_BOT_Z = float(cz((0, 0, TEE_HEM_Z0))[2]) - 0.012
     J_TOP_Z = SH_Z_S + 0.044
 
-    # Open front arc: leaves front opening from a = -0.38 to +0.38 so crisp white tee & gold crown chain show cleanly!
+    # Open front arc: leaves crisp white tee & chunky gold Cuban chain visible down the middle!
     n_ja = 32
     n_jb = 9
     n_jy = 3
-    j_angs = np.linspace(0.38, 2.0 * math.pi - 0.38, n_ja)
+    j_angs = np.linspace(0.42, 2.0 * math.pi - 0.42, n_ja)
 
     j_rad = np.zeros((n_jb, n_ja))
     j_zg = np.zeros((n_jb, n_ja))
     for iz in range(n_jb):
         tv = iz / (n_jb - 1)
-        r_cap = (SH_X_S + 0.012) if tv > 0.62 else (SH_X_S + 0.004)
         for ia, a in enumerate(j_angs):
             d = np.array([math.sin(a), -math.cos(a), 0.0])
             side_w = abs(math.sin(a)) ** 1.4
+            # ONLY clamp horizontal arm sides — NEVER clamp front/back over the puffed white baby tee!
+            r_cap = (SH_X_S + 0.014) * side_w + 0.24 * (1.0 - side_w)
             z_sh_t = SH_Z_S + 0.014 + 0.016 * side_w
             zz = J_BOT_Z * (1.0 - tv) + z_sh_t * tv
             j_zg[iz, ia] = zz
@@ -451,7 +444,6 @@ def build(c):
             j_rad[iz, ia] = min(max(r_hit, r_min), r_cap)
 
     for _ in range(2):
-        # Smooth interior columns only (open arc!)
         j_rad[:, 1:-1] = 0.25 * j_rad[:, :-2] + 0.50 * j_rad[:, 1:-1] + 0.25 * j_rad[:, 2:]
 
     j_rows = []
@@ -461,8 +453,8 @@ def build(c):
         ring = []
         rw = []
         for ia, a in enumerate(j_angs):
-            # Puffy bomber jacket silhouette (gently bloused mid-torso, tucked at ribbed hem!)
-            puff = 0.014 + 0.008 * math.sin(tv * math.pi)
+            # Generous sporty bomber puff clearing the white tee 100% cleanly!
+            puff = 0.020 + 0.008 * math.sin(tv * math.pi)
             r_cur = j_rad[iz, ia] + puff
             pt = np.array([math.sin(a) * r_cur, SH_Y_S - math.cos(a) * r_cur, j_zg[iz, ia]])
             ring.append(pt)
@@ -567,15 +559,16 @@ def build(c):
         grid(acc, cf_rows, T["rib_pink"], B(**{"lowerarm_" + s: 0.90, "upperarm_" + s: 0.10}), RECT["rib_pink"], close=True, flip=(sx < 0))
 
     # ================================================================= 4. CHUNKY GOLD CUBAN LINK CHAIN + 3D ROYAL CROWN PENDANT!
-    # Loop cleanly around neck front over crisp white baby tee!
+    # Raycast every point onto the outer white tee surface so the ENTIRE gold chain shines cleanly around his neck!
     ch_pts = []
-    for k_c in range(17):
-        t = k_c / 16.0
-        ang = -math.pi * 0.58 + math.pi * 1.16 * t
-        x_c = math.sin(ang) * 0.056
-        y_c = SH_Y_S - math.cos(ang) * 0.088 - 0.012 * (math.cos(ang) ** 2)
-        z_c = J_TOP_Z - 0.006 - 0.068 * (math.cos(ang) ** 1.4)
-        ch_pts.append(np.array([x_c, y_c, z_c]))
+    for k_c in range(19):
+        t = k_c / 18.0
+        ang = -math.pi * 0.52 + math.pi * 1.04 * t
+        x_c = math.sin(ang) * 0.050
+        z_c = J_TOP_Z - 0.004 - 0.072 * (math.cos(ang) ** 1.35)
+        h_c, n_c = hit(np.array([x_c, SH_Y_S - 0.35, z_c]), (0, 1, 0), tree=bvh)
+        p_c = h_c + np.array([0.0, -0.010, 0.0])
+        ch_pts.append(p_c)
 
     # Chunky alternating interlocking gold Cuban links!
     for i_l in range(len(ch_pts) - 1):
@@ -583,20 +576,17 @@ def build(c):
         t_c = 1.0 - abs(2.0 * (i_l / max(len(ch_pts) - 2, 1)) - 1.0)
         ax_l = (0, -1, 0) if (i_l % 2 == 0) else (ch_pts[i_l + 1] - ch_pts[i_l])
         w_l = B(spine_03=1.0 - 0.65 * t_c, chain_pendant=0.65 * t_c)
-        torus(acc, p_m, ax_l, 0.0082, 0.0034, T["gold"], w_l, RECT["gold"], n=10, k=5, sx=1.25)
+        torus(acc, p_m, ax_l, 0.0076, 0.0034, T["gold"], w_l, RECT["gold"], n=10, k=5, sx=1.25)
 
     # Detailed 3D 3-Point Golden Royal Crown Pendant hanging right at bottom center of the chain!
-    p_cr = ch_pts[len(ch_pts) // 2] + np.array([0.0, -0.008, -0.022])
+    p_cr = ch_pts[len(ch_pts) // 2] + np.array([0.0, -0.006, -0.020])
     w_cr = B(chain_pendant=0.85, spine_03=0.15)
-    # Crown base bar
     box(acc, p_cr + np.array([0, 0, -0.009]), (0, -1, 0), (0.020, 0.0065, 0.0045), T["gold"], w_cr, RECT["gold"])
-    # 3 sculpted royal crown points (left, taller center, right) + pearl ball tips!
     for sx_p, h_p, tilt_p in ((-0.016, 0.022, -0.22), (0.0, 0.028, 0.0), (0.016, 0.022, 0.22)):
         p_b = p_cr + np.array([sx_p, 0, -0.005])
         p_t = p_cr + np.array([sx_p + tilt_p * 0.018, 0, -0.005 + h_p])
         tube(acc, [p_b, 0.5 * (p_b + p_t), p_t], 0.0068, 0.0022, T["gold"], lambda a, b: w_cr, RECT["gold"], k=6, segs=5)
         ball(acc, p_t + np.array([0, 0, 0.002]), 0.0040, T["gold"], w_cr, RECT["gold"], n=7, m=4)
-    # Raised shiny center star jewel on the crown face!
     ball(acc, p_cr + np.array([0, -0.0055, -0.002]), 0.0052, T["gold"], w_cr, RECT["gold"], n=6, m=4, sc=(1.0, 0.45, 1.0))
 
     # ================================================================= 5. CLIPPED HOT-PINK PACIFIER ON FRONT-RIGHT JACKET LAPEL!

@@ -226,7 +226,7 @@ def head():
     vv, uu = np.meshgrid(1.0 - (np.arange(N) + 0.5) / N, (np.arange(N) + 0.5) / N, indexing="ij")
 
     A, H = skin_base(P)
-    R = 0.48 + 0.03 * noise(P, 90.0)
+    R = 0.56 + 0.03 * noise(P, 90.0)
     M = np.zeros_like(R)
     ex, ey, ez = D["eye"][0]
     ex = abs(float(ex))
@@ -235,29 +235,29 @@ def head():
     fr = y < (ey + 0.045)
 
     # Adorable rosy chubby toddler cheeks + cute button-nose blush + warm ear rim!
-    cheek = fr * np.exp(-((ax - 0.034) / 0.020) ** 2 - ((z - (ez - 0.018)) / 0.014) ** 2)
-    A = mix(A, hx("e87872"), 0.38 * cheek)
-    A = mix(A, hx("e68074"), 0.28 * np.exp(-(x / 0.010) ** 2 - ((z - (ez - 0.016)) / 0.008) ** 2) * fr)
+    cheek = fr * np.exp(-((ax - 0.034) / 0.022) ** 2 - ((z - (ez - 0.017)) / 0.015) ** 2)
+    A = mix(A, hx("e87872"), 0.36 * cheek)
+    A = mix(A, hx("e68074"), 0.25 * np.exp(-(x / 0.010) ** 2 - ((z - (ez - 0.016)) / 0.008) ** 2) * fr)
     ear_m = ss(0.052, 0.066, ax) * ss(ez - 0.030, ez - 0.008, z) * ss(ez + 0.024, ez + 0.004, z)
-    A = mix(A, hx("d87a6e"), 0.32 * ear_m)
+    A = mix(A, hx("d87a6e"), 0.30 * ear_m)
 
     # Expressive thick dark chestnut toddler eyebrows (left brow cocked slightly higher for prodigy swagger!)
-    t_b = (ax - 0.006) / 0.030
-    asym_b = np.where(x > 0, 0.0032, -0.0008)
-    bz = ez + 0.0165 + asym_b + 0.0065 * np.sin(np.clip(t_b, 0, 1) * 2.6)
-    bw = 0.0044 * (1.0 - 0.35 * np.clip(t_b, 0, 1) ** 2)
+    t_b = (ax - 0.006) / 0.031
+    asym_b = np.where(x > 0, 0.0030, -0.0006)
+    bz = ez + 0.0150 + asym_b + 0.0062 * np.sin(np.clip(t_b, 0, 1) * 2.6)
+    bw = 0.0046 * (1.0 - 0.35 * np.clip(t_b, 0, 1) ** 2)
     br_h = 0.65 + 0.35 * noise(P * [5.0, 1.0, 1.5], 260.0)
     br = ss(bw + 0.0008, bw - 0.0005, np.abs(z - bz)) * (t_b > 0) * (t_b < 1) * fr
-    A = mix(A, hx("362018") * br_h[..., None], 0.94 * br)
+    A = mix(A, hx("362018") * br_h[..., None], 0.95 * br)
     H += 0.00045 * br * br_h
 
-    # Soft rosy baby lips + subtle lid crease shading
+    # Soft natural rosy baby lips + subtle lid crease shading
     L_lip = lip / max(float(D["Skin_lip"].max()), 1e-6)
-    lm = ss(0.07, 0.16, L_lip)
-    A = mix(A, hx("d67474"), 0.72 * lm)
-    R = R * (1.0 - lm) + lm * 0.24
+    lm = ss(0.08, 0.18, L_lip)
+    A = mix(A, hx("cf7674"), 0.64 * lm)
+    R = R * (1.0 - lm) + lm * 0.32
     L_lid = lid / max(float(D["Skin_lid"].max()), 1e-6)
-    A = mix(A, hx("a86658"), 0.28 * ss(0.10, 0.45, L_lid) * fr)
+    A = mix(A, hx("a86658"), 0.24 * ss(0.10, 0.45, L_lid) * fr)
 
     # Dark chestnut brown + hot-pink streak scalp base
     sc = tg == T["scalp"]
@@ -272,7 +272,6 @@ def head():
         R = np.where(w_, r_, R)
     te = tg == T["teeth"]
     ta = np.arctan2(x, -(y + 0.065))
-    # Cute baby teeth: bright white front incisors, softly shadowed sides!
     front2 = ss(0.38, 0.18, np.abs(ta))
     gap = g2(ta, 0.03) + 0.5 * g2(np.abs(ta) - 0.17, 0.025)
     t_col = mix(np.broadcast_to(hx("f8f5ee"), P.shape), hx("5e1a24"), 0.55 * (1.0 - front2)) * (1.0 - 0.45 * np.clip(gap, 0, 1))[..., None]
@@ -288,16 +287,16 @@ def head():
         E = (np.abs(uu - u0) < 0.06) & (np.abs(vv - 0.79) < 0.06)
         C = np.broadcast_to(hx("fbf9f6"), P.shape).copy()
         C = mix(C, hx("d2b8b4"), 0.20 * ss(0.012, 0.0175, r_e))
-        # Large soulful dark chocolate-amber baby iris!
-        ir_r = 0.0082
+        # Large soulful Pixar dark chocolate-amber baby iris!
+        ir_r = 0.0102
         fib = 0.5 + 0.5 * np.sin(ang_e * 28.0)
-        I = mix(np.broadcast_to(hx("5c321a"), P.shape), hx("2c140a"), 0.55 * fib + 0.55 * ss(ir_r * 0.65, ir_r, r_e))
-        I = mix(I, hx("8c542c"), 0.45 * ss(0.0, -0.006, Y) * ss(ir_r, ir_r * 0.4, r_e))
+        I = mix(np.broadcast_to(hx("62361c"), P.shape), hx("281208"), 0.55 * fib + 0.58 * ss(ir_r * 0.65, ir_r, r_e))
+        I = mix(I, hx("965a2e"), 0.48 * ss(0.0, -0.007, Y) * ss(ir_r, ir_r * 0.4, r_e))
         C = mix(C, I, ss(ir_r + 0.0003, ir_r - 0.0003, r_e))
-        C = mix(C, hx("050406"), ss(ir_r * 0.52 + 0.0002, ir_r * 0.52 - 0.0002, r_e))
+        C = mix(C, hx("050406"), ss(ir_r * 0.54 + 0.0002, ir_r * 0.54 - 0.0002, r_e))
         # Big bright Pixar catchlights!
-        C = mix(C, np.ones(3), 0.98 * ss(0.0024, 0.0015, np.hypot(X + 0.0024, Y - 0.0026)))
-        C = mix(C, np.ones(3), 0.80 * ss(0.0012, 0.0006, np.hypot(X - 0.0022, Y + 0.0024)))
+        C = mix(C, np.ones(3), 0.98 * ss(0.0028, 0.0018, np.hypot(X + 0.0028, Y - 0.0030)))
+        C = mix(C, np.ones(3), 0.82 * ss(0.0014, 0.0007, np.hypot(X - 0.0026, Y + 0.0028)))
         A = np.where(E[..., None], C, A)
         R = np.where(E, 0.02, R)
         H = np.where(E, 0.0, H)
@@ -393,33 +392,32 @@ def acc():
 
     put("cap_pink", cap_p, lambda u, v: 0.00009 * n1 + 0.00003 * n2, 0.68, 0.0)
 
-    # Satin-nylon lime-green track jacket torso w/ subtle sporty sheen & soft folds!
+    # Smooth sporty satin-nylon lime-green & pink track jacket (clean fabric sheen, ZERO lumpy blobs!)
     put(
         "jacket_green",
-        lambda u, v: mix(mix(flat("82cf2c"), hx("529414"), 0.28 * ss(-0.1, 1.3, n1)), hx("b6f062"), 0.22 * ss(0.2, 1.2, -n1)),
-        lambda u, v: 0.00012 * n1 + 0.00003 * n2,
-        0.44,
-        0.04,
+        lambda u, v: mix(mix(flat("82cf2c"), hx("569816"), 0.22 * ss(-0.1, 1.3, n1)), hx("b6f062"), 0.18 * ss(0.2, 1.2, -n1)),
+        lambda u, v: 0.00004 * n1 + 0.000015 * n2,
+        0.48,
+        0.02,
     )
-    put("jacket_pink", lambda u, v: mix(flat("e83e88"), hx("b01c5e"), 0.26 * ss(-0.1, 1.3, n1)), lambda u, v: 0.00009 * n1, 0.48, 0.02)
+    put("jacket_pink", lambda u, v: mix(flat("e83e88"), hx("b01c5e"), 0.22 * ss(-0.1, 1.3, n1)), lambda u, v: 0.00004 * n1, 0.50, 0.02)
 
     # Raglan track jacket sleeve: HOT PINK upper (v < 0.52) w/ TWIN CRISP WHITE RACING STRIPES -> LIME GREEN lower (v >= 0.52)!
     def sleeve_tex(u, v):
-        pk = mix(flat("e83e88"), hx("ae1c5e"), 0.25 * ss(-0.1, 1.3, n1))
-        gr = mix(flat("82cf2c"), hx("529414"), 0.25 * ss(-0.1, 1.3, n1))
+        pk = mix(flat("e83e88"), hx("ae1c5e"), 0.20 * ss(-0.1, 1.3, n1))
+        gr = mix(flat("82cf2c"), hx("529414"), 0.20 * ss(-0.1, 1.3, n1))
         C = mix(pk, gr, ss(0.50, 0.55, v))
-        # Twin crisp white athletic stripes running down the outer sleeve (u ~ 0.22..0.28 & 0.72..0.78)!
         st = (g2(np.abs(u - 0.22), 0.028) + g2(np.abs(u - 0.30), 0.028)) * ss(0.62, 0.50, v)
         C = mix(C, hx("f8f8f6"), 0.96 * np.clip(st, 0, 1))
         return C
 
-    put("jacket_sleeve", sleeve_tex, lambda u, v: 0.00011 * n1 + 0.00003 * n2, 0.46, 0.03)
+    put("jacket_sleeve", sleeve_tex, lambda u, v: 0.00004 * n1 + 0.000015 * n2, 0.48, 0.02)
 
     # Knitted ribbed hot-pink bomber cuffs, hem & collar!
     put(
         "rib_pink",
         lambda u, v: mix(flat("e43680"), hx("9a1650"), 0.28 * (0.5 + 0.5 * np.sin(u * 120.0))),
-        lambda u, v: 0.00018 * np.sin(u * 120.0) + 0.00005 * n2,
+        lambda u, v: 0.00014 * np.sin(u * 120.0) + 0.00004 * n2,
         0.78,
         0.0,
     )
@@ -435,7 +433,7 @@ def acc():
     # Diaper lime-green Velcro tabs + crisp white drawstring + pink terry wrist sweatband!
     put("diaper_tab", lambda u, v: mix(flat("9ee048"), hx("72b022"), 0.25 * ss(0.0, 1.3, n1)), lambda u, v: 0.00008 * n2, 0.62, 0.0)
     put("white_trim", lambda u, v: mix(flat("f6f5f2"), hx("d6d4ce"), 0.22 * ss(0.0, 1.3, n1)), lambda u, v: 0.00008 * n2, 0.72, 0.0)
-    put("wrist_pink", lambda u, v: mix(flat("eb3a86"), hx("a41856"), 0.32 * ss(-0.1, 1.3, n1)), lambda u, v: 0.00022 * np.sin(u * 130.0) + 0.00010 * n2, 0.86, 0.0)
+    put("wrist_pink", lambda u, v: mix(flat("eb3a86"), hx("a41856"), 0.32 * ss(-0.1, 1.3, n1)), lambda u, v: 0.00018 * np.sin(u * 130.0) + 0.00008 * n2, 0.86, 0.0)
 
     # Matte black neoprene knee-pad wraps + glossy molded lime-green protective knee shell!
     put("knee_black", lambda u, v: mix(flat("2a2c32"), hx("181a1e"), 0.34 * ss(0.0, 1.3, n1)), lambda u, v: 0.00010 * n2, 0.74, 0.0)
@@ -443,44 +441,42 @@ def acc():
 
     # Chunky pink, white & lime-green high-top breakdance sneakers (matching Mama's drip!)
     def shoe_pk(u, v):
-        # White vamp/side panels + crisp hot-pink toe overlay, heel counter & upper ankle!
         C = mix(flat("f6f4f2"), hx("dcd8d4"), 0.18 * ss(0.0, 1.3, n1))
         pk = mix(flat("ee3c8a"), hx("b41a60"), 0.24 * ss(-0.1, 1.3, n1))
-        # Pink lower mudguard & upper ankle collar!
         is_pk = np.clip(ss(0.24, 0.18, v) + ss(0.68, 0.74, v), 0, 1)
         C = mix(C, pk, is_pk)
-        # Subtle white panel stitch lines
         st = (g2(np.abs(v - 0.26), 0.012) + g2(np.abs(v - 0.66), 0.012)) * (np.sin(u * 160.0) > 0.1)
         C = mix(C, hx("ffffff"), 0.65 * np.clip(st, 0, 1))
         return C
 
-    put("shoe_pink", shoe_pk, lambda u, v: 0.00009 * n1 + 0.00005 * n2, 0.46, 0.0)
-    put("shoe_white", lambda u, v: mix(flat("f6f5f2"), hx("dcd8d2"), 0.22 * ss(0.0, 1.3, n1)), lambda u, v: 0.00008 * n2, 0.52, 0.0)
+    put("shoe_pink", shoe_pk, lambda u, v: 0.00006 * n1 + 0.00003 * n2, 0.46, 0.0)
+    put("shoe_white", lambda u, v: mix(flat("f6f5f2"), hx("dcd8d2"), 0.22 * ss(0.0, 1.3, n1)), lambda u, v: 0.00005 * n2, 0.52, 0.0)
     put(
         "shoe_sole",
         lambda u, v: mix(mix(flat("f2f0ec"), hx("d0ccc4"), 0.28 * ss(0.25, 0.0, v)), hx("ee408c"), 0.75 * g2(np.abs(v - 0.78), 0.04)),
-        lambda u, v: 0.00018 * n2,
+        lambda u, v: 0.00014 * n2,
         0.64,
         0.0,
     )
-    put("lace", lambda u, v: mix(flat("faf8f4"), hx("d8d4cc"), 0.22 * ss(0.0, 1.3, n1)), lambda u, v: 0.00014 * np.sin(u * 150.0), 0.76, 0.0)
+    put("lace", lambda u, v: mix(flat("faf8f4"), hx("d8d4cc"), 0.22 * ss(0.0, 1.3, n1)), lambda u, v: 0.00012 * np.sin(u * 150.0), 0.76, 0.0)
 
     X = np.stack([uu * 0.42, vv * 0.42, vv * 0], -1)
     save("acc_albedo", A)
-    save("acc_normal", normal_from(H, X, np.ones((N, N), bool), strength=1.2) * 0.5 + 0.5, N // 2)
+    save("acc_normal", normal_from(H, X, np.ones((N, N), bool), strength=1.1) * 0.5 + 0.5, N // 2)
     save("acc_orm", np.stack([np.ones((N, N)), R, M], -1), N // 2)
 
 
 def lash():
+    # Clean lush upper eyelashes only (UV v=0.5..1.0 = helper-*-eyelashes-2 = PIL top half y=0..N//2!)
     N = 256
     im = Image.new("L", (N, N), 0)
     d = ImageDraw.Draw(im)
-    for k in range(2):
-        y0, y1 = (0, N // 2) if k == 0 else (N // 2, N)
-        for i in range(48):
-            x = int((i + 0.5) / 48 * N)
-            L = int((0.34 + 0.44 * math.sin(math.pi * (i + 0.5) / 48)) * (N // 2))
-            d.line([(x, y1), (x + int((i - 24) * 0.16), y1 - L)], fill=245, width=2)
+    y0, y1 = 0, N // 2
+    d.rectangle([(0, y1 - 18), (N, y1)], fill=235)
+    for i in range(56):
+        x = int((i + 0.5) / 56 * N)
+        L = int((0.24 + 0.34 * math.sin(math.pi * (i + 0.5) / 56)) * (N // 2))
+        d.line([(x, y1), (x + int((i - 28) * 0.14), y1 - L)], fill=245, width=3)
     a = np.asarray(im, float) / 255.0
     rgb = np.zeros((N, N, 3))
     rgb[...] = hx("1e120e")

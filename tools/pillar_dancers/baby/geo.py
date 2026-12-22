@@ -78,10 +78,10 @@ def carica(P):
     # 1. Cute chubby round toddler head (+16% Pixar stylization around neck pivot!)
     hw = ss(NECK_Z - 0.020, NECK_Z + 0.025, P[:, 2])[:, None]
     P = P + hw * (P - NECK_PT) * 0.16
-    # 2. Cute tiny chubby toddler tummy bump (between pelvis and chest!)
-    t_z = float(0.55 * PELV_0[2] + 0.45 * SH_L_0[2])
-    belly_w = np.exp(-((P[:, 2] - t_z) / 0.065) ** 2 - (P[:, 0] / 0.085) ** 2) * ss(0.01, -0.04, P[:, 1])
-    P[:, 1] -= 0.014 * belly_w
+    # 2. Cute gentle chubby toddler tummy bump (between pelvis and chest!)
+    t_z = float(0.62 * PELV_0[2] + 0.38 * SH_L_0[2])
+    belly_w = np.exp(-((P[:, 2] - t_z) / 0.055) ** 2 - (P[:, 0] / 0.080) ** 2) * ss(0.01, -0.04, P[:, 1])
+    P[:, 1] -= 0.009 * belly_w
     P[:, 2] += SOLE
     return P
 
@@ -428,14 +428,15 @@ cut(f_tee, lambda f: torso(f) and f[L_tag] == 0)
 reg_tee = [f for f in bm.faces if torso(f) and f[L_tag] == 0 and f_tee(ctr(f)) > 0]
 lift_region(reg_tee, T["tee"], lambda p: 0.0065, rim=0.005)
 
-# 4. Surface-cut FINGERLESS BREAKDANCE GRIP GLOVES on both hands (palm + knuckles, fingers stay bare!)
+# 4. Surface-cut FINGERLESS BREAKDANCE GRIP GLOVES on both hands (palm + knuckles ONLY, chubby fingers stay bare!)
 WR_L = HEAD["hand_l"] - np.array([0, 0, SOLE])
-WR_R = HEAD["hand_r"] - np.array([0, 0, SOLE])
+MF_L = HEAD["middle_01_l"] - np.array([0, 0, SOLE])
 HAND_X0 = abs(float(WR_L[0]))
+KNUCKLE_X0 = abs(float(MF_L[0])) + 0.008
 for f in bm.faces:
     if f[L_mat] == 0 and f[L_tag] == 0:
         p = ctr(f)
-        if abs(p.x) > HAND_X0 - 0.014 and abs(p.x) < HAND_X0 + 0.042 and p.z > WAIST_Z0:
+        if abs(p.x) > HAND_X0 - 0.010 and abs(p.x) < KNUCKLE_X0 and p.z > WAIST_Z0:
             f[L_tag] = T["glove"]
 # Slightly puff glove faces so they read as real padded leather/neoprene grip gloves!
 bm.normal_update()
