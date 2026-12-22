@@ -439,7 +439,15 @@ static func smooth_tracks(ap: AnimationPlayer) -> void:
 		var a: Animation = ap.get_animation(an)
 		for ti in a.get_track_count():
 			if a.track_get_type(ti) in [Animation.TYPE_ROTATION_3D, Animation.TYPE_POSITION_3D] and a.track_get_interpolation_type(ti) == Animation.INTERPOLATION_LINEAR and a.track_get_key_count(ti) > 2:
-				a.track_set_interpolation_type(ti, Animation.INTERPOLATION_CUBIC)
+				# Cubic only across dense keys. The glTF importer collapses a held span to its two end keys, so a 1.7 s hold
+				# between two 33 ms ramps gives its end keys a 30 Hz Catmull-Rom tangent that shoots metres out of the hold
+				# (duo_pat_pj Root rose 1.7 m and floated Patrick off the deck). Sparse/hold tracks stay linear.
+				var kc := a.track_get_key_count(ti)
+				var dense := true
+				for k in range(1, kc):
+					if a.track_get_key_time(ti, k) - a.track_get_key_time(ti, k - 1) > 0.1:
+						dense = false; break
+				if dense: a.track_set_interpolation_type(ti, Animation.INTERPOLATION_CUBIC)
 
 # v46: find the ARKit face (shape index per mesh, once) and the face bones
 func _ak_bind(c: Dictionary) -> void:
