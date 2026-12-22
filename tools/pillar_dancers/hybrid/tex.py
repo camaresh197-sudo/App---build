@@ -316,12 +316,15 @@ def head():
     A = mix(A, hx("ffa6cc"), 0.30 * lm * ss(0.5, 0.9, L_lip))
     R = R * (1.0 - lm) + lm * 0.12
 
-    # Jeff's signature crisp small pointed chin goatee (matching v5 & Jeff!)
-    gt_w = 0.014 * ss(CHIN_Z - 0.006, MOUTH_Z - 0.016, z) + 0.004
-    gt = fr * (z > CHIN_Z - 0.008) * (z < MOUTH_Z - 0.013) * ss(gt_w + 0.003, gt_w - 0.002, ax)
-    gt_hair = 0.75 + 0.25 * noise(P * [3.5, 1.0, 0.8], 180.0)
-    A = mix(A, hx("3d2a1c") * gt_hair[..., None], 0.90 * gt)
-    H += 0.0003 * gt * gt_hair
+    # Jeff's signature neat small pointed chin goatee strictly on chin tip (never touching lower lip!)
+    gt_z0 = CHIN_Z - 0.012
+    gt_z1 = CHIN_Z + 0.010
+    gt_t = np.clip((z - gt_z0) / max(gt_z1 - gt_z0, 1e-4), 0.0, 1.0)
+    gt_w = 0.0025 + 0.0085 * gt_t
+    gt = fr * (z > gt_z0) * (z < gt_z1) * ss(gt_w + 0.0025, gt_w - 0.0015, ax) * (1.0 - ss(0.02, 0.08, lm))
+    gt_hair = 0.78 + 0.22 * noise(P * [3.5, 1.0, 0.8], 180.0)
+    A = mix(A, hx("543824") * gt_hair[..., None], 0.85 * gt)
+    H += 0.00025 * gt * gt_hair
 
     # Scalp blonde base (with lime-green tint at lower back nape) so zero bald gaps peek under 3D hair locks
     sc = tg == T["scalp"]
@@ -474,18 +477,16 @@ def acc():
     # Glossy hot-pink manicure nails
     put("nail", lambda u, v: mix(flat("ff3898"), hx("ffa6d6"), 0.35 * ss(0.4, 1.0, v)), 0.0, 0.06, 0.05)
 
-    # Sleek glossy white lace-up ankle boot upper with lime-green accent collar/heel panel (v5!)
+    # Sleek white lace-up ankle boot upper with soft panel shading + lime-green heel accent (v5!)
     def boot_w(u, v):
-        C = mix(flat("f8f7fc"), hx("d6d8e6"), 0.22 * ss(0.1, 1.4, n1))
-        # Subtle panel stitching lines
-        st = g2(np.abs(v - 0.35), 0.010) + g2(np.abs(v - 0.88), 0.010)
-        C = mix(C, hx("b8bcd0"), 0.45 * st)
-        # Lime-green/mint heel accent stripe near back seam (u near 0 or 1, v mid)
+        C = mix(flat("ececf4"), hx("c8cce0"), 0.28 * ss(0.1, 1.4, n1))
+        st = g2(np.abs(v - 0.35), 0.012) + g2(np.abs(v - 0.88), 0.012)
+        C = mix(C, hx("9ea4bc"), 0.55 * st)
         heel_acc = (ss(0.12, 0.06, u) + ss(0.88, 0.94, u)) * ss(0.15, 0.22, v) * ss(0.68, 0.60, v)
         C = mix(C, hx("48e66c"), 0.92 * np.clip(heel_acc, 0, 1))
         return C
 
-    put("boot_white", boot_w, lambda u, v: 0.0003 * n2, 0.24, 0.04)
+    put("boot_white", boot_w, lambda u, v: 0.0003 * n2, 0.26, 0.04)
 
     # Translucent glowing hot-pink/coral platform sole & block heel (matching v5!)
     def boot_p(u, v):
@@ -499,9 +500,9 @@ def acc():
     # Bright lime-green / mint boot laces & pull tab
     put(
         "boot_lace",
-        lambda u, v: mix(flat("4ee872"), hx("a2ff96"), 0.35 * (np.sin(u * 160) > 0)),
+        lambda u, v: mix(flat("3ce668"), hx("a2ff96"), 0.35 * (np.sin(u * 160) > 0)),
         lambda u, v: 0.0006 * np.sin(u * 180),
-        0.50,
+        0.48,
         0.0,
     )
 
@@ -512,18 +513,17 @@ def acc():
 
 
 def sheer():
-    """Pearlescent translucent pink-lavender sheer chiffon for off-the-shoulder bolero (RGBA)."""
+    """Smooth pearlescent translucent pink-lavender sheer organza for off-the-shoulder bolero (RGBA)."""
     N = 512
     vv, uu = np.meshgrid(1.0 - (np.arange(N) + 0.5) / N, (np.arange(N) + 0.5) / N, indexing="ij")
-    n1 = nd.gaussian_filter(rng.normal(size=(N, N)), 10.0, mode="wrap")
+    n1 = nd.gaussian_filter(rng.normal(size=(N, N)), 18.0, mode="wrap")
     n1 /= n1.std()
-    # Delicate iridescent pink-pearl sheen
-    col = mix(np.broadcast_to(hx("ffd4ec"), (N, N, 3)), hx("e6dcff"), 0.45 * (0.5 + 0.5 * np.sin(uu * 6.0 + vv * 5.0 + 0.8 * n1)))
-    col = mix(col, hx("ffffff"), 0.28 * ss(0.4, 1.5, n1))
-    # Subtle micro-chiffon weave + slightly denser hem edges
-    edge = np.maximum(ss(0.06, 0.01, vv), ss(0.94, 0.99, vv))
-    alpha = 0.32 + 0.07 * (0.5 + 0.5 * np.sin(uu * 140) * np.sin(vv * 140)) + 0.22 * edge
-    rgba = np.dstack([col, np.clip(alpha, 0.22, 0.65)])
+    # Smooth luminous pearlescent pink-lavender organza (NO checkerboard pattern!)
+    col = mix(np.broadcast_to(hx("ffcae6"), (N, N, 3)), hx("e8d8ff"), 0.40 * (0.5 + 0.5 * np.sin(uu * 4.0 + vv * 3.5 + 0.6 * n1)))
+    col = mix(col, hx("fff6fc"), 0.32 * ss(0.3, 1.5, n1))
+    edge = np.maximum(ss(0.05, 0.01, vv), ss(0.95, 0.99, vv))
+    alpha = 0.30 + 0.05 * ss(-0.5, 1.2, n1) + 0.18 * edge
+    rgba = np.dstack([col, np.clip(alpha, 0.24, 0.58)])
     save("sheer_albedo", rgba)
 
 

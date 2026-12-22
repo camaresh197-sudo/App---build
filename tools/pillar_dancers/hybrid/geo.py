@@ -616,13 +616,15 @@ for o in objs:
             "Skin_lid": pa("m_lid", nv)[VI],
         })
 
-# Export exact ORIG landmarks for tex.py
+# Export exact ORIG landmarks for tex.py (from real rig bones -> guaranteed non-NaN)
 dump["eye"] = np.array([EYE_L, EYE_R])
 dump["arm"] = np.array([
-    [gmean(f"joint-{s}-{j}") for j in ("shoulder", "elbow", "hand")] for s in "lr"
+    [HEAD[f"upperarm_{s}"] - [0, 0, SOLE], HEAD[f"lowerarm_{s}"] - [0, 0, SOLE], HEAD[f"hand_{s}"] - [0, 0, SOLE]]
+    for s in "lr"
 ])
 dump["leg"] = np.array([
-    [gmean(f"joint-{s}-{j}") for j in ("hip", "knee", "ankle")] for s in "lr"
+    [HEAD[f"thigh_{s}"] - [0, 0, SOLE], HEAD[f"calf_{s}"] - [0, 0, SOLE], HEAD[f"foot_{s}"] - [0, 0, SOLE]]
+    for s in "lr"
 ])
 dump["landmarks"] = np.array([
     HEAD_TOP, EYE_Z, EYE_Y, NECK_Z, CHIN_Z, MOUTH_Z, WAIST_Z0, HEM_Z0, TAIL_Z0, HEAD_CY0, ANKLE_Z0,
