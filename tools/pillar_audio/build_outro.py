@@ -114,7 +114,7 @@ def outro(W):
         caps.append({"t": round(t, 3), "d": round(d or len(y) / SR + .3, 2), "text": text, "who": who})
     vox("suit", "out_take", T_RIP + .55, "I'LL BE TAKING THIS!", .12)
     for n, b, tx in LINES: vox("jeff", n, bar(b), tx, .34 if b < 5 else .5, W2 - .15 if b != 6 else W2 * 1.9)
-    vox("suit", "out_over", T_OVER, "SHOW'S OVER.", .15); vox("jeff", "o8", T_ENC, "...Encore?", .1); vox("suit", "out_park", T_PARK, "HUH. SO, WHERE DO I PARK THIS THING?", .1)
+    vox("suit", "out_over", T_OVER, "SHOW'S OVER.", .15); vox("jeff", "o8", T_ENC, "...Encore?", .1); vox("suit", "out_park", T_PARK, "HUH... SO WHERE DO I PUT THIS THING?", .1)
     pn = S.buses.pop("ballad"); mix = S.mixdown()
     n = mix.shape[1]; pn = pn[:, :n] * .55; wet = np.stack([fftconvolve(pn[0], ir[0])[:n], fftconvolve(pn[1], ir[1])[:n]]) * .22
     bed = mix - S.vox_raw + pn + wet

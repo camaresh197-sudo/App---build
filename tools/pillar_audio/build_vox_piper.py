@@ -307,7 +307,7 @@ SUIT_SONG = {
     # rev 9: the outro (build_outro.py)
     "out_take": [("I'LL BE TAKING THIS!", 1.0, 0.90)],
     "out_over": [("SHOW'S OVER.", 0.0, 0.95)],
-    "out_park": [("HUH. SO, WHERE DO I PARK THIS THING?", 0.5, 0.92)],
+    "out_park": [("HUH.", 0.0, 1.10), ("SO WHERE DO I PUT THIS THING?", 1.0, 0.92)],
 }
 
 
@@ -316,7 +316,7 @@ def render_suit_song(man):
     only = next((a.split("=", 1)[1].split(",") for a in sys.argv if a.startswith("--ids=")), None)   # --ids=s4b,my_ass : just these
     for sid, phrases in SUIT_SONG.items():
         if only and sid not in only: continue
-        y = finish_suit(suit_line(phrases))
+        y = finish_suit(suit_line(phrases, gap=0.30 if sid == "out_park" else 0.035))      # "Huh..." (thinks) "so where"
         sf.write(os.path.join(WORK, "suit_song", sid + ".wav"), y.astype(np.float32), SR)
         man["suit_song"][sid] = {"dur": round(len(y) / SR, 3)}
         print("song", sid, round(len(y) / SR, 2), flush=True)

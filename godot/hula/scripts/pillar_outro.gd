@@ -210,7 +210,7 @@ func tick(dt: float) -> void:
 			sk = Moves.at("dust dust2 dust dust2", (t - float(mk["over"])) / 0.45, true); cam_p = sp + tc * 3.0 + rt * 0.9 + Vector3(0, 1.9, 0); cam_t = sp + Vector3(0, 2.35, 0); fov = 40.0; S.face("smug", t)
 		elif t < float(mk["park"]) - 0.15:                                             # "...Encore?"
 			sk = Moves.key("rest"); sk.append(0.0); var h: Vector3 = S._jbone("head"); h.y = TOP + 0.45; cam_p = h + tc * 2.7 + rt * 0.7 + Vector3(0, 0.55, 0); cam_t = h + Vector3(0, 0.16, 0); fov = 42.0; sya = az + 0.5
-		elif t < float(mk["end"]) - 2.45:                                              # "Huh. So, where do I park this thing?"
+		elif t < float(mk["end"]) - 2.45:                                              # "Huh... so where do I put this thing?"
 			sk = Moves.at("look - shrug - wag wag2 shrug", (t - float(mk["park"])) / 0.40, false); cam_p = sp + tc * 4.3 + rt * 0.6 + Vector3(0, 1.7, 0); cam_t = sp + Vector3(0, 1.9, 0); fov = 42.0; S.face("surprise", t)
 		else:                                                                           # curtain call: one foot up, everybody cheers
 			var u := (t - float(mk["end"]) + 2.45) / 2.45; sp = C + tc * 2.5 - rt * 2.1; sya = az + 0.1
@@ -317,4 +317,4 @@ func draw(R: float) -> void:
 	var e: float = t - float(mk["end"]) + 2.2
 	if e > 0.0:
 		var z := 1.0 + 0.5 * exp(-e * 9.0); L._out_text("JEFF IS DEAD", cx, 92.0, int(44.0 * z), Color(1.0, 0.35, 0.55, smoothstep(0.0, 0.12, e)), 1)
-		L._out_text("(he would have loved this)", cx, 116.0, 14, Color(1, 1, 1, smoothstep(0.7, 0.9, e)), 1)
+		L._out_text("(RIP the beloved gay fag)", cx, 117.0, 16, Color(1, 1, 1, smoothstep(0.25, 0.4, e)), 1)
