@@ -440,7 +440,7 @@ func _blood(dt: float) -> void:
 				var ag := float(i) * 0.03; var kk := 0.35 + 0.35 * sin((t - ag - song_t()) * TAU / (float(mk["bar"]) / 8.0) + 1.2) if w == 0 else 0.0      # smooth: a jump in speed would kink the stream
 				var v0 := (fw + Vector3(0, 0.42, 0)) * (1.5 + 2.9 * kk) if w == 0 else fw * 0.55
 				var q2 := o + v0 * ag + Vector3(0, -4.9 * ag * ag - (0.10 if w else 0.0), 0) + Vector3(sin(ag * 19.0 - t * 23.0), 0, cos(ag * 17.0 - t * 19.0)) * 0.035 * ag * 3.0
-				if q2.y < fy: break
+				if q2.y < fy or q2.distance_to(L.cam.global_position) < 2.0: break      # never across the lens
 				var sd: Vector3 = (v0 + Vector3(0, -9.8 * ag, 0)).cross(L.cam.global_position - q2).normalized() * live * (0.030 + 0.055 * kk + 0.02 * sin(ag * 40.0 - t * 30.0)) * (1.0 - 0.6 * ag)
 				im.surface_set_normal(Vector3.UP); im.surface_add_vertex(q2 - sd); im.surface_set_normal(Vector3.UP); im.surface_add_vertex(q2 + sd)
 			im.surface_end()
