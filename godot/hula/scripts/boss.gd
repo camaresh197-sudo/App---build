@@ -439,7 +439,15 @@ static func smooth_tracks(ap: AnimationPlayer) -> void:
 		var a: Animation = ap.get_animation(an)
 		for ti in a.get_track_count():
 			if a.track_get_type(ti) in [Animation.TYPE_ROTATION_3D, Animation.TYPE_POSITION_3D] and a.track_get_interpolation_type(ti) == Animation.INTERPOLATION_LINEAR and a.track_get_key_count(ti) > 2:
-				a.track_set_interpolation_type(ti, Animation.INTERPOLATION_CUBIC)
+				# Cubic only across dense keys. The glTF importer collapses a held span to its two end keys, so a 1.7 s hold
+				# between two 33 ms ramps gives its end keys a 30 Hz Catmull-Rom tangent that shoots metres out of the hold
+				# (duo_pat_pj Root rose 1.7 m and floated Patrick off the deck). Sparse/hold tracks stay linear.
+				var kc := a.track_get_key_count(ti)
+				var dense := true
+				for k in range(1, kc):
+					if a.track_get_key_time(ti, k) - a.track_get_key_time(ti, k - 1) > 0.1:
+						dense = false; break
+				if dense: a.track_set_interpolation_type(ti, Animation.INTERPOLATION_CUBIC)
 
 # v46: find the ARKit face (shape index per mesh, once) and the face bones
 func _ak_bind(c: Dictionary) -> void:
@@ -923,23 +931,14 @@ func _chorus(hold_row: int, duo_j: Vector2, duo_p: Vector2, fin: bool, mode := 1
 		_face(P, "smile", 1.0, 2.0); _face(P, "derp", 0.6, 2.0)
 	)
 	at(c1 + 46.0 / 30.0, func(): m.snd.sfx("fart", 0.6); _call("STINK CLOUD"); _stink(2 if not fin else 3))
-	# v54 (user: "He shits shorter... Patrick spreads his ass and shoves his head between his ass cheeks so he is joyfully
-	# getting shit on"): Jeff keeps pushing for 2 s more with Patrick's face in the cleft; a turd lands on it every push
-	at(c1 + hit_of("duo_shit", 1), func():
-		if dead_j or dead_p: return
-		m.snd.sfx("pop", 0.8); _call("FACE FIRST"); _face(J, "peek", 1.0, 0.6)
-		_face(P, "smile", 1.0, 2.0); _face(P, "tongue_out", 0.8, 1.6))
-	for i in 3:
-		at(c1 + (56.0 + 6.0 * i) / 30.0, func():
-			if dead_j or dead_p: return
-			_turds(2 if not fin else 3); m.snd.sfx("plop", 0.7); _stink(1); _hearts_at(P, 3); _face(J, "AI", 0.8, 0.5))
+	at(c1 + hit_of("duo_shit", 1), func(): _call("BOOTY SLAP"); _face(J, "peek", 1.0, 0.6))
 	at(c1 + hit_of("duo_shit", 2), func():
 		if dead_j or dead_p: return
-		m.snd.sfx("pop", 0.8); _hearts(anus(J), 6); _blush(J, 2.0); _call("SO HAPPY")
+		m.snd.sfx("pop", 0.8); _hearts(anus(J), 6); _blush(J, 2.0); _call("BUTT KISS")
 		_face(J, "brow_up_L", 1.0, 1.0); _face(J, "brow_up_R", 1.0, 1.0); _face(J, "smile", 0.6, 1.2)
 	)
-	for i in 2:                                                   # the smell lingers round the cleft
-		at(c1 + (76.0 + 6.0 * i) / 30.0, func(): _stink(2 if not fin else 3))
+	for i in 2:                                                   # the smell lingers round the kiss
+		at(c1 + (72.0 + 8.0 * i) / 30.0, func(): _stink(2 if not fin else 3))
 	# E2 "I suck on dick all day": Jeff daydreams, hands under his chin; he starts drooling on "suck" (DROOL RAIN off his
 	# lip) and bites his lip on "dick"; Patrick fires the t-shirt cannon and - v53 - DANCES around the stage while firing.
 	var t_stow := rt(r0 + 8) - 0.35
@@ -2608,7 +2607,7 @@ func _props(dt: float) -> void:
 					o.v.y -= G_DROP * dt; o.w += o.v * dt
 					if o.w.y <= DECK: o.w.y = DECK; o.v = Vector3.ZERO
 			"held":
-				o.w = o.w.lerp(_hand3(), minf(1.0, dt * 18.0)); o.ang = lerp_angle(float(o.ang), -0.6, minf(1.0, dt * 8.0))
+				o.w = o.w.lerp(_hand3(), minf(1.0, dt * 40.0)); o.ang = lerp_angle(float(o.ang), -0.6, minf(1.0, dt * 8.0))
 			"toss":
 				var dpu := plane_up - float(o.get("pu", plane_up)); o.pu = plane_up       # v48: the plane rose with the look
 				if dpu != 0.0:
@@ -2731,10 +2730,15 @@ func _pick() -> void:
 	if not P.get("tossing", false): return
 	var h := _hand3(); var best = null; var bd := 1e9
 	for o in _pile():
-		var d := Vector2(o.w.x - h.x, o.w.z - h.z).length()
+		var d := (o.w as Vector3).distance_to(h)
 		if d < bd: bd = d; best = o
-	if best == null: P.tossing = false; return
-	best.k = "held"; best.life = 30.0
+	if best != null and bd <= 0.16:
+		best.k = "held"; best.life = 30.0
+	else:
+		# v55 (user: "a lot of times the poop warps to patricks hand when he is about to throw it"): only pick a log that is
+		# actually at his fingertips; otherwise the turd is pinched from where his hand is (never dragged across the stage)
+		best = {"k": "held", "w": h, "sd": randf() * 100.0, "ang": randf() * TAU, "life": 30.0, "age": 0.0, "v": Vector3.ZERO}
+		props.append(best)
 	m.snd.sfx("plop", 0.5); _face(P, "frown", 1.0, 1.0); _face(P, "look_left", 0.8, 0.8)
 func _release() -> void:
 	P.tossing = false
