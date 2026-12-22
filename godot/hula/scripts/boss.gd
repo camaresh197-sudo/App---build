@@ -430,7 +430,7 @@ func _char(path: String, who: String, h: float) -> Dictionary:
 		if cut: print("BOSS %s: %d face-bone tracks dropped" % [who, cut])
 		smooth_tracks(c.ap)
 	_ak_bind(c)
-	_spring_setup(c); _blend_setup(c); _arms_setup(c); _jiggle_setup(c)
+	_spring_setup(c); _blend_setup(c); _arms_setup(c); _jiggle_setup(c); _floor_setup(c)
 	return c
 
 # Clips are keyed at 30 per second; straight lines between keys kink every second frame at 60 fps, a curve through them does not.
@@ -775,6 +775,7 @@ func _go(c: Dictionary, to: Vector2, t0: float, t1: float, anim := "walk", z1 :=
 		c.mv_cad = clampf(path_w * loop_len / (maxf(0.05, t1 - t0) * stride) * mul, 0.55, 2.2)
 		c.mv_lock = 0.0 if not anim in BEAT_LOOPS else (2.0 if float(c.mv_cad) > 1.7 else 1.0)       # dance steps stay on the beat while they travel
 		_base(c, anim)
+		if anim in BEAT_LOOPS and c.ap and (c.ap as AnimationPlayer).has_animation(anim): (c.ap as AnimationPlayer).seek(0.0, true)   # leave from the step's first beat, not from wherever the loop's clock happens to be
 	)
 
 # ---------------------------------------------------------------- paired moves
@@ -1019,7 +1020,7 @@ func tick(dt: float) -> void:
 		m.snd.end_song()
 	# give back the clips' own poses BEFORE the timeline starts any new clip: restoring after it hid the new pose from the blend (a snap)
 	for c in [J, P]:
-		if c is Dictionary and not (c as Dictionary).is_empty(): _spring_restore(c); _arms_restore(c); _blend_restore(c); _jiggle_restore(c)
+		if c is Dictionary and not (c as Dictionary).is_empty(): _floor_restore(c); _spring_restore(c); _arms_restore(c); _blend_restore(c); _jiggle_restore(c)
 	while tl_i < tl.size() and tl[tl_i][0] <= t:
 		(tl[tl_i][1] as Callable).call(); tl_i += 1
 	var b := int(floor(t / BEAT))
@@ -1278,6 +1279,7 @@ func _blend_setup(c: Dictionary) -> void:
 	for b in ["Root", "hips"]:
 		var bi := sk.find_bone(b)
 		if bi >= 0: c.ib.pos.append(bi)
+const BLEND_VMAX := 2.5               # rad/s: fastest the pose gap may close across the joints (a 3 rad gap blends at k ~ 2.3 instead of 10; the arm chain sums 3 joints, so 5 still whipped hands at 12 m/s)
 func _blend_go(c: Dictionary, k: float) -> void:
 	if c.has("ib"): c.ib.go = true; c.ib.k = k
 # before the AnimationPlayer: give back the clip's own pose, so a player that has stopped is not blended twice
@@ -1303,11 +1305,15 @@ func _blend_apply(c: Dictionary, dt: float) -> void:
 		ib.go = false
 		if dt < 0.12 and ib.l2.size() == n:
 			ib.on = true; ib.t = 0.0; ib.x = []; ib.v = []; ib.xp = []; ib.vp = []
+			var gmax := 0.0
 			for i in n:
-				ib.x.append(_rv((q[i] as Quaternion).inverse() * (ib.l1[i] as Quaternion)))
+				var xi := _rv((q[i] as Quaternion).inverse() * (ib.l1[i] as Quaternion))
+				ib.x.append(xi); if xi.length() > gmax: gmax = xi.length()
 				ib.v.append((_rv((ib.l2[i] as Quaternion).inverse() * (ib.l1[i] as Quaternion)) / dt).limit_length(9.0))
 			for i in np:
 				ib.xp.append((ib.p1[i] as Vector3) - (p[i] as Vector3)); ib.vp.append((((ib.p1[i] as Vector3) - (ib.p2[i] as Vector3)) / dt).limit_length(2.0))
+			# a big pose gap released at k = 10 whips the hands at 10+ m/s for the first frames; cap the peak gap speed
+			if gmax > 0.05: ib.k = minf(float(ib.k), BLEND_VMAX / (0.368 * gmax))
 	if ib.on:
 		ib.t += dt; ib.ap = q.duplicate(); ib.app = p.duplicate()
 		var k: float = ib.k; var e := exp(-k * float(ib.t)); var fv := float(ib.t) * e; var fx := e + k * fv     # critically damped
@@ -1320,9 +1326,38 @@ func _blend_apply(c: Dictionary, dt: float) -> void:
 		if k * float(ib.t) > 8.0: ib.on = false
 	ib.l2 = ib.l1; ib.l1 = q; ib.p2 = ib.p1; ib.p1 = p
 
+# Floor clamp: a few clips (throw, duo_console, duo_punch, spin_drop, run_man, blow_kiss) dip a toe 4-6 cm through the deck,
+# and the blend into a low pose can too. Lift the Root bone just enough that neither toe joint goes below its rest height.
+func _floor_setup(c: Dictionary) -> void:
+	c.toe_bi = []; c.toe_floor_off = 0.0; c.floor_lift = Vector3.ZERO; c.root_bi = -1
+	var sk: Skeleton3D = c.get("sk")
+	if sk == null: return
+	c.root_bi = sk.find_bone("Root")
+	var low := 1e9
+	for b in ["toe.L", "toe.R"]:
+		var bi := sk.find_bone(b)
+		if bi >= 0: c.toe_bi.append(bi); low = minf(low, sk.get_bone_global_rest(bi).origin.y)
+	if not (c.toe_bi as Array).is_empty() and low < 1e8: c.toe_floor_off = low
+func _floor_restore(c: Dictionary) -> void:
+	if not c.has("floor_lift") or (c.floor_lift as Vector3) == Vector3.ZERO: return
+	var sk: Skeleton3D = c.get("sk"); var bi: int = int(c.get("root_bi", -1))
+	if sk != null and bi >= 0: sk.set_bone_pose_position(bi, sk.get_bone_pose_position(bi) - (c.floor_lift as Vector3))
+	c.floor_lift = Vector3.ZERO
+func _floor_keep(c: Dictionary) -> void:
+	var sk: Skeleton3D = c.get("sk")
+	if sk == null or not c.has("toe_bi") or (c.toe_bi as Array).is_empty(): return
+	var bi: int = int(c.get("root_bi", -1)); if bi < 0: return
+	if sk.has_method("force_update_all_bone_transforms"): sk.force_update_all_bone_transforms()
+	var fy: float = sk.global_transform.origin.y + float(c.toe_floor_off); var low := 1e9
+	for tbi in (c.toe_bi as Array): low = minf(low, (sk.global_transform * sk.get_bone_global_pose(int(tbi))).origin.y)
+	var d := fy - low
+	if d > 0.0005 and d < 0.30:
+		var v: Vector3 = (sk.global_transform * sk.get_bone_global_pose(bi)).basis.orthonormalized().inverse() * Vector3(0.0, d, 0.0)
+		sk.set_bone_pose_position(bi, sk.get_bone_pose_position(bi) + v); c.floor_lift = v
+		if sk.has_method("force_update_all_bone_transforms"): sk.force_update_all_bone_transforms()
 func _springs_apply(dt: float) -> void:
 	if not _frozen and J is Dictionary and P is Dictionary and not (J as Dictionary).is_empty() and not (P as Dictionary).is_empty():
-		_blend_apply(J, dt); _blend_apply(P, dt); _personal_space(dt); _jiggle(J, dt); _jiggle(P, dt)
+		_blend_apply(J, dt); _blend_apply(P, dt); _floor_keep(J); _floor_keep(P); _personal_space(dt); _jiggle(J, dt); _jiggle(P, dt)
 	if _frozen or qa_audio_only: return
 	if not (J is Dictionary) or not (P is Dictionary): return
 	if (J as Dictionary).is_empty() or (P as Dictionary).is_empty(): return
@@ -1418,8 +1453,10 @@ func _base(c: Dictionary, name: String) -> void:
 # a one-shot: plays, then returns to the base loop (hold = stay on its last frame)
 func _shot(c: Dictionary, name: String, _blend := 0.12, speed := 1.0, from := 0.0, dur := 0.0, hold := false) -> void:
 	if c.ap == null or not c.ap.has_animation(name) or c.get("dead_anim", false): return
+	if name in BEAT_LOOPS: speed = c.ap.get_animation(name).length / (4.0 * BEAT)     # same beat grid as _play: a step started by _step stays in phase with the base loop
 	c.ap.play(name, 0.0, speed); _blend_go(c, 14.0 if name.begins_with("duo_") and not name in STEPS else 10.0)
 	if from > 0.0: c.ap.seek(from, true)
+	elif name in BEAT_LOOPS: c.ap.seek(fposmod(t, 4.0 * BEAT) * speed, true)
 	var ln: float = c.ap.get_animation(name).length
 	c.shot = name; c.aspd = 1.0
 	c.shot_t0 = t - from / speed
