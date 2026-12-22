@@ -197,7 +197,7 @@ const BEAT_LOOPS := ["dance", "sing", "duo_groove", "run_man", "grapevine_l", "g
 # one-shots that dance: [speed, the clip's main accent (s into the clip)]. The speed puts the clip's own accents a beat (or half a
 # beat) apart, and _step() starts it so that the main accent lands exactly on a beat of the song
 const STEPS := {"floss": [0.992, 0.0], "disco_point": [0.992, 0.0], "duo_line": [0.952, 0.42], "duo_pop": [1.0, 0.38], "twerk": [1.0, 0.378],
-	"thrust": [0.952, 0.9], "vogue": [1.0, 0.69], "whip": [1.31, 0.85], "spin_drop": [1.0, 1.25], "hat_tip": [1.0, 0.35], "blow_kiss": [1.0, 0.92]}
+	"thrust": [0.952, 0.9], "vogue": [1.0, 0.69], "whip": [1.31, 0.85], "spin_drop": [1.0, 1.25], "hat_tip": [1.0, 0.35], "blow_kiss": [1.0, 0.80]}
 const LOOPS := ["idle", "dance", "sing", "walk", "wilt", "duo_groove", "frolic", "sashay", "waddle", "stomp",
 	"grapevine_r", "grapevine_l", "run_man", "floss", "disco_point"]
 const BROWN := Color("7a4a1c")
@@ -632,12 +632,12 @@ func _timeline() -> void:
 	var t_in := 18 * BEAT; var t_meet := 22 * BEAT
 	if intro_on:                                                # already on stage since the intro: he runs over to Jeff
 		at(t_in, func(): _hearts_at(P, 6); _call("PATRICK"))
-		_go(P, duo_p, t_in, t_meet, "run_man", 0.0, "duo_groove", 0.0, 0.0)
+		_go(P, duo_p, t_in, t_meet, "run_man", 0.0, "duo_groove", 0.0, 0.6)
 	else:
 		at(t_in, func():
 			P.pos = duo_p; P.node.visible = true; _fade(P, 0.0, 1.0, 1.45); _hearts_at(P, 6); _call("PATRICK")
 		)
-	_go(J, duo_j, t_in, t_meet, "run_man", 0.0, "duo_groove", 0.0, 0.0)   # dances over to Patrick instead of walking
+	_go(J, duo_j, t_in, t_meet, "run_man", 0.0, "duo_groove", 0.0, 0.6)   # dances over to Patrick instead of walking
 	at(t_meet, func(): _duo_base())
 	# A4 "Jake's mom plays with Jeff all day": Patrick cups Jeff's crotch on "Jeff" and gives it three squeezes
 	_duo_at(word_t(5, 4), "duo_grope_pj")
@@ -656,7 +656,7 @@ func _timeline() -> void:
 	#   J: grapevine downstage left 71-75; thrusts, the last on "bate" 78; jump-turn into a TWERK 80-84 (slaps his own cheek on 84); BACKFLIP landing on 88;
 	#      blow kiss on "sandwich" 93; double take on "straight"; running man into the mark. He dances between them (he used to idle).
 	var t_break := clip_t0(16) + float(moves.get("duo_hipbump", {}).get("len", 2.133)) + float(moves.get("duo_grope_jp", {}).get("len", 1.6)) + 0.03
-	_go(P, Vector2(p_wing, FOOT_Y), t_break, 73 * BEAT, "run_man", 0.0, "idle", -0.20, 0.0, 1.0)
+	_go(P, Vector2(p_wing, FOOT_Y), t_break, 73 * BEAT, "run_man", 0.0, "idle", -0.20, 0.6, 1.0)
 	_go(J, Vector2(j_show, FOOT_Y), 71 * BEAT, 75 * BEAT, "grapevine_l", 1.6, "dance", 0.35, 0.0)
 	# v47 TURD TOSS: two overhand throws at the hero, shifted so each wind-up starts after Patrick is back on his mark
 	if FP:
@@ -664,10 +664,10 @@ func _timeline() -> void:
 		_toss_at(91 * BEAT)
 	_go(P, Vector2(cx + 60.0, FOOT_Y), 79 * BEAT, 81 * BEAT, "grapevine_l", 1.2, "dance", -0.30, 0.0, 0.9)     # grapevine in
 	_step(81, P, "floss")                                                                             # floss beside Jeff's twerk
-	_go(P, Vector2(p_wing, FOOT_Y), 85 * BEAT, 87 * BEAT, "run_man", 0.0, "idle", 0.25, 0.0, 1.25)               # running man back to reload
+	_go(P, Vector2(p_wing, FOOT_Y), 85 * BEAT, 87 * BEAT, "run_man", 0.0, "idle", 0.25, 0.6, 1.25)               # running man back to reload
 	_go(P, Vector2(cx + 22.0, FOOT_Y), 93 * BEAT, 96 * BEAT, "grapevine_l", 1.1, "dance", -0.30, 0.0)            # grapevine out again
 	_step(96, P, "disco_point")
-	_go(P, duo_p2, 100 * BEAT, 104.8 * BEAT, "run_man", 0.0, "duo_groove", 0.35, 0.0, 1.0)                      # running man onto his mark
+	_go(P, duo_p2, 100 * BEAT, 104.8 * BEAT, "run_man", 0.0, "duo_groove", 0.35, 0.6, 1.0)                      # running man onto his mark
 	_step(80, J, "twerk"); at(80 * BEAT, func(): _call("TWERK"))                                     # tools/boss_jeff/v2/twerk.py: lands on 80
 	at(84 * BEAT, _self_slap)                                                                         # and slaps his own right cheek on 84
 	_step(88, J, "spin_drop"); at(88 * BEAT, func(): _call("DEATH DROP"))
@@ -676,7 +676,7 @@ func _timeline() -> void:
 	# "Jake is baked, Jeff wants to bate": Jeff blushes on "Jeff", hands behind his head, and thrusts; the last on "bate"
 	at(word_t(19, 3), func(): _blush(J, 2.6))
 	_step(78, J, "thrust")
-	at(word_t(23, 6) - 0.65, func(): _shot(J, "blow_kiss"))
+	at(word_t(23, 6) - 0.80, func(): _shot(J, "blow_kiss"))
 	at(word_t(23, 6), func(): _kiss(J))
 	# "What a shame hes so straight": Jeff's double take lands on "straight" (started a little earlier so the whole
 	# 2.2 s clip finishes before his sashay into chorus 2)
@@ -1087,6 +1087,8 @@ func _update_char(c: Dictionary, dt: float) -> void:
 	if c.mv.size() == 4:
 		var u := clampf((t - float(c.mv[2])) / maxf(0.001, float(c.mv[3]) - float(c.mv[2])), 0.0, 1.0)
 		var e := 1.0 - pow(1.0 - u, 3.0) if c.get("drop", false) else u * u * (3.0 - 2.0 * u)
+		if float(c.get("mv_lock", 0.0)) > 0.0 and String(c.get("mv_anim", "")) != "":      # a dance step travels at an even pace, so the feet hold the floor (moves.py TRAVEL)
+			e = u * u / 0.2112 if u < 0.12 else (1.0 - (1.0 - u) * (1.0 - u) / 0.2112 if u > 0.88 else (u - 0.06) / 0.88)
 		var from: Vector2 = c.mv[0]; var to: Vector2 = c.mv[1]
 		var z0 := float(c.mz[0]) if c.mz.size() == 2 else float(c.z)
 		var z1 := float(c.mz[1]) if c.mz.size() == 2 else float(c.z)

@@ -1,16 +1,19 @@
-"""Hand-written dance moves for Jeff and Patrick (user, 2026-12-22: "Rebuild those three"): vogue, disco_point, duo_hipbump.
+"""Hand-written dance moves for Jeff and Patrick (user, 2026-12-22: "Rebuild those three", then "rebuild those the same way"): see NAMES.
 Called by both fluid.py scripts: pose(name, who, ...) -> times, local rotations, local positions (30 frames a second). One beat = 0.42 s.
 Everything is said in the dancer's own axes: x = his left, y = up, z = toward the crowd; lengths in Jeff metres (S scales Patrick).
 An arm key is (way of the upper arm, way of the forearm); IK pulls the wrist onto a point where a hand rests on something.
   vogue        56 frames, the strike at 0.672 s: frame the face left, right, STRIKE, sweep, low lunge, hand to the hat
   disco_point  51 frames, a loop of four beats: point up right, down across, point up left, roll the hands low
-  duo_hipbump  65 frames, bumps at .60 1.02 1.44: two small ones with the fists pumping, a wind-up, one big one with the arms thrown up"""
+  duo_hipbump  65 frames, bumps at .60 1.02 1.44: two small ones with the fists pumping, a wind-up, one big one with the arms thrown up
+  run_man      loop, a knee drive on every "and", the standing foot pulled back TRAVEL a beat (boss.gd turns him along his path)
+  grapevine_r  loop, side, behind, side, across in front with a clap; the feet stay put on the floor at TRAVEL a beat to his left; grapevine_l = mirror
+  blow_kiss    49 frames, the kiss leaves at 0.80 s"""
 import os
 import numpy as np
 from scipy.spatial.transform import Rotation as R
 from scipy.interpolate import PchipInterpolator
 A = np.array; B = .42; X, Y, Z = np.eye(3); rad = np.radians
-NAMES = {"J": ("vogue", "disco_point", "duo_hipbump"), "P": ("disco_point", "duo_hipbump")}
+NAMES = {"J": ("vogue", "disco_point", "duo_hipbump", "run_man", "grapevine_l", "grapevine_r", "blow_kiss"), "P": ("disco_point", "duo_hipbump", "run_man", "grapevine_l", "grapevine_r")}
 HITS = (.60, 1.02, 1.44)
 unit = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 def ss(a, b, x): t = np.clip((np.asarray(x, float) - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
@@ -45,6 +48,7 @@ def phrase(T, steps, clock, loop=None, lag={}):
             last[c] = v; last[c + "k"] = kd
     f = {}
     for c in CH:
+        if not keys[c]: continue                                                                            # walking feet come from feet()
         ks = {}
         for b, v in sorted(keys[c], key=lambda x: x[0]): ks[round(b, 4)] = v
         kb = A(sorted(ks)); keep = [0]
@@ -139,8 +143,69 @@ def bump(who):
 c0 = lambda k: k in ("hip", "hrot", "footL", "footR")
 
 
+TRAVEL = .40                                                                                                         # metres a beat they cover in the show (Jeff metres)
+def feet(contacts, clock, v, up, heel):
+    """a walking foot: contacts = [(lands, leaves, x, z, turn)] on a 4-beat loop; on the floor it moves with v = (x, z) a beat, between contacts it swings `up` high"""
+    def f(sh):
+        b = clock(sh); o = np.zeros((len(b), 5)); n = len(contacts)
+        for r in (-1, 0, 1):
+            for k, (b0, b1, x, z, tn) in enumerate(contacts):
+                b0, b1 = b0 + 4 * r, b1 + 4 * r; m = (b >= b0) & (b < b1); q = b[m] - b0; o[m] = np.stack([x + v[0] * q, z + v[1] * q, 0 * q, 0 * q + tn, heel * ss(.55 * (b1 - b0), b1 - b0, q)], 1)
+                c0, _, x2, z2, t2 = contacts[(k + 1) % n]; c0 = c0 + 4 * r + (4 if k + 1 == n else 0); m = (b >= b1) & (b < c0); g = (b[m] - b1) / (c0 - b1); e = ss(0, 1, g); L_ = b1 - b0; xa, za = x + v[0] * L_, z + v[1] * L_
+                h = np.sin(np.pi * g ** .85); o[m] = np.stack([xa + (x2 - xa) * e, za + (z2 - za) * e, up * h, tn + (t2 - tn) * e, heel * (1 - ss(.35, 1, g))], 1)
+        return o
+    return f
+def looped(): t = np.arange(51) / 30.; return t, (lambda sh: ((t - sh) / t[-1] * 4.))
+FI = lambda sx: (-sx * .10, .55, .83, -sx, 0, 0); FST = (.95, 1.)
+
+
+def run_man(who):
+    S = 1. if who == "J" else .86; t, clock = looped(); wr = lambda sh: np.mod(clock(sh), 4.)
+    fw = lambda sx: (sx * .20, -.42, .88, -sx * .20, .72, .66); bk = lambda sx: (sx * .42, -.52, -.74, sx * .06, -.42, .91); mid = lambda sx: (sx * .40, -.90, .10, -sx * .05, -.15, .98); hi = lambda sx: (sx * .22, .52, .82, sx * .02, .97, .24)
+    #  L foot lands in front: right arm punches, hips and chest wind against each other
+    d = lambda y, a=fw: dict(hip=(.030, y, .02), hrot=(9, -13, -6), torso=(15, 17, 5), head=(1, -4, -2), armR=a(-1), armL=bk(1), handR=FI(-1), handL=FI(1), gripL=FST, gripR=FST)
+    u = lambda y: dict(hip=(.035, y, -.01), hrot=(-7, 3, -9), torso=(1, 0, 7), head=(-6, 0, -3), armR=mid(-1), armL=mid(1), handR=FI(-1), handL=FI(1), gripL=FST, gripR=FST)
+    e = -.05; st = [(e, "hit", .42, d(-.115)), (.50, "via", 0, u(-.045)), (1 + e, "hit", .42, flip(d(-.115))), (1.50, "via", 0, flip(u(-.045))), (2 + e, "hit", .42, dict(d(-.155), torso=(24, 20, 6))), (2.50, "via", 0, u(-.075)), (3 + e, "hit", .42, dict(flip(d(-.095, hi)), torso=(4, -20, -9), head=(-13, 6, 5))), (3.50, "via", 0, flip(u(-.035)))]
+    f, lag = phrase(51, st, clock, loop=4.); v = (0, -TRAVEL / S); z = .155 / S
+    f["footL"] = feet([(0, .95, .10, z, 8), (2, 2.95, .10, z, 8)], wr, v, .33, 42); f["footR"] = feet([(1, 1.95, -.10, z, -8), (3, 3.95, -.10, z, -8)], wr, v, .33, 42)
+    return dict(S=S, t=t, f=f, lag=dict(lag, foot=0), knee=(.16, .16), ik={"L": [], "R": []})
+
+
+def grapevine(who, right=True):
+    """written travelling to his left (stage right to left for the crowd's eye); the other way is the mirror image"""
+    S = 1. if who == "J" else .86; t, clock = looped(); wr = lambda sh: np.mod(clock(sh), 4.)
+    opn = lambda sx: (sx * .92, -.02, .38, sx * .93, .22, .28); oh = lambda sx: (sx * .88, .40, .25, sx * .15, -.55, .80); V_ = lambda sx: (sx * .56, .80, .22, sx * .40, .90, .16); vh = lambda sx: (sx * .35, .93, .1, 0, 0, 1)
+    side = dict(hip=(.045 if who == "J" else .0, -.115, .0), hrot=(3, 4, -9), torso=(2, 8, 11), head=(-4, 34, -5), armL=opn(1), armR=opn(-1), handL=oh(1), handR=oh(-1), gripL=(.0, .08), gripR=(.0, .08))
+    behind = dict(hip=(-.01, -.085, -.02), hrot=(4, -30, 7), torso=(6, 20, -9), head=(-3, 2, 5), armR=(-.36, -.52, .78, .86, .12, .50), handR=(.94, .20, .25, 0, -.9, -.4), armL=(.84, -.46, .28, .90, -.30, .32), handL=(.85, .35, .35, .1, -.9, .3))
+    high = dict(hip=(.045, -.060, .02), hrot=(-5, 6, 11), torso=(-12, -6, -10), head=(-13, 20, 4), armL=V_(1), armR=(-.44, .88, .18, -.24, .96, .12), handL=vh(1), handR=vh(-1), gripL=(-.08, -.02), gripR=(-.08, -.02))
+    clap = dict(hip=(.0, -.155, .01), hrot=(10, 30, -8), torso=(17, -14, 9), head=(3, -4, 9), armL=(.44, -.56, .70, -.66, .34, .67), armR=(-.44, -.56, .70, .66, .34, .67), handL=(-.12, .80, .58, -1, -.1, 0), handR=(.12, .80, .58, 1, -.1, 0), gripL=(.05, .10), gripR=(.05, .10))
+    e = -.05; st = [(e, "hit", .40, side), (.52, "via", 0, dict(hip=(.03, -.06, .0), hrot=(0, -14, 0), torso=(0, 14, 2))), (1 + e, "hit", .38, behind), (1.52, "via", 0, dict(hip=(.02, -.115, .0), hrot=(4, -8, 2), torso=(5, 6, 0), armR=(-.55, -.30, .78, .10, .55, .83), armL=(.62, -.35, .70, .20, .55, .81))), (2 + e, "hit", .40, high), (2.52, "via", 0, dict(hip=(.03, -.07, .0), hrot=(0, 14, 0), torso=(4, -6, 0))), (3 + e, "hit", .36, clap), (3.55, "via", 0, dict(hip=(.03, -.09, .0), hrot=(4, 12, -2), torso=(8, -2, 3)))]
+    f, lag = phrase(51, st, clock, loop=4.); v = (-TRAVEL / S, 0); a = .30 / S; q = (.055 if who == "J" else .035) / S
+    f["footL"] = feet([(0, 1.22, a, 0, 14), (2, 3.22, a, 0, 14)], wr, v, .07, 30); f["footR"] = feet([(1, 2.22, q, -.17, -10), (3, 4.22 - 1e-6, q, .19, -4)], lambda sh: np.mod(clock(sh) - .5, 4.) + .5, v, .08, 34)
+    b = wr(.022); on = ss(2.62, 2.93, b) * ss(3.42, 3.14, b); cl = lambda sx: [(on, ("chest", (sx * .040, .06, .37)))]
+    if not right:
+        g = dict(f); mir = {"hip": A([-1, 1, 1]), "hrot": A([1, -1, -1]), "torso": A([1, -1, -1]), "head": A([1, -1, -1]), "arm": A([-1, 1, 1, -1, 1, 1]), "hand": A([-1, 1, 1, -1, 1, 1]), "grip": A([1, 1]), "foot": A([-1, 1, 1, -1, 1])}
+        for c in CH: s_ = c if c[-1] not in "LR" else c[:-1] + "RL"["LR".index(c[-1])]; f[c] = (lambda g_, k: lambda sh: g_(sh) * mir[k.rstrip("LR")])(g[s_], c)
+    return dict(S=S, t=t, f=f, lag=dict(lag, foot=0), knee=(.20, .20), ik={"L": cl(1), "R": cl(-1)})
+
+
+def blow_kiss(who):
+    T = 49; t = np.arange(T) / 30.; F = lambda x, z, l=0, y=0, h=0: (x, z, l, y, h); b = (t - .80) / B
+    start = dict(hip=(0, -.02, 0), hrot=(0, 0, 0), torso=(2, 0, 0), head=(0, 0, 0), armL=DOWN(1), armR=DOWN(-1), handL=FWD(1), handR=FWD(-1), gripL=FLAT, gripR=FLAT, footL=F(.12, 0, 0, 12), footR=F(-.12, 0, 0, -12))
+    sweep = dict(hip=(-.07, -.065, 0), hrot=(4, -4, -9), torso=(2, 10, 6), head=(-4, 26, 3), armL=(.80, -.30, .52, .52, .38, .76), handL=(.45, .75, .48, 0, .5, -.85), armR=HIP(-1), handR=HH(-1), footL=F(.15, .05, 0, 22, 26), footR=F(-.12, 0, 0, -16))
+    kiss = dict(hip=(-.105, -.075, .0), hrot=(6, -12, -14), torso=(9, -6, 13), head=(9, 4, 11), armL=(.62, -.42, .66, -.62, .74, .22), handL=(-.50, .84, -.12, -.30, -.25, -1), gripL=(.10, .22), footL=F(.15, .05, 0, 26, 34))
+    puck = dict(hip=(-.085, -.120, -.01), hrot=(9, -8, -8), torso=(14, -4, 8), head=(15, 6, 8))
+    throw = dict(hip=(.115, -.072, .03), hrot=(-5, 16, 16), torso=(-12, 22, -15), head=(-13, 24, -10), armL=(.76, .28, .58, .74, .50, .45), handL=(.78, .30, .55, -.2, .9, .1), gripL=(-.10, -.04), footL=F(.14, .0, 0, 22), footR=F(-.33, .04, 0, -34, 46))
+    linger = dict(hip=(.105, -.076, .02), torso=(-9, 20, -13), head=(-8, 22, -14), armL=(.80, .10, .58, .80, .32, .50), handL=(.80, -.10, .58, -.1, .95, .2), gripL=(.05, .20), footR=F(-.33, .04, 0, -34, 42))
+    st = [(-1.9, "soft", 0, start), (-1.28, "via", 0, sweep), (-.72, "soft", .45, kiss), (-.30, "via", 0, puck), (0, "hit", .30, throw), (.85, "soft", .5, linger), (1.90, "soft", .72, start)]
+    f, lag = phrase(T, st, lambda sh: (t - sh - .80) / B); on = ss(-1.15, -.74, b) * ss(-.10, -.30, b); hp = ss(-1.5, -1.1, b) * ss(1.70, 1.30, b)
+    return dict(S=1., t=t, f=f, lag=lag, knee=(.32, .32), ik={"L": [(on, ("head", LIPS, -.165))], "R": [(hp, ("hips", (-.215, .11, -.045)))]})
+LIPS = (.0, .055, .165)                                                                                              # just off his lips, from the head joint
+
+
+MOVES = {"vogue": vogue, "disco_point": disco, "duo_hipbump": bump, "run_man": run_man, "grapevine_r": grapevine, "grapevine_l": lambda w: grapevine(w, False), "blow_kiss": blow_kiss}
 def pose(name, who, I, RQ, RT, ORD, PAR, grest, fk):
-    c = {"vogue": vogue, "disco_point": disco, "duo_hipbump": bump}[name](who); S, t, f_, lg = c["S"], c["t"], c["f"], c["lag"]; T = len(t); c.update({k: f_[k](lg[k]) for k in ("hip", "hrot", "torso", "head")}); one = np.ones(T); G0 = {i: grest(i) for i in ORD}
+    c = MOVES[name](who); S, t, f_, lg = c["S"], c["t"], c["f"], c["lag"]; T = len(t); c.update({k: f_[k](lg[k]) for k in ("hip", "hrot", "torso", "head")}); one = np.ones(T); G0 = {i: grest(i) for i in ORD}
     L = {i: R.from_quat(np.tile(RQ[i].as_quat(), (T, 1))) for i in ORD}; P = {i: np.tile(RT[i], (T, 1)) for i in ORD}
     eul = lambda e: R.from_rotvec(np.outer(rad(e[:, 1]), Y)) * R.from_rotvec(np.outer(rad(e[:, 2]), Z)) * R.from_rotvec(np.outer(rad(e[:, 0]), X))
     def setg(n, r): i = I[n]; L[i] = fk(L, P)[0][PAR[i]].inv() * r * G0[i][0]
@@ -164,7 +229,9 @@ def pose(name, who, I, RQ, RT, ORD, PAR, grest, fk):
         iks = c["ik"][q]
         for wt, at in (iks if isinstance(iks, list) else [iks]):
             if at is None: continue
-            j = I[at[0]]; o = np.asarray(at[1], float); o = np.tile(o * S, (T, 1)) if o.ndim == 1 else o; tg = gp[j] + (gr[j] * G0[j][0].inv()).apply(o); tg = tg + (unit(f_["hand" + q](lg["hand"])[:, :3]) * at[2] if len(at) > 2 else 0); w = w + (tg - w) * wt[:, None]
+            o = np.asarray(at[1], float); o = np.tile(o * S, (T, 1)) if o.ndim == 1 else o
+            if at[0] is None: tg = o                                                                             # a place on the stage, not on himself
+            else: j = I[at[0]]; tg = gp[j] + (gr[j] * G0[j][0].inv()).apply(o); tg = tg + (unit(f_["hand" + q](lg["hand"])[:, :3]) * at[2] * S if len(at) > 2 else 0); w = w + (tg - w) * wt[:, None]
         ax = unit(w - p0); bend = (el - p0) - ((el - p0) * ax).sum(1, keepdims=True) * ax; two("upperarm." + q, "forearm." + q, "hand." + q, w, bend / l1 + .12 * A([sx * .6, -.5, -.6]), -Z)
         if "roll" in c:                                                                                 # upper arm rolled about itself, forearm rolled back: same pose, but it blends with the clip before
             z = R.from_rotvec(np.outer(rad(c["roll"][q]), Y)); L[a] = L[a] * z; L[m] = z.inv() * L[m]
@@ -174,5 +241,8 @@ def pose(name, who, I, RQ, RT, ORD, PAR, grest, fk):
             g = f_["grip" + q](lg["grip"] + {"index": 0, "middle": .012, "ring": .024, "pinky": .036}[fg])[:, 0 if fg == "index" else 1]
             for n, dg in ((1, 72), (2, 88), (3, 55)): i = fn(fg, n, q); L[i] = RQ[i] * R.from_rotvec(np.outer(rad(dg) * g, G0[i][0].inv().apply(cx)))
         g = gk[:, 1]
-        for n, dg in ((2, 30), (3, 45)): i = fn("thumb", n, q); L[i] = RQ[i] * R.from_rotvec(np.outer(rad(dg) * np.clip(g, 0, 1), G0[i][0].inv().apply(cx)))
+        if who == "J":                                                                                  # his thumb folds over the fingers (solved for this hand, rest axes, left side)
+            for n, v in ((1, (-.35, -.14, .22)), (2, (.78, -.04, .11)), (3, (.74, -.06, .02))): i = fn("thumb", n, q); L[i] = RQ[i] * R.from_rotvec(np.outer(ss(0, 1, g), G0[i][0].inv().apply(A(v) * A([1, sx, sx]))))
+        else:
+          for n, dg in ((2, 30), (3, 45)): i = fn("thumb", n, q); L[i] = RQ[i] * R.from_rotvec(np.outer(rad(dg) * np.clip(g, 0, 1), G0[i][0].inv().apply(cx)))
     return t, L, P
