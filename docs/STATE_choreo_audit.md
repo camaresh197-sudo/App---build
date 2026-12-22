@@ -17,3 +17,12 @@ User 2026-12-22: "Rebuild those three first, then push" = rebuild vogue (Jeff), 
 User 2026-12-22, on the three rebuilds: "They should look like professional dancers. If you need to do research, use a sonnet subagent".
 DONE: tools/boss_duet/moves.py has the three moves (weight first, hits a touch early, overshoot, breathing holds); research in docs/research/pro_dance.md. Jeff's finger joints and weights fixed for every clip (hands.py). Start whips of all three gone; bumps at .60 1.02 1.44 s, hips 0-1 cm apart; vogue accent .69.
 Still quick to start (not rebuilt): run_man, grapevine_l, blow_kiss, duo_pat_pj, thrust. Next: whatever the user asks.
+ACTIVE (user, 2026-12-22): "Yes, rebuild those the same way, then push" = run_man, grapevine_l/r, blow_kiss, thrust, duo_pat_pj in tools/boss_duet/moves.py; this message is the push go-ahead once checked.
+User 2026-12-22: "No keep the sexual gaga" -> thrust and duo_pat_pj keep their ORIGINAL clips and cues, untouched; do not replace them. Rebuilt: run_man, grapevine_l/r, blow_kiss only.
+User 2026-12-22: "A lot of the reworks you did don't have movement sync between Jeff and Patrick" -> measure sync per shared clip (lag between J and P) and across the show, fix, then finish run_man/grapevine/blow_kiss, check, push.
+Sync, measured 2026-12-22 (NOT fixed yet, user asked to be shown a clip before any push):
+- floss (choruses 1 and 2) and disco_point (chorus 2): J and P about .81-.86 s (2 beats) apart; J starts the loop at 0 through _shot, P is locked to the song by _play. Lock both the same way.
+- arms J vs P (1 = same): duo_groove .70 -> .40, duo_pop .96 -> .77, duo_line .80 -> .66 since the smoothing (fluid.py desnap runs on Jeff only).
+- intro: J vogue / blow_kiss while P does whip / floss.
+- turns in duo_spank_pj (J 87 deg) and duo_shit (J 135, P 63 deg) are the same in the original clips; they read as spins.
+- user: "the grope is way off now": cause not checked; told the user it will not be re-aimed, offered to leave it or swap the gag.
