@@ -31,7 +31,7 @@ const HERO_TOP := 200.0                # the hero stays below this
 # between paired moves the two ease SPREAD m (each, before BOSS_S) further apart so the groove/holds are not shoulder to
 # shoulder (user, 2026-12-20: "Fix shoulder to shoulder"); back to GAP SPREAD_LEAD s before every paired move starts
 const SPREAD := 0.2
-const SPREAD_LEAD := 0.5
+const SPREAD_LEAD := 0.3
 const SPREAD_RATE := 0.8               # m per second while easing
 const SPREAD_OK := ["duo_pop", "duo_line"]   # paired moves with no touch: they keep the spread
 var pair_t: Array = []                 # start times of every paired (duo_*) move, filled by _pair_mark while scheduling
@@ -430,7 +430,7 @@ func _char(path: String, who: String, h: float) -> Dictionary:
 		if cut: print("BOSS %s: %d face-bone tracks dropped" % [who, cut])
 		smooth_tracks(c.ap)
 	_ak_bind(c)
-	_spring_setup(c); _blend_setup(c); _jiggle_setup(c)
+	_spring_setup(c); _blend_setup(c); _arms_setup(c); _jiggle_setup(c)
 	return c
 
 # Clips are keyed at 30 per second; straight lines between keys kink every second frame at 60 fps, a curve through them does not.
@@ -1017,6 +1017,9 @@ func tick(dt: float) -> void:
 	if not song_ended and t >= SONG_END - 0.25:
 		song_ended = true
 		m.snd.end_song()
+	# give back the clips' own poses BEFORE the timeline starts any new clip: restoring after it hid the new pose from the blend (a snap)
+	for c in [J, P]:
+		if c is Dictionary and not (c as Dictionary).is_empty(): _spring_restore(c); _arms_restore(c); _blend_restore(c); _jiggle_restore(c)
 	while tl_i < tl.size() and tl[tl_i][0] <= t:
 		(tl[tl_i][1] as Callable).call(); tl_i += 1
 	var b := int(floor(t / BEAT))
@@ -1124,7 +1127,6 @@ func _update_char(c: Dictionary, dt: float) -> void:
 			_clear_alpha(c)
 			if a <= 0.001: nd.visible = false
 	_face_update(c)
-	_spring_restore(c); _blend_restore(c); _jiggle_restore(c)
 
 # Runs in tick() BEFORE the AnimationPlayers: undo last frame's spring offset so a stopped (held) AnimationPlayer
 # cannot make _springs() read back its own output and compound it. The AnimationPlayer then writes this frame's keys,
@@ -1134,6 +1136,69 @@ func _spring_restore(c: Dictionary) -> void:
 	if sk == null or not c.has("spr"): return
 	for sp in c.spr:
 		if bool(sp.bset): sk.set_bone_pose_rotation(int(sp.bi), sp.bq as Quaternion)
+
+# Personal space (user, 2026-12-22: "several points where they are too close and their arms bump into each other awkwardly"): unless the
+# move is a real touch, no arm crosses the plane halfway between the two. Upper arm first, then the forearm, each swung about its joint
+# just far enough and eased in (ARM_SOFT), so a wide arm passes in front of its owner instead of through the other one.
+const ARM_GAP := 0.08                  # m each side of the plane (an arm is about .05 thick)
+const ARM_SOFT := 0.18
+const ARM_TURN := 11.0                 # rad/s, the fastest it may swing an arm aside
+var _sep_w := 0.0
+func _arms_setup(c: Dictionary) -> void:
+	c.arms = []; c.arm_un = []; c.arm_q = {}
+	var sk: Skeleton3D = c.get("sk")
+	if sk == null: return
+	for q in ["L", "R"]:
+		var b := []
+		for n in ["upperarm.", "forearm.", "hand."]:
+			var i := sk.find_bone(n + q)
+			b.append(i if i >= 0 else sk.find_bone((n + q).replace(".", "_")))
+		if b.min() >= 0: c.arms.append(b)
+func _arms_restore(c: Dictionary) -> void:
+	if not c.has("arm_un"): return
+	for i in range(c.arm_un.size() - 1, -1, -1): (c.sk as Skeleton3D).set_bone_pose_rotation(c.arm_un[i][0], c.arm_un[i][1])
+	c.arm_un.clear()
+func _touching(c: Dictionary) -> bool:
+	if not String(c.shot).begins_with("duo_") or c.shot in SPREAD_OK or c.shot == "duo_groove": return false
+	var ap: AnimationPlayer = c.ap                                             # the last moments of a touch are already letting go
+	return ap.current_animation != c.shot or ap.current_animation_length - ap.current_animation_position > 0.35
+func _personal_space(dt: float) -> void:
+	if dead_j or dead_p or not J.has("arms") or not P.has("arms") or J.sk == null or P.sk == null: return
+	_sep_w = move_toward(_sep_w, 0.0 if _touching(J) or _touching(P) else 1.0, dt / (0.12 if _touching(J) or _touching(P) else 0.32))
+	if _sep_w <= 0.0 or not (J.node as Node3D).visible or not (P.node as Node3D).visible: return
+	var sc := BOSS_S if FP else 1.0
+	var hj := _bone_w(J, "hips"); var hp := _bone_w(P, "hips")
+	var n := hp - hj; n.y = 0.0
+	if n.length() > 2.4 * sc or n.length() < 0.05 * sc: return            # out of each other's reach
+	n = n.normalized(); var mid := (hj + hp) * 0.5
+	_arms_keep(J, n, mid, sc, dt); _arms_keep(P, -n, mid, sc, dt)
+func _arms_keep(c: Dictionary, n: Vector3, mid: Vector3, sc: float, dt: float) -> void:
+	var sk: Skeleton3D = c.sk
+	for b in c.arms:
+		for k in 2:
+			var g: Transform3D = sk.global_transform * sk.get_bone_global_pose(b[k])
+			var e: Vector3 = (sk.global_transform * sk.get_bone_global_pose(b[k + 1])).origin
+			var d := e - g.origin
+			if k == 1: d *= 1.6                                                  # to the fingertips
+			var l := d.length()
+			if l < 0.01: continue
+			var u := d / l; var x := u.dot(n)
+			var lim := clampf((-ARM_GAP * sc - (g.origin - mid).dot(n)) / l, -0.9, 1.5)
+			var h := clampf(0.5 + 0.5 * (lim - x) / ARM_SOFT, 0.0, 1.0)
+			var y := lerpf(lim, x, h) - ARM_SOFT * h * (1.0 - h)                # smooth min(x, lim)
+			y = clampf(minf(y, x), -0.97, 0.995)
+			var side := (u - n * x) + Vector3(0, -0.04, 0.16)                    # toward the crowd when it points straight at him
+			side = (side - n * side.dot(n)).normalized()
+			var q := Quaternion(u, (n * y + side * sqrt(1.0 - y * y)).normalized()) if y < x - 0.001 else Quaternion.IDENTITY
+			var was: Quaternion = c.arm_q.get(b[k], Quaternion.IDENTITY)       # the swing itself is eased, so an arm never snaps aside
+			var to := Quaternion.IDENTITY.slerp(q, _sep_w)
+			q = was.slerp(to, minf(1.0 - exp(-dt * 30.0), ARM_TURN * dt / maxf(was.angle_to(to), 0.001))).normalized(); c.arm_q[b[k]] = q
+			if q.get_angle() < 0.001: continue
+			var pb := sk.get_bone_parent(b[k])
+			var pq := (sk.global_transform.basis * sk.get_bone_global_pose(pb).basis).get_rotation_quaternion()
+			var old := sk.get_bone_pose_rotation(b[k])
+			c.arm_un.append([b[k], old])
+			sk.set_bone_pose_rotation(b[k], (pq.inverse() * q * pq * old).normalized())
 
 # Live jiggle: a heavy soft mass on each cheek (and Jeff's chest), hung from the hips by an underdamped spring. It is thrown by the real
 # acceleration of the body whatever clip plays, squashes and stretches as it swings, and every slap kicks it (_jiggle_hit).
@@ -1255,7 +1320,7 @@ func _blend_apply(c: Dictionary, dt: float) -> void:
 
 func _springs_apply(dt: float) -> void:
 	if not _frozen and J is Dictionary and P is Dictionary and not (J as Dictionary).is_empty() and not (P as Dictionary).is_empty():
-		_blend_apply(J, dt); _blend_apply(P, dt); _jiggle(J, dt); _jiggle(P, dt)
+		_blend_apply(J, dt); _blend_apply(P, dt); _personal_space(dt); _jiggle(J, dt); _jiggle(P, dt)
 	if _frozen or qa_audio_only: return
 	if not (J is Dictionary) or not (P is Dictionary): return
 	if (J as Dictionary).is_empty() or (P as Dictionary).is_empty(): return

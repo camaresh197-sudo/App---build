@@ -5,6 +5,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation as R
 from scipy.interpolate import PchipInterpolator
 PALM, BACK, ALONG, OUT, FWD, IN, DOWN = .12, .09, .04, .9, .6, 0., .8                   # hand on the knee, see below
+SN, SF, SO, SD = (-.35, -.8, -1), (.75, -.6, .2), (-.02, -.05, 0), .10                 # the slap, hip axes at rest: way out of the cheek, way the fingers point, shift, palm off the bone
 B = .42; LAND = .378; FR = 77                                                          # 77 frames at 30 = 2.533 s; the slap is at LAND + 4 * B = 2.058 s
 A = np.array; ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((np.asarray(x, float) - a) / (b - a), 0, 1))
 unit = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
@@ -53,7 +54,9 @@ def pose(I, RQ, RT, ORD, PAR, grest, fk):
         wide = .12 + .15 * ss(.05, .5, sq); f = A([0, G0[I["foot." + q]][1][1], G0[I["foot." + q]][1][2]]); lift = .16 * hop + .15 * hop2 + .012 * np.maximum(0, -sx * side)
         tg = W.apply(np.stack([sx * wide, f[1] + lift, f[2] + 0 * t], 1)); toe = np.radians(sx * 24 * ss(0, .6, sq)); knee = .55 + .16 * pump
         kn[q] = two("thigh." + q, "shin." + q, "foot." + q, tg, W.apply(np.stack([sx * knee, 0 * t, one], 1))); i = I["foot." + q]; L[i] = fk(L, P)[0][PAR[i]].inv() * (W * R.from_rotvec(np.outer(toe, Y)) * R.from_rotvec(np.outer(np.radians(30) * (hop + hop2), X)) * G0[i][0])
-    gl = fk(L, P); cheek = gl[1][I["hips"]] + gl[0][I["hips"]].apply(A([-.125, -.03, -.205]))
+    gl = fk(L, P); hq = gl[0][I["hips"]] * G0[I["hips"]][0].inv(); ch0 = G0[I["glute.R"]][1] - G0[I["hips"]][1]
+    # the slap: palm (not wrist) on the fullest part of his right cheek, fingers across it toward the middle and a little down
+    sn = unit(hq.apply(A(SN))); sf = hq.apply(A(SF)); sf = unit(sf - (sf * sn).sum(1, keepdims=True) * sn); cheek = gl[1][I["hips"]] + hq.apply(ch0 + A(SO)) + sn * SD - sf * BACK
     for q, sx in (("L", 1), ("R", -1)):
         side_ = W.apply(np.stack([sx * .62 * one, 1.02 + .0 * t, .12 * one], 1)); fly = W.apply(np.stack([sx * .74 * one, 1.42 + .1 * t * 0, .05 * one], 1))
         # palm flat on top of the thigh just above the knee, fingers over the kneecap (PALM = height of the wrist over the thigh bone, BACK = palm centre to wrist)
@@ -64,7 +67,9 @@ def pose(I, RQ, RT, ORD, PAR, grest, fk):
         if q == "R":                                                                                                # the slap: off the knee, out wide, down onto the cheek, bounce off
             o = ss(3.05, 3.3, b) * ss(4.75, 4.4, b); h = np.stack([np.interp(b, [3.0, 3.35, 3.7, 3.88, 4.0, 4.05, 4.25, 4.6], v) for v in ([-.40, -.75, -.80, -.62, 0, 0, 0, 0], [.62, .95, 1.28, 1.05, 0, 0, 0, 0], [.15, .10, -.22, -.42, 0, 0, 0, 0])], 1); near = np.interp(b, [3.86, 4.0, 4.05, 4.2], [0, 1, 1, .0]) * (b > 3.7)
             out = np.stack([-.78 + 0 * t, 1.0 + 0 * t, -.38 + 0 * t], 1); h = np.where((b > 4.0)[:, None], out, h); h = np.where(((b > 3.88) & (b <= 4.0))[:, None], A([-.62, 1.05, -.42]), h); sl = W.apply(h) * (1 - near[:, None]) + cheek * near[:, None]; tg = tg * (1 - o[:, None]) + sl * o[:, None]
-        two("upperarm." + q, "forearm." + q, "hand." + q, tg, pole); i = I["hand." + q]; rest_ = fk(L, P)[0][PAR[i]].inv() * flat; L[i] = RQ[i] * R.from_rotvec((RQ[i].inv() * rest_).as_rotvec() * (on * (1 if q == "L" else ss(3.3, 3.0, b)))[:, None])
+        two("upperarm." + q, "forearm." + q, "hand." + q, tg, pole); i = I["hand." + q]; pa = fk(L, P)[0][PAR[i]]; rest_ = pa.inv() * flat; L[i] = RQ[i] * R.from_rotvec((RQ[i].inv() * rest_).as_rotvec() * (on * (1 if q == "L" else ss(3.3, 3.0, b)))[:, None])
+        if q == "R":
+            sr = pa.inv() * R.from_matrix(frame(sf, -sn) @ np.swapaxes(frame(f0[None], n0[None]), 1, 2)) * G0[i][0]; w = np.interp(b, [3.55, 3.86, 4.08, 4.4], [0, 1, 1, 0]); L[i] = L[i] * R.from_rotvec((L[i].inv() * sr).as_rotvec() * w[:, None])
     # the cape thrown over his left shoulder, hanging down that side, so the crowd sees what he is doing
     c = ss(.16, .42, t) * ss(bt(4.95), bt(4.45), t); r0 = -Z[None]
     for n, d, nrm in (("cape.0", (.95, -.05, .30), (.05, .9, -.42)), ("cape.1", (.42, -.90, .10), (.9, .42, 0)), ("cape.2", (.06, -1., .03 ), (1, .06, 0))):

@@ -3,7 +3,7 @@
   python3 tools/boss_choreo_log.py OUT.json [--fps 60] [--end 112]
 
 OUT.json: {"rows": row times, "words": [[text, t0, t1, who]], "tl": .., "f": [[t, {J}, {P}], ..]}; per singer: anim, pos (s in clip), shot, base, yaw, x, y, z of the node, vis,
-and world metres of hips, head, hands, feet, toes. analyse with tools/boss_choreo_audit.py."""
+and world metres of hips, head, hands, feet, toes, arms. analyse with tools/boss_choreo_audit.py."""
 import argparse, json, os, shutil, subprocess, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import render_boss as rb, render_anthem as ra
@@ -11,7 +11,7 @@ import render_boss as rb, render_anthem as ra
 GD = '''extends Node
 var out := []
 var b = null
-const BN := ["hips", "head", "hand.L", "hand.R", "foot.L", "foot.R", "toe.L", "toe.R", "chest"]
+const BN := ["hips", "head", "hand.L", "hand.R", "foot.L", "foot.R", "toe.L", "toe.R", "chest", "upperarm.L", "upperarm.R", "forearm.L", "forearm.R"]
 func _ready() -> void: process_priority = 1000
 func _find(n: Node):
 	if n.get("boss") != null and n.boss != null and n.boss.get("rows_t") != null: return n.boss

@@ -712,3 +712,6 @@ Jeff v2 replaced his pink butt-cheek glasses (user: "Can you make his glasses pi
 
 ### W364 (2026-12-22) Check a character from below and behind in a squat, not only standing
 Jeff's shorts had no panel between the legs and his hidden stain mesh (blend shape at 0) poked out under him; neither showed in any standing view. Hide a one-shape overlay mesh while its value is 0. Live jiggle needs both a runtime spring and enough skin weight: a clip-baked swing capped at 1 cm on .62 weights was invisible, a spring on the hips' real acceleration (about 3.2 Hz, damping .10, 5 cm) on .86 weights reads. Dance starts belong on beat numbers (_step), not typed seconds.
+
+### W365 (2026-12-22) Undo procedural bone offsets before the timeline runs, not after
+boss.gd put last frame's offsets back (_blend_restore etc.) in _update_char, after the timeline had already started a new clip; that overwrote the new clip's first pose, the blend measured a zero gap, and the arm snapped 40 cm one frame later. All four restores now run at the top of tick(), before any timeline call. Any new procedural layer must do the same.

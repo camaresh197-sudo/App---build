@@ -10,3 +10,6 @@ Shorts: user liked the version with the straight hem (2026-12-22), but it left b
 Left as is: a few clip starts at 9-17 m/s (vogue, blow_kiss, duo_hipbump P, disco P) and feet 4-5 cm under the floor in throw, duo_console, duo_punch, spin_drop.
 Next: user's push go-ahead.
 User 2026-12-22: "His hands are clipping through his leg" -> twerk.py PALM/BACK/... constants place the palm flat over the knee (wrist was aimed at the joint itself). User asked again for the open crotch: declined, stays covered.
+User 2026-12-22: "What is he supposed to be smacking? It looks like his hip" -> palm (not wrist) aimed at the right cheek (twerk.py SN/SF/SO/SD).
+User 2026-12-22: "several points where they are too close and their arms bump into each other awkwardly" -> _personal_space in boss.gd: outside real touches no arm crosses the plane halfway between them. tools/boss_arm_bumps.py: 3.8 s of clipping -> 0.3 s (stray frames). Real touches unchanged (<1.5 cm).
+Only the twerk is a new move; the other clips are the old ones, eased and retimed.
