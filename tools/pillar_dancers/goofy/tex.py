@@ -444,36 +444,34 @@ def acc():
 
     flat = lambda c: np.broadcast_to(hx(c), A.shape)
 
-    # --- Tattered distressed knitted cotton shirts (fine rib knit, soft vertical drapery folds, authentic moth holes w/ frayed rings, stitch lines!)
+    # --- Tattered distressed knitted cotton shirts (buttery soft drapery folds, zero moiré, authentic moth holes w/ frayed rings!)
     def shirt_tex(base_hex, dark_hex, light_hex, seed_off=0.0):
         def fn(u, v):
-            # Subtle vertical drapery fold shading + woven cotton micro-variation
-            drape = 0.5 + 0.5 * np.sin(u * 7.0 * 2.0 * math.pi + 0.5 + seed_off) * (1.0 - 0.5 * v)
-            C = mix(flat(base_hex), hx(dark_hex), 0.26 * (1.0 - drape) + 0.22 * ss(-0.1, 1.4, n1))
+            # Soft vertical drapery fold shading + gentle woven cotton color variation
+            drape = 0.5 + 0.5 * np.sin(u * 6.0 * 2.0 * math.pi + 0.4 + seed_off) * (1.0 - 0.55 * v)
+            C = mix(flat(base_hex), hx(dark_hex), 0.24 * (1.0 - drape) + 0.24 * ss(-0.1, 1.4, n1))
             C = mix(C, hx(light_hex), 0.18 * drape * ss(0.1, 1.1, -n1))
-            # Soft neckline & frayed tattered bottom-hem wear/grime
-            C = mix(C, hx("543622"), 0.36 * ss(0.18, 0.0, v))
-            C = mix(C, hx(dark_hex), 0.28 * ss(0.90, 1.0, v))
-            # Contrast hand-stitched hem line near top & bottom edges
-            st_line = (g2(np.abs(v - 0.92), 0.008) + g2(np.abs(v - 0.14), 0.008)) * (np.sin(u * 140.0) > 0.1)
-            C = mix(C, hx(light_hex), 0.45 * np.clip(st_line, 0, 1))
-            # Authentic small circular/oval moth holes with pale frayed thread ring around dark core!
-            for hu, hv, hr in ((0.18, 0.26, 0.022), (0.64, 0.20, 0.018), (0.82, 0.46, 0.015), (0.37, 0.16, 0.020)):
-                du_ = ((u - hu + seed_off) % 1.0) - 0.5
+            # Soft neckline shadow & frayed tattered bottom-hem grime/wear
+            C = mix(C, hx("543622"), 0.38 * ss(0.16, 0.0, v))
+            C = mix(C, hx(dark_hex), 0.26 * ss(0.90, 1.0, v))
+            # Subtle hand-stitched hem line near top & bottom edges
+            st_line = (g2(np.abs(v - 0.92), 0.008) + g2(np.abs(v - 0.13), 0.008)) * (np.sin(u * 120.0) > 0.1)
+            C = mix(C, hx(light_hex), 0.42 * np.clip(st_line, 0, 1))
+            # Authentic small oval moth holes with pale frayed thread ring around dark core (positioned on front/sides u ~ 0.3..0.7!)
+            for hu, hv, hr in ((0.38, 0.22, 0.020), (0.58, 0.16, 0.022), (0.64, 0.36, 0.014), (0.44, 0.44, 0.012), (0.16, 0.24, 0.018), (0.84, 0.20, 0.017)):
                 du_ = np.minimum(np.abs(u - ((hu + seed_off) % 1.0)), 1.0 - np.abs(u - ((hu + seed_off) % 1.0)))
-                d_h = np.hypot(du_ * 1.15, (v - hv) * 1.55)
-                ring_h = ss(hr * 1.65, hr * 1.10, d_h) * ss(hr * 0.70, hr * 1.05, d_h)
+                d_h = np.hypot(du_ * 1.15, (v - hv) * 1.60)
+                ring_h = ss(hr * 1.65, hr * 1.08, d_h) * ss(hr * 0.72, hr * 1.05, d_h)
                 core_h = ss(hr * 1.05, hr * 0.65, d_h)
                 C = mix(C, hx(light_hex), 0.55 * ring_h)
-                C = mix(C, hx("24140e"), 0.90 * core_h)
+                C = mix(C, hx("24140e"), 0.88 * core_h)
             return C
         return fn
 
     def shirt_h(u, v):
-        # Fine knitted jersey vertical micro-rib + soft fold height (NO crinkly blobs!)
-        knit = 0.000045 * np.sin(u * 320.0) + 0.000030 * np.sin(v * 260.0)
-        fold = 0.00018 * np.sin(u * 7.0 * 2.0 * math.pi + 0.5) * (1.0 - 0.5 * v)
-        return knit + fold + 0.00004 * n2
+        # Smooth organic cotton drapery folds + subtle cloth micro-grain (ZERO high-freq moiré!)
+        fold = 0.00014 * np.sin(u * 6.0 * 2.0 * math.pi + 0.4) * (1.0 - 0.55 * v)
+        return fold + 0.00009 * n1 + 0.000025 * n2
 
     put("shirt_orange", shirt_tex("e4882a", "9c4c12", "f8ba6a", 0.0), shirt_h, 0.82, 0.0)
     put("shirt_teal", shirt_tex("309e9a", "185c5a", "74d6d2", 0.31), shirt_h, 0.80, 0.0)

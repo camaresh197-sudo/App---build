@@ -447,25 +447,27 @@ def build(c):
     s_p2 = dt0 + np.array([0.005, 0.001, -0.009])
     tube(glass, [s_p0, s_p1, s_p2], 0.0013, 0.0013, T["drool"], lambda a, b: hw, (0.54, 0.94, 0.06, 0.94), k=6, segs=6)
 
-    # ================================================================= 4. BAGGY MANGLED BURNT-ORANGE CROP TEE + SEAMLESS MISMATCHED SLEEVES + SAFETY PIN
+    # ================================================================= 4. BAGGY MANGLED BURNT-ORANGE CROP TEE + SHOULDER YOKE + SEAMLESS MISMATCHED SLEEVES + SAFETY PIN
     SH_L = HEAD["upperarm_l"]
     SH_R = HEAD["upperarm_r"]
     SH_Z_S = float(SH_L[2])
+    SH_X_S = abs(float(SH_L[0]))
+    SH_Y_S = float(SH_L[1])
     WAIST_Z_S = float(cz((0, 0, WAIST_Z0))[2])
-    SHIRT_BOT_Z = WAIST_Z_S + 0.048
+    SHIRT_BOT_Z = WAIST_Z_S + 0.046
 
-    # Smooth torso-only drape (ZERO arm-pinch bumps!) with vertical gravity folds & jagged tattered hem
+    # Start angle at pi (CENTER BACK) so there is ZERO UV seam down the center of his chest!
     n_ang = 44
-    n_z = 14
-    sh_rows = []
-    sh_ws = []
-    angs = np.linspace(0, 2 * math.pi, n_ang, endpoint=False)
+    n_body = 11
+    n_yoke = 4
+    angs = np.linspace(math.pi, 3.0 * math.pi, n_ang, endpoint=False)
 
-    # Pre-sample smooth torso radii per (iz, ia) using torso-only BVH + angular smoothing
-    raw_rad = np.zeros((n_z, n_ang))
-    z_grid = np.zeros((n_z, n_ang))
-    for iz in range(n_z):
-        tv = iz / (n_z - 1)
+    # (a) Body tube from jagged ripped crop hem up to upper chest / shoulder line
+    raw_rad = np.zeros((n_body, n_ang))
+    z_grid = np.zeros((n_body, n_ang))
+    for iz in range(n_body):
+        tv = iz / (n_body - 1)
+        r_cap = (SH_X_S + 0.012) if tv > 0.65 else 0.132
         for ia, a in enumerate(angs):
             d = np.array([math.sin(a), -math.cos(a), 0.0])
             rip_z = (
@@ -474,38 +476,78 @@ def build(c):
                 + 0.007 * math.sin(a * 19.0 + 1.1)
             )
             z_lo = SHIRT_BOT_Z + rip_z
-            # Asymmetric sagging torn neckline (sags lower on front-right near safety pin, matching 2D concept!)
-            neck_dip = 0.036 * max(0.0, math.cos(a - 0.25)) ** 1.7 + 0.014 * max(0.0, math.cos(a + 0.55)) ** 4.0 + 0.010 * max(0.0, -math.cos(a)) ** 2
-            z_hi = SH_Z_S + 0.060 - neck_dip
-            zz = z_lo * (1.0 - tv) + z_hi * tv
+            # Upper chest / shoulder cap height (higher on sides over deltoids, slightly lower in front)
+            side_w = abs(math.sin(a)) ** 1.5
+            z_sh_top = SH_Z_S + 0.016 + 0.022 * side_w - 0.014 * max(0.0, math.cos(a - 0.20)) ** 1.6
+            zz = z_lo * (1.0 - tv) + z_sh_top * tv
             z_grid[iz, ia] = zz
-            h_, _ = hit(np.array([0.0, 0.0, zz]) + d * 0.45, -d, tree=bvh_torso)
-            r_hit = float(np.hypot(h_[0], h_[1]))
-            raw_rad[iz, ia] = min(r_hit, 0.142 if tv > 0.72 else 0.132)
+            h_, _ = hit(np.array([0.0, SH_Y_S, zz]) + d * 0.45, -d, tree=bvh)
+            r_hit = float(np.hypot(h_[0], h_[1] - SH_Y_S))
+            # Guarantee full shoulder width across upper chest/deltoids (never narrows into a bib!)
+            r_min = (SH_X_S * 0.94 * side_w + 0.088 * (1.0 - side_w)) if tv > 0.65 else 0.075
+            raw_rad[iz, ia] = min(max(r_hit, r_min), r_cap)
 
-    # Smooth angularly so shirt flows like real loose cotton fabric instead of hugging rib bumps!
+    # Smooth angularly so cotton drapes softly with ZERO rib bumps or seams
     smooth_rad = raw_rad.copy()
     for _ in range(3):
         smooth_rad = 0.25 * np.roll(smooth_rad, -1, axis=1) + 0.50 * smooth_rad + 0.25 * np.roll(smooth_rad, 1, axis=1)
 
-    for iz in range(n_z):
-        tv = iz / (n_z - 1)
+    sh_rows = []
+    sh_ws = []
+    for iz in range(n_body):
+        tv = iz / (n_body - 1)
         ring = []
         rw = []
         for ia, a in enumerate(angs):
-            d = np.array([math.sin(a), -math.cos(a), 0.0])
             zz = z_grid[iz, ia]
-            # Soft natural vertical drape folds stronger toward the loose bottom crop hem
-            drape = (0.026 * (1.0 - tv) + 0.008 * tv) + (0.0055 * math.sin(a * 7.0 + 0.5) + 0.0032 * math.cos(a * 13.0 - tv * 2.0)) * (1.0 - 0.65 * tv)
-            pt = np.array([math.sin(a) * (smooth_rad[iz, ia] + drape), -math.cos(a) * (smooth_rad[iz, ia] + drape), zz])
+            drape = (0.024 * (1.0 - tv) + 0.010 * tv) + (0.0045 * math.sin(a * 6.0 + 0.5) + 0.0025 * math.cos(a * 11.0)) * (1.0 - 0.72 * tv)
+            r_cur = smooth_rad[iz, ia] + drape
+            pt = np.array([math.sin(a) * r_cur, SH_Y_S - math.cos(a) * r_cur, zz])
             ring.append(pt)
             rw.append(skinw(pt))
         sh_rows.append(ring)
         sh_ws.append(rw)
 
+    # (b) Seamless shoulder yoke curving over the top of BOTH shoulders right to the torn teal neck collar!
+    neck_rx, neck_ry = 0.068, 0.070
+    neck_ring = []
+    for ia, a in enumerate(angs):
+        # Asymmetric sagging torn neckline (sags lower on front-right near safety pin, matching 2D concept!)
+        neck_dip = 0.036 * max(0.0, math.cos(a - 0.25)) ** 1.7 + 0.012 * max(0.0, math.cos(a + 0.55)) ** 4.0 + 0.010 * max(0.0, -math.cos(a)) ** 2
+        zn = SH_Z_S + 0.066 - neck_dip
+        nx_ = math.sin(a) * neck_rx
+        ny_ = SH_Y_S - math.cos(a) * neck_ry
+        # Lift slightly off neck/collarbone surface so it never clips skin
+        h_n, _ = hit(np.array([nx_, ny_, zn]) + np.array([math.sin(a), -math.cos(a), 0.25]) * 0.25, np.array([-math.sin(a), math.cos(a), -0.25]), tree=bvh)
+        if np.linalg.norm(h_n[:2] - np.array([0, SH_Y_S])) > np.hypot(nx_, ny_ - SH_Y_S) - 0.008:
+            nx_, ny_ = h_n[0] + math.sin(a) * 0.010, h_n[1] - math.cos(a) * 0.010
+        neck_ring.append(np.array([nx_, ny_, zn]))
+
+    sh_edge = sh_rows[-1]
+    for iy in range(1, n_yoke + 1):
+        ty = iy / n_yoke
+        # Ease inward over the shoulder dome
+        ring = []
+        rw = []
+        for ia, a in enumerate(angs):
+            p0 = sh_edge[ia]
+            p1 = neck_ring[ia]
+            # Smooth dome arc over the trapezius/shoulders!
+            p_lerp = p0 * (1.0 - ty) + p1 * ty
+            dome_z = 0.016 * math.sin(ty * math.pi) * (0.35 + 0.65 * abs(math.sin(a)))
+            p_cand = p_lerp + np.array([0.0, 0.0, dome_z])
+            # Raycast straight down onto shoulder/clavicle surface so fabric hugs cleanly ABOVE skin!
+            h_top, _ = hit(np.array([p_cand[0], p_cand[1], SH_Z_S + 0.22]), (0.0, 0.0, -1.0), tree=bvh)
+            if h_top[2] > SH_Z_S - 0.02 and p_cand[2] < h_top[2] + 0.011:
+                p_cand[2] = h_top[2] + 0.011
+            ring.append(p_cand)
+            rw.append(skinw(p_cand))
+        sh_rows.append(ring)
+        sh_ws.append(rw)
+
     # Solidified rolled inner hem rim at bottom (gives cloth real physical thickness!)
     hem_in = [
-        np.array([q[0] * 0.94, q[1] * 0.94, q[2] + 0.005])
+        np.array([q[0] * 0.94, SH_Y_S + (q[1] - SH_Y_S) * 0.94, q[2] + 0.005])
         for q in sh_rows[0]
     ]
     sh_rows_full = [hem_in] + sh_rows
@@ -526,41 +568,38 @@ def build(c):
         ]
         tube(acc, f_pts, 0.0024, 0.0007, T["shirt_orange"], lambda a, b, w_=wf_: w_, RECT["shirt_orange"], k=4, segs=5)
 
-    # Torn teal crew-neck collar rib trim (with slight sagging thickness!)
+    # Torn teal crew-neck collar rib trim seated cleanly around the top of the shoulder yoke!
     col_pts = sh_rows[-1]
     col_rows = [
-        [q + np.array([0, 0, -0.012]) + np.array([q[0], q[1], 0]) * 0.035 for q in col_pts],
-        [q + np.array([0, 0, 0.004]) + np.array([q[0], q[1], 0]) * 0.055 for q in col_pts],
-        [q + np.array([0, 0, 0.007]) - np.array([q[0], q[1], 0]) * 0.045 for q in col_pts],
+        [q + np.array([0, 0, -0.012]) + np.array([q[0], q[1] - SH_Y_S, 0]) * 0.045 for q in col_pts],
+        [q + np.array([0, 0, 0.004]) + np.array([q[0], q[1] - SH_Y_S, 0]) * 0.065 for q in col_pts],
+        [q + np.array([0, 0, 0.007]) - np.array([q[0], q[1] - SH_Y_S, 0]) * 0.040 for q in col_pts],
     ]
     col_w = [skinw(q) for r in col_rows for q in r]
     grid(acc, col_rows, T["shirt_teal"], np.array(col_w), RECT["shirt_teal"], close=True)
 
     # Detailed giant metallic silver safety pin pinning the ripped left chest (+X)
-    p_sp1, n_sp1 = hit(np.array([0.020, -0.45, SH_Z_S - 0.022]), (0, 1, 0), tree=bvh_torso)
-    p_sp2, n_sp2 = hit(np.array([0.072, -0.45, SH_Z_S + 0.022]), (0, 1, 0), tree=bvh_torso)
-    p_sp1 = p_sp1 + n_sp1 * 0.024
-    p_sp2 = p_sp2 + n_sp2 * 0.022
+    p_sp1, n_sp1 = hit(np.array([0.020, -0.45, SH_Z_S - 0.018]), (0, 1, 0), tree=bvh_torso)
+    p_sp2, n_sp2 = hit(np.array([0.070, -0.45, SH_Z_S + 0.024]), (0, 1, 0), tree=bvh_torso)
+    p_sp1 = p_sp1 + n_sp1 * 0.026
+    p_sp2 = p_sp2 + n_sp2 * 0.024
     w_sp = skinw(0.5 * (p_sp1 + p_sp2))
     d_sp = p_sp2 - p_sp1
     d_sp_u = d_sp / max(np.linalg.norm(d_sp), 1e-8)
     perp_sp = np.cross(d_sp_u, np.array([0, -1, 0]))
     perp_sp /= max(np.linalg.norm(perp_sp), 1e-8)
-    # Main needle shaft & parallel keeper bar
     tube(acc, [p_sp1, p_sp2], 0.0026, 0.0022, T["silver"], lambda a, b: w_sp, RECT["silver"], k=6)
     tube(acc, [p_sp1 + perp_sp * 0.012, p_sp2 + perp_sp * 0.012], 0.0024, 0.0024, T["silver"], lambda a, b: w_sp, RECT["silver"], k=6)
-    # Double-turn spring coil at bottom end
     torus(acc, p_sp1 + perp_sp * 0.006, (0, -1, 0), 0.0068, 0.0025, T["silver"], w_sp, RECT["silver"], n=12, k=5)
     torus(acc, p_sp1 + perp_sp * 0.006 + np.array([0, -0.0026, 0]), (0, -1, 0), 0.0064, 0.0021, T["silver"], w_sp, RECT["silver"], n=12, k=5)
-    # Folded metallic safety-pin clasp cap at top end
     box(acc, p_sp2 + perp_sp * 0.006, d_sp_u, (0.0085, 0.0042, 0.0105), T["silver"], w_sp, RECT["silver"])
 
     # Seamlessly seated mismatched ragged short sleeves: LEFT (+X) = TEAL, RIGHT (-X) = PURPLE!
     for s, sx, tag_sl, rect_sl in (("l", 1, T["shirt_teal"], RECT["shirt_teal"]), ("r", -1, T["shirt_purple"], RECT["shirt_purple"])):
         p_sh = HEAD["upperarm_" + s]
         p_el = HEAD["lowerarm_" + s]
-        # Start deep at t=-0.24 curving nicely into the upper shoulder cap so there is ZERO shoulder gap!
-        sl_pts = [p_sh * (1 - t) + p_el * t for t in np.linspace(-0.24, 0.80, 10)]
+        # Start cleanly inside the orange shoulder yoke cap at t=-0.16 so there is ZERO bare shoulder gap!
+        sl_pts = [p_sh * (1 - t) + p_el * t for t in np.linspace(-0.16, 0.80, 10)]
         sl_rows = []
         sl_ws = []
         n_sl = 22
@@ -569,26 +608,18 @@ def build(c):
             d = sl_pts[min(i_s + 1, len(sl_pts) - 1)] - sl_pts[max(i_s - 1, 0)]
             a_, b_, _ = frame(d, up=(0, 0, 1))
             ring = []
-            # Taper inward smoothly at the top shoulder cap (t < 0.25) so it hugs into the torso cleanly!
-            cap_taper = 0.72 + 0.28 * min(1.0, t / 0.28)
+            # Taper neatly at the shoulder seam so sleeve joins smoothly onto orange shoulder yoke
+            cap_taper = 0.82 + 0.18 * min(1.0, t / 0.25)
             for j in range(n_sl):
                 ang = 2 * math.pi * j / n_sl
                 rd = a_ * math.cos(ang) + b_ * math.sin(ang)
                 rip_l = (0.017 * math.sin(ang * 5.0 + sx) + 0.010 * math.cos(ang * 9.0) + 0.005 * math.sin(ang * 13.0)) * (t ** 2)
-                r_sl = (0.054 + 0.012 * t + 0.0035 * math.sin(ang * 5.0)) * cap_taper
-                # Slight shoulder dome lift on top of sleeve
-                z_lift = 0.010 * max(0.0, rd[2]) * (1.0 - t)
+                r_sl = (0.056 + 0.011 * t + 0.003 * math.sin(ang * 5.0)) * cap_taper
+                z_lift = 0.008 * max(0.0, rd[2]) * (1.0 - t)
                 ring.append(pt + d * (rip_l / max(np.linalg.norm(d), 1e-6)) + rd * r_sl + np.array([0, 0, z_lift]))
             sl_rows.append(ring)
             sl_ws.append(B(**{"upperarm_" + s: 0.72 + 0.28 * t, "spine_03": 0.28 * (1 - t)}))
         grid(acc, sl_rows, tag_sl, np.array(sl_ws), rect_sl, close=True, flip=(sx < 0))
-
-        # 3D stitched shoulder seam piping ring right where sleeve meets orange shirt!
-        seam_ring = sl_rows[2]
-        seam_c = np.mean(seam_ring, axis=0)
-        seam_pts = [q + (q - seam_c) * 0.05 for q in seam_ring] + [seam_ring[0] + (seam_ring[0] - seam_c) * 0.05]
-        w_sm = B(**{"upperarm_" + s: 0.75, "spine_03": 0.25})
-        tube(acc, seam_pts, 0.0032, 0.0032, T["shirt_orange"], lambda a, b, w_=w_sm: w_, RECT["shirt_orange"], k=5, cap0=False, cap1=False, segs=len(seam_ring))
 
         # Dangling frayed threads hanging off each ripped sleeve cuff!
         for jf in (2, 8, 14, 19):
