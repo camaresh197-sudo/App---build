@@ -34,8 +34,19 @@ func _init(level) -> void:
 	L._armor_set_vis(9); L.play._heart_on(false)
 	if L.jap: L.jap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL      # every pose here is a held frame; bones may be moved on top of it
 	heart = Node3D.new(); L.world.add_child(heart)
-	hmt = Fx.heart_mat(); hmi = Fx.node(heart, Fx.heart(), hmt)                    # flesh (user, 2026-12-22: "His heart is real. Not mechanical")
-	hglow = Fx.halo(heart, 2.6, Color(0.8, 0.05, 0.08, 0.3)); heart.visible = false
+	hmt = Fx.RobotShell.material(); hmt.set_shader_parameter("use_vertex", false); hmt.set_shader_parameter("paint", Vector3(1.0, 0.03, 0.16)); hmt.set_shader_parameter("gloss", 0.95)
+	hmi = Fx.node(heart, Fx.heart(), hmt)
+	var gold := Fx.paint(Color("ffc531"), 1.0)                                  # gold valves and a gold band: a showman's heart
+	for q in [[-0.42, 0.62, 18.0, 0.20], [0.05, 0.40, -6.0, 0.17], [0.46, 0.66, -22.0, 0.20]]:
+		Fx.node(hmi, Fx._cyl(q[3], q[3] * 1.15, 0.5, 16), gold, Vector3(q[0], q[1], 0), Vector3(0, 0, q[2]))
+		Fx.node(hmi, Fx._tor(q[3] * 0.72, q[3] * 1.35, 20, 8), gold, Vector3(q[0], q[1], 0) + Vector3(-sin(deg_to_rad(q[2])), cos(deg_to_rad(q[2])), 0) * 0.25, Vector3(0, 0, q[2]))
+	var bx: Array = []; var bc: Array = []                                       # rhinestones
+	for i in 60:
+		var y := 1.0 - 2.0 * (float(i) + 0.5) / 60.0; var a := float(i) * 2.39996; var w := sqrt(1.0 - y * y)
+		var n := Vector3(cos(a) * w, y, sin(a) * w); var ax := absf(n.x)
+		bx.append(Transform3D(Basis.from_scale(Vector3.ONE * (0.7 + 0.5 * fposmod(float(i) * 0.37, 1.0))), Vector3(n.x * 1.03, n.y * 0.93 + 0.72 * pow(ax, 0.72) * (1.0 - 0.18 * ax) - 0.30, n.z * (0.57 + 0.10 * ax)))); bc.append(Color("ffd6e6") if i % 3 else Color("fff2b0"))
+	Fx.batch(hmi, Fx._sph(0.045, 6), bx, bc)
+	hglow = Fx.halo(heart, 3.4, Color(1.0, 0.15, 0.35, 0.8)); heart.visible = false
 	wire_mt = Fx.paint(Color("7a0a14"), 0.7, 0.15); wires = Fx.node(L.world, ImmediateMesh.new(), wire_mt)
 	var ba := BoneAttachment3D.new(); L.jskel.add_child(ba); ba.bone_name = "chest"          # what is left in his chest: a dark hole
 	hole = Node3D.new(); ba.add_child(hole); hole.position = Vector3(0.0, 0.03, 0.235); hole.visible = false
@@ -122,8 +133,8 @@ func tick(dt: float) -> void:
 		S.suit(sp, syaw, sk, 1.25, {}, Vector3.ZERO); S.face("angry", t)
 		if u > 0.0: _touch(sp, syaw, sk, L.play.heart_mi.global_position + tc * 0.34, u)
 		S.sad = 0.6 * u
-		heart.visible = false; L.play._heart_on(true); L.play.heart_mi.scale = Vector3.ONE * (0.135 + 0.045 * tug); _pump(L.play.heart_mt)
-		L.play.heart_mt.set_shader_parameter("glow", 0.2); (L.play.heart.get_node("glow") as MeshInstance3D).set_instance_shader_parameter("col", Color(0.9, 0.06, 0.1, 0.35))
+		heart.visible = false; L.play._heart_on(true); L.play.heart_mi.scale = Vector3.ONE * (0.15 + 0.03 * beat_k() + 0.05 * tug)
+		L.play.heart_mt.set_shader_parameter("glow", 0.5 + 0.5 * tug); (L.play.heart.get_node("glow") as MeshInstance3D).set_instance_shader_parameter("col", Color(1.0, 0.2, 0.4, 0.7 + 0.3 * tug))
 		if t < grab - 0.05: cam_p = C + rt * (5.6 - 0.7 * t) + tc * 2.6 + Vector3(0, 1.5, 0); cam_t = C + tc * 1.5 + Vector3(0, 1.75, 0); fov = 46.0
 		else: cam_p = hrip + rt * (3.3 - 0.6 * tug) + tc * 0.55 + Vector3(0, 0.10, 0) + S.jit(0.03 * tug); cam_t = hrip + tc * 0.35 + Vector3(0, 0.15, 0); fov = 44.0; roll = 0.06
 		if S.once("in", t, grab): S.shake(0.6); L._flash_v = 0.6; L._spark_at(hrip, Color("ff5f8a"), 26)
@@ -235,8 +246,8 @@ func tick(dt: float) -> void:
 		var gr := smoothstep(float(mk["squeeze"]) - 0.35, float(mk["squeeze"]), t); hp += Vector3(0, -0.07 * gr, 0) - rt * 0.10 * gr - toc.normalized() * 0.02 * gr      # and into the fist for the end
 		if t < rip + 0.25: hp = hrip.lerp(hp, smoothstep(0.0, 0.25, t - rip))
 		heart.position = hp; heart.rotation = Vector3(0, atan2(L.cam.global_position.x - hp.x, L.cam.global_position.z - hp.z) + 0.35 * sin(t * 1.3), 0.1 * sin(t * 2.1))
-		hmi.scale = Vector3.ONE * 0.37; _pump(hmt, clampf(sq / 0.45, 0.0, 1.0))
-		hglow.set_instance_shader_parameter("col", Color(0.85, 0.05, 0.08, 0.14 + 0.22 * k))
+		hmi.scale = Vector3(1.0 - 0.45 * sq, 1.0 + 0.5 * sq, 1.0 - 0.3 * sq) * 0.36 * (1.0 + 0.20 * k)
+		hmt.set_shader_parameter("glow", 0.35 + 0.9 * k + 1.5 * sq); hglow.set_instance_shader_parameter("col", Color(1.0, 0.15 + 0.5 * sq, 0.35, 0.40 + 0.4 * k + 0.2 * sq))
 	var im := wires.mesh as ImmediateMesh; im.clear_surfaces()
 	if t > grab and t < rip:                                                             # his heart on its vessels, coming out
 		for i in 7: _wire(im, L.play.heart_mi.global_position + Vector3(0, 0.22 * sin(float(i) * 2.4), 0) + rt * 0.16 * cos(float(i) * 2.4), hrip + Vector3(0, 0.30 * sin(float(i) * 2.4), 0) + rt * 0.24 * cos(float(i) * 2.4), 0.03, 0.028)
@@ -339,9 +350,6 @@ func _nod2(a: float) -> void:                              # a nod on top of wha
 		var b := sk.find_bone(q[0]); var side := (sk.get_bone_global_pose(b).basis.inverse() * Vector3.RIGHT).normalized()
 		sk.set_bone_pose_rotation(b, sk.get_bone_pose_rotation(b) * Quaternion(side, deg_to_rad(a * float(q[1]))))
 
-func _pump(mt: ShaderMaterial, sq := 0.0) -> void:        # the atria go first, the ventricles answer
-	mt.set_shader_parameter("beat", beat_k()); mt.set_shader_parameter("pre", beat_k(-0.07)); mt.set_shader_parameter("crush", sq)
-
 func _sway(a: float) -> void:                              # light-headed: every joint of the spine a little later than the one below, the head last
 	var sk: Skeleton3D = L.jskel; var i := 0
 	for nm in ["spine", "chest", "neck", "head"]:
@@ -412,7 +420,7 @@ func _blood(dt: float) -> void:
 		if p2.y <= fy or p2.y < TOP - 6.0:
 			if Vector2(p2.x, p2.z).length() < 8.6: sq[si] = [Vector3(p2.x, fy + 0.0004 * float(si % 9), p2.z), float(q[2]) * randf_range(2.0, 5.0), 0.0, randf() * TAU]; si = (si + 1) % SPLATS
 			q[2] = 0.0; g.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), Vector3(0, -50, 0))); continue
-		if p2.distance_to(L.cam.global_position) < 1.1: g.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), p2)); continue      # not on the lens
+		if p2.distance_to(L.cam.global_position) < 1.8: g.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), p2)); continue      # not on the lens
 		var n := v.normalized(); var up := Vector3.UP if absf(n.y) < 0.95 else Vector3.RIGHT
 		g.set_instance_transform(i, Transform3D(Basis.looking_at(n, up) * Basis.from_scale(Vector3(0.8, 0.8, 1.3 + 0.5 * v.length()) * float(q[2])), p2))
 	g = splats.multimesh

@@ -92,61 +92,22 @@ static func disc() -> ArrayMesh:                         # vinyl record with a f
 		_m["disc"] = _merge([[_cyl(0.72, 0.72, 0.09, 30), _t(Vector3.ZERO)], [_tor(0.66, 0.80, 30, 8), _t(Vector3.ZERO)], [_cyl(0.26, 0.26, 0.16, 20), _t(Vector3.ZERO)]])
 	return _m["disc"]
 
-# Jeff's heart: flesh, not machinery (art/jeff_heart.glb, tools/pillar_heart/build_heart.py). UV = ventricle and atrium weight.
-# beat = ventricles 0..1, pre = atria (a moment earlier), crush = the fist closing
-const HEART := """shader_type spatial;
-render_mode unshaded, shadows_disabled;
-uniform sampler2D nz : repeat_enable, filter_linear;
-uniform float beat = 0.0;
-uniform float pre = 0.0;
-uniform float crush = 0.0;
-uniform float glow = 0.0;
-uniform float hit = 0.0;
-varying vec3 op;
-varying vec3 on;
-void vertex() {
-	op = VERTEX; on = NORMAL;
-	vec3 p = VERTEX;
-	vec3 ax = vec3(mix(0.36, -0.02, smoothstep(-1.0, 0.3, op.y)), op.y, 0.06);      // swells about its own axis, vessels and all
-	p += (p - ax) * 0.20 * beat * UV.x;
-	vec3 ac = op.x < 0.0 ? vec3(-0.52, 0.38, 0.06) : vec3(0.46, 0.45, -0.12);
-	p += (p - ac) * 0.24 * pre * UV.y;
-	float tw = beat * UV.x * 0.16 * smoothstep(0.4, -1.0, op.y);
-	p.xz = mat2(vec2(cos(tw), sin(tw)), vec2(-sin(tw), cos(tw))) * p.xz;
-	p.y += 0.07 * beat * smoothstep(-0.2, -1.0, op.y);
-	float band = exp(-pow((op.y + 0.12) / 0.42, 2.0));
-	float fing = 0.5 + 0.5 * sin(op.y * 17.0);
-	p = ax + (p - ax) * (1.0 + crush * (0.34 * (1.0 - band) - band * (0.52 - 0.16 * fing)));
-	p.y += crush * 0.16 * (op.y + 0.12);
-	VERTEX = p;
-}
-float n3(vec3 p, vec3 w) { return texture(nz, p.yz).r * w.x + texture(nz, p.xz).r * w.y + texture(nz, p.xy).r * w.z; }
-void fragment() {
-	vec3 w = abs(normalize(on)); w = w * w; w /= w.x + w.y + w.z;
-	vec3 q = vec3(op.x + 0.55 * op.y, op.y * 0.35 - 0.2 * op.x, op.z);      // muscle fibres wind round towards the tip
-	float m = n3(op * 0.35, w); float f = n3(q * vec3(1.5, 0.8, 1.5), w);
-	vec3 n = normalize(NORMAL + (vec3(dFdx(f), dFdy(f), 0.0) * -2.2));
-	vec3 v = normalize(VIEW);
-	vec3 base = COLOR.rgb * (0.55 + 0.45 * m + 0.60 * f);
-	float key = dot(n, normalize(vec3(-0.45, 0.70, 0.62))); float fill = dot(n, normalize(vec3(0.8, -0.1, 0.45)));
-	float d = smoothstep(-0.35, 1.0, key);
-	vec3 c = base * (vec3(0.20, 0.13, 0.17) + vec3(1.25, 1.12, 1.05) * d + vec3(0.30, 0.16, 0.30) * max(fill, 0.0));
-	c += vec3(0.42, 0.02, 0.02) * base.r * smoothstep(0.55, 0.0, abs(key + 0.05));      // light bleeding through at the shadow's edge
-	float wet = 0.35 + 0.65 * smoothstep(0.03, 0.20, COLOR.r);
-	vec3 h1 = normalize(normalize(vec3(-0.45, 0.70, 0.62)) + v); vec3 h2 = normalize(normalize(vec3(0.75, 0.35, 0.40)) + v);
-	c += vec3(1.0, 0.90, 0.86) * wet * (0.62 * pow(max(dot(n, h1), 0.0), 70.0) + 0.13 * pow(max(dot(n, h1), 0.0), 11.0) + 0.30 * pow(max(dot(n, h2), 0.0), 45.0));
-	float fr = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.0);
-	c += vec3(0.75, 0.22, 0.30) * fr * 0.45 * wet;
-	c *= 1.0 + 0.28 * beat + 0.35 * glow;
-	ALBEDO = c + vec3(hit);
-}"""
-static func heart() -> Mesh:                             # 2 units tall, faces +Z
+static func heart() -> ArrayMesh:                        # 2 wide, faces +Z
 	if not _m.has("heart"):
-		var s := (load("res://art/jeff_heart.glb") as PackedScene).instantiate()
-		_m["heart"] = (s.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh; s.free()
+		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var nu := 40; var nv := 26
+		var f := func(i: int, j: int) -> Vector3:
+			var a := TAU * float(i) / float(nu); var b := PI * float(j) / float(nv)
+			var x := sin(b) * sin(a); var y := cos(b); var z := sin(b) * cos(a)
+			var ax := absf(x)
+			return Vector3(x * 1.02, y * 0.92 + 0.72 * pow(ax, 0.72) * (1.0 - 0.18 * ax) - 0.30, z * (0.56 + 0.10 * ax))
+		for i in nu:
+			for j in nv:
+				var p: Array = [f.call(i, j), f.call(i + 1, j), f.call(i + 1, j + 1), f.call(i, j + 1)]
+				for v in [p[0], p[1], p[2], p[0], p[2], p[3]]: st.add_vertex(v)      # wound outward: the other way round only the back wall shows
+		st.index(); st.generate_normals()
+		_m["heart"] = st.commit()
 	return _m["heart"]
-static func heart_mat() -> ShaderMaterial:
-	var mt := sm(HEART); mt.set_shader_parameter("nz", noise_tex()); return mt
 
 static func ring() -> ArrayMesh:                         # boost ring, lies flat, 1.75 radius, with four fins
 	if not _m.has("ring"):

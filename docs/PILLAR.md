@@ -58,8 +58,7 @@ crew dancing in one unison arc behind Jeff.
   Since the user's 2026-12-22 notes: his chest gushes cartoon blood (`_blood`: drop pool, two streams, splats, growing puddle), he sways (`_sway`) and his
   knees give (`_legs`, foot IK); he drops to his knees in "So cold... so gay...", sings "Gayness never dies" there, never stands again and falls on his face from them. Lying = `_lie()` + `_nod()`
   (chest and cheek ON the show deck, `DECK` = TOP + 0.078, checked per frame against the skinned vertices).
-  The heart is flesh (user: "His heart is real. Not mechanical"): `art/jeff_heart.glb` from `tools/pillar_heart/build_heart.py` (32.6k tris, vertex paint, UV = ventricle/atrium
-  weight) with `pillar_fx.gd` HEART (`beat`, `pre`, `crush`); also in his chest in the fight. It beats the hook "I am Jeff and I'm so gay" (`HOOK`: 7 even beats + rest = one
+  The heart is the glossy showman's heart (gold valves, rhinestones); a flesh one was tried and dropped by the user (commit ec98bd8c, W374). It beats the hook "I am Jeff and I'm so gay" (`HOOK`: 7 even beats + rest = one
   bar, on the hook's notes G B D G A F# D) from a CC0 heartbeat recording: one bar alone and loud (mark `beat` 5.0 s), then quiet under the song until `squeeze`. Length 46.1 s.
 
 2. **Climb ("stage lift")** — you start seated in the ride seat: the parked seat pod lifts off at the pillar base and circles the
