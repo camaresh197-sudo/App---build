@@ -555,7 +555,7 @@ func gameplay(beat: float, tm: float, climb_h: float, climbing: bool) -> void:
 	if not climbing: clouds.visible = true
 	bow_arc.visible = false
 
-func duel_crew(beat: float, tm: float, az: float) -> void:
+func duel_crew(beat: float, tm: float, az: float, cheer := false) -> void:
 	var blk := int(floor(beat / 8.0))
 	var move: String = DUEL_MOVES[posmod(blk, DUEL_MOVES.size())]
 	for i in L.dancers.size():
@@ -564,6 +564,7 @@ func duel_crew(beat: float, tm: float, az: float) -> void:
 		var kind := str(dd.get("kind", ""))
 		var k := float(PAIR[i % 8]); var s := 1.0 if i < 4 else -1.0
 		var a := az + PI + s * (0.30 + 0.27 * k)
+		if cheer: move = "cheer"
 		var pos := Vector3(sin(a) * 6.9, TOP, cos(a) * 6.9)
 		root.position = pos
 		root.scale = Vector3.ONE * float(dd["sc"]) * 1.2
@@ -580,6 +581,34 @@ func duel_crew(beat: float, tm: float, az: float) -> void:
 			Moves.crew_apply(dd, p)
 			L.DancerScript.sync(dd, beat)
 			Moves.crew_hips(dd)
+
+# the finisher: the suit comes back for that slap, uppercuts him, lands and takes the applause
+func finisher(ft: float, az: float, tm: float) -> void:
+	if L.suit == null or not is_instance_valid(L.suit): return
+	parts(9)
+	var tc := Vector3(sin(az), 0, cos(az))                        # toward the camera
+	var rt := Vector3(cos(az), 0, -sin(az))                       # screen right
+	var hit := Vector3(0, TOP + 0.7, 0) + tc * 1.9 + rt * 0.35
+	var land := Vector3(0, TOP, 0) + tc * 2.3 - rt * 2.1
+	if L.jeff and ft > 0.42: L.jeff.position.z = -1.7 * (1.0 - exp(-(ft - 0.42) * 7.0))      # it moves him
+	if ft < 0.42:
+		var u := pow(ft / 0.42, 1.5)
+		var p0 := tc * 5.2 + rt * 1.8 + Vector3(0, TOP - 3.0, 0)
+		suit(p0.lerp(hit, u), az + PI, Moves.at("flyfist - -", u, false), 1.1, {}, Vector3.ZERO)
+		L._flames_set(true, Vector3(0, -1, 0), 1.8, 1.2, 0.2)
+		face("angry", tm)
+	elif ft < 1.7:
+		var u := (ft - 0.42) / 1.28
+		var p := hit.lerp(land, smoothstep(0.0, 1.0, u)) + Vector3(0, 1.9 * sin(PI * u), 0)
+		suit(p, lerp_angle(az + PI, az, smoothstep(0.2, 0.8, u)), Moves.at("flyfist - fly -", u * 3.0, false), 1.1)
+		if ft < 0.9: L._flames_set(true, Vector3(0, -1, 0), 1.2, 1.0, 0.2)
+		else: L._flames_off()
+		face("smug", tm)
+	else:
+		var b := (ft - 1.7) / BT
+		suit(land, az + 0.15, Moves.at("crouch flex flexs ~flexs boxc ~boxc flex ptfwd", b, false), 1.1)
+		face("wink" if ft > 2.9 else "smug", tm)
+		L._flames_off()
 
 # ================================================================ scenes
 # Act 1 close coverage once the pillar has arrived (pillar.gd still plays the rise, the lights and Jeff's clips)

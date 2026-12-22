@@ -1633,7 +1633,9 @@ func _dance_tick() -> void:
 		var gb: float = fmod(loop_t, 28.571428571) / BEAT2
 		var cp: Vector3 = cam.global_position
 		dress.gameplay(gb, loop_t, climb_h, state == "climb")
-		dress.duel_crew(gb, loop_t, atan2(cp.x, cp.z))
+		var fin: bool = state == "fight" and fight_phase == "finish"
+		dress.duel_crew(gb, loop_t, atan2(cp.x, cp.z), fin and fin_t > 1.4)
+		if fin: dress.finisher(fin_t, fa, t)
 		return
 	var beat := 0.0
 	if state == "intro":
@@ -3982,6 +3984,9 @@ func _start_finish() -> void:
 	jstagger_t = 0.0
 	jeff_hp = 0.0
 	confetti_t = 3.4
+	if suit:                                                     # the suit returns for the last punch
+		suit.visible = true; suit.process_mode = Node.PROCESS_MODE_INHERIT
+	_sfx("whoosh", 1.0)
 	score += 1500
 	_jplay("pillar_stagger", 0.1, 1.0, true)
 	_say_suit("punch")
