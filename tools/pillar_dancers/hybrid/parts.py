@@ -406,8 +406,8 @@ def build(c):
     # 3 continuous touching pearl choker strands (beaded tube -> zero gaps, lush silhouette!)
     ck_w = B(neck_01=0.75, head=0.25)
     for row_i, dz in enumerate((-0.0095, 0.0, 0.0095)):
-        pts_c = [around_z(nz[2] + dz - 0.004 * math.cos(a), a, 0.0044)[0] for a in np.linspace(0, 2 * math.pi, 32, endpoint=True)]
-        tube_beaded(acc, pts_c, 0.0024, 0.0048, 30, T["pearl"], lambda q: ck_w, RECT["pearl"], k=5)
+        pts_c = [around_z(nz[2] + dz - 0.004 * math.cos(a), a, 0.0044)[0] for a in np.linspace(0, 2 * math.pi, 24, endpoint=True)]
+        tube_beaded(acc, pts_c, 0.0024, 0.0048, 22, T["pearl"], lambda q: ck_w, RECT["pearl"], k=4)
 
     # Ornate silver collar clasp + teardrop pearl pendant at center throat
     p_th, n_th = snap(np.array([0.0, NC[1] - 0.06, nz[2] - 0.022]), 0.0062)
@@ -433,27 +433,27 @@ def build(c):
             arr[1:-1] = 0.25 * arr[:-2] + 0.5 * arr[1:-1] + 0.25 * arr[2:]
             for k_i in range(len(arr)):
                 arr[k_i] = snap(arr[k_i], lift)[0]
-        tube_beaded(acc, list(arr), r_bead * 0.50, r_bead, n_beads, T["pearl"], skinw, RECT["pearl"], k=5)
+        tube_beaded(acc, list(arr), r_bead * 0.50, r_bead, n_beads, T["pearl"], skinw, RECT["pearl"], k=4)
 
     # Continuous touching pearl X-harness strands (ZERO gaps between pearls!)
     for sx in (1, -1):
         p_nk, _ = around_z(nz[2] - 0.009, sx * 0.92, 0.0044)
         p_col, _ = hit(np.array([sx * 0.074, -0.55, 0.62 * nz[2] + 0.38 * CHEST_Z_S]), (0, 1, 0))
-        pearl_strand([p_nk, p_col, p_brooch], 24, r_bead=0.0044, lift=0.0042)
+        pearl_strand([p_nk, p_col, p_brooch], 18, r_bead=0.0045, lift=0.0042)
 
         p_rib1, _ = hit(np.array([sx * 0.090, -0.55, CHEST_Z_S - 0.055]), (0, 1, 0))
         p_side, _ = hit(np.array([sx * 0.45, -0.02, WAIST_Z_S + 0.055]), (-sx, 0, 0))
         p_side_b, _ = hit(np.array([sx * 0.40, 0.25, WAIST_Z_S + 0.045]), (-sx, -0.5, 0))
-        pearl_strand([p_brooch, p_rib1, p_side, p_side_b], 30, r_bead=0.0044, lift=0.0042)
+        pearl_strand([p_brooch, p_rib1, p_side, p_side_b], 22, r_bead=0.0045, lift=0.0042)
 
         p_rib2, _ = hit(np.array([sx * 0.068, -0.55, CHEST_Z_S - 0.115]), (0, 1, 0))
         p_side2, _ = hit(np.array([sx * 0.45, -0.01, WAIST_Z_S - 0.005]), (-sx, 0, 0))
-        pearl_strand([p_brooch, p_rib2, p_side2], 24, r_bead=0.0042, lift=0.0042)
+        pearl_strand([p_brooch, p_rib2, p_side2], 18, r_bead=0.0043, lift=0.0042)
 
         p_bk_nk, _ = around_z(nz[2] - 0.008, sx * 2.35, 0.0044)
         p_bk_mid, _ = hit(np.array([0.0, 0.55, CHEST_Z_S - 0.010]), (0, -1, 0))
         p_bk_lo, _ = hit(np.array([sx * 0.072, 0.55, WAIST_Z_S + 0.060]), (0, -1, 0))
-        pearl_strand([p_bk_nk, p_bk_mid, p_bk_lo, p_side_b], 32, r_bead=0.0044, lift=0.0042)
+        pearl_strand([p_bk_nk, p_bk_mid, p_bk_lo, p_side_b], 24, r_bead=0.0045, lift=0.0042)
 
     # Small silver star clasp where back pearl X crosses!
     p_bk_x, n_bk_x = hit(np.array([0.0, 0.55, CHEST_Z_S - 0.010]), (0, -1, 0))

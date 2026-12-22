@@ -101,15 +101,14 @@ def save(name, img, size=None):
 
 
 def skin_base(P):
-    """Rich warm peach-tan stylized human skin with fine pore grain & warm subsurface micro-variation."""
+    """Silky-smooth warm peach-tan stylized human skin with soft subsurface variation."""
     n1 = fbm(P, 24.0)
     n2 = noise(P, 130.0)
-    pores = noise(P, 340.0)
     base = np.broadcast_to(hx("d99a76"), P.shape).copy()
     base = mix(base, hx("b66c4e"), 0.34 * ss(-0.3, 0.9, n1))
     base = mix(base, hx("f2c4a4"), 0.28 * ss(0.15, 1.1, -n1))
-    base = mix(base, hx("d67e6a"), 0.18 * ss(0.2, 1.0, n2))
-    h = 0.00024 * n2 + 0.00014 * pores
+    base = mix(base, hx("d67e6a"), 0.16 * ss(0.2, 1.0, n2))
+    h = 0.000035 * n2  # silky smooth human skin (starfish patches add their own tactile bumps!)
     return base, h
 
 
@@ -136,7 +135,7 @@ HEAD_TOP, EYE_Z, EYE_Y, NECK_Z, CHIN_Z, MOUTH_Z, WAIST_Z0, HEM_Z0, TAIL_Z0, HEAD
 
 
 def body():
-    N = int(1536 * SC)  # Crisp high-res body PBR map!
+    N = int(1024 * SC)
     m0 = D["Skin_mat"] == 0
     (P, no, ao), tg = raster(D["Skin_uv"][m0], [D["Skin_o"][m0], D["Skin_n"][m0], D["Skin_ao"][m0]], D["Skin_tag"][m0], N)
     mask = tg >= 0
@@ -147,7 +146,7 @@ def body():
     ax = np.abs(x)
 
     A, H = skin_base(P)
-    R = 0.44 + 0.06 * noise(P, 85.0)
+    R = 0.56 + 0.04 * noise(P, 85.0)
     M = np.zeros_like(R)
 
     fr = y < -0.01
@@ -274,7 +273,7 @@ def body():
 
 
 def head():
-    N = int(1536 * SC)  # Crisp high-res face + hair PBR map!
+    N = int(1024 * SC)
     m1 = D["Skin_mat"] == 1
 
     def cat(k, extra):
@@ -299,7 +298,7 @@ def head():
     vv, uu = np.meshgrid(1.0 - (np.arange(N) + 0.5) / N, (np.arange(N) + 0.5) / N, indexing="ij")
 
     A, H = skin_base(P)
-    R = 0.42 + 0.05 * noise(P, 90.0)
+    R = 0.54 + 0.04 * noise(P, 90.0)
     M = np.zeros_like(R)
     ex, ey, ez = D["eye"][0]
     ex = abs(float(ex))
@@ -478,7 +477,7 @@ def acc():
     sys.modules["mathutils.bvhtree"] = b_
     from parts import RECT
 
-    N = int(1536 * SC)
+    N = int(1024 * SC)
     vv, uu = np.meshgrid(1.0 - (np.arange(N) + 0.5) / N, (np.arange(N) + 0.5) / N, indexing="ij")
     A = np.ones((N, N, 3)) * 0.5
     H = np.zeros((N, N))
