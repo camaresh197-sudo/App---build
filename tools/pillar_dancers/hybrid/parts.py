@@ -299,27 +299,27 @@ def build(c):
 
     # (c) Layered back & feathered lime-green-tipped nape locks tucked tightly to the back of the neck (matching v5!)
     for layer, (z_top, z_bot, lift_b, strip_base) in enumerate((
-        (HEAD_TOP - 0.012, EYE_Z - 0.020, 0.020, 0),
-        (EYE_Z + 0.048, EYE_Z - 0.072, 0.017, 2),
-        (EYE_Z + 0.008, EYE_Z - 0.100, 0.013, 2),
+        (HEAD_TOP - 0.012, EYE_Z - 0.020, 0.019, 0),
+        (EYE_Z + 0.048, EYE_Z - 0.068, 0.016, 2),
+        (EYE_Z + 0.008, EYE_Z - 0.092, 0.011, 2),
     )):
-        cnt = 9 if layer < 2 else 11
+        cnt = 9 if layer < 2 else 9
         for i in range(cnt):
-            ang = math.pi * (0.64 + 0.72 * (i / max(cnt - 1, 1)))  # strictly behind the ears
+            # Keep nape locks neatly tucked behind the ears/neck (no stray collarbone spikes!)
+            ang = math.pi * (0.74 + 0.52 * (i / max(cnt - 1, 1)))
             sa, ca = math.sin(ang), math.cos(ang)
-            flick = (0.010 if layer == 2 else 0.006) * (1.0 + 0.30 * math.sin(i * 2.1))
+            flick = (0.006 if layer == 2 else 0.005) * (1.0 + 0.25 * math.sin(i * 2.1))
             q = [
-                on_skull(cz((sa * 0.062, HEAD_CY0 - ca * 0.066, z_top)), lift_b * 0.75),
-                on_skull(cz((sa * 0.078, HEAD_CY0 - ca * 0.082, 0.65 * z_top + 0.35 * z_bot)), lift_b),
-                on_skull(cz((sa * 0.070, HEAD_CY0 - ca * 0.076, 0.30 * z_top + 0.70 * z_bot)), lift_b * 0.80),
-                cz((sa * (0.056 + flick), HEAD_CY0 - ca * (0.068 + flick), z_bot - 0.006 * (i % 3))),
+                on_skull(cz((sa * 0.058, HEAD_CY0 - ca * 0.064, z_top)), lift_b * 0.72),
+                on_skull(cz((sa * 0.072, HEAD_CY0 - ca * 0.078, 0.65 * z_top + 0.35 * z_bot)), lift_b),
+                on_skull(cz((sa * 0.060, HEAD_CY0 - ca * 0.072, 0.30 * z_top + 0.70 * z_bot)), lift_b * 0.75),
+                cz((sa * (0.046 + flick), HEAD_CY0 - ca * (0.060 + flick), z_bot - 0.005 * (i % 3))),
             ]
             wf = lambda q_, t, ly=layer: B(head=1.0 - (0.35 * t if ly == 2 else 0.0), neck_01=(0.35 * t if ly == 2 else 0.0))
             st = strip_base + (i % 2)
             lock(hair, q, 0.019, 0.0085, T["hair"], wf, st, n=7, k=5, out=lambda q_: q_ - Cc, tip=0.10, vr=(0.0, 1.0))
 
     # ================================================================= 2. 5-POINT LIVING-PATRICK STARFISH CROWN
-    # Organic fuller rounded-tip starfish crest rising cleanly OUT of the top of the blonde hair!
     crown_angles = [-52.0, -26.0, 0.0, 26.0, 52.0]
     crown_lens = [0.056, 0.070, 0.086, 0.070, 0.056]
     crown_rads = [0.018, 0.021, 0.024, 0.021, 0.018]
@@ -340,7 +340,6 @@ def build(c):
             t = k_i / (len(C_arm) - 1)
             d = C_arm[min(k_i + 1, len(C_arm) - 1)] - C_arm[max(k_i - 1, 0)]
             a_, b_, _ = frame(d, up=(0, 1, 0))
-            # Fleshy rounded starfish arm profile (wide base, plump rounded tip!)
             rr = r0 * (1.0 - 0.68 * t ** 1.35) * (0.65 if k_i == len(C_arm) - 1 else 1.0)
             rows.append([
                 cpt + a_ * math.cos(th) * rr * 1.05 + b_ * math.sin(th) * rr * 0.80
@@ -359,7 +358,7 @@ def build(c):
                     ball(acc, cpt + a_ * (sg * rr * 0.86), 0.0036, T["spot"], hw, RECT["spot"], n=5, m=3)
 
     # ================================================================= 3. PEARL CHOKER + TRUE X-CROSS PEARL HARNESS + STAR BROOCH
-    nz = cz((0.0, HEAD_CY0, NECK_Z + 0.002))  # graceful mid-lower neck placement (below chin!)
+    nz = cz((0.0, HEAD_CY0, NECK_Z + 0.002))
     NC = np.array([0.0, float(nz[1]) - 0.006, 0.0])
 
     def around_z(z, a, lift, yc=None):
@@ -368,21 +367,18 @@ def build(c):
         h, n = hit(np.array([0.0, yc_, z]) + d * 0.45, -d)
         return h + d * lift, d
 
-    # 3-row pearl choker hugging the neck
     ck_w = B(neck_01=0.75, head=0.25)
     for row_i, dz in enumerate((-0.009, 0.0, 0.009)):
-        n_prl = 24
+        n_prl = 20
         for j in range(n_prl):
             a = 2 * math.pi * (j + 0.5 * (row_i % 2)) / n_prl
             p_h, _ = around_z(nz[2] + dz - 0.004 * math.cos(a), a, 0.0042)
-            ball(acc, p_h, 0.0042, T["pearl"], ck_w, RECT["pearl"], n=5, m=3)
+            ball(acc, p_h, 0.0044, T["pearl"], ck_w, RECT["pearl"], n=4, m=3)
 
-    # Teardrop pearl pendant at center throat
     p_th, _ = snap(np.array([0.0, NC[1] - 0.06, nz[2] - 0.022]), 0.0060)
     ball(acc, p_th, 0.0058, T["pearl"], ck_w, RECT["pearl"], n=6, m=4, sc=(0.75, 0.65, 1.35))
     torus(acc, p_th + [0, 0, 0.0085], (0, -1, 0), 0.0040, 0.0012, T["silver"], ck_w, RECT["silver"], n=8, k=4)
 
-    # Raise starfish brooch RIGHT BETWEEN THE PECS (exact v5 placement!)
     SH_L = HEAD["upperarm_l"]
     SH_R = HEAD["upperarm_r"]
     CHEST_Z_S = float(SH_L[2]) - 0.145
@@ -406,31 +402,26 @@ def build(c):
         for s_val in np.linspace(0.0, L[-1], n_pearls):
             pt = np.array([np.interp(s_val, L, arr[:, dim]) for dim in range(3)])
             pt, _ = snap(pt, lift)
-            ball(acc, pt, r_pearl, T["pearl"], skinw(pt), RECT["pearl"], n=5, m=3)
+            ball(acc, pt, r_pearl, T["pearl"], skinw(pt), RECT["pearl"], n=4, m=3)
 
-    # True crisp X-cross pearl body harness matching v5!
     for sx in (1, -1):
-        # Upper V: collarbones/outer neck -> diagonal across pecs -> center star brooch
         p_nk, _ = around_z(nz[2] - 0.009, sx * 0.92, 0.0042)
         p_col, _ = hit(np.array([sx * 0.072, -0.55, 0.62 * nz[2] + 0.38 * CHEST_Z_S]), (0, 1, 0))
-        pearl_chain([p_nk, p_col, p_brooch], 15, r_pearl=0.0038, lift=0.0040)
+        pearl_chain([p_nk, p_col, p_brooch], 13, r_pearl=0.0040, lift=0.0040)
 
-        # Lower inverted-V drape 1: chest brooch -> wide ribcage sweep -> side waist -> back X
         p_rib1, _ = hit(np.array([sx * 0.088, -0.55, CHEST_Z_S - 0.055]), (0, 1, 0))
         p_side, _ = hit(np.array([sx * 0.45, -0.02, WAIST_Z_S + 0.055]), (-sx, 0, 0))
         p_side_b, _ = hit(np.array([sx * 0.40, 0.25, WAIST_Z_S + 0.045]), (-sx, -0.5, 0))
-        pearl_chain([p_brooch, p_rib1, p_side, p_side_b], 20, r_pearl=0.0038, lift=0.0040)
+        pearl_chain([p_brooch, p_rib1, p_side, p_side_b], 17, r_pearl=0.0040, lift=0.0040)
 
-        # Lower drape 2: chest brooch -> lower waist swoop (double strand look from v5!)
         p_rib2, _ = hit(np.array([sx * 0.068, -0.55, CHEST_Z_S - 0.115]), (0, 1, 0))
         p_side2, _ = hit(np.array([sx * 0.45, -0.01, WAIST_Z_S - 0.005]), (-sx, 0, 0))
-        pearl_chain([p_brooch, p_rib2, p_side2], 16, r_pearl=0.0036, lift=0.0040)
+        pearl_chain([p_brooch, p_rib2, p_side2], 14, r_pearl=0.0038, lift=0.0040)
 
-        # Back X-cross: back choker -> center shoulder blades -> lower side waist
         p_bk_nk, _ = around_z(nz[2] - 0.008, sx * 2.35, 0.0042)
         p_bk_mid, _ = hit(np.array([0.0, 0.55, CHEST_Z_S - 0.010]), (0, -1, 0))
         p_bk_lo, _ = hit(np.array([sx * 0.072, 0.55, WAIST_Z_S + 0.060]), (0, -1, 0))
-        pearl_chain([p_bk_nk, p_bk_mid, p_bk_lo, p_side_b], 22, r_pearl=0.0038, lift=0.0040)
+        pearl_chain([p_bk_nk, p_bk_mid, p_bk_lo, p_side_b], 18, r_pearl=0.0040, lift=0.0040)
 
     # ================================================================= 4. OFF-THE-SHOULDER SHEER IRIDESCENT BOLERO
     for s, sx in (("l", 1), ("r", -1)):
@@ -438,10 +429,9 @@ def build(c):
         p_el = HEAD["lowerarm_" + s]
         p_wr = HEAD["hand_" + s]
 
-        # Smooth single Catmull-Rom spine from just below bare shoulder cap to wrist (NO elbow pinch!)
-        p_start = p_sh * 0.82 + p_el * 0.18
+        p_start = p_sh * 0.80 + p_el * 0.20
         p_end = p_el * 0.06 + p_wr * 0.94
-        arm_pts = curve([p_start, p_sh * 0.35 + p_el * 0.65, p_el * 0.65 + p_wr * 0.35, p_end], 16)
+        arm_pts = curve([p_start, p_sh * 0.35 + p_el * 0.65, p_el * 0.65 + p_wr * 0.35, p_end], 14)
         n_arm = len(arm_pts)
         arm_ws = []
         for i in range(n_arm):
@@ -453,15 +443,14 @@ def build(c):
                 u = (t - 0.48) / 0.52
                 arm_ws.append(B(**{"lowerarm_" + s: 1.0 - 0.25 * u, "hand_" + s: 0.25 * u}))
 
-        n_rad = 18
+        n_rad = 16
         rows_sl = []
         for i, pt in enumerate(arm_pts):
             t = i / (n_arm - 1)
             d = arm_pts[min(i + 1, n_arm - 1)] - arm_pts[max(i - 1, 0)]
             a_, b_, _ = frame(d, up=(0, 0, 1))
             ring = []
-            # Soft romantic bloused chiffon puff, gathered smoothly into the wrist cuff!
-            puff = 0.010 + 0.015 * math.sin(t * math.pi) + 0.013 * math.sin(max(0.0, t - 0.35) / 0.65 * math.pi)
+            puff = 0.009 + 0.013 * math.sin(t * math.pi) + 0.011 * math.sin(max(0.0, t - 0.35) / 0.65 * math.pi)
             if i == 0:
                 puff = 0.006
             elif i == n_arm - 1:
@@ -475,7 +464,6 @@ def build(c):
             rows_sl.append(ring)
         grid(sheer, rows_sl, T["sheer"], np.array(arm_ws), (0.02, 0.98, 0.02, 0.98), close=True, flip=(sx < 0))
 
-        # Fitted coral-pink wrist cuff
         d_wr = p_wr - p_el
         d_wr /= max(np.linalg.norm(d_wr), 1e-8)
         a_, b_, _ = frame(d_wr, up=(0, 0, 1))
@@ -484,8 +472,8 @@ def build(c):
         for k_c, off_w in enumerate((-0.028, -0.016, -0.004, 0.004)):
             pt = p_wr + d_wr * off_w
             ring = []
-            for j in range(16):
-                ang = 2 * math.pi * j / 16
+            for j in range(14):
+                ang = 2 * math.pi * j / 14
                 rd = a_ * math.cos(ang) + b_ * math.sin(ang)
                 h_, _ = hit(pt + rd * 0.16, -rd)
                 dist = max(0.021, float(np.dot(h_ - pt, rd)))
@@ -494,30 +482,28 @@ def build(c):
             cuff_ws.append(B(**{"lowerarm_" + s: 0.70, "hand_" + s: 0.30}))
         grid(acc, cuff_rows, T["coral"], np.array(cuff_ws), RECT["coral"], close=True, flip=(sx < 0))
 
-    # Smooth curved sheer bolero upper-back drape (graceful off-shoulder horizontal band across upper back!)
+    # Sleek curved sheer bolero upper-back band (hugging shoulder blades tightly, zero awkward underarm flap!)
     bk_rows = []
     bk_ws = []
-    z_sh_top = float(SH_L[2]) - 0.032
-    z_sh_bot = CHEST_Z_S - 0.035
-    n_u = 18
-    n_v = 7
+    z_sh_top = float(SH_L[2]) - 0.036
+    z_sh_bot = CHEST_Z_S - 0.018
+    n_u = 16
+    n_v = 6
     for iv in range(n_v):
         tv = iv / (n_v - 1)
         row = []
         rw = []
         for iu in range(n_u):
             tu = iu / (n_u - 1)
-            # Smooth arc across the back from right armpit to left armpit (open in front!)
-            ang = math.pi * (0.66 + 0.68 * tu)
+            ang = math.pi * (0.74 + 0.52 * tu)
             if ang > math.pi:
                 ang -= 2 * math.pi
             d = np.array([math.sin(ang), -math.cos(ang), 0.0])
-            # Gentle curved top & cropped bottom hemline (wider across upper back, tapering cleanly toward sleeves)
-            top_u = z_sh_top - 0.015 * math.sin(tu * math.pi)
-            bot_u = z_sh_bot + 0.028 * (1.0 - math.sin(tu * math.pi))
+            top_u = z_sh_top - 0.012 * math.sin(tu * math.pi)
+            bot_u = z_sh_bot + 0.022 * (1.0 - math.sin(tu * math.pi))
             z_cur = top_u * (1 - tv) + bot_u * tv
             h_, _ = hit(np.array([0.0, 0.0, z_cur]) + d * 0.45, -d)
-            lift = 0.009 + 0.008 * math.sin(tv * math.pi)
+            lift = 0.008 + 0.006 * math.sin(tv * math.pi)
             pt = h_ + d * lift
             row.append(pt)
             rw.append(skinw(pt))
@@ -805,7 +791,7 @@ def build(c):
         )
 
         # Bold crisp crisscrossing lime-green laces + metallic silver eyelets!
-        lace_zs = np.linspace(SOLE + 0.055, z_top_boot - 0.015, 6)
+        lace_zs = np.linspace(SOLE + 0.062, z_top_boot - 0.014, 6)
         eyelet_pts = []
         for iz, zz in enumerate(lace_zs):
             pair = []
@@ -817,20 +803,26 @@ def build(c):
                 h_, n_, _, _ = ub.ray_cast(Vector(q0_ + dr * 0.25), Vector(-dr))
                 if h_ is None:
                     h_, n_, _, _ = ub.find_nearest(Vector(q0_ + dr * 0.05))
-                hp = np.array(h_) + np.array(n_) * 0.0032
+                n_out = np.array(n_)
+                if np.dot(n_out, dr) < 0:
+                    n_out = -n_out
+                hp = np.array(h_) + n_out * 0.0030
                 pair.append(hp)
-                torus(acc, hp, np.array(n_), 0.0044, 0.0014, T["silver"], wc(zz), RECT["silver"], n=8, k=4)
+                torus(acc, hp, n_out, 0.0042, 0.0014, T["silver"], wc(zz), RECT["silver"], n=8, k=4)
             eyelet_pts.append(pair)
 
         for iz in range(len(eyelet_pts) - 1):
             for (pA, pB) in ((eyelet_pts[iz][0], eyelet_pts[iz + 1][1]), (eyelet_pts[iz][1], eyelet_pts[iz + 1][0])):
-                lc = curve([pA, 0.5 * (pA + pB) + np.array([0, -0.005, 0]), pB], 5)
+                lc = curve([pA, 0.5 * (pA + pB) + np.array([0, -0.008, 0]), pB], 5)
                 rows_l = []
                 for k_l, qpt in enumerate(lc):
                     d_l = lc[min(k_l + 1, len(lc) - 1)] - lc[max(k_l - 1, 0)]
                     a_, b_, _ = frame(d_l, up=(0, 0, 1))
                     h_, n_, _, _ = ub.find_nearest(Vector(qpt))
-                    qp = np.array(h_) + np.array(n_) * 0.0045
+                    n_out = np.array(n_)
+                    if n_out[1] > 0:
+                        n_out = -n_out
+                    qp = np.array(h_) + n_out * 0.0045
                     rows_l.append([qp + (a_ * math.cos(th) + b_ * math.sin(th)) * 0.0036 for th in np.linspace(0, 2 * math.pi, 6, endpoint=False)])
                 grid(acc, rows_l, T["boot_lace"], wc(lace_zs[iz]), RECT["boot_lace"], cap0=True, cap1=True)
 
