@@ -19,11 +19,17 @@ jobs:
         with:
           python-version: '3.13'
 
-      - name: Cache pip wheels (bpy, pillow)
+      - name: Cache pip wheels (bpy, pillow, scipy, numpy)
         uses: actions/cache@v4
         with:
           path: ~/.cache/pip
-          key: pip-bpy-5.3.0-pillow
+          key: pip-bpy-5.3.0-pillow-scipy
+
+      - name: Cache MPFB2 MakeHuman HM08 data (CC0)
+        uses: actions/cache@v4
+        with:
+          path: ~/mpfb2-data
+          key: mpfb2-data-v1
 
       - name: Cache Godot 4.6.3 binary
         uses: actions/cache@v4
@@ -31,19 +37,33 @@ jobs:
           path: ~/godot-bin
           key: godot-linux-4.6.3
 
+      - name: Fetch MPFB2 MakeHuman HM08 data (CC0)
+        run: |
+          if [ ! -f ~/mpfb2-data/3dobjs/base.obj ]; then
+            rm -rf /tmp/mpfb2-clone ~/mpfb2-data
+            git clone --depth 1 --filter=blob:none --sparse https://github.com/makehumancommunity/mpfb2.git /tmp/mpfb2-clone
+            git -C /tmp/mpfb2-clone sparse-checkout set src/mpfb/data
+            mv /tmp/mpfb2-clone/src/mpfb/data ~/mpfb2-data
+            rm -rf /tmp/mpfb2-clone
+          fi
+
       - name: Install system deps (xvfb, mesa)
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q xvfb libegl1 libgl1 libxi6 libxkbcommon0 libxxf86vm1 libxfixes3 libxrender1 libsm6 libgl1-mesa-dri
 
-      - name: Install bpy 5.3.0 & Pillow
+      - name: Install bpy 5.3.0, Pillow, SciPy, NumPy
         run: |
-          python -m pip install -q bpy==5.3.0 pillow
+          python -m pip install -q bpy==5.3.0 pillow scipy numpy
 
-      - name: Build jp_hybrid.glb in headless Blender
+      - name: Build jp_hybrid.glb (MakeHuman HM08 + PBR)
+        env:
+          MPFB_DATA: /home/runner/mpfb2-data
         run: |
-          mkdir -p out
-          python -I tools/pillar_dancers/build_hybrid.py --out godot/hula/art/jp_hybrid.glb
+          mkdir -p out /tmp/h_tex
+          python tools/pillar_dancers/hybrid/geo.py /tmp/h_geo.blend
+          python tools/pillar_dancers/hybrid/tex.py /tmp/h_geo.npz /tmp/h_tex 1
+          python tools/pillar_dancers/hybrid/build.py /tmp/h_geo.blend /tmp/h_tex /tmp/hybrid.blend godot/hula/art/jp_hybrid.glb
           cp godot/hula/art/jp_hybrid.glb out/jp_hybrid.glb
 
       - name: Install Godot 4.6.3
@@ -62,7 +82,7 @@ jobs:
         run: |
           godot --headless --import || true
 
-      - name: Render GLB Turnaround & Close-Up in Godot
+      - name: Render GLB Turnaround, Close-Up & 3/4 View in Godot
         working-directory: godot/hula
         run: |
           cat > _hybrid_sheet.gd << 'GDSCRIPT'
@@ -98,33 +118,33 @@ jobs:
           	env.background_mode = Environment.BG_COLOR
           	env.background_color = Color("262238")
           	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-          	env.ambient_light_color = Color("dfdcf0")
-          	env.ambient_light_energy = 0.65
+          	env.ambient_light_color = Color("e6e2f4")
+          	env.ambient_light_energy = 0.70
           	var we := WorldEnvironment.new(); we.environment = env; _vp.add_child(we)
 
-          	var key := DirectionalLight3D.new(); key.rotation_degrees = Vector3(-30, 28, 0); key.light_energy = 1.25; _vp.add_child(key)
-          	var fill := DirectionalLight3D.new(); fill.rotation_degrees = Vector3(-12, -38, 0); fill.light_color = Color("ffe6d2"); fill.light_energy = 0.48; _vp.add_child(fill)
-          	var rim := DirectionalLight3D.new(); rim.rotation_degrees = Vector3(-22, -155, 0); rim.light_color = Color("b6d8ff"); rim.light_energy = 0.72; _vp.add_child(rim)
+          	var key := DirectionalLight3D.new(); key.rotation_degrees = Vector3(-28, 26, 0); key.light_energy = 1.25; _vp.add_child(key)
+          	var fill := DirectionalLight3D.new(); fill.rotation_degrees = Vector3(-12, -38, 0); fill.light_color = Color("ffe6d6"); fill.light_energy = 0.50; _vp.add_child(fill)
+          	var rim := DirectionalLight3D.new(); rim.rotation_degrees = Vector3(-22, -155, 0); rim.light_color = Color("b6d8ff"); rim.light_energy = 0.75; _vp.add_child(rim)
 
           	_cam = Camera3D.new()
           	_cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-          	_cam.size = 2.35
-          	_cam.position = Vector3(0.0, 1.02, 8.0)
-          	_cam.look_at(Vector3(0.0, 1.02, 0.0), Vector3.UP)
+          	_cam.size = 2.15
+          	_cam.position = Vector3(0.0, 0.96, 8.0)
+          	_cam.look_at(Vector3(0.0, 0.96, 0.0), Vector3.UP)
           	_vp.add_child(_cam)
 
           	var stage := Node3D.new(); _vp.add_child(stage)
-          	_spawn(stage, Vector3(-1.35, 0.0, 0.0), 0.0)
+          	_spawn(stage, Vector3(-1.25, 0.0, 0.0), 0.0)
           	_spawn(stage, Vector3(0.0, 0.0, 0.0), PI * 0.5)
-          	_spawn(stage, Vector3(1.35, 0.0, 0.0), PI)
+          	_spawn(stage, Vector3(1.25, 0.0, 0.0), PI)
 
           func _process(_d: float) -> bool:
           	_frame += 1
           	if _frame == 6:
           		_vp.get_texture().get_image().save_png(_out_dir.path_join("hybrid_turnaround.png"))
-          		_cam.size = 0.92
-          		_cam.position = Vector3(-1.35, 1.56, 8.0)
-          		_cam.look_at(Vector3(-1.35, 1.56, 0.0), Vector3.UP)
+          		_cam.size = 0.72
+          		_cam.position = Vector3(-1.25, 1.56, 8.0)
+          		_cam.look_at(Vector3(-1.25, 1.56, 0.0), Vector3.UP)
           	elif _frame == 12:
           		_vp.get_texture().get_image().save_png(_out_dir.path_join("hybrid_closeup.png"))
           		return true
