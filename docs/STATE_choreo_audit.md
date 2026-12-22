@@ -26,3 +26,4 @@ Sync, measured 2026-12-22 (NOT fixed yet, user asked to be shown a clip before a
 - intro: J vogue / blow_kiss while P does whip / floss.
 - turns in duo_spank_pj (J 87 deg) and duo_shit (J 135, P 63 deg) are the same in the original clips; they read as spins.
 - user: "the grope is way off now": cause not checked; told the user it will not be re-aimed, offered to leave it or swap the gag.
+- boss.gd blow_kiss timing is back at .92 / -0.65 to match the clip in the game; set .80 / -0.80 when the rebuilt clip (release at .80 s) goes in.
