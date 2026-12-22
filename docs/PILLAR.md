@@ -55,6 +55,8 @@ crew dancing in one unison arc behind Jeff.
   candles, the hero crushes it (glitter), Jeff drops, lifts only his head for "...Encore?", drops again. Song, captions, lips and marks come from
   `tools/pillar_audio/build_outro.py WORK` (`data/data_pillar_outro.json`); every cut is on a mark. In the outro Jeff's AnimationPlayer runs in MANUAL
   mode: poses are held frames and bones may be moved on top.
+  Since the user's 2026-12-22 notes: his chest gushes cartoon blood (`_blood`: drop pool, two streams, splats, growing puddle), he sways (`_sway`) and his
+  knees give (`_legs`, foot IK); he drops to his knees in "So cold... so gay...", sings "Gayness never dies" there, never stands again and falls on his face from them.
 
 2. **Climb ("stage lift")** — you start seated in the ride seat: the parked seat pod lifts off at the pillar base and circles the
    238 m pillar (TOP_Y 238 = ~200 m above the hall roof hub) at r = 17.5 m (**about a minute to the top**: A/D or ◀ ▶ circle; hold W/Space/▲ to rise at 3.94 m/s = 236 m in ~60 s; hold S/↓ at 8 m/s for a fast vertical drop (dodges a lane/volley but costs ~2 s to regain).
