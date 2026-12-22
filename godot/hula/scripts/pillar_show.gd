@@ -941,7 +941,7 @@ func s4(tm: float, b: float) -> void:
 		else:
 			var u := (b - 4.0) / 4.0
 			L.seat_lift.position.y += 0.05 * absf(sin(tm * 30.0)) * u
-			cam(Vector3(-1.2 + 0.3 * u, 2.05, 10.3 + 0.3 * u) + jit(0.02 * u), Vector3(0.0, 2.02, 13.2), 40.0)
+			cam(Vector3(-1.2 + 0.3 * u, 2.05, 10.3 + 0.3 * u) + jit(0.02 * u), Vector3(0.0, 1.62, 13.2), 42.0)
 	elif b < 16.0:
 		# outside, looking up the tower: meteors come down along it
 		var c := b - 8.0
