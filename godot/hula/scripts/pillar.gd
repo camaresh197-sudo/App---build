@@ -2229,7 +2229,7 @@ func tap(pos: Vector2) -> bool:
 	if state == "fight":
 		if fire_cd <= 0.0 and play.trans <= 0.0:
 			_fire()
-		return true
+		return false   # the press still shoots; returning false lets main.gd take the finger as the aim drag
 	return false
 
 # ---------------------------------------------------------------- frame tick
