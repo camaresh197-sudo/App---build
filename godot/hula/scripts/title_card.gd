@@ -175,20 +175,31 @@ func txt(n: CanvasItem, f: Font, p: Vector2, s: String, size: int, col: Color, a
 func tex(n: CanvasItem, t: String, p: Vector2, w: float, rot := 0.0, sc := 1.0, col := Color.WHITE) -> void:
 	var s: Vector2 = (tx[t] as Texture2D).get_size(); var z := Vector2(w, w * s.y / s.x); n.draw_set_transform(p, rot, Vector2(sc, sc)); n.draw_texture_rect(tx[t], Rect2(-z * 0.5, z), false, col); n.draw_set_transform(Vector2.ZERO)
 
-var glow: GradientTexture2D
-func _draw_back() -> void:      # the dark he stands in, and sparks going up behind him
+var glow: GradientTexture2D; var vig: GradientTexture2D
+func _draw_back() -> void:      # the dark he stands in, shadows under the paintings, and sparks going up behind him
 	if glow == null: glow = GradientTexture2D.new(); glow.fill = GradientTexture2D.FILL_RADIAL; glow.fill_from = Vector2(0.5, 0.5); glow.fill_to = Vector2(1.0, 0.5); glow.gradient = Gradient.new(); glow.gradient.set_color(0, Color(0.03, 0.01, 0.02, 0.86)); glow.gradient.set_color(1, Color(0.03, 0.01, 0.02, 0.0))
 	back.draw_texture_rect(glow, Rect2(R * 0.5 - H * 0.85, -H * 0.35, H * 1.70, H * 1.45), false)
-	for i in 46:
+	for s in SCENES:
+		if q < s[0] or q > s[1]: continue
+		var r := _pic(s); var rot: float = float(s[3]) * 0.035; back.draw_set_transform(r.get_center(), rot)
+		back.draw_rect(Rect2(-r.size * 0.5 + Vector2(4, 6), r.size), Color(0.03, 0.01, 0.02, 0.42)); back.draw_set_transform(Vector2.ZERO)
+	for i in 60:
 		var sd := float(i); var sp_ := 0.10 + 0.16 * hs(sd * 3.1); var u := fposmod(open_t * sp_ + hs(sd), 1.0); var p := Vector2(R * hs(sd * 7.7) + 26.0 * sin(open_t * (0.7 + hs(sd * 2.0)) + sd * 5.0), H * (0.98 - u * 1.05)); var a := (1.0 - u) * ss(0.0, 0.1, u) * (0.6 + 0.4 * sin(open_t * 21.0 + sd * 9.0)); if first(): a *= ss(0.0, 5.0, q)
-		back.draw_circle(p, 0.7 + 1.5 * hs(sd * 5.3), Color(1.0, 0.45 + 0.35 * hs(sd * 4.4), 0.12, a))
+		var rad := (0.7 + 1.5 * hs(sd * 5.3)) * minf(1.0, H / 360.0)
+		if rad > 1.2: back.draw_circle(p, rad * 2.8, Color(1.0, 0.42, 0.10, a * 0.20))
+		back.draw_circle(p, rad, Color(1.0, 0.45 + 0.35 * hs(sd * 4.4), 0.12, a))
 
 func _draw_front() -> void:
 	var hit := pow(1.0 - fposmod(q, 1.0), 2.5); var F1 := first(); var tall := H / R > 0.6; var ch := chorus()
+	# the poster's edges fall into shadow: the eye goes to him and the name
+	if vig == null:
+		vig = GradientTexture2D.new(); vig.fill = GradientTexture2D.FILL_RADIAL; vig.fill_from = Vector2(0.5, 0.5); vig.fill_to = Vector2(1.0, 0.5); vig.width = 128; vig.height = 128
+		vig.gradient = Gradient.new(); vig.gradient.offsets = PackedFloat32Array([0.0, 0.64, 0.88, 1.0]); vig.gradient.colors = PackedColorArray([Color(0.04, 0.015, 0.02, 0.0), Color(0.04, 0.015, 0.02, 0.0), Color(0.04, 0.015, 0.02, 0.10), Color(0.04, 0.015, 0.02, 0.50)])
+	front.draw_texture_rect(vig, Rect2(R * 0.5 - R * 0.725, H * 0.5 - H * 0.725, R * 1.45, H * 1.45), false)
 	# his smoke
 	if not (q > BRK + 7.0 and q < V2) and not (F1 and q < 6.0):
-		for i in 11:
-			var u := fposmod(open_t * 0.42 + i / 11.0, 1.0); var p := tip + Vector2(9.0 * sin(open_t * 1.3 + u * 5.0) * u, -78.0 * u); front.draw_circle(p, 1.2 + 8.5 * u, Color(0.85, 0.80, 0.76, 0.17 * (1.0 - u) * ss(0.0, 0.06, u)))
+		for i in 14:
+			var u := fposmod(open_t * 0.42 + i / 14.0, 1.0); var p := tip + Vector2(11.0 * sin(open_t * 1.3 + u * 5.0) * u, -98.0 * u); front.draw_circle(p, 1.2 + 9.5 * u, Color(0.86, 0.78, 0.72, 0.22 * (1.0 - u) * ss(0.0, 0.06, u)))
 	# everybody points at him
 	if ch >= 0.0 and fposmod(ch, 16.0) < 4.6:
 		var b := fposmod(ch, 16.0); var u := fposmod(b, 2.0) if b < 4.0 else b - 2.0; var w := minf(R * 0.29, H * 0.62); tex(front, "stamp", Vector2(R * 0.5 - minf(R * 0.335, H * 0.72), H * 0.33), w, 0.03 * sp(u, 1.5, 2.0) + (0.05 if b >= 2.0 else -0.03), (0.72 + 0.28 * slam(u)) * (1.0 - ss(4.2, 4.6, b)))
@@ -220,6 +231,17 @@ func _draw_front() -> void:
 		var r := _pic(s); var cs := int(clampf(r.size.x / 21.0, 9.0, 17.0)); var full: String = s[4]; var w := FT.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, cs).x; var p := Vector2(clampf(r.get_center().x, w * 0.5 + 12.0, R - w * 0.5 - 12.0), r.end.y - H * 0.055); var rot: float = float(s[3]) * 0.02
 		front.draw_set_transform(p, rot); front.draw_rect(Rect2(-w * 0.5 - 7, -cs * 0.72, w + 14, cs * 1.36), Color(INK, 0.55)); front.draw_rect(Rect2(-w * 0.5 - 8, -cs * 0.80, w + 14, cs * 1.36), PAPER); front.draw_string(FT, Vector2(-w * 0.5 - 1, cs * 0.33), full.substr(0, int(u * 16.0)), HORIZONTAL_ALIGNMENT_LEFT, -1, cs, INK); front.draw_set_transform(Vector2.ZERO)
 	for s in SHOTS: var u: float = q - s[0]; if u >= 0.0 and u < 7.0: tex(front, "hole", Vector2(R * float(s[1]), H * float(s[2])), 34.0, float(s[1]) * 9.0, 1.0, Color(1, 1, 1, 1.0 - ss(5.5, 7.0, u)))
+	# embers and ash drifting through the light, in front of everything
+	var k := minf(1.6, H / 360.0); var up := (ss(0.0, 5.0, q) if F1 else 1.0)
+	for i in 18:
+		var sd := float(i) + 100.0; var per := 2.8 + 2.6 * hs(sd * 1.9); var u := fposmod(open_t / per + hs(sd * 4.7), 1.0)
+		var p := Vector2(R * (0.03 + 0.94 * hs(sd * 2.3)) + 18.0 * u * sin(open_t * (1.1 + hs(sd * 3.3)) + sd * 2.0), H * (1.05 - u * 1.14))
+		var fl := 0.50 + 0.50 * sin(open_t * (8.0 + 8.0 * hs(sd * 5.1)) + sd * 3.0); var a := up * ss(0.0, 0.10, u) * (1.0 - ss(0.80, 1.0, u)) * fl; var rad := (0.9 + 1.5 * hs(sd * 6.1)) * k
+		front.draw_circle(p, rad * 3.4, Color(1.0, 0.44, 0.10, 0.16 * a)); front.draw_circle(p, rad, Color(1.0, 0.76 + 0.20 * hs(sd * 4.4), 0.40, 0.92 * a))
+	for i in 14:
+		var sd := float(i) + 300.0; var u := fposmod(open_t * (0.045 + 0.05 * hs(sd * 2.7)) + hs(sd * 5.3), 1.0)
+		var p := Vector2(R * hs(sd * 3.1) + 24.0 * sin(open_t * 0.8 + sd), H * (u * 1.12 - 0.06)); var a := up * ss(0.0, 0.10, u) * (1.0 - ss(0.88, 1.0, u)) * (0.24 + 0.26 * hs(sd * 1.7))
+		front.draw_circle(p, (0.7 + 1.1 * hs(sd * 4.3)) * k, Color(0.90, 0.84, 0.76, a))
 
 func _draw_film() -> void:      # hairs, scratches and dirt, new ones on every picture
 	var f := floorf(open_t * 12.0); film.draw_rect(Rect2(-14, -14, R + 28, H + 28), Color(0.10, 0.03, 0.0, 0.05 * hs(f * 1.9)))

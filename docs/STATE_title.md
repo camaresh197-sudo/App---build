@@ -8,3 +8,10 @@
 - DONE (user said "Continue on the rebuilt title"): song built and installed (`audio/title/piece_of_shit.ogg`), poster painted (`art/title/`), `title_card.gd` rewritten, version 2 removed.
 - Checked: 64 s clip, smoke, leave test (hub, back, map, play; he is clean outside the title), screens 772x360 / 1200x500 / 960x720. Clip and song sent to the user. Next: their verdict; push only on their word. Not tested on a phone.
 - Endless removed (code done, tested with `shotter title "1" leave`): title button, hub RIDE now opens the map, unused `_menu()` deleted.
+
+## Polish pass (Greg, 2026-12-23; worktree title-work, branch greg-title-polish, UNPUSHED)
+- User: "You have 2 hours to improve on the title screen visuals and audio quality. Make scenes look better, audio quality more clear if need be." Refers to the new card in d12e575, not menu.gd.
+- Visual (title_card.gd only, no layout/text/asset changes): expanded-radial corner vignette (1.45x rect, 0.50 alpha corners), drop shadow under each painting, 60 back sparks with halo on the big ones, 18 foreground embers + 14 drifting ash flecks, thicker cigarette smoke.
+- Audio: old ogg was RMS -13.0 dBFS, true peak +0.5 dBFS (clipped), 1-4 kHz 5.6-6.4 dB under 500 Hz-1 kHz. New tools/title/master_title_song.py (called at the end of build_title_song.py): HP 28 Hz, -2.5 dB 240 Q0.9, -1.5 dB 430 Q1.0, +1.5 dB 1.3k Q0.8, +3 dB 3k Q0.7, +3 dB shelf 6.5k, -0.5 dB shelf 110 Hz, sample peak -1.2 dBFS. After: RMS -16.9, true peak -1.3 dBFS, -13.5 LUFS, crest 15.4 (was 13.0). STALE-IMPORT TRAP: must rerun --import after replacing the ogg.
+- In-game mix (40 s, set_volumes 8,8): peak -1.56 dBFS, RMS -17.6, crest 15.5; PRE and POST identical (Master limiter idle). Bands: 120-250 -27.9, 250-500 -28.3, 500-1k -24.7, 1-2k -28.0, 2-4k -28.1, 4-8k -31.4, 8-16k -38.5; 250-500 / 1-2k / 2-4k now 3.6 / 3.3 / 3.4 dB under 500-1k (before 0.9 / 5.6 / 6.4). L/R corr 0.832.
+- Verified: 8 title captures at 1544x720, plus 960x720 and 772x360; title leave test (hub/back/map/play) clean; headless smoke clean. Next: user verdict, then push on their word.

@@ -228,6 +228,7 @@ if __name__ == "__main__":
     if not dry:
         from soulx_meta_title import LINES as TX
         os.makedirs(ROOT + "/audio/title", exist_ok=True); os.system(f'ffmpeg -y -loglevel error -i "{W}/title.wav" -c:a libvorbis -q:a 5 "{ROOT}/audio/title/piece_of_shit.ogg"')
+        import master_title_song; master_title_song.master(f"{ROOT}/audio/title/piece_of_shit.ogg")      # the clarity/level master pass (EQ + headroom)
         json.dump({"song": "Piece of Shit", "bpm": BPM, "bars": NB, "length": N / SR, "sections": {"intro": INTRO, "verse": V1, "chorus": C1, "break": BRK, "verse2": V2, "chorus2": C2},
                    "lines": sorted([[round(bt(b + o), 3), n, TX[n][0]] for n, b in LINES.items() for o in ((0, C2 - C1) if n[0] == "c" else (0,))]), "mouth_fps": 30, "mouth": mouth(lip)}, open(ROOT + "/data/data_title.json", "w"))
     print("DONE", N / SR)
