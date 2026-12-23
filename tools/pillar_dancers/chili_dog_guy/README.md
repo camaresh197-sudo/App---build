@@ -1,15 +1,33 @@
-# Wacky Chili Dog Guy (`chili_dog_guy`)
+# Wacky Chili Dog Guy (`chili_dog_guy`), v4
 
-Hero-tier 3D character pipeline for Blender (`bpy 5.3.0`) + MPFB2 MakeHuman HM08 + Godot 4.6.3 GLB export.
+Built to the user's concept sheet (2026-12-23): long stubbly face with a crooked smirk, messy ash-brown hair swept to his right, thin fur coat, plaid flannel, cream tee with a mustard splat, ripped charcoal jeans, dirty sneakers with his toes out of the left one, and everything he carries. All of it is code: no downloaded models, only the MakeHuman base body (CC0).
 
-## Spec
-- **Budget:** ~100k tris, 2048px PBR maps (`body`, `head`, `coat`, `acc` + emission, `glass`, `lash`).
-- **Rig (`ChiliRig`):** 87-bone Jeff/Hero-comparable skeleton (`game_engine` core + `ball_l/r` toe roll + 8 limb twist bones + hybrid `jaw`/`tongue_1..3`/`eye_l/r`/`hair_front` + `chest_up`/`pec_l/r`/`glute_l/r` + 6-bone Verlet coat tails + dedicated `prop_chili_dog`, `prop_pocket_dog`, `prop_chest_pistol`, `prop_phones`, `prop_fanny_pack`, `prop_console`, `lanyard_1/2`).
-- **Facial Expressions:** 34 FACS/ARKit + lip-sync viseme blendshapes on `Head` & `Lashes`.
-- **Animations (10 baked IK clips):** `chili_idle`, `chili_eat`, `chili_gaming`, `chili_phonecheck`, `chili_walk`, `chili_run`, `chili_groove`, `chili_showoff`, `chili_shock`, `chili_celebrate`.
-- **Concept Notes:** Keeps the chest pocket chili-dog mini-pistol, giant held chili dog, and right-pocket chili dog; **no side pocket gun**.
+## What he has
+- About 118k tris in 7 meshes: `Head` (34 face shapes, brows and eyes included), `Hair`, `Body` (skin, jeans, tee, flannel), `Coat`, `Fur` (alpha-tested cards), `Acc` (props and shoes), `FX` (gold sparkles). 2048 px maps.
+- Rig `ChiliRig`, 87 bones, same names as v1-v3 (`jaw`, `eye_l/r`, `hair_front`, coat tails, `prop_chili_dog`, `prop_pocket_dog`, `prop_chest_pistol`, `prop_phones`, `prop_fanny_pack`, `prop_console`, `lanyard_1/2`).
+- 10 looping clips: `chili_idle` (the sheet's pose), `_eat`, `_gaming`, `_phonecheck`, `_walk`, `_run`, `_groove`, `_showoff`, `_shock`, `_celebrate`. Every clip also acts with the face: it keys the 13 shapes in `moves.FACE`. A game that drives the mouth itself (lip sync) must set the shapes after the AnimationPlayer has run.
+- Props: big chili dog (right hand), chest pistol coloured like a chili dog, three chest phones, dog and steel pistol at the right front pocket, `PRETENDO BITCH 2` fanny pack with the console inside, sling pouch on his back.
 
-## Pipeline
-1. `geo.py <out.blend>` — HM08 morphs (`shape.py`), 34 face shapes (`face.py`), 87-bone rig, surface-cut jeans/tee/flannel, 3D hair/coat/props/sneakers (`parts.py`), vertex AO & `.npz` export.
-2. `tex.py <geo.npz> <tex_dir> 2` — 2048px body/head/coat/acc PBR + emission + glass + lash textures.
-3. `build.py <geo.blend> <tex_dir> <out.blend> <out.glb>` — material assignment, seamless `Head`/`Body` split, 10-clip IK & Verlet bake (`moves.py`), pack & GLB export.
+## Pipeline (about 2 minutes on 4 cores)
+1. `geo.py OUT.blend` builds every part, rigs it, and saves `OUT.blend` and `OUT.npz`. Needs `MPFB_DATA=.../mpfb2/src/mpfb/data`.
+2. `tex.py OUT.npz TEXDIR 2 [head|body|coat|fur|acc ...]` paints the maps (2 = 2048 px; 1 = half size for tests). Run the parts side by side to save time.
+3. `build.py OUT.blend TEXDIR GUY.blend GUY.glb` sets materials, bakes the clips, exports.
+
+To look at him: `pose.py` puts one frame of a clip into a .blend, `view.py` renders it from named cameras (`tex=TEXDIR` for the textures).
+
+## Files
+| File | What it does |
+|---|---|
+| `shape.py`, `face.py`, `mh.py` | body and face recipe with a sculpt on top; the 34 face shapes; the MakeHuman reader |
+| `base.py` | the body, the rig and its weights |
+| `mesh.py` | lofts, tubes, straps, Catmull-Clark, skin weights |
+| `head.py` | skin, eyes, hair clumps, brows |
+| `clothes.py` | coat, sleeves, collar, pockets, fur cards, flannel, tee, jeans (draped with the cloth solver) |
+| `shoes.py`, `props.py` | sneakers; everything he carries |
+| `atlas.py`, `tex.py`, `mats.py` | where things lie in the maps; the painter; the materials |
+| `moves.py` | poses, hand solver, clips, face acting, coat and lanyard swing |
+
+## Good to know
+- What the hands do is a number in the pose: `aR_dog` holds the dog level at `px, py, pz` from the shoulder (`bite` brings its end to his mouth), `aL_con` grips the console, `aL_tap` puts the index finger on the lit phone, `aL_pkt` sits in the coat pocket.
+- The clumps of hair and most props share texture, so no shadows are painted there.
+- The front coat tails follow the thighs, so the jeans do not come through the hem. No steam on the dog: add it as particles in the game.

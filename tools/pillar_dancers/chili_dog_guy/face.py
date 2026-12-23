@@ -63,6 +63,8 @@ SH = {
 
 def shapes(V_ref):
     out = {k: sum(w * u(x) for x, w in d.items()) for k, d in SH.items()}
+    for k, d in SH.items():      # his resting smirk already pulls the corners; an open mouth lets go of them, or the cheeks fold over
+        out[k] = out[k] - 0.75 * d.get("mouth-open", 0) * u("mouth-corner-puller")
     # Add asymmetric left/right smile & sneer keys using spatial side mask!
     sm = u("mouth-corner-puller")
     out["mouthSmileLeft"] = sm * side_mask(V_ref, 1.0)
