@@ -20,7 +20,6 @@ var js := 2.6
 var dark := 0.0
 var _hb := 0.0
 var finished := false
-var _from := Vector3.ZERO    # where he stood to take the heart
 
 func _init(level) -> void:
 	L = level; S = L.dress
@@ -117,7 +116,7 @@ func tick(dt: float) -> void:
 	S.sad = 0.0; S.eyes_shut = 0.0
 	# he loses his power with his heart: the giant shrinks to the hero's size
 	js = lerpf(2.6, 1.72, smoothstep(rip, rip + 0.9, t)); L._set_jscale(js)
-	var jz := lerpf(0.0, 0.6, smoothstep(rip, rip + 0.9, t))
+	var jz := 0.6 if t > float(mk["beat"]) - 0.12 else 0.0                              # his singing mark: he gets there behind the cut to the heart
 	L.jeff.position = Vector3(0, DECK, 0) + tc * jz; L.jeff.rotation = Vector3(0, az, 0)
 	var sp := Vector3(0, TOP, 0) + tc * 3.9 - rt * 0.25; var syaw := az + PI; var sk: Array
 	var hand := "fist_R"; var hs := 0.30; var b := (t - song) / (float(mk["bar"]) / 4.0)      # b = half-time beats
@@ -129,11 +128,11 @@ func tick(dt: float) -> void:
 		var u := smoothstep(grab - 0.14, grab, t); var tug := clampf((t - grab) / (rip - grab), 0.0, 1.0)
 		L._jhold("pillar_stagger", 0.5 + 0.05 * tug); hrip = _heart_socket()
 		if L.play.heart_mi: L.play.heart_mi.position.z = 0.17 * tug * tug
-		var at: Vector3 = L.play.heart_mi.global_position + tc * 0.34
-		sp = _touch(C + tc * 2.75 - rt * 0.55, syaw, _arm("ptfwd", Vector3(-.05, .10, .84)), at, 1.0); _from = sp      # within arm's reach from the first frame: no walk, no glide (user, 2026-12-23)
+		sp = C + tc * 1.76 - rt * 0.63                                                  # one spot from the first frame to the heart's close-up: only his arm moves (user, 2026-12-23: no gliding, walking or warping)
 		sk = Moves.mix(_arm("wind", Vector3(.62, .10, -.55)), _arm("ptfwd", Vector3(-.05, .10, .84)), u)
 		S.suit(sp, syaw, sk, 1.25, {}, Vector3.ZERO); S.face("angry", t)
-		if u > 0.0: _touch(sp, syaw, sk, at, u)
+		_grip = L.play.heart_mi.global_position + tc * 0.34
+		if u > 0.0: _touch(sp, syaw, sk, _grip, u)
 		S.sad = 0.6 * u
 		heart.visible = false; L.play._heart_on(true); L.play.heart_mi.scale = Vector3.ONE * (0.15 + 0.03 * beat_k() + 0.05 * tug)
 		L.play.heart_mt.set_shader_parameter("glow", 0.5 + 0.5 * tug); (L.play.heart.get_node("glow") as MeshInstance3D).set_instance_shader_parameter("col", Color(1.0, 0.2, 0.4, 0.7 + 0.3 * tug))
@@ -144,22 +143,22 @@ func tick(dt: float) -> void:
 	elif t < song:                                                                   # ---- and rips it out
 		var u := t - rip
 		L.play._heart_on(false); hole.visible = true; heart.visible = true
-		L._jhold("pillar_stagger", 0.55)
-		if u > 0.42: L._jhold("groin_hit", 0.95)
+		_mixclip("pillar_stagger", 0.55, "groin_hit", 0.95, smoothstep(0.25, 0.60, u))
 		_sway(0.8); S.sad = 1.0
-		var cut2 := u >= 0.42; sp = C + tc * 4.0 - rt * 0.55 if cut2 else _from      # he is further back after the cut
+		sp = C + tc * 1.76 - rt * 0.63
 		sk = Moves.mix(_arm("ptfwd", Vector3(-.05, .10, .84)), _arm("flex", Vector3(.36, .92, .16), Vector3(-.36, -.42, .14)), smoothstep(0.0, 0.42, u))
 		var yw := syaw + PI * 0.80 * smoothstep(0.7, 1.15, u)
 		S.suit(sp, yw, sk, 1.25, {}, Vector3.ZERO); S.face("smug", t)
-		var k := 1.0 if cut2 else 0.0
-		cam_p = (C + rt * 3.8 + tc * 2.6 + Vector3(0, 1.0, 0)).lerp(sp + tc * 5.0 + rt * 1.1 + Vector3(0, 0.9, 0), k); cam_t = (C + tc * 1.8 + Vector3(0, 2.0, 0)).lerp(sp + Vector3(0, 2.45, 0), k); fov = 50.0
+		if u < 0.3 and _grip != Vector3.ZERO: _touch(sp, yw, sk, _grip, 1.0 - smoothstep(0.0, 0.3, u))
+		var k := smoothstep(0.1, 1.9, u)                                                # the same side view, easing back as the heart goes up
+		cam_p = C + rt * (3.8 + 1.5 * k) + tc * (2.6 + 0.9 * k) + Vector3(0, 1.0 + 0.2 * k, 0); cam_t = C + tc * (1.8 - 0.8 * k) + Vector3(0, 2.0 + 0.1 * k, 0); fov = 50.0
 		if S.once("rip", t, rip): S.shake(0.9); L._flash_v = 0.9; L._spark_at(hrip, Color("ff2f5a"), 40); L._spark_at(hrip, Color("a00014"), 26)
 		if t > float(mk["beat"]) - 0.12:                                                # one bar of nothing but his heart, loud: "I am Jeff and I'm so gay"
 			var q := (t - float(mk["beat"])) / float(mk["bar"]); dark = 0.75 * smoothstep(-0.03, 0.05, q) * (1.0 - smoothstep(0.93, 1.0, q)); var n := beat_k()
-			S.suit(sp, az - 0.15, sk, 1.25, {}, Vector3.ZERO); var hp: Vector3 = S.part_pos(hand) + Vector3(0, 0.30, 0)
+			sp = C + tc * 0.75 - rt * 2.05; S.suit(sp, az - 0.15, sk, 1.25, {}, Vector3.ZERO); var hp: Vector3 = S.part_pos(hand) + Vector3(0, 0.30, 0)
 			if q < 0.5: cam_p = hp + tc * (3.0 - 0.5 * q) + rt * 0.5 + Vector3(0, 0.05, 0); cam_t = hp + Vector3(0, 0.16, 0); fov = 40.0 - 2.6 * n
 			else:                                                                         # and he cannot help it: he nods along
-				_nod2(16.0 * n); var h: Vector3 = S._jbone("head"); sp = C + tc * 0.75 - rt * 2.05; S.suit(sp, az + 0.5, sk, 1.25, {}, Vector3.ZERO)
+				_nod2(16.0 * n); var h: Vector3 = S._jbone("head"); S.suit(sp, az + 0.5, sk, 1.25, {}, Vector3.ZERO)
 				cam_p = h + tc * 4.3 + rt * 0.5 + Vector3(0, 0.35, 0); cam_t = h - rt * 0.85 + Vector3(0, 0.62, 0); fov = 50.0 - 1.2 * n
 			roll = 0.0
 	elif t < pop:                                                                    # ---- the ballad
@@ -273,12 +272,13 @@ func tick(dt: float) -> void:
 
 var _hp := Vector3.ZERO
 
-func _touch(sp: Vector3, yaw: float, k: Array, at: Vector3, w: float) -> Vector3:    # lift the fist until it is AT the point; returns where he stands
-	var q := k.duplicate(); var pos := sp
-	for i in 7:
-		var e: Vector3 = (at - S.part_pos("fist_R")) * w; pos += Vector3(e.x, 0, e.z); q[5] = (q[5] as Vector3) + Vector3(0, e.y / 1.25, 0)
-		S.suit(pos, yaw, q, 1.25, {}, Vector3.ZERO)
-	return pos
+var _grip := Vector3.ZERO    # where his fist last held the heart, so the pull starts from there
+func _touch(sp: Vector3, yaw: float, k: Array, at: Vector3, w: float) -> void:      # move the fist, and only the fist, until it is AT the point
+	var q := k.duplicate(); var inv := Basis(Vector3.UP, yaw + float(k[9])).inverse(); var to: Vector3 = S.part_pos("fist_R").lerp(at, w)      # w = how far from the pose's own fist to the point
+	for i in 6:
+		var h: Vector3 = (q[5] as Vector3) + inv * (to - S.part_pos("fist_R")) * 0.7 / 1.25
+		h.y = minf(h.y, maxf(0.22, (k[5] as Vector3).y)); q[5] = h                                              # any higher and suit_globals swings it out round the hat brim
+		S.suit(sp, yaw, q, 1.25, {}, Vector3.ZERO)
 
 func _lift_head(w: float) -> void:                  # flat on his face: only his head comes up for one more word, then drops
 	_lie(); _nod(NOD.x * (1.0 - w), NOD.y * (1.0 - w)); var sk: Skeleton3D = L.jskel
