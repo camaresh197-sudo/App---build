@@ -235,25 +235,24 @@ def head():
     A = mix(A, hx("804236"), 0.50 * naso)
     H -= 0.00036 * naso
 
-    # HEAVY dark purple-red burnt-out under-eye bags + puffy lower eyelid crease + crow's feet!
+    # HEAVY dark purple-red burnt-out under-eye bags + puffy lower eyelid crease!
     dx, dz = ax - ex, z - ez
-    bag = fr * np.exp(-((dx) / 0.020) ** 2 - ((dz + 0.016) / 0.0072) ** 2)
-    bag_cr = fr * np.exp(-((dx) / 0.019) ** 2 - ((dz + 0.020) / 0.0024) ** 2)
-    A = mix(A, hx("783e4e"), 0.62 * bag)
-    A = mix(A, hx("542834"), 0.55 * bag_cr)
-    H -= 0.00032 * bag_cr
-    # Reddish tired upper eyelid rim
-    A = mix(A, hx("9e4e54"), 0.42 * fr * np.exp(-((dx) / 0.018) ** 2 - ((dz - 0.012) / 0.0048) ** 2))
+    bag = fr * np.exp(-((dx) / 0.022) ** 2 - ((dz + 0.017) / 0.0080) ** 2)
+    bag_cr = fr * np.exp(-((dx) / 0.020) ** 2 - ((dz + 0.021) / 0.0028) ** 2)
+    A = mix(A, hx("6c3244"), 0.72 * bag)
+    A = mix(A, hx("481e2c"), 0.65 * bag_cr)
+    H -= 0.00038 * bag_cr
+    A = mix(A, hx("96444c"), 0.48 * fr * np.exp(-((dx) / 0.019) ** 2 - ((dz - 0.012) / 0.0050) ** 2))
 
-    # HEAVY patchy scruffy jaw, double-chin, jowl & upper-lip stubble (matches concept art!)
-    jaw_st = (y < ey + 0.088) * ss(ez - 0.028, MOUTH_Z - 0.002, z) * ss(NECK_Z - 0.010, CHIN_Z - 0.005, z) * ss(0.085, 0.048, ax)
-    ulip_st = fr * np.exp(-(x / 0.028) ** 2) * ss(MOUTH_Z + 0.020, MOUTH_Z + 0.008, z) * ss(MOUTH_Z + 0.001, MOUTH_Z + 0.006, z)
-    stubble_zone = np.clip(np.maximum(jaw_st, ulip_st * 0.85), 0, 1) * skin_m
-    patchy = 0.55 + 0.45 * ss(-0.3, 0.6, fbm(P, 38.0))
-    dots = ss(0.08, 1.10, noise(P, 480.0)) * ss(-0.1, 0.9, noise(P, 260.0, 4.0))
-    A = mix(A, hx("3d2c24"), 0.72 * stubble_zone * patchy * (0.38 + 0.62 * dots))
-    H += 0.00018 * stubble_zone * dots
-    R = R + 0.10 * stubble_zone * dots
+    # HEAVY patchy scruffy jaw, double-chin, jowl & upper-lip stubble (clearly visible like concept art!)
+    jaw_st = (y < ey + 0.095) * ss(ez - 0.022, MOUTH_Z + 0.002, z) * ss(NECK_Z - 0.015, CHIN_Z - 0.005, z) * ss(0.092, 0.052, ax)
+    ulip_st = fr * np.exp(-(x / 0.030) ** 2) * ss(MOUTH_Z + 0.020, MOUTH_Z + 0.008, z) * ss(MOUTH_Z + 0.001, MOUTH_Z + 0.006, z)
+    stubble_zone = np.clip(np.maximum(jaw_st, ulip_st * 0.90), 0, 1) * skin_m
+    patchy = 0.60 + 0.40 * ss(-0.3, 0.6, fbm(P, 38.0))
+    dots = ss(0.02, 0.95, noise(P, 420.0)) * ss(-0.2, 0.85, noise(P, 230.0, 4.0))
+    A = mix(A, hx("32221a"), 0.84 * stubble_zone * patchy * (0.48 + 0.52 * dots))
+    H += 0.00024 * stubble_zone * dots
+    R = R + 0.12 * stubble_zone * dots
 
     # Thick worried furrowed dark eyebrows (inner ends lifted nervously!)
     t_b = (ax - 0.008) / 0.042
@@ -362,23 +361,20 @@ def acc():
 
     # --- Rumpled sweat-stained off-white collared button-up shirt!
     def shirt_tex(u, v):
-        C = mix(flat("ece7dc"), hx("cfc7b4"), 0.24 * ss(-0.1, 1.4, n1))
-        # Subtle rumpled horizontal belly creases
+        C = mix(flat("dcd6c8"), hx("b4ab96"), 0.30 * ss(-0.1, 1.4, n1))
         wr = 0.5 + 0.5 * np.sin(v * 22.0 + u * 8.0 + 1.2 * n1)
-        C = mix(C, hx("c2baa6"), 0.14 * (1.0 - wr))
-        # Realistic coffee/sweat stains on front chest & belly (front is u ~ 0.35..0.65!)
+        C = mix(C, hx("a89e88"), 0.22 * (1.0 - wr))
         stains = np.zeros_like(u)
-        for su, sv, sr in ((0.46, 0.72, 0.065), (0.56, 0.66, 0.055), (0.42, 0.36, 0.050), (0.58, 0.28, 0.060)):
+        for su, sv, sr in ((0.46, 0.72, 0.070), (0.56, 0.66, 0.060), (0.42, 0.36, 0.055), (0.58, 0.28, 0.065)):
             d = np.hypot((u - su) * 1.1, (v - sv) * 1.3) + 0.015 * n1
             stains = np.maximum(stains, ss(sr * 1.2, sr * 0.3, d))
-        C = mix(C, hx("c4b28e"), 0.44 * stains)
-        # Armpit / collar sweat grime
-        C = mix(C, hx("cab992"), 0.26 * ss(0.86, 1.0, v))
+        C = mix(C, hx("ad9870"), 0.55 * stains)
+        C = mix(C, hx("b6a278"), 0.32 * ss(0.86, 1.0, v))
         return C
 
-    put("shirt", shirt_tex, lambda u, v: 0.00014 * np.sin(v * 22.0 + u * 8.0) + 0.00009 * n1 + 0.00002 * n2, 0.80, 0.0)
-    put("collar", lambda u, v: mix(flat("f0ece2"), hx("d0c8b6"), 0.26 * ss(0.0, 1.3, n1)), lambda u, v: 0.00007 * n1 + 0.00002 * n2, 0.76, 0.0)
-    put("button", lambda u, v: mix(flat("cfc7b6"), hx("8a8274"), 0.30 * ss(0.0, 1.2, n2)), lambda u, v: 0.00004 * n2, 0.28, 0.12)
+    put("shirt", shirt_tex, lambda u, v: 0.00022 * np.sin(v * 22.0 + u * 8.0) + 0.00012 * n1 + 0.00003 * n2, 0.84, 0.0)
+    put("collar", lambda u, v: mix(flat("e4dfd2"), hx("b8b09c"), 0.34 * ss(0.0, 1.3, n1)), lambda u, v: 0.00010 * n1 + 0.00003 * n2, 0.80, 0.0)
+    put("button", lambda u, v: mix(flat("787064"), hx("423c36"), 0.36 * ss(0.0, 1.2, n2)), lambda u, v: 0.00005 * n2, 0.30, 0.15)
 
     # Dark tortoiseshell glasses frames
     put("glasses", lambda u, v: mix(flat("2a1a12"), hx("5e3820"), 0.40 * ss(0.3, 1.3, n1)), lambda u, v: 0.00003 * n2, 0.22, 0.08)
