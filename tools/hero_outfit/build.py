@@ -24,7 +24,8 @@ def P_jac(u, v, off=.0085):
     y = y_j(u, v); th = pi + (th_edge(y) - pi) * u; P = torso(th, y, off + .004 * ss(.80, 1, v)); fold = .0022 * np.sin(u * 21 + 6 * v) * ss(.55, .95, v) * ss(.05, .3, u) * ss(1, .8, u) + .0025 * np.sin((y * 95) + 5 * u) * g2(u - .52, .13) * g2(y - 1.03, .09)      # hem flutes, side creases at the waist
     n = unit(P * [1, 0, 1]); return P + n * fold[..., None]
 def cloth(P, base=RED, f=1.):
-    a = np.broadcast_to(base, P.shape).copy(); n = fbm(P, 14 * f); a = a * (1 + .16 * n)[..., None]; weave = np.sin(P[..., 0] * 2 * pi / .0026 + P[..., 1] * 2 * pi / .0026) * np.sin((P[..., 1] + P[..., 2]) * 2 * pi / .0026); return a * (1 + .05 * weave)[..., None], .00010 * weave + .0011 * fbm(P, 9 * f), .78 + .08 * n
+    a = np.broadcast_to(base, P.shape).copy(); n = fbm(P, 14 * f); a = a * (1 + .16 * n)[..., None]; weave = np.sin(P[..., 0] * 2 * pi / .0026 + P[..., 1] * 2 * pi / .0026) * np.sin((P[..., 1] + P[..., 2]) * 2 * pi / .0026); w1, w2 = fbm(P * [1, .60, 1] + 3.1, 13 * f), fbm(P * [1.0, .8, 1] - 1.7, 31 * f); rd = np.clip(1 - np.abs(w1) * 1.5, 0, 1) ** 5; r2 = np.clip(1 - np.abs(w2) * 1.5, 0, 1) ** 6
+    a = a * (1 + .15 * rd - .055 + .05 * r2 - .07 * np.clip(-w1, 0, 1))[..., None]; return a * (1 + .07 * weave)[..., None], .00014 * weave + .0011 * fbm(P, 9 * f) + .00115 * rd + .00042 * r2, .80 + .08 * n - .05 * rd      # the ridges of soft creases catch the light (user, 2026-12-23: more detail and definition)
 def back_motif():
     """horseshoe with a rose between scrolls, drawn on x >= 0 and mirrored"""
     a = np.linspace(-.82 * pi, 0, 60); hs = np.c_[.050 * np.cos(a + pi / 2), -.054 * np.sin(a + pi / 2) + .012, 0 * a + .0068]; hs = hs[hs[:, 0] >= -1e-3]; o = [hs, flower((0, .010), .026, 8, pi / 2), flower((0, .010), .012, 5)]
@@ -38,6 +39,8 @@ CHEST = chest_motif()
 def paint_jac(u, v, P):
     al, he, ro = cloth(P); me, ao = 0 * he, 1 + 0 * he; x, y, z = [P[..., i] for i in range(3)]; bk = u < .5
     for c, w in ((.265 + .05 * (v - .5) ** 2, .0035), (.60, .003)): d = np.abs(u - c) * .42; al *= (1 - .45 * g2(d, .0016))[..., None]; he -= .0011 * g2(d, .0016); s_ = g2(np.abs(d - .005), .0008) * (np.sin(y * 2 * pi / .0065) > -.2); al = mix(al, GOLD, .75 * s_); he += .0004 * s_      # seams, topstitched
+    pw = np.abs((y - 1.128) - .22 * (x - .10)); pin = (~bk) & (x > .066) & (x < .138) & (z > 0); al = al * (1 - .72 * g2(pw, .0022) * pin)[..., None]; he = he - .0016 * g2(pw, .0022) * pin; c_ = g2(np.abs(pw - .0062), .0016) * pin; al = mix(al, GOLD, .92 * np.clip(c_, 0, 1)); he = he + .0010 * c_; me = np.maximum(me, .3 * c_)      # a welt pocket, corded in gold
+    pull = (~bk) * np.sin((y * 1.0 + .85 * np.abs(x - .06)) * 2 * pi / .031) * g2(y - 1.075, .050) * ss(.03, .07, x) * ss(.17, .11, x); he = he + .0013 * pull; al = al * (1 + .10 * pull)[..., None]; arm_ = np.sin((y - .9 * x) * 2 * pi / .027) * g2(x - .165, .028) * g2(y - 1.29, .055); he = he + .0014 * arm_; al = al * (1 + .12 * arm_)[..., None]      # cloth pulled by the button and by the arm
     X = np.where(bk, x, 9); a, h, r, m, o = gild(al, he, ro, me, ao, X, y - 1.215, BACK * 1.18, .0016)
     X = np.where(~bk, x, 9); a, h, r, m, o = gild(a, h, r, m, o, X - .148, y - 1.205, CHEST * 1.12, .0014)
     yk = np.where(x > .05, y - (1.385 - .25 * np.maximum(x - .05, 0)), 9); q = np.abs(yk + .040 * 1.0); br = g2(q, .0018) + g2(np.abs(q - .006), .0012); a = mix(a, GOLD, .9 * np.clip(br, 0, 1) * ss(.20, .24, u) * 0 + 0 * br)
@@ -92,13 +95,15 @@ def arm(s, a, r, rz=None): return SH + s[..., None] * AX + (np.cos(a) * r)[..., 
 RAD = curve((-.075, .001), (-.072, .020), (-.06, .044), (-.04, .058), (-.015, .0655), (.03, .0700), (.08, .0695), (.15, .066), (.22, .061), (.28, .0565), (.31, .0555), (.36, .054), (.43, .0485), (.50, .0425), (.545, .0405), (.575, .0415))
 def w_arm(X, s):
     t = (A(X, float) - SH) @ AX; d = chain(t, [("clav_", -.045, .03), ("shoulder_", .10, .09), ("uarm_", .30, .040), ("elbow_", .40, .07), ("fore_", 0, 0)]); return pack_w(len(X), {k + s: v for k, v in d.items()})
+def f_slv(s, a):      # the folds of the sleeve: stacked inside the elbow, spiralling down the forearm, pushed up over the cuff, dragged from the armpit
+    inn = .5 - .5 * np.cos(a); return .0050 * np.sin(s * 2 * pi / .029 + 2.6 * np.sin(a * 2) + 1.3 * np.sin(s * 60 + a)) * g2(s - .30, .046) * (.10 + .90 * inn) + .0030 * fbm(np.stack([s * 9 + .5 * np.sin(a), np.cos(a) * .7, np.sin(a) * .7], -1), 2.6) + .0032 * np.sin(s * 2 * pi / .036 + 2 * a) * g2(s - .06, .038) * inn + .0021 * np.sin(s * 2 * pi / .047 + 1.0 * a + 1.5 * np.sin(2 * a)) * g2(s - .43, .060) * (.35 + .65 * inn) + .0019 * np.sin(s * 2 * pi / .048 - 1.0 * a) * g2(s - .185, .055)
 def P_slv(u, v):
-    s = np.interp(v, [0, .10, 1], [-.0745, -.02, .572]); a = (u - .5) * 2 * pi; r = RAD(s); inn = .5 - .5 * np.cos(a); f = .0042 * np.sin(s * 2 * pi / .027 + 1.8 * np.sin(a * 2)) * g2(s - .30, .042) * inn + .0030 * fbm(np.stack([s * 9 + .5 * np.sin(a), np.cos(a) * .7, np.sin(a) * .7], -1), 2.6) + .0028 * np.sin(s * 2 * pi / .036 + 2 * a) * g2(s - .06, .035) * inn; r = r + f * ss(-.05, .0, s); return arm(s, a, r)
+    s = np.interp(v, [0, .10, 1], [-.0745, -.02, .572]); a = (u - .5) * 2 * pi; r = RAD(s); return arm(s, a, r + f_slv(s, a) * ss(-.05, .0, s))
 def slv_motif():
     o = [vine(.42, .021, .105, .0015) + [.06, 0, 0]]; o += [flower((.035, 0), .024, 8), spiral((.045, .030), .013, 0, 1.4, .0016), spiral((.045, -.030), .013, 0, 1.4, .0016, -1), leaf((.008, .0), pi, .035, .008, 0), leaf((.014, .015), 2.4, .032, .006), leaf((.014, -.015), -2.4, .032, .006)]; return np.concatenate(o)
 SLV = slv_motif()
 def paint_slv(u, v, P):
-    a_, h, r = cloth(P); s = np.interp(v, [0, .10, 1], [-.0745, -.02, .572]); a = (u - .5) * 2 * pi; t = a * RAD(s); q = np.abs(np.abs(a) - 2.75) * RAD(s); a_ = a_ * (1 - .4 * g2(q, .0016))[..., None]; h = h - .001 * g2(q, .0016); a_, h, r, m, o = gild(a_, h, r, 0 * h, 1 + 0 * h, s, t, SLV, .0013)
+    a_, h, r = cloth(P); s = np.interp(v, [0, .10, 1], [-.0745, -.02, .572]); a = (u - .5) * 2 * pi; t = a * RAD(s); q = np.abs(np.abs(a) - 2.75) * RAD(s); fo = f_slv(s, a); a_ = a_ * np.clip(1 + 30 * fo, .70, 1.16)[..., None] * (1 - .4 * g2(q, .0016))[..., None]; h = h - .001 * g2(q, .0016); a_, h, r, m, o = gild(a_, h, r, 0 * h, 1 + 0 * h, s, t, SLV, .0013)
     ah = np.abs(s - .012 + .010 * np.cos(a)); c = ss(.0042, .0034, ah); tw = .5 + .5 * np.sin((t + s) * 2 * pi / .0075); a_ = mix(a_, mix(GOLD_D * .8, GOLD, tw), c); h = h + c * .0012; r = r * (1 - c) + .4 * c; m = np.maximum(m, .3 * c); return a_, h, r, m, o * (1 - .3 * g2(s - .30, .05) * (np.abs(a) > 1.8))          # piped armhole
 AT.want("slv", 430, 800, paint_slv, P_slv); M.grid("sleeve", "slv", AT, P_slv, 32, 76, w_arm, mirror=True, vs=np.r_[np.linspace(0, .10, 11), np.linspace(.115, 1, 66)])
 def P_cuf(u, v): s = .505 + .070 * v; a = (u - .5) * 2 * pi; return arm(s, a, RAD(s) + .0030 + .0035 * ss(.0, 1, v))
@@ -121,7 +126,7 @@ def P_leg(u, v):
 def w_leg(X, s):
     y, x = X[:, 1], np.abs(X[:, 0]); d = chain(-y, [("pelvis", -.795, .075), ("hip_", -.66, .05), ("thigh_", -.42, .045), ("knee_", -.33, .05), ("shin_", 0, 0)]); return pack_w(len(X), {k + (s if k[-1] == "_" else ""): v for k, v in d.items()})
 def paint_leg(u, v, P):
-    a, h, r = cloth(P); y = P[..., 1]; an = (u - .5) * 2 * pi; k = LEG(y); q = np.abs(P[..., 0] - .002); c = g2(q, .0022) * (y > .72); a = a * (1 - .5 * c)[..., None]; h = h - .0016 * c; x = P[..., 0]; po = np.abs((y - .885) - .55 * (x - .095)) * (P[..., 2] > 0) + 9 * (P[..., 2] <= 0) + 9 * ((x < .085) | (x > .16)); s_ = g2(po, .0016); a = mix(a * (1 - .5 * s_)[..., None], GOLD, .8 * g2(np.abs(po - .005), .0009)); h = h - .001 * s_
+    a, h, r = cloth(P); y = P[..., 1]; an = (u - .5) * 2 * pi; k = LEG(y); kn = np.sin(y * 2 * pi / .034 + 1.2 * np.sin(an)) * g2(y - .425, .050) + np.sin(y * 2 * pi / .030 + 1.5 * np.sin(an + .7)) * g2(y - .125, .050) + np.sin((y + .6 * np.abs(P[..., 0])) * 2 * pi / .034) * g2(y - .76, .04); a = a * (1 + .13 * kn)[..., None]; h = h + .0010 * kn; q = np.abs(P[..., 0] - .002); c = g2(q, .0022) * (y > .72); a = a * (1 - .5 * c)[..., None]; h = h - .0016 * c; x = P[..., 0]; po = np.abs((y - .885) - .55 * (x - .095)) * (P[..., 2] > 0) + 9 * (P[..., 2] <= 0) + 9 * ((x < .085) | (x > .16)); s_ = g2(po, .0016); a = mix(a * (1 - .5 * s_)[..., None], GOLD, .8 * g2(np.abs(po - .005), .0009)); h = h - .001 * s_
     o = 1 - .35 * g2(y - .74, .03) * ss(.05, 0, x) - .25 * ss(.10, .055, y); return a, h, r, 0 * h, o
 AT.want("leg", 420, 860, paint_leg, P_leg); M.grid("trousers", "leg", AT, P_leg, 40, 88, w_leg, mirror=True)
 def P_leg_in(u, v): y = .055 + .05 * v; k = LEG(y); a = (u - .5) * 2 * pi; return np.stack([k[..., 0] + (k[..., 1] - .003 - .006 * v) * np.cos(a), y, k[..., 4] + (k[..., 2] - .003 - .006 * v) * np.sin(a)], -1)

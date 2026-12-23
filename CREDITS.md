@@ -16,11 +16,15 @@ Scripts: `tools/scratch/soulx/` (make_meta.py, cut_takes.py, install_takes.py).
 ## Title song and title card
 
 "Piece of Shit" (`godot/hula/audio/title/`) is an original song, built by `tools/title/build_title_song.py`.
-Its instruments are FluidR3 GM (Frank Wen, MIT), played by FluidSynth; the noises are synthesised.
+Its instruments are recordings played by `tools/title/sampler.py`, all CC0: VSCO 2 Community Edition (Versilian Studios),
+Growlybass, Big Rusty Drums and Black and Green Guitars (Karoryfer Samples), Spanish Classical Guitar (FreePats).
+The noises are synthesised.
 Its vocal is SoulX-Singer (Soul-AILab, Apache-2.0) from the same VocalSet reference as above (CC BY 4.0), shifted with WORLD.
 The trailer voice is Piper (en_US-ryan-high).
 
-The poster's pictures are modelled, rendered and painted by `tools/title/build_poster.py` and `paint_poster.py`. Lettering:
+The poster's pictures are built and rendered by `tools/title/scenes.py` and painted by `paint_poster.py`. Models, materials
+and one sky: Poly Haven (CC0). People, clothes and skins: MakeHuman / MPFB with CC0 packs (toigo, namuhekam, mindfront,
+culturalibre, onlytheghosts, joepal, spamrakuen, jartur69, the MakeHuman team). Lettering:
 Alfa Slab One and Anton (SIL OFL 1.1), Special Elite and Permanent Marker (Apache License 2.0). Licence texts:
 `tools/title/fonts/`, and beside the two fonts the game ships in `godot/hula/fonts/`.
 

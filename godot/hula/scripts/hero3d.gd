@@ -570,7 +570,11 @@ func _load_outfit() -> void:
 		if String(mi.name).begins_with("hair_top"): fit_top = mi; cam.cull_mask &= ~4
 		if String(mi.name).begins_with("hair_"):
 			var hm := mi.mesh.surface_get_material(0) as BaseMaterial3D      # a low cut-off: at the size the game draws him the hair ends broke up into dots
-			if hm != null: hm.alpha_scissor_threshold = 0.12; hm.albedo_color = Color(0.78, 0.75, 0.75)
+			if hm != null: hm.alpha_scissor_threshold = 0.12; hm.albedo_color = Color(0.70, 0.66, 0.66); hm.metallic_specular = 0.18; hm.roughness = 0.9
+		else:
+			for si in mi.mesh.get_surface_count():      # wool and felt, not vinyl: the gold keeps its shine (it is metal, this does not touch it)
+				var cm := mi.mesh.surface_get_material(si) as BaseMaterial3D
+				if cm != null: cm.metallic_specular = 0.22
 		if String(mi.name).begins_with("sombrero"):
 			fit_hat = mi; mi.layers = 2                                         # layer 2 = not in the portrait
 			for si in mi.mesh.get_surface_count():
@@ -588,10 +592,11 @@ func beat_up(on: bool) -> void:
 	_beat = []
 	for m in _beat_eyes: m.emission_energy_multiplier = _beat_eyes[m][0]; m.albedo_color = _beat_eyes[m][1]      # by firelight his eyes must not shine
 	_beat_eyes = {}
+	for k in _lid_mats: (_lid_mats[k] as ShaderMaterial).set_shader_parameter("beat", load("res://art/title/beat_face.webp") if on else null); (_lid_mats[k] as ShaderMaterial).set_shader_parameter("beat_k", 1.0 if on else 0.0)      # the lids of the black eye are black too
 	if not on: return
 	var ov := {}
 	for k in ["face", "suit"]:
-		var o := StandardMaterial3D.new(); o.albedo_texture = load("res://art/title/beat_%s.webp" % k); o.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; o.roughness = 0.38; o.metallic_specular = 0.6; ov[k] = o
+		var o := StandardMaterial3D.new(); o.albedo_texture = load("res://art/title/beat_%s.webp" % k); o.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; o.roughness = 0.38 if k == "face" else 0.7; o.metallic_specular = 0.6 if k == "face" else 0.2; ov[k] = o
 	var ft = load(FACE_TEX % "face_albedo")
 	for n in vp.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
@@ -601,8 +606,9 @@ func beat_up(on: bool) -> void:
 		for i in mi.mesh.get_surface_count():
 			var m := mi.get_active_material(i) as BaseMaterial3D
 			if m == null or m.albedo_texture == null or m in _beat: continue
-			if m.emission_enabled and m.emission_texture == m.albedo_texture and not _beat_eyes.has(m): _beat_eyes[m] = [m.emission_energy_multiplier, m.albedo_color]; m.emission_energy_multiplier = 0.0; m.albedo_color = Color(0.34, 0.27, 0.24)
+			if m.emission_enabled and m.emission_texture == m.albedo_texture and not _beat_eyes.has(m): _beat_eyes[m] = [m.emission_energy_multiplier, m.albedo_color]; m.emission_energy_multiplier = _beat_eyes[m][0] * 0.16; m.albedo_color = Color(0.44, 0.44, 0.48)
 			if m.albedo_texture == ft or fit: m.next_pass = ov["face" if m.albedo_texture == ft else "suit"]; _beat.append(m)
+			if fit and m.normal_texture != null and not ov.suit.normal_enabled: ov.suit.normal_enabled = true; ov.suit.normal_texture = m.normal_texture; ov.suit.normal_scale = m.normal_scale      # the stains lie in the folds of the cloth
 
 func _fit_replaces(nm: String) -> bool:
 	if _hand_part(nm) or nm.begins_with("hat_"): return true
@@ -894,7 +900,25 @@ func _head_mesh(skin: StandardMaterial3D) -> ArrayMesh:
 # face cannot read as a ball. Everything that sits on the lower face (chin, jaw, cheeks) is placed against this, so
 # the jaw tucks under the face instead of bulging past it.
 func _face_pt(p: Vector3) -> Vector3:
-	return _skull_warp(_face_pt_raw(p))
+	return _sculpt(_skull_warp(_face_pt_raw(p)))
+
+# the bones under the face (user, 2026-12-23: "add detail and definition to the hero model"): cheekbones with a hollow under them, temples, brow
+# ridge, the corners beside the bridge, a chin with a dip under the lip, and a jaw that runs in to it. In finished head space. It leaves the
+# sockets alone (the lids are fitted to them) and everything behind the ears (hair, collar). tools/hero_outfit/face.py sculpt() is the same function
+func _sculpt(p: Vector3) -> Vector3:
+	if p.z < -0.03: return p
+	var ax := absf(p.x); var y := p.y; var q := Vector2(ax, y); var fr := smoothstep(0.0, 0.045, p.z); var sd := smoothstep(-0.02, 0.03, p.z) * smoothstep(0.030, 0.060, ax)
+	var g := func(cx: float, cy: float, sx: float, sy: float) -> float: return exp(-pow((ax - cx) / sx, 2.0) - pow((y - cy) / sy, 2.0))
+	var sg := func(a: Vector2, b: Vector2, w: float) -> float: return exp(-pow(_seg_dist(q, a, b) / w, 2.0))
+	var off_eye := 1.0 - exp(-pow(pow((ax - 0.0415) / 0.030, 2.0) + pow((y - 0.045) / 0.022, 2.0), 2.0)); var m := fr * off_eye
+	var dz: float = 0.0038 * sg.call(Vector2(0.044, 0.004), Vector2(0.074, 0.020), 0.0185) * m - 0.0062 * sg.call(Vector2(0.056, -0.034), Vector2(0.066, -0.056), 0.020) * m - 0.0024 * g.call(0.074, 0.072, 0.020, 0.022) * m
+	var dx: float = 0.0034 * sg.call(Vector2(0.050, 0.010), Vector2(0.082, 0.026), 0.022) * sd - 0.0058 * g.call(0.080, -0.045, 0.030, 0.028) * sd - 0.0040 * g.call(0.090, 0.072, 0.030, 0.022) * sd
+	dz += 0.0030 * sg.call(Vector2(0.016, 0.067), Vector2(0.060, 0.072), 0.011) * m - 0.0018 * g.call(0.0, 0.052, 0.012, 0.013) * fr - 0.0030 * g.call(0.021, 0.038, 0.0075, 0.012) * fr
+	dz += (0.0045 * g.call(0.0, -0.103, 0.019, 0.014) + 0.0022 * g.call(0.017, -0.106, 0.011, 0.011) - 0.0030 * g.call(0.0, -0.0835, 0.024, 0.0062) - 0.0014 * g.call(0.0, -0.105, 0.0032, 0.010)) * fr
+	dz += -0.0007 * sg.call(Vector2(0.0290, -0.028), Vector2(0.036, -0.048), 0.0085) * m - 0.0015 * g.call(0.0, -0.036, 0.0034, 0.008) * fr + 0.0008 * g.call(0.0055, -0.036, 0.0026, 0.008) * fr
+	dx -= ax * 0.165 * smoothstep(-0.030, -0.112, y) * smoothstep(-0.02, 0.04, p.z) * smoothstep(0.012, 0.05, ax)
+	dx += 0.0040 * g.call(0.074, -0.075, 0.016, 0.016) * smoothstep(-0.045, -0.01, p.z) * (1.0 - smoothstep(0.02, 0.05, p.z))
+	return Vector3(p.x + signf(p.x) * dx, y, p.z + dz)
 
 # the old head (ellipsoid + the v18/v19 features), before the v23 skull reshape
 func _face_pt_raw(p: Vector3) -> Vector3:
@@ -1563,6 +1587,8 @@ uniform sampler2D lid_uv : filter_linear, repeat_disable;
 uniform sampler2D face : source_color, filter_linear_mipmap;
 uniform vec4 skin : source_color;
 uniform mat3 rot;
+uniform sampler2D beat : source_color, filter_linear_mipmap;
+uniform float beat_k = 0.0;
 uniform float side = 1.0;
 uniform float ext = 0.034;
 uniform vec3 soft = vec3(0.0, 0.1, 0.4);
@@ -1580,6 +1606,7 @@ void fragment() {
 	float k = smoothstep(0.0, 0.42, m.w);
 	vec4 uv = textureLod(lid_uv, g, 0.0);
 	ALBEDO = skin.rgb * textureLod(face, side > 0.0 ? uv.xy : uv.zw, 1.0).rgb * COLOR.rgb;
+	if (beat_k > 0.0) { vec4 b = textureLod(beat, side > 0.0 ? uv.xy : uv.zw, 1.0); ALBEDO = mix(ALBEDO, b.rgb, b.a * beat_k); }
 	NORMAL = normalize(hv * normalize(mix(sn, normalize(normalize(hn) + soft), k)));
 	ROUGHNESS = 0.55; SPECULAR = 0.4;
 }
@@ -1761,7 +1788,7 @@ func _apply_face() -> void:
 		# catchlights sit on the cornea in front of the iris, only while the eye is open enough to show them
 		var ic := Basis.from_euler(ball.rotation) * Vector3(0, 0, EYE_R)
 		var rs := EYE_R + 0.0012
-		var p1 := (ic + Vector3(0.40 * IRIS_R * s, 0.45 * IRIS_R, 0.0)).normalized() * rs   # v23: inside the smaller iris
+		var p1 := (ic + Vector3(0.40 * IRIS_R * s, minf(0.45 * IRIS_R, EYE_R * (sin(maxf(au, -0.2) - 0.115)) - ic.y), 0.0)).normalized() * rs   # v23: inside the smaller iris
 		var p2 := (ic + Vector3(-0.36 * IRIS_R * s, -0.36 * IRIS_R, 0.0)).normalized() * rs
 		var sh: Node3D = fr["shine_" + sd]; sh.position = p1   # its parent node already sits at the eye centre (ec); adding ec again threw the dot 13 cm out
 		sh.visible = asin(clampf(p1.y / rs, -1.0, 1.0)) < au - 0.07 and p1.z > 0.0
@@ -2537,6 +2564,23 @@ func _move(n: String, b: float) -> Dictionary:       # b = the move's local beat
 			var gv := _give(bf); M.pel = Vector3(0, 0.775 - 0.014 * gv, 0); M.ch = Vector3(-0.08 * gv, 0, 0); M.hd = Vector3(-0.12 + 0.06 * gv, 0.05 * sin(PI * b), 0.05 * sin(PI * b * 0.5)); M.shl = 0.12; M.shr = 0.12
 			M.fl = _ft(-1.0, 0.0, 0.0, 0.10); M.fr = _ft(1.0, 0.0, 0.0, 0.10); M.fyl = 0.45; M.fyr = 0.45
 			for sd in ["l", "r"]: M["arm_" + sd] = _arm_mir([-0.72 - 0.08 * gv, 0, 0.86, -2.02 + 0.10 * gv, 0.45, 0, 0], -1.0 if sd == "l" else 1.0); M["fing_" + sd] = 1.0; M["fspr_" + sd] = 0.0; M["bird_" + sd] = 1.0
+		"mourn":       # the title poster: the slow part. Hands folded, head down, rocking every 2 beats, a sob on the off-beat. cue = one middle finger comes up anyway, 0..1
+			var ro := sin(PI * b * 0.5); var sb := pow(maxf(0.0, sin(PI * (b + 0.5))), 6.0); M.pel = Vector3(ro * 0.016, 0.782, 0); M.pr = Vector3(0, 0, ro * 0.02); M.sp = Vector3(0.05, 0, -ro * 0.02); M.ch = Vector3(0.09 - 0.05 * sb - 0.10 * cue, 0, -ro * 0.03); M.nk = Vector3(0.08 * (1.0 - cue), 0, 0); M.hd = Vector3(lerpf(0.10, -0.08, cue), 0.10 * ro, 0.08 * ro + 0.06); M.shl = 0.10 + 0.10 * sb; M.shr = 0.10 + 0.10 * sb
+			M.fl = _ft(-1.0, 0.0, 0.0, 0.03); M.fr = _ft(1.0, 0.0, 0.0, 0.03); M.fyl = 0.25; M.fyr = 0.25; var fo := [-0.55, 0, 0.10, -1.15 - 0.05 * sb, -0.62, 0, 0]
+			M.arm_l = _arm_mir(fo, -1.0); M.arm_r = _arm_mir(_al(fo, [-0.78, 0, 0.80, -2.02, 0.40, 0, 0], cue), 1.0); M.fing_l = 0.55; M.fing_r = lerpf(0.55, 1.0, cue); M.fspr_l = 0.0; M.fspr_r = 0.0; M.bird_r = cue
+		"brawl":       # the title poster: the bar fight. A right hook, a left hook, each thrown on its beat from the hips, ducking between them; 3 and 4 an uppercut and a look round for who is next
+			var u := fposmod(b, 4.0); var hk := func(at_: float) -> float: var x := fposmod(u - at_ + 0.45, 4.0) - 0.45; return smoothstep(-0.30, 0.0, x) * (1.0 - smoothstep(0.22, 0.75, x))
+			var wu := func(at_: float) -> float: var x := fposmod(u - at_ + 0.75, 4.0) - 0.75; return smoothstep(-0.75, -0.40, x) * (1.0 - smoothstep(-0.30, -0.08, x))
+			var r1: float = hk.call(0.0); var l1: float = hk.call(1.0); var up1: float = hk.call(2.0); var w0: float = wu.call(0.0); var w1: float = wu.call(1.0); var w2: float = wu.call(2.0); var tw := r1 - l1 - w0 * 0.7 + w1 * 0.7 + up1 * 0.8 - w2 * 0.6; var dk := w0 * 0.7 + w1 * 0.7 + w2
+			M.pel = Vector3(-0.04 * tw, 0.765 - 0.045 * dk + 0.020 * up1, 0.02 * (r1 + l1)); M.pr = Vector3(0.04, 0.30 * tw, 0.04 * tw); M.sp = Vector3(0.08 + 0.10 * dk - 0.10 * up1, 0.25 * tw, 0.04 * tw); M.ch = Vector3(0.06 + 0.08 * dk - 0.12 * up1, 0.42 * tw, 0); M.nk = Vector3(0.04, 0, 0); M.hd = Vector3(-0.02 + 0.05 * dk - 0.10 * up1, -0.70 * tw + 0.5 * sin(PI * clampf(u - 2.8, 0.0, 1.0) * 2.0), 0.05 * tw); M.shl = 0.12; M.shr = 0.12
+			M.fl = _ft(-1.0, 0.0, 0.0, 0.10, 0.08); M.fr = _ft(1.0, 0.0, 0.0, 0.10, -0.06); M.fyl = 0.35; M.fyr = 0.55; M.strain = 0.3 * maxf(maxf(r1, l1), up1)
+			var gd_ := [-0.80, 0, 0.62, -2.10, 0.10, 0, 0]; var bk := [-0.20, 0, 1.05, -1.90, 0.15, 0, 0]; var hook := [-1.42, 0, 0.62, -0.95, -0.55, 0, 0]; var low := [0.20, 0, 0.55, -1.70, 0.0, 0, 0]; var upc := [-1.95, 0, 0.42, -1.35, -0.25, 0, 0]
+			M.arm_r = _arm_mir(_al(_al(_al(_al(gd_, bk, w0), hook, r1), low, w2), upc, up1), 1.0); M.arm_l = _arm_mir(_al(_al(gd_, bk, w1), hook, l1), -1.0)
+			for sd in ["l", "r"]: M["fing_" + sd] = 1.0; M["fspr_" + sd] = 0.0
+		"glory":       # the title poster: the last chorus. Arms flung wide and up, open hands, soaking it in; a shove at the sky on the beat
+			var gv := _give(bf); var sw := sin(PI * b * 0.5); M.pel = Vector3(0.025 * sw, 0.785 - 0.014 * gv, 0); M.sp = Vector3(-0.04, 0, 0); M.ch = Vector3(-0.16 - 0.05 * gv, 0, 0.04 * sw); M.hd = Vector3(-0.20 + 0.08 * gv, 0.12 * sw, 0.06 * sw); M.shl = 0.18 + 0.05 * gv; M.shr = 0.18 + 0.05 * gv
+			M.fl = _ft(-1.0, 0.0, 0.0, 0.10); M.fr = _ft(1.0, 0.0, 0.0, 0.10); M.fyl = 0.45; M.fyr = 0.45
+			for sd in ["l", "r"]: M["arm_" + sd] = _arm_mir([-0.35, 0, 1.55 + 0.10 * gv, 0, 0.62 - 0.22 * gv, 0, 0], -1.0 if sd == "l" else 1.0); M["fing_" + sd] = 0.12; M["fspr_" + sd] = 0.8
 		"puke":        # the title poster: "he puked". cue = how far he has bent over it, 0..1
 			var sh := 0.03 * cue * sin(b * 37.0); M.pel = Vector3(0, 0.755 - 0.03 * cue, -0.05 * cue); M.pr = Vector3(0.22 * cue, 0, 0); M.sp = Vector3(0.30 * cue, 0, sh); M.ch = Vector3(0.28 * cue, 0, sh); M.nk = Vector3(0.10 * cue, 0, 0); M.hd = Vector3(-0.10 * cue, 0, 0.06 * sin(b * 2.0) * (1.0 - cue) + sh); M.shl = 0.18 * cue; M.shr = 0.18 * cue
 			M.fl = _ft(-1.0, 0.0, 0.0, 0.10); M.fr = _ft(1.0, 0.0, 0.0, 0.10); M.fyl = 0.35; M.fyr = 0.35
