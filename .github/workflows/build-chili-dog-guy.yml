@@ -1,0 +1,253 @@
+name: Build & Render Wacky Chili Dog Guy Hero GLB
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - godot
+    paths:
+      - 'tools/pillar_dancers/chili_dog_guy/**'
+      - '.github/workflows/build-chili-dog-guy.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-chili-dog-guy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: godot
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Cache pip wheels (bpy, pillow, scipy, numpy)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-bpy-5.3.0-pillow-scipy
+
+      - name: Cache MPFB2 MakeHuman HM08 data (CC0)
+        uses: actions/cache@v4
+        with:
+          path: ~/mpfb2-data
+          key: mpfb2-data-v1
+
+      - name: Cache Godot 4.6.3 binary
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-bin
+          key: godot-linux-4.6.3
+
+      - name: Fetch MPFB2 MakeHuman HM08 data (CC0)
+        run: |
+          if [ ! -f ~/mpfb2-data/3dobjs/base.obj ]; then
+            rm -rf /tmp/mpfb2-clone ~/mpfb2-data
+            git clone --depth 1 --filter=blob:none --sparse https://github.com/makehumancommunity/mpfb2.git /tmp/mpfb2-clone
+            git -C /tmp/mpfb2-clone sparse-checkout set src/mpfb/data
+            mv /tmp/mpfb2-clone/src/mpfb/data ~/mpfb2-data
+            rm -rf /tmp/mpfb2-clone
+          fi
+
+      - name: Install system deps (xvfb, mesa, fonts)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb libegl1 libgl1 libxi6 libxkbcommon0 libxxf86vm1 libxfixes3 libxrender1 libsm6 libgl1-mesa-dri fonts-dejavu-core
+
+      - name: Install bpy 5.3.0, Pillow, SciPy, NumPy
+        run: |
+          python -m pip install -q bpy==5.3.0 pillow scipy numpy
+
+      - name: Build ~100k Tri Model, ~91-Bone Rig, 34 Blendshapes & 10 Clips
+        env:
+          MPFB_DATA: /home/runner/mpfb2-data
+        run: |
+          mkdir -p out /tmp/c_tex
+          python tools/pillar_dancers/chili_dog_guy/geo.py /tmp/c_geo.blend
+          python tools/pillar_dancers/chili_dog_guy/tex.py /tmp/c_geo.npz /tmp/c_tex 2
+          python tools/pillar_dancers/chili_dog_guy/build.py /tmp/c_geo.blend /tmp/c_tex out/chili_dog_guy.blend godot/hula/art/chili_dog_guy.glb
+          cp godot/hula/art/chili_dog_guy.glb out/chili_dog_guy.glb
+
+      - name: Install Godot 4.6.3
+        run: |
+          if [ ! -x ~/godot-bin/godot ]; then
+            mkdir -p ~/godot-bin
+            wget -q "https://github.com/godotengine/godot/releases/download/4.6.3-stable/Godot_v4.6.3-stable_linux.x86_64.zip"
+            unzip -q "Godot_v4.6.3-stable_linux.x86_64.zip"
+            mv "Godot_v4.6.3-stable_linux.x86_64" ~/godot-bin/godot
+            chmod +x ~/godot-bin/godot
+          fi
+          sudo ln -sf ~/godot-bin/godot /usr/local/bin/godot
+
+      - name: Import GLB in Godot
+        working-directory: godot/hula
+        run: |
+          godot --headless --import || true
+
+      - name: Render Turnaround, Close-Up, Details, 6-Expression Sheet & 6-Anim Sheet in Godot
+        working-directory: godot/hula
+        run: |
+          cat > _chili_sheet.gd << 'GDSCRIPT'
+          extends SceneTree
+
+          var _frame := 0
+          var _vp: SubViewport
+          var _cam: Camera3D
+          var _stage: Node3D
+          var _expr_stage: Node3D
+          var _anim_stage: Node3D
+          var _out_dir := ""
+
+          func _find_ap(n: Node) -> AnimationPlayer:
+          	if n is AnimationPlayer:
+          		return n
+          	for c in n.get_children():
+          		var r := _find_ap(c)
+          		if r != null:
+          			return r
+          	return null
+
+          func _set_bs(n: Node, bs_name: String, val: float) -> void:
+          	if n is MeshInstance3D:
+          		var mi := n as MeshInstance3D
+          		var idx: int = mi.find_blend_shape_by_name(bs_name)
+          		if idx >= 0:
+          			mi.set_blend_shape_value(idx, val)
+          	for c in n.get_children():
+          		_set_bs(c, bs_name, val)
+
+          func _spawn(parent: Node3D, pos: Vector3, yaw: float, clip: String = "", seek_frac: float = 0.0, expr: String = "") -> Node3D:
+          	var ps := load("res://art/chili_dog_guy.glb") as PackedScene
+          	if ps == null:
+          		push_error("Failed to load res://art/chili_dog_guy.glb")
+          		return null
+          	var inst := ps.instantiate() as Node3D
+          	inst.position = pos
+          	inst.rotation = Vector3(0.0, yaw, 0.0)
+          	parent.add_child(inst)
+          	if clip != "":
+          		var ap := _find_ap(inst)
+          		if ap != null and ap.has_animation(clip):
+          			var anim := ap.get_animation(clip)
+          			ap.play(clip)
+          			ap.seek(anim.length * seek_frac, true)
+          			ap.pause()
+          	if expr != "":
+          		_set_bs(inst, expr, 1.0)
+          	return inst
+
+          func _init() -> void:
+          	_out_dir = ProjectSettings.globalize_path("res://").path_join("../../out")
+          	DirAccess.make_dir_recursive_absolute(_out_dir)
+          	var root_n := Node3D.new()
+          	get_root().add_child(root_n)
+          	_vp = SubViewport.new()
+          	_vp.size = Vector2i(1440, 860)
+          	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+          	_vp.own_world_3d = true
+          	root_n.add_child(_vp)
+
+          	var env := Environment.new()
+          	env.background_mode = Environment.BG_COLOR
+          	env.background_color = Color("242034")
+          	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+          	env.ambient_light_color = Color("d8d2ec")
+          	env.ambient_light_energy = 0.45
+          	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+          	var we := WorldEnvironment.new(); we.environment = env; _vp.add_child(we)
+
+          	var key := DirectionalLight3D.new(); key.rotation_degrees = Vector3(-32, 30, 0); key.light_energy = 1.45; _vp.add_child(key)
+          	var fill := DirectionalLight3D.new(); fill.rotation_degrees = Vector3(-14, -46, 0); fill.light_color = Color("ffe0cc"); fill.light_energy = 0.48; _vp.add_child(fill)
+          	var rim := DirectionalLight3D.new(); rim.rotation_degrees = Vector3(-20, -150, 0); rim.light_color = Color("9ec8ff"); rim.light_energy = 0.85; _vp.add_child(rim)
+
+          	_cam = Camera3D.new()
+          	_cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+          	_cam.size = 2.15
+          	_cam.position = Vector3(0.0, 0.94, 8.0)
+          	_cam.look_at(Vector3(0.0, 0.94, 0.0), Vector3.UP)
+          	_vp.add_child(_cam)
+
+          	_stage = Node3D.new(); _vp.add_child(_stage)
+          	_spawn(_stage, Vector3(-1.12, 0.0, 0.0), 0.0)
+          	_spawn(_stage, Vector3(0.0, 0.0, 0.0), PI * 0.5)
+          	_spawn(_stage, Vector3(1.12, 0.0, 0.0), PI)
+
+          	_expr_stage = Node3D.new(); _expr_stage.visible = false; _vp.add_child(_expr_stage)
+          	var exprs := [
+          		["", Vector3(-1.00, 0.0, 0.0)],
+          		["big_grin", Vector3(-0.60, 0.0, 0.0)],
+          		["wacky_excited", Vector3(-0.20, 0.0, 0.0)],
+          		["smirk", Vector3(0.20, 0.0, 0.0)],
+          		["shocked", Vector3(0.60, 0.0, 0.0)],
+          		["angry", Vector3(1.00, 0.0, 0.0)],
+          	]
+          	for e in exprs:
+          		_spawn(_expr_stage, e[1], 0.0, "", 0.0, e[0])
+
+          	_anim_stage = Node3D.new(); _anim_stage.visible = false; _vp.add_child(_anim_stage)
+          	var poses := [
+          		["chili_idle", 0.25, Vector3(-2.10, 0.0, 0.0)],
+          		["chili_eat", 0.25, Vector3(-1.26, 0.0, 0.0)],
+          		["chili_gaming", 0.25, Vector3(-0.42, 0.0, 0.0)],
+          		["chili_phonecheck", 0.25, Vector3(0.42, 0.0, 0.0)],
+          		["chili_walk", 0.25, Vector3(1.26, 0.0, 0.0)],
+          		["chili_celebrate", 0.25, Vector3(2.10, 0.0, 0.0)],
+          	]
+          	for p in poses:
+          		_spawn(_anim_stage, p[2], 0.0, p[0], p[1])
+
+          	var ap := _find_ap(_anim_stage.get_child(0))
+          	if ap != null:
+          		var anims := ap.get_animation_list()
+          		print("GODOT_CLIPS: ", anims.size(), " ", anims)
+
+          func _process(_d: float) -> bool:
+          	_frame += 1
+          	if _frame == 6:
+          		_vp.get_texture().get_image().save_png(_out_dir.path_join("chili_turnaround.png"))
+          		# Close-up: head, face, hair, fur lapels, chili-dog chest pistol, 3x chest phones
+          		_cam.size = 0.78
+          		_cam.position = Vector3(-1.12, 1.48, 8.0)
+          		_cam.look_at(Vector3(-1.12, 1.48, 0.0), Vector3.UP)
+          	elif _frame == 12:
+          		_vp.get_texture().get_image().save_png(_out_dir.path_join("chili_closeup.png"))
+          		# Lower details close-up: Pretendo Bitch 2 fanny pack + pocket chili dog + ripped knees + left bare-toe sneaker!
+          		_cam.size = 1.18
+          		_cam.position = Vector3(-1.12, 0.56, 8.0)
+          		_cam.look_at(Vector3(-1.12, 0.56, 0.0), Vector3.UP)
+          	elif _frame == 18:
+          		_vp.get_texture().get_image().save_png(_out_dir.path_join("chili_details.png"))
+          		# 6-Expression sheet zoomed cleanly onto all 6 faces!
+          		_stage.visible = false
+          		_expr_stage.visible = true
+          		_cam.size = 1.15
+          		_cam.position = Vector3(0.0, 1.56, 8.0)
+          		_cam.look_at(Vector3(0.0, 1.56, 0.0), Vector3.UP)
+          	elif _frame == 24:
+          		_vp.get_texture().get_image().save_png(_out_dir.path_join("chili_expressions.png"))
+          		# 6-Pose animation sheet with full breathing room on left & right!
+          		_expr_stage.visible = false
+          		_anim_stage.visible = true
+          		_cam.size = 3.25
+          		_cam.position = Vector3(0.0, 1.00, 9.0)
+          		_cam.look_at(Vector3(0.0, 1.00, 0.0), Vector3.UP)
+          	elif _frame == 30:
+          		_vp.get_texture().get_image().save_png(_out_dir.path_join("chili_anims.png"))
+          		return true
+          	return false
+          GDSCRIPT
+          xvfb-run -a godot --path . --rendering-driver opengl3 -s res://_chili_sheet.gd
+
+      - name: Upload BLEND, GLB, and 5 Godot Showcase Sheets
+        uses: actions/upload-artifact@v4
+        with:
+          name: chili-dog-guy-${{ github.run_number }}
+          path: |
+            out/chili_dog_guy.blend
+            out/chili_dog_guy.glb
+            out/chili_*.png
+          retention-days: 14

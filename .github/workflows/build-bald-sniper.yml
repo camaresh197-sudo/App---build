@@ -15,7 +15,7 @@ permissions:
 jobs:
   build-bald-sniper:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,6 +31,28 @@ jobs:
           path: ~/.cache/pip
           key: pip-bpy-5.3.0-pillow-scipy
 
+      - name: Cache MPFB2 MakeHuman HM08 data (CC0)
+        uses: actions/cache@v4
+        with:
+          path: ~/mpfb2-data
+          key: mpfb2-data-v1
+
+      - name: Cache Godot 4.6.3 binary
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-bin
+          key: godot-linux-4.6.3
+
+      - name: Fetch MPFB2 MakeHuman HM08 data (CC0)
+        run: |
+          if [ ! -f ~/mpfb2-data/3dobjs/base.obj ]; then
+            rm -rf /tmp/mpfb2-clone ~/mpfb2-data
+            git clone --depth 1 --filter=blob:none --sparse https://github.com/makehumancommunity/mpfb2.git /tmp/mpfb2-clone
+            git -C /tmp/mpfb2-clone sparse-checkout set src/mpfb/data
+            mv /tmp/mpfb2-clone/src/mpfb/data ~/mpfb2-data
+            rm -rf /tmp/mpfb2-clone
+          fi
+
       - name: Install system deps (xvfb, mesa)
         run: |
           sudo apt-get update -q
@@ -40,20 +62,151 @@ jobs:
         run: |
           python -m pip install -q bpy==5.3.0 pillow scipy numpy
 
-      - name: Build, Rig, Animate, Render & Export bald_sniper_dancer (.blend + .glb + previews)
+      - name: Build & Bake 10 Backup Dancer Clips into bald_sniper_dancer.glb
+        env:
+          MPFB_DATA: /home/runner/mpfb2-data
         run: |
-          mkdir -p out
-          xvfb-run -a python tools/pillar_dancers/bald_sniper/build_bald_sniper_dancer.py
-          cp tools/pillar_dancers/bald_sniper/bald_sniper_dancer.blend out/
-          cp tools/pillar_dancers/bald_sniper/bald_sniper_dancer.glb out/
-          cp tools/pillar_dancers/bald_sniper/preview_*.png out/
+          mkdir -p out /tmp/s_tex
+          python tools/pillar_dancers/bald_sniper/geo.py /tmp/s_geo.blend
+          python tools/pillar_dancers/bald_sniper/tex.py /tmp/s_geo.npz /tmp/s_tex 1
+          python tools/pillar_dancers/bald_sniper/build.py /tmp/s_geo.blend /tmp/s_tex out/bald_sniper_dancer.blend godot/hula/art/bald_sniper_dancer.glb
+          cp godot/hula/art/bald_sniper_dancer.glb out/bald_sniper_dancer.glb
 
-      - name: Upload BLEND, GLB, and preview PNG artifacts
+      - name: Install Godot 4.6.3
+        run: |
+          if [ ! -x ~/godot-bin/godot ]; then
+            mkdir -p ~/godot-bin
+            wget -q "https://github.com/godotengine/godot/releases/download/4.6.3-stable/Godot_v4.6.3-stable_linux.x86_64.zip"
+            unzip -q "Godot_v4.6.3-stable_linux.x86_64.zip"
+            mv "Godot_v4.6.3-stable_linux.x86_64" ~/godot-bin/godot
+            chmod +x ~/godot-bin/godot
+          fi
+          sudo ln -sf ~/godot-bin/godot /usr/local/bin/godot
+
+      - name: Import GLB in Godot
+        working-directory: godot/hula
+        run: |
+          godot --headless --import || true
+
+      - name: Render Turnaround, Close-Up & 6-Pose Backup Dancer Sheet in Godot
+        working-directory: godot/hula
+        run: |
+          cat > _sniper_sheet.gd << 'GDSCRIPT'
+          extends SceneTree
+
+          var _frame := 0
+          var _vp: SubViewport
+          var _cam: Camera3D
+          var _stage: Node3D
+          var _dance_stage: Node3D
+          var _out_dir := ""
+
+          func _find_ap(n: Node) -> AnimationPlayer:
+          	if n is AnimationPlayer:
+          		return n
+          	for c in n.get_children():
+          		var r := _find_ap(c)
+          		if r != null:
+          			return r
+          	return null
+
+          func _spawn(parent: Node3D, pos: Vector3, yaw: float, clip: String = "", seek_frac: float = 0.0) -> void:
+          	var ps := load("res://art/bald_sniper_dancer.glb") as PackedScene
+          	if ps == null:
+          		push_error("Failed to load res://art/bald_sniper_dancer.glb")
+          		return
+          	var inst := ps.instantiate() as Node3D
+          	inst.position = pos
+          	inst.rotation = Vector3(0.0, yaw, 0.0)
+          	parent.add_child(inst)
+          	if clip != "":
+          		var ap := _find_ap(inst)
+          		if ap != null and ap.has_animation(clip):
+          			var anim := ap.get_animation(clip)
+          			ap.play(clip)
+          			ap.seek(anim.length * seek_frac, true)
+          			ap.pause()
+
+          func _init() -> void:
+          	_out_dir = ProjectSettings.globalize_path("res://").path_join("../../out")
+          	DirAccess.make_dir_recursive_absolute(_out_dir)
+          	var root_n := Node3D.new()
+          	get_root().add_child(root_n)
+          	_vp = SubViewport.new()
+          	_vp.size = Vector2i(1440, 860)
+          	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+          	_vp.own_world_3d = true
+          	root_n.add_child(_vp)
+
+          	var env := Environment.new()
+          	env.background_mode = Environment.BG_COLOR
+          	env.background_color = Color("242034")
+          	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+          	env.ambient_light_color = Color("cbc6e4")
+          	env.ambient_light_energy = 0.40
+          	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+          	var we := WorldEnvironment.new(); we.environment = env; _vp.add_child(we)
+
+          	var key := DirectionalLight3D.new(); key.rotation_degrees = Vector3(-34, 34, 0); key.light_energy = 1.45; _vp.add_child(key)
+          	var fill := DirectionalLight3D.new(); fill.rotation_degrees = Vector3(-14, -48, 0); fill.light_color = Color("ffdcc8"); fill.light_energy = 0.45; _vp.add_child(fill)
+          	var rim := DirectionalLight3D.new(); rim.rotation_degrees = Vector3(-20, -150, 0); rim.light_color = Color("9ec8ff"); rim.light_energy = 0.85; _vp.add_child(rim)
+
+          	_cam = Camera3D.new()
+          	_cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+          	_cam.size = 2.30
+          	_cam.position = Vector3(0.0, 0.96, 8.0)
+          	_cam.look_at(Vector3(0.0, 0.96, 0.0), Vector3.UP)
+          	_vp.add_child(_cam)
+
+          	_stage = Node3D.new(); _vp.add_child(_stage)
+          	_spawn(_stage, Vector3(-1.20, 0.0, 0.0), 0.0)
+          	_spawn(_stage, Vector3(0.0, 0.0, 0.0), PI * 0.5)
+          	_spawn(_stage, Vector3(1.20, 0.0, 0.0), PI)
+
+          	_dance_stage = Node3D.new(); _dance_stage.visible = false; _vp.add_child(_dance_stage)
+          	var poses := [
+          		["sniper_groovestep", 0.25, Vector3(-2.35, 0.0, 0.0)],
+          		["sniper_bellybump", 0.50, Vector3(-1.41, 0.0, 0.0)],
+          		["sniper_jitter", 0.14, Vector3(-0.47, 0.0, 0.0)],
+          		["sniper_disco", 0.25, Vector3(0.47, 0.0, 0.0)],
+          		["sniper_shuffle", 0.25, Vector3(1.41, 0.0, 0.0)],
+          		["sniper_finale", 0.16, Vector3(2.35, 0.0, 0.0)],
+          	]
+          	for p in poses:
+          		_spawn(_dance_stage, p[2], 0.0, p[0], p[1])
+
+          	var ap := _find_ap(_dance_stage.get_child(0))
+          	if ap != null:
+          		var anims := ap.get_animation_list()
+          		print("GODOT_CLIPS: ", anims.size(), " ", anims)
+
+          func _process(_d: float) -> bool:
+          	_frame += 1
+          	if _frame == 6:
+          		_vp.get_texture().get_image().save_png(_out_dir.path_join("sniper_turnaround.png"))
+          		_cam.size = 0.72
+          		_cam.position = Vector3(-1.20, 1.46, 8.0)
+          		_cam.look_at(Vector3(-1.20, 1.46, 0.0), Vector3.UP)
+          	elif _frame == 12:
+          		_vp.get_texture().get_image().save_png(_out_dir.path_join("sniper_closeup.png"))
+          		_stage.visible = false
+          		_dance_stage.visible = true
+          		_cam.size = 3.10
+          		_cam.position = Vector3(0.0, 0.92, 9.0)
+          		_cam.look_at(Vector3(0.0, 0.92, 0.0), Vector3.UP)
+          	elif _frame == 18:
+          		_vp.get_texture().get_image().save_png(_out_dir.path_join("sniper_dances.png"))
+          		return true
+          	return false
+          GDSCRIPT
+          xvfb-run -a godot --path . --rendering-driver opengl3 -s res://_sniper_sheet.gd
+
+      - name: Upload BLEND, GLB, and Godot showcase PNGs
         uses: actions/upload-artifact@v4
         with:
           name: bald-sniper-dancer-${{ github.run_number }}
           path: |
             out/bald_sniper_dancer.blend
             out/bald_sniper_dancer.glb
-            out/preview_*.png
+            out/sniper_*.png
           retention-days: 14
