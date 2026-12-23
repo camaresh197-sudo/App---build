@@ -727,11 +727,16 @@ for f in bm.faces:
         if c.z > z_hair_lo and not EAR(c):
             f[L_tag] = T["scalp"]
 
-# --- HERO-TIER DENSITY (~100k tri target!): 1-level smooth subdivision on Head face + Body/Jeans/Tee/Flannel!
-# (Skip mouth interior/teeth/eyes/sockets to put tris strictly on visible hero silhouette & expressions!)
+# --- HERO-TIER DENSITY (~100k tri target matching Jeff v2 & Patrick v2!):
+# Smoothly subdivide visible hero zones (Head face, distressed jeans, bare hands & bare left toes)
+# while leaving interior coat-covered tee/flannel at clean HM08 quads -> ~100k tris total!
 sub_edges = list({
     e for f in bm.faces
-    if f[L_tag] in (T["skin"], T["jeans"], T["tee"], T["flannel"], T["scalp"])
+    if (
+        (f[L_mat] == 1 and f[L_tag] == T["skin"])
+        or f[L_tag] == T["jeans"]
+        or (f[L_mat] == 0 and f[L_tag] == T["skin"])
+    )
     for e in f.edges
 })
 bmesh.ops.subdivide_edges(bm, edges=sub_edges, cuts=1, smooth=0.35, use_grid_fill=True)
