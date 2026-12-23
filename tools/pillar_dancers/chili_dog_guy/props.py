@@ -54,8 +54,14 @@ def revolver(T, R, chili=False):
     k = Kit(); one = np.ones(len(BN)); st, gr, dk = ("gunbun", "gunred", "metal") if chili else ("steel", "wood", "steel")
     q = lambda P, w, t, r: (M.grid(k, [[A3(x, y, z) for x, y in P] for z in (-w * .82, -w, w, w * .82)], T[t], one, R[r], close=True, cap0=True, cap1=True))
     cx = lambda x0, x1, r0, r1, y, t, r, n=14, z=0.: M.grid(k, [[A3(x, y + b, z + a) for a, b in ring2(rr, n)] for x, rr in ((x0, r0 * .8), (x0 + .001, r0), (x1 - .001, r1), (x1, r1 * .8))], T[t], one, R[r], close=True, cap0=True, cap1=True, flip=True)
-    cx(.012, .066, .0072, .0066, .014, st, st); cx(.0655, .0665, .0040, .0040, .014, "black", "black"); cx(.016, .056, .0036, .0034, .004, st, st, 10)      # barrel, ejector rod
-    q([(-.036, .016), (-.036, .003), (-.026, -.010), (.010, -.010), (.016, -.004), (.018, .020), (.010, .0235), (-.028, .0235)], .0062, st, st)      # frame
+    br0, br1 = (.0086, .0078) if chili else (.0072, .0066)
+    cx(.012, .066, br0, br1, .014, st, st); cx(.0655, .0665, .0040, .0040, .014, "black", "black"); cx(.016, .056, .0036, .0034, .004, st, st, 10)      # barrel, ejector rod
+    if chili:
+        cx(.064, .071, .0052, .0044, .014, "gunred", "gunred", 12)      # tiny hot-dog tip peeking from bun barrel
+        for sz in (-1, 1):      # bright wavy yellow mustard squiggle along both sides of the chili-dog barrel
+            M.tube(k, [A3(x, .0155 + .0040 * math.sin((x - .010) * 145), sz * (.0076 + .0006 * math.cos((x - .010) * 90))) for x in np.linspace(.008, .062, 19)], .0022, T["mustard"], one, R["mustard"], k=5)
+        M.tube(k, [A3(x, .0225 + .0010 * math.cos((x - .010) * 120), .0034 * math.sin((x - .010) * 145)) for x in np.linspace(.008, .060, 19)], .0022, T["mustard"], one, R["mustard"], k=5)
+    q([(-.036, .016), (-.036, .003), (-.026, -.010), (.010, -.010), (.016, -.004), (.018, .020), (.010, .0235), (-.028, .0235)], .0068 if chili else .0062, st, st)      # frame
     n = 18; ro = [(.0135 * (1 if i % 3 else .86) * math.cos(a), .0135 * (1 if i % 3 else .86) * math.sin(a)) for i, a in enumerate(np.linspace(0, 2 * math.pi, n, endpoint=False))]      # fluted cylinder
     M.grid(k, [[A3(x, .007 + b * f, a * f) for a, b in (ro if fl else ring2(.0135, n))] for x, f, fl in ((-.022, .85, 0), (-.0205, 1, 0), (-.014, 1, 0), (-.011, 1, 1), (.0085, 1, 1), (.0095, .85, 1))], T["gunchili" if chili else st], one, R["gunchili" if chili else st], close=True, cap0=True, cap1=True, flip=True)
     M.tube(k, [A3(.010, -.009, 0), A3(.008, -.021, 0), A3(-.004, -.0265, 0), A3(-.016, -.022, 0), A3(-.021, -.010, 0)], .0019, T[st], one, R[st], k=6, n=14, sq=(1.5, .8)); M.tube(k, [A3(-.004, -.009, 0), A3(-.002, -.015, 0), A3(-.005, -.021, 0)], .0016, T[dk], one, R[dk], k=6, n=6)
@@ -98,9 +104,9 @@ def pack(T, R):
         for x in xs: r = max(abs(x), abs(y)); u = math.atan2(y, x); c, s = math.cos(u), math.sin(u); e = 1 / max(abs(c), abs(s)); o_ = min((math.hypot(*q) for q in [np.array([np.interp(u % (2 * math.pi), np.unwrap(np.arctan2(O[:, 1], O[:, 0])) % (2 * math.pi + 1e-9), O[:, k_], period=2 * math.pi) for k_ in (0, 1)])]), default=1); f = r * o_; row.append(A3(f * c * W_ * .93 * (1 - .10 * max(0, -s * f)), f * s * H_ * .90 + sag(f * c, f * s), .0265 + .011 * (1 - f * f)))
         F0.append(row)
     M.grid(k, F0, T["pack_f"], one, R["pack_f"])
-    for y0, x0, x1, z0, sl in ((.026, -.066, .080, .0300, .10), (.0665, -.082, .082, .010, .0)):      # zips
+    for y0, x0, x1, z0, sl in ((.026, -.076, .080, .0300, .10), (.0665, -.082, .082, .010, .0)):      # zips (front pull sits clear left of PRETENDO)
         C = [A3(x, y0 + sl * x + sag(x / W_, y0 / H_), z0 + (.0085 * (1 - (x / W_) ** 2) if y0 < .05 else .0)) for x in np.linspace(x0, x1, 14)]; Nn = [unit(A3(0, .25 if y0 < .05 else .9, 1 if y0 < .05 else .45))] * 14; M.strap(k, C, Nn, .0058, .0026, T["zip"], one, R["zip"])
-        e = C[1]; nz = Nn[0]; M.slab(k, e + nz * .004, (1, 0, 0), np.cross(nz, (1, 0, 0)), nz, .0065, .0050, .0024, T["metal"], one, R["metal"], k=1); M.slab(k, e + nz * .0052 + A3(-.002, -.017, .003), (1, .12, 0), (-.12, 1, 0), nz, .0048, .0115, .0014, T["metal"], one, R["metal"], r=.5, k=2)
+        e = C[0] if y0 < .05 else C[1]; nz = Nn[0]; dx = -.006 if y0 < .05 else -.002; M.slab(k, e + nz * .004, (1, 0, 0), np.cross(nz, (1, 0, 0)), nz, .0060, .0046, .0022, T["metal"], one, R["metal"], k=1); M.slab(k, e + nz * .0052 + A3(dx, -.016, .003), (1, .22, 0), (-.22, 1, 0), nz, .0044, .0105, .0014, T["metal"], one, R["metal"], r=.5, k=2)
     return k
 
 
@@ -115,18 +121,17 @@ def build(acc, glass, fx, T, R, coat, under, info):
     def hit(x, z, off=0.): return coat["hit"](x, z, off)      # first thing met coming from the front: coat or shirt
     # 1. the big dog in his right hand, toppings up, along the fingers' knuckles
     h, m1, i1, p1, th = [H[n + "_r"] for n in ("hand", "middle_01", "index_01", "pinky_01", "thumb_01")]; palm = info["palm"]; X = unit(i1 - p1); nrm = info["palm_n"]; k = dog(T, R, .185); out["dog"] = k.hang(acc, palm + nrm * .039, X, nrm, bone("prop_chili_dog"), 1.26)
-    # 2. right front pocket: a dog standing in it, the steel revolver hung on its front
-    C = coat["pockets"]["r"]; up = C["Y"]; k = dog(T, R, .17, mustard=True, shreds=False, drip=False); ax = unit(up + C["X"] * -.42); out["pdog"] = k.hang(acc, C["top"] + ax * .058 + C["N"] * .013 - C["X"] * .002, ax, C["N"] + C["X"] * .45, bone("prop_pocket_dog"), 1.0)
-    k = revolver(T, R); gx = unit(C["X"] + up * .22); gc = C["c"] + C["X"] * -.012 + up * .030 + C["N"] * .047; W = coat["wt"](np.array([C["c"]]))[0]; k.hang(acc, gc, gx, up, W, 1.18); k = Kit(); M.strap(k, [A3(-.013, .0, -.022), A3(-.013, .004, .0), A3(-.013, .0045, .0098), A3(-.013, -.004, .0125), A3(-.013, -.0125, .0098), A3(-.013, -.013, 0), A3(-.013, -.010, -.022)], [A3(0, 1, 0), A3(0, 1, .3), A3(0, .6, 1), A3(0, 0, 1), A3(0, -.6, 1), A3(0, -1, .3), A3(0, -1, 0)], .0075, .0022, T["sling"], np.ones(len(BN)), R["sling"]); k.hang(acc, gc + gx * .052 + C["N"] * .001, gx, up, W, 1.0)
+    # 2. right front pocket: endless chili dog + golden sparkles ONLY (side-pocket steel gun removed per user spec)
+    C = coat["pockets"]["r"]; up = C["Y"]; k = dog(T, R, .17, mustard=True, shreds=False, drip=False); ax = unit(up + C["X"] * -.42); out["pdog"] = k.hang(acc, C["top"] + ax * .058 + C["N"] * .014 - C["X"] * .002, ax, C["N"] + C["X"] * .45, bone("prop_pocket_dog"), 1.0)
     if fx is not None:
         k = Kit(); rs = np.random.default_rng(3); [star(k, A3(*q), r, T, R) for q, r in (((-.075, .085, .02), .017), ((-.060, -.010, .03), .013), ((.030, .110, .02), .010), ((.055, .060, .045), .013), ((.050, -.045, .050), .011), ((-.020, .145, .01), .009))]; k.hang(fx, C["top"] + up * .03, C["X"], up, bone("prop_pocket_dog"))
-    # 3. chest pocket: the hot-dog revolver, muzzle down in the pocket
-    C = coat["pockets"]["chest"]; k = revolver(T, R, True); k.hang(acc, C["top"] + C["Y"] * .006 + C["N"] * .007 + C["X"] * .022, -C["Y"] + C["X"] * -.06, C["X"] * -1 + C["Y"] * .1, bone("prop_chest_pistol"), .98)
-    # 4. the harness: over his right shoulder, across the chest, round his left side, up the back
-    pts = [(-.118, 1.395), (-.098, 1.305), (-.070, 1.235), (-.02, 1.185), (.03, 1.145), (.085, 1.105), (.135, 1.070)]; C1 = [hit(x, z, .004) for x, z in M.curve([(x, z, 0) for x, z in pts], 22)[:, :2]]; C1 = [on(c, .003) if c[2] > 1.30 else (c, n) for c, n in C1]; P = [c for c, _ in C1]; N = [n for _, n in C1]      # its top end goes under the lapel
-    r = lambda th_, z: coat["round"](math.radians(th_), z, .004); back = [r(t, z) for t, z in zip(np.linspace(52, 215, 30), np.interp(np.linspace(0, 1, 30), [0, .22, .5, 1], [1.055, 1.045, 1.12, 1.44]))]; P += [q[0] for q in back]; N += [q[1] for q in back]; P, N = np.array(P), np.array(N); P[1:-1] = (P[:-2] + 2 * P[1:-1] + P[2:]) / 4; P[1:-1] = (P[:-2] + 2 * P[1:-1] + P[2:]) / 4
-    M.strap(acc, P, N, .0185, .0032, T["strap"], lambda V: coat["wt"](V), R["strap"], vs=np.linspace(0, 6, len(P)) % 1.0001 if False else None); f = 4; k = Kit(); one = np.ones(len(BN)); Y, Z = np.eye(3)[1:]
-    M.grid(k, [[A3(x * a, y * a, z) for x, y in M.rrect(.0265, .0185, .006, 3)] for a, z in ((.78, .0), (1, .0), (1, .005), (.78, .005), (.78, 0))], T["metal"], one, R["metal"], close=True); M.slab(k, (0, 0, .0045), (1, 0, 0), Y, Z, .0245, .0024, .0020, T["metal"], one, R["metal"], k=1); k.hang(acc, P[f] + N[f] * .002, np.cross(P[f] - P[f + 1], N[f]), P[f] - P[f + 1], sp(P[f]), 1.05)
+    # 3. chest pocket: tiny chili-dog revolver proud of the pocket rim (bun barrel w/ mustard down-left, curved grip sticking up-right)
+    C = coat["pockets"]["chest"]; k = revolver(T, R, True); px_ = unit(-C["X"] * .62 - C["Y"] * .78 + C["N"] * .06); py_ = unit(-C["X"] * .78 + C["Y"] * .62 + C["N"] * .10); k.hang(acc, C["top"] + C["Y"] * .018 + C["N"] * .026 + C["X"] * .004, px_, py_, bone("prop_chest_pistol"), 1.25)
+    # 4. the harness: cleanly over his right shoulder/lapel, across the chest, round his left side, up the back (zero lapel poke-through!)
+    pts = [(-.114, 1.420), (-.096, 1.320), (-.070, 1.240), (-.02, 1.185), (.03, 1.145), (.085, 1.105), (.135, 1.070)]; C1 = [hit(x, z, .005) for x, z in M.curve([(x, z, 0) for x, z in pts], 22)[:, :2]]; P = [c for c, _ in C1]; N = [n for _, n in C1]
+    r = lambda th_, z: coat["round"](math.radians(th_), z, .005); back = [r(t, z) for t, z in zip(np.linspace(52, 215, 30), np.interp(np.linspace(0, 1, 30), [0, .22, .5, 1], [1.055, 1.045, 1.12, 1.435]))]; P += [q[0] for q in back]; N += [q[1] for q in back]; P, N = np.array(P), np.array(N); P[1:-1] = (P[:-2] + 2 * P[1:-1] + P[2:]) / 4; P[1:-1] = (P[:-2] + 2 * P[1:-1] + P[2:]) / 4
+    M.strap(acc, P, N, .0185, .0032, T["strap"], lambda V: coat["wt"](V), R["strap"], vs=np.linspace(0, 6, len(P)) % 1.0001 if False else None); f = 6; k = Kit(); one = np.ones(len(BN)); Y, Z = np.eye(3)[1:]
+    M.slab(k, (0, 0, .0024), (1, 0, 0), Y, Z, .0210, .0065, .0026, T["black"], one, R["black"], r=.35, k=2); k.hang(acc, P[f] + N[f] * .002, np.cross(P[f] - P[f + 1], N[f]), P[f] - P[f + 1], sp(P[f]), 1.0)
     # 5. three phones on it
     for (x, z, tilt), nme, bk in (((-.082, 1.222, 27), "phone_cracked", False), ((.012, 1.150, 21), "phone_glow", False), ((.106, 1.088, 15), "phone_stickers", True)):
         c, n = hit(x, z, 0); t = math.radians(tilt); n = unit(n * .5 + A3(x * 1.6, -1, .02)); Y = unit(A3(math.sin(t), 0, math.cos(t)) - n * (A3(math.sin(t), 0, math.cos(t)) @ n)); X = np.cross(Y, n); cs = [hit(*(c + X * a * .041 + Y * b * .08)[[0, 2]], 0)[0] for a in (-1, 0, 1) for b in (-1, 0, 1)]; lift = max(float((q - c) @ n) for q in cs); k = phone(T, R, nme, bk); out[nme] = k.hang(acc, c + n * (min(lift, .035) + .0135), X, Y, bone("prop_phones"))
