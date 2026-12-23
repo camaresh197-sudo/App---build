@@ -562,20 +562,62 @@ for g in ex_p["geom"]:
         g[L_mat] = 0
 
 # ------------------------------------------------------------------ 2. SURFACE-CUT RELAXED SHORT-SLEEVE WHITE SHIRT (ZERO BOXINESS!)
+HANDV = [VGI[n] for n in VGI if n.startswith(("lowerarm", "hand", "thumb", "index", "middle", "ring", "pinky"))]
+UPARMV = [VGI[n] for n in VGI if n.startswith("upperarm")]
+
+
+def v_arm_w(v):
+    return sum(v[DL].get(i, 0.0) for i in ARMV)
+
+
+def v_hand_w(v):
+    return sum(v[DL].get(i, 0.0) for i in HANDV)
+
+
+def cut_vert(field_v, faces_ok):
+    fs = {f for f in bm.faces if faces_ok(f)}
+    val = {v: field_v(v) for f in fs for v in f.verts}
+    for v in val:
+        if abs(val[v]) < 1e-5:
+            val[v] = 0.0
+    es = {e for f in fs for e in f.edges}
+    for e in list(es):
+        a, b = e.verts
+        if val[a] * val[b] < 0:
+            t = val[a] / (val[a] - val[b])
+            if t < 0.12:
+                val[a] = 0.0
+            elif t > 0.88:
+                val[b] = 0.0
+    for e in list(es):
+        a, b = e.verts
+        if val[a] * val[b] < 0:
+            t = val[a] / (val[a] - val[b])
+            _, n = bmesh.utils.edge_split(e, a, t)
+            val[n] = 0.0
+    for f in list({f for v in val for f in v.link_faces}):
+        z = [v for v in f.verts if val.get(v, 1) == 0.0]
+        if len(z) == 2 and not any(set(e.verts) == set(z) for e in f.edges):
+            bmesh.utils.face_split(f, z[0], z[1])
+    return val
+
+
 def upper_body(f):
     return f[L_mat] == 0 and f[L_tag] == 0
 
 
-def shirt_field(p):
-    # Open V-neck collar in front, clean neckline around back
+def shirt_val_v(v):
+    p = v[L_o]
+    # Hands, forearms & fingers are NEVER shirt!
+    if v_hand_w(v) > 0.25:
+        return -0.10
     ang = math.atan2(p.x, -(p.y - SH_Y0_RAW))
     z_neck = max(SH_Z0_RAW - 0.055, (NECK_Z - 0.012) - 0.092 * max(0.0, math.cos(ang)) ** 2.2)
-    # Partially untucked left-front hem flap (+X side, ang ~ +0.35) hanging cleanly over the belt!
-    z_hem = (WAIST_Z0 - 0.014) - 0.052 * math.exp(-(((ang - 0.35) / 0.36) ** 2)) + 0.004 * math.sin(ang * 5.0)
+    z_hem = (WAIST_Z0 - 0.016) - 0.052 * math.exp(-(((ang - 0.35) / 0.36) ** 2)) + 0.004 * math.sin(ang * 5.0)
     d_torso = min(z_neck - p.z, p.z - z_hem)
 
-    # Short sleeves cut cleanly along upper arm segment (t_arm <= 0.62, with classic tiny notch on right sleeve!)
-    if abs(p.x) > SH_X0_RAW * 0.72 and p.z > WAIST_Z0 + 0.06:
+    # Short sleeves: ONLY apply arm-length cut to actual arm-weighted vertices (never torso love handles!)
+    if v_arm_w(v) > 0.35:
         if p.x >= 0:
             sh0, el0 = SH_L0, ELB_L0
             notch = 0.0
@@ -585,13 +627,13 @@ def shirt_field(p):
             notch = 0.06 * math.exp(-(((ang_a - 0.4) / 0.22) ** 2))
         ab = el0 - sh0
         t_arm = float(np.dot(np.array([p.x, p.y, p.z]) - sh0, ab) / max(np.dot(ab, ab), 1e-6))
-        d_arm = (0.62 - notch - t_arm) * float(np.linalg.norm(ab))
+        d_arm = (0.60 - notch - t_arm) * float(np.linalg.norm(ab))
         return min(d_torso, d_arm)
     return d_torso
 
 
-cut(shirt_field, upper_body)
-reg_s = [f for f in bm.faces if upper_body(f) and shirt_field(ctr(f)) > 0]
+val_sh = cut_vert(shirt_val_v, upper_body)
+reg_s = [f for f in bm.faces if upper_body(f) and sum(shirt_val_v(v) for v in f.verts) / len(f.verts) > 0.0]
 
 for f in reg_s:
     f[L_tag] = T["shirt"]
@@ -610,11 +652,11 @@ for v in vs_s:
     z_neck = max(SH_Z0_RAW - 0.055, (NECK_Z - 0.012) - 0.092 * max(0.0, math.cos(ang)) ** 2.2)
     t_collar = float(ss(z_neck, z_neck - 0.065, p.z))
     t_belly = float(ss(SH_Z0_RAW, WAIST_Z0 - 0.02, p.z))
-    if abs(p.x) > SH_X0_RAW * 0.85:
+    if v_arm_w(v) > 0.35:
         sh0, el0 = (SH_L0, ELB_L0) if p.x >= 0 else (SH_R0, ELB_R0)
         ab = el0 - sh0
         t_arm = float(np.clip(np.dot(np.array([p.x, p.y, p.z]) - sh0, ab) / max(np.dot(ab, ab), 1e-6), 0.0, 1.0))
-        off = 0.011 + 0.010 * t_arm
+        off = 0.011 + 0.011 * t_arm
     else:
         off = 0.006 + 0.007 * t_collar + 0.013 * t_belly
     move(v, nn_s[v] * off)

@@ -583,19 +583,19 @@ def build(c):
         SWIVEL_FRONT,
         np.array([-0.155, SH_Y_S + 0.08, SH_Z_S + 0.085]),
         np.array([-0.145, SH_Y_S - 0.05, SH_Z_S + 0.080]),
-        np.array([-0.080, SH_Y_S - 0.18, SH_Z_S + 0.010]),
-        np.array([0.030, SH_Y_S - 0.27, GUT_Z_S + 0.080]),
-        np.array([0.160, SH_Y_S - 0.25, GUT_Z_S - 0.025]),
-        np.array([0.235, SH_Y_S - 0.04, WAIST_Z_S + 0.030]),
-        np.array([0.170, SH_Y_S + 0.15, WAIST_Z_S + 0.045]),
-        np.array([0.010, SH_Y_S + 0.18, GUT_Z_S + 0.010]),
+        np.array([-0.080, SH_Y_S - 0.18, SH_Z_S + 0.015]),
+        np.array([0.030, SH_Y_S - 0.25, GUT_Z_S + 0.085]),
+        np.array([0.145, SH_Y_S - 0.21, GUT_Z_S + 0.010]),
+        np.array([0.195, SH_Y_S - 0.02, WAIST_Z_S + 0.065]),
+        np.array([0.155, SH_Y_S + 0.14, WAIST_Z_S + 0.070]),
+        np.array([0.010, SH_Y_S + 0.17, GUT_Z_S + 0.025]),
         SWIVEL_REAR,
     ]
     n_sl_pts = 40
     pts_sl = curve(guide_raw, n_sl_pts)
     nrms_sl = [u_rt.copy() for _ in range(n_sl_pts)]
 
-    # Project interior body-wrap points onto bvh_shirt with 4 passes of outward-only Laplacian smoothing!
+    # Project interior body-wrap points flush onto bvh_shirt with 4 passes of Laplacian smoothing!
     for _pass in range(4):
         for i in range(2, n_sl_pts - 2):
             h_, n_, _, _ = bvh_shirt.find_nearest(Vector(pts_sl[i]))
@@ -605,10 +605,7 @@ def build(c):
             if np.dot(nv, ref_out) < 0:
                 nv = -nv
             nrms_sl[i] = nv
-            # Outward-only clamp: strap NEVER sinks into chest or beer belly!
-            lift = max(float(np.dot(pts_sl[i] - hv, nv)), 0.0065)
-            pts_sl[i] = hv + nv * min(lift, 0.014)
-        # Smooth positions & normals across neighbors (endpoints pinned to swivels!)
+            pts_sl[i] = hv + nv * 0.0065
         np_ = [pts_sl[0]]
         nn_ = [nrms_sl[0]]
         for i in range(1, n_sl_pts - 1):
@@ -619,13 +616,11 @@ def build(c):
         nn_.append(nrms_sl[-1])
         pts_sl, nrms_sl = np_, nn_
 
-    # Final outward snap so zero belly clipping remains after smoothing
+    # Final flush snap right onto the outer shirt surface (zero bowing out, zero sinking in!)
     for i in range(2, n_sl_pts - 2):
         h_, _, _, _ = bvh_shirt.find_nearest(Vector(pts_sl[i]))
         hv = np.array(h_, float)
-        d_n = float(np.dot(pts_sl[i] - hv, nrms_sl[i]))
-        if d_n < 0.0060:
-            pts_sl[i] = hv + nrms_sl[i] * 0.0065
+        pts_sl[i] = hv + nrms_sl[i] * 0.0065
 
     def sling_w(c_, t_):
         if t_ < 0.08:
