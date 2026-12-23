@@ -129,14 +129,18 @@ func tick(dt: float) -> void:
 		L._jhold("pillar_stagger", 0.5 + 0.05 * tug); hrip = _heart_socket()
 		if L.play.heart_mi: L.play.heart_mi.position.z = 0.17 * tug * tug
 		sp = C + tc * 1.76 - rt * 0.63                                                  # one spot from the first frame to the heart's close-up: only his arm moves (user, 2026-12-23: no gliding, walking or warping)
-		sk = Moves.mix(_arm("wind", Vector3(.62, .10, -.55)), _arm("ptfwd", Vector3(-.05, .10, .84)), u)
+		var hit := _arm("ptfwd", Vector3(-.05, .10, .84)); var cock := _arm("wind", Vector3(.62, .10, -.50)); var rest := _arm("rest", (Moves.key("rest") as Array)[5])
+		for q in [rest, cock]: q[6] = hit[6]; q[7] = hit[7]                              # feet planted: the wind-up is all hips, shoulders and arm
+		sk = Moves.mix(rest, cock, smoothstep(0.30, 1.10, t))                           # arms down, then he hauls the fist back...
+		var deep := cock.duplicate(); deep[0] = (cock[0] as Vector3) + Vector3(-.03, -.12, -.06); deep[2] = (cock[2] as Vector3) + Vector3(-6, 2, 0); deep[5] = Vector3(.86, .16, -.56)
+		sk = Moves.mix(Moves.mix(sk, deep, smoothstep(0.95, grab - 0.14, t)), hit, u)  # ...sinks into it, and lets go
 		S.suit(sp, syaw, sk, 1.25, {}, Vector3.ZERO); S.face("angry", t)
 		_grip = L.play.heart_mi.global_position + tc * 0.34
 		if u > 0.0: _touch(sp, syaw, sk, _grip, u)
 		S.sad = 0.6 * u
 		heart.visible = false; L.play._heart_on(true); L.play.heart_mi.scale = Vector3.ONE * (0.15 + 0.03 * beat_k() + 0.05 * tug)
 		L.play.heart_mt.set_shader_parameter("glow", 0.5 + 0.5 * tug); (L.play.heart.get_node("glow") as MeshInstance3D).set_instance_shader_parameter("col", Color(1.0, 0.2, 0.4, 0.7 + 0.3 * tug))
-		if t < grab - 0.05: cam_p = C + rt * (5.6 - 0.7 * t) + tc * 2.6 + Vector3(0, 1.5, 0); cam_t = C + tc * 1.5 + Vector3(0, 1.75, 0); fov = 46.0
+		if t < grab + 0.08: cam_p = C + rt * (5.6 - 0.7 * t) + tc * 2.6 + Vector3(0, 1.5, 0); cam_t = C + tc * 1.6 + Vector3(0, 1.8, 0); fov = 41.0
 		else: cam_p = hrip + rt * (3.3 - 0.6 * tug) + tc * 0.55 + Vector3(0, 0.10, 0) + S.jit(0.03 * tug); cam_t = hrip + tc * 0.35 + Vector3(0, 0.15, 0); fov = 44.0; roll = 0.06
 		if S.once("in", t, grab): S.shake(0.6); L._flash_v = 0.6; L._spark_at(hrip, Color("ff5f8a"), 26)
 		if t > grab and fposmod(t, 0.12) < dt: L._spark_at(hrip, Color("c40018"), 7)
