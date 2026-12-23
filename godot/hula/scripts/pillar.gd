@@ -5023,7 +5023,10 @@ func qa_jump(what: String, v: float) -> void:
 	elif what == "grab":
 		qa_jump("fight", 500.0); play.start_grab()
 	elif what == "finish":
+		var had: bool = m != null and m.snd != null and m.snd.have      # no round-3 alarm over the start of the outro
+		if had: m.snd.have = false
 		qa_jump("fight", 500.0)
+		if had: m.snd.have = true
 		start_outro()
 		if v > 0.0: outro.seek(v)
 

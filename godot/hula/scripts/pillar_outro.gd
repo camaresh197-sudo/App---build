@@ -129,12 +129,11 @@ func tick(dt: float) -> void:
 		var u := smoothstep(grab - 0.14, grab, t); var tug := clampf((t - grab) / (rip - grab), 0.0, 1.0)
 		L._jhold("pillar_stagger", 0.5 + 0.05 * tug); hrip = _heart_socket()
 		if L.play.heart_mi: L.play.heart_mi.position.z = 0.17 * tug * tug
-		var a0 := C + tc * 4.3 - rt * 0.55; var at: Vector3 = L.play.heart_mi.global_position + tc * 0.34
-		var reach := _touch(C + tc * 2.75 - rt * 0.55, syaw, _arm("ptfwd", Vector3(-.05, .10, .84)), at, 1.0); _from = reach      # where the fist needs him
-		var s := clampf((t - 0.55) / (grab - 0.55), 0.0, 1.0); sp = a0.lerp(reach, s)
-		sk = _walk(Moves.mix(_arm("wind", Vector3(.62, .10, -.55)), _arm("ptfwd", Vector3(-.05, .10, .84)), u), a0, reach, syaw, s)
+		var at: Vector3 = L.play.heart_mi.global_position + tc * 0.34
+		sp = _touch(C + tc * 2.75 - rt * 0.55, syaw, _arm("ptfwd", Vector3(-.05, .10, .84)), at, 1.0); _from = sp      # within arm's reach from the first frame: no walk, no glide (user, 2026-12-23)
+		sk = Moves.mix(_arm("wind", Vector3(.62, .10, -.55)), _arm("ptfwd", Vector3(-.05, .10, .84)), u)
 		S.suit(sp, syaw, sk, 1.25, {}, Vector3.ZERO); S.face("angry", t)
-		if u > 0.0: _touch(sp, syaw, sk, at, u * smoothstep(0.85, 1.0, s))
+		if u > 0.0: _touch(sp, syaw, sk, at, u)
 		S.sad = 0.6 * u
 		heart.visible = false; L.play._heart_on(true); L.play.heart_mi.scale = Vector3.ONE * (0.15 + 0.03 * beat_k() + 0.05 * tug)
 		L.play.heart_mt.set_shader_parameter("glow", 0.5 + 0.5 * tug); (L.play.heart.get_node("glow") as MeshInstance3D).set_instance_shader_parameter("col", Color(1.0, 0.2, 0.4, 0.7 + 0.3 * tug))
@@ -148,11 +147,11 @@ func tick(dt: float) -> void:
 		L._jhold("pillar_stagger", 0.55)
 		if u > 0.42: L._jhold("groin_hit", 0.95)
 		_sway(0.8); S.sad = 1.0
-		var a1 := C + tc * 4.0 - rt * 0.55; var s := clampf(u / 0.75, 0.0, 1.0); sp = _from.lerp(a1, s)
+		var cut2 := u >= 0.42; sp = C + tc * 4.0 - rt * 0.55 if cut2 else _from      # he is further back after the cut
 		sk = Moves.mix(_arm("ptfwd", Vector3(-.05, .10, .84)), _arm("flex", Vector3(.36, .92, .16), Vector3(-.36, -.42, .14)), smoothstep(0.0, 0.42, u))
-		var yw := syaw + PI * 0.80 * smoothstep(0.7, 1.15, u); sk = _walk(sk, _from, a1, yw, s)
+		var yw := syaw + PI * 0.80 * smoothstep(0.7, 1.15, u)
 		S.suit(sp, yw, sk, 1.25, {}, Vector3.ZERO); S.face("smug", t)
-		var k := smoothstep(0.25, 0.9, u)
+		var k := 1.0 if cut2 else 0.0
 		cam_p = (C + rt * 3.8 + tc * 2.6 + Vector3(0, 1.0, 0)).lerp(sp + tc * 5.0 + rt * 1.1 + Vector3(0, 0.9, 0), k); cam_t = (C + tc * 1.8 + Vector3(0, 2.0, 0)).lerp(sp + Vector3(0, 2.45, 0), k); fov = 50.0
 		if S.once("rip", t, rip): S.shake(0.9); L._flash_v = 0.9; L._spark_at(hrip, Color("ff2f5a"), 40); L._spark_at(hrip, Color("a00014"), 26)
 		if t > float(mk["beat"]) - 0.12:                                                # one bar of nothing but his heart, loud: "I am Jeff and I'm so gay"
@@ -273,17 +272,6 @@ func tick(dt: float) -> void:
 	L._flash_v = maxf(0.0, L._flash_v - dt * 3.2)
 
 var _hp := Vector3.ZERO
-
-# he WALKS (user, 2026-12-23: not float): three steps from a to b, each foot planted on the ground until it lifts. s = 0..1 of the way
-func _walk(k: Array, a: Vector3, b: Vector3, yaw: float, s: float) -> Array:
-	var q := k.duplicate(); var d: Vector3 = Basis(Vector3.UP, yaw + PI + float(k[9])).inverse() * (b - a) / 1.25
-	for f in [[6, [[0.25, 0.75, 0.0, 1.0]]], [7, [[0.0, 0.25, 0.0, 0.5], [0.75, 1.0, 0.5, 1.0]]]]:      # [from, to, foot's start, end]
-		var at := 0.0; var up := 0.0
-		for w in f[1]:
-			if s <= w[0]: break
-			var v := clampf((s - float(w[0])) / (float(w[1]) - float(w[0])), 0.0, 1.0); at = lerpf(w[2], w[3], smoothstep(0.0, 1.0, v)); up = 0.20 * sin(PI * v)
-		q[f[0]] = (q[f[0]] as Vector3) + d * (at - s) + Vector3(0, up, 0)
-	return q
 
 func _touch(sp: Vector3, yaw: float, k: Array, at: Vector3, w: float) -> Vector3:    # lift the fist until it is AT the point; returns where he stands
 	var q := k.duplicate(); var pos := sp
