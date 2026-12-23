@@ -593,8 +593,6 @@ def shirt_field(p):
 cut(shirt_field, upper_body)
 reg_s = [f for f in bm.faces if upper_body(f) and shirt_field(ctr(f)) > 0]
 
-# Slightly inset covered interior torso skin underneath the shirt so skin NEVER pokes through in dance poses!
-covered_skin_vs = {v for f in reg_s for v in f.verts}
 for f in reg_s:
     f[L_tag] = T["shirt"]
 rs = bmesh.ops.split(bm, geom=list(reg_s))
@@ -604,13 +602,6 @@ vs_s = {v for f in reg_s for v in f.verts}
 be_s = list({e for f in reg_s for e in f.edges if len(e.link_faces) == 1})
 bv_s = {v for e in be_s for v in e.verts}
 nn_s = smooth_normals(vs_s, passes=3)
-
-# Inset hidden interior torso vertices (stay away from shirt boundary & neck!)
-for v in covered_skin_vs:
-    if v in vs_s:
-        continue
-    if shirt_field(v[L_o]) > 0.022 and v[L_o].z < NECK_Z - 0.035:
-        move(v, -v.normal * 0.0045)
 
 # Drape the surface-cut shirt softly outward along smoothed normals (relaxed short sleeves & gut hang!)
 for v in vs_s:
