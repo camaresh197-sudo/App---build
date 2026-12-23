@@ -3,7 +3,7 @@
 Usage: python3 master_title_song.py [song.ogg]   (default: godot/hula/audio/title/piece_of_shit.ogg, rewritten in place)
 
 build_title_song.py leaves the mix loud and low-mid heavy (the 1-4 kHz band where the words live sits 5-7 dB under 500-1 kHz).
-This is the mastering pass that fixes that on the encoded song: a little less mud, more presence and air, a gentle sub cleanup,
+This is the mastering pass that fixes that on the encoded song: a little less mud and honk, more presence and air, a gentle sub cleanup,
 then a headroom trim so the game's Master limiter (ceiling -1 dB) has nothing to shave off. The EQ is minimum-phase biquads
 (the same kind a mixing desk uses), so there is no pre-ringing on the kick or the snare.
 """
@@ -36,10 +36,10 @@ def _shelf(fc, g, high=True, S=0.7):
 
 
 def chain():
-    # 1) sub rumble out. 2) cut the boxy 240 Hz mud and the 430 Hz cardboard. 3) bring the voice forward at 1.3 kHz and 3 kHz.
-    # 4) air shelf at 6.5 kHz. 5) tiny low shelf trim so the kick/bass still hold the bottom without covering the words.
-    return [tf2sos(*butter(2, 28, "high", fs=SR, output="ba")), _peak(240, 0.9, -2.5), _peak(430, 1.0, -1.5),
-            _peak(1300, 0.8, 1.5), _peak(3000, 0.7, 3.0), _shelf(6500, 3.0, True), _shelf(110, -0.5, False)]
+    # 1) sub rumble out. 2) cut the boxy 240 Hz mud, the 430 Hz cardboard and a little 800 Hz honk. 3) bring the voice forward
+    # at 1.3 kHz and 2.8 kHz. 4) air shelf at 6.5 kHz. 5) tiny low shelf trim so the kick/bass still hold the bottom without covering the words.
+    return [tf2sos(*butter(2, 28, "high", fs=SR, output="ba")), _peak(240, 0.9, -2.5), _peak(430, 1.0, -1.5), _peak(800, 1.2, -1.0),
+            _peak(1300, 0.8, 1.5), _peak(2800, 0.75, 3.2), _shelf(6500, 3.2, True), _shelf(110, -0.5, False)]
 
 
 BANDS = [(20, 60), (60, 120), (120, 250), (250, 500), (500, 1000), (1000, 2000), (2000, 4000), (4000, 8000), (8000, 16000)]
