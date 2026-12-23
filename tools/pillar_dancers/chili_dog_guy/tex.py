@@ -101,10 +101,10 @@ def save(name, img, size=None):
 def skin_base(P):
     n1 = fbm(P, 26.0)
     n2 = noise(P, 130.0)
-    base = np.broadcast_to(hx("dfac8e"), P.shape).copy()
-    base = mix(base, hx("bd8064"), 0.28 * ss(-0.3, 0.9, n1))
-    base = mix(base, hx("f4ceb4"), 0.22 * ss(0.2, 1.1, -n1))
-    base = mix(base, hx("d28874"), 0.14 * ss(0.2, 1.0, n2))
+    base = np.broadcast_to(hx("d29a7c"), P.shape).copy()
+    base = mix(base, hx("af7258"), 0.30 * ss(-0.3, 0.9, n1))
+    base = mix(base, hx("e8be9f"), 0.22 * ss(0.2, 1.1, -n1))
+    base = mix(base, hx("c67d68"), 0.15 * ss(0.2, 1.0, n2))
     h = 0.000035 * n2
     return base, h
 
@@ -143,25 +143,25 @@ def body():
     fr = y < -0.01
 
     # Subtle knuckle, kneecap (visible through ripped jeans!) & bare left toe warmth
-    A = mix(A, hx("cf8272"), 0.30 * np.exp(-((z - KNEE_Z0) / 0.035) ** 2) * fr * (ax < 0.22))
-    A = mix(A, hx("cf8070"), 0.28 * ss(ANKLE_Z0 + 0.01, ANKLE_Z0 - 0.05, z) * (x > 0.0))
+    A = mix(A, hx("c67968"), 0.30 * np.exp(-((z - KNEE_Z0) / 0.035) ** 2) * fr * (ax < 0.22))
+    A = mix(A, hx("c87a68"), 0.28 * ss(ANKLE_Z0 + 0.01, ANKLE_Z0 - 0.05, z) * (x > 0.0))
 
-    # --- 1. WHITE VINTAGE GRAPHIC TEE (peeking down center chest!)
+    # --- 1. WARM VINTAGE OFF-WHITE GRAPHIC TEE (peeking down center chest, never blown out!)
     tm = tg == T["tee"]
     t_fold = fbm(P * [1.6, 1.6, 2.5], 28.0)
-    tee = np.broadcast_to(hx("ede8dc"), P.shape).copy()
-    tee = mix(tee, hx("cbc4b4"), 0.24 * ss(-0.1, 1.0, -t_fold))
-    # Vintage golden-yellow & coral-red starburst/chili graphic emblem on center front chest!
-    gx, gz = x, z - (WAIST_Z0 + 0.25)
+    tee = np.broadcast_to(hx("d6cec0"), P.shape).copy()
+    tee = mix(tee, hx("b4aa98"), 0.30 * ss(-0.1, 1.0, -t_fold))
+    # Retro golden-mustard & coral-red starburst graphic emblem on center front chest!
+    gx, gz = x, z - (WAIST_Z0 + 0.26)
     gr = np.hypot(gx, gz)
     ga = np.arctan2(gz, gx)
-    star = ss(0.088 + 0.018 * np.sin(ga * 7.0), 0.070 + 0.018 * np.sin(ga * 7.0), gr) * fr
-    inner_em = ss(0.042, 0.032, gr) * fr
-    tee = mix(tee, hx("e8be48"), 0.80 * star)
-    tee = mix(tee, hx("d65a3c"), 0.72 * inner_em)
+    star = ss(0.086 + 0.016 * np.sin(ga * 7.0), 0.072 + 0.016 * np.sin(ga * 7.0), gr) * fr
+    inner_em = ss(0.044, 0.034, gr) * fr
+    tee = mix(tee, hx("dcad38"), 0.85 * star)
+    tee = mix(tee, hx("cc4e32"), 0.78 * inner_em)
     A = np.where(tm[..., None], tee, A)
-    H = np.where(tm, 0.00035 * t_fold + 0.00010 * noise(P, 220.0), H)
-    R = np.where(tm, 0.82, R)
+    H = np.where(tm, 0.00040 * t_fold + 0.00010 * noise(P, 220.0), H)
+    R = np.where(tm, 0.86, R)
 
     # --- 2. OPEN REDDISH-MAROON PLAID FLANNEL SHIRT (peeking down chest & wrist cuffs!)
     fl = tg == T["flannel"]
@@ -172,35 +172,35 @@ def body():
     band = np.maximum(ss(0.14, 0.07, f1), ss(0.14, 0.07, f2))
     cross = ss(0.14, 0.07, f1) * ss(0.14, 0.07, f2)
     thin = np.maximum(ss(0.035, 0.012, np.abs(f1 - 0.26)), ss(0.035, 0.012, np.abs(f2 - 0.26)))
-    plaid = np.broadcast_to(hx("8e3e48"), P.shape).copy()
-    plaid = mix(plaid, hx("46202c"), 0.55 * band)
-    plaid = mix(plaid, hx("24141e"), 0.50 * cross)
-    plaid = mix(plaid, hx("d6b4a6"), 0.34 * thin)
+    plaid = np.broadcast_to(hx("8a3842"), P.shape).copy()
+    plaid = mix(plaid, hx("421d28"), 0.58 * band)
+    plaid = mix(plaid, hx("22121b"), 0.52 * cross)
+    plaid = mix(plaid, hx("cfb0a2"), 0.34 * thin)
     fl_fold = fbm(P * [1.5, 1.5, 2.2], 26.0)
-    plaid = mix(plaid, hx("2c1218"), 0.24 * ss(0.1, 1.0, -fl_fold))
+    plaid = mix(plaid, hx("2a1016"), 0.26 * ss(0.1, 1.0, -fl_fold))
     A = np.where(fl[..., None], plaid, A)
     H = np.where(fl, 0.00050 * fl_fold + 0.00016 * noise(P, 200.0), H)
-    R = np.where(fl, 0.86, R)
+    R = np.where(fl, 0.88, R)
 
     # --- 3. DISTRESSED CHARCOAL-GREY WORN JEANS (twill weave, thigh scuffs, frayed knee rip borders!)
     jn = tg == T["jeans"]
     twill = 0.5 * np.sin((x * 460.0 + z * 460.0))
     j_fold = fbm(P * [1.8, 1.8, 3.0], 26.0)
-    denim = np.broadcast_to(hx("36383b"), P.shape).copy()
-    denim = mix(denim, hx("222427"), 0.42 * ss(-0.1, 1.0, -j_fold))
+    denim = np.broadcast_to(hx("34363a"), P.shape).copy()
+    denim = mix(denim, hx("202226"), 0.44 * ss(-0.1, 1.0, -j_fold))
     # Worn dusty-grey fading across front thighs & shins
     wear = fr * np.exp(-((z - (KNEE_Z0 + 0.14)) / 0.18) ** 2) * ss(0.16, 0.03, np.abs(ax - 0.09))
-    denim = mix(denim, hx("626466"), 0.48 * wear * (0.55 + 0.45 * ss(-0.2, 0.9, j_fold)))
+    denim = mix(denim, hx("5e6064"), 0.50 * wear * (0.55 + 0.45 * ss(-0.2, 0.9, j_fold)))
     # Pale frayed denim cotton threads ringing both ripped knee holes!
-    knee_ring = fr * np.exp(-((z - KNEE_Z0) / 0.042) ** 2) * ss(0.075, 0.030, np.abs(ax - 0.095))
-    denim = mix(denim, hx("a4a29c"), 0.50 * knee_ring * ss(0.05, 0.95, noise(P, 280.0)))
-    # Scuffed dirty hem cuffs + subtle seam stitching
-    denim = mix(denim, hx("544e46"), 0.36 * ss(HEM_Z0 + 0.09, HEM_Z0, z) * ss(-0.2, 0.9, noise(P, 65.0)))
-    fly = fr * ss(0.004, 0.001, np.abs(x - 0.014)) * ss(WAIST_Z0 - 0.12, WAIST_Z0 - 0.02, z) * (np.sin(z * 420.0) > 0.0)
-    denim = mix(denim, hx("9e784c"), 0.60 * fly)
+    knee_ring = fr * np.exp(-((z - KNEE_Z0) / 0.038) ** 2) * ss(0.082, 0.034, np.abs(ax - 0.095))
+    denim = mix(denim, hx("9e9c96"), 0.52 * knee_ring * ss(0.05, 0.95, noise(P, 300.0)))
+    # Scuffed dirty hem cuffs + subtle dark seam crease (no loud dotted fly!)
+    denim = mix(denim, hx("504a42"), 0.36 * ss(HEM_Z0 + 0.09, HEM_Z0, z) * ss(-0.2, 0.9, noise(P, 65.0)))
+    fly = fr * ss(0.003, 0.0008, np.abs(x - 0.016)) * ss(WAIST_Z0 - 0.11, WAIST_Z0 - 0.02, z)
+    denim = mix(denim, hx("1c1d20"), 0.48 * fly)
     A = np.where(jn[..., None], denim, A)
     H = np.where(jn, 0.00065 * j_fold + 0.00018 * twill + 0.00016 * noise(P, 200.0), H)
-    R = np.where(jn, 0.84 + 0.06 * noise(P, 110.0), R)
+    R = np.where(jn, 0.86 + 0.06 * noise(P, 110.0), R)
 
     A = A * (0.48 + 0.52 * ss(0.04, 0.88, ao))[..., None]
     nm = normal_from(H, P, mask, strength=1.5)
@@ -249,41 +249,41 @@ def head():
 
     # Clean dark cartoon eyelid outline along upper/lower lid crease!
     L_lid = lid / max(float(D["Skin_lid"].max()), 1e-6)
-    lid_rim = ss(0.18, 0.48, L_lid) * fr * skin_m
-    A = mix(A, hx("3c201e"), 0.52 * lid_rim)
+    lid_rim = ss(0.16, 0.45, L_lid) * fr * skin_m
+    A = mix(A, hx("341b18"), 0.58 * lid_rim)
 
-    # Charming light 2-day scruffy jawline, chin & upper-lip stubble (matches concept art!)
-    jaw_st = (y < ey + 0.088) * ss(ez - 0.026, MOUTH_Z - 0.004, z) * ss(CHIN_Z - 0.024, CHIN_Z + 0.004, z) * ss(0.072, 0.042, ax)
-    ulip_st = fr * np.exp(-(x / 0.026) ** 2) * ss(MOUTH_Z + 0.017, MOUTH_Z + 0.007, z) * ss(MOUTH_Z + 0.001, MOUTH_Z + 0.005, z)
-    stubble = np.clip(np.maximum(jaw_st, ulip_st * 0.78), 0, 1) * skin_m
-    dots = ss(0.10, 1.05, noise(P, 480.0)) * ss(-0.15, 0.90, noise(P, 260.0, 3.0))
-    A = mix(A, hx("543c2e"), 0.48 * stubble * (0.42 + 0.58 * dots))
-    H += 0.00012 * stubble * dots
-    R = R + 0.06 * stubble * dots
+    # Charming visible 2-day scruffy jawline, chin & upper-lip stubble (matches concept art!)
+    jaw_st = (y < ey + 0.092) * ss(ez - 0.022, MOUTH_Z - 0.002, z) * ss(CHIN_Z - 0.026, CHIN_Z + 0.004, z) * ss(0.076, 0.044, ax)
+    ulip_st = fr * np.exp(-(x / 0.028) ** 2) * ss(MOUTH_Z + 0.018, MOUTH_Z + 0.007, z) * ss(MOUTH_Z + 0.001, MOUTH_Z + 0.005, z)
+    stubble = np.clip(np.maximum(jaw_st, ulip_st * 0.85), 0, 1) * skin_m
+    dots = ss(0.05, 1.05, noise(P, 480.0)) * ss(-0.20, 0.90, noise(P, 260.0, 3.0))
+    A = mix(A, hx("483226"), 0.60 * stubble * (0.48 + 0.52 * dots))
+    H += 0.00015 * stubble * dots
+    R = R + 0.08 * stubble * dots
 
-    # Expressive organic tapered dark chestnut eyebrows (left brow slightly cocky-raised!)
-    t_b = np.clip((ax - 0.008) / 0.038, 0.0, 1.0)
+    # Bold expressive organic tapered dark chestnut eyebrows (thick like concept art, left brow charmingly raised!)
+    t_b = np.clip((ax - 0.007) / 0.040, 0.0, 1.0)
     end_tap = ss(0.0, 0.14, t_b) * ss(1.0, 0.78, t_b)
-    asym_b = np.where(x > 0, 0.0028, -0.0008)
-    bz = ez + 0.0215 + asym_b + 0.0070 * np.sin(t_b * math.pi * 0.85)
-    bw = 0.0048 * (0.55 + 0.55 * np.sin(t_b * math.pi) ** 0.55)
+    asym_b = np.where(x > 0, 0.0032, -0.0006)
+    bz = ez + 0.0185 + asym_b + 0.0078 * np.sin(t_b * math.pi * 0.84)
+    bw = 0.0066 * (0.58 + 0.55 * np.sin(t_b * math.pi) ** 0.55)
     br_h = 0.62 + 0.38 * noise(P * [5.5, 1.0, 1.5], 280.0)
-    br_edge = 0.0007 * noise(P * [6.0, 1.0, 1.5], 240.0)
-    br = ss(bw + 0.0009, bw - 0.0006, np.abs(z - bz + br_edge)) * end_tap * fr * skin_m
-    A = mix(A, hx("362218") * br_h[..., None], 0.94 * br)
-    H += 0.00065 * br * br_h
-    R = np.where(br > 0.3, 0.65, R)
+    br_edge = 0.0008 * noise(P * [6.0, 1.0, 1.5], 240.0)
+    br = ss(bw + 0.0010, bw - 0.0006, np.abs(z - bz + br_edge)) * end_tap * fr * skin_m
+    A = mix(A, hx("2e1c12") * br_h[..., None], 0.96 * br)
+    H += 0.00085 * br * br_h
+    R = np.where(br > 0.3, 0.72, R)
 
     # Healthy warm natural lips
     L_lip = lip / max(float(D["Skin_lip"].max()), 1e-6)
     lm = ss(0.07, 0.16, L_lip)
-    A = mix(A, hx("be7068"), 0.65 * lm)
-    R = R * (1.0 - lm) + lm * 0.24
+    A = mix(A, hx("b66960"), 0.65 * lm)
+    R = R * (1.0 - lm) + lm * 0.28
 
-    # Dark chestnut scalp under hair locks
+    # Dark chestnut scalp under hair cap & locks
     sc = tg == T["scalp"]
-    A = np.where(sc[..., None], hx("3a2418") * (1.0 + 0.10 * noise(P, 140.0))[..., None], A)
-    R = np.where(sc, 0.58, R)
+    A = np.where(sc[..., None], hx("362014") * (1.0 + 0.10 * noise(P, 140.0))[..., None], A)
+    R = np.where(sc, 0.68, R)
 
     # Mouth interior & clean bright teeth
     for k, c, r_ in (("mouth", "4a141c", 0.30), ("socket", "9a5248", 0.45), ("tongue", "cc5a6a", 0.22)):
@@ -303,25 +303,25 @@ def head():
         X, Y = (uu - u0) / 0.055 * 0.0175, (vv - 0.79) / 0.055 * 0.0175
         r_e = np.hypot(X, Y)
         ang_e = np.arctan2(Y, X)
-        ir_r = 0.0058
+        ir_r = 0.0064
         E = (np.abs(uu - u0) < 0.06) & (np.abs(vv - 0.79) < 0.06)
-        C = np.broadcast_to(hx("fcfaf6"), P.shape).copy()
-        C = mix(C, hx("d89a94"), 0.16 * ss(0.012, 0.017, r_e))
-        C *= (1.0 - 0.28 * ss(0.0025, 0.0115, Y))[..., None]
+        C = np.broadcast_to(hx("f8f5f0"), P.shape).copy()
+        C = mix(C, hx("d2928c"), 0.18 * ss(0.012, 0.017, r_e))
+        C *= (1.0 - 0.30 * ss(0.0020, 0.0110, Y))[..., None]
         fib = 0.5 + 0.5 * np.sin(ang_e * 28.0 + 1.5 * np.sin(ang_e * 11.0))
-        I = mix(np.broadcast_to(hx("6e4a2c"), P.shape), hx("3c2414"), 0.55 * fib)
-        I = mix(I, hx("9a7444"), 0.30 * ss(ir_r * 0.65, ir_r * 0.35, r_e))
-        I = mix(I, hx("1c120c"), ss(ir_r * 0.75, ir_r * 0.98, r_e))
+        I = mix(np.broadcast_to(hx("6a4426"), P.shape), hx("362010"), 0.55 * fib)
+        I = mix(I, hx("966c3c"), 0.34 * ss(ir_r * 0.65, ir_r * 0.35, r_e))
+        I = mix(I, hx("18100a"), ss(ir_r * 0.74, ir_r * 0.98, r_e))
         C = mix(C, I, ss(ir_r + 0.0003, ir_r - 0.0003, r_e))
         C = mix(C, hx("040406"), ss(ir_r * 0.48 + 0.0002, ir_r * 0.48 - 0.0002, r_e))
-        C = mix(C, np.ones(3), 0.96 * ss(0.0017, 0.0010, np.hypot(X + 0.0018, Y - 0.0018)))
+        C = mix(C, np.ones(3), 0.96 * ss(0.0018, 0.0010, np.hypot(X + 0.0018, Y - 0.0018)))
         C = mix(C, np.ones(3), 0.72 * ss(0.0009, 0.0005, np.hypot(X - 0.0016, Y + 0.0015)))
         A = np.where(E[..., None], C, A)
         R = np.where(E, 0.03, R)
         H = np.where(E, 0.0, H)
         ao = np.where(E, 1.0, ao)
 
-    # Rich tousled chestnut-brown hair strips (4 columns with warm sunlit caramel highlights & strand normal map!)
+    # Rich tousled chestnut-brown hair strips (natural matte-silky brunette, ZERO plastic sheen!)
     x0, x1, y0, y1 = 0.545, 0.995, 0.01, 0.70
     HS = (uu > x0) & (uu < x1) & (vv > y0) & (vv < y1)
     cw = (x1 - x0) / 4.0
@@ -334,13 +334,13 @@ def head():
     fine = nd.gaussian_filter1d(rng.normal(size=N), 0.65)
     fine /= fine.std()
     sx_h = 0.68 * sx_h + 0.52 * np.broadcast_to(fine, (N, N))
-    h_col = mix(np.broadcast_to(hx("5a3822"), P.shape), hx("8c5e3a"), 0.52 * ss(0.15, 1.4, sx_h) + 0.20 * ss(0.6, 0.1, t))
-    h_col = mix(h_col, hx("2a180e"), 0.58 * ss(0.15, 1.4, -sx_h) + 0.24 * ss(0.75, 1.0, t))
-    h_col *= (1.0 - 0.28 * (np.abs(fu - 0.5) * 2.0) ** 2.0)[..., None]
+    h_col = mix(np.broadcast_to(hx("4e301c"), P.shape), hx("7d5130"), 0.50 * ss(0.15, 1.4, sx_h) + 0.18 * ss(0.6, 0.1, t))
+    h_col = mix(h_col, hx("24140b"), 0.60 * ss(0.15, 1.4, -sx_h) + 0.28 * ss(0.72, 1.0, t))
+    h_col *= (1.0 - 0.24 * (np.abs(fu - 0.5) * 2.0) ** 2.0)[..., None]
     A = np.where(HS[..., None], h_col, A)
     H = np.where(HS, 0.0010 * sx_h, H)
-    R = np.where(HS, 0.42 - 0.06 * sx_h, R)
-    ao = np.where(HS, 0.68 + 0.32 * ss(0.98, 0.65, t), ao)
+    R = np.where(HS, 0.58 - 0.06 * sx_h, R)
+    ao = np.where(HS, 0.70 + 0.30 * ss(0.98, 0.65, t), ao)
 
     A = A * np.where(HS, 1.0, (0.48 + 0.52 * ss(0.04, 0.88, ao)))[..., None]
     mk = mask & ~HS
@@ -353,10 +353,9 @@ def head():
 
 
 def coat():
-    """Dedicated 2048px shaggy brown fur coat PBR atlas (deep combed fur fibers + wooden buttons!)."""
+    """Dedicated 2048px shaggy brown fur coat PBR atlas (deep combed sable fur fibers + wooden buttons!)."""
     N = int(1024 * SC)
     vv, uu = np.meshgrid(1.0 - (np.arange(N) + 0.5) / N, (np.arange(N) + 0.5) / N, indexing="ij")
-    # Directional downward-combed shaggy fur fiber noise (stretched vertically in V!)
     fur_coarse = nd.gaussian_filter(rng.normal(size=(N, N)), (14.0, 2.2), mode="wrap")
     fur_coarse /= fur_coarse.std()
     fur_fine = nd.gaussian_filter(rng.normal(size=(N, N)), (6.0, 0.85), mode="wrap")
@@ -365,21 +364,19 @@ def coat():
     fur_clump /= fur_clump.std()
     fib = 0.55 * fur_fine + 0.35 * fur_coarse + 0.25 * fur_clump
 
-    A = np.broadcast_to(hx("7c5230"), (N, N, 3)).copy()
-    A = mix(A, hx("a8784a"), 0.52 * ss(0.15, 1.5, fib))
-    A = mix(A, hx("462916"), 0.62 * ss(0.10, 1.5, -fib))
-    # Subtle golden-tan sheen on fur tufts region (x > 0.55, y > 0.25)
+    A = np.broadcast_to(hx("6e4728"), (N, N, 3)).copy()
+    A = mix(A, hx("9b6c40"), 0.50 * ss(0.15, 1.5, fib))
+    A = mix(A, hx("3a2110"), 0.64 * ss(0.10, 1.5, -fib))
     tuft_m = (uu >= 0.55) & (vv >= 0.25)
     t_v = np.clip((vv - 0.25) / 0.75, 0.0, 1.0)
-    tuft_c = mix(A, hx("b88856"), 0.32 * ss(0.55, 0.05, t_v))
-    tuft_c = mix(tuft_c, hx("3c2212"), 0.35 * ss(0.70, 1.0, t_v))
+    tuft_c = mix(A, hx("a87848"), 0.28 * ss(0.55, 0.05, t_v))
+    tuft_c = mix(tuft_c, hx("341c0d"), 0.36 * ss(0.70, 1.0, t_v))
     A = np.where(tuft_m[..., None], tuft_c, A)
 
     H = 0.00055 * fur_fine + 0.00045 * fur_coarse + 0.00030 * fur_clump
-    R = np.clip(0.84 - 0.08 * fib, 0.65, 0.96)
+    R = np.clip(0.90 - 0.06 * fib, 0.76, 0.98)
     M = np.zeros((N, N))
 
-    # Carved dark wooden coat buttons (x >= 0.55, y < 0.24)
     btn_m = (uu >= 0.55) & (vv < 0.24)
     bu = (uu - 0.55) / 0.44 - 0.5
     bv = vv / 0.24 - 0.5
@@ -493,29 +490,29 @@ def acc():
         dr.ellipse([cx - rad, cy - rad, cx + rad, cy + rad], outline=(185, 205, 222), width=max(1, N // 768))
     dr.ellipse([cx - 6, cy - 6, cx + 6, cy + 6], fill=(245, 250, 255))
 
-    # 2. Phone 2: Glowing pastel sky-blue/lavender smartphone UI with colorful app icons (+ emission!)
+    # 2. Phone 2: Glowing rich sky-blue/indigo smartphone UI with vivid colorful app icons (+ subtle emission!)
     x0, y0, x1, y1 = rect_px("phone_glow")
     pw, ph = x1 - x0, y1 - y0
     for yy in range(y0, y1):
         t = (yy - y0) / max(ph, 1)
-        col_bg = (int(95 + 115 * t), int(185 - 30 * t), int(248 - 18 * t))
+        col_bg = (int(56 + 78 * t), int(136 - 26 * t), int(218 - 18 * t))
         dr.line([(x0, yy), (x1, yy)], fill=col_bg)
-        de.line([(x0, yy), (x1, yy)], fill=(int(col_bg[0] * 0.55), int(col_bg[1] * 0.55), int(col_bg[2] * 0.55)))
-    # Colorful app icon grid (4x4 + bottom dock)
+        de.line([(x0, yy), (x1, yy)], fill=(int(col_bg[0] * 0.28), int(col_bg[1] * 0.28), int(col_bg[2] * 0.28)))
+    # Colorful app icon grid (3x4 + bottom dock)
     app_cols = [
-        (250, 95, 90), (85, 215, 110), (75, 155, 250), (252, 200, 55),
-        (195, 110, 245), (250, 145, 55), (65, 210, 225), (245, 105, 175),
-        (110, 220, 165), (255, 175, 85), (120, 130, 250), (240, 80, 115),
+        (235, 68, 64), (58, 195, 88), (52, 130, 235), (242, 180, 32),
+        (178, 82, 232), (240, 122, 36), (42, 188, 208), (232, 78, 152),
+        (82, 202, 142), (242, 152, 58), (92, 102, 238), (225, 58, 92),
     ]
     ic_s = max(8, pw // 7)
     for idx_i, col_i in enumerate(app_cols):
         rr_i, cc_i = divmod(idx_i, 4)
         ix = x0 + int(pw * (0.14 + cc_i * 0.22))
         iy = y0 + int(ph * (0.20 + rr_i * 0.16))
-        dr.rounded_rectangle([ix, iy, ix + ic_s, iy + ic_s], radius=max(3, ic_s // 4), fill=col_i, outline=(255, 255, 255), width=1)
-        de.rounded_rectangle([ix, iy, ix + ic_s, iy + ic_s], radius=max(3, ic_s // 4), fill=col_i)
+        dr.rounded_rectangle([ix, iy, ix + ic_s, iy + ic_s], radius=max(3, ic_s // 4), fill=col_i, outline=(245, 248, 255), width=2)
+        de.rounded_rectangle([ix, iy, ix + ic_s, iy + ic_s], radius=max(3, ic_s // 4), fill=(int(col_i[0] * 0.42), int(col_i[1] * 0.42), int(col_i[2] * 0.42)))
     # Bottom dock bar
-    dr.rounded_rectangle([x0 + pw // 10, y1 - ph // 6, x1 - pw // 10, y1 - ph // 20], radius=10, fill=(230, 242, 255))
+    dr.rounded_rectangle([x0 + pw // 10, y1 - ph // 6, x1 - pw // 10, y1 - ph // 20], radius=10, fill=(180, 208, 240))
 
     # 3. Phone 3: Dark matte triple-camera phone back covered in colorful wacky stickers!
     x0, y0, x1, y1 = rect_px("phone_stickers")

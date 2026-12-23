@@ -190,12 +190,12 @@ jobs:
 
           	_anim_stage = Node3D.new(); _anim_stage.visible = false; _vp.add_child(_anim_stage)
           	var poses := [
-          		["chili_idle", 0.25, Vector3(-2.35, 0.0, 0.0)],
-          		["chili_eat", 0.25, Vector3(-1.41, 0.0, 0.0)],
-          		["chili_gaming", 0.25, Vector3(-0.47, 0.0, 0.0)],
-          		["chili_phonecheck", 0.25, Vector3(0.47, 0.0, 0.0)],
-          		["chili_walk", 0.25, Vector3(1.41, 0.0, 0.0)],
-          		["chili_celebrate", 0.25, Vector3(2.35, 0.0, 0.0)],
+          		["chili_idle", 0.25, Vector3(-2.10, 0.0, 0.0)],
+          		["chili_eat", 0.25, Vector3(-1.26, 0.0, 0.0)],
+          		["chili_gaming", 0.25, Vector3(-0.42, 0.0, 0.0)],
+          		["chili_phonecheck", 0.25, Vector3(0.42, 0.0, 0.0)],
+          		["chili_walk", 0.25, Vector3(1.26, 0.0, 0.0)],
+          		["chili_celebrate", 0.25, Vector3(2.10, 0.0, 0.0)],
           	]
           	for p in poses:
           		_spawn(_anim_stage, p[2], 0.0, p[0], p[1])
@@ -221,20 +221,20 @@ jobs:
           		_cam.look_at(Vector3(-1.12, 0.56, 0.0), Vector3.UP)
           	elif _frame == 18:
           		_vp.get_texture().get_image().save_png(_out_dir.path_join("chili_details.png"))
-          		# 6-Expression sheet!
+          		# 6-Expression sheet zoomed cleanly onto all 6 faces!
           		_stage.visible = false
           		_expr_stage.visible = true
-          		_cam.size = 1.45
-          		_cam.position = Vector3(0.0, 1.63, 8.0)
-          		_cam.look_at(Vector3(0.0, 1.63, 0.0), Vector3.UP)
+          		_cam.size = 1.15
+          		_cam.position = Vector3(0.0, 1.56, 8.0)
+          		_cam.look_at(Vector3(0.0, 1.56, 0.0), Vector3.UP)
           	elif _frame == 24:
           		_vp.get_texture().get_image().save_png(_out_dir.path_join("chili_expressions.png"))
-          		# 6-Pose animation sheet!
+          		# 6-Pose animation sheet with full breathing room on left & right!
           		_expr_stage.visible = false
           		_anim_stage.visible = true
-          		_cam.size = 3.15
-          		_cam.position = Vector3(0.0, 0.96, 9.0)
-          		_cam.look_at(Vector3(0.0, 0.96, 0.0), Vector3.UP)
+          		_cam.size = 3.25
+          		_cam.position = Vector3(0.0, 1.00, 9.0)
+          		_cam.look_at(Vector3(0.0, 1.00, 0.0), Vector3.UP)
           	elif _frame == 30:
           		_vp.get_texture().get_image().save_png(_out_dir.path_join("chili_anims.png"))
           		return true

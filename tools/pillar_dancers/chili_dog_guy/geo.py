@@ -235,8 +235,8 @@ for name, x0, y0 in (("coat_l", 0.145, PELV_S[1] - 0.02), ("coat_r", -0.145, PEL
     xb(f"{name}_2", p1, p2, f"{name}_1")
 
 # 5. Dedicated prop bones (NO side pocket gun! Keeps chest pocket chili-dog pistol & both chili dogs!)
-DOG_PALM = HND_R_S + (MID_R_S - HND_R_S) * 0.65 + np.array([0.0, -0.025, 0.055])
-xb("prop_chili_dog", DOG_PALM, DOG_PALM + [0, 0, 0.10], "hand_r")
+DOG_PALM = HND_R_S + (MID_R_S - HND_R_S) * 0.78 + np.array([-0.005, -0.022, -0.024])
+xb("prop_chili_dog", DOG_PALM, DOG_PALM + [0, 0, -0.10], "hand_r")
 
 PKT_DOG_P = np.array([-0.155, PELV_S[1] - 0.125, PELV_S[2] - 0.055])
 xb("prop_pocket_dog", PKT_DOG_P, PKT_DOG_P + [-0.03, -0.02, 0.10], "coat_r_1")
@@ -526,15 +526,14 @@ def lower_body(f):
 
 
 def knee_rip(p):
-    """Positive inside the ragged oval rip on BOTH front kneecaps -> stays bare skin underneath the torn denim!"""
+    """Positive inside the ragged horizontal rip on BOTH front kneecaps -> stays bare skin underneath torn denim!"""
     if p.y > -0.015:
         return -1.0
-    # Slight asymmetric rip positions matching the concept art (right knee slightly larger/ragged!)
     dx = abs(p.x) - (KNEE_X0 + (0.002 if p.x > 0 else -0.002))
-    dz = p.z - (KNEE_Z0 + (0.008 if p.x < 0 else -0.004))
-    rx_r = 0.036 if p.x < 0 else 0.032
-    rz_r = 0.020 if p.x < 0 else 0.017
-    jagged = 0.004 * math.sin(math.atan2(dz, dx) * 7.0 + (1.0 if p.x > 0 else -0.5))
+    dz = p.z - (KNEE_Z0 + (0.008 if p.x < 0 else -0.006))
+    rx_r = 0.043 if p.x < 0 else 0.037
+    rz_r = 0.017 if p.x < 0 else 0.014
+    jagged = 0.005 * math.sin(math.atan2(dz, dx) * 9.0 + (1.2 if p.x > 0 else -0.7))
     return (1.0 + jagged / rx_r) - math.hypot(dx / rx_r, dz / rz_r)
 
 
@@ -584,16 +583,16 @@ for v in vs_j:
         rel = np.array([v.co.x - cc[0], v.co.y - cc[1]])
         r_skin = float(np.linalg.norm(rel))
         orig_r_j[v] = (cc, r_skin)
-        # Straight-slim worn jeans drape (slightly bunched near ankle cuff, tighter near ripped knees so rip sits cleanly over kneecap!)
+        # Straight-slim worn jeans drape (relaxed over thighs/calves, close near ripped knees so rip sits cleanly!)
         t_k = float(ss(THIGH_Z0 - 0.03, HEM_Z0, p.z))
-        r_tgt = 0.095 * (1.0 - t_k) + 0.070 * t_k
+        r_tgt = 0.104 * (1.0 - t_k) + 0.078 * t_k
         near_rip = float(ss(0.06, 0.015, abs(p.z - KNEE_Z0)))
-        off_min = 0.007 if near_rip > 0.3 else 0.010
-        r_new = max(r_skin + off_min, (0.65 + 0.25 * near_rip) * (r_skin + 0.010) + (0.35 - 0.25 * near_rip) * r_tgt)
+        off_min = 0.008 if near_rip > 0.3 else 0.012
+        r_new = max(r_skin + off_min, (0.58 + 0.28 * near_rip) * (r_skin + 0.012) + (0.42 - 0.28 * near_rip) * r_tgt)
         dr = (rel / max(r_skin, 1e-5)) * (r_new - r_skin)
         move(v, Vector((dr[0], dr[1], 0.0)))
     else:
-        move(v, nn_j[v] * 0.009)
+        move(v, nn_j[v] * 0.010)
 
 for _ in range(3):
     deltas = {}
@@ -728,18 +727,25 @@ for f in bm.faces:
             f[L_tag] = T["scalp"]
 
 # --- HERO-TIER DENSITY (~100k tri target matching Jeff v2 & Patrick v2!):
-# Smoothly subdivide visible hero zones (Head face, distressed jeans, bare hands & bare left toes)
-# while leaving interior coat-covered tee/flannel at clean HM08 quads -> ~100k tris total!
+# IMPORTANT: smooth=0.0 ensures shape key layers interpolate 100% identically to Basis (ZERO facial dimple/pinch artifacts!)
+# Include unified Head (skin/scalp/mouth/socket) + bare neck seam + jeans + bare left toes (ZERO T-junctions on lips/neck!).
 sub_edges = list({
     e for f in bm.faces
     if (
-        (f[L_mat] == 1 and f[L_tag] == T["skin"])
+        (f[L_mat] == 1 and f[L_tag] not in (T["eye"], T["teeth"], T["tongue"]))
         or f[L_tag] == T["jeans"]
-        or (f[L_mat] == 0 and f[L_tag] == T["skin"])
+        or (
+            f[L_mat] == 0
+            and f[L_tag] == T["skin"]
+            and (
+                f.calc_center_median().z > NECK_Z - 0.14
+                or f.calc_center_median().z < ANKLE_Z0 + 0.06
+            )
+        )
     )
     for e in f.edges
 })
-bmesh.ops.subdivide_edges(bm, edges=sub_edges, cuts=1, smooth=0.35, use_grid_fill=True)
+bmesh.ops.subdivide_edges(bm, edges=sub_edges, cuts=1, smooth=0.0, use_grid_fill=True)
 
 bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
 bm.to_mesh(sk.data)

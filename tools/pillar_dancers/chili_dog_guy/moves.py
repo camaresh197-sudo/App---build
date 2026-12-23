@@ -213,6 +213,11 @@ class Rig:
         E[I["head"]] = R3(P["hd_x"], P["hd_y"], P["hd_z"])
         if "jaw" in I and abs(P.get("jaw", 0)) > 1e-4:
             E[I["jaw"]] = rx(P["jaw"])
+        ch_w = float(P.get("console_hold", 0.0))
+        if "prop_console" in I and ch_w > 1e-4:
+            # Lift Pretendo Bitch 2 out of the left fanny pack up to center-front chest gaming position!
+            T[I["prop_console"]] = np.array([-0.145 * ch_w, 0.255 * ch_w, 0.165 * ch_w])
+            E[I["prop_console"]] = ry(-34.0 * ch_w) @ rx(-24.0 * ch_w)
         T[I["Root"]] = (P["rx"], P["ry"], P["rz"])
         T[I["pelvis"]] = (P["hx"], P["hy"], P["hz"])
 
@@ -404,15 +409,18 @@ def eat(u):
 
 
 def gaming(u):
-    """3. Pretendo Bitch 2 Gaming Mode: leaning into handheld gaming pose with rapid thumb mashing!"""
+    """3. Pretendo Bitch 2 Gaming Mode (matches concept-art doodle!): chili dog raised high in right hand, playing lifted Pretendo Bitch 2 at chest!"""
     m = S(u * 2.0)
     sw = S(u / 4.0)
     return dict(
-        hy=-0.065 - 0.015 * abs(S(u / 2.0)), hr_x=8, sp_x=10, ch_x=10, ch_z=8 * sw,
-        hd_x=22 + 5 * S(u), hd_z=-10 * sw,
-        aL_th=52, aL_ph=62, aL_bd=96 + 8 * m, aL_bx=-0.35, aL_by=0.4, aL_bz=0.85, aL_tw=58, aL_fist=0.65,
-        aR_th=52, aR_ph=62, aR_bd=96 - 8 * m, aR_bx=-0.35, aR_by=0.4, aR_bz=0.85, aR_tw=58, aR_fist=0.65,
-        fL_dx=0.06, fR_dx=0.06, fL_yaw=16, fR_yaw=16,
+        hy=-0.052 - 0.012 * abs(S(u / 2.0)), hr_x=4, sp_x=6, ch_x=6, ch_z=6 * sw,
+        hd_x=14 + 4 * S(u), hd_y=8, hd_z=-8 * sw,
+        console_hold=1.0,
+        # Left arm reaches cleanly in to hold & play the raised Pretendo Bitch 2 handheld console!
+        aL_th=48, aL_ph=58, aL_bd=96 + 6 * m, aL_bx=-0.35, aL_by=0.45, aL_bz=0.85, aL_tw=56, aL_fist=0.55,
+        # Right arm proudly holds the giant loaded chili dog high & out to his right (zero chest clipping!)
+        aR_th=62 + 6 * sw, aR_ph=24, aR_bd=92, aR_bx=-0.25, aR_by=0.90, aR_bz=0.35, aR_tw=-68, aR_wx=-20, aR_fist=0.42,
+        fL_dx=0.05, fR_dx=0.05, fL_yaw=16, fR_yaw=16,
     )
 
 
