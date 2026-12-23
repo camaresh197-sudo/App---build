@@ -1,0 +1,59 @@
+name: Build & Render Bald Sniper Backup Dancer GLB
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - godot
+    paths:
+      - 'tools/pillar_dancers/bald_sniper/**'
+      - '.github/workflows/build-bald-sniper.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-bald-sniper:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: godot
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Cache pip wheels (bpy, pillow, scipy, numpy)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-bpy-5.3.0-pillow-scipy
+
+      - name: Install system deps (xvfb, mesa)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb libegl1 libgl1 libxi6 libxkbcommon0 libxxf86vm1 libxfixes3 libxrender1 libsm6 libgl1-mesa-dri
+
+      - name: Install bpy 5.3.0, Pillow, SciPy, NumPy
+        run: |
+          python -m pip install -q bpy==5.3.0 pillow scipy numpy
+
+      - name: Build, Rig, Animate, Render & Export bald_sniper_dancer (.blend + .glb + previews)
+        run: |
+          mkdir -p out
+          xvfb-run -a python tools/pillar_dancers/bald_sniper/build_bald_sniper_dancer.py
+          cp tools/pillar_dancers/bald_sniper/bald_sniper_dancer.blend out/
+          cp tools/pillar_dancers/bald_sniper/bald_sniper_dancer.glb out/
+          cp tools/pillar_dancers/bald_sniper/preview_*.png out/
+
+      - name: Upload BLEND, GLB, and preview PNG artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: bald-sniper-dancer-${{ github.run_number }}
+          path: |
+            out/bald_sniper_dancer.blend
+            out/bald_sniper_dancer.glb
+            out/preview_*.png
+          retention-days: 14

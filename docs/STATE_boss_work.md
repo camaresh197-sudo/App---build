@@ -38,3 +38,7 @@
 - v48 hold-cheeks/slap/kiss clip restored on v3/v2 rigs via tools/boss_duet/rebuild_shit.py (pair +26deg rigid yaw: J -90 side-on butt at Patrick, both turn to front f78-96; glute spread +-0.032m).
 - boss.gd E1 back to BOOTY SLAP / BUTT KISS; _pick only picks logs <=0.16m from hand (else spawn at hand) -> no poo warp.
 - Verified: import rc0, smoke rc0, renders %TEMP%/opencode/shit_new.mp4, shit_pair.png, toss_pick.mp4. Phone check pending.
+
+## clipping pass S177 (2026-12-22/23)
+- Fixed duo_groove: Patrick right hand was buried in Jeff left thigh/hip/chain every loop (1038 tris, f10-18/30-38). tools/boss_duet/fix_groove_arm.py rotates P upperarm.R +25deg outward on duo_groove keys from base c80d82a -> patrick.glb 22088292 bytes; re-audit 0 overlap; import+smoke rc0.
+- Audit script: %TEMP%/opencode/clip_audit.py (Blender BVH). Remaining candidates: duo_pat_pj fingers in J thigh; duo_spank_pj f45 hand in J thigh; duo_grope_jp forearm through P hips; duo_grope_pj f32 arm through P head; duo_makeout unused; duo_blow intended.
