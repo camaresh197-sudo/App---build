@@ -1,9 +1,9 @@
 # Wacky Chili Dog Guy (`chili_dog_guy`), v4
 
-Built to the user's concept sheet (2026-12-23): long stubbly face with a crooked smirk, messy ash-brown hair swept to his right, thin fur coat, plaid flannel, cream tee with a mustard splat, ripped charcoal jeans, dirty sneakers with his toes out of the left one, and everything he carries. All of it is code: no downloaded models, only the MakeHuman base body (CC0).
+Built to the user's concept sheet (2026-12-23): long narrow stubbly face with a slight crooked smile, low straight brows, messy ash-brown hair swept to his right, thin fur coat, plaid flannel, cream tee with a mustard splat, ripped charcoal jeans, dirty sneakers with his toes out of the left one, and everything he carries. All of it is code: no downloaded models, only the MakeHuman base body (CC0).
 
 ## What he has
-- About 118k tris in 7 meshes: `Head` (34 face shapes, brows and eyes included), `Hair`, `Body` (skin, jeans, tee, flannel), `Coat`, `Fur` (alpha-tested cards), `Acc` (props and shoes), `FX` (gold sparkles). 2048 px maps.
+- About 126k tris in 7 meshes: `Head` (34 face shapes, brows and eyes included), `Hair`, `Body` (skin, jeans, tee, flannel), `Coat`, `Fur` (alpha-tested cards), `Acc` (props and shoes), `FX` (gold sparkles). 2048 px maps.
 - Rig `ChiliRig`, 87 bones, same names as v1-v3 (`jaw`, `eye_l/r`, `hair_front`, coat tails, `prop_chili_dog`, `prop_pocket_dog`, `prop_chest_pistol`, `prop_phones`, `prop_fanny_pack`, `prop_console`, `lanyard_1/2`).
 - 10 looping clips: `chili_idle` (the sheet's pose), `_eat`, `_gaming`, `_phonecheck`, `_walk`, `_run`, `_groove`, `_showoff`, `_shock`, `_celebrate`. Every clip also acts with the face: it keys the 13 shapes in `moves.FACE`. A game that drives the mouth itself (lip sync) must set the shapes after the AnimationPlayer has run.
 - Props: big chili dog (right hand), chest pistol coloured like a chili dog, three chest phones, dog and steel pistol at the right front pocket, `PRETENDO BITCH 2` fanny pack with the console inside, sling pouch on his back.

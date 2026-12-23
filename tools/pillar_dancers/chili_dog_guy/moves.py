@@ -481,7 +481,7 @@ def idle(u):
         aR_dog=1, aR_px=0.23, aR_py=0.03 + 0.012 * br, aR_pz=0.22, aR_yaw=8 + 4 * sw, aR_slope=13 + 2 * sw, aR_tilt=27, aR_fist=0.52,
         # left hand in his coat pocket, behind the fanny pack
         aL_pkt=1.0,
-        x_eyes=blink(u, 2.6, 6.1), x_smirk=0.5 + 0.12 * sw, x_browUpLeft=0.25 + 0.2 * br,
+        x_eyes=blink(u, 2.6, 6.1), x_smirk=0.32 + 0.10 * sw, x_browUpLeft=0.12 + 0.2 * br,
         fL_dx=-0.045, fR_dx=-0.035, fL_dz=0.03, fL_yaw=20, fR_yaw=22,
     )
 
