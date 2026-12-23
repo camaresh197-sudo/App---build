@@ -1,4 +1,4 @@
-"""Stage 2 - 3D body-space PBR texture painter for Unhinged Bald Sniper Dad Backup Dancer.
+"""Stage 2 - 3D body-space PBR texture painter for Unhinged Bald Sniper Dad Backup Dancer (v3).
 Outputs {body,head,acc}_{albedo,normal,orm}.png, glass_albedo.png (RGBA), lash.png (RGBA)."""
 import os
 import sys
@@ -101,7 +101,6 @@ def save(name, img, size=None):
 def skin_base(P):
     n1 = fbm(P, 24.0)
     n2 = noise(P, 125.0)
-    # Warm flushed Caucasian middle-aged skin matching the concept art
     base = np.broadcast_to(hx("df9f82"), P.shape).copy()
     base = mix(base, hx("bd6e58"), 0.34 * ss(-0.3, 0.9, n1))
     base = mix(base, hx("f4c4a8"), 0.22 * ss(0.2, 1.1, -n1))
@@ -132,32 +131,56 @@ def body():
     arm_sh, arm_el, arm_hd = D["arm"][0]
     el_x = abs(float(arm_el[0]))
     hd_x = abs(float(arm_hd[0]))
+    sh_z = float(arm_sh[2])
 
     # Chest hair peeking out of his unbuttoned V-neck collar!
-    chest_h = fr * ss(0.09, 0.01, ax) * ss(float(arm_sh[2]) - 0.10, float(arm_sh[2]) + 0.03, z) * ss(NECK_Z + 0.01, NECK_Z - 0.03, z)
+    chest_h = fr * ss(0.09, 0.01, ax) * ss(sh_z - 0.12, sh_z + 0.03, z) * ss(NECK_Z + 0.01, NECK_Z - 0.03, z)
     ch_dots = ss(0.10, 1.10, noise(P, 340.0)) * ss(-0.1, 0.9, noise(P, 180.0, 2.0))
-    A = mix(A, hx("4a3228"), 0.52 * chest_h * ch_dots)
+    A = mix(A, hx("4a3228"), 0.55 * chest_h * ch_dots)
 
     # Forearm hair + ruddy elbows & weathered knuckles!
     fa_m = ss(el_x - 0.02, el_x + 0.04, ax) * ss(hd_x + 0.01, hd_x - 0.04, ax) * (z > WAIST_Z0 - 0.15)
     fa_hair = fa_m * ss(0.25, 1.15, noise(P * [1.0, 2.5, 2.5], 260.0))
-    A = mix(A, hx("5e3e30"), 0.28 * fa_hair)
+    A = mix(A, hx("5e3e30"), 0.30 * fa_hair)
     A = mix(A, hx("cc6a5c"), 0.34 * np.exp(-((ax - el_x) / 0.035) ** 2) * (z > WAIST_Z0 - 0.15))
     A = mix(A, hx("d27064"), 0.30 * ss(hd_x - 0.02, hd_x + 0.07, ax) * (z > WAIST_Z0 - 0.15))
 
-    # --- OLIVE-GREEN CHINO PANTS (rich twill weave, creases, stitched fly & pockets, scuffed cuffs!)
+    # --- SURFACE-CUT RUMPLED SWEAT-STAINED OFF-WHITE COLLARED SHIRT (3D body-space seamless!)
+    sh = tg == T["shirt"]
+    sh_fold = fbm(P * [1.5, 1.5, 2.6], 24.0)
+    sh_weave = 0.5 * np.sin((x * 420.0 + z * 420.0))
+    shirt_c = np.broadcast_to(hx("dcd6c8"), P.shape).copy()
+    shirt_c = mix(shirt_c, hx("b6ad98"), 0.30 * ss(-0.1, 1.0, -sh_fold))
+    shirt_c = mix(shirt_c, hx("eee9dd"), 0.18 * ss(0.1, 1.0, sh_fold))
+    # Horizontal rumpled belly folds across lower front torso
+    belly_cr = fr * ss(sh_z - 0.04, WAIST_Z0 + 0.06, z) * (0.5 + 0.5 * np.sin((z - WAIST_Z0) * 115.0 + 1.4 * sh_fold))
+    shirt_c = mix(shirt_c, hx("a99f8a"), 0.22 * belly_cr)
+    # Authentic coffee & sweat stains on upper chest & beer belly!
+    stain = np.zeros_like(z)
+    for sx_s, sz_s, sr_s in ((-0.03, sh_z - 0.06, 0.048), (0.06, sh_z - 0.10, 0.042), (-0.07, WAIST_Z0 + 0.13, 0.045), (0.04, WAIST_Z0 + 0.08, 0.050)):
+        d_st = np.hypot(x - sx_s, z - sz_s) + 0.012 * sh_fold
+        stain = np.maximum(stain, ss(sr_s * 1.25, sr_s * 0.25, d_st) * fr)
+    shirt_c = mix(shirt_c, hx("b39c72"), 0.52 * stain)
+    # Subtle underarm & hem grime
+    pit = np.exp(-((ax - 0.18) / 0.055) ** 2 - ((z - (sh_z - 0.06)) / 0.055) ** 2)
+    shirt_c = mix(shirt_c, hx("bfa87e"), 0.38 * pit)
+
+    A = np.where(sh[..., None], shirt_c, A)
+    H = np.where(sh, 0.00055 * sh_fold + 0.00010 * sh_weave + 0.00018 * belly_cr, H)
+    R = np.where(sh, 0.82 + 0.06 * noise(P, 110.0), R)
+    M = np.where(sh, 0.0, M)
+
+    # --- OLIVE-GREEN STRAIGHT-LEG CHINO PANTS (rich twill weave, creases, stitched fly & pockets, scuffed cuffs!)
     pn = tg == T["pants"]
     twill = 0.5 * np.sin((x * 380.0 + z * 380.0))
     fold = fbm(P * [1.8, 1.8, 2.8], 26.0)
     chino = np.broadcast_to(hx("68764e"), P.shape).copy()
     chino = mix(chino, hx("485434"), 0.36 * ss(-0.1, 1.0, -fold) + 0.25 * ss(WAIST_Z0 - 0.04, WAIST_Z0 + 0.01, z))
     chino = mix(chino, hx("869468"), 0.22 * ss(0.1, 1.0, fold))
-    # Subtle knee/cuff creases & street grime near ankles
     knee_z = float(D["leg"][0][1][2])
-    knee_cr = np.exp(-((z - knee_z) / 0.06) ** 2) * (0.5 + 0.5 * np.sin((z - knee_z) * 140.0 + x * 40.0))
+    knee_cr = np.exp(-((z - knee_z) / 0.06) ** 2) * (0.5 + 0.5 * np.sin((z - knee_z) * 120.0 + x * 35.0))
     chino = mix(chino, hx("3d482c"), 0.24 * knee_cr)
     chino = mix(chino, hx("504b38"), 0.34 * ss(HEM_Z0 + 0.08, HEM_Z0, z) * ss(-0.2, 0.9, noise(P, 60.0)))
-    # Stitched front fly, side outer leg seams & diagonal front chino pocket slits
     fly = fr * ss(0.004, 0.001, np.abs(x - 0.016)) * ss(WAIST_Z0 - 0.12, WAIST_Z0 - 0.02, z) * (np.sin(z * 420.0) > 0.0)
     pkt = fr * ss(0.005, 0.0015, np.abs(ax - (0.145 - 0.32 * np.clip(WAIST_Z0 - z, 0, 0.14)))) * ss(WAIST_Z0 - 0.14, WAIST_Z0 - 0.01, z)
     chino = mix(chino, hx("323b24"), 0.55 * np.clip(fly + pkt, 0, 1))
@@ -167,11 +190,11 @@ def body():
     R = np.where(pn, 0.78 + 0.07 * noise(P, 100.0), R)
     M = np.where(pn, 0.0, M)
 
-    A = A * (0.46 + 0.54 * ss(0.04, 0.88, ao))[..., None]
+    A = A * (0.48 + 0.52 * ss(0.04, 0.88, ao))[..., None]
     nm = normal_from(H, P, mask, strength=1.5)
     save("body_albedo", A)
     save("body_normal", nm * 0.5 + 0.5, N // 2)
-    save("body_orm", np.stack([0.36 + 0.64 * ao, R, M], -1), N // 2)
+    save("body_orm", np.stack([0.38 + 0.62 * ao, R, M], -1), N // 2)
 
 
 def head():
@@ -209,24 +232,23 @@ def head():
     fr = y < (ey + 0.055)
     skin_m = tg == T["skin"]
 
-    # Shiny sweaty bald dome & forehead (low roughness + sweat sheen + age freckles)
+    # Shiny sweaty bald dome & forehead (low roughness + subtle lower-side buzz shadow)
     dome = ss(ez + 0.025, HEAD_TOP - 0.010, z) * skin_m
     A = mix(A, hx("f4c4a8"), 0.25 * dome)
     R = R * (1.0 - 0.42 * dome) + 0.20 * dome
-    # Faint buzzed bald-side stubble shadow around lower sides & back of head (keeps him cleanly bald!)
     buzz_zone = ss(0.058, 0.080, ax) * ss(ez - 0.045, ez - 0.015, z) * ss(ez + 0.045, ez + 0.015, z) * (y > ey + 0.015) * skin_m
     buzz_back = (y > ey + 0.075) * ss(ez - 0.055, ez - 0.020, z) * ss(ez + 0.045, ez + 0.015, z) * skin_m
     buzz = np.clip(np.maximum(buzz_zone, buzz_back), 0, 1) * ss(0.1, 1.1, noise(P, 440.0))
     A = mix(A, hx("5c4438"), 0.34 * buzz)
 
-    # 3 deep curved anxious forehead worry creases (painted + normal-bumped!)
-    for z_wr, w_wr in ((ez + 0.036, 0.0022), (ez + 0.047, 0.0022), (ez + 0.058, 0.0020)):
+    # 3 deep curved anxious forehead worry creases
+    for z_wr, w_wr in ((ez + 0.037, 0.0020), (ez + 0.048, 0.0020), (ez + 0.059, 0.0018)):
         wr_arch = z_wr + 0.0035 * np.cos(np.clip(ax / 0.052, 0, 1) * math.pi * 0.5)
         wr = fr * skin_m * np.exp(-((z - wr_arch) / w_wr) ** 2) * ss(0.056, 0.020, ax)
-        A = mix(A, hx("8a4838"), 0.44 * wr)
-        H -= 0.00036 * wr
+        A = mix(A, hx("8a4838"), 0.42 * wr)
+        H -= 0.00034 * wr
 
-    # Flushed ruddy alcoholic/former-addict nose & weathered cheeks + deep nasolabial smile folds!
+    # Flushed ruddy bulbous nose, weathered cheeks & deep nasolabial smile folds
     A = mix(A, hx("d65852"), 0.54 * np.exp(-(x / 0.018) ** 2 - ((z - (ez - 0.030)) / 0.015) ** 2) * fr)
     A = mix(A, hx("f8ceb6"), 0.26 * np.exp(-(x / 0.007) ** 2 - ((z - (ez - 0.025)) / 0.007) ** 2) * fr)
     A = mix(A, hx("cf6258"), 0.34 * np.exp(-((ax - 0.044) / 0.022) ** 2 - ((z - (ez - 0.032)) / 0.018) ** 2) * fr)
@@ -235,16 +257,19 @@ def head():
     A = mix(A, hx("804236"), 0.50 * naso)
     H -= 0.00036 * naso
 
-    # HEAVY dark purple-red burnt-out under-eye bags + puffy lower eyelid crease!
+    # Heavy burnt-out purple-red under-eye bags + crisp dark eyelid/lashline rim framing the eyes!
     dx, dz = ax - ex, z - ez
     bag = fr * np.exp(-((dx) / 0.022) ** 2 - ((dz + 0.017) / 0.0080) ** 2)
     bag_cr = fr * np.exp(-((dx) / 0.020) ** 2 - ((dz + 0.021) / 0.0028) ** 2)
-    A = mix(A, hx("6c3244"), 0.72 * bag)
-    A = mix(A, hx("481e2c"), 0.65 * bag_cr)
-    H -= 0.00038 * bag_cr
-    A = mix(A, hx("96444c"), 0.48 * fr * np.exp(-((dx) / 0.019) ** 2 - ((dz - 0.012) / 0.0050) ** 2))
+    A = mix(A, hx("703648"), 0.68 * bag)
+    A = mix(A, hx("4c202e"), 0.60 * bag_cr)
+    H -= 0.00034 * bag_cr
+    # Clean dark cartoon eyelid outline along upper/lower lid crease (from m_lid!)
+    L_lid = lid / max(float(D["Skin_lid"].max()), 1e-6)
+    lid_rim = ss(0.18, 0.48, L_lid) * fr * skin_m
+    A = mix(A, hx("3c1c1e"), 0.55 * lid_rim)
 
-    # HEAVY patchy scruffy jaw, double-chin, jowl & upper-lip stubble (clearly visible like concept art!)
+    # Heavy patchy scruffy jaw, double-chin, jowl & upper-lip stubble
     jaw_st = (y < ey + 0.095) * ss(ez - 0.022, MOUTH_Z + 0.002, z) * ss(NECK_Z - 0.015, CHIN_Z - 0.005, z) * ss(0.092, 0.052, ax)
     ulip_st = fr * np.exp(-(x / 0.030) ** 2) * ss(MOUTH_Z + 0.020, MOUTH_Z + 0.008, z) * ss(MOUTH_Z + 0.001, MOUTH_Z + 0.006, z)
     stubble_zone = np.clip(np.maximum(jaw_st, ulip_st * 0.90), 0, 1) * skin_m
@@ -254,15 +279,17 @@ def head():
     H += 0.00024 * stubble_zone * dots
     R = R + 0.12 * stubble_zone * dots
 
-    # Thick worried furrowed dark eyebrows (inner ends lifted nervously!)
-    t_b = (ax - 0.008) / 0.042
-    asym_b = np.where(x > 0, 0.0025, -0.0020)
-    bz = ez + 0.021 + asym_b + 0.0075 * (1.0 - np.clip(t_b, 0, 1)) - 0.006 * np.clip(t_b, 0, 1) ** 2
-    bw = 0.0064 * (1.0 - 0.30 * np.clip(t_b, 0, 1) ** 2)
-    br_h = 0.55 + 0.45 * noise(P * [5.0, 1.0, 1.5], 280.0)
-    br = ss(bw + 0.0012, bw - 0.0006, np.abs(z - bz)) * (t_b > 0) * (t_b < 1) * fr
-    A = mix(A, hx("221814") * br_h[..., None], 0.96 * br)
-    H += 0.00070 * br * br_h
+    # ORGANIC ARCHED WORRIED EYEBROWS (tapered ends, curved above glasses rims — NO rectangular black bars!)
+    t_b = np.clip((ax - 0.008) / 0.038, 0.0, 1.0)
+    end_tap = ss(0.0, 0.14, t_b) * ss(1.0, 0.80, t_b)
+    asym_b = np.where(x > 0, 0.0020, -0.0015)
+    bz = ez + 0.0235 + asym_b + 0.0075 * np.sin(t_b * math.pi * 0.85) + 0.0035 * (1.0 - t_b) ** 2
+    bw = 0.0046 * (0.55 + 0.55 * np.sin(t_b * math.pi) ** 0.55)
+    br_h = 0.60 + 0.40 * noise(P * [5.5, 1.0, 1.5], 260.0)
+    br_edge = 0.0008 * noise(P * [6.0, 1.0, 1.5], 240.0)
+    br = ss(bw + 0.0010, bw - 0.0006, np.abs(z - bz + br_edge)) * end_tap * fr * skin_m
+    A = mix(A, hx("2a1c16") * br_h[..., None], 0.94 * br)
+    H += 0.00065 * br * br_h
     R = np.where(br > 0.3, 0.65, R)
 
     # Chapped weathered lips
@@ -271,14 +298,13 @@ def head():
     A = mix(A, hx("b4645e"), 0.72 * lm)
     R = R * (1.0 - lm) + lm * 0.28
 
-    # Mouth interior & crooked yellowed teeth with unmistakable missing front gap tooth!
+    # Mouth interior & crooked yellowed teeth with clear missing front gap tooth
     for k, c, r_ in (("mouth", "441018", 0.32), ("socket", "944c46", 0.48), ("tongue", "c25060", 0.24)):
         w_ = tg == T[k]
         A = np.where(w_[..., None], hx(c) * (1 + 0.12 * noise(P, 200.0))[..., None], A)
         R = np.where(w_, r_, R)
     te = tg == T["teeth"]
     ta = np.arctan2(x, -(y + 0.085))
-    # Prominent missing front-left tooth gap (dark cavity) + individual tooth seams
     gap_tooth = ss(0.085, 0.055, np.abs(ta - 0.065)) * (z > MOUTH_Z - 0.002)
     seams = g2((ta / 0.18 + 0.5) % 1.0 - 0.5, 0.075)
     t_col = mix(np.broadcast_to(hx("ebe0be"), P.shape), hx("cbb684"), 0.40 * ss(-0.2, 0.9, noise(P, 180.0)))
@@ -288,31 +314,30 @@ def head():
     R = np.where(te, 0.18, R)
     ao = np.where(np.isin(tg, [T["teeth"], T["tongue"]]), 0.88, np.where(tg == T["mouth"], np.maximum(ao, 0.40), ao))
 
-    # UNHINGED BLOODSHOT WIDE EYES WITH TINY MANIC PINPOINT PUPILS!
+    # EXPRESSIVE CARTOON UNHINGED EYES (crisp sclera, upper-lid shadow, readable iris+pupil, clean catchlight!)
     for idx_e, (u0, px_off, py_off, ir_r) in enumerate((
-        (0.60, 0.0014, 0.0008, 0.0032),
-        (0.73, -0.0018, -0.0010, 0.0028),
+        (0.60, 0.0015, 0.0006, 0.0056),
+        (0.73, -0.0016, -0.0004, 0.0050),
     )):
         X, Y = (uu - u0) / 0.055 * 0.0175, (vv - 0.79) / 0.055 * 0.0175
         r_e = np.hypot(X, Y)
         r_p = np.hypot(X - px_off, Y - py_off)
-        ang_p = np.arctan2(Y - py_off, X - px_off)
         E = (np.abs(uu - u0) < 0.06) & (np.abs(vv - 0.79) < 0.06)
-        C = np.broadcast_to(hx("faf4ec"), P.shape).copy()
-        # Prominent bloodshot red veins radiating from outer sclera corners
-        veins = ss(0.0065, 0.0155, r_e) * ss(0.50, 0.92, np.abs(np.sin(ang_p * 8.0 + r_e * 320.0)))
-        C = mix(C, hx("d24848"), 0.36 * ss(0.009, 0.0165, r_e) + 0.52 * veins)
-        # Tiny pale-hazel/grey iris ring + sharp pinpoint black pupil!
-        I = mix(np.broadcast_to(hx("7a6c58"), P.shape), hx("2c241e"), ss(ir_r * 0.65, ir_r * 0.98, r_p))
-        C = mix(C, I, ss(ir_r + 0.00025, ir_r - 0.00025, r_p))
-        C = mix(C, hx("050507"), ss(ir_r * 0.62 + 0.0002, ir_r * 0.62 - 0.0002, r_p))
-        C = mix(C, np.ones(3), 0.94 * ss(0.0012, 0.0007, np.hypot(X - px_off + 0.0012, Y - py_off - 0.0012)))
+        C = np.broadcast_to(hx("fbf9f5"), P.shape).copy()
+        # Soft outer-corner reddish-pink tiredness (NO ugly red stripes!) + upper eyelid cast shadow
+        C = mix(C, hx("d67474"), 0.22 * ss(0.0115, 0.0170, r_e))
+        C *= (1.0 - 0.30 * ss(0.0025, 0.0115, Y))[..., None]
+        # Readable dark-brown cartoon iris with crisp limbal ring
+        I = mix(np.broadcast_to(hx("4a3528"), P.shape), hx("120d0a"), ss(ir_r * 0.65, ir_r * 0.98, r_p))
+        C = mix(C, I, ss(ir_r + 0.0003, ir_r - 0.0003, r_p))
+        # Crisp black pupil + bright glossy white catchlight!
+        C = mix(C, hx("040406"), ss(ir_r * 0.68 + 0.00025, ir_r * 0.68 - 0.00025, r_p))
+        C = mix(C, np.ones(3), 0.96 * ss(0.0018, 0.0011, np.hypot(X - px_off + 0.0018, Y - py_off - 0.0018)))
         A = np.where(E[..., None], C, A)
         R = np.where(E, 0.03, R)
         H = np.where(E, 0.0, H)
         ao = np.where(E, 1.0, ao)
 
-    # Tiny stray hair wisp strips
     x0, x1, y0, y1 = 0.545, 0.995, 0.01, 0.70
     HS = (uu > x0) & (uu < x1) & (vv > y0) & (vv < y1)
     A = np.where(HS[..., None], hx("362822"), A)
@@ -359,31 +384,13 @@ def acc():
 
     flat = lambda c: np.broadcast_to(hx(c), A.shape)
 
-    # --- Rumpled sweat-stained off-white collared button-up shirt!
-    def shirt_tex(u, v):
-        C = mix(flat("dcd6c8"), hx("b4ab96"), 0.30 * ss(-0.1, 1.4, n1))
-        wr = 0.5 + 0.5 * np.sin(v * 22.0 + u * 8.0 + 1.2 * n1)
-        C = mix(C, hx("a89e88"), 0.22 * (1.0 - wr))
-        stains = np.zeros_like(u)
-        for su, sv, sr in ((0.46, 0.72, 0.070), (0.56, 0.66, 0.060), (0.42, 0.36, 0.055), (0.58, 0.28, 0.065)):
-            d = np.hypot((u - su) * 1.1, (v - sv) * 1.3) + 0.015 * n1
-            stains = np.maximum(stains, ss(sr * 1.2, sr * 0.3, d))
-        C = mix(C, hx("ad9870"), 0.55 * stains)
-        C = mix(C, hx("b6a278"), 0.32 * ss(0.86, 1.0, v))
-        return C
-
-    put("shirt", shirt_tex, lambda u, v: 0.00022 * np.sin(v * 22.0 + u * 8.0) + 0.00012 * n1 + 0.00003 * n2, 0.84, 0.0)
-    put("collar", lambda u, v: mix(flat("e4dfd2"), hx("b8b09c"), 0.34 * ss(0.0, 1.3, n1)), lambda u, v: 0.00010 * n1 + 0.00003 * n2, 0.80, 0.0)
-    put("button", lambda u, v: mix(flat("787064"), hx("423c36"), 0.36 * ss(0.0, 1.2, n2)), lambda u, v: 0.00005 * n2, 0.30, 0.15)
-
-    # Dark tortoiseshell glasses frames
+    # Shirt collar & placket matching the surface-cut shirt off-white tone!
+    put("collar", lambda u, v: mix(flat("e0dacd"), hx("b8b09c"), 0.30 * ss(0.0, 1.3, n1)), lambda u, v: 0.00010 * n1 + 0.00003 * n2, 0.80, 0.0)
+    put("button", lambda u, v: mix(flat("726a5e"), hx("3c3630"), 0.36 * ss(0.0, 1.2, n2)), lambda u, v: 0.00005 * n2, 0.30, 0.15)
     put("glasses", lambda u, v: mix(flat("2a1a12"), hx("5e3820"), 0.40 * ss(0.3, 1.3, n1)), lambda u, v: 0.00003 * n2, 0.22, 0.08)
-
-    # Brown leather belt & brushed steel buckle
     put("belt", lambda u, v: mix(flat("5a3620"), hx("382012"), 0.38 * ss(-0.1, 1.3, n1)), lambda u, v: 0.00012 * n2, 0.46, 0.0)
     put("buckle", lambda u, v: mix(flat("cad0d8"), hx("7c8490"), 0.34 * ss(-0.1, 1.3, n1)), lambda u, v: 0.00004 * np.sin(u * 180.0), 0.22, 1.0)
 
-    # Olive-drab woven canvas tactical sling & ribbed shoulder pad!
     def sling_tex(u, v):
         web = 0.5 + 0.5 * np.sin(u * 140.0) * np.sin(v * 80.0)
         C = mix(flat("626444"), hx("42442c"), 0.30 * ss(-0.1, 1.3, n1) + 0.16 * web)
@@ -392,29 +399,25 @@ def acc():
 
     put("sling", sling_tex, lambda u, v: 0.00020 * np.sin(u * 140.0) + 0.00010 * n2, 0.84, 0.0)
     put("sling_pad", lambda u, v: mix(flat("525438"), hx("343624"), 0.36 * ss(-0.1, 1.2, n1)), lambda u, v: 0.00024 * np.sin(u * 90.0) + 0.00012 * n2, 0.86, 0.0)
+    put("pants", lambda u, v: mix(flat("68764e"), hx("485434"), 0.32 * ss(0.0, 1.3, n1)), lambda u, v: 0.00014 * n2, 0.78, 0.0)
 
-    # Classic brown leather penny loafers & dark rubber soles!
     def loafer_tex(u, v):
         C = mix(flat("78482c"), hx("4a2a16"), 0.38 * ss(-0.1, 1.3, n1) + 0.28 * ss(0.22, 0.0, v))
-        C = mix(C, hx("9c6440"), 0.22 * ss(0.3, 1.2, -n1))
-        return C
+        return mix(C, hx("9c6440"), 0.22 * ss(0.3, 1.2, -n1))
 
     put("loafer", loafer_tex, lambda u, v: 0.00010 * n2 + 0.00008 * n1, 0.38, 0.0)
     put("loafer_sole", lambda u, v: mix(flat("2a1c14"), hx("18100c"), 0.36 * ss(0.0, 1.2, n1)), lambda u, v: 0.00018 * n2, 0.72, 0.0)
 
-    # Tactical precision sniper rifle: matte gunmetal, FDE/olive polymer stock/handguard, knurled rubber grip, blue scope glass!
     put("gun_metal", lambda u, v: mix(flat("34383e"), hx("1c1e22"), 0.42 * ss(-0.1, 1.3, n1)), lambda u, v: 0.00006 * np.sin(u * 200.0) + 0.00005 * n2, 0.34, 0.92)
 
     def fde_tex(u, v):
         C = mix(flat("6b664a"), hx("4a4632"), 0.32 * ss(-0.1, 1.3, n1))
-        # M-LOK / tactical ventilation slot accents
         slots = ss(0.20, 0.10, np.abs(((u * 8.0) % 1.0) - 0.5)) * ss(0.26, 0.14, np.abs(((v * 3.0) % 1.0) - 0.5))
         return mix(C, hx("222422"), 0.65 * slots)
 
     put("gun_fde", fde_tex, lambda u, v: 0.00014 * n2 - 0.00025 * ss(0.20, 0.10, np.abs(((u * 8.0) % 1.0) - 0.5)) * ss(0.26, 0.14, np.abs(((v * 3.0) % 1.0) - 0.5)), 0.58, 0.12)
     put("gun_grip", lambda u, v: mix(flat("202224"), hx("101112"), 0.40 * (np.sin(u * 160.0) * np.sin(v * 160.0) > 0.2)), lambda u, v: 0.00022 * np.sin(u * 160.0) * np.sin(v * 160.0), 0.72, 0.05)
     put("scope_lens", lambda u, v: mix(flat("1e4e6e"), hx("5cb8e6"), 0.55 * ss(0.45, 0.10, np.hypot(u - 0.35, v - 0.65))), lambda u, v: 0.0, 0.06, 0.85)
-    put("pants", lambda u, v: mix(flat("68764e"), hx("485434"), 0.32 * ss(0.0, 1.3, n1)), lambda u, v: 0.00014 * n2, 0.78, 0.0)
 
     X = np.stack([uu * 0.42, vv * 0.42, vv * 0], -1)
     save("acc_albedo", A)
@@ -423,7 +426,6 @@ def acc():
 
 
 def glass():
-    """RGBA texture for curved eyeglass lenses with crisp diagonal reflection glint."""
     N = 512
     vv, uu = np.meshgrid(1.0 - (np.arange(N) + 0.5) / N, (np.arange(N) + 0.5) / N, indexing="ij")
     glint = g2(np.abs((uu * 2.0 - 0.35) + (vv - 0.65) * 0.7), 0.075) + 0.45 * g2(np.abs((uu * 2.0 - 0.52) + (vv - 0.52) * 0.7), 0.035)

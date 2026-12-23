@@ -93,8 +93,8 @@ EASE = dict(
     snap=lambda f: 1 - (1 - min(1.0, f * 2.0)) ** 4,
 )
 
-# Wider arm clearance around the big Peter-Griffin belly!
-ARM = dict(th=28, ph=16, bd=34, bx=0, by=0, bz=1, fist=0.30, wx=0, wz=0, tw=0, shr=0, point=0)
+# Wider arm clearance around the broad Peter-Griffin belly & hips!
+ARM = dict(th=34, ph=14, bd=38, bx=0, by=0, bz=1, fist=0.30, wx=0, wz=0, tw=0, shr=0, point=0)
 CON = ("hip", "knee", "chest")
 BASE = dict(
     yaw=0, rx=0, ry=0, rz=0, hx=0, hy=-0.045, hz=0,

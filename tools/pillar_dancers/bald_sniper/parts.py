@@ -1,16 +1,12 @@
-"""3D parts for Unhinged Bald Sniper Dad Backup Dancer matching the 2D concept art 1:1:
-- Tiny subtle balding stray side wisps (mostly shiny bald dome)
-- Chunky crooked dark tortoiseshell round glasses w/ silver hinges, nose pads & glossy curved lenses
-- Rumpled sweat-stained unbuttoned white short-sleeve collared button-up shirt (smooth torso BVH drape over
-  his Peter-Griffin beer belly, open V-neck, folded shirt collar flaps, front placket + buttons, untucked hem flare,
-  seamless short sleeves w/ small tear notch on right sleeve)
-- Brown leather belt w/ beveled silver buckle, prong & 5 olive belt loops hugging waist below belly
-- Classic brown leather penny loafers w/ dark rubber sole & heel, moc-toe apron, and penny saddle strap
-- Olive-drab padded tactical canvas sling raycast flush onto the outer shirt surface (zero floating/clipping!)
-  w/ shoulder pad and gunmetal adjustment buckles
-- Detailed back-slung precision tactical sniper rifle (adjustable cheek-riser stock, pistol grip, receiver,
-  bolt handle, box magazine, vented rail handguard, folding twin-leg bipod, fluted barrel + ported muzzle brake,
-  and big variable tactical scope w/ turrets, rings & tinted lenses)."""
+"""3D parts for Unhinged Bald Sniper Dad Backup Dancer (v3) matching the 2D concept art 1:1:
+- Crooked dark tortoiseshell round glasses w/ silver hinges & glossy curved lenses
+- Open C-shaped folded dress-shirt collar (zero spikes!) + front button placket & 4 buttons snapped to surface-cut shirt
+- Brown leather belt w/ silver rectangular buckle, prong & 5 fitted olive belt loops hugging exact waistband
+- Classic brown leather penny loafers w/ dark rubber soles, moc-toe ridge & penny saddle straps
+- Stocky, accurately proportioned (1.08m) side-flat tactical sniper rifle resting snugly against his back:
+  scope inward-up beside neck, bipod/mag/grip outward past right shoulder, chunky cheek-riser stock,
+  vented FDE handguard, heavy bull barrel + 3-port brake, large tactical scope, and twin swivel D-rings
+- Flush-draped 40-point olive canvas sling terminating cleanly at rifle swivels w/ tapered shoulder pad & flat tangent-aligned slider buckle."""
 import math
 import numpy as np
 from mathutils import Vector
@@ -18,23 +14,21 @@ from mathutils.bvhtree import BVHTree
 
 # Acc atlas UV rectangles (x0, x1, y0, y1), v up — zero overlaps
 RECT = dict(
-    shirt=(0.00, 0.42, 0.56, 0.99),
-    collar=(0.43, 0.68, 0.78, 0.99),
-    button=(0.69, 0.80, 0.88, 0.99),
-    glasses=(0.81, 0.99, 0.78, 0.99),
-    belt=(0.43, 0.68, 0.56, 0.77),
-    buckle=(0.69, 0.84, 0.56, 0.77),
-    sling=(0.85, 0.99, 0.56, 0.77),
-    sling_pad=(0.69, 0.84, 0.78, 0.87),
-    loafer=(0.00, 0.36, 0.24, 0.55),
-    loafer_sole=(0.37, 0.56, 0.24, 0.55),
-    gun_metal=(0.57, 0.78, 0.24, 0.55),
-    gun_fde=(0.79, 0.99, 0.24, 0.55),
-    gun_grip=(0.00, 0.30, 0.01, 0.23),
-    scope_lens=(0.31, 0.55, 0.01, 0.23),
-    pants=(0.56, 0.99, 0.01, 0.23),
+    collar=(0.00, 0.34, 0.72, 0.99),
+    button=(0.35, 0.48, 0.84, 0.99),
+    glasses=(0.49, 0.74, 0.72, 0.99),
+    belt=(0.75, 0.99, 0.72, 0.99),
+    buckle=(0.35, 0.48, 0.72, 0.83),
+    sling=(0.00, 0.34, 0.48, 0.71),
+    sling_pad=(0.35, 0.60, 0.48, 0.71),
+    pants=(0.61, 0.99, 0.48, 0.71),
+    loafer=(0.00, 0.36, 0.24, 0.47),
+    loafer_sole=(0.37, 0.56, 0.24, 0.47),
+    gun_metal=(0.57, 0.78, 0.24, 0.47),
+    gun_fde=(0.79, 0.99, 0.24, 0.47),
+    gun_grip=(0.00, 0.36, 0.01, 0.23),
+    scope_lens=(0.37, 0.70, 0.01, 0.23),
 )
-HAIR = (0.545, 0.995, 0.01, 0.70)
 
 
 class P:
@@ -187,7 +181,7 @@ def tube(p, pts, r0, r1, tag, wf, rect, k=6, cap0=True, cap1=True, segs=None):
 
 
 def ribbon_surf(p, pts, norms, half_w, half_t, tag, wf, rect, cap0=True, cap1=True):
-    """Flat strap whose thickness direction aligns with explicit surface normals norms[i]."""
+    """Flat strap whose thickness aligns with explicit surface normals norms[i]."""
     rows = []
     ws = []
     m = len(pts)
@@ -205,26 +199,6 @@ def ribbon_surf(p, pts, norms, half_w, half_t, tag, wf, rect, cap0=True, cap1=Tr
         rows.append([c - a_ * w_ + n * th_, c + a_ * w_ + n * th_, c + a_ * w_ - n * th_, c - a_ * w_ - n * th_])
         ws.append(wf(c, t))
     grid(p, rows, tag, np.array(ws), rect, close=True, cap0=cap0, cap1=cap1)
-
-
-def lock(p, pts, width, thick, tag, wf, strip, n=7, k=4, out=None, tip=0.05):
-    C = curve(pts, n)
-    rows = []
-    ws = []
-    for i, c in enumerate(C):
-        t = i / (n - 1)
-        d = C[min(i + 1, n - 1)] - C[max(i - 1, 0)]
-        d /= max(np.linalg.norm(d), 1e-8)
-        o = np.asarray(out(c), float)
-        o -= d * np.dot(o, d)
-        o /= max(np.linalg.norm(o), 1e-6)
-        a = np.cross(d, o)
-        prof = max(tip, 1.0 - t ** 1.3)
-        rows.append([c + a * math.cos(q) * width * prof + o * math.sin(q) * thick * prof for q in np.linspace(0, 2 * math.pi, k, endpoint=False)])
-        ws.append(wf(c, t))
-    x0, x1, y0, y1 = HAIR
-    cw = (x1 - x0) / 4
-    grid(p, rows, tag, np.array(ws), (x0 + cw * strip, x0 + cw * (strip + 1), y0, y1), cap1=True, flip=True)
 
 
 def mhuv(c, sel):
@@ -248,6 +222,7 @@ def build(c):
     EYE_L, EYE_R, EYE_Z, EYE_Y, HEAD_TOP, NECK_Z, MOUTH_Z, WAIST_Z0, HEM_Z0, ANKLE_Z0, HEAD_CY0 = [
         c[k] for k in ("EYE_L", "EYE_R", "EYE_Z", "EYE_Y", "HEAD_TOP", "NECK_Z", "MOUTH_Z", "WAIST_Z0", "HEM_Z0", "ANKLE_Z0", "HEAD_CY0")
     ]
+    SH_Z0_RAW, SH_Y0_RAW, GUT_ZC0 = c["SH_Z0_RAW"], c["SH_Y0_RAW"], c["GUT_ZC0"]
     nb = len(BI)
 
     def B(**k):
@@ -260,29 +235,29 @@ def build(c):
 
     sk_v = [v.co[:] for v in sk.data.vertices]
     sk_f = [tuple(p.vertices) for p in sk.data.polygons]
-    bvh = BVHTree.FromPolygons(sk_v, sk_f)
+    sk_tag = np.zeros(len(sk.data.polygons), int)
+    sk.data.attributes["tag"].data.foreach_get("value", sk_tag)
+
     sk_w = np.zeros((len(sk.data.vertices), nb))
     for i, v in enumerate(sk.data.vertices):
         for g in v.groups:
             if g.group < nb:
                 sk_w[i, g.group] = g.weight
 
-    SH_L = HEAD["upperarm_l"]
-    SH_R = HEAD["upperarm_r"]
-    SH_Z_S = float(SH_L[2])
-    SH_X_S = abs(float(SH_L[0]))
-    SH_Y_S = float(SH_L[1])
-    WAIST_Z_S = float(cz((0, 0, WAIST_Z0))[2])
-    SHIRT_BOT_Z = WAIST_Z_S - 0.014
-
-    # Strict torso-only BVH: exclude ALL arm/hand/finger bones AND vertices outside shoulder X so rays NEVER hit arms/fingers!
+    # Exact subset BVHs built from the actual surface-cut Shirt and Pants faces!
     arm_prefixes = ("upperarm", "lowerarm", "hand", "thumb", "index", "middle", "ring", "pinky")
     arm_cols = [BI[n] for n in BI if n.startswith(arm_prefixes)]
-    v_arm = sk_w[:, arm_cols].sum(axis=1) > 0.25
-    sk_f_torso = [f for f in sk_f if not any(v_arm[vi] or abs(sk_v[vi][0]) > SH_X_S * 0.96 for vi in f)]
-    bvh_torso = BVHTree.FromPolygons(sk_v, sk_f_torso)
+    v_arm = sk_w[:, arm_cols].sum(axis=1) > 0.35
 
-    def skinw(pt, tree=bvh, faces=sk_f):
+    sk_f_shirt_torso = [sk_f[i] for i in range(len(sk_f)) if sk_tag[i] == T["shirt"] and not any(v_arm[vi] for vi in sk_f[i])]
+    sk_f_pants = [sk_f[i] for i in range(len(sk_f)) if sk_tag[i] == T["pants"]]
+    sk_f_body = [sk_f[i] for i in range(len(sk_f)) if not any(v_arm[vi] for vi in sk_f[i])]
+
+    bvh_shirt = BVHTree.FromPolygons(sk_v, sk_f_shirt_torso)
+    bvh_pants = BVHTree.FromPolygons(sk_v, sk_f_pants)
+    bvh_body = BVHTree.FromPolygons(sk_v, sk_f_body)
+
+    def skinw(pt, tree=bvh_body, faces=sk_f_body):
         co, _, fi, _ = tree.find_nearest(Vector(pt))
         if fi is None:
             return B(spine_02=1)
@@ -290,14 +265,17 @@ def build(c):
         s = ws.sum()
         return ws / s if s > 1e-6 else B(spine_02=1)
 
-    def skinw_torso(pt):
-        return skinw(pt, tree=bvh_torso, faces=sk_f_torso)
+    def skinw_shirt(pt):
+        return skinw(pt, tree=bvh_shirt, faces=sk_f_shirt_torso)
 
-    def hit(orig, d, tree=bvh):
-        h, n, _, _ = tree.ray_cast(Vector(orig), Vector(d))
-        if h is None:
-            h, n, _, _ = tree.find_nearest(Vector(orig))
-        return np.array(h), np.array(n)
+    def skinw_pants(pt):
+        return skinw(pt, tree=bvh_pants, faces=sk_f_pants)
+
+    SH_L = HEAD["upperarm_l"]
+    SH_Z_S = float(SH_L[2])
+    SH_Y_S = float(SH_L[1])
+    WAIST_Z_S = float(cz((0, 0, WAIST_Z0))[2])
+    GUT_Z_S = float(cz((0, 0, GUT_ZC0))[2])
 
     hair = P(nb)
     acc = P(nb)
@@ -306,219 +284,150 @@ def build(c):
     rw_gun = B(rifle=1.0)
     Cc = cz((0.0, HEAD_CY0, EYE_Z + 0.025))
 
-    # ================================================================= 1. TINY HIDDEN DUMMY HAIR (keeps him 100% cleanly bald!)
+    # ================================================================= 1. TINY HIDDEN DUMMY HAIR (cleanly bald!)
     ball(hair, Cc, 0.001, T["hair"], hw, (0.56, 0.62, 0.05, 0.12), n=4, m=3)
 
-    # ================================================================= 2. CROOKED DARK ROUND GLASSES + HINGES + LENSES
+    # ================================================================= 2. CROOKED DARK TORTOISESHELL ROUND GLASSES
     el_s = S[np.unique(F[G == "helper-l-eye"])].mean(0)
     er_s = S[np.unique(F[G == "helper-r-eye"])].mean(0)
-    g_y = float(min(el_s[1], er_s[1])) - 0.024
-    # Askew/crooked tilt matching the unhinged concept art
-    gl_c = np.array([float(el_s[0]) + 0.0045, g_y, float(el_s[2]) + 0.0030])
-    gr_c = np.array([float(er_s[0]) - 0.0045, g_y, float(er_s[2]) - 0.0034])
-    R_gl = 0.0265
+    g_y = float(min(el_s[1], er_s[1])) - 0.023
+    # Askew/crooked tilt matching the unhinged concept art, seated cleanly below the arched brows!
+    gl_c = np.array([float(el_s[0]) + 0.0040, g_y, float(el_s[2]) + 0.0022])
+    gr_c = np.array([float(er_s[0]) - 0.0040, g_y, float(er_s[2]) - 0.0026])
+    R_gl = 0.0255
 
     for sx, gc in ((1, gl_c), (-1, gr_c)):
-        torus(acc, gc, (0, -1, 0), R_gl, 0.0046, T["glasses"], hw, RECT["glasses"], n=24, k=8, sx=1.06, sy=0.96)
+        torus(acc, gc, (0, -1, 0), R_gl, 0.0044, T["glasses"], hw, RECT["glasses"], n=24, k=8, sx=1.06, sy=0.95)
         lens_rows = [
-            [gc + np.array([math.cos(th) * r_ * 1.04, -0.0020 * (1 - r_ / R_gl), math.sin(th) * r_ * 0.94]) for th in np.linspace(0, 2 * math.pi, 18, endpoint=False)]
+            [gc + np.array([math.cos(th) * r_ * 1.04, -0.0020 * (1 - r_ / R_gl), math.sin(th) * r_ * 0.93]) for th in np.linspace(0, 2 * math.pi, 18, endpoint=False)]
             for r_ in (R_gl * 0.90, R_gl * 0.48, R_gl * 0.08)
         ]
         grid(glass, lens_rows, T["glass"], hw, (0.04, 0.48, 0.04, 0.96), cap1=True)
-        # Temple hinge + ear arm
         p_hg = gc + np.array([sx * (R_gl * 1.06 + 0.003), 0.003, 0.003])
-        box(acc, p_hg, (0, 1, 0), (0.0042, 0.0032, 0.0048), T["buckle"], hw, RECT["buckle"])
+        box(acc, p_hg, (0, 1, 0), (0.0040, 0.0030, 0.0045), T["buckle"], hw, RECT["buckle"])
         p_t0 = p_hg + np.array([sx * 0.002, 0.003, 0.0])
         p_t1 = np.array([sx * (abs(gc[0]) + R_gl + 0.022), gc[1] + 0.055, gc[2] + 0.002])
         p_t2 = np.array([sx * (abs(gc[0]) + R_gl + 0.020), gc[1] + 0.125, gc[2] - 0.002])
         p_t3 = np.array([sx * (abs(gc[0]) + R_gl + 0.014), gc[1] + 0.152, gc[2] - 0.028])
-        tube(acc, [p_t0, p_t1, p_t2, p_t3], 0.0038, 0.0028, T["glasses"], lambda a, b: hw, RECT["glasses"], k=6)
+        tube(acc, [p_t0, p_t1, p_t2, p_t3], 0.0036, 0.0026, T["glasses"], lambda a, b: hw, RECT["glasses"], k=6)
 
     p_br_l = gl_c + np.array([-R_gl * 1.02, 0, 0.003])
     p_br_r = gr_c + np.array([R_gl * 1.02, 0, 0.003])
     p_br_m = 0.5 * (p_br_l + p_br_r) + np.array([0, -0.004, 0.005])
-    tube(acc, [p_br_l, p_br_m, p_br_r], 0.0038, 0.0038, T["glasses"], lambda a, b: hw, RECT["glasses"], k=6)
+    tube(acc, [p_br_l, p_br_m, p_br_r], 0.0036, 0.0036, T["glasses"], lambda a, b: hw, RECT["glasses"], k=6)
 
-    # ================================================================= 3. RUMPLED SWEAT-STAINED UNBUTTONED WHITE COLLARED SHIRT
-    n_ang = 56
-    n_body = 16
-    n_yoke = 5
-    angs = np.linspace(math.pi, 3.0 * math.pi, n_ang, endpoint=False)
+    # ================================================================= 3. OPEN C-SHAPED DRESS COLLAR + PLACKET + 4 BUTTONS
+    # Open strip from front-left V-neck edge (+0.28 rad) around back (pi) to front-right (-0.28 rad): ZERO V-cusp spikes!
+    n_col = 32
+    col_angs = np.linspace(0.28, 2.0 * math.pi - 0.28, n_col)
+    col_base = []
+    col_nrm = []
+    for a in col_angs:
+        z_n0 = max(SH_Z0_RAW - 0.055, (NECK_Z - 0.012) - 0.092 * max(0.0, math.cos(a)) ** 2.2)
+        p_est = cz((math.sin(a) * 0.092, SH_Y0_RAW - math.cos(a) * 0.092, z_n0))
+        h_, n_, _, _ = bvh_shirt.find_nearest(Vector(p_est))
+        h_v, n_v = np.array(h_, float), np.array(n_, float)
+        d_rad = np.array([math.sin(a), -math.cos(a), 0.0])
+        if np.dot(n_v, d_rad) < 0:
+            n_v = -n_v
+        col_base.append(h_v + n_v * 0.004)
+        col_nrm.append(n_v)
 
-    raw_rad = np.zeros((n_body, n_ang))
-    z_grid = np.zeros((n_body, n_ang))
-    for iz in range(n_body):
-        tv = iz / (n_body - 1)
-        for ia, a in enumerate(angs):
-            d = np.array([math.sin(a), -math.cos(a), 0.0])
-            # Partially untucked corner flapping down over left-front waist (+X front)
-            untuck = -0.052 * math.exp(-(((a - (2.0 * math.pi + 0.28)) / 0.34) ** 2))
-            rumple_z = 0.007 * math.sin(a * 5.0 + 0.4) + 0.004 * math.cos(a * 9.0)
-            z_lo = SHIRT_BOT_Z + untuck + rumple_z
-            side_w = abs(math.sin(a)) ** 1.35
-            z_sh_top = SH_Z_S + 0.022 + 0.020 * side_w - 0.010 * max(0.0, math.cos(a)) ** 1.5
-            zz = z_lo * (1.0 - tv) + z_sh_top * tv
-            z_grid[iz, ia] = zz
-            r_max = 0.0
-            for dz_s in (-0.010, 0.0, 0.010):
-                h_, _ = hit(np.array([0.0, SH_Y_S, zz + dz_s]) + d * 0.60, -d, tree=bvh_torso)
-                r_max = max(r_max, float(np.hypot(h_[0], h_[1] - SH_Y_S)))
-            # Generous front/belly radius cap (0.38m), tight torso-side cap (SH_X_S * 1.02) so zero wings ever form!
-            r_cap = (SH_X_S * 1.02) * side_w + 0.38 * (1.0 - side_w)
-            r_min = (SH_X_S * 0.90 * side_w + 0.14 * (1.0 - side_w)) if tv > 0.65 else 0.12
-            raw_rad[iz, ia] = min(max(r_max, r_min), r_cap)
-
-    # Smooth outward-only envelope so cotton drapes softly WITHOUT ever cutting inside chest or belly!
-    smooth_rad = raw_rad.copy()
+    # Smooth collar base & normals
     for _ in range(3):
-        sm = 0.25 * np.roll(smooth_rad, -1, axis=1) + 0.50 * smooth_rad + 0.25 * np.roll(smooth_rad, 1, axis=1)
-        smooth_rad = np.maximum(smooth_rad, sm)
+        nb_ = col_base.copy()
+        nn_ = col_nrm.copy()
+        for i in range(1, n_col - 1):
+            nb_[i] = 0.25 * col_base[i - 1] + 0.50 * col_base[i] + 0.25 * col_base[i + 1]
+            v_n = 0.25 * col_nrm[i - 1] + 0.50 * col_nrm[i] + 0.25 * col_nrm[i + 1]
+            nn_[i] = v_n / max(np.linalg.norm(v_n), 1e-6)
+        col_base, col_nrm = nb_, nn_
 
-    sh_rows = []
-    sh_ws = []
-    for iz in range(n_body):
-        tv = iz / (n_body - 1)
-        ring = []
-        rw = []
-        for ia, a in enumerate(angs):
-            zz = z_grid[iz, ia]
-            crease = (0.0035 * math.sin(tv * 18.0 + a * 2.0) + 0.0022 * math.cos(a * 7.0)) * (1.0 - 0.5 * tv)
-            drape = (0.022 * (1.0 - tv) + 0.016 * tv) + crease
-            r_cur = smooth_rad[iz, ia] + drape
-            pt = np.array([math.sin(a) * r_cur, SH_Y_S - math.cos(a) * r_cur, zz])
-            ring.append(pt)
-            rw.append(skinw_torso(pt))
-        sh_rows.append(ring)
-        sh_ws.append(rw)
+    col_rows = [[], [], []]
+    for i, a in enumerate(col_angs):
+        q = col_base[i]
+        nv = col_nrm[i]
+        # Soft pointed flap near front ends (t_front near 1), compact rolled band at back neck
+        front_f = max(0.0, math.cos(a))
+        lift = 0.018 * (1.0 - 0.45 * front_f)
+        flap_len = 0.026 + 0.022 * front_f
+        rad_out = np.array([math.sin(a), -math.cos(a), 0.0])
+        # Row 0: tucked cleanly on neckline; Row 1: collar fold crest; Row 2: soft flat collar point resting on chest!
+        col_rows[0].append(q - np.array([0, 0, 0.005]))
+        col_rows[1].append(q + np.array([0, 0, lift]) + rad_out * 0.008)
+        p_tip = q + rad_out * (flap_len * 0.72) + np.array([0, 0, -flap_len * 0.70])
+        ht, nt, _, _ = bvh_shirt.find_nearest(Vector(p_tip))
+        ht_v = np.array(ht, float)
+        nt_v = np.array(nt, float)
+        if np.dot(nt_v, rad_out) < 0:
+            nt_v = -nt_v
+        # Keep collar tip resting snugly right outside the shirt surface!
+        p_tip_surf = ht_v + nt_v * 0.007
+        col_rows[2].append(0.55 * p_tip_surf + 0.45 * p_tip)
 
-    # Shoulder yoke curving cleanly over the trapezius up to an unbuttoned open V-neck collar!
-    neck_rx, neck_ry = 0.078, 0.082
-    neck_ring = []
-    for ia, a in enumerate(angs):
-        v_dip = 0.064 * max(0.0, math.cos(a)) ** 3.2
-        zn = SH_Z_S + 0.082 - v_dip
-        nx_ = math.sin(a) * neck_rx
-        ny_ = SH_Y_S - math.cos(a) * neck_ry
-        h_n, _ = hit(np.array([nx_, ny_, zn]) + np.array([math.sin(a), -math.cos(a), 0.20]) * 0.35, np.array([-math.sin(a), math.cos(a), -0.20]), tree=bvh_torso)
-        if np.hypot(h_n[0], h_n[1] - SH_Y_S) > np.hypot(nx_, ny_ - SH_Y_S) - 0.012:
-            nx_, ny_ = h_n[0] + math.sin(a) * 0.015, h_n[1] - math.cos(a) * 0.015
-        neck_ring.append(np.array([nx_, ny_, zn]))
+    col_w = [skinw_shirt(q) for r in col_rows for q in r]
+    grid(acc, col_rows, T["collar"], np.array(col_w), RECT["collar"], close=False)
 
-    sh_edge = sh_rows[-1]
-    for iy in range(1, n_yoke + 1):
-        ty = iy / n_yoke
-        ring = []
-        rw = []
-        for ia, a in enumerate(angs):
-            p0 = sh_edge[ia]
-            p1 = neck_ring[ia]
-            p_cand = p0 * (1.0 - ty) + p1 * ty + np.array([0.0, 0.0, 0.022 * math.sin(ty * math.pi) * (0.4 + 0.6 * abs(math.sin(a)))])
-            h_top, _ = hit(np.array([p_cand[0], p_cand[1], SH_Z_S + 0.140]), (0.0, 0.0, -1.0), tree=bvh_torso)
-            if (SH_Z_S - 0.02) < h_top[2] < (SH_Z_S + 0.105) and p_cand[2] < h_top[2] + 0.018:
-                p_cand[2] = h_top[2] + 0.018
-            # Also push outward radially if front clavicle/upper chest is close
-            d_rad = np.array([math.sin(a), -math.cos(a), 0.0])
-            h_r, _ = hit(np.array([0.0, SH_Y_S, p_cand[2]]) + d_rad * 0.50, -d_rad, tree=bvh_torso)
-            r_h = float(np.hypot(h_r[0], h_r[1] - SH_Y_S))
-            r_c = float(np.hypot(p_cand[0], p_cand[1] - SH_Y_S))
-            if ty < 0.85 and r_c < r_h + 0.016:
-                scale_r = (r_h + 0.016) / max(r_c, 1e-4)
-                p_cand[0] *= scale_r
-                p_cand[1] = SH_Y_S + (p_cand[1] - SH_Y_S) * scale_r
-            ring.append(p_cand)
-            rw.append(skinw_torso(p_cand))
-        sh_rows.append(ring)
-        sh_ws.append(rw)
+    # Center front shirt placket & 4 crisp buttons snapped flush onto the surface-cut shirt!
+    z_pl_hi = float(cz((0, -0.10, SH_Z0_RAW - 0.055))[2])
+    z_pl_lo = WAIST_Z_S - 0.010
+    pl_pts, pl_ns = [], []
+    for zz in np.linspace(z_pl_lo, z_pl_hi, 14):
+        h_, n_, _, _ = bvh_shirt.ray_cast(Vector((0.0, SH_Y_S - 0.55, zz)), Vector((0.0, 1.0, 0.0)))
+        if h_ is None:
+            h_, n_, _, _ = bvh_shirt.find_nearest(Vector((0.0, SH_Y_S - 0.28, zz)))
+        hv, nv = np.array(h_, float), np.array(n_, float)
+        if nv[1] > 0:
+            nv = -nv
+        pl_pts.append(hv + nv * 0.0035)
+        pl_ns.append(nv)
+    ribbon_surf(acc, pl_pts, pl_ns, 0.013, 0.0024, T["collar"], lambda c_, t_: skinw_shirt(c_), RECT["collar"])
+    for idx_b in (2, 5, 8, 11):
+        pb = pl_pts[idx_b] + pl_ns[idx_b] * 0.0035
+        ball(acc, pb, 0.0068, T["button"], skinw_shirt(pb), RECT["button"], n=8, m=4, sc=(1.0, 0.45, 1.0))
 
-    # Solidified rolled inner shirt hem
-    hem_in = [np.array([q[0] * 0.94, SH_Y_S + (q[1] - SH_Y_S) * 0.94, q[2] + 0.006]) for q in sh_rows[0]]
-    sh_rows_full = [hem_in] + sh_rows
-    sh_ws_full = [sh_ws[0]] + sh_ws
-    sh_w_flat = [w_ for rw in sh_ws_full for w_ in rw]
-    shirt_v_start = len(acc.v)
-    shirt_f_start = len(acc.f)
-    grid(acc, sh_rows_full, T["shirt"], np.array(sh_w_flat), RECT["shirt"], close=True)
-    bvh_shirt = BVHTree.FromPolygons(acc.v[shirt_v_start:], [[idx - shirt_v_start for idx in f] for f in acc.f[shirt_f_start:]])
-
-    # Crisp folded dress-shirt collar flaps flanking the unbuttoned V-neck!
-    col_ring = sh_rows[-1]
-    col_rows = [
-        [q + np.array([0, 0, -0.006]) for q in col_ring],
-        [q + np.array([0, 0, 0.028 * (1.0 - 0.55 * max(0.0, math.cos(angs[i])) ** 2)]) + np.array([q[0], q[1] - SH_Y_S, 0]) * 0.08 for i, q in enumerate(col_ring)],
-        [q + np.array([0, 0, -0.026 - 0.032 * max(0.0, math.cos(angs[i]))]) + np.array([q[0], q[1] - SH_Y_S, 0]) * 0.36 for i, q in enumerate(col_ring)],
-    ]
-    col_w = [skinw_torso(q) for r in col_rows for q in r]
-    grid(acc, col_rows, T["collar"], np.array(col_w), RECT["collar"], close=True)
-
-    # Center front shirt placket strip + 4 crisp buttons running down the belly!
-    front_idx = n_ang // 2
-    plack_pts = [sh_rows[iz][front_idx] + np.array([0.0, -0.004, 0.0]) for iz in range(1, n_body)]
-    plack_norms = [np.array([0.0, -1.0, 0.0]) for _ in plack_pts]
-    ribbon_surf(acc, plack_pts, plack_norms, 0.014, 0.0030, T["collar"], lambda c_, t_: skinw_torso(c_), RECT["collar"])
-    for iz_b in (3, 6, 9, 12):
-        pb = sh_rows[iz_b][front_idx] + np.array([0.0, -0.008, 0.0])
-        ball(acc, pb, 0.0070, T["button"], skinw_torso(pb), RECT["button"], n=8, m=4, sc=(1.0, 0.45, 1.0))
-
-    # Seamless short sleeves (with small classic notch on right sleeve matching concept art!)
-    for s, sx in (("l", 1), ("r", -1)):
-        p_sh = HEAD["upperarm_" + s]
-        p_el = HEAD["lowerarm_" + s]
-        sl_pts = [p_sh * (1 - t) + p_el * t for t in np.linspace(-0.20, 0.72, 10)]
-        sl_rows = []
-        sl_ws = []
-        n_sl = 24
-        for i_s, pt in enumerate(sl_pts):
-            t = i_s / (len(sl_pts) - 1)
-            d = sl_pts[min(i_s + 1, len(sl_pts) - 1)] - sl_pts[max(i_s - 1, 0)]
-            a_, b_, _ = frame(d, up=(0, 0, 1))
-            ring = []
-            cap_taper = 0.88 + 0.12 * min(1.0, t / 0.25)
-            for j in range(n_sl):
-                ang = 2 * math.pi * j / n_sl
-                rd = a_ * math.cos(ang) + b_ * math.sin(ang)
-                notch = (-0.014 * math.exp(-((ang - 1.2) / 0.22) ** 2)) * (t ** 2) if s == "r" else 0.0
-                r_sl = (0.095 + 0.014 * t + 0.003 * math.sin(ang * 4.0)) * cap_taper
-                z_lift = 0.012 * max(0.0, rd[2]) * (1.0 - t)
-                ring.append(pt + d * (notch / max(np.linalg.norm(d), 1e-6)) + rd * r_sl + np.array([0, 0, z_lift]))
-            sl_rows.append(ring)
-            sl_ws.append(B(**{"spine_03": max(0.0, 0.45 - t * 0.75), "clavicle_" + s: max(0.0, 0.35 - t * 0.45), "upperarm_" + s: min(1.0, 0.35 + t * 0.90)}))
-        cuff_in = [sl_pts[-1] + (q - sl_pts[-1]) * 0.82 for q in sl_rows[-1]]
-        sl_rows.append(cuff_in)
-        sl_ws.append(sl_ws[-1])
-        grid(acc, sl_rows, T["shirt"], np.array(sl_ws), RECT["shirt"], close=True)
-
-    # ================================================================= 4. BROWN LEATHER BELT + SILVER BUCKLE + BELT LOOPS
-    n_b = 40
+    # ================================================================= 4. BROWN LEATHER BELT + SILVER BUCKLE + FITTED BELT LOOPS
+    # Raycast directly onto pants waistband at exact waist(p) height (zero floating/dangling pegs!)
+    n_b = 44
     b_angs = np.linspace(0, 2 * math.pi, n_b, endpoint=False)
     b_pts = []
     for a in b_angs:
         d = np.array([math.sin(a), -math.cos(a), 0.0])
-        zb = WAIST_Z_S - 0.022 * float(ss(0.04, -0.10, -math.cos(a) * 0.15)) + 0.010 * float(ss(-0.02, 0.10, -math.cos(a) * 0.15))
-        h_, _ = hit(np.array([0.0, SH_Y_S, zb]) + d * 0.55, -d, tree=bvh_torso)
-        b_pts.append(h_ + d * 0.018)
+        y_est = -math.cos(a) * 0.18
+        zb0 = WAIST_Z0 - 0.026 * float(ss(0.04, -0.10, y_est)) + 0.020 * float(ss(-0.02, 0.10, y_est))
+        zb = float(cz((0, y_est, zb0 - 0.012))[2])
+        h_, _, _, _ = bvh_pants.ray_cast(Vector(np.array([0.0, SH_Y_S, zb]) + d * 0.65), Vector(-d))
+        if h_ is None:
+            h_, _, _, _ = bvh_pants.find_nearest(Vector(np.array([0.0, SH_Y_S, zb]) + d * 0.25))
+        b_pts.append(np.array(h_, float) + d * 0.007)
+
+    # Smooth belt loop slightly so it wraps crisply over the trousers
+    for _ in range(2):
+        b_pts = [0.25 * b_pts[(i - 1) % n_b] + 0.50 * b_pts[i] + 0.25 * b_pts[(i + 1) % n_b] for i in range(n_b)]
+
     belt_rows = [
-        [q + np.array([0, 0, -0.020]) - np.array([q[0], q[1] - SH_Y_S, 0]) * 0.03 for q in b_pts],
-        [q + np.array([0, 0, -0.020]) + np.array([q[0], q[1] - SH_Y_S, 0]) * 0.040 for q in b_pts],
-        [q + np.array([0, 0, 0.020]) + np.array([q[0], q[1] - SH_Y_S, 0]) * 0.040 for q in b_pts],
-        [q + np.array([0, 0, 0.020]) - np.array([q[0], q[1] - SH_Y_S, 0]) * 0.03 for q in b_pts],
+        [q + np.array([0, 0, -0.018]) - np.array([q[0], q[1] - SH_Y_S, 0]) * 0.02 for q in b_pts],
+        [q + np.array([0, 0, -0.018]) + np.array([q[0], q[1] - SH_Y_S, 0]) * 0.032 for q in b_pts],
+        [q + np.array([0, 0, 0.018]) + np.array([q[0], q[1] - SH_Y_S, 0]) * 0.032 for q in b_pts],
+        [q + np.array([0, 0, 0.018]) - np.array([q[0], q[1] - SH_Y_S, 0]) * 0.02 for q in b_pts],
     ]
-    belt_w = [skinw_torso(q) for r in belt_rows for q in r]
+    belt_w = [skinw_pants(q) for r in belt_rows for q in r]
     grid(acc, belt_rows, T["belt"], np.array(belt_w), RECT["belt"], close=True)
 
-    # Silver rectangular buckle + prong centered at front (a = 0 -> index 0)
-    p_bk = b_pts[0] + np.array([0.0, -0.008, 0.0])
-    w_bk = skinw_torso(p_bk)
-    box(acc, p_bk + np.array([-0.024, 0, 0]), (0, -1, 0), (0.005, 0.023, 0.005), T["buckle"], w_bk, RECT["buckle"])
-    box(acc, p_bk + np.array([0.024, 0, 0]), (0, -1, 0), (0.005, 0.023, 0.005), T["buckle"], w_bk, RECT["buckle"])
-    box(acc, p_bk + np.array([0, 0, 0.021]), (0, -1, 0), (0.028, 0.005, 0.005), T["buckle"], w_bk, RECT["buckle"])
-    box(acc, p_bk + np.array([0, 0, -0.021]), (0, -1, 0), (0.028, 0.005, 0.005), T["buckle"], w_bk, RECT["buckle"])
-    box(acc, p_bk + np.array([0.004, -0.002, 0]), (1, 0, 0), (0.003, 0.003, 0.022), T["buckle"], w_bk, RECT["buckle"])
+    p_bk = b_pts[0] + np.array([0.0, -0.007, 0.0])
+    w_bk = skinw_pants(p_bk)
+    box(acc, p_bk + np.array([-0.023, 0, 0]), (0, -1, 0), (0.005, 0.022, 0.005), T["buckle"], w_bk, RECT["buckle"])
+    box(acc, p_bk + np.array([0.023, 0, 0]), (0, -1, 0), (0.005, 0.022, 0.005), T["buckle"], w_bk, RECT["buckle"])
+    box(acc, p_bk + np.array([0, 0, 0.020]), (0, -1, 0), (0.027, 0.005, 0.005), T["buckle"], w_bk, RECT["buckle"])
+    box(acc, p_bk + np.array([0, 0, -0.020]), (0, -1, 0), (0.027, 0.005, 0.005), T["buckle"], w_bk, RECT["buckle"])
+    box(acc, p_bk + np.array([0.004, -0.002, 0]), (1, 0, 0), (0.003, 0.003, 0.020), T["buckle"], w_bk, RECT["buckle"])
 
-    for idx_l in (4, 11, 20, 29, 36):
+    # Fitted olive chino belt loops (exact belt height ±0.019m hugging belt!)
+    for idx_l in (5, 13, 22, 31, 39):
         ql = b_pts[idx_l]
         od = np.array([ql[0], ql[1] - SH_Y_S, 0.0])
         od /= max(np.linalg.norm(od), 1e-6)
-        box(acc, ql + od * 0.008, od, (0.008, 0.024, 0.005), T["pants"], skinw_torso(ql), RECT["pants"])
+        box(acc, ql + od * 0.005, od, (0.007, 0.019, 0.0045), T["pants"], skinw_pants(ql), RECT["pants"])
 
     # ================================================================= 5. CLASSIC BROWN LEATHER PENNY LOAFERS
     for s, sx in (("l", 1), ("r", -1)):
@@ -603,70 +512,19 @@ def build(c):
         ]
         tube(acc, moc_pts, 0.0036, 0.0036, T["loafer_sole"], lambda a, b: wfoot, RECT["loafer_sole"], k=5, segs=12)
 
-    # ================================================================= 6. OLIVE-DRAB PADDED CANVAS SLING (RAYCAST FLUSH ON SHIRT!)
-    sling_raw = []
-    n_sl_f = 18
-    for i in range(n_sl_f):
-        t = i / (n_sl_f - 1)
-        x_s = -0.155 * (1.0 - t) + 0.220 * t
-        z_s = (SH_Z_S + 0.072) * (1.0 - t) + (WAIST_Z_S + 0.030) * t
-        ang_s = math.atan2(x_s, 0.24)
-        d_out = np.array([math.sin(ang_s), -math.cos(ang_s), 0.18 * (1.0 - t)])
-        d_out /= np.linalg.norm(d_out)
-        h_sh, n_sh, _, _ = bvh_shirt.ray_cast(Vector(np.array([x_s, SH_Y_S, z_s]) + d_out * 0.55), Vector(-d_out))
-        if h_sh is None:
-            h_sh, n_sh, _, _ = bvh_shirt.find_nearest(Vector(np.array([x_s, SH_Y_S - 0.25, z_s])))
-        n_v = np.array(n_sh, float)
-        if np.dot(n_v, d_out) < 0:
-            n_v = -n_v
-        sling_raw.append((np.array(h_sh) + n_v * 0.009, n_v))
-
-    sh_cap = []
-    for t in np.linspace(0.0, 1.0, 7)[:-1]:
-        y_s = (SH_Y_S + 0.14) * (1.0 - t) + (SH_Y_S - 0.04) * t
-        h_t, n_t, _, _ = bvh_shirt.ray_cast(Vector((-0.155, y_s, SH_Z_S + 0.30)), Vector((0, 0, -1)))
-        if h_t is None:
-            h_t, n_t, _, _ = bvh_shirt.find_nearest(Vector((-0.155, y_s, SH_Z_S + 0.08)))
-        n_v = np.array(n_t, float)
-        if n_v[2] < 0:
-            n_v = -n_v
-        sh_cap.append((np.array(h_t) + n_v * 0.009, n_v))
-
-    # Clean smooth straight-diagonal back wrap from left hip (+X) up to right back shoulder (-X)
-    back_wrap = []
-    for t in np.linspace(0.0, 1.0, 14)[1:-1]:
-        x_s = 0.220 * (1.0 - t) + (-0.155) * t
-        z_s = (WAIST_Z_S + 0.030) * (1.0 - t) + (SH_Z_S + 0.068) * t
-        d_bk = np.array([x_s * 0.45, 1.0, 0.0])
-        d_bk /= np.linalg.norm(d_bk)
-        h_b, n_b, _, _ = bvh_shirt.ray_cast(Vector(np.array([x_s, SH_Y_S, z_s]) + d_bk * 0.55), Vector(-d_bk))
-        if h_b is None:
-            h_b, n_b, _, _ = bvh_shirt.find_nearest(Vector((x_s, SH_Y_S + 0.18, z_s)))
-        n_v = np.array(n_b, float)
-        if np.dot(n_v, d_bk) < 0:
-            n_v = -n_v
-        back_wrap.append((np.array(h_b) + n_v * 0.009, n_v))
-
-    all_sling = sh_cap + sling_raw + back_wrap + [sh_cap[0]]
-    sl_pts_c = [q[0] for q in all_sling]
-    sl_ns_c = [q[1] for q in all_sling]
-    ribbon_surf(acc, sl_pts_c, sl_ns_c, 0.022, 0.0055, T["sling"], lambda c_, t_: skinw_torso(c_), RECT["sling"], cap0=False, cap1=False)
-
-    pad_pts = [q[0] + q[1] * 0.004 for q in all_sling[4:12]]
-    pad_ns = [q[1] for q in all_sling[4:12]]
-    ribbon_surf(acc, pad_pts, pad_ns, 0.032, 0.0085, T["sling_pad"], lambda c_, t_: skinw_torso(c_), RECT["sling_pad"])
-    for idx_sb in (12, 16):
-        psb, nsb = all_sling[idx_sb]
-        box(acc, psb + nsb * 0.005, nsb, (0.026, 0.015, 0.006), T["gun_metal"], skinw_torso(psb), RECT["gun_metal"])
-
-    # ================================================================= 7. DETAILED PRECISION TACTICAL SNIPER RIFLE SNUG ON BACK
-    O_r = np.array([-0.15, SH_Y_S + 0.175, SH_Z_S - 0.04])
-    u_len = np.array([-0.40, 0.04, 0.915])
+    # ================================================================= 6. STOCKY SIDE-FLAT TACTICAL SNIPER RIFLE (1.08m!)
+    # Flat side rests snugly against back (u_rt ~ +Y), scope points inward-up (+X/+Z) beside neck,
+    # bipod/mag/grip point outward (-X) past right shoulder — matching the 2D concept art 1:1!
+    u_len = np.array([-0.42, -0.05, 0.905])
     u_len /= np.linalg.norm(u_len)
-    u_rt = np.cross(u_len, np.array([0.0, 1.0, 0.0]))
+    u_rt = np.array([-0.22, 0.97, 0.0])
+    u_rt -= u_len * np.dot(u_rt, u_len)
     u_rt /= np.linalg.norm(u_rt)
     u_up = np.cross(u_rt, u_len)
-    u_up /= np.linalg.norm(u_up)
+    u_up /= np.linalg.norm(u_up)  # points inward (+X) & up (+Z) toward his neck!
+
+    h_bk, _, _, _ = bvh_shirt.find_nearest(Vector((-0.145, SH_Y_S + 0.16, SH_Z_S - 0.04)))
+    O_r = np.array(h_bk, float) + u_rt * 0.034
 
     def rpt(s_len, s_up=0.0, s_rt=0.0):
         return O_r + u_len * s_len + u_up * s_up + u_rt * s_rt
@@ -674,53 +532,131 @@ def build(c):
     def rbox(s_len, s_up, s_rt, half_l, half_u, half_r, tag, rect):
         box(acc, rpt(s_len, s_up, s_rt), u_len, (half_r, half_u, half_l), tag, rw_gun, rect, up=u_up)
 
-    # (a) Adjustable precision FDE/olive sniper buttstock (s_len = -0.46..-0.12)
-    rbox(-0.29, -0.022, 0.0, 0.165, 0.056, 0.022, T["gun_fde"], RECT["gun_fde"])
-    # Raised black cheek rest on top of stock + thick rubber recoil buttpad
-    rbox(-0.26, 0.040, 0.0, 0.088, 0.020, 0.024, T["gun_grip"], RECT["gun_grip"])
-    rbox(-0.465, -0.022, 0.0, 0.016, 0.062, 0.024, T["gun_grip"], RECT["gun_grip"])
-    # Ergonomic black pistol grip jutting down-back from receiver
-    cyl(acc, rpt(-0.11, -0.035, 0.0), rpt(-0.16, -0.125, 0.0), 0.019, 0.016, T["gun_grip"], rw_gun, RECT["gun_grip"], k=10)
+    # (a) Chunky adjustable FDE/olive precision sniper buttstock (-0.42..-0.12)
+    rbox(-0.27, -0.022, 0.0, 0.150, 0.062, 0.026, T["gun_fde"], RECT["gun_fde"])
+    rbox(-0.24, 0.048, 0.0, 0.085, 0.024, 0.028, T["gun_grip"], RECT["gun_grip"])
+    rbox(-0.425, -0.022, 0.0, 0.018, 0.068, 0.028, T["gun_grip"], RECT["gun_grip"])
+    cyl(acc, rpt(-0.11, -0.040, 0.0), rpt(-0.16, -0.135, 0.0), 0.022, 0.018, T["gun_grip"], rw_gun, RECT["gun_grip"], k=10)
 
-    # (b) Upper & lower receiver (s_len = -0.12..+0.16) + bolt handle + detachable box magazine
-    rbox(0.02, 0.008, 0.0, 0.145, 0.044, 0.024, T["gun_metal"], RECT["gun_metal"])
-    # Picatinny top rail along receiver + handguard
-    rbox(0.16, 0.056, 0.0, 0.255, 0.010, 0.015, T["gun_metal"], RECT["gun_metal"])
-    # Tactical bolt handle sticking cleanly out the side
-    cyl(acc, rpt(-0.04, 0.018, 0.022), rpt(-0.06, 0.010, 0.062), 0.006, 0.005, T["gun_metal"], rw_gun, RECT["gun_metal"], k=8)
-    ball(acc, rpt(-0.062, 0.008, 0.066), 0.011, T["gun_grip"], rw_gun, RECT["gun_grip"], n=8, m=5)
-    # Box magazine jutting cleanly from bottom of receiver (prominent silhouette detail!)
-    rbox(0.06, -0.095, 0.0, 0.048, 0.078, 0.018, T["gun_metal"], RECT["gun_metal"])
+    # (b) Beefy upper & lower receiver (-0.12..+0.14) + bolt handle + prominent box magazine
+    rbox(0.01, 0.010, 0.0, 0.135, 0.050, 0.028, T["gun_metal"], RECT["gun_metal"])
+    rbox(0.12, 0.064, 0.0, 0.225, 0.011, 0.017, T["gun_metal"], RECT["gun_metal"])
+    cyl(acc, rpt(-0.04, 0.020, 0.026), rpt(-0.06, 0.012, 0.066), 0.007, 0.006, T["gun_metal"], rw_gun, RECT["gun_metal"], k=8)
+    ball(acc, rpt(-0.062, 0.010, 0.070), 0.012, T["gun_grip"], rw_gun, RECT["gun_grip"], n=8, m=5)
+    rbox(0.05, -0.105, 0.0, 0.052, 0.085, 0.021, T["gun_metal"], RECT["gun_metal"])
 
-    # (c) Vented FDE/olive M-LOK / quad-rail tactical handguard (s_len = +0.16..+0.42)
-    rbox(0.29, 0.008, 0.0, 0.135, 0.036, 0.026, T["gun_fde"], RECT["gun_fde"])
-    # Side accessory rails
+    # (c) Chunky vented FDE/olive tactical handguard (+0.14..+0.36) + side rails
+    rbox(0.25, 0.010, 0.0, 0.115, 0.042, 0.029, T["gun_fde"], RECT["gun_fde"])
     for sg in (-1, 1):
-        rbox(0.29, 0.008, sg * 0.028, 0.115, 0.012, 0.006, T["gun_metal"], RECT["gun_metal"])
+        rbox(0.25, 0.010, sg * 0.031, 0.098, 0.014, 0.006, T["gun_metal"], RECT["gun_metal"])
 
-    # (d) Long heavy fluted precision barrel + ported rectangular muzzle brake (s_len = +0.42..+0.84)
-    cyl(acc, rpt(0.41, 0.014, 0.0), rpt(0.76, 0.014, 0.0), 0.016, 0.013, T["gun_metal"], rw_gun, RECT["gun_metal"], k=12)
-    rbox(0.80, 0.014, 0.0, 0.044, 0.020, 0.018, T["gun_metal"], RECT["gun_metal"])
+    # (d) Shorter, thicker heavy bull barrel + 3-port rectangular muzzle brake (+0.35..+0.66)
+    cyl(acc, rpt(0.35, 0.016, 0.0), rpt(0.59, 0.016, 0.0), 0.018, 0.016, T["gun_metal"], rw_gun, RECT["gun_metal"], k=12)
+    rbox(0.625, 0.016, 0.0, 0.040, 0.023, 0.020, T["gun_metal"], RECT["gun_metal"])
 
-    # (e) Folding twin-leg tactical bipod mounted under handguard (folded forward like concept art!)
-    rbox(0.36, -0.042, 0.0, 0.024, 0.018, 0.022, T["gun_metal"], RECT["gun_metal"])
+    # (e) Chunky folded twin-leg bipod under handguard (outer -X silhouette, stops cleanly short of muzzle!)
+    rbox(0.31, -0.045, 0.0, 0.026, 0.020, 0.025, T["gun_metal"], RECT["gun_metal"])
     for sg in (-1, 1):
-        cyl(acc, rpt(0.37, -0.052, sg * 0.018), rpt(0.58, -0.068, sg * 0.030), 0.009, 0.008, T["gun_metal"], rw_gun, RECT["gun_metal"], k=8)
-        ball(acc, rpt(0.59, -0.070, sg * 0.031), 0.014, T["gun_grip"], rw_gun, RECT["gun_grip"], n=8, m=4)
+        cyl(acc, rpt(0.32, -0.056, sg * 0.020), rpt(0.47, -0.070, sg * 0.032), 0.011, 0.010, T["gun_metal"], rw_gun, RECT["gun_metal"], k=8)
+        ball(acc, rpt(0.48, -0.072, sg * 0.034), 0.018, T["gun_grip"], rw_gun, RECT["gun_grip"], n=8, m=4)
 
-    # (f) Large precision variable tactical scope + dual mount rings + elevation/windage turrets + blue-tinted lenses!
-    for s_ring in (-0.01, 0.13):
-        rbox(s_ring, 0.088, 0.0, 0.016, 0.028, 0.022, T["gun_metal"], RECT["gun_metal"])
-    # Main 34mm scope tube, flared ocular eyepiece (rear), big flared objective bell (front)
-    cyl(acc, rpt(-0.08, 0.116, 0.0), rpt(0.18, 0.116, 0.0), 0.020, 0.020, T["gun_metal"], rw_gun, RECT["gun_metal"], k=14)
-    cyl(acc, rpt(-0.17, 0.116, 0.0), rpt(-0.08, 0.116, 0.0), 0.029, 0.022, T["gun_metal"], rw_gun, RECT["gun_metal"], k=14)
-    cyl(acc, rpt(0.18, 0.116, 0.0), rpt(0.31, 0.116, 0.0), 0.021, 0.036, T["gun_metal"], rw_gun, RECT["gun_metal"], k=16)
-    # Scope elevation & windage turret knobs
-    cyl(acc, rpt(0.06, 0.136, 0.0), rpt(0.06, 0.158, 0.0), 0.013, 0.012, T["gun_grip"], rw_gun, RECT["gun_grip"], k=10)
-    cyl(acc, rpt(0.06, 0.116, 0.018), rpt(0.06, 0.116, 0.040), 0.011, 0.010, T["gun_grip"], rw_gun, RECT["gun_grip"], k=10)
-    # Tinted optical lenses on front & rear scope bells
-    cyl(acc, rpt(0.308, 0.116, 0.0), rpt(0.314, 0.116, 0.0), 0.031, 0.031, T["scope_lens"], rw_gun, RECT["scope_lens"], k=16)
-    cyl(acc, rpt(-0.174, 0.116, 0.0), rpt(-0.168, 0.116, 0.0), 0.024, 0.024, T["scope_lens"], rw_gun, RECT["scope_lens"], k=14)
+    # (f) Bold readable variable tactical scope (large r=0.044 objective bell, turrets & tinted lenses!)
+    for s_ring in (-0.02, 0.10):
+        rbox(s_ring, 0.094, 0.0, 0.017, 0.030, 0.024, T["gun_metal"], RECT["gun_metal"])
+    cyl(acc, rpt(-0.07, 0.126, 0.0), rpt(0.14, 0.126, 0.0), 0.023, 0.023, T["gun_metal"], rw_gun, RECT["gun_metal"], k=14)
+    cyl(acc, rpt(-0.15, 0.126, 0.0), rpt(-0.07, 0.126, 0.0), 0.032, 0.024, T["gun_metal"], rw_gun, RECT["gun_metal"], k=14)
+    cyl(acc, rpt(0.14, 0.126, 0.0), rpt(0.25, 0.126, 0.0), 0.024, 0.044, T["gun_metal"], rw_gun, RECT["gun_metal"], k=16)
+    cyl(acc, rpt(0.04, 0.148, 0.0), rpt(0.04, 0.174, 0.0), 0.015, 0.014, T["gun_grip"], rw_gun, RECT["gun_grip"], k=10)
+    cyl(acc, rpt(0.04, 0.126, 0.020), rpt(0.04, 0.126, 0.046), 0.013, 0.012, T["gun_grip"], rw_gun, RECT["gun_grip"], k=10)
+    cyl(acc, rpt(0.248, 0.126, 0.0), rpt(0.255, 0.126, 0.0), 0.038, 0.038, T["scope_lens"], rw_gun, RECT["scope_lens"], k=16)
+    cyl(acc, rpt(-0.155, 0.126, 0.0), rpt(-0.148, 0.126, 0.0), 0.027, 0.027, T["scope_lens"], rw_gun, RECT["scope_lens"], k=14)
+
+    # Twin gunmetal sling swivel D-rings on the body-facing side (-u_rt) of the rifle!
+    SWIVEL_FRONT = rpt(0.18, -0.01, -0.028)
+    SWIVEL_REAR = rpt(-0.28, -0.04, -0.026)
+    torus(acc, SWIVEL_FRONT, u_len, 0.014, 0.0038, T["gun_metal"], rw_gun, RECT["gun_metal"], n=12, k=5)
+    torus(acc, SWIVEL_REAR, u_len, 0.014, 0.0038, T["gun_metal"], rw_gun, RECT["gun_metal"], n=12, k=5)
+
+    # ================================================================= 7. FLUSH 40-POINT OLIVE CANVAS SLING TERMINATING AT RIFLE SWIVELS
+    # Control guide from SWIVEL_FRONT -> top of right shoulder -> diagonal across chest & beer gut -> left hip -> back -> SWIVEL_REAR!
+    guide_raw = [
+        SWIVEL_FRONT,
+        np.array([-0.155, SH_Y_S + 0.08, SH_Z_S + 0.085]),
+        np.array([-0.145, SH_Y_S - 0.05, SH_Z_S + 0.080]),
+        np.array([-0.080, SH_Y_S - 0.18, SH_Z_S + 0.010]),
+        np.array([0.030, SH_Y_S - 0.27, GUT_Z_S + 0.080]),
+        np.array([0.160, SH_Y_S - 0.25, GUT_Z_S - 0.025]),
+        np.array([0.235, SH_Y_S - 0.04, WAIST_Z_S + 0.030]),
+        np.array([0.170, SH_Y_S + 0.15, WAIST_Z_S + 0.045]),
+        np.array([0.010, SH_Y_S + 0.18, GUT_Z_S + 0.010]),
+        SWIVEL_REAR,
+    ]
+    n_sl_pts = 40
+    pts_sl = curve(guide_raw, n_sl_pts)
+    nrms_sl = [u_rt.copy() for _ in range(n_sl_pts)]
+
+    # Project interior body-wrap points onto bvh_shirt with 4 passes of outward-only Laplacian smoothing!
+    for _pass in range(4):
+        for i in range(2, n_sl_pts - 2):
+            h_, n_, _, _ = bvh_shirt.find_nearest(Vector(pts_sl[i]))
+            hv, nv = np.array(h_, float), np.array(n_, float)
+            ref_out = np.array([hv[0], hv[1] - SH_Y_S, 0.30 * (hv[2] - GUT_Z_S)])
+            ref_out /= max(np.linalg.norm(ref_out), 1e-6)
+            if np.dot(nv, ref_out) < 0:
+                nv = -nv
+            nrms_sl[i] = nv
+            # Outward-only clamp: strap NEVER sinks into chest or beer belly!
+            lift = max(float(np.dot(pts_sl[i] - hv, nv)), 0.0065)
+            pts_sl[i] = hv + nv * min(lift, 0.014)
+        # Smooth positions & normals across neighbors (endpoints pinned to swivels!)
+        np_ = [pts_sl[0]]
+        nn_ = [nrms_sl[0]]
+        for i in range(1, n_sl_pts - 1):
+            np_.append(0.25 * pts_sl[i - 1] + 0.50 * pts_sl[i] + 0.25 * pts_sl[i + 1])
+            vn = 0.25 * nrms_sl[i - 1] + 0.50 * nrms_sl[i] + 0.25 * nrms_sl[i + 1]
+            nn_.append(vn / max(np.linalg.norm(vn), 1e-6))
+        np_.append(pts_sl[-1])
+        nn_.append(nrms_sl[-1])
+        pts_sl, nrms_sl = np_, nn_
+
+    # Final outward snap so zero belly clipping remains after smoothing
+    for i in range(2, n_sl_pts - 2):
+        h_, _, _, _ = bvh_shirt.find_nearest(Vector(pts_sl[i]))
+        hv = np.array(h_, float)
+        d_n = float(np.dot(pts_sl[i] - hv, nrms_sl[i]))
+        if d_n < 0.0060:
+            pts_sl[i] = hv + nrms_sl[i] * 0.0065
+
+    def sling_w(c_, t_):
+        if t_ < 0.08:
+            u = t_ / 0.08
+            return rw_gun * (1.0 - u) + skinw_shirt(c_) * u
+        if t_ > 0.92:
+            u = (1.0 - t_) / 0.08
+            return rw_gun * (1.0 - u) + skinw_shirt(c_) * u
+        return skinw_shirt(c_)
+
+    ribbon_surf(acc, pts_sl, nrms_sl, 0.020, 0.0032, T["sling"], sling_w, RECT["sling"])
+
+    # Tapered padded shoulder cushion over right collarbone / upper chest (indices 5..15)
+    pad_slice = pts_sl[5:16]
+    pad_nrms = nrms_sl[5:16]
+    pad_pts = [p + n * 0.0028 for p, n in zip(pad_slice, pad_nrms)]
+    ribbon_surf(
+        acc, pad_pts, pad_nrms,
+        lambda t_: 0.020 + 0.011 * math.sin(t_ * math.pi),
+        0.0055,
+        T["sling_pad"],
+        lambda c_, t_: skinw_shirt(c_),
+        RECT["sling_pad"],
+    )
+
+    # 1 clean flat rectangular slider buckle oriented ALONG the strap tangent (never poking sideways!)
+    idx_sb = 16
+    psb = pts_sl[idx_sb] + nrms_sl[idx_sb] * 0.0035
+    tang_sb = pts_sl[idx_sb + 1] - pts_sl[idx_sb - 1]
+    tang_sb /= max(np.linalg.norm(tang_sb), 1e-6)
+    box(acc, psb, tang_sb, (0.024, 0.0045, 0.012), T["gun_metal"], skinw_shirt(psb), RECT["gun_metal"], up=nrms_sl[idx_sb])
 
     # ================================================================= 8. SUBTLE NATURAL LASHES
     lsel = np.isin(G, ["helper-l-eyelashes-1", "helper-r-eyelashes-1", "helper-l-eyelashes-2", "helper-r-eyelashes-2"])
