@@ -61,14 +61,37 @@ SH = {
 }
 
 
+def heal_midline(V_ref, delta):
+    """Fill MakeHuman x==0 midline vertices left frozen/discontinuous on asymmetric L/R expression units."""
+    out = delta.copy()
+    ax = np.abs(V_ref[:, 0])
+    mid = np.nonzero((ax < 1e-4) & (V_ref[:, 1] < 0.05))[0]
+    nbr = np.nonzero((ax >= 5e-4) & (ax < 0.015) & (V_ref[:, 1] < 0.05))[0]
+    if len(mid) == 0 or len(nbr) == 0:
+        return out
+    Pm, Pn = V_ref[mid], V_ref[nbr]
+    Dn = delta[nbr]
+    for k, vi in enumerate(mid):
+        d2 = np.sum((Pn - Pm[k]) ** 2, axis=1)
+        close = d2 < (0.008 ** 2)
+        if not np.any(close):
+            continue
+        inv = 1.0 / np.maximum(np.sqrt(d2[close]), 1e-5)
+        avg = (Dn[close] * inv[:, None]).sum(axis=0) / inv.sum()
+        # Heal frozen midline pins or sharp midline discontinuities
+        if np.linalg.norm(out[vi] - avg) > 0.0004 and np.linalg.norm(avg) > 0.0002:
+            out[vi] = np.array([0.0, avg[1], avg[2]])
+    return out
+
+
 def shapes(V_ref):
     out = {k: sum(w * u(x) for x, w in d.items()) for k, d in SH.items()}
-    for k, d in SH.items():      # his resting smirk already pulls the corners; an open mouth lets go of them, or the cheeks fold over
-        out[k] = out[k] - 0.75 * d.get("mouth-open", 0) * u("mouth-corner-puller")
+    for k, d in SH.items():      # his resting smile already pulls the corners; an open mouth lets go of them, or the cheeks fold over
+        out[k] = out[k] - 0.85 * d.get("mouth-open", 0) * u("mouth-corner-puller")
     # Add asymmetric left/right smile & sneer keys using spatial side mask!
     sm = u("mouth-corner-puller")
     out["mouthSmileLeft"] = sm * side_mask(V_ref, 1.0)
     out["mouthSmileRight"] = sm * side_mask(V_ref, -1.0)
     # Asymmetric smirk bias on left corner (+X)
     out["smirk"] = out["smirk"] * 0.5 + (u("mouth-corner-puller") * 0.85 * side_mask(V_ref, 1.0)) + (u("eyebrows-left-up") * 0.70 + u("eyebrows-right-down") * 0.35) * 0.5
-    return out
+    return {k: heal_midline(V_ref, d) for k, d in out.items()}

@@ -100,7 +100,7 @@ bpy.ops.export_scene.gltf(
     export_force_sampling=False,
     export_optimize_animation_size=True,
     export_morph=True,
-    export_morph_normal=True,
+    export_morph_normal=False,
     export_morph_tangent=False,
     export_tangents=False,
     export_yup=True,
