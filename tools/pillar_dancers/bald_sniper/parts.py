@@ -267,10 +267,19 @@ def build(c):
             if g.group < nb:
                 sk_w[i, g.group] = g.weight
 
-    # Torso-only BVH excluding arms so shirt & sling drape smoothly over his big round belly!
-    arm_cols = [BI[n + "_" + s] for n in ("upperarm", "lowerarm", "hand") for s in ("l", "r") if (n + "_" + s) in BI]
-    v_arm = sk_w[:, arm_cols].sum(axis=1) > 0.35
-    sk_f_torso = [f for f in sk_f if not any(v_arm[vi] for vi in f)]
+    SH_L = HEAD["upperarm_l"]
+    SH_R = HEAD["upperarm_r"]
+    SH_Z_S = float(SH_L[2])
+    SH_X_S = abs(float(SH_L[0]))
+    SH_Y_S = float(SH_L[1])
+    WAIST_Z_S = float(cz((0, 0, WAIST_Z0))[2])
+    SHIRT_BOT_Z = WAIST_Z_S - 0.014
+
+    # Strict torso-only BVH: exclude ALL arm/hand/finger bones AND vertices outside shoulder X so rays NEVER hit arms/fingers!
+    arm_prefixes = ("upperarm", "lowerarm", "hand", "thumb", "index", "middle", "ring", "pinky")
+    arm_cols = [BI[n] for n in BI if n.startswith(arm_prefixes)]
+    v_arm = sk_w[:, arm_cols].sum(axis=1) > 0.25
+    sk_f_torso = [f for f in sk_f if not any(v_arm[vi] or abs(sk_v[vi][0]) > SH_X_S * 0.96 for vi in f)]
     bvh_torso = BVHTree.FromPolygons(sk_v, sk_f_torso)
 
     def skinw(pt, tree=bvh, faces=sk_f):
@@ -331,14 +340,6 @@ def build(c):
     tube(acc, [p_br_l, p_br_m, p_br_r], 0.0038, 0.0038, T["glasses"], lambda a, b: hw, RECT["glasses"], k=6)
 
     # ================================================================= 3. RUMPLED SWEAT-STAINED UNBUTTONED WHITE COLLARED SHIRT
-    SH_L = HEAD["upperarm_l"]
-    SH_R = HEAD["upperarm_r"]
-    SH_Z_S = float(SH_L[2])
-    SH_X_S = abs(float(SH_L[0]))
-    SH_Y_S = float(SH_L[1])
-    WAIST_Z_S = float(cz((0, 0, WAIST_Z0))[2])
-    SHIRT_BOT_Z = WAIST_Z_S - 0.014
-
     n_ang = 56
     n_body = 16
     n_yoke = 5
@@ -355,16 +356,17 @@ def build(c):
             rumple_z = 0.007 * math.sin(a * 5.0 + 0.4) + 0.004 * math.cos(a * 9.0)
             z_lo = SHIRT_BOT_Z + untuck + rumple_z
             side_w = abs(math.sin(a)) ** 1.35
-            z_sh_top = SH_Z_S + 0.026 + 0.024 * side_w - 0.010 * max(0.0, math.cos(a)) ** 1.5
+            z_sh_top = SH_Z_S + 0.022 + 0.020 * side_w - 0.010 * max(0.0, math.cos(a)) ** 1.5
             zz = z_lo * (1.0 - tv) + z_sh_top * tv
             z_grid[iz, ia] = zz
-            # Sample max radius across small vertical band so chest/belly never poke through!
             r_max = 0.0
-            for dz_s in (-0.012, 0.0, 0.012):
-                h_, _ = hit(np.array([0.0, SH_Y_S, zz + dz_s]) + d * 0.65, -d, tree=bvh_torso)
+            for dz_s in (-0.010, 0.0, 0.010):
+                h_, _ = hit(np.array([0.0, SH_Y_S, zz + dz_s]) + d * 0.60, -d, tree=bvh_torso)
                 r_max = max(r_max, float(np.hypot(h_[0], h_[1] - SH_Y_S)))
-            r_min = (SH_X_S * 0.94 * side_w + 0.14 * (1.0 - side_w)) if tv > 0.65 else 0.12
-            raw_rad[iz, ia] = max(r_max, r_min)
+            # Generous front/belly radius cap (0.38m), tight torso-side cap (SH_X_S * 1.02) so zero wings ever form!
+            r_cap = (SH_X_S * 1.02) * side_w + 0.38 * (1.0 - side_w)
+            r_min = (SH_X_S * 0.90 * side_w + 0.14 * (1.0 - side_w)) if tv > 0.65 else 0.12
+            raw_rad[iz, ia] = min(max(r_max, r_min), r_cap)
 
     # Smooth outward-only envelope so cotton drapes softly WITHOUT ever cutting inside chest or belly!
     smooth_rad = raw_rad.copy()
@@ -380,9 +382,8 @@ def build(c):
         rw = []
         for ia, a in enumerate(angs):
             zz = z_grid[iz, ia]
-            crease = (0.0038 * math.sin(tv * 18.0 + a * 2.0) + 0.0025 * math.cos(a * 7.0)) * (1.0 - 0.5 * tv)
-            # Generous outward shirt clearance (22mm..16mm) guarantees ZERO chest/belly poke-through!
-            drape = (0.024 * (1.0 - tv) + 0.018 * tv) + crease
+            crease = (0.0035 * math.sin(tv * 18.0 + a * 2.0) + 0.0022 * math.cos(a * 7.0)) * (1.0 - 0.5 * tv)
+            drape = (0.022 * (1.0 - tv) + 0.016 * tv) + crease
             r_cur = smooth_rad[iz, ia] + drape
             pt = np.array([math.sin(a) * r_cur, SH_Y_S - math.cos(a) * r_cur, zz])
             ring.append(pt)
