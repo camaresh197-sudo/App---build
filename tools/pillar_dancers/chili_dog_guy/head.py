@@ -35,7 +35,7 @@ def skin(T, col, coat_neck):
     # the inside of the mouth is narrowed ring by ring behind the lips; at full width it comes through the cheeks when he opens wide
     ring = np.full(len(S), 99); ring[np.unique(F[fi][~mo & body])] = 0; mq = F[fi][mo]
     for _ in range(6): ring[mq] = np.minimum(ring[mq], ring[mq].min(1, keepdims=True) + 1)
-    sq = np.ones((len(S), 3)); im = np.unique(mq); sq[im, 0] = 1 - .42 * np.minimum(ring[im], 3) / 3; S_ = S * sq
+    sq = np.ones((len(S), 3)); im = np.unique(mq); sq[im, 0] = 1 - .52 * np.minimum(ring[im], 3) / 3; S_ = S * sq
     V2, F2, U2, tm, ex, _ = M.catmull(S_[used], quad, uv, tag + 1000 * mat, [WM[used], np.stack([lip, lid], 1)[used]] + [(B.face_d[k] * sq)[used] for k in names]); ex = [np.array(e) for e in ex]; nq = len(quad); nv = len(used)
     # only the face and the front of the neck keep the extra step; elsewhere the old quads come back, on the same smooth surface
     cc = S[F[fi]].mean(1); azf = np.degrees(np.arctan2(cc[:, 0] - CC[0], -(cc[:, 1] - CC[1]))); fine = (mat == 1) & np.isin(tag, [T["skin"]]) & (np.abs(azf) < 72) & (cc[:, 2] < CC[2] + .095); E_ = np.sort(np.stack([quad, np.roll(quad, -1, 1)], 2).reshape(-1, 2), 1); ue, ei = np.unique(E_, axis=0, return_inverse=True); ei = ei.reshape(nq, 4); bf, bc = np.zeros(len(ue), bool), np.zeros(len(ue), bool); bf[ei[fine].ravel()] = True; bc[ei[~fine].ravel()] = True; b = np.nonzero(bf & bc)[0]
