@@ -41,9 +41,9 @@ for g_eye in ("helper-l-eye", "helper-r-eye"):
 ut_ids = np.unique(F[G == "helper-upper-teeth"])
 lt_ids = np.unique(F[G == "helper-lower-teeth"])
 tg_ids = np.unique(F[G == "helper-tongue"])
-S0[ut_ids] += [0.0, -0.0020, -0.0010]
-S0[lt_ids] += [0.0, 0.0005, 0.0005]
-S0[tg_ids] += [0.0, -0.0015, 0.0]
+S0[ut_ids] += [0.0, 0.0005, -0.0010]
+S0[lt_ids] += [0.0, 0.0055, -0.0020]
+S0[tg_ids] += [0.0, 0.0005, -0.0005]
 
 NECK_PT = np.array([0.0, EYE_Y + 0.066, NECK_Z])
 bones_raw, W = mh.rig("game_engine")
