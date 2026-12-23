@@ -44,6 +44,37 @@ func _ready() -> void:
 			m.menu._timing_load()
 			m.menu._timing_play_before(m.menu.timing_sel)
 	if a.size() > 3 and a[2] == "hub": m.menu.open_hub(int(a[3]))
+	if a.size() > 3 and a[2] == "title":      # the title card at given song times: DIR 0 title "0.5,9,40" (seconds into the loop, needs --fixed-fps)
+		for i in 3: await get_tree().process_frame
+		for ts in a[3].split(","):
+			var tt := float(ts); m.snd.beat_t = m.snd.now - maxf(0.0, tt - 1.2); m.card.open_t = maxf(0.0, tt - 1.2)
+			for i in 200:
+				await get_tree().process_frame
+				if m.snd.title_time() >= tt or m.snd.now - m.snd.beat_t >= tt: break
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s/t%06.2f.png" % [a[0], tt])
+		if a.size() > 4 and a[4] == "leave":      # out to the wardrobe and the map and back: everything the card changed must be put back
+			var o := [m.hero3d.vp.size, m.hero3d.cam.fov, m.hero3d.yaw]
+			for st in ["hub", "back", "map", "play"]:
+				if st == "hub": m.menu.open_hub(1)
+				elif st == "back": m.menu.close_hub()
+				elif st == "map":      # by the hub's own RIDE button: it must land on the map, there is no endless run
+					m.menu.open_hub(0)
+					for i in 3: await get_tree().process_frame
+					for b in m.buttons.duplicate():
+						if (b[0] as Rect2).size == Vector2(82, 36): (b[1] as Callable).call()
+				else: m.start_run("a1_1", 150)
+				for i in 40: await get_tree().process_frame
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png("%s/%s.png" % [a[0], st])
+				print("title leave ", st, " hub ", m.menu.in_hub, " map ", m.map.in_map, " state ", m.state, " card ", m.card.on, " hero ", m.hero3d.vp.size, " fov ", m.hero3d.cam.fov, " yaw ", m.hero3d.yaw, " song ", m.snd.cur, " ", m.snd.title_p.playing, " kids ", m.hero3d.vp.get_child_count(), " was ", o)
+		if a.size() > 6 and a[4] == "clip":       # DIR 0 title "0" clip FROM TO [FPS]: every frame as a jpg (FPS 24 unless given; run with the same --fixed-fps)
+			var from := float(a[5]); var fps := float(a[7]) if a.size() > 7 else 24.0; var pre := minf(from, 1.5); m.snd.beat_t = m.snd.now - from + pre; m.card.open_t = from - pre; var n := 0      # a run-up, so his pose has settled
+			while n < int((float(a[6]) - from) * fps):
+				await RenderingServer.frame_post_draw
+				if m.snd.now - m.snd.beat_t >= from - 0.001: get_viewport().get_texture().get_image().save_jpg("%s/f%05d.jpg" % [a[0], int(round(from * fps)) + n], 0.93); n += 1
+				await get_tree().process_frame
+		get_tree().quit(); return
 	if a.size() > 2 and a[2] == "map":
 		m.open_map()   # a[3]=act, a[4]=node (both optional) so a locked node can be reviewed too
 		if a.size() > 3: m.map.act = int(a[3])

@@ -1,5 +1,5 @@
 extends RefCounted
-# World map screen: 4 acts x 5 nodes laid over the endless run. Reads data_map.json and
+# World map screen: 4 acts x 5 nodes that launch the runs. Reads data_map.json and
 # Save.data.levels (id -> stars). Shows the chain, launches a run with its target, and
 # draws the stars main.gd writes on a win.
 const Save = preload("res://scripts/save.gd")

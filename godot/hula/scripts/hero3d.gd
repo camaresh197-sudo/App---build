@@ -580,6 +580,30 @@ func _load_outfit() -> void:
 func _hair_aa(m: Material) -> void:      # cut-out hairs with soft edges: the anti-aliasing decides how much of each pixel a hair covers
 	if m is BaseMaterial3D: (m as BaseMaterial3D).alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE; (m as BaseMaterial3D).alpha_antialiasing_edge = 0.3
 
+# the title poster's version of him: a black eye, a broken nose, somebody's blood. Drawn over his own skin and suit as a second pass
+var _beat: Array = []
+var _beat_eyes := {}
+func beat_up(on: bool) -> void:
+	for m in _beat: (m as BaseMaterial3D).next_pass = null
+	_beat = []
+	for m in _beat_eyes: m.emission_energy_multiplier = _beat_eyes[m][0]; m.albedo_color = _beat_eyes[m][1]      # by firelight his eyes must not shine
+	_beat_eyes = {}
+	if not on: return
+	var ov := {}
+	for k in ["face", "suit"]:
+		var o := StandardMaterial3D.new(); o.albedo_texture = load("res://art/title/beat_%s.webp" % k); o.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; o.roughness = 0.38; o.metallic_specular = 0.6; ov[k] = o
+	var ft = load(FACE_TEX % "face_albedo")
+	for n in vp.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.mesh == null: continue
+		var fit := fit_scene != null and fit_scene.is_ancestor_of(mi)
+		if fit and String(mi.name).begins_with("hair"): continue
+		for i in mi.mesh.get_surface_count():
+			var m := mi.get_active_material(i) as BaseMaterial3D
+			if m == null or m.albedo_texture == null or m in _beat: continue
+			if m.emission_enabled and m.emission_texture == m.albedo_texture and not _beat_eyes.has(m): _beat_eyes[m] = [m.emission_energy_multiplier, m.albedo_color]; m.emission_energy_multiplier = 0.0; m.albedo_color = Color(0.34, 0.27, 0.24)
+			if m.albedo_texture == ft or fit: m.next_pass = ov["face" if m.albedo_texture == ft else "suit"]; _beat.append(m)
+
 func _fit_replaces(nm: String) -> bool:
 	if _hand_part(nm) or nm.begins_with("hat_"): return true
 	for pre in ["chest_", "ankle_", "foot_", "toe_", "fore_", "thigh_", "shin_", "hip_", "knee_", "pelvis_", "shoulder_", "uarm_", "elbow_"]:
@@ -650,6 +674,9 @@ var react_n := ""
 var react_t := 0.0
 var gaze := Vector2.ZERO      # where the eyes look: x right, y up, -1..1 (the game sets this)
 var talk := 0.0               # 0..1 while he speaks: the jaw and lips flap
+var sing := -1.0              # 0..1 = how open the singing mouth is right now (a mouth track); < 0 = not singing
+var cue := 0.0                # the title poster's say in a move (see "guard", "puke")
+var cue2 := 0.0
 var fo := {}                  # extra offsets on top of the blended expression (eye darts, brow flicks, breathing, talking)
 var _gz := Vector2.ZERO
 var _sac := Vector2.ZERO
@@ -1986,6 +2013,8 @@ func face_update() -> void:
 	fo["ul"] = talk * (0.55 * absf(sin(_clock * 8.5)) - 0.15 + 0.2 * sin(_clock * 3.9))
 	fo["bo"] += talk * 0.12 * maxf(0.0, sin(_clock * 5.0)); fo["bi"] += talk * 0.08 * maxf(0.0, sin(_clock * 5.0 + 0.6))   # speech punctuates with the brows
 	fo["ch"] = talk * 0.25 * absf(sin(_clock * 11.0 + 0.5))                                                                  # and the chin bobs behind the jaw
+	if sing >= 0.0:      # a real mouth track (the title song): the jaw follows the voice, not a clock
+		fo["mo"] = breath * 0.018 + sing * 0.62; fo["mw"] = sing * 0.10 * sin(_clock * 3.1); fo["ul"] = sing * 0.35; fo["ch"] = sing * 0.1
 	fo["bo"] -= _blink_k * 0.05; fo["bi"] -= _blink_k * 0.04          # brows dip with each blink
 	# strain (a move's "strain", 0..1, e.g. the thrust at full extension): eyes squeezed, nose wrinkled, teeth clenched
 	# behind stretched lips, brows hauled down, jaw set. Keys nothing else writes are assigned, so they fall back to 0.
@@ -2139,7 +2168,7 @@ func _hand_over(a: Dictionary, b: Dictionary, x: float) -> Dictionary:
 	return M
 
 # the same for a gesture's own parts (arms, fingers, the face cues)
-const GDEF := {"fing_l": 0.38, "fing_r": 0.38, "fspr_l": 1.0, "fspr_r": 1.0, "ftw": 0.0, "strain": 0.0, "shut": 0.0, "wide": 0.0}
+const GDEF := {"fing_l": 0.38, "fing_r": 0.38, "fspr_l": 1.0, "fspr_r": 1.0, "ftw": 0.0, "strain": 0.0, "shut": 0.0, "wide": 0.0, "bird_l": 0.0, "bird_r": 0.0, "up_l": 0.0, "up_r": 0.0}
 func _gmix(a: Dictionary, b: Dictionary, k: float) -> Dictionary:
 	var o := {}
 	for sd in ["arm_l", "arm_r"]: o[sd] = _al(a[sd], b[sd], k)
@@ -2249,6 +2278,7 @@ const CYC := [["dance", "", 16.0], ["hips", "", 8.0], ["thrust", "", 8.0], ["cla
 const X_BEATS := 2.0      # length of the hand-over on the title screen
 const X_LEAD := 1.25      # it starts this many beats before the bar line, so the new move is there for its first beat
 const X_SECS := 0.45      # anywhere else
+var x_secs := X_SECS      # the title show cuts faster
 var gest_prev := "hula"
 var _prev_phrase0 := 0.0
 var _prev_t := 0.0
@@ -2293,7 +2323,7 @@ func _gstep() -> void:
 		gest_cur = gest; gest_t = 0.0; _gest_serial += 1; _xk = 0.0
 		_phrase0 = _cyc_beat if auto_dance else _phrase_origin()      # the move clock is beat - _phrase0 (see pose)
 	if _xk < 1.0:
-		_xk = minf(1.0, _xk + dt * (_bps() / X_BEATS if auto_dance else 1.0 / X_SECS)); _prev_t += dt
+		_xk = minf(1.0, _xk + dt * (_bps() / X_BEATS if auto_dance else 1.0 / x_secs)); _prev_t += dt
 	# gk = how much of the pose is a gesture (the rest is the hula)
 	var e := _ss(0.0, 1.0, _xk)
 	gk = (0.0 if gest_prev == "hula" else 1.0 - e) + (0.0 if gest_cur == "hula" else e)
@@ -2486,6 +2516,32 @@ func _move(n: String, b: float) -> Dictionary:       # b = the move's local beat
 				M["arm_" + sd] = _arm_mir(a, d)
 			M.fing_r = 0.75 * (wA + wB) + float(hc.r) * wC; M.fing_l = float(hc.l) * wA + 0.75 * (wB + wC)      # the hand on the hip: an open C, fingers together
 			M.fspr_r = wA + wB + 0.25 * wC; M.fspr_l = 0.25 * wA + wB + wC
+		"guard":       # the title poster (title_card.gd): bloody fists up, bouncing on the beat, weaving every 2. cue = the right hand thrown, 0..1; cue2 = the left
+			var gv := _give(bf); var we := sin(PI * b * 0.5); var tw := cue - cue2
+			M.pel = Vector3(we * 0.030, 0.760 - 0.016 * gv, 0); M.pr = Vector3(0, -0.10 + 0.35 * tw, we * 0.04); M.sp = Vector3(0.08, 0.20 * tw, -we * 0.035); M.ch = Vector3(0.05, 0.45 * tw, -we * 0.04)
+			M.nk = Vector3(0.05 * gv, 0, 0); M.hd = Vector3(-0.04 + 0.05 * gv, -0.55 * tw, we * 0.07); M.shl = 0.10 + 0.04 * gv; M.shr = 0.10 + 0.04 * gv
+			M.fl = _ft(-1.0, 0.0, 0.0, 0.09, 0.07); M.fr = _ft(1.0, 0.0, 0.0, 0.09, -0.05); M.fyl = 0.35; M.fyr = 0.55
+			for sd in ["l", "r"]:
+				var gd := -1.0 if sd == "l" else 1.0; var k: float = cue if sd == "r" else cue2
+				M["arm_" + sd] = _arm_mir(_al([-0.80 + 0.08 * gv, 0, 0.62, -2.10, 0.10, 0, 0], [-1.30, 0, 0.75, -0.06, 0.0, 0, 0], k), gd); M["fing_" + sd] = 1.0; M["fspr_" + sd] = 0.0
+		"thumb":       # the title poster: "yeah, that's me". Both thumbs jab back at himself on every beat, chin up
+			var gv := _give(bf); M.pel = Vector3(0.03 * sin(PI * b * 0.5), 0.785 - 0.010 * gv, 0); M.ch = Vector3(-0.10 - 0.03 * gv, 0, 0); M.hd = Vector3(-0.14 + 0.08 * gv, 0, 0.09 * sin(PI * b * 0.5)); M.shl = 0.12 + 0.05 * gv; M.shr = 0.12 + 0.05 * gv
+			M.fl = _ft(-1.0, 0.0, 0.0, 0.07, 0.03); M.fr = _ft(1.0, 0.0, 0.0, 0.07); M.fyl = 0.35; M.fyr = 0.35
+			for sd in ["l", "r"]: M["arm_" + sd] = _arm_mir([-0.75, 0, 0.80 - 0.08 * gv, -2.02 - 0.16 * gv, 0.12 - 0.06 * gv, 0, 0], -1.0 if sd == "l" else 1.0); M["fing_" + sd] = 1.0; M["fspr_" + sd] = 0.0; M["up_" + sd] = 1.0
+			M.ftw = 2.8      # palms out, so the thumbs point at him
+		"strong":      # the title poster: "what a man". A double biceps that squeezes on the beat, while he admires one, then the other
+			var gv := _give(bf); var lk := sin(PI * b * 0.5 + 0.8); M.pel = Vector3(0, 0.780 - 0.012 * gv, 0); M.ch = Vector3(-0.10 - 0.05 * gv, 0, 0.03 * lk); M.hd = Vector3(-0.02, 0.42 * lk, -0.05 * lk); M.shl = 0.16 + 0.07 * gv; M.shr = 0.16 + 0.07 * gv
+			M.fl = _ft(-1.0, 0.0, 0.0, 0.10); M.fr = _ft(1.0, 0.0, 0.0, 0.10); M.fyl = 0.45; M.fyr = 0.45; M.strain = 0.25 * gv
+			for sd in ["l", "r"]: M["arm_" + sd] = _arm_mir([0.10, 0, 0.95, 0, 1.48 + 0.10 * gv, 0, 0.25], -1.0 if sd == "l" else 1.0); M["fing_" + sd] = 1.0; M["fspr_" + sd] = 0.0
+		"birds":       # the title poster: "and I fucking can". Both middle fingers, held up to whoever is reading; they stab on the beat
+			var gv := _give(bf); M.pel = Vector3(0, 0.775 - 0.014 * gv, 0); M.ch = Vector3(-0.08 * gv, 0, 0); M.hd = Vector3(-0.12 + 0.06 * gv, 0.05 * sin(PI * b), 0.05 * sin(PI * b * 0.5)); M.shl = 0.12; M.shr = 0.12
+			M.fl = _ft(-1.0, 0.0, 0.0, 0.10); M.fr = _ft(1.0, 0.0, 0.0, 0.10); M.fyl = 0.45; M.fyr = 0.45
+			for sd in ["l", "r"]: M["arm_" + sd] = _arm_mir([-0.72 - 0.08 * gv, 0, 0.86, -2.02 + 0.10 * gv, 0.45, 0, 0], -1.0 if sd == "l" else 1.0); M["fing_" + sd] = 1.0; M["fspr_" + sd] = 0.0; M["bird_" + sd] = 1.0
+		"puke":        # the title poster: "he puked". cue = how far he has bent over it, 0..1
+			var sh := 0.03 * cue * sin(b * 37.0); M.pel = Vector3(0, 0.755 - 0.03 * cue, -0.05 * cue); M.pr = Vector3(0.22 * cue, 0, 0); M.sp = Vector3(0.30 * cue, 0, sh); M.ch = Vector3(0.28 * cue, 0, sh); M.nk = Vector3(0.10 * cue, 0, 0); M.hd = Vector3(-0.10 * cue, 0, 0.06 * sin(b * 2.0) * (1.0 - cue) + sh); M.shl = 0.18 * cue; M.shr = 0.18 * cue
+			M.fl = _ft(-1.0, 0.0, 0.0, 0.10); M.fr = _ft(1.0, 0.0, 0.0, 0.10); M.fyl = 0.35; M.fyr = 0.35
+			for sd in ["l", "r"]: M["arm_" + sd] = _arm_mir([-0.60, -0.55, 0.25, -1.50, -0.45, 0, 0], -1.0 if sd == "l" else 1.0); M["fing_" + sd] = 0.7; M["fspr_" + sd] = 0.2
+			M.strain = 0.6 * cue
 		"thrust":      # aggressive hip thrusts, 8 beats. Beats 1-4: one hard thrust on each beat; 5-6: double time, two per beat;
 			           # 7-8: one big thrust held, the head thrown back. Wide stance, knees bent, both hands gripping a partner's hips
 			           # in front of him. Before each hit the hips cock back and the arms reach; on the hit the pelvis snaps through,
@@ -2772,10 +2828,13 @@ func _hand_joints(side: String, d: float, ph: float, wave: float) -> void:
 	for f in 4:
 		var rip := (sin(ph * 2.0 - f * 0.55) * 0.5 + 0.5) * (1.0 - curl) * 0.5 * (1.0 - gk * 0.5) if wave > 0.01 else 0.0
 		var a := -(curl * 1.45 + rip)       # negative x curls toward the front
+		if gk > 0.001 and f == (2 if side == "r" else 1) and _G.has("bird_" + side): a = lerpf(a, 0.02, float(_G["bird_" + side]) * gk)      # the finger that says it all
 		(j["fg%d_%s" % [f, side]] as Node3D).rotation = Vector3(a, 0, (f - 1.5) * 0.12 * (1.0 + (1.0 - curl) * 0.8) * spr)
 		(j["fh%d_%s" % [f, side]] as Node3D).rotation = Vector3(a * 1.15, 0, 0)
 	(j["thumb_" + side] as Node3D).rotation = Vector3(-curl * 0.6, 0, 0.7 * d * (1.0 - curl * 0.4))
 	(j["thtip_" + side] as Node3D).rotation = Vector3(-curl * 0.8, 0, 0)      # the tip bends with the grip, toward the palm side
+	if gk > 0.001 and _G.has("up_" + side):      # thumbs up out of a fist
+		var k := float(_G["up_" + side]) * gk; var th := j["thumb_" + side] as Node3D; th.rotation = th.rotation.lerp(Vector3(0.10, 0, 1.15 * d), k); (j["thtip_" + side] as Node3D).rotation.x *= 1.0 - k
 
 # The thumb web: a thin skin edge low in the fork, from a third up the thumb to the index knuckle's base, re-fitted each frame so it
 # stretches when the thumb opens (a C grip) and folds when it closes. Without it the thumb reads as a separate stick.

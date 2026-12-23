@@ -13,6 +13,17 @@ SoulX-Singer (Soul-AILab, Apache-2.0), voiced from a reference recording in Voca
 The other lines (A4, A6, E0, E1, C0, C2, D2) are Piper TTS (en_US-patrick-medium) re-pitched with WORLD.
 Scripts: `tools/scratch/soulx/` (make_meta.py, cut_takes.py, install_takes.py).
 
+## Title song and title card
+
+"Piece of Shit" (`godot/hula/audio/title/`) is an original song, built by `tools/title/build_title_song.py`.
+Its instruments are FluidR3 GM (Frank Wen, MIT), played by FluidSynth; the noises are synthesised.
+Its vocal is SoulX-Singer (Soul-AILab, Apache-2.0) from the same VocalSet reference as above (CC BY 4.0), shifted with WORLD.
+The trailer voice is Piper (en_US-ryan-high).
+
+The poster's pictures are modelled, rendered and painted by `tools/title/build_poster.py` and `paint_poster.py`. Lettering:
+Alfa Slab One and Anton (SIL OFL 1.1), Special Elite and Permanent Marker (Apache License 2.0). Licence texts:
+`tools/title/fonts/`, and beside the two fonts the game ships in `godot/hula/fonts/`.
+
 ## Boss fight sound effects
 
 `godot/hula/audio/sfx_fart.ogg`, `sfx_plop.ogg` and `sfx_splat.ogg` (Jeff shitting his pants in the boss fight) are

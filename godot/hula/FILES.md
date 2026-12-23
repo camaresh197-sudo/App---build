@@ -4,7 +4,7 @@
 
 ### Composers (music/audio)
 - **Main song:** `data/data_song.json` → loaded in `scripts/sound.gd` `_ready` (~L50)
-- **Title theme:** `data/data_title.json` → loaded in `scripts/sound.gd` `_ready` (~L56)
+- **Title theme:** `audio/title/piece_of_shit.ogg` + `data/data_title.json`, made by `tools/title/` → `scripts/sound.gd` `_title_step`; the title card itself is `scripts/title_card.gd`
 - **Victory fanfare:** `data/data_victory.json` → loaded in `scripts/sound.gd` `_ready` (~L54)
 - **Lyric clips:** `data/data_vox.json` → loaded in `scripts/sound.gd` `_ready` (~L52)
 - **SFX routing:** `scripts/sound.gd:1-100` (mixer buses)

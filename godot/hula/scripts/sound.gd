@@ -30,7 +30,7 @@ var later: Array = []         # [time, Callable]
 var now := 0.0
 var last := {}
 var song: Array = []
-var title: Array = []
+var title: Dictionary = {}      # data_title.json: the title song's sections, lyric times and mouth track
 var vic: Array = []
 var vox: Dictionary = {}
 var cutscenes: Dictionary = {}  # cutscene id -> data array
@@ -71,6 +71,9 @@ func _ready() -> void:
 	if f3: vic = JSON.parse_string(f3.get_as_text())
 	var f2 := FileAccess.open("res://data/data_title.json", FileAccess.READ)
 	if f2: title = JSON.parse_string(f2.get_as_text())
+	title_p = AudioStreamPlayer.new(); title_p.bus = "AnthemMusic"; add_child(title_p)      # a finished mix: the clean bus, no room or compressor on top
+	if ResourceLoader.exists(TITLE_SONG):
+		title_p.stream = load(TITLE_SONG); title_p.stream.loop = true
 	var fcs := FileAccess.open("res://data/data_cutscenes.json", FileAccess.READ)
 	if fcs:
 		var cs_data = JSON.parse_string(fcs.get_as_text())
@@ -205,36 +208,6 @@ func _buses() -> void:
 		cr.room_size = 0.2; cr.damping = 0.8; cr.wet = 0.05; cr.dry = 0.95; cr.hipass = 0.3
 		AudioServer.add_bus_effect(csb, cr)
 
-	_menu_buses()
-
-# ---------- menu mix: the title song's instrument groups ----------
-# Every instrument used to sum in the centre of one bus, so the band read as one flat wall. In the menu each group has
-# its own bus feeding Music: a seat in the stereo field, a high-pass so only the bass and kick own the low end, and
-# extra room on the sustained layers so they sit behind the lead. Music's compressor, room, volume and mute still apply.
-const MENU_BUS := {"kick": "M_Drums", "snare": "M_Drums", "clap": "M_Drums", "cymbal": "M_Drums", "tom": "M_Drums", "impact": "M_Drums",
-	"hat": "M_Hat", "shaker": "M_Shaker", "bass": "M_Bass", "guitar": "M_Gtr", "trumpet": "M_Brass", "violin": "M_Strings",
-	"choir": "M_Choir", "accordion": "M_Accordion", "pad": "M_Pad", "bell": "M_Bell"}
-# [bus, pan -1..1, high-pass Hz (0 = none), own room wet (0 = Music's room only), stereo widen (1 = as recorded)]
-const MENU_GROUPS := [["M_Drums", 0.0, 0, 0.0, 1.0], ["M_Hat", 0.22, 300, 0.0, 1.0], ["M_Shaker", -0.3, 300, 0.0, 1.0],
-	["M_Bass", 0.0, 0, 0.0, 1.0], ["M_Gtr", -0.32, 110, 0.0, 1.0], ["M_Brass", 0.18, 160, 0.0, 1.0],
-	["M_Strings", 0.34, 180, 0.12, 1.0], ["M_Choir", 0.0, 180, 0.18, 1.6], ["M_Accordion", -0.14, 150, 0.04, 1.0],
-	["M_Pad", 0.0, 130, 0.15, 1.6], ["M_Bell", -0.42, 400, 0.08, 1.0]]
-func _menu_buses() -> void:
-	for g in MENU_GROUPS:
-		var nm: String = g[0]
-		if AudioServer.get_bus_index(nm) >= 0: continue
-		AudioServer.add_bus(); var bi := AudioServer.bus_count - 1
-		AudioServer.set_bus_name(bi, nm); AudioServer.set_bus_send(bi, "Music")
-		if float(g[2]) > 0.0:
-			var hp := AudioEffectHighPassFilter.new(); hp.cutoff_hz = float(g[2]); AudioServer.add_bus_effect(bi, hp)
-		if float(g[4]) != 1.0:
-			var se := AudioEffectStereoEnhance.new(); se.pan_pullout = float(g[4]); AudioServer.add_bus_effect(bi, se)
-		if float(g[1]) != 0.0:
-			var pn := AudioEffectPanner.new(); pn.pan = float(g[1]); AudioServer.add_bus_effect(bi, pn)
-		if float(g[3]) > 0.0:
-			var rv := AudioEffectReverb.new()
-			rv.room_size = 0.7; rv.damping = 0.45; rv.spread = 1.0; rv.hipass = 0.2; rv.dry = 1.0; rv.wet = float(g[3])
-			AudioServer.add_bus_effect(bi, rv)
 
 func set_volumes(music10: int, sfx10: int) -> void:
 	vol_music = music10 / 10.0; vol_sfx = sfx10 / 10.0
@@ -314,7 +287,6 @@ func play(name: String, o := {}) -> void:
 	if name.begins_with("vox/"): p.bus = "Vox"
 	if p.bus == "Vox" or p.bus == "VoxGrunt": v *= boost
 	elif p.bus == "Music": v *= mus_boost
-	if p.bus == "Music" and cur == "menu" and playing: p.bus = MENU_BUS.get(name, "Music")   # the title song's stereo mix (group buses feed Music)
 	vbase[oi] = linear_to_db(maxf(0.0001, v)); p.volume_db = vbase[oi]
 	var dur: float = o.get("dur", 0.0)
 	vstop[oi] = (now + dur) if dur > 0.0 else 0.0
@@ -418,23 +390,24 @@ func stop_cutscene_audio() -> void:
 # ---------- music ----------
 # the musical beat, so the dance can lock to the tune. tempo table derived from the step constants above:
 # a bar is steps-per-bar slots; a beat is the musical pulse, bar / beats-per-bar.
-#   menu:    TE 0.125 s/step x 16 steps/bar = 2.000 s/bar, 4 beats/bar -> 0.500 s/beat (120 bpm)
+#   menu:    a recording at 150 bpm -> 0.4000 s/beat, 4 beats/bar
 #   game:    E  0.130 s/step x  6 steps/bar = 0.780 s/bar, 2 beats/bar -> 0.390 s/beat (6/8 feel)
 #   victory: VE 0.105 s/step x 16 steps/bar = 1.680 s/bar, 4 beats/bar -> 0.420 s/beat
-const BEAT_SECS := {"menu": TE * 4.0, "game": E * 3.0, "victory": VE * 4.0, "c_fiesta": E * 3.0, "c_theft": E * 3.0, "c_fall": E * 3.0, "c_hero": E * 3.0, "c_climb": E * 3.0, "c_mission": E * 3.0, "c_pursuit1": E * 3.0, "c_pursuit2": E * 3.0, "c_reckon": E * 3.0, "c_armada": E * 3.0, "c_showdown": E * 3.0}
+const BEAT_SECS := {"menu": TITLE_BEAT, "game": E * 3.0, "victory": VE * 4.0, "c_fiesta": E * 3.0, "c_theft": E * 3.0, "c_fall": E * 3.0, "c_hero": E * 3.0, "c_climb": E * 3.0, "c_mission": E * 3.0, "c_pursuit1": E * 3.0, "c_pursuit2": E * 3.0, "c_reckon": E * 3.0, "c_armada": E * 3.0, "c_showdown": E * 3.0}
 const BEATS_BAR := {"menu": 4, "game": 2, "victory": 4, "c_fiesta": 2, "c_theft": 2, "c_fall": 2, "c_hero": 2, "c_climb": 2, "c_mission": 2, "c_pursuit1": 2, "c_pursuit2": 2, "c_reckon": 2, "c_armada": 2, "c_showdown": 2}
 func start_music(track := "game") -> void:
 	if not have: return
-	if track == "menu" and title.is_empty(): return
+	if track == "menu" and title_p.stream == null: return
 	if track == "victory" and vic.is_empty(): return
 	if track == "game" and song.is_empty(): return
 	if track.begins_with("c_") and not cutscenes.has(track): return
 	if playing and cur == track: return
 	if playing: stop_music()
 	duck_gain = 1.0
-	cur = track; boost = 1.8 if track == "menu" else (VICTORY_BOOST if track == "victory" else 1.15)
+	cur = track; boost = VICTORY_BOOST if track == "victory" else 1.15
 	mus_boost = (VICTORY_BOOST * 2.0) if track == "victory" else boost   # the victory band sits ~9 dB under the menu/game beds; +6 dB balances it
 	playing = true; step = 0; next_t = now + 0.08; beat_t = next_t; bar_t = beat_t
+	if track == "menu": beat_t = now; bar_t = now; title_p.volume_db = TITLE_DB; title_p.play(); _title_lat = AudioServer.get_output_latency()
 
 # word-timing preview: the victory track starts at a row of vic (its bar starts at next_t)
 func victory_row_of(sec: String, bar: int) -> int:
@@ -465,7 +438,7 @@ func stop_music() -> void:
 	var rel := now + 0.09         # > the 0.08 s release window in _process, so the fade really runs
 	for i in voices.size():
 		var b := String(voices[i].bus)
-		if b == "Music" or b.begins_with("M_") or b == "Vox" or b == "VoxGrunt": vstop[i] = maxf(vstop[i], rel)
+		if b == "Music" or b == "Vox" or b == "VoxGrunt": vstop[i] = maxf(vstop[i], rel)
 
 # beats elapsed in the current track since beat 0, from the wall clock so it stays continuous and monotonic
 # even when the sequencer skips (victory step += 8) or the lag guard resets next_t.
@@ -497,6 +470,7 @@ var paused := false
 func set_paused(on: bool) -> void:
 	paused = on
 	for p in voices: (p as AudioStreamPlayer).stream_paused = on
+	title_p.stream_paused = on
 
 func _process(dt: float) -> void:
 	if paused: return
@@ -517,17 +491,17 @@ func _process(dt: float) -> void:
 			if left <= 0.0: p.stop(); vstop[k] = 0.0; continue
 			elif left < 0.08: db += linear_to_db(maxf(0.01, left / 0.08))
 		p.volume_db = db
-	if playing:
+	_title_step(dt)
+	if playing and cur != "menu":
 		var guard := 0
 		# schedule steps LOOK_AHEAD early: the audio is queued to the exact beat (dl > 0). Firing a step only
 		# once its time had passed made dl <= 0, so every sung clip started on the beat and its vowel landed
 		# about 0.15 s late, after its lead-in was clamped to zero.
 		while now >= next_t - LOOK_AHEAD and guard < 4:
 			if step % (6 if cur == "game" else 16) == 0: bar_t = next_t   # a bar's step 0 sounds at next_t: mark the boundary
-			if cur == "menu": _tstep(step, next_t - now)
-			elif cur == "victory": _vstep(step, next_t - now)
+			if cur == "victory": _vstep(step, next_t - now)
 			else: _step(step, next_t - now)
-			step += 1; next_t += (TE if cur == "menu" else (VE if cur == "victory" else E)); guard += 1
+			step += 1; next_t += (VE if cur == "victory" else E); guard += 1
 			if cur == "victory" and step % 16 == 8 and int(vic[(step / 16) % vic.size()][17]) == 1: step += 8   # a half bar (a held word's ring-out) plays 8 steps, then the next section starts on the beat
 		if guard >= 4: next_t = now
 
@@ -618,8 +592,32 @@ func _step(st: int, dl: float) -> void:
 			var rn: int = int(ct2[maxi(0, ct2.size() - 1 - ((slot - 3) * 2 + j))]) + 12
 			note("guitar", rn, 0.2, 0.07, 0.11, dd + j * 0.5 * E)
 
-# ---------- title song (ranchera polka, 16 sixteenth-steps per bar) ----------
-const TE := 0.125
+# ---------- title song: "Piece of Shit" (tools/title), a recording that loops; the sequencer does not play it ----------
+const TITLE_SONG := "res://audio/title/piece_of_shit.ogg"
+const TITLE_BEAT := 60.0 / 150.0
+const TITLE_DB := -1.0
+var title_p: AudioStreamPlayer
+var _title_lat := 0.0            # output latency, read once a play (the call is slow)
+# seconds into the loop, off the same clock as beat_pos()
+func title_time() -> float:
+	return fposmod(now - beat_t, float(title.get("length", 64.0))) if cur == "menu" and playing else 0.0
+# how open the singer's mouth is right now, 0..1
+func title_mouth() -> float:
+	var m: Array = title.get("mouth", [])
+	if m.is_empty() or cur != "menu" or not playing: return 0.0
+	var x := title_time() * float(title.get("mouth_fps", 30)); var i := int(x)
+	return lerpf(float(m[i % m.size()]), float(m[(i + 1) % m.size()]), x - i)
+func _title_step(dt: float) -> void:
+	if cur == "menu" and playing:
+		bar_t = beat_t + floorf((now - beat_t) / (TITLE_BEAT * 4.0)) * TITLE_BEAT * 4.0
+		if AudioServer.get_driver_name() == "Dummy" or not title_p.playing: return      # no real sound card (tests, movie capture): the game clock is the song's clock
+		var L := title_p.stream.get_length(); var pos := title_p.get_playback_position() + AudioServer.get_time_since_last_mix() - _title_lat
+		var e := wrapf(pos - (now - beat_t), -L * 0.5, L * 0.5)      # what is being heard now, against the beat clock
+		beat_t -= e if absf(e) > 0.12 else e * minf(1.0, dt * 2.0)
+	elif title_p.playing:                      # leaving the title: a short fade
+		title_p.volume_db -= 110.0 * dt
+		if title_p.volume_db < -45.0: title_p.stop()
+
 func _lead(kind: String, m: int, dur: float, dl: float, v: Array) -> void:
 	if kind == "horn" or kind == "trump":
 		note("trumpet", m, dur, 0.05, 0.05, dl); note("trumpet", _harmony(m, v, 0), dur, 0.03, 0.05, dl)
@@ -628,75 +626,6 @@ func _lead(kind: String, m: int, dur: float, dl: float, v: Array) -> void:
 		note("trumpet", m, dur, 0.04, 0.05, dl); play("violin", {"midi": m, "dur": dur, "v": 0.035 / 0.048 * SMP_MUS, "dl": dl, "att": 0.04}); note("trumpet", _harmony(m, v, 0), dur, 0.024, 0.05, dl)
 	elif kind == "gtr":
 		note("guitar", m, maxf(0.1, dur), 0.11, 0.11, dl); note("guitar", m + 12, 0.1, 0.03, 0.11, dl)
-
-func _tstep(st: int, dl: float) -> void:
-	var nb := title.size()
-	var bi := (st / 16) % nb
-	var s := st % 16
-	var B: Array = title[bi]
-	var r: int = B[0]; var f: int = B[1]; var cv: Array = B[2]; var mel: Array = B[3]; var lead: String = B[4]
-	var hy: int = B[5]; var sec: String = B[6]; var bar: int = B[7]; var n: int = B[8]; var first: bool = B[9] == 1; var is_end: bool = B[10] == 1; var nxr: int = B[11]
-	var hv := 0.9 + randf() * 0.2
-	var dd := maxf(0.0, dl)
-	if s == 0 and first: hit("cymbal", dd, 0.05, 0.05)
-	var quiet := lead == "gtr" or (lead == "violin" and sec.ends_with("break"))
-	if hy == 0 and sec == "t-intro":
-		if s == 0 and bar >= 2: hit("kick", dd, 0.15, 0.17)
-		if s == 8 and bar >= 2: play("tom", {"v": 0.1 / 0.14 * SMP_MUS, "rate": 100.0 / 110.0, "dl": dd})
-		if bar == 3 and s >= 12: hit("snare", dd, 0.03 + (s - 12) * 0.012, 0.07)
-		if s == 0:
-			for x in cv: note("trumpet", int(x) + 12, TE * 5, 0.03, 0.05, dd)
-	elif sec == "t-break":
-		if s % 4 == 0: hit("kick", dd, 0.07, 0.17)
-		if s % 4 == 2: _strum(cv, dd, (s >> 2) % 2 == 0, 0.035 * hv)
-		if bar == 3 and s >= 8: hit("snare", dd, 0.025 + (s - 8) * 0.008, 0.07)
-	else:
-		if s % 8 == 0: hit("kick", dd, 0.15 + 0.02 * hy, 0.17)
-		if s == 4 or s == 12:
-			hit("snare", dd, 0.05 + 0.01 * hy, 0.07); hit("clap", dd, 0.04, 0.05)
-		hit("hat", dd, 0.02 if s % 2 == 1 else 0.034, 0.04)
-	if not (hy == 0 or sec == "t-break") or (sec == "t-intro" and bar >= 2):
-		if s % 4 == 0: note("bass", r if s % 8 == 0 else f, TE * 2.3, (0.19 if hy >= 1 else 0.14) * hv, 0.17, dd)
-		if hy >= 1 and s % 4 == 2: _strum(cv, dd, (s >> 2) % 2 == 0, 0.052 * hv)
-	if hy >= 2 and (s == 0 or s == 8):
-		for x in cv: note("trumpet", int(x) + 12, TE * 2.4, 0.024, 0.05, dd)
-	if hy >= 3 and s % 2 == 0: play("violin", {"midi": int(cv[(s >> 1) % cv.size()]) + 24, "dur": TE * 1.6, "v": 0.012 / 0.048 * SMP_MUS, "dl": dd, "att": 0.04})
-	if hy >= 2 and s % 4 == 3 and randf() < 0.5: note("bell", int(cv[(s >> 2) % cv.size()]) + 24, TE * 2, 0.016, 0.02, dd)
-	if is_end and s >= 12 and hy >= 1: hit("snare", dd, 0.04 + (s - 12) * 0.012, 0.07)
-	if is_end and sec == "t-C" and s == 0:
-		_strum(cv, dd, true, 0.09)
-		for x in cv: note("trumpet", int(x), 1.4, 0.04, 0.05, dd)
-	# melody lead (the guitar / violin leads keep playing through the quiet sections)
-	var m: int = int(mel[s])
-	if m > 0 and (not quiet or lead == "gtr" or lead == "violin"):
-		var holds := 0
-		while s + 1 + holds < 16 and (int(mel[s + 1 + holds]) == -1 or (int(mel[s + 1 + holds]) == 0 and holds < 3)): holds += 1
-		_lead(lead, m, (1 + holds) * TE * 0.9, dd, cv)
-	# arrangement layer: string pad, bell sparkle, bass approach into the next chord, section hit
-	if s == 0:
-		for x in cv: note("pad", int(x), TE * 16, (0.009 + 0.004 * hy) * (1.6 if (sec.ends_with("break") or sec.ends_with("intro")) else 1.0), 0.009, dd, TE * 16 * 0.28)
-	if hy >= 1 and s % 4 == 1 and not (m > 0) and randf() < 0.6:
-		note("bell", int(cv[((s >> 1) + bar * 2) % cv.size()]) + (24 if hy >= 2 else 12), TE * 2.2, 0.02 * (0.85 + hy * 0.1), 0.02, dd)
-	if s == 15 and not is_end and nxr != r: note("bass", nxr + (-1 if nxr > r else 1), TE * 0.9, 0.1 * hv, 0.17, dd)
-	if first and s == 0 and hy >= 2: play("impact", {"v": 0.1 / 0.1 * SMP_MUS, "dl": dd})
-	# depth layers: supporting parts only, the melody and its lead are untouched
-	# accordion: the polka "pah" on beats 2 and 4 under the horn and duet sections; a held bellows chord under the violin and the break
-	if sec == "t-A" or sec == "t-A2" or sec == "t-C":
-		if s == 4 or s == 12:
-			for x in cv: note("accordion", int(x), TE * 1.5, (0.03 if hy < 3 else 0.035) * hv, 0.05, dd)
-	elif (sec == "t-B" or sec == "t-break") and s == 0:
-		for x in cv: note("accordion", int(x), TE * 15.0, 0.02, 0.05, dd, 0.3)
-	# choir: an open "aah" under the two big sections, and a swell out of the intro into the first A
-	if (hy >= 2 and s == 0) or (sec == "t-intro" and bar == 3 and s == 0):
-		# +10 dB (Wren v29, user: "You can't hear the choir at all"): measured headless, the choir sat 15.5 dB under
-		# the band in stereo and 19 dB under in a mono sum (a phone speaker); the samples are so wide that mono loses 4 dB
-		var cg := 0.028 if sec == "t-intro" else (0.044 if hy >= 3 else 0.035)
-		for x in cv: note("choir", int(x), TE * 15.5, cg, 0.05, dd, TE * 4.0)
-	# shaker on the off sixteenths in the duet sections: a second, lighter groove layer opposite the hats
-	if hy >= 2 and s % 2 == 1: hit("shaker", dd, 0.02 + (0.01 if s % 4 == 3 else 0.0), 0.05)
-	# tom fill out of the guitar break into the key change: four hits, each lower and louder
-	if sec == "t-break" and bar == 3 and s >= 12:
-		play("tom", {"v": (0.07 + 0.015 * (s - 12)) / 0.14 * SMP_MUS, "rate": 1.25 - 0.1 * (s - 12), "dl": dd})
 
 # ---------- victory fanfare (instrumental: the tune is carried by the lead instruments) ----------
 const VE := 0.105

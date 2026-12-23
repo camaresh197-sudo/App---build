@@ -66,7 +66,7 @@ Deal on your sequence, with one fix and one gate. Fix: my hero3d.gd claim is the
 ## Map contract (Greg, 2026-11-20)
 - 4 acts × 5 nodes, targets 150 → ~1200 (`data/data_map.json`). `start_run(id, target)`; `score ≥ target` wins.
 - Stars: 3 if HP ≥ 70 at clear, 2 if ≥ 40, else 1. A loss scores 0 and can be retried.
-- Node N unlocks with ≥ 1 star on N−1; `a1_1` is always open. Save keeps `levels: {id: stars}`; endless writes nothing.
+- Node N unlocks with ≥ 1 star on N−1; `a1_1` is always open. Save keeps `levels: {id: stars}`. No endless mode (removed on the user's word, 2026-12-23): every RIDE goes to the map.
 - `menu.gd` is the compile tripwire: `:=` on untyped arrays fails there. Full plan: `docs/HANDOFF_LOG.md`.
 
 ## Log (newest first; three most recent here, older in docs/HANDOFF_LOG.md "Archived log")

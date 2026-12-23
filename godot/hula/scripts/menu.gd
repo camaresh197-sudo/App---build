@@ -1,5 +1,5 @@
 extends RefCounted
-# Title screen and the options hub (Skills / Wardrobe / Trophies / Stats / Settings). Draws onto the main node `c`.
+# The options hub (Skills / Wardrobe / Trophies / Stats / Settings). Draws onto the main node `c`.
 const Save = preload("res://scripts/save.gd")
 const TABS := ["SKILLS", "WARDROBE", "TROPHIES", "STATS", "SETTINGS"]
 const TAB_COL := [Color("e67e22"), Color("e84393"), Color("f39c12"), Color("0984e3"), Color("6c5ce7")]
@@ -16,11 +16,6 @@ var cheat_msg := ""
 var cheat_msg_t := -99.0
 var sec_t := 0.0
 var sec_msg := ""
-var title_goo := [[], [], [], [], [], []]   # per orbit ship: goo blobs stuck to it ({o centre, r radius, dd wait to drip, L strand, Lmax, rb bulb, rec recoil, sd shape seed}), in 56-px-ship units. No timer: a blob lasts until it has dripped away, and squirts stack
-var title_fall := []   # drips that let go of a ship, in screen space ({p, v, r, front}), and their splats on the street ({p, r, t, g})
-var _goo_hx := 256.0
-var _goo_t := -1.0
-var _orb := 0.0   # title orbit phase (radians): 0.5 rad/s, nudged during the thrust so a ship is in front of him when the squirt lands
 
 func _init(main: Node2D) -> void:
 	c = main
@@ -64,241 +59,7 @@ func pill(r: Rect2, border := Color(1, 0.83, 0.16, 0.55)) -> void:
 func coin(p: Vector2, r := 7.0) -> void:
 	c.draw_circle(p, r, Color("1e8449")); c.draw_circle(p, r * 0.77, Color("58d68d"))
 
-# ---------- title screen ----------
-func title(R: float, t: float, hero: Callable, ship_tex: Array) -> void:
-	var ox := (R - 640.0) / 2.0
-	var hx := ox + 190.0
-	# sun + rays + town
-	c.draw_circle(Vector2(hx, 190), 88, Color(1, 0.8, 0.4, 0.35))
-	c.draw_circle(Vector2(hx, 190), 66, Color(1, 0.85, 0.5, 0.55))
-	for k in 14:
-		var a := t * 0.12 + k * TAU / 14.0
-		c.draw_colored_polygon(PackedVector2Array([Vector2(hx, 52), Vector2(hx, 52) + Vector2.from_angle(a - 0.05) * 330, Vector2(hx, 52) + Vector2.from_angle(a + 0.05) * 330]), Color(1, 0.92, 0.6, 0.07))
-	for k in 14:
-		var bx := k * 62.0 - 30.0; var bh := 40.0 + float((k * 37) % 50)
-		c.draw_rect(Rect2(bx, 300 - bh, 52, bh + 60), Color("3a2147"))
-		for w in 3: c.draw_rect(Rect2(bx + 8 + w * 14, 300 - bh + 10 + (k % 2) * 8, 7, 9), Color("ffcf6b") if (k + w) % 3 != 0 else Color("5b3a66"))
-	c.draw_rect(Rect2(0, 300, R, 60), Color("4a2a3e")); c.draw_rect(Rect2(0, 300, R, 3), Color("ff9a5c"))
-	# ring
-	c.draw_set_transform(Vector2(hx, 322), 0.0, Vector2(1, 0.22)); c.draw_arc(Vector2.ZERO, 92, 0, TAU, 48, Color(1, 0.83, 0.16, 0.8), 3.0); c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	# bunting
-	for row in 2:
-		var y0 := 8.0 + row * 20.0
-		for k in 22:
-			var x := k * (R / 21.0); var y := y0 + sin(k * 0.5 + row) * 4.0 + 6.0
-			var col := Color.from_hsv(fmod(k * 0.13 + row * 0.3, 1.0), 0.6, 1.0)
-			c.draw_colored_polygon(PackedVector2Array([Vector2(x - 8, y), Vector2(x + 8, y), Vector2(x, y + 15)]), col)
-	# title letters
-	var word := "HULA VAQUERO"
-	var tw := 0.0
-	for ch in word: tw += font().get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x
-	var lx := hx - tw / 2.0
-	for i in word.length():
-		var ch := word[i]
-		var w := font().get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x
-		var dy := sin(t * 3.0 + i * 0.55) * 2.5
-		if ch != " ":
-			otxt(Vector2(lx, 80 + dy), ch, 44, Color("ffd32a"), Color(0.31, 0.1, 0.0, 0.95), 7)
-		lx += w
-	# ribbon
-	var rx := hx - 112.0
-	c.draw_colored_polygon(PackedVector2Array([Vector2(rx - 24, 100), Vector2(rx + 10, 100), Vector2(rx + 10, 128), Vector2(rx - 24, 128), Vector2(rx - 12, 114)]), Color("7d1020"))
-	c.draw_colored_polygon(PackedVector2Array([Vector2(rx + 214, 100), Vector2(rx + 248, 100), Vector2(rx + 236, 114), Vector2(rx + 248, 128), Vector2(rx + 214, 128)]), Color("7d1020"))
-	rrect(Rect2(rx, 92, 224, 30), Color("c0182f"), 4); rframe(Rect2(rx, 92, 224, 30), Color("ffd32a"), 1.5, 4)
-	ctxt(hx, 112, "SKY RIDE · DELUXE", 15, Color.WHITE)
-	c.buttons.append([Rect2(hx - 230, 60, 460, 90), _cheat_tap])
-	if t - cheat_msg_t < 3.0 and cheat_msg != "": ctxt(hx, 140, cheat_msg, 13, Color("ffd32a"))
-	# hero and orbiting ships
-	# ships on the far side of their orbit (sin(a) < 0) draw behind the hero; the near side draws in front
-	_goo_update(t)
-	for pass_front in [false, true]:
-		if pass_front:
-			hero.call(Vector2(hx, 214), t, 1.75)
-			_goo_catch(hx)
-		_goo_fall_draw(pass_front)
-		for k in 6:
-			var a := _orb + k * TAU / 6.0
-			if (sin(a) > 0.0) != pass_front: continue
-			var p := Vector2(hx + cos(a) * 130, 230 + sin(a) * 38)
-			var d := Vector2(-sin(a), cos(a) * 0.3).normalized() * (1 if k % 2 == 0 else 1)
-			var fi := clampi(int(round(rad_to_deg(acos(clamp(d.y, -1.0, 1.0))) / 5.0)), 0, 36)
-			var sz := 56.0 + sin(a) * 10.0
-			var mod := Color.from_hsv(fmod(0.0 + k * 0.17, 1.0), 0.0 if k == 0 else 0.55, 1.0)
-			var r := Rect2(p - Vector2(sz, sz) / 2.0, Vector2(sz, sz))
-			if d.x < 0.0: r = Rect2(r.position, Vector2(-sz, sz))   # a negative width mirrors in place: Godot still draws from position rightward
-			c.draw_texture_rect(ship_tex[fi], r, false, mod)
-			_goo_draw(p, sz / 56.0, k)
-	# buttons column
-	var bxr := R - 250.0
-	button(Rect2(bxr, 64, 224, 60), "RIDE!", Color("2ecc71"), c.open_map, 30, "world map · 4 acts")
-	button(Rect2(bxr, 136, 224, 50), "ENDLESS", Color("8e44ad"), c.start_run, 22, "no map, just fly")
-	button(Rect2(bxr, 198, 224, 50), "OPTIONS", Color("e67e22"), func(): open_hub(0), 22, "skills · wardrobe · more")
-	pill(Rect2(bxr, 262, 104, 26)); coin(Vector2(bxr + 14, 275)); txt(Vector2(bxr + 28, 280), "$ %d" % Save.data.gold, 13, Color("58d68d"))
-	c.buttons.append([Rect2(bxr + 112, 262, 112, 26), _secret_tap])
-	pill(Rect2(bxr + 112, 262, 112, 26)); ctxt(bxr + 168, 280, "NO RUNS YET" if Save.data.stats.runs == 0 else "RUNS %d" % Save.data.stats.runs, 11, Color.WHITE)
-	ctxt(bxr + 112, 312, "Drag to fly. Your weapons fire by themselves.", 11, Color(1, 1, 1, 0.8))
-	ctxt(bxr + 112, 332, "Normal difficulty", 12, Color(1, 1, 1, 0.85))
-	var vf := FileAccess.open("res://version.txt", FileAccess.READ)
-	txt(Vector2(8, 352), "update " + (vf.get_as_text() if vf else "dev"), 11, Color(1, 1, 1, 0.55))
-
-# ---------- hub ----------
-
-# thrust squirt on the title: the stream points at the camera, so on screen the drops rise and fall in a column just in front of his
-# legs. The orbit is timed so a ship is passing through that column when they come down: during the thrust its speed is nudged
-# (0.25..0.8 rad/s, normally 0.5) to put the nearest ship there on time. A drop that meets a near-side ship sticks for 10 seconds,
-# then slides down and fades once it drips off the bottom.
-const GOO_HIT_Y := 262.0   # field y where the stream should meet a ship passing in front (the top of a front ship's ball)
-const ORB_W := 0.5
-func _goo_catch(hx: float) -> void:
-	_goo_hx = hx
-	var h3 = c.hero3d
-	var hh := 118.0 * 1.75; var ww: float = hh * float(h3.VW) / float(h3.VH)
-	var tl := Vector2(hx, 214) - Vector2(ww / 2.0, hh * 0.52)
-	for d in h3.live_drops():
-		var q: Vector2 = tl + Vector2(d[1].x / float(h3.VW) * ww, d[1].y / float(h3.VH) * hh)
-		for k in 6:
-			var a := _orb + k * TAU / 6.0
-			if sin(a) <= 0.0: continue          # the far side is behind the hero, out of the stream
-			var p := Vector2(hx + cos(a) * 130, 230 + sin(a) * 38)
-			var sz := 56.0 + sin(a) * 10.0
-			if p.distance_to(q) < sz * 0.32:                                 # the ball, not the sprite's square
-				_goo_add(k, ((q - p) * 56.0 / sz).limit_length(14.0))
-				h3.consume_drop(d[0])
-				break
-
-func _goo_update(t: float) -> void:
-	var dt := clampf(t - _goo_t, 0.0, 0.1) if _goo_t >= 0.0 else 0.0
-	_goo_t = t
-	var w := ORB_W
-	var h3 = c.hero3d
-	var hh := 118.0 * 1.75; var ww: float = hh * float(h3.VW) / float(h3.VH)
-	var tl := Vector2(_goo_hx, 214) - Vector2(ww / 2.0, hh * 0.52)
-	var land: Array = h3.squirt_land((GOO_HIT_Y - tl.y) / hh * float(h3.VH))   # [seconds until the stream comes down at ship height, viewport x]
-	var T: float = float(land[0]) if land.size() > 0 else INF
-	if T > -0.4 and T < 20.0:
-		var colx: float = tl.x + float(land[1]) / float(h3.VW) * ww - _goo_hx
-		var want := acos(clampf(colx / 130.0, -1.0, 1.0))               # orbit angle that puts a ship where the stream comes down
-		var e := fposmod(want - (_orb + ORB_W * maxf(T, 0.0)) + PI / 6.0, TAU / 6.0) - PI / 6.0   # to the nearest of the 6 ships
-		w = clampf(ORB_W + e / maxf(T, 0.4), 0.25, 0.8)
-	_orb = fmod(_orb + w * dt, TAU)
-	for k in 6:
-		var a := _orb + k * TAU / 6.0
-		var sp := Vector2(_goo_hx + cos(a) * 130, 230 + sin(a) * 38); var sc := (56.0 + sin(a) * 10.0) / 56.0
-		for g in title_goo[k]:
-			if g["r"] < 1.4: g["r"] -= 0.07 * dt                               # a last smear too thin to drip slowly dries away
-			if g["rec"]:                                                       # the strand snaps back up after a drip lets go
-				g["L"] = maxf(0.0, g["L"] - 45.0 * dt); g["rb"] = maxf(0.0, g["rb"] - 4.0 * dt)
-				if g["L"] <= 0.0: g["rec"] = false; g["dd"] = randf_range(1.5, 5.0); g["Lmax"] = randf_range(7.0, 13.0)
-				continue
-			g["dd"] -= dt
-			if g["dd"] > 0.0 or g["r"] < 1.4: continue
-			# a strand sags out of the bottom of the blob, slowly, then faster as the bulb on its end fills
-			g["L"] += (1.3 + g["L"] * 0.6) * dt                             # ~3 s from the first sag to letting go
-			g["rb"] = minf(g["r"] * 0.45, 0.7 + g["L"] * 0.09)
-			if g["L"] > g["Lmax"]:                                             # the bulb lets go: a drip falls to the street
-				var bot: Vector2 = sp + (g["o"] + Vector2(0, g["r"] * 0.85 + g["L"])) * sc
-				title_fall.append({"p": bot, "v": Vector2(0, 25.0), "r": g["rb"] * sc, "front": sin(a) > 0.0})
-				g["r"] = sqrt(maxf(0.0, g["r"] * g["r"] - g["rb"] * g["rb"] * 1.3))
-				g["rec"] = true
-		title_goo[k] = title_goo[k].filter(func(g): return g["r"] > 0.4)
-	for f in title_fall:
-		if f.has("g"):                                                         # a splat on the street, spreading as it fades
-			f["t"] -= dt
-			continue
-		f["v"] += Vector2(0, 420.0 * dt); f["p"] += f["v"] * dt
-		var floor_y := 300.0 + 14.0 * (1.0 if f["front"] else 0.4)
-		if f["p"].y >= floor_y:
-			f["g"] = true; f["t"] = 1.0; f["p"].y = floor_y
-	title_fall = title_fall.filter(func(f): return not f.has("g") or f["t"] > 0.0)
-
-const GOO_R_MAX := 6.5   # a blob's largest radius (56-px-ship units); more goo starts a new blob beside it
-# a landing drop joins a blob it touches (the blob swells and lives on) or starts a new one
-func _goo_add(k: int, o: Vector2) -> void:
-	for g in title_goo[k]:
-		if (g["o"] as Vector2).distance_to(o) < g["r"] * 0.6:
-			if g["r"] < GOO_R_MAX:
-				g["r"] = minf(sqrt(g["r"] * g["r"] + 3.0), GOO_R_MAX)
-				g["o"] = (g["o"] as Vector2).lerp(o, 0.12)
-				return
-			o = (g["o"] as Vector2) + Vector2.from_angle(randf() * TAU) * g["r"] * 0.9   # this one is full: the new goo piles on beside it
-			break
-	if title_goo[k].size() < 40:
-		title_goo[k].append({"o": o.limit_length(18.0), "r": randf_range(2.2, 3.2), "dd": randf_range(2.0, 5.0), "L": 0.0,
-			"Lmax": randf_range(8.0, 15.0), "rb": 0.0, "rec": false, "sd": randf() * TAU})
-
-const GOO_EDGE := Color(0.66, 0.68, 0.70)
-const GOO_BODY := Color(0.96, 0.95, 0.89)
-const GOO_SHINE := Color(1, 1, 1, 0.85)
-# the blobs on one ship, drawn as one wet mass: every outline first, then every body over them (so touching splats merge with no
-# seam), then a streak of shine on each. Each splat is a flattened, lumpy shape that sags a little at the bottom, not a circle
-func _goo_draw(p: Vector2, s: float, k: int) -> void:
-	var gs: Array = title_goo[k]
-	if gs.is_empty(): return
-	for layer in 3:
-		for g in gs:
-			var cp: Vector2 = p + g["o"] * s
-			var r: float = g["r"] * s
-			match layer:
-				0: _goo_shape(cp, r, g, s, GOO_EDGE, 0.9)
-				1: _goo_shape(cp, r, g, s, GOO_BODY, 0.0)
-				2:
-					_ellipse(cp + Vector2(-0.38, -0.3) * r, Vector2(0.38, 0.12) * r, -0.35, GOO_SHINE)
-					c.draw_circle(cp + Vector2(0.42, -0.12) * r, r * 0.07, GOO_SHINE)
-					if g["rb"] > 0.6:
-						var bc := cp + Vector2(0, (g["r"] * 0.85 + g["L"]) * s)
-						c.draw_circle(bc + Vector2(-0.35, -0.3) * g["rb"] * s, g["rb"] * s * 0.25, GOO_SHINE)
-
-func _ellipse(cp: Vector2, rad: Vector2, rot: float, col: Color) -> void:
-	var pts := PackedVector2Array()
-	for i in 12: pts.append(cp + Vector2(cos(i * TAU / 12.0) * rad.x, sin(i * TAU / 12.0) * rad.y).rotated(rot))
-	c.draw_colored_polygon(pts, col)
-
-# one splat with its hanging strand: a lumpy flattened outline, then the strand tapering from its underside to a thin neck and the bulb
-func _goo_shape(cp: Vector2, r: float, g: Dictionary, s: float, col: Color, grow: float) -> void:
-	var sd: float = g["sd"]
-	var pts := PackedVector2Array()
-	for i in 20:
-		var an := i * TAU / 20.0
-		var rr := r * (1.0 + 0.17 * sin(3.0 * an + sd) + 0.09 * sin(5.0 * an + sd * 1.7))
-		if sin(an) > 0.0: rr *= 1.0 + 0.14 * sin(an)                      # heavier at the bottom: it is sliding
-		pts.append(cp + Vector2(cos(an) * (rr * 1.22 + grow), sin(an) * (rr * 0.78 + grow)))
-	c.draw_colored_polygon(pts, col)
-	var L: float = g["L"] * s
-	if L < 0.4: return
-	var rb: float = g["rb"] * s
-	var y0 := cp.y + r * 0.45
-	var yb := cp.y + r * 0.85 + L
-	var wt := r * 0.55; var wn := maxf(0.45 * s, rb * 0.38)
-	var left := PackedVector2Array(); var right := PackedVector2Array()
-	for i in 7:
-		var u := i / 6.0
-		var y := lerpf(y0, yb - rb * 0.4, u)
-		var w := wn + (wt - wn) * pow(1.0 - u, 2.2) + grow
-		left.append(Vector2(cp.x - w, y)); right.append(Vector2(cp.x + w, y))
-	right.reverse()
-	c.draw_colored_polygon(left + right, col)
-	if rb > 0.2: c.draw_circle(Vector2(cp.x, yb), rb + grow, col)
-
-# drips in the air are teardrops stretched by their speed; on the street they spread into a flat splat and fade
-func _goo_fall_draw(front: bool) -> void:
-	for f in title_fall:
-		if f["front"] != front: continue
-		var p: Vector2 = f["p"]; var r: float = maxf(f["r"], 1.0)
-		if f.has("g"):
-			var a: float = clampf(f["t"], 0.0, 1.0)
-			var rx := r * (2.0 + (1.0 - a) * 0.8); var ry := r * 0.5
-			var pts := PackedVector2Array()
-			for i in 14: pts.append(p + Vector2(cos(i * TAU / 14.0) * rx, sin(i * TAU / 14.0) * ry))
-			c.draw_colored_polygon(pts, Color(GOO_BODY, 0.85 * a))
-			continue
-		var tail := r * 1.2 + clampf(f["v"].y * 0.025, 0.0, 9.0)
-		for layer in 2:
-			var col := GOO_EDGE if layer == 0 else GOO_BODY
-			var gr := 0.8 if layer == 0 else 0.0
-			c.draw_colored_polygon(PackedVector2Array([Vector2(p.x - r * 0.72 - gr, p.y - r * 0.55), Vector2(p.x, p.y - tail - gr), Vector2(p.x + r * 0.72 + gr, p.y - r * 0.55)]), col)
-			c.draw_circle(p, r + gr, col)
-		c.draw_circle(p + Vector2(-0.3, -0.3) * r, r * 0.3, GOO_SHINE)
-
+# ---------- hub ----------  (the title screen is title_card.gd)
 func hub(R: float, t: float, hero: Callable) -> void:
 	var ox := (R - 640.0) / 2.0
 	c.draw_rect(Rect2(0, 0, R, 360), Color(0.03, 0.03, 0.08, 0.8))
@@ -313,7 +74,7 @@ func hub(R: float, t: float, hero: Callable) -> void:
 		ctxt(r.position.x + 33, r.position.y + 23, TABS[i], 10, Color.WHITE if on else Color("9aa3c7"))
 	button(Rect2(ox + 358, 8, 80, 36), "BACK", Color("6c5ce7"), close_hub, 16)
 	pill(Rect2(ox + 446, 12, 96, 28)); coin(Vector2(ox + 462, 26)); txt(Vector2(ox + 475, 31), "$ %d" % Save.data.gold, 13, Color("58d68d"))
-	button(Rect2(ox + 550, 8, 82, 36), "RIDE!", Color("2ecc71"), func(): close_hub(); c.start_run(), 16)
+	button(Rect2(ox + 550, 8, 82, 36), "RIDE!", Color("2ecc71"), c.open_map, 16)
 	match tab:
 		0: skills(ox)
 		1: wardrobe(ox, t, hero)
@@ -463,7 +224,7 @@ func settings(ox: float) -> void:
 const SONGS := ["menu", "game", "victory"]
 const CUTSCENES := ["c_fiesta", "c_theft", "c_fall", "c_hero", "c_climb", "c_mission", "c_pursuit1", "c_pursuit2", "c_reckon", "c_armada", "c_showdown"]
 const READY := SONGS + CUTSCENES
-const TNAME := {"menu": "TITLE THEME", "game": "SHOOTER SONG", "victory": "VICTORY FANFARE"}
+const TNAME := {"menu": "PIECE OF SHIT", "game": "SHOOTER SONG", "victory": "VICTORY FANFARE"}
 const STORY_LABELS := ["ACT 1 INTRO", "ACT 2 INTRO", "ACT 3 INTRO", "ACT 4 INTRO"]
 var theater: Dictionary = {}       # data_theater.json: "acts" (4 intro lists) + "end" (28 ending scenes)
 var scene_text: Dictionary = {}    # scene title -> narration caption

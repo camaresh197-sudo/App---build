@@ -58,12 +58,15 @@ func _ready() -> void:
 		hero3d = preload("res://scripts/hero3d.gd").new(); add_child(hero3d)
 	snd = preload("res://scripts/sound.gd").new(); add_child(snd)
 	if not skip_hero:
+		card = preload("res://scripts/title_card.gd").new(self); add_child(card)
 		cutscene = preload("res://scripts/cutscene.gd").new(); add_child(cutscene)
 	if "--boss" in OS.get_cmdline_user_args(): start_run.call_deferred("a3_4", 0)   # test: straight into the boss fight
 	if "--anthem" in OS.get_cmdline_user_args(): start_run.call_deferred("a3_3b", 0)   # test: straight into the pre-boss anthem level
 	if "--pillar" in OS.get_cmdline_user_args(): start_run.call_deferred("a3_4b", 0)   # test: straight into The Pillar of Jeff
 
 var snd: Node
+var card: Node2D      # the title card (title_card.gd)
+func on_title() -> bool: return state == S.MENU and not map.in_map and not menu.in_hub and boss == null and not (cutscene and cutscene.is_active())
 var cutscene: Node
 var _want := "?"
 var _vm := -1
@@ -122,6 +125,7 @@ func _input(e: InputEvent) -> void:
 func _to_field(p: Vector2) -> Vector2:
 	return get_canvas_transform().affine_inverse() * p
 
+# every run the player can start is a map level with a target; no level = no target, for the screenshot tests only
 func start_run(level_id := "", goal := 0) -> void:
 	set_paused(false)
 	run_level = level_id
@@ -180,7 +184,8 @@ func _process(dt: float) -> void:
 		if hero3d.vp and hero3d.vp.render_target_update_mode != hum:
 			hero3d.vp.render_target_update_mode = hum
 			hero3d.process_mode = Node.PROCESS_MODE_DISABLED if fp_boss else Node.PROCESS_MODE_INHERIT
-		hero3d.auto_dance = state == S.MENU or state == S.SECRET
+		hero3d.auto_dance = (state == S.MENU or state == S.SECRET) and not on_title()
+		if card: card.set_on(on_title())
 	fps_s = lerpf(fps_s, 1.0 / maxf(dt, 0.0001), 0.08)
 	var want: String = "menu" if state == S.MENU else ("game" if state == S.PLAY else (menu.song_test if state == S.SECRET else ""))
 	if boss and state == S.PLAY: want = "boss"   # the fight runs its own song
@@ -415,7 +420,7 @@ func _draw() -> void:
 	draw_off = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 10.0
 	draw_set_transform(draw_off)
 	if boss and (state == S.PLAY or state == S.OVER or state == S.PICK): boss.draw_bg(R)
-	else: _sky(R)
+	elif not (card and card.on): _sky(R)
 	if state == S.SECRET:
 		_hero(Vector2(FW / 2, 160), t)
 		if not (cutscene and cutscene.is_active()):
@@ -427,7 +432,7 @@ func _draw() -> void:
 		elif menu.in_hub:
 			menu.hub(R, t, Callable(self, "_hero")); _below(R, Color(0.03, 0.03, 0.08, 0.8))
 		else:
-			menu.title(R, t, Callable(self, "_hero"), ship_tex); _below(R, Color("4a2a3e"))
+			if card and card.on: card.hud(t)
 	elif boss:
 		boss.draw_field(R)
 		if state == S.OVER: draw_rect(Rect2(0, 0, R, _vis_h()), Color(0.03, 0.03, 0.08, 0.7))
@@ -519,16 +524,6 @@ func _btn(r: Rect2, label: String, col: Color, fn: Callable, fs := 22) -> void:
 	var f := ThemeDB.fallback_font
 	var w := f.get_string_size(label, HORIZONTAL_ALIGNMENT_CENTER, -1, fs).x
 	draw_string(f, r.position + Vector2((r.size.x - w) / 2.0, r.size.y / 2.0 + fs * 0.35), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
-
-func _menu(R: float) -> void:
-	var f := ThemeDB.fallback_font
-	var cx := R / 2.0 - 140.0
-	draw_string(f, Vector2(cx - 150, 90), "HULA VAQUERO", HORIZONTAL_ALIGNMENT_LEFT, -1, 52, Color("ffd32a"))
-	draw_string(f, Vector2(cx - 40, 120), "SKY RIDE · GODOT", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
-	_hero(Vector2(cx + 50, 230), t)
-	_btn(Rect2(R - 300, 80, 240, 70), "RIDE!", Color("2ecc71"), start_run, 32)
-	_btn(Rect2(R - 300, 168, 240, 50), "ENDLESS", Color("8e44ad"), start_run, 22)
-	_btn(Rect2(R - 300, 232, 240, 50), "OPTIONS", Color("e67e22"), func(): pass, 22)
 
 func _toast(R: float) -> void:
 	if Updater.status != "":

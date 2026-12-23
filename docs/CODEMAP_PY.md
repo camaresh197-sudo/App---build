@@ -7,7 +7,8 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
 | File | Lines | ~Tokens |
 |---|---:|---:|
 | `tools/piper_sing.py` | 1543 | 18793 |
-| `tools/boss_duet/build_duet.py` | 1877 | 39111 |
+| `tools/boss_duet/build_duet.py` | 1868 | 38901 |
+| `tools/boss_duet/moves.py` | 390 | 10836 |
 | `tools/boss_jeff/build_jeff.py` | 2192 | 36809 |
 | `tools/boss_jeff/v2/build_parts.py` | 410 | 13397 |
 | `tools/pillar_anims/clips.py` | 885 | 11874 |
@@ -17,6 +18,7 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
 | `tools/pillar_dancers/goofy/parts.py` | 1034 | 13136 |
 | `tools/pillar_dancers/hybrid/parts.py` | 917 | 10914 |
 | `tools/pillar_suit/build_suit.py` | 2070 | 22573 |
+| `tools/title/build_poster.py` | 199 | 11168 |
 | `tools/trump_anthem/bake_trump_anthem.py` | 1008 | 15308 |
 
 ## `tools/piper_sing.py`
@@ -135,32 +137,56 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
  880    def bumps
  928    def hold_pt
  937    def hold
- 970    def jhands
- 990    def jbent
-1016    def cheek
-1023    def phands
-1037    def arm_len
-1074    def phands_on
-1101    def kiss_bend
-1153  def dream_lift
-1166    def arms
-1175    def clasp
-1186    def heart
-1201    def clap
-1218    def flip
-1362    def sd
-1375    def sd_spin
-1415    def sda
-1420    def sdf
-1438    def sa
-1491    def sk
-1567  def _dk
-1606  def _gv_keys
-1621  def _rm_keys
-1751  def _psec
-1772    def _jl
-1773    def _pl
-1787  def plant_log
+ 969    def jhands
+ 987    def jbent
+1012    def cheek
+1019    def phands
+1033    def arm_len
+1070    def phands_on
+1144  def dream_lift
+1157    def arms
+1166    def clasp
+1177    def heart
+1192    def clap
+1209    def flip
+1353    def sd
+1366    def sd_spin
+1406    def sda
+1411    def sdf
+1429    def sa
+1482    def sk
+1558  def _dk
+1597  def _gv_keys
+1612  def _rm_keys
+1742  def _psec
+1763    def _jl
+1764    def _pl
+1778  def plant_log
+```
+
+## `tools/boss_duet/moves.py`
+
+```text
+  19  def ss
+  20  def frame
+  32  def phrase
+  62  def flip
+  77  def vogue
+  97  def disco
+ 111    def ik
+ 118  def bump
+ 147  def feet
+ 149    def f
+ 158  def looped
+ 162  def run_man
+ 210  def floss
+ 262  def grapevine
+ 280  def blow_kiss
+ 294  def dance
+ 340  def wrist_limit
+ 349  def pose
+ 353    def setg
+ 357    def two
 ```
 
 ## `tools/boss_jeff/build_jeff.py`
@@ -549,6 +575,44 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
 1934  def clear_scene
 1943  def mb_to_mesh
 1969  def main
+```
+
+## `tools/title/build_poster.py`
+
+```text
+   7  def link
+   9  def mat
+  18  def stripes
+  21  def tiles
+  23  def box
+  27  def cyl
+  28  def ball
+  29  def torus
+  30  def tube
+  34  def meta
+  38  def text
+  39  def lamp
+  40  def world
+  41  def cam
+  42  def flame_mat
+  44    def M
+  60  def sheet
+  62  def fire
+  63  def smoke
+  64  def room
+  66  def night
+  70  def town
+  73    def shop
+  93  def dentures
+  98  def grandma
+ 113  def chuck
+ 126  def truck
+ 138  def xmas
+ 153  def cake
+ 165  def judge
+ 171  def pool
+ 175    def codger
+ 186  def dog
 ```
 
 ## `tools/trump_anthem/bake_trump_anthem.py`

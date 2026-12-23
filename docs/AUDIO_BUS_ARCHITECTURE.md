@@ -7,9 +7,7 @@ Six top-level buses plus eleven menu group buses, each optimized for its content
 
 ```
 Master (+6 dB into a Hard Limiter @ -0.5dB)
-├── Music (Game/Title/Victory music; DC blocker first)
-│   └── M_Drums, M_Hat, M_Shaker, M_Bass, M_Gtr, M_Brass, M_Strings, M_Choir,
-│       M_Accordion, M_Pad, M_Bell (title song only: pan, high-pass, room per group)
+├── Music (Game/Victory music; DC blocker first. The title song is a finished mix on AnthemMusic)
 ├── SFX (Sound effects)
 ├── Vox (Sung vocals)
 ├── VoxGrunt (Ad-lib grunts/reactions)
@@ -40,7 +38,7 @@ Master (+6 dB into a Hard Limiter @ -0.5dB)
 - Reverb: 0.55 room size, 0.5 damping, 16% wet (musical ambience)
 
 **Tracks:** `game`, `menu` (title theme), `victory`, and the `c_*` cutscene tracks (`start_music()` in `sound.gd`)  
-**Boost:** 1.15x for game, 1.8x for the menu/title track, `VICTORY_BOOST` 0.3x for victory (0.6 left victory 6 dB louder than the other two songs)
+**Boost:** 1.15x for game (the title song has none), `VICTORY_BOOST` 0.3x for victory (0.6 left victory 6 dB louder than the other two songs)
 
 ---
 

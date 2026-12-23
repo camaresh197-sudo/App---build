@@ -16,7 +16,7 @@ Entry point: `godot/hula/scripts/sound.gd` (~7k tokens whole; get line anchors f
 - Drums: `kick[_2/_3]`, `snare[_2/_3]`, `hat`, `tom`, `shaker`, `clap`, `cymbal`.
   One-shots without a sample of their own borrow the closest drum (see `sfx()`).
 - `TRIM` = per-instrument balance; `SFX_LVL` = one-shot level; `SMP_MUS` scales sequencer
-  notes. `boost` = per-track voice gain set in `start_music()` (menu/title 1.8, game 1.15,
+  notes. `boost` = per-track voice gain set in `start_music()` (game 1.15,
   victory 0.3), applied to the Vox and VoxGrunt buses; `mus_boost` is the Music-bus gain
   (equal to `boost` except victory, where it is `VICTORY_BOOST * 2.0` = 0.6 so the band sits
   under the voice instead of ~9 dB below the menu/game beds).
@@ -31,13 +31,15 @@ Entry point: `godot/hula/scripts/sound.gd` (~7k tokens whole; get line anchors f
 ## Songs and data
 
 Step length: game `E = 0.13 s` (6 steps/bar, 6/8), victory `VE = 0.105 s` (16 steps/bar),
-title `TE = 0.125 s` (16 steps/bar). Each JSON file is an array of bar records:
+the title song is a recording (below). Each sequencer JSON file is an array of bar records:
 
 - `data_song.json`: `[root, fifth, chord, melody, inst, bar, end_run, intro]` — `end_run` = 1
   plays the end-of-section run; `intro` = 1 marks intro bars (the loop restarts at the
   first bar with `intro` = 0).
-- `data_title.json`: `[root, fifth, chord, melody, lead, intensity, section, bar,
-  bars_in_section, first, is_end, next_root]`
+- `data_title.json`: facts about the title song "Piece of Shit", `audio/title/piece_of_shit.ogg` (A, 150 bpm, 40 bars = 64 s,
+  loops): sections in bars, lyric times, and `mouth` (30 per second, how open his mouth is). Built by
+  `tools/title/build_title_song.py`; `sound.gd` `_title_step()` keeps `beat_pos()` on what is being heard.
+  Its punches, gunshots and farts (`gags()`) sit on the beats that `title_card.gd` acts out: change both together.
 - `data_victory.json`: `[root, fifth, chord, melody, lead, intensity, section, bar,
   bars_in_section, first, is_end, hold, from_section, finale, last, next_root,
   pickup, half_bar]` — index 17 = 1 means an 8-step held bar (the sequencer skips its
