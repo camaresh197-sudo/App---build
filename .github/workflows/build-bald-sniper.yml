@@ -40,18 +40,20 @@ jobs:
         run: |
           python -m pip install -q bpy==5.3.0 pillow scipy numpy
 
-      - name: Build, Rig, Animate & Export bald_sniper_dancer (.blend + .glb)
+      - name: Build, Rig, Animate, Render & Export bald_sniper_dancer (.blend + .glb + previews)
         run: |
           mkdir -p out
           xvfb-run -a python tools/pillar_dancers/bald_sniper/build_bald_sniper_dancer.py
           cp tools/pillar_dancers/bald_sniper/bald_sniper_dancer.blend out/
           cp tools/pillar_dancers/bald_sniper/bald_sniper_dancer.glb out/
+          cp tools/pillar_dancers/bald_sniper/preview_*.png out/
 
-      - name: Upload BLEND and GLB artifacts
+      - name: Upload BLEND, GLB, and preview PNG artifacts
         uses: actions/upload-artifact@v4
         with:
           name: bald-sniper-dancer-${{ github.run_number }}
           path: |
             out/bald_sniper_dancer.blend
             out/bald_sniper_dancer.glb
+            out/preview_*.png
           retention-days: 14

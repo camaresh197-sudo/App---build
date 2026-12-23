@@ -501,6 +501,58 @@ def setup_stage(mats, col):
     bpy.context.scene.camera = cam
 
 
+def render_previews(out_dir):
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = 16
+    if hasattr(scene.cycles, "use_denoising"):
+        scene.cycles.use_denoising = False
+    scene.render.resolution_x = 640
+    scene.render.resolution_y = 640
+    scene.render.resolution_percentage = 100
+    scene.render.image_settings.file_format = "PNG"
+
+    cam = scene.camera
+    target = Vector((0.0, 0.0, 1.08))
+
+    shots = [
+        ("preview_front.png", 1, Vector((1.5, -3.5, 1.55)), "Front 3/4 (f1)"),
+        ("preview_back_rifle.png", 1, Vector((-1.9, 3.3, 1.65)), "Back Rifle (f1)"),
+        ("preview_dance_a.png", 17, Vector((2.1, -3.4, 1.50)), "Dance A (f17)"),
+        ("preview_dance_b.png", 41, Vector((-2.1, -3.4, 1.50)), "Dance B (f41)"),
+    ]
+
+    rendered = []
+    for fname, frame, loc, label in shots:
+        scene.frame_set(frame)
+        cam.location = loc
+        cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
+        out_path = os.path.join(out_dir, fname)
+        scene.render.filepath = out_path
+        bpy.ops.render.render(write_still=True)
+        print(f"Rendered: {out_path}")
+        rendered.append((out_path, label))
+
+    # Stitch 2x2 contact sheet using Pillow if available
+    try:
+        from PIL import Image, ImageDraw
+        w, h = 640, 640
+        sheet = Image.new("RGB", (w * 2, h * 2), (16, 16, 20))
+        draw = ImageDraw.Draw(sheet)
+        positions = [(0, 0), (w, 0), (0, h), (w, h)]
+        for (path, label), (px, py) in zip(rendered, positions):
+            img = Image.open(path).convert("RGB")
+            sheet.paste(img, (px, py))
+            draw.rectangle([px + 10, py + 10, px + 185, py + 38], fill=(0, 0, 0))
+            draw.text((px + 18, py + 18), label, fill=(255, 255, 255))
+        sheet_path = os.path.join(out_dir, "preview_sheet.png")
+        sheet.save(sheet_path)
+        print(f"Saved contact sheet: {sheet_path}")
+    except Exception as exc:
+        print(f"Contact sheet skipped: {exc}")
+
+
 # ---------------------------------------------------------------------------
 # Entry Point
 # ---------------------------------------------------------------------------
@@ -535,6 +587,11 @@ def main():
     except Exception as exc:
         print(f"GLB export skipped: {exc}")
 
+    # Render preview PNGs + 2x2 sheet
+    if "--no-render" not in sys.argv:
+        render_previews(out_dir)
+
 
 if __name__ == "__main__":
     main()
+
