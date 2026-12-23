@@ -261,18 +261,18 @@ def head():
     H += 0.00015 * stubble * dots
     R = R + 0.08 * stubble * dots
 
-    # Bold expressive organic tapered dark chestnut eyebrows (thick like concept art, left brow charmingly raised!)
-    t_b = np.clip((ax - 0.007) / 0.040, 0.0, 1.0)
-    end_tap = ss(0.0, 0.14, t_b) * ss(1.0, 0.78, t_b)
-    asym_b = np.where(x > 0, 0.0032, -0.0006)
-    bz = ez + 0.0185 + asym_b + 0.0078 * np.sin(t_b * math.pi * 0.84)
-    bw = 0.0066 * (0.58 + 0.55 * np.sin(t_b * math.pi) ** 0.55)
-    br_h = 0.62 + 0.38 * noise(P * [5.5, 1.0, 1.5], 280.0)
-    br_edge = 0.0008 * noise(P * [6.0, 1.0, 1.5], 240.0)
-    br = ss(bw + 0.0010, bw - 0.0006, np.abs(z - bz + br_edge)) * end_tap * fr * skin_m
-    A = mix(A, hx("2e1c12") * br_h[..., None], 0.96 * br)
-    H += 0.00085 * br * br_h
-    R = np.where(br > 0.3, 0.72, R)
+    # Expressive organic tapered dark chestnut eyebrows (feathered tail, left brow charmingly arched!)
+    t_b = np.clip((ax - 0.007) / 0.041, 0.0, 1.0)
+    end_tap = ss(0.0, 0.12, t_b) * ss(1.0, 0.52, t_b)
+    asym_b = np.where(x > 0, 0.0030, -0.0005)
+    bz = ez + 0.0195 + asym_b + 0.0072 * np.sin(t_b * math.pi * 0.80) - 0.0025 * ss(0.65, 1.0, t_b)
+    bw = 0.0052 * (0.42 + 0.68 * np.sin(t_b * math.pi) ** 0.65)
+    br_h = 0.60 + 0.40 * noise(P * [5.5, 1.0, 1.5], 280.0)
+    br_edge = 0.0009 * noise(P * [6.0, 1.0, 1.5], 240.0)
+    br = ss(bw + 0.0012, bw - 0.0005, np.abs(z - bz + br_edge)) * end_tap * fr * skin_m
+    A = mix(A, hx("362115") * br_h[..., None], 0.90 * br)
+    H += 0.00070 * br * br_h
+    R = np.where(br > 0.3, 0.74, R)
 
     # Healthy warm natural lips
     L_lip = lip / max(float(D["Skin_lip"].max()), 1e-6)

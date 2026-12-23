@@ -216,8 +216,8 @@ class Rig:
         ch_w = float(P.get("console_hold", 0.0))
         if "prop_console" in I and ch_w > 1e-4:
             # Lift Pretendo Bitch 2 out of the left fanny pack up to center-front chest gaming position!
-            T[I["prop_console"]] = np.array([-0.145 * ch_w, 0.255 * ch_w, 0.165 * ch_w])
-            E[I["prop_console"]] = ry(-34.0 * ch_w) @ rx(-24.0 * ch_w)
+            T[I["prop_console"]] = np.array([-0.125 * ch_w, 0.240 * ch_w, 0.185 * ch_w])
+            E[I["prop_console"]] = ry(-22.0 * ch_w) @ rx(-20.0 * ch_w)
         T[I["Root"]] = (P["rx"], P["ry"], P["rz"])
         T[I["pelvis"]] = (P["hx"], P["hy"], P["hz"])
 

@@ -745,13 +745,73 @@ sub_edges = list({
     )
     for e in f.edges
 })
-bmesh.ops.subdivide_edges(bm, edges=sub_edges, cuts=1, smooth=0.0, use_grid_fill=True)
+bmesh.ops.subdivide_edges(bm, edges=sub_edges, cuts=1, smooth=0.18, use_grid_fill=True)
 
 bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
 bm.to_mesh(sk.data)
 bm.free()
 
-# ------------------------------------------------------------------ build 3D parts (hair, fur coat + 220 tufts, props, sneakers)
+# --- EXACT BARYCENTRIC RE-INTERPOLATION OF ALL 34 HEAD BLENDSHAPES ---
+# Blender's bmesh.ops.subdivide_edges can leave shape-key vertices behind on non-quad face poles/seams,
+# causing tiny midline/mouth-corner pinholes when expressions fire. Rebuilding every Head body vertex's
+# shape-key delta directly from the un-subdivided HM08 (S[used], body tris) via exact barycentric coords
+# guarantees 100% smooth, pinhole-free expressions across all 34 blendshapes!
+from mathutils.bvhtree import BVHTree as _BVH
+
+_body_fi = fi[G[fi] == "body"]
+_tris_hm = []
+for _q in inv[F[_body_fi]]:
+    _tris_hm.append((int(_q[0]), int(_q[1]), int(_q[2])))
+    if len(_q) == 4:
+        _tris_hm.append((int(_q[0]), int(_q[2]), int(_q[3])))
+_S_used = S[used]
+_bvh_hm = _BVH.FromPolygons([tuple(p) for p in _S_used], _tris_hm)
+
+_mat_arr = np.zeros(len(sk.data.polygons), int)
+sk.data.attributes["mat"].data.foreach_get("value", _mat_arr)
+_tag_arr = np.zeros(len(sk.data.polygons), int)
+sk.data.attributes["tag"].data.foreach_get("value", _tag_arr)
+_head_body_vs = set()
+for _pi, _p in enumerate(sk.data.polygons):
+    if _mat_arr[_pi] == 1 and _tag_arr[_pi] not in (T["eye"], T["teeth"], T["tongue"]):
+        _head_body_vs.update(_p.vertices)
+_hb_idx = np.array(sorted(_head_body_vs), int)
+_basis_co = np.array([v.co[:] for v in sk.data.vertices], float)
+
+_ti0 = np.zeros(len(_hb_idx), int)
+_ti1 = np.zeros(len(_hb_idx), int)
+_ti2 = np.zeros(len(_hb_idx), int)
+_bw = np.zeros((len(_hb_idx), 3), float)
+for _k, _vi in enumerate(_hb_idx):
+    _hit, _, _ti, _ = _bvh_hm.find_nearest(Vector(_basis_co[_vi]))
+    _i0, _i1, _i2 = _tris_hm[_ti]
+    _ti0[_k], _ti1[_k], _ti2[_k] = _i0, _i1, _i2
+    _a, _b, _c = _S_used[_i0], _S_used[_i1], _S_used[_i2]
+    _v0, _v1, _v2 = _b - _a, _c - _a, np.array(_hit, float) - _a
+    _d00, _d01, _d11 = float(_v0 @ _v0), float(_v0 @ _v1), float(_v1 @ _v1)
+    _d20, _d21 = float(_v2 @ _v0), float(_v2 @ _v1)
+    _den = _d00 * _d11 - _d01 * _d01
+    if abs(_den) > 1e-12:
+        _w1 = (_d11 * _d20 - _d01 * _d21) / _den
+        _w2 = (_d00 * _d21 - _d01 * _d20) / _den
+        _w0 = 1.0 - _w1 - _w2
+        _w = np.clip([_w0, _w1, _w2], 0.0, 1.0)
+        _bw[_k] = _w / max(float(_w.sum()), 1e-9)
+    else:
+        _bw[_k] = (1.0, 0.0, 0.0)
+
+for _kname, _d_full in face_d.items():
+    _kb = sk.data.shape_keys.key_blocks[_kname]
+    _cur = np.zeros(len(_basis_co) * 3, float)
+    _kb.data.foreach_get("co", _cur)
+    _cur = _cur.reshape(-1, 3)
+    _du = _d_full[used]
+    _interp = _bw[:, 0:1] * _du[_ti0] + _bw[:, 1:2] * _du[_ti1] + _bw[:, 2:3] * _du[_ti2]
+    _cur[_hb_idx] = _basis_co[_hb_idx] + _interp
+    _kb.data.foreach_set("co", _cur.ravel())
+sk.data.update()
+
+# ------------------------------------------------------------------ build 3D parts (hair, fur coat, props, sneakers)
 import parts
 
 ctx = dict(

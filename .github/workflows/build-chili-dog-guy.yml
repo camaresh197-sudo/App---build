@@ -224,9 +224,9 @@ jobs:
           		# 6-Expression sheet zoomed cleanly onto all 6 faces!
           		_stage.visible = false
           		_expr_stage.visible = true
-          		_cam.size = 1.15
-          		_cam.position = Vector3(0.0, 1.56, 8.0)
-          		_cam.look_at(Vector3(0.0, 1.56, 0.0), Vector3.UP)
+          		_cam.size = 1.50
+          		_cam.position = Vector3(0.0, 1.58, 8.0)
+          		_cam.look_at(Vector3(0.0, 1.58, 0.0), Vector3.UP)
           	elif _frame == 24:
           		_vp.get_texture().get_image().save_png(_out_dir.path_join("chili_expressions.png"))
           		# 6-Pose animation sheet with full breathing room on left & right!

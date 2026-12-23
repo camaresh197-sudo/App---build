@@ -448,7 +448,7 @@ def build(c):
     cw_h = (x1_h - x0_h) / 4.0
     hrect = lambda idx: (x0_h + cw_h * (idx % 4), x0_h + cw_h * ((idx % 4) + 1), y0_h, y1_h)
 
-    # (0) Sculpted thick organic hair cap dome covering the ENTIRE scalp (guarantees ZERO bald gaps from every angle!)
+    # (0) Sculpted thick organic hair cap dome covering the ENTIRE scalp (seam at back + inner UV strip -> ZERO front seam, ZERO bald gaps!)
     cap_rows = []
     cap_ws = []
     n_ca_h = 34
@@ -458,70 +458,68 @@ def build(c):
         ring = []
         rw = []
         for ia in range(n_ca_h):
-            ang = 2.0 * math.pi * ia / n_ca_h  # 0 = center forehead (-Y), pi = back nape (+Y)
+            # Start wrap at BACK (math.pi) so front forehead is 100% seamless!
+            ang = math.pi + 2.0 * math.pi * ia / n_ca_h
             sa, ca = math.sin(ang), math.cos(ang)
-            # Natural hairline profile: higher at forehead, dipping cleanly down sideburns/behind ears/nape!
             front_w = float(ss(-0.2, 0.85, ca))
             back_w = float(ss(0.1, -0.85, ca))
-            ear_notch = math.exp(-((abs(ang - math.pi) - 1.55) / 0.34) ** 2)
+            ang_w = ((ang + math.pi) % (2.0 * math.pi)) - math.pi  # -pi..pi, 0 = front
+            ear_notch = math.exp(-((abs(ang_w) - 1.55) / 0.34) ** 2)
             z_edge = (EYE_Z + 0.056) * front_w + (EYE_Z - 0.072) * back_w + (EYE_Z - 0.015) * (1.0 - front_w - back_w)
             z_edge += 0.032 * ear_notch
-            z_top_c = HEAD_TOP + 0.012
+            z_top_c = HEAD_TOP + 0.014
             zz = z_edge * (1.0 - tv) + z_top_c * tv
-            # Spherical direction from skull center
             rad_xy = max(0.012, math.sqrt(max(0.0, 1.0 - (tv * 0.96) ** 2)))
             probe = cz((sa * 0.095 * rad_xy, HEAD_CY0 - ca * 0.105 * rad_xy, zz))
-            # Soft puffy thickness + subtle organic tousled ridges; hairline border tucks neatly into skull!
             thick_c = (-0.002 if ir == 0 else (0.014 + 0.010 * math.sin(tv * math.pi) + 0.003 * math.sin(ang * 7.0 + tv * 5.0)))
             pt = on_skull(probe, thick_c)
             if ir == n_cr_h - 1:
-                pt = on_skull(cz((0.0, HEAD_CY0 + 0.010, HEAD_TOP + 0.016)), 0.018)
+                pt = on_skull(cz((0.0, HEAD_CY0 + 0.010, HEAD_TOP + 0.018)), 0.018)
             ring.append(pt)
-            # Front forehead cap zone gently follows hair_front
             hf_w = 0.25 * front_w * float(ss(0.15, 0.75, tv))
             rw.append(B(head=1.0 - hf_w, hair_front=hf_w))
         cap_rows.append(ring)
         cap_ws.append(rw)
-    grid(hair, cap_rows, T["hair"], np.array([w_ for rw in cap_ws for w_ in rw]), hrect(0), close=True, cap1=True)
+    # Use inner-center UV band (uoff=(0.22, 0.78)) so cap avoids strip edge darkening -> 100% uniform seamless tone!
+    grid(hair, cap_rows, T["hair"], np.array([w_ for rw in cap_ws for w_ in rw]), hrect(0), close=True, cap1=True, uoff=(0.22, 0.78))
 
-    # (a) Playful wispy forehead bangs & front tousled fringe (14 soft overlapping locks dipping onto forehead!)
+    # (a) Playful wispy forehead bangs & front tousled fringe (16 soft overlapping locks dipping naturally onto forehead!)
     rng_h = np.random.default_rng(107)
-    for i in range(14):
-        u = i / 13.0
-        ang = (u - 0.5) * 1.45
+    for i in range(16):
+        u = i / 15.0
+        ang = (u - 0.5) * 1.55
         sa, ca = math.sin(ang), math.cos(ang)
-        p0 = on_skull(cz((sa * 0.068, HEAD_CY0 - ca * 0.075, EYE_Z + 0.088)), 0.012)
-        sw_x = 0.024 * (0.45 - u) + rng_h.uniform(-0.008, 0.008)
-        drop_z = -0.042 - 0.014 * (1.0 - abs(u - 0.45)) + rng_h.uniform(-0.006, 0.006)
+        p0 = on_skull(cz((sa * 0.068, HEAD_CY0 - ca * 0.075, EYE_Z + 0.088)), 0.013)
+        sw_x = 0.022 * (0.45 - u) + rng_h.uniform(-0.008, 0.008)
+        drop_z = -0.044 - 0.014 * (1.0 - abs(u - 0.45)) + rng_h.uniform(-0.006, 0.006)
         q = [
             p0,
-            on_skull(p0 + np.array([sw_x * 0.4, -0.022 * ca, drop_z * 0.35]), 0.015),
-            on_skull(p0 + np.array([sw_x * 0.9, -0.030 * ca, drop_z * 0.78]), 0.012),
+            on_skull(p0 + np.array([sw_x * 0.4, -0.022 * ca, drop_z * 0.35]), 0.016),
+            on_skull(p0 + np.array([sw_x * 0.9, -0.030 * ca, drop_z * 0.78]), 0.013),
             p0 + np.array([sw_x * 1.25 + sa * 0.014, -0.036 * ca, drop_z * 1.05]),
         ]
         w_hf = lambda c_, t_: B(head=max(0.35, 1.0 - t_ * 0.65), hair_front=min(0.65, t_ * 0.65))
-        lock(hair, q, 0.0155, 0.0055, T["hair"], w_hf, hrect(i), n=9, k=6, out=lambda q_: q_ - Cc, tip=0.05)
+        lock(hair, q, 0.0155, 0.0055, T["hair"], w_hf, hrect(i), n=9, k=6, out=lambda q_: q_ - Cc, tip=0.04)
 
-    # (b) Iconic swept-up messy spiky crown quiff (26 thick layered locks sweeping organically UP-LEFT-BACK — NOT vertical bristles!)
-    for i in range(26):
-        u = i / 25.0
+    # (b) Sleek tousled spiky crown quiff (24 organic layered locks flowing diagonally up-left-back like concept art!)
+    for i in range(24):
+        u = i / 23.0
         tier_q = i % 2
-        ang = (u - 0.48) * 1.95
+        ang = (u - 0.48) * 1.90
         sa, ca = math.sin(ang), math.cos(ang)
-        z_base = EYE_Z + 0.078 + 0.018 * tier_q
-        p0 = on_skull(cz((sa * 0.068, HEAD_CY0 - ca * (0.072 - 0.025 * tier_q), z_base)), 0.010)
-        # Signature dynamic wind-tousled lean toward viewer's right / up-left (+X) with natural spikes matching concept art!
-        lean_x = 0.036 * (0.55 - u * 0.45) + sa * 0.022 + rng_h.uniform(-0.010, 0.012)
-        lift_z = 0.038 + 0.026 * math.exp(-((u - 0.42) / 0.38) ** 2) + rng_h.uniform(-0.008, 0.014)
-        back_y = -0.012 * ca + 0.024 * tier_q + rng_h.uniform(-0.010, 0.012)
+        z_base = EYE_Z + 0.078 + 0.015 * tier_q
+        p0 = on_skull(cz((sa * 0.068, HEAD_CY0 - ca * (0.072 - 0.028 * tier_q), z_base)), 0.009)
+        lean_x = 0.040 * (0.58 - u * 0.42) + sa * 0.024 + rng_h.uniform(-0.010, 0.012)
+        lift_z = 0.024 + 0.020 * math.exp(-((u - 0.40) / 0.36) ** 2) + rng_h.uniform(-0.007, 0.012)
+        back_y = -0.016 * ca + 0.026 * tier_q + rng_h.uniform(-0.010, 0.012)
         q = [
-            p0 - np.array([0, 0, 0.008]),
+            p0 - np.array([0, 0, 0.006]),
             p0 + np.array([lean_x * 0.38, back_y * 0.40, lift_z * 0.55]),
-            p0 + np.array([lean_x * 0.82, back_y * 0.85, lift_z * 0.92]),
-            p0 + np.array([lean_x * 1.25, back_y * 1.20, lift_z * 0.98]),
+            p0 + np.array([lean_x * 0.85, back_y * 0.85, lift_z * 0.90]),
+            p0 + np.array([lean_x * 1.32, back_y * 1.25, lift_z * 0.95]),
         ]
         w_hf = lambda c_, t_: B(head=max(0.30, 1.0 - t_ * 0.70), hair_front=min(0.70, t_ * 0.70))
-        lock(hair, q, 0.0175, 0.0072, T["hair"], w_hf, hrect(i + 1), n=10, k=6, out=lambda q_: q_ - Cc, tip=0.05)
+        lock(hair, q, 0.0155, 0.0060, T["hair"], w_hf, hrect(i + 1), n=10, k=6, out=lambda q_: q_ - Cc, tip=0.04)
 
     # (c) Thick layered side-crown & over-ear shaggy locks (30 overlapping wide locks hugging temples & sides cleanly!)
     for i in range(30):
@@ -578,10 +576,11 @@ def build(c):
             z_probe = max(zz, PELV_S[2] - 0.05)
             h_, _ = hit_torso(np.array([0.0, SH_Y_S, z_probe]) + d * 0.55, -d)
             r_h = float(np.hypot(h_[0], h_[1] - SH_Y_S))
-            # Allow slightly wider shoulder cap coverage so armpits close 100% cleanly against sleeves!
-            r_cap = (SH_X_S * 1.14) * side_w + 0.24 * (1.0 - side_w)
-            r_min = (SH_X_S * 0.96 * side_w + 0.135 * (1.0 - side_w)) if tv > 0.68 else 0.138
-            raw_cr[iz, ia] = min(max(r_h, r_min), r_cap)
+            # Allow generous rear-side shoulder coverage so front & back armpits seal 100% cleanly against sleeves!
+            rear_arm = float(ss(0.66, 0.90, tv)) * float(ss(0.10, -0.65, math.cos(a))) * side_w
+            r_cap = (SH_X_S * 1.15) * side_w + 0.24 * (1.0 - side_w)
+            r_min = (SH_X_S * 0.98 * side_w + 0.135 * (1.0 - side_w)) if tv > 0.68 else 0.138
+            raw_cr[iz, ia] = min(max(r_h, r_min) + 0.014 * rear_arm, r_cap)
 
     sm_cr = raw_cr.copy()
     for _ in range(3):
@@ -597,8 +596,11 @@ def build(c):
         rw = []
         for ia, a in enumerate(c_angs):
             zz = cz_grid[iz, ia]
+            # Soft organic shaggy fur hem scallop along the bottom edge (natural cozy drape, zero pasted-on triangles!)
+            if iz == 0:
+                zz -= 0.008 * (0.5 + 0.5 * math.sin(a * 17.0 + 0.7 * math.cos(a * 9.0)))
             flare_hem = 0.032 * (1.0 - tv) ** 1.35
-            shag_wob = 0.003 * math.sin(a * 11.0 + tv * 14.0)
+            shag_wob = 0.004 * math.sin(a * 13.0 + tv * 14.0)
             r_cur = sm_cr[iz, ia] + 0.021 + flare_hem + shag_wob
             pt = np.array([math.sin(a) * r_cur, SH_Y_S - math.cos(a) * r_cur, zz])
             ring.append(pt)
@@ -606,7 +608,7 @@ def build(c):
         coat_rows.append(ring)
         coat_ws.append(rw)
 
-    # Smooth shoulder yoke closing over traps to neck collar base
+    # Smooth sloping shoulder yoke closing cleanly over traps to neck collar base
     n_yk = 4
     c_edge = coat_rows[-1]
     neck_r = []
@@ -617,14 +619,14 @@ def build(c):
         ty = iy / n_yk
         ring, rw = [], []
         for ia, a in enumerate(c_angs):
-            p_cand = c_edge[ia] * (1.0 - ty) + neck_r[ia] * ty + np.array([0, 0, 0.015 * math.sin(ty * math.pi)])
+            p_cand = c_edge[ia] * (1.0 - ty) + neck_r[ia] * ty + np.array([0, 0, 0.012 * math.sin(ty * math.pi)])
             ring.append(p_cand)
             rw.append(skinw_torso(p_cand))
         coat_rows.append(ring)
         coat_ws.append(rw)
 
     # Inner folded lining lip along bottom hem
-    hem_in = [np.array([q[0] * 0.90, SH_Y_S + (q[1] - SH_Y_S) * 0.90, q[2] + 0.012]) for q in coat_rows[0]]
+    hem_in = [np.array([q[0] * 0.90, SH_Y_S + (q[1] - SH_Y_S) * 0.90, q[2] + 0.014]) for q in coat_rows[0]]
     coat_rows_full = [hem_in] + coat_rows
     coat_ws_full = [coat_ws[0]] + coat_ws
     coat_v0 = len(coat.v)
@@ -633,20 +635,17 @@ def build(c):
 
     bvh_coat = BVHTree.FromPolygons(coat.v[coat_v0:], [[idx - coat_v0 for idx in f] for f in coat.f[coat_f0:]])
 
-    # Crisp sleek rolled front edges + tailored FLAT folded notched lapels hugging the chest cleanly!
+    # Soft sleek rolled front edges + tailored FLAT folded notched lapels hugging the chest cleanly!
     for side_idx, sx in ((0, 1.0), (-1, -1.0)):
         edge_pts = [coat_rows[iz][side_idx] for iz in range(len(coat_rows))]
-        tube(coat, edge_pts, 0.0075, 0.0070, T["fur_coat"], lambda c_, t_: coat_w(c_), COAT_RECT["fur_coat"], k=8, segs=24)
-        # Tailored flat notched lapel lying flush over the upper coat front (ZERO lumpy sausage!)
+        tube(coat, edge_pts, 0.0085, 0.0075, T["fur_coat"], lambda c_, t_: coat_w(c_), COAT_RECT["fur_coat"], k=8, segs=24)
         lap_rows = [[], [], []]
         lap_ws = [[], [], []]
         for iz in range(13, len(coat_rows)):
             u_l = (iz - 13) / max(len(coat_rows) - 14, 1)
             q = coat_rows[iz][side_idx]
-            # Classic triangular coat lapel: narrow at mid-chest, crisp wide peak at upper chest, subtle notch near collar!
             lw = 0.062 * math.sin(min(1.0, u_l * 1.18) * math.pi * 0.82) + 0.010
             lw -= 0.016 * math.exp(-((u_l - 0.78) / 0.07) ** 2)
-            # Project outer edge onto bvh_coat + 7mm so lapel lies cleanly flush on coat!
             cand_m = q + np.array([sx * lw * 0.50, -0.008, 0.002])
             cand_o = q + np.array([sx * lw, 0.004, 0.004])
             hm, nm, _, _ = bvh_coat.find_nearest(Vector(cand_m))
@@ -674,15 +673,15 @@ def build(c):
     ]
     grid(coat, c_col_rows, T["fur_coat"], np.array([skinw_torso(q) for r in c_col_rows for q in r]), COAT_RECT["fur_coat"], close=False)
 
-    # SEAMLESS full-length fur coat sleeves with rounded deltoid shoulder domes tucked deep into coat yoke (ZERO armpit gaps!)
+    # NATURAL SLOPING FUR COAT SLEEVES (tucked smoothly INSIDE the rounded shoulder yoke — ZERO square fins, ZERO armpit gaps!)
     for s, sx in (("l", 1.0), ("r", -1.0)):
         p_sh = HEAD["upperarm_" + s]
         p_el = HEAD["lowerarm_" + s]
         p_hd = HEAD["hand_" + s]
-        # Start deep inside upper torso/clavicle (-0.32) with generous shoulder dome so front & back armpits seal 100%!
+        # Start slightly lower & deeper inside the shoulder socket so the top edge stays strictly UNDER the rounded coat shoulder yoke!
         sl_pts = (
-            [p_sh + np.array([-sx * 0.060, 0.0, 0.022]), p_sh + np.array([-sx * 0.025, 0.0, 0.015])]
-            + [p_sh * (1 - t) + p_el * t for t in np.linspace(0.0, 1.0, 9)]
+            [p_sh + np.array([-sx * 0.048, 0.010, -0.016]), p_sh + np.array([-sx * 0.012, 0.004, -0.008])]
+            + [p_sh * (1 - t) + p_el * t for t in np.linspace(0.05, 1.0, 9)]
             + [p_el * (1 - t) + p_hd * t for t in np.linspace(0.14, 0.80, 7)]
         )
         sl_rows, sl_ws = [], []
@@ -692,21 +691,19 @@ def build(c):
             d = sl_pts[min(i_s + 1, len(sl_pts) - 1)] - sl_pts[max(i_s - 1, 0)]
             a_, b_, _ = frame(d, up=(0, 0, 1))
             if i_s == 0:
-                r_sl = 0.095
+                r_sl = 0.056
             elif i_s == 1:
-                r_sl = 0.092
-            elif i_s == 2:
-                r_sl = 0.084
+                r_sl = 0.072
             else:
-                ts = (i_s - 2) / (len(sl_pts) - 3)
-                r_sl = (0.076 * (1.0 - ts) + 0.055 * ts) + 0.004 * math.sin(ts * 12.0)
+                ts = (i_s - 1) / (len(sl_pts) - 2)
+                r_sl = (0.074 * (1.0 - ts) + 0.055 * ts) + 0.003 * math.sin(ts * 12.0)
             ring = []
             for j in range(n_sl):
                 ang_s = 2.0 * math.pi * j / n_sl
-                # Slightly oval vertically at shoulder cap for complete underarm & back-shoulder coverage!
-                sc_a = 1.0 + (0.12 if i_s <= 2 else 0.0)
-                sc_b = 1.0 + (0.20 if i_s <= 2 else 0.0)
-                ring.append(pt + (a_ * math.cos(ang_s) * sc_a + b_ * math.sin(ang_s) * sc_b) * r_sl)
+                # Slightly fuller downward under the armpit on i_s <= 2 so armpit closes cleanly without bulging UP!
+                dy_arm = math.sin(ang_s)
+                r_loc = r_sl * (1.14 if (i_s <= 2 and dy_arm < 0.0) else (0.94 if (i_s <= 2 and dy_arm > 0.2) else 1.0))
+                ring.append(pt + (a_ * math.cos(ang_s) + b_ * dy_arm) * r_loc)
             sl_rows.append(ring)
             if i_s <= 2:
                 u_s = i_s / 3.0
@@ -721,7 +718,7 @@ def build(c):
         cuff_in = [sl_pts[-1] + (q - sl_pts[-1]) * 0.78 for q in sl_rows[-1]]
         sl_rows.append(cuff_in)
         sl_ws.append(sl_ws[-1])
-        grid(coat, sl_rows, T["fur_coat"], np.array(sl_ws), COAT_RECT["fur_coat"], close=True)
+        grid(coat, sl_rows, T["fur_coat"], np.array(sl_ws), COAT_RECT["fur_coat"], close=True, cap0=True)
         # Soft shaggy fur cuff band
         cuff_ring = sl_rows[-2]
         tube(coat, cuff_ring + [cuff_ring[0]], 0.0085, 0.0085, T["fur_tuft"], lambda c_, t_, ws_=sl_ws[-2]: ws_, COAT_RECT["fur_tuft"], k=6, cap0=False, cap1=False, segs=n_sl)
@@ -756,41 +753,13 @@ def build(c):
         nl_p = -nl_p
     rbox(coat, hl_p + nl_p * 0.012, nl_p, (0.052, 0.058, 0.013), T["fur_coat"], coat_w(hl_p), COAT_RECT["fur_coat"])
 
-    # ORGANIC SOFT FEATHERED SHAGGY FUR TRIM (flat overlapping wide fur wisps lying smoothly along hem, lapels & collar — ZERO porcupine spikes!)
-    rng_f = np.random.default_rng(209)
-    tuft_sites = []
-    # Soft varied shaggy fur trim around bottom hem (organic ragged lengths, lying flat downward!)
-    for ia in range(0, n_ca, 2):
-        q = coat_rows[1][ia]
-        out_n = np.array([q[0], q[1] - SH_Y_S, -0.05])
-        out_n /= max(np.linalg.norm(out_n), 1e-6)
-        tuft_sites.append((q + out_n * 0.002, out_n, coat_w(q), rng_f.uniform(0.034, 0.054), 0.022))
-    # Soft feathered fur wisps framing open front lapels & standing collar edge
-    for side_idx in (0, n_ca - 1):
-        for iz_f in range(2, len(coat_rows) - 1, 2):
-            q = coat_rows[iz_f][side_idx]
-            out_n = np.array([q[0] * 0.45, -0.89, 0.0])
-            out_n /= max(np.linalg.norm(out_n), 1e-6)
-            tuft_sites.append((q + out_n * 0.003, out_n, coat_w(q), rng_f.uniform(0.028, 0.044), 0.018))
-    # Subtle soft organic fur silhouette accents along outer shoulder & back hem only (flat & flush, NOT spiky cones!)
-    for iz_f in (17, 21):
-        for ia in range(4, n_ca - 4, 4):
-            q = coat_rows[iz_f][ia]
-            out_n = np.array([q[0], q[1] - SH_Y_S, 0.05])
-            out_n /= max(np.linalg.norm(out_n), 1e-6)
-            tuft_sites.append((q + out_n * 0.001, out_n, coat_w(q), rng_f.uniform(0.030, 0.042), 0.021))
-
-    for pt_t, n_t, w_t, L_t, W_t in tuft_sites:
-        jitter_side = rng_f.uniform(-0.009, 0.009)
-        tang = np.cross(np.array([0, 0, 1.0]), n_t)
-        tang /= max(np.linalg.norm(tang), 1e-6)
-        # Lie almost completely FLUSH with coat surface (only 4-7mm lift, flat thin feathered card!)
-        q_t = [
-            pt_t - n_t * 0.002,
-            pt_t + n_t * 0.005 + tang * (jitter_side * 0.4) + np.array([0, 0, -L_t * 0.48]),
-            pt_t + n_t * 0.006 + tang * jitter_side + np.array([0, 0, -L_t]),
-        ]
-        lock(coat, q_t, W_t, 0.0034, T["fur_tuft"], lambda a, b, wt=w_t: wt, COAT_RECT["fur_tuft"], n=5, k=4, out=n_t, tip=0.08)
+    # Soft continuous ruffled shaggy fur trim band along the bottom hem ONLY (zero pasted-on chest/back triangles!)
+    hem_trim_rows = [
+        [q + np.array([q[0], q[1] - SH_Y_S, 0]) * 0.015 + np.array([0, 0, 0.014]) for q in coat_rows[0]],
+        [q + np.array([q[0], q[1] - SH_Y_S, 0]) * 0.032 + np.array([0, 0, -0.006 - 0.007 * math.sin(i * 1.9)]) for i, q in enumerate(coat_rows[0])],
+        [q + np.array([q[0], q[1] - SH_Y_S, 0]) * 0.012 + np.array([0, 0, -0.016 - 0.010 * (0.5 + 0.5 * math.sin(i * 2.7))]) for i, q in enumerate(coat_rows[0])],
+    ]
+    grid(coat, hem_trim_rows, T["fur_tuft"], np.array([coat_w(q) for r in hem_trim_rows for q in r]), COAT_RECT["fur_tuft"], close=False)
 
     # Rebuild bvh_coat including tailored lapels so chest straps & phones ride cleanly ON TOP of lapels (ZERO clipping!)
     bvh_coat_all = BVHTree.FromPolygons(coat.v[coat_v0:], [[idx - coat_v0 for idx in f] for f in coat.f[coat_f0:]])
@@ -801,42 +770,35 @@ def build(c):
     add_chili_dog(acc, DOG_PALM, np.array([0.82, -0.52, -0.24]), np.array([0.0, -0.22, -0.97]), 1.15, w_dog, T, seed=11)
 
     w_pdog = B(prop_pocket_dog=1.0)
-    # Tucked snugly deeper into the open right hip coat pocket (ZERO side pocket gun!)
     pkt_dog_pos = hr_p + nr_p * 0.015 + np.array([-0.004, -0.004, 0.056])
     add_chili_dog(acc, pkt_dog_pos, np.array([-0.26, -0.14, 0.95]), np.array([-0.82, -0.50, -0.28]), 0.72, w_pdog, T, seed=22)
 
     # ================================================================= 4. TINY CHILI-DOG-COLORED PISTOL IN LEFT CHEST POCKET!
     w_pis = B(prop_chest_pistol=1.0)
-    # Concept-art orientation: barrel angled UP-LEFT (-X, +Z) and curved bun-colored grip curving RIGHT-DOWN (+X) out of left chest pocket!
     O_pis = hc_p + nc_p * 0.016 + np.array([0.006, -0.004, 0.042])
-    u_pl = np.array([-0.68, -0.14, 0.72])   # barrel pointing up-left (viewer's left-up)
+    u_pl = np.array([-0.68, -0.14, 0.72])
     u_pl /= np.linalg.norm(u_pl)
-    u_pu = np.cross(u_pl, np.array([0.0, -1.0, 0.0]))  # downward-right grip direction
+    u_pu = np.cross(u_pl, np.array([0.0, -1.0, 0.0]))
     u_pu /= np.linalg.norm(u_pu)
-    # Curved wooden/bun-colored derringer grip peeking out on the right side of chest pocket!
     grip_pts = [O_pis - u_pl * 0.016, O_pis - u_pl * 0.036 + u_pu * 0.014, O_pis - u_pl * 0.046 + u_pu * 0.036]
     tube(acc, grip_pts, 0.0105, 0.0125, T["pistol_grip"], lambda a, b: w_pis, RECT["pistol_grip"], k=10, segs=10)
     ball(acc, grip_pts[-1], 0.0125, T["pistol_grip"], w_pis, RECT["pistol_grip"], n=10, m=6)
-    # Mini chili-dog-painted barrel & frame peeking up out of pocket + tiny red sausage muzzle + wavy yellow mustard!
     rbox(acc, O_pis + u_pl * 0.008, u_pl, (0.010, 0.013, 0.024), T["pistol_chili"], w_pis, RECT["pistol_chili"], up=u_pu)
     cyl(acc, O_pis + u_pl * 0.020, O_pis + u_pl * 0.062, 0.0085, 0.0078, T["pistol_chili"], w_pis, RECT["pistol_chili"], k=10)
     ball(acc, O_pis + u_pl * 0.064, 0.0072, T["sausage"], w_pis, RECT["sausage"], n=8, m=5)
-    # Tiny wavy mustard squiggle along top of mini pistol barrel!
     pm_pts = [O_pis + u_pl * (-0.004 + 0.060 * t) - u_pu * (0.0105 + 0.003 * math.sin(t * 14.0)) for t in np.linspace(0, 1, 10)]
     tube(acc, pm_pts, 0.0020, 0.0020, T["mustard"], lambda a, b: w_pis, RECT["mustard"], k=5, segs=12)
-    # Tiny metallic trigger guard & hammer
     torus(acc, O_pis - u_pl * 0.008 + u_pu * 0.015, np.cross(u_pl, u_pu), 0.0085, 0.0020, T["pistol_metal"], w_pis, RECT["pistol_metal"], n=10, k=5)
     ball(acc, O_pis - u_pl * 0.020 - u_pu * 0.011, 0.0048, T["pistol_metal"], w_pis, RECT["pistol_metal"], n=8, m=4)
 
-    # ================================================================= 5. 3x CHEST PHONE POUCHES — NEAT PARALLEL PORTRAIT ROW ON DIAGONAL HARNESS (ZERO CLIPPING!)
+    # ================================================================= 5. 3x CHEST PHONE POUCHES — NEAT PARALLEL PORTRAIT ROW STRICTLY IN FRONT OF DIAGONAL HARNESS!
     w_ph = B(prop_phones=1.0)
-    # Compute front diagonal strap cleanly OVER both lapels using bvh_coat_all!
     h_guide = [
         np.array([-0.135, SH_Y_S + 0.075, SH_Z_S + 0.072]),
         np.array([-0.130, SH_Y_S - 0.055, SH_Z_S + 0.068]),
-        np.array([-0.088, SH_Y_S - 0.175, SH_Z_S - 0.050]),
-        np.array([0.012, SH_Y_S - 0.195, SH_Z_S - 0.145]),
-        np.array([0.115, SH_Y_S - 0.175, SH_Z_S - 0.238]),
+        np.array([-0.088, SH_Y_S - 0.165, SH_Z_S - 0.050]),
+        np.array([0.012, SH_Y_S - 0.185, SH_Z_S - 0.145]),
+        np.array([0.115, SH_Y_S - 0.165, SH_Z_S - 0.238]),
         np.array([0.198, SH_Y_S - 0.015, WAIST_Z_S + 0.065]),
         np.array([0.148, SH_Y_S + 0.150, WAIST_Z_S + 0.085]),
         np.array([0.005, SH_Y_S + 0.170, SH_Z_S - 0.110]),
@@ -853,29 +815,28 @@ def build(c):
         if np.dot(nv, ref) < 0:
             nv = -nv
         nrms_h.append(nv)
-        pts_h[i] = hv + nv * 0.012
+        pts_h[i] = hv + nv * 0.008
     for _ in range(3):
         pts_h = [0.25 * pts_h[(i - 1) % n_hp] + 0.50 * pts_h[i] + 0.25 * pts_h[(i + 1) % n_hp] for i in range(n_hp)]
         for i in range(n_hp):
             hh, _, _, _ = bvh_coat_all.find_nearest(Vector(pts_h[i]))
-            pts_h[i] = np.array(hh, float) + nrms_h[i] * 0.013
-    ribbon_surf(acc, pts_h, nrms_h, 0.017, 0.0038, T["harness"], lambda a, b: w_ph, RECT["harness"], cap0=False, cap1=False)
+            pts_h[i] = np.array(hh, float) + nrms_h[i] * 0.009
+    ribbon_surf(acc, pts_h, nrms_h, 0.016, 0.0034, T["harness"], lambda a, b: w_ph, RECT["harness"], cap0=False, cap1=False)
 
-    # Sculpted tan sling pouch on back of diagonal harness (matches back-view inset in concept art!)
+    # Sculpted tan sling pouch on back of diagonal harness
     bk_i = 34
     p_bkp = pts_h[bk_i] + nrms_h[bk_i] * 0.022
     t_bkp = pts_h[(bk_i + 1) % n_hp] - pts_h[(bk_i - 1) % n_hp]
     rbox(acc, p_bkp, t_bkp, (0.036, 0.022, 0.082), T["fanny_tan"], w_ph, RECT["fanny_tan"], up=nrms_h[bk_i])
 
-    # UNIFIED DIAGONAL CHEST ROW FOR ALL 3 PHONES (strictly parallel PORTRAIT orientation tilted ~34° along strap — ZERO clipping!)
+    # UNIFIED DIAGONAL CHEST ROW FOR ALL 3 PHONES (strictly IN FRONT OF both coat lapels AND diagonal strap -> ZERO strap clipping!)
     ph_a = np.array([-0.082, SH_Y_S - 0.185, SH_Z_S - 0.082])
     ph_b = np.array([0.098, SH_Y_S - 0.185, SH_Z_S - 0.222])
     strap_dir = ph_b - ph_a
     strap_dir[1] = 0.0
-    strap_dir /= np.linalg.norm(strap_dir)  # diagonal right-down across chest
+    strap_dir /= np.linalg.norm(strap_dir)
     n_chest = np.array([0.0, -1.0, 0.05])
     n_chest /= np.linalg.norm(n_chest)
-    # Portrait UP axis strictly perpendicular to diagonal strap (tilts all 3 phones uniformly at ~38° just like concept art!)
     p_up_uni = np.cross(n_chest, strap_dir)
     if p_up_uni[2] < 0:
         p_up_uni = -p_up_uni
@@ -883,23 +844,24 @@ def build(c):
     p_rt_uni = np.cross(p_up_uni, n_chest)
     p_rt_uni /= np.linalg.norm(p_rt_uni)
 
-    # Probe deepest coat/lapel point under the phone row so ALL 3 phones sit cleanly IN FRONT OF lapels with zero clipping!
     ph_mid = 0.5 * (ph_a + ph_b)
-    y_clear = min(
+    # Find frontmost Y of BOTH coat lapels AND diagonal harness across the chest zone so all 3 phones sit cleanly IN FRONT!
+    front_strap_y = min(p[1] for p in pts_h if -0.14 < p[0] < 0.14 and p[1] < SH_Y_S)
+    coat_y = min(
         bvh_coat_all.ray_cast(Vector((ph_mid[0] + s_off * strap_dir[0], SH_Y_S - 0.65, ph_mid[2] + s_off * strap_dir[2])), Vector((0, 1, 0)))[0].y
         if bvh_coat_all.ray_cast(Vector((ph_mid[0] + s_off * strap_dir[0], SH_Y_S - 0.65, ph_mid[2] + s_off * strap_dir[2])), Vector((0, 1, 0)))[0] is not None
         else SH_Y_S - 0.16
         for s_off in (-0.11, -0.05, 0.0, 0.05, 0.11)
     )
+    y_clear = min(coat_y, front_strap_y)
 
     phone_specs = [
-        (-0.088, T["phone_cracked"], RECT["phone_cracked"], True, False),   # Phone 1: Cracked black glass (top-left)
-        (0.000, T["phone_glow"], RECT["phone_glow"], True, False),          # Phone 2: Glowing pastel app UI (center)
-        (0.088, T["phone_stickers"], RECT["phone_stickers"], False, True),  # Phone 3: Sticker triple-cam back (lower-right)
+        (-0.088, T["phone_cracked"], RECT["phone_cracked"], True, False),
+        (0.000, T["phone_glow"], RECT["phone_glow"], True, False),
+        (0.088, T["phone_stickers"], RECT["phone_stickers"], False, True),
     ]
     for s_off, p_tag, p_rect, has_glass, has_cams in phone_specs:
-        # Gently curve phone normal slightly outward on outer phones for natural chest wrap
-        yaw_p = s_off * 1.15
+        yaw_p = s_off * 0.85
         n_out = np.array([math.sin(yaw_p), -math.cos(yaw_p), 0.05])
         n_out /= np.linalg.norm(n_out)
         p_up = p_up_uni - n_out * np.dot(p_up_uni, n_out)
@@ -908,16 +870,13 @@ def build(c):
         p_rt /= np.linalg.norm(p_rt)
 
         pc = ph_mid + strap_dir * s_off
-        # Sit cleanly in front of the coat lapels + slight chest curvature
-        pc[1] = y_clear - 0.022 + 0.014 * abs(s_off / 0.09)
-        # Sleek dark holster bumper + portrait smartphone body (width=0.036, height=0.068, thickness=0.009)
+        # Sit cleanly IN FRONT OF the diagonal strap & lapels (strap passes cleanly behind all 3 phone holsters!)
+        pc[1] = y_clear - 0.015 + 0.008 * abs(s_off / 0.09)
         rbox(acc, pc, n_out, (0.038, 0.068, 0.009), T["phone_case"], w_ph, RECT["phone_case"], up=p_up, bevel=0.20)
-        # High-res front screen / sticker back plate mapped 1:1 in portrait!
         plane_card(acc, pc + n_out * 0.0102, p_rt, p_up, 0.033, 0.062, p_tag, w_ph, p_rect)
         if has_glass:
             plane_card(glass, pc + n_out * 0.0114, p_rt, p_up, 0.033, 0.062, T["glass"], w_ph, (0.04, 0.48, 0.04, 0.96))
         if has_cams:
-            # Raised triple-camera bump module + 3 metallic camera rings on upper-left of back!
             cam_c = pc + n_out * 0.0114 - p_rt * 0.013 + p_up * 0.039
             rbox(acc, cam_c, n_out, (0.015, 0.016, 0.003), T["phone_case"], w_ph, RECT["phone_case"], up=p_up)
             for dx_c, dz_c in ((-0.0055, 0.0055), (-0.0055, -0.0055), (0.0055, 0.0)):
