@@ -2856,6 +2856,127 @@ func pose(phase: float, bank := 0.0, wave := 1.0, hurt := 0.0) -> void:
 	_rig_sync()
 	_neck_skin_sync()
 
+# Temple-Run athletic runner poses for the Jake Disco Jungle level:
+# act in ["run", "jump", "slide", "stumble", "boost", "celebrate"], act_t = 0..1 progress, lane_bank in -1..1.
+func pose_runner(run_phase: float, act: String = "run", act_t: float = 0.0, lane_bank: float = 0.0, speed_k: float = 1.0) -> void:
+	var s := sin(run_phase)
+	var c := cos(run_phase)
+	var l_up := maxf(0.0, s)
+	var r_up := maxf(0.0, -s)
+	var pel: Node3D = j.pelvis
+	var pp := Vector3(0.0, 0.72 + 0.055 * absf(s) * speed_k, 0.0)
+	var pr := Vector3(0.08, 0.16 * c, -0.07 * c - lane_bank * 0.24)
+	var sp := Vector3(0.28 * speed_k, -0.14 * c, 0.05 * c - lane_bank * 0.14)
+	var ch := Vector3(0.10 * speed_k, -0.20 * c, 0.04 * c)
+	var nk := Vector3(-0.14, 0.10 * c, lane_bank * 0.10)
+	var hd := Vector3(-0.16, 0.12 * c, lane_bank * 0.10)
+	var fl := Vector3(-FOOT_X * 0.92, FOOT_Y + 0.24 * pow(l_up, 1.3), 0.34 * c)
+	var fr := Vector3(FOOT_X * 0.92, FOOT_Y + 0.24 * pow(r_up, 1.3), -0.34 * c)
+	var fpl := 0.55 * l_up - 0.28 * maxf(0.0, c)
+	var fpr := 0.55 * r_up - 0.28 * maxf(0.0, -c)
+	var arm_curl := 0.85
+	var arm_mode := 0   # 0=sprint, 1=jump, 2=slide, 3=stumble, 4=celebrate
+	if act == "boost":
+		sp.x = 0.42; ch.x = 0.16; hd.x = -0.28
+		pp.y = 0.69 + 0.065 * absf(s)
+		fl.z = 0.40 * c; fr.z = -0.40 * c
+		fl.y = FOOT_Y + 0.27 * pow(l_up, 1.2); fr.y = FOOT_Y + 0.27 * pow(r_up, 1.2)
+	elif act == "jump":
+		var a := sin(clampf(act_t, 0.0, 1.0) * PI)
+		pp = Vector3(0.0, 0.78 + 0.06 * a, 0.0)
+		pr = Vector3(0.16 * a, 0.10, -lane_bank * 0.22)
+		sp = Vector3(0.30 * a + 0.10, -0.06, -lane_bank * 0.12)
+		ch = Vector3(0.12 * a, -0.08, 0.0)
+		hd = Vector3(-0.22 * a, 0.0, 0.0)
+		fl = Vector3(-FOOT_X, FOOT_Y + 0.30 * a, 0.30 * a)
+		fr = Vector3(FOOT_X, FOOT_Y + 0.24 * a, -0.30 * a)
+		fpl = 0.35 * a; fpr = 0.65 * a
+		arm_mode = 1; arm_curl = 0.45
+	elif act == "slide":
+		var k := smoothstep(0.0, 0.14, act_t) * (1.0 - smoothstep(0.82, 1.0, act_t))
+		pp = pp.lerp(Vector3(0.0, 0.34, -0.05), k)
+		pr = pr.lerp(Vector3(-0.84, 0.14, -lane_bank * 0.18), k)
+		sp = sp.lerp(Vector3(-0.28, -0.10, 0.0), k)
+		ch = ch.lerp(Vector3(0.18, -0.08, 0.0), k)
+		nk = nk.lerp(Vector3(0.32, 0.0, 0.0), k)
+		hd = hd.lerp(Vector3(0.40, 0.0, 0.0), k)
+		fl = fl.lerp(Vector3(-FOOT_X * 0.85, 0.13, 0.46), k)
+		fr = fr.lerp(Vector3(FOOT_X * 1.15, 0.15, -0.04), k)
+		fpl = lerpf(fpl, -0.35, k); fpr = lerpf(fpr, 0.40, k)
+		arm_mode = 2; arm_curl = 0.25
+	elif act == "stumble":
+		var k := sin(clampf(act_t, 0.0, 1.0) * PI)
+		pp = Vector3(0.04 * sin(act_t * TAU * 2.0), 0.70 - 0.06 * k, -0.06 * k)
+		pr = Vector3(-0.22 * k, 0.20 * sin(act_t * TAU), 0.18 * k)
+		sp = Vector3(-0.34 * k, -0.18 * k, 0.14 * sin(act_t * TAU * 2.0))
+		ch = Vector3(-0.22 * k, 0.16 * k, 0.0)
+		hd = Vector3(0.24 * k, -0.22 * k, 0.18 * k)
+		arm_mode = 3; arm_curl = 0.15
+	elif act == "celebrate":
+		var hop := absf(sin(run_phase * 0.65))
+		pp = Vector3(0.0, 0.78 + 0.12 * hop, 0.0)
+		pr = Vector3(-0.06, 0.10 * sin(run_phase * 0.35), 0.06 * sin(run_phase * 0.35))
+		sp = Vector3(-0.10, -0.08 * sin(run_phase * 0.35), -0.05 * sin(run_phase * 0.35))
+		ch = Vector3(-0.08, 0.0, 0.0)
+		hd = Vector3(-0.14, 0.0, 0.0)
+		fl = Vector3(-FOOT_X * 1.1, FOOT_Y + 0.10 * hop, 0.04)
+		fr = Vector3(FOOT_X * 1.1, FOOT_Y + 0.10 * hop, -0.04)
+		fpl = 0.3 * hop; fpr = 0.3 * hop
+		arm_mode = 4; arm_curl = 0.08
+
+	root.rotation.y = yaw + lane_bank * 0.28 + (PI if back else 0.0)
+	pel.position = pp
+	pel.rotation = pr
+	_spine_set(sp)
+	(j.chest as Node3D).rotation = ch
+	(j.chest as Node3D).scale = Vector3.ONE
+	(j.neck as Node3D).rotation = nk
+	(j.neck2 as Node3D).rotation = hd * 0.4
+	(j.head as Node3D).rotation = Vector3(0.04 + hd.x * 0.6, look.x * 0.35 + hd.y * 0.6, hd.z * 0.6)
+	for side in ["l", "r"]:
+		var d := -1.0 if side == "l" else 1.0
+		var ft: Vector3 = fl if side == "l" else fr
+		var fp: float = fpl if side == "l" else fpr
+		_leg_ik(side, d, ft, 0.08, fp)
+		(j["thigh_" + side] as Node3D).rotation = Vector3.ZERO
+		(j["shin_" + side] as Node3D).rotation = Vector3.ZERO
+		(j["foot_" + side] as Node3D).rotation = Vector3.ZERO
+		(j["toe_" + side] as Node3D).rotation = Vector3(-fp * 0.55, 0, 0)
+		# Athletic arms
+		var opp := -c if side == "l" else c   # opposite leg swing!
+		var sx := -0.95 * opp - 0.10
+		var sy := d * (0.14 + 0.14 * opp)
+		var sz := d * (0.26 + 0.08 * absf(opp))
+		var ex := -1.52 - 0.28 * maxf(0.0, opp)
+		var ez := d * 0.08
+		var hx := 0.06
+		var hz := d * 0.04
+		if arm_mode == 1:      # athletic hurdle jump arms bent & driving
+			sx = -1.05 if side == "l" else 0.35; sz = d * 0.55; ex = -1.35; ez = d * 0.14
+		elif arm_mode == 2:    # slide arms back/out for balance
+			sx = 0.50; sz = d * 0.72; ex = -0.55; ez = d * 0.12
+		elif arm_mode == 3:    # stumble flail
+			sx = -0.45; sz = d * 1.15; ex = -0.70; ez = d * 0.30
+		elif arm_mode == 4:    # celebrate arms high pumping
+			var pump := sin(run_phase * 1.3 + (0.0 if side == "l" else PI)) * 0.18
+			sx = -0.20; sz = d * (2.05 + pump); ex = -0.35; ez = d * 0.15
+		_shb[side] = 0.0
+		_arm_set(side, d, sx, sy, sz, ex, ez, hx, hz, false)
+		(j["uarm_" + side] as Node3D).rotation = Vector3.ZERO
+		(j["fore_" + side] as Node3D).rotation = Vector3(0.0, d * 0.22, 0.0)
+		for f in 4:
+			var a := -arm_curl * 1.45
+			(j["fg%d_%s" % [f, side]] as Node3D).rotation = Vector3(a, 0, (f - 1.5) * 0.10)
+			(j["fh%d_%s" % [f, side]] as Node3D).rotation = Vector3(a * 1.15, 0, 0)
+		(j["thumb_" + side] as Node3D).rotation = Vector3(-arm_curl * 0.6, 0, 0.7 * d * (1.0 - arm_curl * 0.4))
+		(j["thtip_" + side] as Node3D).rotation = Vector3(-arm_curl * 0.8, 0, 0)
+		_hand_web(side)
+	if hoop_node: hoop_node.visible = false
+	if hoop_glb: hoop_glb.visible = false
+	face_update()
+	_rig_sync()
+	_neck_skin_sync()
+
 
 # upper-arm / forearm twist and the fingers. Fingers ripple in the hula (a wave runs across them); gestures set a curl (0 open .. 1 fist).
 func _hand_joints(side: String, d: float, ph: float, wave: float) -> void:

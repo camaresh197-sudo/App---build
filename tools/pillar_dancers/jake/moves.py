@@ -101,10 +101,10 @@ EASE = dict(
 )
 
 ARM = dict(th=20, ph=12, bd=28, bx=0, by=0, bz=1, fist=0.25, wx=0, wz=0, tw=0, shr=0, point=0)
-CON = ("hip", "knee", "chest", "pkt", "dog", "con", "tap")      # what a hand can do: rest on the hip, knee, chest; sit in the front coat pocket; hold the chili dog level; grip the console; tap the lit phone
+CON = ("hip", "knee", "chest", "pkt", "dog", "con", "tap", "pis")      # what a hand can do: rest on the hip, knee, chest; sit in the front coat pocket; hold the chili dog level; grip the console; tap the lit phone; aim the chili-dog pistol
 BASE = dict(
     yaw=0, rx=0, ry=0, rz=0, hx=0, hy=-0.032, hz=0,
-    jaw=0, console_hold=0,
+    jaw=0, console_hold=0, pistol_aim=0, pistol_recoil=0,
     **{a + b: 0 for a in ("hr_", "sp_", "ch_", "nk_", "hd_") for b in "xyz"},
 )
 for _s in "LR":
@@ -256,6 +256,20 @@ class Rig:
             q = Q[k] @ rexp(rlog(Q[k].T @ (Q[j] @ rx(P.get("con_tilt", 0)) @ fr(unit([1, 0.10, -0.12]), unit([0, 0.62, 0.78])) @ fr(x, z).T)) * e)
             Rq[k] = q
             T[k] = Q[self.p[k]].T @ (at * (1 - e) + to * e - q @ (c - self.H[k]) - X[self.p[k]]) - (self.H[k] - self.H[self.p[k]])
+        pis_w = float(P.get("pistol_aim", 0.0))
+        if pis_w > 1e-4 and "pistol" in self.g:      # tiny chili-dog revolver leaves chest pocket and aims backward over Jake's left shoulder at the hero
+            c, x, y, z = self.g["pistol"]
+            j, k = I["spine_03"], I["prop_chest_pistol"]
+            e = pis_w * pis_w * (3 - 2 * pis_w)
+            rec = float(P.get("pistol_recoil", 0.0))
+            to = X[j] + Q[j] @ (np.array([0.34, 1.28 + 0.04 * rec, -0.20 + 0.05 * rec]) - self.H[j])
+            at = X[k] + Q[k] @ (c - self.H[k])
+            aim_dir = Ry @ unit([0.06, -0.05 + 0.42 * rec, -1.0])
+            up_dir = Ry @ unit([0.0, 1.0, 0.0])
+            q_tgt = fr(aim_dir, up_dir) @ fr(x, y).T
+            q = Q[k] @ rexp(rlog(Q[k].T @ q_tgt) * e)
+            Rq[k] = q
+            T[k] = Q[self.p[k]].T @ (at * (1 - e) + to * e - q @ (c - self.H[k]) - X[self.p[k]]) - (self.H[k] - self.H[self.p[k]])
         for sd, sx in (("l", 1), ("r", -1)):
             f = lambda k: P[f"f{sd.upper()}_{k}"]
             th, cf, ft = I["thigh_" + sd], I["calf_" + sd], I["foot_" + sd]
@@ -311,7 +325,7 @@ class Rig:
                 w = a(k)
                 if w <= 1e-3:
                     continue
-                if k in ("dog", "con", "tap"):
+                if k in ("dog", "con", "tap", "pis"):
                     if k == "dog":
                         c, x, z, _ = self.g["dog"]
                         s1, c1, s2, c2 = [f_(np.radians(a(n_))) for n_ in ("yaw", "slope") for f_ in (np.sin, np.cos)]
@@ -325,6 +339,14 @@ class Rig:
                             xt = unit(xt * (1 - bt) + xb * bt)
                         R_ = fr(xt, up_) @ fr(x, z).T
                         W = W + w * (o - R_ @ (c - self.H[ha]))
+                    elif k == "pis":
+                        c, x, y, z = self.g["pistol"]
+                        j = I["prop_chest_pistol"]
+                        g = lambda v: Q[j] @ v
+                        o = X[j] + g(c - self.H[j]) + g(-x * 0.036 - y * 0.015)
+                        R_ = fr(g(x * 0.88 - y * 0.42), g(z * sx)) @ fr(d2, bk).T
+                        pt_ = self.H[ha] + d2 * 0.58
+                        W = W + w * (o - R_ @ (pt_ - self.H[ha]))
                     else:
                         c, x, y, z = self.g[k]
                         j = I["prop_console" if k == "con" else "prop_phones"]
@@ -375,7 +397,7 @@ class Rig:
                 d = W - h
                 D = max(0.10, min(np.linalg.norm(d), (L1 + L2) * 0.995))
                 u = unit(d)
-                hold = min(1.0, a("dog") + a("con") + a("tap"))
+                hold = min(1.0, a("dog") + a("con") + a("tap") + a("pis"))
                 pol = ch @ (np.array([sx * 1.0, -0.22, -0.75]) * (1 - hold) + np.array([sx * 0.55, -1.0, -0.30]) * hold)
                 pl = unit(pol - u * (pol @ u))
                 ca = np.clip((L1 ** 2 + D * D - L2 ** 2) / (2 * L1 * D), -1, 1)
@@ -405,7 +427,7 @@ class Rig:
             Rq[ha] = Qh
 
             for fn in ("thumb", "index", "middle", "ring", "pinky"):
-                hold = min(1.0, a("dog") + a("con") + a("tap"))
+                hold = min(1.0, a("dog") + a("con") + a("tap") + a("pis"))
                 cv = a("fist") * (1 - m1 + hold) + 0.12 * (m1 - hold)
                 if a("con") > 0 and fn != "thumb":
                     cv = cv * (1 - a("con")) + 0.04 * a("con")      # flat behind the console
@@ -630,6 +652,84 @@ def celebrate(u):
     )
 
 
+def jake_run_eat(u):
+    """11. Side-view sprint while non-stop stuffing chili dogs into his mouth and happily chewing!"""
+    s = S(u)
+    c = Cs(u)
+    l_up, r_up = P_(s), P_(-s)
+    p = u % 4.0
+    bite = ss(0.0, 0.75, p) * (1 - ss(1.25, 2.05, p))
+    op = ss(0.20, 0.72, p) * (1 - ss(0.95, 1.15, p))
+    chew = ss(1.30, 1.65, p) * (1 - ss(3.45, 3.85, p))
+    ch_w = (0.5 - 0.5 * Cs(p * 2.0)) * chew
+    joy = ss(1.15, 1.45, p) * (1 - ss(2.75, 3.15, p))
+    return dict(
+        jaw=22 * op + 7 * ch_w,
+        x_jawOpen=op, x_chew=0.95 * ch_w, x_smile=0.65 * joy + 0.25,
+        x_eyes=0.85 * joy + 0.15 * blink(u, 3.3, 7.1),
+        x_browUpLeft=0.7 * op + 0.5 * joy, x_browUpRight=0.7 * op + 0.5 * joy,
+        hx=0.032 * c, hy=-0.115 + 0.055 * abs(s), ry=0.045 * abs(s),
+        hr_x=12, hr_y=16 * c, sp_x=8, ch_x=8 + 5 * bite, ch_y=-16 * c - 10 * bite,
+        hd_x=-9 + 7 * bite - 5 * joy + 4 * ch_w, hd_y=12 * bite, hd_z=5 * S(u) * chew,
+        # Keep left arm swinging slightly wide so it clears even a massive swollen belly!
+        aL_th=56 + 26 * abs(c), aL_ph=-44 * c + 2, aL_bd=84, aL_fist=0.72,
+        aR_dog=1, aR_px=0.20, aR_py=0.06 + 0.02 * s, aR_pz=0.28, aR_yaw=14, aR_bite=bite, aR_tilt=18, aR_fist=0.58,
+        fL_dx=-0.080, fR_dx=-0.080,
+        fL_dz=0.31 * c, fR_dz=-0.31 * c,
+        fL_lift=0.165 * l_up ** 1.5, fR_lift=0.165 * r_up ** 1.5,
+        fL_pitch=34 * l_up, fR_pitch=34 * r_up, fL_toe=-22 * l_up, fR_toe=-22 * r_up,
+    )
+
+
+def jake_shoot(u):
+    """12. Running while glancing back over his left shoulder and firing his tiny chili-dog pistol at the hero!"""
+    s = S(u)
+    c = Cs(u)
+    l_up, r_up = P_(s), P_(-s)
+    aim = ss(0.0, 1.6, u) * (1 - ss(6.2, 7.9, u))
+    rec = ss(3.85, 4.15, u) * (1 - ss(4.30, 5.20, u))
+    return dict(
+        pistol_aim=aim, pistol_recoil=rec,
+        jaw=5 + 10 * rec,
+        x_smirk=0.85 * aim, x_big_grin=0.55 * rec,
+        x_browDownLeft=0.55 * aim, x_browUpRight=0.65 * aim,
+        x_eyes=0.20 * aim + 0.65 * rec,
+        hx=0.028 * c, hy=-0.105 + 0.050 * abs(s), ry=0.040 * abs(s),
+        hr_x=11, hr_y=16 * c, sp_x=8, sp_y=12 * aim,
+        ch_x=8 - 5 * rec, ch_y=-14 * c + 38 * aim,
+        hd_x=-8 - 6 * rec, hd_y=38 * aim, hd_z=-8 * aim,
+        aL_pis=aim, aL_th=46 + 24 * abs(c), aL_ph=-38 * c, aL_bd=78, aL_fist=0.86, aL_point=0.28 * aim,
+        aR_dog=1, aR_px=0.24, aR_py=0.07 + 0.02 * s, aR_pz=0.26, aR_yaw=22, aR_fist=0.62,
+        fL_dx=-0.080, fR_dx=-0.080,
+        fL_dz=0.29 * c, fR_dz=-0.29 * c,
+        fL_lift=0.155 * l_up ** 1.5, fR_lift=0.155 * r_up ** 1.5,
+        fL_pitch=32 * l_up, fR_pitch=32 * r_up, fL_toe=-20 * l_up, fR_toe=-20 * r_up,
+    )
+
+
+def jake_swell(u):
+    """13. Finale pre-explosion frantic waddle: huge round gut lean-back, terrified eyes, gulping one last chili dog before POP!"""
+    s = S(u)
+    c = Cs(u)
+    l_up, r_up = P_(s), P_(-s)
+    sh = S(u * 3.0)
+    bite = 0.5 - 0.5 * Cs(u / 2.0)
+    return dict(
+        jaw=16 + 7 * bite,
+        x_shocked=0.90, x_jawOpen=0.65 + 0.30 * bite, x_browUpLeft=0.95, x_browUpRight=0.95,
+        hx=0.065 * c, hy=-0.11 + 0.040 * abs(s), ry=0.025 * abs(s),
+        hr_x=-4, hr_z=10 * c, hr_y=12 * c, sp_x=-6, ch_x=-5, ch_y=-12 * c, ch_z=-8 * c,
+        hd_x=-4 + 5 * sh, hd_z=9 * sh,
+        # Left arm out wide clutching/bracing around the massive belly (zero face/dog clipping)
+        aL_th=68 + 12 * abs(sh), aL_ph=4, aL_bd=52, aL_fist=0.25,
+        aR_dog=1, aR_px=0.22, aR_py=0.08, aR_pz=0.28, aR_bite=0.75 * bite, aR_fist=0.60,
+        fL_dx=-0.145, fR_dx=-0.145,
+        fL_dz=0.20 * c, fR_dz=-0.20 * c,
+        fL_lift=0.11 * l_up ** 1.5, fR_lift=0.11 * r_up ** 1.5,
+        fL_pitch=24 * l_up, fR_pitch=24 * r_up, fL_toe=-16 * l_up, fR_toe=-16 * r_up,
+    )
+
+
 CLIPS = dict(
     chili_idle=idle,
     chili_eat=eat,
@@ -641,6 +741,9 @@ CLIPS = dict(
     chili_showoff=showoff,
     chili_shock=shock,
     chili_celebrate=celebrate,
+    jake_run_eat=jake_run_eat,
+    jake_shoot=jake_shoot,
+    jake_swell=jake_swell,
 )
 
 # Secondary Verlet cloth & accessory chains (flowing fur coat tails + dangling blue console lanyard + spiky front hair!)

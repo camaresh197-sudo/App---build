@@ -41,8 +41,8 @@ var draw_off := Vector2.ZERO        # this frame's shake offset (boss.gd's draw_
 var _restart_t := 0.0         # seconds spent at the title screen while a downloaded update waits
 var cheat := false             # the title cheat (6 taps on the title): all levels open, infinite health
 var boss: Node = null         # the Jeff and Patrick fight (scripts/boss.gd), while a boss node runs
-var audio_only := OS.get_environment("ANTHEM_AUDIO_ONLY") == "1" or OS.get_environment("BOSS_AUDIO_ONLY") == "1" or OS.get_environment("PILLAR_AUDIO_ONLY") == "1"   # MovieMaker audio-capture pass: no visuals
-var skip_hero := OS.get_environment("ANTHEM_SKIP_HERO") == "1" or OS.get_environment("BOSS_SKIP_HERO") == "1" or OS.get_environment("PILLAR_SKIP_HERO") == "1" or audio_only   # anthem QA: hero/menu art unused
+var audio_only := OS.get_environment("ANTHEM_AUDIO_ONLY") == "1" or OS.get_environment("BOSS_AUDIO_ONLY") == "1" or OS.get_environment("PILLAR_AUDIO_ONLY") == "1" or OS.get_environment("JAKE_AUDIO_ONLY") == "1"   # MovieMaker audio-capture pass: no visuals
+var skip_hero := OS.get_environment("ANTHEM_SKIP_HERO") == "1" or OS.get_environment("BOSS_SKIP_HERO") == "1" or OS.get_environment("PILLAR_SKIP_HERO") == "1" or OS.get_environment("JAKE_SKIP_HERO") == "1" or audio_only   # anthem QA: hero/menu art unused
 
 func _ready() -> void:
 	if audio_only:
@@ -63,6 +63,7 @@ func _ready() -> void:
 	if "--boss" in OS.get_cmdline_user_args(): start_run.call_deferred("a3_4", 0)   # test: straight into the boss fight
 	if "--anthem" in OS.get_cmdline_user_args(): start_run.call_deferred("a3_3b", 0)   # test: straight into the pre-boss anthem level
 	if "--pillar" in OS.get_cmdline_user_args(): start_run.call_deferred("a3_4b", 0)   # test: straight into The Pillar of Jeff
+	if "--jake" in OS.get_cmdline_user_args(): start_run.call_deferred("a3_4c", 0)   # test: straight into Jake's Chili Run
 
 var snd: Node
 var card: Node2D      # the title card (title_card.gd)
@@ -159,6 +160,12 @@ func start_run(level_id := "", goal := 0) -> void:
 	if nd.has("pillar"):
 		# v51 The Pillar of Jeff: first-person robot suit, singing intro, circle + climb the pillar, duel Jeff on the center stage
 		boss = preload("res://scripts/pillar.gd").new(); boss.m = self; add_child(boss)
+		player = Vector2(_right() * 0.5, 300); target = player
+		_want = "boss"; snd.stop_music()
+		return
+	if nd.has("jake"):
+		# Jake's Chili Run: 3/4 side-view Techno Rave Disco Jungle Temple Run chase
+		boss = preload("res://scripts/jake_level.gd").new(); boss.m = self; add_child(boss)
 		player = Vector2(_right() * 0.5, 300); target = player
 		_want = "boss"; snd.stop_music()
 		return
