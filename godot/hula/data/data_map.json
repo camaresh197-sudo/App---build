@@ -67,10 +67,12 @@
         },
         {
           "id": "a2_4",
-          "name": "El Camión Salsero",
-          "target": 592,
-          "spawn": 1.25,
-          "speed": 1.13
+          "name": "JAKE'S CHILI RUN",
+          "target": 0,
+          "spawn": 1.0,
+          "speed": 1.0,
+          "jake": true,
+          "open": true
         },
         {
           "id": "a2_5",
@@ -130,15 +132,6 @@
           "spawn": 1.0,
           "speed": 1.0,
           "pillar": true,
-          "open": true
-        },
-        {
-          "id": "a3_4c",
-          "name": "JAKE'S CHILI RUN",
-          "target": 0,
-          "spawn": 1.0,
-          "speed": 1.0,
-          "jake": true,
           "open": true
         },
         {

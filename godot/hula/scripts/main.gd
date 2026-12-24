@@ -63,7 +63,7 @@ func _ready() -> void:
 	if "--boss" in OS.get_cmdline_user_args(): start_run.call_deferred("a3_4", 0)   # test: straight into the boss fight
 	if "--anthem" in OS.get_cmdline_user_args(): start_run.call_deferred("a3_3b", 0)   # test: straight into the pre-boss anthem level
 	if "--pillar" in OS.get_cmdline_user_args(): start_run.call_deferred("a3_4b", 0)   # test: straight into The Pillar of Jeff
-	if "--jake" in OS.get_cmdline_user_args(): start_run.call_deferred("a3_4c", 0)   # test: straight into Jake's Chili Run
+	if "--jake" in OS.get_cmdline_user_args(): start_run.call_deferred("a2_4", 0)   # test: straight into Jake's Chili Run
 
 var snd: Node
 var card: Node2D      # the title card (title_card.gd)

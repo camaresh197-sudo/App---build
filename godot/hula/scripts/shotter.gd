@@ -1025,7 +1025,7 @@ func _jake_run(a: Array, m) -> void:
 	var mode := String(a[3]) if a.size() > 3 else "stills"
 	var out := String(a[0])
 	DirAccess.make_dir_recursive_absolute(out)
-	m.start_run("a3_4c", 0)
+	m.start_run("a2_4", 0)
 	await get_tree().process_frame
 	var b = m.boss
 	if b == null:
