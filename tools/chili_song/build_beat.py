@@ -1,18 +1,18 @@
 """Chili dog guy's song, the backing track: 128 BPM, G minor, 62 bars. Synths are made here; guiro, cowbell, congas, piano, strings and cymbals are VSCO 2 CE (CC0) through ../title/sampler.py.
 The hook is the user's own way of saying it: CHI jumps to Bb4, "-li dogs" falls away; beats 0, 2 | cha 3.5 4 4.5 CHI 5 | a low answer on 7.
-  python3 build_beat.py OUTDIR [recording of "chili dogs"]     -> chili_beat.wav, and chili_beat_guide.wav with the recording cut onto the hook"""
+  python3 build_beat.py OUTDIR [WORK]     -> chili_beat.wav, and with WORK/sing/*.wav (singer.py, soulx_meta_chili.py) chili_song.wav. The user's own voice is never in it (their rule)."""
 import sys, os, glob, numpy as np, soundfile as sf
 from numba import njit
 from scipy.signal import butter, sosfilt, fftconvolve, resample_poly
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../title")); import sampler as S
-SR = 44100; BPM = 128.0; B = 60 / BPM; R = np.random.default_rng(7); OUT = sys.argv[1]; REF = sys.argv[2] if len(sys.argv) > 2 else None
+SR = 44100; BPM = 128.0; B = 60 / BPM; R = np.random.default_rng(7); OUT = sys.argv[1]; VOX = sys.argv[2] if len(sys.argv) > 2 else None
 # sections, first bar of each
 SEC = [("intro", 4), ("chorus", 8), ("verse", 8), ("poke", 8), ("drop", 8), ("ballad", 8), ("awkward", 2), ("build", 4), ("final", 8), ("outro", 4)]
 AT = {}; _b = 0
 for _n, _l in SEC: AT[_n] = _b; _b += _l
 BARS = _b; N = int((BARS * 4 * B + 3) * SR); T = lambda bar, beat=0.0: (bar * 4 + beat) * B
 hz = lambda m: 440 * 2 ** ((np.asarray(m, float) - 69) / 12)
-bus = {k: np.zeros((2, N), np.float32) for k in ("kick", "drum", "perc", "bass", "acid", "stab", "lead", "chip", "band", "fx", "guide")}
+bus = {k: np.zeros((2, N), np.float32) for k in ("kick", "drum", "perc", "bass", "acid", "stab", "lead", "chip", "band", "fx", "vox", "gang")}
 def put(b, y, t, g=1.0, pan=0.0):
     y = np.asarray(y); y = np.stack([y, y]) if y.ndim == 1 else y; i = int(t * SR)
     if i < 0: y = y[:, -i:]; i = 0
@@ -139,14 +139,13 @@ def supers(b0, prog, g=.30):      # wide sustained chords, pumped by the kick
             for k in range(6): y[k % 2] += saw(hz(m + (-.18, .17, -.08, .1, -.02, .03)[k]), n, R.random()) * .10
         put("stab", np.stack([flt(z, 220, 6500) for z in y]) * adsr(n, .01, 9, 1, .02), T(b0 + i), g)
 AC = [(0, 1, 0), (0, 0, 0), (12, 0, 0), (0, 0, 0), (3, 1, 0), (None, 0, 0), (0, 0, 0), (10, 0, 1), (12, 1, 0), (0, 0, 0), (None, 0, 0), (0, 0, 0), (5, 1, 0), (6, 0, 1), (3, 0, 0), (-2, 0, 0)]
-clips = []      # (seconds, which cut of the recording, the hook hit it belongs to)
 def hook(b0, hits):      # hits: (beat, kind[, top])
     for h in hits:
         t = T(b0, h[0]); k = h[1]; top = h[2] if len(h) > 2 else 70
-        if k == "C": chili(t, top); clips.append((t, "C"))
-        elif k == "L": chili_low(t, .95); clips.append((t, "L"))
-        elif k == "h3": chas(t); cha(t); clips.append((t, "h3"))
-        elif k == "h2": chas(t, 2); clips.append((t, "h2")); [put("perc", COW[i], t + i * B / 2, .42, .15) for i in (0, 1)]
+        if k == "C": chili(t, top)
+        elif k == "L": chili_low(t, .95)
+        elif k == "h3": chas(t); cha(t)
+        elif k == "h2": chas(t, 2); [put("perc", COW[i], t + i * B / 2, .42, .15) for i in (0, 1)]
 # ================================================ the song
 # intro: the pan heats up. "It's Jake, yum, chili dogs!"
 b = AT["intro"]; sizzle(0, T(4) + 1.0, .9); [kick(T(b, q), .8) for q in range(4, 13)]; acid(b + 1, 2, AC, 140, 900, 8, .34); cha(T(b, 11.5), .8); GSd = GS[:, :int(.5 * SR)]; put("perc", GSd, T(b, 3), .5, -.3)
@@ -154,17 +153,18 @@ for q in range(8, 12): put("drum", HO, T(b, q + .5), .3)
 riser(T(b, 4), 8 * B, .5); blip(T(b, 12), (67, 74, 79), .25, .16); squirt(T(b, 13), .30, .55); hook(b, [(14, "C")])      # Jake: three notes; yum: mustard; then the first CHI
 # chorus. two bars a line
 def chorus(b, last):
-    L3 = [(20, 22)]; hole = L3 + ([(24, 25.0)] if last == "jeff" else [(28.5, 32)]); impact(T(b)); groove(b, b + 8, 3, hole); bassline(b, PROG, hole); stabs(b, PROG, g=.46, hole=hole); supers(b, PROG, .20)
+    hole = [(20, 22), (24, 25.0)] if last == "jeff" else [(28.5, 32)]; impact(T(b)); groove(b, b + 8, 3, hole); bassline(b, PROG, hole); stabs(b, PROG, g=.46, hole=hole); supers(b, PROG, .20)
     hook(b, [(0, "C"), (2, "C"), (4, "L"), (6, "C"), (8, "h3"), (9.5, "C"), (13, "C", 72)])
-    blip(T(b, 16), (79, 82, 86, 91), .25, .17); blip(T(b, 17), (86, 91), .25, .17); squirt(T(b, 18.0), .26, .6); squirt(T(b, 18.75), .42, .7)      # video games; butt holes
-    hook(b, [(22, "C")])
+    blip(T(b, 16), (79, 82, 86, 91), .25, .17); blip(T(b, 17), (86, 91), .25, .17)      # video games
+    if last == "jeff": squirt(T(b, 18.0), .26, .6); squirt(T(b, 18.75), .42, .7)      # butt holes
+    hook(b, [(22 if last == "jeff" else 20, "C")])
     if last == "jeff":      # Not Jeff: one beat of disco, then it is ripped off
         for i, m in enumerate((74, 77, 79, 82)): y, p = ORC["vlnS"].note(m, .12, 110); put("band", y, T(b, 24 + i * .25) - p / SR, .55)
         put("fx", flt(nz(int(.2 * SR)), 900, 5000) * np.abs(np.sin(np.linspace(0, 9, int(.2 * SR)))) * 1.2, T(b, 25), .8); hook(b, [(26, "C"), (28, "C"), (30, "L")])
-    else: hook(b, [(26, "C")])
+    else: squirt(T(b, 29.75), .26, .6)
 import time; t0 = time.time(); ORC = S.orchestra(); chorus(AT["chorus"], "jeff")
 # verse: acid and percussion, room for the voice
-b = AT["verse"]; put("drum", CRASH, T(b), .35); groove(b, b + 8, 2, [(30, 32)]); acid(b, 8, AC, 220, 2300, 9, .50, [(30, 32)]); bassline(b, ["Gm"] * 6 + ["Eb", "F"], [(30, 32)]); stabs(b + 2, ["Gm", "Gm"], (3.5,), .4); stabs(b + 6, ["Eb", "F"], (0, 1.5), .42)
+b = AT["verse"]; put("drum", CRASH, T(b), .35); groove(b, b + 8, 2, [(10, 11), (30, 32)]); acid(b, 8, AC, 220, 2300, 9, .50, [(10, 11), (30, 32)]); bassline(b, ["Gm"] * 6 + ["Eb", "F"], [(10, 11), (30, 32)]); stabs(b + 2, ["Gm", "Gm"], (3.5,), .4); stabs(b + 6, ["Eb", "F"], (0, 1.5), .42)
 hook(b, [(0, "C"), (8, "C"), (6, "L"), (20, "C"), (24, "h3"), (25.5, "C"), (28, "C", 72)]); blip(T(b, 16), (79, 82, 86, 91), .25, .17); blip(T(b, 17), (91, 86, 91), .25, .16); put("fx", CRASH[:, ::-1][:, -int(2 * B * SR):] * np.linspace(0, 1, int(2 * B * SR)) ** 2, T(b, 30), .5); cha(T(b, 30.5))
 # poke: a handheld console joins in (own melody)
 b = AT["poke"]; pr = ["Gm", "F", "Eb", "F", "Gm", "Eb", "Cm", "D"]; impact(T(b), .7); groove(b, b + 4, 3, [(6.5, 8)]); groove(b + 4, b + 6, 1); bassline(b, pr[:6], [(6.5, 8)])
@@ -176,7 +176,7 @@ for q, d, m in ((0, .5, 79), (.5, .5, 79), (1, .75, 86), (2, .5, 77), (2.5, .5, 
 hook(b, [(8, "h3"), (9.5, "C"), (12, "h2"), (13, "C", 72)]); [squirt(T(b, 16 + q), .16 + .03 * q, .5) for q in (0, 1, 2, 2.5, 3, 3.25, 3.5, 3.75)]; hook(b, [(22, "C")]); stabs(b, pr[:4], (0, 1.5, 3), .34, [(6.5, 8)])
 for q in range(32): put("drum", CLAP, T(b + 6, q / 4), .12 + .42 * (q / 32) ** 1.5) if q % (4 if q < 16 else 2 if q < 24 else 1) == 0 and q < 30 else None      # But not Jeff because I'm not gaaay!
 for q in range(6): kick(T(b + 6, q), .8)
-riser(T(b + 6), 7.6 * B, .8); talk([("e", 62, 74, 0, .8), ("e", 74, 74.6, .8, 2.6), ("i", 74.6, 86, 2.6, 3.5)], T(b + 7), .6, False)
+riser(T(b + 6), 7.6 * B, .8); talk([("e", 62, 74, 0, .8), ("e", 74, 74.6, .8, 2.6), ("i", 74.6, 86, 2.6, 3.5)], T(b + 7), .45, False)
 # drop: no words, the hook goes to the hoover
 b = AT["drop"]; impact(T(b), 1.2); groove(b, b + 8, 3, [(31, 32)]); bassline(b, PROG, [(31, 32)]); supers(b, PROG, .46); acid(b + 4, 4, AC, 300, 3400, 10, .34, [(15, 16)])
 for r in range(4):
@@ -205,7 +205,7 @@ for q in range(14): kick(T(b, q), .55 + .03 * q)
 for q in range(56):
     if q % (4 if q < 16 else 2 if q < 40 else 1) == 0: put("drum", CLAP, T(b, q / 4), .12 + .45 * (q / 56) ** 1.6)
 for i, c in enumerate(("Gm", "Gm", "Eb", "F")): stab(CH[c], 3.4 * B if i < 3 else 1.6 * B, T(b + i), .30 + .06 * i, 1200 + 1100 * i)
-cha(T(b, 14.5), 1.3); chas(T(b, 14.5)); clips.append((T(b, 14.5), "h3"))
+cha(T(b, 14.5), 1.3); chas(T(b, 14.5))
 b = AT["final"]; chorus(b, "okay"); cha(T(b, 30.5), 1.0); squirt(T(b, 29), .5, .7)
 b = AT["outro"]; impact(T(b), 1.2); groove(b, b + 4, 3, [(13, 16)]); bassline(b, PROG[:4], [(13, 16)]); supers(b, PROG[:4], .26); stabs(b, PROG[:4], g=.42, hole=[(13, 16)]); acid(b, 4, AC, 300, 3200, 10, .32, [(13, 16)])
 hook(b, [(0, "C"), (2, "C"), (3.5, "h3"), (5, "C", 72), (7, "L"), (8, "C"), (10, "C"), (11.5, "h3"), (13, "C", 72), (15, "L")]); sizzle(T(b, 13), 3.2, .9, .8); squirt(T(b, 16.6), .5, .6)
@@ -218,23 +218,27 @@ def dly(x, beats, fb=.42, k=5):
     o = np.zeros_like(x); d = int(beats * B * SR)
     for i in range(1, k + 1): o[i % 2, d * i:] += x.mean(0)[:N - d * i] * fb ** i; o[1 - i % 2, d * i:] += x.mean(0)[:N - d * i] * fb ** i * .3
     return np.stack([flt(c, 500, 4500) for c in o])
-WANT = {"kick": -14, "drum": -23, "perc": -23, "bass": -17, "acid": -21.5, "stab": -20, "lead": -17, "chip": -23, "band": -16, "fx": -24, "guide": -15}
+WANT = {"kick": -14, "drum": -23, "perc": -23, "bass": -17, "acid": -21.5, "stab": -20, "lead": -17, "chip": -23, "band": -16, "fx": -24, "vox": -13, "gang": -21}
 def mix(guide=False):
-    G = {"kick": .88, "drum": .60, "perc": .80, "bass": .74, "acid": .50, "stab": .66, "lead": .30 if guide else .52, "chip": 1.0, "band": .95, "fx": .55, "guide": .9}; D = {"bass": .85, "acid": .7, "stab": .95, "chip": .5, "lead": .25, "perc": .2, "band": 0, "fx": .4, "guide": .12}
+    G = {"kick": .88, "drum": .60, "perc": .80, "bass": .74, "acid": .50, "stab": .66, "lead": .30 if guide else .52, "chip": 1.0, "band": .95, "fx": .55, "vox": 1.0, "gang": 1.0}; D = {"bass": .85, "acid": .7, "stab": .95, "chip": .5, "lead": .25, "perc": .2, "band": 0, "fx": .4, "vox": 0, "gang": .2}
     X = {k: v * G[k] * (1 - D.get(k, 0) * (1 - duck)) for k, v in bus.items()}
     for k, want in WANT.items():      # every bus to a set level, measured only where it plays
         q = np.sqrt((X[k][:, :N // 4410 * 4410].reshape(2, -1, 4410) ** 2).mean((0, 2))); q = q[q > q.max() * .06]
-        if len(q): X[k] = X[k] * 10 ** ((want - (6 if guide and k == "lead" else 0)) / 20) / np.sqrt((q ** 2).mean())
+        if len(q): X[k] = X[k] * 10 ** ((want - ({"lead": 9, "vox": 1.5, "gang": 3, "band": 5}.get(k, 2.5) if guide else 0)) / 20) / np.sqrt((q ** 2).mean())
     X["lead"] = np.stack([flt(c, 160, 9500) for c in X["lead"]]); X["acid"] = np.stack([flt(c, 110) for c in X["acid"]]); X["stab"] = np.stack([flt(c, 170) for c in X["stab"]])
-    send = X["stab"] * .30 + X["lead"] * .42 + X["drum"] * .16 + X["perc"] * .20 + X["band"] * .55 + X["chip"] * .3 + X["fx"] * .2 + X["guide"] * .25
-    y = sum(X.values()) + rev(send, 1.5) * (1 - .5 * (1 - duck)) + dly(X["lead"] * .5 + X["chip"] * .35 + X["guide"] * .3, .75) * duck
+    if guide:      # while he sings, the band makes room where the words are
+        e = np.sqrt(np.maximum(flt(X["vox"].mean(0) ** 2, None, 5, 1), 1e-12)); e = np.clip(e / (np.percentile(e, 97) * .5), 0, 1).astype(np.float32)
+        for k, a in (("stab", .60), ("acid", .5), ("chip", .5), ("lead", .5), ("band", .35), ("perc", .3), ("fx", .4), ("drum", .2)): m = np.stack([flt(c, 700, 5200, 1) for c in X[k]]); X[k] = X[k] - m * a * e
+    if guide:      # nobody sings in the drop and the build: the band comes forward again
+        g = np.ones(N, np.float32); g[int(T(AT["drop"]) * SR):int(T(AT["ballad"]) * SR)] = 1.38; g[int(T(AT["build"]) * SR):int(T(AT["final"]) * SR)] = 1.3
+        for k in X: X[k] = X[k] * (g if k not in ("vox", "gang") else 1)
+    send = X["stab"] * .30 + X["lead"] * .42 + X["drum"] * .16 + X["perc"] * .20 + X["band"] * .55 + X["chip"] * .3 + X["fx"] * .2 + X["vox"] * .16 + X["gang"] * .4
+    y = sum(X.values()) + rev(send, 1.5) * (1 - .5 * (1 - duck)) + dly(X["lead"] * .5 + X["chip"] * .35 + X["vox"] * .10, .75) * duck
     lowm = flt(y.mean(0), None, 120); y = np.stack([flt(c, 120) for c in y]) + lowm; y = np.stack([flt(c, 26) for c in y]); y = np.tanh(y * 1.25) / 1.05
     pk = np.abs(y).max(0); from_ = np.maximum.reduceat(pk, np.arange(0, N, 64)); from scipy.ndimage import maximum_filter1d, uniform_filter1d; g = np.minimum(1, .84 / np.maximum(uniform_filter1d(maximum_filter1d(from_, 9), 9), 1e-6)); y = y * np.repeat(g, 64)[:N]
     e = np.ones(N); e[-SR:] = np.linspace(1, 0, SR); return np.clip(y * e, -.92, .92), X
 y, X = mix(); sf.write(OUT + "/chili_beat.wav", y.T, SR, subtype="PCM_16"); print("beat %.1f s, %.0f s to make" % (N / SR, time.time() - t0), {k: round(float(20 * np.log10(np.sqrt((v ** 2).mean()) + 1e-9)), 1) for k, v in X.items()})
-if REF:
-    x, sr = sf.read(REF, always_2d=True); x = flt(x.mean(1), 110); x /= np.abs(x).max(); cut = {"C": [(.655, 1.24, .715), (5.36, 5.86, 5.42), (6.17, 6.66, 6.225)], "L": [(4.03, 4.45, 4.11)], "h3": [(2.33, 3.08, 2.395)], "h2": [(2.33, 2.80, 2.395)]}; ct = {}
-    for t, k in clips: a, e, on = cut[k][ct.get(k, 0) % len(cut[k])]; ct[k] = ct.get(k, 0) + 1; z = x[int(a * sr):int(e * sr)].copy(); f = int(.012 * sr); z[:f] *= np.linspace(0, 1, f); z[-f * 3:] *= np.linspace(1, 0, f * 3); put("guide", np.tanh(1.6 * z) * (2.2 if k == "L" else 1.0), t - (on - a))
-    y, X = mix(True); sf.write(OUT + "/chili_beat_guide.wav", y.T, SR, subtype="PCM_16"); print("guide done", len(clips))
+if VOX:
+    from singer import place; place(put, T, AT, B, SR, VOX); y, X = mix(True); sf.write(OUT + "/chili_song.wav", y.T, SR, subtype="PCM_16"); print("song done")
 print({k: round(T(v), 2) for k, v in AT.items()})
 if "STEMS" in os.environ: [sf.write(f"{OUT}/stem_{k}.wav", v.T, SR, subtype="PCM_16") for k, v in X.items()]
