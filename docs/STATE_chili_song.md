@@ -10,3 +10,7 @@
 - Sung version made 2026-12-24: 119 s, -9.3 LUFS, every take word-perfect alone. In the full mix "aren't gay" is the weakest line (the speech check misheard it three times); re-record it first if the user can't make it out.
 - The chosen takes are kept as `tools/chili_song/takes/{sing,dbl}.NAME.flac`; to remix without the singer turn them back into WORK/sing/NAME.wav and WORK/dbl/NAME.wav.
 - A long rest at the end of a target makes SoulX hold the last word ("every dooooo"): cut it to 0.4 beat (done in target()).
+- v2 (user, 2026-12-24, verbatim): "Let's try a deeper and dumber voice also a few lyric changes change the first line to "Hey It's Jake and I want to say!" and the line about Patrick to "Patrick's butt is m'kay"" and "Clean up anyrhing that can be improved too".
+  Voice now VocalSet m6 `row_straight` (tools/chili_song/m6_align.json), sung an octave down (OCT=-12), throat FORM=.88 and slouched notes DUMB=1 in singer.py. m4 high version = OCT=0 FORM=1 DUMB=0 with the takes of commit 65a6cb51.
+  Clean-up: conga fills at phrase ends, chopped syllables in the drop, de-esser, "chili dogs" that fits the F chord (72 60 57), band drops out on "aren't". Work dir /tmp/pw/cds/w6.
+- v2 mixed and sent 2026-12-24 (chili_song_v2.mp3, -8.9 LUFS). Weakest words in the mix by speech check: "butt holes" in the first chorus, "um". Next: the user's verdict on the deep voice.

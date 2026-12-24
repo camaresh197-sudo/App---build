@@ -775,3 +775,6 @@ Suit hips are at 1.37 m, the hero's at 0.78 m, and the ratios differ per limb (l
 
 ### W384 (2026-12-24) Take tempo and key from how the user says the line
  A spoken reference already holds the hook: `pyworld.harvest` for the pitch and an RMS onset list for the timing gave 128 BPM (CHIs 0.94 s apart = two beats, "cha cha cha" 0.24 s = eighths) and Bb4 falling to F3, so key and lead line follow the voice. A synth mix needs each bus set to a level measured only where it plays (`WANT` in tools/chili_song/build_beat.py); fixed gains put the drums 20 dB under the kick.
+
+### W385 (2026-12-24) SoulX swallows the first consonant unless it gets room
+ With 0.12 s of silence before the first note the vowel already sits at 0.07 s, so a line-initial J, K or P is cut off ("Jerk off" sung as "sir cough" in 7 of 7 takes, whatever phonemes were tried). Render that line with `SM.LEAD = .42` and trim 0.30 s off the front (`ffmpeg -ss 0.30`): right the first time. Splicing the consonant from another word made it worse. A deeper voice is the reference singer plus notes an octave down (VocalSet m6), not a formant shift on a tenor: low share .63 against .30.

@@ -67,6 +67,10 @@ def groove(b0, b1, lvl=2, hole=()):      # lvl 1 = kick, hat, guiro; 2 = + clap,
         if lvl > 1:      # tumbao
             k = {0: ("x", .3), 3: ("x", .3), 4: ("q", .5), 7: ("x", .25), 10: ("c", .5), 11: ("x", .2), 12: ("q", .32), 14: ("t", .62), 15: ("t", .45)}.get(p)
             if k: put("perc", CON[k[0]][q % 2], t, k[1] * .62, {"q": .35, "c": .1, "t": -.2, "x": .3}[k[0]])
+def fill(bar, k=0):      # the last beat of a phrase: congas tumble down, one extra kick trips over itself
+    for i, (d, g) in enumerate((("q", .5), ("q", .38), ("c", .5), ("c", .42), ("t", .6), ("t", .7))): put("perc", CON[d][i % 2], T(bar, 2.5 + i / 4), g * .75, .45 - .16 * i)
+    for q in ((3.25, 3.5) if k == 0 else (2.75, 3.5)): put("drum", CLAP, T(bar, q), .30 + .1 * (q > 3.3))
+    put("kick", KICK, T(bar, 3.75), .6)
 # ------------------------------------------------ synths
 def donk(m, d, g=1.0):      # the rubber pipe of bounce techno: FM knock over a sub
     n = int((d + .05) * SR); t = np.arange(n) / SR; f = hz(m); mod = np.sin(2 * np.pi * f * 2 * t) * (5.5 * np.exp(-t / .035) + .5); y = np.sin(2 * np.pi * f * 2 * t + mod) * np.exp(-t / .13) * .55 + np.tanh(1.8 * np.sin(2 * np.pi * f * t + .4 * mod)) * .75 * adsr(n, .003, .4, .6, .04); return y * np.clip((n / SR - t) / .03, 0, 1) * g
@@ -150,7 +154,8 @@ def hook(b0, hits):      # hits: (beat, kind[, top])
 # intro: the pan heats up. "It's Jake, yum, chili dogs!"
 b = AT["intro"]; sizzle(0, T(4) + 1.0, .9); [kick(T(b, q), .8) for q in range(4, 13)]; acid(b + 1, 2, AC, 140, 900, 8, .34); cha(T(b, 11.5), .8); GSd = GS[:, :int(.5 * SR)]; put("perc", GSd, T(b, 3), .5, -.3)
 for q in range(8, 12): put("drum", HO, T(b, q + .5), .3)
-riser(T(b, 4), 8 * B, .5); blip(T(b, 12), (67, 74, 79), .25, .16); squirt(T(b, 13), .30, .55); hook(b, [(14, "C")])      # Jake: three notes; yum: mustard; then the first CHI
+riser(T(b, 4), 8 * B, .5); blip(T(b, 9.5), (67, 74, 79), .25, .16)      # "Hey it's Jake": three notes on his name
+for q, g in ((14, .3), (14.5, .35), (15, .45), (15.25, .5), (15.5, .6), (15.75, .7)): put("drum", CLAP, T(b, q), g)      # "... say!" and in
 # chorus. two bars a line
 def chorus(b, last):
     hole = [(20, 22), (24, 25.0)] if last == "jeff" else [(28.5, 32)]; impact(T(b)); groove(b, b + 8, 3, hole); bassline(b, PROG, hole); stabs(b, PROG, g=.46, hole=hole); supers(b, PROG, .20)
@@ -164,8 +169,8 @@ def chorus(b, last):
     else: squirt(T(b, 29.75), .26, .6)
 import time; t0 = time.time(); ORC = S.orchestra(); chorus(AT["chorus"], "jeff")
 # verse: acid and percussion, room for the voice
-b = AT["verse"]; put("drum", CRASH, T(b), .35); groove(b, b + 8, 2, [(10, 11), (30, 32)]); acid(b, 8, AC, 220, 2300, 9, .50, [(10, 11), (30, 32)]); bassline(b, ["Gm"] * 6 + ["Eb", "F"], [(10, 11), (30, 32)]); stabs(b + 2, ["Gm", "Gm"], (3.5,), .4); stabs(b + 6, ["Eb", "F"], (0, 1.5), .42)
-hook(b, [(0, "C"), (8, "C"), (6, "L"), (20, "C"), (24, "h3"), (25.5, "C"), (28, "C", 72)]); blip(T(b, 16), (79, 82, 86, 91), .25, .17); blip(T(b, 17), (91, 86, 91), .25, .16); put("fx", CRASH[:, ::-1][:, -int(2 * B * SR):] * np.linspace(0, 1, int(2 * B * SR)) ** 2, T(b, 30), .5); cha(T(b, 30.5))
+b = AT["verse"]; put("drum", CRASH, T(b), .35); groove(b, b + 8, 2, [(9.75, 11.25), (30, 32)]); acid(b, 8, AC, 220, 2300, 9, .50, [(9.75, 11.25), (30, 32)]); bassline(b, ["Gm"] * 6 + ["Eb", "F"], [(9.75, 11.25), (30, 32)]); stabs(b + 2, ["Gm", "Gm"], (3.5,), .4); stabs(b + 6, ["Eb", "F"], (0, 1.5), .42)
+hook(b, [(0, "C"), (6, "L"), (20, "C"), (24, "h3"), (25.5, "C"), (28, "C", 72)]); blip(T(b, 16), (79, 82, 86, 91), .25, .17); blip(T(b, 17), (91, 86, 91), .25, .16); put("fx", CRASH[:, ::-1][:, -int(2 * B * SR):] * np.linspace(0, 1, int(2 * B * SR)) ** 2, T(b, 30), .5); cha(T(b, 30.5))
 # poke: a handheld console joins in (own melody)
 b = AT["poke"]; pr = ["Gm", "F", "Eb", "F", "Gm", "Eb", "Cm", "D"]; impact(T(b), .7); groove(b, b + 4, 3, [(6.5, 8)]); groove(b + 4, b + 6, 1); bassline(b, pr[:6], [(6.5, 8)])
 for i, c in enumerate(pr):
@@ -207,8 +212,9 @@ for q in range(56):
 for i, c in enumerate(("Gm", "Gm", "Eb", "F")): stab(CH[c], 3.4 * B if i < 3 else 1.6 * B, T(b + i), .30 + .06 * i, 1200 + 1100 * i)
 cha(T(b, 14.5), 1.3); chas(T(b, 14.5))
 b = AT["final"]; chorus(b, "okay"); cha(T(b, 30.5), 1.0); squirt(T(b, 29), .5, .7)
+for _s, _o in (("chorus", 3), ("verse", 3), ("poke", 3), ("drop", 1), ("drop", 3), ("drop", 5), ("final", 3), ("outro", 1)): fill(AT[_s] + _o, _o // 2 % 2)
 b = AT["outro"]; impact(T(b), 1.2); groove(b, b + 4, 3, [(13, 16)]); bassline(b, PROG[:4], [(13, 16)]); supers(b, PROG[:4], .26); stabs(b, PROG[:4], g=.42, hole=[(13, 16)]); acid(b, 4, AC, 300, 3200, 10, .32, [(13, 16)])
-hook(b, [(0, "C"), (2, "C"), (3.5, "h3"), (5, "C", 72), (7, "L"), (8, "C"), (10, "C"), (11.5, "h3"), (13, "C", 72), (15, "L")]); sizzle(T(b, 13), 3.2, .9, .8); squirt(T(b, 16.6), .5, .6)
+hook(b, [(0, "C"), (2, "C"), (3.5, "h3"), (5, "C"), (7, "L"), (8, "C"), (10, "C"), (11.5, "h3"), (13, "C", 72), (15, "L")]); sizzle(T(b, 13), 3.2, .9, .8); squirt(T(b, 16.6), .5, .6)
 # ================================================ mix
 duck = np.ones(N, np.float32); n = int(.34 * SR); dip = 1 - .80 * np.exp(-np.arange(n) / SR / .075) * np.clip(np.arange(n) / 60, 0, 1)
 for t, g in kicks: i = int(t * SR); m = min(n, N - i); duck[i:i + m] = np.minimum(duck[i:i + m], 1 - (1 - dip[:m]) * g)
@@ -224,7 +230,7 @@ def mix(guide=False):
     X = {k: v * G[k] * (1 - D.get(k, 0) * (1 - duck)) for k, v in bus.items()}
     for k, want in WANT.items():      # every bus to a set level, measured only where it plays
         q = np.sqrt((X[k][:, :N // 4410 * 4410].reshape(2, -1, 4410) ** 2).mean((0, 2))); q = q[q > q.max() * .06]
-        if len(q): X[k] = X[k] * 10 ** ((want - ({"lead": 9, "vox": 1.5, "gang": 3, "band": 5}.get(k, 2.5) if guide else 0)) / 20) / np.sqrt((q ** 2).mean())
+        if len(q): X[k] = X[k] * 10 ** ((want - ({"lead": 9, "vox": .3, "gang": 4, "band": 5, "acid": 4, "stab": 4}.get(k, 2.5) if guide else 0)) / 20) / np.sqrt((q ** 2).mean())
     X["lead"] = np.stack([flt(c, 160, 9500) for c in X["lead"]]); X["acid"] = np.stack([flt(c, 110) for c in X["acid"]]); X["stab"] = np.stack([flt(c, 170) for c in X["stab"]])
     if guide:      # while he sings, the band makes room where the words are
         e = np.sqrt(np.maximum(flt(X["vox"].mean(0) ** 2, None, 5, 1), 1e-12)); e = np.clip(e / (np.percentile(e, 97) * .5), 0, 1).astype(np.float32)
@@ -232,8 +238,9 @@ def mix(guide=False):
     if guide:      # nobody sings in the drop and the build: the band comes forward again
         g = np.ones(N, np.float32); g[int(T(AT["drop"]) * SR):int(T(AT["ballad"]) * SR)] = 1.38; g[int(T(AT["build"]) * SR):int(T(AT["final"]) * SR)] = 1.3
         for k in X: X[k] = X[k] * (g if k not in ("vox", "gang") else 1)
+    dry = np.ones(N, np.float32); dry[int(T(AT["verse"], 8) * SR):int(T(AT["verse"], 11.2) * SR)] = 0; dry = np.convolve(dry, np.ones(2001, np.float32) / 2001, "same")      # no echo over "aren't gay": it has to be understood
     send = X["stab"] * .30 + X["lead"] * .42 + X["drum"] * .16 + X["perc"] * .20 + X["band"] * .55 + X["chip"] * .3 + X["fx"] * .2 + X["vox"] * .16 + X["gang"] * .4
-    y = sum(X.values()) + rev(send, 1.5) * (1 - .5 * (1 - duck)) + dly(X["lead"] * .5 + X["chip"] * .35 + X["vox"] * .10, .75) * duck
+    y = sum(X.values()) + rev(send, 1.5) * (1 - .5 * (1 - duck)) + dly(X["lead"] * .5 + X["chip"] * .35 + X["vox"] * .10 * dry, .75) * duck * dry
     lowm = flt(y.mean(0), None, 120); y = np.stack([flt(c, 120) for c in y]) + lowm; y = np.stack([flt(c, 26) for c in y]); y = np.tanh(y * 1.25) / 1.05
     pk = np.abs(y).max(0); from_ = np.maximum.reduceat(pk, np.arange(0, N, 64)); from scipy.ndimage import maximum_filter1d, uniform_filter1d; g = np.minimum(1, .84 / np.maximum(uniform_filter1d(maximum_filter1d(from_, 9), 9), 1e-6)); y = y * np.repeat(g, 64)[:N]
     e = np.ones(N); e[-SR:] = np.linspace(1, 0, SR); return np.clip(y * e, -.92, .92), X

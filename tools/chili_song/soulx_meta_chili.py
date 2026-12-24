@@ -3,40 +3,44 @@ Usage: soulx_meta_chili.py WORK REF.wav [ALIGN.json]  -> WORK/{prompt.*, targets
 import json, os, re, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "pillar_audio")); import soulx_meta as SM
 BEAT = 60 / 128.0
-for w, p in {"chi": "CH IH1", "li": "L IY0", "dogs": "D AO1 G S", "cha": "CH AA1", "its": "IH1 T S", "im": "AY1 M", "jake": "JH EY1 K", "yum": "Y AH1 M", "vid": "V IH1 D", "e": "IY0", "o": "OW0", "games": "G EY1 M Z", "holes": "HH OW1 L Z", "ev": "EH1 V", "ry": "R IY0", "arent": "AA1 R AH0 N T",
+for w, p in {"chi": "CH IH1", "li": "L IY0", "dogs": "D AO1 G S", "cha": "CH AA1", "its": "IH1 T S", "im": "AY1 M", "jake": "JH EY1 K", "yum": "Y AH1 M", "vid": "V IH1 D", "e": "IY0", "o": "OW0", "games": "G EY1 M Z", "holes": "HH OW1 L Z", "ev": "EH1 V", "ry": "R IY0", "ar": "AA1 R", "ent": "AH0 N T",
              "po": "P OW1", "ke": "K EY0", "mon": "M AA1 N", "be": "B IY0", "fore": "F AO1 R", "cause": "K AH1 Z", "kay": "K EY1", "jeffs": "JH EH1 F S", "real": "R IH1", "ly": "L IY0", "gays": "G EY1 Z", "ru": "R UW1", "in": "IH0 N", "slime": "S L AY1", "me": "M IY0", "star": "S T AA1 R", "fish": "F IH2 SH",
-             "pat": "P AE1 T", "rick": "R IH0 K", "um": "AH1 M", "wait": "W EY1 T", "a": "AH0", "off": "AO1 F", "jerk": "JH ER1 K", "butt": "B AH1 T"}.items(): SM.CMU[w] = [p.split()]
-D = lambda top=70: f"chi@.5={top} li@.25=62 dogs@.75=58"      # his "chili dogs": up, then it falls
+             "pat": "P AE1 T", "rick": "R IH0 K", "pa": "P AE1", "tricks": "T R IH0 K S", "em": "M AH0", "um": "AH1 M", "wait": "W EY1 T", "a": "AH0", "koff": "K AO1 F", "jer": "JH ER1", "butt": "B AH1 T"}.items(): SM.CMU[w] = [p.split()]
+D = lambda top=70: f"chi@.5={top} li@.25={62 if top == 70 else 60} dogs@.75={58 if top == 70 else 57}"      # 72 = over the F chord
+#      # his "chili dogs": up, then it falls
 CHA = "cha@.5=67 cha@.5=67 cha@.5=67"
 VG = "vid@.5=67 e@.25=67 o@.25=69 games@.75=70 _@.25"
 LINES = {      # name: (text, notes, beats). The length must add up
-    "i1": ("It's Jake yum chili dogs", f"its@.25=62 jake@.85=67 _@.1 yum@.7=70 _@.1 {D()} _@.5", 4),
+    "i1": ("Hey it's Jake and I want to say", "hey@1=67 _@.5 its@.5=62 jake@1.5=70 _@.5 and@.5=65 i@.5=65 want@.5=67 to@.5=67 say@1.5=70 _@.5", 8),      # user, 2026-12-24
     "c1": ("Chili dogs chili dogs", f"{D()} _@.5 {D()} _@4.5", 8),
     "c2": ("Cha cha cha chili dogs I love chili dogs", f"{CHA} {D()} _@1 i@.5=65 love@.5=67 {D(72)} _@1.5", 8),
     "c3": ("Video games butt holes and chili dogs", f"{VG} butt@.5=67 holes@.75=62 _@.25 and@.5=65 _@2 {D()} _@.5", 8),
     "c4": ("Not Jeff but chili dogs", f"not@.5=67 jeff@.5=70 _@.5 but@.5=65 {D()} _@4.5", 8),
     "v1": ("Chili dogs every day", f"{D()} _@.5 ev@.5=65 ry@.5=67 day@1.5=70 _@3.5", 8),
-    "v2": ("Chili dogs aren't gay", f"{D()} _@.5 arent@1=67 _@.1 gay@1.15=65 _@3.75", 8),
+    "v2": ("Chili dogs aren't gay", f"{D()} _@.5 ar@.5=67 ent@.4=67 _@.35 gay@1=65 _@3.75", 8),
     "v3": ("Video games and chili dogs", f"{VG} _@1.5 and@.5=65 {D()} _@2.5", 8),
     "v4": ("Cha cha cha chili dogs", f"{CHA} {D()} _@5", 8),
-    "p1": ("Pokemon Pokemon and", "po@.5=67 ke@.5=67 mon@.85=74 _@.15 po@.5=65 ke@.5=65 mon@.85=72 _@1.15 and@.75=67 _@2.25", 8),
+    "p1": ("Pokemon Pokemon and", "po@.5=67 ke@.5=67 mon@.85=74 _@.15 po@.5=65 ke@.5=65 mon@.85=72 _@1.15 and@.75=65 _@2.25", 8),
     "p2": ("Cha cha cha chili dogs cha cha chili dogs", f"{CHA} {D()} _@1 cha@.5=67 cha@.5=67 {D(72)} _@1.5", 8),
-    "p3": ("Jerk off to butt holes before chili dogs", f"jerk@.5=67 off@.5=67 to@.5=65 butt@.5=70 holes@1.25=67 _@.75 be@.5=65 fore@1=67 _@.5 {D()} _@.5", 8),
-    "p4": ("But not Jeff because I'm not gay", "but@.5=62 not@.5=67 jeff@.75=70 _@.25 be@.5=67 cause@.5=67 im@.5=69 not@.5=69 gay@.5=66+2.75=74 _@.75", 8),
+    "p3": ("Jerk off to butt holes before chili dogs", f"jer@.5=67 koff@.5=67 to@.5=65 butt@.5=70 holes@1.25=67 _@.75 be@.5=65 fore@1=67 _@.5 {D()} _@.5", 8),
+    "p4": ("But not Jeff because I'm not gay", "but@.5=62 not@.5=67 jeff@.75=70 _@.25 be@.5=67 cause@.5=67 im@.5=67 not@.5=67 gay@.5=66+2.75=74 _@.75", 8),
     "b1": ("It's okay that Jeff's gay", "its@.5=62 o@.5=65 kay@1.75=70 _@.25 that@1=67 jeffs@1=69 gay@1=72+1.5=69 _@.5", 8),
     "b2": ("But not really", "_@.5 but@.5=58 not@.5=58 real@.75=62 ly@.75=55 _@5", 8),
     "b3": ("The gays ruin my love for a slimy starfish", "the@.5=62 gays@1=67 ru@.5=67 in@.5=65 my@.5=62 love@1=67 for@.5=67 a@.5=65 slime@.5=67 me@.5=65 star@.5=63 fish@1=58 _@.5", 8),
-    "b4": ("Patrick is okay with a starfish it's okay", "pat@.5=63 rick@.5=65 is@.5=67 o@.5=67 kay@1.75=70 _@.25 with@.25=65 a@.25=65 star@.5=69 fish@.5=69 its@.25=67 o@.25=67 kay@1.5=65 _@.5", 8),
+    "b4": ("Patrick's butt is m'kay with a starfish it's okay", "pa@.5=63 tricks@.5=65 butt@.75=67 is@.25=67 em@.5=65 kay@1=70 _@.25 with@.5=65 a@.25=65 star@.5=69 fish@.5=69 its@.25=67 o@.25=67 kay@1.5=65 _@.5", 8),      # user, 2026-12-24
     "b5": ("Oh wait um", "_@.5 oh@.75=65 wait@.75=60 _@2 um@.75=57 _@3.25", 8),
     "f3": ("Video games and chili dogs", f"{VG} _@1.5 and@.5=65 {D()} _@2.5", 8),
     "f4": ("Butt holes are okay", "butt@.5=67 holes@1.25=70 _@.25 are@.5=67 o@.5=69 kay@1.5=74 _@3.5", 8),
-    "o1": ("Chili dogs chili dogs cha cha cha chili dogs", f"{D()} _@.5 {D()} {CHA} {D(72)} _@1.5", 8),
+    "o1": ("Chili dogs chili dogs cha cha cha chili dogs", f"{D()} _@.5 {D()} {CHA} {D()} _@1.5", 8),
+    "o2": ("Chili dogs chili dogs cha cha cha chili dogs", f"{D()} _@.5 {D()} {CHA} {D(72)} _@1.5", 8),
 }
-def parse(s): return [(None, [(float(r), 0)]) if w == "_" else (w, [(float(x.split("=")[0]), int(x.split("=")[1])) for x in r.split("+")]) for w, r in (t.split("@") for t in s.split())]
+OCT = int(os.environ.get("OCT", "-12"))      # the deep, dumb voice sings it an octave down (user, 2026-12-24: "deeper and dumber"); 0 = the first, high version
+def parse(s): return [(None, [(float(r), 0)]) if w == "_" else (w, [(float(x.split("=")[0]), int(x.split("=")[1]) + OCT) for x in r.split("+")]) for w, r in (t.split("@") for t in s.split())]
 LINES = {k: (t, parse(n), b) for k, (t, n, b) in LINES.items()}
 for _k, (_t, _n, _b) in LINES.items(): assert abs(sum(d for _, x in _n for d, _m in x) - _b) < 1e-6, (_k, sum(d for _, x in _n for d, _m in x))
+ROOM = ("p3", "v2")      # 0.3 s more silence in front, or he swallows the first consonant: trim it off the take (ffmpeg -ss 0.30) before pick()
 def target(name, notes):
-    r = [(SM.LEAD, "<SP>", "<SP>", 0, 1)]
+    r = [(SM.LEAD + (.3 if name in ROOM else 0), "<SP>", "<SP>", 0, 1)]
     if notes[-1][0] is None: notes = notes[:-1] + [(None, [(min(notes[-1][1][0][0], .4), 0)])]      # a long silence at the end makes him hold the last word
     for w, x in notes: r += [(d * BEAT, w or "<SP>", SM.phon(w) if w else "<SP>", m, (3 if k else 2) if w else 1) for k, (d, m) in enumerate(x)]
     r.append((.2, "<SP>", "<SP>", 0, 1)); J = lambda i, f=str: " ".join(f(q[i]) for q in r)
