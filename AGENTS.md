@@ -71,6 +71,7 @@ One section for everything that touches git, builds or the phone.
 
 - **Lesson (Greg v14):** saved triangles are a named budget: say which model gets them; a MultiMesh ring needs azimuth x radial-band cells to cull with the camera inside it; spring gain g = k * trail_time (g 0.04-0.08 gave sub-degree, invisible motion).
 - **Lesson (Wren v35):** `draw_texture_rect` with a negative width mirrors in place (still drawn from `position` rightward); never add the width to the position to flip. Check any sprite against its hitbox by painting markers on an xvfb frame. Before wiring an effect to a state (`S.PLAY`), print in a headless run that it happens there (the thrust only runs on the title).
+- **Lesson (Greg v16):** Drive runtime body inflation via a dedicated leaf bone (`belly`) instead of body blendshapes on NormalMap-bearing meshes (avoids Godot 4.6.3 OpenGL3 tangent crash), and set `AnimationPlayer` to `PROCESS_MANUAL` calling `advance()` right before runtime bone/morph overrides; batch procedural chunk scenery into `MultiMeshInstance3D` (~160–230 draws vs ~1,200).
 
 ## Where things are
 - Commands, harness modes, mix and stem: `docs/COMMANDS.md`.
