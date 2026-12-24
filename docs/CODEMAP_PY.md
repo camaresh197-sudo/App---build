@@ -11,6 +11,7 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
 | `tools/boss_duet/moves.py` | 390 | 10836 |
 | `tools/boss_jeff/build_jeff.py` | 2192 | 36809 |
 | `tools/boss_jeff/v2/build_parts.py` | 410 | 13397 |
+| `tools/jake_level/build_jungle_kit.py` | 1341 | 15237 |
 | `tools/pillar_anims/clips.py` | 885 | 11874 |
 | `tools/pillar_audio/build_songs.py` | 854 | 11398 |
 | `tools/pillar_dancers/build_hybrid.py` | 871 | 10557 |
@@ -18,7 +19,8 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
 | `tools/pillar_dancers/goofy/parts.py` | 1034 | 13136 |
 | `tools/pillar_dancers/hybrid/parts.py` | 917 | 10914 |
 | `tools/pillar_suit/build_suit.py` | 2070 | 22573 |
-| `tools/title/build_poster.py` | 199 | 11168 |
+| `tools/title/build_title_song.py` | 400 | 13962 |
+| `tools/title/scenes.py` | 629 | 34235 |
 | `tools/trump_anthem/bake_trump_anthem.py` | 1008 | 15308 |
 
 ## `tools/piper_sing.py`
@@ -320,6 +322,44 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
  401    def at
 ```
 
+## `tools/jake_level/build_jungle_kit.py`
+
+```text
+  35  def _fbm
+  70  def _height_to_normal
+  84  def _save_rgb
+  94  def gen_bark_textures
+ 122  def gen_leaf_textures
+ 157  def gen_mayan_stone_textures
+ 206  def gen_mushroom_textures
+ 252  def gen_disco_ball_textures
+ 315  def gen_speaker_grill_textures
+ 342  def _load_img
+ 349  def make_pbr_mat
+ 400  def _finish_mesh
+ 415  def _add_tube
+ 480  def _add_box_uv
+ 510  def build_palm_tree
+ 621  def build_tropical_bush
+ 683  def build_glow_mushroom
+ 749  def build_mayan_arch
+ 789  def build_disco_ball
+ 832  def build_obs_low
+ 855  def build_obs_high
+ 883  def build_obs_full
+ 897    def add_woofer
+ 948  def build_obs_boost
+ 982  def build_track_curb
+ 995  def build_bg_temple_ridge
+1043  def build_eq_bar
+1054  def build_guts_meshes
+1107  def gen_disco_tile_textures
+1177  def gen_jungle_ground_textures
+1216  def build_disco_tile
+1224  def build_jungle_ground
+1259  def main
+```
+
 ## `tools/pillar_anims/clips.py`
 
 ```text
@@ -577,42 +617,168 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
 1969  def main
 ```
 
-## `tools/title/build_poster.py`
+## `tools/title/build_title_song.py`
 
 ```text
-   7  def link
-   9  def mat
-  18  def stripes
-  21  def tiles
-  23  def box
-  27  def cyl
-  28  def ball
-  29  def torus
-  30  def tube
-  34  def meta
-  38  def text
-  39  def lamp
-  40  def world
-  41  def cam
-  42  def flame_mat
-  44    def M
-  60  def sheet
-  62  def fire
-  63  def smoke
-  64  def room
-  66  def night
-  70  def town
-  73    def shop
-  93  def dentures
-  98  def grandma
- 113  def chuck
- 126  def truck
- 138  def xmas
- 153  def cake
- 165  def judge
- 171  def pool
- 175    def codger
- 186  def dog
+  16  def narrator
+  23  def add
+  28  def end
+  29  def saw
+  33  class Part
+  34    def __init__
+  35    def n
+  36    def render
+  47  def os4
+  48  def amp
+  50  def trem
+  52  def punch
+  54  def boom
+  55  def fart
+  60  def splat
+  64  def whoosh
+  65  def glass
+  66  def verb_ir
+  67  def cconv
+  69  def ching
+  70  def gun
+  71  def rack
+  75  def horn
+  76  def rev
+  78  def knock
+  79  def trickle
+  83  def barf
+  86  def whimper
+  90  def bells
+  91  def spit
+  94  def ch
+  95  def tr
+ 100  def at
+ 109  def near
+ 117  def tune
+ 127  def band
+ 185    def power
+ 186    def tri
+ 268  def Kit_raw
+ 271  def put_
+ 272  def handclap
+ 274  def timpani
+ 278  def play
+ 288  def clang
+ 289  def gulp
+ 290  def burp
+ 291  def churchbell
+ 292  def thunder
+ 293  def wood
+ 294  def gags
+ 312  def shifts
+ 323  def warp
+ 327  def _warp
+ 331  def load
+ 334  def level
+ 335  def sing
+ 355  def mixdown
+ 384  def limit
+ 389  def mouth
+```
+
+## `tools/title/scenes.py`
+
+```text
+  14  def scalp
+  16    def keep
+  18  def perm
+  20    def comb
+  22  def skirt
+  26  def ankle
+  30  def t_hero
+  33  def tash
+  36  def beard
+  39  def dress
+  43  def hero
+  57  def t_hero
+  61  def grandma
+  74  def nose
+  77  def sock
+  78  def inhand
+  81  def dentures
+  87  def coins
+  90  def paper
+  92  def turd
+  97  def bow
+ 103  def stain
+ 104  def slime
+ 111  def chunks
+ 116  def grandma
+ 132  def tub
+ 133    def shell
+ 141  def chuck
+ 161  def gift
+ 165  def tree
+ 167    def needles
+ 182  def xmas
+ 196  def cake_tiers
+ 209  def cake
+ 227  def crown
+ 229  def onhead
+ 231  def cowboy
+ 233    def f
+ 237  def swimcap
+ 240  def curlers
+ 247  def umbrella
+ 251  def flame
+ 260  def light_card
+ 263  def mama
+ 265  def mama_hair
+ 267  def cigarette
+ 271  def judge
+ 287  def pool
+ 293    def wave
+ 317  def boxes
+ 322  def person_lying
+ 324  def lit
+ 328  def mamahome
+ 344  def _top
+ 346  def _night
+ 351  def _run
+ 355  def grave
+ 359    def tomb
+ 371  def _soak
+ 384  def _glass
+ 388  def church
+ 400  def _collar
+ 408  def _xray
+ 418  def jail
+ 430  def saloon
+ 433    def bottle
+ 438    def thug
+ 452  def xmas2
+ 457  def smoke_card
+ 459    def M
+ 463  def blob
+ 467  def basset
+ 474    def zone
+ 485  def dog
+ 499  def teeth
+ 505    def tag
+ 512  def loft
+ 516  def cut
+ 519  def weather
+ 530  def pickup
+ 544  def truck
+ 554  def town
+ 558    def planks
+ 571    def window
+ 577    def cornice
+ 578    def post
+ 579    def rail
+ 580    def group
+ 581    def store
+ 592    def chapel
+ 599    def mat_w
+ 601    def tower
+ 616  def _sky
+ 619    def noise
+ 622  def _moon
 ```
 
 ## `tools/trump_anthem/bake_trump_anthem.py`

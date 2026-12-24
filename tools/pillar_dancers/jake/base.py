@@ -181,14 +181,18 @@ for s in ("l", "r"):
         b_tw = xb(tw, mid, hc, par)
         b_tw.roll = arm.edit_bones[par].roll
 
-# 3. Torso/glute/pec volume bones (matching Jeff v2 secondary volume rig!)
+# 3. Torso/glute/pec/belly volume bones (matching Jeff v2 secondary volume rig + Jake fatness bone!)
 PELV_S = np.array(arm.edit_bones["pelvis"].head)
+SP1_S = np.array(arm.edit_bones["spine_01"].head)
 SP3_S = np.array(arm.edit_bones["spine_03"].head)
 HND_R_S = np.array(arm.edit_bones["hand_r"].head)
 MID_R_S = np.array(arm.edit_bones["middle_01_r"].head)
 THIGH_L_S = np.array(arm.edit_bones["thigh_l"].head)
 
 xb("chest_up", (0.0, SP3_S[1], SP3_S[2] + 0.08), (0.0, SP3_S[1], SP3_S[2] + 0.16), "spine_03")
+BELLY_Z = 0.55 * PELV_S[2] + 0.45 * SP3_S[2] - 0.02
+BELLY_Y = SP1_S[1] - 0.045
+xb("belly", (0.0, BELLY_Y, BELLY_Z), (0.0, BELLY_Y - 0.11, BELLY_Z), "spine_01")
 for s, sx in (("l", 1.0), ("r", -1.0)):
     xb(f"pec_{s}", (sx * 0.075, SP3_S[1] - 0.09, SP3_S[2] + 0.06), (sx * 0.075, SP3_S[1] - 0.14, SP3_S[2] + 0.06), "chest_up")
     xb(f"glute_{s}", (sx * 0.082, PELV_S[1] + 0.09, PELV_S[2] - 0.04), (sx * 0.082, PELV_S[1] + 0.15, PELV_S[2] - 0.04), "pelvis")
@@ -275,6 +279,25 @@ t_tg = ss(float(tg_y.max()), float(tg_y.min()), tg_y)
 WM[tg_u, BI["tongue_1"]] = np.clip(1.0 - t_tg * 1.8, 0.0, 1.0)
 WM[tg_u, BI["tongue_2"]] = np.clip(1.0 - np.abs(t_tg - 0.5) * 2.2, 0.0, 1.0)
 WM[tg_u, BI["tongue_3"]] = np.clip((t_tg - 0.45) * 1.8, 0.0, 1.0)
+# Transfer smooth front/side belly weights from trunk bones onto the dedicated belly leaf bone
+# (only steals from pelvis/spine_01..03 so arms/legs/head never deform when Jake fattens up)
+trunk_idx = [BI[n] for n in ("pelvis", "spine_01", "spine_02", "spine_03") if n in BI]
+trunk_sum = WM[:, trunk_idx].sum(1)
+# Belly center in Blender coords (+X left, -Y front, +Z up)
+b_z = float(HEAD["belly"][2])
+b_y = float(HEAD["belly"][1])
+dz_b = (S[:, 2] - (b_z + 0.02)) / 0.19
+dx_b = S[:, 0] / 0.22
+# Front-weighted: strongest on belly front (-Y), wraps softly around love handles, fades out on spine back (+Y)
+front_b = ss(b_y + 0.14, b_y - 0.08, S[:, 1])
+belly_m = np.exp(-(dz_b ** 2 + dx_b ** 2)) * front_b * ss(0.45, 0.85, trunk_sum) * 0.82
+belly_m[hm] = 0.0
+take = trunk_sum * belly_m
+scale_trunk = np.where(trunk_sum > 1e-6, (trunk_sum - take) / np.maximum(trunk_sum, 1e-6), 1.0)
+for ti in trunk_idx:
+    WM[:, ti] *= scale_trunk
+WM[:, BI["belly"]] += take
+
 WM /= np.maximum(WM.sum(1, keepdims=True), 1e-9)
 
 

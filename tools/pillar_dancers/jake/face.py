@@ -94,4 +94,17 @@ def shapes(V_ref):
     out["mouthSmileRight"] = sm * side_mask(V_ref, -1.0)
     # Asymmetric smirk bias on left corner (+X)
     out["smirk"] = out["smirk"] * 0.5 + (u("mouth-corner-puller") * 0.85 * side_mask(V_ref, 1.0)) + (u("eyebrows-left-up") * 0.70 + u("eyebrows-right-down") * 0.35) * 0.5
+    # Progressive cheek puff + lower jaw/double-chin fullness as Jake eats chili dogs all song
+    z_max = float(V_ref[:, 2].max())
+    y_min = float(V_ref[:, 1].min())
+    dx = np.abs(V_ref[:, 0])
+    dz_cheek = V_ref[:, 2] - (z_max - 0.145)
+    dy_front = V_ref[:, 1] - (y_min + 0.055)
+    cheek_m = np.exp(-((dx - 0.048) / 0.036) ** 2) * np.exp(-(dz_cheek / 0.042) ** 2) * np.clip((0.09 - dy_front) / 0.07, 0.0, 1.0)
+    chin_m = np.exp(-(dx / 0.065) ** 2) * np.exp(-((V_ref[:, 2] - (z_max - 0.215)) / 0.035) ** 2) * np.clip((0.08 - dy_front) / 0.06, 0.0, 1.0)
+    fat_d = np.zeros_like(V_ref)
+    fat_d[:, 0] = np.sign(V_ref[:, 0]) * (0.022 * cheek_m + 0.012 * chin_m)
+    fat_d[:, 1] = -0.014 * cheek_m - 0.012 * chin_m
+    fat_d[:, 2] = -0.004 * cheek_m - 0.016 * chin_m
+    out["fat_face"] = fat_d
     return {k: heal_midline(V_ref, d) for k, d in out.items()}

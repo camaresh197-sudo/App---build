@@ -29,26 +29,25 @@
 
 ## 2. Files Changed & Integration
 - `godot/hula/art/jake.glb` (renamed from `chili_dog_guy.glb`, rebuilt v5.2)
+- `godot/hula/art/jake_jungle_kit.glb` (5.67 MB, 20 sculpted triangulated PBR meshes with 512px–1024px albedo/normal/ORM/emission textures built by `tools/jake_level/build_jungle_kit.py`)
 - `godot/hula/audio/jake/jake_song.ogg` (converted from `stems/jake_chili_dogs_final.mp3`)
-- `godot/hula/scripts/jake_level.gd` (new 3/4 side-view disco jungle runner level)
+- `godot/hula/scripts/jake_level.gd` (Full-HD 2x `1544x720`–`1920x1080` + `MSAA_4X` + directional shadows + starry aurora sky, Fresnel volumetric lasers, holographic slide gate, sculpted PBR MultiMesh disco jungle, Anton HUD)
 - `godot/hula/scripts/hero3d.gd` (`pose_runner` runner anims)
 - `godot/hula/data/data_map.json` (Act 3 node `a3_4c` `"JAKE'S CHILI RUN"`, `"jake": true`, `"open": true`)
 - `godot/hula/scripts/map.gd` (`"RUN: DISCO JUNGLE CHASE"`, `"stars: 3 close, 2 slipping, 1 survived"`)
 - `godot/hula/scripts/main.gd` (`--jake` CLI flag, `JAKE_AUDIO_ONLY`/`JAKE_SKIP_HERO`, `nd.has("jake")` branch)
 - `godot/hula/scripts/shotter.gd` (`_jake_run` supporting `stills`, `fail`, `bot`)
 - `tools/pillar_dancers/jake/**` (renamed from `tools/pillar_dancers/chili_dog_guy/**`, v5.2 belly/face/pistol/clips)
+- `tools/jake_level/build_jungle_kit.py` & `README.md` (reproducible Blender HD kit generator)
 - Note: `.github/workflows/build-chili-dog-guy.yml` intentionally untouched per CI edit rule (still points to old `chili_dog_guy` path until user asks to update CI).
 
 ---
 
-## 3. Verification (Pass 3 — All Green)
+## 3. Verification (HD Pass 2 — All Green)
 - **Clean-tree `--import` + `--smoke`:** 0 `SCRIPT ERROR`, 0 `Parse Error`.
 - **Touch & 3-fail/booster QA (`shotter jake fail`):** `touchtest press=true lane_l=0 jumped=true slid=true`, `failtest g1=1 after_boost=0 final_gap=3 state=2 won=false`.
-- **Full 119.25 s playthrough (`shotter jake bot`):** `bot end state=2 won=true stars=3 t=119.25 x=1833.8 gap=0 fat=1.37 boosts=4 hits=2 shots=0`.
-- **OpenGL3 Visual QA Sheets:**
-  - `jake_closeup_v2.png` (9 close-ups: Jake `fat=0/0.6/1.2`, `shoot_aim`, `shoot_recoil`, `swell_fat13`; Hero `run/jump/slide` — round belly, clean pistol grip, zero OpenGL3 artifacts).
-  - `jake_stills_v3.png` (9 gameplay shots: intro, jump, slide, shoot telegraph, ballad, blackout silence, 2-fail danger, swell peak, guts explosion — **158–227 draw calls**, **216k–259k tris**).
-  - `jake_map_v3.png` (Act 3 map node `JAKE'S CHILI RUN` with 3 stars & non-HP star rule, zero text overlap).
+- **Full 119.25 s playthrough (`shotter jake bot`):** `bot end state=2 won=true stars=2 t=119.26 x=1832.7 gap=1 fat=1.37 boosts=4 hits=2 shots=0`.
+- **Full-HD OpenGL3 Visual QA:** `1544x720` native (`MSAA_4X` + shadows), `360–383` draws, `609k–673k` tris; verified full-res frames (`jake_hd_intro`, `jake_hd_slide`, `jake_hd_shoot`, `jake_hd_explosion`), 9-frame HD sheet, `jake_closeup_v2.png`, and `jake_map_v3.png`.
 - **Audio QA (`/tmp/jake_audio_qa.gd`):** `PRE rms=-18.55 dB peak=-8.39 dB | POST rms=-12.56 dB peak=-2.39 dB` (clean headroom, zero clipping).
 - **Remaining / Unverified:** Real phone playtest (touch feel + Android GPU framerate) awaits user's word to merge `greg-jake-level` -> `godot` and trigger `godot-apk`.
 

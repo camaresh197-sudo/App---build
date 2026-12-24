@@ -91,6 +91,10 @@ func _ready() -> void:
 		await _pillar_run(a, m)
 		get_tree().quit()
 		return
+	if a.size() > 2 and a[2] == "jake":
+		await _jake_run(a, m)
+		get_tree().quit()
+		return
 	var n := int(a[1])
 	if a.size() > 2 and a[2] == "anim":
 		# record the face: a[0]=out dir, a[3]=fps. Timeline of expressions below; one png per frame.
@@ -1014,6 +1018,98 @@ func _pillar_run(a: Array, m) -> void:
 		if b.t > 320.0 or (times.size() > 0 and ti >= times.size() and not "full" in a and (not bot or "stop" in a)): break
 	print("pillar: end state=%s won=%s t=%.2f armor=%.1f jeff_hp=%.0f hits=%d score=%d duets=%d" % [str(m.state), str(m.won), b.t, m.hp, b.jeff_hp, b.hits_taken, b.score, b.duets_hit])
 	if b.has_method("qa_info"): print("pillar: info ", b.qa_info())
+
+# ---------- Jake Techno Rave Disco Jungle Runner QA:
+# args: out_dir 0 jake <stills|bot|fail>
+func _jake_run(a: Array, m) -> void:
+	var mode := String(a[3]) if a.size() > 3 else "stills"
+	var out := String(a[0])
+	DirAccess.make_dir_recursive_absolute(out)
+	m.start_run("a2_4", 0)
+	await get_tree().process_frame
+	var b = m.boss
+	if b == null:
+		print("jake: NO BOSS NODE"); return
+	b.set_meta("noclock", true)
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	print("jake: init ", b.qa_info())
+
+	if mode == "stills":
+		# Capture 9 key visual moments across the entire 119.25s song!
+		b.set_meta("god", true)
+		m.set_process(false)
+		var shots_plan := [
+			{"name": "01_intro_run", "t": 4.2, "step": 0, "act": "run", "frames": 18},
+			{"name": "02_chorus_jump", "t": 18.0, "step": 0, "act": "jump", "frames": 19},
+			{"name": "03_pokemon_slide", "t": 44.0, "step": 0, "act": "slide", "frames": 18},
+			{"name": "04_drop1_shoot", "t": 58.0, "step": 1, "act": "shoot", "frames": 14},
+			{"name": "05_ballad_fat", "t": 76.0, "step": 1, "act": "run", "frames": 18},
+			{"name": "06_blackout", "t": 85.4, "step": 1, "act": "run", "frames": 12},
+			{"name": "07_final_danger", "t": 103.0, "step": 2, "act": "run", "frames": 18},
+			{"name": "08_swell_peak", "t": 116.1, "step": 0, "act": "run", "frames": 18},
+			{"name": "09_explosion_guts", "t": 116.70, "step": 0, "act": "explode", "frames": 34},
+		]
+		for sp in shots_plan:
+			var nm: String = String(sp["name"])
+			var ts: float = float(sp["t"])
+			var stp: int = int(sp["step"])
+			var act: String = String(sp["act"])
+			var nf: int = int(sp["frames"])
+			b.qa_jump(ts, stp)
+			if act == "jump": b._try_jump()
+			elif act == "slide": b._try_slide()
+			elif act == "shoot": b.qa_force_shoot()
+			for _k in nf:
+				b.tick(1.0 / 60.0)
+			m.queue_redraw()
+			await get_tree().process_frame
+			m.queue_redraw()
+			await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, nm])
+			var d_calls := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+			var d_tris := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000
+			print("jake: shot %s draws=%d tris=%dk -> %s" % [nm, d_calls, d_tris, b.qa_info()])
+		print("jake: stills done"); return
+
+	if mode == "fail":
+		# Verify touch swipes (left, right, up=jump, down=slide) + 3-fail distance rule + booster recovery
+		var t_dn := InputEventScreenTouch.new(); t_dn.index = 3; t_dn.pressed = true; t_dn.position = Vector2(300, 180)
+		var t_up := InputEventScreenTouch.new(); t_up.index = 3; t_up.pressed = false; t_up.position = Vector2(240, 180)
+		var d_l := InputEventScreenDrag.new(); d_l.index = 3; d_l.position = Vector2(240, 180)
+		var r_p: bool = b.handle_touch(t_dn, Vector2(300, 180))
+		b._input(d_l); b.handle_touch(t_up, Vector2(240, 180))
+		var lane_after_l: int = b.lane
+		b.handle_touch(t_dn, Vector2(300, 180))
+		var d_u := InputEventScreenDrag.new(); d_u.index = 3; d_u.position = Vector2(300, 110)
+		b._input(d_u); b.handle_touch(t_up, Vector2(300, 110))
+		var jumped: bool = b.jump_t > 0.0
+		b.handle_touch(t_dn, Vector2(300, 180))
+		var d_d := InputEventScreenDrag.new(); d_d.index = 3; d_d.position = Vector2(300, 250)
+		b._input(d_d); b.handle_touch(t_up, Vector2(300, 250))
+		var slid: bool = b.slide_t > 0.0
+		print("jake: touchtest press=%s lane_l=%d jumped=%s slid=%s" % [str(r_p), lane_after_l, str(jumped), str(slid)])
+
+		b._take_fail("obstacle"); b.invuln_t = 0.0
+		var g1: int = b.gap_step
+		b._take_booster()
+		var g_boost: int = b.gap_step
+		b._take_fail("obstacle"); b.invuln_t = 0.0
+		b._take_fail("shot"); b.invuln_t = 0.0
+		b._take_fail("obstacle")
+		await get_tree().process_frame
+		print("jake: failtest g1=%d after_boost=%d final_gap=%d state=%s won=%s" % [g1, g_boost, b.gap_step, str(m.state), str(m.won)])
+		return
+
+	# Full bot playthrough test (headless, accelerated): survive full 119.25s song + verify explosion + win!
+	var steps := 0
+	while m.boss and m.state == m.S.PLAY and not b.finished and steps < 9000:
+		b.bot_step()
+		b.tick(1.0 / 60.0)
+		steps += 1
+		if steps % 1800 == 0:
+			print("jake: bot progress ", b.qa_info())
+	print("jake: bot end state=%s won=%s stars=%d %s" % [str(m.state), str(m.won), m.run_stars, b.qa_info()])
 
 # ---------- anthem pre-boss level QA: args out_dir 0 anthem <kill|fail> [speed] [kill_delay]
 # Saves frames at each stage of the level and exercises the shooter tap (kill) or the face-shot timeout (fail).

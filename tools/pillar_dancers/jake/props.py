@@ -126,7 +126,7 @@ def build(acc, glass, fx, T, R, coat, under, info):
     if fx is not None:
         k = Kit(); rs = np.random.default_rng(3); [star(k, A3(*q), r, T, R) for q, r in (((-.075, .085, .02), .017), ((-.060, -.010, .03), .013), ((.030, .110, .02), .010), ((.055, .060, .045), .013), ((.050, -.045, .050), .011), ((-.020, .145, .01), .009))]; k.hang(fx, C["top"] + up * .03, C["X"], up, bone("prop_pocket_dog"))
     # 3. chest pocket: tiny chili-dog revolver proud of the pocket rim (bun barrel w/ mustard down-left, curved grip sticking up-right)
-    C = coat["pockets"]["chest"]; k = revolver(T, R, True); px_ = unit(-C["X"] * .62 - C["Y"] * .78 + C["N"] * .06); py_ = unit(-C["X"] * .78 + C["Y"] * .62 + C["N"] * .10); k.hang(acc, C["top"] + C["Y"] * .018 + C["N"] * .026 + C["X"] * .004, px_, py_, bone("prop_chest_pistol"), 1.25)
+    C = coat["pockets"]["chest"]; k = revolver(T, R, True); px_ = unit(-C["X"] * .62 - C["Y"] * .78 + C["N"] * .06); py_ = unit(-C["X"] * .78 + C["Y"] * .62 + C["N"] * .10); out["pistol"] = k.hang(acc, C["top"] + C["Y"] * .018 + C["N"] * .026 + C["X"] * .004, px_, py_, bone("prop_chest_pistol"), 1.25)
     # 4. the harness: continuous wrap over his right shoulder, across the chest, round his left side, up the back
     pts = [(-.118, 1.435), (-.102, 1.335), (-.072, 1.242), (-.02, 1.185), (.03, 1.145), (.085, 1.105), (.135, 1.070)]; C1 = [hit(x, z, .005) for x, z in M.curve([(x, z, 0) for x, z in pts], 22)[:, :2]]
     r = lambda th_, z: coat["round"](math.radians(th_), z, .005); back = [r(t, z) for t, z in zip(np.linspace(52, 215, 30), np.interp(np.linspace(0, 1, 30), [0, .22, .5, 1], [1.055, 1.045, 1.12, 1.435]))]

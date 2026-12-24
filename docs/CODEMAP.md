@@ -14,12 +14,13 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
 | `scripts/chopper.gd` | 212 | 3021 |
 | `scripts/cutscene.gd` | 298 | 2492 |
 | `scripts/cutscene_scene.gd` | 79 | 576 |
-| `scripts/hero3d.gd` | 3943 | 65441 |
+| `scripts/hero3d.gd` | 4108 | 68605 |
+| `scripts/jake_level.gd` | 1843 | 18341 |
 | `scripts/legacy.gd` | 10 | 126 |
-| `scripts/main.gd` | 609 | 7224 |
-| `scripts/map.gd` | 238 | 1974 |
+| `scripts/main.gd` | 616 | 7349 |
+| `scripts/map.gd` | 238 | 2008 |
 | `scripts/menu.gd` | 1277 | 15978 |
-| `scripts/pillar.gd` | 5203 | 59712 |
+| `scripts/pillar.gd` | 5203 | 59734 |
 | `scripts/pillar_dancers.gd` | 1110 | 16808 |
 | `scripts/pillar_fx.gd` | 376 | 5441 |
 | `scripts/pillar_goofy.gd` | 184 | 1995 |
@@ -33,9 +34,9 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
 | `scripts/robot_shell.gd` | 166 | 1859 |
 | `scripts/save.gd` | 28 | 345 |
 | `scripts/scene_generator.gd` | 135 | 901 |
-| `scripts/shotter.gd` | 1451 | 19848 |
+| `scripts/shotter.gd` | 1547 | 20961 |
 | `scripts/sound.gd` | 763 | 10619 |
-| `scripts/title_card.gd` | 240 | 6106 |
+| `scripts/title_card.gd` | 286 | 7448 |
 | `scripts/updater.gd` | 181 | 2091 |
 | `scripts/voice_manager.gd` | 72 | 606 |
 
@@ -678,319 +679,414 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
  545  const OUTFIT
  546  const OUTFIT_GLB
  552  func _load_outfit() -> void
- 580  func _hair_aa(m: Material) -> void:      # cut-out hairs with soft edges: the anti-aliasing decide...
- 586  func beat_up(on: bool) -> void
- 607  func _fit_replaces(nm: String) -> bool
- 613  func _fit_sync() -> void
- 623  func _rig_sync() -> void
- 650  -- portrait: a close-up of the face (no hat) drawn in the HUD so expressions are readable --
- 651  const PS
- 659  func _layer(n: Node, layer: int) -> void
- 663  func _portrait() -> void
- 669  func ptex() -> Texture2D: return pvp.get_texture()
- 671  -- life: moods, reactions, where he looks, talking --
- 687  const BLINK
- 689  func mood(n: String) -> void
- 695  func react(n: String, secs := 0.7) -> void
- 698  -- face --
- 715  const SPR
- 720  const LIP_N
- 723  const HEAD_FROM_CODE
- 724  const HAIR_ON
- 725  const HEAD_A
- 726  const HEAD_B
- 727  const HEAD_C
- 728  const EYE_X
- 729  const EYE_Y
- 730  const EYE_Z
- 731  const EYE_R
- 732  const EYE_R0
- 734  const IRIS_R
- 736  const PUPIL_R
- 737  const TOOTH_U
- 738  const TOOTH_L
- 739  const TOOTH_H
- 740  const TOOTH_D
- 741  const TOOTH_GAP
- 745  const JAW_P
- 746  const JAW_OPEN
- 749  const MOUTH_DY
- 750  const BROW_LOW
- 751  const BROW_IN_MIN
- 752  const MOUTH_K
- 754  func _load_expr() -> void
- 763  func expr_names() -> Array: return expr_db.keys()
- 765  func set_expr(name: String, snap := false) -> void
- 769  func _set_target(name: String, snap := false) -> void
- 779  func hz(x: float, y: float) -> float
- 787  const FACE_TEX
- 789  func _head_mesh(skin: StandardMaterial3D) -> ArrayMesh
- 896  func _face_pt(p: Vector3) -> Vector3
- 900  func _face_pt_raw(p: Vector3) -> Vector3
- 954  func _seg_dist(p: Vector2, a: Vector2, b: Vector2) -> float
- 961  func _skin_z(x: float, y: float) -> float
- 965  -- the ear (v23 rebuild; side reference 26363c1e for size and place, the user's ear topology for the parts) --
- 970  const EAR_YC
- 971  const EAR_ZC
- 972  const EAR_RY
- 973  const EAR_RZ
- 974  const EAR_TILT
- 977  func _ear_x(y: float, z: float) -> float
- 984  func _skin_eval(y: float, z: float, dished: bool) -> Vector3
- 988  func _skin_side(yf: float, zf: float, dished := true) -> Vector3
-1005  func _ear_frame(u: float, v: float) -> Vector2
-1009  func _ear_r(u: float, v: float) -> float
-1014  func _seg_d(p: Vector2, a: Vector2, b: Vector2) -> float
-1019  func _g2(u: float, v: float, cu: float, cv: float, ru: float, rv: float) -> float
-1023  func _ear_base(u: float, v: float) -> float
-1027  func _ear_helix_mask(u: float, v: float) -> float
-1034  func _ear_relief(u: float, v: float) -> float
-1058  func _ear_bowl(u: float, v: float) -> float
-1061  func _ear(head: Node3D, skin: StandardMaterial3D, sx: float) -> void
-1141  const EAR_HELIX
-1142  func _ear_helix(head: Node3D, skin: StandardMaterial3D, sx: float, lat: Callable) -> void
-1193  func _ear_dish(p: Vector3) -> Vector3
-1196  func _socket_pt(p: Vector3) -> Vector3
-1208  func _face(head: Node3D, skin: StandardMaterial3D, white: StandardMaterial3D, black: StandardMater...
-1375  func _cap(r: float, ang: float, with_uv: bool, rings := 10, seg := 32) -> ArrayMesh
-1401  const HAIR_MED
-1402  func _med_hair() -> void
-1419  func _hair_cap(A: float, B: float, C: float, y_front: float, y_side: float, y_back: float, thick :...
-1434  func _hair_pt(A: float, B: float, C: float, y_front: float, y_side: float, y_back: float, thick: f...
-1446  func _lid_edge(upper: bool, th: float) -> float
-1450  func _lidmesh(r: float, upper: bool, _base: Color, _shade: Color) -> ArrayMesh
-1487  func _nostril_mesh() -> ArrayMesh
-1512  func _lashes(r: float, upper: bool, side: float) -> ArrayMesh
-1538  func _lid_shadow() -> ArrayMesh
-1558  const LID_SHADER
-1589  func _lid_mat(key: String, upper: bool, side: float) -> Material
-1608  func _tube(mi: MeshInstance3D, pts: Array, rad: Array, ry := 1.0, ring := 8) -> void
-1631  func _skin_tex() -> ImageTexture
-1645  func _tooth_tex() -> ImageTexture:         # a single tooth: ivory body, shaded incisal edge at v=...
-1659  func _iris_tex() -> ImageTexture
-1681  const FSOFT
-1687  func _raw(k: String) -> float: return float(fx.get(k, 0.0)) + float(fo.get(k, 0.0))
-1688  func _pose_v(k: String) -> float: return _raw(k) + float(_cp.get(k, 0.0))
-1689  func _fp(k: String) -> float: return _pose_v(k) + float(fc.get(k, 0.0))
-1694  func _couple(dt: float) -> void
-1724  func _apply_face() -> void
-1971  func face_update() -> void
-2045  func _mouth_meshes() -> void
-2065  func _set_hide(mi: MeshInstance3D, v: float) -> void
-2073  func _fp_raw(k: String) -> float: return float(fx.get(k, 0.0))
-2075  func _thin_torus() -> TorusMesh
-2078  -- pose --
-2092  const MUSCLE
-2098  const L1
-2099  const L2
-2100  const FOOT_Y
-2101  const FOOT_X
-2102  const BPS
-2103  const BAR
-2104  const SALSA_BEATS
-2105  const FLEX_BEATS
-2106  const POWER_BEATS
-2107  const THRUST_BEATS
-2108  const SAL_ZL
-2109  const SAL_ZR
-2110  const SAL_W
-2111  const CLAP_XL
-2112  const CLAP_XR
-2113  const CLAP_W
-2118  const CLAP_ON
-2119  const CLAP_OFF
-2120  const DISCO_A
-2121  const DISCO_C
-2128  func _muscle(key: String, fam: String, exact: Vector3) -> Vector3
-2146  func _neutral() -> Dictionary
-2150  const MKEYS
-2151  func _mix(a: Dictionary, b: Dictionary, k: float) -> Dictionary
-2158  func _hand_over(a: Dictionary, b: Dictionary, x: float) -> Dictionary
-2171  const GDEF
-2172  func _gmix(a: Dictionary, b: Dictionary, k: float) -> Dictionary
-2179  func _move_hula(phase: float, bank: float) -> Dictionary
-2193  func _ss(a: float, b: float, x: float) -> float:      # smootherstep: no jump in speed or in accel...
-2197  func _give(f: float) -> float:      # the knees' give on a beat, f = 0..1 through the beat: 1 on i...
-2200  func _bez(a: Array, m: Array, b: Array, k: float) -> Array:      # an arm path from a to b bent to...
-2203  func _kf(v: Array, b: float, tr: float) -> float:      # keyframes on whole beats (cyclic): the mo...
-2207  func _kl(v: Array, b: float, tr: float) -> float:      # 0..1 lift of a foot travelling between _k...
-2212  func _arm_mir(a: Array, d: float) -> Array:            # right-arm values [sx, sy, sz, ex, ez, hx,...
-2218  func _sd(i: int) -> float:       # alternating side per beat
-2221  func _al(a: Array, b: Array, m: float) -> Array:      # blends two arm arrays; a 7-value arm meets...
-2237  const ARM_X_REST
-2238  const GRIP_HIPS_OUT
-2241  const GRIP_HIPS_IN
-2244  const GRIP_FLEX
-2247  const GRIP_DISCO_W
-2250  const GRIP_DISCO_A
-2254  func _ft(d: float, lift := 0.0, out := 0.0, wide := 0.0, fwd := 0.0) -> Vector3:      # a foot tar...
-2257  -- gestures: dance moves --
-2269  const GMOOD
-2275  const CYC
-2278  const X_BEATS
-2279  const X_LEAD
-2280  const X_SECS
-2287  func _cyc_left() -> float:      # seconds until the cycle hands over to its next move
-2290  func gesture(n: String) -> void
-2296  func _phrase_origin() -> float
-2301  func _gstep() -> void
-2334  const MICRO
-2335  func _life(dt: float) -> void
-2346  func _move(n: String, b: float) -> Dictionary:       # b = the move's local beat position, off the...
-2583  const THRUST_PROP_FULL
-2584  const THRUST_PROP_SPAWN
-2587  const DROP_POOL
-2588  const TIP_LOCAL
-2603  func _bps() -> float
-2605  func _thrust_gb() -> float
-2607  func _squirt_roll(gb: float) -> void
-2620  const SQUIRT_LEN
-2621  func _thrust_prop_update() -> void
-2648  func _drops_update(on: bool) -> void
-2685  func live_drops() -> Array
-2696  func squirt_land(vp_y: float) -> Array
-2716  func consume_drop(k: int) -> void
-2723  func _thrust_tw(bp: float) -> Array
-2736  func _spine_set(r: Vector3) -> void:       # the bend is shared between the lumbar and the mid-spine
-2741  func _leg_ik(side: String, d: float, tgt: Vector3, out: float, pitch: float) -> void
-2761  func pose(phase: float, bank := 0.0, wave := 1.0, hurt := 0.0) -> void
-2817  func _hand_joints(side: String, d: float, ph: float, wave: float) -> void
-2842  func _hand_web(side: String) -> void
-2859  -- arms --
-2863  const A_SHZ
-2864  const A_SHX
-2865  const A_ELZ
-2866  const A_ELX
-2867  const A_HDZ
-2874  func arm_kick(n: String, secs := 0.6) -> void
-2876  func arm_clear() -> void
-2880  const ARM_K
-2885  func _arm(side: String, d: float, phase: float, bank: float, wave: float, hurt: float) -> void
-2931  func _arm_set(side: String, d: float, sx: float, sy: float, sz: float, ex: float, ez: float, hx: f...
-2946  -- the arms go round the sombrero, not through it --
-2953  const HAT_CLEAR
-2954  const HC_SZ
-2956  const HC_EZ
-2957  const HC_R
-2958  const HC_BRIM_R
-2959  const HC_BRIM_FLAT
-2960  const HC_BRIM_UP
-2961  const HC_BRIM_T
-2962  const HC_CROWN_R
-2963  const HC_CROWN_H
-2966  func _hat_gap(hn: Node3D, sc: float, p: Vector3, r: float) -> float
-2975  func _arm_gap(side: String, hn: Node3D, sc: float) -> float
-2989  func _hat_clear(side: String, d: float, sx: float, sy: float, sz: float, ex: float, ez: float, hx:...
-3012  -- secondary motion: the hat and the hair lag behind the body and get thrown by the arms --
-3015  func _secondary(phase: float, c: float) -> void
-3044  func set_hoop(col_a: Color, col_b: Color) -> void
-3047  const HAT_COL
-3049  func set_cos(hat_i: int, hoop_i: int, defs: Dictionary) -> void
-3062  func _lip_bead_meshes() -> Array
-3068  func _lip_slab_meshes() -> Array
-3075  func _lip_mat() -> Material
-3087  -- v23 mouth: lips, skin and interior share one jaw-weight rule --
-3099  func _mouth_lat(xn: float, dn: float) -> float
-3105  func _mouth_capture() -> void
-3147  func _skin_shape(V: PackedVector3Array, N0: PackedVector3Array, th: float) -> Array
-3161  func _skin_jaw(th: float) -> void
-3191  const MOUTH_SHADER
-3203  func _mouth_interior(th: float, tg: float) -> void
-3247  -- v23 skull shape (front: 231f403e; side and back: the user's profile references; units: head space, E = 0.08) --
-3255  const HAT_FIT
-3256  const HAT_BACK
-3257  const HAT_LIFT
-3258  const HEAD_FWD
-3259  const HEAD_LIFT
-3266  const CHIN_T
-3267  const SKULL_TOP
-3268  const SKULL_W
-3271  const SKULL_LOW
-3273  const SKULL_BACK_T
-3275  const SKULL_FRONT_T
-3277  const SKULL_UP
-3279  const JAW_G
-3280  const JAW_C
-3284  const JAW_ANG_T
-3285  const NAPE_Y
-3286  const JAW_D
-3287  const JAW_D_CHIN
-3288  const JAW_R
-3290  const NAPE_D
-3295  func _ring_phi(r: int, rings: int) -> float
-3312  func _seg_th(i: int, seg: int) -> float
-3331  func _skull_tabs() -> void
-3346  func _tab_at(ys: PackedFloat32Array, vs: PackedFloat32Array, y: float) -> float
-3359  func _cr_table(tab: Array, x: float) -> float
-3373  func _skull_low(y: float) -> float
-3379  func _skull_dome(y_new: float) -> float
-3383  func _skull_s(y_old: float, y_new: float) -> float
-3392  func _jaw_line_xz(x: float, z: float) -> float
-3399  func _jaw_line(z: float) -> float
-3402  func _skull_warp(p: Vector3) -> Vector3
-3472  -- v23 nose (side reference 26363c1e, front reference 231f403e; head space) --
-3476  const NOSE_P
-3477  const NOSE_W
-3479  func _smax(a: float, b: float, k: float) -> float
-3483  -- v26 i lips: sculpted into the head skin (user, 2026-12-04: "The lips suck too", with reference face meshes) --
-3488  const LIP_Y
-3489  const LIP_XC
-3490  const LIP_CW
-3491  const MUST_TIP
-3492  const MUST_OFF
-3495  func _lip_up_h(u: float) -> float
-3501  func _lip_lo_h(u: float) -> float
-3505  func _lip_mask(x: float, y: float) -> float
-3512  func _lip_h(x: float, y: float) -> float
-3549  const NB_Y
-3550  const NB_K
-3551  const NB_D0
-3552  const NB_FW
-3553  const NB_HT
-3554  const NB_WC
-3555  const NB_GULL
-3556  const NB_KU
-3557  const NB_KUN
-3558  const NOST_X
-3559  const NOST_Z
-3560  const NOST_A
-3561  const NOST_B
-3562  const NOST_ROT
-3563  const NOST_AMP
-3564  const ALAR_CREASE
-3567  func _nb_k(ax: float) -> float
-3570  func _nb_floor(ax: float) -> float
-3574  func _nb_w(eta: float) -> float
-3578  func _nostril(x: float, y: float) -> float
-3588  func _nose_h(x: float, y: float) -> float
-3616  -- v23 neck, eyebrows and mustache (drawn by the code) --
-3621  const NECK_T
-3631  func _neck_relief(y: float, dn: Vector2) -> float
-3640  func _neck_row(y: float, col: int) -> float
-3645  func _build_neck() -> void
-3693  -- v23 neck skin: the neck bends between the chest and the head --
-3700  const NECK_SKIN_DRIVERS
-3701  const NECK_SKIN_HEAD_PITCH
-3702  const NECK_SKIN_JAW
-3706  func _chest_rest(nd: Node3D) -> Transform3D
-3717  func _build_neck_skin() -> void
-3770  func _neck_skin_sync() -> void
-3783  const FZ_X0
-3784  const FZ_Y0
-3785  const FZ_D
-3786  const FZ_NX
-3787  const FZ_NY
-3788  func _front_z(x: float, y: float) -> float
-3817  func _strand(mi: MeshInstance3D, pts: Array, hh: Array, th: float) -> void
-3854  func _cr_pts(cps: Array, n: int) -> Array
-3864  const BROW_DY
-3869  const HAIR_EPS
-3870  const HAIR_PER_FRAME
-3871  func _hair_err(nm: String, pts: Array) -> float
-3880  func _hair_mi(nm: String) -> MeshInstance3D
-3896  func _hair_meshes() -> void
-3917  func _brow_mesh(nm: String, bp: Array) -> void
-3933  func _must_mesh(nm: String, line: Array) -> void
+ 584  func _hair_aa(m: Material) -> void:      # cut-out hairs with soft edges: the anti-aliasing decide...
+ 590  func beat_up(on: bool) -> void
+ 613  func _fit_replaces(nm: String) -> bool
+ 619  func _fit_sync() -> void
+ 629  func _rig_sync() -> void
+ 656  -- portrait: a close-up of the face (no hat) drawn in the HUD so expressions are readable --
+ 657  const PS
+ 665  func _layer(n: Node, layer: int) -> void
+ 669  func _portrait() -> void
+ 675  func ptex() -> Texture2D: return pvp.get_texture()
+ 677  -- life: moods, reactions, where he looks, talking --
+ 693  const BLINK
+ 695  func mood(n: String) -> void
+ 701  func react(n: String, secs := 0.7) -> void
+ 704  -- face --
+ 721  const SPR
+ 726  const LIP_N
+ 729  const HEAD_FROM_CODE
+ 730  const HAIR_ON
+ 731  const HEAD_A
+ 732  const HEAD_B
+ 733  const HEAD_C
+ 734  const EYE_X
+ 735  const EYE_Y
+ 736  const EYE_Z
+ 737  const EYE_R
+ 738  const EYE_R0
+ 740  const IRIS_R
+ 742  const PUPIL_R
+ 743  const TOOTH_U
+ 744  const TOOTH_L
+ 745  const TOOTH_H
+ 746  const TOOTH_D
+ 747  const TOOTH_GAP
+ 751  const JAW_P
+ 752  const JAW_OPEN
+ 755  const MOUTH_DY
+ 756  const BROW_LOW
+ 757  const BROW_IN_MIN
+ 758  const MOUTH_K
+ 760  func _load_expr() -> void
+ 769  func expr_names() -> Array: return expr_db.keys()
+ 771  func set_expr(name: String, snap := false) -> void
+ 775  func _set_target(name: String, snap := false) -> void
+ 785  func hz(x: float, y: float) -> float
+ 793  const FACE_TEX
+ 795  func _head_mesh(skin: StandardMaterial3D) -> ArrayMesh
+ 902  func _face_pt(p: Vector3) -> Vector3
+ 908  func _sculpt(p: Vector3) -> Vector3
+ 924  func _face_pt_raw(p: Vector3) -> Vector3
+ 978  func _seg_dist(p: Vector2, a: Vector2, b: Vector2) -> float
+ 985  func _skin_z(x: float, y: float) -> float
+ 989  -- the ear (v23 rebuild; side reference 26363c1e for size and place, the user's ear topology for the parts) --
+ 994  const EAR_YC
+ 995  const EAR_ZC
+ 996  const EAR_RY
+ 997  const EAR_RZ
+ 998  const EAR_TILT
+1001  func _ear_x(y: float, z: float) -> float
+1008  func _skin_eval(y: float, z: float, dished: bool) -> Vector3
+1012  func _skin_side(yf: float, zf: float, dished := true) -> Vector3
+1029  func _ear_frame(u: float, v: float) -> Vector2
+1033  func _ear_r(u: float, v: float) -> float
+1038  func _seg_d(p: Vector2, a: Vector2, b: Vector2) -> float
+1043  func _g2(u: float, v: float, cu: float, cv: float, ru: float, rv: float) -> float
+1047  func _ear_base(u: float, v: float) -> float
+1051  func _ear_helix_mask(u: float, v: float) -> float
+1058  func _ear_relief(u: float, v: float) -> float
+1082  func _ear_bowl(u: float, v: float) -> float
+1085  func _ear(head: Node3D, skin: StandardMaterial3D, sx: float) -> void
+1165  const EAR_HELIX
+1166  func _ear_helix(head: Node3D, skin: StandardMaterial3D, sx: float, lat: Callable) -> void
+1217  func _ear_dish(p: Vector3) -> Vector3
+1220  func _socket_pt(p: Vector3) -> Vector3
+1232  func _face(head: Node3D, skin: StandardMaterial3D, white: StandardMaterial3D, black: StandardMater...
+1399  func _cap(r: float, ang: float, with_uv: bool, rings := 10, seg := 32) -> ArrayMesh
+1425  const HAIR_MED
+1426  func _med_hair() -> void
+1443  func _hair_cap(A: float, B: float, C: float, y_front: float, y_side: float, y_back: float, thick :...
+1458  func _hair_pt(A: float, B: float, C: float, y_front: float, y_side: float, y_back: float, thick: f...
+1470  func _lid_edge(upper: bool, th: float) -> float
+1474  func _lidmesh(r: float, upper: bool, _base: Color, _shade: Color) -> ArrayMesh
+1511  func _nostril_mesh() -> ArrayMesh
+1536  func _lashes(r: float, upper: bool, side: float) -> ArrayMesh
+1562  func _lid_shadow() -> ArrayMesh
+1582  const LID_SHADER
+1616  func _lid_mat(key: String, upper: bool, side: float) -> Material
+1635  func _tube(mi: MeshInstance3D, pts: Array, rad: Array, ry := 1.0, ring := 8) -> void
+1658  func _skin_tex() -> ImageTexture
+1672  func _tooth_tex() -> ImageTexture:         # a single tooth: ivory body, shaded incisal edge at v=...
+1686  func _iris_tex() -> ImageTexture
+1708  const FSOFT
+1714  func _raw(k: String) -> float: return float(fx.get(k, 0.0)) + float(fo.get(k, 0.0))
+1715  func _pose_v(k: String) -> float: return _raw(k) + float(_cp.get(k, 0.0))
+1716  func _fp(k: String) -> float: return _pose_v(k) + float(fc.get(k, 0.0))
+1721  func _couple(dt: float) -> void
+1751  func _apply_face() -> void
+1998  func face_update() -> void
+2072  func _mouth_meshes() -> void
+2092  func _set_hide(mi: MeshInstance3D, v: float) -> void
+2100  func _fp_raw(k: String) -> float: return float(fx.get(k, 0.0))
+2102  func _thin_torus() -> TorusMesh
+2105  -- pose --
+2119  const MUSCLE
+2125  const L1
+2126  const L2
+2127  const FOOT_Y
+2128  const FOOT_X
+2129  const BPS
+2130  const BAR
+2131  const SALSA_BEATS
+2132  const FLEX_BEATS
+2133  const POWER_BEATS
+2134  const THRUST_BEATS
+2135  const SAL_ZL
+2136  const SAL_ZR
+2137  const SAL_W
+2138  const CLAP_XL
+2139  const CLAP_XR
+2140  const CLAP_W
+2145  const CLAP_ON
+2146  const CLAP_OFF
+2147  const DISCO_A
+2148  const DISCO_C
+2155  func _muscle(key: String, fam: String, exact: Vector3) -> Vector3
+2173  func _neutral() -> Dictionary
+2177  const MKEYS
+2178  func _mix(a: Dictionary, b: Dictionary, k: float) -> Dictionary
+2185  func _hand_over(a: Dictionary, b: Dictionary, x: float) -> Dictionary
+2198  const GDEF
+2199  func _gmix(a: Dictionary, b: Dictionary, k: float) -> Dictionary
+2206  func _move_hula(phase: float, bank: float) -> Dictionary
+2220  func _ss(a: float, b: float, x: float) -> float:      # smootherstep: no jump in speed or in accel...
+2224  func _give(f: float) -> float:      # the knees' give on a beat, f = 0..1 through the beat: 1 on i...
+2227  func _bez(a: Array, m: Array, b: Array, k: float) -> Array:      # an arm path from a to b bent to...
+2230  func _kf(v: Array, b: float, tr: float) -> float:      # keyframes on whole beats (cyclic): the mo...
+2234  func _kl(v: Array, b: float, tr: float) -> float:      # 0..1 lift of a foot travelling between _k...
+2239  func _arm_mir(a: Array, d: float) -> Array:            # right-arm values [sx, sy, sz, ex, ez, hx,...
+2245  func _sd(i: int) -> float:       # alternating side per beat
+2248  func _al(a: Array, b: Array, m: float) -> Array:      # blends two arm arrays; a 7-value arm meets...
+2264  const ARM_X_REST
+2265  const GRIP_HIPS_OUT
+2268  const GRIP_HIPS_IN
+2271  const GRIP_FLEX
+2274  const GRIP_DISCO_W
+2277  const GRIP_DISCO_A
+2281  func _ft(d: float, lift := 0.0, out := 0.0, wide := 0.0, fwd := 0.0) -> Vector3:      # a foot tar...
+2284  -- gestures: dance moves --
+2296  const GMOOD
+2302  const CYC
+2305  const X_BEATS
+2306  const X_LEAD
+2307  const X_SECS
+2314  func _cyc_left() -> float:      # seconds until the cycle hands over to its next move
+2317  func gesture(n: String) -> void
+2323  func _phrase_origin() -> float
+2328  func _gstep() -> void
+2361  const MICRO
+2362  func _life(dt: float) -> void
+2373  func _move(n: String, b: float) -> Dictionary:       # b = the move's local beat position, off the...
+2627  const THRUST_PROP_FULL
+2628  const THRUST_PROP_SPAWN
+2631  const DROP_POOL
+2632  const TIP_LOCAL
+2647  func _bps() -> float
+2649  func _thrust_gb() -> float
+2651  func _squirt_roll(gb: float) -> void
+2664  const SQUIRT_LEN
+2665  func _thrust_prop_update() -> void
+2692  func _drops_update(on: bool) -> void
+2729  func live_drops() -> Array
+2740  func squirt_land(vp_y: float) -> Array
+2760  func consume_drop(k: int) -> void
+2767  func _thrust_tw(bp: float) -> Array
+2780  func _spine_set(r: Vector3) -> void:       # the bend is shared between the lumbar and the mid-spine
+2785  func _leg_ik(side: String, d: float, tgt: Vector3, out: float, pitch: float) -> void
+2805  func pose(phase: float, bank := 0.0, wave := 1.0, hurt := 0.0) -> void
+2861  func pose_runner(run_phase: float, act: String = "run", act_t: float = 0.0, lane_bank: float = 0.0...
+2982  func _hand_joints(side: String, d: float, ph: float, wave: float) -> void
+3007  func _hand_web(side: String) -> void
+3024  -- arms --
+3028  const A_SHZ
+3029  const A_SHX
+3030  const A_ELZ
+3031  const A_ELX
+3032  const A_HDZ
+3039  func arm_kick(n: String, secs := 0.6) -> void
+3041  func arm_clear() -> void
+3045  const ARM_K
+3050  func _arm(side: String, d: float, phase: float, bank: float, wave: float, hurt: float) -> void
+3096  func _arm_set(side: String, d: float, sx: float, sy: float, sz: float, ex: float, ez: float, hx: f...
+3111  -- the arms go round the sombrero, not through it --
+3118  const HAT_CLEAR
+3119  const HC_SZ
+3121  const HC_EZ
+3122  const HC_R
+3123  const HC_BRIM_R
+3124  const HC_BRIM_FLAT
+3125  const HC_BRIM_UP
+3126  const HC_BRIM_T
+3127  const HC_CROWN_R
+3128  const HC_CROWN_H
+3131  func _hat_gap(hn: Node3D, sc: float, p: Vector3, r: float) -> float
+3140  func _arm_gap(side: String, hn: Node3D, sc: float) -> float
+3154  func _hat_clear(side: String, d: float, sx: float, sy: float, sz: float, ex: float, ez: float, hx:...
+3177  -- secondary motion: the hat and the hair lag behind the body and get thrown by the arms --
+3180  func _secondary(phase: float, c: float) -> void
+3209  func set_hoop(col_a: Color, col_b: Color) -> void
+3212  const HAT_COL
+3214  func set_cos(hat_i: int, hoop_i: int, defs: Dictionary) -> void
+3227  func _lip_bead_meshes() -> Array
+3233  func _lip_slab_meshes() -> Array
+3240  func _lip_mat() -> Material
+3252  -- v23 mouth: lips, skin and interior share one jaw-weight rule --
+3264  func _mouth_lat(xn: float, dn: float) -> float
+3270  func _mouth_capture() -> void
+3312  func _skin_shape(V: PackedVector3Array, N0: PackedVector3Array, th: float) -> Array
+3326  func _skin_jaw(th: float) -> void
+3356  const MOUTH_SHADER
+3368  func _mouth_interior(th: float, tg: float) -> void
+3412  -- v23 skull shape (front: 231f403e; side and back: the user's profile references; units: head space, E = 0.08) --
+3420  const HAT_FIT
+3421  const HAT_BACK
+3422  const HAT_LIFT
+3423  const HEAD_FWD
+3424  const HEAD_LIFT
+3431  const CHIN_T
+3432  const SKULL_TOP
+3433  const SKULL_W
+3436  const SKULL_LOW
+3438  const SKULL_BACK_T
+3440  const SKULL_FRONT_T
+3442  const SKULL_UP
+3444  const JAW_G
+3445  const JAW_C
+3449  const JAW_ANG_T
+3450  const NAPE_Y
+3451  const JAW_D
+3452  const JAW_D_CHIN
+3453  const JAW_R
+3455  const NAPE_D
+3460  func _ring_phi(r: int, rings: int) -> float
+3477  func _seg_th(i: int, seg: int) -> float
+3496  func _skull_tabs() -> void
+3511  func _tab_at(ys: PackedFloat32Array, vs: PackedFloat32Array, y: float) -> float
+3524  func _cr_table(tab: Array, x: float) -> float
+3538  func _skull_low(y: float) -> float
+3544  func _skull_dome(y_new: float) -> float
+3548  func _skull_s(y_old: float, y_new: float) -> float
+3557  func _jaw_line_xz(x: float, z: float) -> float
+3564  func _jaw_line(z: float) -> float
+3567  func _skull_warp(p: Vector3) -> Vector3
+3637  -- v23 nose (side reference 26363c1e, front reference 231f403e; head space) --
+3641  const NOSE_P
+3642  const NOSE_W
+3644  func _smax(a: float, b: float, k: float) -> float
+3648  -- v26 i lips: sculpted into the head skin (user, 2026-12-04: "The lips suck too", with reference face meshes) --
+3653  const LIP_Y
+3654  const LIP_XC
+3655  const LIP_CW
+3656  const MUST_TIP
+3657  const MUST_OFF
+3660  func _lip_up_h(u: float) -> float
+3666  func _lip_lo_h(u: float) -> float
+3670  func _lip_mask(x: float, y: float) -> float
+3677  func _lip_h(x: float, y: float) -> float
+3714  const NB_Y
+3715  const NB_K
+3716  const NB_D0
+3717  const NB_FW
+3718  const NB_HT
+3719  const NB_WC
+3720  const NB_GULL
+3721  const NB_KU
+3722  const NB_KUN
+3723  const NOST_X
+3724  const NOST_Z
+3725  const NOST_A
+3726  const NOST_B
+3727  const NOST_ROT
+3728  const NOST_AMP
+3729  const ALAR_CREASE
+3732  func _nb_k(ax: float) -> float
+3735  func _nb_floor(ax: float) -> float
+3739  func _nb_w(eta: float) -> float
+3743  func _nostril(x: float, y: float) -> float
+3753  func _nose_h(x: float, y: float) -> float
+3781  -- v23 neck, eyebrows and mustache (drawn by the code) --
+3786  const NECK_T
+3796  func _neck_relief(y: float, dn: Vector2) -> float
+3805  func _neck_row(y: float, col: int) -> float
+3810  func _build_neck() -> void
+3858  -- v23 neck skin: the neck bends between the chest and the head --
+3865  const NECK_SKIN_DRIVERS
+3866  const NECK_SKIN_HEAD_PITCH
+3867  const NECK_SKIN_JAW
+3871  func _chest_rest(nd: Node3D) -> Transform3D
+3882  func _build_neck_skin() -> void
+3935  func _neck_skin_sync() -> void
+3948  const FZ_X0
+3949  const FZ_Y0
+3950  const FZ_D
+3951  const FZ_NX
+3952  const FZ_NY
+3953  func _front_z(x: float, y: float) -> float
+3982  func _strand(mi: MeshInstance3D, pts: Array, hh: Array, th: float) -> void
+4019  func _cr_pts(cps: Array, n: int) -> Array
+4029  const BROW_DY
+4034  const HAIR_EPS
+4035  const HAIR_PER_FRAME
+4036  func _hair_err(nm: String, pts: Array) -> float
+4045  func _hair_mi(nm: String) -> MeshInstance3D
+4061  func _hair_meshes() -> void
+4082  func _brow_mesh(nm: String, bp: Array) -> void
+4098  func _must_mesh(nm: String, line: Array) -> void
+```
+
+## `scripts/jake_level.gd`
+
+```text
+  12  const SONG_PATH
+  13  const JAKE_GLB
+  14  const SONG_LEN
+  15  const EXPLODE_T
+  16  const SWELL_T
+  17  const BPM
+  18  const BEAT
+  19  const BEAT_PHASE
+  21  const LANE_W
+  22  const RUN_SPD
+  23  const GAP_DISTS
+  24  const CHUNK_LEN
+  25  const NUM_CHUNKS
+  27  const JUMP_DUR
+  28  const JUMP_H
+  29  const SLIDE_DUR
+  30  const STUMBLE_DUR
+  31  const INVULN_DUR
+  32  const BOOST_DUR
+ 144  const KIT_PATH
+ 175  func _ready() -> void
+ 189  func _setup_audio() -> void
+ 202  func _make_sfx_player(wav: AudioStreamWAV, db: float) -> AudioStreamPlayer
+ 210  func _wav_from_samples(samples: PackedFloat32Array, rate: int = 22050) -> AudioStreamWAV
+ 224  func _gen_thud_wav() -> AudioStreamWAV
+ 233  func _gen_chime_wav() -> AudioStreamWAV
+ 243  func _gen_pew_wav() -> AudioStreamWAV
+ 253  func _gen_boom_wav() -> AudioStreamWAV
+ 266  func _start_song() -> void
+ 272  func _setup_viewport() -> void
+ 378  func _resize_vp() -> void
+ 387  func _collect_kit_meshes(n: Node) -> void
+ 395  func _load_kit() -> void
+ 405  func _kit_mesh(key: String) -> Mesh
+ 411  func _tex_from_img(img: Image) -> ImageTexture
+ 415  func _make_soft_glow_tex() -> ImageTexture
+ 428  func _make_splat_tex() -> ImageTexture
+ 444  func _make_laser_shader() -> Shader
+ 462  func _make_holo_curtain_mat() -> ShaderMaterial
+ 480  func _std_mat(col: Color, rough := 0.55, metal := 0.0, emit := Color.BLACK, emit_e := 0.0, transp ...
+ 494  func _build_materials() -> void
+ 545  func _add_mesh(parent: Node3D, mesh: Mesh, mat: Material, pos := Vector3.ZERO, rot_deg := Vector3....
+ 559  func _mm_add(buckets: Dictionary, key: String, mesh: Mesh, mat: Material, xf: Transform3D, shadows...
+ 565  func _mm_flush(parent: Node3D, buckets: Dictionary) -> void
+ 584  func _xf(pos: Vector3, rot_deg := Vector3.ZERO, scl := Vector3.ONE) -> Transform3D
+ 588  func _build_world() -> void
+ 736  func _build_hero() -> void
+ 762  func _find_first(n: Node, cls: String) -> Node
+ 769  func _find_mesh_with_bs(n: Node, bs_name: String) -> MeshInstance3D
+ 779  func _build_jake() -> void
+ 810  func _play_jake_clip(clip: String) -> void
+ 819  func _apply_jake_fatness(fat: float) -> void
+ 862  func _build_telegraph_and_fx() -> void
+ 891  func _lane_to_z(li: int) -> float
+ 894  func _spawn_obstacle(wx: float, li: int, kind: String) -> void
+ 927  func _spawn_booster(wx: float, li: int) -> void
+ 943  func _schedule_spawns() -> void
+1013  func _jake_avoid_obstacles() -> void
+1035  func _spawn_bullet(wx: float, li: int) -> void
+1046  func _spawn_eating_crumbs() -> void
+1055  func _trigger_jake_explosion() -> void
+1120  func _spawn_spark_burst(pos: Vector3, col: Color, count: int = 12) -> void
+1128  func _try_lane(delta: int) -> void
+1134  func _try_jump() -> void
+1140  func _try_slide() -> void
+1148  func _input(e: InputEvent) -> void
+1167  func handle_touch(e: InputEvent, pos: Vector2) -> bool
+1186  func tap(_pos: Vector2) -> bool
+1189  func look_by(_rel: Vector2) -> void
+1193  func tick(dt: float) -> void
+1284  func _tick_jake(dt: float, beat_pulse: float) -> void
+1398  func _tick_environment(dt: float, beat_pulse: float) -> void
+1497  func _tick_entities(dt: float, beat_pulse: float) -> void
+1601  func _take_fail(_src: String) -> void
+1620  func _take_booster() -> void
+1630  func _tick_camera(_dt: float, beat_pulse: float) -> void
+1649  func draw_bg(R: float) -> void
+1652  func draw_field(R: float) -> void
+1659  func _draw_txt(f: Font, pos: Vector2, txt: String, sz: int, col: Color) -> void
+1663  func draw_hud(R: float) -> void
+1734  func hud_hidden() -> bool
+1737  func set_viewports_frozen(on: bool) -> void
+1743  func on_finish() -> void
+1749  func qa_jump(sec: float, step_override: int = -1) -> void
+1774  func qa_force_shoot() -> void
+1781  func _lane_danger(li: int, x_min: float, x_max: float) -> Dictionary
+1798  func bot_step() -> void
+1838  func qa_info() -> String
 ```
 
 ## `scripts/legacy.gd`
@@ -1010,38 +1106,38 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
   13  const Menu
   14  const Map
   47  func _ready() -> void
-  69  func on_title() -> bool: return state == S.MENU and not map.in_map and not menu.in_hub and boss ==...
-  78  func _input(e: InputEvent) -> void
- 125  func _to_field(p: Vector2) -> Vector2
- 129  func start_run(level_id := "", goal := 0) -> void
- 167  func _end_boss() -> void
- 170  func open_map() -> void
- 177  func _process(dt: float) -> void
- 304  func _xp_need() -> float
- 308  func _open_pick() -> void
- 315  func _take_pick(i: int) -> void
- 329  func _director(dt: float) -> void
- 343  func _finish(win: bool) -> void
- 367  func _back_to_map() -> void
- 378  func set_paused(on: bool) -> void
- 387  func _pause_btn(R: float) -> void
- 395  func _pause_menu(R: float) -> void
- 404  func _right() -> float
- 409  func _fps(R: float) -> void
- 416  func _draw() -> void
- 464  func _vis_h() -> float
- 467  func _below(R: float, col: Color) -> void
- 471  func _sky(R: float) -> void
- 487  func _hero(p: Vector2, tm: float, k := 1.0) -> void
- 498  func _sticky_drops(top_left: Vector2, ww: float, hh: float) -> void
- 507  func _ship(sh: Dictionary) -> void
- 519  func _btn(r: Rect2, label: String, col: Color, fn: Callable, fs := 22) -> void
- 528  func _toast(R: float) -> void
- 535  func _hud(R: float) -> void
- 550  func _portrait_hud() -> void
- 557  func _pick(R: float) -> void
- 577  func _wrap(text: String, f: Font, fs: int, w: float) -> Array
- 589  func _over(R: float) -> void
+  70  func on_title() -> bool: return state == S.MENU and not map.in_map and not menu.in_hub and boss ==...
+  79  func _input(e: InputEvent) -> void
+ 126  func _to_field(p: Vector2) -> Vector2
+ 130  func start_run(level_id := "", goal := 0) -> void
+ 174  func _end_boss() -> void
+ 177  func open_map() -> void
+ 184  func _process(dt: float) -> void
+ 311  func _xp_need() -> float
+ 315  func _open_pick() -> void
+ 322  func _take_pick(i: int) -> void
+ 336  func _director(dt: float) -> void
+ 350  func _finish(win: bool) -> void
+ 374  func _back_to_map() -> void
+ 385  func set_paused(on: bool) -> void
+ 394  func _pause_btn(R: float) -> void
+ 402  func _pause_menu(R: float) -> void
+ 411  func _right() -> float
+ 416  func _fps(R: float) -> void
+ 423  func _draw() -> void
+ 471  func _vis_h() -> float
+ 474  func _below(R: float, col: Color) -> void
+ 478  func _sky(R: float) -> void
+ 494  func _hero(p: Vector2, tm: float, k := 1.0) -> void
+ 505  func _sticky_drops(top_left: Vector2, ww: float, hh: float) -> void
+ 514  func _ship(sh: Dictionary) -> void
+ 526  func _btn(r: Rect2, label: String, col: Color, fn: Callable, fs := 22) -> void
+ 535  func _toast(R: float) -> void
+ 542  func _hud(R: float) -> void
+ 557  func _portrait_hud() -> void
+ 564  func _pick(R: float) -> void
+ 584  func _wrap(text: String, f: Font, fs: int, w: float) -> Array
+ 596  func _over(R: float) -> void
 ```
 
 ## `scripts/map.gd`
@@ -1898,28 +1994,29 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
 ```text
    5  const SEED
    6  func _ready() -> void
- 825  func _boss_run(a: Array, m) -> void
- 914  func _pillar_run(a: Array, m) -> void
-1020  func _anthem_run(a: Array, m) -> void
-1165  func _aim_at(b, target: Vector3) -> void
-1176  func _boss_bot(m, b, blind := 0.0) -> void
-1208  -- audio QA helpers (used by the "mix" mode) --
-1209  func _db(x: float) -> float
-1214  func _audio_report(tag: String, x: PackedVector2Array, sr: int) -> void
-1235  func _audio_wav(path: String, x: PackedVector2Array, sr: int) -> void
-1249  -- hipgrip: solve a hand-on-hip grip against the posed suit --
-1250  const HG_PALM_ANG
-1251  const HG_PALM_OFF
-1252  const HG_FING_Z
-1253  const HG_THUMB_Z
-1254  const HG_ABIN
-1259  func _hg_measure(hg) -> void
-1299  func _hg_r(y: float, ang_deg: float) -> float:      # torso radius at pelvis-frame height y and an...
-1307  func _hg_inside(p: Vector3, rad: float) -> float:     # how far a sphere at p (pelvis frame) sinks...
-1312  func _hg_set(hg, side: String, d: float, p: Array, curl: float) -> void
-1324  func _hg_cost(hg, side: String, d: float, p: Array, curl: float, part: int, rep: Dictionary) -> float
-1397  func _hg_descend(hg, side: String, d: float, p0: Array, idx: Array, lo: Array, hi: Array, curl: fl...
-1412  func _hg_solve(hg, side: String, d: float, eval_only: bool, vals: String) -> Dictionary
+ 829  func _boss_run(a: Array, m) -> void
+ 918  func _pillar_run(a: Array, m) -> void
+1024  func _jake_run(a: Array, m) -> void
+1116  func _anthem_run(a: Array, m) -> void
+1261  func _aim_at(b, target: Vector3) -> void
+1272  func _boss_bot(m, b, blind := 0.0) -> void
+1304  -- audio QA helpers (used by the "mix" mode) --
+1305  func _db(x: float) -> float
+1310  func _audio_report(tag: String, x: PackedVector2Array, sr: int) -> void
+1331  func _audio_wav(path: String, x: PackedVector2Array, sr: int) -> void
+1345  -- hipgrip: solve a hand-on-hip grip against the posed suit --
+1346  const HG_PALM_ANG
+1347  const HG_PALM_OFF
+1348  const HG_FING_Z
+1349  const HG_THUMB_Z
+1350  const HG_ABIN
+1355  func _hg_measure(hg) -> void
+1395  func _hg_r(y: float, ang_deg: float) -> float:      # torso radius at pelvis-frame height y and an...
+1403  func _hg_inside(p: Vector3, rad: float) -> float:     # how far a sphere at p (pelvis frame) sinks...
+1408  func _hg_set(hg, side: String, d: float, p: Array, curl: float) -> void
+1420  func _hg_cost(hg, side: String, d: float, p: Array, curl: float, part: int, rep: Dictionary) -> float
+1493  func _hg_descend(hg, side: String, d: float, p0: Array, idx: Array, lo: Array, hi: Array, curl: fl...
+1508  func _hg_solve(hg, side: String, d: float, eval_only: bool, vals: String) -> Dictionary
 ```
 
 ## `scripts/sound.gd`
@@ -2003,41 +2100,41 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
    9  const V1
   10  const PAPER
   12  const SCENES
-  17  const SHOTS
-  18  const NAR
-  29  const NOISE
-  33  const TOWN
-  45  const BURN
-  53  const PAINT
-  64  func _init(main: Node2D) -> void
-  67  func _sh(code: String) -> ShaderMaterial: var s := Shader.new(); s.code = code; var m := ShaderMat...
-  68  func _ready() -> void
-  80  -- on / off --
-  81  func set_on(v: bool) -> void
- 100  func _sun(col: Color, rot: Vector3) -> DirectionalLight3D
- 102  func _smoke_one() -> void:      # a bent cigarette in the corner of his mouth
- 107  -- small tools --
- 108  static func sp(u: float, f := 1.0, d := 1.3) -> float: return exp(-d * u) * sin(TAU * f * u) if u > 0.0 e...
- 109  static func ss(a: float, b: float, x: float) -> float: return smoothstep(a, b, x)
- 110  static func hs(n: float) -> float: return fposmod(sin(n * 12.9898) * 43758.5453, 1.0)
- 111  static func slam(u: float) -> float: return 1.0 + 1.5 * pow(1.0 - clampf(u / 0.35, 0.0, 1.0), 2.0) + 0.05...
- 112  func first() -> bool: return (c.snd.beat_pos() < LOOP) if c.snd.is_playing() else open_t < LOOP / BPS
- 113  func chorus() -> float: return q - (C2 if q >= C2 else C1) if q >= C2 or (q >= C1 and q < BRK) els...
- 115  func _process(dt: float) -> void
- 131  -- him --
- 134  func _act(hit: float, fr: float, fl: float) -> void
- 158  func _on_screen(n: Node3D, off: Vector3) -> Vector2
- 161  -- the paintings --
- 162  func _pic(s: Array) -> Rect2:      # where a painting hangs
- 164  func _paintings() -> void
- 171  -- drawing --
- 172  func txt(n: CanvasItem, f: Font, p: Vector2, s: String, size: int, col: Color, al := 1, sh := 1.5,...
- 175  func tex(n: CanvasItem, t: String, p: Vector2, w: float, rot := 0.0, sc := 1.0, col := Color.WHITE...
- 179  func _draw_back() -> void:      # the dark he stands in, and sparks going up behind him
- 186  func _draw_front() -> void
- 224  func _draw_film() -> void:      # hairs, scratches and dirt, new ones on every picture
- 234  -- the buttons (drawn by main, on top) --
- 235  func hud(t: float) -> void
+  19  const SHOTS
+  20  const NAR
+  31  const NOISE
+  35  const TOWN
+  48  const BURN
+  56  const PAINT
+  66  func _init(main: Node2D) -> void
+  69  func _sh(code: String) -> ShaderMaterial: var s := Shader.new(); s.code = code; var m := ShaderMat...
+  70  func _ready() -> void
+  82  -- on / off --
+  83  func set_on(v: bool) -> void
+ 107  func _sun(col: Color, rot: Vector3) -> DirectionalLight3D
+ 109  func _smoke_one() -> void:      # a bent cigarette in the corner of his mouth
+ 114  -- small tools --
+ 115  static func sp(u: float, f := 1.0, d := 1.3) -> float: return exp(-d * u) * sin(TAU * f * u) if u > 0.0 e...
+ 116  static func ss(a: float, b: float, x: float) -> float: return smoothstep(a, b, x)
+ 117  static func hs(n: float) -> float: return fposmod(sin(n * 12.9898) * 43758.5453, 1.0)
+ 118  static func slam(u: float) -> float: return 1.0 + 1.5 * pow(1.0 - clampf(u / 0.35, 0.0, 1.0), 2.0) + 0.05...
+ 119  func first() -> bool: return (c.snd.beat_pos() < LOOP) if c.snd.is_playing() else open_t < LOOP / BPS
+ 120  func chorus() -> float:      # beats into the chorus, or -1
+ 124  func _process(dt: float) -> void
+ 141  -- him --
+ 144  func _act(hit: float, fr: float, fl: float) -> void
+ 177  func _on_screen(n: Node3D, off: Vector3) -> Vector2
+ 180  -- the paintings --
+ 181  func _pic(s: Array) -> Rect2:      # where a painting hangs
+ 183  func _paintings() -> void
+ 190  -- drawing --
+ 191  func txt(n: CanvasItem, f: Font, p: Vector2, s: String, size: int, col: Color, al := 1, sh := 1.5,...
+ 194  func tex(n: CanvasItem, t: String, p: Vector2, w: float, rot := 0.0, sc := 1.0, col := Color.WHITE...
+ 198  func _draw_back() -> void:      # the dark he stands in, shadows under the paintings, and sparks g...
+ 213  func _draw_front() -> void
+ 270  func _draw_film() -> void:      # hairs, scratches and dirt, new ones on every picture
+ 280  -- the buttons (drawn by main, on top) --
+ 281  func hud(t: float) -> void
 ```
 
 ## `scripts/updater.gd`
