@@ -24,8 +24,18 @@ const GAP_DISTS := [4.9, 7.8, 11.2, 15.6]   # crisp 3D chase spacing behind Jake
 const CHUNK_LEN := 16.0
 const NUM_CHUNKS := 8
 
-const JUMP_DUR := 0.62
-const JUMP_H := 2.05
+const JUMP_V := 10.0                 # take-off speed (m/s); peak 1.85 m, 0.74 s in the air
+const GRAVITY := 27.0
+const JUMP_BUFFER := 0.16            # a jump pressed this long before landing still happens
+const HERO_H := 1.80                 # hit box: standing / sliding
+const SLIDE_H := 0.80
+# what each obstacle fills, as [bottom, top] spans; the hero is hit if their box touches one
+const SOLID := {"low": [[0.0, 0.75]], "stump": [[0.0, 0.95]], "high": [[1.30, 3.0]], "full": [[0.0, 9.0]], "window": [[0.0, 1.0], [2.75, 9.0]]}
+# The course: [section end (s), row spacing (m), jump-then-slide gates, stagger rows]. Every run draws the same
+# number of each row type per section and only shuffles their order and lanes, so difficulty never changes.
+const SECTIONS := [[7.5, 17.5, 0, 0], [37.0, 14.2, 2, 0], [52.5, 13.0, 2, 2], [67.5, 11.8, 2, 2], [84.3, 14.8, 1, 0], [93.75, 12.6, 1, 1], [112.6, 11.2, 3, 3]]
+const ROW_CYCLE := ["low2", "high2", "full2", "stump2", "tri", "stump3", "pair", "high3", "low3"]
+const SHOT_GAPS := [5.6, 6.4, 5.8, 7.0]   # seconds between Jake's shots (stretched in the slow section)
 const SLIDE_DUR := 0.64
 const STUMBLE_DUR := 0.50
 const INVULN_DUR := 1.20
@@ -46,7 +56,18 @@ var lane_vel := 0.0
 var gap_step := 0                    # 0=close, 1=back, 2=danger, 3=fail
 var gap_dist := 4.9
 var hero_y := 0.0
-var jump_t := 0.0
+var jump_t := 0.0                    # time in the air, 0 on the ground
+var vel_y := 0.0
+var _jump_buf := 0.0
+var _slide_age := 0.0
+var _stick_x := 0
+var _stick_down := false
+var course: Array = []               # rows: {x, kind, cells: {lane: kind}, extra: [x, lane, kind], boost: lane}
+var course_seed := 0
+var _course_i := 0
+var _shots_fired := 0
+var jake_dive_t := 0.0
+var _props = null
 var slide_t := 0.0
 var stumble_t := 0.0
 var invuln_t := 0.0
@@ -127,9 +148,6 @@ var exp_flash_mat: StandardMaterial3D
 var splat_decal: MeshInstance3D
 
 # Spawn scheduler
-var _next_obs_x := 30.0
-var _next_boost_x := 68.0
-var _pattern_idx := 0
 var _rng := RandomNumberGenerator.new()
 
 # Audio
@@ -179,6 +197,11 @@ func _ready() -> void:
 	_setup_viewport()
 	_load_kit()
 	_build_materials()
+	var spk := _kit_mesh("ObsFull")
+	var palm := _kit_mesh("PalmTree")
+	_props = preload("res://scripts/jake_props.gd").new(palm.surface_get_material(0) if palm else null, spk.surface_get_material(0) if spk else null)
+	course_seed = int(get_meta("seed")) if has_meta("seed") else randi()
+	course = build_course(course_seed)
 	_build_world()
 	_build_hero()
 	_build_jake()
@@ -891,13 +914,21 @@ func _build_telegraph_and_fx() -> void:
 func _lane_to_z(li: int) -> float:
 	return (float(li) - 1.0) * LANE_W
 
-func _spawn_obstacle(wx: float, li: int, kind: String) -> void:
+func _spawn_obstacle(wx: float, li: int, kind: String, visual := true) -> void:
 	var nd := Node3D.new()
 	nd.position = Vector3(wx, 0.0, _lane_to_z(li))
 	obs_root.add_child(nd)
 	var pulse_nodes: Array = []
+	var arc: MeshInstance3D = null
+	var variant := (li * 5 + int(wx)) % 3
 
-	if kind == "low":
+	if kind == "stump":
+		arc = _props.add_stumps(nd, variant)
+	elif kind == "window":
+		if visual:
+			nd.position.z = 0.0
+			arc = _props.add_gate(nd)
+	elif kind == "low":
 		var km := _kit_mesh("ObsLow")
 		if km:
 			var mi := _add_mesh(nd, km, null)
@@ -915,14 +946,16 @@ func _spawn_obstacle(wx: float, li: int, kind: String) -> void:
 		pulse_nodes.append(cur_mi)
 	else:
 		var km := _kit_mesh("ObsFull")
+		var mi: MeshInstance3D
 		if km:
-			var mi := _add_mesh(nd, km, null)
-			pulse_nodes.append(mi)
+			mi = _add_mesh(nd, km, null)
 		else:
-			var body_m := BoxMesh.new(); body_m.size = Vector3(0.92, 2.65, 1.54)
-			_add_mesh(nd, body_m, _mat_full_body, Vector3(0.0, 1.32, 0.0))
+			var body_m := BoxMesh.new(); body_m.size = Vector3(1.36, 3.0, 1.66)
+			mi = _add_mesh(nd, body_m, _mat_full_body, Vector3(0.0, 1.5, 0.0))
+		_props.add_vines(mi, variant)
+		pulse_nodes.append(mi)
 
-	obstacles.append({"node": nd, "kind": kind, "x": wx, "lane": li, "hit": false, "passed": false, "pulse": pulse_nodes})
+	obstacles.append({"node": nd, "arc": arc, "kind": kind, "x": wx, "lane": li, "hit": false, "passed": false, "pulse": pulse_nodes})
 
 func _spawn_booster(wx: float, li: int) -> void:
 	var nd := Node3D.new()
@@ -940,74 +973,88 @@ func _spawn_booster(wx: float, li: int) -> void:
 		_add_mesh(spin, dia_m, _mat_boost, Vector3.ZERO, Vector3(45.0, 45.0, 0.0))
 	boosters.append({"node": nd, "x": wx, "lane": li, "taken": false, "spin": spin})
 
+static func build_course(seed_: int) -> Array:
+	var r := RandomNumberGenerator.new()
+	r.seed = seed_
+	var rows: Array = []
+	var x := 30.0
+	var next_boost := 68.0
+	for si in SECTIONS.size():
+		var sec: Array = SECTIONS[si]
+		var spacing: float = sec[1]
+		var gates: int = sec[2]
+		var stags: int = sec[3]
+		if si == 5: x = maxf(x, 86.8 * RUN_SPD)      # nothing during the awkward silence
+		var n := int((float(sec[0]) * RUN_SPD - x - gates * 7.0 - stags * 9.8) / spacing)
+		var bag: Array = []
+		for i in gates: bag.append("window")
+		for i in stags: bag.append("stagger")
+		var k := 0
+		while bag.size() < n:
+			bag.append(ROW_CYCLE[(k + si * 2) % ROW_CYCLE.size()] if si > 0 else ["low2", "high2", "stump2", "full2", "low3"][k % 5])
+			k += 1
+		for i in range(bag.size() - 1, 0, -1):
+			var j := r.randi_range(0, i)
+			var tmp = bag[i]; bag[i] = bag[j]; bag[j] = tmp
+		for kind in bag:
+			if kind == "window": x += 3.0             # room to set up the jump
+			var row := _make_row(String(kind), r)
+			row["x"] = x
+			if x >= next_boost and not (kind == "window" or kind == "stagger"):
+				var free: Array = []
+				for li in 3:
+					if not row["cells"].has(li): free.append(li)
+				row["boost"] = free[r.randi_range(0, free.size() - 1)] if not free.is_empty() else r.randi_range(0, 2)
+				row["boost_x"] = x + spacing * 0.48
+				next_boost = x + 248.0
+			rows.append(row)
+			x += spacing
+			if kind == "window": x += 4.0
+			elif kind == "stagger": x += 9.8
+	return rows
+
+static func _make_row(kind: String, r: RandomNumberGenerator) -> Dictionary:
+	var cells := {}
+	var row := {"kind": kind, "cells": cells}
+	var open := r.randi_range(0, 2)
+	match kind:
+		"low2", "high2", "full2", "stump2":
+			for li in 3:
+				if li != open: cells[li] = kind.left(-1)
+		"low3", "high3", "stump3":
+			for li in 3: cells[li] = kind.left(-1)
+		"window":
+			for li in 3: cells[li] = "window"
+		"tri":
+			var ks := ["full", "stump" if r.randf() < 0.5 else "low", "high"]
+			var shift := r.randi_range(0, 2)
+			for li in 3: cells[li] = ks[(li + shift) % 3]
+		"stagger":
+			for li in 3:
+				if li != open: cells[li] = "full"
+			row["extra"] = [10.6, open, ["low", "high", "stump"][r.randi_range(0, 2)]]
+		"pair":
+			cells[open] = "full"
+			cells[(open + 1 + r.randi_range(0, 1)) % 3] = ["low", "high", "stump"][r.randi_range(0, 2)]
+	return row
+
 func _schedule_spawns() -> void:
-	if t >= SWELL_T - 2.6: return
-	var lookahead := world_x + 56.0
-	while _next_obs_x < lookahead:
-		var est_t := t + (_next_obs_x - world_x) / RUN_SPD
-		if est_t > SWELL_T - 2.2:
-			_next_obs_x += 999.0
-			break
-		if est_t >= 84.3 and est_t <= 86.8:
-			_next_obs_x += 12.0
-			continue
-		# Medium-hard beat-paced spacing scaled by song section (always fair & clearable!)
-		var spacing := 14.8
-		var hard := false
-		if est_t < 7.5:
-			spacing = 17.5
-		elif est_t < 37.0:
-			spacing = 14.2
-		elif est_t < 52.5:
-			spacing = 13.0; hard = true
-		elif est_t < 67.5:
-			spacing = 11.8; hard = true
-		elif est_t < 84.5:
-			spacing = 14.8
-		elif est_t < 93.75:
-			spacing = 12.6; hard = true
-		else:
-			spacing = 11.2; hard = true
-
-		var pat := _pattern_idx % 8
-		_pattern_idx += 1
-		var open_l := _rng.randi_range(0, 2)
-		if pat == 0:
-			for li in 3:
-				if li != open_l: _spawn_obstacle(_next_obs_x, li, "low")
-		elif pat == 1:
-			for li in 3:
-				if li != open_l: _spawn_obstacle(_next_obs_x, li, "high")
-		elif pat == 2:
-			for li in 3:
-				if li != open_l: _spawn_obstacle(_next_obs_x, li, "full")
-		elif pat == 3:
-			for li in 3: _spawn_obstacle(_next_obs_x, li, "low")
-		elif pat == 4:
-			for li in 3: _spawn_obstacle(_next_obs_x, li, "high")
-		elif pat == 5:
-			var kinds := ["full", "low", "high"]
-			var shift := _rng.randi_range(0, 2)
-			for li in 3:
-				_spawn_obstacle(_next_obs_x, li, kinds[(li + shift) % 3])
-		elif pat == 6 and hard:
-			# Fair medium-hard stagger: 10.6 m (~0.68 s) between totem wall and follow-up jump/slide
-			for li in 3:
-				if li != open_l: _spawn_obstacle(_next_obs_x, li, "full")
-			_spawn_obstacle(_next_obs_x + 10.6, open_l, "low" if _rng.randi_range(0, 1) == 0 else "high")
-			spacing += 9.8
-		else:
-			var l1 := _rng.randi_range(0, 2)
-			var l2 := (l1 + 1 + _rng.randi_range(0, 1)) % 3
-			_spawn_obstacle(_next_obs_x, l1, "full")
-			_spawn_obstacle(_next_obs_x, l2, "low" if _rng.randi_range(0, 1) == 0 else "high")
-
-		# Sparse boosters (~every 14-18 s, 6-7 across the 2-minute song)
-		if _next_obs_x >= _next_boost_x:
-			_spawn_booster(_next_obs_x + spacing * 0.48, open_l)
-			_next_boost_x = _next_obs_x + _rng.randf_range(220.0, 275.0)
-
-		_next_obs_x += spacing
+	while _course_i < course.size() and float(course[_course_i]["x"]) < world_x + 56.0:
+		var row: Dictionary = course[_course_i]
+		_course_i += 1
+		var x: float = row["x"]
+		if t + (x - world_x) / RUN_SPD > SWELL_T - 2.2: continue
+		var cells: Dictionary = row["cells"]
+		var gate_built := false
+		for li in cells:
+			var k: String = cells[li]
+			_spawn_obstacle(x, li, k, not gate_built)
+			if k == "window": gate_built = true
+		if row.has("extra"):
+			var ex: Array = row["extra"]
+			_spawn_obstacle(x + float(ex[0]), int(ex[1]), String(ex[2]))
+		if row.has("boost"):
+			_spawn_booster(float(row["boost_x"]), int(row["boost"]))
 
 # ---------------------------------------------------------------- Jake obstacle dodging, shooting & explosion
 func _jake_avoid_obstacles() -> void:
@@ -1017,8 +1064,11 @@ func _jake_avoid_obstacles() -> void:
 		var dx := float(ob["x"]) - jx
 		if dx > 0.2 and dx < 5.5 and int(ob["lane"]) == jake_lane:
 			var k := String(ob["kind"])
-			if k == "low" and jake_hop_t <= 0.0:
+			if (k == "low" or k == "stump") and jake_hop_t <= 0.0:
 				jake_hop_t = 0.52
+				return
+			if k == "window":
+				if jake_dive_t <= 0.0: jake_dive_t = 0.62
 				return
 			# Otherwise weave cleanly into an unobstructed lane!
 			for cand in [1, 0, 2]:
@@ -1031,6 +1081,14 @@ func _jake_avoid_obstacles() -> void:
 					jake_lane = cand
 					jake_lane_cd = 1.2
 					return
+
+func _gate_dx() -> float:
+	var best := 999.0
+	for ob in obstacles:
+		if ob["kind"] == "window":
+			var dx := float(ob["x"]) - world_x
+			if dx > -1.0 and dx < best: best = dx
+	return best
 
 func _spawn_bullet(wx: float, li: int) -> void:
 	var nd := Node3D.new()
@@ -1134,16 +1192,18 @@ func _try_lane(delta: int) -> void:
 func _try_jump() -> void:
 	if finished or jake_exploded: return
 	if jump_t <= 0.0:
-		jump_t = JUMP_DUR
+		jump_t = 0.001
+		vel_y = JUMP_V
 		slide_t = 0.0
+	else:
+		_jump_buf = JUMP_BUFFER
 
 func _try_slide() -> void:
 	if finished or jake_exploded: return
-	if slide_t <= 0.0:
-		slide_t = SLIDE_DUR
-		if jump_t > 0.0:
-			jump_t = 0.0
-			hero_y = 0.0
+	# works in mid-air too: the hero lays flat and keeps flying. Swiping again mid-slide makes it last longer.
+	if slide_t <= 0.0: _slide_age = 0.0
+	slide_t = SLIDE_DUR
+	_jump_buf = 0.0
 
 func _process_swipe_delta(pos: Vector2, is_release: bool) -> bool:
 	var d: Vector2 = pos - _swipe_start
@@ -1152,13 +1212,11 @@ func _process_swipe_delta(pos: Vector2, is_release: bool) -> bool:
 		return false
 	# Give horizontal lane swipes a slight edge so slightly angled thumb flicks change lanes reliably.
 	if absf(d.y) > absf(d.x) * 1.15:
-		if not _swipe_fired:
-			if d.y < 0.0: _try_jump()
-			else: _try_slide()
-			_swipe_fired = true
-			_swipe_start = pos
-			return true
-		return false
+		if d.y < 0.0: _try_jump()      # also after a first swipe: flick up then down without lifting
+		else: _try_slide()
+		_swipe_fired = true
+		_swipe_start = pos
+		return true
 	else:
 		_try_lane(-1 if d.x < 0.0 else 1)
 		_swipe_fired = true
@@ -1174,6 +1232,25 @@ func _input(e: InputEvent) -> void:
 		elif kc in [KEY_RIGHT, KEY_D]: _try_lane(1)
 		elif kc in [KEY_UP, KEY_W, KEY_SPACE]: _try_jump()
 		elif kc in [KEY_DOWN, KEY_S, KEY_CTRL]: _try_slide()
+	# controller: A jumps, B or X slides, d-pad or left stick changes lane
+	elif e is InputEventJoypadButton and e.pressed:
+		match (e as InputEventJoypadButton).button_index:
+			JOY_BUTTON_A, JOY_BUTTON_DPAD_UP: _try_jump()
+			JOY_BUTTON_B, JOY_BUTTON_X, JOY_BUTTON_DPAD_DOWN: _try_slide()
+			JOY_BUTTON_DPAD_LEFT: _try_lane(-1)
+			JOY_BUTTON_DPAD_RIGHT: _try_lane(1)
+			JOY_BUTTON_START: m.set_paused(true)
+	elif e is InputEventJoypadMotion:
+		var jm := e as InputEventJoypadMotion
+		if jm.axis == JOY_AXIS_LEFT_X:
+			var dir := 1 if jm.axis_value > 0.55 else (-1 if jm.axis_value < -0.55 else 0)
+			if dir != 0 and dir != _stick_x: _try_lane(dir)
+			if dir != 0 or absf(jm.axis_value) < 0.3: _stick_x = dir
+		elif jm.axis == JOY_AXIS_LEFT_Y:
+			if jm.axis_value > 0.65 and not _stick_down:
+				_stick_down = true
+				_try_slide()
+			elif jm.axis_value < 0.3: _stick_down = false
 
 func handle_touch(e: InputEvent, pos: Vector2) -> bool:
 	if finished or m == null or m.paused: return false
@@ -1236,12 +1313,20 @@ func tick(dt: float) -> void:
 	lane_vel = clampf((lane_z - prev_z) / maxf(dtc, 0.001) / 14.0, -1.0, 1.0)
 
 	if jump_t > 0.0:
-		jump_t = maxf(0.0, jump_t - dtc)
-		var u := 1.0 - jump_t / JUMP_DUR
-		hero_y = sin(u * PI) * JUMP_H
-	else:
-		hero_y = 0.0
-	if slide_t > 0.0: slide_t = maxf(0.0, slide_t - dtc)
+		jump_t += dtc
+		hero_y += vel_y * dtc - 0.5 * GRAVITY * dtc * dtc
+		vel_y -= GRAVITY * dtc
+		if hero_y <= 0.0:
+			hero_y = 0.0; vel_y = 0.0; jump_t = 0.0
+			_land_dust()
+			if _jump_buf > 0.0:
+				_jump_buf = 0.0
+				_try_jump()
+	_jump_buf = maxf(0.0, _jump_buf - dtc)
+	if slide_t > 0.0:
+		_slide_age += dtc
+		slide_t = maxf(0.0, slide_t - dtc)
+		if jump_t > 0.0: slide_t = maxf(slide_t, 0.32)   # stays flat until landing, then skids on
 	if stumble_t > 0.0: stumble_t = maxf(0.0, stumble_t - dtc)
 	if invuln_t > 0.0: invuln_t = maxf(0.0, invuln_t - dtc)
 	if boost_t > 0.0: boost_t = maxf(0.0, boost_t - dtc)
@@ -1266,10 +1351,10 @@ func tick(dt: float) -> void:
 		h_act = "celebrate"; h_at = clampf(explode_t * 0.5, 0.0, 1.0)
 	elif stumble_t > 0.0:
 		h_act = "stumble"; h_at = 1.0 - stumble_t / STUMBLE_DUR
-	elif jump_t > 0.0:
-		h_act = "jump"; h_at = 1.0 - jump_t / JUMP_DUR
 	elif slide_t > 0.0:
-		h_act = "slide"; h_at = 1.0 - slide_t / SLIDE_DUR
+		h_act = "slide"; h_at = minf(_slide_age / SLIDE_DUR, 0.5) if slide_t > 0.11 else 1.0 - slide_t / SLIDE_DUR
+	elif jump_t > 0.0:
+		h_act = "jump"; h_at = clampf(0.5 - vel_y / (2.0 * JUMP_V), 0.02, 0.98)
 	elif boost_t > 0.0:
 		h_act = "boost"; h_at = 1.0 - boost_t / BOOST_DUR
 	if hero_pivot:
@@ -1336,6 +1421,12 @@ func _tick_jake(dt: float, beat_pulse: float) -> void:
 		jake_y = sin((1.0 - jake_hop_t / 0.52) * PI) * 1.35
 	else:
 		jake_y = 0.0
+	var dive := 0.0
+	if jake_dive_t > 0.0:
+		jake_dive_t = maxf(0.0, jake_dive_t - dt)
+		var du := 1.0 - jake_dive_t / 0.62
+		jake_y = sin(du * PI) * 1.55
+		dive = clampf(sin(du * PI) * 1.5, 0.0, 1.0)
 
 	# Flying chili & mustard crumbs as Jake munches non-stop!
 	if jake_shoot_state == "idle":
@@ -1355,7 +1446,7 @@ func _tick_jake(dt: float, beat_pulse: float) -> void:
 			_play_jake_clip("jake_run_eat")
 		if can_shoot:
 			jake_shoot_cd -= dt
-			if jake_shoot_cd <= 0.0:
+			if jake_shoot_cd <= 0.0 and _gate_dx() > 30.0:      # never aims right before a gate
 				jake_shoot_state = "aim"
 				jake_shoot_t = 0.0
 				jake_shoot_lane = lane
@@ -1393,16 +1484,17 @@ func _tick_jake(dt: float, beat_pulse: float) -> void:
 			muzzle_flash.visible = jake_shoot_t < 0.14
 		if jake_shoot_t >= 0.62:
 			jake_shoot_state = "idle"
-			if t >= 93.75: jake_shoot_cd = _rng.randf_range(4.5, 6.4)
-			elif t >= 67.5 and t < 85.0: jake_shoot_cd = _rng.randf_range(8.5, 11.0)
-			else: jake_shoot_cd = _rng.randf_range(6.2, 8.4)
+			_shots_fired += 1
+			jake_shoot_cd = SHOT_GAPS[_shots_fired % SHOT_GAPS.size()]
+			if t >= 93.75: jake_shoot_cd -= 1.0
+			elif t >= 67.5 and t < 85.0: jake_shoot_cd += 3.4
 
 	var jx_pos := world_x + gap_dist
 	if jake_pivot:
 		var waddle_roll := sin(t * 7.8) * (0.04 + 0.11 * minf(1.0, jake_fat))
 		var swell_vib := Vector3(_rng.randf_range(-0.07, 0.07), _rng.randf_range(-0.05, 0.05), _rng.randf_range(-0.07, 0.07)) if t >= SWELL_T else Vector3.ZERO
-		jake_pivot.position = Vector3(jx_pos, jake_y, jake_z) + swell_vib
-		jake_pivot.rotation = Vector3(0.0, PI * 0.5, waddle_roll)
+		jake_pivot.position = Vector3(jx_pos - 0.95 * dive, jake_y, jake_z) + swell_vib
+		jake_pivot.rotation = Vector3(1.38 * dive, PI * 0.5, waddle_roll)
 	if jake_shadow:
 		jake_shadow.position = Vector3(jx_pos, 0.035, jake_z)
 
@@ -1524,11 +1616,12 @@ func _tick_entities(dt: float, beat_pulse: float) -> void:
 		for pn in pns:
 			var sc_p := 1.0 + 0.10 * beat_pulse
 			(pn as Node3D).scale = Vector3(sc_p, sc_p, sc_p) if kind == "full" else Vector3(1.0, sc_p, 1.0)
-		if not bool(ob["hit"]) and absf(ox - world_x) < 0.72 and absf(_lane_to_z(ol) - lane_z) < 0.78:
-			var dodged_it := false
-			if kind == "low" and hero_y > 0.58: dodged_it = true
-			elif kind == "high" and slide_t > 0.0: dodged_it = true
-			if not dodged_it:
+		if ob["arc"] != null:
+			var frames: Array = _props.fence_frames() if kind == "window" else _props.arc_frames()
+			(ob["arc"] as MeshInstance3D).mesh = frames[(int(t * 18.0) + ol * 2) % frames.size()]
+		var half_w := 1.03 if kind == "window" else 0.78      # no slipping between lanes through the gate
+		if not bool(ob["hit"]) and absf(ox - world_x) < 0.72 and absf(_lane_to_z(ol) - lane_z) < half_w:
+			if _touches(kind):
 				ob["hit"] = true
 				_take_fail("obstacle")
 		if not bool(ob["passed"]) and ox < world_x - 1.0:
@@ -1616,9 +1709,19 @@ func _tick_entities(dt: float, beat_pulse: float) -> void:
 			keep_sp.append(sp)
 	sparks = keep_sp
 
+func _touches(kind: String) -> bool:
+	var top := hero_y + (SLIDE_H if slide_t > 0.0 else HERO_H)
+	for span in SOLID[kind]:
+		if float(span[0]) < top and float(span[1]) > hero_y: return true
+	return false
+
+func _land_dust() -> void:
+	_spawn_spark_burst(Vector3(world_x, 0.1, lane_z), Color("00f5ff"), 6)
+
 func _take_fail(_src: String) -> void:
 	if invuln_t > 0.0 or finished or jake_exploded: return
 	var god: bool = (m and m.cheat) or (has_meta("god") and bool(get_meta("god")))
+	if has_meta("trace"): print("jake: HIT %s t=%.2f x=%.1f lane=%d y=%.2f slide=%.2f near=%s" % [_src, t, world_x, lane, hero_y, slide_t, str(obstacles.filter(func(o): return absf(float(o["x"]) - world_x) < 9.0).map(func(o): return "%s%d@%.1f" % [o["kind"], o["lane"], float(o["x"]) - world_x]))])
 	hits_taken += 1
 	stumble_t = STUMBLE_DUR
 	invuln_t = INVULN_DUR
@@ -1742,9 +1845,18 @@ func draw_hud(R: float) -> void:
 	if t < 5.5 and not finished:
 		var a := clampf(1.0 - maxf(0.0, t - 4.0) / 1.5, 0.0, 1.0)
 		var hint := "SWIPE LEFT/RIGHT: LANES   UP: JUMP   DOWN: SLIDE"
+		if not Input.get_connected_joypads().is_empty(): hint = "STICK: LANES   A: JUMP   B: SLIDE"
 		var hw := f.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 		m.draw_rect(Rect2(R * 0.5 - hw * 0.5 - 12, m.FH - 30, hw + 24, 22), Color(0.04, 0.02, 0.10, 0.78 * a))
 		_draw_txt(f, Vector2(R * 0.5 - hw * 0.5, m.FH - 15), hint, 12, Color(1, 1, 1, a))
+
+	var gdx := _gate_dx()
+	if gdx < 24.0 and not finished and jake_shoot_state != "aim":
+		var tip := "A, THEN B IN MID-AIR!" if not Input.get_connected_joypads().is_empty() else "SWIPE UP, THEN DOWN IN MID-AIR!"
+		var tw := f.get_string_size(tip, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+		m.draw_rect(Rect2(R * 0.5 - tw * 0.5 - 12, 44, tw + 24, 26), Color(0.03, 0.18, 0.26, 0.86))
+		m.draw_rect(Rect2(R * 0.5 - tw * 0.5 - 12, 44, tw + 24, 26), Color("19e6ff"), false, 1.3)
+		_draw_txt(f, Vector2(R * 0.5 - tw * 0.5, 62), tip, 17, Color("b8f6ff"))
 
 	if m.state == m.S.PLAY and not m.paused:
 		m._pause_btn(R)
@@ -1768,7 +1880,7 @@ func qa_jump(sec: float, step_override: int = -1) -> void:
 	t = sec
 	world_x = sec * RUN_SPD
 	# Reset transient states cleanly so each QA still is completely isolated
-	jump_t = 0.0; hero_y = 0.0; slide_t = 0.0; stumble_t = 0.0; boost_t = 0.0; invuln_t = 0.0
+	jump_t = 0.0; vel_y = 0.0; _jump_buf = 0.0; hero_y = 0.0; slide_t = 0.0; stumble_t = 0.0; boost_t = 0.0; invuln_t = 0.0; jake_dive_t = 0.0
 	jake_shoot_state = "idle"; jake_shoot_t = 0.0; jake_shoot_cd = 6.5
 	if telegraph_beam: telegraph_beam.visible = false
 	if telegraph_ring: telegraph_ring.visible = false
@@ -1782,8 +1894,9 @@ func qa_jump(sec: float, step_override: int = -1) -> void:
 	boosters.clear()
 	for bul in bullets: (bul["node"] as Node3D).queue_free()
 	bullets.clear()
-	_next_obs_x = world_x + 15.0
-	_next_boost_x = world_x + 28.0
+	_course_i = 0
+	while _course_i < course.size() and float(course[_course_i]["x"]) < world_x + 3.0:
+		_course_i += 1
 	for ci in chunks.size():
 		(chunks[ci]["root"] as Node3D).position.x = world_x + float(ci - 1) * CHUNK_LEN
 	if song_p and song_p.playing:
@@ -1796,62 +1909,45 @@ func qa_force_shoot() -> void:
 	jake_lane = lane
 	_play_jake_clip("jake_shoot")
 
-func _lane_danger(li: int, x_min: float, x_max: float) -> Dictionary:
-	var best_dx := 999.0
-	var kind := ""
-	for ob in obstacles:
-		if int(ob["lane"]) != li: continue
-		var dx := float(ob["x"]) - world_x
-		if dx > x_min and dx < x_max and dx < best_dx:
-			best_dx = dx; kind = String(ob["kind"])
-	for bul in bullets:
-		if int(bul["lane"]) != li: continue
-		var dx := float(bul["x"]) - world_x
-		if dx > -0.5 and dx < 10.5:
-			best_dx = minf(best_dx, maxf(0.5, dx)); kind = "bullet"
-	if jake_shoot_state == "aim" and jake_shoot_t > 0.35 and jake_shoot_lane == li:
-		best_dx = minf(best_dx, 4.5); kind = "bullet"
-	return {"dx": best_dx, "kind": kind}
-
+## QA player: looks at the next row, walks to its easiest lane, then jumps / slides / does the gate move.
 func bot_step() -> void:
 	if finished or jake_exploded: return
-	var cur := _lane_danger(lane, -0.4, 9.5)
-	var ck: String = String(cur["kind"])
-	var cdx: float = float(cur["dx"])
-	if ck == "bullet":
-		# Slide under chest-high shot or hop into a completely clear lane!
-		for cand in [1, 0, 2]:
-			if cand == lane: continue
-			if String(_lane_danger(cand, -0.5, 9.5)["kind"]) == "":
-				_try_lane(1 if cand > lane else -1); return
-		_try_slide(); return
-	if ck != "":
-		# If an adjacent lane is completely clear for the next 9.5 m, take it immediately!
-		if cdx > 2.2:
-			for cand in [1, 0, 2]:
-				if cand == lane: continue
-				if abs(cand - lane) == 1 and String(_lane_danger(cand, -0.5, 9.5)["kind"]) == "":
-					_try_lane(1 if cand > lane else -1); return
-		if ck == "low" and cdx < 4.6:
-			_try_jump(); return
-		elif ck == "high" and cdx < 4.8:
-			_try_slide(); return
-		elif ck == "full":
-			# Pick least-bad adjacent lane (clear > jump/slide > blocked)
-			for cand in [1, 0, 2]:
-				if cand == lane or abs(cand - lane) != 1: continue
-				var ck2: String = String(_lane_danger(cand, -0.5, 7.5)["kind"])
-				if ck2 != "full" and ck2 != "bullet":
-					_try_lane(1 if cand > lane else -1); return
-		return
-	# Opportunistically grab boosters when lane is clear
-	if gap_step > 0:
-		for b in boosters:
-			var dx := float(b["x"]) - world_x
-			var bl := int(b["lane"])
-			if dx > 2.5 and dx < 9.5 and bl != lane and abs(bl - lane) == 1:
-				if String(_lane_danger(bl, -0.5, 9.5)["kind"]) == "":
-					_try_lane(1 if bl > lane else -1); return
+	var near := 999.0
+	for ob in obstacles:
+		var dx := float(ob["x"]) - world_x
+		if dx > -0.75 and dx < near: near = dx      # not before the last row is fully behind
+	var cells := {}
+	for ob in obstacles:
+		if absf(float(ob["x"]) - world_x - near) < 0.1: cells[int(ob["lane"])] = String(ob["kind"])
+	var cost := {"low": 1.0, "stump": 1.0, "high": 1.0, "window": 2.0, "full": 9.0}
+	var best := lane
+	var best_c := 99.0
+	for li in 3:
+		var c: float = float(cost.get(cells.get(li, ""), 0.0)) + 0.1 * absi(li - lane)
+		if c < best_c: best_c = c; best = li
+	if best != lane and near > 1.6 and near < 12.0 and jump_t <= 0.0:
+		_try_lane(signi(best - lane)); return
+	for bul in bullets:     # duck an arriving shot first, on the ground or in mid-air (the jump arc carries on)
+		var bdx := float(bul["x"]) - world_x
+		if int(bul["lane"]) == lane and bdx > -0.6 and bdx < 6.5 and slide_t < 0.2 and (hero_y < 0.85 or vel_y < 0.0):
+			# if the row right ahead needs a jump, take off first (jumping cancels a ground slide), then flatten
+			var k: String = cells.get(lane, "")
+			if (k == "low" or k == "stump") and near < 5.6 and jump_t <= 0.0: _try_jump()
+			_try_slide()
+			return
+	var mine: String = cells.get(lane, "") if near < 5.4 else ""
+	if mine == "window":
+		if jump_t <= 0.0: _try_jump()
+		else: _try_slide()
+	elif (mine == "low" or mine == "stump") and near < 4.6 and jump_t <= 0.0:
+		_try_jump()
+	elif mine == "high" and near < 4.8 and slide_t < (near + 0.9) / RUN_SPD:
+		_try_slide()
+	elif mine == "":
+		if gap_step > 0:
+			for b in boosters:
+				var dx := float(b["x"]) - world_x
+				if dx > 2.5 and dx < mini(9.5, int(near)) and int(b["lane"]) != lane: _try_lane(signi(int(b["lane"]) - lane))
 
 func qa_info() -> String:
 	var clips := jake_ap.get_animation_list() if jake_ap else PackedStringArray()

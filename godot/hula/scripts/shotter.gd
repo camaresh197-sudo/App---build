@@ -1030,6 +1030,10 @@ func _jake_run(a: Array, m) -> void:
 	var b = m.boss
 	if b == null:
 		print("jake: NO BOSS NODE"); return
+	if a.size() > 4:      # rebuild the course from a chosen seed
+		b.course_seed = int(a[4])
+		b.course = b.build_course(b.course_seed)
+		b.qa_jump(0.0)
 	b.set_meta("noclock", true)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	print("jake: init ", b.qa_info())
@@ -1049,6 +1053,16 @@ func _jake_run(a: Array, m) -> void:
 			{"name": "08_swell_peak", "t": 116.1, "step": 0, "act": "run", "frames": 18},
 			{"name": "09_explosion_guts", "t": 116.70, "step": 0, "act": "explode", "frames": 34},
 		]
+		for row in b.course:      # first jump-then-slide gate: mid-air, flat, going through
+			if row["kind"] == "window":
+				shots_plan.insert(0, {"name": "10_gate_dive", "t": (float(row["x"]) - 5.0) / 15.6, "step": 0, "act": "gate", "frames": 17})
+				shots_plan.insert(0, {"name": "11_gate_ahead", "t": (float(row["x"]) - 11.0) / 15.6, "step": 0, "act": "run", "frames": 8})
+				break
+		for kind in ["stump", "full"]:
+			for row in b.course:
+				if float(row["x"]) > 200.0 and row["cells"].values().has(kind):
+					shots_plan.insert(0, {"name": "12_" + kind, "t": (float(row["x"]) - 9.0) / 15.6, "step": 0, "act": "run", "frames": 8})
+					break
 		for sp in shots_plan:
 			var nm: String = String(sp["name"])
 			var ts: float = float(sp["t"])
@@ -1057,6 +1071,9 @@ func _jake_run(a: Array, m) -> void:
 			var nf: int = int(sp["frames"])
 			b.qa_jump(ts, stp)
 			if act == "jump": b._try_jump()
+			elif act == "gate":
+				b._try_jump()
+				b._try_slide()
 			elif act == "slide": b._try_slide()
 			elif act == "shoot": b.qa_force_shoot()
 			for _k in nf:
@@ -1101,6 +1118,42 @@ func _jake_run(a: Array, m) -> void:
 		var slid: bool = b.slide_t > 0.0
 		print("jake: touchtest press=%s lane_l=%d flick=%d diag=%d diag_jump=%s jumped=%s slid=%s" % [str(r_p), lane_after_l, lane_after_flick, lane_after_diag, str(jumped_diag), str(jumped), str(slid)])
 
+		# one finger, never lifted: up then down = jump, then slide while still airborne
+		b.hero_y = 0.0; b.vel_y = 0.0; b.jump_t = 0.0; b.slide_t = 0.0; b._jump_buf = 0.0
+		b.handle_touch(t_dn, Vector2(300, 180))
+		var du := InputEventScreenDrag.new(); du.index = 3; b.handle_touch(du, Vector2(300, 130))
+		for _k in 6: b.tick(1.0 / 60.0)
+		b.handle_touch(du, Vector2(300, 180)); b.handle_touch(t_up, Vector2(300, 180))
+		print("jake: updowntest airborne=%s sliding=%s y=%.2f" % [str(b.jump_t > 0.0), str(b.slide_t > 0.0), b.hero_y])
+
+		# jump -> swipe down in the air -> flat through the gate band; standing or ground-sliding is hit
+		var rep: Array = []
+		for how in ["stand", "slide", "jump", "jump_slide"]:
+			b.hero_y = 0.0; b.vel_y = 0.0; b.jump_t = 0.0; b.slide_t = 0.0; b._jump_buf = 0.0
+			if how.begins_with("jump"): b._try_jump()
+			if how == "jump_slide" or how == "slide": b._try_slide()
+			b.vel_y = b.vel_y; b.set_meta("god", true)
+			for _k in 18: b.tick(1.0 / 60.0)
+			rep.append("%s:y=%.2f hit=%s" % [how, b.hero_y, str(b._touches("window"))])
+		b.set_meta("god", false)
+		print("jake: gatetest ", rep)
+		# controller: A jumps, B slides, stick changes lane
+		b.hero_y = 0.0; b.vel_y = 0.0; b.jump_t = 0.0; b.slide_t = 0.0; b.lane = 1; b.invuln_t = 0.0
+		var pa := InputEventJoypadButton.new(); pa.button_index = JOY_BUTTON_A; pa.pressed = true; b._input(pa)
+		var pj: bool = b.jump_t > 0.0
+		var pb := InputEventJoypadButton.new(); pb.button_index = JOY_BUTTON_B; pb.pressed = true; b._input(pb)
+		var st := InputEventJoypadMotion.new(); st.axis = JOY_AXIS_LEFT_X; st.axis_value = -0.9; b._input(st); b._input(st)
+		print("jake: padtest jump=%s slide=%s lane=%d" % [str(pj), str(b.slide_t > 0.0), b.lane])
+		var sig := {}
+		for sd in [1, 2, 3, 1]:
+			var c: Array = b.build_course(sd)
+			var count := {}
+			var order := ""
+			for row in c:
+				count[row["kind"]] = int(count.get(row["kind"], 0)) + 1
+				order += String(row["kind"]).left(2)
+			print("jake: course seed=%d rows=%d boosts=%d %s order_hash=%d" % [sd, c.size(), c.filter(func(r): return r.has("boost")).size(), str(count), order.hash()])
+
 		b._take_fail("obstacle"); b.invuln_t = 0.0
 		var g1: int = b.gap_step
 		b._take_booster()
@@ -1113,6 +1166,7 @@ func _jake_run(a: Array, m) -> void:
 		return
 
 	# Full bot playthrough test (headless, accelerated): survive full 119.25s song + verify explosion + win!
+	b.set_meta("trace", true)
 	var steps := 0
 	while m.boss and m.state == m.S.PLAY and not b.finished and steps < 9000:
 		b.bot_step()

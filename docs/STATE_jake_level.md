@@ -51,3 +51,14 @@
 - **Audio QA (`/tmp/jake_audio_qa.gd`):** `PRE rms=-18.55 dB peak=-8.39 dB | POST rms=-12.56 dB peak=-2.39 dB` (clean headroom, zero clipping).
 - **Remaining / Unverified:** Real phone playtest (touch feel + Android GPU framerate) awaits user's word to merge `greg-jake-level` -> `godot` and trigger `godot-apk`.
 
+
+---
+
+## 4. Wren pass (2026-12-24): random course, new props, real jump
+- **User request:** random course with the same difficulty every run; speakers in vines; electric tree stumps; a jump-then-slide-in-mid-air setup; swipe down slides on mobile; jump + another button on controller.
+- **Course:** `build_course(seed)` in `jake_level.gd` (new seed each run; `set_meta("seed", n)` fixes it). Every seed has 115 rows, 7 boosters and the same count of each row type per song section; only order and lanes change. Shot gaps are fixed (`SHOT_GAPS`).
+- **Jump:** physics (`JUMP_V 10`, `GRAVITY 27`); sliding in the air keeps the arc; a swipe during a slide extends it; one finger up-then-down works.
+- **Gate (`window`):** hit boxes `[0,1.0]` + `[2.75,9]`; only jump then slide clears it. All 3 lanes, 11 per run.
+- **Controller:** A / d-pad up jump, B / X / d-pad down slide, d-pad or left stick lanes, Start pauses.
+- **Props:** `scripts/jake_props.gd` (vines, stumps + arcs, gate), procedural, no new assets.
+- **Checks:** `jake bot <seed>` 8 seeds, 0 hits, all 3 stars; `jake fail` touch / up-down / gate / pad / 3-fail all pass; 13 stills rendered (359-455 draws). Not played on a phone or a real controller.
