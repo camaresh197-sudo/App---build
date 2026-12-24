@@ -772,3 +772,6 @@ Suit hips are at 1.37 m, the hero's at 0.78 m, and the ratios differ per limb (l
 
 ### W383 (2026-12-23) The hero's face is a function: sculpt it there
  The head is built in `hero3d.gd` from `_face_pt()`; brows, lips and mustache sit on `_skin_z()` and follow it. `_sculpt()` (last step of `_face_pt`) holds cheekbones, hollows, jaw taper, chin and brow; `sculpt()` in tools/hero_outfit/face.py must stay the same function so the paint lands on the bones. Leave the eye sockets alone (lids are fitted to them) and everything behind z -0.03 (hair, collar). `/tmp`-style preview: shade the vertices of head.npz in numpy, 5 s a try instead of a minute in Godot.
+
+### W384 (2026-12-24) Take tempo and key from how the user says the line
+ A spoken reference already holds the hook: `pyworld.harvest` for the pitch and an RMS onset list for the timing gave 128 BPM (CHIs 0.94 s apart = two beats, "cha cha cha" 0.24 s = eighths) and Bb4 falling to F3, so key and lead line follow the voice. A synth mix needs each bus set to a level measured only where it plays (`WANT` in tools/chili_song/build_beat.py); fixed gains put the drums 20 dB under the kick.
