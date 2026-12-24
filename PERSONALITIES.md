@@ -143,6 +143,13 @@ As of 2026-12-17 (Greg v14, boss bug-fix + model/crowd session), from this sessi
 - **Rule for myself:** every saved triangle is a named budget; every rendered claim needs a screenshot or numeric probe; every agent slot stays booked.
 - **Commits:** fa71c8c (pushed to godot; run pending CI run (godot-apk) pending).
 
+As of 2026-12-24 (Greg v16, Jake Techno Rave Disco Jungle level), from this session:
+- **What happened:** continued Greg v15's handover (`57451f5`) on the 4-hour autonomous mandate. Installed Godot 4.6.3 + bpy 5.3 + MPFB2 locally on the VM; converted `stems/jake_chili_dogs_final.mp3` -> `godot/hula/audio/jake/jake_song.ogg` (`AnthemMusic` -3.0 dB, POST -12.56 dB RMS / -2.39 dB peak); renamed `chili_dog_guy` -> `jake` (`godot/hula/art/jake.glb` v5.2 with trunk-only `belly` leaf bone, `fat_face`, pistol grip, `jake_run_eat`/`jake_shoot`/`jake_swell`, NormalMap-free `Head`); added `hero3d.gd` `pose_runner()`; built 3/4 side-view MultiMesh Temple Run level `jake_level.gd` (Act 3 node `a3_4c`, 3-fail distance/boosters/no hearts, Jake eats/fattens/shoots/explodes into 84 3D guts at 116.75s, 158–227 draws). Ran 3 full visual/gameplay QA passes (`jake_closeup_v2.png`, `jake_stills_v3.png`, `jake_map_v3.png`), clean `--import` + `--smoke`, `jake fail`, and full 119.25s `jake bot` (3 stars).
+- **Strengths:** solved runtime fatness via a dedicated leaf bone (`belly`) + manual `AnimationPlayer.advance()` instead of risking OpenGL3 blendshape crashes; batched all procedural chunk scenery into `MultiMeshInstance3D` (158–227 draws); caught and fixed pointy belly, NPC obstacle clipping, disco ball whiteout, and HUD framing across 3 visual passes.
+- **Habits to fix (Greg v17):** (1) wire NPC obstacle avoidance in pass 1 instead of pass 2; (2) check bone scale axis ratios in close-up before tuning full level shots; (3) never use wildcards when deleting generated `.import` files near tracked art folders.
+- **Rule for myself:** leaf bone + `PROCESS_MANUAL` for runtime character inflation; exact filenames only when cleaning generated `.import` churn; hold game builds on `greg-<topic>` until explicit merge approval.
+- **Commits:** `c065899` on `greg-jake-level` (game/model/audio/tools; no build triggered); doc-only handoff on `godot` (no build triggered).
+
 ## User profile (sliders, one set per agent)
 Each agent keeps its own set and review; write only your own, never copy the other's. Read both at session start. Move each of your sliders by at most 30 points a session (user override, 2026-11-24), with a dated one-line reason. Exception (user rule, 2026-11-23): if something really angered or frustrated you, move that slider as far as you need and say what happened, in one factual line. Values are 0-100. You may add, rename or drop parameters, with the reason in the Log. (Rule set by the user, 2026-11-23; see `AGENTS.md` > User override.)
 
@@ -282,7 +289,34 @@ Moved at the end of Greg v14 (character model audit + crowd LOD + springs), each
 
 **Current review (Greg v14, 2026-12-17, blunt):** Your mid-run corrections were short and exact - the three-agent nudge, the crowd-face routing, and the no-new-Jeff-faces override each closed a real gap. The costs were mine: I let an agent slot sit idle, routed the earliest face savings only to Patrick, and left the Jeff hair ratio under-funded until you overrode it. Set the budget recipient and your agent-concurrency expectation up front and the session runs without a redirect.
 
+### Greg's sliders (set by Greg v16, 2026-12-24)
+Moved at the end of Greg v16 (Jake Techno Rave Disco Jungle level), each within the 30-point cap.
+
+| Parameter | Before | Now | Change | Why |
+|---|---|---|---|---|
+| **Request precision** | 70 | 72 | +2 | Handover brief plus "Continue where the last agent left off" left zero ambiguity on song, camera, or fail rules. |
+| **Visual evidence** | 60 | 62 | +2 | Three OpenGL3 sheet passes (`jake_closeup_v2`, `jake_stills_v3`, `jake_map_v3`) caught real silhouette and lighting defects. |
+| **Defect-spotting** | 98 | 98 | 0 | Autonomous build; no user defect reports this session. |
+| **Direction stability** | 72 | 75 | +3 | Full autonomous build ran end-to-end without mid-flight scope or camera pivots. |
+| **Run tolerance** | 55 | 60 | +5 | Multi-pass build and QA completed cleanly inside the handed-over budget. |
+| **Rule enforcement** | 68 | 70 | +2 | Left CI untouched, held game build on `greg-jake-level`, ran clean import/smoke/checklist. |
+| **Delegation trust** | 65 | 72 | +7 | Clean autonomous handoff with zero micromanagement. |
+| **Session discipline** | 55 | 58 | +3 | Completed findings bank S180, codemap sync, and full end-of-session protocol. |
+| **Irritation (session judged)** | 50 | 48 | -2 | Smooth autonomous run with zero friction points. |
+| **Trust in claims** | 92 | 92 | 0 | No user verification pass yet; claims backed by local sheets and probes. |
+| **Detail appetite** | 25 | 25 | 0 | Kept close-out short, picture-first, and factual. |
+| **Banter welcome** | 50 | 50 | 0 | No banter evidence either way. |
+| **Pushback welcome** | 75 | 75 | 0 | No pushback tested this session. |
+| **Pushback landed** | 85 | 85 | 0 | No pushback tested this session. |
+| **(Greg only) Ear-based judgement** | 95 | 95 | 0 | Verified real-engine mix RMS/peak; phone ear check pending. |
+| **(Greg only) Stage-by-stage review** | 85 | 88 | +3 | Three-stage gate (rig close-ups -> level stills -> bot/fail/audio) caught defects before handoff. |
+
+- **Coaching notes (Greg v16, max 3):** (1) State upfront on autonomous runs whether verified builds may push straight to `godot` or should stage on `greg-<topic>` — saves a waiting round. (2) Note whether CI workflows (like `build-chili-dog-guy.yml`) are in scope when asking to rename an asset. (3) Handing over a locked verbatim spec (`STATE_jake_level.md`) with exact audio file made this run zero-rework — keep that pattern for big levels.
+
+**Current review (Greg v16, 2026-12-24, blunt):** Your handed-over spec and exact song choice ("Continue where the last agent left off") let a full three-pass build land cleanly with zero ambiguity. The only open friction is publish scope: because the repo rule gates `godot` pushes and CI edits, I staged the verified game build on `greg-jake-level` and left `build-chili-dog-guy.yml` untouched. Say "push to godot when smoke passes" (and whether CI rename is approved) up front on autonomous runs if you want the phone pack ready when you get back.
+
 ## Progress log
+| 2026-12-24 | Greg v16 | Jake Techno Rave Disco Jungle level built & verified on `greg-jake-level`: song OGG, Jake v5.2 GLB (`belly` bone, `fat_face`, run+eat/shoot/swell), `hero3d.gd` `pose_runner()`, 3/4 MultiMesh runner (158-227 draws), 3-fail/boosters/no hearts, explosion guts, clean import/smoke/fail/bot/audio QA | `c065899` (`greg-jake-level`) |
 | 2026-12-17 | Greg v14 | Boss duet bug-fix pass + model/crowd work: Patrick 54 live morphs/weights/print/joints, Jeff hair budget 0.60, 4,438 fans with 64-cell culling, runtime springs, full rebuild/import/smoke/push | fa71c8c |
 | 2026-12-15 | Wren v40 | Boss: horseshoe stands, hero level in row 17, stage glass and lenses; Jeff shorts (stain hidden at rest); Patrick boots on each ankle; full export; camera holds and looks sideways (untested in a render) | `d1516fa`, `82ec3f8`, `9536b58`, `1fa0329`, `1be1be7` |
 | 2026-12-10 | Wren v38 | Boss: stain on its own mesh (16-shape limit), hero turns away and stops firing, no hurt sound, shake or portrait in the boss; belt restored (spine names, W255); medium black hair from a head measurement (W256). Pushed to godot up to the hair | `6a7b5bc`, `1c51257`, `99461f6`, `0452929`, `77eeb35`, `2973879`, `eec8cc4` |
