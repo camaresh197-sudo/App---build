@@ -174,7 +174,12 @@ func start_run(level_id := "", goal := 0) -> void:
 	snd.start_music()
 
 func _end_boss() -> void:
-	if boss: boss.queue_free(); boss = null
+	if boss:
+		var old := boss
+		boss = null
+		if old.has_method("on_finish"): old.on_finish()
+		if old.get_parent() == self: remove_child(old)
+		old.free()
 
 func open_map() -> void:
 	_end_boss()
