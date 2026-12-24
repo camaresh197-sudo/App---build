@@ -1145,6 +1145,27 @@ func _try_slide() -> void:
 			jump_t = 0.0
 			hero_y = 0.0
 
+func _process_swipe_delta(pos: Vector2, is_release: bool) -> bool:
+	var d: Vector2 = pos - _swipe_start
+	var thresh: float = (10.0 if is_release else 14.0) if not _swipe_fired else 34.0
+	if d.length() < thresh:
+		return false
+	# Give horizontal lane swipes a slight edge so slightly angled thumb flicks change lanes reliably.
+	if absf(d.y) > absf(d.x) * 1.15:
+		if not _swipe_fired:
+			if d.y < 0.0: _try_jump()
+			else: _try_slide()
+			_swipe_fired = true
+			_swipe_start = pos
+			return true
+		return false
+	else:
+		_try_lane(-1 if d.x < 0.0 else 1)
+		_swipe_fired = true
+		# Re-anchor start so a long swipe can cross 2 lanes without lifting, while a normal flick moves 1 lane.
+		_swipe_start = pos
+		return true
+
 func _input(e: InputEvent) -> void:
 	if finished or _frozen or m == null or m.paused or m.state != m.S.PLAY: return
 	if e is InputEventKey and e.pressed and not e.echo:
@@ -1153,16 +1174,6 @@ func _input(e: InputEvent) -> void:
 		elif kc in [KEY_RIGHT, KEY_D]: _try_lane(1)
 		elif kc in [KEY_UP, KEY_W, KEY_SPACE]: _try_jump()
 		elif kc in [KEY_DOWN, KEY_S, KEY_CTRL]: _try_slide()
-	elif e is InputEventScreenDrag and _swipe_id >= 0 and (e as InputEventScreenDrag).index == _swipe_id and not _swipe_fired:
-		var pos: Vector2 = m._to_field((e as InputEventScreenDrag).position)
-		var d: Vector2 = pos - _swipe_start
-		if d.length() >= 22.0:
-			_swipe_fired = true
-			if absf(d.x) > absf(d.y):
-				_try_lane(-1 if d.x < 0.0 else 1)
-			else:
-				if d.y < 0.0: _try_jump()
-				else: _try_slide()
 
 func handle_touch(e: InputEvent, pos: Vector2) -> bool:
 	if finished or m == null or m.paused: return false
@@ -1178,8 +1189,15 @@ func handle_touch(e: InputEvent, pos: Vector2) -> bool:
 			return true
 		else:
 			if te.index == _swipe_id:
+				if not _swipe_fired:
+					_process_swipe_delta(pos, true)
 				_swipe_id = -1
 				_swipe_fired = false
+			return true
+	elif e is InputEventScreenDrag:
+		var de := e as InputEventScreenDrag
+		if _swipe_id >= 0 and de.index == _swipe_id:
+			_process_swipe_delta(pos, false)
 			return true
 	return false
 

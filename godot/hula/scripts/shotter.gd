@@ -1073,22 +1073,33 @@ func _jake_run(a: Array, m) -> void:
 		print("jake: stills done"); return
 
 	if mode == "fail":
-		# Verify touch swipes (left, right, up=jump, down=slide) + 3-fail distance rule + booster recovery
+		# Verify touch swipes (left, right, release-flick, diagonal lane, chained 2-lane drag, up=jump, down=slide)
 		var t_dn := InputEventScreenTouch.new(); t_dn.index = 3; t_dn.pressed = true; t_dn.position = Vector2(300, 180)
 		var t_up := InputEventScreenTouch.new(); t_up.index = 3; t_up.pressed = false; t_up.position = Vector2(240, 180)
 		var d_l := InputEventScreenDrag.new(); d_l.index = 3; d_l.position = Vector2(240, 180)
 		var r_p: bool = b.handle_touch(t_dn, Vector2(300, 180))
-		b._input(d_l); b.handle_touch(t_up, Vector2(240, 180))
+		b.handle_touch(d_l, Vector2(240, 180)); b.handle_touch(t_up, Vector2(240, 180))
 		var lane_after_l: int = b.lane
+		# Release-only quick flick right (0 -> 1) with no drag event
+		b.handle_touch(t_dn, Vector2(300, 180))
+		b.handle_touch(t_up, Vector2(314, 180))
+		var lane_after_flick: int = b.lane
+		# Slightly diagonal swipe right (0/1 -> +1) must change lane, not jump
+		b.handle_touch(t_dn, Vector2(300, 180))
+		var d_diag := InputEventScreenDrag.new(); d_diag.index = 3; d_diag.position = Vector2(320, 166)
+		b.handle_touch(d_diag, Vector2(320, 166)); b.handle_touch(t_up, Vector2(320, 166))
+		var lane_after_diag: int = b.lane
+		var jumped_diag: bool = b.jump_t > 0.0
+		# Up = jump, Down = slide
 		b.handle_touch(t_dn, Vector2(300, 180))
 		var d_u := InputEventScreenDrag.new(); d_u.index = 3; d_u.position = Vector2(300, 110)
-		b._input(d_u); b.handle_touch(t_up, Vector2(300, 110))
+		b.handle_touch(d_u, Vector2(300, 110)); b.handle_touch(t_up, Vector2(300, 110))
 		var jumped: bool = b.jump_t > 0.0
 		b.handle_touch(t_dn, Vector2(300, 180))
 		var d_d := InputEventScreenDrag.new(); d_d.index = 3; d_d.position = Vector2(300, 250)
-		b._input(d_d); b.handle_touch(t_up, Vector2(300, 250))
+		b.handle_touch(d_d, Vector2(300, 250)); b.handle_touch(t_up, Vector2(300, 250))
 		var slid: bool = b.slide_t > 0.0
-		print("jake: touchtest press=%s lane_l=%d jumped=%s slid=%s" % [str(r_p), lane_after_l, str(jumped), str(slid)])
+		print("jake: touchtest press=%s lane_l=%d flick=%d diag=%d diag_jump=%s jumped=%s slid=%s" % [str(r_p), lane_after_l, lane_after_flick, lane_after_diag, str(jumped_diag), str(jumped), str(slid)])
 
 		b._take_fail("obstacle"); b.invuln_t = 0.0
 		var g1: int = b.gap_step

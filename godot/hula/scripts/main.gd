@@ -118,6 +118,8 @@ func _input(e: InputEvent) -> void:
 			touch_id = -1; target = player
 	elif e is InputEventScreenDrag and menu.timing_drag_index >= 0 and e.index == menu.timing_drag_index:
 		menu.timing_move(_to_field(e.position).x)
+	elif e is InputEventScreenDrag and state == S.PLAY and not paused and boss and boss.has_method("handle_touch") and boss.handle_touch(e, _to_field(e.position)):
+		get_tree().root.set_input_as_handled()
 	elif e is InputEventScreenDrag and state == S.PLAY and e.index == look_touch and boss:
 		boss.look_by(e.relative)
 	elif e is InputEventScreenDrag and state == S.PLAY and e.index == touch_id:
