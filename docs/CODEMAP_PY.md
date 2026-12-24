@@ -11,6 +11,7 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
 | `tools/boss_duet/moves.py` | 390 | 10836 |
 | `tools/boss_jeff/build_jeff.py` | 2192 | 36809 |
 | `tools/boss_jeff/v2/build_parts.py` | 410 | 13397 |
+| `tools/jake_level/build_jungle_kit.py` | 1341 | 15237 |
 | `tools/pillar_anims/clips.py` | 885 | 11874 |
 | `tools/pillar_audio/build_songs.py` | 854 | 11398 |
 | `tools/pillar_dancers/build_hybrid.py` | 871 | 10557 |
@@ -319,6 +320,44 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
  377  def boot_extra
  399  def cape_extra
  401    def at
+```
+
+## `tools/jake_level/build_jungle_kit.py`
+
+```text
+  35  def _fbm
+  70  def _height_to_normal
+  84  def _save_rgb
+  94  def gen_bark_textures
+ 122  def gen_leaf_textures
+ 157  def gen_mayan_stone_textures
+ 206  def gen_mushroom_textures
+ 252  def gen_disco_ball_textures
+ 315  def gen_speaker_grill_textures
+ 342  def _load_img
+ 349  def make_pbr_mat
+ 400  def _finish_mesh
+ 415  def _add_tube
+ 480  def _add_box_uv
+ 510  def build_palm_tree
+ 621  def build_tropical_bush
+ 683  def build_glow_mushroom
+ 749  def build_mayan_arch
+ 789  def build_disco_ball
+ 832  def build_obs_low
+ 855  def build_obs_high
+ 883  def build_obs_full
+ 897    def add_woofer
+ 948  def build_obs_boost
+ 982  def build_track_curb
+ 995  def build_bg_temple_ridge
+1043  def build_eq_bar
+1054  def build_guts_meshes
+1107  def gen_disco_tile_textures
+1177  def gen_jungle_ground_textures
+1216  def build_disco_tile
+1224  def build_jungle_ground
+1259  def main
 ```
 
 ## `tools/pillar_anims/clips.py`

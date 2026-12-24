@@ -140,7 +140,9 @@ var sfx_shot_p: AudioStreamPlayer
 var sfx_boom_p: AudioStreamPlayer
 var _song_started := false
 
-# Shared materials
+# Shared materials & sculpted HD asset kit
+const KIT_PATH := "res://art/jake_jungle_kit.glb"
+var _kit: Dictionary = {}
 var _mat_rail: StandardMaterial3D
 var _mat_tile_a: StandardMaterial3D
 var _mat_tile_b: StandardMaterial3D
@@ -151,6 +153,7 @@ var _mat_vine_glow: StandardMaterial3D
 var _mat_low: StandardMaterial3D
 var _mat_low_stripe: StandardMaterial3D
 var _mat_high: StandardMaterial3D
+var _mat_holo: ShaderMaterial
 var _mat_full_body: StandardMaterial3D
 var _mat_full_spk: StandardMaterial3D
 var _mat_full_warn: StandardMaterial3D
@@ -160,6 +163,9 @@ var _mat_crumb_chili: StandardMaterial3D
 var _mat_crumb_must: StandardMaterial3D
 var _mat_dot_a: StandardMaterial3D
 var _mat_dot_b: StandardMaterial3D
+var hero_rim: OmniLight3D
+var _shadow_tex: ImageTexture
+var _hud_font: Font
 
 var _mesh_crumb: SphereMesh
 var _mesh_spark: BoxMesh
@@ -171,6 +177,7 @@ func _ready() -> void:
 	qa_audio_only = OS.get_environment("JAKE_AUDIO_ONLY") == "1"
 	_setup_audio()
 	_setup_viewport()
+	_load_kit()
 	_build_materials()
 	_build_world()
 	_build_hero()
@@ -261,118 +268,214 @@ func _start_song() -> void:
 		song_p.play(0.0)
 		_song_started = true
 
-# ---------------------------------------------------------------- 3D viewport & lights
+# ---------------------------------------------------------------- 3D viewport & lights (Full HD 2x + MSAA 4X + Shadows)
 func _setup_viewport() -> void:
 	vp = SubViewport.new()
 	vp.own_world_3d = true
 	vp.transparent_bg = false
-	vp.msaa_3d = Viewport.MSAA_2X
-	vp.size = Vector2i(960, 448)
+	vp.msaa_3d = Viewport.MSAA_4X
+	vp.size = Vector2i(1544, 720)
 	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if qa_audio_only else SubViewport.UPDATE_ALWAYS
 	add_child(vp)
 
 	world = Node3D.new(); world.name = "JakeWorld"; vp.add_child(world)
 	cam = Camera3D.new()
 	cam.fov = 42.0
-	cam.near = 0.2
-	cam.far = 160.0
+	cam.near = 0.25
+	cam.far = 180.0
 	world.add_child(cam)
 
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
-	var smat := ProceduralSkyMaterial.new()
-	smat.sky_top_color = Color("070218")
-	smat.sky_horizon_color = Color("2b084d")
-	smat.ground_bottom_color = Color("05020e")
-	smat.ground_horizon_color = Color("16082c")
+	var sky_sh := Shader.new()
+	sky_sh.code = """
+shader_type sky;
+void sky() {
+	vec3 d = normalize(EYEDIR);
+	float y = clamp(d.y, -1.0, 1.0);
+	vec3 zenith = vec3(0.015, 0.008, 0.055);
+	vec3 mid_col = vec3(0.085, 0.022, 0.175);
+	vec3 horiz = vec3(0.24, 0.05, 0.28);
+	vec3 cyan_glow = vec3(0.04, 0.22, 0.30);
+	vec3 col = mix(horiz, mid_col, smoothstep(-0.02, 0.26, y));
+	col = mix(col, zenith, smoothstep(0.22, 0.72, y));
+	float az = atan(d.z, d.x);
+	float aur = sin(az * 3.0 + y * 9.0) * 0.5 + 0.5;
+	float aur_band = smoothstep(0.05, 0.30, y) * (1.0 - smoothstep(0.32, 0.68, y));
+	col += mix(vec3(0.18, 0.03, 0.22), cyan_glow, aur) * aur_band * 0.45;
+	float hor_haze = exp(-abs(y) * 10.0);
+	col += vec3(0.22, 0.04, 0.26) * hor_haze * 0.55;
+	// Pinpoint starry night jungle sky
+	vec2 star_uv = floor(vec2(az * 46.0, y * 58.0));
+	float h = fract(sin(dot(star_uv, vec2(127.1, 311.7))) * 43758.5453);
+	float star_mask = step(0.991, h) * smoothstep(0.16, 0.42, y);
+	col += vec3(0.85, 0.92, 1.0) * star_mask * (0.55 + 0.45 * fract(h * 19.3));
+	if (y < -0.02) {
+		col = mix(vec3(0.03, 0.05, 0.06), col, smoothstep(-0.18, -0.02, y));
+	}
+	COLOR = col;
+}
+"""
+	var smat := ShaderMaterial.new()
+	smat.shader = sky_sh
 	sky.sky_material = smat
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("624090")
-	env.ambient_light_energy = 0.82
+	env.ambient_light_color = Color("5a4482")
+	env.ambient_light_energy = 0.72
 	env.fog_enabled = true
-	env.fog_light_color = Color("240844")
-	env.fog_light_energy = 0.95
-	env.fog_density = 0.0155
+	env.fog_light_color = Color("1e083a")
+	env.fog_light_energy = 0.85
+	env.fog_density = 0.0115
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
-	env.glow_intensity = 0.72
-	env.glow_bloom = 0.30
+	env.glow_hdr_threshold = 1.18
+	env.glow_intensity = 0.42
+	env.glow_bloom = 0.16
 	var we := WorldEnvironment.new(); we.environment = env; world.add_child(we)
 
 	sun = DirectionalLight3D.new()
-	sun.light_energy = 1.45
-	sun.light_color = Color("ffe2f7")
-	sun.rotation_degrees = Vector3(-40.0, -28.0, 0.0)
-	sun.shadow_enabled = false
+	sun.light_energy = 1.55
+	sun.light_color = Color("ffebd8")
+	sun.rotation_degrees = Vector3(-42.0, -32.0, 0.0)
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance = 44.0
+	sun.shadow_bias = 0.035
+	sun.shadow_normal_bias = 1.35
+	sun.shadow_blur = 1.3
+	sun.shadow_opacity = 0.74
 	world.add_child(sun)
 
 	fill_l = DirectionalLight3D.new()
-	fill_l.light_energy = 0.72
-	fill_l.light_color = Color("3ce6ff")
-	fill_l.rotation_degrees = Vector3(-18.0, 148.0, 0.0)
+	fill_l.light_energy = 0.62
+	fill_l.light_color = Color("28d8ff")
+	fill_l.rotation_degrees = Vector3(-16.0, 152.0, 0.0)
 	world.add_child(fill_l)
 
 	disco_spot = SpotLight3D.new()
-	disco_spot.light_energy = 4.4
+	disco_spot.light_energy = 5.2
 	disco_spot.light_color = Color("ff44cc")
-	disco_spot.spot_range = 28.0
-	disco_spot.spot_angle = 48.0
+	disco_spot.spot_range = 30.0
+	disco_spot.spot_angle = 44.0
 	world.add_child(disco_spot)
 
 	jake_spot = SpotLight3D.new()
-	jake_spot.light_energy = 5.0
-	jake_spot.light_color = Color("fff2c4")
+	jake_spot.light_energy = 6.2
+	jake_spot.light_color = Color("fff2cc")
 	jake_spot.spot_range = 24.0
-	jake_spot.spot_angle = 36.0
+	jake_spot.spot_angle = 34.0
 	world.add_child(jake_spot)
+
+	hero_rim = OmniLight3D.new()
+	hero_rim.light_color = Color("ffdca8")
+	hero_rim.light_energy = 2.4
+	hero_rim.omni_range = 9.5
+	hero_rim.omni_attenuation = 1.4
+	world.add_child(hero_rim)
 
 func _resize_vp() -> void:
 	if vp == null or m == null: return
 	var r: float = float(m._right())
-	var tw := clampi(int(round(r * 1.25)), 640, 1280)
-	var th := clampi(int(round(m.FH * 1.25)), 360, 720)
+	var tw := clampi(int(round(r * 2.0)), 1280, 1920)
+	var th := clampi(int(round(m.FH * 2.0)), 720, 1080)
 	if vp.size.x != tw or vp.size.y != th:
 		vp.size = Vector2i(tw, th)
 
-# ---------------------------------------------------------------- Procedural textures & materials
-func _make_disco_ball_tex() -> ImageTexture:
-	var img := Image.create(128, 64, false, Image.FORMAT_RGBA8)
-	for y in 64:
-		for x in 128:
-			var gx := x % 8
-			var gy := y % 8
-			var tile_id := (x / 8) * 17 + (y / 8) * 31
-			if gx == 0 or gy == 0:
-				img.set_pixel(x, y, Color(0.08, 0.10, 0.16))
-			else:
-				var h := fposmod(sin(float(tile_id) * 12.9898) * 43758.5453, 1.0)
-				if h > 0.84:
-					img.set_pixel(x, y, Color(1.0, 0.96, 1.0))
-				elif h > 0.62:
-					img.set_pixel(x, y, Color(0.55, 0.95, 1.0))
-				elif h > 0.42:
-					img.set_pixel(x, y, Color(0.95, 0.62, 0.98))
-				else:
-					img.set_pixel(x, y, Color(0.58, 0.66, 0.82))
+# ---------------------------------------------------------------- Sculpted HD GLB asset kit loader
+func _collect_kit_meshes(n: Node) -> void:
+	if n is MeshInstance3D:
+		var mi := n as MeshInstance3D
+		if mi.mesh != null:
+			_kit[mi.name] = mi.mesh
+	for c in n.get_children():
+		_collect_kit_meshes(c)
+
+func _load_kit() -> void:
+	if not ResourceLoader.exists(KIT_PATH):
+		return
+	var ps := load(KIT_PATH) as PackedScene
+	if ps == null:
+		return
+	var inst := ps.instantiate()
+	_collect_kit_meshes(inst)
+	inst.free()
+
+func _kit_mesh(key: String) -> Mesh:
+	if _kit.has(key):
+		return _kit[key] as Mesh
+	return null
+
+# ---------------------------------------------------------------- Fast Helper Textures & Custom Shaders (All heavy PBR baked into jake_jungle_kit.glb!)
+func _tex_from_img(img: Image) -> ImageTexture:
+	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
 
-func _make_tile_tex(base_col: Color, rim_col: Color) -> ImageTexture:
-	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	for y in 64:
-		for x in 64:
-			var d := mini(mini(x, 63 - x), mini(y, 63 - y))
-			if d < 3:
-				img.set_pixel(x, y, rim_col)
-			elif d < 6:
-				img.set_pixel(x, y, base_col.lerp(rim_col, 0.35))
-			else:
-				var cx := (float(x) - 31.5) / 31.5
-				var cy := (float(y) - 31.5) / 31.5
-				var g := clampf(1.0 - (cx * cx + cy * cy) * 0.45, 0.45, 1.0)
-				img.set_pixel(x, y, Color(base_col.r * g, base_col.g * g, base_col.b * g))
-	return ImageTexture.create_from_image(img)
+func _make_soft_glow_tex() -> ImageTexture:
+	var sz := 32
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var half := float(sz) * 0.5
+	for y in sz:
+		for x in sz:
+			var dx := (float(x) + 0.5 - half) / half
+			var dy := (float(y) + 0.5 - half) / half
+			var r2 := dx * dx + dy * dy
+			var a := exp(-r2 * 4.8) * clampf(1.0 - r2, 0.0, 1.0)
+			img.set_pixel(x, y, Color(1.0, 1.0, 1.0, a))
+	return _tex_from_img(img)
+
+func _make_splat_tex() -> ImageTexture:
+	var sz := 64
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var half := float(sz) * 0.5
+	for y in sz:
+		for x in sz:
+			var dx := (float(x) + 0.5 - half) / half
+			var dy := (float(y) + 0.5 - half) / half
+			var r := sqrt(dx * dx + dy * dy)
+			var ang := atan2(dy, dx)
+			var lobe := 0.62 + 0.22 * sin(ang * 5.0 + 0.7) + 0.14 * cos(ang * 9.0 - 1.2) + 0.08 * sin(ang * 13.0)
+			var a := clampf((lobe - r) * 8.0, 0.0, 1.0)
+			var col := Color(0.54, 0.05, 0.07, a * 0.92).lerp(Color(0.88, 0.56, 0.05, a * 0.92), clampf(sin(ang * 7.0 + r * 6.0) * 0.5, 0.0, 0.35))
+			img.set_pixel(x, y, col)
+	return _tex_from_img(img)
+
+func _make_laser_shader() -> Shader:
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode blend_add, unshaded, cull_disabled, depth_draw_never;
+uniform vec4 beam_color : source_color = vec4(0.0, 0.95, 1.0, 0.28);
+uniform float time_s = 0.0;
+void fragment() {
+	float fres = pow(abs(dot(normalize(NORMAL), normalize(VIEW))), 2.1);
+	float vfade = smoothstep(0.0, 0.18, UV.y) * smoothstep(1.0, 0.12, UV.y);
+	float shimmer = 0.82 + 0.18 * sin(UV.x * 24.0 + UV.y * 8.0 - time_s * 6.0);
+	float a = beam_color.a * fres * vfade * shimmer;
+	ALBEDO = beam_color.rgb * 1.45;
+	ALPHA = a;
+}
+"""
+	return sh
+
+func _make_holo_curtain_mat() -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode blend_add, unshaded, cull_disabled, depth_draw_never;
+uniform vec4 col_a : source_color = vec4(1.0, 0.12, 0.62, 0.52);
+void fragment() {
+	float scan = 0.55 + 0.45 * sin(UV.y * 44.0 - TIME * 12.0);
+	float edge = smoothstep(0.0, 0.14, UV.y) * smoothstep(1.0, 0.86, UV.y);
+	float border = pow(1.0 - edge, 2.0) * 1.6;
+	ALBEDO = col_a.rgb * (1.2 + border * 1.4);
+	ALPHA = clamp(col_a.a * (0.45 * scan + border), 0.0, 0.92);
+}
+"""
+	var sm := ShaderMaterial.new()
+	sm.shader = sh
+	return sm
 
 func _std_mat(col: Color, rough := 0.55, metal := 0.0, emit := Color.BLACK, emit_e := 0.0, transp := false) -> StandardMaterial3D:
 	var mt := StandardMaterial3D.new()
@@ -389,47 +492,74 @@ func _std_mat(col: Color, rough := 0.55, metal := 0.0, emit := Color.BLACK, emit
 	return mt
 
 func _build_materials() -> void:
-	_mat_rail = _std_mat(Color("00f5ff"), 0.2, 0.35, Color("00f5ff"), 2.4)
-	_mat_tile_a = _std_mat(Color.WHITE, 0.18, 0.45, Color("ff2fa0"), 0.52)
-	_mat_tile_a.albedo_texture = _make_tile_tex(Color("220e42"), Color("ff48b0"))
-	_mat_tile_b = _std_mat(Color.WHITE, 0.18, 0.45, Color("00f5ff"), 0.46)
-	_mat_tile_b.albedo_texture = _make_tile_tex(Color("0e2144"), Color("38f6ff"))
-	_mat_eq = _std_mat(Color("39ff14"), 0.22, 0.15, Color("39ff14"), 2.3)
-	_mat_palm_glow = _std_mat(Color("16dc6a"), 0.45, 0.05, Color("10c85c"), 0.55)
-	_mat_fern_deep = _std_mat(Color("0b523c"), 0.65, 0.0, Color("128c5c"), 0.30)
-	_mat_vine_glow = _std_mat(Color("ff3ec8"), 0.25, 0.0, Color("ff3ec8"), 2.0)
+	_mat_rail = _std_mat(Color("00f5ff"), 0.18, 0.45, Color("00f5ff"), 2.1)
+
+	# Use pre-baked 512x512 beveled glass PBR materials straight from DiscoTileA / DiscoTileB!
+	var km_ta := _kit_mesh("DiscoTileA")
+	var km_tb := _kit_mesh("DiscoTileB")
+	if km_ta != null and km_ta.get_surface_count() > 0 and km_ta.surface_get_material(0) is StandardMaterial3D:
+		_mat_tile_a = (km_ta.surface_get_material(0) as StandardMaterial3D).duplicate()
+		_mat_tile_a.clearcoat_enabled = true
+		_mat_tile_a.clearcoat = 0.72
+		_mat_tile_a.clearcoat_roughness = 0.10
+	else:
+		_mat_tile_a = _std_mat(Color("240b46"), 0.14, 0.52, Color("ff3ea8"), 0.78)
+	if km_tb != null and km_tb.get_surface_count() > 0 and km_tb.surface_get_material(0) is StandardMaterial3D:
+		_mat_tile_b = (km_tb.surface_get_material(0) as StandardMaterial3D).duplicate()
+		_mat_tile_b.clearcoat_enabled = true
+		_mat_tile_b.clearcoat = 0.72
+		_mat_tile_b.clearcoat_roughness = 0.10
+	else:
+		_mat_tile_b = _std_mat(Color("0c2046"), 0.14, 0.52, Color("22f2ff"), 0.72)
+
+	_mat_eq = _std_mat(Color("39ff14"), 0.22, 0.35, Color("39ff14"), 1.9)
+	_mat_palm_glow = _std_mat(Color("16dc6a"), 0.42, 0.05, Color("10c85c"), 0.42)
+	_mat_fern_deep = _std_mat(Color("0b523c"), 0.60, 0.0, Color("128c5c"), 0.22)
+	_mat_vine_glow = _std_mat(Color("ff3ec8"), 0.25, 0.0, Color("ff3ec8"), 1.8)
 	_mat_low = _std_mat(Color("8a3b08"), 0.65, 0.1, Color("ff7b00"), 0.45)
-	_mat_low_stripe = _std_mat(Color("ffe600"), 0.22, 0.2, Color("ffdd00"), 2.4)
-	_mat_high = _std_mat(Color("ff1e9e"), 0.22, 0.25, Color("ff22b8"), 2.5)
+	_mat_low_stripe = _std_mat(Color("ffe600"), 0.22, 0.2, Color("ffdd00"), 2.2)
+	_mat_high = _std_mat(Color("ff1e9e"), 0.22, 0.25, Color("ff22b8"), 2.2)
+	_mat_holo = _make_holo_curtain_mat()
 	_mat_full_body = _std_mat(Color("1d1136"), 0.38, 0.48, Color("5a1ec8"), 0.35)
-	_mat_full_spk = _std_mat(Color("00f5ff"), 0.18, 0.55, Color("00f5ff"), 2.6)
-	_mat_full_warn = _std_mat(Color("ff2e63"), 0.22, 0.2, Color("ff2e63"), 2.4)
-	_mat_boost = _std_mat(Color("ffe600"), 0.14, 0.35, Color("ffdd00"), 3.4)
-	_mat_bullet = _std_mat(Color("ff4400"), 0.18, 0.1, Color("ffaa00"), 3.8)
-	_mat_crumb_chili = _std_mat(Color("7c2810"), 0.45, 0.0, Color("441004"), 0.25)
-	_mat_crumb_must = _std_mat(Color("ffda1a"), 0.25, 0.0, Color("ffbb00"), 0.9)
-	_mat_dot_a = _std_mat(Color(0.0, 0.95, 1.0, 0.72), 0.1, 0.0, Color("00f5ff"), 3.2, true)
+	_mat_full_spk = _std_mat(Color("00f5ff"), 0.18, 0.55, Color("00f5ff"), 2.4)
+	_mat_full_warn = _std_mat(Color("ff2e63"), 0.22, 0.2, Color("ff2e63"), 2.2)
+	_mat_boost = _std_mat(Color("ffe600"), 0.14, 0.35, Color("ffdd00"), 3.0)
+	_mat_bullet = _std_mat(Color("ff4400"), 0.18, 0.1, Color("ffaa00"), 3.4)
+	_mat_crumb_chili = _std_mat(Color("7c2810"), 0.40, 0.0, Color("441004"), 0.22)
+	_mat_crumb_must = _std_mat(Color("ffda1a"), 0.22, 0.0, Color("ffbb00"), 0.85)
+
+	var glow_tex := _make_soft_glow_tex()
+	_shadow_tex = glow_tex
+	if ResourceLoader.exists("res://fonts/anton.ttf"):
+		_hud_font = load("res://fonts/anton.ttf")
+	_mat_dot_a = _std_mat(Color(0.0, 0.95, 1.0, 0.42), 0.1, 0.0, Color("00f5ff"), 1.65, true)
+	_mat_dot_a.albedo_texture = glow_tex
 	_mat_dot_a.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_mat_dot_b = _std_mat(Color(1.0, 0.22, 0.68, 0.72), 0.1, 0.0, Color("ff2fa0"), 3.2, true)
+	_mat_dot_b = _std_mat(Color(1.0, 0.22, 0.68, 0.42), 0.1, 0.0, Color("ff2fa0"), 1.65, true)
+	_mat_dot_b.albedo_texture = glow_tex
 	_mat_dot_b.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 
-	_mesh_crumb = SphereMesh.new(); _mesh_crumb.radius = 0.085; _mesh_crumb.height = 0.16; _mesh_crumb.radial_segments = 6; _mesh_crumb.rings = 4
-	_mesh_spark = BoxMesh.new(); _mesh_spark.size = Vector3(0.14, 0.14, 0.14)
+	_mesh_crumb = SphereMesh.new(); _mesh_crumb.radius = 0.085; _mesh_crumb.height = 0.16; _mesh_crumb.radial_segments = 8; _mesh_crumb.rings = 5
+	_mesh_spark = BoxMesh.new(); _mesh_spark.size = Vector3(0.12, 0.12, 0.12)
 
-func _add_mesh(parent: Node3D, mesh: Mesh, mat: Material, pos := Vector3.ZERO, rot_deg := Vector3.ZERO, scl := Vector3.ONE) -> MeshInstance3D:
+func _add_mesh(parent: Node3D, mesh: Mesh, mat: Material, pos := Vector3.ZERO, rot_deg := Vector3.ZERO, scl := Vector3.ONE, shadows := true) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
-	mi.material_override = mat
+	if mat != null:
+		mi.material_override = mat
 	mi.position = pos
 	mi.rotation_degrees = rot_deg
 	mi.scale = scl
+	if not shadows:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	return mi
 
-# ---------------------------------------------------------------- Techno Rave Disco Jungle track chunks
-func _mm_add(buckets: Dictionary, key: String, mesh: Mesh, mat: Material, xf: Transform3D) -> void:
+# ---------------------------------------------------------------- Sculpted MultiMesh Techno Rave Disco Jungle
+func _mm_add(buckets: Dictionary, key: String, mesh: Mesh, mat: Material, xf: Transform3D, shadows := true) -> void:
+	if mesh == null: return
 	if not buckets.has(key):
-		buckets[key] = {"mesh": mesh, "mat": mat, "xfs": []}
+		buckets[key] = {"mesh": mesh, "mat": mat, "xfs": [], "shadows": shadows}
 	(buckets[key]["xfs"] as Array).append(xf)
 
 func _mm_flush(parent: Node3D, buckets: Dictionary) -> void:
@@ -445,72 +575,40 @@ func _mm_flush(parent: Node3D, buckets: Dictionary) -> void:
 			mm.set_instance_transform(i, xfs[i] as Transform3D)
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
-		mmi.material_override = b["mat"]
+		if b["mat"] != null:
+			mmi.material_override = b["mat"]
+		if not bool(b["shadows"]):
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(mmi)
 
 func _xf(pos: Vector3, rot_deg := Vector3.ZERO, scl := Vector3.ONE) -> Transform3D:
 	var b := Basis.from_euler(Vector3(deg_to_rad(rot_deg.x), deg_to_rad(rot_deg.y), deg_to_rad(rot_deg.z)))
 	return Transform3D(b.scaled(scl), pos)
 
-func _batch_palm(buckets: Dictionary, pos: Vector3, yaw_deg: float, lean_deg: float, scale_k: float, m_seg: Mesh, m_ring: Mesh, m_fi: Mesh, m_fo: Mesh, mat_trunk: Material, mat_ring: Material, ring_key: String) -> void:
-	var cur := _xf(pos, Vector3(4.0, yaw_deg, lean_deg), Vector3.ONE * scale_k)
-	for si in 3:
-		cur = cur * _xf(Vector3(0.0, 0.0 if si == 0 else 1.85, 0.0), Vector3(0.0, 0.0, -7.5 * float(si)))
-		var sc_r := 1.0 - float(si) * 0.18
-		_mm_add(buckets, "trunk", m_seg, mat_trunk, cur * _xf(Vector3(0.0, 0.95, 0.0), Vector3.ZERO, Vector3(sc_r, 1.0, sc_r)))
-		_mm_add(buckets, ring_key, m_ring, mat_ring, cur * _xf(Vector3(0.0, 1.35, 0.0), Vector3.ZERO, Vector3(sc_r, 1.0, sc_r)))
-	var crown := cur * _xf(Vector3(0.0, 1.85, 0.0))
-	for fi in 7:
-		var ang := float(fi) * (360.0 / 7.0) + float(fi % 2) * 12.0
-		var fp := crown * _xf(Vector3.ZERO, Vector3(0.0, ang, -16.0 - float(fi % 2) * 10.0))
-		_mm_add(buckets, "frond_in", m_fi, _mat_palm_glow, fp * _xf(Vector3(0.70, 0.0, 0.0)))
-		var tip := fp * _xf(Vector3(1.38, 0.0, 0.0), Vector3(0.0, 0.0, -28.0))
-		if fi % 2 == 1:
-			_mm_add(buckets, "frond_out_d", m_fo, _mat_fern_deep, tip * _xf(Vector3(0.65, 0.0, 0.0)))
-		else:
-			_mm_add(buckets, "frond_out_g", m_fo, _mat_palm_glow, tip * _xf(Vector3(0.65, 0.0, 0.0)))
-
-func _batch_fern_bush(buckets: Dictionary, pos: Vector3, scale_k: float, m_lf: Mesh, mat_leaf: Material, key: String) -> void:
-	var base_xf := _xf(pos, Vector3.ZERO, Vector3.ONE * scale_k)
-	for i in 5:
-		var ang := float(i) * 72.0 + pos.x * 13.0
-		var p := base_xf * _xf(Vector3.ZERO, Vector3(0.0, ang, 32.0 + float(i % 2) * 14.0))
-		_mm_add(buckets, key, m_lf, mat_leaf, p * _xf(Vector3(0.58, 0.0, 0.0)))
-
 func _build_world() -> void:
 	track_root = Node3D.new(); track_root.name = "TrackRoot"; world.add_child(track_root)
 	obs_root = Node3D.new(); obs_root.name = "ObsRoot"; world.add_child(obs_root)
 	fx_root = Node3D.new(); fx_root.name = "FxRoot"; world.add_child(fx_root)
 
-	var mat_stone := _std_mat(Color("160e2a"), 0.72, 0.20)
-	var mat_grass := _std_mat(Color("081915"), 0.90, 0.0)
-	var mat_trunk := _std_mat(Color("3b221a"), 0.85, 0.0)
-	var disco_tex := _make_disco_ball_tex()
-	var mat_disco := _std_mat(Color.WHITE, 0.12, 0.92, Color("d8f4ff"), 0.24)
-	mat_disco.albedo_texture = disco_tex
-	mat_disco.emission_texture = disco_tex
-	var mat_mush_a := _std_mat(Color("ff2e97"), 0.30, 0.0, Color("ff2e97"), 1.55)
-	var mat_mush_b := _std_mat(Color("00f5ff"), 0.30, 0.0, Color("00f5ff"), 1.55)
-	var mat_stem := _std_mat(Color("d8cce8"), 0.7, 0.0)
-	var mat_gold := _std_mat(Color("f5b942"), 0.32, 0.75, Color("ffaa00"), 0.45)
+	var mat_stone := _std_mat(Color("160e28"), 0.68, 0.25)
+	var m_floor := BoxMesh.new(); m_floor.size = Vector3(CHUNK_LEN, 0.48, 7.2)
+	var m_ground_fb := PlaneMesh.new(); m_ground_fb.size = Vector2(CHUNK_LEN, 64.0)
+	var m_lane_line := BoxMesh.new(); m_lane_line.size = Vector3(CHUNK_LEN, 0.025, 0.065)
+	var m_tile_fb := BoxMesh.new(); m_tile_fb.size = Vector3(1.94, 0.03, 1.94)
+	var m_eq := BoxMesh.new(); m_eq.size = Vector3(0.46, 1.0, 0.28)
 
-	var m_floor := BoxMesh.new(); m_floor.size = Vector3(CHUNK_LEN, 0.5, 7.6)
-	var m_ground := BoxMesh.new(); m_ground.size = Vector3(CHUNK_LEN, 0.4, 38.0)
-	var m_rail := BoxMesh.new(); m_rail.size = Vector3(CHUNK_LEN, 0.08, 0.12)
-	var m_tile := BoxMesh.new(); m_tile.size = Vector3(1.88, 0.03, 1.88)
-	var m_eq := BoxMesh.new(); m_eq.size = Vector3(0.55, 1.0, 0.32)
-	var m_seg := CylinderMesh.new(); m_seg.top_radius = 0.19; m_seg.bottom_radius = 0.26; m_seg.height = 1.95; m_seg.radial_segments = 8
-	var m_ring := CylinderMesh.new(); m_ring.top_radius = 0.25; m_ring.bottom_radius = 0.25; m_ring.height = 0.12; m_ring.radial_segments = 8
-	var m_fi := BoxMesh.new(); m_fi.size = Vector3(1.45, 0.07, 0.56)
-	var m_fo := BoxMesh.new(); m_fo.size = Vector3(1.35, 0.05, 0.34)
-	var m_lf := BoxMesh.new(); m_lf.size = Vector3(1.25, 0.06, 0.44)
-	var m_ball := SphereMesh.new(); m_ball.radius = 0.82; m_ball.height = 1.64; m_ball.radial_segments = 16; m_ball.rings = 10
-	var m_cable := CylinderMesh.new(); m_cable.top_radius = 0.03; m_cable.bottom_radius = 0.03; m_cable.height = 4.2; m_cable.radial_segments = 6
-	var m_pillar := BoxMesh.new(); m_pillar.size = Vector3(1.0, 5.2, 1.0)
-	var m_arch := BoxMesh.new(); m_arch.size = Vector3(0.75, 0.58, 9.8)
-	var m_mush_cap := SphereMesh.new(); m_mush_cap.radius = 0.65; m_mush_cap.height = 0.65; m_mush_cap.radial_segments = 10; m_mush_cap.rings = 6
-	var m_mush_st := CylinderMesh.new(); m_mush_st.top_radius = 0.15; m_mush_st.bottom_radius = 0.23; m_mush_st.height = 0.92; m_mush_st.radial_segments = 7
-	var m_vine := CylinderMesh.new(); m_vine.top_radius = 0.045; m_vine.bottom_radius = 0.035; m_vine.height = 2.0; m_vine.radial_segments = 6
+	var km_palm := _kit_mesh("PalmTree")
+	var km_bush := _kit_mesh("TropicalBush")
+	var km_mush_a := _kit_mesh("GlowMushroomA")
+	var km_mush_b := _kit_mesh("GlowMushroomB")
+	var km_arch := _kit_mesh("MayanArch")
+	var km_ball := _kit_mesh("DiscoBall")
+	var km_curb := _kit_mesh("TrackCurb")
+	var km_ridge := _kit_mesh("BgTempleRidge")
+	var km_tile_a := _kit_mesh("DiscoTileA")
+	var km_tile_b := _kit_mesh("DiscoTileB")
+	var km_ground := _kit_mesh("JungleGround")
+	var km_eq := _kit_mesh("EqBar")
 
 	for ci in NUM_CHUNKS:
 		var ch := Node3D.new()
@@ -518,105 +616,119 @@ func _build_world() -> void:
 		track_root.add_child(ch)
 		var buckets := {}
 
-		_add_mesh(ch, m_ground, mat_grass, Vector3(0.0, -0.45, -5.0))
-		_add_mesh(ch, m_floor, mat_stone, Vector3(0.0, -0.25, 0.0))
+		if km_ground:
+			_add_mesh(ch, km_ground, null, Vector3(0.0, -0.22, 0.0), Vector3.ZERO, Vector3.ONE, false)
+		else:
+			_add_mesh(ch, m_ground_fb, _std_mat(Color("0a1e16"), 0.88, 0.0), Vector3(0.0, -0.22, -8.0), Vector3.ZERO, Vector3.ONE, false)
+		_add_mesh(ch, m_floor, mat_stone, Vector3(0.0, -0.24, 0.0), Vector3.ZERO, Vector3.ONE, false)
 
-		for rz in [-3.15, -1.025, 1.025, 3.15]:
-			_mm_add(buckets, "rail", m_rail, _mat_rail, _xf(Vector3(0.0, 0.03, float(rz))))
+		# Sculpted beveled Mayan stone curbs + crisp thin glowing inner lane dividers
+		if km_curb:
+			_mm_add(buckets, "curb", km_curb, null, _xf(Vector3(0.0, -0.02, -3.32)))
+			_mm_add(buckets, "curb", km_curb, null, _xf(Vector3(0.0, -0.02, 3.32)))
+		for rz in [-1.025, 1.025]:
+			_mm_add(buckets, "rail", m_lane_line, _mat_rail, _xf(Vector3(0.0, 0.024, float(rz))), false)
 
+		# High-res 512px beveled PBR disco runway tiles
 		for tx in 8:
 			var lx := -CHUNK_LEN * 0.5 + 1.0 + float(tx) * 2.0
 			for li in 3:
 				var lz := (float(li) - 1.0) * LANE_W
 				if (tx + li + ci) % 2 == 0:
-					_mm_add(buckets, "tile_a", m_tile, _mat_tile_a, _xf(Vector3(lx, 0.015, lz)))
+					_mm_add(buckets, "tile_a", km_tile_a if km_tile_a else m_tile_fb, _mat_tile_a, _xf(Vector3(lx, 0.015, lz)), false)
 				else:
-					_mm_add(buckets, "tile_b", m_tile, _mat_tile_b, _xf(Vector3(lx, 0.015, lz)))
+					_mm_add(buckets, "tile_b", km_tile_b if km_tile_b else m_tile_fb, _mat_tile_b, _xf(Vector3(lx, 0.015, lz)), false)
 
-		# 8 animated beat equalizer bars batched into ONE MultiMesh per chunk!
+		# 8 animated beat equalizer bars batched into ONE MultiMesh per chunk
 		var eq_mm := MultiMesh.new()
 		eq_mm.transform_format = MultiMesh.TRANSFORM_3D
-		eq_mm.mesh = m_eq
+		eq_mm.mesh = km_eq if km_eq else m_eq
 		eq_mm.instance_count = 8
 		for bi in 8:
 			var bx := -CHUNK_LEN * 0.5 + 1.0 + float(bi) * 2.0
-			eq_mm.set_instance_transform(bi, _xf(Vector3(bx, 0.5, -3.55)))
+			eq_mm.set_instance_transform(bi, _xf(Vector3(bx, 0.5, -3.72)))
 		var eq_mmi := MultiMeshInstance3D.new()
 		eq_mmi.multimesh = eq_mm
 		eq_mmi.material_override = _mat_eq
+		eq_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		ch.add_child(eq_mmi)
 
-		# Curved jungle palms + neon fern bushes + bioluminescent mushrooms batched into MultiMeshes!
-		for pi in 4:
-			var px := -6.2 + float(pi) * 4.2 + float((ci + pi) % 2) * 0.8
-			var pz := -4.9 if pi % 2 == 0 else -8.4 - float((ci + pi) % 3) * 1.4
-			var sc := 0.92 + 0.28 * float((ci + pi) % 3) * 0.5
-			var rk := "ring_r" if pi % 2 == 0 else "ring_v"
-			_batch_palm(buckets, Vector3(px, 0.0, pz), float((ci * 47 + pi * 73) % 360), -7.0 + float(pi % 2) * 4.0, sc, m_seg, m_ring, m_fi, m_fo, mat_trunk, _mat_rail if pi % 2 == 0 else _mat_vine_glow, rk)
+		# Dense multi-layered sculpted jungle palms (mid-height fronds visible in frame + tall canopy layer)
+		if km_palm:
+			for pi in 5:
+				var px := -6.6 + float(pi) * 3.3 + float((ci + pi) % 2) * 0.65
+				var pz := -4.9 if pi % 2 == 0 else (-8.4 - float((ci + pi) % 3) * 2.3)
+				var sc := (0.72 + 0.16 * float((ci + pi) % 3) * 0.5) if pi % 2 == 0 else (0.94 + 0.24 * float((ci * 3 + pi) % 4) / 3.0)
+				var yaw := float((ci * 53 + pi * 83) % 360)
+				_mm_add(buckets, "palm", km_palm, null, _xf(Vector3(px, -0.22, pz), Vector3(0.0, yaw, 0.0), Vector3.ONE * sc))
 
-		for fi in 6:
-			var fx := -7.0 + float(fi) * 2.8
-			var fz := -4.35 - float((fi + ci) % 3) * 1.25
-			_batch_fern_bush(buckets, Vector3(fx, 0.0, fz), 0.95 + 0.35 * float((fi + ci) % 2), m_lf, _mat_palm_glow if fi % 2 == 0 else _mat_fern_deep, "fern_g" if fi % 2 == 0 else "fern_d")
+		# Lush sculpted tropical monstera/fern bushes along both jungle banks
+		if km_bush:
+			for fi in 7:
+				var fx := -7.2 + float(fi) * 2.4
+				var fz := -4.35 - float((fi + ci) % 3) * 1.45
+				var fsc := 0.88 + 0.42 * float((fi * 3 + ci) % 3) * 0.5
+				_mm_add(buckets, "bush", km_bush, null, _xf(Vector3(fx, -0.22, fz), Vector3(0.0, float((fi * 67 + ci * 41) % 360), 0.0), Vector3.ONE * fsc))
+			for nf in 4:
+				var fx2 := -6.0 + float(nf) * 4.0
+				_mm_add(buckets, "bush", km_bush, null, _xf(Vector3(fx2, -0.22, 4.45), Vector3(0.0, float((nf * 91 + ci * 29) % 360), 0.0), Vector3.ONE * 0.72))
 
-		for mi_i in 3:
-			var mx := -5.4 + float(mi_i) * 5.4
-			var mz := -4.25 if (mi_i + ci) % 2 == 0 else -6.3
-			var ms := 0.78 + 0.42 * float((ci + mi_i) % 2)
-			_mm_add(buckets, "m_st", m_mush_st, mat_stem, _xf(Vector3(mx, 0.45 * ms, mz), Vector3.ZERO, Vector3.ONE * ms))
-			var mk := "m_ca" if mi_i % 2 == 0 else "m_cb"
-			_mm_add(buckets, mk, m_mush_cap, mat_mush_a if mi_i % 2 == 0 else mat_mush_b, _xf(Vector3(mx, 0.92 * ms, mz), Vector3.ZERO, Vector3(1.22, 0.65, 1.22) * ms))
+		# Sculpted bioluminescent spotted mushroom clusters with gills
+		for mi_i in 4:
+			var mx := -6.2 + float(mi_i) * 4.1
+			var mz := -4.20 if (mi_i + ci) % 2 == 0 else -6.4
+			var ms := 0.72 + 0.44 * float((ci + mi_i) % 2)
+			var use_a := (mi_i + ci) % 2 == 0
+			var km_m := km_mush_a if use_a else km_mush_b
+			if km_m:
+				_mm_add(buckets, "m_a" if use_a else "m_b", km_m, null, _xf(Vector3(mx, -0.22, mz), Vector3(0.0, float(mi_i * 75 + ci * 40), 0.0), Vector3.ONE * ms))
+		if km_mush_a and km_mush_b:
+			var near_a := ci % 2 == 0
+			_mm_add(buckets, "m_a" if near_a else "m_b", km_mush_a if near_a else km_mush_b, null, _xf(Vector3(-1.5, -0.22, 4.25), Vector3(0.0, float(ci * 55), 0.0), Vector3.ONE * 0.58))
 
-		for nf in 3:
-			var fx2 := -5.2 + float(nf) * 5.5
-			_batch_fern_bush(buckets, Vector3(fx2, -0.1, 4.45), 0.62, m_lf, _mat_fern_deep, "fern_d")
-			if nf == 1:
-				var mk2 := "m_ca" if ci % 2 == 0 else "m_cb"
-				_mm_add(buckets, mk2, m_mush_cap, mat_mush_a if ci % 2 == 0 else mat_mush_b, _xf(Vector3(fx2 + 1.4, 0.22, 4.15), Vector3.ZERO, Vector3(0.68, 0.36, 0.68)))
+		# Distant misty Mayan temple pyramid & jungle mountain ridge silhouette (kills empty horizon!)
+		if km_ridge and ci % 2 == 0:
+			_mm_add(buckets, "ridge", km_ridge, null, _xf(Vector3(0.0, -0.5, -24.5 - float((ci / 2) % 2) * 5.0), Vector3(0.0, float((ci % 3) * 14 - 14), 0.0), Vector3(1.15, 1.12, 1.0)), false)
 
+		# Carved Mayan temple arch + gleaming high-def mirror disco ball every 2nd chunk
 		var disco_ball: Node3D = null
 		var vines: Array = []
 		if ci % 2 == 0:
-			_mm_add(buckets, "pil_s", m_pillar, mat_stone, _xf(Vector3(0.0, 2.6, -4.4)))
-			_mm_add(buckets, "pil_g", m_pillar, mat_gold, _xf(Vector3(0.0, 5.25, -4.4), Vector3.ZERO, Vector3(1.18, 0.14, 1.18)))
-			_mm_add(buckets, "pil_s", m_pillar, mat_stone, _xf(Vector3(0.0, 2.6, 4.65), Vector3.ZERO, Vector3(0.70, 1.0, 0.70)))
-			_mm_add(buckets, "arch_s", m_arch, mat_stone, _xf(Vector3(0.0, 5.50, 0.10)))
-			_mm_add(buckets, "arch_v", m_arch, _mat_vine_glow, _xf(Vector3(0.0, 5.18, 0.10), Vector3.ZERO, Vector3(0.32, 0.16, 0.98)))
-			for vz in [-3.4, -2.5, -1.6, 1.9, 2.9]:
-				var vpiv := Node3D.new(); vpiv.position = Vector3(0.0, 5.2, float(vz)); ch.add_child(vpiv)
-				_add_mesh(vpiv, m_vine, _mat_palm_glow if int(absf(float(vz) * 10.0)) % 2 == 0 else _mat_vine_glow, Vector3(0.0, -0.95, 0.0), Vector3.ZERO, Vector3(1.0, 0.75 + 0.35 * fposmod(absf(float(vz)), 1.0), 1.0))
-				vines.append(vpiv)
-			_add_mesh(ch, m_cable, mat_gold, Vector3(0.0, 6.7, -1.6))
-			disco_ball = _add_mesh(ch, m_ball, mat_disco, Vector3(0.0, 4.45, -1.6))
+			if km_arch:
+				_mm_add(buckets, "arch", km_arch, null, _xf(Vector3(0.0, -0.22, 0.0)))
+			if km_ball:
+				disco_ball = _add_mesh(ch, km_ball, null, Vector3(0.0, 4.32, -1.65), Vector3.ZERO, Vector3.ONE, false)
 
 		_mm_flush(ch, buckets)
 		chunks.append({"root": ch, "eq_mm": eq_mm, "ball": disco_ball, "vines": vines})
 
-	# Rotating disco-ball light dots batched into 2 MultiMeshes!
+	# Soft radial disco-ball floor reflections batched into 2 MultiMeshes
 	disco_dots_piv = Node3D.new(); disco_dots_piv.name = "DiscoDots"; world.add_child(disco_dots_piv)
-	var m_dot := CylinderMesh.new(); m_dot.top_radius = 0.24; m_dot.bottom_radius = 0.24; m_dot.height = 0.015; m_dot.radial_segments = 8
+	var m_dot := PlaneMesh.new(); m_dot.size = Vector2(0.82, 0.82)
 	var dot_b := {}
 	for di in 24:
 		var ang := float(di) * (TAU / 24.0)
 		var rad := 2.2 + float(di % 4) * 2.1
 		var dx := cos(ang) * rad * 1.45
-		var dz := sin(ang) * minf(rad * 0.55, 2.9)
-		_mm_add(dot_b, "da" if di % 2 == 0 else "db", m_dot, _mat_dot_a if di % 2 == 0 else _mat_dot_b, _xf(Vector3(dx, 0.04, dz)))
+		var dz := sin(ang) * minf(rad * 0.55, 2.8)
+		_mm_add(dot_b, "da" if di % 2 == 0 else "db", m_dot, _mat_dot_a if di % 2 == 0 else _mat_dot_b, _xf(Vector3(dx, 0.042, dz)), false)
 	_mm_flush(disco_dots_piv, dot_b)
 
-	# Sweeping rave laser cones riding ahead of the camera
+	# Volumetric custom-shader sweeping concert light shafts (soft Fresnel + vertical fade!)
+	var laser_sh := _make_laser_shader()
 	var m_laser := CylinderMesh.new()
-	m_laser.top_radius = 0.05; m_laser.bottom_radius = 1.20; m_laser.height = 24.0; m_laser.radial_segments = 10
-	var lcols := [Color("ff2fa0"), Color("00f5ff"), Color("39ff14"), Color("ffe600"), Color("b026ff"), Color("00f5ff")]
+	m_laser.top_radius = 0.08; m_laser.bottom_radius = 1.65; m_laser.height = 24.0; m_laser.radial_segments = 18; m_laser.cap_top = false; m_laser.cap_bottom = false
+	var lcols := [Color("ff2fa0"), Color("00f5ff"), Color("39ff14"), Color("ffd000"), Color("b026ff"), Color("00f5ff")]
 	for li in 6:
 		var piv := Node3D.new()
 		world.add_child(piv)
-		var lmat := _std_mat(Color(lcols[li].r, lcols[li].g, lcols[li].b, 0.20), 0.1, 0.0, lcols[li], 3.0, true)
-		lmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		_add_mesh(piv, m_laser, lmat, Vector3(0.0, -12.0, 0.0))
+		var lmat := ShaderMaterial.new()
+		lmat.shader = laser_sh
+		lmat.set_shader_parameter("beam_color", Color(lcols[li].r, lcols[li].g, lcols[li].b, 0.24))
+		_add_mesh(piv, m_laser, lmat, Vector3(0.0, -12.0, 0.0), Vector3.ZERO, Vector3.ONE, false)
 		lasers.append({
 			"pivot": piv, "mat": lmat, "base_col": lcols[li],
-			"dx": -1.5 + float(li) * 6.0, "z": -6.8 if li % 2 == 0 else -9.8,
+			"dx": -1.5 + float(li) * 6.0, "z": -7.8 if li % 2 == 0 else -11.5,
 			"spd": 1.15 + float(li) * 0.22, "ph": float(li) * 1.15
 		})
 
@@ -641,9 +753,10 @@ func _build_hero() -> void:
 			hero_h3d = h
 			hero_h3d.mood("determined")
 			hero_h3d.pose_runner(0.0, "run", 0.0, 0.0, 1.0)
-	var sm := CylinderMesh.new(); sm.top_radius = 0.56; sm.bottom_radius = 0.56; sm.height = 0.02; sm.radial_segments = 14
-	var smat := _std_mat(Color(0.0, 0.0, 0.0, 0.48), 1.0, 0.0, Color.BLACK, 0.0, true)
-	hero_shadow = _add_mesh(world, sm, smat, Vector3(0.0, 0.035, 0.0))
+	var sm := PlaneMesh.new(); sm.size = Vector2(1.45, 1.45)
+	var smat := _std_mat(Color(0.0, 0.0, 0.0, 0.62), 1.0, 0.0, Color.BLACK, 0.0, true)
+	smat.albedo_texture = _shadow_tex
+	hero_shadow = _add_mesh(world, sm, smat, Vector3(0.0, 0.036, 0.0), Vector3.ZERO, Vector3.ONE, false)
 
 # ---------------------------------------------------------------- Jake 3D mount (res://art/jake.glb)
 func _find_first(n: Node, cls: String) -> Node:
@@ -689,9 +802,10 @@ func _build_jake() -> void:
 					var an := jake_ap.get_animation(nm)
 					if an: an.loop_mode = Animation.LOOP_LINEAR
 				_play_jake_clip("jake_run_eat")
-	var sm := CylinderMesh.new(); sm.top_radius = 0.68; sm.bottom_radius = 0.68; sm.height = 0.02; sm.radial_segments = 14
-	var smat := _std_mat(Color(0.0, 0.0, 0.0, 0.50), 1.0, 0.0, Color.BLACK, 0.0, true)
-	jake_shadow = _add_mesh(world, sm, smat, Vector3(GAP_DISTS[0], 0.035, 0.0))
+	var sm := PlaneMesh.new(); sm.size = Vector2(1.65, 1.65)
+	var smat := _std_mat(Color(0.0, 0.0, 0.0, 0.65), 1.0, 0.0, Color.BLACK, 0.0, true)
+	smat.albedo_texture = _shadow_tex
+	jake_shadow = _add_mesh(world, sm, smat, Vector3(GAP_DISTS[0], 0.036, 0.0), Vector3.ZERO, Vector3.ONE, false)
 
 func _play_jake_clip(clip: String) -> void:
 	if jake_ap == null or clip == jake_clip: return
@@ -767,9 +881,10 @@ func _build_telegraph_and_fx() -> void:
 	exp_flash_sph = _add_mesh(fx_root, em, exp_flash_mat)
 	exp_flash_sph.visible = false
 
-	var sp_m := CylinderMesh.new(); sp_m.top_radius = 1.8; sp_m.bottom_radius = 1.8; sp_m.height = 0.025; sp_m.radial_segments = 18
-	var sp_mat := _std_mat(Color(0.62, 0.08, 0.10, 0.82), 0.18, 0.05, Color("4a060a"), 0.35, true)
-	splat_decal = _add_mesh(fx_root, sp_m, sp_mat)
+	var sp_m := PlaneMesh.new(); sp_m.size = Vector2(4.2, 4.2)
+	var sp_mat := _std_mat(Color.WHITE, 0.14, 0.06, Color("4a060a"), 0.25, true)
+	sp_mat.albedo_texture = _make_splat_tex()
+	splat_decal = _add_mesh(fx_root, sp_m, sp_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
 	splat_decal.visible = false
 
 # ---------------------------------------------------------------- Obstacle & Booster spawning
@@ -783,47 +898,29 @@ func _spawn_obstacle(wx: float, li: int, kind: String) -> void:
 	var pulse_nodes: Array = []
 
 	if kind == "low":
-		# Jungle Bass-Log Barrier (JUMP OVER!) — mossy jungle timber wrapped with glowing yellow hazard coils
-		var log_m := CylinderMesh.new(); log_m.top_radius = 0.36; log_m.bottom_radius = 0.36; log_m.height = 1.72; log_m.radial_segments = 10
-		_add_mesh(nd, log_m, _mat_low, Vector3(0.0, 0.40, 0.0), Vector3(90.0, 0.0, 0.0))
-		var coil_m := TorusMesh.new(); coil_m.inner_radius = 0.35; coil_m.outer_radius = 0.42; coil_m.rings = 12; coil_m.ring_segments = 6
-		for cz in [-0.52, 0.0, 0.52]:
-			var c_mi := _add_mesh(nd, coil_m, _mat_low_stripe, Vector3(0.0, 0.40, float(cz)), Vector3(90.0, 0.0, 0.0))
-			pulse_nodes.append(c_mi)
-		var cap_m := BoxMesh.new(); cap_m.size = Vector3(0.32, 0.82, 0.24)
-		var dark := _std_mat(Color("1c1226"), 0.5, 0.3)
-		_add_mesh(nd, cap_m, dark, Vector3(0.0, 0.41, -0.86))
-		_add_mesh(nd, cap_m, dark, Vector3(0.0, 0.41, 0.86))
+		var km := _kit_mesh("ObsLow")
+		if km:
+			var mi := _add_mesh(nd, km, null)
+			pulse_nodes.append(mi)
+		else:
+			var log_m := CylinderMesh.new(); log_m.top_radius = 0.36; log_m.bottom_radius = 0.36; log_m.height = 1.72
+			_add_mesh(nd, log_m, _mat_low, Vector3(0.0, 0.40, 0.0), Vector3(90.0, 0.0, 0.0))
 	elif kind == "high":
-		# Overhead Disco Laser-Vine Gate (SLIDE UNDER!) — bamboo neon posts + twin hot-pink laser bars + glowing hanging jungle vines
-		var post_m := CylinderMesh.new(); post_m.top_radius = 0.09; post_m.bottom_radius = 0.12; post_m.height = 2.85; post_m.radial_segments = 8
-		var dark := _std_mat(Color("1c102e"), 0.45, 0.35)
-		_add_mesh(nd, post_m, dark, Vector3(0.0, 1.42, -0.92))
-		_add_mesh(nd, post_m, dark, Vector3(0.0, 1.42, 0.92))
-		var top_m := BoxMesh.new(); top_m.size = Vector3(0.32, 0.48, 1.98)
-		_add_mesh(nd, top_m, dark, Vector3(0.0, 2.38, 0.0))
-		var beam_m := CylinderMesh.new(); beam_m.top_radius = 0.075; beam_m.bottom_radius = 0.075; beam_m.height = 1.84; beam_m.radial_segments = 8
-		var b1 := _add_mesh(nd, beam_m, _mat_high, Vector3(0.0, 1.24, 0.0), Vector3(90.0, 0.0, 0.0))
-		var b2 := _add_mesh(nd, beam_m, _mat_vine_glow, Vector3(0.0, 1.72, 0.0), Vector3(90.0, 0.0, 0.0))
-		pulse_nodes.append(b1); pulse_nodes.append(b2)
-		# Draped neon jungle leaves along top crossbar
-		var leaf_m := BoxMesh.new(); leaf_m.size = Vector3(0.24, 0.55, 0.28)
-		for lz in [-0.65, -0.22, 0.22, 0.65]:
-			_add_mesh(nd, leaf_m, _mat_palm_glow, Vector3(0.0, 2.02, float(lz)), Vector3(0.0, 0.0, 12.0))
+		var km := _kit_mesh("ObsHigh")
+		if km:
+			_add_mesh(nd, km, null)
+		# Animated holographic laser-curtain warning plane between the sculpted stone gate pillars!
+		var cur_m := BoxMesh.new(); cur_m.size = Vector3(0.08, 0.86, 1.72)
+		var cur_mi := _add_mesh(nd, cur_m, _mat_holo, Vector3(0.0, 1.80, 0.0), Vector3.ZERO, Vector3.ONE, false)
+		pulse_nodes.append(cur_mi)
 	else:
-		# Full-Height Mayan Disco Bass-Tower Totem (SWITCH LANES!) — dark obsidian tower + pulsing cyan speakers + magenta danger trim
-		var body_m := BoxMesh.new(); body_m.size = Vector3(0.92, 2.65, 1.54)
-		_add_mesh(nd, body_m, _mat_full_body, Vector3(0.0, 1.32, 0.0))
-		var spk_m := CylinderMesh.new(); spk_m.top_radius = 0.40; spk_m.bottom_radius = 0.40; spk_m.height = 0.14; spk_m.radial_segments = 12
-		var s1 := _add_mesh(nd, spk_m, _mat_full_spk, Vector3(-0.46, 0.78, 0.0), Vector3(0.0, 0.0, 90.0))
-		var s2 := _add_mesh(nd, spk_m, _mat_full_spk, Vector3(-0.46, 1.86, 0.0), Vector3(0.0, 0.0, 90.0))
-		pulse_nodes.append(s1); pulse_nodes.append(s2)
-		# Bright neon warning border bars on front edges so full-block pillars pop instantly
-		var edge_m := BoxMesh.new(); edge_m.size = Vector3(0.12, 2.68, 0.12)
-		_add_mesh(nd, edge_m, _mat_full_warn, Vector3(-0.46, 1.34, -0.74))
-		_add_mesh(nd, edge_m, _mat_full_warn, Vector3(-0.46, 1.34, 0.74))
-		var crown_m := BoxMesh.new(); crown_m.size = Vector3(1.06, 0.18, 1.66)
-		_add_mesh(nd, crown_m, _mat_full_warn, Vector3(0.0, 2.70, 0.0))
+		var km := _kit_mesh("ObsFull")
+		if km:
+			var mi := _add_mesh(nd, km, null)
+			pulse_nodes.append(mi)
+		else:
+			var body_m := BoxMesh.new(); body_m.size = Vector3(0.92, 2.65, 1.54)
+			_add_mesh(nd, body_m, _mat_full_body, Vector3(0.0, 1.32, 0.0))
 
 	obstacles.append({"node": nd, "kind": kind, "x": wx, "lane": li, "hit": false, "passed": false, "pulse": pulse_nodes})
 
@@ -831,14 +928,16 @@ func _spawn_booster(wx: float, li: int) -> void:
 	var nd := Node3D.new()
 	nd.position = Vector3(wx, 0.0, _lane_to_z(li))
 	obs_root.add_child(nd)
-	var pad_m := CylinderMesh.new(); pad_m.top_radius = 0.76; pad_m.bottom_radius = 0.82; pad_m.height = 0.06; pad_m.radial_segments = 14
-	var pad_mat := _std_mat(Color("39ff14"), 0.15, 0.2, Color("39ff14"), 2.9)
-	_add_mesh(nd, pad_m, pad_mat, Vector3(0.0, 0.04, 0.0))
+	var pad_m := CylinderMesh.new(); pad_m.top_radius = 0.78; pad_m.bottom_radius = 0.84; pad_m.height = 0.05; pad_m.radial_segments = 20
+	var pad_mat := _std_mat(Color("28ff66"), 0.15, 0.35, Color("28ff66"), 2.2)
+	_add_mesh(nd, pad_m, pad_mat, Vector3(0.0, 0.035, 0.0), Vector3.ZERO, Vector3.ONE, false)
 	var spin := Node3D.new(); spin.position = Vector3(0.0, 0.96, 0.0); nd.add_child(spin)
-	var dia_m := BoxMesh.new(); dia_m.size = Vector3(0.52, 0.52, 0.52)
-	_add_mesh(spin, dia_m, _mat_boost, Vector3.ZERO, Vector3(45.0, 45.0, 0.0))
-	var halo_m := TorusMesh.new(); halo_m.inner_radius = 0.56; halo_m.outer_radius = 0.68; halo_m.rings = 14; halo_m.ring_segments = 6
-	_add_mesh(spin, halo_m, pad_mat, Vector3.ZERO, Vector3(90.0, 0.0, 0.0))
+	var km := _kit_mesh("ObsBoost")
+	if km:
+		_add_mesh(spin, km, null, Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 1.15)
+	else:
+		var dia_m := BoxMesh.new(); dia_m.size = Vector3(0.52, 0.52, 0.52)
+		_add_mesh(spin, dia_m, _mat_boost, Vector3.ZERO, Vector3(45.0, 45.0, 0.0))
 	boosters.append({"node": nd, "x": wx, "lane": li, "taken": false, "spin": spin})
 
 func _schedule_spawns() -> void:
@@ -975,34 +1074,47 @@ func _trigger_jake_explosion() -> void:
 		splat_decal.position = Vector3(origin.x, 0.04, origin.z)
 		splat_decal.scale = Vector3(0.2, 1.0, 0.2)
 
-	# 3D guts, sausage intestines, chili chunks, mustard blobs, bun halves, flying phones/console & disco confetti!
-	var mat_gut := _std_mat(Color("b80f28"), 0.16, 0.05, Color("660010"), 0.38)
-	var mat_intest := _std_mat(Color("eb6078"), 0.20, 0.0, Color("551020"), 0.22)
-	var mat_chili := _std_mat(Color("7a2410"), 0.30, 0.0, Color("380d02"), 0.22)
-	var mat_mustard := _std_mat(Color("ffd000"), 0.22, 0.0, Color("ffaa00"), 0.72)
-	var mat_bun := _std_mat(Color("d69850"), 0.70, 0.0)
-	var mat_conf_a := _std_mat(Color("00f5ff"), 0.2, 0.3, Color("00f5ff"), 2.5)
-	var mat_conf_b := _std_mat(Color("ff2fa0"), 0.2, 0.3, Color("ff2fa0"), 2.5)
+	# 3D sculpted guts: curved sausages, twisted intestine coils, lumpy chili chunks, toasted bun halves, mustard globs & disco confetti!
+	var km_saus := _kit_mesh("GutsSausage")
+	var km_coil := _kit_mesh("GutsCoil")
+	var km_chunk := _kit_mesh("GutsChunk")
+	var km_bun := _kit_mesh("GutsBun")
+	var mat_intest := _std_mat(Color("e65470"), 0.16, 0.05, Color("5a1020"), 0.25)
+	var mat_mustard := _std_mat(Color("ffd000"), 0.18, 0.0, Color("ffaa00"), 0.65)
+	var mat_conf_a := _std_mat(Color("00f5ff"), 0.18, 0.4, Color("00f5ff"), 2.1)
+	var mat_conf_b := _std_mat(Color("ff2fa0"), 0.18, 0.4, Color("ff2fa0"), 2.1)
+	var m_conf := BoxMesh.new(); m_conf.size = Vector3(0.18, 0.025, 0.14)
+	var m_fb := SphereMesh.new(); m_fb.radius = 0.16; m_fb.height = 0.30
 
-	var m_chunk := SphereMesh.new(); m_chunk.radius = 0.20; m_chunk.height = 0.38; m_chunk.radial_segments = 8; m_chunk.rings = 5
-	var m_link := CapsuleMesh.new(); m_link.radius = 0.095; m_link.height = 0.58; m_link.radial_segments = 8; m_link.rings = 4
-	var m_splat := BoxMesh.new(); m_splat.size = Vector3(0.26, 0.14, 0.22)
-
-	var g_mats := [mat_gut, mat_intest, mat_chili, mat_mustard, mat_bun, mat_conf_a, mat_conf_b]
 	for i in 84:
 		var kind_i := i % 7
-		var mesh_i: Mesh = m_link if (kind_i == 1 or kind_i == 4) else (m_splat if kind_i >= 5 else m_chunk)
-		var sc := _rng.randf_range(0.65, 1.55)
-		var node := _add_mesh(fx_root, mesh_i, g_mats[kind_i], origin + Vector3(_rng.randf_range(-0.4, 0.4), _rng.randf_range(-0.3, 0.5), _rng.randf_range(-0.4, 0.4)), Vector3(_rng.randf_range(0, 360), _rng.randf_range(0, 360), 0.0), Vector3.ONE * sc)
+		var mesh_i: Mesh = m_fb
+		var mat_i: Material = null
+		if kind_i == 0 and km_saus:
+			mesh_i = km_saus
+		elif kind_i == 1 and km_coil:
+			mesh_i = km_coil; mat_i = mat_intest
+		elif kind_i == 2 and km_chunk:
+			mesh_i = km_chunk
+		elif kind_i == 3 and km_chunk:
+			mesh_i = km_chunk; mat_i = mat_mustard
+		elif kind_i == 4 and km_bun:
+			mesh_i = km_bun
+		elif kind_i == 5:
+			mesh_i = m_conf; mat_i = mat_conf_a
+		else:
+			mesh_i = m_conf; mat_i = mat_conf_b
+		var sc := _rng.randf_range(0.70, 1.35)
+		var node := _add_mesh(fx_root, mesh_i, mat_i, origin + Vector3(_rng.randf_range(-0.4, 0.4), _rng.randf_range(-0.3, 0.5), _rng.randf_range(-0.4, 0.4)), Vector3(_rng.randf_range(0, 360), _rng.randf_range(0, 360), 0.0), Vector3.ONE * sc)
 		var ang := _rng.randf_range(0.0, TAU)
-		var spd := _rng.randf_range(3.5, 13.5)
-		var vx := cos(ang) * spd + RUN_SPD * 0.40 + _rng.randf_range(-4.8, 3.2)
-		var vy := _rng.randf_range(3.6, 12.5)
+		var spd := _rng.randf_range(3.5, 12.5)
+		var vx := cos(ang) * spd + RUN_SPD * 0.40 + _rng.randf_range(-4.5, 3.0)
+		var vy := _rng.randf_range(3.6, 11.8)
 		var vz := sin(ang) * spd * 0.85
 		guts.append({
 			"node": node, "vel": Vector3(vx, vy, vz),
 			"rot_vel": Vector3(_rng.randf_range(-10, 10), _rng.randf_range(-10, 10), _rng.randf_range(-10, 10)),
-			"radius": 0.12 * sc, "landed": false
+			"radius": 0.11 * sc, "landed": false
 		})
 
 func _spawn_spark_burst(pos: Vector3, col: Color, count: int = 12) -> void:
@@ -1299,83 +1411,88 @@ func _tick_environment(dt: float, beat_pulse: float) -> void:
 		for bi in 8:
 			var bx := -CHUNK_LEN * 0.5 + 1.0 + float(bi) * 2.0
 			var h := 0.14 if is_blackout else (0.35 + (1.85 * beat_pulse + 0.55) * (0.5 + 0.5 * sin(t * 6.5 + float(bi) * 0.9)))
-			eq_mm.set_instance_transform(bi, Transform3D(Basis.IDENTITY.scaled(Vector3(1.0, h, 1.0)), Vector3(bx, h * 0.5, -3.55)))
+			eq_mm.set_instance_transform(bi, Transform3D(Basis.IDENTITY.scaled(Vector3(1.0, h, 1.0)), Vector3(bx, h * 0.5, -3.72)))
 		if ch["ball"] != null:
 			(ch["ball"] as Node3D).rotation.y += dt * 1.65
 		for vn in ch["vines"]:
 			(vn as Node3D).rotation.z = sin(t * 3.4 + (vn as Node3D).position.z) * 0.10
 
-	# Sweeping disco-ball light dots on the runway!
+	# Sweeping disco-ball light reflections on the runway!
 	if disco_dots_piv:
 		disco_dots_piv.position = Vector3(world_x + 3.0, 0.0, 0.0)
 		disco_dots_piv.rotation.y = t * 0.85
 		disco_dots_piv.visible = not is_blackout
 
-	var col_a := Color("ff2fa0")
+	var col_a := Color("ff3ea8")
 	var col_b := Color("00f5ff")
 	var col_eq := Color("39ff14")
-	var amb_e := 0.82
-	var sun_e := 1.45
-	var laser_a := 0.22
-	var fog_col := Color("240844")
+	var amb_e := 0.72
+	var sun_e := 1.55
+	var laser_a := 0.24
+	var fog_col := Color("1e083a")
 
 	if t < 7.5:
 		var k := clampf(t / 7.5, 0.25, 1.0)
-		amb_e = lerpf(0.38, 0.82, k); sun_e = lerpf(0.75, 1.45, k); laser_a = 0.14 * k
+		amb_e = lerpf(0.34, 0.72, k); sun_e = lerpf(0.85, 1.55, k); laser_a = 0.16 * k
 	elif t >= 37.0 and t < 52.3:
 		col_a = Color("ffd000"); col_b = Color("00c8ff"); col_eq = Color("ff44cc")
-		fog_col = Color("0d1642"); laser_a = 0.26
+		fog_col = Color("0c1640"); laser_a = 0.28
 	elif t >= 52.3 and t < 67.3:
 		var hue := fposmod(t * 0.35, 1.0)
-		col_a = Color.from_hsv(hue, 0.92, 1.0)
-		col_b = Color.from_hsv(fposmod(hue + 0.38, 1.0), 0.92, 1.0)
-		col_eq = Color.from_hsv(fposmod(hue + 0.68, 1.0), 0.92, 1.0)
-		amb_e = 0.92 + 0.22 * beat_pulse; laser_a = 0.30
+		col_a = Color.from_hsv(hue, 0.90, 1.0)
+		col_b = Color.from_hsv(fposmod(hue + 0.38, 1.0), 0.90, 1.0)
+		col_eq = Color.from_hsv(fposmod(hue + 0.68, 1.0), 0.90, 1.0)
+		amb_e = 0.80 + 0.16 * beat_pulse; laser_a = 0.32
 	elif t >= 67.3 and t < 84.8:
 		col_a = Color("9b59ff"); col_b = Color("ffb833"); col_eq = Color("c084fc")
-		fog_col = Color("160628"); amb_e = 0.50; sun_e = 0.92; laser_a = 0.13
+		fog_col = Color("140626"); amb_e = 0.46; sun_e = 1.02; laser_a = 0.15
 	elif is_blackout:
-		amb_e = 0.06; sun_e = 0.14; laser_a = 0.0; fog_col = Color("020106")
+		amb_e = 0.05; sun_e = 0.12; laser_a = 0.0; fog_col = Color("020106")
 	elif t >= 86.25 and t < 93.75:
 		var rk := clampf((t - 86.25) / 7.5, 0.0, 1.0)
-		amb_e = lerpf(0.24, 1.02, rk); sun_e = lerpf(0.45, 1.55, rk)
-		laser_a = lerpf(0.08, 0.32, rk) * (0.5 + 0.5 * sin(t * 24.0))
+		amb_e = lerpf(0.22, 0.86, rk); sun_e = lerpf(0.50, 1.62, rk)
+		laser_a = lerpf(0.08, 0.34, rk) * (0.5 + 0.5 * sin(t * 24.0))
 		col_a = Color("ff1e66"); col_b = Color("00ffff")
 	elif t >= 93.75:
 		var hue2 := fposmod(t * 0.55, 1.0)
-		col_a = Color.from_hsv(hue2, 0.95, 1.0)
-		col_b = Color.from_hsv(fposmod(hue2 + 0.45, 1.0), 0.95, 1.0)
+		col_a = Color.from_hsv(hue2, 0.92, 1.0)
+		col_b = Color.from_hsv(fposmod(hue2 + 0.45, 1.0), 0.92, 1.0)
 		col_eq = Color("39ff14")
-		amb_e = 0.96 + 0.28 * beat_pulse; sun_e = 1.55; laser_a = 0.34
-		fog_col = Color("2a063d")
+		amb_e = 0.82 + 0.20 * beat_pulse; sun_e = 1.62; laser_a = 0.36
+		fog_col = Color("240638")
 
-	var em_k := 0.08 if is_blackout else 1.0
-	_mat_tile_a.emission = col_a; _mat_tile_a.emission_energy_multiplier = (0.42 + 0.68 * beat_pulse) * em_k
-	_mat_tile_b.emission = col_b; _mat_tile_b.emission_energy_multiplier = (0.38 + 0.58 * beat_pulse) * em_k
-	_mat_rail.emission = col_b; _mat_rail.emission_energy_multiplier = (1.9 + 1.4 * beat_pulse) * em_k
-	_mat_eq.emission = col_eq; _mat_eq.emission_energy_multiplier = (1.6 + 1.5 * beat_pulse) * em_k
+	var em_k := 0.06 if is_blackout else 1.0
+	_mat_tile_a.emission = col_a; _mat_tile_a.emission_energy_multiplier = (0.58 + 0.56 * beat_pulse) * em_k
+	_mat_tile_b.emission = col_b; _mat_tile_b.emission_energy_multiplier = (0.52 + 0.48 * beat_pulse) * em_k
+	_mat_rail.emission = col_b; _mat_rail.emission_energy_multiplier = (1.6 + 1.1 * beat_pulse) * em_k
+	_mat_eq.emission = col_eq; _mat_eq.emission_energy_multiplier = (1.4 + 1.2 * beat_pulse) * em_k
 	_mat_dot_a.emission = col_b; _mat_dot_b.emission = col_a
 	env.ambient_light_energy = amb_e
 	env.fog_light_color = fog_col
 	sun.light_energy = sun_e
 
-	disco_spot.position = Vector3(world_x + 1.8, 7.6, 1.6)
+	if hero_rim:
+		hero_rim.position = Vector3(world_x - 0.8, 2.5 + hero_y, lane_z + 2.4)
+		hero_rim.light_energy = 0.35 if is_blackout else 2.6
+
+	disco_spot.position = Vector3(world_x + 1.8, 7.8, 1.8)
 	disco_spot.look_at(Vector3(world_x + 2.2, 0.7, lane_z))
 	disco_spot.light_color = col_a
-	disco_spot.light_energy = 0.4 if (t >= 84.8 and t < 86.25) else (3.8 + 2.2 * beat_pulse)
+	disco_spot.light_energy = 0.35 if is_blackout else (4.4 + 2.2 * beat_pulse)
 
 	jake_spot.position = Vector3(world_x + gap_dist - 1.0, 7.2, jake_z + 2.4)
 	jake_spot.look_at(Vector3(world_x + gap_dist, 1.25, jake_z))
-	jake_spot.light_energy = 5.8 if (t >= 84.8 and t < 86.25) else (4.6 + 1.5 * beat_pulse)
+	jake_spot.light_energy = 6.2 if is_blackout else (5.6 + 1.4 * beat_pulse)
 	jake_spot.light_color = Color("ff4422") if (t >= SWELL_T and not jake_exploded and sin(t * 26.0) > 0.0) else Color("fff4cc")
 
 	for ls in lasers:
 		var piv: Node3D = ls["pivot"]
-		var lm: StandardMaterial3D = ls["mat"]
+		var lm: ShaderMaterial = ls["mat"]
 		var bc: Color = ls["base_col"]
-		piv.position = Vector3(world_x + float(ls["dx"]), 11.2, float(ls["z"]))
+		piv.position = Vector3(world_x + float(ls["dx"]), 11.4, float(ls["z"]))
 		piv.rotation_degrees = Vector3(24.0 + 18.0 * sin(t * float(ls["spd"]) + float(ls["ph"])), 0.0, 26.0 * cos(t * float(ls["spd"]) * 0.8 + float(ls["ph"])))
-		lm.albedo_color = Color(bc.r, bc.g, bc.b, laser_a * (0.7 + 0.5 * beat_pulse))
+		lm.set_shader_parameter("beam_color", Color(bc.r, bc.g, bc.b, laser_a * (0.75 + 0.45 * beat_pulse)))
+		lm.set_shader_parameter("time_s", t)
 
 func _tick_entities(dt: float, beat_pulse: float) -> void:
 	var keep_obs: Array = []
@@ -1539,8 +1656,12 @@ func draw_field(R: float) -> void:
 		if tex:
 			m.draw_texture_rect(tex, Rect2(0, 0, R, m.FH), false)
 
+func _draw_txt(f: Font, pos: Vector2, txt: String, sz: int, col: Color) -> void:
+	m.draw_string(f, pos + Vector2(1.2, 1.4), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(0.0, 0.0, 0.0, col.a * 0.78))
+	m.draw_string(f, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, col)
+
 func draw_hud(R: float) -> void:
-	var f := ThemeDB.fallback_font
+	var f: Font = _hud_font if _hud_font != null else ThemeDB.fallback_font
 	# Subtle danger edge glow when 1 step away from losing Jake (gap_step == 2) — NO heart icons!
 	if gap_step >= 2 and not finished:
 		var pulse := 0.14 + 0.10 * sin(t * 9.0)
@@ -1554,9 +1675,10 @@ func draw_hud(R: float) -> void:
 		m.draw_rect(Rect2(0, 0, R, m.FH), Color(0.25, 1.0, 0.45, boost_flash * 0.16))
 
 	# Compact top-left diegetic Chase Distance Strip (Hero marker chasing Fat Jake marker, ZERO hearts!)
-	var bx := 12.0; var by := 8.0; var bw := 184.0; var bh := 32.0
-	m.draw_rect(Rect2(bx, by, bw, bh), Color(0.05, 0.03, 0.12, 0.76))
-	m.draw_rect(Rect2(bx, by, bw, bh), Color("00f5ff") if gap_step == 0 else (Color("ffd000") if gap_step == 1 else Color("ff2e55")), false, 1.4)
+	var bx := 12.0; var by := 8.0; var bw := 188.0; var bh := 34.0
+	m.draw_rect(Rect2(bx, by, bw, bh), Color(0.04, 0.02, 0.10, 0.80))
+	var strip_col := Color("00f5ff") if gap_step == 0 else (Color("ffd000") if gap_step == 1 else Color("ff2e55"))
+	m.draw_rect(Rect2(bx, by, bw, bh), strip_col, false, 1.4)
 	var prog := clampf(t / SONG_LEN, 0.0, 1.0)
 	m.draw_rect(Rect2(bx + 2, by + bh - 4, (bw - 4) * prog, 2.5), Color("ff2fa0"))
 	var jake_px := bx + bw - 18.0
@@ -1568,41 +1690,43 @@ func draw_hud(R: float) -> void:
 	m.draw_circle(Vector2(hero_px, by + 11), 4.5, Color("00f5ff"))
 	var dist_lbl := "CLOSE ON JAKE" if gap_step == 0 else ("SLIPPING BACK" if gap_step == 1 else "LOSING JAKE!")
 	var dist_col := Color("39ff14") if gap_step == 0 else (Color("ffd000") if gap_step == 1 else Color("ff3b5c"))
-	m.draw_string(f, Vector2(bx + 8, by + 26), dist_lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, dist_col)
+	_draw_txt(f, Vector2(bx + 8, by + 28), dist_lbl, 11, dist_col)
 
 	# Sleek backed Score + Song Timer pill (legible over bright disco balls & lasers!)
 	var rem := maxf(0.0, SONG_LEN - t)
 	var tm_s := "%d:%02d" % [int(rem) / 60, int(rem) % 60]
-	var sr := Rect2(R - 178, 8, 124, 32)
-	m.draw_rect(sr, Color(0.05, 0.03, 0.12, 0.76))
+	var sr := Rect2(R - 182, 8, 128, 34)
+	m.draw_rect(sr, Color(0.04, 0.02, 0.10, 0.80))
 	m.draw_rect(sr, Color("ff2fa0"), false, 1.2)
-	m.draw_string(f, Vector2(sr.position.x + 8, sr.position.y + 15), "SCORE %d" % score, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("ffd32a"))
-	m.draw_string(f, Vector2(sr.position.x + 8, sr.position.y + 28), "LEFT %s" % tm_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("c4b5fd"))
+	_draw_txt(f, Vector2(sr.position.x + 8, sr.position.y + 16), "SCORE %d" % score, 13, Color("ffd32a"))
+	_draw_txt(f, Vector2(sr.position.x + 8, sr.position.y + 30), "LEFT %s" % tm_s, 11, Color("c4b5fd"))
 
 	if jake_shoot_state == "aim":
 		var warn := "JAKE'S AIMING! DODGE!"
-		var ww := f.get_string_size(warn, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-		m.draw_rect(Rect2(R * 0.5 - ww * 0.5 - 10, 44, ww + 20, 24), Color(0.55, 0.04, 0.12, 0.84))
-		m.draw_string(f, Vector2(R * 0.5 - ww * 0.5, 61), warn, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffe600"))
+		var ww := f.get_string_size(warn, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+		m.draw_rect(Rect2(R * 0.5 - ww * 0.5 - 12, 44, ww + 24, 26), Color(0.55, 0.04, 0.12, 0.86))
+		m.draw_rect(Rect2(R * 0.5 - ww * 0.5 - 12, 44, ww + 24, 26), Color("ffe600"), false, 1.2)
+		_draw_txt(f, Vector2(R * 0.5 - ww * 0.5, 62), warn, 17, Color("ffe600"))
 
 	if t >= 85.0 and t <= 86.2 and not finished:
 		var sil := "(awkward silence... munch munch)"
-		var sw2 := f.get_string_size(sil, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-		m.draw_rect(Rect2(R * 0.5 - sw2 * 0.5 - 10, 48, sw2 + 20, 22), Color(0.0, 0.0, 0.0, 0.72))
-		m.draw_string(f, Vector2(R * 0.5 - sw2 * 0.5, 63), sil, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("e2e8f0"))
+		var sw2 := f.get_string_size(sil, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		m.draw_rect(Rect2(R * 0.5 - sw2 * 0.5 - 12, 48, sw2 + 24, 24), Color(0.0, 0.0, 0.0, 0.78))
+		_draw_txt(f, Vector2(R * 0.5 - sw2 * 0.5, 64), sil, 14, Color("e2e8f0"))
 
 	if jake_exploded and explode_t < 2.6:
 		var boom_txt := "JAKE POPPED!! CHILI GUTS EVERYWHERE!"
-		var bw2 := f.get_string_size(boom_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-		m.draw_rect(Rect2(R * 0.5 - bw2 * 0.5 - 12, 46, bw2 + 24, 28), Color(0.08, 0.02, 0.14, 0.86))
-		m.draw_string(f, Vector2(R * 0.5 - bw2 * 0.5, 66), boom_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("ffdd00"))
+		var bw2 := f.get_string_size(boom_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
+		m.draw_rect(Rect2(R * 0.5 - bw2 * 0.5 - 14, 46, bw2 + 28, 30), Color(0.06, 0.02, 0.12, 0.88))
+		m.draw_rect(Rect2(R * 0.5 - bw2 * 0.5 - 14, 46, bw2 + 28, 30), Color("ffdd00"), false, 1.3)
+		_draw_txt(f, Vector2(R * 0.5 - bw2 * 0.5, 68), boom_txt, 19, Color("ffdd00"))
 
 	if t < 5.5 and not finished:
 		var a := clampf(1.0 - maxf(0.0, t - 4.0) / 1.5, 0.0, 1.0)
 		var hint := "SWIPE LEFT/RIGHT: LANES   UP: JUMP   DOWN: SLIDE"
 		var hw := f.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-		m.draw_rect(Rect2(R * 0.5 - hw * 0.5 - 10, m.FH - 30, hw + 20, 20), Color(0.04, 0.02, 0.10, 0.72 * a))
-		m.draw_string(f, Vector2(R * 0.5 - hw * 0.5, m.FH - 16), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, a))
+		m.draw_rect(Rect2(R * 0.5 - hw * 0.5 - 12, m.FH - 30, hw + 24, 22), Color(0.04, 0.02, 0.10, 0.78 * a))
+		_draw_txt(f, Vector2(R * 0.5 - hw * 0.5, m.FH - 15), hint, 12, Color(1, 1, 1, a))
 
 	if m.state == m.S.PLAY and not m.paused:
 		m._pause_btn(R)
