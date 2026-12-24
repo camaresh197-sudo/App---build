@@ -31,7 +31,7 @@ Alfa Slab One and Anton (SIL OFL 1.1), Special Elite and Permanent Marker (Apach
 ## Chili dogs song (not in the game yet)
 
 Built by `tools/chili_song/build_beat.py`: synths made in code; guiro, cowbell, congas, piano, strings and cymbals from VSCO 2
-Community Edition (Versilian Studios, CC0). Sung by SoulX-Singer (Apache-2.0) from VocalSet male6, excerpts/straight, "row"
+Community Edition (Versilian Studios, CC0). Sung by SoulX-Singer (Apache-2.0) from VocalSet male4, excerpts/straight, "row"
 (CC BY 4.0, cited above) as the voice reference only, adjusted with WORLD.
 
 ## Boss fight sound effects
