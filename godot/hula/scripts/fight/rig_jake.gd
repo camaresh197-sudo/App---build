@@ -16,8 +16,11 @@ var G: Array = []                  # current global transforms, skeleton space
 var ix := {}
 var bk := {}                       # back of each hand at rest
 var props := {}                    # name -> Node3D (Visor, Console, PadL, PadR, GunL, GunR)
+var straps := {}                   # side -> [loop round the wrist, cord to the controller]
 var hold := {"PadL": "", "PadR": "", "GunL": "", "GunR": "", "Visor": "", "Console": ""}      # where each prop is: "", "hand", "hang", "head", "front", "visor"
-var led: Array = []                # the visor's outer picture and its lenses
+var led: Array = []                # the eyes outside the visor
+var lit: Array = []                # the game on the sides that face him
+var glow: Array = []               # the light that throws on his face
 var hide_bones := {}               # props of the model that are put away: bone -> scale
 var bs := {}
 var shapes := {}                   # face shapes wanted now
@@ -53,14 +56,25 @@ func build() -> void:
 	for q in [["Visor", "Visor"], ["Console", "Console"], ["PadL", "PadL"], ["PadR", "PadR"], ["GunL", "Gun"], ["GunR", "Gun"]]:
 		var src := kit.find_child(q[1], true, false) as MeshInstance3D; var mi := MeshInstance3D.new(); mi.name = q[0]; mi.mesh = src.mesh; mi.visible = false; sk.add_child(mi); props[q[0]] = mi
 	kit.free()
-	for q in [["Visor", 0.92], ["Console", 0.92], ["PadL", 1.2], ["PadR", 1.2], ["GunL", 1.25], ["GunR", 1.25]]: (props[q[0]] as Node3D).set_meta("k", q[1])
-	var sh := Shader.new(); sh.code = "shader_type spatial;\nrender_mode unshaded;\nuniform sampler2D tex : source_color, filter_linear;\nuniform vec2 cell = vec2(1.0, 0.0);\nuniform float on = 1.0;\nuniform vec2 uv0 = vec2(0.25, 0.0);\nvoid fragment(){ vec2 u = (UV - uv0) / vec2(0.25, 0.5); float gl = on * (0.94 + 0.06 * sin(TIME * 47.0)); vec3 c = texture(tex, (clamp(u, 0.0, 1.0) + cell) * vec2(0.25, 0.5)).rgb; ALBEDO = mix(vec3(0.012, 0.013, 0.02), c * 1.35, gl); }"
+	var red := StandardMaterial3D.new(); red.albedo_color = Color("b52233"); red.roughness = .75
+	for sd in ["l", "r"]:
+		var loop := TorusMesh.new(); loop.inner_radius = .0275; loop.outer_radius = .0375; loop.rings = 24; loop.ring_segments = 8
+		var cord := CylinderMesh.new(); cord.top_radius = .0042; cord.bottom_radius = .0042; cord.height = 1.0; cord.radial_segments = 6; cord.rings = 0
+		var two := []
+		for q in [loop, cord]:
+			var mi := MeshInstance3D.new(); mi.mesh = q; mi.material_override = red; mi.visible = false; sk.add_child(mi); two.append(mi)
+		straps[sd] = two
+	for q in [["Visor", 0.92], ["Console", 0.92], ["PadL", 1.1], ["PadR", 1.1], ["GunL", 1.25], ["GunR", 1.25]]: (props[q[0]] as Node3D).set_meta("k", q[1])
+	var sh := Shader.new(); sh.code = "shader_type spatial;\nrender_mode unshaded;\nuniform sampler2D tex : source_color, filter_linear;\nuniform vec2 grid = vec2(1.0, 1.0);\nuniform vec2 cell = vec2(0.0, 0.0);\nuniform float on = 1.0;\nvoid fragment(){ float gl = on * (0.95 + 0.05 * sin(TIME * 47.0)); vec3 c = texture(tex, (clamp(UV, 0.0, 1.0) + cell) / grid).rgb; ALBEDO = mix(vec3(0.012, 0.013, 0.02), c * 1.3, gl); }"
 	for nm in ["Visor", "Console"]:
 		var mi := props[nm] as MeshInstance3D
 		for s in mi.mesh.get_surface_count():
-			var m0 := mi.mesh.surface_get_material(s)
-			if m0 and String(m0.resource_name) == "kit_led":
-				var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("tex", (m0 as BaseMaterial3D).albedo_texture); m.set_shader_parameter("uv0", Vector2(0.25, 0.0) if nm == "Visor" else Vector2(0.0, 0.0)); m.set_shader_parameter("cell", Vector2(1, 0)); mi.set_surface_override_material(s, m); led.append(m)
+			var m0 := mi.mesh.surface_get_material(s); var rn := String(m0.resource_name) if m0 else ""
+			if rn in ["kit_led", "kit_game"]:
+				var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("tex", (m0 as BaseMaterial3D).albedo_texture); mi.set_surface_override_material(s, m)
+				if rn == "kit_led": m.set_shader_parameter("grid", Vector2(4, 4)); led.append(m)
+				else: lit.append(m)
+		var l := OmniLight3D.new(); l.light_color = Color("7fd8ff"); l.omni_range = .24; l.omni_attenuation = 1.2; l.light_energy = 0.0; l.position = Vector3(0, -.012, -.045); mi.add_child(l); glow.append(l)
 	for b in ["coat_b_1", "coat_b_2", "coat_l_1", "coat_l_2", "coat_r_1", "coat_r_2", "hair_front", "lanyard_1", "lanyard_2"]: _sw[b] = [Vector2.ZERO, Vector2.ZERO]
 
 func _find(n: Node, c: String) -> Node:
@@ -70,15 +84,20 @@ func _find(n: Node, c: String) -> Node:
 		if r: return r
 	return null
 
-const LED := {"boot": 0, "angry": 1, "hurt": 2, "happy": 3, "aim": 4, "gg": 5, "fire": 6, "low": 7}
+const LED := {"boot": 0, "angry": 1, "hurt": 2, "happy": 3, "aim": 4, "gg": 5, "fire": 6, "low": 7, "calm": 8, "blink": 9, "yell": 10, "shock": 11, "sad": 12, "smug": 13, "dizzy": 14}
 func screen(n: String, on := 1.0) -> void:
 	var i: int = LED.get(n, 1)
 	for m in led: m.set_shader_parameter("cell", Vector2(i % 4, i / 4)); m.set_shader_parameter("on", on)
+	game(on)
+func game(on: float) -> void:      # the sides facing him; the intro lights these before the eyes come on
+	for m in lit: m.set_shader_parameter("on", on)
+	for l in glow: l.light_energy = .55 * on
 
 static func fr(x: Vector3, y: Vector3) -> Basis:      # x along x, y as near as it can be
 	x = x.normalized(); y = (y - x * y.dot(x)).normalized()
 	return Basis(x, y, x.cross(y))
 
+const FLIP := Basis(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, -1))      # attached to the console the controllers face the way its screen does
 func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
 	tilt.basis = Basis.from_euler(Vector3(a[15], a[16], a[17]), EULER_ORDER_YXZ)
 	var sy := clampf(a[41], 0.6, 1.5); tilt.scale = Vector3(1.0 / sqrt(sy), sy, 1.0 / sqrt(sy)); tilt.position.y = MID * sy + a[42]
@@ -200,22 +219,46 @@ func _props(dt: float, vel: Vector3) -> void:
 		var k: float = mi.get_meta("k"); var t := Transform3D.IDENTITY; var hh: Array = hl if String(n).ends_with("L") else hr
 		match w:
 			"hand":
-				if String(n).begins_with("Pad"): t = Transform3D(Basis((hh[3] as Vector3).cross(-(hh[1] as Vector3)).normalized(), hh[3], -(hh[1] as Vector3)), hh[0])
+				if String(n).begins_with("Pad"): t = _grip("l" if String(n).ends_with("L") else "r")
 				elif String(n).begins_with("Gun"): t = Transform3D(Basis((hh[3] as Vector3).cross(hh[1]).normalized(), hh[3], hh[1]), hh[0])
 				else: t = front
 			"hang": t = Transform3D(Basis(Vector3.RIGHT, _swing.x) * Basis(Vector3(0, 0, 1), PI + _swing.y), (hh[0] as Vector3) - (hh[1] as Vector3) * 0.10); t.origin += t.basis.y * 0.20
 			"head": t = face_t
-			"headL": t = face_t * Transform3D(Basis.IDENTITY, Vector3(0.128, 0.002, 0.066))
-			"headR": t = face_t * Transform3D(Basis.IDENTITY, Vector3(-0.128, 0.002, 0.066))
+			"headL": t = face_t * Transform3D(FLIP, Vector3(0.128, 0.002, 0.066))
+			"headR": t = face_t * Transform3D(FLIP, Vector3(-0.128, 0.002, 0.066))
 			"front": t = front
-			"frontL": t = front * Transform3D(Basis.IDENTITY, Vector3(0.128, 0.0, 0.0))
-			"frontR": t = front * Transform3D(Basis.IDENTITY, Vector3(-0.128, 0.0, 0.0))
+			"frontL": t = front * Transform3D(FLIP, Vector3(0.128, 0.0, 0.0))
+			"frontR": t = front * Transform3D(FLIP, Vector3(-0.128, 0.0, 0.0))
 		if w.begins_with("front"):      # held out in front of him: the visor nearest his face, the console with its controllers coming in from further out
 			var side := 0.128 if w == "frontL" else (-0.128 if w == "frontR" else 0.0)
 			var con: bool = n != "Visor"
 			var a := front * Transform3D(Basis.IDENTITY, Vector3(side, 0.03 + (0.16 * dock if con else 0.0), (0.066 + 0.05 * dock) if con else 0.0)); var b := face_t * Transform3D(Basis.IDENTITY, Vector3(side, 0.002, 0.066 if con else 0.0))
+			if w in ["frontL", "frontR"]: a.basis = a.basis * FLIP; b.basis = b.basis * FLIP
 			t = Transform3D(Basis(a.basis.orthonormalized().get_rotation_quaternion().slerp(b.basis.orthonormalized().get_rotation_quaternion(), wear)), a.origin.lerp(b.origin, wear))
 		mi.transform = Transform3D(t.basis * Basis.from_scale(Vector3.ONE * k), t.origin)
+	for sd in ["l", "r"]: _strap(sd)
+
+# a held controller sits inside the curl of the fingers, long side across them, its face to the thumb
+func _grip(sd: String) -> Transform3D:
+	var at := func(n: String) -> Vector3: return (G[ix[n + "_" + sd]] as Transform3D).origin
+	var mid := Vector3.ZERO
+	for fn in ["index", "middle", "ring", "pinky"]: mid += (at.call(fn + "_01") as Vector3) + (at.call(fn + "_03") as Vector3)
+	mid /= 8.0
+	var y: Vector3 = ((at.call("index_02") as Vector3) - (at.call("pinky_02") as Vector3)).normalized()
+	var z: Vector3 = (at.call("thumb_03") as Vector3) - mid; var reach := z - y * z.dot(y); z = reach.normalized()
+	return Transform3D(Basis(y.cross(z), y, z), mid + reach * .22)
+
+func _strap(sd: String) -> void:
+	var n := "PadL" if sd == "l" else "PadR"; var on: bool = hold[n] in ["hand", "hang"]; var loop: MeshInstance3D = straps[sd][0]; var cord: MeshInstance3D = straps[sd][1]
+	loop.visible = on; cord.visible = on
+	if not on: return
+	var w: Vector3 = (G[ix["hand_" + sd]] as Transform3D).origin; var u: Vector3 = (w - (G[ix["lowerarm_" + sd]] as Transform3D).origin).normalized()
+	var c := w + u * .004; var side := u.cross(Vector3.UP if absf(u.y) < .9 else Vector3.RIGHT).normalized()
+	loop.transform = Transform3D(Basis(side, u, side.cross(u)), c)
+	var pad: Node3D = props[n]; var end: Vector3 = pad.transform * Vector3(0, -.069, -.006)      # the clasp on the controller's heel
+	var out := end - c; out -= u * out.dot(u); var from := c + out.normalized() * .033
+	var d := end - from; var len := maxf(d.length(), .001); var dy := d / len; var dx := dy.cross(Vector3.UP if absf(dy.y) < .9 else Vector3.RIGHT).normalized()
+	cord.transform = Transform3D(Basis(dx, dy * len, dx.cross(dy)), (from + end) * .5)
 
 func _face(dt: float) -> void:
 	if head == null: return

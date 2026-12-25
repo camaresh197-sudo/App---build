@@ -114,7 +114,7 @@ func attack(m: String) -> void:
 	st = "attack"; f = 0.0; move = m; mv = C[m]; did = {}; charge = 0.0; rate = 1.0; landlag = 0.0; let_go = false
 	play(m)
 	if mv.get("smash", false): stats.smash += 1
-func busy() -> bool: return st in ["attack", "hurt", "tumble", "down", "getup", "dodge", "roll", "airdodge", "guardhit", "stun", "ledge", "ledgeup", "power", "dead", "scene", "squat", "land"]
+func busy() -> bool: return st in ["parry", "attack", "hurt", "tumble", "down", "getup", "dodge", "roll", "airdodge", "guardhit", "stun", "ledge", "ledgeup", "power", "dead", "scene", "squat", "land"]
 
 func step() -> void:
 	cmd.age(); tech += 1
@@ -133,12 +133,34 @@ func step() -> void:
 	if powered > 0.0:
 		powered -= 1.0
 		if powered <= 0.0: L.on_power(self, false)
+	if parry_cd > 0: parry_cd -= 1
+	if parry_cd == 0 and cmd.peek("parry") and C.has("parry") and not (st in ["dead", "scene", "float", "ledge", "ledgeup"]): cmd.take("parry"); parry()
 	f += rate; bt += 1.0
 	if st != "guard" and st != "guardhit" and st != "stun": shield = minf(50.0, shield + 0.10)
 	call("_s_" + st)
 	_move()
 	cf += rate      # a held smash is put back on its frame by _s_attack
 	if ground and st != "attack": used = {}
+
+# ---------- the parry: out of anything, at once. A short window that turns a hit or a shot back; a miss has to wait before the next
+const PARRY_WIN := 12.0
+const PARRY_END := 22.0
+const PARRY_CD := 34
+var parry_cd := 0
+var parried := false        # this one caught something: he may act again straight away
+func parry() -> void:
+	if st == "power": inv = 0      # the power-up's cover goes with it
+	L.stop_sfx("charge"); parry_cd = PARRY_CD; parried = false; stun = 0.0; push *= 0.25; vel *= 0.3; fast = false; helpless = false
+	if not ground: vel.y = maxf(vel.y, 1.5)
+	act("parry"); L.sfx("whoosh_s", self)
+func _s_parry() -> void:
+	vel.x = move_toward(vel.x, 0.0, ST.fric * DT)
+	var again: bool = parried and (cmd.peek("attack") or cmd.peek("smash") or cmd.peek("special") or cmd.peek("jump") or cmd.peek("dodge"))
+	if f < PARRY_END and not again: return
+	if not ground: _air("fall")
+	else:
+		act("idle")
+		if again: _ground_actions()
 
 # ---------- what he can do from the ground
 func _ground_actions() -> bool:
@@ -499,6 +521,7 @@ func _move() -> void:
 	if not ground:
 		var g: float = ST.grav
 		if st == "airdodge": g *= 0.25
+		elif st == "parry": g *= 0.35
 		elif st == "attack" and move == "rocket" and cf < 28: g *= 0.25
 		elif st == "attack" and move in ["puke", "puddle"] and cf < 44: g *= 0.45
 		elif st == "attack" and move == "dair" and cf < 12: g *= 0.4
@@ -513,7 +536,7 @@ func _move() -> void:
 		if pos.x < p[0] or pos.x > p[1]:
 			# he stops at the edge unless he is running, rolling away or being knocked off
 			var free := st in ["run", "dash", "hurt", "tumble", "walk", "skid", "idle"] or (st == "attack" and move == "dashatk") or push.length() > 4.0
-			if st in ["walk", "idle", "skid", "roll", "guard", "guardhit", "attack", "land", "dodge", "power", "charge", "taunt", "down", "getup", "crouch", "stun"] and push.length() < 5.0: free = false
+			if st in ["walk", "idle", "skid", "roll", "guard", "guardhit", "attack", "land", "dodge", "power", "charge", "taunt", "down", "getup", "crouch", "stun", "parry"] and push.length() < 5.0: free = false
 			if st == "walk" and plat > 0 and absf(cmd.stick.x) > 0.6: free = true      # he walks off a platform, but not off the roof
 			if free:
 				ground = false; coyote = 0

@@ -57,6 +57,7 @@ func step() -> void:
 		var key := "%s%d" % [s[3], int(foe.stats.smash)]
 		if key != react_done:
 			react_done = key
+			if me.C.has("parry") and me.parry_cd == 0 and ax < 2.6 and _p(0.3 * lv): c.press("parry"); return
 			if _p(0.16 + 0.5 * lv): plan = "cover" if _p(0.45) else ("roll" if _p(0.45) else "back"); t = 20
 	if s[2] != "attack": react_done = ""
 	# a held smash must be let go

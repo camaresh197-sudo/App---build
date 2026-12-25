@@ -9,8 +9,11 @@
 - Wiring: `main.gd` (`controls`, `nd.has("fight")`, `--jakefight`), `map.gd`, `menu.gd` (CONTROLS in settings), `data_map.json`.
 
 ## Rules
-- Controls (user, 2026-12-25): "Over a is a smash attack. Y and b are jump. X is a special attack. Also, running is a double tap and you walk without it". Read as: A attack, stick over + A = smash (holding A alone also winds one up). RT/LT dodge, RB/LB power. Touch: drag off HIT = smash. Saved schemes from before (`v` < 2) are reset.
+- Controls (user, 2026-12-25): "Over a is a smash attack. Y and b are jump. X is a special attack. Also, running is a double tap and you walk without it". Read as: A attack, stick over + A = smash (holding A alone also winds one up). RT/LT dodge, RB/LB power.
+- User, 2026-12-25: "B should changed to a parry. A parry can be used at any time and can animation cancel". B (key O, PARRY button on touch) cancels anything but death, respawn and the ledge: 12 frames that turn a hit or shot back and stagger Jake, 34 frames before the next after a miss. Y alone jumps. Saved pad schemes before `v` 3 are reset. Touch: drag off HIT = smash. Saved schemes from before (`v` < 2) are reset.
 - "The heros special attack should be a puke": X stream (hold = longer, stick aims), side X glob, up X puke jet (his way back to the stage), down X puddle that Jake slips on. Jake's X: guns, flying fist, lariat, belly flop.
+- User, 2026-12-25: "The straps should be around his wrists. He should be gripping the controllers in his hands. Not them floating" (rig_jake `_grip`, `_strap`) and "the screen eyes should look like poke balls. Full eye expressions. The system also looks like it's turned off from Jake's perspective" (15 faces in a 4x4 atlas from build_kit.py, mapped in level.gd; console screen and visor inside show the lit game, with a glow).
+- After rebuilding the kit glb, delete the extracted `art/fight/jake_fight_kit_*.png` and `.godot/imported/jake_fight_kit*` and re-import, or the old pictures stay in use.
 - Knock-out lines (user, 2026-12-25: "a little bit further in each direction"): x +-18.5, top 17.5, bottom -11.5 (`BLAST` in level.gd; the camera limits in `_camera` go with it). Check with qa mode `edge`.
 - 3 lives each; stars = lives left. Smash reach = how far the stick is pushed (touch: how far you drag off HIT); holding charges.
 - Jake's level is `.30 + .16 * lives lost`, his damage x .86 (eased once to .20 and .78; the user, 2026-12-25: "I didn't find him too hard", so put back; then hero bots of .3 to .6 won 7 of 9) (+.10 powered up).

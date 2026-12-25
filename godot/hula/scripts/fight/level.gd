@@ -202,6 +202,7 @@ func _hits() -> void:
 			var hit := false; var where := p
 			for q in balls(o): if p.distance_to(q[0]) < r + q[1]: hit = true; where = p.lerp(q[0], r / (r + q[1])); break
 			if not hit and o.st == "guard" and p.distance_to(o._mid()) < r + _bubble(o): hit = true; where = p
+			if not hit and o.st == "parry" and o.f <= o.PARRY_WIN and p.distance_to(o._mid()) < r + .9: hit = true; where = p
 			if hit: _land(b, o, h, where); break
 	# his shots can be knocked back
 	for q in bullets:
@@ -210,6 +211,13 @@ func _hits() -> void:
 			for h in b.active():
 				if b.rig.pts.has(b.nm(h.at)) and _2(b.rig.pts[b.nm(h.at)]).distance_to(q.p) < float(h.r) + .4: _return_shot(q, b); break
 func _bubble(b) -> float: return 1.18 * lerpf(.55, 1.0, b.shield / 50.0)
+
+# caught on the arm: nothing lands, and the one who swung is left wide open
+func _parried(b, o, p: Vector2) -> void:
+	var dir := 1.0 if b.pos.x >= o.pos.x else -1.0
+	o.parried = true; o.parry_cd = 0; o.inv = 20; o.meter = minf(100.0, o.meter + 10.0); o.lag = 7
+	b.act("hurt", "hurt_l"); b.stun = 36.0; b.vel = Vector2.ZERO; b.push = Vector2(dir * 5.0, 0.0 if b.ground else 3.0); b.lag = 7
+	sfx("perfect", o); sfx("reflect", o); fx.star(p, 1.1, Color.WHITE); fx.burst(p, Color("9fffe0"), 16, 9.0); fx.ring(o._mid(), 2.0, Color("9fffe0")); say_at(o._mid() + Vector2(0, 1.4), "PARRY!", Color("9fffe0")); cam_kick(.3); if o == hero: pad.rumble(.5, .7, .15)
 
 func _land(b, o, h: Dictionary, p: Vector2) -> void:
 	b.did[h.get("id", 0)] = true
@@ -226,6 +234,7 @@ func _land(b, o, h: Dictionary, p: Vector2) -> void:
 	strike(b, o, d, float(h.a), float(h.b), float(h.g) * (1.0 + .12 * ch), dir, p, h.fx, "back" if b.mv.get("back", false) else "")
 func strike(b, o, d: float, a: float, base: float, g: float, dir: int, p: Vector2, kind: String, how := "", freeze := true) -> void:
 	var ang := deg_to_rad(a); var v := Vector2(cos(ang) * dir, sin(ang))
+	if o.st == "parry" and o.f <= o.PARRY_WIN: _parried(b, o, p); return
 	if o.st in ["guard", "guardhit"]:
 		o.guard_hit(d, dir); (guard_m[o.who].material_override as ShaderMaterial).set_shader_parameter("hit", 1.0); sfx("guard", o); fx.star(p, .6, Color("9fe8ff")); fx.burst(p, Color("9fe8ff"), 8, 6.0)
 		if freeze: b.lag = 5; o.lag = 5
@@ -281,6 +290,7 @@ func _bullets() -> void:
 		if int(q.life * 60.0) % 2 == 0: fx.add(fx.G, Vector3(q.p.x, q.p.y, 0), Vector3.ZERO, .16, .16, -.5, Color("ffa040"), 0)
 		var o = q.by.foe
 		if o.st in ["dead", "scene", "float"]: continue
+		if o.st == "parry" and o.f <= o.PARRY_WIN and q.p.distance_to(o._mid()) < 1.15: _return_shot(q, o); o.parried = true; o.parry_cd = 0; o.meter = minf(100.0, o.meter + 8.0); say_at(o._mid() + Vector2(0, 1.4), "PARRY!", Color("9fffe0")); continue
 		if o.st in ["guard", "guardhit"] and q.p.distance_to(o._mid()) < _bubble(o) + .1: strike(q.by, o, q.d, 40, 10, 20, int(signf(q.v.x)), q.p, "l", "", false); q.life = -1.0; continue
 		for h in balls(o):
 			if q.p.distance_to(h[0]) < h[1] + .16:
@@ -340,13 +350,22 @@ func _dress(dt: float) -> void:
 	if not cut.on:
 		for s in ["L", "R"]: var k: String = jake.nm("Gun" + s).right(1); r.hold["Gun" + k] = "hand" if s in gn else ""; r.hold["Pad" + k] = "hang" if s in gn else "hand"
 		r.hide_bones["prop_chest_pistol"] = 0.0 if gn != "" else 1.0
-		var want := "angry"
-		if jake.st in ["hurt", "tumble", "down", "stun"]: want = "hurt"
+		# the eyes on the visor follow how the fight is going for him
+		var want := "calm"
+		if jake.st == "hurt": want = "hurt"
+		elif jake.st == "tumble": want = "shock"
+		elif jake.st in ["down", "stun"]: want = "dizzy"
 		elif gn != "": want = "aim"
 		elif jake.st == "taunt" or jake.clip == "win": want = "gg" if phase == "end" and int(clock * 1.4) % 3 < 2 else "happy"
+		elif jake.st == "float": want = "sad"
+		elif jake.st in ["power", "charge"] or (jake.st == "attack" and jake.mv.get("smash", false)): want = "yell"
 		elif jake.powered > 0.0: want = "fire"
-		elif hero.st in ["dead", "tumble"]: want = "happy"
-		elif jake.pct > 110.0 and int(clock * 3.0) % 2 == 0: want = "low"
+		elif hero.st == "dead": want = "happy"
+		elif hero.st in ["hurt", "tumble", "down", "stun"]: want = "smug"
+		elif hero.st == "charge" and absf(hero.pos.x - jake.pos.x) < 3.5: want = "shock"
+		elif jake.pct > 110.0: want = "low" if int(clock * 1.5) % 2 == 0 else "sad"
+		elif jake.st == "attack" or absf(hero.pos.x - jake.pos.x) < 2.6: want = "angry"
+		if want in ["calm", "angry", "smug"] and fmod(clock, 3.1) < .12: want = "blink"
 		if phase != "end" or end_t < 1.9 or result == "lose": r.screen(want)
 		r.face("hurt" if want == "hurt" else ("yell" if jake.st in ["power", "charge"] or (jake.st == "attack" and jake.mv.get("smash", false)) else ("grin" if want in ["happy", "gg", "aim"] else "angry")))
 		var sick: bool = hero.st == "attack" and hero.mv.has("sick"); hero.rig.gape(1.0 if sick and hero.cf >= hero.mv.sick[0] and hero.cf <= hero.mv.sick[1] else -1.0)
@@ -444,10 +463,10 @@ func draw_hud(R: float) -> void:
 			if s.x < 6 or s.x > R - 6 or s.y < 2 or s.y > H - 2:
 				var c := Vector2(clampf(s.x, 30, R - 30), clampf(s.y, 30, H - 30)); m.draw_circle(c, 17, Color(.05, .02, .1, .8)); m.draw_arc(c, 17, 0, TAU, 26, pcol(b), 2.5, true); var d := (s - c).normalized(); m.draw_colored_polygon(PackedVector2Array([c + d * 25, c + d.rotated(.5) * 17, c + d.rotated(-.5) * 17]), pcol(b)); txt(c + Vector2(0, 6), "YOU" if b == hero else "JAKE", 12, Color.WHITE, 1, 3)
 	if (phase == "ready" or (phase == "fight" and pt < 5.0)) and not cut.on and qa_bot == null:      # the buttons as they are set now
-		var a := 1.0 if phase == "ready" else clampf(5.0 - pt, 0.0, 1.0); var s := "DRAG OFF HIT = SMASH, FURTHER = LONGER REACH      DOUBLE TAP THE STICK TO RUN"
+		var a := 1.0 if phase == "ready" else clampf(5.0 - pt, 0.0, 1.0); var s := "DRAG OFF HIT = SMASH, FURTHER = LONGER REACH      PARRY BREAKS OUT OF ANYTHING      DOUBLE TAP THE STICK TO RUN"
 		if pad.used != "touch":
 			var b: Dictionary = pad.c[pad.used]; var o := PackedStringArray(); var key := func(n: String) -> String: return Pad.label(b[n][0] if b[n][0] != "" else b[n][1])
-			for q in [["attack", "HIT"], ["special", "SPECIAL"], ["jump", "JUMP"], ["dodge", "DODGE"], ["power", "POWER"]]: o.append("%s %s" % [key.call(q[0]), q[1]])
+			for q in [["attack", "HIT"], ["special", "SPECIAL"], ["jump", "JUMP"], ["parry", "PARRY"], ["dodge", "DODGE"], ["power", "POWER"]]: o.append("%s %s" % [key.call(q[0]), q[1]])
 			txt(Vector2(R * .5, 28), "    ".join(o), 15, Color(1, 1, 1, a), 1, 5); s = "%s + %s = SMASH, FURTHER = LONGER REACH      DOUBLE TAP TO RUN" % ["STICK" if pad.used == "pad" else "DIRECTION", key.call("attack")]
 			if pad.used == "key": s = "DIRECTION + %s = SMASH      DOUBLE TAP TO RUN" % key.call("attack")
 		txt(Vector2(R * .5, 47 if pad.used != "touch" else 108), s, 12, Color(1, .9, .5, a), 1, 4)

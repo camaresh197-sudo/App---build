@@ -116,6 +116,7 @@ func tick(dt: float) -> void:
 	if once("dock", BORN + 7.2): L.sfx("click"); L.fx.star(Vector2(X - .5, 1.5), .5, Color.WHITE); L.cam_kick(.15)
 	if once("on", BORN + 8.75): L.sfx("strap")
 	r.screen("boot" if f < 640 else ("fire" if f > 840 and f < 890 else "angry"), 0.0 if f < 566 else (1.0 if f > 590 or int(t * 24.0) % 2 == 0 else .25))
+	r.game(1.0 if f >= 356 else 0.0)
 	if once("boot", BORN + 9.45): L.sfx("boot")
 	if once("eyes", BORN + 10.67): L.sfx("smash_go"); L.flash = .35; L.flash_c = Color("ffcf3a"); h.rig.face("determined")
 	if once("snap", BORN + 11.45): L.sfx("click"); L.sfx("whoosh_m"); L.fx.star(Vector2(X - .2, 2.0), .7, Color("ffcf3a")); L.cam_kick(.2)
