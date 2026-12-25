@@ -1,5 +1,5 @@
 # STATE chili dogs v5 (user 2026-12-25, issue #9: "See if that version is better than the one in the game. Do your own seperate audit and make improvements where you see fit. Anything besides lyrics can be changed")
-- v5 = `stems/jake_chili_dogs_v5_draft.mp3`. NOT in the game: `jake_song.ogg` is untouched until the user picks. Same words, 119.25 s, 128 BPM, kicks within 1 ms of the game's song, so jake_level.gd needs no change.
+- v5 IS in the game (user, 2026-12-25: "Put it in the game"): `jake_song.ogg` = `stems/jake_chili_dogs_v5.mp3`. Same words, 119.25 s, 128 BPM, kicks within 1 ms of the game's song, so jake_level.gd needs no change.
 - Rebuild (85 s): takes to wav in WORK/{sing,dbl}, `VSCO=<vsco-2-ce> python3 tools/chili_song/build_v5.py OUT WORK` (singer_v5.py, master_v5.py; `VOXDB`, `RIDES`, `LUFS` env). Checks: `tools/chili_song/check/` (cmp = levels, judge = listening model, hearlines = words heard).
 
 | | game | Greg v4 | v5 |
@@ -17,4 +17,5 @@ The scores were also used to tune v5, so they lean its way; nobody has listened 
 - v5 changes: PSOLA tuning, real doubles and chord harmonies, echo throws; square-wave synths answering the hook; new drop tune, twice; moving verse chords; last chorus and outro up a whole step (build goes to E); cello and violas in the ballad; button ending; the user's hits kept (`takes/user_hits.flac`); lookahead limiter, no loudnorm.
 - Weakest words left: "Jeff" in "Not Jeff" (heard "Not yet").
 - USER (2026-12-25): "I feel like the horn takes away some of the retro/techno vibe" -> no brass and no strings outside the ballad; the same riffs on retro synths (`synth()`).
-- Next: the user's verdict; if yes, encode v5.wav to godot/hula/audio/jake/jake_song.ogg (needs their push go-ahead).
+- Clean version (user: "a filtered version based on the previous filtered one"): `stems/jake_chili_dogs_v5_clean.mp3`, not in the game. `CLEAN=1` + WORK with `takes/clean.*` over the five lines c3 p3 f4 b3 b4. "Big butts are okay" (final chorus) is the muddiest line.
+- Next: the user's verdict in the game.

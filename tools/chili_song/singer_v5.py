@@ -47,6 +47,7 @@ def harmony(n, sec, bar, prog, CH):      # semitones that lift every note to the
     return o
 CTX = {}
 TAKE = {"f3": "sing/v3", "p3": "dbl/p3"}      # the same words and notes sung clearer: the gate chopped "video games and" out of f3, sing/p3 is heard as "potholes"
+if os.environ.get("CLEAN"): del TAKE["p3"]      # radio version: that double still has the old words
 OPEN = lambda n, y: y      # "Oh wait um" is spoken more than sung: the gate ate it
 def one(job):      # everything one sung line needs; returns what to put where
     n, sec, bar = job; out = []; put = lambda *a: out.append(a); T, AT, B, W, KEY, PROGS, CH = (CTX[k] for k in ("T", "AT", "B", "W", "KEY", "PROGS", "CH"))
@@ -54,7 +55,7 @@ def one(job):      # everything one sung line needs; returns what to put where
         y = load(f"{W}/sing/c1.wav")[:int((LEAD + 1.6 * G.BEAT) * SR)]; low = comp(np.tanh(1.8 * eq(world(y, .78, tune("c1", y) - 15 + sec, W), "high", 70)), up=4); low = fade(low + .5 * eq(low, "high", 1800, 1)) * .62
         [put("vox", low, T(AT[s], q) - LEAD) for s, q in LOW if KEY.get(s, 0) == sec]; return out
     k = KEY.get(sec, 0); t = T(AT[sec] + bar) - LEAD; y = load(f"{W}/{TAKE.get(n, 'sing/' + n)}.wav"); y = lift(n, y) if n in G.FIX or n in ("c3", "c4", "p3", "f4", "b3", "p4") else y; sh = tune(n, y); gt = OPEN if n == "b5" else gate_new if n in G.FIX else gate
-    v = fade(gt(n, lead(psola(y, sh + k)))); put("vox", v * (.97 if n == "i1" else 1), t)
+    v = fade(gt(n, lead(psola(y, sh + k)))); put("vox", v * (.97 if n == "i1" else 1.5 if n == "f4" and os.environ.get("CLEAN") else 1), t)
     L = [x for x in notes(n) if x[0]]; ends = [L[i] for i in range(len(L)) if i == len(L) - 1 or L[i + 1][1] - L[i][1] - L[i][2] > .9 * B]      # the last word before a gap is thrown into the echo
     for w, p, d, m in ends: a, z = int((p - .02) * SR), int((p + d + .05) * SR); put("throw", fade(v[a:z], .02, .05), t + a / SR)
     big = sec in ("final", "outro")
