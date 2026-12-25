@@ -224,7 +224,7 @@ func _hits() -> void:
 			if where == null: where = o.hurtbox.touch(was, p, r)
 			if where == null and o.st == "guard" and Geometry2D.get_closest_point_to_segment(o._mid(), inner, p).distance_to(o._mid()) < r + _bubble(o): where = p
 			if where == null and o.st == "parry" and o.f <= o.PARRY_WIN and Geometry2D.get_closest_point_to_segment(o._mid(), inner, p).distance_to(o._mid()) < r + .9: where = p
-			if where != null: o.take_hit(b, h, where)
+			if where != null and not b.did.has(h.id): o.take_hit(b, h, where)      # both feet of one kick are one hit
 	# his shots can be knocked back
 	for q in bullets:
 		for b in both:
