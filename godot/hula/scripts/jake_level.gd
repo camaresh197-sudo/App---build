@@ -291,13 +291,16 @@ func _start_song() -> void:
 		song_p.play(0.0)
 		_song_started = true
 
-# ---------------------------------------------------------------- 3D viewport & lights (Full HD 2x + MSAA 4X + Shadows)
+# ---------------------------------------------------------------- 3D viewport & lights (HD + GLES3 mobile-safe)
 func _setup_viewport() -> void:
+	var is_mob := OS.has_feature("mobile") or OS.has_feature("android")
 	vp = SubViewport.new()
 	vp.own_world_3d = true
 	vp.transparent_bg = false
-	vp.msaa_3d = Viewport.MSAA_4X
-	vp.size = Vector2i(1544, 720)
+	vp.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
+	# Matches pillar.gd / anthem.gd / boss.gd: MSAA_4X on Android GL Compatibility can corrupt FBOs on replay.
+	vp.msaa_3d = Viewport.MSAA_DISABLED if is_mob else Viewport.MSAA_2X
+	vp.size = Vector2i(1280, 600) if is_mob else Vector2i(1544, 720)
 	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if qa_audio_only else SubViewport.UPDATE_ALWAYS
 	add_child(vp)
 
@@ -399,10 +402,12 @@ void sky() {
 	world.add_child(hero_rim)
 
 func _resize_vp() -> void:
-	if vp == null or m == null: return
+	if vp == null or m == null or finished: return
+	var is_mob := OS.has_feature("mobile") or OS.has_feature("android")
 	var r: float = float(m._right())
-	var tw := clampi(int(round(r * 2.0)), 1280, 1920)
-	var th := clampi(int(round(m.FH * 2.0)), 720, 1080)
+	var sc: float = 1.65 if is_mob else 2.0
+	var tw := clampi(int(round(r * sc)), 960, 1544)
+	var th := clampi(int(round(m.FH * sc)), 540, 720)
 	if vp.size.x != tw or vp.size.y != th:
 		vp.size = Vector2i(tw, th)
 
@@ -520,18 +525,21 @@ func _build_materials() -> void:
 	# Use pre-baked 512x512 beveled glass PBR materials straight from DiscoTileA / DiscoTileB!
 	var km_ta := _kit_mesh("DiscoTileA")
 	var km_tb := _kit_mesh("DiscoTileB")
+	var is_mob := OS.has_feature("mobile") or OS.has_feature("android")
 	if km_ta != null and km_ta.get_surface_count() > 0 and km_ta.surface_get_material(0) is StandardMaterial3D:
 		_mat_tile_a = (km_ta.surface_get_material(0) as StandardMaterial3D).duplicate()
-		_mat_tile_a.clearcoat_enabled = true
-		_mat_tile_a.clearcoat = 0.72
-		_mat_tile_a.clearcoat_roughness = 0.10
+		if not is_mob:
+			_mat_tile_a.clearcoat_enabled = true
+			_mat_tile_a.clearcoat = 0.72
+			_mat_tile_a.clearcoat_roughness = 0.10
 	else:
 		_mat_tile_a = _std_mat(Color("240b46"), 0.14, 0.52, Color("ff3ea8"), 0.78)
 	if km_tb != null and km_tb.get_surface_count() > 0 and km_tb.surface_get_material(0) is StandardMaterial3D:
 		_mat_tile_b = (km_tb.surface_get_material(0) as StandardMaterial3D).duplicate()
-		_mat_tile_b.clearcoat_enabled = true
-		_mat_tile_b.clearcoat = 0.72
-		_mat_tile_b.clearcoat_roughness = 0.10
+		if not is_mob:
+			_mat_tile_b.clearcoat_enabled = true
+			_mat_tile_b.clearcoat = 0.72
+			_mat_tile_b.clearcoat_roughness = 0.10
 	else:
 		_mat_tile_b = _std_mat(Color("0c2046"), 0.14, 0.52, Color("22f2ff"), 0.72)
 
@@ -765,7 +773,14 @@ func _build_hero() -> void:
 		add_child(h)
 		if h.root != null and h.vp != null:
 			h.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			h.vp.msaa_3d = Viewport.MSAA_DISABLED
+			h.vp.size = Vector2i(2, 2)
+			if h.pvp != null:
+				h.pvp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+				h.pvp.msaa_3d = Viewport.MSAA_DISABLED
+				h.pvp.size = Vector2i(2, 2)
 			h.portrait_on = false
+			h.process_mode = Node.PROCESS_MODE_DISABLED
 			h.back = false
 			h.yaw = 0.0
 			for nd in [h.root, h.rig_scene]:
@@ -1873,7 +1888,22 @@ func set_viewports_frozen(on: bool) -> void:
 func on_finish() -> void:
 	if song_p: song_p.stop()
 	if jake_ap: jake_ap.active = false
-	if vp: vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	if sun: sun.shadow_enabled = false
+	if vp:
+		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		vp.msaa_3d = Viewport.MSAA_DISABLED
+		vp.size = Vector2i(2, 2)
+	if hero_h3d != null:
+		if hero_h3d.vp != null:
+			hero_h3d.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			hero_h3d.vp.size = Vector2i(2, 2)
+		if hero_h3d.pvp != null:
+			hero_h3d.pvp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			hero_h3d.pvp.size = Vector2i(2, 2)
+
+func _exit_tree() -> void:
+	on_finish()
+	hero_h3d = null
 
 # ---------------------------------------------------------------- QA / Bot hooks (shotter.gd jake mode)
 func qa_jump(sec: float, step_override: int = -1) -> void:

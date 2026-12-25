@@ -1038,6 +1038,31 @@ func _jake_run(a: Array, m) -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	print("jake: init ", b.qa_info())
 
+	if mode == "replay":
+		m.set_process(false)
+		for _k in 8: b.tick(1.0 / 60.0)
+		m._finish(true)
+		await get_tree().process_frame
+		m.open_map()
+		await get_tree().process_frame
+		m.start_run("a2_4", 0)
+		await get_tree().process_frame
+		var b2 = m.boss
+		if b2 == null:
+			print("jake: replay NO BOSS NODE"); return
+		b2.set_meta("noclock", true)
+		b2.set_meta("god", true)
+		for _k in 16: b2.tick(1.0 / 60.0)
+		m.queue_redraw()
+		await get_tree().process_frame
+		m.queue_redraw()
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		var img := get_viewport().get_texture().get_image()
+		img.save_png("%s/replay_run2.png" % out)
+		print("jake: replay ok size=%s -> %s" % [str(img.get_size()), b2.qa_info()])
+		return
+
 	if mode == "stills":
 		# Capture 9 key visual moments across the entire 119.25s song!
 		b.set_meta("god", true)
