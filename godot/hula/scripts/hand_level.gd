@@ -1,8 +1,8 @@
 extends Node
-# HandLevel: Full-finger front-camera controller 3D sandbox demo.
-# Walk around a crude 3D block map with Jump (B / middle) and Punch (A / index / pinch),
-# plus Spin Punch (X / ring) and Dash (Y / pinky). Uses HandCtrl (MediaPipe Hands 21-point
-# x 2 hands on Android, or keyboard/touch simulation with animated skeletons on desktop).
+# HandLevel: Dual-thumb front-camera controller 3D sandbox demo.
+# Left thumb = analog walk stick; Right thumb = A (down/punch), B (right/jump),
+# X (left/spin), Y (up/dash). Uses HandCtrl (MediaPipe Hands 21-point x 2 hands on Android,
+# or keyboard/touch simulation with animated skeletons on desktop).
 # Mobile-safe GLES3 SubViewport: MSAA_DISABLED, CLEAR_MODE_ALWAYS, no clearcoat, freed on exit.
 
 const HandCtrl = preload("res://scripts/hand_ctrl.gd")
@@ -79,8 +79,12 @@ var _stick_tid := -1
 var _btn_tids := {}
 var _touch_stick := Vector2.ZERO
 var _touch_btns := {"a": false, "b": false, "x": false, "y": false, "l": false, "r": false}
+var _switched_portrait := false
 
 func _ready() -> void:
+	if OS.has_feature("mobile"):
+		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_PORTRAIT)
+		_switched_portrait = true
 	hc = HandCtrl.new()
 	hc.start()
 	_layout(FW, FH)
@@ -98,6 +102,9 @@ func _exit_tree() -> void:
 	on_finish()
 
 func on_finish() -> void:
+	if _switched_portrait and OS.has_feature("mobile"):
+		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_LANDSCAPE)
+		_switched_portrait = false
 	if hc != null:
 		hc.stop()
 	if vp != null and is_instance_valid(vp):
@@ -129,20 +136,40 @@ func look_by(_rel: Vector2) -> void:
 	pass
 
 func _layout(R: float, H: float) -> void:
-	stick_center = Vector2(92.0, H - 86.0)
-	stick_radius = 44.0
-	l_rect = Rect2(44.0, H - 166.0, 68.0, 24.0)
-	var rc := Vector2(R - 96.0, H - 88.0)
-	var off := 36.0
-	btn_centers = {
-		"a": rc + Vector2(0.0, off),     # bottom = PUNCH (index/pinch)
-		"b": rc + Vector2(off, 0.0),     # right = JUMP (middle)
-		"x": rc + Vector2(-off, 0.0),    # left = SPIN (ring)
-		"y": rc + Vector2(0.0, -off),    # top = DASH (pinky)
-	}
-	cal_btn_rect = Rect2(R - 122.0, 10.0, 108.0, 24.0)
-	skip_btn_rect = Rect2(R * 0.5 + 94.0, 108.0, 104.0, 26.0)
-	exit_btn_rect = Rect2(14.0, 10.0, 66.0, 24.0)
+	var portrait := H > R * 1.05
+	if portrait:
+		stick_radius = 40.0
+		btn_radius = 19.0
+		stick_center = Vector2(maxf(62.0, R * 0.22), H - 102.0)
+		l_rect = Rect2(stick_center.x - 34.0, stick_center.y - stick_radius - 36.0, 68.0, 24.0)
+		var rc := Vector2(minf(R - 66.0, R * 0.76), H - 102.0)
+		var off := 36.0
+		btn_centers = {
+			"a": rc + Vector2(0.0, off),     # bottom = PUNCH
+			"b": rc + Vector2(off, 0.0),     # right = JUMP
+			"x": rc + Vector2(-off, 0.0),    # left = SPIN
+			"y": rc + Vector2(0.0, -off),    # top = DASH
+		}
+		cal_btn_rect = Rect2(R - 98.0, 10.0, 88.0, 24.0)
+		var cw := minf(R - 20.0, 400.0)
+		skip_btn_rect = Rect2(R * 0.5 + cw * 0.5 - 104.0, 114.0, 94.0, 26.0)
+		exit_btn_rect = Rect2(10.0, 10.0, 54.0, 24.0)
+	else:
+		stick_radius = 44.0
+		btn_radius = 21.0
+		stick_center = Vector2(92.0, H - 86.0)
+		l_rect = Rect2(44.0, H - 166.0, 68.0, 24.0)
+		var rc := Vector2(R - 104.0, H - 96.0)
+		var off := 42.0
+		btn_centers = {
+			"a": rc + Vector2(0.0, off),     # bottom = PUNCH
+			"b": rc + Vector2(off, 0.0),     # right = JUMP
+			"x": rc + Vector2(-off, 0.0),    # left = SPIN
+			"y": rc + Vector2(0.0, -off),    # top = DASH
+		}
+		cal_btn_rect = Rect2(R - 122.0, 10.0, 108.0, 24.0)
+		skip_btn_rect = Rect2(R * 0.5 + 94.0, 108.0, 104.0, 26.0)
+		exit_btn_rect = Rect2(14.0, 10.0, 66.0, 24.0)
 
 # ---------- Crude 3D World Construction ----------
 
@@ -602,7 +629,13 @@ func qa_info() -> String:
 func draw_bg(R: float) -> void:
 	if m == null: return
 	var H: float = m._vis_h()
+	var portrait := H > R * 1.05
 	if vp != null and is_instance_valid(vp):
+		var want_sz := Vector2i(480, 854) if portrait else Vector2i(VP_W, VP_H)
+		if vp.size != want_sz:
+			vp.size = want_sz
+		if cam != null:
+			cam.fov = 66.0 if portrait else 58.0
 		m.draw_texture_rect(vp.get_texture(), Rect2(0, 0, R, H), false)
 	else:
 		m.draw_rect(Rect2(0, 0, R, H), Color("5ec4ff"))
@@ -610,27 +643,30 @@ func draw_bg(R: float) -> void:
 func draw_field(R: float) -> void:
 	if m == null or hc == null: return
 	var H: float = m._vis_h()
+	var portrait := H > R * 1.05
 	_layout(R, H)
 	var f: Font = ThemeDB.fallback_font
 
 	# Floating 3D-projected hit popups
-	if cam != null:
+	if cam != null and vp != null:
 		for pp in pops:
 			var wp: Vector3 = pp["p"]
 			if cam.is_position_behind(wp): continue
 			var sp := cam.unproject_position(wp)
-			var sx := sp.x / float(VP_W) * R
-			var sy := sp.y / float(VP_H) * H
+			var sx := sp.x / float(vp.size.x) * R
+			var sy := sp.y / float(vp.size.y) * H
 			var k := clampf(float(pp["life"]) / 0.75, 0.0, 1.0)
 			var pc: Color = pp["col"]
 			m.draw_string(f, Vector2(sx - 20, sy), String(pp["txt"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(pc.r, pc.g, pc.b, k))
 
-	# Live mirrored 21-point hand skeletons over the 3D view
-	hc.draw_skeleton(m, Rect2(0, 0, R, H), 0.38 if hc.cal_step < 0 else 0.90)
+	# Live mirrored 21-point hand skeletons (lower band in portrait where thumbs sit)
+	var skel_rect := Rect2(0, H * 0.42, R, H * 0.56) if portrait else Rect2(0, 0, R, H)
+	hc.draw_skeleton(m, skel_rect, 0.44 if hc.cal_step < 0 else 0.90)
 
 func draw_hud(R: float) -> void:
 	if m == null or hc == null: return
 	var H: float = m._vis_h()
+	var portrait := H > R * 1.05
 	_layout(R, H)
 	var f: Font = ThemeDB.fallback_font
 
@@ -638,24 +674,28 @@ func draw_hud(R: float) -> void:
 	m.draw_rect(Rect2(0, 0, R, 42), Color(0.03, 0.05, 0.12, 0.72))
 	m.draw_rect(exit_btn_rect, Color(0.18, 0.22, 0.36, 0.88))
 	m.draw_rect(exit_btn_rect, Color("8899cc"), false, 1.2)
-	m.draw_string(f, exit_btn_rect.position + Vector2(14, 16), "MAP", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+	m.draw_string(f, exit_btn_rect.position + Vector2(10 if portrait else 14, 16), "MAP", HORIZONTAL_ALIGNMENT_LEFT, -1, 11 if portrait else 12, Color.WHITE)
 
-	m.draw_string(f, Vector2(96, 26), "SCORE %d" % score, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("ffe600"))
-	m.draw_string(f, Vector2(R * 0.5 - 88, 26), "3D SANDBOX: WALK / JUMP / PUNCH", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color.WHITE)
+	m.draw_string(f, Vector2(72 if portrait else 96, 26), "SCORE %d" % score, HORIZONTAL_ALIGNMENT_LEFT, -1, 14 if portrait else 15, Color("ffe600"))
+	if not portrait:
+		m.draw_string(f, Vector2(R * 0.5 - 88, 26), "3D SANDBOX: WALK / JUMP / PUNCH", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color.WHITE)
 
-	var mode_txt := "CAM LIVE %d FPS" % int(hc.cam_fps) if (hc.live_camera and hc.cam_ok) else "SIM / TOUCH"
-	m.draw_string(f, Vector2(R - 238, 25), mode_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("2ecc71") if (hc.live_camera and hc.cam_ok) else Color("ff9f43"))
+	var mode_txt := "CAM %d FPS" % int(hc.cam_fps) if (hc.live_camera and hc.cam_ok) else "SIM/TOUCH"
+	if portrait:
+		m.draw_string(f, Vector2(R * 0.5 - 26, 56), mode_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("2ecc71") if (hc.live_camera and hc.cam_ok) else Color("ff9f43"))
+	else:
+		m.draw_string(f, Vector2(R - 238, 25), mode_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("2ecc71") if (hc.live_camera and hc.cam_ok) else Color("ff9f43"))
 
 	m.draw_rect(cal_btn_rect, Color(0.16, 0.12, 0.34, 0.92))
 	m.draw_rect(cal_btn_rect, Color("00f5ff"), false, 1.4)
-	m.draw_string(f, cal_btn_rect.position + Vector2(16, 16), "CALIBRATE", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("00f5ff"))
+	m.draw_string(f, cal_btn_rect.position + Vector2(10 if portrait else 16, 16), "CALIBRATE", HORIZONTAL_ALIGNMENT_LEFT, -1, 10 if portrait else 11, Color("00f5ff"))
 
 	_draw_virtual_pad(f)
 
 	if hc.cal_step >= 0:
 		_draw_calibration_overlay(R, H, f)
 	elif status_t > 0.0:
-		m.draw_string(f, Vector2(R * 0.5 - 60, 74), status_flash, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffe600"))
+		m.draw_string(f, Vector2(R * 0.5 - 56, 78), status_flash, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("ffe600"))
 
 func _draw_virtual_pad(f: Font) -> void:
 	var l_on: bool = bool(hc.btn["l"])
@@ -668,48 +708,59 @@ func _draw_virtual_pad(f: Font) -> void:
 	m.draw_line(stick_center + Vector2(-stick_radius + 6, 0), stick_center + Vector2(stick_radius - 6, 0), Color(0, 0.96, 1.0, 0.22), 1.5)
 	m.draw_line(stick_center + Vector2(0, -stick_radius + 6), stick_center + Vector2(0, stick_radius - 6), Color(0, 0.96, 1.0, 0.22), 1.5)
 	var puck := stick_center + hc.stick * (stick_radius - 14.0)
-	m.draw_circle(puck, 15.0, Color(0.0, 0.96, 1.0, 0.85 if hc.stick.length() > 0.15 else 0.48))
-	m.draw_arc(puck, 15.0, 0.0, TAU, 24, Color.WHITE, 1.6)
+	m.draw_circle(puck, 14.0, Color(0.0, 0.96, 1.0, 0.85 if hc.stick.length() > 0.15 else 0.48))
+	m.draw_arc(puck, 14.0, 0.0, TAU, 24, Color.WHITE, 1.6)
 
 	var hints := {"a": "PUNCH", "b": "JUMP", "x": "SPIN", "y": "DASH"}
+	var r_pad_c: Vector2 = (btn_centers["a"] + btn_centers["b"] + btn_centers["x"] + btn_centers["y"]) * 0.25
+	# Right thumb stick guide ring behind A/B/X/Y
+	m.draw_circle(r_pad_c, 22.0, Color(0.12, 0.06, 0.16, 0.45))
+	m.draw_arc(r_pad_c, 22.0, 0.0, TAU, 28, Color(1.0, 0.27, 0.80, 0.55), 1.6)
+	var r_puck := r_pad_c + hc.r_stick * 20.0
+	m.draw_circle(r_puck, 8.5, Color(1.0, 0.90, 0.0, 0.90 if hc.r_stick.length() > 0.2 else 0.55))
+	m.draw_arc(r_puck, 8.5, 0.0, TAU, 18, Color.WHITE, 1.4)
+
 	for k in btn_centers:
 		var c: Vector2 = btn_centers[k]
 		var on: bool = bool(hc.btn[k])
 		var col: Color = BTN_COLS[k]
-		var rad := btn_radius + (3.5 if on else 0.0)
+		var rad := btn_radius + (3.2 if on else 0.0)
 		m.draw_circle(c, rad, Color(col.r, col.g, col.b, 0.92 if on else 0.34))
 		m.draw_arc(c, rad, 0.0, TAU, 24, Color.WHITE if on else col, 2.4 if on else 1.8)
-		m.draw_string(f, c + Vector2(-5.5, 5.0), k.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("060814") if on else Color.WHITE)
-		m.draw_string(f, c + Vector2(-13.5, rad + 11.0), hints[k], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color.WHITE)
+		m.draw_string(f, c + Vector2(-5.5, 5.0), k.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("060814") if on else Color.WHITE)
+		m.draw_string(f, c + Vector2(-13.5, rad + 10.5), hints[k], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color.WHITE)
 
 func _draw_calibration_overlay(R: float, _H: float, f: Font) -> void:
-	var card := Rect2(R * 0.5 - 216.0, 50.0, 432.0, 96.0)
+	var cw := minf(R - 20.0, 432.0)
+	var card := Rect2(R * 0.5 - cw * 0.5, 62.0 if (_H > R * 1.05) else 50.0, cw, 96.0)
 	m.draw_rect(card, Color(0.04, 0.06, 0.15, 0.88))
 	m.draw_rect(card, Color("00f5ff"), false, 1.8)
 
 	var titles := [
-		"STEP 1/3: HOLD BOTH HANDS NEUTRAL",
-		"STEP 2/3: CURL RIGHT FINGERS (A/B/X/Y)",
-		"STEP 3/3: MOVE LEFT THUMB AROUND",
+		"STEP 1/3: HOLD BOTH THUMBS NEUTRAL",
+		"STEP 2/3: MOVE LEFT THUMB (WALK)",
+		"STEP 3/3: MOVE RIGHT THUMB (A/B/X/Y)",
 	]
 	var subs := [
-		"A=Punch  B=Jump  X=Spin  Y=Dash",
-		"Index=Punch  Middle=Jump  Ring=Spin  Pinky=Dash",
-		"Sweep your left thumb to walk around",
+		"Rest both thumbs relaxed in front of camera",
+		"Sweep left thumb to set walk stick range",
+		"Down=Punch  Right=Jump  Left=Spin  Up=Dash",
 	]
-	var dur := 1.4 if hc.cal_step == 0 else (3.2 if hc.cal_step == 1 else 2.8)
+	var dur := 1.4 if hc.cal_step == 0 else 2.8
 	var pct := clampf(hc.cal_timer / dur, 0.0, 1.0)
 	var idx := clampi(hc.cal_step, 0, 2)
 
-	m.draw_string(f, card.position + Vector2(16, 20), "FINGER CONTROLLER CALIBRATION", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("00f5ff"))
-	m.draw_string(f, card.position + Vector2(16, 40), titles[idx], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
-	m.draw_string(f, card.position + Vector2(16, 56), subs[idx], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("cbd5e1"))
+	m.draw_string(f, card.position + Vector2(14, 19), "DUAL-THUMB CALIBRATION", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("00f5ff"))
+	m.draw_string(f, card.position + Vector2(14, 38), titles[idx], HORIZONTAL_ALIGNMENT_LEFT, -1, 12 if cw < 390.0 else 14, Color.WHITE)
+	m.draw_string(f, card.position + Vector2(14, 54), subs[idx], HORIZONTAL_ALIGNMENT_LEFT, -1, 9 if cw < 390.0 else 10, Color("cbd5e1"))
 
-	var bar := Rect2(card.position + Vector2(16, 66), Vector2(284, 14))
+	var bar_w := maxf(120.0, cw - 134.0)
+	var bar := Rect2(card.position + Vector2(14, 66), Vector2(bar_w, 14))
 	m.draw_rect(bar, Color(0.12, 0.16, 0.30))
 	m.draw_rect(Rect2(bar.position, Vector2(bar.size.x * pct, bar.size.y)), Color("2ecc71"))
 	m.draw_rect(bar, Color.WHITE, false, 1.0)
 
+	skip_btn_rect = Rect2(card.end.x - 108.0, card.position.y + 60.0, 96.0, 26.0)
 	m.draw_rect(skip_btn_rect, Color(0.20, 0.24, 0.38))
 	m.draw_rect(skip_btn_rect, Color("ffd32a"), false, 1.4)
-	m.draw_string(f, skip_btn_rect.position + Vector2(16, 17), "SKIP / PLAY", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("ffd32a"))
+	m.draw_string(f, skip_btn_rect.position + Vector2(14, 17), "SKIP / PLAY", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("ffd32a"))

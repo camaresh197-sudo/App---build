@@ -37,6 +37,8 @@ var pinch_r := 0.0
 
 # Left analog stick (-1..1) from left thumb relative to neutral anchor
 var stick := Vector2.ZERO
+# Right thumb pad vector (-1..1) from right thumb relative to neutral anchor (drives A/B/X/Y)
+var r_stick := Vector2.ZERO
 
 # Virtual controller button states + rising-edge pulses
 var btn := {
@@ -57,18 +59,22 @@ var cal := {
 	"base_l": {"thumb": 0.15, "index": 0.15, "middle": 0.15, "ring": 0.15, "pinky": 0.15},
 	"press_thr": {"a": 0.34, "b": 0.36, "x": 0.36, "y": 0.36, "l": 0.36, "r": 0.36},
 	"l_thumb_origin": [0.0, 0.0],
+	"r_thumb_origin": [0.0, 0.0],
 	"stick_range": 0.38,
+	"r_stick_range": 0.34,
 	"stick_dead": 0.18,
 }
 
 # Guided calibration state
-var cal_step := -1          # -1=done/idle, 0=hold neutral, 1=press right buttons, 2=move left thumb
+var cal_step := -1          # -1=done/idle, 0=hold both thumbs neutral, 1=sweep left thumb, 2=sweep right thumb
 var cal_timer := 0.0
 var _sim_t := 0.0
 var _sim_hold := {"a": false, "b": false, "x": false, "y": false, "l": false, "r": false}
 var _sim_stick := Vector2.ZERO
+var _sim_r_stick := Vector2.ZERO
 var _peak_r := {"index": 0.0, "middle": 0.0, "ring": 0.0, "pinky": 0.0}
 var _peak_stick := 0.0
+var _peak_r_stick := 0.0
 var _prev_btn := {}
 
 func _init() -> void:
@@ -93,6 +99,7 @@ func start_calibration() -> void:
 	cal_timer = 0.0
 	_peak_r = {"index": 0.0, "middle": 0.0, "ring": 0.0, "pinky": 0.0}
 	_peak_stick = 0.0
+	_peak_r_stick = 0.0
 
 func skip_calibration() -> void:
 	cal_step = -1
@@ -151,6 +158,17 @@ func _compute_features_from_landmarks() -> void:
 		for fn in TIPS:
 			curl_r[fn] = _finger_curl(hr, String(fn), sc_r)
 		pinch_r = clampf(1.0 - (hr[4] as Vector3).distance_to(hr[8] as Vector3) / (sc_r * 0.95), 0.0, 1.0)
+		var r_orig_arr: Array = cal.get("r_thumb_origin", [0.0, 0.0])
+		var r_orig := Vector2(float(r_orig_arr[0]), float(r_orig_arr[1]))
+		var r_rel := _thumb_rel(hr, sc_r)
+		var r_delta := r_rel - r_orig
+		var r_rng := maxf(0.16, float(cal.get("r_stick_range", 0.34)))
+		var dead := float(cal.get("stick_dead", 0.18))
+		var rv := r_delta / r_rng
+		if rv.length() < dead:
+			r_stick = Vector2.ZERO
+		else:
+			r_stick = rv.normalized() * clampf((rv.length() - dead) / (1.0 - dead), 0.0, 1.0)
 	if hl.size() == 21:
 		var sc_l := maxf(0.04, (hl[0] as Vector3).distance_to(hl[9] as Vector3))
 		for fn in TIPS:
@@ -189,18 +207,26 @@ func _thumb_rel(lm: Array, sc: float) -> Vector2:
 
 func _compute_features_from_sim() -> void:
 	stick = _sim_stick
-	curl_r["index"] = lerpf(curl_r["index"], 0.92 if _sim_hold["a"] else 0.12, 0.45)
-	curl_r["middle"] = lerpf(curl_r["middle"], 0.92 if _sim_hold["b"] else 0.12, 0.45)
-	curl_r["ring"] = lerpf(curl_r["ring"], 0.92 if _sim_hold["x"] else 0.12, 0.45)
-	curl_r["pinky"] = lerpf(curl_r["pinky"], 0.92 if _sim_hold["y"] else 0.12, 0.45)
-	curl_r["thumb"] = lerpf(curl_r["thumb"], 0.80 if _sim_hold["a"] else 0.16, 0.45)
-	pinch_r = curl_r["index"]
-	curl_l["index"] = lerpf(curl_l["index"], 0.92 if _sim_hold["l"] else 0.14, 0.45)
+	# Map simulated A/B/X/Y presses onto right thumb stick direction
+	var rs := Vector2.ZERO
+	if _sim_hold["a"]: rs.y += 1.0  # down = A (Punch)
+	if _sim_hold["b"]: rs.x += 1.0  # right = B (Jump)
+	if _sim_hold["x"]: rs.x -= 1.0  # left = X (Spin)
+	if _sim_hold["y"]: rs.y -= 1.0  # up = Y (Dash)
+	_sim_r_stick = rs.limit_length(1.0)
+	r_stick = r_stick.lerp(_sim_r_stick, 0.55)
+	curl_r["thumb"] = clampf(r_stick.length(), 0.0, 1.0)
+	curl_r["index"] = 0.14
+	curl_r["middle"] = 0.14
+	curl_r["ring"] = 0.14
+	curl_r["pinky"] = 0.14
+	pinch_r = 0.0
+	curl_l["index"] = lerpf(curl_l["index"], 0.90 if _sim_hold["l"] else 0.14, 0.45)
 	curl_l["thumb"] = clampf(stick.length(), 0.0, 1.0)
 
 func _build_simulated_hands() -> void:
 	hands["Left"] = _make_sim_hand(Vector2(0.24, 0.62), -1.0, curl_l, stick)
-	hands["Right"] = _make_sim_hand(Vector2(0.76, 0.62), 1.0, curl_r, Vector2.ZERO)
+	hands["Right"] = _make_sim_hand(Vector2(0.76, 0.62), 1.0, curl_r, r_stick)
 
 func _make_sim_hand(wrist: Vector2, side_s: float, curls: Dictionary, th_vec: Vector2) -> Array:
 	var pts: Array = []
@@ -239,7 +265,7 @@ func _make_sim_hand(wrist: Vector2, side_s: float, curls: Dictionary, th_vec: Ve
 func _tick_calibration(dt: float) -> void:
 	cal_timer += dt
 	if cal_step == 0:
-		# Step 0: neutral open hands baseline (~1.4s auto-capture)
+		# Step 0: both thumbs neutral (~1.4s auto-capture)
 		if cal_timer >= 1.4:
 			for fn in TIPS:
 				cal["base_r"][fn] = curl_r[fn]
@@ -249,18 +275,15 @@ func _tick_calibration(dt: float) -> void:
 				var sc_l := maxf(0.04, (hl[0] as Vector3).distance_to(hl[9] as Vector3))
 				var r := _thumb_rel(hl, sc_l)
 				cal["l_thumb_origin"] = [r.x, r.y]
+			var hr: Array = hands["Right"]
+			if hr.size() == 21:
+				var sc_r := maxf(0.04, (hr[0] as Vector3).distance_to(hr[9] as Vector3))
+				var rr := _thumb_rel(hr, sc_r)
+				cal["r_thumb_origin"] = [rr.x, rr.y]
 			cal_step = 1
 			cal_timer = 0.0
 	elif cal_step == 1:
-		# Step 1: press each right finger (auto-advances after 2.8s or when user taps NEXT)
-		for fn in ["index", "middle", "ring", "pinky"]:
-			_peak_r[fn] = maxf(_peak_r[fn], maxf(0.0, float(curl_r[fn]) - float(cal["base_r"][fn])))
-		if cal_timer >= 3.2:
-			_commit_right_thresholds()
-			cal_step = 2
-			cal_timer = 0.0
-	elif cal_step == 2:
-		# Step 2: sweep left thumb D-Pad (auto-completes after 2.8s)
+		# Step 1: sweep LEFT thumb to calibrate walk stick range
 		var hl: Array = hands["Left"]
 		if hl.size() == 21:
 			var sc_l := maxf(0.04, (hl[0] as Vector3).distance_to(hl[9] as Vector3))
@@ -270,6 +293,19 @@ func _tick_calibration(dt: float) -> void:
 		if cal_timer >= 2.8:
 			if _peak_stick > 0.16:
 				cal["stick_range"] = clampf(_peak_stick * 0.85, 0.22, 0.65)
+			cal_step = 2
+			cal_timer = 0.0
+	elif cal_step == 2:
+		# Step 2: sweep RIGHT thumb to calibrate A/B/X/Y action pad
+		var hr: Array = hands["Right"]
+		if hr.size() == 21:
+			var sc_r := maxf(0.04, (hr[0] as Vector3).distance_to(hr[9] as Vector3))
+			var oa: Array = cal.get("r_thumb_origin", [0.0, 0.0])
+			var d := _thumb_rel(hr, sc_r) - Vector2(float(oa[0]), float(oa[1]))
+			_peak_r_stick = maxf(_peak_r_stick, d.length())
+		if cal_timer >= 2.8:
+			if _peak_r_stick > 0.14:
+				cal["r_stick_range"] = clampf(_peak_r_stick * 0.82, 0.20, 0.60)
 			cal_step = -1
 			calibrated = true
 			save_calibration()
@@ -281,21 +317,26 @@ func _commit_right_thresholds() -> void:
 		cal["press_thr"][b] = clampf(pk * 0.56, 0.26, 0.55) if pk > 0.28 else 0.36
 
 func _apply_buttons_with_hysteresis() -> void:
-	var bmap := {
-		"a": maxf(float(curl_r["index"]) - float(cal["base_r"]["index"]), pinch_r * 0.85),
-		"b": float(curl_r["middle"]) - float(cal["base_r"]["middle"]),
-		"x": float(curl_r["ring"]) - float(cal["base_r"]["ring"]),
-		"y": float(curl_r["pinky"]) - float(cal["base_r"]["pinky"]),
-		"l": float(curl_l["index"]) - float(cal["base_l"]["index"]),
-		"r": float(curl_r["thumb"]) - float(cal["base_r"]["thumb"]),
-	}
-	for k in bmap:
-		var thr := float(cal["press_thr"].get(k, 0.36))
-		var v := float(bmap[k])
-		if bool(btn[k]):
-			btn[k] = v >= thr - 0.10
-		else:
-			btn[k] = v >= thr
+	# Dual-thumb controls:
+	# - Left thumb = stick (walk + D-pad)
+	# - Right thumb = r_stick (A=down/punch, B=right/jump, X=left/spin, Y=up/dash)
+	if live_camera and plugin != null:
+		var on_thr := 0.42
+		var off_thr := 0.28
+		btn["a"] = (r_stick.y >= off_thr) if btn["a"] else (r_stick.y >= on_thr)
+		btn["b"] = (r_stick.x >= off_thr) if btn["b"] else (r_stick.x >= on_thr)
+		btn["x"] = (r_stick.x <= -off_thr) if btn["x"] else (r_stick.x <= -on_thr)
+		btn["y"] = (r_stick.y <= -off_thr) if btn["y"] else (r_stick.y <= -on_thr)
+		btn["l"] = (float(curl_l["thumb"]) - float(cal["base_l"]["thumb"])) >= 0.45
+		btn["r"] = (float(curl_r["thumb"]) - float(cal["base_r"]["thumb"])) >= 0.45
+	else:
+		# Desktop/touch fallback allows simultaneous button presses
+		btn["a"] = bool(_sim_hold["a"]) or (r_stick.y >= 0.45)
+		btn["b"] = bool(_sim_hold["b"]) or (r_stick.x >= 0.45)
+		btn["x"] = bool(_sim_hold["x"]) or (r_stick.x <= -0.45)
+		btn["y"] = bool(_sim_hold["y"]) or (r_stick.y <= -0.45)
+		btn["l"] = bool(_sim_hold["l"])
+		btn["r"] = bool(_sim_hold["r"])
 
 	btn["d_left"] = stick.x < -0.42
 	btn["d_right"] = stick.x > 0.42
@@ -319,7 +360,7 @@ func load_calibration() -> void:
 			if parsed.has(k): cal[k] = parsed[k]
 		calibrated = true
 
-# Draw both 21-point hand skeletons mirrored inside `rect` with glowing pressed fingertips
+# Draw both 21-point hand skeletons mirrored inside `rect` with glowing active thumb tips
 func draw_skeleton(ci: CanvasItem, rect: Rect2, alpha := 0.85) -> void:
 	for side in ["Left", "Right"]:
 		var lm: Array = hands[side]
@@ -336,9 +377,9 @@ func draw_skeleton(ci: CanvasItem, rect: Rect2, alpha := 0.85) -> void:
 			var sp := Vector2(rect.position.x + p.x * rect.size.x, rect.position.y + p.y * rect.size.y)
 			var active := false
 			if side == "Right":
-				active = (i == 8 and btn["a"]) or (i == 12 and btn["b"]) or (i == 16 and btn["x"]) or (i == 20 and btn["y"])
+				active = (i == 4 and (btn["a"] or btn["b"] or btn["x"] or btn["y"] or r_stick.length() > 0.30))
 			else:
-				active = (i == 4 and stick.length() > 0.35) or (i == 8 and btn["l"])
-			var rad := 6.2 if active else (3.6 if i in [4, 8, 12, 16, 20] else 2.2)
+				active = (i == 4 and (stick.length() > 0.25 or btn["l"]))
+			var rad := 7.0 if active else (4.2 if i == 4 else (3.0 if i in [8, 12, 16, 20] else 2.0))
 			var col := Color("ffe600") if active else base_col
 			ci.draw_circle(sp, rad, Color(col.r, col.g, col.b, alpha))
