@@ -181,7 +181,7 @@ func _picture(c: Vector2) -> void:      # the pad, with what each button does wr
 		elif q[3] != Vector2.ZERO: m.draw_line(c + q[3], c + q[1] - Vector2(4, 0), Color(1, .9, .6, .35), 1.0, true)
 	tx(c.x - 66, c.y + 118, "MOVE" if not live.c.opt.swap else {"smash": "SMASH", "attack": "ATTACK", "off": ""}[live.c.opt.rstick], 12, Color("ffe9a8"), 1); tx(c.x + 36, c.y + 118, "MOVE" if live.c.opt.swap else {"smash": "SMASH", "attack": "ATTACK", "off": ""}[live.c.opt.rstick], 12, Color("ffe9a8"), 1); m.draw_line(c + Vector2(-66, -2), c + Vector2(-66, 104), Color(1, .9, .6, .3), 1.0, true); m.draw_line(c + Vector2(36, 38), c + Vector2(36, 104), Color(1, .9, .6, .3), 1.0, true)
 	if Input.get_connected_joypads().is_empty(): tx(c.x, c.y + 142, "NO CONTROLLER CONNECTED", 11, Color("ff7a7a"), 1)
-	live.feed(preload("res://scripts/fight/body.gd").Cmd.new())
+	live.feed(preload("res://scripts/fight/fighter.gd").Cmd.new())
 func _who(code: String) -> String:
 	var o := PackedStringArray()
 	for a in live.by_code.get(code, []): if live.c.pad.has(a): o.append((Pad.NAMES[a] as String).split(" /")[0])
@@ -212,7 +212,7 @@ func _opts(ox: float) -> void:
 		y += 49.0
 	tx(ox + 10, 326, "DEAD ZONE", 14, Color.WHITE); btn(Rect2(ox + 214, 308, 40, 28), "-", func(): o.dead = clampf(float(o.dead) - .02, .04, .5), 16); tx(ox + 300, 328, "%d%%" % int(round(float(o.dead) * 100.0)), 15, Color("ffcf3a"), 1); btn(Rect2(ox + 346, 308, 40, 28), "+", func(): o.dead = clampf(float(o.dead) + .02, .04, .5), 16); btn(Rect2(ox + 414, 308, 100, 28), "DEFAULTS", func(): Pad.reset("opt"); live.reload(), 11, Color("3a2a66"))
 	# what the stick is really doing
-	live.feed(preload("res://scripts/fight/body.gd").Cmd.new()); var c := Vector2(ox + 634, 160)
+	live.feed(preload("res://scripts/fight/fighter.gd").Cmd.new()); var c := Vector2(ox + 634, 160)
 	m.draw_circle(c, 74, Color(0, 0, 0, .45)); m.draw_arc(c, 74, 0, TAU, 60, Color(1, 1, 1, .5), 1.5, true); m.draw_circle(c, 74.0 * float(o.dead), Color(1, 1, 1, .10)); m.draw_arc(c, 74 * (float(o.dead) + .55 * (.94 - float(o.dead))), 0, TAU, 60, Color(1, .35, .3, .7), 1.5, true)
 	var raw := Vector2(live.axes.get(0, 0.0), live.axes.get(1, 0.0)); if o.swap: raw = Vector2(live.axes.get(2, 0.0), live.axes.get(3, 0.0))
 	m.draw_circle(c + raw.limit_length(1.0) * 74.0, 9, Color("ffcf3a")); tx(c.x, 256, "STICK TEST", 13, Color.WHITE, 1); tx(c.x, 274, "past the red ring: attack = smash", 10, Color("ff9a90"), 1)

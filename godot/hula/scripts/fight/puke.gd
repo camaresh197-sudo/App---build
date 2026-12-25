@@ -15,6 +15,9 @@ var last := Vector3.ZERO     # where the mouth was a frame ago, so a fast stream
 var last_t := -1.0
 var age := 0.0
 var mm: Array = []
+const DRIP = preload("res://scripts/fight/attacks/hero/puke_drip.tres")
+const GLOB = preload("res://scripts/fight/attacks/hero/puke_glob.tres")
+const SLIP = preload("res://scripts/fight/attacks/hero/puke_slip.tres")
 var rng := RandomNumberGenerator.new()
 
 func build(level) -> void:
@@ -52,7 +55,7 @@ func make_puddle(x: float, y: float) -> void:
 	for i in 6: spots.append([Vector3(x + r(-.7, .7), f + .03, r(-.2, .5)), r(.04, .07), .05, BITS[rng.randi() % 5], 7.0])
 
 func step() -> void:
-	var j = L.jake; var h = L.hero; var alive: bool = not (j.st in ["dead", "scene", "float"]); cd = maxi(0, cd - 1); age += DT; var B: Array = L.parts(j) if alive else []
+	var j = L.jake; var h = L.hero; var alive: bool = not (j.st in ["dead", "scene", "float"]); cd = maxi(0, cd - 1); age += DT; var B: Array = j.hurtbox.refresh(j.rig.pts) if alive else []
 	var shield: bool = alive and j.st in ["guard", "guardhit"]; var bub: float = L._bubble(j)
 	for d in drops:
 		d[5] += DT; var v: Vector3 = d[1]; v.y -= 17.0 * DT; d[1] = v; var p: Vector3 = d[0]; var q := p + v * DT; d[0] = q
@@ -66,21 +69,21 @@ func step() -> void:
 		var p2 := Vector2(q.x, q.y)
 		for b in L.bullets: if b.by == j and b.p.distance_to(p2) < .4 and b.life > 0.0: b.life = -1.0; burst(q, 5, 4.0); L.sfx("splat", h, .5)
 		var hit: bool = shield and p2.distance_to(j._mid()) < bub
-		if not hit: hit = L.touch(Vector2(p.x, p.y), p2, float(d[2]), B) != null
+		if not hit: hit = alive and j.hurtbox.touch(Vector2(p.x, p.y), p2, float(d[2])) != null
 		if not hit: continue
 		d[4] = false; d[1] = Vector3(-v.x * r(.05, .3), r(.5, 3.0), r(-1.5, 1.5)); d[2] *= .7
 		if cd > 0: continue
 		cd = 5
-		if j.inv > 0: L._land(h, j, {"id": 78}, p2); continue
-		drip = 150; L.strike(h, j, 1.4, 52, 9, 3, int(signf(v.x)) if absf(v.x) > .5 else h.face, p2, "l", "goo", false); L.sfx("splat", h, .55)
+		if j.inv > 0: j.dodged(); continue
+		drip = 150; L.strike(h, j, DRIP, int(signf(v.x)) if absf(v.x) > .5 else h.face, p2, "goo", false); L.sfx("splat", h, .55)
 	drops = drops.filter(func(d): return d[5] < 2.2 and d[0].y > -14.0)
 	for g in globs:
 		g[2] += DT; g[1].y -= 15.0 * DT; var p: Vector3 = g[0]; g[0] = p + g[1] * DT; var p2 := Vector2(g[0].x, g[0].y); drop(p + Vector3(r(-.1, .1), r(-.12, .12), r(-.1, .1)), g[1] * r(.35, .7), r(.04, .09), false)
 		var hit: bool = shield and p2.distance_to(j._mid()) < bub + .3
-		if L.touch(Vector2(p.x, p.y), p2, .36, B) != null: hit = true
+		if alive and j.hurtbox.touch(Vector2(p.x, p.y), p2, GLOB.radius) != null: hit = true
 		if hit:
-			if j.inv > 0: L._land(h, j, {"id": 79}, p2); continue
-			g[2] = 99.0; drip = 210; burst(g[0], 26, 7.0); L.sfx("splat", h, 1.1); L.strike(h, j, 9.0, 44, 32, 66, int(signf(g[1].x)), p2, "m", "goo", false)
+			if j.inv > 0: j.dodged(); continue
+			g[2] = 99.0; drip = 210; burst(g[0], 26, 7.0); L.sfx("splat", h, 1.1); L.strike(h, j, GLOB, int(signf(g[1].x)), p2, "goo", false)
 		elif g[1].y < 0.0 and floor_at(p.x, p.y) > -50.0 and g[0].y < floor_at(p.x, p.y) + .15:
 			g[2] = 99.0; burst(g[0], 20, 5.0); L.sfx("splat", h, .8); for i in 5: spots.append([Vector3(p2.x + r(-.4, .4), floor_at(p.x, p.y) + .015, r(-.25, .4)), r(.14, .3), r(.1, .2), GOO[i], 3.5])
 	globs = globs.filter(func(g): return g[2] < 3.0 and g[0].y > -14.0)
@@ -94,9 +97,9 @@ func step() -> void:
 	if puddle:
 		puddle.t -= DT
 		if puddle.t <= 0.0: puddle = null
-		elif alive and j.ground and j.inv == 0 and absf(j.pos.y - puddle.y) < .1 and absf(j.pos.x - puddle.x) < .75 and j.st in ["idle", "walk", "run", "dash", "skid", "land", "crouch", "attack", "charge"]:
+		elif alive and j.ground and j.inv == 0 and absf(j.pos.y - puddle.y) < .1 and absf(j.pos.x - puddle.x) < SLIP.radius and j.st in ["idle", "walk", "run", "dash", "skid", "land", "crouch", "attack", "charge"]:
 			var dir: int = j.face if absf(j.vel.x) < .5 else int(signf(j.vel.x)); puddle = null; burst(Vector3(j.pos.x, j.pos.y + .1, .2), 18, 5.0); L.sfx("slip", j); L.say_at(j._mid() + Vector2(0, 1.4), "SLIPPED!", Color("d6e04a")); drip = 200
-			L.stop_sfx("charge"); L.strike(h, j, 4.0, 84, 34, 0, dir, j.pos + Vector2(0, .3), "l", "slip", false); j.slip(dir)
+			L.stop_sfx("charge"); L.strike(h, j, SLIP, dir, j.pos + Vector2(0, .3), "slip", false); j.slip(dir)
 			for s in spots: if s[4] > 1.0 and absf(s[0].x - j.pos.x) < 1.5: s[4] = r(.4, 1.0)
 func _spot(p: Vector3, d: Array) -> void:
 	var k: float = float(d[2]) * r(1.5, 2.6); spots.append([p, k, k * .6, d[3], r(1.4, 3.2)])

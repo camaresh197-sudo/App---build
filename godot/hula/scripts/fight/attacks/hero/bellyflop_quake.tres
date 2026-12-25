@@ -1,0 +1,11 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/fight/attack_data.gd" id="1_ss5y7"]
+
+[resource]
+script = ExtResource("1_ss5y7")
+damage = 6.0
+base_knockback = 40.0
+knockback_growth = 40.0
+launch_angle = 78.0
+radius = 3.0

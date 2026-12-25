@@ -1,0 +1,15 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/fight/attack_data.gd" id="1_wdsjy"]
+
+[resource]
+script = ExtResource("1_wdsjy")
+damage = 3.0
+base_knockback = 52.0
+knockback_growth = 6.0
+launch_angle = 84.0
+radius = 0.95
+bone = "PE"
+id = 3
+effect = "l"
+either_side = true

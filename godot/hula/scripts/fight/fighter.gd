@@ -1,5 +1,7 @@
-extends RefCounted
-# One fighter: what he may do, where he moves, what he is hit by. Runs at a fixed 60 steps a second; every number of frames is a 60th.
+extends CharacterBody3D
+# One fighter (fighter.tscn): movement, damage and stocks, the damage calculator, and the things every state shares.
+# What he does in a state is in states/, run by the StateMachine child. He is moved by hand on the z = 0 plane at a
+# fixed 60 steps a second (every number of frames is a 60th), so a fight plays the same on any phone.
 const A = preload("res://scripts/fight/anim.gd")
 const DT := 1.0 / 60.0
 const SMASH_AT := 0.55          # the stick pushed over this far turns an attack into a smash
@@ -27,6 +29,11 @@ class Cmd:
 	func peek(a: String, n := BUF) -> bool: return int(buf.get(a, 99)) <= n
 	func down(a: String) -> bool: return bool(held.get(a, false))
 
+@onready var machine: Node = $StateMachine
+@onready var frames: AnimationPlayer = $FrameData      # keys the hitbox shapes and the end of each move
+@onready var hitbox: Area3D = $Hitbox
+@onready var hurtbox: Area3D = $Hurtbox
+var move_over := false          # FrameData sets this on the move's last frame
 var L                          # the level: stage, fx, sound
 var who := "hero"
 var rig
@@ -97,8 +104,10 @@ var hidden := false
 var front := 0.0                # 1 = turned to the camera
 var stats := {"dealt": 0.0, "best": 0, "kos": 0, "smash": 0, "dodges": 0}
 
-func setup(level, name: String, r, moves) -> void:
-	L = level; who = name; rig = r; C = moves.clips(); ST = moves.STATS
+func setup(level, n: String, r, moves) -> void:      # call once he is in the tree
+	L = level; who = n; name = n.capitalize(); rig = r; C = moves.clips(); ST = moves.STATS
+	rig.reparent(self, false); hurtbox.size = 1.0 if n == "hero" else 1.12
+	frames.add_animation_library("", load("res://scripts/fight/frames_%s.tres" % n))
 	shown = A.sample(C.idle, 0.0); snap = shown
 
 func nm(n: String) -> String:      # facing left the pose is mirrored, so what the move calls his right hand is his left one
@@ -108,7 +117,7 @@ func nm(n: String) -> String:      # facing left the pose is mirrored, so what t
 func spd() -> float: return 1.16 if powered > 0.0 else 1.0
 func body_h() -> float: return float(ST.h)
 func act(s: String, c := "", r := 1.0) -> void:
-	tap_guard = false; st = s; f = 0.0; move = ""; mv = {}; rate = r; charge = 0.0
+	hitbox.clear(); move_over = false; tap_guard = false; st = s; f = 0.0; move = ""; mv = {}; rate = r; charge = 0.0
 	play(c if c != "" else s)
 func play(c: String, r := -1.0) -> void:
 	if r >= 0.0: rate = r
@@ -121,7 +130,9 @@ func _cl() -> Dictionary:
 func attack(m: String) -> void:
 	sweep = {}; tap_guard = false; st = "attack"; f = 0.0; move = m; mv = C[m]; did = {}; charge = 0.0; rate = 1.0; landlag = 0.0; let_go = false
 	play(m)
+	hitbox.arm(mv.get("hit", [])); move_over = false; frames.play(m); _key()
 	if mv.get("smash", false): stats.smash += 1
+func _key() -> void: frames.seek((int(cf) + 0.5) / 60.0, true)      # the hitboxes follow the pose's frame, held smashes and all
 func busy() -> bool: return st in ["parry", "attack", "hurt", "tumble", "down", "getup", "dodge", "roll", "airdodge", "guardhit", "stun", "ledge", "ledgeup", "power", "dead", "scene", "squat", "land"]
 
 func step() -> void:
@@ -150,9 +161,10 @@ func step() -> void:
 		elif C.has("slam"): cmd.take("parry"); rage_quit()
 	f += rate; bt += 1.0
 	if st != "guard" and st != "guardhit" and st != "stun": shield = minf(50.0, shield + 0.10)
-	call("_s_" + st)
+	machine.step(self)
 	_move()
 	cf += rate      # a held smash is put back on its frame by _s_attack
+	if st == "attack": _key()
 	if ground and st != "attack": used = {}
 
 # ---------- the parry: out of anything, at once. A short window that turns a hit or a shot back; a miss has to wait before the next
@@ -171,14 +183,6 @@ func rage_quit() -> void:      # Jake's answer to the parry: out of anything, an
 	L.stop_sfx("charge"); parry_cd = RAGE_CD; stun = 0.0; push *= 0.1; vel *= 0.3; fast = false; helpless = false; inv = maxi(inv, 12)
 	if not ground: vel.y = maxf(vel.y, 2.0)
 	attack("slam")
-func _s_parry() -> void:
-	vel.x = move_toward(vel.x, 0.0, ST.fric * DT)
-	var again: bool = parried and (cmd.peek("attack") or cmd.peek("smash") or cmd.peek("special") or cmd.peek("jump") or cmd.peek("dodge"))
-	if f < PARRY_END and not again: return
-	if not ground: _air("fall")
-	else:
-		act("idle")
-		if again: _ground_actions()
 
 # ---------- what he can do from the ground
 func _ground_actions() -> bool:
@@ -246,13 +250,6 @@ func _roll(d: int) -> void:
 	var fwd := d == face
 	act("roll", "rollf" if fwd else "rollb"); vel.x = d * 9.6 * spd(); L.sfx("roll", self); L.fx.dust(pos, -d, 5)
 
-func _s_idle() -> void:
-	vel.x = move_toward(vel.x, 0.0, ST.fric * DT)
-	if _ground_actions(): return
-	_steer()
-func _s_walk() -> void:
-	if _ground_actions(): return
-	_steer()
 const WALK_AT := 0.08      # the slightest push walks
 const WALK_MIN := 0.55     # m/s at that push; full stick is 1.35 x the fighter's walk
 func _steer() -> void:
@@ -274,62 +271,14 @@ func _steer() -> void:
 	rate = clampf(absf(vel.x) / (2.5 if who == "hero" else 1.9), 0.22, 2.2)
 func _dash(d: int) -> void:
 	face = d; run_dir = d; back_run = false; act("dash"); vel.x = d * ST.dash * spd(); L.fx.dust(pos, -d, 6); L.sfx("dash", self)
-func _s_dash() -> void:
-	if _ground_actions(): return
-	var s := cmd.stick
-	if absf(s.x) > 0.6 and signf(s.x) != face and cmd.flick < 5: _dash(-face); return
-	if f >= 11.0:
-		if absf(s.x) > 0.6 and signf(s.x) == face: act("run")
-		else: act("skid")
-func _s_run() -> void:
-	if _ground_actions(): return
-	var s := cmd.stick
-	if absf(s.x) < 0.5 or signf(s.x) != face:
-		act("skid"); back_run = absf(s.x) > 0.5; L.fx.dust(pos, face, 4); return
-	vel.x = move_toward(vel.x, face * ST.run * spd() * clampf(absf(s.x) + 0.05, 0.75, 1.0), 60.0 * DT)
-	rate = absf(vel.x) / 7.2
-	if int(f) % 11 == 0: L.fx.dust(pos, -face, 2)
-	if int(cf) % 11 == 1: L.sfx("step", self, 0.35)
-func _s_skid() -> void:
-	vel.x = move_toward(vel.x, 0.0, ST.fric * 0.95 * DT)
-	if _ground_actions(): return
-	var over := absf(cmd.stick.x) > 0.5; var d := int(signf(cmd.stick.x))
-	if over and cmd.dash < 6: _dash(d); return
-	if over and d != face and f < 9.0: back_run = true      # thrown straight across: he turns round and keeps running
-	if back_run and over and d != face and f > 4.0: _dash(d); return
-	if f >= 12.0: act("idle")
-func _s_crouch() -> void:
-	vel.x = move_toward(vel.x, 0.0, ST.fric * DT)
-	if _ground_actions(): return
-	if plat > 0 and cmd.stick.y < -0.8 and f > 14.0: drop = 12; ground = false; _air("fall"); return
-	if cmd.stick.y > -0.5: act("idle")
-func _s_squat() -> void:
-	vel.x = move_toward(vel.x, 0.0, 12.0 * DT)
-	if f >= (3.0 if who == "hero" else 4.0):
-		if cmd.stick.y > 0.5 and (cmd.take("smash") or ((cmd.full or (cmd.by_flick and cmd.snap < 9)) and cmd.take("attack"))): _smash(cmd.stick * Vector2(0, 1)); return      # up smash out of the crouch before a jump
-		if cmd.stick.y > 0.5 and cmd.take("special"): _special(); return
-		var hop := not cmd.down("jump")
-		ground = false; vel.y = (ST.hop if hop else ST.jump); vel.x = clampf(vel.x + cmd.stick.x * 2.0, -ST.air * 1.15, ST.air * 1.15) * spd(); jumps = 1; fast = false
-		_air("jump"); L.fx.ring(pos + Vector2(0, 0.05), 0.9, Color(1, 1, 1, 0.5), true); L.fx.dust(pos, 0, 6); L.sfx("jump", self)
-func _s_land() -> void:
-	vel.x = move_toward(vel.x, 0.0, ST.fric * 0.8 * DT)
-	if f >= landlag:
-		if _ground_actions(): return
-		act("idle"); _steer()
 
 # ---------- in the air
-func _air(c: String) -> void: st = "air"; f = 0.0; move = ""; mv = {}; rate = 1.0; play(c)
+func _air(c: String) -> void: hitbox.clear(); st = "air"; f = 0.0; move = ""; mv = {}; rate = 1.0; play(c)
 func _drift(k := 1.0) -> void:
 	var s := cmd.stick
 	if absf(s.x) > 0.2: vel.x = move_toward(vel.x, s.x * ST.air * spd() * k, ST.air_acc * DT * k)
 	else: vel.x = move_toward(vel.x, 0.0, 9.0 * DT)
 	if s.y < -0.7 and cmd.flick < 6 and vel.y < 2.0 and not fast: fast = true; vel.y = -ST.ffall; L.fx.star(pos + Vector2(0, 1.0), 0.5, Color.WHITE)
-func _s_air() -> void:
-	coyote += 1
-	_drift(0.6 if helpless else 1.0)
-	if clip != "fall" and vel.y < -2.5 and (clip != "djump" or f > 22.0): play("fall")
-	if helpless: return
-	if _air_actions(): return
 func _air_actions() -> bool:
 	var s := cmd.stick
 	if cmd.take("smash"): _aerial(cmd.aim if cmd.aim.length() > 0.2 else s); return true
@@ -352,128 +301,36 @@ func _aerial(s: Vector2) -> void:
 	elif absf(s.y) > absf(s.x) * 0.95: attack("uair" if s.y > 0.0 else "dair")
 	elif signf(s.x) == face: attack("fair")
 	else: attack("bair")
-func _s_airdodge() -> void:
-	if f == 2.0: inv = maxi(inv, DODGE_INV)
-	vel *= 0.955
-	if f >= 30.0: _air("fall")
 
-# ---------- attacks
-func _s_attack() -> void:
-	var n := int(cf); var flying: bool = mv.get("air", false) or (mv.get("any", false) and not ground)
-	# a hit dragged into a direction, or a jab that is held, turns into a smash
-	if not cmd.down("attack"): let_go = true
-	if cmd.aim.length() > 0.2 and cmd.peek("smash", 2):
-		if n < 12 and move in ["jab1", "ftilt", "utilt", "dtilt"]: cmd.take("smash"); _smash(cmd.aim); return
-		if n < 6 and move == "nair": cmd.take("smash"); _aerial(cmd.aim); return
-	if move == "jab1" and n >= 13 and not let_go: _smash(cmd.stick if cmd.stick.length() > 0.2 else Vector2(face, 0) * 0.3); return
-	if mv.get("smash", false) and charge >= 0.0 and n >= int(mv.hold):
-		# the wind-up: hold the button to charge. How far the stick is pushed is how far he goes
-		var on: bool = cmd.down("smash") or cmd.smash.length() > 0.4 or cmd.down("attack")
-		var d := cmd.smash if cmd.smash.length() > 0.25 else cmd.stick
-		var along := absf(d.x) if sdir.x != 0.0 else (d.y * sdir.y if sdir.y > 0.0 else d.length())
-		if on: reach = move_toward(reach, _rk(along), 0.09)
-		if on and charge < 60.0:
-			charge += 1.0; cf = float(mv.hold) - rate + sin(charge * 2.2) * 0.02      # stays on the held frame
-			if int(charge) % 6 == 0: L.fx.sparkle(rig.pts.get(nm("RH"), Vector3(pos.x, pos.y + 1.2, 0)), Color("ffe066") if charge < 40 else Color("ff5030"))
-			if int(charge) == 1: L.sfx("smash_charge", self, 0.6)
-			shake = 0.012 + charge * 0.0004; vel.x = move_toward(vel.x, 0.0, ST.fric * DT)
-			return
-		charge = -maxf(charge, 0.001); cf = float(mv.hold); L.stop_sfx("smash_charge"); L.sfx("smash_go", self)
-	for s in mv.get("sfx", []):
-		if n == int(s[0]) and int(cf - rate) < n: L.sfx(s[1], self)
-	for v in mv.get("vel", []):
-		if n == int(v[0]) and int(cf - rate) < n:
-			if v[1] != null: vel.x = float(v[1]) * face * spd()
-			if v[2] != null: vel.y = float(v[2]); if vel.y > 0.0: ground = false; fast = false
-	if mv.has("lunge"):
-		var g: Array = mv.lunge
-		if n >= g[0] and n < g[1]: vel.x = face * float(g[2]) * lerpf(0.15, 1.75, reach) * (sign(sdir.x * face) if sdir.x != 0.0 else clampf(cmd.stick.x * face, -1.0, 1.0))
-		elif n >= g[1]: vel.x = move_toward(vel.x, 0.0, ST.fric * 1.5 * DT)
-	elif not flying and n > 2: vel.x = move_toward(vel.x, 0.0, ST.fric * (0.45 if move != "dashatk" else 0.12) * DT)
-	if mv.has("inv") and n >= mv.inv[0] and n <= mv.inv[1]: inv = maxi(inv, 1)
-	for q in mv.get("shots", []):
-		if n == int(q) and int(cf - rate) < n: L.shoot(self, q)
-	if mv.has("quake") and n == int(mv.quake) and int(cf - rate) < n: L.blast(self)
-	if mv.has("trap") and n == int(mv.trap) and int(cf - rate) < n: L.drop_item(self)
-	if mv.has("puke"):
-		if n >= mv.puke[0] and n <= mv.puke[1]:
-			match move:
-				"puke": L.puke.stream(self, 6.0 + cmd.stick.y * 38.0, 11.5)
-				"rise": L.puke.stream(self, -84.0, 13.0, 11)
-				"puddle": L.puke.stream(self, -66.0, 7.5)
-				"glob": if int(cf - rate) < n: L.puke.glob(self)
-		if move == "puke" and n >= 24 and n < 44 and not cmd.down("special"): cf = 44.0      # keeps coming while the button is held
-		if move == "puddle" and n == 22 and int(cf - rate) < n: L.puke.make_puddle(pos.x + face * .85, pos.y)
-		if move == "rise" and n == 3 and int(cf - rate) < n: vel.x = cmd.stick.x * 6.5
-	if flying and not (move in ["rise", "rocket"] and n < 30): _drift(0.85)
-	# jab string
-	if move == "jab1" and n >= 8 and cmd.take("attack"): attack("jab2"); return
-	if move == "jab2" and n >= 9 and cmd.take("attack"): attack("jab3"); return
-	if n >= int(mv.n):
-		if mv.get("helpless", false): helpless = true
-		if ground: act("crouch" if move == "dtilt" and cmd.stick.y < -0.6 else "idle")
-		else: _air("fall")
+func active() -> Array:      # [shape index, AttackData] of the hitboxes on this step
+	if st != "attack" or lag > 0: return []
+	return hitbox.live().filter(func(q): return not did.has(q[1].id))
 
-func active() -> Array:      # hit balls out this frame
-	var o := []
-	if st != "attack" or lag > 0: return o
-	var n := int(cf)
-	for h in mv.get("hit", []):
-		if n >= int(h.on[0]) and n <= int(h.on[1]) and not did.has(h.get("id", 0)): o.append(h)
-	return o
+# ---------- being struck: the hurtbox found it, this works out what it does
+func take_hit(by, atk, where: Vector2) -> void:
+	by.did[atk.id] = true
+	if inv > 0: dodged(); return
+	var dir := 1 if pos.x >= by.pos.x else -1
+	if not atk.either_side: dir = by.face * (-1 if by.mv.get("back", false) else 1)
+	var smash: bool = by.mv.get("smash", false)
+	var ch: float = absf(by.charge) / 60.0 if smash else 0.0
+	var near: float = lerpf(1.10, 1.0, by.reach) if smash else 1.0      # a short smash hits a little harder than a long one
+	var x = atk.duplicate()
+	x.damage = atk.damage * (1.0 + .42 * ch) * near * (1.22 if by.powered > 0.0 else 1.0) * (1.0 if by.who == "hero" else .86)
+	x.knockback_growth = atk.knockback_growth * (1.0 + .12 * ch)
+	L.strike(by, self, x, dir, where, "back" if by.mv.get("back", false) else "")
+func dodged() -> void:      # something went through him: early in a dodge that is a perfect one
+	if not (st in ["dodge", "roll", "airdodge"] and f < 12.0 and perfect == 0): return
+	perfect = 40; meter = minf(100.0, meter + 14.0); stats.dodges += 1; L.sfx("perfect", self)
+	if who == "hero": L.slow = .35; L.slow_t = .45; L.say_at(_mid() + Vector2(0, 1.4), "PERFECT DODGE!", Color("7fe8ff")); L.fx.ring(_mid(), 2.2, Color("7fe8ff"))
 
-# ---------- defence
-func _s_dodge() -> void:
-	vel.x = move_toward(vel.x, 0.0, ST.fric * DT)
-	if f == 2.0: inv = maxi(inv, DODGE_INV)
-	if f >= 23.0: act("guard" if cmd.down("dodge") else "idle")
-func _s_roll() -> void:
-	if f == 2.0: inv = maxi(inv, DODGE_INV)
-	vel.x *= 0.965
-	if int(f) % 5 == 0: L.fx.dust(pos, 0, 1)
-	if f >= 26.0:
-		if clip == "rollf": face = -face; snap = shown; bt = 0.0; bn = 7.0
-		vel.x *= 0.3; st = "idle"; f = 0.0; act("idle")
-func _s_guard() -> void:
-	vel.x = move_toward(vel.x, 0.0, ST.fric * DT); shield -= 0.12
-	if shield <= 0.0: _break(); return
-	if tap_guard and not cmd.down("dodge") and f <= TAP: dodge_cd = DODGE_CD; act("dodge"); L.sfx("dodge", self); return
-	if cmd.take("jump"): act("squat"); return
-	if absf(cmd.stick.x) > 0.75 and cmd.flick < 6 and dodge_cd == 0: _dodge_roll(int(signf(cmd.stick.x))); return
-	if cmd.peek("smash") or cmd.peek("attack") or cmd.peek("special") or cmd.peek("power"):
-		if _ground_actions(): return
-	if not cmd.down("dodge") and f > 4: act("idle")
-func _s_guardhit() -> void:
-	vel.x = move_toward(vel.x, 0.0, ST.fric * 0.7 * DT)
-	if f >= stun: st = "guard"; f = 5.0; play("guard")
 func _break() -> void:
 	act("stun"); shield = 20.0; stun = 150.0; L.sfx("shield_break", self); L.fx.burst(_mid(), Color("66d0ff"), 26, 9.0); L.say("GUARD BROKEN!", Color("66d0ff"))
-func _s_stun() -> void:
-	vel.x = move_toward(vel.x, 0.0, ST.fric * DT)
-	if int(f) % 12 == 0: L.fx.star(_mid() + Vector2(randf_range(-0.4, 0.4), 1.0), 0.35, Color("ffe066"))
-	if f >= stun: act("idle")
-
-func _s_taunt() -> void:
-	if f >= 42.0: act("idle")
-
-# ---------- the power button
-func _s_charge() -> void:
-	vel.x = move_toward(vel.x, 0.0, ST.fric * DT); meter = minf(100.0, meter + 0.42)
-	if int(f) % 4 == 0: L.fx.rise_dot(pos + Vector2(randf_range(-0.7, 0.7), 0.05), L.pcol(self))
-	if cmd.peek("jump") or cmd.peek("dodge") or cmd.peek("attack") or cmd.peek("special"):
-		L.stop_sfx("charge")
-		if _ground_actions(): return
-	if not cmd.down("power") and f > 6.0: L.stop_sfx("charge"); act("idle")
-	elif meter >= 100.0: L.stop_sfx("charge"); act("power"); inv = 60; L.sfx("power_up", self)
-func _s_power() -> void:
-	vel.x = 0.0; inv = maxi(inv, 2)
-	if int(f) == 25:
-		meter = 0.0; powered = 600.0; L.on_power(self, true)
-	if f >= 54.0: act("idle")
 
 # ---------- being hit
 func _mid() -> Vector2: return pos + Vector2(0, body_h() * 0.52)
-func hurt(d: float, ang: float, base: float, growth: float, dir: int, from, kind: String) -> void:
+func hurt(atk, dir: int, from, kind: String) -> void:      # the damage calculator: percent, launch and stun
+	var d: float = atk.damage; var ang: float = atk.launch_angle; var base: float = atk.base_knockback; var growth: float = atk.knockback_growth
 	pct = minf(pct + d, 999.0)
 	var w: float = ST.weight * (1.12 if powered > 0.0 else 1.0)
 	var kb := base + growth * 0.01 * ((pct * 0.1 + pct * d * 0.05) * (200.0 / (w + 100.0)) * 1.4 + 18.0)
@@ -500,46 +357,7 @@ func guard_hit(d: float, dir: int) -> void:
 	tap_guard = false; st = "guardhit"; f = 0.0; rate = 1.0; stun = 4.0 + d * 0.9; vel.x = dir * (2.0 + d * 0.45); play("guardhit")
 func slip(dir: int) -> void:      # both feet go: up, over and onto his back
 	ground = false; face = dir; st = "tumble"; f = 0.0; play("tumble"); rate = 1.5; stun = 14.0; vel = Vector2(dir * 3.0, 0); push = Vector2(dir * 1.5, 8.5); tech = 99
-func _s_hurt() -> void:
-	if f >= stun:
-		if ground: act("idle")
-		else: _air("fall")
-func _s_tumble() -> void:
-	rate = move_toward(rate, 0.85, 0.02)
-	if int(f) % 3 == 0 and push.length() > 9.0: L.fx.smoke(_mid(), 0.32)
-	if f < stun: 
-		if cmd.take("dodge"): tech = 0
-		return
-	_drift(0.75)
-	if cmd.take("dodge", 2): tech = 0
-	if cmd.peek("jump") or cmd.peek("attack") or cmd.peek("special") or cmd.peek("smash"): _air_actions()
-func _s_down() -> void:
-	vel.x = move_toward(vel.x, 0.0, 22.0 * DT)
-	if f == 1.0: inv = 10
-	if f > 20.0 and (cmd.stick.length() > 0.5 or cmd.peek("jump") or cmd.peek("attack") or cmd.peek("dodge")) or f > 50.0:
-		if absf(cmd.stick.x) > 0.6: _roll(int(signf(cmd.stick.x))); inv = 20
-		else: act("getup"); inv = 24
-func _s_getup() -> void:
-	vel.x = 0.0
-	if f >= (26.0 if who == "hero" else 29.0): act("idle")
-func _s_ledge() -> void:
-	vel = Vector2.ZERO; push = Vector2.ZERO
-	if f < 8.0: return
-	if cmd.take("jump"): _off_ledge(Vector2(0, 0)); ground = false; vel = Vector2(face * 2.0, ST.jump); _air("jump"); L.sfx("jump", self); inv = 8; return
-	if cmd.peek("attack") or cmd.stick.y > 0.5 or cmd.stick.x * face > 0.6 or cmd.peek("dodge"):
-		cmd.take("dodge"); act("ledgeup"); inv = 24; return
-	if (cmd.stick.y < -0.6 or cmd.stick.x * face < -0.6) or f > 240.0: _off_ledge(Vector2(-face * 0.2, -0.2)); vel = Vector2.ZERO; _air("fall")
 func _off_ledge(o: Vector2) -> void: pos += o; ledge = 0; ledge_cd = 34; jumps = 1; used = {}
-func _s_ledgeup() -> void:
-	var W: float = L.HALF; var a := Vector2(ledge * (W + 0.34), -body_h() * 0.93); var b := Vector2(ledge * (W - 0.75), 0.0)
-	var k := clampf(f / 18.0, 0.0, 1.0); pos = Vector2(lerpf(a.x, b.x, smoothstep(0.35, 1.0, k)), lerpf(a.y, b.y, smoothstep(0.0, 0.7, k))); vel = Vector2.ZERO
-	if f >= 24.0: ledge = 0; ledge_cd = 20; ground = true; plat = 0; pos.y = 0.0; act("idle")
-
-func _s_dead() -> void: vel = Vector2.ZERO; push = Vector2.ZERO
-func _s_scene() -> void: vel = Vector2.ZERO; push = Vector2.ZERO
-func _s_float() -> void:      # back on the hover-tile after a knock-out
-	vel = Vector2.ZERO; inv = maxi(inv, 2)
-	if f > 40.0 and (cmd.stick.length() > 0.5 or cmd.peek("jump") or cmd.peek("attack") or cmd.peek("special") or cmd.peek("smash") or f > 200.0): inv = 110; jumps = 1; _air("fall"); L.tile_off(self)
 
 # ---------- movement and the stage
 func _move() -> void:
@@ -631,6 +449,6 @@ func draw_pose(dt: float, frac := 0.0) -> void:
 	yaw = lerpf(yaw, want, 1.0 - exp(-dt * 20.0))
 	var v := vel + push; var p := pos
 	if lag == 0 and not (st in ["ledge", "ledgeup", "dead", "scene", "float"]) and not ground: p += v * DT * frac
-	rig.position = Vector3(p.x + (randf_range(-1, 1) * shake if shake > 0.0 else 0.0), p.y, 0.0)
+	position = Vector3(p.x, p.y, 0.0); rig.position = Vector3(randf_range(-1, 1) * shake if shake > 0.0 else 0.0, 0.0, 0.0)
 	rig.rotation.y = yaw
 	rig.apply(a, dt if lag == 0 else 0.0001, Vector3(0, v.y, v.x * face))

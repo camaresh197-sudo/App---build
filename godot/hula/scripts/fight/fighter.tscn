@@ -1,0 +1,74 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/fight/fighter.gd" id="fighter"]
+[ext_resource type="Script" path="res://scripts/fight/state_machine.gd" id="state_machine"]
+[ext_resource type="Script" path="res://scripts/fight/hitbox.gd" id="hitbox"]
+[ext_resource type="Script" path="res://scripts/fight/hurtbox.gd" id="hurtbox"]
+
+[sub_resource type="CapsuleShape3D" id="c"]
+resource_local_to_scene = true
+radius = 0.34
+height = 1.9
+
+[node name="Fighter" type="CharacterBody3D"]
+script = ExtResource("fighter")
+
+[node name="Body" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, 0)
+shape = SubResource("c")
+
+[node name="StateMachine" type="Node" parent="."]
+script = ExtResource("state_machine")
+
+[node name="FrameData" type="AnimationPlayer" parent="."]
+callback_mode_process = 2
+
+[node name="Hitbox" type="Area3D" parent="."]
+monitoring = false
+monitorable = false
+script = ExtResource("hitbox")
+
+[node name="Hit0" type="CollisionShape3D" parent="Hitbox"]
+shape = SubResource("c")
+disabled = true
+
+[node name="Hit1" type="CollisionShape3D" parent="Hitbox"]
+shape = SubResource("c")
+disabled = true
+
+[node name="Hit2" type="CollisionShape3D" parent="Hitbox"]
+shape = SubResource("c")
+disabled = true
+
+[node name="Hit3" type="CollisionShape3D" parent="Hitbox"]
+shape = SubResource("c")
+disabled = true
+
+[node name="Hurtbox" type="Area3D" parent="."]
+monitoring = false
+monitorable = false
+script = ExtResource("hurtbox")
+
+[node name="Part0" type="CollisionShape3D" parent="Hurtbox"]
+shape = SubResource("c")
+
+
+[node name="Part1" type="CollisionShape3D" parent="Hurtbox"]
+shape = SubResource("c")
+
+
+[node name="Part2" type="CollisionShape3D" parent="Hurtbox"]
+shape = SubResource("c")
+
+
+[node name="Part3" type="CollisionShape3D" parent="Hurtbox"]
+shape = SubResource("c")
+
+
+[node name="Part4" type="CollisionShape3D" parent="Hurtbox"]
+shape = SubResource("c")
+
+
+[node name="Part5" type="CollisionShape3D" parent="Hurtbox"]
+shape = SubResource("c")
+

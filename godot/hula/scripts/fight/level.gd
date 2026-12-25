@@ -1,8 +1,18 @@
 extends Node
 # Jake, round two: a platform brawl on the temple roof. Percent damage, three lives each, knock him off the screen. Same interface to main.gd as the
-# other boss levels. body.gd moves the fighters, moves_*.gd is what they can do, brain.gd plays Jake, pad.gd reads the player.
+# other boss levels. fighter.tscn is a fighter (states/ is what he does in each state), camera_rig.gd the camera, moves_*.gd is what they can do, brain.gd plays Jake, pad.gd reads the player.
 const A = preload("res://scripts/fight/anim.gd")
-const Body = preload("res://scripts/fight/body.gd")
+const FighterScene = preload("res://scripts/fight/fighter.tscn")
+# the strikes that are not a move's own hitbox
+const GUN_SHOT = preload("res://scripts/fight/attacks/jake/gun_shot.tres")
+const RAGE_QUIT = preload("res://scripts/fight/attacks/jake/rage_quit_blast.tres")
+const BALL_ITEM = preload("res://scripts/fight/attacks/jake/ball_item.tres")
+const QUAKE = preload("res://scripts/fight/attacks/hero/bellyflop_quake.tres")
+const POWER_BURST = preload("res://scripts/fight/attacks/shared/power_up_burst.tres")
+
+# ---- the contracts the fight hangs on (player_index: 0 the hero, 1 Jake)
+signal hit_landed(attacker, defender, attack_data)     # a hit got through; attack_data is the AttackData as it hit, charge and all
+signal fighter_ko(player_index)                        # he crossed a knock-out line
 const Pad = preload("res://scripts/fight/pad.gd")
 const Arena = preload("res://scripts/fight/arena.gd")
 const Save = preload("res://scripts/save.gd")
@@ -11,13 +21,9 @@ const HALF := 8.6
 const DEPTH := 1.7
 const PLATS := Arena.PLATS
 const DT := 1.0 / 60.0
-const CAM_LO := Vector2(-11.0, -3.5)      # the camera follows no further than this
-const CAM_HI := Vector2(11.0, 9.0)
-const CAM_MAX := 15.0                     # metres of height on screen at its widest
 const BLAST := Rect2(-32.0, -22.0, 64.0, 50.0)      # knock-out lines: about eight of his heights past the widest the screen gets
-const BODY := [["HD", "CH", .27], ["CH", "PE", .34], ["PE", "LK", .21], ["PE", "RK", .21], ["LK", "LF", .17], ["RK", "RF", .17]]
-var view := Rect2(-12, -4, 24, 12)        # what the camera shows of the stage
 var rng := RandomNumberGenerator.new()      # the fight's own dice: the faces roll the engine's on the clock
+var camera                              # camera_rig.gd
 var owed := 0.0                           # fight time not yet posed
 const FONT := "res://fonts/anton.ttf"
 var m
@@ -40,8 +46,6 @@ var slow_t := 0.0
 var clock := 0.0
 var beat := 0.0
 var shake := 0.0
-var cam_p := Vector3(0, 2.6, 22)
-var cam_look := Vector2(0, 2.0)
 var flash := 0.0
 var flash_c := Color.WHITE
 var words: Array = []           # [text, colour, seconds left, seconds, size]
@@ -76,7 +80,10 @@ func _ready() -> void:
 	pad = Pad.new()
 	var rh = preload("res://scripts/fight/rig_hero.gd").new(); world.add_child(rh); rh.build(self); rh.scale = Vector3.ONE * 1.10
 	var rj = preload("res://scripts/fight/rig_jake.gd").new(); world.add_child(rj); rj.build(); rj.scale = Vector3.ONE * 1.12
-	hero = Body.new(); hero.setup(self, "hero", rh, preload("res://scripts/fight/moves_hero.gd")); jake = Body.new(); jake.setup(self, "jake", rj, preload("res://scripts/fight/moves_jake.gd"))
+	hero = FighterScene.instantiate(); world.add_child(hero); hero.setup(self, "hero", rh, preload("res://scripts/fight/moves_hero.gd"))
+	jake = FighterScene.instantiate(); world.add_child(jake); jake.setup(self, "jake", rj, preload("res://scripts/fight/moves_jake.gd"))
+	camera = preload("res://scripts/fight/camera_rig.gd").new(); world.add_child(camera); camera.setup(self, arena.cam)
+	hit_landed.connect(_on_hit_landed); fighter_ko.connect(_on_fighter_ko)
 	hero.foe = jake; jake.foe = hero; both = [hero, jake]
 	brain = preload("res://scripts/fight/brain.gd").new(); brain.setup(self, jake, hero, int(get_meta("seed")) if has_meta("seed") else randi())
 	puke = preload("res://scripts/fight/puke.gd").new(); world.add_child(puke); puke.build(self)
@@ -85,7 +92,7 @@ func _ready() -> void:
 	cut = preload("res://scripts/fight/cut.gd").new(); cut.setup(self)
 	if has_meta("nointro"): cut.done_now()
 	else: cut.start()
-	_camera(1.0, true)
+	camera.track(1.0, true)
 
 func _props() -> void:
 	for b in both:
@@ -134,7 +141,7 @@ func tick(dt: float) -> void:
 	if cut.on: cut.tick(dt)
 	for b in both: b.draw_pose(owed, acc / DT)
 	owed = 0.0
-	_dress(dt); fx.tick(dt * slow); arena.tick(dt, beat); _camera(dt)
+	_dress(dt); fx.tick(dt * slow); arena.tick(dt, beat); camera.track(dt)
 	for w in words: w[2] -= dt
 	words = words.filter(func(w): return w[2] > 0.0)
 	for p in pops: p[3] -= dt; p[0] += Vector2(0, dt * 1.6)
@@ -156,7 +163,7 @@ func _ending(dt: float) -> void:
 	if end_t >= 1.9 and end_t - dt < 1.9:
 		w.ground = true; w.plat = 0; w.pos = Vector2(-.5 if w == hero else -1.5, 0); w.vel = Vector2.ZERO; w.push = Vector2.ZERO; w.powered = 0.0; on_power(w, false); w.hidden = false; w.face = 1; w.front = 1.0; w.yaw = .28; w.act("scene", "win"); flash = 1.0; flash_c = Color.WHITE
 		for q in bullets: (q.n as Node).queue_free()
-		bullets = []; puke.clear(); clear_item(); _camera(1.0, true)
+		bullets = []; puke.clear(); clear_item(); camera.track(1.0, true)
 		if w == hero:      # what is left of the console comes back down
 			drop = Node3D.new(); world.add_child(drop); drop.position = Vector3(1.25, 9.0, .5); drop_v = Vector3(0, -4.0, 0); jake.rig.screen("low")
 			for q in [["Visor", Vector3.ZERO], ["Console", Vector3(0, 0, .066)], ["PadL", Vector3(.15, -.02, .05)], ["PadR", Vector3(-.128, 0, .066)]]:
@@ -192,46 +199,39 @@ func _step() -> void:
 	_hits(); _bullets(); puke.step(); _item_step()
 	for b in both:
 		if b.st in ["dead", "scene", "float"]: continue
-		if not BLAST.has_point(b.pos + Vector2(0, 1)): _ko(b)
+		if not BLAST.has_point(b.pos + Vector2(0, 1)): fighter_ko.emit(both.find(b))
 	# they do not stand inside each other
 	var d: float = hero.pos.x - jake.pos.x
 	if hero.ground and jake.ground and hero.plat == jake.plat and absf(d) < .72 and not (hero.st in ["roll", "dodge", "ledgeup"]) and not (jake.st in ["roll", "dodge", "ledgeup"]):
 		var p: float = (.72 - absf(d)) * .12 * (signf(d) if d != 0.0 else 1.0); hero.pos.x = clampf(hero.pos.x + p, PLATS[hero.plat][0], PLATS[hero.plat][1]); jake.pos.x = clampf(jake.pos.x - p, PLATS[jake.plat][0], PLATS[jake.plat][1])
 
 func _2(v: Vector3) -> Vector2: return Vector2(v.x, v.y)
-func parts(b) -> Array:      # where he can be hit: capsules head to feet
-	var o := []; var k: float = 1.0 if b.who == "hero" else 1.12
-	for q in BODY: if b.rig.pts.has(q[0]) and b.rig.pts.has(q[1]): o.append([_2(b.rig.pts[q[0]]), _2(b.rig.pts[q[1]]), q[2] * k])
-	return o
-func touch(a: Vector2, b: Vector2, r: float, S: Array):      # where the line a-b, r thick, meets those capsules, or null
-	for s in S:
-		var q := Geometry2D.get_closest_points_between_segments(a, b, s[0], s[1])
-		if q[0].distance_to(q[1]) < r + float(s[2]): return q[0].lerp(q[1], r / (r + float(s[2])))
-	return null
 func _hits() -> void:
 	for b in both:
 		var o = b.foe
 		if o.st in ["dead", "scene", "float"]: continue
-		var S := parts(o)
-		for h in b.active():
-			var at: String = b.nm(h.at)
+		o.hurtbox.refresh(o.rig.pts)
+		for q in b.active():
+			var h = q[1]; var at: String = b.nm(h.bone)
 			if not b.rig.pts.has(at): continue
-			var p := _2(b.rig.pts[at]); var r: float = float(h.r) * (1.12 if b.powered > 0.0 else 1.0)
+			var p := _2(b.rig.pts[at]); var r: float = h.radius * (1.12 if b.powered > 0.0 else 1.0)
 			if b.mv.get("smash", false) and b.sdir.x == 0.0: r *= lerpf(.85, 1.25, b.reach)
 			# the whole end of the limb strikes, and the path it took since the last step: nothing slips through him
 			var core: String = "PE" if at.ends_with("F") or at.ends_with("K") or at == "PE" else "CH"
 			var inner: Vector2 = p.lerp(_2(b.rig.pts.get(core, b.rig.pts[at])), .45); var was: Vector2 = b.sweep.get(at, p); b.sweep[at] = p
-			var where = touch(inner, p, r, S)
-			if where == null: where = touch(was, p, r, S)
+			b.hitbox.place(q[0], inner, p, r)
+			var where = o.hurtbox.touch(inner, p, r)
+			if where == null: where = o.hurtbox.touch(was, p, r)
 			if where == null and o.st == "guard" and Geometry2D.get_closest_point_to_segment(o._mid(), inner, p).distance_to(o._mid()) < r + _bubble(o): where = p
 			if where == null and o.st == "parry" and o.f <= o.PARRY_WIN and Geometry2D.get_closest_point_to_segment(o._mid(), inner, p).distance_to(o._mid()) < r + .9: where = p
-			if where != null: _land(b, o, h, where)
+			if where != null: o.take_hit(b, h, where)
 	# his shots can be knocked back
 	for q in bullets:
 		for b in both:
 			if q.by == b: continue
-			for h in b.active():
-				if b.rig.pts.has(b.nm(h.at)) and _2(b.rig.pts[b.nm(h.at)]).distance_to(q.p) < float(h.r) + .4: _return_shot(q, b); break
+			for x in b.active():
+				var at: String = b.nm(x[1].bone)
+				if b.rig.pts.has(at) and _2(b.rig.pts[at]).distance_to(q.p) < x[1].radius + .4: _return_shot(q, b); break
 func _bubble(b) -> float: return 1.18 * lerpf(.55, 1.0, b.shield / 50.0)
 
 # caught on the arm: nothing lands, and the one who swung is left wide open
@@ -241,28 +241,16 @@ func _parried(b, o, p: Vector2) -> void:
 	b.act("hurt", "hurt_l"); b.stun = 36.0; b.vel = Vector2.ZERO; b.push = Vector2(dir * 5.0, 0.0 if b.ground else 3.0); b.lag = 7
 	sfx("perfect", o); sfx("reflect", o); fx.star(p, 1.1, Color.WHITE); fx.burst(p, Color("9fffe0"), 16, 9.0); fx.ring(o._mid(), 2.0, Color("9fffe0")); say_at(o._mid() + Vector2(0, 1.4), "PARRY!", Color("9fffe0")); cam_kick(.3); if o == hero: pad.rumble(.5, .7, .15)
 
-func _land(b, o, h: Dictionary, p: Vector2) -> void:
-	b.did[h.get("id", 0)] = true
-	if o.inv > 0:
-		if (o.st == "dodge" or o.st == "roll" or o.st == "airdodge") and o.f < 12.0 and o.perfect == 0:
-			o.perfect = 40; o.meter = minf(100.0, o.meter + 14.0); o.stats.dodges += 1; sfx("perfect", o)
-			if o == hero: slow = .35; slow_t = .45; say_at(o._mid() + Vector2(0, 1.4), "PERFECT DODGE!", Color("7fe8ff")); fx.ring(o._mid(), 2.2, Color("7fe8ff"))
-		return
-	var dir := 1 if o.pos.x >= b.pos.x else -1
-	if not h.get("two", false): dir = b.face * (-1 if b.mv.get("back", false) else 1)
-	var ch: float = absf(b.charge) / 60.0 if b.mv.get("smash", false) else 0.0
-	var near: float = lerpf(1.10, 1.0, b.reach) if b.mv.get("smash", false) else 1.0      # a short smash hits a little harder than a long one
-	var d: float = float(h.d) * (1.0 + .42 * ch) * near * (1.22 if b.powered > 0.0 else 1.0) * (1.0 if b == hero else .86)
-	strike(b, o, d, float(h.a), float(h.b), float(h.g) * (1.0 + .12 * ch), dir, p, h.fx, "back" if b.mv.get("back", false) else "")
-func strike(b, o, d: float, a: float, base: float, g: float, dir: int, p: Vector2, kind: String, how := "", freeze := true) -> void:
+func strike(b, o, atk, dir: int, p: Vector2, how := "", freeze := true) -> void:
+	atk = atk.duplicate(); atk.at = p; atk.how = how
+	var d: float = atk.damage; var kind: String = atk.effect; var a: float = atk.launch_angle
 	var ang := deg_to_rad(a); var v := Vector2(cos(ang) * dir, sin(ang))
 	if o.st == "parry" and o.f <= o.PARRY_WIN: _parried(b, o, p); return
 	if o.st in ["guard", "guardhit"]:
 		o.guard_hit(d, dir); (guard_m[o.who].material_override as ShaderMaterial).set_shader_parameter("hit", 1.0); sfx("guard", o); fx.star(p, .6, Color("9fe8ff")); fx.burst(p, Color("9fe8ff"), 8, 6.0)
 		if freeze: b.lag = 5; o.lag = 5
 		o.meter = minf(100.0, o.meter + d * .3); return
-	o.hurt(d, a, base, g, dir, b, how); b.meter = minf(100.0, b.meter + d * (1.35 if b == hero else 1.0) * (0.0 if b.powered > 0.0 else 1.0)); o.meter = minf(100.0, o.meter + d * .55 * (0.0 if o.powered > 0.0 else 1.0))
-	bump[o.who] = 1.0; pops.append([p + Vector2(0, .5), "%d" % int(round(d)), Color.WHITE if d < 9 else (Color("ffd23a") if d < 15 else Color("ff5a3a")), .7])
+	o.hurt(atk, dir, b, how); hit_landed.emit(b, o, atk)
 	if how == "goo": puke.burst(Vector3(p.x, p.y, .25), 4 if kind == "l" else 10, 3.5)
 	else: fx.hit(p, kind, v, pcol(b).lerp(Color("ffb030"), .4))
 	if how != "goo" or kind != "l": sfx("hit_" + kind, b, clampf(.6 + d * .035, .6, 1.3)); o.rig.react("pain", .5)
@@ -270,11 +258,17 @@ func strike(b, o, d: float, a: float, base: float, g: float, dir: int, p: Vector
 	var flies: bool = o.st == "tumble" and o.push.length() > 27.0
 	if flies: l += 5; flash = maxf(flash, .35); flash_c = Color.WHITE; cam_kick(.5)
 	b.lag = l; o.lag = l + 1; cam_kick(.05 + d * .012)
-	if o == hero: pad.rumble(.3 + d * .04, .2 + d * .05, .08 + d * .012)
-	else: pad.rumble(.1 + d * .02, .1 + d * .03, .05 + d * .008)
 	# is this the one? the last life, and he is not coming back from it
 	if o.stocks == 1 and flies and not final_ko and _dies(o): final_ko = true; slow = .16; slow_t = .85; flash = 1.0; flash_c = Color("ff2030"); sfx("ko", b); say("FINISH!", Color("ff4040"), .8, 60)
-	if b == hero and b.combo >= 3 and how != "goo": say_at(o._mid() + Vector2(0, 1.7), "%d HITS" % b.combo, Color("ffe066"))
+# the meters, the numbers that pop off him, the controller shaking
+func _on_hit_landed(b, o, atk) -> void:
+	var d: float = atk.damage
+	b.meter = minf(100.0, b.meter + d * (1.35 if b == hero else 1.0) * (0.0 if b.powered > 0.0 else 1.0)); o.meter = minf(100.0, o.meter + d * .55 * (0.0 if o.powered > 0.0 else 1.0))
+	bump[o.who] = 1.0; pops.append([atk.at + Vector2(0, .5), "%d" % int(round(d)), Color.WHITE if d < 9 else (Color("ffd23a") if d < 15 else Color("ff5a3a")), .7])
+	if o == hero: pad.rumble(.3 + d * .04, .2 + d * .05, .08 + d * .012)
+	else: pad.rumble(.1 + d * .02, .1 + d * .03, .05 + d * .008)
+	if b == hero and b.combo >= 3 and atk.how != "goo": say_at(o._mid() + Vector2(0, 1.7), "%d HITS" % b.combo, Color("ffe066"))
+func _on_fighter_ko(player_index: int) -> void: _ko(both[player_index])
 func _dies(o) -> bool:      # fly him ahead and see
 	var p: Vector2 = o.pos; var v := Vector2.ZERO; var k: Vector2 = o.push
 	for i in int(minf(o.stun + 8.0, 100.0)):
@@ -284,7 +278,7 @@ func _dies(o) -> bool:      # fly him ahead and see
 	return false
 
 func _ko(b) -> void:
-	var p: Vector2 = b.pos + Vector2(0, 1); var c := p.clamp(view.position + Vector2(.6, .6), view.end - Vector2(.6, .6)); var to := Vector2(0, 2.5) - c
+	var p: Vector2 = b.pos + Vector2(0, 1); var c := p.clamp(camera.view.position + Vector2(.6, .6), camera.view.end - Vector2(.6, .6)); var to := Vector2(0, 2.5) - c
 	fx.blast(c, to.normalized(), pcol(b.foe)); sfx("ko", b); sfx("fall_out", b, .8); cam_kick(1.0); flash = .7; flash_c = pcol(b.foe); pad.rumble(1.0, 1.0, .45 if b == hero else .25)
 	b.stocks -= 1; b.foe.stats.kos += 1; b.powered = 0.0; on_power(b, false); b.act("dead", "tumble"); b.hidden = true; b.dead_t = 70; b.pct = 0.0; b.push = Vector2.ZERO; b.vel = Vector2.ZERO; b.ground = false; b.meter = minf(b.meter, 60.0); b.combo = 0; bump[b.who] = 1.0
 	if b.stocks <= 0 and phase == "fight":
@@ -295,7 +289,7 @@ func ledge_taken(s: int, b) -> bool: return b.foe.ledge == s and b.foe.st in ["l
 
 # ---------------------------------------------------------------- shots sent back
 func _return_shot(q: Dictionary, b) -> void:
-	q.by = b; q.v = Vector2(-q.v.x * 1.5, rng.randf_range(-.5, 1.5)); q.d *= 1.6; q.life = 2.0; sfx("reflect", b); fx.ring(q.p, 1.0, Color.WHITE); say_at(q.p, "RETURNED!", Color("7fe8ff"))
+	q.by = b; q.v = Vector2(-q.v.x * 1.5, rng.randf_range(-.5, 1.5)); q.atk.damage *= 1.6; q.life = 2.0; sfx("reflect", b); fx.ring(q.p, 1.0, Color.WHITE); say_at(q.p, "RETURNED!", Color("7fe8ff"))
 
 # ---------------------------------------------------------------- guns, quakes, power
 func shoot(b, n: int) -> void:
@@ -305,7 +299,7 @@ func shoot(b, n: int) -> void:
 	if b.move == "gunair": d = Vector2(b.face, -.42).normalized()
 	elif b.mv.get("gun", "R") == "LR": d = Vector2(b.face, rng.randf_range(-.03, .10)).normalized()
 	var mi: MeshInstance3D = arena.put(world, arena.kit.get("GutsSausage", SphereMesh.new()), null, p, Vector3(0, 0, 0), Vector3.ONE * 1.1, false)
-	bullets.append({"p": _2(p), "v": d * 17.0, "by": b, "n": mi, "life": 1.8, "d": 5.5}); fx.shot(p, d); sfx("gun", b); cam_kick(.10); b.vel.x -= b.face * 1.3
+	bullets.append({"p": _2(p), "v": d * 17.0, "by": b, "n": mi, "life": 1.8, "atk": GUN_SHOT.duplicate()}); fx.shot(p, d); sfx("gun", b); cam_kick(.10); b.vel.x -= b.face * 1.3
 func _bullets() -> void:
 	for q in bullets:
 		q.life -= DT; q.p += q.v * DT; (q.n as Node3D).position = Vector3(q.p.x, q.p.y, 0); (q.n as Node3D).rotation = Vector3(clock * 25.0, 0, (q.v as Vector2).angle())
@@ -313,26 +307,26 @@ func _bullets() -> void:
 		var o = q.by.foe
 		if o.st in ["dead", "scene", "float"]: continue
 		if o.st == "parry" and o.f <= o.PARRY_WIN and q.p.distance_to(o._mid()) < 1.15: _return_shot(q, o); o.parried = true; o.parry_cd = 0; o.meter = minf(100.0, o.meter + 8.0); say_at(o._mid() + Vector2(0, 1.4), "PARRY!", Color("9fffe0")); continue
-		if o.st in ["guard", "guardhit"] and q.p.distance_to(o._mid()) < _bubble(o) + .1: strike(q.by, o, q.d, 40, 10, 20, int(signf(q.v.x)), q.p, "l", "", false); q.life = -1.0; continue
-		if touch(q.p - q.v * DT, q.p, .16, parts(o)) != null:
+		if o.st in ["guard", "guardhit"] and q.p.distance_to(o._mid()) < _bubble(o) + .1: strike(q.by, o, q.atk, int(signf(q.v.x)), q.p, "", false); q.life = -1.0; continue
+		o.hurtbox.refresh(o.rig.pts)
+		if o.hurtbox.touch(q.p - q.v * DT, q.p, q.atk.radius) != null:
 				if o.inv > 0:
-					if o.f < 12.0 and o.perfect == 0 and o.st in ["dodge", "roll", "airdodge"]: _land(q.by, o, {"id": 77}, q.p)
+					o.dodged()
 					break
-				strike(q.by, o, q.d, 48, 26, 40, int(signf(q.v.x)), q.p, "m", "", false); sfx("bullet_hit", o); q.life = -1.0; break
+				strike(q.by, o, q.atk, int(signf(q.v.x)), q.p, "", false); sfx("bullet_hit", o); q.life = -1.0; break
 		if q.p.y < .05 and absf(q.p.x) < HALF: q.life = -1.0; fx.burst(q.p, Color("ffa040"), 6, 5.0)
 	for q in bullets: if q.life <= 0.0: (q.n as Node).queue_free()
 	bullets = bullets.filter(func(q): return q.life > 0.0)
 func quake(b) -> void:      # the belly flop shakes the floor
 	sfx("quake", b); cam_kick(.7); fx.ring(b.pos + Vector2(0, .1), 3.0, pcol(b), true); fx.dust(b.pos, 1, 9); fx.dust(b.pos, -1, 9)
-	if b.foe.ground and b.foe.plat == b.plat and absf(b.foe.pos.x - b.pos.x) < 3.0 and b.foe.inv == 0 and not (b.foe.st in ["dead", "float", "scene"]): strike(b, b.foe, 6.0, 78, 40, 40, 1 if b.foe.pos.x > b.pos.x else -1, b.foe.pos + Vector2(0, .3), "m")
+	if b.foe.ground and b.foe.plat == b.plat and absf(b.foe.pos.x - b.pos.x) < QUAKE.radius and b.foe.inv == 0 and not (b.foe.st in ["dead", "float", "scene"]): strike(b, b.foe, QUAKE, 1 if b.foe.pos.x > b.pos.x else -1, b.foe.pos + Vector2(0, .3))
 # the rage quit: a ring out from him that takes the hero and anything spat at him with it
-const BLAST_R := 2.6
 func blast(b) -> void:
-	sfx("quake", b); cam_kick(.6); fx.ring(b._mid(), BLAST_R, pcol(b)); fx.ring(b.pos + Vector2(0, .1), BLAST_R, Color.WHITE, true); fx.dust(b.pos, 1, 9); fx.dust(b.pos, -1, 9); say_at(b._mid() + Vector2(0, 1.4), "RAGE QUIT!", Color("ff5a3a"))
-	var far := func(q): return Vector2(q.x, q.y).distance_to(b._mid()) > BLAST_R
+	sfx("quake", b); cam_kick(.6); fx.ring(b._mid(), RAGE_QUIT.radius, pcol(b)); fx.ring(b.pos + Vector2(0, .1), RAGE_QUIT.radius, Color.WHITE, true); fx.dust(b.pos, 1, 9); fx.dust(b.pos, -1, 9); say_at(b._mid() + Vector2(0, 1.4), "RAGE QUIT!", Color("ff5a3a"))
+	var far := func(q): return Vector2(q.x, q.y).distance_to(b._mid()) > RAGE_QUIT.radius
 	puke.drops = puke.drops.filter(func(d): return far.call(d[0])); puke.globs = puke.globs.filter(func(g): return far.call(g[0]))
 	var o = b.foe
-	if o.inv == 0 and not (o.st in ["dead", "float", "scene"]) and o._mid().distance_to(b._mid()) < BLAST_R: strike(b, o, 7.0, 48, 52, 40, 1 if o.pos.x > b.pos.x else -1, o._mid(), "m")
+	if o.inv == 0 and not (o.st in ["dead", "float", "scene"]) and o._mid().distance_to(b._mid()) < RAGE_QUIT.radius: strike(b, o, RAGE_QUIT, 1 if o.pos.x > b.pos.x else -1, o._mid())
 
 # the dropped item: a red-and-white ball on the floor that goes off under the hero's feet
 var item = null                 # {x, y, t, n}
@@ -355,14 +349,14 @@ func _item_step() -> void:
 	item.t -= DT; var n: Node3D = item.n; n.rotation.z = sin(clock * (22.0 if item.t < 2.0 else 6.0)) * .2
 	if item.t <= 0.0: clear_item(); return
 	var h = hero
-	if item.t < 7.6 and h.ground and h.inv == 0 and not (h.st in ["dead", "float", "scene"]) and absf(h.pos.y - item.y) < .1 and absf(h.pos.x - item.x) < .55:
-		var p := Vector2(item.x, item.y + .2); clear_item(); sfx("ko", h, 1.6); fx.ring(p, 1.6, Color("ff5a3a")); fx.burst(p, Color.WHITE, 18, 8.0); say_at(p + Vector2(0, 2.0), "ITEM!", Color("ffcf3a")); strike(jake, h, 9.0, 84, 46, 50, jake.face, p, "m")
+	if item.t < 7.6 and h.ground and h.inv == 0 and not (h.st in ["dead", "float", "scene"]) and absf(h.pos.y - item.y) < .1 and absf(h.pos.x - item.x) < BALL_ITEM.radius:
+		var p := Vector2(item.x, item.y + .2); clear_item(); sfx("ko", h, 1.6); fx.ring(p, 1.6, Color("ff5a3a")); fx.burst(p, Color.WHITE, 18, 8.0); say_at(p + Vector2(0, 2.0), "ITEM!", Color("ffcf3a")); strike(jake, h, BALL_ITEM, jake.face, p)
 
 func on_power(b, on: bool) -> void:
 	aura[b.who].visible = on
 	if on:
 		fx.ring(b._mid(), 4.0, pcol(b)); fx.ring(b._mid(), 2.2, Color.WHITE); fx.burst(b._mid(), pcol(b), 34, 15.0); flash = .5; flash_c = pcol(b); cam_kick(.8); say("POWERED UP!" if b == hero else "JAKE: TURBO MODE!", pcol(b), 1.1, 40); pad.rumble(.8, .8, .3)
-		if b.foe.pos.distance_to(b.pos) < 3.4 and b.foe.inv == 0 and not (b.foe.st in ["dead", "float", "scene"]): strike(b, b.foe, 6.0, 48, 70, 40, 1 if b.foe.pos.x > b.pos.x else -1, b.foe._mid(), "h")
+		if b.foe.pos.distance_to(b.pos) < POWER_BURST.radius and b.foe.inv == 0 and not (b.foe.st in ["dead", "float", "scene"]): strike(b, b.foe, POWER_BURST, 1 if b.foe.pos.x > b.pos.x else -1, b.foe._mid())
 	elif b.powered <= 0.0 and phase == "fight" and b.st != "dead": sfx("power_end", b)
 	jake_state(b, "")
 func jake_state(_b, _s: String) -> void: pass
@@ -442,28 +436,6 @@ func _dress(dt: float) -> void:
 		elif hero.sdir.y > 0.0: mark.position = Vector3(hero.pos.x, hero.pos.y + 2.7 + .9 * hero.reach, .9); mark.rotation = Vector3.ZERO
 		else: mark.position = Vector3(hero.pos.x + 1.2 + .5 * hero.reach, hero.pos.y + .4, .9); mark.rotation = Vector3(0, 0, -PI * .5)
 		mark.scale = Vector3.ONE * (1.0 + hero.charge * .008); (mark.material_override as StandardMaterial3D).emission = Color("ffc020").lerp(Color("ff2010"), hero.charge / 60.0)
-
-func _camera(dt: float, now := false) -> void:
-	shake = maxf(0.0, shake - dt * 2.6)
-	var c: Camera3D = arena.cam; var p := Vector3.ZERO; var look := Vector3.ZERO; var fov := 30.0; var k := 5.5
-	if cut.on and cut.cam: p = cut.cam_p; look = cut.cam_l; fov = cut.cam_f; k = cut.cam_k
-	else:
-		var a := []; for b in both: if b.st != "dead" and not b.hidden: a.append(b.pos + Vector2(0, 1.0) + (b.vel + b.push) * .07)
-		if a.is_empty(): a = [Vector2(0, 2)]
-		var lo: Vector2 = a[0]; var hi: Vector2 = a[0]
-		for q in a: lo = lo.min(q); hi = hi.max(q)
-		lo = lo.clamp(CAM_LO, CAM_HI); hi = hi.clamp(CAM_LO, CAM_HI)
-		var asp := maxf(float(vp.size.x) / vp.size.y, 1.2); var need := maxf((hi.x - lo.x + 6.2) / asp, hi.y - lo.y + 5.0); need = clampf(need, 5.3, CAM_MAX)
-		if final_ko and slow < .5: need = 4.6
-		var mid := (lo + hi) * .5; mid.y = lo.y - 1.0 + need * .5 - 1.0 - need * .10 if hi.y - lo.y < 3.0 else maxf(mid.y - need * .06, lo.y + need * .5 - 2.4 - need * .06); mid.x *= .97
-		if phase == "end" and not cut.on and end_t > 1.9: var w = hero if result == "win" else jake; mid = w.pos + Vector2(.35 if w == hero else 1.5, 1.35); need = 3.3; k = 3.0
-		view = Rect2(mid.x - need * asp * .5, mid.y - need * .5, need * asp, need)
-		var z := need * .5 / tan(deg_to_rad(15.0)); p = Vector3(mid.x * .96, mid.y + .55 + need * .05, z); look = Vector3(mid.x, mid.y, 0)
-	var e := 1.0 if now else 1.0 - exp(-dt * k)
-	if now or (cut.on and cut.snap): cam_p = p; cam_look = Vector2(look.x, look.y); cut.snap = false; c.fov = fov; set_meta("lz", look.z)
-	else: cam_p = cam_p.lerp(p, e); cam_look = cam_look.lerp(Vector2(look.x, look.y), e); c.fov = lerpf(c.fov, fov, e); set_meta("lz", lerpf(float(get_meta("lz", 0.0)), look.z, e))
-	var s := shake * shake; var off := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * s * .45
-	c.look_at_from_position(cam_p + off, Vector3(cam_look.x, cam_look.y, float(get_meta("lz", 0.0))) + off * .6)
 
 # ---------------------------------------------------------------- input
 func _input(e: InputEvent) -> void:

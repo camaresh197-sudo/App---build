@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/fight/attack_data.gd" id="1_garah"]
+
+[resource]
+script = ExtResource("1_garah")
+damage = 9.5
+base_knockback = 24.0
+knockback_growth = 84.0
+launch_angle = 78.0
+radius = 0.52
+bone = "RF"
+id = 1

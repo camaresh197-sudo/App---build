@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/fight/attack_data.gd" id="1_usjaq"]
+
+[resource]
+script = ExtResource("1_usjaq")
+damage = 12.0
+base_knockback = 28.0
+knockback_growth = 88.0
+launch_angle = 32.0
+radius = 0.52
+bone = "RH"
+id = 1
+effect = "h"

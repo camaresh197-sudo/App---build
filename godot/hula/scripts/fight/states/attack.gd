@@ -1,0 +1,59 @@
+extends "res://scripts/fight/states/state.gd"
+# Any move. FrameData switches its hitbox shapes and says when it is over.
+const Fighter = preload("res://scripts/fight/fighter.gd")
+# ---------- attacks
+func step(me: Fighter) -> void:
+	var n := int(me.cf); var flying: bool = me.mv.get("air", false) or (me.mv.get("any", false) and not me.ground)
+	# a hit dragged into a direction, or a jab that is held, turns into a smash
+	if not me.cmd.down("attack"): me.let_go = true
+	if me.cmd.aim.length() > 0.2 and me.cmd.peek("smash", 2):
+		if n < 12 and me.move in ["jab1", "ftilt", "utilt", "dtilt"]: me.cmd.take("smash"); me._smash(me.cmd.aim); return
+		if n < 6 and me.move == "nair": me.cmd.take("smash"); me._aerial(me.cmd.aim); return
+	if me.move == "jab1" and n >= 13 and not me.let_go: me._smash(me.cmd.stick if me.cmd.stick.length() > 0.2 else Vector2(me.face, 0) * 0.3); return
+	if me.mv.get("smash", false) and me.charge >= 0.0 and n >= int(me.mv.hold):
+		# the wind-up: hold the button to charge. How far the stick is pushed is how far he goes
+		var on: bool = me.cmd.down("smash") or me.cmd.smash.length() > 0.4 or me.cmd.down("attack")
+		var d := me.cmd.smash if me.cmd.smash.length() > 0.25 else me.cmd.stick
+		var along := absf(d.x) if me.sdir.x != 0.0 else (d.y * me.sdir.y if me.sdir.y > 0.0 else d.length())
+		if on: me.reach = move_toward(me.reach, me._rk(along), 0.09)
+		if on and me.charge < 60.0:
+			me.charge += 1.0; me.cf = float(me.mv.hold) - me.rate + sin(me.charge * 2.2) * 0.02      # stays on the held frame
+			if int(me.charge) % 6 == 0: me.L.fx.sparkle(me.rig.pts.get(me.nm("RH"), Vector3(me.pos.x, me.pos.y + 1.2, 0)), Color("ffe066") if me.charge < 40 else Color("ff5030"))
+			if int(me.charge) == 1: me.L.sfx("smash_charge", me, 0.6)
+			me.shake = 0.012 + me.charge * 0.0004; me.vel.x = move_toward(me.vel.x, 0.0, me.ST.fric * me.DT)
+			return
+		me.charge = -maxf(me.charge, 0.001); me.cf = float(me.mv.hold); me.L.stop_sfx("smash_charge"); me.L.sfx("smash_go", me)
+	for s in me.mv.get("sfx", []):
+		if n == int(s[0]) and int(me.cf - me.rate) < n: me.L.sfx(s[1], me)
+	for v in me.mv.get("vel", []):
+		if n == int(v[0]) and int(me.cf - me.rate) < n:
+			if v[1] != null: me.vel.x = float(v[1]) * me.face * me.spd()
+			if v[2] != null: me.vel.y = float(v[2]); if me.vel.y > 0.0: me.ground = false; me.fast = false
+	if me.mv.has("lunge"):
+		var g: Array = me.mv.lunge
+		if n >= g[0] and n < g[1]: me.vel.x = me.face * float(g[2]) * lerpf(0.15, 1.75, me.reach) * (sign(me.sdir.x * me.face) if me.sdir.x != 0.0 else clampf(me.cmd.stick.x * me.face, -1.0, 1.0))
+		elif n >= g[1]: me.vel.x = move_toward(me.vel.x, 0.0, me.ST.fric * 1.5 * me.DT)
+	elif not flying and n > 2: me.vel.x = move_toward(me.vel.x, 0.0, me.ST.fric * (0.45 if me.move != "dashatk" else 0.12) * me.DT)
+	if me.mv.has("inv") and n >= me.mv.inv[0] and n <= me.mv.inv[1]: me.inv = maxi(me.inv, 1)
+	for q in me.mv.get("shots", []):
+		if n == int(q) and int(me.cf - me.rate) < n: me.L.shoot(me, q)
+	if me.mv.has("quake") and n == int(me.mv.quake) and int(me.cf - me.rate) < n: me.L.blast(me)
+	if me.mv.has("trap") and n == int(me.mv.trap) and int(me.cf - me.rate) < n: me.L.drop_item(me)
+	if me.mv.has("puke"):
+		if n >= me.mv.puke[0] and n <= me.mv.puke[1]:
+			match me.move:
+				"puke": me.L.puke.stream(me, 6.0 + me.cmd.stick.y * 38.0, 11.5)
+				"rise": me.L.puke.stream(me, -84.0, 13.0, 11)
+				"puddle": me.L.puke.stream(me, -66.0, 7.5)
+				"glob": if int(me.cf - me.rate) < n: me.L.puke.glob(me)
+		if me.move == "puke" and n >= 24 and n < 44 and not me.cmd.down("special"): me.cf = 44.0      # keeps coming while the button is held
+		if me.move == "puddle" and n == 22 and int(me.cf - me.rate) < n: me.L.puke.make_puddle(me.pos.x + me.face * .85, me.pos.y)
+		if me.move == "rise" and n == 3 and int(me.cf - me.rate) < n: me.vel.x = me.cmd.stick.x * 6.5
+	if flying and not (me.move in ["rise", "rocket"] and n < 30): me._drift(0.85)
+	# jab string
+	if me.move == "jab1" and n >= 8 and me.cmd.take("attack"): me.attack("jab2"); return
+	if me.move == "jab2" and n >= 9 and me.cmd.take("attack"): me.attack("jab3"); return
+	if me.move_over:
+		if me.mv.get("helpless", false): me.helpless = true
+		if me.ground: me.act("crouch" if me.move == "dtilt" and me.cmd.stick.y < -0.6 else "idle")
+		else: me._air("fall")

@@ -19,7 +19,7 @@ func run(a: Array, main) -> void:
 		"cut":
 			for ts in (a[4] as String).split(","):
 				while L.cut.on and L.cut.t < float(ts): L.tick(1.0 / 30.0)
-				L._camera(1.0, true) if a.size() > 5 else null
+				L.camera.track(1.0, true) if a.size() > 5 else null
 				await shot("c%05.2f" % float(ts))
 		"clip":      # from to : every 1/30 s
 			var n := 0; var bots: bool = a.size() > 6 and int(a[6]) > 0; L.set_meta("scale", 1.0); var step: int = int(a[7]) if a.size() > 7 else 2
@@ -71,6 +71,8 @@ const Pad_ = preload("res://scripts/fight/pad.gd")
 # press real buttons and look at what the fighter does
 func _btn(b: int, on: bool) -> void: var e := InputEventJoypadButton.new(); e.button_index = b; e.pressed = on; m.boss._input(e)
 func _ax(x: int, v: float) -> void: var e := InputEventJoypadMotion.new(); e.axis = x; e.axis_value = v; m.boss._input(e)
+func _atk(d: float, a: float, base: float, g: float):
+	var x = preload("res://scripts/fight/attack_data.gd").new(); x.damage = d; x.launch_angle = a; x.base_knockback = base; x.knockback_growth = g; return x
 func _go(L, n: int) -> void: for i in n: L.tick(DT)
 func _push(L, v: float, n := 24) -> void: for i in n: _ax(0, v * (i + 1) / n); _go(L, 1)      # eased over, not flicked
 func _reset(L) -> void:
@@ -142,11 +144,11 @@ func _play(L) -> void:
 	_ax(5, 0.0); _go(L, 25); h.cmd.buf = {}; _btn(1, true); _go(L, 2); ck("parry once the stun is over", h.st == "parry", h.st)
 	var ang := []; var stuns := []
 	for sv in [0.0, 1.0]:
-		_reset(L); h.pct = 0.0; h.cmd.stick = Vector2(0, sv); h.hurt(8.0, 45.0, 40.0, 50.0, 1, null, ""); ang.append(rad_to_deg(h.push.angle())); stuns.append(h.stun)
+		_reset(L); h.pct = 0.0; h.cmd.stick = Vector2(0, sv); h.hurt(_atk(8.0, 45.0, 40.0, 50.0), 1, null, ""); ang.append(rad_to_deg(h.push.angle())); stuns.append(h.stun)
 	ck("stick bends the launch", ang[1] - ang[0] > 5.0 and ang[1] - ang[0] < 20.0, "%.0f then %.0f degrees" % ang)
-	_reset(L); h.pct = 0.0; h.hurt(8.0, 45.0, 30.0, 50.0, 1, null, ""); var weak: float = h.stun; _reset(L); h.pct = 90.0; h.hurt(8.0, 45.0, 30.0, 50.0, 1, null, ""); ck("harder hit = longer stun", h.stun > weak + 4.0, "%.0f then %.0f frames" % [weak, h.stun])
-	_reset(L); h.pct = 0.0; _btn(3, true); _go(L, 12); _btn(3, false); _ax(1, -1.0); _btn(2, true); _go(L, 3); var up1: String = h.move; _btn(2, false); _ax(1, 0.0); _go(L, 40); h.hurt(3.0, 80.0, 40.0, 10.0, 1, null, ""); _go(L, int(h.stun) + 3); h.cmd.buf = {}; _ax(1, -1.0); _btn(2, true); _go(L, 3); ck("a hit in the air gives the up special back", up1 == "rise" and h.move == "rise", "%s then %s %s" % [up1, h.st, h.move]); _go(L, 120); L.puke.clear()
-	_reset(L); h.stocks = 3; h.pos = Vector2(30, 3); h.act("scene", "fall"); _go(L, 40); ck("alive well off the screen", h.st == "scene" and h.pos.x - L.view.end.x >= 12.0, "%.0f m past it" % (h.pos.x - L.view.end.x))
+	_reset(L); h.pct = 0.0; h.hurt(_atk(8.0, 45.0, 30.0, 50.0), 1, null, ""); var weak: float = h.stun; _reset(L); h.pct = 90.0; h.hurt(_atk(8.0, 45.0, 30.0, 50.0), 1, null, ""); ck("harder hit = longer stun", h.stun > weak + 4.0, "%.0f then %.0f frames" % [weak, h.stun])
+	_reset(L); h.pct = 0.0; _btn(3, true); _go(L, 12); _btn(3, false); _ax(1, -1.0); _btn(2, true); _go(L, 3); var up1: String = h.move; _btn(2, false); _ax(1, 0.0); _go(L, 40); h.hurt(_atk(3.0, 80.0, 40.0, 10.0), 1, null, ""); _go(L, int(h.stun) + 3); h.cmd.buf = {}; _ax(1, -1.0); _btn(2, true); _go(L, 3); ck("a hit in the air gives the up special back", up1 == "rise" and h.move == "rise", "%s then %s %s" % [up1, h.st, h.move]); _go(L, 120); L.puke.clear()
+	_reset(L); h.stocks = 3; h.pos = Vector2(30, 3); h.act("scene", "fall"); _go(L, 40); ck("alive well off the screen", h.st == "scene" and h.pos.x - L.camera.view.end.x >= 12.0, "%.0f m past it" % (h.pos.x - L.camera.view.end.x))
 	_reset(L); h.parry_cd = 0; _btn(1, true); _go(L, 30); _btn(1, false); _go(L, 1); _btn(1, true); _go(L, 2); var spam: bool = h.st != "parry"; _btn(1, false); _go(L, 20); _btn(1, true); _go(L, 2); ck("a missed parry has to wait", spam and h.st == "parry", h.st)
 	_reset(L); h.parry_cd = 0; h.pct = 0.0; h.face = 1; L.jake.pos = Vector2(-1.7, 0); L.jake.face = -1; L.jake.pos.x = h.pos.x + 1.5; L.jake.act("idle"); L.brain.t = 9999; L.brain.plan = "none"; L.jake.attack("ftilt"); var wait := 0
 	while L.jake.cf < 5.0 and wait < 40: _go(L, 1); wait += 1

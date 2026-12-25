@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/fight/attack_data.gd" id="1_w0dji"]
+
+[resource]
+script = ExtResource("1_w0dji")
+damage = 14.0
+base_knockback = 30.0
+knockback_growth = 72.0
+launch_angle = -76.0
+radius = 0.72
+bone = "BE"
+id = 1
+effect = "h"
