@@ -172,7 +172,7 @@ func _step() -> void:
 		if qa_bot: qa_bot.step()
 		else: pad.feed(hero.cmd)
 		if phase == "fight":
-			brain.lv = clampf(.20 + .15 * (3 - jake.stocks) + (.10 if jake.powered > 0 else 0.0), 0.0, .85); brain.step()
+			brain.lv = clampf(.30 + .16 * (3 - jake.stocks) + (.10 if jake.powered > 0 else 0.0), 0.0, .85); brain.step()
 		else: for b in both: b.cmd.stick = Vector2.ZERO; b.cmd.held = {}; b.cmd.buf = {}
 	for b in both: b.step()
 	if phase == "intro": return
@@ -222,7 +222,7 @@ func _land(b, o, h: Dictionary, p: Vector2) -> void:
 	if not h.get("two", false): dir = b.face * (-1 if b.mv.get("back", false) else 1)
 	var ch: float = absf(b.charge) / 60.0 if b.mv.get("smash", false) else 0.0
 	var near: float = lerpf(1.10, 1.0, b.reach) if b.mv.get("smash", false) else 1.0      # a short smash hits a little harder than a long one
-	var d: float = float(h.d) * (1.0 + .42 * ch) * near * (1.22 if b.powered > 0.0 else 1.0) * (1.0 if b == hero else .78)
+	var d: float = float(h.d) * (1.0 + .42 * ch) * near * (1.22 if b.powered > 0.0 else 1.0) * (1.0 if b == hero else .86)
 	strike(b, o, d, float(h.a), float(h.b), float(h.g) * (1.0 + .12 * ch), dir, p, h.fx, "back" if b.mv.get("back", false) else "")
 func strike(b, o, d: float, a: float, base: float, g: float, dir: int, p: Vector2, kind: String, how := "", freeze := true) -> void:
 	var ang := deg_to_rad(a); var v := Vector2(cos(ang) * dir, sin(ang))

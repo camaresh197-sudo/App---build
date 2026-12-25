@@ -13,8 +13,8 @@
 - "The heros special attack should be a puke": X stream (hold = longer, stick aims), side X glob, up X puke jet (his way back to the stage), down X puddle that Jake slips on. Jake's X: guns, flying fist, lariat, belly flop.
 - Knock-out lines (user, 2026-12-25: "a little bit further in each direction"): x +-18.5, top 17.5, bottom -11.5 (`BLAST` in level.gd; the camera limits in `_camera` go with it). Check with qa mode `edge`.
 - 3 lives each; stars = lives left. Smash reach = how far the stick is pushed (touch: how far you drag off HIT); holding charges.
-- Jake's level is `.20 + .15 * lives lost`, his damage x .78 (+.10 powered up).
+- Jake's level is `.30 + .16 * lives lost`, his damage x .86 (eased once to .20 and .78; the user, 2026-12-25: "I didn't find him too hard", so put back; then hero bots of .3 to .6 won 7 of 9) (+.10 powered up).
 
 ## Tests: `godot ... -- OUTDIR 0 fight MODE` (shotter.gd to qa.gd)
 - `play` scripted pad/touch/rebinding checks (all pass), `sim N` computer against computer (env HLV = hero level, SEED), `ends` (env LOSE=1), `ui`, `cut "t1,t2"`, `set`, `clip FROM TO SEED STEP`, `perf`.
-- 2026-12-25, after the new controls: hero bots of .2 to .6 won 14 of 17, mostly on the last life; 82 to 232 s. `play` 56 checks pass. `spec` (env Q=puke|glob|rise|puddle) shows the specials. 182 draws, 299k triangles + 245k shadow, about 3 ms of script per tick in the cloud container. NOT measured on a phone; not tried with a real controller.
+- 2026-12-25, with Jake eased: hero bots of .2 to .6 won 14 of 17, mostly on the last life; 82 to 232 s. `play` 56 checks pass. `spec` (env Q=puke|glob|rise|puddle) shows the specials. 182 draws, 299k triangles + 245k shadow, about 3 ms of script per tick in the cloud container. NOT measured on a phone; not tried with a real controller.
