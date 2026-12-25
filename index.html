@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dual-Thumb 3D Controller — Full Preview</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-4">
+  <video id="camVideo" autoplay playsinline muted class="hidden"></video>
+
+  <div class="max-w-5xl mx-auto flex flex-col lg:flex-row gap-4 items-start justify-center">
+    <!-- Main Interactive Viewport -->
+    <div class="flex flex-col items-center gap-2 w-full lg:w-auto">
+      <div class="flex flex-wrap items-center justify-center gap-2 w-full">
+        <button id="btnCam" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">
+          Enable Front Camera
+        </button>
+        <button id="btnCal" class="px-3 py-1.5 rounded-md text-xs font-medium bg-[var(--card)] border border-[var(--border)] hover:opacity-90 cursor-pointer">
+          Calibrate Thumbs
+        </button>
+        <button id="btnOrient" class="px-3 py-1.5 rounded-md text-xs font-medium bg-[var(--card)] border border-[var(--border)] hover:opacity-90 cursor-pointer">
+          Portrait
+        </button>
+        <button id="btnReset" class="px-3 py-1.5 rounded-md text-xs font-medium bg-[var(--card)] border border-[var(--border)] hover:opacity-90 cursor-pointer">
+          Reset
+        </button>
+      </div>
+
+      <div id="camNotice" class="hidden w-full max-w-[420px] rounded-lg px-3 py-2 text-xs bg-[var(--card)] border border-[var(--warning)] text-[var(--foreground)]"></div>
+
+      <div class="rounded-2xl p-2 bg-[var(--card)] border border-[var(--border)] shadow-lg inline-block max-w-full">
+        <canvas id="gameCanvas" class="block rounded-xl select-none touch-none max-w-full h-auto"></canvas>
+      </div>
+    </div>
+
+    <!-- Side Telemetry & Calibration Verification Panel -->
+    <div class="w-full lg:w-80 flex flex-col gap-3">
+      <div class="rounded-xl p-4 bg-[var(--card)] border border-[var(--border)] space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-semibold">Live Tracking & Calibration</h2>
+          <span id="badgeMode" class="text-xs px-2 py-0.5 rounded font-mono bg-[var(--secondary)] text-[var(--secondary-foreground)]">SIM</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <div class="text-[var(--muted-foreground)]">Score</div>
+            <div id="statScore" class="text-lg font-mono font-bold tabular-nums">0</div>
+          </div>
+          <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <div class="text-[var(--muted-foreground)]">Crates Hit</div>
+            <div id="statHits" class="text-lg font-mono font-bold tabular-nums">0</div>
+          </div>
+          <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <div class="text-[var(--muted-foreground)]">Left Thumb</div>
+            <div id="statL" class="font-mono tabular-nums mt-0.5">0.00, 0.00</div>
+          </div>
+          <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <div class="text-[var(--muted-foreground)]">Right Thumb</div>
+            <div id="statR" class="font-mono tabular-nums mt-0.5">0.00, 0.00</div>
+          </div>
+        </div>
+
+        <!-- Calibration Verification Status -->
+        <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-[var(--foreground)]">Calibration Status</span>
+            <span id="calBadge" class="font-mono text-[var(--muted-foreground)]">UNVERIFIED</span>
+          </div>
+          <div class="grid grid-cols-2 gap-1 text-[var(--muted-foreground)] font-mono">
+            <div id="chkNeutral">[ ] Neutral origin</div>
+            <div id="chkLeft">[ ] Left walk range</div>
+          </div>
+          <div class="grid grid-cols-4 gap-1 text-center font-mono">
+            <div id="chkA" class="py-0.5 rounded border border-[var(--border)]">A</div>
+            <div id="chkB" class="py-0.5 rounded border border-[var(--border)]">B</div>
+            <div id="chkX" class="py-0.5 rounded border border-[var(--border)]">X</div>
+            <div id="chkY" class="py-0.5 rounded border border-[var(--border)]">Y</div>
+          </div>
+          <div id="statRanges" class="font-mono text-[var(--muted-foreground)]">L-rng: 0.38 · R-rng: 0.34</div>
+        </div>
+
+        <div class="text-xs text-[var(--muted-foreground)] pt-1 border-t border-[var(--border)] space-y-1">
+          <div class="font-semibold text-[var(--foreground)]">Controls</div>
+          <div><span class="font-mono text-[var(--foreground)]">Left Thumb</span> / <kbd class="px-1 rounded bg-[var(--background)] border border-[var(--border)]">WASD</kbd>: Walk</div>
+          <div><span class="font-mono text-[var(--foreground)]">Right Down (A)</span> / <kbd class="px-1 rounded bg-[var(--background)] border border-[var(--border)]">J</kbd>: Punch</div>
+          <div><span class="font-mono text-[var(--foreground)]">Right Right (B)</span> / <kbd class="px-1 rounded bg-[var(--background)] border border-[var(--border)]">Space</kbd>: Jump</div>
+          <div><span class="font-mono text-[var(--foreground)]">Right Left (X)</span> / <kbd class="px-1 rounded bg-[var(--background)] border border-[var(--border)]">U</kbd>: Spin</div>
+          <div><span class="font-mono text-[var(--foreground)]">Right Up (Y)</span> / <kbd class="px-1 rounded bg-[var(--background)] border border-[var(--border)]">Shift</kbd>: Dash</div>
+        </div>
+      </div>
+
+      <div class="rounded-xl p-3 bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--muted-foreground)] space-y-1">
+        <div class="font-semibold text-[var(--foreground)]">Note on Preview Sandbox</div>
+        <div>Embedded chat previews block camera access &amp; external MediaPipe WASM CDNs. To use your <strong>real front camera + MediaPipe 21-point hand tracking</strong>, download this HTML file and open it in Chrome/Safari over <code class="font-mono">localhost</code> or <code class="font-mono">https://</code>, or build the fresh Android APK.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const video = document.getElementById('camVideo');
+      const btnCam = document.getElementById('btnCam');
+      const btnCal = document.getElementById('btnCal');
+      const btnOrient = document.getElementById('btnOrient');
+      const btnReset = document.getElementById('btnReset');
+      const camNotice = document.getElementById('camNotice');
+      const badgeMode = document.getElementById('badgeMode');
+      const calBadge = document.getElementById('calBadge');
+      const chkNeutral = document.getElementById('chkNeutral');
+      const chkLeft = document.getElementById('chkLeft');
+      const chkA = document.getElementById('chkA');
+      const chkB = document.getElementById('chkB');
+      const chkX = document.getElementById('chkX');
+      const chkY = document.getElementById('chkY');
+      const statScore = document.getElementById('statScore');
+      const statHits = document.getElementById('statHits');
+      const statL = document.getElementById('statL');
+      const statR = document.getElementById('statR');
+      const statRanges = document.getElementById('statRanges');
+
+      const CAL_KEY = 'hula_dual_thumb_cal_v2';
+      const BONES = [
+        [0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],
+        [0,9],[9,10],[10,11],[11,12],[0,13],[13,14],[14,15],[15,16],
+        [0,17],[17,18],[18,19],[19,20],[5,9],[9,13],[13,17],
+      ];
+      const BTN_COLS = { a: '#2ecc71', b: '#ff4d79', x: '#38b6ff', y: '#ffd32a' };
+
+      let portrait = true;
+      let W = 380, H = 660;
+
+      function applyCanvasSize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        W = portrait ? 380 : 680;
+        H = portrait ? 660 : 360;
+        canvas.width = W * dpr;
+        canvas.height = H * dpr;
+        canvas.style.width = W + 'px';
+        canvas.style.height = H + 'px';
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        updateLayout();
+      }
+
+      // ---- Real Camera + MediaPipe HandLandmarker State ----
+      let camActive = false;
+      let camStream = null;
+      let handLandmarker = null;
+      let lastVideoTime = -1;
+      let realHands = { Left: null, Right: null };
+      let camFps = 0, fpsAcc = 0, fpsCount = 0;
+
+      function showNotice(msg) {
+        camNotice.textContent = msg;
+        camNotice.classList.remove('hidden');
+      }
+      function hideNotice() {
+        camNotice.classList.add('hidden');
+      }
+
+      async function toggleCamera() {
+        if (camActive) {
+          stopCamera();
+          return;
+        }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showNotice('Camera API unavailable in this embedded preview. Open this HTML file directly in a browser (https:// or localhost) to enable the real front camera.');
+          return;
+        }
+        btnCam.textContent = 'Starting Camera...';
+        try {
+          camStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+            audio: false,
+          });
+          video.srcObject = camStream;
+          await video.play();
+          camActive = true;
+          hideNotice();
+          btnCam.textContent = 'Stop Camera';
+          badgeMode.textContent = 'CAM (LOADING ML)';
+          try {
+            const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.20/vision_bundle.mjs');
+            const fileset = await vision.FilesetResolver.forVisionTasks(
+              'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.20/wasm'
+            );
+            handLandmarker = await vision.HandLandmarker.createFromOptions(fileset, {
+              baseOptions: {
+                modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+                delegate: 'GPU',
+              },
+              runningMode: 'VIDEO',
+              numHands: 2,
+              minHandDetectionConfidence: 0.45,
+              minHandPresenceConfidence: 0.45,
+              minTrackingConfidence: 0.45,
+            });
+            badgeMode.textContent = 'CAM LIVE';
+            startCalibration();
+          } catch (mlErr) {
+            badgeMode.textContent = 'CAM ONLY';
+            showNotice('Camera is live, but MediaPipe CDN was blocked here (' + (mlErr?.message || mlErr) + '). Open outside the sandbox to load 21-point hand tracking.');
+          }
+        } catch (err) {
+          btnCam.textContent = 'Enable Front Camera';
+          badgeMode.textContent = 'SIM';
+          showNotice('Camera blocked or denied (' + (err?.name || err) + '). Embedded previews restrict camera access — download & open in Chrome/Safari over localhost or https://.');
+        }
+      }
+
+      function stopCamera() {
+        if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+        camActive = false;
+        realHands.Left = null; realHands.Right = null;
+        btnCam.textContent = 'Enable Front Camera';
+        badgeMode.textContent = 'SIM';
+        hideNotice();
+      }
+      btnCam.addEventListener('click', toggleCamera);
+
+      // ---- Calibration & Dual-Thumb Input State ----
+      let cal = {
+        lOrigin: [0, 0],
+        rOrigin: [0, 0],
+        lRange: 0.38,
+        rRange: 0.34,
+        dead: 0.18,
+        verified: false,
+      };
+      try {
+        const saved = JSON.parse(localStorage.getItem(CAL_KEY) || 'null');
+        if (saved && Array.isArray(saved.lOrigin)) cal = { ...cal, ...saved };
+      } catch {}
+
+      let calStep = -1; // -1=done, 0=neutral, 1=left thumb sweep, 2=right thumb A/B/X/Y verify
+      let neutralHold = 0;
+      let peakL = 0, peakR = 0;
+      let verifiedNeutral = false, verifiedLeft = false;
+      let verifiedZones = { a: false, b: false, x: false, y: false };
+
+      function startCalibration() {
+        calStep = 0;
+        neutralHold = 0;
+        peakL = 0; peakR = 0;
+        verifiedNeutral = false;
+        verifiedLeft = false;
+        verifiedZones = { a: false, b: false, x: false, y: false };
+        cal.verified = false;
+        updateCalUI();
+      }
+      btnCal.addEventListener('click', startCalibration);
+
+      function updateCalUI() {
+        calBadge.textContent = cal.verified ? 'VERIFIED' : (calStep >= 0 ? `STEP ${calStep + 1}/3` : 'UNVERIFIED');
+        calBadge.style.color = cal.verified ? 'var(--success, #2ecc71)' : 'var(--muted-foreground)';
+        chkNeutral.textContent = `${(verifiedNeutral || cal.verified) ? '[✓]' : '[ ]'} Neutral origin`;
+        chkLeft.textContent = `${(verifiedLeft || cal.verified) ? '[✓]' : '[ ]'} Left walk range`;
+        for (const k of ['a','b','x','y']) {
+          const el = { a: chkA, b: chkB, x: chkX, y: chkY }[k];
+          const ok = verifiedZones[k] || cal.verified;
+          el.textContent = ok ? `${k.toUpperCase()} ✓` : k.toUpperCase();
+          el.style.borderColor = ok ? BTN_COLS[k] : 'var(--border)';
+          el.style.color = ok ? BTN_COLS[k] : 'var(--muted-foreground)';
+        }
+        statRanges.textContent = `L-rng: ${cal.lRange.toFixed(2)} · R-rng: ${cal.rRange.toFixed(2)}`;
+      }
+      updateCalUI();
+
+      let lStick = { x: 0, y: 0 }, rStick = { x: 0, y: 0 };
+      let rawLRel = { x: 0, y: 0 }, rawRRel = { x: 0, y: 0 };
+      let touchL = { x: 0, y: 0 }, touchR = { x: 0, y: 0 };
+      let btn = { a: false, b: false, x: false, y: false };
+      let prevBtn = { a: false, b: false, x: false, y: false };
+      let justPressed = { a: false, b: false, x: false, y: false };
+      let keys = {};
+      let ptrL = null, ptrR = null;
+      let btnHold = { a: false, b: false, x: false, y: false };
+
+      let stickC = { x: 82, y: 560 }, stickRad = 40;
+      let rPadC = { x: 292, y: 560 }, btnRad = 19, btnOff = 36;
+      let btnCenters = {}, skipRect = { x: 0, y: 0, w: 92, h: 26 };
+
+      function updateLayout() {
+        if (portrait) {
+          stickRad = 38; btnRad = 18; btnOff = 36;
+          stickC = { x: 76, y: H - 96 };
+          rPadC = { x: W - 82, y: H - 96 };
+        } else {
+          stickRad = 42; btnRad = 20; btnOff = 40;
+          stickC = { x: 88, y: H - 84 };
+          rPadC = { x: W - 98, y: H - 88 };
+        }
+        btnCenters = {
+          a: { x: rPadC.x, y: rPadC.y + btnOff },
+          b: { x: rPadC.x + btnOff, y: rPadC.y },
+          x: { x: rPadC.x - btnOff, y: rPadC.y },
+          y: { x: rPadC.x, y: rPadC.y - btnOff },
+        };
+      }
+
+      // ---- 3D Sandbox State ----
+      const GRAVITY = 24.0, JUMP_VEL = 9.8, MOVE_SPEED = 7.4, DASH_SPEED = 14.5, PLAYER_R = 0.55;
+      let p = { x: 0, y: 0, z: 8, vx: 0, vy: 0, vz: 0, yaw: Math.PI };
+      let cam = { x: 0, y: 5.0, z: 16.5 };
+      let grounded = true, walkPhase = 0, punchT = 0, punchSide = 1, spinT = 0, dashT = 0;
+      let score = 0, hits = 0, shake = 0, timeT = 0, statusTxt = '', statusT = 0, pops = [];
+
+      const platforms = [
+        { x: -7.0, y: 0.55, z: 0.0, sx: 4.5, sy: 1.1, sz: 4.5, c: '#d99b52' },
+        { x: -7.0, y: 1.15, z: -5.0, sx: 4.5, sy: 2.3, sz: 4.5, c: '#c47d3b' },
+        { x: -1.5, y: 1.75, z: -8.5, sx: 6.5, sy: 3.5, sz: 4.0, c: '#e07a5f' },
+        { x: 8.5, y: 0.65, z: -2.0, sx: 5.0, sy: 1.3, sz: 5.0, c: '#6d9dc5' },
+        { x: 11.0, y: 1.4, z: 5.0, sx: 4.0, sy: 2.8, sz: 4.0, c: '#4e7ca3' },
+        { x: -13.0, y: 3.5, z: -13.0, sx: 2.2, sy: 7.0, sz: 2.2, c: '#e9c46a' },
+        { x: 13.0, y: 4.5, z: -13.0, sx: 2.2, sy: 9.0, sz: 2.2, c: '#e76f51' },
+      ];
+      const crateHomes = [
+        [0, 0.58, 2.0], [2.4, 0.58, -1.5], [-2.6, 0.58, -1.0],
+        [0, 0.58, -4.5], [-7.0, 1.68, 0.0], [8.5, 1.88, -2.0],
+        [5.2, 0.58, 4.2], [-4.5, 0.58, 5.0], [-1.5, 4.08, -8.5],
+      ];
+      let crates = [];
+      function resetCrates() {
+        crates = crateHomes.map(([x, y, z]) => ({ x, y, z, vx: 0, vy: 0, vz: 0, hitT: 0, sx: 1.15, sy: 1.15, sz: 1.15 }));
+      }
+      resetCrates();
+
+      function groundHeightAt(x, z, curY) {
+        let best = 0;
+        for (const b of platforms) {
+          const hx = b.sx * 0.5, hz = b.sz * 0.5, top = b.y + b.sy * 0.5;
+          if (x + 0.35 > b.x - hx && x - 0.35 < b.x + hx && z + 0.35 > b.z - hz && z - 0.35 < b.z + hz) {
+            if (top <= curY + 0.35 && top > best) best = top;
+          }
+        }
+        return best;
+      }
+
+      function resolveXZ(oldY, nx, ny, nz) {
+        let x = Math.max(-21, Math.min(21, nx)), z = Math.max(-21, Math.min(21, nz));
+        for (const b of platforms) {
+          const hx = b.sx * 0.5 + PLAYER_R, hz = b.sz * 0.5 + PLAYER_R;
+          const top = b.y + b.sy * 0.5, bot = b.y - b.sy * 0.5;
+          if (ny + 1.8 > bot + 0.15 && oldY < top - 0.35) {
+            if (x > b.x - hx && x < b.x + hx && z > b.z - hz && z < b.z + hz) {
+              const dl = Math.abs(x - (b.x - hx)), dr = Math.abs((b.x + hx) - x);
+              const dt = Math.abs(z - (b.z - hz)), db = Math.abs((b.z + hz) - z);
+              const mn = Math.min(dl, dr, dt, db);
+              if (mn === dl) x = b.x - hx;
+              else if (mn === dr) x = b.x + hx;
+              else if (mn === dt) z = b.z - hz;
+              else z = b.z + hz;
+            }
+          }
+        }
+        return [x, z];
+      }
+
+      function checkPunch(radius, impulse, label) {
+        const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
+        const hx = p.x + fx * 1.15, hy = p.y + 1.0, hz = p.z + fz * 1.15;
+        let hitAny = false;
+        for (const c of crates) {
+          if (Math.hypot(c.x - hx, c.y - hy, c.z - hz) <= radius) {
+            let dx = c.x - p.x, dz = c.z - p.z;
+            const len = Math.hypot(dx, dz) || 1;
+            c.vx = (dx / len) * impulse; c.vz = (dz / len) * impulse; c.vy = 6.4;
+            c.hitT = 0.28; score += 100; hits += 1; hitAny = true;
+            pops.push({ x: c.x, y: c.y + 1.2, z: c.z, txt: label, life: 0.75 });
+          }
+        }
+        if (hitAny) { shake = Math.max(shake, 0.35); statusTxt = `${label} +100`; statusT = 0.6; }
+      }
+
+      // ---- Pointer / Touch / Keyboard ----
+      function canvasPos(e) {
+        const r = canvas.getBoundingClientRect();
+        return { x: (e.clientX - r.left) * (W / r.width), y: (e.clientY - r.top) * (H / r.height) };
+      }
+      function hitRect(pos, r) { return pos.x >= r.x && pos.x <= r.x + r.w && pos.y >= r.y && pos.y <= r.y + r.h; }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        const pos = canvasPos(e);
+        canvas.setPointerCapture(e.pointerId);
+        if (calStep >= 0 && hitRect(pos, skipRect)) { calStep = -1; updateCalUI(); return; }
+        for (const k of ['a','b','x','y']) {
+          const c = btnCenters[k];
+          if (Math.hypot(pos.x - c.x, pos.y - c.y) <= btnRad + 10) {
+            btnHold[k] = true; ptrR = { id: e.pointerId, btn: k }; return;
+          }
+        }
+        if (Math.hypot(pos.x - rPadC.x, pos.y - rPadC.y) <= btnOff + 24) {
+          ptrR = { id: e.pointerId, btn: null }; updateTouchR(pos); return;
+        }
+        if (pos.x < W * 0.48 && pos.y > H * 0.45) {
+          ptrL = e.pointerId; updateTouchL(pos);
+        }
+      });
+      canvas.addEventListener('pointermove', (e) => {
+        const pos = canvasPos(e);
+        if (ptrL === e.pointerId) updateTouchL(pos);
+        if (ptrR && ptrR.id === e.pointerId && ptrR.btn === null) updateTouchR(pos);
+      });
+      function endPtr(e) {
+        if (ptrL === e.pointerId) { ptrL = null; touchL.x = 0; touchL.y = 0; }
+        if (ptrR && ptrR.id === e.pointerId) { if (ptrR.btn) btnHold[ptrR.btn] = false; ptrR = null; touchR.x = 0; touchR.y = 0; }
+      }
+      canvas.addEventListener('pointerup', endPtr);
+      canvas.addEventListener('pointercancel', endPtr);
+
+      function updateTouchL(pos) {
+        let dx = (pos.x - stickC.x) / stickRad, dy = (pos.y - stickC.y) / stickRad;
+        const len = Math.hypot(dx, dy); if (len > 1) { dx /= len; dy /= len; }
+        touchL.x = dx; touchL.y = dy;
+      }
+      function updateTouchR(pos) {
+        let dx = (pos.x - rPadC.x) / btnOff, dy = (pos.y - rPadC.y) / btnOff;
+        const len = Math.hypot(dx, dy); if (len > 1) { dx /= len; dy /= len; }
+        touchR.x = dx; touchR.y = dy;
+      }
+
+      window.addEventListener('keydown', (e) => {
+        keys[e.code] = true;
+        if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
+      });
+      window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+      btnOrient.addEventListener('click', () => {
+        portrait = !portrait;
+        btnOrient.textContent = portrait ? 'Portrait' : 'Landscape';
+        applyCanvasSize();
+      });
+      btnReset.addEventListener('click', () => { resetCrates(); score = 0; hits = 0; p.x = 0; p.y = 0; p.z = 8; p.vx = p.vy = p.vz = 0; });
+
+      // ---- 3D Projection ----
+      function project(wx, wy, wz) {
+        const dx = wx - cam.x, dy = wy - cam.y, dz = wz - cam.z;
+        const tx = p.x - cam.x, ty = (p.y + 1.3) - cam.y, tz = (p.z - 1.2) - cam.z;
+        const fLen = Math.hypot(tx, ty, tz) || 1;
+        const fx = tx / fLen, fy = ty / fLen, fz = tz / fLen;
+        let rx = -fz, rz = fx;
+        const rLen = Math.hypot(rx, rz) || 1; rx /= rLen; rz /= rLen;
+        const ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;
+        const cz = dx * fx + dy * fy + dz * fz;
+        if (cz <= 0.3) return null;
+        const cx = dx * rx + dz * rz;
+        const cy = dx * ux + dy * uy + dz * uz;
+        const scale = (Math.min(W, H) * (portrait ? 0.92 : 1.02)) / cz;
+        return { x: W * 0.5 + cx * scale, y: (portrait ? H * 0.38 : H * 0.46) - cy * scale };
+      }
+
+      function shadeHex(hex, f) {
+        const n = parseInt(hex.slice(1), 16);
+        return `rgb(${Math.min(255,Math.round(((n>>16)&255)*f))},${Math.min(255,Math.round(((n>>8)&255)*f))},${Math.min(255,Math.round((n&255)*f))})`;
+      }
+
+      function drawQuad3D(pts, fill) {
+        const pr = pts.map(pt => project(pt[0], pt[1], pt[2]));
+        if (pr.some(v => !v)) return;
+        ctx.fillStyle = fill; ctx.beginPath(); ctx.moveTo(pr[0].x, pr[0].y);
+        for (let i = 1; i < pr.length; i++) ctx.lineTo(pr[i].x, pr[i].y);
+        ctx.closePath(); ctx.fill();
+      }
+
+      function pushBoxFaces(out, cx, cy, cz, sx, sy, sz, color, yaw = 0) {
+        const hx = sx * 0.5, hy = sy * 0.5, hz = sz * 0.5, co = Math.cos(yaw), si = Math.sin(yaw);
+        const rot = (x, y, z) => [cx + x*co + z*si, cy + y, cz - x*si + z*co];
+        const v = [rot(-hx,-hy,-hz),rot(hx,-hy,-hz),rot(hx,-hy,hz),rot(-hx,-hy,hz),rot(-hx,hy,-hz),rot(hx,hy,-hz),rot(hx,hy,hz),rot(-hx,hy,hz)];
+        const fcs = [{idx:[4,5,6,7],f:1.12},{idx:[0,1,5,4],f:0.78},{idx:[2,3,7,6],f:0.94},{idx:[1,2,6,5],f:0.86},{idx:[3,0,4,7],f:0.72}];
+        for (const fc of fcs) {
+          const pts = fc.idx.map(i => v[i]);
+          const dist = Math.hypot(
+            (pts[0][0]+pts[1][0]+pts[2][0]+pts[3][0])*0.25 - cam.x,
+            (pts[0][1]+pts[1][1]+pts[2][1]+pts[3][1])*0.25 - cam.y,
+            (pts[0][2]+pts[1][2]+pts[2][2]+pts[3][2])*0.25 - cam.z
+          );
+          out.push({ pts, fill: shadeHex(color, fc.f), dist });
+        }
+      }
+
+      function thumbRel(lm) {
+        const sc = Math.max(0.04, Math.hypot(lm[0].x - lm[9].x, lm[0].y - lm[9].y));
+        return { x: ((1 - lm[4].x) - (1 - lm[5].x)) / sc, y: (lm[4].y - lm[5].y) / sc };
+      }
+
+      function makeSimHand(wx, wy, sideS, thumbVec) {
+        const bob = Math.sin(timeT * 2.1 + sideS) * 0.008;
+        const w = { x: wx, y: wy + bob };
+        const pts = new Array(21); pts[0] = w;
+        const tx = -sideS * 0.075 + thumbVec.x * 0.055, ty = -0.075 + thumbVec.y * 0.055;
+        pts[1] = { x: w.x - sideS*0.028, y: w.y - 0.025 };
+        pts[2] = { x: w.x - sideS*0.052, y: w.y - 0.060 };
+        pts[3] = { x: pts[2].x + tx*0.55, y: pts[2].y + ty*0.55 };
+        pts[4] = { x: pts[2].x + tx, y: pts[2].y + ty };
+        [[-sideS*0.042,0.14],[-sideS*0.014,0.16],[sideS*0.014,0.15],[sideS*0.042,0.12]].forEach(([ox,flen],fi) => {
+          const i0 = 5 + fi*4, mcp = { x: w.x + ox, y: w.y - 0.095 };
+          pts[i0] = mcp;
+          pts[i0+1] = { x: mcp.x + ox*0.08, y: mcp.y - flen*0.42 };
+          pts[i0+2] = { x: mcp.x + ox*0.12, y: mcp.y - flen*0.72 };
+          pts[i0+3] = { x: mcp.x + ox*0.14, y: mcp.y - flen };
+        });
+        return pts;
+      }
+
+      function drawSkeleton(rect, alpha) {
+        const lh = realHands.Left || makeSimHand(0.24, 0.68, -1, lStick);
+        const rh = realHands.Right || makeSimHand(0.76, 0.68, 1, rStick);
+        const isRealL = !!realHands.Left, isRealR = !!realHands.Right;
+        const drawOne = (pts, col, active, mirrored) => {
+          ctx.strokeStyle = col; ctx.globalAlpha = alpha * 0.72; ctx.lineWidth = 2.2;
+          for (const [a, b] of BONES) {
+            const ax = mirrored ? (1 - pts[a].x) : pts[a].x;
+            const bx = mirrored ? (1 - pts[b].x) : pts[b].x;
+            ctx.beginPath();
+            ctx.moveTo(rect.x + ax * rect.w, rect.y + pts[a].y * rect.h);
+            ctx.lineTo(rect.x + bx * rect.w, rect.y + pts[b].y * rect.h);
+            ctx.stroke();
+          }
+          ctx.globalAlpha = alpha;
+          for (let i = 0; i < 21; i++) {
+            const px = mirrored ? (1 - pts[i].x) : pts[i].x;
+            const sx = rect.x + px * rect.w, sy = rect.y + pts[i].y * rect.h;
+            const isThumb = (i === 4);
+            ctx.fillStyle = (isThumb && active) ? '#ffe600' : col;
+            ctx.beginPath();
+            ctx.arc(sx, sy, (isThumb && active) ? 7 : (isThumb ? 4.2 : 2.2), 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+        };
+        drawOne(lh, '#00f5ff', Math.hypot(lStick.x, lStick.y) > 0.2, isRealL);
+        drawOne(rh, '#ff44cc', btn.a || btn.b || btn.x || btn.y || Math.hypot(rStick.x, rStick.y) > 0.25, isRealR);
+      }
+
+      // ---- Main Loop ----
+      let last = performance.now();
+      function frame(now) {
+        const dt = Math.min(0.05, (now - last) / 1000);
+        last = now; timeT += dt;
+
+        // Run MediaPipe inference when live camera + model ready
+        if (camActive && handLandmarker && video.readyState >= 2 && video.currentTime !== lastVideoTime) {
+          lastVideoTime = video.currentTime;
+          const res = handLandmarker.detectForVideo(video, now);
+          realHands.Left = null; realHands.Right = null;
+          if (res.landmarks && res.handednesses) {
+            for (let i = 0; i < res.landmarks.length; i++) {
+              const rawLabel = res.handednesses[i]?.[0]?.categoryName || 'Right';
+              // Mirrored front camera flips handedness label visually
+              const side = rawLabel === 'Left' ? 'Right' : 'Left';
+              realHands[side] = res.landmarks[i];
+            }
+          }
+          fpsAcc += dt; fpsCount++;
+          if (fpsAcc >= 0.5) { camFps = Math.round(fpsCount / fpsAcc); fpsAcc = 0; fpsCount = 0; badgeMode.textContent = `CAM ${camFps} FPS`; }
+        }
+
+        // Gather Left & Right Thumb vectors (real camera overrides sim when detected)
+        if (realHands.Left) {
+          rawLRel = thumbRel(realHands.Left);
+          const dx = (rawLRel.x - cal.lOrigin[0]) / Math.max(0.14, cal.lRange);
+          const dy = (rawLRel.y - cal.lOrigin[1]) / Math.max(0.14, cal.lRange);
+          const len = Math.hypot(dx, dy);
+          if (len < cal.dead) { lStick.x = 0; lStick.y = 0; }
+          else { const m = Math.min(1, (len - cal.dead) / (1 - cal.dead)); lStick.x = (dx / len) * m; lStick.y = (dy / len) * m; }
+        } else {
+          let lx = touchL.x, ly = touchL.y;
+          if (keys.KeyA || keys.ArrowLeft) lx = -1;
+          if (keys.KeyD || keys.ArrowRight) lx = 1;
+          if (keys.KeyW || keys.ArrowUp) ly = -1;
+          if (keys.KeyS || keys.ArrowDown) ly = 1;
+          const ll = Math.hypot(lx, ly); if (ll > 1) { lx /= ll; ly /= ll; }
+          rawLRel = { x: lx * 0.38, y: ly * 0.38 };
+          lStick.x += (lx - lStick.x) * 0.45;
+          lStick.y += (ly - lStick.y) * 0.45;
+        }
+
+        const kbA = !!(keys.KeyJ || keys.KeyZ || btnHold.a);
+        const kbB = !!(keys.KeyK || keys.Space || btnHold.b);
+        const kbX = !!(keys.KeyU || keys.KeyX || btnHold.x);
+        const kbY = !!(keys.KeyI || keys.ShiftLeft || keys.ShiftRight || btnHold.y);
+
+        if (realHands.Right) {
+          rawRRel = thumbRel(realHands.Right);
+          const dx = (rawRRel.x - cal.rOrigin[0]) / Math.max(0.12, cal.rRange);
+          const dy = (rawRRel.y - cal.rOrigin[1]) / Math.max(0.12, cal.rRange);
+          const len = Math.hypot(dx, dy);
+          if (len < cal.dead) { rStick.x = 0; rStick.y = 0; }
+          else { const m = Math.min(1, (len - cal.dead) / (1 - cal.dead)); rStick.x = (dx / len) * m; rStick.y = (dy / len) * m; }
+        } else {
+          let rx = touchR.x, ry = touchR.y;
+          if (kbA) ry += 1; if (kbB) rx += 1; if (kbX) rx -= 1; if (kbY) ry -= 1;
+          const rl = Math.hypot(rx, ry); if (rl > 1) { rx /= rl; ry /= rl; }
+          rawRRel = { x: rx * 0.34, y: ry * 0.34 };
+          rStick.x += (rx - rStick.x) * 0.5;
+          rStick.y += (ry - rStick.y) * 0.5;
+        }
+
+        for (const k of ['a','b','x','y']) prevBtn[k] = btn[k];
+        btn.a = kbA || rStick.y >= 0.45;
+        btn.b = kbB || rStick.x >= 0.45;
+        btn.x = kbX || rStick.x <= -0.45;
+        btn.y = kbY || rStick.y <= -0.45;
+        for (const k of ['a','b','x','y']) justPressed[k] = btn[k] && !prevBtn[k];
+
+        // ---- VERIFIED 3-Step Dual-Thumb Calibration ----
+        if (calStep === 0) {
+          const handsOk = camActive && handLandmarker ? (!!realHands.Left && !!realHands.Right) : true;
+          if (handsOk && Math.hypot(lStick.x, lStick.y) < 0.25 && Math.hypot(rStick.x, rStick.y) < 0.25) {
+            neutralHold += dt;
+            if (neutralHold >= 1.1) {
+              cal.lOrigin = [rawLRel.x, rawLRel.y];
+              cal.rOrigin = [rawRRel.x, rawRRel.y];
+              verifiedNeutral = true;
+              calStep = 1; peakL = 0; updateCalUI();
+            }
+          } else {
+            neutralHold = Math.max(0, neutralHold - dt * 0.5);
+          }
+        } else if (calStep === 1) {
+          const dL = Math.hypot(rawLRel.x - cal.lOrigin[0], rawLRel.y - cal.lOrigin[1]);
+          peakL = Math.max(peakL, dL);
+          const needL = camActive && realHands.Left ? 0.16 : 0.22;
+          if (peakL >= needL) {
+            cal.lRange = Math.max(0.20, Math.min(0.65, peakL * 0.85));
+            verifiedLeft = true;
+            calStep = 2; peakR = 0; updateCalUI();
+          }
+        } else if (calStep === 2) {
+          const dR = Math.hypot(rawRRel.x - cal.rOrigin[0], rawRRel.y - cal.rOrigin[1]);
+          peakR = Math.max(peakR, dR);
+          const prevZ = JSON.stringify(verifiedZones);
+          if (rStick.y >= 0.45 || btn.a) verifiedZones.a = true;
+          if (rStick.x >= 0.45 || btn.b) verifiedZones.b = true;
+          if (rStick.x <= -0.45 || btn.x) verifiedZones.x = true;
+          if (rStick.y <= -0.45 || btn.y) verifiedZones.y = true;
+          if (JSON.stringify(verifiedZones) !== prevZ) updateCalUI();
+          if (verifiedZones.a && verifiedZones.b && verifiedZones.x && verifiedZones.y) {
+            cal.rRange = Math.max(0.18, Math.min(0.60, peakR * 0.82));
+            cal.verified = true;
+            calStep = -1;
+            try { localStorage.setItem(CAL_KEY, JSON.stringify(cal)); } catch {}
+            statusTxt = 'CALIBRATION VERIFIED!'; statusT = 1.6;
+            updateCalUI();
+          }
+        } else {
+          // Gameplay physics
+          punchT = Math.max(0, punchT - dt); spinT = Math.max(0, spinT - dt);
+          dashT = Math.max(0, dashT - dt); shake = Math.max(0, shake - dt * 3.5);
+          if (statusT > 0) statusT = Math.max(0, statusT - dt);
+
+          if (justPressed.a && punchT <= 0.04) { punchT = 0.28; punchSide = -punchSide; checkPunch(2.3, 11.5, 'POW!'); }
+          if (justPressed.x && spinT <= 0.05) { spinT = 0.42; checkPunch(3.2, 14.0, 'SPIN!'); }
+          if (justPressed.y && dashT <= 0.05) { dashT = 0.28; statusTxt = 'DASH!'; statusT = 0.4; }
+          if (justPressed.b && grounded) { p.vy = JUMP_VEL; grounded = false; }
+
+          const spd = dashT > 0 ? DASH_SPEED : MOVE_SPEED;
+          const wx = lStick.x * spd, wz = lStick.y * spd;
+          p.vx += (wx - p.vx) * Math.min(1, dt * 14);
+          p.vz += (wz - p.vz) * Math.min(1, dt * 14);
+          if (Math.hypot(wx, wz) > 0.3) {
+            const ty = Math.atan2(wx, wz);
+            let da = ty - p.yaw; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
+            p.yaw += da * Math.min(1, dt * 12);
+            walkPhase += dt * Math.hypot(p.vx, p.vz) * 1.9;
+          }
+
+          p.vy -= GRAVITY * dt;
+          const oldY = p.y;
+          const [nx, nz] = resolveXZ(oldY, p.x + p.vx * dt, p.y + p.vy * dt, p.z + p.vz * dt);
+          p.x = nx; p.z = nz; p.y += p.vy * dt;
+          const gh = groundHeightAt(p.x, p.z, oldY);
+          if (p.y <= gh) { p.y = gh; p.vy = 0; grounded = true; } else grounded = false;
+
+          for (const c of crates) {
+            if (Math.hypot(c.vx, c.vy, c.vz) > 0.05 || c.y > 0.58) {
+              c.vy -= GRAVITY * 0.85 * dt;
+              c.x = Math.max(-20, Math.min(20, c.x + c.vx * dt));
+              c.z = Math.max(-20, Math.min(20, c.z + c.vz * dt));
+              c.y += c.vy * dt;
+              const ch = groundHeightAt(c.x, c.z, c.y) + 0.575;
+              if (c.y < ch) { c.y = ch; c.vy = Math.abs(c.vy) > 1.5 ? Math.abs(c.vy) * 0.3 : 0; c.vx *= 0.78; c.vz *= 0.78; }
+            }
+            if (c.hitT > 0) c.hitT = Math.max(0, c.hitT - dt);
+          }
+
+          for (let i = pops.length - 1; i >= 0; i--) {
+            pops[i].y += 2.2 * dt; pops[i].life -= dt;
+            if (pops[i].life <= 0) pops.splice(i, 1);
+          }
+        }
+
+        const sk = shake > 0 ? (Math.random() - 0.5) * shake * 0.35 : 0;
+        cam.x += ((p.x + sk) - cam.x) * Math.min(1, dt * 7);
+        cam.y += ((p.y + 4.8) - cam.y) * Math.min(1, dt * 7);
+        cam.z += ((p.z + 8.8) - cam.z) * Math.min(1, dt * 7);
+
+        render();
+        statScore.textContent = score;
+        statHits.textContent = hits;
+        statL.textContent = `${lStick.x.toFixed(2)}, ${lStick.y.toFixed(2)}`;
+        statR.textContent = `${rStick.x.toFixed(2)}, ${rStick.y.toFixed(2)}`;
+        requestAnimationFrame(frame);
+      }
+
+      function render() {
+        const sg = ctx.createLinearGradient(0, 0, 0, H);
+        sg.addColorStop(0, '#4bb3ff'); sg.addColorStop(0.55, '#9be0ff'); sg.addColorStop(1, '#31763d');
+        ctx.fillStyle = sg; ctx.fillRect(0, 0, W, H);
+
+        // Checkerboard ground
+        const tSz = 5.5;
+        for (let gx = -4; gx < 4; gx++) {
+          for (let gz = -4; gz < 4; gz++) {
+            const x0 = gx * tSz, z0 = gz * tSz;
+            drawQuad3D([[x0,0,z0],[x0+tSz,0,z0],[x0+tSz,0,z0+tSz],[x0,0,z0+tSz]], ((gx+gz)&1)===0 ? '#4a9e52' : '#3c8744');
+          }
+        }
+
+        const faces = [];
+        for (const b of platforms) pushBoxFaces(faces, b.x, b.y, b.z, b.sx, b.sy, b.sz, b.c);
+        for (const c of crates) pushBoxFaces(faces, c.x, c.y, c.z, c.sx, c.sy, c.sz, c.hitT > 0 ? '#ffe600' : '#ffbe0b');
+
+        const py = p.yaw + (spinT > 0 ? (spinT / 0.42) * Math.PI * 2 : 0);
+        const swing = grounded ? Math.sin(walkPhase) * Math.min(1, Math.hypot(p.vx, p.vz) / 6) * 0.28 : 0.14;
+        const pExt = punchT > 0 ? Math.sin((punchT / 0.28) * Math.PI) * 0.65 : 0;
+        const co = Math.cos(py), si = Math.sin(py);
+        const at = (lx, ly, lz) => [p.x + lx*co + lz*si, p.y + ly, p.z - lx*si + lz*co];
+        pushBoxFaces(faces, ...at(-0.2, 0.31, swing), 0.24, 0.62, 0.26, '#3a506b', py);
+        pushBoxFaces(faces, ...at(0.2, 0.31, -swing), 0.24, 0.62, 0.26, '#3a506b', py);
+        pushBoxFaces(faces, ...at(0, 1.05, 0), 0.72, 0.85, 0.42, '#2ec4b6', py);
+        pushBoxFaces(faces, ...at(0, 1.78, 0), 0.56, 0.56, 0.56, '#ffcdb2', py);
+        pushBoxFaces(faces, ...at(0, 2.12, 0), 0.78, 0.14, 0.78, '#e63946', py);
+        pushBoxFaces(faces, ...at(-0.52, 1.15, punchSide<0 ? pExt : -swing*0.7), 0.24, 0.56, 0.24, punchSide<0&&punchT>0?'#ffe600':'#2ec4b6', py);
+        pushBoxFaces(faces, ...at(0.52, 1.15, punchSide>0 ? pExt : swing*0.7), 0.24, 0.56, 0.24, punchSide>0&&punchT>0?'#ffe600':'#2ec4b6', py);
+        faces.sort((a, b) => b.dist - a.dist);
+        for (const fc of faces) drawQuad3D(fc.pts, fc.fill);
+
+        // Picture-in-picture mirrored front camera feed when live
+        if (camActive && video.readyState >= 2) {
+          const pw = portrait ? 132 : 148, ph = pw * 0.75;
+          const px = W - pw - 10, py2 = 48;
+          ctx.save();
+          ctx.beginPath(); ctx.roundRect(px, py2, pw, ph, 8); ctx.clip();
+          ctx.translate(px + pw, py2); ctx.scale(-1, 1);
+          ctx.drawImage(video, 0, 0, pw, ph);
+          ctx.restore();
+          ctx.strokeStyle = '#00f5ff'; ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.roundRect(px, py2, pw, ph, 8); ctx.stroke();
+        }
+
+        // Pops
+        ctx.font = 'bold 16px system-ui, sans-serif'; ctx.textAlign = 'center';
+        for (const pp of pops) {
+          const sp = project(pp.x, pp.y, pp.z); if (!sp) continue;
+          ctx.globalAlpha = Math.max(0, pp.life / 0.75);
+          ctx.fillStyle = '#ffe600'; ctx.fillText(pp.txt, sp.x, sp.y);
+          ctx.globalAlpha = 1;
+        }
+
+        const skelRect = portrait ? { x: 0, y: H * 0.44, w: W, h: H * 0.54 } : { x: 0, y: 0, w: W, h: H };
+        drawSkeleton(skelRect, calStep >= 0 ? 0.90 : 0.50);
+
+        // Top HUD
+        ctx.fillStyle = 'rgba(8, 12, 30, 0.78)'; ctx.fillRect(0, 0, W, 42);
+        ctx.font = 'bold 14px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#ffe600';
+        ctx.fillText(`SCORE ${score}`, 14, 26);
+        ctx.textAlign = 'right'; ctx.fillStyle = cal.verified ? '#2ecc71' : '#ff9f43';
+        ctx.font = 'bold 10px system-ui, sans-serif';
+        ctx.fillText(cal.verified ? 'CAL VERIFIED ✓' : 'NOT CALIBRATED', W - 14, 25);
+
+        // Virtual Left Stick
+        ctx.fillStyle = 'rgba(12, 22, 50, 0.62)';
+        ctx.beginPath(); ctx.arc(stickC.x, stickC.y, stickRad, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#00f5ff'; ctx.lineWidth = 2; ctx.stroke();
+        const lxP = stickC.x + lStick.x * (stickRad - 13), lyP = stickC.y + lStick.y * (stickRad - 13);
+        ctx.fillStyle = Math.hypot(lStick.x, lStick.y) > 0.15 ? 'rgba(0,245,255,0.9)' : 'rgba(0,245,255,0.48)';
+        ctx.beginPath(); ctx.arc(lxP, lyP, 13, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.stroke();
+
+        // Virtual Right Thumb Ring + A/B/X/Y
+        ctx.fillStyle = 'rgba(30, 14, 42, 0.48)';
+        ctx.beginPath(); ctx.arc(rPadC.x, rPadC.y, 20, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,68,204,0.6)'; ctx.lineWidth = 1.6; ctx.stroke();
+        const rxP = rPadC.x + rStick.x * 18, ryP = rPadC.y + rStick.y * 18;
+        ctx.fillStyle = Math.hypot(rStick.x, rStick.y) > 0.2 ? 'rgba(255,230,0,0.95)' : 'rgba(255,230,0,0.58)';
+        ctx.beginPath(); ctx.arc(rxP, ryP, 7.5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.3; ctx.stroke();
+
+        const hints = { a: 'PUNCH', b: 'JUMP', x: 'SPIN', y: 'DASH' };
+        for (const k of ['a','b','x','y']) {
+          const c = btnCenters[k], on = btn[k], col = BTN_COLS[k], rad = btnRad + (on ? 3 : 0);
+          ctx.fillStyle = on ? col : 'rgba(15, 22, 42, 0.56)';
+          ctx.beginPath(); ctx.arc(c.x, c.y, rad, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = on ? '#fff' : col; ctx.lineWidth = on ? 2.4 : 1.8; ctx.stroke();
+          ctx.fillStyle = on ? '#060814' : '#fff'; ctx.font = 'bold 13px system-ui, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(k.toUpperCase(), c.x, c.y + 4.5);
+          ctx.fillStyle = '#fff'; ctx.font = 'bold 9px system-ui, sans-serif';
+          ctx.fillText(hints[k], c.x, c.y + rad + 10);
+        }
+
+        // Verified Calibration Banner
+        if (calStep >= 0) {
+          const cw = Math.min(W - 22, 390), ch = 104, cx = W * 0.5 - cw * 0.5, cy = 54;
+          ctx.fillStyle = 'rgba(10, 15, 36, 0.92)'; ctx.fillRect(cx, cy, cw, ch);
+          ctx.strokeStyle = '#00f5ff'; ctx.lineWidth = 1.8; ctx.strokeRect(cx, cy, cw, ch);
+          let title = '', sub = '', pct = 0;
+          if (calStep === 0) {
+            title = 'STEP 1/3: HOLD BOTH THUMBS NEUTRAL';
+            sub = camActive && handLandmarker ? 'Show BOTH hands steady in camera' : 'Keep stick & pad centered for 1.1s';
+            pct = Math.min(1, neutralHold / 1.1);
+          } else if (calStep === 1) {
+            const needL = camActive && realHands.Left ? 0.16 : 0.22;
+            title = 'STEP 2/3: SWEEP LEFT THUMB (WALK)';
+            sub = 'Actually move Left Thumb / WASD to verify range';
+            pct = Math.min(1, peakL / needL);
+          } else {
+            const doneZ = ['a','b','x','y'].filter(k => verifiedZones[k]);
+            title = 'STEP 3/3: HIT ALL 4 RIGHT ZONES';
+            sub = `Verified: ${['a','b','x','y'].map(k => (verifiedZones[k] ? k.toUpperCase()+'✓' : k.toUpperCase())).join('  ')}`;
+            pct = doneZ.length / 4;
+          }
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#00f5ff'; ctx.font = 'bold 10px system-ui, sans-serif';
+          ctx.fillText('VERIFIED DUAL-THUMB CALIBRATION', cx + 12, cy + 18);
+          ctx.fillStyle = '#fff'; ctx.font = 'bold 12px system-ui, sans-serif';
+          ctx.fillText(title, cx + 12, cy + 38);
+          ctx.fillStyle = '#cbd5e1'; ctx.font = '10px system-ui, sans-serif';
+          ctx.fillText(sub, cx + 12, cy + 54);
+          const bw = cw - 124;
+          ctx.fillStyle = '#1e293b'; ctx.fillRect(cx + 12, cy + 68, bw, 14);
+          ctx.fillStyle = '#2ecc71'; ctx.fillRect(cx + 12, cy + 68, bw * pct, 14);
+          ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.strokeRect(cx + 12, cy + 68, bw, 14);
+          skipRect = { x: cx + cw - 102, y: cy + 62, w: 90, h: 26 };
+          ctx.fillStyle = '#334155'; ctx.fillRect(skipRect.x, skipRect.y, skipRect.w, skipRect.h);
+          ctx.strokeStyle = '#ffd32a'; ctx.lineWidth = 1.4; ctx.strokeRect(skipRect.x, skipRect.y, skipRect.w, skipRect.h);
+          ctx.fillStyle = '#ffd32a'; ctx.font = 'bold 10px system-ui, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('SKIP', skipRect.x + skipRect.w * 0.5, skipRect.y + 17);
+        } else if (statusT > 0) {
+          ctx.textAlign = 'center'; ctx.fillStyle = '#ffe600'; ctx.font = 'bold 15px system-ui, sans-serif';
+          ctx.fillText(statusTxt, W * 0.5, 68);
+        }
+      }
+
+      applyCanvasSize();
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
