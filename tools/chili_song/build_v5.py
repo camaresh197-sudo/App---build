@@ -7,27 +7,32 @@ exec(open(__file__).read().split("# ============================================
 from scipy.ndimage import maximum_filter1d, uniform_filter1d, minimum_filter1d
 import singer_v5
 t0 = time.time(); ORC = S.orchestra(); TR = 0; hz = lambda m: 440 * 2 ** ((np.asarray(m, float) + TR - 69) / 12)
-for k in ("brass", "arp", "sub", "hero", "harm", "throw", "hits"): bus[k] = np.zeros((2, N), np.float32)
+for k in ("retro", "arp", "sub", "hero", "harm", "throw", "hits"): bus[k] = np.zeros((2, N), np.float32)
 KEY = {"final": 2, "outro": 2}      # the last chorus goes up a whole step
 CH.update({"E": (56, 59, 64, 68), "Dm": (53, 57, 62, 65), "Gm7": (55, 58, 62, 65), "EbM": (55, 58, 62, 63)}); RT.update({"E": 28, "Dm": 38 - 12, "Gm7": 31, "EbM": 27})
 A8 = ["Gm", "Gm", "Eb", "F", "Gm", "Bb", "Eb", "F"]; V8 = ["Gm", "Gm", "Eb", "F", "Gm", "Bb", "Eb", "D"]; P8 = ["Gm", "F", "Eb", "F", "Gm", "Eb", "Cm", "D"]; D8 = ["Gm", "Gm", "Eb", "F", "Gm", "Bb", "Eb", "D"]
 PROGS = {"chorus": A8, "verse": V8, "poke": P8, "final": A8, "outro": A8[:4], "ballad": ["Bb", "F", "Gm", "Gm", "Gm", "Eb", "Eb", "F"], "intro": ["Gm"] * 4}
 # ------------------------------------------------ new players
-def horn(i, m, d, v, t, g=1.0, pan=0.0, bend=None): y, p = ORC[i].note(m + TR, d, v, bend); put("brass", y, t - p / SR, g, pan)
-def section(b0, q, ms, d, v=112, fall=False):      # trumpets on top, trombones below; short notes staccato, long ones with a fall
+def synth(i, m, d, v, t, g=1.0, pan=0.0, bend=None):      # the answers to his hook. Real horns until 2026-12-25; user: "the horn takes away some of the retro/techno vibe"
+    short = i.endswith("S"); low = i.startswith("tbn"); d = min(d, .14) if short else d; n = int((d + .06) * SR); tt = np.arange(n) / SR; p = m + (np.array([bend(x) for x in tt[::64]]).repeat(64)[:n] if bend else 0) + (0 if short else .14 * np.sin(2 * np.pi * 6 * tt) * np.clip(tt / .15 - 1, 0, 1))
+    if low: y = saw(hz(p), n, R.random()) * .55 + pulse(hz(p + .08), n, .5) * .6      # below: a fat analog stab
+    else: y = pulse(hz(p), n, .25) * .6 + pulse(hz(p + .10), n, .5) * .45 + pulse(hz(p + 12), n, .125) * .22      # above: arcade squares
+    fc = (700 if low else 1600) + (3600 if low else 6000) * np.exp(-tt / (.05 if short else .22)); y = svf(y, fc, 2.0, SR, 0); y = y if low else .5 * y + .5 * np.round(y * 12) / 12
+    put("retro", y * adsr(n, .002, .09 if short else .3, .35 if short else .7, .04) * (v / 110) ** 1.3 * .2, t, g, pan)
+def section(b0, q, ms, d, v=112, fall=False):      # squares on top, saws below; long ones with a fall
     for j, m in enumerate(ms):
         top = m >= 65; short = d < .4; i = ("tptS" if top else "tbnS") if short else ("tpt" if top else "tbn"); L = d * B
-        horn(i, m, L * .92, v + R.integers(-5, 6), T(b0, q) + R.uniform(0, .008), (.95 if top else .85), (-.4, .4, -.15, .25)[j % 4], (lambda x, L=L: -7 * max(0, x - L * .55) / L) if fall else None)
+        synth(i, m, L * .92, v + R.integers(-5, 6), T(b0, q) + R.uniform(0, .008), (.95 if top else .85), (-.4, .4, -.15, .25)[j % 4], (lambda x, L=L: -7 * max(0, x - L * .55) / L) if fall else None)
 def vo(c, n=3, lo=60):      # close voicing of a chord from lo up
     s = sorted({(x % 12) for x in CH[c]}); o = [p + 12 * k for k in range(4, 9) for p in s if p + 12 * k >= lo]; return sorted(o)[:n]
 def riff(b0, prog, bars, kind="a"):      # the answer in the gaps of the lyric
     for i in bars:
         c = prog[i]; v = vo(c, 3, 62); lo = vo(c, 2, 50)
         for q, d, f in {"a": ((.5, .25, 0), (1, .25, 0), (1.75, .25, 0), (2.5, .25, 0), (3, .9, 1)), "b": ((0, .25, 0), (.75, .25, 0), (1.5, .25, 0)), "c": ((2.5, .25, 0), (3, .25, 0), (3.5, .25, 0)), "l": ((0, 3.6, 0),)}[kind]: section(b0 + i, q, lo + v, d, 118 if f else 108, bool(f))
-def line(b0, ns, oct=True, v=112, g=1.0):      # one tune, trumpets with trombones an octave under
+def line(b0, ns, oct=True, v=112, g=1.0):      # one tune, squares with saws an octave under
     for q, d, m in ns:
-        horn("tptS" if d < .4 else "tpt", m, d * B * .93, v, T(b0, q), g, -.2); horn("tptS" if d < .4 else "tpt", m, d * B * .9, v - 14, T(b0, q) + .011, .7 * g, .45)
-        if oct: horn("tbnS" if d < .4 else "tbn", m - 12, d * B * .93, v, T(b0, q), .8 * g, .15)
+        synth("tptS" if d < .4 else "tpt", m, d * B * .93, v, T(b0, q), g, -.2); synth("tptS" if d < .4 else "tpt", m, d * B * .9, v - 14, T(b0, q) + .011, .7 * g, .45)
+        if oct: synth("tbnS" if d < .4 else "tbn", m - 12, d * B * .93, v, T(b0, q), .8 * g, .15)
 def pluck(b0, prog, g=.2, octv=12, pat=(0, 2, 1, 3, 2, 3, 1, 2), hole=()):
     for i, c in enumerate(prog):
         for q in range(16):
@@ -64,13 +69,13 @@ def bodies(b0, b1, hole=()):
 # intro: the pan heats up, but quieter than the first chorus so that one lands
 b = AT["intro"]; sizzle(0, T(4) + 1.0, .7); [kick(T(b, q), .55 + .02 * (q - 4)) for q in range(4, 13)]; acid(b + 1, 2, AC, 140, 1100, 8, .30); cha(T(b, 11.5), .8); put("perc", GS[:, :int(.5 * SR)], T(b, 3), .5, -.3)
 for q in range(8, 12): put("drum", HO, T(b, q + .5), .3)
-for q, m in ((3.5, 55), (7.5, 58), (13.5, 62)): horn("tbnS", m, .15, 105, T(b, q), .6)      # a rude trombone between his words
+for q, m in ((3.5, 55), (7.5, 58), (13.5, 62)): synth("tbnS", m, .15, 105, T(b, q), .6)      # a rude synth between his words
 riser(T(b, 8), 7.5 * B, .5); blip(T(b, 11.5), (67, 74, 79), .25, .16); hook(b, [(14, "C")]); reverse(4); roll(b, 13, 16, .3)
 def chorus(b, last, big):
     hole = [(20, 22), (24, 25.0)] if last == "jeff" else [(28.5, 32)]; impact(T(b), 1.1 if big else .9); groove(b, b + 8, 3, hole); bodies(b, b + 8, hole); bassline(b, A8, hole); stabs(b, A8, g=.40, hole=hole); supers(b, A8, .26 if big else .18); sub(b, A8, hole)
     hook(b, [(0, "C"), (2, "C"), (4, "L"), (6, "C"), (8, "h3"), (9.5, "C"), (13, "C", 72), (22 if last == "jeff" else 20, "C")]); shaker(b, b + 8, .12, hole)
     blip(T(b, 16), (79, 82, 86, 91), .25, .17); blip(T(b, 17), (86, 91), .25, .17)      # video games
-    riff(b, A8, (1,), "a"); section(b + 3, 2.75, vo("F", 3, 62), .25); section(b + 3, 3.25, vo("F", 3, 65), .7, 118, True)      # horns answer him
+    riff(b, A8, (1,), "a"); section(b + 3, 2.75, vo("F", 3, 62), .25); section(b + 3, 3.25, vo("F", 3, 65), .7, 118, True)      # the synths answer him
     if last == "jeff":
         squirt(T(b, 18.0), .26, .6); squirt(T(b, 18.75), .42, .7); section(b + 5, 0, [50, 58, 62, 65], .25); section(b + 5, .75, [50, 58, 62, 65], .25)
         for i, m in enumerate((74, 77, 79, 82)): y, p = ORC["vlnS"].note(m, .12, 110); put("band", y, T(b, 24 + i * .25) - p / SR, .55)      # one beat of disco, ripped off
@@ -79,13 +84,11 @@ def chorus(b, last, big):
     if big:      # last time round: a counter tune on top, plucks, second crash
         pluck(b, A8, .17, 24, hole=hole); put("drum", CRASH, T(b + 4), .4)
         line(b, [(4, .25, 67), (4.5, .25, 70), (5, .25, 72), (5.5, .8, 74), (6.75, .25, 72), (7, .8, 70)], v=104, g=.8); line(b, [(19, .25, 70), (19.5, .25, 72), (20.0, .7, 74), (20.75, .25, 77), (21, .8, 74)], v=104, g=.8)
-        for i, c in enumerate(A8):
-            for m in vo(c, 3, 67): y, p = ORC["vln"].note(m + TR, 3.9 * B, 80); put("band", y, T(b + i) - p / SR, .22)
 b = AT["chorus"]; chorus(b, "jeff", False); reverse(AT["verse"])
-# verse: strip it back, then let it grow: 4 bars acid and congas, 4 bars with stabs and muted trumpet
+# verse: strip it back, then let it grow: 4 bars acid and congas, 4 bars with stabs and a square lead
 b = AT["verse"]; h = [(10, 11), (30, 32)]; put("drum", CRASH, T(b), .35); groove(b, b + 4, 1, h); groove(b + 4, b + 8, 2, [(14, 16)]); bodies(b + 4, b + 8, [(14, 16)]); roll(b, 14, 16, .4); acid(b, 8, AC, 220, 2300, 9, .46, h); bassline(b, V8, h); sub(b + 4, V8[4:], [(14, 16)]); stabs(b + 4, V8[4:], (.75, 1.5, 3.5), .38, [(14, 16)]); shaker(b + 2, b + 8, .12, [(2, 3), (22, 24)])
 for q, x in ((4, "q"), (4.75, "c"), (5.5, "q"), (6, "t"), (6.75, "t"), (7, "c"), (7.5, "q")): put("perc", CON[x][0], T(b, q), .32, .2)
-for q, d, m in ((6.5, .25, 70), (6.75, .25, 72), (7, .7, 74), (12.5, .25, 72), (13, .25, 69), (13.5, .25, 72), (14, .8, 77), (26.75, .25, 75), (27, .25, 77), (27.5, .4, 79)): horn("tptM", m, d * B, 112, T(b, q), .9, .35)
+for q, d, m in ((6.5, .25, 70), (6.75, .25, 72), (7, .7, 74), (12.5, .25, 72), (13, .25, 69), (13.5, .25, 72), (14, .8, 77), (26.75, .25, 75), (27, .25, 77), (27.5, .4, 79)): synth("tptM", m, d * B, 112, T(b, q), .9, .35)
 hook(b, [(0, "C"), (8, "C"), (6, "L"), (20, "C"), (24, "h3"), (25.5, "C"), (28, "C", 72)]); blip(T(b, 16), (79, 82, 86, 91), .25, .17); blip(T(b, 17), (91, 86, 91), .25, .16); reverse(b + 8); cha(T(b, 30.5)); section(b + 7, 0, [50, 57, 62, 66], .25); section(b + 7, .75, [50, 57, 62, 66], .25)
 # poke: a handheld console joins in (own melody, as before), now with a bass voice of its own
 b = AT["poke"]; hole = [(6.5, 8)]; impact(T(b), .7); groove(b, b + 4, 3, hole); bodies(b, b + 4, hole); groove(b + 4, b + 6, 1); bassline(b, P8[:6], hole); sub(b, P8[:4], hole)
@@ -99,9 +102,9 @@ hook(b, [(8, "h3"), (9.5, "C"), (12, "h2"), (13, "C", 72), (22, "C")]); [squirt(
 section(b + 2, 3, vo("Eb", 3, 63), .4, 112); section(b + 3, 2.75, vo("F", 3, 65), .25); section(b + 3, 3.25, vo("F", 3, 65), .6, 116, True)
 for q in range(32): put("drum", CLAP, T(b + 6, q / 4), .12 + .42 * (q / 32) ** 1.5) if q % (4 if q < 16 else 2 if q < 24 else 1) == 0 and q < 30 else None
 for q in range(6): kick(T(b + 6, q), .8)
-for m, g in ((62, 40), (66, 52), (69, 64)): y, p = ORC["vlnT"].note(m, 6.6 * B, 100); put("band", y * np.linspace(.15, 1, y.shape[1]) ** 1.3, T(b + 6) - p / SR, .38)      # strings shake under "I'm not gaaay"
+for i in range(24): stab((62, 66, 69), .07, T(b + 6, i / 4), .10 + .30 * (i / 24) ** 1.5, 900 + 230 * i)      # a gated synth chord opens up under "I'm not gaaay"
 riser(T(b + 6), 7.6 * B, .8); talk([("e", 62, 74, 0, .8), ("e", 74, 74.6, .8, 2.6), ("i", 74.6, 86, 2.6, 3.5)], T(b + 7), .45, False)
-# drop: a tune you can hum, made of his own hook. 4 bars hoover, 4 bars with the horns on top
+# drop: a tune you can hum, made of his own hook. 4 bars hoover, 4 bars with the squares on top
 b = AT["drop"]; hole = [(31, 32)]; impact(T(b), 1.2); groove(b, b + 8, 3, hole); bodies(b, b + 8, hole); bassline(b, D8, hole); sub(b, D8, hole); supers(b, D8, .40); shaker(b, b + 8, .12, hole); acid(b + 4, 4, AC, 300, 3400, 10, .26, [(12, 16)])
 TUNE = [(0, .45, 70), (.5, .2, 62), (.75, .7, 58), (1.5, .4, 62), (2, .45, 70), (2.5, .2, 62), (2.75, .7, 58), (3.5, .3, 67), (4, .3, 67), (4.5, .3, 67), (5, .45, 74), (5.5, .2, 70), (5.75, .9, 67),
         (8, .45, 75), (8.5, .2, 70), (8.75, .7, 67), (9.5, .4, 70), (10, .45, 75), (10.5, .2, 74), (10.75, .7, 70), (11.5, .3, 69), (12, .3, 69), (12.5, .3, 69), (13, .45, 77), (13.5, .2, 74), (13.75, 1.0, 72)]
@@ -124,7 +127,7 @@ for i, x in enumerate(BAL):
     if i != 2: put("perc", CON["t"][0], T(b + i), .35); put("perc", CON["x"][0], T(b + i, 2), .5)
 for q, d, m in ((0, 1.5, 74), (1.5, .5, 72), (2, 1.6, 70), (4, 1, 69), (5, 1, 72), (6, 2, 77), (16, 1.5, 74), (17.5, .5, 72), (18, 2, 70), (20, 1.5, 67), (21.5, .5, 70), (22, 1.8, 75), (24, 1.5, 74), (25.5, .5, 70), (26, 1.8, 70), (28, 1.5, 72), (29.5, .5, 74)): bandn("solo", m, d * B * .98, 84, T(b, q), .40)
 for q, m in ((12, 70), (12.5, 65), (13, 62), (14.5, 58)): bandn("vlnP", m, .3, 90, T(b, q), .9)      # But not really
-horn("tbn", 46, 1.1 * B, 90, T(b, 14.75), .28, 0, lambda x: -2.5 * x)      # and a sad trombone
+synth("tbn", 46, 1.1 * B, 90, T(b, 14.75), .28, 0, lambda x: -2.5 * x)      # and a sad synth
 squirt(T(b, 22), .5, .35)
 for k in ("band", "perc"): tapestop(k, T(b, 30), 1.9 * B)      # Oh wait...
 bus["band"][:, int(T(b, 32) * SR):int(T(b, 33) * SR)] = 0
@@ -155,9 +158,9 @@ def dly(x, beats, fb=.42, k=5):
     o = np.zeros_like(x); d = int(beats * B * SR)
     for i in range(1, k + 1): o[i % 2, d * i:] += x.mean(0)[:N - d * i] * fb ** i; o[1 - i % 2, d * i:] += x.mean(0)[:N - d * i] * fb ** i * .3
     return np.stack([flt(c, 500, 4500) for c in o])
-WANT = {"kick": -14.0, "drum": -20.9, "perc": -24, "bass": -18.5, "sub": -19.5, "acid": -25, "stab": -23.5, "lead": -28, "chip": -24.5, "band": -20.5, "fx": -26, "brass": -21, "arp": -29, "hero": -21.5, "vox": float(os.environ.get("VOXDB", "-13.4")), "gang": -24.5, "harm": -25, "hits": None, "throw": None}
-D = {"bass": .85, "sub": 1.0, "acid": .7, "stab": .95, "chip": .5, "lead": .25, "perc": .15, "fx": .4, "arp": .8, "hero": .5, "brass": .25}
-EQ = {"lead": (180, 9000), "acid": (130, None), "stab": (200, None), "arp": (420, None), "brass": (140, None), "hero": (260, None), "bass": (52, None), "chip": (180, 11000), "gang": (180, None), "perc": (95, None)}
+WANT = {"kick": -14.0, "drum": -20.9, "perc": -24, "bass": -18.5, "sub": -19.5, "acid": -25, "stab": -23.5, "lead": -28, "chip": -24.5, "band": -20.5, "fx": -26, "retro": -22, "arp": -29, "hero": -21.5, "vox": float(os.environ.get("VOXDB", "-13.4")), "gang": -24.5, "harm": -25, "hits": None, "throw": None}
+D = {"bass": .85, "sub": 1.0, "acid": .7, "stab": .95, "chip": .5, "lead": .25, "perc": .15, "fx": .4, "arp": .8, "hero": .5, "retro": .25}
+EQ = {"lead": (180, 9000), "acid": (130, None), "stab": (200, None), "arp": (420, None), "retro": (140, None), "hero": (260, None), "bass": (52, None), "chip": (180, 11000), "gang": (180, None), "perc": (95, None)}
 def level(x, want):      # to a set level, measured only where it plays
     q = np.sqrt((x[:, :N // 4410 * 4410].reshape(2, -1, 4410) ** 2).mean((0, 2))); q = q[q > q.max() * .06]; return x * 10 ** (want / 20) / np.sqrt((q ** 2).mean()) if len(q) else x
 X = {}
@@ -167,17 +170,17 @@ for k, v in bus.items():
     x = x * (1 - D.get(k, 0) * (1 - duck)); X[k] = level(x, WANT[k]) if WANT[k] is not None else x
 X["throw"] *= np.sqrt((X["vox"] ** 2).mean() / max((bus["vox"] ** 2).mean(), 1e-12)); X["hits"] *= .62
 e = np.sqrt(np.maximum(flt(X["vox"].mean(0) ** 2, None, 5, 1), 1e-12)); e = np.clip(e / (np.percentile(e, 97) * .5), 0, 1)
-for k, a in (("stab", .55), ("acid", .55), ("chip", .5), ("lead", .5), ("band", .4), ("perc", .25), ("fx", .4), ("drum", .15), ("brass", .5), ("arp", .5), ("hero", .5)): m = np.stack([flt(c, 700, 5200, 1) for c in X[k]]); X[k] = X[k] - m * a * e      # the band makes room where the words are
+for k, a in (("stab", .55), ("acid", .55), ("chip", .5), ("lead", .5), ("band", .4), ("perc", .25), ("fx", .4), ("drum", .15), ("retro", .5), ("arp", .5), ("hero", .5)): m = np.stack([flt(c, 700, 5200, 1) for c in X[k]]); X[k] = X[k] - m * a * e      # the band makes room where the words are
 def ride(sec, g, only=None): a, z = int(T(AT[sec]) * SR), int(T(AT[sec] + dict(SEC)[sec]) * SR); r = np.ones(N); r[a:z] = 10 ** (g / 20); r = uniform_filter1d(r, 900); [X.__setitem__(k, X[k] * r) for k in X if (k in only if only else True)]
 RIDES = os.environ.get("RIDES", "intro:-.5 drop:1.6 ballad:1.0 awkward:1 build:1.6 final:.3")
 for q in RIDES.split(): s_, g_ = q.split(":"); ride(s_, float(g_))
-ride("drop", 2.2, ("stab", "acid", "brass", "arp", "perc")); ride("ballad", float(os.environ.get("BALB", "1.5")), ("band",))
-send = X["stab"] * .28 + X["lead"] * .4 + X["drum"] * .14 + X["perc"] * .20 + X["band"] * .55 + X["chip"] * .3 + X["fx"] * .2 + X["gang"] * .3 + X["brass"] * .42 + X["arp"] * .35 + X["hero"] * .25 + X["harm"] * .4
+ride("drop", 2.2, ("stab", "acid", "retro", "arp", "perc")); ride("ballad", float(os.environ.get("BALB", "1.5")), ("band",))
+send = X["stab"] * .28 + X["lead"] * .4 + X["drum"] * .14 + X["perc"] * .20 + X["band"] * .55 + X["chip"] * .3 + X["fx"] * .2 + X["gang"] * .3 + X["retro"] * .22 + X["arp"] * .35 + X["hero"] * .25 + X["harm"] * .4
 cut = np.clip((T(AT["ballad"]) - .03 - np.arange(N) / SR) / .15, 0, 1); early = (np.arange(N) < T(AT["ballad"]) * SR).astype(float)      # the drop's echo stops dead before "It's okay": its tail turned "it's" into "what's"
 wet = (rev(send * early, 1.5) * cut + rev(send * (1 - early), 1.5)) * (1 - .5 * (1 - duck)) * .75; room = rev(X["vox"], .55, 500, 6500, .018) * .65; plate = rev(X["vox"] + .6 * X["throw"], 1.9, 700, 8000, .055) * .20
-echo = dly(X["lead"] * .5 + X["chip"] * .35 + X["hero"] * .25 + X["arp"] * .3 + X["throw"] * .55, .75) * duck; echo *= np.where(np.arange(N) < (T(AT["ballad"]) + 1.6) * SR, cut, 1)
+echo = dly(X["lead"] * .5 + X["chip"] * .35 + X["hero"] * .25 + X["arp"] * .3 + X["retro"] * .30 + X["throw"] * .55, .75) * duck; echo *= np.where(np.arange(N) < (T(AT["ballad"]) + 1.6) * SR, cut, 1)
 bal = np.zeros(N); bal[int(T(AT["ballad"]) * SR):int(T(AT["build"]) * SR)] = 1; bal = uniform_filter1d(bal, 4000); wet *= 1 - .4 * bal; echo *= 1 - .4 * bal      # the quiet part is close and dry: he is confiding in us
-for k in ("drum", "stab", "hero", "fx", "brass", "arp", "acid", "bass", "sub", "perc"): X[k] *= np.where(np.arange(N) < T(AT["ballad"]) * SR, cut, 1)
+for k in ("drum", "stab", "hero", "fx", "retro", "arp", "acid", "bass", "sub", "perc"): X[k] *= np.where(np.arange(N) < T(AT["ballad"]) * SR, cut, 1)
 y = sum(v for k, v in X.items() if k not in ("throw", "kick")) + X["kick"] + wet + room + plate + echo
 lowm = flt(y.mean(0), None, 130); y = np.stack([flt(c, 130) for c in y]) + lowm; y = np.stack([flt(c, 28) for c in y]); y *= np.r_[np.ones(N - SR), np.linspace(1, 0, SR) ** 1.5]
 sf.write(OUT + "/v5_mix.wav", y.T.astype(np.float32), SR, subtype="FLOAT")
