@@ -792,3 +792,10 @@ Suit hips are at 1.37 m, the hero's at 0.78 m, and the ratios differ per limb (l
 ### W389 (Wren v40, 2026-12-25) Cloth weights handed to the torso need one smooth ramp by height, not a distance cutoff
 - Jeff's cape: blending to torso weights by each vertex's distance from the back left edge vertices on the cape bones (red flap in duo_makeout); limiting by row distance made a shelf in the hit poses. `a = ss(1.00, 1.38, y)` across the whole width, arm weights removed by height, then smoothed, fixed both.
 - Check a weight edit in a clip you did NOT fix it for (duo_makeout caught it). Details: tools/boss_jeff/v2/polish.py.
+
+### W390 (Wren v40, 2026-12-25) Song work: tune takes with PSOLA, and check words in the full mix, per line
+- WORLD resynthesis (singer.py) adds buzz; pitch-shifting the take itself (`singer_v5.psola`) kept the words as well or better and lands within 0.2 semitone, also at +2 for a key change. `gate()` chopped "Video games and" (f3) and "Oh wait um" (b5): dry take word-perfect, gated take not. Test ungated against gated first.
+- A loud section's reverb tail and a crash on the downbeat turned "it's okay" into "what's okay": cut the wet bus at the section change.
+- Taking one bus away at a time and rescoring (`check/judge.py` on `WINDOW=` stems) shows which layer hurts. The scores are a guide, not ears.
+- The user's own added effects come out of their remaster by subtracting my old mix through a learned EQ (`patch_remaster.learn`): leftover 25 dB under the music.
+- Single-pass ffmpeg `loudnorm` rides the level; use a fixed gain and a limiter for masters.
