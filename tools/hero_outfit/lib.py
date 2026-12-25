@@ -66,8 +66,16 @@ class Mesh:
         U, V = np.meshgrid(us, vs); e = 2e-3
         X = P(U, V); lo = lambda a: np.clip(a - e, 0, 1); hi = lambda a: np.clip(a + e, 0, 1); du = P(hi(U), V) - P(lo(U), V); dv = P(U, hi(V)) - P(U, lo(V)); N = np.cross(dv, du)
         L = np.linalg.norm(N, axis=2); bad = L < 1e-10
-        if bad.any():                                                                                    # poles: borrow the next ring
-            for r in np.unique(np.nonzero(bad.all(1))[0]): q = min(max(r + (1 if r < nv / 2 else -1), 0), nv); N[r] = N[q].mean(0) if np.ptp(X[r], axis=0).max() < 1e-5 else np.where(bad[r][:, None], N[q], N[r]); du[r] = np.where(np.linalg.norm(du[r], axis=1, keepdims=True) < 1e-9, du[q], du[r])
+        if bad.any():                                                                                    # poles & collapsed verts: borrow neighbor normal/tangent
+            for r, c in zip(*np.nonzero(bad)):
+                for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1)):
+                    rr, cc = r + dr, c + dc
+                    if 0 <= rr <= nv and 0 <= cc <= nu and not bad[rr, cc]:
+                        N[r, c] = N[rr, cc]
+                        if np.linalg.norm(du[r, c]) < 1e-9: du[r, c] = du[rr, cc]
+                        break
+                if np.linalg.norm(N[r, c]) < 1e-10:
+                    N[r, c] = np.array([0.0, 1.0, 0.0])
         N = unit(N); D_ = X - X.mean(1, keepdims=True) if isinstance(face, str) else X - face(X) if callable(face) else A(face, float); flip = bool(((N * D_).sum(-1)).sum() < 0) != inn; N = N * (-1 if flip else 1); T = unit(du - (du * N).sum(-1, keepdims=True) * N); w = np.sign((np.cross(N, T) * -dv).sum(-1)); w[w == 0] = 1
         x0, x1, y0, y1 = sub or (0, 1, 0, 1); uv = atlas.uv(key, x0 + U * (x1 - x0), y0 + V * (y1 - y0)); i = np.arange((nu + 1) * (nv + 1)).reshape(nv + 1, nu + 1); a, b, c, d = i[:-1, :-1].ravel(), i[:-1, 1:].ravel(), i[1:, :-1].ravel(), i[1:, 1:].ravel()
         F = np.concatenate([np.stack([a, c, b], 1), np.stack([b, c, d], 1)]);  F = F[:, ::-1] if flip else F
@@ -75,7 +83,7 @@ class Mesh:
     def raw(s, name, X, N, T, uv, F, weights, mirror=False):
         for m in ((1, -1) if mirror else (1,)):
             k = A([m, 1, 1]); X_, N_, T_ = X * k, N * k, np.concatenate([T[:, :3] * k, T[:, 3:] * m], 1); F_ = F if m > 0 else F[:, ::-1]
-            q = X_[F_]; ar = np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1); F_ = F_[ar > 1e-11]
+            q = X_[F_]; ar = np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1); F_ = F_[ar > 1e-8]
             j, w = weights(X, "r" if m > 0 else "l"); s.V.append(X_); s.N.append(N_); s.T.append(T_); s.UV.append(uv); s.J.append(j); s.W.append(w); s.F.append(F_ + s.n); s.n += len(X_); s.log[name] = s.log.get(name, 0) + len(F_)
     def done(s):
         for a, k in s.q: s._grid(*a, **k)
