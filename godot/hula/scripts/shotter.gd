@@ -1650,28 +1650,32 @@ func _hand_run(a: Array, m) -> void:
 	var b = m.boss
 	if b == null:
 		print("hand: NO BOSS NODE"); return
-	# Shot 1: guided calibration overlay (step 0)
+	# Shot 1: calibration banner over live 3D sandbox
 	b.hc.start_calibration()
 	b.hc.cal_timer = 0.65
 	b.hc.poll(0.016)
 	m.queue_redraw()
-	for _i in 4: await get_tree().process_frame
-	var img1: Image = get_viewport().get_texture().get_image()
-	img1.save_png(out_dir + "/hand_cal.png")
+	for _i in 6: await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(out_dir + "/hand_3d_cal.png")
 	print("hand: shot cal ", b.qa_info())
-	# Shot 2: active gameplay with targets, lasers, shield pulse & simulated finger presses
+	# Shot 2: walk forward toward the first yellow crate
 	b.hc.skip_calibration()
-	b.ship = Vector2(386.0, 220.0)
-	b._touch_stick = Vector2(0.32, -0.18)
-	b._touch_btns["a"] = true
-	for _i in 90:
+	b._touch_stick = Vector2(0.0, -1.0)
+	for _i in 46:
 		b.tick(1.0 / 60.0)
-	b._touch_btns["b"] = true
-	b.tick(1.0 / 60.0)
-	b.tick(1.0 / 60.0)
 	m.queue_redraw()
-	for _i in 4: await get_tree().process_frame
-	var img2: Image = get_viewport().get_texture().get_image()
-	img2.save_png(out_dir + "/hand_play.png")
-	print("hand: shot play ", b.qa_info())
+	for _i in 6: await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(out_dir + "/hand_3d_walk.png")
+	print("hand: shot walk ", b.qa_info())
+	# Shot 3: punch + jump right at the crate
+	b._touch_stick = Vector2.ZERO
+	b._touch_btns["a"] = true
+	b._touch_btns["b"] = true
+	for _i in 8:
+		b.tick(1.0 / 60.0)
+	m.queue_redraw()
+	for _i in 6: await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(out_dir + "/hand_3d_punch.png")
+	print("hand: shot punch ", b.qa_info())
+
 

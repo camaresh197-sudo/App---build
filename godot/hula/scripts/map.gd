@@ -195,7 +195,7 @@ func draw(R: float, _t: float) -> void:
 	var ctarget := int(cur.get("target", 0))
 	var open2 := is_unlocked(act, sel)
 	text(Vector2(pr.position.x + 14, pr.position.y + 24), str(cur.get("name", "?")), 16, Color.WHITE)
-	text(Vector2(pr.position.x + 14, pr.position.y + 46), "CAM: FULL FINGER CONTROLLER" if cur.has("hand") else ("RUN: DISCO JUNGLE CHASE" if cur.has("jake") else ("BOSS: CLIMB THE PILLAR & SING" if cur.has("pillar") else ("BOSS: SURVIVE THE SONG" if cur.has("boss") else ("PRE-BOSS: THE NATIONAL ANTHEM" if cur.has("anthem") else "TARGET %d" % ctarget)))), 12, Color("00f5ff") if cur.has("hand") else (Color("ff5fae") if (cur.has("boss") or cur.has("anthem") or cur.has("pillar") or cur.has("jake")) else Color("9aa3c7")))
+	text(Vector2(pr.position.x + 14, pr.position.y + 46), "3D DEMO: WALK, JUMP & PUNCH" if cur.has("hand") else ("RUN: DISCO JUNGLE CHASE" if cur.has("jake") else ("BOSS: CLIMB THE PILLAR & SING" if cur.has("pillar") else ("BOSS: SURVIVE THE SONG" if cur.has("boss") else ("PRE-BOSS: THE NATIONAL ANTHEM" if cur.has("anthem") else "TARGET %d" % ctarget)))), 12, Color("00f5ff") if cur.has("hand") else (Color("ff5fae") if (cur.has("boss") or cur.has("anthem") or cur.has("pillar") or cur.has("jake")) else Color("9aa3c7")))
 	var st2 := stars(cid)
 	for s in 3:
 		c.draw_circle(Vector2(pr.position.x + 300 + s * 18, pr.position.y + 30), 5.0, Color("ffd32a") if s < st2 else Color(1, 1, 1, 0.18))

@@ -1,63 +1,82 @@
 extends Node
-# HandLevel: Full-finger front-camera controller level ("FINGER ARCADE").
-# Uses HandCtrl (MediaPipe Hands 21-point x 2 hands on Android via native plugin,
-# or keyboard/touch simulation with animated 21-point skeletons on desktop/headless).
-# Pure crisp 2D CanvasItem rendering — zero extra SubViewports, runs at 60+ FPS alongside camera ML.
+# HandLevel: Full-finger front-camera controller 3D sandbox demo.
+# Walk around a crude 3D block map with Jump (B / middle) and Punch (A / index / pinch),
+# plus Spin Punch (X / ring) and Dash (Y / pinky). Uses HandCtrl (MediaPipe Hands 21-point
+# x 2 hands on Android, or keyboard/touch simulation with animated skeletons on desktop).
+# Mobile-safe GLES3 SubViewport: MSAA_DISABLED, CLEAR_MODE_ALWAYS, no clearcoat, freed on exit.
 
 const HandCtrl = preload("res://scripts/hand_ctrl.gd")
 
-const ROUND_LEN := 60.0
 const FW := 772.0
 const FH := 360.0
+const VP_W := 960
+const VP_H := 448
 
 const BTN_COLS := {
-	"a": Color("2ecc71"), # green / index
-	"b": Color("ff4d79"), # pink-red / middle
-	"x": Color("38b6ff"), # blue / ring
-	"y": Color("ffd32a"), # yellow / pinky
+	"a": Color("2ecc71"), # green / index = PUNCH
+	"b": Color("ff4d79"), # pink-red / middle = JUMP
+	"x": Color("38b6ff"), # blue / ring = SPIN
+	"y": Color("ffd32a"), # yellow / pinky = DASH
 }
+
+const GRAVITY := 24.0
+const JUMP_VEL := 9.8
+const MOVE_SPEED := 7.2
+const DASH_SPEED := 14.5
+const PLAYER_R := 0.55
 
 var m
 var first_person := false
 var hc: HandCtrl = null
 
-# Gameplay state
-var elapsed := 0.0
+# 3D scene nodes (cleaned up in on_finish / _exit_tree)
+var vp: SubViewport = null
+var root3d: Node3D = null
+var cam: Camera3D = null
+var player_node: Node3D = null
+var body_piv: Node3D = null
+var arm_l: Node3D = null
+var arm_r: Node3D = null
+var leg_l: Node3D = null
+var leg_r: Node3D = null
+var fist_fx: MeshInstance3D = null
+var world_node: Node3D = null
+
+# Player physics state
+var p_pos := Vector3(0.0, 0.0, 8.0)
+var p_vel := Vector3.ZERO
+var p_yaw := PI # facing -Z initially (into the arena)
+var grounded := true
+var walk_phase := 0.0
+var punch_t := 0.0
+var punch_side := 1.0
+var spin_t := 0.0
+var dash_t := 0.0
+var punch_hit_done := false
 var score := 0
-var combo := 0
-var max_combo := 0
-var hits_taken := 0
-var ship := Vector2(386.0, 185.0)
-var ship_vel := Vector2.ZERO
-var shield_t := 0.0
-var emp_t := 0.0
-var turbo_t := 0.0
-var fire_cd := 0.0
+var crates_hit := 0
 var shake := 0.0
-var done := false
-var spawn_t := 0.4
-var bg_scroll := 0.0
 var status_flash := ""
 var status_t := 0.0
 
-var bolts: Array = []    # {p, v, col, life}
-var targets: Array = []  # {p, v, btn, r, hp, max_hp, rot, pulse}
-var bursts: Array = []   # {p, r, max_r, col, life, max_life, ring}
-var pops: Array = []     # {p, txt, col, life}
+# Crude 3D colliders & punchable crates
+var blocks: Array = []  # {box: AABB}
+var crates: Array = []  # {node: MeshInstance3D, pos: Vector3, vel: Vector3, hit_t: float, home: Vector3}
+var pops: Array = []    # {p: Vector3, txt: String, col: Color, life: float}
 
 # Virtual controller geometry (updated each draw from R, H)
-var stick_center := Vector2(92.0, 268.0)
+var stick_center := Vector2(92.0, 274.0)
 var stick_radius := 44.0
-var l_rect := Rect2(38.0, 198.0, 62.0, 24.0)
+var l_rect := Rect2(44.0, 194.0, 68.0, 24.0)
 var btn_centers := {}
 var btn_radius := 21.0
-var cal_btn_rect := Rect2(648.0, 10.0, 110.0, 24.0)
-var skip_btn_rect := Rect2(326.0, 248.0, 120.0, 30.0)
+var cal_btn_rect := Rect2(650.0, 10.0, 108.0, 24.0)
+var skip_btn_rect := Rect2(480.0, 108.0, 104.0, 26.0)
 var exit_btn_rect := Rect2(14.0, 10.0, 66.0, 24.0)
 
 # Active touch tracking for fallback virtual gamepad
 var _stick_tid := -1
-var _btn_tids := {} # touch_id -> "a"|"b"|"x"|"y"|"l"
+var _btn_tids := {}
 var _touch_stick := Vector2.ZERO
 var _touch_btns := {"a": false, "b": false, "x": false, "y": false, "l": false, "r": false}
 
@@ -65,15 +84,15 @@ func _ready() -> void:
 	hc = HandCtrl.new()
 	hc.start()
 	_layout(FW, FH)
-	# First time: guide the user through the 3-step finger calibration
 	if not hc.calibrated:
 		hc.start_calibration()
-	# Disable any mounted 3D hero subviewport while this pure 2D camera level runs
+	# Disable mounted 3D hero subviewport while this level runs
 	if m and m.hero3d and is_instance_valid(m.hero3d):
 		if m.hero3d.vp:
 			m.hero3d.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		if m.hero3d.pvp:
 			m.hero3d.pvp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_build_3d_scene()
 
 func _exit_tree() -> void:
 	on_finish()
@@ -81,14 +100,27 @@ func _exit_tree() -> void:
 func on_finish() -> void:
 	if hc != null:
 		hc.stop()
+	if vp != null and is_instance_valid(vp):
+		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		vp.size = Vector2i(2, 2)
+		if vp.get_parent():
+			vp.get_parent().remove_child(vp)
+		vp.free()
+	vp = null
+	root3d = null
+	cam = null
+	player_node = null
+	blocks.clear()
+	crates.clear()
 	_stick_tid = -1
 	_btn_tids.clear()
 
 func hud_hidden() -> bool:
 	return true
 
-func set_viewports_frozen(_on: bool) -> void:
-	pass
+func set_viewports_frozen(on: bool) -> void:
+	if vp != null and is_instance_valid(vp):
+		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS
 
 func tap(_pos: Vector2) -> bool:
 	return false
@@ -103,14 +135,181 @@ func _layout(R: float, H: float) -> void:
 	var rc := Vector2(R - 96.0, H - 88.0)
 	var off := 36.0
 	btn_centers = {
-		"a": rc + Vector2(0.0, off),     # bottom (index/pinch)
-		"b": rc + Vector2(off, 0.0),     # right (middle)
-		"x": rc + Vector2(-off, 0.0),    # left (ring)
-		"y": rc + Vector2(0.0, -off),    # top (pinky)
+		"a": rc + Vector2(0.0, off),     # bottom = PUNCH (index/pinch)
+		"b": rc + Vector2(off, 0.0),     # right = JUMP (middle)
+		"x": rc + Vector2(-off, 0.0),    # left = SPIN (ring)
+		"y": rc + Vector2(0.0, -off),    # top = DASH (pinky)
 	}
 	cal_btn_rect = Rect2(R - 122.0, 10.0, 108.0, 24.0)
 	skip_btn_rect = Rect2(R * 0.5 + 94.0, 108.0, 104.0, 26.0)
 	exit_btn_rect = Rect2(14.0, 10.0, 66.0, 24.0)
+
+# ---------- Crude 3D World Construction ----------
+
+func _mat(col: Color, rough := 0.78, emit := false) -> StandardMaterial3D:
+	var sm := StandardMaterial3D.new()
+	sm.albedo_color = col
+	sm.roughness = rough
+	if emit:
+		sm.emission_enabled = true
+		sm.emission = col
+		sm.emission_energy_multiplier = 1.6
+	return sm
+
+func _add_box(pos: Vector3, sz: Vector3, col: Color, collide := true, rough := 0.8) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = sz
+	mi.mesh = bm
+	mi.material_override = _mat(col, rough)
+	mi.position = pos
+	world_node.add_child(mi)
+	if collide:
+		blocks.append(AABB(pos - sz * 0.5, sz))
+	return mi
+
+func _build_3d_scene() -> void:
+	vp = SubViewport.new()
+	vp.size = Vector2i(VP_W, VP_H)
+	vp.transparent_bg = false
+	vp.handle_input_locally = false
+	vp.msaa_3d = Viewport.MSAA_DISABLED
+	vp.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(vp)
+
+	root3d = Node3D.new()
+	vp.add_child(root3d)
+
+	# Simple bright sky environment
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("5ec4ff")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("dceeff")
+	env.ambient_light_energy = 0.72
+	env.fog_enabled = true
+	env.fog_light_color = Color("8bd3ff")
+	env.fog_density = 0.012
+	var we := WorldEnvironment.new()
+	we.environment = env
+	root3d.add_child(we)
+
+	# Key sun light (no expensive shadow map needed for crude sandbox)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-48.0, 32.0, 0.0)
+	sun.light_energy = 1.35
+	root3d.add_child(sun)
+
+	cam = Camera3D.new()
+	cam.fov = 58.0
+	cam.near = 0.2
+	cam.far = 140.0
+	root3d.add_child(cam)
+
+	world_node = Node3D.new()
+	root3d.add_child(world_node)
+
+	# Checkerboard arena ground (8x8 crude tiles)
+	var tile_sz := 6.0
+	for gx in range(-4, 4):
+		for gz in range(-4, 4):
+			var c := Color("4a9e52") if (gx + gz) % 2 == 0 else Color("3c8744")
+			_add_box(Vector3((gx + 0.5) * tile_sz, -0.25, (gz + 0.5) * tile_sz), Vector3(tile_sz, 0.5, tile_sz), c, false, 0.92)
+
+	# Perimeter walls
+	var w_col := Color("8d99ae")
+	_add_box(Vector3(0, 1.5, -24.5), Vector3(50, 3, 1), w_col, true)
+	_add_box(Vector3(0, 1.5, 24.5), Vector3(50, 3, 1), w_col, true)
+	_add_box(Vector3(-24.5, 1.5, 0), Vector3(1, 3, 50), w_col, true)
+	_add_box(Vector3(24.5, 1.5, 0), Vector3(1, 3, 50), w_col, true)
+
+	# Stepped platforms you can jump onto
+	_add_box(Vector3(-7.0, 0.55, 0.0), Vector3(4.5, 1.1, 4.5), Color("d99b52"), true)
+	_add_box(Vector3(-7.0, 1.15, -5.0), Vector3(4.5, 2.3, 4.5), Color("c47d3b"), true)
+	_add_box(Vector3(-1.5, 1.75, -8.5), Vector3(6.5, 3.5, 4.0), Color("e07a5f"), true)
+	_add_box(Vector3(8.5, 0.65, -2.0), Vector3(5.0, 1.3, 5.0), Color("6d9dc5"), true)
+	_add_box(Vector3(11.0, 1.4, 5.0), Vector3(4.0, 2.8, 4.0), Color("4e7ca3"), true)
+
+	# Tall landmark pillars
+	_add_box(Vector3(-14.0, 3.5, -14.0), Vector3(2.2, 7.0, 2.2), Color("e9c46a"), true)
+	_add_box(Vector3(14.0, 4.5, -14.0), Vector3(2.2, 9.0, 2.2), Color("e76f51"), true)
+	_add_box(Vector3(-15.0, 2.5, 10.0), Vector3(2.5, 5.0, 2.5), Color("2a9d8f"), true)
+
+	# Punchable crates scattered around the map
+	var crate_spots := [
+		Vector3(0.0, 0.6, 2.0),
+		Vector3(2.4, 0.6, -1.5),
+		Vector3(-2.6, 0.6, -1.0),
+		Vector3(0.0, 0.6, -4.5),
+		Vector3(-7.0, 1.7, 0.0),
+		Vector3(8.5, 1.9, -2.0),
+		Vector3(5.2, 0.6, 4.2),
+		Vector3(-4.5, 0.6, 5.0),
+		Vector3(-1.5, 4.1, -8.5),
+	]
+	for sp in crate_spots:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(1.15, 1.15, 1.15)
+		mi.mesh = bm
+		mi.material_override = _mat(Color("ffbe0b"), 0.55)
+		mi.position = sp
+		world_node.add_child(mi)
+		crates.append({"node": mi, "pos": sp, "vel": Vector3.ZERO, "hit_t": 0.0, "home": sp})
+
+	_build_player_rig()
+	_update_camera(1.0)
+
+func _part(parent: Node3D, pos: Vector3, sz: Vector3, col: Color, emit := false) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = sz
+	mi.mesh = bm
+	mi.material_override = _mat(col, 0.5, emit)
+	mi.position = pos
+	parent.add_child(mi)
+	return mi
+
+func _build_player_rig() -> void:
+	player_node = Node3D.new()
+	player_node.position = p_pos
+	root3d.add_child(player_node)
+
+	body_piv = Node3D.new()
+	player_node.add_child(body_piv)
+
+	# Crude chunky hero character
+	_part(body_piv, Vector3(0.0, 1.05, 0.0), Vector3(0.72, 0.85, 0.42), Color("2ec4b6")) # torso
+	_part(body_piv, Vector3(0.0, 1.78, 0.0), Vector3(0.56, 0.56, 0.56), Color("ffcdb2")) # head
+	_part(body_piv, Vector3(0.0, 1.82, 0.27), Vector3(0.42, 0.16, 0.08), Color("1d3557")) # visor
+	_part(body_piv, Vector3(0.0, 2.12, 0.0), Vector3(0.74, 0.14, 0.74), Color("e63946")) # brim hat!
+
+	# Legs
+	leg_l = Node3D.new(); leg_l.position = Vector3(-0.20, 0.62, 0.0); body_piv.add_child(leg_l)
+	_part(leg_l, Vector3(0.0, -0.31, 0.0), Vector3(0.24, 0.62, 0.26), Color("3a506b"))
+	leg_r = Node3D.new(); leg_r.position = Vector3(0.20, 0.62, 0.0); body_piv.add_child(leg_r)
+	_part(leg_r, Vector3(0.0, -0.31, 0.0), Vector3(0.24, 0.62, 0.26), Color("3a506b"))
+
+	# Arms
+	arm_l = Node3D.new(); arm_l.position = Vector3(-0.52, 1.36, 0.0); body_piv.add_child(arm_l)
+	_part(arm_l, Vector3(0.0, -0.28, 0.0), Vector3(0.22, 0.60, 0.22), Color("2ec4b6"))
+	_part(arm_l, Vector3(0.0, -0.58, 0.0), Vector3(0.26, 0.26, 0.26), Color("ffcdb2"))
+	arm_r = Node3D.new(); arm_r.position = Vector3(0.52, 1.36, 0.0); body_piv.add_child(arm_r)
+	_part(arm_r, Vector3(0.0, -0.28, 0.0), Vector3(0.22, 0.60, 0.22), Color("2ec4b6"))
+	_part(arm_r, Vector3(0.0, -0.58, 0.0), Vector3(0.26, 0.26, 0.26), Color("ffcdb2"))
+
+	# Bright punch burst sphere
+	fist_fx = MeshInstance3D.new()
+	var sph := SphereMesh.new()
+	sph.radius = 0.42
+	sph.height = 0.84
+	fist_fx.mesh = sph
+	fist_fx.material_override = _mat(Color("ffe600"), 0.2, true)
+	fist_fx.visible = false
+	body_piv.add_child(fist_fx)
+
+# ---------- Input ----------
 
 func _gather_sim_input() -> void:
 	var sv := _touch_stick
@@ -123,11 +322,11 @@ func _gather_sim_input() -> void:
 		sv = kb.normalized()
 
 	var bs := {
-		"a": _touch_btns["a"] or Input.is_key_pressed(KEY_J) or Input.is_key_pressed(KEY_Z) or Input.is_key_pressed(KEY_SPACE),
-		"b": _touch_btns["b"] or Input.is_key_pressed(KEY_K) or Input.is_key_pressed(KEY_X),
-		"x": _touch_btns["x"] or Input.is_key_pressed(KEY_U) or Input.is_key_pressed(KEY_C),
-		"y": _touch_btns["y"] or Input.is_key_pressed(KEY_I) or Input.is_key_pressed(KEY_V),
-		"l": _touch_btns["l"] or Input.is_key_pressed(KEY_Q) or Input.is_key_pressed(KEY_SHIFT),
+		"a": _touch_btns["a"] or Input.is_key_pressed(KEY_J) or Input.is_key_pressed(KEY_Z),
+		"b": _touch_btns["b"] or Input.is_key_pressed(KEY_K) or Input.is_key_pressed(KEY_SPACE),
+		"x": _touch_btns["x"] or Input.is_key_pressed(KEY_U) or Input.is_key_pressed(KEY_X),
+		"y": _touch_btns["y"] or Input.is_key_pressed(KEY_I) or Input.is_key_pressed(KEY_SHIFT),
+		"l": _touch_btns["l"] or Input.is_key_pressed(KEY_Q),
 		"r": _touch_btns["r"],
 	}
 	hc.set_sim_input(sv, bs)
@@ -137,7 +336,6 @@ func handle_touch(e: InputEvent, pos: Vector2) -> bool:
 	var H: float = m._vis_h() if m else FH
 	_layout(R, H)
 
-	# Handle calibration buttons first
 	if e is InputEventScreenTouch or (e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT):
 		var pressed: bool = e.pressed
 		var tid: int = e.index if e is InputEventScreenTouch else 99
@@ -149,28 +347,22 @@ func handle_touch(e: InputEvent, pos: Vector2) -> bool:
 			if hc.cal_step >= 0:
 				if skip_btn_rect.has_point(pos):
 					hc.skip_calibration()
-					_flash("CALIBRATION READY", 1.2)
+					_flash("READY! WALK, JUMP & PUNCH", 1.2)
 					return true
-				# Tapping anywhere during calibration advances timer smoothly
 				hc.cal_timer += 1.5
 				return true
 			if cal_btn_rect.has_point(pos):
 				hc.start_calibration()
 				return true
-
-			# Check right-hand virtual A/B/X/Y buttons
 			for k in btn_centers:
-				var c: Vector2 = btn_centers[k]
-				if pos.distance_to(c) <= btn_radius + 14.0:
+				if pos.distance_to(btn_centers[k]) <= btn_radius + 14.0:
 					_btn_tids[tid] = k
 					_touch_btns[k] = true
 					return true
-			# Check L trigger
 			if l_rect.grow(8.0).has_point(pos):
 				_btn_tids[tid] = "l"
 				_touch_btns["l"] = true
 				return true
-			# Check left-hand analog stick zone
 			if pos.x < R * 0.48 and pos.y > H * 0.36:
 				_stick_tid = tid
 				_update_touch_stick(pos)
@@ -185,7 +377,6 @@ func handle_touch(e: InputEvent, pos: Vector2) -> bool:
 				_btn_tids.erase(tid)
 				_touch_btns[bk] = false
 				return true
-
 	elif e is InputEventScreenDrag or (e is InputEventMouseMotion and _stick_tid == 99):
 		var tid: int = e.index if e is InputEventScreenDrag else 99
 		if tid == _stick_tid:
@@ -194,15 +385,44 @@ func handle_touch(e: InputEvent, pos: Vector2) -> bool:
 	return false
 
 func _update_touch_stick(pos: Vector2) -> void:
-	var d := pos - stick_center
-	_touch_stick = (d / stick_radius).limit_length(1.0)
+	_touch_stick = ((pos - stick_center) / stick_radius).limit_length(1.0)
 
 func _flash(txt: String, dur := 0.9) -> void:
 	status_flash = txt
 	status_t = dur
 
+# ---------- Tick & 3D Physics ----------
+
+func _ground_height_at(x: float, z: float, cur_y: float) -> float:
+	var best := 0.0
+	for b in blocks:
+		var a: AABB = b
+		if x + PLAYER_R * 0.6 > a.position.x and x - PLAYER_R * 0.6 < a.end.x and z + PLAYER_R * 0.6 > a.position.z and z - PLAYER_R * 0.6 < a.end.z:
+			if a.end.y <= cur_y + 0.35 and a.end.y > best:
+				best = a.end.y
+	return best
+
+func _resolve_xz(old_p: Vector3, new_p: Vector3) -> Vector3:
+	var res := new_p
+	for b in blocks:
+		var a: AABB = b
+		# Only block horizontally if player overlaps box vertically
+		if new_p.y + 1.8 > a.position.y + 0.15 and old_p.y < a.end.y - 0.35:
+			var ex := a.grow(PLAYER_R)
+			if res.x > ex.position.x and res.x < ex.end.x and res.z > ex.position.z and res.z < ex.end.z:
+				var dx_l := absf(res.x - ex.position.x)
+				var dx_r := absf(ex.end.x - res.x)
+				var dz_t := absf(res.z - ex.position.z)
+				var dz_b := absf(ex.end.z - res.z)
+				var mn := minf(minf(dx_l, dx_r), minf(dz_t, dz_b))
+				if mn == dx_l: res.x = ex.position.x
+				elif mn == dx_r: res.x = ex.end.x
+				elif mn == dz_t: res.z = ex.position.z
+				else: res.z = ex.end.z
+	return res
+
 func tick(dt: float) -> void:
-	if done or hc == null:
+	if hc == null:
 		return
 	var R: float = m._right() if m else FW
 	var H: float = m._vis_h() if m else FH
@@ -211,168 +431,170 @@ func tick(dt: float) -> void:
 	_gather_sim_input()
 	hc.poll(dt)
 
-	var slow := 0.45 if hc.btn["l"] else 1.0
-	var gdt := dt * slow
-	bg_scroll += gdt * (120.0 if turbo_t > 0.0 else 58.0)
 	shake = maxf(0.0, shake - dt * 3.5)
 	if status_t > 0.0:
 		status_t = maxf(0.0, status_t - dt)
 
-	# Pause arena combat during guided 3-step calibration
 	if hc.cal_step >= 0:
-		return
-
-	elapsed += dt
-	if elapsed >= ROUND_LEN:
-		_finish_round()
+		_update_camera(dt)
 		return
 
 	# Timers
-	fire_cd = maxf(0.0, fire_cd - dt)
-	shield_t = maxf(0.0, shield_t - dt)
-	emp_t = maxf(0.0, emp_t - dt)
-	turbo_t = maxf(0.0, turbo_t - dt)
+	punch_t = maxf(0.0, punch_t - dt)
+	spin_t = maxf(0.0, spin_t - dt)
+	dash_t = maxf(0.0, dash_t - dt)
 
-	# Steer ship with Left Thumb Stick / D-Pad
-	var spd := 370.0 if turbo_t > 0.0 else 255.0
-	ship_vel = ship_vel.lerp(hc.stick * spd, clampf(dt * 12.0, 0.0, 1.0))
-	ship += ship_vel * gdt
-	ship.x = clampf(ship.x, 42.0, R - 42.0)
-	ship.y = clampf(ship.y, 64.0, H - 52.0)
+	# Trigger PUNCH (A / index / pinch)
+	if hc.just_pressed["a"] and punch_t <= 0.04:
+		punch_t = 0.28
+		punch_side = -punch_side
+		punch_hit_done = false
+		_check_punch_hits(2.2, 11.0, "POW!")
 
-	# Action A (Index / Pinch): Neon Laser Bolt
-	if (hc.just_pressed["a"] or (hc.btn["a"] and fire_cd <= 0.0)):
-		fire_cd = 0.14
-		var aim := Vector2(0.0, -1.0)
-		var b_spd := 620.0
-		bolts.append({"p": ship + Vector2(0.0, -16.0), "v": aim * b_spd, "col": BTN_COLS["a"], "life": 0.9})
-		bolts.append({"p": ship + Vector2(-9.0, -8.0), "v": Vector2(-0.08, -1.0).normalized() * b_spd, "col": BTN_COLS["a"], "life": 0.75})
-		bolts.append({"p": ship + Vector2(9.0, -8.0), "v": Vector2(0.08, -1.0).normalized() * b_spd, "col": BTN_COLS["a"], "life": 0.75})
-		if m and m.snd: m.snd.play_sfx("shoot") if m.snd.has_method("play_sfx") else null
+	# Trigger SPIN PUNCH (X / ring)
+	if hc.just_pressed["x"] and spin_t <= 0.05:
+		spin_t = 0.42
+		_check_punch_hits(3.2, 14.0, "SPIN!")
 
-	# Action B (Middle Finger): Shield Pulse
-	if hc.just_pressed["b"] and shield_t <= 0.05:
-		shield_t = 0.65
-		bursts.append({"p": ship, "r": 18.0, "max_r": 96.0, "col": BTN_COLS["b"], "life": 0.45, "max_life": 0.45, "ring": true})
-		_aoe_hit(ship, 96.0, "b")
+	# Trigger DASH (Y / pinky)
+	if hc.just_pressed["y"] and dash_t <= 0.05:
+		dash_t = 0.28
+		_flash("DASH!", 0.45)
 
-	# Action X (Ring Finger): EMP Shockwave
-	if hc.just_pressed["x"] and emp_t <= 0.1:
-		emp_t = 1.05
-		shake = maxf(shake, 0.25)
-		bursts.append({"p": ship, "r": 24.0, "max_r": 185.0, "col": BTN_COLS["x"], "life": 0.55, "max_life": 0.55, "ring": true})
-		_aoe_hit(ship, 185.0, "x")
+	# Movement from Left Thumb Stick / D-Pad
+	var mv := Vector2(hc.stick.x, hc.stick.y)
+	var spd := DASH_SPEED if dash_t > 0.0 else (MOVE_SPEED * (0.55 if hc.btn["l"] else 1.0))
+	var wish := Vector3(mv.x, 0.0, mv.y) * spd
+	if wish.length_squared() > 0.05:
+		p_vel.x = lerpf(p_vel.x, wish.x, clampf(dt * 14.0, 0.0, 1.0))
+		p_vel.z = lerpf(p_vel.z, wish.z, clampf(dt * 14.0, 0.0, 1.0))
+		var target_yaw := atan2(wish.x, wish.z)
+		p_yaw = lerp_angle(p_yaw, target_yaw, clampf(dt * 12.0, 0.0, 1.0))
+		walk_phase += dt * wish.length() * 1.9
+	else:
+		p_vel.x = lerpf(p_vel.x, 0.0, clampf(dt * 12.0, 0.0, 1.0))
+		p_vel.z = lerpf(p_vel.z, 0.0, clampf(dt * 12.0, 0.0, 1.0))
 
-	# Action Y (Pinky Finger): Turbo Burst
-	if hc.just_pressed["y"] and turbo_t <= 0.1:
-		turbo_t = 0.9
-		shake = maxf(shake, 0.18)
-		bursts.append({"p": ship, "r": 14.0, "max_r": 115.0, "col": BTN_COLS["y"], "life": 0.4, "max_life": 0.4, "ring": true})
-		_aoe_hit(ship, 115.0, "y")
+	# JUMP (B / middle finger)
+	if hc.just_pressed["b"] and grounded:
+		p_vel.y = JUMP_VEL
+		grounded = false
 
-	# Spawn incoming button-coded targets
-	spawn_t -= gdt
-	if spawn_t <= 0.0:
-		var prog := clampf(elapsed / ROUND_LEN, 0.0, 1.0)
-		spawn_t = lerpf(1.05, 0.44, prog)
-		var keys := ["a", "b", "x", "y"]
-		var bk: String = keys[randi() % keys.size()]
-		var tx := randf_range(76.0, R - 76.0)
-		var ty := -22.0
-		var vy := randf_range(68.0, 118.0) + prog * 45.0
-		var vx := randf_range(-24.0, 24.0)
-		targets.append({
-			"p": Vector2(tx, ty), "v": Vector2(vx, vy),
-			"btn": bk, "r": 19.0, "rot": randf() * TAU, "pulse": randf() * TAU
-		})
+	# Integrate gravity & movement
+	p_vel.y -= GRAVITY * dt
+	var old_p := p_pos
+	var next_p := p_pos + p_vel * dt
+	next_p = _resolve_xz(old_p, next_p)
+	var gh := _ground_height_at(next_p.x, next_p.z, old_p.y)
+	if next_p.y <= gh:
+		next_p.y = gh
+		p_vel.y = 0.0
+		grounded = true
+	else:
+		grounded = false
+	p_pos = next_p
 
-	# Update bolts
-	for i in range(bolts.size() - 1, -1, -1):
-		var b: Dictionary = bolts[i]
-		b["p"] = (b["p"] as Vector2) + (b["v"] as Vector2) * gdt
-		b["life"] = float(b["life"]) - gdt
-		var hit := false
-		for j in range(targets.size() - 1, -1, -1):
-			var tg: Dictionary = targets[j]
-			if (b["p"] as Vector2).distance_to(tg["p"] as Vector2) <= float(tg["r"]) + 8.0:
-				_score_target(j, "a")
-				hit = true
-				break
-		if hit or float(b["life"]) <= 0.0 or (b["p"] as Vector2).y < -30.0:
-			bolts.remove_at(i)
+	# Animate crude 3D rig
+	if player_node:
+		player_node.position = p_pos
+		var extra_spin := (spin_t / 0.42) * TAU if spin_t > 0.0 else 0.0
+		body_piv.rotation.y = p_yaw + extra_spin
+		var moving := Vector2(p_vel.x, p_vel.z).length()
+		var swing := sin(walk_phase) * clampf(moving / 6.0, 0.0, 1.0) * 0.72
+		leg_l.rotation.x = swing if grounded else -0.38
+		leg_r.rotation.x = -swing if grounded else 0.25
+		arm_l.rotation.x = -swing * 0.8
+		arm_r.rotation.x = swing * 0.8
 
-	# Update targets
-	for i in range(targets.size() - 1, -1, -1):
-		var tg: Dictionary = targets[i]
-		tg["p"] = (tg["p"] as Vector2) + (tg["v"] as Vector2) * gdt
-		tg["rot"] = float(tg["rot"]) + gdt * 1.8
-		tg["pulse"] = float(tg["pulse"]) + gdt * 5.0
-		var tp: Vector2 = tg["p"]
-		if tp.distance_to(ship) < float(tg["r"]) + 14.0:
-			if turbo_t > 0.0 or shield_t > 0.0:
-				_score_target(i, "y" if turbo_t > 0.0 else "b")
-			else:
-				targets.remove_at(i)
-				combo = 0
-				hits_taken += 1
-				shake = maxf(shake, 0.4)
-				pops.append({"p": ship + Vector2(0, -18), "txt": "HIT!", "col": Color("ff4757"), "life": 0.7})
-			continue
-		if tp.y > H + 34.0 or tp.x < -30.0 or tp.x > R + 30.0:
-			targets.remove_at(i)
-			combo = 0
+		# Punch arm thrust + yellow fist burst
+		if punch_t > 0.0:
+			var k := sin((punch_t / 0.28) * PI)
+			var p_arm: Node3D = arm_r if punch_side > 0.0 else arm_l
+			p_arm.rotation.x = -1.55 * k
+			fist_fx.visible = k > 0.35
+			fist_fx.position = Vector3(0.45 * punch_side, 1.25, 1.15 * k)
+			fist_fx.scale = Vector3.ONE * (0.65 + k * 0.85)
+		elif spin_t > 0.0:
+			arm_l.rotation.z = -1.45
+			arm_r.rotation.z = 1.45
+			fist_fx.visible = true
+			fist_fx.position = Vector3(0.0, 1.2, 0.9)
+			fist_fx.scale = Vector3.ONE * 1.1
+		else:
+			arm_l.rotation.z = 0.0
+			arm_r.rotation.z = 0.0
+			fist_fx.visible = false
 
-	# Update bursts & popups
-	for i in range(bursts.size() - 1, -1, -1):
-		var br: Dictionary = bursts[i]
-		br["life"] = float(br["life"]) - dt
-		var k := 1.0 - clampf(float(br["life"]) / float(br["max_life"]), 0.0, 1.0)
-		br["r"] = lerpf(16.0, float(br["max_r"]), k)
-		if float(br["life"]) <= 0.0:
-			bursts.remove_at(i)
+	# Update punchable crates
+	for cr in crates:
+		var cv: Vector3 = cr["vel"]
+		var cp: Vector3 = cr["pos"]
+		if cv.length_squared() > 0.01 or cp.y > float(cr["home"].y) + 0.02:
+			cv.y -= GRAVITY * 0.85 * dt
+			cp += cv * dt
+			var ch := _ground_height_at(cp.x, cp.z, cp.y) + 0.575
+			if cp.y < ch:
+				cp.y = ch
+				cv.y = absf(cv.y) * 0.32 if absf(cv.y) > 1.5 else 0.0
+				cv.x *= 0.78
+				cv.z *= 0.78
+			# Keep inside walls
+			cp.x = clampf(cp.x, -23.0, 23.0)
+			cp.z = clampf(cp.z, -23.0, 23.0)
+			cr["pos"] = cp
+			cr["vel"] = cv
+		if float(cr["hit_t"]) > 0.0:
+			cr["hit_t"] = maxf(0.0, float(cr["hit_t"]) - dt)
+		var nd: MeshInstance3D = cr["node"]
+		nd.position = cr["pos"]
+		var sm := nd.material_override as StandardMaterial3D
+		if sm:
+			sm.albedo_color = Color("ffe600") if float(cr["hit_t"]) > 0.0 else Color("ffbe0b")
 
 	for i in range(pops.size() - 1, -1, -1):
 		var pp: Dictionary = pops[i]
-		pp["p"] = (pp["p"] as Vector2) + Vector2(0.0, -34.0) * dt
+		pp["p"] = (pp["p"] as Vector3) + Vector3(0.0, 2.2, 0.0) * dt
 		pp["life"] = float(pp["life"]) - dt
 		if float(pp["life"]) <= 0.0:
 			pops.remove_at(i)
 
-func _aoe_hit(center: Vector2, rad: float, pressed_btn: String) -> void:
-	for j in range(targets.size() - 1, -1, -1):
-		var tg: Dictionary = targets[j]
-		if center.distance_to(tg["p"] as Vector2) <= rad + float(tg["r"]):
-			_score_target(j, pressed_btn)
+	_update_camera(dt)
 
-func _score_target(idx: int, pressed_btn: String) -> void:
-	var tg: Dictionary = targets[idx]
-	targets.remove_at(idx)
-	var match_bonus := (String(tg["btn"]) == pressed_btn)
-	combo += 1
-	max_combo = maxi(max_combo, combo)
-	var pts := (150 if match_bonus else 75) + mini(combo, 12) * 15
-	score += pts
-	var col: Color = BTN_COLS.get(String(tg["btn"]), Color.WHITE)
-	bursts.append({"p": tg["p"], "r": 8.0, "max_r": 46.0 if match_bonus else 32.0, "col": col, "life": 0.34, "max_life": 0.34, "ring": true})
-	var label := ("MATCH +%d" % pts) if match_bonus else ("+%d" % pts)
-	pops.append({"p": tg["p"], "txt": label, "col": Color("ffe600") if match_bonus else col, "life": 0.65})
+func _check_punch_hits(radius: float, impulse: float, label: String) -> void:
+	var fwd := Vector3(sin(p_yaw), 0.0, cos(p_yaw))
+	var hit_center := p_pos + Vector3(0.0, 1.0, 0.0) + fwd * 1.15
+	var hit_any := false
+	for cr in crates:
+		var cp: Vector3 = cr["pos"]
+		if cp.distance_to(hit_center) <= radius:
+			var dir := (cp - p_pos)
+			dir.y = 0.0
+			dir = dir.normalized() if dir.length_squared() > 0.01 else fwd
+			cr["vel"] = dir * impulse + Vector3(0.0, 6.2, 0.0)
+			cr["hit_t"] = 0.25
+			score += 100
+			crates_hit += 1
+			hit_any = true
+			pops.append({"p": cp + Vector3(0.0, 1.2, 0.0), "txt": label, "col": Color("ffe600"), "life": 0.75})
+	if hit_any:
+		shake = maxf(shake, 0.28)
+		_flash("%s +100" % label, 0.55)
 
-func _finish_round() -> void:
-	done = true
-	on_finish()
-	if m:
-		m.score = score
-		m.won = true
-		m.run_stars = 3 if score >= 2400 else (2 if score >= 1100 else 1)
-		m.state = m.S.OVER
-		m._save_run()
+func _update_camera(dt: float) -> void:
+	if cam == null:
+		return
+	var target_cam := p_pos + Vector3(0.0, 4.6, 8.6)
+	var look_at_p := p_pos + Vector3(0.0, 1.35, -1.2)
+	cam.position = cam.position.lerp(target_cam, clampf(dt * 7.5, 0.0, 1.0))
+	if shake > 0.0:
+		cam.position += Vector3(randf_range(-1, 1), randf_range(-1, 1), 0.0) * shake * 0.25
+	cam.look_at(look_at_p, Vector3.UP)
 
 func qa_info() -> String:
-	return "cal_step=%d cal=%s live=%s score=%d combo=%d targets=%d elapsed=%.1f" % [
+	return "cal_step=%d pos=(%.2f,%.2f,%.2f) ground=%s punch=%.2f score=%d hits=%d" % [
 		hc.cal_step if hc else -9,
-		str(hc.calibrated if hc else false),
-		str(hc.live_camera if hc else false),
-		score, combo, targets.size(), elapsed
+		p_pos.x, p_pos.y, p_pos.z,
+		str(grounded), punch_t, score, crates_hit
 	]
 
 # ---------- Drawing ----------
@@ -380,21 +602,10 @@ func qa_info() -> String:
 func draw_bg(R: float) -> void:
 	if m == null: return
 	var H: float = m._vis_h()
-	# Deep cyber-arcade gradient backdrop
-	m.draw_rect(Rect2(0, 0, R, H), Color("07091a"))
-	m.draw_rect(Rect2(0, 0, R, H * 0.45), Color(0.08, 0.04, 0.22, 0.55))
-	# Perspective neon grid lines
-	var grid_col := Color(0.0, 0.85, 1.0, 0.10)
-	var step := 48.0
-	var off := fmod(bg_scroll, step)
-	var y := off
-	while y < H:
-		m.draw_line(Vector2(0, y), Vector2(R, y), grid_col, 1.0)
-		y += step
-	var x := 0.0
-	while x < R:
-		m.draw_line(Vector2(x, 0), Vector2(x, H), Color(1.0, 0.25, 0.80, 0.07), 1.0)
-		x += 64.0
+	if vp != null and is_instance_valid(vp):
+		m.draw_texture_rect(vp.get_texture(), Rect2(0, 0, R, H), false)
+	else:
+		m.draw_rect(Rect2(0, 0, R, H), Color("5ec4ff"))
 
 func draw_field(R: float) -> void:
 	if m == null or hc == null: return
@@ -402,51 +613,20 @@ func draw_field(R: float) -> void:
 	_layout(R, H)
 	var f: Font = ThemeDB.fallback_font
 
-	# Live mirrored 21-point hand skeletons in the background playfield
-	hc.draw_skeleton(m, Rect2(0, 0, R, H), 0.48 if hc.cal_step < 0 else 0.90)
+	# Floating 3D-projected hit popups
+	if cam != null:
+		for pp in pops:
+			var wp: Vector3 = pp["p"]
+			if cam.is_position_behind(wp): continue
+			var sp := cam.unproject_position(wp)
+			var sx := sp.x / float(VP_W) * R
+			var sy := sp.y / float(VP_H) * H
+			var k := clampf(float(pp["life"]) / 0.75, 0.0, 1.0)
+			var pc: Color = pp["col"]
+			m.draw_string(f, Vector2(sx - 20, sy), String(pp["txt"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(pc.r, pc.g, pc.b, k))
 
-	# Bursts / shockwaves
-	for br in bursts:
-		var k := clampf(float(br["life"]) / float(br["max_life"]), 0.0, 1.0)
-		var col: Color = br["col"]
-		m.draw_arc(br["p"], float(br["r"]), 0.0, TAU, 36, Color(col.r, col.g, col.b, k * 0.85), 3.0 + k * 2.5)
-
-	# Bolts
-	for b in bolts:
-		var p: Vector2 = b["p"]
-		var col: Color = b["col"]
-		m.draw_line(p, p + Vector2(0, 14), Color(col.r, col.g, col.b, 0.95), 4.0)
-		m.draw_circle(p, 3.6, Color.WHITE)
-
-	# Incoming targets coded to A/B/X/Y
-	for tg in targets:
-		var tp: Vector2 = tg["p"]
-		var bk: String = String(tg["btn"])
-		var col: Color = BTN_COLS.get(bk, Color.WHITE)
-		var rad: float = float(tg["r"]) + sin(float(tg["pulse"])) * 1.8
-		m.draw_circle(tp, rad + 3.0, Color(col.r, col.g, col.b, 0.22))
-		m.draw_circle(tp, rad, Color(0.06, 0.08, 0.18, 0.92))
-		m.draw_arc(tp, rad, 0.0, TAU, 24, col, 2.8)
-		m.draw_string(f, tp + Vector2(-6.5, 6.0), bk.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, col)
-
-	# Player neon ship / cursor
-	var s_col := Color("ffe600") if turbo_t > 0.0 else (Color("ff4d79") if shield_t > 0.0 else Color("00f5ff"))
-	if shield_t > 0.0:
-		m.draw_arc(ship, 26.0, 0.0, TAU, 28, Color(1.0, 0.30, 0.50, 0.72), 3.0)
-	var tri := PackedVector2Array([
-		ship + Vector2(0, -18),
-		ship + Vector2(15, 13),
-		ship + Vector2(0, 6),
-		ship + Vector2(-15, 13),
-	])
-	m.draw_colored_polygon(tri, Color(s_col.r, s_col.g, s_col.b, 0.88))
-	m.draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[3], tri[0]]), Color.WHITE, 2.0)
-
-	# Floating score pops
-	for pp in pops:
-		var k := clampf(float(pp["life"]) / 0.65, 0.0, 1.0)
-		var pc: Color = pp["col"]
-		m.draw_string(f, pp["p"] + Vector2(-24, 0), String(pp["txt"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(pc.r, pc.g, pc.b, k))
+	# Live mirrored 21-point hand skeletons over the 3D view
+	hc.draw_skeleton(m, Rect2(0, 0, R, H), 0.38 if hc.cal_step < 0 else 0.90)
 
 func draw_hud(R: float) -> void:
 	if m == null or hc == null: return
@@ -455,65 +635,52 @@ func draw_hud(R: float) -> void:
 	var f: Font = ThemeDB.fallback_font
 
 	# Top bar
-	m.draw_rect(Rect2(0, 0, R, 42), Color(0.03, 0.04, 0.10, 0.72))
-	# Exit button
+	m.draw_rect(Rect2(0, 0, R, 42), Color(0.03, 0.05, 0.12, 0.72))
 	m.draw_rect(exit_btn_rect, Color(0.18, 0.22, 0.36, 0.88))
 	m.draw_rect(exit_btn_rect, Color("8899cc"), false, 1.2)
 	m.draw_string(f, exit_btn_rect.position + Vector2(14, 16), "MAP", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
 
-	# Score / timer / combo
-	var rem := maxf(0.0, ROUND_LEN - elapsed)
 	m.draw_string(f, Vector2(96, 26), "SCORE %d" % score, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("ffe600"))
-	m.draw_string(f, Vector2(R * 0.5 - 32, 26), "%02d:%02d" % [int(rem) / 60, int(rem) % 60], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
-	if combo > 1:
-		m.draw_string(f, Vector2(R * 0.5 + 48, 26), "%dx" % combo, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("00f5ff"))
+	m.draw_string(f, Vector2(R * 0.5 - 88, 26), "3D SANDBOX: WALK / JUMP / PUNCH", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color.WHITE)
 
-	# Mode badge (live camera vs sim)
 	var mode_txt := "CAM LIVE %d FPS" % int(hc.cam_fps) if (hc.live_camera and hc.cam_ok) else "SIM / TOUCH"
 	m.draw_string(f, Vector2(R - 238, 25), mode_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("2ecc71") if (hc.live_camera and hc.cam_ok) else Color("ff9f43"))
 
-	# Recalibrate button
 	m.draw_rect(cal_btn_rect, Color(0.16, 0.12, 0.34, 0.92))
 	m.draw_rect(cal_btn_rect, Color("00f5ff"), false, 1.4)
 	m.draw_string(f, cal_btn_rect.position + Vector2(16, 16), "CALIBRATE", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("00f5ff"))
 
-	# Virtual Controller Overlay (always visible so player sees finger presses live)
 	_draw_virtual_pad(f)
 
-	# Guided 3-step calibration overlay
 	if hc.cal_step >= 0:
 		_draw_calibration_overlay(R, H, f)
 	elif status_t > 0.0:
-		m.draw_string(f, Vector2(R * 0.5 - 70, H * 0.5 - 12), status_flash, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("ffe600"))
+		m.draw_string(f, Vector2(R * 0.5 - 60, 74), status_flash, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffe600"))
 
 func _draw_virtual_pad(f: Font) -> void:
-	# Left L trigger pill
 	var l_on: bool = bool(hc.btn["l"])
 	m.draw_rect(l_rect, Color("00f5ff") if l_on else Color(0.08, 0.12, 0.24, 0.65))
 	m.draw_rect(l_rect, Color("00f5ff"), false, 1.6)
 	m.draw_string(f, l_rect.position + Vector2(14, 16), "L SLOW", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("060814") if l_on else Color("00f5ff"))
 
-	# Left Analog Stick / D-Pad ring
 	m.draw_circle(stick_center, stick_radius, Color(0.05, 0.09, 0.20, 0.58))
 	m.draw_arc(stick_center, stick_radius, 0.0, TAU, 36, Color(0.0, 0.96, 1.0, 0.68), 2.0)
-	# D-pad cross ticks
 	m.draw_line(stick_center + Vector2(-stick_radius + 6, 0), stick_center + Vector2(stick_radius - 6, 0), Color(0, 0.96, 1.0, 0.22), 1.5)
 	m.draw_line(stick_center + Vector2(0, -stick_radius + 6), stick_center + Vector2(0, stick_radius - 6), Color(0, 0.96, 1.0, 0.22), 1.5)
 	var puck := stick_center + hc.stick * (stick_radius - 14.0)
 	m.draw_circle(puck, 15.0, Color(0.0, 0.96, 1.0, 0.85 if hc.stick.length() > 0.15 else 0.48))
 	m.draw_arc(puck, 15.0, 0.0, TAU, 24, Color.WHITE, 1.6)
 
-	# Right Face Buttons A / B / X / Y
-	var hints := {"a": "IDX", "b": "MID", "x": "RNG", "y": "PNK"}
+	var hints := {"a": "PUNCH", "b": "JUMP", "x": "SPIN", "y": "DASH"}
 	for k in btn_centers:
 		var c: Vector2 = btn_centers[k]
 		var on: bool = bool(hc.btn[k])
 		var col: Color = BTN_COLS[k]
 		var rad := btn_radius + (3.5 if on else 0.0)
-		m.draw_circle(c, rad, Color(col.r, col.g, col.b, 0.92 if on else 0.28))
+		m.draw_circle(c, rad, Color(col.r, col.g, col.b, 0.92 if on else 0.34))
 		m.draw_arc(c, rad, 0.0, TAU, 24, Color.WHITE if on else col, 2.4 if on else 1.8)
 		m.draw_string(f, c + Vector2(-5.5, 5.0), k.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("060814") if on else Color.WHITE)
-		m.draw_string(f, c + Vector2(-9.5, rad + 11.0), hints[k], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(col.r, col.g, col.b, 0.85))
+		m.draw_string(f, c + Vector2(-13.5, rad + 11.0), hints[k], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color.WHITE)
 
 func _draw_calibration_overlay(R: float, _H: float, f: Font) -> void:
 	var card := Rect2(R * 0.5 - 216.0, 50.0, 432.0, 96.0)
@@ -526,9 +693,9 @@ func _draw_calibration_overlay(R: float, _H: float, f: Font) -> void:
 		"STEP 3/3: MOVE LEFT THUMB AROUND",
 	]
 	var subs := [
-		"Keep palms open facing the front camera",
-		"Index=A   Middle=B   Ring=X   Pinky=Y",
-		"Sweep your left thumb to set the D-Pad stick",
+		"A=Punch  B=Jump  X=Spin  Y=Dash",
+		"Index=Punch  Middle=Jump  Ring=Spin  Pinky=Dash",
+		"Sweep your left thumb to walk around",
 	]
 	var dur := 1.4 if hc.cal_step == 0 else (3.2 if hc.cal_step == 1 else 2.8)
 	var pct := clampf(hc.cal_timer / dur, 0.0, 1.0)
@@ -538,13 +705,11 @@ func _draw_calibration_overlay(R: float, _H: float, f: Font) -> void:
 	m.draw_string(f, card.position + Vector2(16, 40), titles[idx], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
 	m.draw_string(f, card.position + Vector2(16, 56), subs[idx], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("cbd5e1"))
 
-	# Progress bar
 	var bar := Rect2(card.position + Vector2(16, 66), Vector2(284, 14))
 	m.draw_rect(bar, Color(0.12, 0.16, 0.30))
 	m.draw_rect(Rect2(bar.position, Vector2(bar.size.x * pct, bar.size.y)), Color("2ecc71"))
 	m.draw_rect(bar, Color.WHITE, false, 1.0)
 
-	# Skip button
 	m.draw_rect(skip_btn_rect, Color(0.20, 0.24, 0.38))
 	m.draw_rect(skip_btn_rect, Color("ffd32a"), false, 1.4)
 	m.draw_string(f, skip_btn_rect.position + Vector2(16, 17), "SKIP / PLAY", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("ffd32a"))
