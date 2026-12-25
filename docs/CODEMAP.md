@@ -15,7 +15,7 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
 | `scripts/cutscene.gd` | 298 | 2492 |
 | `scripts/cutscene_scene.gd` | 79 | 576 |
 | `scripts/hero3d.gd` | 4222 | 70062 |
-| `scripts/jake_level.gd` | 1991 | 20325 |
+| `scripts/jake_level.gd` | 1991 | 20336 |
 | `scripts/jake_props.gd` | 395 | 4460 |
 | `scripts/legacy.gd` | 10 | 126 |
 | `scripts/main.gd` | 641 | 7751 |

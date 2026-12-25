@@ -4,14 +4,16 @@
 - No names, art or sound of any real game or console.
 
 ## Files (godot/hula)
-- `scripts/fight/`: `level` (interface as jake_level, hits, bullets, KO, HUD, camera, endings), `body` (fighter states, 60 Hz), `moves_hero`/`moves_jake` (clips and hit data), `anim` (43-channel poses), `rig_hero`/`rig_jake`, `brain` (Jake), `pad` (bindings), `pad_ui` (CONTROLS screen), `touch_art`, `arena`, `fx`, `cut` (intro, skippable), `qa` (tests).
+- `scripts/fight/`: `level` (interface as jake_level, hits, bullets, KO, HUD, camera, endings), `body` (fighter states, 60 Hz), `moves_hero`/`moves_jake` (clips and hit data), `anim` (43-channel poses), `rig_hero`/`rig_jake`, `brain` (Jake), `pad` (bindings), `pad_ui` (CONTROLS screen), `touch_art`, `arena`, `fx`, `puke` (the hero's special), `cut` (intro, skippable), `qa` (tests).
 - `art/fight/jake_fight_kit.glb` from `tools/jake_fight/build_kit.py`; `audio/fight/*.ogg` from `tools/jake_fight/build_sfx.py OUTDIR`.
 - Wiring: `main.gd` (`controls`, `nd.has("fight")`, `--jakefight`), `map.gd`, `menu.gd` (CONTROLS in settings), `data_map.json`.
 
 ## Rules
-- 3 lives each; stars = lives left. Smash reach = how far the stick is pushed (touch: how far you drag off SMASH); holding charges.
-- Jake's level is `.30 + .16 * lives lost` (+.10 powered up).
+- Controls (user, 2026-12-25): "Over a is a smash attack. Y and b are jump. X is a special attack. Also, running is a double tap and you walk without it". Read as: A attack, stick over + A = smash (holding A alone also winds one up). RT/LT dodge, RB/LB power. Touch: drag off HIT = smash. Saved schemes from before (`v` < 2) are reset.
+- "The heros special attack should be a puke": X stream (hold = longer, stick aims), side X glob, up X puke jet (his way back to the stage), down X puddle that Jake slips on. Jake's X: guns, flying fist, lariat, belly flop.
+- 3 lives each; stars = lives left. Smash reach = how far the stick is pushed (touch: how far you drag off HIT); holding charges.
+- Jake's level is `.20 + .15 * lives lost`, his damage x .78 (+.10 powered up).
 
 ## Tests: `godot ... -- OUTDIR 0 fight MODE` (shotter.gd to qa.gd)
 - `play` scripted pad/touch/rebinding checks (all pass), `sim N` computer against computer (env HLV = hero level, SEED), `ends` (env LOSE=1), `ui`, `cut "t1,t2"`, `set`, `clip FROM TO SEED STEP`, `perf`.
-- 2026-12-25: hero bot .15 won 1 of 3, .35 won 3 of 4, .6 won 3 of 4; 97 to 218 s. 182 draws, 299k triangles + 245k shadow, about 3 ms of script per tick in the cloud container. NOT measured on a phone; not tried with a real controller.
+- 2026-12-25, after the new controls: hero bots of .2 to .6 won 14 of 17, mostly on the last life; 82 to 232 s. `play` 56 checks pass. `spec` (env Q=puke|glob|rise|puddle) shows the specials. 182 draws, 299k triangles + 245k shadow, about 3 ms of script per tick in the cloud container. NOT measured on a phone; not tried with a real controller.

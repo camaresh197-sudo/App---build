@@ -93,8 +93,10 @@ func _hair(dt: float, vel: Vector3, cb: Basis) -> void:
 func _points() -> void:
 	var j: Dictionary = h.j
 	for q in [["LH", "fh1_r"], ["RH", "fh1_l"], ["LF", "toe_r"], ["RF", "toe_l"], ["LK", "knee_r"], ["RK", "knee_l"], ["LE", "elbow_r"], ["RE", "elbow_l"], ["HD", "head"], ["CH", "chest"], ["PE", "pelvis"]]: pts[q[0]] = (j[q[1]] as Node3D).global_position
+	var hb: Basis = (j.head as Node3D).global_basis; pts["MO"] = (j.head as Node3D).global_position + hb * Vector3(0, -.07, .13)
 	pts["HD"] += (j.head as Node3D).global_basis.y * 0.08
 
+func gape(k: float) -> void: h.sing = k      # mouth wide open; -1 = as the face wants it
 func face(n: String) -> void: h.mood(n)
 func react(n: String, s: float) -> void: h.react(n, s)
 func meshes() -> Array: return tilt.find_children("*", "MeshInstance3D", true, false)

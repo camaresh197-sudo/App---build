@@ -122,7 +122,7 @@ func _edit(e: InputEvent) -> bool:      # drag the touch buttons about
 	if e is InputEventScreenTouch:
 		var p: Vector2 = m._to_field(e.position)
 		if e.pressed:
-			for a in ["power", "attack", "jump", "dodge", "smash", "stick"]:
+			for a in ["power", "attack", "special", "jump", "dodge", "stick"]:
 				var q: Array = live.place(a, R)
 				if p.distance_to(q[0]) < (Pad.SR if a == "stick" else Pad.BR) * q[1] * 1.1: t_sel = a; t_drag = e.index; t_off = q[0] - p; return true
 		elif e.index == t_drag: t_drag = -1; Save.save(); return true
@@ -154,10 +154,10 @@ func _slot(part: String, a: String, i: int, r: Rect2) -> void:
 	btn(r, Pad.label(code), func(): wait = [part, a, i]; wait_t = 6.0, 12, Color("231d3c") if not lit else Color("b8861a"), wait == [part, a, i])
 func _pad(ox: float) -> void:
 	tx(ox + 6, 62, "TAP A SLOT, THEN PRESS THE BUTTON YOU WANT", 11, Color("9aa3c7")); var y := 70.0
-	for a in ["jump", "attack", "smash", "dodge", "power", "taunt", "pause"]:
-		m.draw_rect(Rect2(ox, y, 330, 31), Color(1, 1, 1, .045)); tx(ox + 10, y + 21, Pad.NAMES[a], 14, Color.WHITE)
-		for i in 2: _slot("pad", a, i, Rect2(ox + 150 + i * 90, y + 2, 86, 27))
-		y += 34.0
+	for a in ["attack", "special", "jump", "smash", "dodge", "power", "taunt", "pause"]:
+		m.draw_rect(Rect2(ox, y, 330, 28), Color(1, 1, 1, .045)); tx(ox + 10, y + 20, Pad.NAMES[a], 14, Color.WHITE)
+		for i in 2: _slot("pad", a, i, Rect2(ox + 150 + i * 90, y + 2, 86, 24))
+		y += 30.0
 	var x := ox; for p in Pad.PRESETS: var q: String = p; btn(Rect2(x, 314, 104, 26), "PRESET: " + q, func(): Pad.reset("pad", q); live.reload(); note = q + " LAYOUT"; note_t = 2.0, 11, Color("3a2a66")); x += 113.0
 	_picture(Vector2(ox + 540, 196))
 func _picture(c: Vector2) -> void:      # the pad, with what each button does written next to it; lights up when pressed
@@ -177,7 +177,8 @@ func _picture(c: Vector2) -> void:      # the pad, with what each button does wr
 	for q in [["b3", Vector2(136, -46), 0, Vector2(76, -38)], ["b1", Vector2(136, -20), 0, Vector2(96, -16)], ["b0", Vector2(136, 6), 0, Vector2(76, 4)], ["b2", Vector2(136, 32), 0, Vector2(52, -8)], ["a5+", Vector2(94, -92), 0, Vector2.ZERO], ["b10", Vector2(98, -70), 0, Vector2.ZERO], ["a4+", Vector2(-94, -92), 2, Vector2.ZERO], ["b9", Vector2(-98, -70), 2, Vector2.ZERO]]:
 		var s: String = _who(q[0]); if s == "": continue
 		tx(c.x + q[1].x, c.y + q[1].y + 5, s, 12, Color("ffe9a8"), q[2])
-		if q[3] != Vector2.ZERO: m.draw_line(c + q[3], c + q[1] - Vector2(4, 0), Color(1, .9, .6, .35), 1.0, true)
+		if q[0] == "b2": m.draw_polyline(PackedVector2Array([c + Vector2(50, -8), c + Vector2(56, 16), c + q[1] - Vector2(4, 0)]), Color(1, .9, .6, .35), 1.0, true)
+		elif q[3] != Vector2.ZERO: m.draw_line(c + q[3], c + q[1] - Vector2(4, 0), Color(1, .9, .6, .35), 1.0, true)
 	tx(c.x - 66, c.y + 118, "MOVE" if not live.c.opt.swap else {"smash": "SMASH", "attack": "ATTACK", "off": ""}[live.c.opt.rstick], 12, Color("ffe9a8"), 1); tx(c.x + 36, c.y + 118, "MOVE" if live.c.opt.swap else {"smash": "SMASH", "attack": "ATTACK", "off": ""}[live.c.opt.rstick], 12, Color("ffe9a8"), 1); m.draw_line(c + Vector2(-66, -2), c + Vector2(-66, 104), Color(1, .9, .6, .3), 1.0, true); m.draw_line(c + Vector2(36, 38), c + Vector2(36, 104), Color(1, .9, .6, .3), 1.0, true)
 	if Input.get_connected_joypads().is_empty(): tx(c.x, c.y + 142, "NO CONTROLLER CONNECTED", 11, Color("ff7a7a"), 1)
 	live.feed(preload("res://scripts/fight/body.gd").Cmd.new())
@@ -186,9 +187,9 @@ func _who(code: String) -> String:
 	for a in live.by_code.get(code, []): if live.c.pad.has(a): o.append((Pad.NAMES[a] as String).split(" /")[0])
 	return ", ".join(o)
 func _keys(ox: float) -> void:
-	tx(ox + 6, 62, "TAP A SLOT, THEN PRESS THE KEY YOU WANT.  HOLD CTRL TO WALK", 11, Color("9aa3c7")); var i := 0
-	for a in ["left", "right", "up", "down", "pause", "jump", "attack", "smash", "dodge", "power", "taunt"]:
-		var x := ox + (0.0 if i < 5 else 380.0); var y := 74.0 + (i if i < 5 else i - 5) * 38.0; m.draw_rect(Rect2(x, y, 356, 34), Color(1, 1, 1, .045)); tx(x + 10, y + 23, Pad.NAMES[a], 14, Color.WHITE)
+	tx(ox + 6, 62, "TAP A SLOT, THEN PRESS THE KEY YOU WANT.  DOUBLE TAP LEFT OR RIGHT TO RUN.  HOLD CTRL FOR LIGHT ATTACKS", 11, Color("9aa3c7")); var i := 0
+	for a in ["left", "right", "up", "down", "pause", "attack", "special", "jump", "smash", "dodge", "power", "taunt"]:
+		var x := ox + (0.0 if i < 5 else 380.0); var y := 74.0 + (i if i < 5 else i - 5) * 36.0; m.draw_rect(Rect2(x, y, 356, 33), Color(1, 1, 1, .045)); tx(x + 10, y + 23, Pad.NAMES[a], 14, Color.WHITE)
 		for k in 2: _slot("key", a, k, Rect2(x + 152 + k * 101, y + 3, 97, 28))
 		i += 1
 	btn(Rect2(ox, 314, 150, 26), "RESET KEYS", func(): Pad.reset("key"); live.reload(), 11, Color("3a2a66"))
@@ -204,7 +205,7 @@ func draw_touch(R: float, edit: String) -> void:
 	var S = load("res://scripts/fight/touch_art.gd"); S.paint(m, live, R, edit, 1.0, font)
 func _opts(ox: float) -> void:
 	var o: Dictionary = live.c.opt; var y := 58.0
-	var rows := [["SMASH ATTACKS", "smash_mode", [["full", "PUSH ALL THE WAY"], ["flick", "FLICK"], ["off", "BUTTON ONLY"]], "How the attack button turns into a smash"], ["RIGHT STICK", "rstick", [["smash", "SMASH"], ["attack", "ATTACK"], ["off", "OFF"]], "Push further = the smash reaches further"], ["STICKS", "swap", [[false, "LEFT MOVES"], [true, "RIGHT MOVES"]], ""], ["TAP UP TO JUMP", "tapjump", [[false, "OFF"], [true, "ON"]], ""], ["RUMBLE", "rumble", [[true, "ON"], [false, "OFF"]], ""]]
+	var rows := [["SMASH ATTACKS", "smash_mode", [["full", "STICK + ATTACK"], ["flick", "FLICK + ATTACK"], ["off", "OWN BUTTON"]], "How an attack turns into a smash"], ["RIGHT STICK", "rstick", [["smash", "SMASH"], ["attack", "ATTACK"], ["off", "OFF"]], "Push further = the smash reaches further"], ["STICKS", "swap", [[false, "LEFT MOVES"], [true, "RIGHT MOVES"]], ""], ["TAP UP TO JUMP", "tapjump", [[false, "OFF"], [true, "ON"]], ""], ["RUMBLE", "rumble", [[true, "ON"], [false, "OFF"]], ""]]
 	for w in rows:
 		m.draw_rect(Rect2(ox, y, 520, 44), Color(1, 1, 1, .045)); tx(ox + 10, y + (20 if w[3] != "" else 27), w[0], 14, Color.WHITE); m.draw_string(ThemeDB.fallback_font, Vector2(ox + 10, y + 36), w[3], HORIZONTAL_ALIGNMENT_LEFT, 200, 8, Color("9aa3c7")); var n: int = w[2].size(); var bw := 300.0 / n; var k := 0; var key: String = w[1]
 		for v in w[2]: var val = v[0]; btn(Rect2(ox + 214 + k * bw, y + 6, bw - 5, 32), v[1], func(): o[key] = val, 11 if n > 2 else 12, Color("231d3c"), typeof(o[key]) == typeof(val) and o[key] == val); k += 1
@@ -212,6 +213,6 @@ func _opts(ox: float) -> void:
 	tx(ox + 10, 326, "DEAD ZONE", 14, Color.WHITE); btn(Rect2(ox + 214, 308, 40, 28), "-", func(): o.dead = clampf(float(o.dead) - .02, .04, .5), 16); tx(ox + 300, 328, "%d%%" % int(round(float(o.dead) * 100.0)), 15, Color("ffcf3a"), 1); btn(Rect2(ox + 346, 308, 40, 28), "+", func(): o.dead = clampf(float(o.dead) + .02, .04, .5), 16); btn(Rect2(ox + 414, 308, 100, 28), "DEFAULTS", func(): Pad.reset("opt"); live.reload(), 11, Color("3a2a66"))
 	# what the stick is really doing
 	live.feed(preload("res://scripts/fight/body.gd").Cmd.new()); var c := Vector2(ox + 634, 160)
-	m.draw_circle(c, 74, Color(0, 0, 0, .45)); m.draw_arc(c, 74, 0, TAU, 60, Color(1, 1, 1, .5), 1.5, true); m.draw_circle(c, 74.0 * float(o.dead), Color(1, 1, 1, .10)); m.draw_arc(c, 74 * .86, 0, TAU, 60, Color(1, .35, .3, .7), 1.5, true)
+	m.draw_circle(c, 74, Color(0, 0, 0, .45)); m.draw_arc(c, 74, 0, TAU, 60, Color(1, 1, 1, .5), 1.5, true); m.draw_circle(c, 74.0 * float(o.dead), Color(1, 1, 1, .10)); m.draw_arc(c, 74 * (float(o.dead) + .55 * (.94 - float(o.dead))), 0, TAU, 60, Color(1, .35, .3, .7), 1.5, true)
 	var raw := Vector2(live.axes.get(0, 0.0), live.axes.get(1, 0.0)); if o.swap: raw = Vector2(live.axes.get(2, 0.0), live.axes.get(3, 0.0))
-	m.draw_circle(c + raw.limit_length(1.0) * 74.0, 9, Color("ffcf3a")); tx(c.x, 256, "STICK TEST", 13, Color.WHITE, 1); tx(c.x, 274, "past the red ring: smash", 10, Color("ff9a90"), 1)
+	m.draw_circle(c + raw.limit_length(1.0) * 74.0, 9, Color("ffcf3a")); tx(c.x, 256, "STICK TEST", 13, Color.WHITE, 1); tx(c.x, 274, "past the red ring: attack = smash", 10, Color("ff9a90"), 1)

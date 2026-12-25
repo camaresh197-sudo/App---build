@@ -68,7 +68,20 @@ O["strap"] = filt(noise(.32), 1800, 8000) * (R.random(int(SR * .32)) > .72) * hu
 O["bite"] = room(mix(*[(filt(noise(.05), 500, 5200) * env(.05, .001, .013) * R.uniform(.5, 1.0), .018 * i + R.uniform(0, .01)) for i in range(7)], (filt(noise(.22), 200, 1100) * env(.22, .01, .06) * (1 + np.sin(2 * np.pi * 33 * T(.22))) * .6, .08)), .08, .1)
 O["pocket"] = mix((filt(noise(.16), 400, 3200) * hump(.16, .4) * .9, 0), (sweep(140, 80, .08) * env(.08, .002, .025) * .8, .10))
 d = 1.1; t = T(d); O["reform"] = room(mix((movingband(d, 250, 5200, .5) * (t / d) ** 1.4 * 1.0, 0), (np.sin(2 * np.pi * np.cumsum(120 * 7 ** (t / d)) / SR) * (t / d) * .4, 0), *[(sweep(R.uniform(200, 380), R.uniform(500, 900), .06) * env(.06, .003, .02) * .5, R.uniform(.05, 1.0)) for _ in range(16)]), .4, .25)
-LOUD = {"step": .30, "land": .45, "dash": .45, "whoosh_s": .32, "whoosh_m": .45, "whoosh_h": .62, "jump": .42, "djump": .48, "dodge": .45, "roll": .45, "hit_l": .68, "hit_m": .82, "hit_h": .97, "ko": .98, "quake": .95, "gun": .9, "charge": .42, "smash_charge": .38, "click": .6, "strap": .4, "pocket": .5, "hoop": .5, "slide": .4, "ledge": .5, "count": .6, "boot": .6, "bite": .6, "fall_out": .5}
+# the hero's stomach
+def throat(f0, d, shape):      # a rough buzzing throat through an open mouth
+    t = T(d); f = np.interp(t / d, [0, .3, 1], [f0 * .8, f0, f0 * .7]) * (1 + .06 * filt(noise(d), None, 30) / .03 * .02) * (1 + .10 * np.sin(2 * np.pi * 27 * t)); s = 2 * ((np.cumsum(f) / SR) % 1) - 1
+    s = s * (1 + .5 * np.sign(np.sin(np.pi * np.cumsum(f) / SR))) + noise(d) * .12
+    return sum(filt(s, c * .8, c * 1.25) * g for c, g in shape)
+def bubbles(d, n, lo=180, hi=900):
+    y = np.zeros(int(SR * d) + SR // 4)
+    for _ in range(n): f = R.uniform(lo, hi); b = sweep(f, f * R.uniform(1.4, 2.4), .035) * env(.035, .004, .012); i = R.integers(0, int(SR * d)); y[i:i + len(b)] += b * R.uniform(.3, 1)
+    return y[:int(SR * d)]
+O["heave"] = mix((throat(78, .24, [(330, 1.0), (760, .5)]) * hump(.24, .7, 1.2) * 1.3, 0), (sweep(120, 260, .07) * env(.07, .005, .03) * .6, .16))
+d = .95; O["puke"] = room(drive(mix((throat(96, d, [(520, 1.0), (980, .8), (2300, .25)]) * np.minimum(T(d) / .03, 1) * np.clip((d - T(d)) / .35, 0, 1) * 1.1, 0), (filt(noise(d), 250, 2600) * (.55 + .45 * filt(noise(d), None, 24) / .03 * .3) * np.minimum(T(d) / .04, 1) * np.clip((d - T(d)) / .3, 0, 1) * .55, .02), (bubbles(d, 60) * .7, .03)), 1.3), .2, .12)
+O["splat"] = mix((filt(noise(.16), 160, 1500) * env(.16, .002, .035) * 1.2, 0), (sweep(260, 70, .10) * env(.10, .002, .03) * .8, 0), (bubbles(.14, 9, 250, 1100) * .7, .02))
+O["slip"] = mix((filt(noise(.12), 500, 2600) * hump(.12, .3) * .7, 0), (sweep(420, 1500, .34, .8) * hump(.34, .5, .8) * .55, .03))
+LOUD = {"heave": .5, "puke": .62, "splat": .55, "slip": .5, "step": .30, "land": .45, "dash": .45, "whoosh_s": .32, "whoosh_m": .45, "whoosh_h": .62, "jump": .42, "djump": .48, "dodge": .45, "roll": .45, "hit_l": .68, "hit_m": .82, "hit_h": .97, "ko": .98, "quake": .95, "gun": .9, "charge": .42, "smash_charge": .38, "click": .6, "strap": .4, "pocket": .5, "hoop": .5, "slide": .4, "ledge": .5, "count": .6, "boot": .6, "bite": .6, "fall_out": .5}
 os.makedirs(sys.argv[1], exist_ok=True); tot = 0
 for n, x in O.items():
     x = x[:int(np.nonzero(np.abs(x) > 1e-3 * np.abs(x).max())[0][-1]) + 1]; x = filt(x, 28); f = min(len(x) // 4, 400); x[-f:] *= np.linspace(1, 0, f); x = x / np.abs(x).max() * LOUD.get(n, .75)

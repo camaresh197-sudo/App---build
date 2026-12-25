@@ -1251,10 +1251,10 @@ func _input(e: InputEvent) -> void:
 	# controller: A jumps, B or X slides, d-pad or left stick changes lane
 	elif e is InputEventJoypadButton and e.pressed:
 		var code := Pad.code_of(e); var pc: Dictionary = Pad.conf().pad      # the player's own jump and dodge buttons work here too
-		if code in pc.jump: _try_jump(); return
+		if code in pc.jump and pc.jump != Pad.PAD.jump: _try_jump(); return
 		if code in pc.dodge: _try_slide(); return
 		match (e as InputEventJoypadButton).button_index:
-			JOY_BUTTON_A, JOY_BUTTON_DPAD_UP: _try_jump()
+			JOY_BUTTON_A, JOY_BUTTON_Y, JOY_BUTTON_DPAD_UP: _try_jump()
 			JOY_BUTTON_B, JOY_BUTTON_X, JOY_BUTTON_DPAD_DOWN: _try_slide()
 			JOY_BUTTON_DPAD_LEFT: _try_lane(-1)
 			JOY_BUTTON_DPAD_RIGHT: _try_lane(1)

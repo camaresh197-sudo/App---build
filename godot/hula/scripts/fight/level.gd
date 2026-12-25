@@ -52,6 +52,7 @@ var trails := {}
 var guard_m := {}
 var aura := {}
 var hoop: Node3D
+var puke                        # the hero's special (puke.gd)
 var beam: MeshInstance3D
 var mark: MeshInstance3D
 var final_ko := false
@@ -71,6 +72,7 @@ func _ready() -> void:
 	hero = Body.new(); hero.setup(self, "hero", rh, preload("res://scripts/fight/moves_hero.gd")); jake = Body.new(); jake.setup(self, "jake", rj, preload("res://scripts/fight/moves_jake.gd"))
 	hero.foe = jake; jake.foe = hero; both = [hero, jake]
 	brain = preload("res://scripts/fight/brain.gd").new(); brain.setup(self, jake, hero, int(get_meta("seed")) if has_meta("seed") else randi())
+	puke = preload("res://scripts/fight/puke.gd").new(); world.add_child(puke); puke.build(self)
 	_props(); _audio()
 	hero.pos = Vector2(-4.2, 0); jake.pos = Vector2(4.2, 0); jake.face = -1
 	cut = preload("res://scripts/fight/cut.gd").new(); cut.setup(self)
@@ -88,7 +90,7 @@ func _props() -> void:
 		var a := MeshInstance3D.new(); var cm := CapsuleMesh.new(); cm.radius = .72; cm.height = 2.7; a.mesh = cm; a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; a.visible = false
 		var s2 := Shader.new(); s2.code = "shader_type spatial;\nrender_mode unshaded, blend_add, depth_draw_never, cull_front, shadows_disabled;\nuniform vec3 col = vec3(1.0, 0.7, 0.1);\nvoid vertex(){ float w = sin(VERTEX.y * 7.0 - TIME * 14.0 + VERTEX.x * 5.0) * 0.07; VERTEX += NORMAL * w * (0.5 + VERTEX.y * 0.5); }\nvoid fragment(){ float f = abs(dot(NORMAL, VIEW)); float fl = 0.65 + 0.35 * sin(UV.x * 38.0 + TIME * 9.0) * sin(UV.y * 16.0 + TIME * 17.0); ALBEDO = col * 1.5; ALPHA = pow(1.0 - f, 1.3) * 0.0 + pow(f, 2.0) * 0.30 * fl; }"
 		var m2 := ShaderMaterial.new(); m2.shader = s2; m2.set_shader_parameter("col", Vector3(col.r, col.g, col.b)); a.material_override = m2; world.add_child(a); aura[b.who] = a
-	# his hula hoop, for the rising spin and while he is powered up
+	# his hula hoop, while he is powered up
 	hoop = Node3D.new(); world.add_child(hoop); hoop.visible = false
 	for i in 24: var tm := CapsuleMesh.new(); tm.radius = .045; tm.height = .30; tm.radial_segments = 8; tm.rings = 2; var a := TAU * i / 24.0; var mi: MeshInstance3D = arena.put(hoop, tm, arena.mat(Color.WHITE, .3, 0.0, Color("ff3fa8") if i % 2 else Color("35e8ff"), 1.0), Vector3(cos(a), 0, sin(a)) * .98, Vector3.ZERO, Vector3.ONE, false); mi.basis = Basis(Quaternion(Vector3.UP, Vector3(-sin(a), 0, cos(a))))
 	beam = MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(1, .035, .035); beam.mesh = bm; beam.material_override = arena.mat(Color(1, .1, .1), .3, 0, Color("ff2020"), 4.0); beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; beam.visible = false; world.add_child(beam)
@@ -99,7 +101,7 @@ func pcol(b) -> Color: return Color("ffcf3a") if b.who == "hero" else Color("ff4
 
 # ---------------------------------------------------------------- sound
 func _audio() -> void:
-	for f in ["whoosh_s", "whoosh_m", "whoosh_h", "hit_l", "hit_m", "hit_h", "ko", "jump", "djump", "land", "land_h", "thud", "dash", "step", "dodge", "roll", "tech", "perfect", "guard", "shield_break", "smash_charge", "smash_go", "charge", "power_up", "power_end", "hoop", "slide", "quake", "draw", "gun", "bullet_hit", "reflect", "ledge", "respawn", "count", "go", "game", "boot", "click", "strap", "bite", "pocket", "reform", "fall_out"]:
+	for f in ["whoosh_s", "whoosh_m", "whoosh_h", "hit_l", "hit_m", "hit_h", "ko", "jump", "djump", "land", "land_h", "thud", "dash", "step", "dodge", "roll", "tech", "perfect", "guard", "shield_break", "smash_charge", "smash_go", "charge", "power_up", "power_end", "hoop", "slide", "quake", "draw", "gun", "bullet_hit", "reflect", "ledge", "respawn", "count", "go", "game", "boot", "click", "strap", "bite", "pocket", "reform", "fall_out", "heave", "puke", "splat", "slip"]:
 		var p := "res://audio/fight/%s.ogg" % f
 		if ResourceLoader.exists(p): snd[f] = load(p)
 	for i in 14: var a := AudioStreamPlayer.new(); a.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"; add_child(a); chans.append(a)
@@ -145,7 +147,7 @@ func _ending(dt: float) -> void:
 	if end_t >= 1.9 and end_t - dt < 1.9:
 		w.ground = true; w.plat = 0; w.pos = Vector2(-.5 if w == hero else -1.5, 0); w.vel = Vector2.ZERO; w.push = Vector2.ZERO; w.powered = 0.0; on_power(w, false); w.hidden = false; w.face = 1; w.front = 1.0; w.yaw = .28; w.act("scene", "win"); flash = 1.0; flash_c = Color.WHITE
 		for q in bullets: (q.n as Node).queue_free()
-		bullets = []; _camera(1.0, true)
+		bullets = []; puke.clear(); _camera(1.0, true)
 		if w == hero:      # what is left of the console comes back down
 			drop = Node3D.new(); world.add_child(drop); drop.position = Vector3(1.25, 9.0, .5); drop_v = Vector3(0, -4.0, 0); jake.rig.screen("low")
 			for q in [["Visor", Vector3.ZERO], ["Console", Vector3(0, 0, .066)], ["PadL", Vector3(.15, -.02, .05)], ["PadR", Vector3(-.128, 0, .066)]]:
@@ -170,11 +172,11 @@ func _step() -> void:
 		if qa_bot: qa_bot.step()
 		else: pad.feed(hero.cmd)
 		if phase == "fight":
-			brain.lv = clampf(.30 + .16 * (3 - jake.stocks) + (.10 if jake.powered > 0 else 0.0), 0.0, .85); brain.step()
+			brain.lv = clampf(.20 + .15 * (3 - jake.stocks) + (.10 if jake.powered > 0 else 0.0), 0.0, .85); brain.step()
 		else: for b in both: b.cmd.stick = Vector2.ZERO; b.cmd.held = {}; b.cmd.buf = {}
 	for b in both: b.step()
 	if phase == "intro": return
-	_hits(); _bullets()
+	_hits(); _bullets(); puke.step()
 	for b in both:
 		if b.st in ["dead", "scene", "float"]: continue
 		if not BLAST.has_point(b.pos + Vector2(0, 1)): _ko(b)
@@ -206,7 +208,7 @@ func _hits() -> void:
 		for b in both:
 			if q.by == b: continue
 			for h in b.active():
-				if b.rig.pts.has(b.nm(h.at)) and _2(b.rig.pts[b.nm(h.at)]).distance_to(q.p) < float(h.r) + .4: q.by = b; q.v = Vector2(-q.v.x * 1.5, randf_range(-.5, 1.5)); q.d *= 1.6; q.life = 2.0; sfx("reflect", b); fx.ring(q.p, 1.0, Color.WHITE); say_at(q.p, "RETURNED!", Color("7fe8ff")); break
+				if b.rig.pts.has(b.nm(h.at)) and _2(b.rig.pts[b.nm(h.at)]).distance_to(q.p) < float(h.r) + .4: _return_shot(q, b); break
 func _bubble(b) -> float: return 1.18 * lerpf(.55, 1.0, b.shield / 50.0)
 
 func _land(b, o, h: Dictionary, p: Vector2) -> void:
@@ -220,7 +222,7 @@ func _land(b, o, h: Dictionary, p: Vector2) -> void:
 	if not h.get("two", false): dir = b.face * (-1 if b.mv.get("back", false) else 1)
 	var ch: float = absf(b.charge) / 60.0 if b.mv.get("smash", false) else 0.0
 	var near: float = lerpf(1.10, 1.0, b.reach) if b.mv.get("smash", false) else 1.0      # a short smash hits a little harder than a long one
-	var d: float = float(h.d) * (1.0 + .42 * ch) * near * (1.22 if b.powered > 0.0 else 1.0) * (1.0 if b == hero else .86)
+	var d: float = float(h.d) * (1.0 + .42 * ch) * near * (1.22 if b.powered > 0.0 else 1.0) * (1.0 if b == hero else .78)
 	strike(b, o, d, float(h.a), float(h.b), float(h.g) * (1.0 + .12 * ch), dir, p, h.fx, "back" if b.mv.get("back", false) else "")
 func strike(b, o, d: float, a: float, base: float, g: float, dir: int, p: Vector2, kind: String, how := "", freeze := true) -> void:
 	var ang := deg_to_rad(a); var v := Vector2(cos(ang) * dir, sin(ang))
@@ -230,8 +232,10 @@ func strike(b, o, d: float, a: float, base: float, g: float, dir: int, p: Vector
 		o.meter = minf(100.0, o.meter + d * .3); return
 	o.hurt(d, a, base, g, dir, b, how); b.meter = minf(100.0, b.meter + d * (1.35 if b == hero else 1.0) * (0.0 if b.powered > 0.0 else 1.0)); o.meter = minf(100.0, o.meter + d * .55 * (0.0 if o.powered > 0.0 else 1.0))
 	bump[o.who] = 1.0; pops.append([p + Vector2(0, .5), "%d" % int(round(d)), Color.WHITE if d < 9 else (Color("ffd23a") if d < 15 else Color("ff5a3a")), .7])
-	fx.hit(p, kind, v, pcol(b).lerp(Color("ffb030"), .4)); sfx("hit_" + kind, b, clampf(.6 + d * .035, .6, 1.3)); o.rig.react("pain", .5)
-	var l := int(clampf(3.0 + d * .62, 4.0, 15.0)) if freeze else 3
+	if how == "goo": puke.burst(Vector3(p.x, p.y, .25), 4 if kind == "l" else 10, 3.5)
+	else: fx.hit(p, kind, v, pcol(b).lerp(Color("ffb030"), .4))
+	if how != "goo" or kind != "l": sfx("hit_" + kind, b, clampf(.6 + d * .035, .6, 1.3)); o.rig.react("pain", .5)
+	var l := int(clampf(3.0 + d * .62, 4.0, 15.0)) if freeze else (3 if how != "goo" else 0)
 	var flies: bool = o.st == "tumble" and o.push.length() > 27.0
 	if flies: l += 5; flash = maxf(flash, .35); flash_c = Color.WHITE; cam_kick(.5)
 	b.lag = l; o.lag = l + 1; cam_kick(.05 + d * .012)
@@ -239,7 +243,7 @@ func strike(b, o, d: float, a: float, base: float, g: float, dir: int, p: Vector
 	else: pad.rumble(.1 + d * .02, .1 + d * .03, .05 + d * .008)
 	# is this the one? the last life, and he is not coming back from it
 	if o.stocks == 1 and flies and not final_ko and _dies(o): final_ko = true; slow = .16; slow_t = .85; flash = 1.0; flash_c = Color("ff2030"); sfx("ko", b); say("FINISH!", Color("ff4040"), .8, 60)
-	if b == hero and b.combo >= 3: say_at(o._mid() + Vector2(0, 1.7), "%d HITS" % b.combo, Color("ffe066"))
+	if b == hero and b.combo >= 3 and how != "goo": say_at(o._mid() + Vector2(0, 1.7), "%d HITS" % b.combo, Color("ffe066"))
 func _dies(o) -> bool:      # fly him ahead and see
 	var p: Vector2 = o.pos; var v := Vector2.ZERO; var k: Vector2 = o.push
 	for i in int(minf(o.stun + 8.0, 70.0)):
@@ -257,6 +261,10 @@ func _ko(b) -> void:
 	elif b.stocks > 0: say_at(Vector2(0, 7.5), "%s: %d LEFT" % ["YOU" if b == hero else "JAKE", b.stocks], pcol(b))
 func tile_off(b) -> void: arena.hover[0 if b == hero else 1].visible = false
 func ledge_taken(s: int, b) -> bool: return b.foe.ledge == s and b.foe.st in ["ledge", "ledgeup"]
+
+# ---------------------------------------------------------------- shots sent back
+func _return_shot(q: Dictionary, b) -> void:
+	q.by = b; q.v = Vector2(-q.v.x * 1.5, randf_range(-.5, 1.5)); q.d *= 1.6; q.life = 2.0; sfx("reflect", b); fx.ring(q.p, 1.0, Color.WHITE); say_at(q.p, "RETURNED!", Color("7fe8ff"))
 
 # ---------------------------------------------------------------- guns, quakes, power
 func shoot(b, n: int) -> void:
@@ -321,11 +329,11 @@ func _dress(dt: float) -> void:
 		if au.visible: au.position = Vector3(b.pos.x, b.pos.y + 1.15, -.1); if int(clock * 30.0) % 3 == 0: fx.rise_dot(b.pos + Vector2(randf_range(-.6, .6), randf_range(0, 1.2)), pcol(b))
 		if b.st in ["dodge", "roll", "airdodge"] and b.inv > 0 and int(clock * 60.0) % 4 == 0: fx.add(fx.G, Vector3(b.pos.x, b.pos.y + 1.0, -.2), Vector3.ZERO, .2, .75, .2, Color(pcol(b), .28), 0)
 		b.rig.tilt.visible = not (b.inv > 0 and b.st in ["air", "idle", "walk", "run", "dash"] and phase == "fight" and int(clock * 20.0) % 2 == 0)
-	# the hoop
-	var up: bool = hero.st == "attack" and hero.move == "rise" and hero.cf > 2 and hero.cf < 34
-	hoop.visible = (up or hero.powered > 0.0) and not hero.hidden
+	# his hoop, while he is powered up
+	hoop.visible = hero.powered > 0.0 and not hero.hidden
 	if hoop.visible:
-		var c: Vector3 = hero.rig.pts.get("PE", Vector3.ZERO); hoop.position = c + Vector3(cos(clock * 16.0) * .10, .05 + (sin(hero.cf * .5) * .35 if up else 0.0), sin(clock * 16.0) * .10); hoop.rotation = Vector3(sin(clock * 16.0) * .18, clock * (26.0 if up else 9.0), cos(clock * 16.0) * .18); hoop.scale = Vector3.ONE * (1.0 if up else .72)
+		var c: Vector3 = hero.rig.pts.get("PE", Vector3.ZERO); hoop.position = c + Vector3(cos(clock * 16.0) * .10, .05, sin(clock * 16.0) * .10); hoop.rotation = Vector3(sin(clock * 16.0) * .18, clock * 9.0, cos(clock * 16.0) * .18); hoop.scale = Vector3.ONE * .72
+	puke.show_all()
 	# Jake's hands: a controller hangs by its strap while a gun is out
 	var r = jake.rig; var gn: String = ""
 	if jake.st == "attack" and jake.mv.has("gun"): var q: Array = jake.mv.draw; if jake.cf >= q[0] and jake.cf < q[1]: gn = jake.mv.gun
@@ -341,7 +349,8 @@ func _dress(dt: float) -> void:
 		elif jake.pct > 110.0 and int(clock * 3.0) % 2 == 0: want = "low"
 		if phase != "end" or end_t < 1.9 or result == "lose": r.screen(want)
 		r.face("hurt" if want == "hurt" else ("yell" if jake.st in ["power", "charge"] or (jake.st == "attack" and jake.mv.get("smash", false)) else ("grin" if want in ["happy", "gg", "aim"] else "angry")))
-		hero.rig.face("pain" if hero.st in ["hurt", "tumble", "down", "stun"] else ("battle_cry" if hero.st in ["power", "charge"] or (hero.st == "attack" and hero.mv.get("smash", false)) else ("triumph" if hero.clip == "win" else ("sorrow" if hero.clip == "lose" else "determined"))))
+		var sick: bool = hero.st == "attack" and hero.mv.has("sick"); hero.rig.gape(1.0 if sick and hero.cf >= hero.mv.sick[0] and hero.cf <= hero.mv.sick[1] else -1.0)
+		hero.rig.face("disgust" if sick else ("pain" if hero.st in ["hurt", "tumble", "down", "stun"] else ("battle_cry" if hero.st in ["power", "charge"] or (hero.st == "attack" and hero.mv.get("smash", false)) else ("triumph" if hero.clip == "win" else ("sorrow" if hero.clip == "lose" else "determined")))))
 	# belly swells for his belly moves
 	var bl: Array = jake.mv.get("belly", []) if jake.st == "attack" else []
 	r.fat = move_toward(r.fat, .42 if bl and jake.cf >= bl[0] and jake.cf <= bl[1] else 0.0, dt * 6.0)
@@ -435,12 +444,12 @@ func draw_hud(R: float) -> void:
 			if s.x < 6 or s.x > R - 6 or s.y < 2 or s.y > H - 2:
 				var c := Vector2(clampf(s.x, 30, R - 30), clampf(s.y, 30, H - 30)); m.draw_circle(c, 17, Color(.05, .02, .1, .8)); m.draw_arc(c, 17, 0, TAU, 26, pcol(b), 2.5, true); var d := (s - c).normalized(); m.draw_colored_polygon(PackedVector2Array([c + d * 25, c + d.rotated(.5) * 17, c + d.rotated(-.5) * 17]), pcol(b)); txt(c + Vector2(0, 6), "YOU" if b == hero else "JAKE", 12, Color.WHITE, 1, 3)
 	if (phase == "ready" or (phase == "fight" and pt < 5.0)) and not cut.on and qa_bot == null:      # the buttons as they are set now
-		var a := 1.0 if phase == "ready" else clampf(5.0 - pt, 0.0, 1.0); var s := "PUSH THE STICK FURTHER = THE SMASH REACHES FURTHER"
-		if pad.used == "touch": s = "DRAG OFF THE SMASH BUTTON TO AIM IT. FURTHER = LONGER REACH"
-		else:
-			var b: Dictionary = pad.c[pad.used]; var o := PackedStringArray()
-			for q in [["jump", "JUMP"], ["attack", "HIT"], ["smash", "SMASH"], ["dodge", "DODGE"], ["power", "POWER"]]: o.append("%s %s" % [Pad.label(b[q[0]][0] if b[q[0]][0] != "" else b[q[0]][1]), q[1]])
-			txt(Vector2(R * .5, 28), "    ".join(o), 15, Color(1, 1, 1, a), 1, 5)
+		var a := 1.0 if phase == "ready" else clampf(5.0 - pt, 0.0, 1.0); var s := "DRAG OFF HIT = SMASH, FURTHER = LONGER REACH      DOUBLE TAP THE STICK TO RUN"
+		if pad.used != "touch":
+			var b: Dictionary = pad.c[pad.used]; var o := PackedStringArray(); var key := func(n: String) -> String: return Pad.label(b[n][0] if b[n][0] != "" else b[n][1])
+			for q in [["attack", "HIT"], ["special", "SPECIAL"], ["jump", "JUMP"], ["dodge", "DODGE"], ["power", "POWER"]]: o.append("%s %s" % [key.call(q[0]), q[1]])
+			txt(Vector2(R * .5, 28), "    ".join(o), 15, Color(1, 1, 1, a), 1, 5); s = "%s + %s = SMASH, FURTHER = LONGER REACH      DOUBLE TAP TO RUN" % ["STICK" if pad.used == "pad" else "DIRECTION", key.call("attack")]
+			if pad.used == "key": s = "DIRECTION + %s = SMASH      DOUBLE TAP TO RUN" % key.call("attack")
 		txt(Vector2(R * .5, 47 if pad.used != "touch" else 108), s, 12, Color(1, .9, .5, a), 1, 4)
 	for p in pops: var s := to_screen(p[0], R); var a := clampf(p[3] * 3.0, 0.0, 1.0); txt(s, p[1], 20 if (p[1] as String).length() < 4 else 15, Color(p[2], a), 1, 5)
 	if phase == "ready":

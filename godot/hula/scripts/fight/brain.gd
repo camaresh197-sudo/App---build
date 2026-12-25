@@ -19,7 +19,7 @@ func _p(x: float) -> bool: return rng.randf() < x
 
 func step() -> void:
 	var c = me.cmd; c.stick = Vector2.ZERO; c.smash = Vector2.ZERO
-	for k in ["jump", "attack", "smash", "dodge", "power", "gun"]: c.held[k] = false
+	for k in ["jump", "attack", "special", "smash", "dodge", "power", "gun"]: c.held[k] = false
 	c.full = false
 	see.append([foe.pos, foe.vel, foe.st, foe.move, foe.cf, foe.ground])
 	var lagf := int(lerpf(17.0, 7.0, lv)); while see.size() > lagf: see.pop_front()
@@ -48,9 +48,9 @@ func step() -> void:
 		if me.st in ["air", "tumble"]:
 			if me.pos.y < 0.4 and me.vel.y < 0.0:
 				if me.jumps > 0: c.press("jump"); c.held["jump"] = true
-				elif me.pos.y < -1.6 and not me.used.has("rise") and absf(me.pos.x) < W + 4.5: c.stick = Vector2(home * 0.5, 0.86); c.press("smash")
-				elif absf(me.pos.x) > W + 3.0 and not me.used.has("rocket"): c.stick = Vector2(home, 0.0); c.press("smash")
-				elif me.pos.y < -2.2 and not me.used.has("rise"): c.stick = Vector2(home * 0.5, 0.86); c.press("smash")
+				elif me.pos.y < -1.6 and not me.used.has("rise") and absf(me.pos.x) < W + 4.5: c.stick = Vector2(home * 0.5, 0.86); c.press("special")
+				elif me.who == "jake" and absf(me.pos.x) > W + 3.0 and not me.used.has("rocket"): c.stick = Vector2(home, 0.0); c.press("special")
+				elif me.pos.y < -2.2 and not me.used.has("rise"): c.stick = Vector2(home * 0.5, 0.86); c.press("special")
 		return
 	# a swing is coming: get out of the way or cover up
 	if s[2] == "attack" and me.st in ["idle", "walk", "run", "dash", "crouch", "skid", "guard"] and ax < 3.6 and absf(d.y) < 2.4:
@@ -72,7 +72,7 @@ func step() -> void:
 		match plan:
 			"cover": c.held["dodge"] = true; if me.st != "guard" and me.st != "dodge": c.press("dodge")
 			"roll": c.stick.x = side if _p(0.5) else -side; c.flick = 0; c.press("dodge"); t = 0
-			"back": c.stick.x = -side; if t == 18: c.flick = 0
+			"back": c.stick.x = -side; if t == 18: c.dash = 0
 			"wait": c.stick.x = way * 0.45
 			"jumpin":
 				c.stick.x = side
@@ -90,7 +90,7 @@ func step() -> void:
 	if not me.ground:
 		c.stick.x = clampf(d.x * 0.5, -1.0, 1.0)
 		if wait <= 0 and ax < 1.9 and absf(d.y) < 2.4: _air_hit(d, side); wait = 16
-		elif gun_cd <= 0 and ax > 5.0 and me.pos.y > 1.6 and _p(0.02): c.press("gun"); gun_cd = 360
+		elif gun_cd <= 0 and ax > 5.0 and me.pos.y > 1.6 and _p(0.02): c.stick = Vector2.ZERO; c.press("special"); gun_cd = 360
 		return
 	# pick something new
 	var out: bool = foe.st in ["dead", "float"] or foe.inv > 40
@@ -99,7 +99,9 @@ func step() -> void:
 		if me.meter < 100.0 and me.powered <= 0.0: plan = "power"; t = 50
 		else: way = -signf(me.pos.x); plan = "wait"; t = 24
 		return
-	if gun_cd <= 0 and ax > 4.6 and absf(d.y) < 1.3 and foe.st != "ledge": c.press("gun"); gun_cd = int(lerpf(430.0, 250.0, lv)) + rng.randi_range(0, 120); return
+	if gun_cd <= 0 and ax > 4.6 and absf(d.y) < 1.3 and foe.st != "ledge": me._turn_to(foe.pos.x); c.press("special"); gun_cd = int(lerpf(430.0, 250.0, lv)) + rng.randi_range(0, 120); return
+	if absf(d.y) < 1.2 and ax > 3.0 and ax < 5.6 and _p(0.10): c.stick = Vector2(side, 0); c.press("special"); wait = 30; return
+	if absf(d.y) < 1.2 and ax < 2.0 and _p(0.07): c.stick = Vector2(0, -1); c.press("special"); wait = 30; return
 	if d.y > 2.0:
 		plan = "up"; t = 48
 		if _p(0.35 - 0.25 * lv): plan = "wait"; way = side; t = 20
@@ -120,7 +122,7 @@ func _go(d: Vector2, ax: float, side: float) -> void:
 	var c = me.cmd
 	if ax > 2.1:
 		c.stick.x = side
-		if me.st in ["idle", "walk"] and ax > 3.4: c.flick = 0
+		if me.st in ["idle", "walk"] and ax > 2.7: c.dash = 0
 		if me.st == "run" and ax < 3.6 and _p(0.10): c.press("attack"); t = 0; wait = 20
 		return
 	if wait > 0:

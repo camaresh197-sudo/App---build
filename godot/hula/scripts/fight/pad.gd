@@ -2,16 +2,17 @@ extends RefCounted
 # Controls for the platform fight: Xbox pad, keyboard and touch, all of it the player's to change (pad_ui.gd). Saved in Save.data.opt.fight.
 # A binding is a short code: "b0" pad button 0, "a4+" pad axis 4 pushed to plus, "k32" the key with that code.
 const Save = preload("res://scripts/save.gd")
-const ACTS := ["jump", "attack", "smash", "dodge", "power", "taunt"]
-const NAMES := {"jump": "JUMP", "attack": "ATTACK", "smash": "SMASH", "dodge": "DODGE / GUARD", "power": "POWER UP", "taunt": "TAUNT", "left": "LEFT", "right": "RIGHT", "up": "UP", "down": "DOWN", "pause": "PAUSE"}
-const PAD := {"jump": ["b0", "b9"], "attack": ["b2", ""], "smash": ["b3", ""], "dodge": ["b1", "a5+"], "power": ["b10", "a4+"], "taunt": ["b8", ""], "pause": ["b6", ""], "left": ["b13", ""], "right": ["b14", ""], "up": ["b11", ""], "down": ["b12", ""]}
-const PAD2 := {"jump": ["b3", "b2"], "attack": ["b0", ""], "smash": ["b1", ""], "dodge": ["a4+", "a5+"], "power": ["b10", "b9"], "taunt": ["b8", ""], "pause": ["b6", ""], "left": ["b13", ""], "right": ["b14", ""], "up": ["b11", ""], "down": ["b12", ""]}
-const PAD3 := {"jump": ["b9", ""], "attack": ["a4+", ""], "smash": ["a5+", ""], "dodge": ["b10", ""], "power": ["b7", ""], "taunt": ["b8", ""], "pause": ["b6", ""], "left": ["b13", ""], "right": ["b14", ""], "up": ["b11", ""], "down": ["b12", ""]}
-const KEYS := {"jump": ["k32", ""], "attack": ["k74", ""], "smash": ["k75", ""], "dodge": ["k76", "k4194325"], "power": ["k73", ""], "taunt": ["k84", ""], "pause": ["k4194305", ""], "left": ["k65", "k4194319"], "right": ["k68", "k4194321"], "up": ["k87", "k4194320"], "down": ["k83", "k4194322"]}
+const ACTS := ["jump", "attack", "special", "smash", "dodge", "power", "taunt"]
+const NAMES := {"jump": "JUMP", "attack": "ATTACK", "special": "SPECIAL", "smash": "SMASH", "dodge": "DODGE / GUARD", "power": "POWER UP", "taunt": "TAUNT", "left": "LEFT", "right": "RIGHT", "up": "UP", "down": "DOWN", "pause": "PAUSE"}
+# the user's scheme: A attack (stick pushed over + A = smash), X special, Y and B jump
+const PAD := {"jump": ["b3", "b1"], "attack": ["b0", ""], "special": ["b2", ""], "smash": ["", ""], "dodge": ["a5+", "a4+"], "power": ["b10", "b9"], "taunt": ["b8", ""], "pause": ["b6", ""], "left": ["b13", ""], "right": ["b14", ""], "up": ["b11", ""], "down": ["b12", ""]}
+const PAD2 := {"jump": ["b0", "b9"], "attack": ["b2", ""], "special": ["b1", ""], "smash": ["b3", ""], "dodge": ["a5+", "a4+"], "power": ["b10", ""], "taunt": ["b8", ""], "pause": ["b6", ""], "left": ["b13", ""], "right": ["b14", ""], "up": ["b11", ""], "down": ["b12", ""]}
+const PAD3 := {"jump": ["b9", ""], "attack": ["a5+", ""], "special": ["a4+", ""], "smash": ["", ""], "dodge": ["b10", ""], "power": ["b7", ""], "taunt": ["b8", ""], "pause": ["b6", ""], "left": ["b13", ""], "right": ["b14", ""], "up": ["b11", ""], "down": ["b12", ""]}
+const KEYS := {"jump": ["k32", ""], "attack": ["k74", ""], "special": ["k75", ""], "smash": ["k85", ""], "dodge": ["k76", "k4194325"], "power": ["k73", ""], "taunt": ["k84", ""], "pause": ["k4194305", ""], "left": ["k65", "k4194319"], "right": ["k68", "k4194321"], "up": ["k87", "k4194320"], "down": ["k83", "k4194322"]}
 const PRESETS := {"XBOX": PAD, "CLASSIC": PAD2, "TRIGGERS": PAD3}
 const OPTS := {"smash_mode": "full", "rstick": "smash", "swap": false, "tapjump": false, "dead": 0.18, "rumble": true, "op": 0.55, "size": 1.0}
 # on screen: how far each button sits from its corner (right-hand side for buttons, left for the stick), and its size
-const TOUCH := {"stick": [104.0, 262.0, 1.0], "attack": [128.0, 306.0, 1.0], "smash": [58.0, 256.0, 1.25], "jump": [140.0, 232.0, 1.0], "dodge": [208.0, 300.0, 0.95], "power": [64.0, 170.0, 0.9]}
+const TOUCH := {"stick": [104.0, 262.0, 1.0], "attack": [58.0, 256.0, 1.25], "special": [128.0, 306.0, 1.0], "jump": [140.0, 232.0, 1.0], "dodge": [208.0, 300.0, 0.95], "power": [64.0, 170.0, 0.9]}
 const NAME_B := {0: "A", 1: "B", 2: "X", 3: "Y", 4: "VIEW", 5: "XBOX", 6: "MENU", 7: "LS CLICK", 8: "RS CLICK", 9: "LB", 10: "RB", 11: "D-PAD UP", 12: "D-PAD DOWN", 13: "D-PAD LEFT", 14: "D-PAD RIGHT", 15: "SHARE", 16: "P1", 17: "P2", 18: "P3", 19: "P4"}
 const NAME_A := {"a4+": "LT", "a5+": "RT", "a0-": "LS LEFT", "a0+": "LS RIGHT", "a1-": "LS UP", "a1+": "LS DOWN", "a2-": "RS LEFT", "a2+": "RS RIGHT", "a3-": "RS UP", "a3+": "RS DOWN"}
 
@@ -19,6 +20,7 @@ static func conf() -> Dictionary:      # the saved scheme, filled in with defaul
 	var o: Dictionary = Save.data.opt
 	if not o.has("fight") or not (o.fight is Dictionary): o["fight"] = {}
 	var c: Dictionary = o.fight
+	if int(c.get("v", 1)) < 2: c.erase("pad"); c.erase("key"); c.erase("touch"); c["v"] = 2      # the first scheme had other buttons
 	for q in [["pad", PAD], ["key", KEYS], ["opt", OPTS], ["touch", TOUCH]]:
 		if not c.has(q[0]): c[q[0]] = (q[1] as Dictionary).duplicate(true)
 		for k in q[1]:
@@ -62,16 +64,22 @@ var t_stick := Vector2.ZERO    # touch, y up
 var t_id := -1
 var t_from := Vector2.ZERO
 var t_at := Vector2.ZERO
-var t_btn := {}                # finger -> [action, start, now]
+var t_btn := {}                # finger -> [action, start, now, dragged off]
 var t_hold := {}
 var t_smash := Vector2.ZERO
-var t_wait := -1
 var t_last := Vector2.ZERO
 var ls := Vector2.ZERO
 var rs := Vector2.ZERO
 var _was := Vector2.ZERO
 var _rwas := false
 var _far := 99
+var _tap := 0.0                # running = the stick thrown the same way twice
+var _tap_t := 99
+var _arm := true
+var _over := 0.0
+var t_run := false             # the same on the touch stick: a tap, then hold
+var _t_tap := 99
+var _t_short := false
 var by_code := {}
 
 func _init() -> void: reload()
@@ -81,7 +89,7 @@ func reload() -> void:
 		for a in c[p]:
 			for code in c[p][a]:
 				if code != "": by_code[code] = by_code.get(code, []) + [a]
-func clear() -> void: down = {}; edges = []; axes = {}; t_btn = {}; t_hold = {}; t_id = -1; t_stick = Vector2.ZERO; t_smash = Vector2.ZERO
+func clear() -> void: down = {}; edges = []; axes = {}; t_btn = {}; t_hold = {}; t_id = -1; t_stick = Vector2.ZERO; t_smash = Vector2.ZERO; _tap = 0.0; _tap_t = 99; _t_tap = 99; t_run = false
 
 func event(e: InputEvent) -> bool:      # true = it was one of ours
 	if e is InputEventJoypadMotion:
@@ -126,22 +134,28 @@ func feed(cmd) -> void:
 	if s.length() > 0.8 and (_was.length() <= 0.8 or _was.dot(s) < 0.2) and _far < 9: cmd.flick = 0
 	if o.tapjump and s.y > 0.8 and _was.y <= 0.8 and _far < 9: edges.append("jump"); cmd.held["jump"] = true
 	_was = s; cmd.stick = s; cmd.full = o.smash_mode == "full"; cmd.by_flick = o.smash_mode == "flick"
+	_tap_t += 1; _t_tap += 1
+	if absf(s.x) < 0.35: _arm = true; _over = 0.0
+	if absf(s.x) > 0.6 and absf(s.x) > absf(s.y) and (_arm or signf(s.x) != _over):
+		var d := signf(s.x); _arm = false; _over = d
+		if (d == _tap and _tap_t <= 20) or t_run: cmd.dash = 0; _tap = 0.0; t_run = false
+		else: _tap = d
+		_tap_t = 0
 	cmd.smash = Vector2.ZERO
 	var r := rs if o.rstick != "off" else Vector2.ZERO
 	if r.length() > 0.5:
 		if o.rstick == "smash": cmd.smash = r
 		if not _rwas:
-			if o.rstick == "smash": cmd.press("smash")
+			if o.rstick == "smash": cmd.press("smash"); cmd.aim = r
 			else: cmd.stick = r * 0.6; cmd.press("attack")
 	_rwas = r.length() > 0.5
-	if t_wait >= 0:
-		t_wait += 1
-		if t_smash.length() > 0.3 or t_wait > 7: t_wait = -1; edges.append("smash")
-	if t_smash.length() > 0.2 and t_wait < 0: cmd.smash = t_smash
+	if t_smash.length() > 0.2: cmd.smash = t_smash
 	if t_last != Vector2.ZERO: cmd.smash = t_last; t_last = Vector2.ZERO
 	for a in ACTS:
 		cmd.held[a] = act_down(a) or (a == "smash" and _rwas and o.rstick == "smash") or (a == "jump" and o.tapjump and s.y > 0.6)
-	for a in edges: if a in ACTS: cmd.press(a)
+	for a in edges:
+		if a in ACTS: cmd.press(a)
+		if a == "smash": cmd.aim = cmd.smash if cmd.smash.length() > 0.2 else Vector2.ZERO
 	edges = []
 
 func rumble(w: float, s: float, t: float) -> void:
@@ -159,32 +173,30 @@ func touch(e: InputEvent, p: Vector2, right: float) -> bool:
 	if e is InputEventScreenTouch:
 		if e.pressed:
 			used = "touch"
-			for a in ["smash", "attack", "jump", "dodge", "power"]:
+			for a in ["attack", "special", "jump", "dodge", "power"]:
 				var q := place(a, right)
 				if p.distance_to(q[0]) < BR * q[1] * 1.28: _grab(a, e.index, p)
 				if t_btn.has(e.index): return true
 			if p.x < right * 0.45 and t_id == -1:
-				t_id = e.index; var h := place("stick", right); t_from = p if p.distance_to(h[0]) > SR * 0.6 * h[1] else h[0]; t_at = p; _stick(right); return true
+				t_run = _t_short and _t_tap <= 24; _t_tap = 0; t_id = e.index; var h := place("stick", right); t_from = p if p.distance_to(h[0]) > SR * 1.1 * h[1] else h[0]; t_at = p; _stick(right); return true
 			return false
-		if e.index == t_id: t_id = -1; t_stick = Vector2.ZERO; return true
+		if e.index == t_id: t_id = -1; t_stick = Vector2.ZERO; _t_short = _t_tap <= 13; t_run = false; return true
 		if t_btn.has(e.index):
 			var a: String = t_btn[e.index][0]; t_btn.erase(e.index); t_hold.erase(a)
-			if a == "smash":
-				if t_wait >= 0: edges.append("smash"); t_last = t_smash
-				t_wait = -1; t_smash = Vector2.ZERO
+			if a == "attack": t_last = t_smash if "smash" in edges else Vector2.ZERO; t_smash = Vector2.ZERO
 			return true
 	elif e is InputEventScreenDrag:
 		if e.index == t_id: t_at = p; _stick(right); return true
 		if t_btn.has(e.index):
 			var b: Array = t_btn[e.index]; b[2] = p
-			if b[0] == "smash":      # drag off the button: direction and range of the smash
+			if b[0] == "attack":      # drag off the button: a smash, its direction and its range
 				var d: Vector2 = (p - b[1]) / 62.0; t_smash = Vector2(d.x, -d.y).limit_length(1.0)
+				if t_smash.length() > 0.3 and not b[3]: b[3] = true; edges.append("smash")
 			return true
 	return false
 func _grab(a: String, i: int, p: Vector2) -> void:
-	t_btn[i] = [a, p, p]; t_hold[a] = true
-	if a == "smash": t_smash = Vector2.ZERO; t_wait = 0      # wait a moment: the drag says where the smash goes
-	else: edges.append(a)
+	t_btn[i] = [a, p, p, false]; t_hold[a] = true; edges.append(a)
+	if a == "attack": t_smash = Vector2.ZERO
 func _stick(right: float) -> void:
 	var k: float = place("stick", right)[1]; var d := (t_at - t_from) / (SR * k)
 	if d.length() > 1.25: t_from = t_at - d.normalized() * SR * k * 1.25      # the base follows a thumb that runs past the edge
