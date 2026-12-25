@@ -102,12 +102,12 @@ def build_face(head):
             return Vector((0, 0, 0)) if w <= 0 else Vector((vec[0] * w, vec[1] * w, vec[2] * w))
         return f
 
-    def brow(side, vec, r_mult=1.2, inner=0.0):
+    def brow(side, vec, r_mult=1.35, inner=0.0):
         ex, ez, er = EYES[side]; s = 1 if side == "L" else -1
         def f(p, is_lip):
-            if p.z < ez + er * 0.7: return Vector((0, 0, 0))
-            d = math.hypot(p.x - ex, p.z - (ez + er))
-            t = max(0.0, min(1.0, s * (p.x - ex) / (er * 1.6)))
+            if p.z < ez + er * 0.55: return Vector((0, 0, 0))
+            d = math.hypot(p.x - ex, p.z - (ez + er * 0.95))
+            t = max(0.0, min(1.0, 0.5 + 0.5 * s * (p.x - ex) / (er * 1.4)))
             w = fall(d, er * r_mult) * (1 - t if inner else t)
             return Vector((0, 0, 0)) if w <= 0 else Vector((vec[0] * w, vec[1] * w, vec[2] * w))
         return f
@@ -120,18 +120,18 @@ def build_face(head):
         return f
 
     # ---- brows (no brow geometry on the star head: the skin above each eye acts as one)
-    key("browDownLeft", brow("L", (0, -0.002, -0.006)))
-    key("browDownRight", brow("R", (0, -0.002, -0.006)))
-    key("browInnerUp", brow("L", (0, -0.001, 0.007), inner=1))
-    key("browOuterUpLeft", brow("L", (0, 0, 0.008)))
-    key("browOuterUpRight", brow("R", (0, 0, 0.008)))
+    key("browDownLeft", brow("L", (0, -0.003, -0.009)))
+    key("browDownRight", brow("R", (0, -0.003, -0.009)))
+    key("browInnerUp", brow("L", (0, -0.001, 0.012), inner=1))
+    key("browOuterUpLeft", brow("L", (0, 0, 0.012)))
+    key("browOuterUpRight", brow("R", (0, 0, 0.012)))
     # ---- cheeks
     key("cheekPuff", around(M_X, M_Z + 0.03, 0.070, Vector((0, 0, 0.004))))
     key("cheekSquintLeft", below_eye("L", (0, -0.001, 0.005)))
     key("cheekSquintRight", below_eye("R", (0, -0.001, 0.005)))
     # ---- eyes: lids and skin only (the balls are bones at runtime)
     for s in ("L", "R"):
-        key("eyeBlink%s" % ("Left" if s == "L" else "Right"), eye_zone(s, (0, 0.001, -0.011), 1.35))
+        key("eyeBlink%s" % ("Left" if s == "L" else "Right"), eye_zone(s, (0, 0.001, -0.006), 1.35))
         key("eyeWide%s" % ("Left" if s == "L" else "Right"), eye_zone(s, (0, 0, 0.005), 1.30))
         key("eyeSquint%s" % ("Left" if s == "L" else "Right"), below_eye(s, (0, 0, 0.004)))
         key("eyeLookDown%s" % ("Left" if s == "L" else "Right"), eye_zone(s, (0, 0, -0.005), 1.30))
@@ -146,8 +146,8 @@ def build_face(head):
     # ---- mouth
     key("mouthSmileLeft", corner("L", 0.013, 0.004, 0.002))
     key("mouthSmileRight", corner("R", 0.013, 0.004, 0.002))
-    key("mouthFrownLeft", corner("L", -0.010, -0.001))
-    key("mouthFrownRight", corner("R", -0.010, -0.001))
+    key("mouthFrownLeft", corner("L", -0.015, -0.001))
+    key("mouthFrownRight", corner("R", -0.015, -0.001))
     key("mouthStretchLeft", corner("L", -0.002, 0.010))
     key("mouthStretchRight", corner("R", -0.002, 0.010))
     key("mouthDimpleLeft", corner("L", 0.002, 0.003, 0.006, r=0.018))
@@ -167,8 +167,8 @@ def build_face(head):
     key("mouthShrugUpper", lips(1.0, 0.0, 0.003, upper_only=True))
     key("mouthLeft", around(M_X, M_Z, 0.055, Vector((0.010, 0, 0)), 0.4))
     key("mouthRight", around(M_X, M_Z, 0.055, Vector((-0.010, 0, 0)), 0.4))
-    key("noseSneerLeft", corner("L", 0.004, 0.0, r=0.040, skin=0.8))
-    key("noseSneerRight", corner("R", 0.004, 0.0, r=0.040, skin=0.8))
+    key("noseSneerLeft", corner("L", 0.0055, 0.0, r=0.042, skin=0.85))
+    key("noseSneerRight", corner("R", 0.0055, 0.0, r=0.042, skin=0.85))
     # ---- custom keys the game already uses
     # eyePop proper: scale the eye-zone skin outward from the eye centre
     for s in ("L", "R"):

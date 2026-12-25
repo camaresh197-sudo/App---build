@@ -11,6 +11,7 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
 | `tools/boss_duet/moves.py` | 390 | 10836 |
 | `tools/boss_jeff/build_jeff.py` | 2192 | 36809 |
 | `tools/boss_jeff/v2/build_parts.py` | 410 | 13397 |
+| `tools/boss_starfish/fix_patrick_glb.py` | 1016 | 12121 |
 | `tools/jake_level/build_jungle_kit.py` | 1341 | 15237 |
 | `tools/pillar_anims/clips.py` | 885 | 11874 |
 | `tools/pillar_audio/build_songs.py` | 854 | 11398 |
@@ -22,6 +23,7 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
 | `tools/title/build_title_song.py` | 400 | 13962 |
 | `tools/title/scenes.py` | 629 | 34235 |
 | `tools/trump_anthem/bake_trump_anthem.py` | 1008 | 15308 |
+| `tools/trump_anthem/fix_trump_glb.py` | 1123 | 13296 |
 
 ## `tools/piper_sing.py`
 
@@ -320,6 +322,35 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
  377  def boot_extra
  399  def cape_extra
  401    def at
+```
+
+## `tools/boss_starfish/fix_patrick_glb.py`
+
+```text
+  59  def load_glb
+  70  def read_raw_buf
+  83  def read_acc
+ 102  def read_image
+ 109  def encode_png
+ 115  def compute_tangents
+ 156  def fix_winding
+ 166  def remove_degenerate_tris
+ 174  def compact_prim
+ 194  def slerp_q
+ 211  def fix_textures
+ 287  def make_zombie_textures
+ 338  def decimate_preserve_details
+ 412  class GLBBuilder
+ 413    def __init__
+ 418    def add_bv
+ 430    def add_acc
+ 446    def add_sparse_vec3
+ 473    def write
+ 491  def build_glb_from_parts
+ 570  def main
+ 585    def load_prim
+ 775    def remap_joints
+ 808    def is_face_bone
 ```
 
 ## `tools/jake_level/build_jungle_kit.py`
@@ -840,4 +871,35 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
  814  def clamp01
  815  def sm
  888    def wind
+```
+
+## `tools/trump_anthem/fix_trump_glb.py`
+
+```text
+  62  def load_glb
+  73  def read_raw_buf
+  86  def read_acc
+ 105  def encode_png
+ 111  def recompute_normals
+ 123  def fix_winding
+ 132  def remove_degen
+ 140  def compact_prim
+ 159  def compute_tangents
+ 194  def taubin_smooth
+ 213  def smooth_weights_laplacian
+ 249  def cluster_decimate
+ 325  def make_head_uv
+ 334  def make_head_textures
+ 413  def make_suit_textures
+ 436  def make_tie_textures
+ 456  def clean_hair_texture
+ 472  def box_uv
+ 485  class GLBBuilder
+ 486    def __init__
+ 491    def add_bv
+ 503    def add_acc
+ 519    def add_sparse_vec3
+ 545    def write
+ 563  def main
+ 581    def load_prim
 ```
