@@ -784,3 +784,7 @@ Suit hips are at 1.37 m, the hero's at 0.78 m, and the ratios differ per limb (l
 
 ### W387 (2026-12-24) Procedural meshes: Godot's front faces are clockwise
  A `SurfaceTool` mesh built counter-clockwise renders inside out: the stumps had no sawn tops and dark sides, while the double-sided leaves looked fine and hid the cause. Swap two vertices and keep the normal pointing out (`_tri` in `scripts/jake_props.gd`). Check new props in a lone close-up scene, not from the game camera. A QA bot is worth running on many seeds: its one hit was a real rule bug (swipe down during a slide was ignored).
+
+### W388 (Wren v40, 2026-12-25) Jeff audit: a hidden blend-shape mesh must be hidden by EVERY level that loads the model
+- boss.gd sets `visible = bv > 0.01` on Jeff_stain/Jeff_drool; pillar.gd loads the same GLB and does not. Collapsed at rest, the stain triangles span thigh_twist.L/R/hips and open into a dark spike when the legs part (pillar dances).
+- Edge-stretch over every clip (`tools/boss_jeff/v2/audit.py`) finds such things; render with the mesh on and off to prove it shows. See docs/STATE_jeff_audit.md for the rest.
