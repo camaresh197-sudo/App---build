@@ -18,5 +18,5 @@ for n in ("c3", "p3", "f4", "b3", "b4"):
         s = difflib.SequenceMatcher(None, nz(G.LINES[n][0]), nz(h)).ratio(); off = float((np.abs(er) > 1.5).mean()); got.append((s - .4 * off, f, y, sr))
         print(f"{n} {f.split('/')[-2]} words {s:.2f} off {off:.2f} | {h}", flush=True)
     got.sort(key=lambda q: -q[0])
-    for d, (_, f, y, sr) in zip(("sing", "dbl"), got):
+    for d, (_, f, y, sr) in zip(("sing", "dbl") if n == "c3" else ("sing",), got):      # only c3 had a second take behind it; f4's gang doubles the lead
         sf.write(f"{W}/{d}/{n}.wav", y, sr); print(" ", d, "=", f.split('/')[-2])
