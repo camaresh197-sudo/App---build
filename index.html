@@ -4,7 +4,23 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Dual-Thumb 3D Controller — Full Preview</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #0b1020;
+      --card: #131b31;
+      --border: #263458;
+      --foreground: #f1f5f9;
+      --muted-foreground: #94a3b8;
+      --primary: #00d4ff;
+      --primary-foreground: #061020;
+      --secondary: #1e2a4a;
+      --secondary-foreground: #38bdf8;
+      --warning: #f59e0b;
+      --success: #2ecc71;
+    }
+    body { font-family: system-ui, -apple-system, sans-serif; }
+  </style>
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-4">
   <video id="camVideo" autoplay playsinline muted class="hidden"></video>
