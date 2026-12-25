@@ -1,9 +1,10 @@
 """Swaps single sung lines inside the user's own remaster (my first mix, mastered, plus their added effects) without touching anything else.
 python3 patch_remaster.py REMASTER.wav OLD_MIX.wav NEW_MIX.wav OUT.wav      (all 44.1 kHz stereo, same length)
 Outside the windows OUT is REMASTER bit for bit. Inside: NEW_MIX through the remaster's own EQ (learned per mid/side from REMASTER against OLD_MIX) + whatever they added below 300 Hz."""
-import sys, numpy as np, soundfile as sf
+import os, sys, numpy as np, soundfile as sf
 from scipy.signal import stft, fftconvolve, butter, sosfiltfilt
 WIN = {"i1": (3.55, 7.80), "v2": (27.00, 28.75), "b1": (66.55, 68.83), "b4": (78.50, 80.53)}      # seconds, set where old and new mix agree
+if os.environ.get("WIN"): WIN = {k: (float(a), float(b)) for k, a, b in (w.split(":") for w in os.environ["WIN"].split(","))}      # "name:from:to,..."
 r, SR = sf.read(sys.argv[1]); a, _ = sf.read(sys.argv[2]); b, _ = sf.read(sys.argv[3]); N = min(map(len, (r, a, b))); tail = r[N:]; r, a, b = r[:N], a[:N], b[:N]
 ms = lambda x: np.stack([x.mean(1), (x[:, 0] - x[:, 1]) / 2]); lr = lambda m: np.stack([m[0] + m[1], m[0] - m[1]], 1); F = 4096
 def learn(R, X):      # complex transfer, frames where they agree count, frames with an added effect do not

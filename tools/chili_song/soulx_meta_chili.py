@@ -6,7 +6,8 @@ BEAT = 60 / 128.0
 for w, p in {"chi": "CH IH1", "li": "L IY0", "dogs": "D AO1 G S", "cha": "CH AA1", "its": "IH1 T S", "ih": "IH1", "tso": "T S OW0", "bee": "B IY1", "that": "DH AE1 T",      # "it's okay" = ih + tso: in one short note the "ts" eats the vowel
              "im": "AY1 M", "jake": "JH EY1 K", "yum": "Y AH1 M", "vid": "V IH1 D", "e": "IY0", "o": "OW0", "games": "G EY1 M Z", "holes": "HH OW1 L Z", "ev": "EH1 V", "ry": "R IY0", "ar": "AA1 R", "ent": "AH0 N T",
              "po": "P OW1", "ke": "K EY0", "mon": "M AA1 N", "be": "B IY0", "fore": "F AO1 R", "cause": "K AH1 Z", "kay": "K EY1", "jeffs": "JH EH1 F S", "real": "R IH1", "ly": "L IY0", "gays": "G EY1 Z", "ru": "R UW1", "in": "IH0 N", "slime": "S L AY1", "me": "M IY0", "star": "S T AA1 R", "fish": "F IH2 SH",
-             "pat": "P AE1 T", "rick": "R IH0 K", "pa": "P AE1", "tricks": "T R IH0 K S", "em": "M AH0", "um": "AH1 M", "wait": "W EY1 T", "a": "AH0", "koff": "K AO1 F", "jer": "JH ER1", "butt": "B AH1 T"}.items(): SM.CMU[w] = [p.split()]
+             "pat": "P AE1 T", "rick": "R IH0 K", "pa": "P AE1", "tricks": "T R IH0 K S", "em": "M AH0", "um": "AH1 M", "wait": "W EY1 T", "a": "AH0", "koff": "K AO1 F", "jer": "JH ER1", "butt": "B AH1 T",
+             "big": "B IH1 G", "butts": "B AH1 T S", "loo": "L UH1", "king": "K IH0 NG", "at": "AE1 T", "pair": "P EH1 R", "of": "AH1 V"}.items(): SM.CMU[w] = [p.split()]
 D = lambda top=70: f"chi@.5={top} li@.25=62 dogs@.75=58"      # his "chili dogs": up, then it falls
 CHA = "cha@.5=67 cha@.5=67 cha@.5=67"
 VG = "vid@.5=67 e@.25=67 o@.25=69 games@.75=70 _@.25"
@@ -33,6 +34,14 @@ LINES = {      # name: (text, notes, beats). The length must add up
     "f4": ("Butt holes are okay", "butt@.5=67 holes@1.25=70 _@.25 are@.5=67 o@.5=69 kay@1.5=74 _@3.5", 8),
     "o1": ("Chili dogs chili dogs cha cha cha chili dogs", f"{D()} _@.5 {D()} {CHA} {D(72)} _@1.5", 8),
 }
+if os.environ.get("CLEAN"):      # radio version (user, 2026-12-25): no jerking off, butt holes and the "starfish" become butts; same notes, same beats
+    LINES.update({
+        "c3": ("Video games big butts and chili dogs", f"{VG} big@.5=67 butts@.75=62 _@.25 and@.5=65 _@2 {D()} _@.5", 8),
+        "p3": ("Looking at big butts before chili dogs", f"loo@.5=67 king@.5=67 at@.5=65 big@.5=70 butts@1.25=67 _@.75 be@.5=65 fore@1=67 _@.5 {D()} _@.5", 8),
+        "b3": ("The gays ruin my love for a pair of big butts", "the@.5=62 gays@1=67 ru@.5=67 in@.5=65 my@.5=62 love@1=67 for@.5=67 a@.5=65 pair@.5=67 of@.5=65 big@.5=63 butts@1=58 _@.5", 8),
+        "b4": ("Patrick's butt is m'kay with a big butt it's okay", "pa@.5=63 tricks@.5=65 butt@.75=67 is@.25=67 em@.5=65 kay@1=70 _@.25 with@.5=65 a@.25=65 big@.5=69 butt@.5=69 its@.25=67 o@.25=67 kay@1.5=65 _@.5", 8),
+        "f4": ("Big butts are okay", "big@.5=67 butts@1.25=70 _@.25 are@.5=67 o@.5=69 kay@1.5=74 _@3.5", 8),
+    })
 OCT = int(os.environ.get("OCT", "0"))      # -12 = the deep, dumb voice (tried 2026-12-24; user: "Go with the old voice")
 def parse(s): return [(None, [(float(r), 0)]) if w == "_" else (w, [(float(x.split("=")[0]), int(x.split("=")[1]) + OCT) for x in r.split("+")]) for w, r in (t.split("@") for t in s.split())]
 LINES = {k: (t, parse(n), b) for k, (t, n, b) in LINES.items()}
