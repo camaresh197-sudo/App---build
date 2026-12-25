@@ -239,6 +239,8 @@ func _s_idle() -> void:
 func _s_walk() -> void:
 	if _ground_actions(): return
 	_steer()
+const WALK_AT := 0.08      # the slightest push walks
+const WALK_MIN := 0.55     # m/s at that push; full stick is 1.35 x the fighter's walk
 func _steer() -> void:
 	var s := cmd.stick
 	if s.y < -0.62 and absf(s.x) < 0.6:
@@ -246,7 +248,7 @@ func _steer() -> void:
 		if st != "crouch": act("crouch")
 		return
 	var ax := absf(s.x)
-	if ax < 0.22:
+	if ax < WALK_AT:
 		if st != "idle": act("idle")
 		return
 	var d := int(signf(s.x))
@@ -254,8 +256,8 @@ func _steer() -> void:
 	if d != face: face = d; snap = shown; bt = 0.0; bn = 7.0
 	if run_dir == d and ax > 0.5: act("run"); return
 	if st != "walk": act("walk")
-	vel.x = move_toward(vel.x, d * ST.walk * spd() * remap(ax, 0.22, 1.0, 0.35, 1.35), ST.fric * DT)
-	rate = clampf(absf(vel.x) / (2.5 if who == "hero" else 1.9), 0.35, 2.2)
+	vel.x = move_toward(vel.x, d * lerpf(WALK_MIN, ST.walk * 1.35, clampf((ax - WALK_AT) / (1.0 - WALK_AT), 0.0, 1.0)) * spd(), ST.fric * DT)      # as fast as the stick is held
+	rate = clampf(absf(vel.x) / (2.5 if who == "hero" else 1.9), 0.22, 2.2)
 func _dash(d: int) -> void:
 	face = d; run_dir = d; back_run = false; act("dash"); vel.x = d * ST.dash * spd(); L.fx.dust(pos, -d, 6); L.sfx("dash", self)
 func _s_dash() -> void:

@@ -97,6 +97,10 @@ func _play(L) -> void:
 	_reset(L); h.meter = 0.0; _btn(10, true); _go(L, 30); ck("RB charges", h.st == "charge" and h.meter > 8, "%s %.0f" % [h.st, h.meter]); h.meter = 99.9; _go(L, 40); ck("full = power up", h.powered > 0, "%s" % h.powered); h.powered = 0.0; L.on_power(h, false)
 	_reset(L); var wx: float = h.pos.x; _ax(0, 1.0); var ran := false; for i in 60: _go(L, 1); ran = ran or h.st in ["dash", "run"]
 	ck("stick held = walks", h.st == "walk" and not ran, "%s %.1f m in 1 s" % [h.st, h.pos.x - wx])
+	var paces := []
+	for v in [0.3, 0.55, 0.8, 1.0]:
+		_reset(L); h.pos = Vector2(-5, 0); _ax(0, v); _go(L, 20); var x0: float = h.pos.x; _go(L, 30); paces.append(snappedf((h.pos.x - x0) * 2.0, 0.1)); _ax(0, 0.0); _go(L, 40)
+	ck("walking follows the stick", paces[0] > 0.4 and paces[0] < paces[1] and paces[1] < paces[2] and paces[2] < paces[3], str(paces) + " m/s")
 	_reset(L); _ax(0, 1.0); _go(L, 5); _ax(0, 0.0); _go(L, 5); _ax(0, 1.0); _go(L, 3); ck("double tap = dash", h.st == "dash", h.st); _go(L, 20); ck("then run", h.st == "run", h.st)
 	h.pos.x = 7.0; _ax(0, -1.0); _go(L, 26); ck("turns round running", h.st in ["dash", "run"] and h.face == -1, "%s %d" % [h.st, h.face]); _btn(3, true); _go(L, 4); _btn(3, false); _go(L, 5)
 	for i in 60:
