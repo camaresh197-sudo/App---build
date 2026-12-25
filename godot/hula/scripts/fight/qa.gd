@@ -43,7 +43,8 @@ func _bot(L, s: int) -> void:
 	var b = preload("res://scripts/fight/brain.gd").new(); b.setup(L, L.hero, L.jake, s + 99); b.lv = .55; L.qa_bot = b; L.brain.rng.seed = s
 func _sim(n: int) -> void:
 	for i in n:
-		m.start_run("a2_4b", 0); var L = m.boss; L.set_viewports_frozen(false); L.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; L.cut.done_now(); _bot(L, i * 7 + int(OS.get_environment("SEED")) + 1); L.qa_bot.lv = float(OS.get_environment("HLV")) if OS.get_environment("HLV") != "" else .55; L.arena.sun.shadow_enabled = false
+		seed(i * 7 + int(OS.get_environment("SEED")) + 1)      # the same seed plays the same fight
+		m.start_run("a2_4b", 0); var L = m.boss; L.set_viewports_frozen(false); L.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; L.cut.done_now(); _bot(L, i * 7 + int(OS.get_environment("SEED")) + 1); L.puke.rng.seed = i * 7 + 5; L.rng.seed = i * 7 + 9; L.qa_bot.lv = float(OS.get_environment("HLV")) if OS.get_environment("HLV") != "" else .55; L.arena.sun.shadow_enabled = false
 		var used := {}; var last := ["", ""]; var ko := []; var k := 0
 		while not L.finished and L.clock < 400.0:
 			L.tick(DT); k += 1

@@ -17,6 +17,7 @@ const CAM_MAX := 15.0                     # metres of height on screen at its wi
 const BLAST := Rect2(-32.0, -22.0, 64.0, 50.0)      # knock-out lines: about eight of his heights past the widest the screen gets
 const BODY := [["HD", "CH", .27], ["CH", "PE", .34], ["PE", "LK", .21], ["PE", "RK", .21], ["LK", "LF", .17], ["RK", "RF", .17]]
 var view := Rect2(-12, -4, 24, 12)        # what the camera shows of the stage
+var rng := RandomNumberGenerator.new()      # the fight's own dice: the faces roll the engine's on the clock
 var owed := 0.0                           # fight time not yet posed
 const FONT := "res://fonts/anton.ttf"
 var m
@@ -67,7 +68,7 @@ var danger_t := 0.0
 var end_t := 0.0
 
 func _ready() -> void:
-	mobile = OS.has_feature("mobile") or OS.has_feature("android"); font = load(FONT)
+	mobile = OS.has_feature("mobile") or OS.has_feature("android"); font = load(FONT); rng.randomize()
 	vp = SubViewport.new(); vp.own_world_3d = true; vp.msaa_3d = Viewport.MSAA_DISABLED if mobile else Viewport.MSAA_2X; vp.size = Vector2i(1280, 600) if mobile else Vector2i(1544, 720); vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; add_child(vp)
 	world = Node3D.new(); vp.add_child(world)
 	arena = Arena.new(); world.add_child(arena); arena.build(mobile)
@@ -294,7 +295,7 @@ func ledge_taken(s: int, b) -> bool: return b.foe.ledge == s and b.foe.st in ["l
 
 # ---------------------------------------------------------------- shots sent back
 func _return_shot(q: Dictionary, b) -> void:
-	q.by = b; q.v = Vector2(-q.v.x * 1.5, randf_range(-.5, 1.5)); q.d *= 1.6; q.life = 2.0; sfx("reflect", b); fx.ring(q.p, 1.0, Color.WHITE); say_at(q.p, "RETURNED!", Color("7fe8ff"))
+	q.by = b; q.v = Vector2(-q.v.x * 1.5, rng.randf_range(-.5, 1.5)); q.d *= 1.6; q.life = 2.0; sfx("reflect", b); fx.ring(q.p, 1.0, Color.WHITE); say_at(q.p, "RETURNED!", Color("7fe8ff"))
 
 # ---------------------------------------------------------------- guns, quakes, power
 func shoot(b, n: int) -> void:
@@ -302,7 +303,7 @@ func shoot(b, n: int) -> void:
 	if b.mv.get("gun", "R") == "LR": g = "GunR" if (b.mv.shots as Array).find(n) % 2 == 0 else "GunL"
 	var p: Vector3 = b.rig.pts.get(b.nm(g), Vector3(b.pos.x + b.face, b.pos.y + 1.4, 0)); var d := Vector2(b.face, 0.0)
 	if b.move == "gunair": d = Vector2(b.face, -.42).normalized()
-	elif b.mv.get("gun", "R") == "LR": d = Vector2(b.face, randf_range(-.03, .10)).normalized()
+	elif b.mv.get("gun", "R") == "LR": d = Vector2(b.face, rng.randf_range(-.03, .10)).normalized()
 	var mi: MeshInstance3D = arena.put(world, arena.kit.get("GutsSausage", SphereMesh.new()), null, p, Vector3(0, 0, 0), Vector3.ONE * 1.1, false)
 	bullets.append({"p": _2(p), "v": d * 17.0, "by": b, "n": mi, "life": 1.8, "d": 5.5}); fx.shot(p, d); sfx("gun", b); cam_kick(.10); b.vel.x -= b.face * 1.3
 func _bullets() -> void:
