@@ -8,7 +8,7 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
 | File | Lines | ~Tokens |
 |---|---:|---:|
 | `scripts/anthem.gd` | 1382 | 17419 |
-| `scripts/boss.gd` | 3056 | 45750 |
+| `scripts/boss.gd` | 3057 | 45758 |
 | `scripts/boss_hall.gd` | 1050 | 16199 |
 | `scripts/card_deck.gd` | 112 | 890 |
 | `scripts/chopper.gd` | 212 | 3021 |
@@ -273,216 +273,216 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
  257  const SLAP_CLEAR
  295  const AK_J
  315  const AK_P
- 330  const FB_J
- 331  const FB_P
- 333  func _ready() -> void
- 402  func _char(path: String, who: String, h: float) -> Dictionary
- 437  static func smooth_tracks(ap: AnimationPlayer) -> void
- 453  func _ak_bind(c: Dictionary) -> void
- 489  func _ak_apply(c: Dictionary, w: Dictionary) -> void
- 542  func _fb_rot(sk: Skeleton3D, b: Array, ax: Vector3, ang: float) -> void
- 544  func _fb_rot2(sk: Skeleton3D, b: Array, yaw: float, pitch: float) -> void
- 547  func _load_lips(path: String, c: Dictionary) -> void
- 555  func _resize() -> void
- 559  func _rows() -> void
- 566  func rt(r: int) -> float
- 570  func clip_of(r: int) -> String
- 577  func clip_t0(r: int) -> float
- 581  func word_t(r: int, i: int) -> float
- 587  func at(time: float, fn: Callable) -> void
- 591  func _timeline() -> void
- 745  func _pile_spot(fallback: float) -> float
- 751  func _groin_hit() -> void
- 759  const STRIDE_M
- 761  func _go(c: Dictionary, to: Vector2, t0: float, t1: float, anim := "walk", z1 := 0.0, base := "idl...
- 791  func hit_of(name: String, i: int) -> float
- 795  func _duo(name: String) -> void
- 818  func _duo_at(tc: float, name: String, i := 0) -> void
- 821  func _pair_mark(t0: float) -> void
- 826  func _spread_tick(c: Dictionary, dt: float) -> void
- 843  func _intro_timeline(duo_j: Vector2, duo_p: Vector2, home_j: Vector2, home_p: Vector2) -> void
- 884  func _intro_tick() -> void
- 891  func _duo_base() -> void
- 895  func _duo_bumps(r: int, w: int) -> void
- 897  func _duo_bumps_from(t0: float) -> void
- 905  func _chorus(hold_row: int, duo_j: Vector2, duo_p: Vector2, fin: bool, mode := 1) -> void
- 994  func tick(dt: float) -> void
-1077  func _on_beat(_b: int) -> void
-1080  func _row_at(tm: float) -> int
-1086  func _update_char(c: Dictionary, dt: float) -> void
-1136  func _spring_restore(c: Dictionary) -> void
-1145  const ARM_GAP
-1146  const ARM_SOFT
-1147  const ARM_TURN
-1149  func _arms_setup(c: Dictionary) -> void
-1159  func _arms_restore(c: Dictionary) -> void
-1163  func _touching(c: Dictionary) -> bool
-1167  func _personal_space(dt: float) -> void
-1177  func _arms_keep(c: Dictionary, n: Vector3, mid: Vector3, sc: float, dt: float) -> void
-1208  const JIGGLE_J
-1209  const JIGGLE_P
-1210  func _jiggle_setup(c: Dictionary) -> void
-1218  func _jiggle_restore(c: Dictionary) -> void
-1221  func _jiggle(c: Dictionary, dt: float) -> void
-1245  func _jiggle_hit(c: Dictionary, w: Vector3, power := 1.0) -> void
-1257  func _self_slap() -> void
-1266  func _blend_setup(c: Dictionary) -> void
-1281  const BLEND_VMAX
-1282  func _blend_go(c: Dictionary, k: float) -> void
-1285  func _blend_restore(c: Dictionary) -> void
-1290  static func _rv(q: Quaternion) -> Vector3
-1294  static func _rq(v: Vector3) -> Quaternion
-1297  func _blend_apply(c: Dictionary, dt: float) -> void
-1330  func _floor_setup(c: Dictionary) -> void
-1340  func _floor_restore(c: Dictionary) -> void
-1345  func _floor_keep(c: Dictionary) -> void
-1357  func _springs_apply(dt: float) -> void
-1369  func _spring_setup(c: Dictionary) -> void
-1393  func _springs(c: Dictionary, dt: float) -> void
-1440  func _play(c: Dictionary, name: String, _blend := 0.2, speed := 1.0) -> void
-1447  func _base(c: Dictionary, name: String) -> void
-1453  func _shot(c: Dictionary, name: String, _blend := 0.12, speed := 1.0, from := 0.0, dur := 0.0, hol...
-1467  func _step(beat: float, c, name: String) -> void
-1473  func _beat_of(tm: float) -> float: return roundf(tm / BEAT)
-1475  func _sing(c: Dictionary, r: int) -> void
-1480  func _set_lyric(k: String, t0: float) -> void
-1490  func _move(c: Dictionary, from: Vector2, to: Vector2, t0: float, t1: float, drop := false, z1 := 0...
-1494  func _look(c: Dictionary, side: int) -> void
-1499  func _face(c: Dictionary, shape: String, w: float, secs: float) -> void
-1502  func _face_grow(c: Dictionary, shape: String, w: float, g0: float, g1: float, t_end: float) -> void
-1504  func _blush(c: Dictionary, secs: float) -> void
-1507  func _sad(c: Dictionary, secs: float) -> void
-1510  func _surprise(c: Dictionary, secs: float) -> void
-1514  func _face_update(c: Dictionary) -> void
-1553  func _fade(c: Dictionary, a0: float, a1: float, secs: float) -> void
-1555  func _set_alpha(c: Dictionary, a: float) -> void
-1577  func _orig_a(c: Dictionary, msh: MeshInstance3D, s: int) -> float
-1581  func _clear_alpha(c: Dictionary) -> void
-1586  func _call(s: String) -> void
-1590  func eye(c: Dictionary) -> Vector2
-1592  func mouth(c: Dictionary) -> Vector2
-1594  func butt(c: Dictionary) -> Vector2
-1598  func anus(c: Dictionary) -> Vector2
-1603  func core() -> Vector2
-1606  func _b(p: Vector2, v: Vector2, kind: String, r := 5.0, col := Color.WHITE, extra := {}) -> void
-1613  func _ell(c: Vector2, rx: float, ry: float, col: Color) -> void
-1621  func _turd(p: Vector2, r: float, ang: float, sd := 0.0, sq := 0.0, a := 1.0, ln := 0.0) -> void
-1638  func _turd_build(sd: float, r: float, ln: float) -> Array
-1674  func _puddle(p: Vector2, rx: float, ry: float, sd: float, dir: float, a: float) -> void
-1685  func _heart_shades(spd := 1.0) -> void
-1692  func _cape_fan(n: int, spd: float) -> void
-1701  func _stomp(c: Dictionary, n: int, spd: float) -> void
-1711  func _star_spin(until: float, arms: int) -> void
-1715  func _star_tick(st: Dictionary) -> void
-1722  func _tape(n: int) -> void
-1730  func _jdrool(until: float, every: float) -> void
-1732  func _jdrool_tick() -> void
-1737  func _poop(big: bool) -> void
-1742  func _turds(n: int) -> void
-1754  func _turd_out() -> void
-1761  func _seat_drip(n: int) -> void
-1770  func _stink(n: int) -> void
-1778  func _kiss(c: Dictionary) -> void
-1783  func _booty(on: Dictionary, at_p := Vector2(-1e9, -1e9)) -> void
-1797  func _slap_fx(hitter: Dictionary, on: Dictionary) -> void
-1807  func _skel(c: Dictionary)
-1813  func _bone_w(c: Dictionary, b: String, off := Vector3.ZERO) -> Vector3
-1822  func _palm(c: Dictionary, side: String) -> Vector3
-1825  func _field_of(w: Vector3) -> Vector2
-1827  func _slap_draw() -> void
-1871  func _bump_ring() -> void
-1882  func _limp_hearts(n: int) -> void
-1886  func _tears(secs: float) -> void
-1889  func _tear_tick() -> void
-1896  func _clear_bullets() -> void
-1905  func at_now(delay: float, fn: Callable) -> void
-1912  func _hearts_at(c: Dictionary, n: int) -> void
-1914  func _hearts(p: Vector2, n: int) -> void
-1917  func _stars_burst(p: Vector2) -> void
-1922  func _hero(dt: float) -> void
-1933  func _bullets(dt: float) -> void
-1991  func _hurt(d: float) -> void
-1999  func _bars() -> void
-2008  func draw_bg(R: float) -> void
-2036  func draw_field(R: float) -> void
-2096  func _seg7(cv: CanvasItem, cx: float, cy: float, h: float, digit: int, col: Color) -> void
-2113  func _clock(cv: CanvasItem, cx: float, cy: float, h: float, rem: int, tl: float) -> void
-2128  func draw_hud(R: float) -> void
-2147  func _heart(p: Vector2, r: float, col: Color) -> void
-2152  func _heart_make() -> Texture2D
-2166  func _star(p: Vector2, r: float, rot: float, col: Color) -> void
-2174  func _fp_stage(p: Vector2, z := 0.0) -> Vector3
-2176  func _fp_plane(p: Vector2) -> Vector3
-2179  func _hov() -> float
-2182  func _plane_field(w: Vector3) -> Vector2
-2185  func _fp_s(p: Vector2, y0: float) -> float
-2188  func _fp_w(p: Vector2, s: float) -> Vector3
-2190  func _fp_cam() -> void
-2208  func _draw_card(cv: CanvasItem) -> void
-2224  func _card_tick() -> void
-2233  func _close_setup() -> void
-2252  func set_viewports_frozen(on: bool) -> void
-2258  func on_finish() -> void
-2267  func _singer() -> Dictionary
-2285  func _close_cam(dt: float) -> void
-2308  func _pj(w: Vector3) -> Vector3
-2313  func _pl(a: Vector3, b: Vector3, col: Color, w: float) -> void
-2321  func _pq(pts: Array, col: Color) -> void
-2335  func _anus3() -> Vector3
-2337  func _hand3() -> Vector3
-2342  func _drop3(w: Vector3, v: Vector3) -> void
-2346  func _spurt3() -> void
-2361  func _lipdrop_build() -> void
-2378  func _lipdrop(on: bool) -> void
-2381  func _lipdrop_tick(dt: float) -> void
-2390  func _cock_build() -> void
-2425  func _cock_mesh() -> ArrayMesh
-2457  func _cock_whip() -> void
-2462  func _cock_tuck() -> void
-2464  func _cock_tick(dt: float) -> void
-2485  const SPIT_PERIODS
-2486  const SPIT_AMPS
-2487  const SPIT_BOB0
-2488  const SPIT_BOB_END
-2489  const SPIT_T1
-2490  const SPIT_PULL0
-2491  const SPIT_PULL1
-2500  func _blow_depth(u: float) -> float
-2515  func _spit_build() -> void
-2532  func _spit_drop(off: Vector3, r: float, deep: float) -> void
-2540  func _spit_tick(dt: float) -> void
-2585  func _pile() -> Array
-2587  func _props(dt: float) -> void
-2648  func _props_draw(stage: bool) -> void
-2700  func _tread(w: Vector3) -> float
-2712  func _shadow(w: Vector3, r: float) -> void
-2720  func _toss_at(tr: float) -> void
-2729  func _pick() -> void
-2743  func _release() -> void
-2760  const SPREAD_SLIDE
-2761  const TOSS_GONE
-2762  const TOSS_FADE
-2763  const AIR
-2764  func _cannon_build() -> void
-2791  func _cmat(c: Color, metal: float, rough: float) -> StandardMaterial3D
-2794  func _cyl(r: float, h: float) -> CylinderMesh
-2797  func _bxm(s: Vector3) -> BoxMesh
-2800  func _cpart(msh: Mesh, pos: Vector3, rot_deg: Vector3, mt: Material) -> void
-2805  func _cannon_at(t0: float, t1: float) -> void
-2813  func _cannon_draw() -> void
-2818  func _cannon_aim() -> void
-2821  func _cannon_fire() -> void
-2836  func _cannon_stow() -> void
-2844  func _fan_chest(i: int) -> Vector3
-2847  func _pick_fan() -> int
-2861  func _fan_hit(o: Dictionary) -> Array
-2880  func tap(p: Vector2) -> bool
-2892  func _save(o: Dictionary) -> void
-2901  func _cannon_tick(dt: float) -> void
-2929  func _laser_draw() -> void
-2940  func _tshirt(p: Vector2, w: float, ang: float, col: Color, a: float) -> void
-2951  func _fp_ss(p: Vector2) -> float
-2954  func _fp_field(R: float) -> void
+ 331  const FB_J
+ 332  const FB_P
+ 334  func _ready() -> void
+ 403  func _char(path: String, who: String, h: float) -> Dictionary
+ 438  static func smooth_tracks(ap: AnimationPlayer) -> void
+ 454  func _ak_bind(c: Dictionary) -> void
+ 490  func _ak_apply(c: Dictionary, w: Dictionary) -> void
+ 543  func _fb_rot(sk: Skeleton3D, b: Array, ax: Vector3, ang: float) -> void
+ 545  func _fb_rot2(sk: Skeleton3D, b: Array, yaw: float, pitch: float) -> void
+ 548  func _load_lips(path: String, c: Dictionary) -> void
+ 556  func _resize() -> void
+ 560  func _rows() -> void
+ 567  func rt(r: int) -> float
+ 571  func clip_of(r: int) -> String
+ 578  func clip_t0(r: int) -> float
+ 582  func word_t(r: int, i: int) -> float
+ 588  func at(time: float, fn: Callable) -> void
+ 592  func _timeline() -> void
+ 746  func _pile_spot(fallback: float) -> float
+ 752  func _groin_hit() -> void
+ 760  const STRIDE_M
+ 762  func _go(c: Dictionary, to: Vector2, t0: float, t1: float, anim := "walk", z1 := 0.0, base := "idl...
+ 792  func hit_of(name: String, i: int) -> float
+ 796  func _duo(name: String) -> void
+ 819  func _duo_at(tc: float, name: String, i := 0) -> void
+ 822  func _pair_mark(t0: float) -> void
+ 827  func _spread_tick(c: Dictionary, dt: float) -> void
+ 844  func _intro_timeline(duo_j: Vector2, duo_p: Vector2, home_j: Vector2, home_p: Vector2) -> void
+ 885  func _intro_tick() -> void
+ 892  func _duo_base() -> void
+ 896  func _duo_bumps(r: int, w: int) -> void
+ 898  func _duo_bumps_from(t0: float) -> void
+ 906  func _chorus(hold_row: int, duo_j: Vector2, duo_p: Vector2, fin: bool, mode := 1) -> void
+ 995  func tick(dt: float) -> void
+1078  func _on_beat(_b: int) -> void
+1081  func _row_at(tm: float) -> int
+1087  func _update_char(c: Dictionary, dt: float) -> void
+1137  func _spring_restore(c: Dictionary) -> void
+1146  const ARM_GAP
+1147  const ARM_SOFT
+1148  const ARM_TURN
+1150  func _arms_setup(c: Dictionary) -> void
+1160  func _arms_restore(c: Dictionary) -> void
+1164  func _touching(c: Dictionary) -> bool
+1168  func _personal_space(dt: float) -> void
+1178  func _arms_keep(c: Dictionary, n: Vector3, mid: Vector3, sc: float, dt: float) -> void
+1209  const JIGGLE_J
+1210  const JIGGLE_P
+1211  func _jiggle_setup(c: Dictionary) -> void
+1219  func _jiggle_restore(c: Dictionary) -> void
+1222  func _jiggle(c: Dictionary, dt: float) -> void
+1246  func _jiggle_hit(c: Dictionary, w: Vector3, power := 1.0) -> void
+1258  func _self_slap() -> void
+1267  func _blend_setup(c: Dictionary) -> void
+1282  const BLEND_VMAX
+1283  func _blend_go(c: Dictionary, k: float) -> void
+1286  func _blend_restore(c: Dictionary) -> void
+1291  static func _rv(q: Quaternion) -> Vector3
+1295  static func _rq(v: Vector3) -> Quaternion
+1298  func _blend_apply(c: Dictionary, dt: float) -> void
+1331  func _floor_setup(c: Dictionary) -> void
+1341  func _floor_restore(c: Dictionary) -> void
+1346  func _floor_keep(c: Dictionary) -> void
+1358  func _springs_apply(dt: float) -> void
+1370  func _spring_setup(c: Dictionary) -> void
+1394  func _springs(c: Dictionary, dt: float) -> void
+1441  func _play(c: Dictionary, name: String, _blend := 0.2, speed := 1.0) -> void
+1448  func _base(c: Dictionary, name: String) -> void
+1454  func _shot(c: Dictionary, name: String, _blend := 0.12, speed := 1.0, from := 0.0, dur := 0.0, hol...
+1468  func _step(beat: float, c, name: String) -> void
+1474  func _beat_of(tm: float) -> float: return roundf(tm / BEAT)
+1476  func _sing(c: Dictionary, r: int) -> void
+1481  func _set_lyric(k: String, t0: float) -> void
+1491  func _move(c: Dictionary, from: Vector2, to: Vector2, t0: float, t1: float, drop := false, z1 := 0...
+1495  func _look(c: Dictionary, side: int) -> void
+1500  func _face(c: Dictionary, shape: String, w: float, secs: float) -> void
+1503  func _face_grow(c: Dictionary, shape: String, w: float, g0: float, g1: float, t_end: float) -> void
+1505  func _blush(c: Dictionary, secs: float) -> void
+1508  func _sad(c: Dictionary, secs: float) -> void
+1511  func _surprise(c: Dictionary, secs: float) -> void
+1515  func _face_update(c: Dictionary) -> void
+1554  func _fade(c: Dictionary, a0: float, a1: float, secs: float) -> void
+1556  func _set_alpha(c: Dictionary, a: float) -> void
+1578  func _orig_a(c: Dictionary, msh: MeshInstance3D, s: int) -> float
+1582  func _clear_alpha(c: Dictionary) -> void
+1587  func _call(s: String) -> void
+1591  func eye(c: Dictionary) -> Vector2
+1593  func mouth(c: Dictionary) -> Vector2
+1595  func butt(c: Dictionary) -> Vector2
+1599  func anus(c: Dictionary) -> Vector2
+1604  func core() -> Vector2
+1607  func _b(p: Vector2, v: Vector2, kind: String, r := 5.0, col := Color.WHITE, extra := {}) -> void
+1614  func _ell(c: Vector2, rx: float, ry: float, col: Color) -> void
+1622  func _turd(p: Vector2, r: float, ang: float, sd := 0.0, sq := 0.0, a := 1.0, ln := 0.0) -> void
+1639  func _turd_build(sd: float, r: float, ln: float) -> Array
+1675  func _puddle(p: Vector2, rx: float, ry: float, sd: float, dir: float, a: float) -> void
+1686  func _heart_shades(spd := 1.0) -> void
+1693  func _cape_fan(n: int, spd: float) -> void
+1702  func _stomp(c: Dictionary, n: int, spd: float) -> void
+1712  func _star_spin(until: float, arms: int) -> void
+1716  func _star_tick(st: Dictionary) -> void
+1723  func _tape(n: int) -> void
+1731  func _jdrool(until: float, every: float) -> void
+1733  func _jdrool_tick() -> void
+1738  func _poop(big: bool) -> void
+1743  func _turds(n: int) -> void
+1755  func _turd_out() -> void
+1762  func _seat_drip(n: int) -> void
+1771  func _stink(n: int) -> void
+1779  func _kiss(c: Dictionary) -> void
+1784  func _booty(on: Dictionary, at_p := Vector2(-1e9, -1e9)) -> void
+1798  func _slap_fx(hitter: Dictionary, on: Dictionary) -> void
+1808  func _skel(c: Dictionary)
+1814  func _bone_w(c: Dictionary, b: String, off := Vector3.ZERO) -> Vector3
+1823  func _palm(c: Dictionary, side: String) -> Vector3
+1826  func _field_of(w: Vector3) -> Vector2
+1828  func _slap_draw() -> void
+1872  func _bump_ring() -> void
+1883  func _limp_hearts(n: int) -> void
+1887  func _tears(secs: float) -> void
+1890  func _tear_tick() -> void
+1897  func _clear_bullets() -> void
+1906  func at_now(delay: float, fn: Callable) -> void
+1913  func _hearts_at(c: Dictionary, n: int) -> void
+1915  func _hearts(p: Vector2, n: int) -> void
+1918  func _stars_burst(p: Vector2) -> void
+1923  func _hero(dt: float) -> void
+1934  func _bullets(dt: float) -> void
+1992  func _hurt(d: float) -> void
+2000  func _bars() -> void
+2009  func draw_bg(R: float) -> void
+2037  func draw_field(R: float) -> void
+2097  func _seg7(cv: CanvasItem, cx: float, cy: float, h: float, digit: int, col: Color) -> void
+2114  func _clock(cv: CanvasItem, cx: float, cy: float, h: float, rem: int, tl: float) -> void
+2129  func draw_hud(R: float) -> void
+2148  func _heart(p: Vector2, r: float, col: Color) -> void
+2153  func _heart_make() -> Texture2D
+2167  func _star(p: Vector2, r: float, rot: float, col: Color) -> void
+2175  func _fp_stage(p: Vector2, z := 0.0) -> Vector3
+2177  func _fp_plane(p: Vector2) -> Vector3
+2180  func _hov() -> float
+2183  func _plane_field(w: Vector3) -> Vector2
+2186  func _fp_s(p: Vector2, y0: float) -> float
+2189  func _fp_w(p: Vector2, s: float) -> Vector3
+2191  func _fp_cam() -> void
+2209  func _draw_card(cv: CanvasItem) -> void
+2225  func _card_tick() -> void
+2234  func _close_setup() -> void
+2253  func set_viewports_frozen(on: bool) -> void
+2259  func on_finish() -> void
+2268  func _singer() -> Dictionary
+2286  func _close_cam(dt: float) -> void
+2309  func _pj(w: Vector3) -> Vector3
+2314  func _pl(a: Vector3, b: Vector3, col: Color, w: float) -> void
+2322  func _pq(pts: Array, col: Color) -> void
+2336  func _anus3() -> Vector3
+2338  func _hand3() -> Vector3
+2343  func _drop3(w: Vector3, v: Vector3) -> void
+2347  func _spurt3() -> void
+2362  func _lipdrop_build() -> void
+2379  func _lipdrop(on: bool) -> void
+2382  func _lipdrop_tick(dt: float) -> void
+2391  func _cock_build() -> void
+2426  func _cock_mesh() -> ArrayMesh
+2458  func _cock_whip() -> void
+2463  func _cock_tuck() -> void
+2465  func _cock_tick(dt: float) -> void
+2486  const SPIT_PERIODS
+2487  const SPIT_AMPS
+2488  const SPIT_BOB0
+2489  const SPIT_BOB_END
+2490  const SPIT_T1
+2491  const SPIT_PULL0
+2492  const SPIT_PULL1
+2501  func _blow_depth(u: float) -> float
+2516  func _spit_build() -> void
+2533  func _spit_drop(off: Vector3, r: float, deep: float) -> void
+2541  func _spit_tick(dt: float) -> void
+2586  func _pile() -> Array
+2588  func _props(dt: float) -> void
+2649  func _props_draw(stage: bool) -> void
+2701  func _tread(w: Vector3) -> float
+2713  func _shadow(w: Vector3, r: float) -> void
+2721  func _toss_at(tr: float) -> void
+2730  func _pick() -> void
+2744  func _release() -> void
+2761  const SPREAD_SLIDE
+2762  const TOSS_GONE
+2763  const TOSS_FADE
+2764  const AIR
+2765  func _cannon_build() -> void
+2792  func _cmat(c: Color, metal: float, rough: float) -> StandardMaterial3D
+2795  func _cyl(r: float, h: float) -> CylinderMesh
+2798  func _bxm(s: Vector3) -> BoxMesh
+2801  func _cpart(msh: Mesh, pos: Vector3, rot_deg: Vector3, mt: Material) -> void
+2806  func _cannon_at(t0: float, t1: float) -> void
+2814  func _cannon_draw() -> void
+2819  func _cannon_aim() -> void
+2822  func _cannon_fire() -> void
+2837  func _cannon_stow() -> void
+2845  func _fan_chest(i: int) -> Vector3
+2848  func _pick_fan() -> int
+2862  func _fan_hit(o: Dictionary) -> Array
+2881  func tap(p: Vector2) -> bool
+2893  func _save(o: Dictionary) -> void
+2902  func _cannon_tick(dt: float) -> void
+2930  func _laser_draw() -> void
+2941  func _tshirt(p: Vector2, w: float, ang: float, col: Color, a: float) -> void
+2952  func _fp_ss(p: Vector2) -> float
+2955  func _fp_field(R: float) -> void
 ```
 
 ## `scripts/boss_hall.gd`

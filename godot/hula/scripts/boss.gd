@@ -321,14 +321,15 @@ const AK_P := {
 	"blink": {"eyeBlink_LR": 1.0},
 	"look_left": {"eyeLookOutLeft": 1.0, "eyeLookInRight": 1.0}, "look_right": {"eyeLookInLeft": 1.0, "eyeLookOutRight": 1.0},
 	"look_up": {"eyeLookUp_LR": 1.0}, "look_down": {"eyeLookDown_LR": 1.0},
-	"smile": {"mouthSmile_LR": 1.0, "cheekSquint_LR": .40}, "frown": {"mouthFrown_LR": 1.0},
-	"surprised": {"eyeWide_LR": 1.0, "browInnerUp": .6, "browOuterUp_LR": .5, "jawOpen": .25, "eyePop_L": .5, "eyePop_R": .5},
-	"tongue_out": {"tongueOut": 1.0, "jawOpen": .45},
-	"derp": {"eyeLookIn_LR": .9, "eyeBlinkLeft": .5, "tongueOut": 1.0, "jawOpen": .35},
+	"smile": {"mouthSmile_LR": 1.0, "cheekSquint_LR": .40},
+	"frown": {"mouthFrown_LR": 1.0, "browDown_LR": .75},
+	"surprised": {"eyeWide_LR": 1.0, "browInnerUp": 1.0, "browOuterUp_LR": 1.0, "jawOpen": .40, "eyePop_L": 1.0, "eyePop_R": 1.0},
+	"tongue_out": {"tongueOut": 1.0, "jawOpen": .75},
+	"derp": {"eyeLookIn_LR": .95, "eyeBlinkLeft": .48, "tongueOut": 1.0, "jawOpen": .68},
 }
 # per-character bone limits (deg) for the face bones; axes are the bones' local axes as exported (checked by render)
 const FB_J := {"jaw": 20.0, "eye_yaw": 28.0, "eye_pitch": 22.0, "lid": 38.0}
-const FB_P := {"jaw": 16.0, "eye_yaw": 28.0, "eye_pitch": 22.0, "lid": 88.0}
+const FB_P := {"jaw": 22.0, "eye_yaw": 28.0, "eye_pitch": 22.0, "lid": 86.0}
 
 func _ready() -> void:
 	_cx = m._right() * 0.5
@@ -529,9 +530,9 @@ func _ak_apply(c: Dictionary, w: Dictionary) -> void:
 		if fb.has("lidL" + b): _fb_rot(sk, fb["lidL" + b], Vector3.RIGHT, -deg_to_rad(6.0) * float(o.get("eyeSquint" + sd, 0.0)) + pitch * 0.2)
 	var tu := maxf(float(o.get("@tongue_up", 0.0)), float(o.get("tongueOut", 0.0)))
 	if fb.has("tongue.2"): _fb_rot(sk, fb["tongue.2"], Vector3.RIGHT, -deg_to_rad(20.0) * tu)
-	elif fb.has("tongue_2"): _fb_rot(sk, fb["tongue_2"], Vector3.RIGHT, deg_to_rad(30.0) * tu)
+	elif fb.has("tongue_2"): _fb_rot(sk, fb["tongue_2"], Vector3.RIGHT, -deg_to_rad(14.0) * tu)
 	if fb.has("tongue.3"): _fb_rot(sk, fb["tongue.3"], Vector3.RIGHT, -deg_to_rad(35.0) * tu)
-	elif fb.has("tongue_3"): _fb_rot(sk, fb["tongue_3"], Vector3.RIGHT, deg_to_rad(55.0) * tu)
+	elif fb.has("tongue_3"): _fb_rot(sk, fb["tongue_3"], Vector3.RIGHT, -deg_to_rad(24.0) * tu)
 	if fb.has("shades"):
 		var pk := float(o.get("@peek", 0.0))
 		var r: Transform3D = fb.shades[1]

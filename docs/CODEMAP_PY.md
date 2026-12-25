@@ -11,6 +11,7 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
 | `tools/boss_duet/moves.py` | 390 | 10836 |
 | `tools/boss_jeff/build_jeff.py` | 2192 | 36809 |
 | `tools/boss_jeff/v2/build_parts.py` | 410 | 13397 |
+| `tools/boss_starfish/fix_patrick_glb.py` | 1016 | 12121 |
 | `tools/jake_level/build_jungle_kit.py` | 1341 | 15237 |
 | `tools/pillar_anims/clips.py` | 885 | 11874 |
 | `tools/pillar_audio/build_songs.py` | 854 | 11398 |
@@ -320,6 +321,35 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
  377  def boot_extra
  399  def cape_extra
  401    def at
+```
+
+## `tools/boss_starfish/fix_patrick_glb.py`
+
+```text
+  59  def load_glb
+  70  def read_raw_buf
+  83  def read_acc
+ 102  def read_image
+ 109  def encode_png
+ 115  def compute_tangents
+ 156  def fix_winding
+ 166  def remove_degenerate_tris
+ 174  def compact_prim
+ 194  def slerp_q
+ 211  def fix_textures
+ 287  def make_zombie_textures
+ 338  def decimate_preserve_details
+ 412  class GLBBuilder
+ 413    def __init__
+ 418    def add_bv
+ 430    def add_acc
+ 446    def add_sparse_vec3
+ 473    def write
+ 491  def build_glb_from_parts
+ 570  def main
+ 585    def load_prim
+ 775    def remap_joints
+ 808    def is_face_bone
 ```
 
 ## `tools/jake_level/build_jungle_kit.py`
