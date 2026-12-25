@@ -52,6 +52,7 @@ func _ready() -> void:
 			frames.append(load("res://art/ship_%03d.webp" % i))
 		ship_tex = frames
 	Save.load_all()
+	controls = preload("res://scripts/fight/pad_ui.gd").new(self)
 	menu = Menu.new(self)
 	map = Map.new(self)
 	if not skip_hero:
@@ -63,9 +64,11 @@ func _ready() -> void:
 	if "--boss" in OS.get_cmdline_user_args(): start_run.call_deferred("a3_4", 0)   # test: straight into the boss fight
 	if "--anthem" in OS.get_cmdline_user_args(): start_run.call_deferred("a3_3b", 0)   # test: straight into the pre-boss anthem level
 	if "--pillar" in OS.get_cmdline_user_args(): start_run.call_deferred("a3_4b", 0)   # test: straight into The Pillar of Jeff
+	if "--jakefight" in OS.get_cmdline_user_args(): start_run.call_deferred("a2_4b", 0)   # test: straight into the platform fight with Jake
 	if "--jake" in OS.get_cmdline_user_args(): start_run.call_deferred("a2_4", 0)   # test: straight into Jake's Chili Run
 
 var snd: Node
+var controls                         # the CONTROLS screen, and walking the menus with a pad (fight/pad_ui.gd)
 var card: Node2D      # the title card (title_card.gd)
 func on_title() -> bool: return state == S.MENU and not map.in_map and not menu.in_hub and boss == null and not (cutscene and cutscene.is_active())
 var cutscene: Node
@@ -77,6 +80,12 @@ var touch_start := Vector2.ZERO
 var player_start := Vector2.ZERO
 
 func _input(e: InputEvent) -> void:
+	if controls and controls.input(e): get_viewport().set_input_as_handled(); return
+	if controls and controls.on:      # its buttons only
+		if e is InputEventScreenTouch and e.pressed:
+			for b in buttons:
+				if (b[0] as Rect2).has_point(_to_field(e.position)): snd.sfx("click"); (b[1] as Callable).call(); break
+		return
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_ESCAPE, KEY_P] and state == S.PLAY:
 		set_paused(not paused); get_viewport().set_input_as_handled(); return
 	# touch only (the project turns mouse clicks into touches too). The hero moves by how far the finger has dragged,
@@ -163,6 +172,11 @@ func start_run(level_id := "", goal := 0) -> void:
 		# v51 The Pillar of Jeff: first-person robot suit, singing intro, circle + climb the pillar, duel Jeff on the center stage
 		boss = preload("res://scripts/pillar.gd").new(); boss.m = self; add_child(boss)
 		player = Vector2(_right() * 0.5, 300); target = player
+		_want = "boss"; snd.stop_music()
+		return
+	if nd.has("fight"):
+		# Jake's Second Helping: he comes back for a platform fight on the temple roof (scripts/fight)
+		boss = preload("res://scripts/fight/level.gd").new(); boss.m = self; add_child(boss)
 		_want = "boss"; snd.stop_music()
 		return
 	if nd.has("jake"):
@@ -413,6 +427,7 @@ func _pause_menu(R: float) -> void:
 	draw_string(f, Vector2(R / 2 - w / 2, 110), "PAUSED", HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color("ffd32a"))
 	_btn(Rect2(R / 2 - 110, 136, 220, 46), "RESUME", Color("2ecc71"), func(): set_paused(false), 22)
 	_btn(Rect2(R / 2 - 110, 192, 220, 40), "RESTART", Color("0984e3"), func(): set_paused(false); snd.stop_music(); snd.stop_vox(); start_run(run_level, run_target), 18)
+	if run_level in ["a2_4", "a2_4b"]: _btn(Rect2(R / 2 - 110, 290, 220, 34), "CONTROLS", Color("8e44ad"), func(): controls.open(), 16)
 	_btn(Rect2(R / 2 - 110, 242, 220, 40), "QUIT TO MAP", Color("636e72"), func(): set_paused(false); snd.stop_music(); snd.stop_vox(); _back_to_map(), 18)
 
 func _right() -> float:
@@ -469,6 +484,8 @@ func _draw() -> void:
 		if state == S.PICK: _pick(R)
 		if paused: _pause_menu(R)
 	if cutscene: cutscene.draw(self)
+	if controls.on: draw_set_transform(Vector2.ZERO); controls.tick(get_process_delta_time()); controls.draw()
+	controls.draw_sel()
 	_toast(R)
 	draw_set_transform(Vector2.ZERO)
 	if Save.data.opt.fps: _fps(R)
@@ -603,8 +620,9 @@ func _wrap(text: String, f: Font, fs: int, w: float) -> Array:
 func _over(R: float) -> void:
 	var f := ThemeDB.fallback_font
 	var title := ("SURVIVED THE SONG!" if boss else "LEVEL CLEAR!") if won else "KNOCKED OUT!"
+	if boss and boss.has_method("over_title"): title = boss.over_title(won)
 	var col := Color("2ecc71") if won else Color("ff4757")
-	draw_string(f, Vector2(R / 2 - 150, 145), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, col)
+	draw_string(f, Vector2(R / 2 - maxf(150.0, f.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x / 2.0), 145), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, col)
 	draw_string(f, Vector2(R / 2 - 60, 178), "Score %d" % score, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE)
 	if won:
 		for i in 3:

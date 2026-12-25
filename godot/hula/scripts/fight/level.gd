@@ -1,0 +1,469 @@
+extends Node
+# Jake, round two: a platform brawl on the temple roof. Percent damage, three lives each, knock him off the screen. Same interface to main.gd as the
+# other boss levels. body.gd moves the fighters, moves_*.gd is what they can do, brain.gd plays Jake, pad.gd reads the player.
+const A = preload("res://scripts/fight/anim.gd")
+const Body = preload("res://scripts/fight/body.gd")
+const Pad = preload("res://scripts/fight/pad.gd")
+const Arena = preload("res://scripts/fight/arena.gd")
+const Save = preload("res://scripts/save.gd")
+const TouchArt = preload("res://scripts/fight/touch_art.gd")
+const HALF := 8.6
+const DEPTH := 1.7
+const PLATS := Arena.PLATS
+const DT := 1.0 / 60.0
+const BLAST := Rect2(-16.5, -10.0, 33.0, 25.5)
+const FONT := "res://fonts/anton.ttf"
+var m
+var first_person := true
+var vp: SubViewport
+var world: Node3D
+var arena
+var fx
+var pad
+var brain
+var hero
+var jake
+var both: Array = []
+var bullets: Array = []
+var phase := "intro"            # intro | ready | fight | end
+var pt := 0.0                   # seconds in this phase
+var acc := 0.0
+var slow := 1.0                 # time runs this much slower
+var slow_t := 0.0
+var clock := 0.0
+var beat := 0.0
+var shake := 0.0
+var cam_p := Vector3(0, 2.6, 22)
+var cam_look := Vector2(0, 2.0)
+var flash := 0.0
+var flash_c := Color.WHITE
+var words: Array = []           # [text, colour, seconds left, seconds, size]
+var pops: Array = []            # damage numbers: [pos, text, colour, life]
+var bump := {"hero": 0.0, "jake": 0.0}
+var font: Font
+var finished := false
+var frozen := false
+var mobile := false
+var cut                         # intro and outro (cut.gd)
+var snd := {}
+var chans: Array = []
+var qa_bot = null               # test: the computer plays the hero too
+var trails := {}
+var guard_m := {}
+var aura := {}
+var hoop: Node3D
+var beam: MeshInstance3D
+var mark: MeshInstance3D
+var final_ko := false
+var result := ""
+var danger_t := 0.0
+var end_t := 0.0
+
+func _ready() -> void:
+	mobile = OS.has_feature("mobile") or OS.has_feature("android"); font = load(FONT)
+	vp = SubViewport.new(); vp.own_world_3d = true; vp.msaa_3d = Viewport.MSAA_DISABLED if mobile else Viewport.MSAA_2X; vp.size = Vector2i(1280, 600) if mobile else Vector2i(1544, 720); vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; add_child(vp)
+	world = Node3D.new(); vp.add_child(world)
+	arena = Arena.new(); world.add_child(arena); arena.build(mobile)
+	fx = preload("res://scripts/fight/fx.gd").new(); world.add_child(fx); fx.cam = arena.cam
+	pad = Pad.new()
+	var rh = preload("res://scripts/fight/rig_hero.gd").new(); world.add_child(rh); rh.build(self); rh.scale = Vector3.ONE * 1.10
+	var rj = preload("res://scripts/fight/rig_jake.gd").new(); world.add_child(rj); rj.build(); rj.scale = Vector3.ONE * 1.12
+	hero = Body.new(); hero.setup(self, "hero", rh, preload("res://scripts/fight/moves_hero.gd")); jake = Body.new(); jake.setup(self, "jake", rj, preload("res://scripts/fight/moves_jake.gd"))
+	hero.foe = jake; jake.foe = hero; both = [hero, jake]
+	brain = preload("res://scripts/fight/brain.gd").new(); brain.setup(self, jake, hero, int(get_meta("seed")) if has_meta("seed") else randi())
+	_props(); _audio()
+	hero.pos = Vector2(-4.2, 0); jake.pos = Vector2(4.2, 0); jake.face = -1
+	cut = preload("res://scripts/fight/cut.gd").new(); cut.setup(self)
+	if has_meta("nointro"): cut.done_now()
+	else: cut.start()
+	_camera(1.0, true)
+
+func _props() -> void:
+	for b in both:
+		var col := pcol(b); trails[b.who] = {}
+		for j in ["LH", "RH", "LF", "RF", "RK"]: trails[b.who][j] = fx.ribbon(col)
+		var g := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 1.0; sm.height = 2.0; sm.radial_segments = 32; sm.rings = 16; g.mesh = sm; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.visible = false
+		var s := Shader.new(); s.code = "shader_type spatial;\nrender_mode unshaded, blend_add, depth_draw_never, shadows_disabled;\nuniform vec3 col = vec3(0.3, 0.8, 1.0);\nuniform float hp = 1.0;\nuniform float hit = 0.0;\nvoid fragment(){ float f = pow(1.0 - abs(dot(NORMAL, VIEW)), 1.6); vec2 h = UV * vec2(26.0, 15.0); h.x += step(1.0, mod(h.y, 2.0)) * 0.5; vec2 c = abs(fract(h) - 0.5); float hex = smoothstep(0.40, 0.48, max(c.x, c.y)); vec3 k = mix(vec3(1.0, 0.2, 0.15), col, hp); ALBEDO = k * (0.6 + f * 1.5 + hit); ALPHA = clamp(0.10 + f * 0.75 + hex * 0.16 + hit * 0.4, 0.0, 0.9); }"
+		var mt := ShaderMaterial.new(); mt.shader = s; mt.set_shader_parameter("col", Vector3(col.r, col.g, col.b)); g.material_override = mt; world.add_child(g); guard_m[b.who] = g
+		var a := MeshInstance3D.new(); var cm := CapsuleMesh.new(); cm.radius = .72; cm.height = 2.7; a.mesh = cm; a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; a.visible = false
+		var s2 := Shader.new(); s2.code = "shader_type spatial;\nrender_mode unshaded, blend_add, depth_draw_never, cull_front, shadows_disabled;\nuniform vec3 col = vec3(1.0, 0.7, 0.1);\nvoid vertex(){ float w = sin(VERTEX.y * 7.0 - TIME * 14.0 + VERTEX.x * 5.0) * 0.07; VERTEX += NORMAL * w * (0.5 + VERTEX.y * 0.5); }\nvoid fragment(){ float f = abs(dot(NORMAL, VIEW)); float fl = 0.65 + 0.35 * sin(UV.x * 38.0 + TIME * 9.0) * sin(UV.y * 16.0 + TIME * 17.0); ALBEDO = col * 1.5; ALPHA = pow(1.0 - f, 1.3) * 0.0 + pow(f, 2.0) * 0.30 * fl; }"
+		var m2 := ShaderMaterial.new(); m2.shader = s2; m2.set_shader_parameter("col", Vector3(col.r, col.g, col.b)); a.material_override = m2; world.add_child(a); aura[b.who] = a
+	# his hula hoop, for the rising spin and while he is powered up
+	hoop = Node3D.new(); world.add_child(hoop); hoop.visible = false
+	for i in 24: var tm := CapsuleMesh.new(); tm.radius = .045; tm.height = .30; tm.radial_segments = 8; tm.rings = 2; var a := TAU * i / 24.0; var mi: MeshInstance3D = arena.put(hoop, tm, arena.mat(Color.WHITE, .3, 0.0, Color("ff3fa8") if i % 2 else Color("35e8ff"), 1.0), Vector3(cos(a), 0, sin(a)) * .98, Vector3.ZERO, Vector3.ONE, false); mi.basis = Basis(Quaternion(Vector3.UP, Vector3(-sin(a), 0, cos(a))))
+	beam = MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(1, .035, .035); beam.mesh = bm; beam.material_override = arena.mat(Color(1, .1, .1), .3, 0, Color("ff2020"), 4.0); beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; beam.visible = false; world.add_child(beam)
+	# the mark on the floor that shows how far a held smash will carry
+	mark = MeshInstance3D.new(); var pm := PrismMesh.new(); pm.size = Vector3(.5, .42, .06); mark.mesh = pm; mark.material_override = arena.mat(Color("ffe066"), .3, 0, Color("ffc020"), 2.6); mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mark.visible = false; world.add_child(mark)
+
+func pcol(b) -> Color: return Color("ffcf3a") if b.who == "hero" else Color("ff4a5e")
+
+# ---------------------------------------------------------------- sound
+func _audio() -> void:
+	for f in ["whoosh_s", "whoosh_m", "whoosh_h", "hit_l", "hit_m", "hit_h", "ko", "jump", "djump", "land", "land_h", "thud", "dash", "step", "dodge", "roll", "tech", "perfect", "guard", "shield_break", "smash_charge", "smash_go", "charge", "power_up", "power_end", "hoop", "slide", "quake", "draw", "gun", "bullet_hit", "reflect", "ledge", "respawn", "count", "go", "game", "boot", "click", "strap", "bite", "pocket", "reform", "fall_out"]:
+		var p := "res://audio/fight/%s.ogg" % f
+		if ResourceLoader.exists(p): snd[f] = load(p)
+	for i in 14: var a := AudioStreamPlayer.new(); a.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"; add_child(a); chans.append(a)
+func sfx(n: String, b = null, vol := 1.0) -> void:
+	if not snd.has(n): return
+	var pick: AudioStreamPlayer = chans[0]
+	for c in chans:
+		if not c.playing: pick = c; break
+	pick.stream = snd[n]; pick.set_meta("n", n); pick.volume_db = linear_to_db(clampf(vol, .01, 2.0) * _vol()); pick.pitch_scale = randf_range(.94, 1.06) * (.88 if b == jake and n.begins_with("whoosh") else 1.0) * (1.0 if n in ["count", "go", "game", "boot", "power_up"] else 1.0); pick.play()
+func _vol() -> float: return 1.0 if AudioServer.get_bus_index("SFX") >= 0 else clampf(float(Save.data.opt.sfx) / 10.0, 0.0, 1.0)
+func stop_sfx(n: String) -> void:
+	for c in chans: if c.playing and c.get_meta("n", "") == n: c.stop()
+
+# ---------------------------------------------------------------- main loop
+func tick(dt: float) -> void:
+	if frozen or finished: return
+	pt += dt; clock += dt; flash = maxf(0.0, flash - dt * 3.0)
+	if slow_t > 0.0: slow_t -= dt; if slow_t <= 0.0: slow = 1.0
+	beat = clock / BEAT      # the lights pulse; there is no song here yet
+	acc = minf(acc + dt * slow, DT * 4.0)
+	while acc >= DT: acc -= DT; _step()
+	if cut.on: cut.tick(dt)
+	for b in both: b.draw_pose(dt * slow, acc / DT)
+	_dress(dt); fx.tick(dt * slow); arena.tick(dt, beat); _camera(dt)
+	for w in words: w[2] -= dt
+	words = words.filter(func(w): return w[2] > 0.0)
+	for p in pops: p[3] -= dt; p[0] += Vector2(0, dt * 1.6)
+	pops = pops.filter(func(p): return p[3] > 0.0)
+	for k in bump: bump[k] = maxf(0.0, bump[k] - dt * 4.0)
+	if phase == "ready":
+		if pt > 0.0 and int(pt / .7) != int((pt - dt) / .7) and pt < 2.1: sfx("count")
+		if pt >= 2.1:
+			phase = "fight"; pt = 0.0; say("FIGHT!", Color("ffe066"), 1.0, 74); sfx("go"); pad.clear()
+			for b in both: b.act("idle")
+	elif phase == "end":
+		end_t += dt; _ending(dt)
+		if end_t > 6.6: finished = true; m.hp = [0.0, 30.0, 60.0, 100.0][clampi(hero.stocks, 0, 3)] if result == "win" else 0.0; m.score = int(hero.stats.dealt * 10.0) + hero.stocks * 1000; m._finish(result == "win")
+# the winner takes a bow in the middle of the roof
+var drop: Node3D
+var drop_v := Vector3.ZERO
+func _ending(dt: float) -> void:
+	var w = hero if result == "win" else jake
+	if end_t >= 1.9 and end_t - dt < 1.9:
+		w.ground = true; w.plat = 0; w.pos = Vector2(-.5 if w == hero else -1.5, 0); w.vel = Vector2.ZERO; w.push = Vector2.ZERO; w.powered = 0.0; on_power(w, false); w.hidden = false; w.face = 1; w.front = 1.0; w.yaw = .28; w.act("scene", "win"); flash = 1.0; flash_c = Color.WHITE
+		for q in bullets: (q.n as Node).queue_free()
+		bullets = []; _camera(1.0, true)
+		if w == hero:      # what is left of the console comes back down
+			drop = Node3D.new(); world.add_child(drop); drop.position = Vector3(1.25, 9.0, .5); drop_v = Vector3(0, -4.0, 0); jake.rig.screen("low")
+			for q in [["Visor", Vector3.ZERO], ["Console", Vector3(0, 0, .066)], ["PadL", Vector3(.15, -.02, .05)], ["PadR", Vector3(-.128, 0, .066)]]:
+				var src := jake.rig.props[q[0]] as MeshInstance3D; var mi := MeshInstance3D.new(); mi.mesh = src.mesh; mi.position = q[1]; drop.add_child(mi)
+				for s in src.mesh.get_surface_count(): mi.set_surface_override_material(s, src.get_surface_override_material(s))
+			drop.scale = Vector3.ONE * 1.5
+		else: say("GG EZ", Color("ff4a5e"), 4.4, 64)
+	if w == jake and end_t > 3.9 and w.clip == "win": w.act("scene", "taunt"); w.front = .55
+	if w == jake and w.clip == "taunt" and w.cf > 42.0: w.cf = 0.0; sfx("step", w)
+	if drop:
+		drop_v.y -= 26.0 * dt; drop.position += drop_v * dt; drop.rotation += Vector3(drop_v.y * .5, .6, drop_v.x) * dt * (1.0 if drop.position.y > .2 else 0.0)
+		if drop.position.y < .17 and drop_v.y < 0.0:
+			drop.position.y = .17
+			if drop_v.y < -2.2: sfx("thud" if drop_v.y < -8.0 else "click"); fx.burst(Vector2(drop.position.x, .2), Color("ffb040"), int(-drop_v.y * 1.4), 6.0); fx.dust(Vector2(drop.position.x, 0), 0, 5); cam_kick(-drop_v.y * .02); drop_v = Vector3(.5, -drop_v.y * .34, .1)
+			else: drop_v = Vector3.ZERO; drop.rotation = drop.rotation.lerp(Vector3(-.25, .15, .1), minf(1.0, dt * 14.0))
+		if end_t > 3.4 and randf() < dt * 7.0: fx.burst(Vector2(drop.position.x + randf_range(-.2, .2), .3), Color("7fe8ff"), 4, 3.5); fx.smoke(Vector2(drop.position.x, .4), .14)
+		jake.rig.screen("low", 1.0 if int(clock * (9.0 if end_t < 5.0 else 3.0)) % 2 == 0 else 0.1)
+const BEAT := 60.0 / 150.0
+
+func _step() -> void:
+	if phase == "fight" or (phase == "end" and not cut.on):
+		if qa_bot: qa_bot.step()
+		else: pad.feed(hero.cmd)
+		if phase == "fight":
+			brain.lv = clampf(.30 + .16 * (3 - jake.stocks) + (.10 if jake.powered > 0 else 0.0), 0.0, .85); brain.step()
+		else: for b in both: b.cmd.stick = Vector2.ZERO; b.cmd.held = {}; b.cmd.buf = {}
+	for b in both: b.step()
+	if phase == "intro": return
+	_hits(); _bullets()
+	for b in both:
+		if b.st in ["dead", "scene", "float"]: continue
+		if not BLAST.has_point(b.pos + Vector2(0, 1)): _ko(b)
+	# they do not stand inside each other
+	var d: float = hero.pos.x - jake.pos.x
+	if hero.ground and jake.ground and hero.plat == jake.plat and absf(d) < .72 and not (hero.st in ["roll", "dodge", "ledgeup"]) and not (jake.st in ["roll", "dodge", "ledgeup"]):
+		var p: float = (.72 - absf(d)) * .12 * (signf(d) if d != 0.0 else 1.0); hero.pos.x = clampf(hero.pos.x + p, PLATS[hero.plat][0], PLATS[hero.plat][1]); jake.pos.x = clampf(jake.pos.x - p, PLATS[jake.plat][0], PLATS[jake.plat][1])
+
+func _2(v: Vector3) -> Vector2: return Vector2(v.x, v.y)
+func balls(b) -> Array:      # where he can be hit
+	var o := []; var k: float = 1.0 if b.who == "hero" else 1.12
+	for q in [["PE", .34], ["CH", .34], ["HD", .27], ["LK", .20], ["RK", .20]]: if b.rig.pts.has(q[0]): o.append([_2(b.rig.pts[q[0]]), q[1] * k])
+	return o
+func _hits() -> void:
+	for b in both:
+		var o = b.foe
+		if o.st in ["dead", "scene", "float"]: continue
+		for h in b.active():
+			var at: String = b.nm(h.at)
+			if not b.rig.pts.has(at): continue
+			var p := _2(b.rig.pts[at]); var r: float = float(h.r) * (1.12 if b.powered > 0.0 else 1.0)
+			if b.mv.get("smash", false) and b.sdir.x == 0.0: r *= lerpf(.85, 1.25, b.reach)
+			var hit := false; var where := p
+			for q in balls(o): if p.distance_to(q[0]) < r + q[1]: hit = true; where = p.lerp(q[0], r / (r + q[1])); break
+			if not hit and o.st == "guard" and p.distance_to(o._mid()) < r + _bubble(o): hit = true; where = p
+			if hit: _land(b, o, h, where); break
+	# his shots can be knocked back
+	for q in bullets:
+		for b in both:
+			if q.by == b: continue
+			for h in b.active():
+				if b.rig.pts.has(b.nm(h.at)) and _2(b.rig.pts[b.nm(h.at)]).distance_to(q.p) < float(h.r) + .4: q.by = b; q.v = Vector2(-q.v.x * 1.5, randf_range(-.5, 1.5)); q.d *= 1.6; q.life = 2.0; sfx("reflect", b); fx.ring(q.p, 1.0, Color.WHITE); say_at(q.p, "RETURNED!", Color("7fe8ff")); break
+func _bubble(b) -> float: return 1.18 * lerpf(.55, 1.0, b.shield / 50.0)
+
+func _land(b, o, h: Dictionary, p: Vector2) -> void:
+	b.did[h.get("id", 0)] = true
+	if o.inv > 0:
+		if (o.st == "dodge" or o.st == "roll" or o.st == "airdodge") and o.f < 12.0 and o.perfect == 0:
+			o.perfect = 40; o.meter = minf(100.0, o.meter + 14.0); o.stats.dodges += 1; sfx("perfect", o)
+			if o == hero: slow = .35; slow_t = .45; say_at(o._mid() + Vector2(0, 1.4), "PERFECT DODGE!", Color("7fe8ff")); fx.ring(o._mid(), 2.2, Color("7fe8ff"))
+		return
+	var dir := 1 if o.pos.x >= b.pos.x else -1
+	if not h.get("two", false): dir = b.face * (-1 if b.mv.get("back", false) else 1)
+	var ch: float = absf(b.charge) / 60.0 if b.mv.get("smash", false) else 0.0
+	var near: float = lerpf(1.10, 1.0, b.reach) if b.mv.get("smash", false) else 1.0      # a short smash hits a little harder than a long one
+	var d: float = float(h.d) * (1.0 + .42 * ch) * near * (1.22 if b.powered > 0.0 else 1.0) * (1.0 if b == hero else .86)
+	strike(b, o, d, float(h.a), float(h.b), float(h.g) * (1.0 + .12 * ch), dir, p, h.fx, "back" if b.mv.get("back", false) else "")
+func strike(b, o, d: float, a: float, base: float, g: float, dir: int, p: Vector2, kind: String, how := "", freeze := true) -> void:
+	var ang := deg_to_rad(a); var v := Vector2(cos(ang) * dir, sin(ang))
+	if o.st in ["guard", "guardhit"]:
+		o.guard_hit(d, dir); (guard_m[o.who].material_override as ShaderMaterial).set_shader_parameter("hit", 1.0); sfx("guard", o); fx.star(p, .6, Color("9fe8ff")); fx.burst(p, Color("9fe8ff"), 8, 6.0)
+		if freeze: b.lag = 5; o.lag = 5
+		o.meter = minf(100.0, o.meter + d * .3); return
+	o.hurt(d, a, base, g, dir, b, how); b.meter = minf(100.0, b.meter + d * (1.35 if b == hero else 1.0) * (0.0 if b.powered > 0.0 else 1.0)); o.meter = minf(100.0, o.meter + d * .55 * (0.0 if o.powered > 0.0 else 1.0))
+	bump[o.who] = 1.0; pops.append([p + Vector2(0, .5), "%d" % int(round(d)), Color.WHITE if d < 9 else (Color("ffd23a") if d < 15 else Color("ff5a3a")), .7])
+	fx.hit(p, kind, v, pcol(b).lerp(Color("ffb030"), .4)); sfx("hit_" + kind, b, clampf(.6 + d * .035, .6, 1.3)); o.rig.react("pain", .5)
+	var l := int(clampf(3.0 + d * .62, 4.0, 15.0)) if freeze else 3
+	var flies: bool = o.st == "tumble" and o.push.length() > 27.0
+	if flies: l += 5; flash = maxf(flash, .35); flash_c = Color.WHITE; cam_kick(.5)
+	b.lag = l; o.lag = l + 1; cam_kick(.05 + d * .012)
+	if o == hero: pad.rumble(.3 + d * .04, .2 + d * .05, .08 + d * .012)
+	else: pad.rumble(.1 + d * .02, .1 + d * .03, .05 + d * .008)
+	# is this the one? the last life, and he is not coming back from it
+	if o.stocks == 1 and flies and not final_ko and _dies(o): final_ko = true; slow = .16; slow_t = .85; flash = 1.0; flash_c = Color("ff2030"); sfx("ko", b); say("FINISH!", Color("ff4040"), .8, 60)
+	if b == hero and b.combo >= 3: say_at(o._mid() + Vector2(0, 1.7), "%d HITS" % b.combo, Color("ffe066"))
+func _dies(o) -> bool:      # fly him ahead and see
+	var p: Vector2 = o.pos; var v := Vector2.ZERO; var k: Vector2 = o.push
+	for i in int(minf(o.stun + 8.0, 70.0)):
+		v.y = maxf(v.y - float(o.ST.grav) * DT, -float(o.ST.fall)); k = k.normalized() * maxf(k.length() - 27.0 * DT, 0.0); p += (v + k) * DT
+		if not BLAST.has_point(p + Vector2(0, 1)): return true
+		if p.y < 0.0 and absf(p.x) < HALF: return false
+	return false
+
+func _ko(b) -> void:
+	var p: Vector2 = b.pos + Vector2(0, 1); var c := Vector2(clampf(p.x, BLAST.position.x + .5, BLAST.end.x - .5), clampf(p.y, BLAST.position.y + .5, BLAST.end.y - 1.0)); var to := Vector2(0, 2.5) - c
+	fx.blast(c, to.normalized(), pcol(b.foe)); sfx("ko", b); sfx("fall_out", b, .8); cam_kick(1.0); flash = .7; flash_c = pcol(b.foe); pad.rumble(1.0, 1.0, .45 if b == hero else .25)
+	b.stocks -= 1; b.foe.stats.kos += 1; b.powered = 0.0; on_power(b, false); b.act("dead", "tumble"); b.hidden = true; b.dead_t = 70; b.pct = 0.0; b.push = Vector2.ZERO; b.vel = Vector2.ZERO; b.ground = false; b.meter = minf(b.meter, 60.0); b.combo = 0; bump[b.who] = 1.0
+	if b.stocks <= 0 and phase == "fight":
+		phase = "end"; pt = 0.0; end_t = 0.0; result = "win" if b == jake else "lose"; slow = .3; slow_t = .9; say("GAME!", Color("ffe066"), 1.8, 88); sfx("game"); b.foe.inv = 9999
+	elif b.stocks > 0: say_at(Vector2(0, 7.5), "%s: %d LEFT" % ["YOU" if b == hero else "JAKE", b.stocks], pcol(b))
+func tile_off(b) -> void: arena.hover[0 if b == hero else 1].visible = false
+func ledge_taken(s: int, b) -> bool: return b.foe.ledge == s and b.foe.st in ["ledge", "ledgeup"]
+
+# ---------------------------------------------------------------- guns, quakes, power
+func shoot(b, n: int) -> void:
+	var g: String = "GunR"
+	if b.mv.get("gun", "R") == "LR": g = "GunR" if (b.mv.shots as Array).find(n) % 2 == 0 else "GunL"
+	var p: Vector3 = b.rig.pts.get(b.nm(g), Vector3(b.pos.x + b.face, b.pos.y + 1.4, 0)); var d := Vector2(b.face, 0.0)
+	if b.move == "gunair": d = Vector2(b.face, -.42).normalized()
+	elif b.mv.get("gun", "R") == "LR": d = Vector2(b.face, randf_range(-.03, .10)).normalized()
+	var mi: MeshInstance3D = arena.put(world, arena.kit.get("GutsSausage", SphereMesh.new()), null, p, Vector3(0, 0, 0), Vector3.ONE * 1.1, false)
+	bullets.append({"p": _2(p), "v": d * 17.0, "by": b, "n": mi, "life": 1.8, "d": 5.5}); fx.shot(p, d); sfx("gun", b); cam_kick(.10); b.vel.x -= b.face * 1.3
+func _bullets() -> void:
+	for q in bullets:
+		q.life -= DT; q.p += q.v * DT; (q.n as Node3D).position = Vector3(q.p.x, q.p.y, 0); (q.n as Node3D).rotation = Vector3(clock * 25.0, 0, (q.v as Vector2).angle())
+		if int(q.life * 60.0) % 2 == 0: fx.add(fx.G, Vector3(q.p.x, q.p.y, 0), Vector3.ZERO, .16, .16, -.5, Color("ffa040"), 0)
+		var o = q.by.foe
+		if o.st in ["dead", "scene", "float"]: continue
+		if o.st in ["guard", "guardhit"] and q.p.distance_to(o._mid()) < _bubble(o) + .1: strike(q.by, o, q.d, 40, 10, 20, int(signf(q.v.x)), q.p, "l", "", false); q.life = -1.0; continue
+		for h in balls(o):
+			if q.p.distance_to(h[0]) < h[1] + .16:
+				if o.inv > 0:
+					if o.f < 12.0 and o.perfect == 0 and o.st in ["dodge", "roll", "airdodge"]: _land(q.by, o, {"id": 77}, q.p)
+					break
+				strike(q.by, o, q.d, 48, 26, 40, int(signf(q.v.x)), q.p, "m", "", false); sfx("bullet_hit", o); q.life = -1.0; break
+		if q.p.y < .05 and absf(q.p.x) < HALF: q.life = -1.0; fx.burst(q.p, Color("ffa040"), 6, 5.0)
+	for q in bullets: if q.life <= 0.0: (q.n as Node).queue_free()
+	bullets = bullets.filter(func(q): return q.life > 0.0)
+func quake(b) -> void:      # the belly flop shakes the floor
+	sfx("quake", b); cam_kick(.7); fx.ring(b.pos + Vector2(0, .1), 3.0, pcol(b), true); fx.dust(b.pos, 1, 9); fx.dust(b.pos, -1, 9)
+	if b.foe.ground and b.foe.plat == b.plat and absf(b.foe.pos.x - b.pos.x) < 3.0 and b.foe.inv == 0 and not (b.foe.st in ["dead", "float", "scene"]): strike(b, b.foe, 6.0, 78, 40, 40, 1 if b.foe.pos.x > b.pos.x else -1, b.foe.pos + Vector2(0, .3), "m")
+func on_power(b, on: bool) -> void:
+	aura[b.who].visible = on
+	if on:
+		fx.ring(b._mid(), 4.0, pcol(b)); fx.ring(b._mid(), 2.2, Color.WHITE); fx.burst(b._mid(), pcol(b), 34, 15.0); flash = .5; flash_c = pcol(b); cam_kick(.8); say("POWERED UP!" if b == hero else "JAKE: TURBO MODE!", pcol(b), 1.1, 40); pad.rumble(.8, .8, .3)
+		if b.foe.pos.distance_to(b.pos) < 3.4 and b.foe.inv == 0 and not (b.foe.st in ["dead", "float", "scene"]): strike(b, b.foe, 6.0, 48, 70, 40, 1 if b.foe.pos.x > b.pos.x else -1, b.foe._mid(), "h")
+	elif b.powered <= 0.0 and phase == "fight" and b.st != "dead": sfx("power_end", b)
+	jake_state(b, "")
+func jake_state(_b, _s: String) -> void: pass
+func cam_kick(v: float) -> void: if Save.data.opt.shake: shake = minf(1.2, maxf(shake, v))
+func say(s: String, c: Color, secs := 1.2, size := 46) -> void: words = words.filter(func(w): return w[4] < 30); words.append([s, c, secs, secs, size])
+func say_at(p: Vector2, s: String, c: Color) -> void: pops.append([p, s, c, .9])
+
+# ---------------------------------------------------------------- what hangs off the fighters this frame
+func _dress(dt: float) -> void:
+	for b in both:
+		# come back after a knock-out
+		if b.st == "dead" and b.stocks > 0 and phase == "fight":
+			b.dead_t -= int(ceil(dt * 60.0))
+			if b.dead_t <= 0: b.hidden = false; b.pos = Vector2(-2.6 if b == hero else 2.6, 7.4); b.face = 1 if b == hero else -1; b.act("float", "idle"); b.inv = 60; b.shield = 50.0; sfx("respawn", b); fx.ring(b._mid(), 2.0, pcol(b))
+		var hv: Node3D = arena.hover[0 if b == hero else 1]
+		if b.st == "float": hv.visible = true; hv.position = Vector3(b.pos.x, b.pos.y, 0)
+		elif hv.visible: hv.visible = false
+		var n := int(b.cf)
+		for j in trails[b.who]:
+			var on := false
+			if b.st == "attack" and b.lag == 0: for q in b.mv.get("tr", []): if b.nm(q[0]) == j and n >= q[1] and n <= q[2]: on = true
+			if on:
+				var a: Vector3 = b.rig.pts[j]; var c: Vector3 = b.rig.pts["CH" if j.ends_with("H") else "PE"]; trails[b.who][j].push(a + (c - a) * .36, a + (a - c).normalized() * .10)
+		var g: MeshInstance3D = guard_m[b.who]; g.visible = b.st in ["guard", "guardhit"]
+		if g.visible:
+			g.position = Vector3(b.pos.x, b.pos.y + b.body_h() * .5, 0); g.scale = Vector3(1, 1.08, 1) * _bubble(b); var sm := g.material_override as ShaderMaterial; sm.set_shader_parameter("hp", clampf(b.shield / 40.0, 0, 1)); sm.set_shader_parameter("hit", maxf(0.0, float(sm.get_shader_parameter("hit") if sm.get_shader_parameter("hit") != null else 0.0) - dt * 6.0))
+		var au: MeshInstance3D = aura[b.who]
+		if au.visible: au.position = Vector3(b.pos.x, b.pos.y + 1.15, -.1); if int(clock * 30.0) % 3 == 0: fx.rise_dot(b.pos + Vector2(randf_range(-.6, .6), randf_range(0, 1.2)), pcol(b))
+		if b.st in ["dodge", "roll", "airdodge"] and b.inv > 0 and int(clock * 60.0) % 4 == 0: fx.add(fx.G, Vector3(b.pos.x, b.pos.y + 1.0, -.2), Vector3.ZERO, .2, .75, .2, Color(pcol(b), .28), 0)
+		b.rig.tilt.visible = not (b.inv > 0 and b.st in ["air", "idle", "walk", "run", "dash"] and phase == "fight" and int(clock * 20.0) % 2 == 0)
+	# the hoop
+	var up: bool = hero.st == "attack" and hero.move == "rise" and hero.cf > 2 and hero.cf < 34
+	hoop.visible = (up or hero.powered > 0.0) and not hero.hidden
+	if hoop.visible:
+		var c: Vector3 = hero.rig.pts.get("PE", Vector3.ZERO); hoop.position = c + Vector3(cos(clock * 16.0) * .10, .05 + (sin(hero.cf * .5) * .35 if up else 0.0), sin(clock * 16.0) * .10); hoop.rotation = Vector3(sin(clock * 16.0) * .18, clock * (26.0 if up else 9.0), cos(clock * 16.0) * .18); hoop.scale = Vector3.ONE * (1.0 if up else .72)
+	# Jake's hands: a controller hangs by its strap while a gun is out
+	var r = jake.rig; var gn: String = ""
+	if jake.st == "attack" and jake.mv.has("gun"): var q: Array = jake.mv.draw; if jake.cf >= q[0] and jake.cf < q[1]: gn = jake.mv.gun
+	if not cut.on:
+		for s in ["L", "R"]: var k: String = jake.nm("Gun" + s).right(1); r.hold["Gun" + k] = "hand" if s in gn else ""; r.hold["Pad" + k] = "hang" if s in gn else "hand"
+		r.hide_bones["prop_chest_pistol"] = 0.0 if gn != "" else 1.0
+		var want := "angry"
+		if jake.st in ["hurt", "tumble", "down", "stun"]: want = "hurt"
+		elif gn != "": want = "aim"
+		elif jake.st == "taunt" or jake.clip == "win": want = "gg" if phase == "end" and int(clock * 1.4) % 3 < 2 else "happy"
+		elif jake.powered > 0.0: want = "fire"
+		elif hero.st in ["dead", "tumble"]: want = "happy"
+		elif jake.pct > 110.0 and int(clock * 3.0) % 2 == 0: want = "low"
+		if phase != "end" or end_t < 1.9 or result == "lose": r.screen(want)
+		r.face("hurt" if want == "hurt" else ("yell" if jake.st in ["power", "charge"] or (jake.st == "attack" and jake.mv.get("smash", false)) else ("grin" if want in ["happy", "gg", "aim"] else "angry")))
+		hero.rig.face("pain" if hero.st in ["hurt", "tumble", "down", "stun"] else ("battle_cry" if hero.st in ["power", "charge"] or (hero.st == "attack" and hero.mv.get("smash", false)) else ("triumph" if hero.clip == "win" else ("sorrow" if hero.clip == "lose" else "determined"))))
+	# belly swells for his belly moves
+	var bl: Array = jake.mv.get("belly", []) if jake.st == "attack" else []
+	r.fat = move_toward(r.fat, .42 if bl and jake.cf >= bl[0] and jake.cf <= bl[1] else 0.0, dt * 6.0)
+	# red line: where the next shot goes
+	beam.visible = false
+	if jake.st == "attack" and jake.mv.has("aim") and jake.cf >= jake.mv.aim[0] and jake.cf < jake.mv.aim[1] and gn != "":
+		var g0: Vector3 = r.pts.get(jake.nm("GunR"), Vector3.ZERO); var d := Vector2(jake.face, 0) if jake.move != "gunair" else Vector2(jake.face, -.42).normalized(); var len := 20.0
+		if d.y < 0.0: len = minf(20.0, g0.y / -d.y) if absf(g0.x + d.x * g0.y / -d.y) < HALF else 20.0
+		beam.visible = int(clock * (12.0 + jake.cf * .6)) % 3 != 0; beam.position = g0 + Vector3(d.x, d.y, 0) * len * .5; beam.rotation = Vector3(0, 0, d.angle()); beam.scale = Vector3(len, 1.0 + jake.cf * .03, 1.0)
+	# where a held smash will reach
+	mark.visible = hero.st == "attack" and hero.mv.get("smash", false) and hero.charge > 3.0
+	if mark.visible:
+		if hero.sdir.x != 0.0: mark.position = Vector3(hero.pos.x + hero.face * (1.25 + 1.3 * hero.reach), hero.pos.y + .55 + sin(clock * 14.0) * .06, .9); mark.rotation = Vector3(0, 0, -PI * .5 * hero.face)
+		elif hero.sdir.y > 0.0: mark.position = Vector3(hero.pos.x, hero.pos.y + 2.7 + .9 * hero.reach, .9); mark.rotation = Vector3.ZERO
+		else: mark.position = Vector3(hero.pos.x + 1.2 + .5 * hero.reach, hero.pos.y + .4, .9); mark.rotation = Vector3(0, 0, -PI * .5)
+		mark.scale = Vector3.ONE * (1.0 + hero.charge * .008); (mark.material_override as StandardMaterial3D).emission = Color("ffc020").lerp(Color("ff2010"), hero.charge / 60.0)
+
+func _camera(dt: float, now := false) -> void:
+	shake = maxf(0.0, shake - dt * 2.6)
+	var c: Camera3D = arena.cam; var p := Vector3.ZERO; var look := Vector3.ZERO; var fov := 30.0; var k := 5.5
+	if cut.on and cut.cam: p = cut.cam_p; look = cut.cam_l; fov = cut.cam_f; k = cut.cam_k
+	else:
+		var a := []; for b in both: if b.st != "dead" and not b.hidden: a.append(b.pos + Vector2(0, 1.0) + (b.vel + b.push) * .07)
+		if a.is_empty(): a = [Vector2(0, 2)]
+		var lo: Vector2 = a[0]; var hi: Vector2 = a[0]
+		for q in a: lo = lo.min(q); hi = hi.max(q)
+		lo = lo.clamp(Vector2(-15.0, -6.0), Vector2(15.0, 12.0)); hi = hi.clamp(Vector2(-15.0, -6.0), Vector2(15.0, 12.0))
+		var asp := maxf(float(vp.size.x) / vp.size.y, 1.2); var need := maxf((hi.x - lo.x + 6.2) / asp, hi.y - lo.y + 5.0); need = clampf(need, 5.3, 17.5)
+		if final_ko and slow < .5: need = 4.6
+		var mid := (lo + hi) * .5; mid.y = lo.y - 1.0 + need * .5 - 1.0 - need * .10 if hi.y - lo.y < 3.0 else maxf(mid.y - need * .06, lo.y + need * .5 - 2.4 - need * .06); mid.x *= .97
+		if phase == "end" and not cut.on and end_t > 1.9: var w = hero if result == "win" else jake; mid = w.pos + Vector2(.35 if w == hero else 1.5, 1.35); need = 3.3; k = 3.0
+		var z := need * .5 / tan(deg_to_rad(15.0)); p = Vector3(mid.x * .96, mid.y + .55 + need * .05, z); look = Vector3(mid.x, mid.y, 0)
+	var e := 1.0 if now else 1.0 - exp(-dt * k)
+	if now or (cut.on and cut.snap): cam_p = p; cam_look = Vector2(look.x, look.y); cut.snap = false; c.fov = fov; set_meta("lz", look.z)
+	else: cam_p = cam_p.lerp(p, e); cam_look = cam_look.lerp(Vector2(look.x, look.y), e); c.fov = lerpf(c.fov, fov, e); set_meta("lz", lerpf(float(get_meta("lz", 0.0)), look.z, e))
+	var s := shake * shake; var off := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * s * .45
+	c.look_at_from_position(cam_p + off, Vector3(cam_look.x, cam_look.y, float(get_meta("lz", 0.0))) + off * .6)
+
+# ---------------------------------------------------------------- input
+func _input(e: InputEvent) -> void:
+	if finished or frozen or m == null or m.paused or m.state != m.S.PLAY: return
+	if not (e is InputEventKey or e is InputEventJoypadButton or e is InputEventJoypadMotion): return
+	if cut.on and cut.kind == "intro":
+		if (e is InputEventJoypadButton or e is InputEventKey) and e.pressed and not (e is InputEventKey and e.echo) and pt > .5: cut.skip()
+		pad.event(e); return
+	pad.event(e)
+	if "pause" in pad.edges: pad.edges.erase("pause"); m.set_paused(true); get_viewport().set_input_as_handled()
+func handle_touch(e: InputEvent, pos: Vector2) -> bool:
+	if finished or m == null or m.paused: return false
+	if e is InputEventScreenTouch and e.pressed and pos.x > m._right() - 54.0 and pos.y < 46.0: return false
+	if cut.on and cut.kind == "intro":
+		if e is InputEventScreenTouch and e.pressed and pt > .5: cut.skip()
+		return true
+	return pad.touch(e, pos, m._right())
+func tap(_p: Vector2) -> bool: return true
+func look_by(_r: Vector2) -> void: pass
+func hud_hidden() -> bool: return true
+func set_viewports_frozen(on: bool) -> void:
+	frozen = on; pad.clear(); pad.reload(); if vp: vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS
+	for c in chans: c.stream_paused = on
+func on_finish() -> void:
+	if arena and arena.sun: arena.sun.shadow_enabled = false
+	if vp: vp.render_target_update_mode = SubViewport.UPDATE_DISABLED      # the last picture stays behind the result
+
+# ---------------------------------------------------------------- picture
+func draw_bg(R: float) -> void:
+	var sc: float = get_meta("scale", 1.65 if mobile else 2.0); var s := Vector2i(clampi(int(R * sc), 480, 1544), clampi(int(m.FH * sc), 270, 720)); if vp.size != s and not finished: vp.size = s
+	m.draw_texture_rect(vp.get_texture(), Rect2(0, 0, R, m.FH), false)
+func draw_field(_R: float) -> void: pass
+func to_screen(p: Vector2, R: float) -> Vector2:
+	var v: Vector2 = arena.cam.unproject_position(Vector3(p.x, p.y, 0)); return Vector2(v.x / vp.size.x * R, v.y / vp.size.y * m.FH)
+func txt(p: Vector2, s: String, size: int, c: Color, al := 0, ol := 6, slant := 0.0) -> void:
+	var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x; var q := Vector2(p.x - (w * .5 if al == 1 else (w if al == 2 else 0.0)), p.y)
+	if slant != 0.0: m.draw_set_transform_matrix(Transform2D(Vector2(1, 0), Vector2(-slant, 1), Vector2(slant * q.y, 0)) * Transform2D.IDENTITY)
+	if ol > 0: m.draw_string_outline(font, q, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, ol, Color(.05, .02, .09, c.a))
+	m.draw_string(font, q, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, c)
+	if slant != 0.0: m.draw_set_transform_matrix(Transform2D.IDENTITY)
+func pcol_pct(p: float) -> Color:
+	if p < 50.0: return Color.WHITE.lerp(Color("ffd84a"), p / 50.0)
+	if p < 110.0: return Color("ffd84a").lerp(Color("ff4a2a"), (p - 50.0) / 60.0)
+	return Color("ff4a2a").lerp(Color("a80f1e"), clampf((p - 110.0) / 90.0, 0.0, 1.0))
+func draw_hud(R: float) -> void:
+	var H: float = m.FH
+	if flash > 0.0: m.draw_rect(Rect2(0, 0, R, H), Color(flash_c, flash * .45))
+	if cut.on: cut.draw(R, H)
+	if (phase in ["ready", "fight"] or (phase == "end" and end_t < 1.9)) and not cut.on:
+		var py := 70.0 if pad.used == "touch" and qa_bot == null else H; _panel(hero, R * .5 - 118.0, py, "VAQUERO", R); _panel(jake, R * .5 + 118.0, py, "JAKE", R)
+		for b in both:      # who has flown out of sight
+			if b.hidden or b.st == "dead": continue
+			var s := to_screen(b.pos + Vector2(0, 1), R)
+			if s.x < 6 or s.x > R - 6 or s.y < 2 or s.y > H - 2:
+				var c := Vector2(clampf(s.x, 30, R - 30), clampf(s.y, 30, H - 30)); m.draw_circle(c, 17, Color(.05, .02, .1, .8)); m.draw_arc(c, 17, 0, TAU, 26, pcol(b), 2.5, true); var d := (s - c).normalized(); m.draw_colored_polygon(PackedVector2Array([c + d * 25, c + d.rotated(.5) * 17, c + d.rotated(-.5) * 17]), pcol(b)); txt(c + Vector2(0, 6), "YOU" if b == hero else "JAKE", 12, Color.WHITE, 1, 3)
+	if (phase == "ready" or (phase == "fight" and pt < 5.0)) and not cut.on and qa_bot == null:      # the buttons as they are set now
+		var a := 1.0 if phase == "ready" else clampf(5.0 - pt, 0.0, 1.0); var s := "PUSH THE STICK FURTHER = THE SMASH REACHES FURTHER"
+		if pad.used == "touch": s = "DRAG OFF THE SMASH BUTTON TO AIM IT. FURTHER = LONGER REACH"
+		else:
+			var b: Dictionary = pad.c[pad.used]; var o := PackedStringArray()
+			for q in [["jump", "JUMP"], ["attack", "HIT"], ["smash", "SMASH"], ["dodge", "DODGE"], ["power", "POWER"]]: o.append("%s %s" % [Pad.label(b[q[0]][0] if b[q[0]][0] != "" else b[q[0]][1]), q[1]])
+			txt(Vector2(R * .5, 28), "    ".join(o), 15, Color(1, 1, 1, a), 1, 5)
+		txt(Vector2(R * .5, 47 if pad.used != "touch" else 108), s, 12, Color(1, .9, .5, a), 1, 4)
+	for p in pops: var s := to_screen(p[0], R); var a := clampf(p[3] * 3.0, 0.0, 1.0); txt(s, p[1], 20 if (p[1] as String).length() < 4 else 15, Color(p[2], a), 1, 5)
+	if phase == "ready":
+		var n := 3 - int(pt / .7); var f := fposmod(pt, .7) / .7; txt(Vector2(R * .5, H * .46 + 20), str(maxi(n, 1)), int(lerpf(120, 76, minf(f * 3.0, 1.0))), Color(1, .88, .3, 1.0 - maxf(0, f - .7) * 3.0), 1, 14)
+	for w in words: var k := 1.0 - float(w[2]) / float(w[3]); var z := int(float(w[4]) * (1.0 + .7 * pow(1.0 - minf(k * 7.0, 1.0), 2.0))); txt(Vector2(R * .5, H * .40 + w[4] * .3), w[0], z, Color(w[1], minf(1.0, float(w[2]) * 5.0)), 1, 12, .12)
+	if phase in ["fight", "ready"] and pad.used == "touch" and not cut.on and qa_bot == null: draw_touch(R)
+	if m.state == m.S.PLAY and not m.paused: m._pause_btn(R)
+
+func _panel(b, x: float, H: float, nm: String, _R: float) -> void:
+	var c := pcol(b); var k: float = bump[b.who]; var y := H - 16.0; var j := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * k * 5.0
+	var w := 86.0; m.draw_colored_polygon(PackedVector2Array([Vector2(x - w, y - 44), Vector2(x + w + 10, y - 44), Vector2(x + w, y + 8), Vector2(x - w - 10, y + 8)]), Color(.05, .02, .10, .62)); m.draw_line(Vector2(x - w - 10, y + 8), Vector2(x + w, y + 8), c, 2.5)
+	txt(Vector2(x + 48, y - 6) + j, "%d" % int(b.pct), int(44 + 12 * k), pcol_pct(b.pct), 2, 9, .10); txt(Vector2(x + 52, y - 6) + j * .6, "%", 22, pcol_pct(b.pct), 0, 7, .10)
+	txt(Vector2(x - w + 2, y - 28), nm, 13, c, 0, 4)
+	for i in 3: var q := Vector2(x - w + 9 + i * 15, y - 16); m.draw_circle(q, 5.5, Color(0, 0, 0, .6)); if i < b.stocks: m.draw_circle(q, 4.4, c); m.draw_circle(q + Vector2(-1.2, -1.4), 1.4, Color(1, 1, 1, .8))
+	# power
+	var r := Rect2(x - w - 4, y - 1, w * 2.0, 6); m.draw_rect(r, Color(0, 0, 0, .65)); var v: float = b.powered / 600.0 if b.powered > 0.0 else b.meter / 100.0; var full: bool = b.meter >= 100.0 or b.powered > 0.0
+	m.draw_rect(Rect2(r.position, Vector2(r.size.x * v, r.size.y)), Color.WHITE.lerp(c, .5 + .5 * sin(clock * 12.0)) if full else c.darkened(.25))
+	if b.meter >= 100.0 and b == hero and phase == "fight": txt(Vector2(x, y - 50 if H > 100.0 else y + 26), "%s: POWER UP" % power_key(), 13, Color.WHITE.lerp(c, .5 + .5 * sin(clock * 10.0)), 1, 5)
+func power_key() -> String:
+	if pad.used == "touch": return "POWER"
+	return Pad.label(pad.c["pad" if pad.used == "pad" else "key"].power[0])
+
+func draw_touch(R: float) -> void: TouchArt.paint(m, pad, R, "", hero.powered / 600.0 if hero.powered > 0.0 else hero.meter / 100.0, font)
+func over_title(won: bool) -> String: return "JAKE IS TOAST. AGAIN!" if won else "JAKE WINS. GROSS."
+
+func qa_info() -> String: return "phase=%s t=%.1f hero[%s %s %.1f,%.1f %d%% x%d m%d] jake[%s %s %.1f,%.1f %d%% x%d m%d]" % [phase, clock, hero.st, hero.move, hero.pos.x, hero.pos.y, hero.pct, hero.stocks, hero.meter, jake.st, jake.move, jake.pos.x, jake.pos.y, jake.pct, jake.stocks, jake.meter]

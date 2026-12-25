@@ -219,6 +219,7 @@ func settings(ox: float) -> void:
 	rrect(lsw, Color("2ecc71") if lon else Color("4a4f6e"), 10)
 	c.draw_circle(Vector2(lsw.position.x + (32 if lon else 10), lsw.position.y + 10), 7.5, Color.WHITE)
 	button(Rect2(ox + 14, 260, 302, 48), "CHECK FOR UPDATES", Color("3498db"), func(): c.snd.sfx("click"); Updater.check_for_updates(), 14)
+	button(Rect2(ox + 14, 316, 302, 36), "CONTROLS", Color("8e44ad"), func(): c.controls.open(), 14)
 
 # ---------- secret theater / song test (tap the RUNS pill on the title three times) ----------
 const SONGS := ["menu", "game", "victory"]

@@ -15,12 +15,12 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
 | `scripts/cutscene.gd` | 298 | 2492 |
 | `scripts/cutscene_scene.gd` | 79 | 576 |
 | `scripts/hero3d.gd` | 4222 | 70062 |
-| `scripts/jake_level.gd` | 1987 | 20260 |
+| `scripts/jake_level.gd` | 1991 | 20325 |
 | `scripts/jake_props.gd` | 395 | 4460 |
 | `scripts/legacy.gd` | 10 | 126 |
-| `scripts/main.gd` | 623 | 7427 |
-| `scripts/map.gd` | 238 | 2008 |
-| `scripts/menu.gd` | 1277 | 15978 |
+| `scripts/main.gd` | 641 | 7751 |
+| `scripts/map.gd` | 239 | 2072 |
+| `scripts/menu.gd` | 1278 | 16003 |
 | `scripts/pillar.gd` | 5206 | 59785 |
 | `scripts/pillar_dancers.gd` | 1110 | 16808 |
 | `scripts/pillar_fx.gd` | 376 | 5441 |
@@ -35,7 +35,7 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
 | `scripts/robot_shell.gd` | 166 | 1859 |
 | `scripts/save.gd` | 28 | 345 |
 | `scripts/scene_generator.gd` | 135 | 901 |
-| `scripts/shotter.gd` | 1637 | 22084 |
+| `scripts/shotter.gd` | 1641 | 22116 |
 | `scripts/sound.gd` | 763 | 10619 |
 | `scripts/title_card.gd` | 286 | 7448 |
 | `scripts/updater.gd` | 181 | 2091 |
@@ -1000,107 +1000,108 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
 ## `scripts/jake_level.gd`
 
 ```text
-  12  const SONG_PATH
-  13  const JAKE_GLB
-  14  const SONG_LEN
-  15  const EXPLODE_T
-  16  const SWELL_T
-  17  const BPM
-  18  const BEAT
-  19  const BEAT_PHASE
-  21  const LANE_W
-  22  const RUN_SPD
-  23  const GAP_DISTS
-  24  const CHUNK_LEN
-  25  const NUM_CHUNKS
-  27  const JUMP_V
-  28  const GRAVITY
-  29  const JUMP_BUFFER
-  30  const HERO_H
-  31  const SLIDE_H
-  33  const SOLID
-  36  const SECTIONS
-  37  const ROW_CYCLE
-  38  const SHOT_GAPS
-  39  const SLIDE_DUR
-  40  const STUMBLE_DUR
-  41  const INVULN_DUR
-  42  const BOOST_DUR
- 162  const KIT_PATH
- 193  func _ready() -> void
- 212  func _setup_audio() -> void
- 225  func _make_sfx_player(wav: AudioStreamWAV, db: float) -> AudioStreamPlayer
- 233  func _wav_from_samples(samples: PackedFloat32Array, rate: int = 22050) -> AudioStreamWAV
- 247  func _gen_thud_wav() -> AudioStreamWAV
- 256  func _gen_chime_wav() -> AudioStreamWAV
- 266  func _gen_pew_wav() -> AudioStreamWAV
- 276  func _gen_boom_wav() -> AudioStreamWAV
- 289  func _start_song() -> void
- 295  func _setup_viewport() -> void
- 404  func _resize_vp() -> void
- 415  func _collect_kit_meshes(n: Node) -> void
- 423  func _load_kit() -> void
- 433  func _kit_mesh(key: String) -> Mesh
- 439  func _tex_from_img(img: Image) -> ImageTexture
- 443  func _make_soft_glow_tex() -> ImageTexture
- 456  func _make_splat_tex() -> ImageTexture
- 472  func _make_laser_shader() -> Shader
- 490  func _make_holo_curtain_mat() -> ShaderMaterial
- 508  func _std_mat(col: Color, rough := 0.55, metal := 0.0, emit := Color.BLACK, emit_e := 0.0, transp ...
- 522  func _build_materials() -> void
- 576  func _add_mesh(parent: Node3D, mesh: Mesh, mat: Material, pos := Vector3.ZERO, rot_deg := Vector3....
- 590  func _mm_add(buckets: Dictionary, key: String, mesh: Mesh, mat: Material, xf: Transform3D, shadows...
- 596  func _mm_flush(parent: Node3D, buckets: Dictionary) -> void
- 615  func _xf(pos: Vector3, rot_deg := Vector3.ZERO, scl := Vector3.ONE) -> Transform3D
- 619  func _build_world() -> void
- 767  func _build_hero() -> void
- 800  func _find_first(n: Node, cls: String) -> Node
- 807  func _find_mesh_with_bs(n: Node, bs_name: String) -> MeshInstance3D
- 817  func _build_jake() -> void
- 848  func _play_jake_clip(clip: String) -> void
- 857  func _apply_jake_fatness(fat: float) -> void
- 900  func _build_telegraph_and_fx() -> void
- 929  func _lane_to_z(li: int) -> float
- 932  func _spawn_obstacle(wx: float, li: int, kind: String, visual := true) -> void
- 975  func _spawn_booster(wx: float, li: int) -> void
- 991  static func build_course(seed_: int) -> Array
-1031  static func _make_row(kind: String, r: RandomNumberGenerator) -> Dictionary
-1056  func _schedule_spawns() -> void
-1075  func _jake_avoid_obstacles() -> void
-1100  func _gate_dx() -> float
-1108  func _spawn_bullet(wx: float, li: int) -> void
-1119  func _spawn_eating_crumbs() -> void
-1128  func _trigger_jake_explosion() -> void
-1193  func _spawn_spark_burst(pos: Vector3, col: Color, count: int = 12) -> void
-1201  func _try_lane(delta: int) -> void
-1207  func _try_jump() -> void
-1216  func _try_slide() -> void
-1223  func _process_swipe_delta(pos: Vector2, is_release: bool) -> bool
-1242  func _input(e: InputEvent) -> void
-1270  func handle_touch(e: InputEvent, pos: Vector2) -> bool
-1296  func tap(_pos: Vector2) -> bool
-1299  func look_by(_rel: Vector2) -> void
-1303  func tick(dt: float) -> void
-1402  func _tick_jake(dt: float, beat_pulse: float) -> void
-1523  func _tick_environment(dt: float, beat_pulse: float) -> void
-1622  func _tick_entities(dt: float, beat_pulse: float) -> void
-1727  func _touches(kind: String) -> bool
-1733  func _land_dust() -> void
-1736  func _take_fail(_src: String) -> void
-1756  func _take_booster() -> void
-1766  func _tick_camera(_dt: float, beat_pulse: float) -> void
-1785  func draw_bg(R: float) -> void
-1788  func draw_field(R: float) -> void
-1795  func _draw_txt(f: Font, pos: Vector2, txt: String, sz: int, col: Color) -> void
-1799  func draw_hud(R: float) -> void
-1879  func hud_hidden() -> bool
-1882  func set_viewports_frozen(on: bool) -> void
-1888  func on_finish() -> void
-1904  func _exit_tree() -> void
-1909  func qa_jump(sec: float, step_override: int = -1) -> void
-1935  func qa_force_shoot() -> void
-1943  func bot_step() -> void
-1982  func qa_info() -> String
+  12  const Pad
+  13  const SONG_PATH
+  14  const JAKE_GLB
+  15  const SONG_LEN
+  16  const EXPLODE_T
+  17  const SWELL_T
+  18  const BPM
+  19  const BEAT
+  20  const BEAT_PHASE
+  22  const LANE_W
+  23  const RUN_SPD
+  24  const GAP_DISTS
+  25  const CHUNK_LEN
+  26  const NUM_CHUNKS
+  28  const JUMP_V
+  29  const GRAVITY
+  30  const JUMP_BUFFER
+  31  const HERO_H
+  32  const SLIDE_H
+  34  const SOLID
+  37  const SECTIONS
+  38  const ROW_CYCLE
+  39  const SHOT_GAPS
+  40  const SLIDE_DUR
+  41  const STUMBLE_DUR
+  42  const INVULN_DUR
+  43  const BOOST_DUR
+ 163  const KIT_PATH
+ 194  func _ready() -> void
+ 213  func _setup_audio() -> void
+ 226  func _make_sfx_player(wav: AudioStreamWAV, db: float) -> AudioStreamPlayer
+ 234  func _wav_from_samples(samples: PackedFloat32Array, rate: int = 22050) -> AudioStreamWAV
+ 248  func _gen_thud_wav() -> AudioStreamWAV
+ 257  func _gen_chime_wav() -> AudioStreamWAV
+ 267  func _gen_pew_wav() -> AudioStreamWAV
+ 277  func _gen_boom_wav() -> AudioStreamWAV
+ 290  func _start_song() -> void
+ 296  func _setup_viewport() -> void
+ 405  func _resize_vp() -> void
+ 416  func _collect_kit_meshes(n: Node) -> void
+ 424  func _load_kit() -> void
+ 434  func _kit_mesh(key: String) -> Mesh
+ 440  func _tex_from_img(img: Image) -> ImageTexture
+ 444  func _make_soft_glow_tex() -> ImageTexture
+ 457  func _make_splat_tex() -> ImageTexture
+ 473  func _make_laser_shader() -> Shader
+ 491  func _make_holo_curtain_mat() -> ShaderMaterial
+ 509  func _std_mat(col: Color, rough := 0.55, metal := 0.0, emit := Color.BLACK, emit_e := 0.0, transp ...
+ 523  func _build_materials() -> void
+ 577  func _add_mesh(parent: Node3D, mesh: Mesh, mat: Material, pos := Vector3.ZERO, rot_deg := Vector3....
+ 591  func _mm_add(buckets: Dictionary, key: String, mesh: Mesh, mat: Material, xf: Transform3D, shadows...
+ 597  func _mm_flush(parent: Node3D, buckets: Dictionary) -> void
+ 616  func _xf(pos: Vector3, rot_deg := Vector3.ZERO, scl := Vector3.ONE) -> Transform3D
+ 620  func _build_world() -> void
+ 768  func _build_hero() -> void
+ 801  func _find_first(n: Node, cls: String) -> Node
+ 808  func _find_mesh_with_bs(n: Node, bs_name: String) -> MeshInstance3D
+ 818  func _build_jake() -> void
+ 849  func _play_jake_clip(clip: String) -> void
+ 858  func _apply_jake_fatness(fat: float) -> void
+ 901  func _build_telegraph_and_fx() -> void
+ 930  func _lane_to_z(li: int) -> float
+ 933  func _spawn_obstacle(wx: float, li: int, kind: String, visual := true) -> void
+ 976  func _spawn_booster(wx: float, li: int) -> void
+ 992  static func build_course(seed_: int) -> Array
+1032  static func _make_row(kind: String, r: RandomNumberGenerator) -> Dictionary
+1057  func _schedule_spawns() -> void
+1076  func _jake_avoid_obstacles() -> void
+1101  func _gate_dx() -> float
+1109  func _spawn_bullet(wx: float, li: int) -> void
+1120  func _spawn_eating_crumbs() -> void
+1129  func _trigger_jake_explosion() -> void
+1194  func _spawn_spark_burst(pos: Vector3, col: Color, count: int = 12) -> void
+1202  func _try_lane(delta: int) -> void
+1208  func _try_jump() -> void
+1217  func _try_slide() -> void
+1224  func _process_swipe_delta(pos: Vector2, is_release: bool) -> bool
+1243  func _input(e: InputEvent) -> void
+1274  func handle_touch(e: InputEvent, pos: Vector2) -> bool
+1300  func tap(_pos: Vector2) -> bool
+1303  func look_by(_rel: Vector2) -> void
+1307  func tick(dt: float) -> void
+1406  func _tick_jake(dt: float, beat_pulse: float) -> void
+1527  func _tick_environment(dt: float, beat_pulse: float) -> void
+1626  func _tick_entities(dt: float, beat_pulse: float) -> void
+1731  func _touches(kind: String) -> bool
+1737  func _land_dust() -> void
+1740  func _take_fail(_src: String) -> void
+1760  func _take_booster() -> void
+1770  func _tick_camera(_dt: float, beat_pulse: float) -> void
+1789  func draw_bg(R: float) -> void
+1792  func draw_field(R: float) -> void
+1799  func _draw_txt(f: Font, pos: Vector2, txt: String, sz: int, col: Color) -> void
+1803  func draw_hud(R: float) -> void
+1883  func hud_hidden() -> bool
+1886  func set_viewports_frozen(on: bool) -> void
+1892  func on_finish() -> void
+1908  func _exit_tree() -> void
+1913  func qa_jump(sec: float, step_override: int = -1) -> void
+1939  func qa_force_shoot() -> void
+1947  func bot_step() -> void
+1986  func qa_info() -> String
 ```
 
 ## `scripts/jake_props.gd`
@@ -1153,38 +1154,38 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
   13  const Menu
   14  const Map
   47  func _ready() -> void
-  70  func on_title() -> bool: return state == S.MENU and not map.in_map and not menu.in_hub and boss ==...
-  79  func _input(e: InputEvent) -> void
- 128  func _to_field(p: Vector2) -> Vector2
- 132  func start_run(level_id := "", goal := 0) -> void
- 176  func _end_boss() -> void
- 184  func open_map() -> void
- 191  func _process(dt: float) -> void
- 318  func _xp_need() -> float
- 322  func _open_pick() -> void
- 329  func _take_pick(i: int) -> void
- 343  func _director(dt: float) -> void
- 357  func _finish(win: bool) -> void
- 381  func _back_to_map() -> void
- 392  func set_paused(on: bool) -> void
- 401  func _pause_btn(R: float) -> void
- 409  func _pause_menu(R: float) -> void
- 418  func _right() -> float
- 423  func _fps(R: float) -> void
- 430  func _draw() -> void
- 478  func _vis_h() -> float
- 481  func _below(R: float, col: Color) -> void
- 485  func _sky(R: float) -> void
- 501  func _hero(p: Vector2, tm: float, k := 1.0) -> void
- 512  func _sticky_drops(top_left: Vector2, ww: float, hh: float) -> void
- 521  func _ship(sh: Dictionary) -> void
- 533  func _btn(r: Rect2, label: String, col: Color, fn: Callable, fs := 22) -> void
- 542  func _toast(R: float) -> void
- 549  func _hud(R: float) -> void
- 564  func _portrait_hud() -> void
- 571  func _pick(R: float) -> void
- 591  func _wrap(text: String, f: Font, fs: int, w: float) -> Array
- 603  func _over(R: float) -> void
+  73  func on_title() -> bool: return state == S.MENU and not map.in_map and not menu.in_hub and boss ==...
+  82  func _input(e: InputEvent) -> void
+ 137  func _to_field(p: Vector2) -> Vector2
+ 141  func start_run(level_id := "", goal := 0) -> void
+ 190  func _end_boss() -> void
+ 198  func open_map() -> void
+ 205  func _process(dt: float) -> void
+ 332  func _xp_need() -> float
+ 336  func _open_pick() -> void
+ 343  func _take_pick(i: int) -> void
+ 357  func _director(dt: float) -> void
+ 371  func _finish(win: bool) -> void
+ 395  func _back_to_map() -> void
+ 406  func set_paused(on: bool) -> void
+ 415  func _pause_btn(R: float) -> void
+ 423  func _pause_menu(R: float) -> void
+ 433  func _right() -> float
+ 438  func _fps(R: float) -> void
+ 445  func _draw() -> void
+ 495  func _vis_h() -> float
+ 498  func _below(R: float, col: Color) -> void
+ 502  func _sky(R: float) -> void
+ 518  func _hero(p: Vector2, tm: float, k := 1.0) -> void
+ 529  func _sticky_drops(top_left: Vector2, ww: float, hh: float) -> void
+ 538  func _ship(sh: Dictionary) -> void
+ 550  func _btn(r: Rect2, label: String, col: Color, fn: Callable, fs := 22) -> void
+ 559  func _toast(R: float) -> void
+ 566  func _hud(R: float) -> void
+ 581  func _portrait_hud() -> void
+ 588  func _pick(R: float) -> void
+ 608  func _wrap(text: String, f: Font, fs: int, w: float) -> Array
+ 620  func _over(R: float) -> void
 ```
 
 ## `scripts/map.gd`
@@ -1208,16 +1209,16 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
  104  func flat_index(a: int, i: int) -> int
  112  func node_by_flat(k: int) -> Dictionary
  121  func is_unlocked(a: int, i: int) -> bool
- 130  func total_stars() -> int
- 137  -- drawing --
- 138  func draw(R: float, _t: float) -> void
- 208  -- small helpers --
- 209  func font() -> Font
- 212  func text(p: Vector2, s: String, size: int, col: Color) -> void
- 215  func ctext(cx: float, y: float, s: String, size: int, col: Color) -> void
- 219  func panel(r: Rect2, col: Color, rad := 8.0) -> void
- 225  func frame(r: Rect2, col: Color, wd := 1.5, rad := 8.0) -> void
- 233  func button(r: Rect2, label: String, col: Color, fn: Callable, fs := 14) -> void
+ 131  func total_stars() -> int
+ 138  -- drawing --
+ 139  func draw(R: float, _t: float) -> void
+ 209  -- small helpers --
+ 210  func font() -> Font
+ 213  func text(p: Vector2, s: String, size: int, col: Color) -> void
+ 216  func ctext(cx: float, y: float, s: String, size: int, col: Color) -> void
+ 220  func panel(r: Rect2, col: Color, rad := 8.0) -> void
+ 226  func frame(r: Rect2, col: Color, wd := 1.5, rad := 8.0) -> void
+ 234  func button(r: Rect2, label: String, col: Color, fn: Callable, fs := 14) -> void
 ```
 
 ## `scripts/menu.gd`
@@ -1247,84 +1248,84 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
  166  func stats(ox: float) -> void
  178  func _sum(d: Dictionary) -> int
  183  func settings(ox: float) -> void
- 223  -- secret theater / song test (tap the RUNS pill on the title three times) --
- 224  const SONGS
- 225  const CUTSCENES
- 226  const READY
- 227  const TNAME
- 228  const STORY_LABELS
- 237  const TIMING_GAP
- 254  func _cheat_tap() -> void
- 266  func _secret_tap() -> void
- 274  func _read_json(path: String) -> Dictionary
- 280  func _load_theater_data() -> void
- 292  func _play_list(items: Array, from := 0) -> void
- 298  func _play_cutscene_id(cs_id: String) -> void
- 304  func _timing_load() -> void
- 325  func _timing_word_ipa(w: String) -> String
- 334  func _timing_split_ipa(ipa: String) -> Array
- 361  func _timing_defaults(lid: String, line: Dictionary) -> void
- 393  func _timing_word_len(lid: String, i: int) -> float
- 403  func _timing_nudge(lid: String, i: int, d: float) -> void
- 411  func _timing_locked(lid: String, i: int) -> bool
- 415  func _timing_toggle_lock(lid: String, i: int) -> void
- 426  func _timing_line_len(lid: String) -> float
- 433  func _timing_set_onset(lid: String, i: int, t: float) -> bool
- 440  func _timing_clamp_onsets(lid: String) -> void
- 445  func _timing_payload() -> Dictionary
- 451  func _timing_save() -> void
- 458  func _timing_copy() -> void
- 462  func _timing_reset(lid: String) -> void
- 474  func _timing_sync_ipa() -> void
- 485  func _timing_word_reset() -> void
- 499  func _timing_phone_set(p: String) -> void
- 516  func _timing_phone_dur(d: float) -> void
- 531  func _timing_phone_del() -> void
- 546  func _timing_phone_add() -> void
- 560  func _timing_is_sketch(lid: String) -> bool
- 571  const VOX_LEAD
- 573  func _timing_play(lid: String) -> void
- 620  func _timing_word_edited(lid: String, i: int) -> bool
- 633  func _timing_play_bank_word(phs: Array, t: float, to_downbeat: float, segs: Array) -> void
- 663  const DIPHONE_PREVIEW
- 668  func _timing_shipped_len(lid: String, i: int, line_len: float) -> float
- 674  func _timing_play_before(lid: String) -> void
- 693  func _timing_stop() -> void
- 717  func timing_grab(pos: Vector2, idx: int) -> bool
- 750  func timing_move(x: float) -> void
- 771  func _timing_hold_move(dt: float) -> void
- 784  func timing_release() -> void
- 795  func _timing_notes(lid: String) -> Array
- 805  const NOTE_NAMES
- 807  func _note_name(m: int) -> String
- 813  func _draw_timing_graph(ox: float, lid: String) -> void
- 899  func _draw_env_strip(e: Dictionary, key: String, col: Color, rr: Rect2, dur: float) -> void
- 915  func _timing_pick(lid: String) -> void
- 919  func _timing_next() -> void
- 924  func _draw_toggle(r: Rect2, label: String, on: bool, fn: Callable) -> void
- 933  const TL_X
- 934  const TL_W
- 935  const TR_X
- 936  const TR_W
- 938  func _draw_timing(ox: float) -> void
-1015  func _draw_timing_word(ox: float, line: Dictionary) -> void
-1060  func _timing_play_word(lid: String, i: int) -> void
-1080  const DIP_FIRST
-1081  const DIP_GLIDE
-1082  const DIP_FIRST_MIN
-1083  const DIP_GLIDE_MIN
-1085  func _timing_mark_diphthongs(phs: Array) -> void
-1102  const VOWELS
-1106  func _timing_syllable_starts(phs: Array) -> Array
-1120  func _timing_syllable_at(starts: Array, k: int) -> int
-1127  func _timing_pitches(phs: Array) -> Array
-1135  func _timing_set_pitches(phs: Array, sts: Array) -> void
-1145  func _timing_syl_shift(d: int) -> void
-1156  func _timing_syl_segs(lid: String, i: int) -> Array
-1179  func _draw_timing_palette(ox: float) -> void
-1203  func _timing_current_sound() -> String
-1211  func _timing_palette_grid(syms: Array, x0: float, y0: float) -> void
-1222  func secret(R: float, t: float) -> void
+ 224  -- secret theater / song test (tap the RUNS pill on the title three times) --
+ 225  const SONGS
+ 226  const CUTSCENES
+ 227  const READY
+ 228  const TNAME
+ 229  const STORY_LABELS
+ 238  const TIMING_GAP
+ 255  func _cheat_tap() -> void
+ 267  func _secret_tap() -> void
+ 275  func _read_json(path: String) -> Dictionary
+ 281  func _load_theater_data() -> void
+ 293  func _play_list(items: Array, from := 0) -> void
+ 299  func _play_cutscene_id(cs_id: String) -> void
+ 305  func _timing_load() -> void
+ 326  func _timing_word_ipa(w: String) -> String
+ 335  func _timing_split_ipa(ipa: String) -> Array
+ 362  func _timing_defaults(lid: String, line: Dictionary) -> void
+ 394  func _timing_word_len(lid: String, i: int) -> float
+ 404  func _timing_nudge(lid: String, i: int, d: float) -> void
+ 412  func _timing_locked(lid: String, i: int) -> bool
+ 416  func _timing_toggle_lock(lid: String, i: int) -> void
+ 427  func _timing_line_len(lid: String) -> float
+ 434  func _timing_set_onset(lid: String, i: int, t: float) -> bool
+ 441  func _timing_clamp_onsets(lid: String) -> void
+ 446  func _timing_payload() -> Dictionary
+ 452  func _timing_save() -> void
+ 459  func _timing_copy() -> void
+ 463  func _timing_reset(lid: String) -> void
+ 475  func _timing_sync_ipa() -> void
+ 486  func _timing_word_reset() -> void
+ 500  func _timing_phone_set(p: String) -> void
+ 517  func _timing_phone_dur(d: float) -> void
+ 532  func _timing_phone_del() -> void
+ 547  func _timing_phone_add() -> void
+ 561  func _timing_is_sketch(lid: String) -> bool
+ 572  const VOX_LEAD
+ 574  func _timing_play(lid: String) -> void
+ 621  func _timing_word_edited(lid: String, i: int) -> bool
+ 634  func _timing_play_bank_word(phs: Array, t: float, to_downbeat: float, segs: Array) -> void
+ 664  const DIPHONE_PREVIEW
+ 669  func _timing_shipped_len(lid: String, i: int, line_len: float) -> float
+ 675  func _timing_play_before(lid: String) -> void
+ 694  func _timing_stop() -> void
+ 718  func timing_grab(pos: Vector2, idx: int) -> bool
+ 751  func timing_move(x: float) -> void
+ 772  func _timing_hold_move(dt: float) -> void
+ 785  func timing_release() -> void
+ 796  func _timing_notes(lid: String) -> Array
+ 806  const NOTE_NAMES
+ 808  func _note_name(m: int) -> String
+ 814  func _draw_timing_graph(ox: float, lid: String) -> void
+ 900  func _draw_env_strip(e: Dictionary, key: String, col: Color, rr: Rect2, dur: float) -> void
+ 916  func _timing_pick(lid: String) -> void
+ 920  func _timing_next() -> void
+ 925  func _draw_toggle(r: Rect2, label: String, on: bool, fn: Callable) -> void
+ 934  const TL_X
+ 935  const TL_W
+ 936  const TR_X
+ 937  const TR_W
+ 939  func _draw_timing(ox: float) -> void
+1016  func _draw_timing_word(ox: float, line: Dictionary) -> void
+1061  func _timing_play_word(lid: String, i: int) -> void
+1081  const DIP_FIRST
+1082  const DIP_GLIDE
+1083  const DIP_FIRST_MIN
+1084  const DIP_GLIDE_MIN
+1086  func _timing_mark_diphthongs(phs: Array) -> void
+1103  const VOWELS
+1107  func _timing_syllable_starts(phs: Array) -> Array
+1121  func _timing_syllable_at(starts: Array, k: int) -> int
+1128  func _timing_pitches(phs: Array) -> Array
+1136  func _timing_set_pitches(phs: Array, sts: Array) -> void
+1146  func _timing_syl_shift(d: int) -> void
+1157  func _timing_syl_segs(lid: String, i: int) -> Array
+1180  func _draw_timing_palette(ox: float) -> void
+1204  func _timing_current_sound() -> String
+1212  func _timing_palette_grid(syms: Array, x0: float, y0: float) -> void
+1223  func secret(R: float, t: float) -> void
 ```
 
 ## `scripts/pillar.gd`
@@ -2041,29 +2042,29 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
 ```text
    5  const SEED
    6  func _ready() -> void
- 829  func _boss_run(a: Array, m) -> void
- 918  func _pillar_run(a: Array, m) -> void
-1024  func _jake_run(a: Array, m) -> void
-1206  func _anthem_run(a: Array, m) -> void
-1351  func _aim_at(b, target: Vector3) -> void
-1362  func _boss_bot(m, b, blind := 0.0) -> void
-1394  -- audio QA helpers (used by the "mix" mode) --
-1395  func _db(x: float) -> float
-1400  func _audio_report(tag: String, x: PackedVector2Array, sr: int) -> void
-1421  func _audio_wav(path: String, x: PackedVector2Array, sr: int) -> void
-1435  -- hipgrip: solve a hand-on-hip grip against the posed suit --
-1436  const HG_PALM_ANG
-1437  const HG_PALM_OFF
-1438  const HG_FING_Z
-1439  const HG_THUMB_Z
-1440  const HG_ABIN
-1445  func _hg_measure(hg) -> void
-1485  func _hg_r(y: float, ang_deg: float) -> float:      # torso radius at pelvis-frame height y and an...
-1493  func _hg_inside(p: Vector3, rad: float) -> float:     # how far a sphere at p (pelvis frame) sinks...
-1498  func _hg_set(hg, side: String, d: float, p: Array, curl: float) -> void
-1510  func _hg_cost(hg, side: String, d: float, p: Array, curl: float, part: int, rep: Dictionary) -> float
-1583  func _hg_descend(hg, side: String, d: float, p0: Array, idx: Array, lo: Array, hi: Array, curl: fl...
-1598  func _hg_solve(hg, side: String, d: float, eval_only: bool, vals: String) -> Dictionary
+ 833  func _boss_run(a: Array, m) -> void
+ 922  func _pillar_run(a: Array, m) -> void
+1028  func _jake_run(a: Array, m) -> void
+1210  func _anthem_run(a: Array, m) -> void
+1355  func _aim_at(b, target: Vector3) -> void
+1366  func _boss_bot(m, b, blind := 0.0) -> void
+1398  -- audio QA helpers (used by the "mix" mode) --
+1399  func _db(x: float) -> float
+1404  func _audio_report(tag: String, x: PackedVector2Array, sr: int) -> void
+1425  func _audio_wav(path: String, x: PackedVector2Array, sr: int) -> void
+1439  -- hipgrip: solve a hand-on-hip grip against the posed suit --
+1440  const HG_PALM_ANG
+1441  const HG_PALM_OFF
+1442  const HG_FING_Z
+1443  const HG_THUMB_Z
+1444  const HG_ABIN
+1449  func _hg_measure(hg) -> void
+1489  func _hg_r(y: float, ang_deg: float) -> float:      # torso radius at pelvis-frame height y and an...
+1497  func _hg_inside(p: Vector3, rad: float) -> float:     # how far a sphere at p (pelvis frame) sinks...
+1502  func _hg_set(hg, side: String, d: float, p: Array, curl: float) -> void
+1514  func _hg_cost(hg, side: String, d: float, p: Array, curl: float, part: int, rep: Dictionary) -> float
+1587  func _hg_descend(hg, side: String, d: float, p0: Array, idx: Array, lo: Array, hi: Array, curl: fl...
+1602  func _hg_solve(hg, side: String, d: float, eval_only: bool, vals: String) -> Dictionary
 ```
 
 ## `scripts/sound.gd`

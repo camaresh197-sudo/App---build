@@ -1,0 +1,241 @@
+extends Node3D
+# Drives Jake's skeleton from the fight's shared poses (anim.gd), and everything he wears and holds: visor, console, controllers, guns.
+const A = preload("res://scripts/fight/anim.gd")
+const MID := 1.0
+const K := 1.13                # his size next to the hero's numbers (leg length)
+var model: Node3D
+var ap: AnimationPlayer
+var sk: Skeleton3D
+var head: MeshInstance3D
+var tilt: Node3D
+var pts := {}
+var par := PackedInt32Array()
+var H := PackedVector3Array()      # rest joint positions
+var RB: Array = []                 # rest bases
+var G: Array = []                  # current global transforms, skeleton space
+var ix := {}
+var bk := {}                       # back of each hand at rest
+var props := {}                    # name -> Node3D (Visor, Console, PadL, PadR, GunL, GunR)
+var hold := {"PadL": "", "PadR": "", "GunL": "", "GunR": "", "Visor": "", "Console": ""}      # where each prop is: "", "hand", "hang", "head", "front", "visor"
+var led: Array = []                # the visor's outer picture and its lenses
+var hide_bones := {}               # props of the model that are put away: bone -> scale
+var bs := {}
+var shapes := {}                   # face shapes wanted now
+var _sh := {}
+var jaw := 0.0
+var fat := 0.0
+var _sw := {}                      # cloth springs
+var _bv := 0.0
+var _bp := 0.0
+var _lv := Vector3.ZERO
+var dock := 0.0                     # intro: how far the console still is from the visor's cradle
+var wear := 1.0                     # intro: 0 = visor in his hands, 1 = on his face
+var _swing := Vector2.ZERO
+var _swv := Vector2.ZERO
+
+func build() -> void:
+	tilt = Node3D.new(); tilt.position.y = MID; add_child(tilt)
+	model = (load("res://art/jake.glb") as PackedScene).instantiate(); model.position.y = -MID; tilt.add_child(model)
+	ap = _find(model, "AnimationPlayer") as AnimationPlayer; if ap: ap.active = false
+	sk = _find(model, "Skeleton3D") as Skeleton3D
+	for n in model.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.find_blend_shape_by_name("angry") >= 0:
+			head = mi
+			for i in mi.mesh.get_blend_shape_count(): bs[String(mi.mesh.get_blend_shape_name(i))] = i
+		if String(mi.name) == "FX": mi.visible = false
+	for i in sk.get_bone_count():
+		var g := sk.get_bone_global_rest(i); ix[sk.get_bone_name(i)] = i; par.append(sk.get_bone_parent(i)); H.append(g.origin); RB.append(g.basis.orthonormalized()); G.append(g)
+	for sd in ["l", "r"]:
+		var up := (H[ix["index_01_" + sd]] - H[ix["hand_" + sd]]).cross(H[ix["pinky_01_" + sd]] - H[ix["hand_" + sd]]).normalized()
+		bk[sd] = up if up.y > 0.0 else -up
+	var kit := (load("res://art/fight/jake_fight_kit.glb") as PackedScene).instantiate()
+	for q in [["Visor", "Visor"], ["Console", "Console"], ["PadL", "PadL"], ["PadR", "PadR"], ["GunL", "Gun"], ["GunR", "Gun"]]:
+		var src := kit.find_child(q[1], true, false) as MeshInstance3D; var mi := MeshInstance3D.new(); mi.name = q[0]; mi.mesh = src.mesh; mi.visible = false; sk.add_child(mi); props[q[0]] = mi
+	kit.free()
+	for q in [["Visor", 0.92], ["Console", 0.92], ["PadL", 1.2], ["PadR", 1.2], ["GunL", 1.25], ["GunR", 1.25]]: (props[q[0]] as Node3D).set_meta("k", q[1])
+	var sh := Shader.new(); sh.code = "shader_type spatial;\nrender_mode unshaded;\nuniform sampler2D tex : source_color, filter_linear;\nuniform vec2 cell = vec2(1.0, 0.0);\nuniform float on = 1.0;\nuniform vec2 uv0 = vec2(0.25, 0.0);\nvoid fragment(){ vec2 u = (UV - uv0) / vec2(0.25, 0.5); float gl = on * (0.94 + 0.06 * sin(TIME * 47.0)); vec3 c = texture(tex, (clamp(u, 0.0, 1.0) + cell) * vec2(0.25, 0.5)).rgb; ALBEDO = mix(vec3(0.012, 0.013, 0.02), c * 1.35, gl); }"
+	for nm in ["Visor", "Console"]:
+		var mi := props[nm] as MeshInstance3D
+		for s in mi.mesh.get_surface_count():
+			var m0 := mi.mesh.surface_get_material(s)
+			if m0 and String(m0.resource_name) == "kit_led":
+				var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("tex", (m0 as BaseMaterial3D).albedo_texture); m.set_shader_parameter("uv0", Vector2(0.25, 0.0) if nm == "Visor" else Vector2(0.0, 0.0)); m.set_shader_parameter("cell", Vector2(1, 0)); mi.set_surface_override_material(s, m); led.append(m)
+	for b in ["coat_b_1", "coat_b_2", "coat_l_1", "coat_l_2", "coat_r_1", "coat_r_2", "hair_front", "lanyard_1", "lanyard_2"]: _sw[b] = [Vector2.ZERO, Vector2.ZERO]
+
+func _find(n: Node, c: String) -> Node:
+	if n.is_class(c): return n
+	for k in n.get_children():
+		var r := _find(k, c)
+		if r: return r
+	return null
+
+const LED := {"boot": 0, "angry": 1, "hurt": 2, "happy": 3, "aim": 4, "gg": 5, "fire": 6, "low": 7}
+func screen(n: String, on := 1.0) -> void:
+	var i: int = LED.get(n, 1)
+	for m in led: m.set_shader_parameter("cell", Vector2(i % 4, i / 4)); m.set_shader_parameter("on", on)
+
+static func fr(x: Vector3, y: Vector3) -> Basis:      # x along x, y as near as it can be
+	x = x.normalized(); y = (y - x * y.dot(x)).normalized()
+	return Basis(x, y, x.cross(y))
+
+func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
+	tilt.basis = Basis.from_euler(Vector3(a[15], a[16], a[17]), EULER_ORDER_YXZ)
+	var sy := clampf(a[41], 0.6, 1.5); tilt.scale = Vector3(1.0 / sqrt(sy), sy, 1.0 / sqrt(sy)); tilt.position.y = MID * sy + a[42]
+	var Q := {}      # bone -> turn away from rest (skeleton space); the others ride their parent
+	var S := {}      # bone -> scale
+	var off := {}
+	var pb := A.eul(a, 3); Q["pelvis"] = pb; off["pelvis"] = A.v3(a, 0) * K
+	var sp := A.eul(a, 6, 0.5); Q["spine_01"] = pb * sp; Q["spine_02"] = pb * sp * sp; var cb := pb * sp * sp * A.eul(a, 9); Q["spine_03"] = cb
+	var want := A.eul(a, 12); var rel := want.get_rotation_quaternion().slerp((cb.inverse() * want).get_rotation_quaternion(), clampf(a[40], 0.0, 1.0))
+	var ang := rel.get_angle(); if ang > PI: ang -= TAU
+	if absf(ang) > 1.3: rel = Quaternion(rel.get_axis(), clampf(ang, -1.3, 1.3))
+	Q["neck_01"] = cb * Basis(Quaternion.IDENTITY.slerp(rel, 0.4)); Q["head"] = cb * Basis(rel)
+	Q["jaw"] = (Q["head"] as Basis) * Basis(Vector3.RIGHT, jaw)
+	_solve(Q, off, S)
+	for q in [[1.0, "l", 18, 24, 0], [-1.0, "r", 21, 27, 1]]:
+		var s: float = q[0]; var sd: String = q[1]; var o: int = q[4]
+		var th: int = ix["thigh_" + sd]; var cf: int = ix["calf_" + sd]; var ft: int = ix["foot_" + sd]
+		var lf := A.v3(a, q[3]) * K; var tgt := Vector3(H[ft].x + s * (lf.x + 0.03), H[ft].y + lf.y, H[ft].z + lf.z)
+		var yw: float = (a[38 + o] + 0.18) * s; var pole := Vector3(sin(yw) + s * 0.14, 0.0, cos(yw))
+		var hp: Vector3 = (G[th] as Transform3D).origin
+		var r := A.reach(hp, tgt, H[cf].distance_to(H[th]), H[ft].distance_to(H[cf]), pole); var u := (tgt - hp).normalized(); var pl := (pole - u * pole.dot(u)).normalized(); var b0 := Vector3(s * 0.10, 0, 1)
+		Q["thigh_" + sd] = fr(r[2], pl) * fr(H[cf] - H[th], b0).transposed(); Q["calf_" + sd] = fr(r[3], pl) * fr(H[ft] - H[cf], b0).transposed()
+		Q["foot_" + sd] = Basis(Vector3.UP, yw - 0.18 * s) * Basis(Vector3.RIGHT, a[36 + o]); Q["ball_" + sd] = (Q["foot_" + sd] as Basis) * Basis(Vector3.RIGHT, -clampf(a[36 + o], 0.0, 0.8) * 0.8 if lf.y < 0.14 else 0.1)
+		# arm
+		var hv := A.v3(a, q[2]); hv.x *= s
+		Q["clavicle_" + sd] = cb * Basis(Vector3(0, 0, 1), s * clampf(hv.y * 0.30 + 0.05, -0.04, 0.4)) * Basis(Vector3.UP, -s * clampf(hv.z * 0.2, -0.2, 0.22))
+	_solve(Q, off, S)
+	for q in [[1.0, "l", 18, 0], [-1.0, "r", 21, 1]]:
+		var s: float = q[0]; var sd: String = q[1]; var o: int = q[3]
+		var hv := A.v3(a, q[2]); hv.x *= s
+		var ua: int = ix["upperarm_" + sd]; var la: int = ix["lowerarm_" + sd]; var ha: int = ix["hand_" + sd]
+		var d0 := H[la] - H[ua]; var d1 := H[ha] - H[la]; var l1 := d0.length(); var l2 := d1.length(); var h0: Vector3 = (G[ua] as Transform3D).origin
+		var ep := A.elbow(a[30 + o], s); var r := A.reach(h0, h0 + hv * (l1 + l2), l1, l2, ep)
+		var hin: Vector3 = (r[4] as Vector3)      # the elbow's hinge; at rest it is the normal of his bent arm
+		var hin0 := d0.cross(d1).normalized(); var flip := -1.0
+		hin *= flip
+		Q["upperarm_" + sd] = fr(r[2], hin) * fr(d0, hin0).transposed(); Q["lowerarm_" + sd] = fr(r[3], hin) * fr(d1, hin0).transposed()
+		var d2 := H[ix["middle_01_" + sd]] - H[ha]; var back: Vector3 = bk[sd]
+		var tw: float = a[32 + o] * PI * 0.5 * s
+		var f: Vector3 = r[3]; var outw: Vector3 = -hin * s      # palm in, thumb up: the back of the hand looks outward, along the hinge
+		var hb := fr(f, outw.rotated(f, tw)) * fr(d2, back).transposed()
+		Q["hand_" + sd] = hb
+		var half := ((Q["lowerarm_" + sd] as Basis).get_rotation_quaternion()).slerp(hb.get_rotation_quaternion(), 0.5)
+		Q["forearm_twist_" + sd] = Basis(_twist_only(Q["lowerarm_" + sd], Basis(half), d1.normalized()))
+		var g: float = clampf(a[34 + o], 0.0, 1.0)
+		for fn in ["thumb", "index", "middle", "ring", "pinky"]:
+			var acc := hb; var gg := g
+			if fn == "index" and hold["Gun" + sd.to_upper()] == "hand": gg = 0.45
+			for jn in 3:
+				var bi: int = ix["%s_0%d_%s" % [fn, jn + 1, sd]]
+				var nx: Vector3 = H[ix["%s_0%d_%s" % [fn, jn + 2, sd]]] - H[bi] if jn < 2 else H[bi] - H[ix["%s_0%d_%s" % [fn, jn, sd]]]
+				var axs := nx.cross(-back) if fn != "thumb" else nx.cross((H[ix["pinky_01_" + sd]] - H[ix["thumb_01_" + sd]]).normalized() - back * 0.8)
+				acc = acc * Basis(axs.normalized(), deg_to_rad(([76, 88, 56] if fn != "thumb" else [16, 34, 46])[jn] * gg)); Q["%s_0%d_%s" % [fn, jn + 1, sd]] = acc
+	_cloth(Q, off, S, dt, vel, a)
+	for b in hide_bones: S[b] = maxf(float(hide_bones[b]), 0.001)
+	_solve(Q, off, S)
+	for i in par.size():
+		var p := par[i]; var t: Transform3D = G[i] if p < 0 else (G[p] as Transform3D).affine_inverse() * (G[i] as Transform3D)
+		sk.set_bone_pose(i, t)
+	_props(dt, vel); _face(dt); _points()
+
+func _twist_only(base: Basis, to: Basis, ax: Vector3) -> Basis:      # the part of the wrist's turn that is about the forearm
+	var q := (base.inverse() * to).get_rotation_quaternion(); var p := ax * Vector3(q.x, q.y, q.z).dot(ax); var t := Quaternion(p.x, p.y, p.z, q.w)
+	return base * Basis(t.normalized()) if t.length() > 0.001 else base
+
+func _solve(Q: Dictionary, off: Dictionary, S: Dictionary) -> void:
+	var D: Array = []; D.resize(par.size())
+	for i in par.size():
+		var n := sk.get_bone_name(i); var p := par[i]; var d: Basis; var x: Vector3
+		if p < 0: d = Q.get(n, Basis.IDENTITY); x = H[i] + (off.get(n, Vector3.ZERO) as Vector3)
+		else: d = Q[n] if Q.has(n) else D[p]; x = (G[p] as Transform3D).origin + (D[p] as Basis) * (H[i] - H[p] + (off.get(n, Vector3.ZERO) as Vector3))
+		D[i] = d
+		var b: Basis = d * (RB[i] as Basis)
+		if S.has(n): b = b.scaled_local(S[n] if S[n] is Vector3 else Vector3.ONE * float(S[n]))
+		G[i] = Transform3D(b, x)
+
+# belly, coat tails, fringe and straps lag behind him
+func _cloth(Q: Dictionary, off: Dictionary, S: Dictionary, dt: float, vel: Vector3, a: PackedFloat32Array) -> void:
+	var st := clampf(dt, 0.001, 0.05) / 3.0; var pel: Basis = Q["pelvis"]
+	var v := (pel.inverse() * vel).limit_length(13.0)
+	var acc := (vel - _lv) / maxf(dt, 0.004); _lv = vel
+	for b in _sw:
+		var up: bool = b == "hair_front"; var k := 1.0 if String(b).ends_with("_1") else 0.75
+		var tg := Vector2(clampf(v.z * 0.085, -0.25, 1.15) * k, clampf(-v.x * 0.05, -0.4, 0.4)) + Vector2(clampf(-v.y * 0.055, -0.2, 0.9), 0.0) * k
+		if String(b).begins_with("coat_l") or String(b).begins_with("coat_r"):
+			tg.x = clampf(tg.x, -0.9, 0.25) if false else tg.x * 0.55; tg.y += (0.12 + absf(v.y) * 0.02) * (1.0 if "_l_" in b else -1.0)
+			var lift: float = maxf(a[24 + 2 + (0 if "_l_" in b else 3)], 0.0) + maxf(a[24 + 1 + (0 if "_l_" in b else 3)], 0.0)      # a raised thigh pushes the front tail up
+			tg.x -= minf(lift * 0.9, 1.0)
+		if up: tg = Vector2(-v.z * 0.03 - v.y * 0.02, 0.0)
+		var q: Array = _sw[b]; var x: Vector2 = q[0]; var y: Vector2 = q[1]
+		for _i in 3: y += ((tg - x) * (170.0 if not up else 300.0) - y * 11.0) * st; x += y * st
+		q[0] = x; q[1] = y
+		var pr := sk.get_bone_name(par[ix[b]]); var base: Basis = Q.get(pr, pel)
+		Q[b] = base * Basis(Vector3.RIGHT, x.x) * Basis(Vector3(0, 0, 1), x.y)
+	for _i in 3: _bv += (-_bp * 420.0 - _bv * 9.0 - clampf(acc.y, -90.0, 90.0) * 0.11) * st; _bp += _bv * st
+	_bp = clampf(_bp, -0.16, 0.16)
+	var f := fat
+	S["belly"] = Vector3(1.0 + 1.3 * f - _bp * 0.4, 1.0 + 1.45 * f + _bp * 0.5, 1.0 + 1.2 * f + _bp); off["belly"] = Vector3(0, -0.04 * f + _bp * 0.09, 0.17 * f)
+	for b in ["glute_l", "glute_r", "pec_l", "pec_r"]: S[b] = 1.0 + 0.5 * f + _bp * 0.3
+
+func _hand(sd: String) -> Array:      # fist centre, finger direction, back of hand, thumb side
+	var hi: int = ix["hand_" + sd]; var g: Transform3D = G[hi]; var D := g.basis * (RB[hi] as Basis).transposed()
+	var d2 := (H[ix["middle_01_" + sd]] - H[hi]); var f := (D * d2).normalized(); var b := (D * (bk[sd] as Vector3)).normalized()
+	var th := D * (H[ix["index_01_" + sd]] - H[ix["pinky_01_" + sd]]); th = (th - f * th.dot(f)).normalized()
+	return [g.origin + f * d2.length() * 0.92 - b * 0.036, f, b, th]
+
+func _props(dt: float, vel: Vector3) -> void:
+	var hg: Transform3D = G[ix["head"]]; var HD := hg.basis * (RB[ix["head"]] as Basis).transposed()
+	var eye := (H[ix["eye_l"]] + H[ix["eye_r"]]) * 0.5
+	var face_t := Transform3D(HD, hg.origin + HD * (eye - H[ix["head"]] + Vector3(0, 0.004, 0.045)))
+	var hl := _hand("l"); var hr := _hand("r")
+	var front := Transform3D.IDENTITY; var up := (hl[3] + hr[3] as Vector3).normalized(); var ax := (hl[0] - hr[0] as Vector3).normalized(); if ax.length() < 0.5: ax = Vector3.RIGHT
+	up = (up - ax * up.dot(ax)).normalized(); front = Transform3D(Basis(ax, up, ax.cross(up)), ((hl[0] as Vector3) + (hr[0] as Vector3)) * 0.5)
+	# a controller let go of swings from its wrist strap
+	_swv += ((Vector2(-vel.z, vel.x) * 0.10 - _swing) * 90.0 - _swv * 5.0) * clampf(dt, 0.0, 0.033); _swing = (_swing + _swv * clampf(dt, 0.0, 0.033)).limit_length(1.4)
+	for n in props:
+		var mi := props[n] as MeshInstance3D; var w: String = hold.get(n, ""); mi.visible = w != ""
+		if w == "": continue
+		var k: float = mi.get_meta("k"); var t := Transform3D.IDENTITY; var hh: Array = hl if String(n).ends_with("L") else hr
+		match w:
+			"hand":
+				if String(n).begins_with("Pad"): t = Transform3D(Basis((hh[3] as Vector3).cross(-(hh[1] as Vector3)).normalized(), hh[3], -(hh[1] as Vector3)), hh[0])
+				elif String(n).begins_with("Gun"): t = Transform3D(Basis((hh[3] as Vector3).cross(hh[1]).normalized(), hh[3], hh[1]), hh[0])
+				else: t = front
+			"hang": t = Transform3D(Basis(Vector3.RIGHT, _swing.x) * Basis(Vector3(0, 0, 1), PI + _swing.y), (hh[0] as Vector3) - (hh[1] as Vector3) * 0.10); t.origin += t.basis.y * 0.20
+			"head": t = face_t
+			"headL": t = face_t * Transform3D(Basis.IDENTITY, Vector3(0.128, 0.002, 0.066))
+			"headR": t = face_t * Transform3D(Basis.IDENTITY, Vector3(-0.128, 0.002, 0.066))
+			"front": t = front
+			"frontL": t = front * Transform3D(Basis.IDENTITY, Vector3(0.128, 0.0, 0.0))
+			"frontR": t = front * Transform3D(Basis.IDENTITY, Vector3(-0.128, 0.0, 0.0))
+		if w.begins_with("front"):      # held out in front of him: the visor nearest his face, the console with its controllers coming in from further out
+			var side := 0.128 if w == "frontL" else (-0.128 if w == "frontR" else 0.0)
+			var con: bool = n != "Visor"
+			var a := front * Transform3D(Basis.IDENTITY, Vector3(side, 0.03 + (0.16 * dock if con else 0.0), (0.066 + 0.05 * dock) if con else 0.0)); var b := face_t * Transform3D(Basis.IDENTITY, Vector3(side, 0.002, 0.066 if con else 0.0))
+			t = Transform3D(Basis(a.basis.orthonormalized().get_rotation_quaternion().slerp(b.basis.orthonormalized().get_rotation_quaternion(), wear)), a.origin.lerp(b.origin, wear))
+		mi.transform = Transform3D(t.basis * Basis.from_scale(Vector3.ONE * k), t.origin)
+
+func _face(dt: float) -> void:
+	if head == null: return
+	for n in shapes:
+		if not _sh.has(n): _sh[n] = 0.0
+	for n in _sh:
+		_sh[n] = lerpf(_sh[n], float(shapes.get(n, 0.0)), 1.0 - exp(-dt * 16.0))
+		if bs.has(n): head.set_blend_shape_value(bs[n], _sh[n])
+
+const FACES := {
+	"calm": {"smirk": 0.5}, "grin": {"big_grin": 0.8, "browDownLeft": 0.3, "browDownRight": 0.3}, "angry": {"angry": 0.8, "browDownLeft": 0.8, "browDownRight": 0.8, "v_EE": 0.35},
+	"yell": {"angry": 0.6, "jawOpen": 0.8, "browDownLeft": 0.9, "browDownRight": 0.9, "v_AA": 0.4}, "hurt": {"shocked": 0.5, "eyeSquintLeft": 0.9, "eyeSquintRight": 0.9, "jawOpen": 0.4, "frown": 0.5},
+	"shock": {"shocked": 1.0, "eyeWideLeft": 0.8, "eyeWideRight": 0.8, "browUpLeft": 1.0, "browUpRight": 1.0}, "chew": {"chew": 1.0, "smile": 0.4}, "sad": {"frown": 1.0, "browUpLeft": 0.6, "browUpRight": 0.6}, "laugh": {"wacky_excited": 0.7, "big_grin": 0.6, "jawOpen": 0.5}}
+func face(n: String) -> void:
+	shapes = FACES.get(n, {}); jaw = 0.32 if n in ["yell", "laugh"] else (0.22 if n in ["shock", "hurt"] else 0.0)
+func react(_n: String, _s: float) -> void: pass
+
+func _points() -> void:
+	var T := sk.global_transform
+	for q in [["LH", "middle_01_l"], ["RH", "middle_01_r"], ["LF", "ball_l"], ["RF", "ball_r"], ["LK", "calf_l"], ["RK", "calf_r"], ["LE", "lowerarm_l"], ["RE", "lowerarm_r"], ["HD", "head"], ["CH", "spine_03"], ["PE", "pelvis"], ["BE", "belly"]]: pts[q[0]] = T * (G[ix[q[1]]] as Transform3D).origin
+	pts["HD"] += (T.basis * Vector3(0, 0.09, 0.03)); pts["CH"] += T.basis * Vector3(0, 0.15, 0.05)
+	for n in ["GunL", "GunR"]: pts[n] = (props[n] as Node3D).global_transform * Vector3(0, 0.06, 0.2)
+func meshes() -> Array: return model.find_children("*", "MeshInstance3D", true, false)

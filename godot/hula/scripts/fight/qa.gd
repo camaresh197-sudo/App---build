@@ -1,0 +1,146 @@
+extends RefCounted
+# Tests of the platform fight, run through shotter.gd: OUT 0 fight <mode> ...
+#   cut "0.5,3.2"            the intro at these seconds           bots SEED SECS EVERY    computer against computer, a picture every so many frames
+#   pose hero|jake           the arena with both standing         ui                      the controls screens
+#   play                     scripted pad presses, checks what they do
+#   sim N                    N quick fights without pictures: who wins, how long, what was used
+const DT := 1.0 / 60.0
+var m
+var out := ""
+func shot(n: String) -> void:
+	m.queue_redraw(); await m.get_tree().process_frame; await RenderingServer.frame_post_draw; m.get_viewport().get_texture().get_image().save_jpg("%s/%s.jpg" % [out, n], .93)
+func run(a: Array, main) -> void:
+	m = main; out = a[0]; var mode: String = a[3]; DirAccess.make_dir_recursive_absolute(out); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); m.set_process(false); AudioServer.set_bus_mute(0, true)
+	if mode == "ui": await _ui(); return
+	if mode == "sim": await _sim(int(a[4])); return
+	m.start_run("a2_4b", 0); var L = m.boss; await m.get_tree().process_frame
+	print("fight: ", L.qa_info(), " meshes ok, build ms ", Time.get_ticks_msec())
+	match mode:
+		"cut":
+			for ts in (a[4] as String).split(","):
+				while L.cut.on and L.cut.t < float(ts): L.tick(1.0 / 30.0)
+				L._camera(1.0, true) if a.size() > 5 else null
+				await shot("c%05.2f" % float(ts))
+		"clip":      # from to : every 1/30 s
+			var n := 0; var bots: bool = a.size() > 6 and int(a[6]) > 0; L.set_meta("scale", 1.0); var step: int = int(a[7]) if a.size() > 7 else 2
+			if bots: L.cut.done_now(); _bot(L, int(a[6]))
+			while L.clock < float(a[4]): L.tick(DT)
+			while L.clock < float(a[5]) and not L.finished: _go(L, step); await shot("f%05d" % n); n += 1
+		"bots":
+			L.cut.done_now(); _bot(L, int(a[4])); seed(int(a[4])); var n := 0; var t0 := Time.get_ticks_msec()
+			while L.clock < float(a[5]) and not L.finished:
+				L.tick(DT); n += 1
+				if n % int(a[6]) == 0: await shot("b%05d" % n); print("%05d %s" % [n, L.qa_info()])
+			print("ms ", Time.get_ticks_msec() - t0)
+		"play": await _play(L)
+		"perf": await _perf(L)
+		"ends": await _ends(L)
+		"set": await _staged(L)
+func _bot(L, s: int) -> void:
+	var b = preload("res://scripts/fight/brain.gd").new(); b.setup(L, L.hero, L.jake, s + 99); b.lv = .55; L.qa_bot = b; L.brain.rng.seed = s
+func _sim(n: int) -> void:
+	for i in n:
+		m.start_run("a2_4b", 0); var L = m.boss; L.set_viewports_frozen(false); L.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; L.cut.done_now(); _bot(L, i * 7 + int(OS.get_environment("SEED")) + 1); L.qa_bot.lv = float(OS.get_environment("HLV")) if OS.get_environment("HLV") != "" else .55; L.arena.sun.shadow_enabled = false
+		var used := {}; var last := ["", ""]; var ko := []; var k := 0
+		while not L.finished and L.clock < 400.0:
+			L.tick(DT); k += 1
+			for j in 2:
+				var b = L.both[j]; var key: String = b.move if b.st == "attack" else b.st
+				if key != last[j]: last[j] = key; used[b.who + ":" + key] = used.get(b.who + ":" + key, 0) + 1
+			if L.hero.stocks * 10 + L.jake.stocks != (ko[-1][0] if ko else 33): ko.append([L.hero.stocks * 10 + L.jake.stocks, int(L.clock)])
+			if k % 3000 == 0: await m.get_tree().process_frame
+		print("fight %d: %s %.0fs stocks %d-%d dealt %d/%d kos %s" % [i, L.result, L.clock, L.hero.stocks, L.jake.stocks, L.hero.stats.dealt, L.jake.stats.dealt, ko])
+		var ks := used.keys(); ks.sort(); var s := ""; for q in ks: s += "%s=%d " % [q, used[q]]
+		print("   ", s)
+func _ui() -> void:
+	m.open_map(); m.map.act = 1; m.map.sel = 4; await shot("map")
+	m.start_run("a2_4b", 0); m.boss.cut.done_now(); for i in 200: m.boss.tick(DT)
+	await shot("fight"); m.set_paused(true); await shot("pause"); m.controls.open(0)
+	for i in 4: m.controls.tab = i; await shot("ui%d" % i)
+	m.controls.tab = 0; m.controls.wait = ["pad", "smash", 0]; m.controls.wait_t = 5.0; await shot("wait")
+	var e := InputEventJoypadButton.new(); e.button_index = JOY_BUTTON_LEFT_SHOULDER; e.pressed = true; m._input(e); await shot("bound"); print("smash now ", m.controls.live.c.pad.smash, " jump ", m.controls.live.c.pad.jump)
+	m.controls.wait = []; Pad_.reset("pad"); m.controls.live.reload()
+	for q in [JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT]: e = InputEventJoypadButton.new(); e.button_index = q; e.pressed = true; m._input(e); await shot("nav%d" % q)
+	m.controls.close(); m.set_paused(false); m.menu.open_hub(4); m._end_boss(); m.state = m.S.MENU; await shot("hub")
+const Save_ = preload("res://scripts/save.gd")
+const Pad_ = preload("res://scripts/fight/pad.gd")
+# press real buttons and look at what the fighter does
+func _btn(b: int, on: bool) -> void: var e := InputEventJoypadButton.new(); e.button_index = b; e.pressed = on; m.boss._input(e)
+func _ax(x: int, v: float) -> void: var e := InputEventJoypadMotion.new(); e.axis = x; e.axis_value = v; m.boss._input(e)
+func _go(L, n: int) -> void: for i in n: L.tick(DT)
+func _reset(L) -> void:
+	for i in 6: _ax(i, 0.0)
+	for i in 15: _btn(i, false)
+	L.pad.clear(); L.hero.cmd.buf = {}; L.hero.cmd.held = {}; L.hero.pos = Vector2(-3, 0); L.hero.vel = Vector2.ZERO; L.hero.push = Vector2.ZERO; L.hero.ground = true; L.hero.plat = 0; L.hero.act("idle"); L.hero.lag = 0; L.jake.pos = Vector2(7, 0); L.jake.act("scene", "idle"); L.brain.wait = 99999; _go(L, 12)
+func ck(n: String, ok: bool, s := "") -> void: print("%s %s %s" % ["PASS" if ok else "FAIL", n, s])
+func _play(L) -> void:
+	L.cut.done_now(); _go(L, 140); var h = L.hero; Pad_.reset("pad"); Pad_.reset("opt"); L.pad.reload()
+	_reset(L); _btn(0, true); _go(L, 12); ck("A jumps", h.st == "air" and h.pos.y > .5, h.st); var full := 0.0; for i in 40: _go(L, 1); full = maxf(full, h.pos.y)
+	_reset(L); _btn(0, true); _go(L, 1); _btn(0, false); var short := 0.0; for i in 40: _go(L, 1); short = maxf(short, h.pos.y)
+	ck("short tap = short hop", short < full * .75 and short > .4, "%.2f %.2f" % [short, full])
+	_reset(L); _btn(0, true); _go(L, 14); _btn(0, false); _go(L, 2); _btn(0, true); _go(L, 2); ck("double jump", h.clip == "djump", h.clip)
+	_reset(L); _btn(2, true); _go(L, 3); ck("X jab", h.move == "jab1", h.move); _btn(2, false); _go(L, 8); _btn(2, true); _go(L, 3); ck("X X jab2", h.move == "jab2", h.move)
+	_reset(L); _ax(0, .55); _go(L, 3); _btn(2, true); _go(L, 3); ck("half stick + X = tilt", h.move == "ftilt", h.move)
+	_reset(L); _btn(2, true); _ax(0, 1.0); _go(L, 3); ck("full stick + X = smash", h.move == "fsmash", h.move)
+	var far := []
+	for v in [.25, .6, 1.0]:
+		_reset(L); var x0: float = h.pos.x; _btn(3, true); _ax(0, v); _go(L, 24); _btn(3, false); _go(L, 40); far.append(snappedf(h.pos.x - x0, .01))
+	print(h.st, h.reach, h.vel, h.sdir, h.cf); ck("smash reach follows the stick", far[0] < far[1] - .2 and far[1] < far[2] - .2, str(far))
+	_reset(L); _btn(3, true); _go(L, 60); ck("held smash charges", h.move == "fsmash" and h.charge > 30, "%.0f" % h.charge); _btn(3, false); _go(L, 3); ck("let go = goes", h.charge < 0)
+	_reset(L); _ax(3, -1.0); _go(L, 4); ck("right stick up = up smash", h.move == "usmash", h.move)
+	_reset(L); _btn(1, true); _go(L, 4); ck("B dodges", h.st == "dodge" and h.inv > 0, h.st); _go(L, 24); ck("B held = guard", h.st == "guard", h.st)
+	_reset(L); _ax(0, 1.0); _btn(1, true); _go(L, 4); ck("stick + B = roll", h.st == "roll", h.st)
+	_reset(L); h.meter = 0.0; _btn(10, true); _go(L, 30); ck("RB charges", h.st == "charge" and h.meter > 8, "%s %.0f" % [h.st, h.meter]); h.meter = 99.9; _go(L, 40); ck("full = power up", h.powered > 0, "%s" % h.powered); h.powered = 0.0; L.on_power(h, false)
+	_reset(L); _ax(0, 1.0); _go(L, 3); ck("flick = dash", h.st == "dash", h.st); _go(L, 20); ck("then run", h.st == "run", h.st); _btn(2, true); _go(L, 2); ck("run + X = dash attack", h.move == "dashatk", h.move)
+	for q in [["air X", Vector2.ZERO, 2, "nair"], ["air fwd X", Vector2(.8, 0), 2, "fair"], ["air back X", Vector2(-.8, 0), 2, "bair"], ["air up X", Vector2(0, -.9), 2, "uair"], ["air down X", Vector2(0, .9), 2, "dair"], ["air Y", Vector2(.8, 0), 3, "rocket"], ["air up Y", Vector2(0, -.9), 3, "rise"]]:
+		_reset(L); h.face = 1; _btn(0, true); _go(L, 12); _btn(0, false); _ax(0, q[1].x); _ax(1, q[1].y); _btn(q[2], true); _go(L, 2); ck(q[0], h.move == q[3], h.move)
+	_reset(L); h.pos = Vector2(9.5, 1.2); h.ground = false; h._air("fall"); _go(L, 40); ck("grabs the ledge", h.st == "ledge", "%s %s" % [h.st, h.pos]); _btn(0, true); _go(L, 12); ck("jumps off it", h.st == "air" and h.pos.y > -.6, "%s %s" % [h.st, h.pos])
+	# touch
+	_reset(L); var R: float = m._right(); var tp := func(n: String) -> Vector2: return L.pad.place(n, R)[0]
+	var T := func(i: int, p: Vector2, on: bool) -> void: var e := InputEventScreenTouch.new(); e.index = i; e.position = p; e.pressed = on; L.handle_touch(e, p)
+	var D := func(i: int, p: Vector2) -> void: var e := InputEventScreenDrag.new(); e.index = i; e.position = p; L.handle_touch(e, p)
+	T.call(0, tp.call("stick"), true); D.call(0, tp.call("stick") + Vector2(60, 0)); _go(L, 16); ck("thumb stick runs", h.st in ["dash", "run"], h.st); T.call(0, Vector2.ZERO, false)
+	_reset(L); T.call(1, tp.call("smash"), true); D.call(1, tp.call("smash") + Vector2(-50, 0)); _go(L, 6); ck("smash dragged left", h.move == "fsmash" and h.face == -1, "%s %d" % [h.move, h.face]); T.call(1, Vector2.ZERO, false)
+	_reset(L); T.call(1, tp.call("smash"), true); D.call(1, tp.call("smash") + Vector2(0, -50)); T.call(1, Vector2.ZERO, false); _go(L, 4); ck("smash flicked up", h.move == "usmash", h.move)
+	_reset(L); T.call(1, tp.call("jump"), true); _go(L, 10); ck("touch jump", h.st == "air", h.st); T.call(1, Vector2.ZERO, false)
+	_reset(L); T.call(1, tp.call("dodge"), true); _go(L, 3); ck("touch dodge", h.st == "dodge", h.st); T.call(1, Vector2.ZERO, false)
+	# another button for a move
+	Pad_.bind("pad", "smash", 0, "b9"); L.pad.reload(); _reset(L); _btn(9, true); _go(L, 3); ck("rebound: LB smashes", h.move == "fsmash", h.move); Pad_.reset("pad"); L.pad.reload()
+	_btn(6, true); ck("Menu pauses", m.paused); m.set_paused(false)
+
+# staged moments
+func _staged(L) -> void:
+	L.cut.done_now(); _go(L, 150); var h = L.hero; var j = L.jake
+	_reset(L); j.pos.x = 2.5; j.st = "idle"; j.face = -1; j.attack("gun"); _go(L, 20); print(j.st, j.move, j.cf); await shot("s01_aim"); _go(L, 14); await shot("s02_shot"); _go(L, 8); await shot("s03_shot")
+	_reset(L); j.pos.x = 1.0; _btn(3, true); _ax(0, .9); for i in 5: _go(L, 10); print(h.st, " ", h.move, " ", h.cf, " ", h.pos, " ", h.charge); 
+	await shot("s04_charge"); _btn(3, false); for i in 4: _go(L, 3); await shot("s05_%d" % i)
+	_reset(L); _btn(1, true); _go(L, 40); await shot("s06_guard"); j.pos.x = -1.6; j.face = -1; j.st = "idle"; j.attack("fsmash"); _go(L, 24); await shot("s07_guardhit")
+	_reset(L); j.pos.x = -1.0; h.meter = 100.0; _btn(10, true); _go(L, 24); await shot("s08_power"); _go(L, 10); await shot("s09_power")
+	_btn(10, false); _go(L, 50); h.attack("rise"); h.ground = false; _go(L, 12); await shot("s10_rise")
+	_reset(L); j.pos.x = 0.5; j.act("power"); _go(L, 34); await shot("s11_jakepower"); _go(L, 30); j.attack("guns2"); _go(L, 30); await shot("s12_guns2")
+	_reset(L); h.pos.x = 5.0; h.pct = 160.0; j.pos.x = 3.6; j.face = 1; j.st = "idle"; j.attack("fsmash"); _go(L, 26); await shot("s13_smashed"); _go(L, 10); await shot("s14_fly"); _go(L, 14); await shot("s15_fly"); _go(L, 14); await shot("s16_ko")
+	_go(L, 100); await shot("s17_back"); L.jake.stocks = 1; L.jake.pct = 150.0; _reset(L); L.jake.pos.x = -1.6; L.jake.st = "idle"; _btn(3, true); _ax(0, 1.0); _go(L, 40); _btn(3, false); _go(L, 8); await shot("s18_finish"); _go(L, 60); await shot("s19_fly"); _go(L, 60); await shot("s20_game"); _go(L, 160); await shot("s21_win"); _go(L, 260); await shot("s22_over")
+
+func _perf(L) -> void:
+	L.cut.done_now(); _bot(L, 3); _go(L, 200); var ti := 0; var tr := 0; var k := 0
+	for i in 40:
+		var a := Time.get_ticks_usec(); L.tick(DT); ti += Time.get_ticks_usec() - a; var b := Time.get_ticks_usec(); L.hero.rig.apply(L.hero.shown, DT, Vector3.ZERO); L.jake.rig.apply(L.jake.shown, DT, Vector3.ZERO); tr += Time.get_ticks_usec() - b; m.queue_redraw(); await m.get_tree().process_frame; k += 1
+	for q in [["objects", Viewport.RENDER_INFO_OBJECTS_IN_FRAME], ["prims", Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME], ["draws", Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME]]: print(q[0], " main ", L.vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, q[1]), " shadow ", L.vp.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW, q[1]))
+	print("tick us ", ti / k, " of which rigs ", tr / k); var by := {}
+	for n in L.world.find_children("*", "MeshInstance3D", true, false) + L.world.find_children("*", "MultiMeshInstance3D", true, false):
+		if not n.is_visible_in_tree(): continue
+		var me: Mesh = n.mesh if n is MeshInstance3D else n.multimesh.mesh; var c: int = 1 if n is MeshInstance3D else n.multimesh.instance_count; var t := 0
+		if me == null: continue
+		for s in me.get_surface_count():
+			if not (me is ArrayMesh): t += 100; continue
+			var ix2: int = me.surface_get_array_index_len(s); t += (ix2 if ix2 > 0 else me.surface_get_array_len(s)) / 3
+		by[String(n.name) + "|" + String(n.get_parent().name) + "|" + str(me.get_instance_id() % 10000)] = [t * c, c, me.get_surface_count()]
+	var ks := by.keys(); ks.sort_custom(func(x, y): return by[x][0] > by[y][0])
+	for q in ks.slice(0, 16): print(q, " ", by[q])
+# where every second of the intro and the ends goes, small and quick: DIR 0 fight ends
+func _ends(L) -> void:
+	L.set_meta("scale", 1.0); L.cut.done_now(); _go(L, 150); var h = L.hero; var j = L.jake; var win: bool = OS.get_environment("LOSE") == ""
+	_reset(L); var o = j if win else h; o.stocks = 1; o.pct = 170.0; (h if win else j).pos.x = 4.0; o.pos.x = 5.4; o.st = "idle"; (h if win else j).face = 1; (h if win else j).attack("fsmash"); L.brain.me.cmd.held["smash"] = false
+	var n := 0
+	while m.state == m.S.PLAY and n < 60: _go(L, 9); await shot("e%03d" % n); n += 1
+	await shot("e999"); print(L.qa_info(), " stars ", m.run_stars, " hp ", m.hp, " won ", m.won)

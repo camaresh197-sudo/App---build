@@ -91,6 +91,10 @@ func _ready() -> void:
 		await _pillar_run(a, m)
 		get_tree().quit()
 		return
+	if a.size() > 2 and a[2] == "fight":
+		await preload("res://scripts/fight/qa.gd").new().run(a, m)
+		get_tree().quit()
+		return
 	if a.size() > 2 and a[2] == "jake":
 		await _jake_run(a, m)
 		get_tree().quit()

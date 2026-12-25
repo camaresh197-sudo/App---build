@@ -1,0 +1,145 @@
+extends RefCounted
+# Jake at the controls: looks at the fight with a small delay, then pushes the same buttons a player has. lv 0..1 is how sharp he is.
+var me
+var foe
+var L
+var lv := 0.5
+var rng := RandomNumberGenerator.new()
+var plan := ""
+var t := 0            # frames left of the plan
+var wait := 30
+var gun_cd := 300
+var see: Array = []    # what the foe was doing, a few frames ago
+var react_done := ""
+var hold := 0
+var way := 0.0
+
+func setup(level, a, b, seed_n: int) -> void: L = level; me = a; foe = b; rng.seed = seed_n
+func _p(x: float) -> bool: return rng.randf() < x
+
+func step() -> void:
+	var c = me.cmd; c.stick = Vector2.ZERO; c.smash = Vector2.ZERO
+	for k in ["jump", "attack", "smash", "dodge", "power", "gun"]: c.held[k] = false
+	c.full = false
+	see.append([foe.pos, foe.vel, foe.st, foe.move, foe.cf, foe.ground])
+	var lagf := int(lerpf(17.0, 7.0, lv)); while see.size() > lagf: see.pop_front()
+	var s: Array = see[0]; var fp: Vector2 = s[0]
+	gun_cd -= 1; wait -= 1
+	var d: Vector2 = fp - me.pos; var ax := absf(d.x); var side := signf(d.x) if d.x != 0.0 else 1.0
+	if me.st in ["dead", "scene", "down", "hurt", "stun"]:
+		if me.st == "down" and me.f > 12.0: c.stick.x = -side if _p(0.5) else side; c.press("jump")
+		plan = ""; return
+	if me.st == "float":
+		if me.f > 60.0: c.stick.y = -1.0
+		return
+	if me.st == "tumble":
+		if me.pos.y < 1.0 and me.vel.y + me.push.y < 0.0 and me.pos.y > 0.0 and _p(0.06 + 0.22 * lv): c.press("dodge")
+		c.stick = Vector2(-signf(me.pos.x), 0.7).normalized()
+		if me.f < me.stun: return
+	if me.st == "ledge":
+		if me.f > 20.0 + 30.0 * (1.0 - lv):
+			if _p(0.25): c.press("jump")
+			elif _p(0.3): c.stick.y = 1.0
+		return
+	# off the stage: get back
+	var W: float = L.HALF
+	if not me.ground and absf(me.pos.x) > W - 0.2:
+		var home := -signf(me.pos.x); c.stick.x = home
+		if me.st in ["air", "tumble"]:
+			if me.pos.y < 0.4 and me.vel.y < 0.0:
+				if me.jumps > 0: c.press("jump"); c.held["jump"] = true
+				elif me.pos.y < -1.6 and not me.used.has("rise") and absf(me.pos.x) < W + 4.5: c.stick = Vector2(home * 0.5, 0.86); c.press("smash")
+				elif absf(me.pos.x) > W + 3.0 and not me.used.has("rocket"): c.stick = Vector2(home, 0.0); c.press("smash")
+				elif me.pos.y < -2.2 and not me.used.has("rise"): c.stick = Vector2(home * 0.5, 0.86); c.press("smash")
+		return
+	# a swing is coming: get out of the way or cover up
+	if s[2] == "attack" and me.st in ["idle", "walk", "run", "dash", "crouch", "skid", "guard"] and ax < 3.6 and absf(d.y) < 2.4:
+		var key := "%s%d" % [s[3], int(foe.stats.smash)]
+		if key != react_done:
+			react_done = key
+			if _p(0.16 + 0.5 * lv): plan = "cover" if _p(0.45) else ("roll" if _p(0.45) else "back"); t = 20
+	if s[2] != "attack": react_done = ""
+	# a held smash must be let go
+	if me.st == "attack" and me.mv.get("smash", false):
+		if hold > 0: hold -= 1; c.held["smash"] = true
+		c.stick = Vector2(me.face * clampf(ax / 3.2, 0.2, 1.0), 0.0) if me.sdir.x != 0.0 else me.sdir
+		return
+	if me.st == "attack" and me.move == "jab1" and me.cf > 7.0 and ax < 2.0: c.press("attack"); return
+	if me.st == "attack" and me.move == "jab2" and me.cf > 8.0 and ax < 2.2: c.press("attack"); return
+	if me.busy(): return
+	if t > 0:
+		t -= 1
+		match plan:
+			"cover": c.held["dodge"] = true; if me.st != "guard" and me.st != "dodge": c.press("dodge")
+			"roll": c.stick.x = side if _p(0.5) else -side; c.flick = 0; c.press("dodge"); t = 0
+			"back": c.stick.x = -side; if t == 18: c.flick = 0
+			"wait": c.stick.x = way * 0.45
+			"jumpin":
+				c.stick.x = side
+				if me.ground: c.press("jump"); c.held["jump"] = true
+				elif me.vel.y < 6.0 and ax < 2.2 and absf(d.y) < 2.6: _air_hit(d, side); t = 0
+			"up":
+				c.stick.x = clampf(d.x * 0.7, -1.0, 1.0)
+				if me.ground: c.press("jump"); c.held["jump"] = true
+				elif me.vel.y < 1.0 and me.jumps > 0 and d.y > 2.2: c.press("jump"); c.held["jump"] = true
+				elif d.y < 3.0 and d.y > -0.5 and ax < 1.7: _air_hit(d, side); t = 0
+			"go": _go(d, ax, side)
+			"power": c.held["power"] = true; if me.st != "charge": c.press("power")
+		return
+	# in the air with nothing planned
+	if not me.ground:
+		c.stick.x = clampf(d.x * 0.5, -1.0, 1.0)
+		if wait <= 0 and ax < 1.9 and absf(d.y) < 2.4: _air_hit(d, side); wait = 16
+		elif gun_cd <= 0 and ax > 5.0 and me.pos.y > 1.6 and _p(0.02): c.press("gun"); gun_cd = 360
+		return
+	# pick something new
+	var out: bool = foe.st in ["dead", "float"] or foe.inv > 40
+	if me.meter >= 100.0 and ax > 2.0 and me.powered <= 0.0: c.press("power"); return
+	if out:
+		if me.meter < 100.0 and me.powered <= 0.0: plan = "power"; t = 50
+		else: way = -signf(me.pos.x); plan = "wait"; t = 24
+		return
+	if gun_cd <= 0 and ax > 4.6 and absf(d.y) < 1.3 and foe.st != "ledge": c.press("gun"); gun_cd = int(lerpf(430.0, 250.0, lv)) + rng.randi_range(0, 120); return
+	if d.y > 2.0:
+		plan = "up"; t = 48
+		if _p(0.35 - 0.25 * lv): plan = "wait"; way = side; t = 20
+	elif ax > 3.4:
+		if _p(0.26): plan = "jumpin"; t = 44
+		elif _p(0.10 + 0.2 * (1.0 - lv)): plan = "wait"; way = 1.0 if _p(0.5) else -1.0; t = 26
+		else: plan = "go"; t = 34
+	else: plan = "go"; t = 22
+
+func _air_hit(d: Vector2, side: float) -> void:
+	var c = me.cmd
+	if d.y > 1.1 and absf(d.x) < 1.5: c.stick = Vector2(0, 1); c.press("attack")
+	elif d.y < -1.2 and absf(d.x) < 1.1 and _p(0.5): c.stick = Vector2(0, -1); c.press("attack")
+	elif int(side) == me.face: c.stick = Vector2(side, 0) if _p(0.65) else Vector2.ZERO; c.press("attack")
+	else: c.stick = Vector2(side, 0); c.press("attack")
+
+func _go(d: Vector2, ax: float, side: float) -> void:
+	var c = me.cmd
+	if ax > 2.1:
+		c.stick.x = side
+		if me.st in ["idle", "walk"] and ax > 3.4: c.flick = 0
+		if me.st == "run" and ax < 3.6 and _p(0.10): c.press("attack"); t = 0; wait = 20
+		return
+	if wait > 0:
+		c.stick.x = side * 0.3 if ax > 1.4 else 0.0
+		if ax < 0.9 and _p(0.05): plan = "back"; t = 12
+		return
+	wait = int(lerpf(34.0, 10.0, lv)) + rng.randi_range(0, 18); t = 0
+	var punish: bool = foe.st in ["land", "stun", "down", "getup", "skid"] or (foe.st == "attack" and foe.cf > 22.0)
+	var kill: bool = foe.pct > 75.0
+	if d.y > 1.0 and ax < 1.4:
+		c.stick = Vector2(0, 0.6)
+		if kill and _p(0.4): c.stick.y = 1.0; hold = rng.randi_range(0, 8); c.press("smash")
+		else: c.press("attack")
+	elif foe.st == "stun": hold = 40; c.stick.x = side; c.press("smash")
+	elif (punish and _p(0.7)) or (kill and _p(0.38)) or _p(0.14):
+		hold = rng.randi_range(0, 16)
+		if signf(foe.vel.x) == side and ax < 1.0: c.stick = Vector2(0, -1)
+		else: c.stick.x = side
+		c.press("smash")
+	elif _p(0.42): c.stick = Vector2.ZERO; me.face = int(side); c.press("attack")
+	elif _p(0.35): c.stick = Vector2(0, -0.6); c.press("attack")
+	else: c.stick = Vector2(side * 0.55, 0); c.press("attack")

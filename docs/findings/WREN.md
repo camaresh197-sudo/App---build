@@ -799,3 +799,9 @@ Suit hips are at 1.37 m, the hero's at 0.78 m, and the ratios differ per limb (l
 - Taking one bus away at a time and rescoring (`check/judge.py` on `WINDOW=` stems) shows which layer hurts. The scores are a guide, not ears.
 - The user's own added effects come out of their remaster by subtracting my old mix through a learned EQ (`patch_remaster.learn`): leftover 25 dB under the music.
 - Single-pass ffmpeg `loudnorm` rides the level; use a fixed gain and a limiter for masters.
+
+### W391 (Wren v40, 2026-12-25) Fight level: mirrored poses swap hands, and one-line `if` traps in GDScript
+- A pose mirrored for facing left makes the move's "right hand" the left joint. Every hit ball, trail, bullet and held prop must go through one name map (`body.nm`), or hits come out of the empty hand.
+- `if a: x; if b: y` then `else:` on the next line binds to the inner `if`; `if c: continue; more` puts `more` inside the `if`. Parses fine, wrong behaviour. `_set` cannot be a method name (Object has it).
+- Playing computer against computer without rendering (`sim`) gives balance numbers in a minute; look at frames in order for motion, single stills hid the wrong hands.
+- Merging still scenery by material with SurfaceTool took 245 draws to 182. Details: docs/STATE_jake_fight.md.

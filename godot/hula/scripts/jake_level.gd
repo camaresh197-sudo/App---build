@@ -9,6 +9,7 @@ extends Node
 # - Jake eats chili dogs the whole song, getting fatter and fatter, shoots backward with his chest pistol,
 #   and explodes into 3D guts, chili, buns & props at 116.75 s right at the song finale.
 
+const Pad = preload("res://scripts/fight/pad.gd")
 const SONG_PATH := "res://audio/jake/jake_song.ogg"
 const JAKE_GLB := "res://art/jake.glb"
 const SONG_LEN := 119.25
@@ -1249,6 +1250,9 @@ func _input(e: InputEvent) -> void:
 		elif kc in [KEY_DOWN, KEY_S, KEY_CTRL]: _try_slide()
 	# controller: A jumps, B or X slides, d-pad or left stick changes lane
 	elif e is InputEventJoypadButton and e.pressed:
+		var code := Pad.code_of(e); var pc: Dictionary = Pad.conf().pad      # the player's own jump and dodge buttons work here too
+		if code in pc.jump: _try_jump(); return
+		if code in pc.dodge: _try_slide(); return
 		match (e as InputEventJoypadButton).button_index:
 			JOY_BUTTON_A, JOY_BUTTON_DPAD_UP: _try_jump()
 			JOY_BUTTON_B, JOY_BUTTON_X, JOY_BUTTON_DPAD_DOWN: _try_slide()
