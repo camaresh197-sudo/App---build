@@ -6,6 +6,7 @@ Needs Blender 5.2, numpy/scipy/PIL and the public MPFB2 data (see `../../pillar_
 3. `blender -b --factory-startup -P export.py -- g.blend TEX gm.blend mesh.glb`
 3b. `python3 hands.py mesh.glb mesh_h.glb` -> finger weights that match the finger joints fluid.py places (joint table FJ in hands.py). Splice mesh_h.glb.
 4. `python3 splice.py rig2.glb mesh.glb OUT.glb`: rig2 from step 0. Its nodes, skin and 57 clips are kept; only meshes, materials and images change. Never round-trip the rig through Blender.
+5. `python3 polish.py OUT.glb art/jeff_boss.glb` -> repairs on the finished model (mouth, neck, neckerchief, armpit, cape, wrists, drool, hat tip); then, from the repo root, `python3 tools/boss_jeff/v2/teximg.py godot/hula/art/jeff_boss.glb jeff_boss w` before importing. It refuses a model that already has it: re-run from the pre-polish GLB (`git show c1225a15:godot/hula/art/jeff_boss.glb`).
 Textures must import VRAM-compressed (14 MB; 87 MB otherwise). For new texture files, add `[importer_defaults] texture={"compress/mode": 2, "mipmaps/generate": true}` to project.godot for the first import, then remove it.
 relief.py = sculpted muscles, corset and shorts folds. The new bones are listed once, in atlas.py (BONES).
 **Keep:** his glasses are pink butt cheeks (user request), not hearts; the pride cape stays; no bone may be called `butt.L` unless a `spread` shape comes with it (boss.gd).
