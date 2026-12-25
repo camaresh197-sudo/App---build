@@ -1737,7 +1737,10 @@ func _build_robot_jeff() -> void:
 	if sks.is_empty(): return
 	jskel = sks[0]
 	jbody = jeff.find_children("*", "MeshInstance3D", true, false)
-	for bm in jbody: (bm as Node).set_meta("vis0", (bm as MeshInstance3D).visible)
+	for bm in jbody:
+		# the stain and drool only show in the boss fight; unshaped they poke out between his legs and at his lip
+		if (bm as Node).name in ["Jeff_stain", "Jeff_drool"]: (bm as MeshInstance3D).visible = false
+		(bm as Node).set_meta("vis0", (bm as MeshInstance3D).visible)
 	armor_meshes = RobotShell.attach("res://art/robot_jeff.glb", jskel)
 	print("pillar: robotjeff groups=%d" % armor_meshes.size())
 	_robot_set(false)
