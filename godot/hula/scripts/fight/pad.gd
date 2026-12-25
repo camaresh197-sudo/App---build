@@ -10,7 +10,7 @@ const PAD2 := {"jump": ["b0", ""], "parry": ["b9", ""], "attack": ["b2", ""], "s
 const PAD3 := {"jump": ["b9", ""], "parry": ["b1", ""], "attack": ["a5+", ""], "special": ["a4+", ""], "smash": ["", ""], "dodge": ["b10", ""], "power": ["b7", ""], "taunt": ["b8", ""], "pause": ["b6", ""], "left": ["b13", ""], "right": ["b14", ""], "up": ["b11", ""], "down": ["b12", ""]}
 const KEYS := {"jump": ["k32", ""], "parry": ["k79", ""], "attack": ["k74", ""], "special": ["k75", ""], "smash": ["k85", ""], "dodge": ["k76", "k4194325"], "power": ["k73", ""], "taunt": ["k84", ""], "pause": ["k4194305", ""], "left": ["k65", "k4194319"], "right": ["k68", "k4194321"], "up": ["k87", "k4194320"], "down": ["k83", "k4194322"]}
 const PRESETS := {"XBOX": PAD, "CLASSIC": PAD2, "TRIGGERS": PAD3}
-const OPTS := {"smash_mode": "full", "rstick": "smash", "swap": false, "tapjump": false, "dead": 0.18, "rumble": true, "op": 0.55, "size": 1.0}
+const OPTS := {"smash_mode": "flick", "rstick": "smash", "swap": false, "tapjump": false, "dead": 0.18, "rumble": true, "op": 0.55, "size": 1.0}
 # on screen: how far each button sits from its corner (right-hand side for buttons, left for the stick), and its size
 const TOUCH := {"stick": [104.0, 262.0, 1.0], "attack": [58.0, 256.0, 1.25], "special": [128.0, 306.0, 1.0], "jump": [140.0, 232.0, 1.0], "dodge": [208.0, 300.0, 0.95], "parry": [214.0, 226.0, 0.95], "power": [64.0, 170.0, 0.9]}
 const NAME_B := {0: "A", 1: "B", 2: "X", 3: "Y", 4: "VIEW", 5: "XBOX", 6: "MENU", 7: "LS CLICK", 8: "RS CLICK", 9: "LB", 10: "RB", 11: "D-PAD UP", 12: "D-PAD DOWN", 13: "D-PAD LEFT", 14: "D-PAD RIGHT", 15: "SHARE", 16: "P1", 17: "P2", 18: "P3", 19: "P4"}
@@ -22,6 +22,9 @@ static func conf() -> Dictionary:      # the saved scheme, filled in with defaul
 	var c: Dictionary = o.fight
 	if int(c.get("v", 1)) < 2: c.erase("key"); c.erase("touch")      # the first scheme had other buttons
 	if int(c.get("v", 1)) < 3: c.erase("pad"); c["v"] = 3      # B was a second jump, now it parries
+	if int(c.get("v", 1)) < 4:      # a pushed stick is a tilt now; only a flicked one smashes
+		if c.has("opt") and c.opt.get("smash_mode") == "full": c.opt["smash_mode"] = "flick"
+		c["v"] = 4
 	for q in [["pad", PAD], ["key", KEYS], ["opt", OPTS], ["touch", TOUCH]]:
 		if not c.has(q[0]): c[q[0]] = (q[1] as Dictionary).duplicate(true)
 		for k in q[1]:
@@ -80,6 +83,7 @@ var _arm := true
 var _over := 0.0
 var t_run := false             # the same on the touch stick: a tap, then hold
 var _t_tap := 99
+var _hard := 99
 var _t_short := false
 var by_code := {}
 
@@ -132,7 +136,13 @@ func feed(cmd) -> void:
 	# thrown to the edge = a flick (dash, smash, drop through)
 	_far += 1
 	if s.length() < 0.35: _far = 0
-	if s.length() > 0.8 and (_was.length() <= 0.8 or _was.dot(s) < 0.2) and _far < 9: cmd.flick = 0
+	if s.length() > 0.8 and (_was.length() <= 0.8 or _was.dot(s) < 0.2) and _far < 9:
+		cmd.flick = 0
+	_hard += 1
+	if s.length() < 0.2: _hard = 0
+	if s.length() > 0.8 and (_was.length() <= 0.8 or _was.dot(s) < 0.2) and _hard <= HARD:      # hit fast: a smash with attack, otherwise he runs
+		cmd.snap = 0
+		if k == Vector2.ZERO and absf(s.x) > absf(s.y): cmd.dash = 0      # (keys are always instant, so they run by double tap)
 	if o.tapjump and s.y > 0.8 and _was.y <= 0.8 and _far < 9: edges.append("jump"); cmd.held["jump"] = true
 	_was = s; cmd.stick = s; cmd.full = o.smash_mode == "full"; cmd.by_flick = o.smash_mode == "flick"
 	_tap_t += 1; _t_tap += 1
@@ -165,6 +175,7 @@ func rumble(w: float, s: float, t: float) -> void:
 	elif used == "touch" and OS.has_feature("mobile") and Save.data.opt.vibe: Input.vibrate_handheld(int(t * 500.0 * clampf(s + w, 0.2, 1.0)))
 
 # ---------------------------------------------------------------- touch
+const HARD := 5      # steps from resting to full that count as hitting the stick fast
 const BR := 27.0      # button radius
 const SR := 52.0      # how far the thumb stick travels
 func place(n: String, right: float) -> Array:      # centre, scale
@@ -179,7 +190,9 @@ func touch(e: InputEvent, p: Vector2, right: float) -> bool:
 				if p.distance_to(q[0]) < BR * q[1] * 1.28: _grab(a, e.index, p)
 				if t_btn.has(e.index): return true
 			if p.x < right * 0.45 and t_id == -1:
-				t_run = _t_short and _t_tap <= 24; _t_tap = 0; t_id = e.index; var h := place("stick", right); t_from = p if p.distance_to(h[0]) > SR * 1.1 * h[1] else h[0]; t_at = p; _stick(right); return true
+				t_run = _t_short and _t_tap <= 24; _t_tap = 0; t_id = e.index; var h := place("stick", right); t_from = p if p.distance_to(h[0]) > SR * 1.1 * h[1] else h[0]; t_at = p; _stick(right)
+				if t_stick.length() > 0.35: _hard = 99      # a thumb landing off centre is not a flick
+				return true
 			return false
 		if e.index == t_id: t_id = -1; t_stick = Vector2.ZERO; _t_short = _t_tap <= 13; t_run = false; return true
 		if t_btn.has(e.index):

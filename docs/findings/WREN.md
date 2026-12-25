@@ -805,3 +805,9 @@ Suit hips are at 1.37 m, the hero's at 0.78 m, and the ratios differ per limb (l
 - `if a: x; if b: y` then `else:` on the next line binds to the inner `if`; `if c: continue; more` puts `more` inside the `if`. Parses fine, wrong behaviour. `_set` cannot be a method name (Object has it).
 - Playing computer against computer without rendering (`sim`) gives balance numbers in a minute; look at frames in order for motion, single stills hid the wrong hands.
 - Merging still scenery by material with SurfaceTool took 245 draws to 182. Details: docs/STATE_jake_fight.md.
+
+### W392 (Wren v40, 2026-12-25) Fight level: hits read the drawn pose, so slow phones miss
+- `level.tick` runs up to 4 sim steps and then draws once; `_hits` reads `rig.pts`, so on a slow frame the attack is tested where the arm was before. Anything the sim reads from a rig must be posed inside the step.
+- A single ball on the fist also passes through a close target. Test limb capsule against body capsules.
+- `smash_mode` "full" made any push past 0.55 a smash, so the tilts existed but could not be reached.
+- Kill lines inside the camera's follow range = dying on screen: cap the camera first, then put the lines past that.

@@ -52,7 +52,7 @@ func make_puddle(x: float, y: float) -> void:
 	for i in 6: spots.append([Vector3(x + r(-.7, .7), f + .03, r(-.2, .5)), r(.04, .07), .05, BITS[rng.randi() % 5], 7.0])
 
 func step() -> void:
-	var j = L.jake; var h = L.hero; var alive: bool = not (j.st in ["dead", "scene", "float"]); cd = maxi(0, cd - 1); age += DT; var B: Array = L.balls(j) if alive else []
+	var j = L.jake; var h = L.hero; var alive: bool = not (j.st in ["dead", "scene", "float"]); cd = maxi(0, cd - 1); age += DT; var B: Array = L.parts(j) if alive else []
 	var shield: bool = alive and j.st in ["guard", "guardhit"]; var bub: float = L._bubble(j)
 	for d in drops:
 		d[5] += DT; var v: Vector3 = d[1]; v.y -= 17.0 * DT; d[1] = v; var p: Vector3 = d[0]; var q := p + v * DT; d[0] = q
@@ -66,7 +66,7 @@ func step() -> void:
 		var p2 := Vector2(q.x, q.y)
 		for b in L.bullets: if b.by == j and b.p.distance_to(p2) < .4 and b.life > 0.0: b.life = -1.0; burst(q, 5, 4.0); L.sfx("splat", h, .5)
 		var hit: bool = shield and p2.distance_to(j._mid()) < bub
-		if not hit: for k in B: if p2.distance_to(k[0]) < float(k[1]) + float(d[2]): hit = true; break
+		if not hit: hit = L.touch(Vector2(p.x, p.y), p2, float(d[2]), B) != null
 		if not hit: continue
 		d[4] = false; d[1] = Vector3(-v.x * r(.05, .3), r(.5, 3.0), r(-1.5, 1.5)); d[2] *= .7
 		if cd > 0: continue
@@ -77,7 +77,7 @@ func step() -> void:
 	for g in globs:
 		g[2] += DT; g[1].y -= 15.0 * DT; var p: Vector3 = g[0]; g[0] = p + g[1] * DT; var p2 := Vector2(g[0].x, g[0].y); drop(p + Vector3(r(-.1, .1), r(-.12, .12), r(-.1, .1)), g[1] * r(.35, .7), r(.04, .09), false)
 		var hit: bool = shield and p2.distance_to(j._mid()) < bub + .3
-		for k in B: if p2.distance_to(k[0]) < float(k[1]) + .36: hit = true
+		if L.touch(Vector2(p.x, p.y), p2, .36, B) != null: hit = true
 		if hit:
 			if j.inv > 0: L._land(h, j, {"id": 79}, p2); continue
 			g[2] = 99.0; drip = 210; burst(g[0], 26, 7.0); L.sfx("splat", h, 1.1); L.strike(h, j, 9.0, 44, 32, 66, int(signf(g[1].x)), p2, "m", "goo", false)

@@ -17,16 +17,17 @@ var way := 0.0
 func setup(level, a, b, seed_n: int) -> void: L = level; me = a; foe = b; rng.seed = seed_n
 func _p(x: float) -> bool: return rng.randf() < x
 
+var off := false     # the tests hold him still
 func step() -> void:
 	var c = me.cmd; c.stick = Vector2.ZERO; c.smash = Vector2.ZERO
 	for k in ["jump", "attack", "special", "smash", "dodge", "power", "gun"]: c.held[k] = false
 	c.full = false
+	if off: return
 	see.append([foe.pos, foe.vel, foe.st, foe.move, foe.cf, foe.ground])
 	var lagf := int(lerpf(17.0, 7.0, lv)); while see.size() > lagf: see.pop_front()
 	var s: Array = see[0]; var fp: Vector2 = s[0]
 	gun_cd -= 1; wait -= 1
 	var d: Vector2 = fp - me.pos; var ax := absf(d.x); var side := signf(d.x) if d.x != 0.0 else 1.0
-	if me.who == "jake" and me.st in ["hurt", "tumble"] and me.f <= me.rate and me.parry_cd == 0 and _p(0.10 * lv): c.press("parry")      # now and then he rage quits out of it
 	if me.st in ["dead", "scene", "down", "hurt", "stun"]:
 		if me.st == "down" and me.f > 12.0: c.stick.x = -side if _p(0.5) else side; c.press("jump")
 		plan = ""; return
@@ -49,7 +50,7 @@ func step() -> void:
 		if me.st in ["air", "tumble"]:
 			if me.pos.y < 0.4 and me.vel.y < 0.0:
 				if me.jumps > 0: c.press("jump"); c.held["jump"] = true
-				elif me.pos.y < -1.6 and not me.used.has("rise") and absf(me.pos.x) < W + 4.5: c.stick = Vector2(home * 0.5, 0.86); c.press("special")
+				elif me.pos.y < -1.6 and not me.used.has("rise") and absf(me.pos.x) < W + 16.0: c.stick = Vector2(home * 0.5, 0.86); c.press("special")
 				elif me.who == "jake" and absf(me.pos.x) > W + 3.0 and not me.used.has("rocket"): c.stick = Vector2(home, 0.0); c.press("special")
 				elif me.pos.y < -2.2 and not me.used.has("rise"): c.stick = Vector2(home * 0.5, 0.86); c.press("special")
 		return

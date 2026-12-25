@@ -11,7 +11,13 @@ const HALF := 8.6
 const DEPTH := 1.7
 const PLATS := Arena.PLATS
 const DT := 1.0 / 60.0
-const BLAST := Rect2(-18.5, -11.5, 37.0, 29.0)
+const CAM_LO := Vector2(-11.0, -3.5)      # the camera follows no further than this
+const CAM_HI := Vector2(11.0, 9.0)
+const CAM_MAX := 15.0                     # metres of height on screen at its widest
+const BLAST := Rect2(-32.0, -22.0, 64.0, 50.0)      # knock-out lines: about eight of his heights past the widest the screen gets
+const BODY := [["HD", "CH", .27], ["CH", "PE", .34], ["PE", "LK", .21], ["PE", "RK", .21], ["LK", "LF", .17], ["RK", "RF", .17]]
+var view := Rect2(-12, -4, 24, 12)        # what the camera shows of the stage
+var owed := 0.0                           # fight time not yet posed
 const FONT := "res://fonts/anton.ttf"
 var m
 var first_person := true
@@ -122,9 +128,11 @@ func tick(dt: float) -> void:
 	if slow_t > 0.0: slow_t -= dt; if slow_t <= 0.0: slow = 1.0
 	beat = clock / BEAT      # the lights pulse; there is no song here yet
 	acc = minf(acc + dt * slow, DT * 4.0)
+	owed += dt * slow
 	while acc >= DT: acc -= DT; _step()
 	if cut.on: cut.tick(dt)
-	for b in both: b.draw_pose(dt * slow, acc / DT)
+	for b in both: b.draw_pose(owed, acc / DT)
+	owed = 0.0
 	_dress(dt); fx.tick(dt * slow); arena.tick(dt, beat); _camera(dt)
 	for w in words: w[2] -= dt
 	words = words.filter(func(w): return w[2] > 0.0)
@@ -176,6 +184,10 @@ func _step() -> void:
 		else: for b in both: b.cmd.stick = Vector2.ZERO; b.cmd.held = {}; b.cmd.buf = {}
 	for b in both: b.step()
 	if phase == "intro": return
+	# anything that can hit is tested against them as they are this step, not as they were last drawn
+	if not (hero.active().is_empty() and jake.active().is_empty() and bullets.is_empty() and puke.drops.is_empty() and puke.globs.is_empty()):
+		for b in both: b.draw_pose(minf(owed, DT), 0.0)
+		owed = maxf(0.0, owed - DT)
 	_hits(); _bullets(); puke.step(); _item_step()
 	for b in both:
 		if b.st in ["dead", "scene", "float"]: continue
@@ -186,24 +198,33 @@ func _step() -> void:
 		var p: float = (.72 - absf(d)) * .12 * (signf(d) if d != 0.0 else 1.0); hero.pos.x = clampf(hero.pos.x + p, PLATS[hero.plat][0], PLATS[hero.plat][1]); jake.pos.x = clampf(jake.pos.x - p, PLATS[jake.plat][0], PLATS[jake.plat][1])
 
 func _2(v: Vector3) -> Vector2: return Vector2(v.x, v.y)
-func balls(b) -> Array:      # where he can be hit
+func parts(b) -> Array:      # where he can be hit: capsules head to feet
 	var o := []; var k: float = 1.0 if b.who == "hero" else 1.12
-	for q in [["PE", .34], ["CH", .34], ["HD", .27], ["LK", .20], ["RK", .20]]: if b.rig.pts.has(q[0]): o.append([_2(b.rig.pts[q[0]]), q[1] * k])
+	for q in BODY: if b.rig.pts.has(q[0]) and b.rig.pts.has(q[1]): o.append([_2(b.rig.pts[q[0]]), _2(b.rig.pts[q[1]]), q[2] * k])
 	return o
+func touch(a: Vector2, b: Vector2, r: float, S: Array):      # where the line a-b, r thick, meets those capsules, or null
+	for s in S:
+		var q := Geometry2D.get_closest_points_between_segments(a, b, s[0], s[1])
+		if q[0].distance_to(q[1]) < r + float(s[2]): return q[0].lerp(q[1], r / (r + float(s[2])))
+	return null
 func _hits() -> void:
 	for b in both:
 		var o = b.foe
 		if o.st in ["dead", "scene", "float"]: continue
+		var S := parts(o)
 		for h in b.active():
 			var at: String = b.nm(h.at)
 			if not b.rig.pts.has(at): continue
 			var p := _2(b.rig.pts[at]); var r: float = float(h.r) * (1.12 if b.powered > 0.0 else 1.0)
 			if b.mv.get("smash", false) and b.sdir.x == 0.0: r *= lerpf(.85, 1.25, b.reach)
-			var hit := false; var where := p
-			for q in balls(o): if p.distance_to(q[0]) < r + q[1]: hit = true; where = p.lerp(q[0], r / (r + q[1])); break
-			if not hit and o.st == "guard" and p.distance_to(o._mid()) < r + _bubble(o): hit = true; where = p
-			if not hit and o.st == "parry" and o.f <= o.PARRY_WIN and p.distance_to(o._mid()) < r + .9: hit = true; where = p
-			if hit: _land(b, o, h, where); break
+			# the whole end of the limb strikes, and the path it took since the last step: nothing slips through him
+			var core: String = "PE" if at.ends_with("F") or at.ends_with("K") or at == "PE" else "CH"
+			var inner: Vector2 = p.lerp(_2(b.rig.pts.get(core, b.rig.pts[at])), .45); var was: Vector2 = b.sweep.get(at, p); b.sweep[at] = p
+			var where = touch(inner, p, r, S)
+			if where == null: where = touch(was, p, r, S)
+			if where == null and o.st == "guard" and Geometry2D.get_closest_point_to_segment(o._mid(), inner, p).distance_to(o._mid()) < r + _bubble(o): where = p
+			if where == null and o.st == "parry" and o.f <= o.PARRY_WIN and Geometry2D.get_closest_point_to_segment(o._mid(), inner, p).distance_to(o._mid()) < r + .9: where = p
+			if where != null: _land(b, o, h, where)
 	# his shots can be knocked back
 	for q in bullets:
 		for b in both:
@@ -255,14 +276,14 @@ func strike(b, o, d: float, a: float, base: float, g: float, dir: int, p: Vector
 	if b == hero and b.combo >= 3 and how != "goo": say_at(o._mid() + Vector2(0, 1.7), "%d HITS" % b.combo, Color("ffe066"))
 func _dies(o) -> bool:      # fly him ahead and see
 	var p: Vector2 = o.pos; var v := Vector2.ZERO; var k: Vector2 = o.push
-	for i in int(minf(o.stun + 8.0, 70.0)):
+	for i in int(minf(o.stun + 8.0, 100.0)):
 		v.y = maxf(v.y - float(o.ST.grav) * DT, -float(o.ST.fall)); k = k.normalized() * maxf(k.length() - 27.0 * DT, 0.0); p += (v + k) * DT
 		if not BLAST.has_point(p + Vector2(0, 1)): return true
 		if p.y < 0.0 and absf(p.x) < HALF: return false
 	return false
 
 func _ko(b) -> void:
-	var p: Vector2 = b.pos + Vector2(0, 1); var c := Vector2(clampf(p.x, BLAST.position.x + .5, BLAST.end.x - .5), clampf(p.y, BLAST.position.y + .5, BLAST.end.y - 1.0)); var to := Vector2(0, 2.5) - c
+	var p: Vector2 = b.pos + Vector2(0, 1); var c := p.clamp(view.position + Vector2(.6, .6), view.end - Vector2(.6, .6)); var to := Vector2(0, 2.5) - c
 	fx.blast(c, to.normalized(), pcol(b.foe)); sfx("ko", b); sfx("fall_out", b, .8); cam_kick(1.0); flash = .7; flash_c = pcol(b.foe); pad.rumble(1.0, 1.0, .45 if b == hero else .25)
 	b.stocks -= 1; b.foe.stats.kos += 1; b.powered = 0.0; on_power(b, false); b.act("dead", "tumble"); b.hidden = true; b.dead_t = 70; b.pct = 0.0; b.push = Vector2.ZERO; b.vel = Vector2.ZERO; b.ground = false; b.meter = minf(b.meter, 60.0); b.combo = 0; bump[b.who] = 1.0
 	if b.stocks <= 0 and phase == "fight":
@@ -292,8 +313,7 @@ func _bullets() -> void:
 		if o.st in ["dead", "scene", "float"]: continue
 		if o.st == "parry" and o.f <= o.PARRY_WIN and q.p.distance_to(o._mid()) < 1.15: _return_shot(q, o); o.parried = true; o.parry_cd = 0; o.meter = minf(100.0, o.meter + 8.0); say_at(o._mid() + Vector2(0, 1.4), "PARRY!", Color("9fffe0")); continue
 		if o.st in ["guard", "guardhit"] and q.p.distance_to(o._mid()) < _bubble(o) + .1: strike(q.by, o, q.d, 40, 10, 20, int(signf(q.v.x)), q.p, "l", "", false); q.life = -1.0; continue
-		for h in balls(o):
-			if q.p.distance_to(h[0]) < h[1] + .16:
+		if touch(q.p - q.v * DT, q.p, .16, parts(o)) != null:
 				if o.inv > 0:
 					if o.f < 12.0 and o.perfect == 0 and o.st in ["dodge", "roll", "airdodge"]: _land(q.by, o, {"id": 77}, q.p)
 					break
@@ -431,11 +451,12 @@ func _camera(dt: float, now := false) -> void:
 		if a.is_empty(): a = [Vector2(0, 2)]
 		var lo: Vector2 = a[0]; var hi: Vector2 = a[0]
 		for q in a: lo = lo.min(q); hi = hi.max(q)
-		lo = lo.clamp(Vector2(-17.0, -7.0), Vector2(17.0, 14.0)); hi = hi.clamp(Vector2(-17.0, -7.0), Vector2(17.0, 14.0))
-		var asp := maxf(float(vp.size.x) / vp.size.y, 1.2); var need := maxf((hi.x - lo.x + 6.2) / asp, hi.y - lo.y + 5.0); need = clampf(need, 5.3, 19.5)
+		lo = lo.clamp(CAM_LO, CAM_HI); hi = hi.clamp(CAM_LO, CAM_HI)
+		var asp := maxf(float(vp.size.x) / vp.size.y, 1.2); var need := maxf((hi.x - lo.x + 6.2) / asp, hi.y - lo.y + 5.0); need = clampf(need, 5.3, CAM_MAX)
 		if final_ko and slow < .5: need = 4.6
 		var mid := (lo + hi) * .5; mid.y = lo.y - 1.0 + need * .5 - 1.0 - need * .10 if hi.y - lo.y < 3.0 else maxf(mid.y - need * .06, lo.y + need * .5 - 2.4 - need * .06); mid.x *= .97
 		if phase == "end" and not cut.on and end_t > 1.9: var w = hero if result == "win" else jake; mid = w.pos + Vector2(.35 if w == hero else 1.5, 1.35); need = 3.3; k = 3.0
+		view = Rect2(mid.x - need * asp * .5, mid.y - need * .5, need * asp, need)
 		var z := need * .5 / tan(deg_to_rad(15.0)); p = Vector3(mid.x * .96, mid.y + .55 + need * .05, z); look = Vector3(mid.x, mid.y, 0)
 	var e := 1.0 if now else 1.0 - exp(-dt * k)
 	if now or (cut.on and cut.snap): cam_p = p; cam_look = Vector2(look.x, look.y); cut.snap = false; c.fov = fov; set_meta("lz", look.z)
@@ -498,12 +519,12 @@ func draw_hud(R: float) -> void:
 			if s.x < 6 or s.x > R - 6 or s.y < 2 or s.y > H - 2:
 				var c := Vector2(clampf(s.x, 30, R - 30), clampf(s.y, 30, H - 30)); m.draw_circle(c, 17, Color(.05, .02, .1, .8)); m.draw_arc(c, 17, 0, TAU, 26, pcol(b), 2.5, true); var d := (s - c).normalized(); m.draw_colored_polygon(PackedVector2Array([c + d * 25, c + d.rotated(.5) * 17, c + d.rotated(-.5) * 17]), pcol(b)); txt(c + Vector2(0, 6), "YOU" if b == hero else "JAKE", 12, Color.WHITE, 1, 3)
 	if (phase == "ready" or (phase == "fight" and pt < 5.0)) and not cut.on and qa_bot == null:      # the buttons as they are set now
-		var a := 1.0 if phase == "ready" else clampf(5.0 - pt, 0.0, 1.0); var s := "DRAG OFF HIT = SMASH, FURTHER = LONGER REACH      PARRY BREAKS OUT OF ANYTHING      DOUBLE TAP THE STICK TO RUN"
+		var a := 1.0 if phase == "ready" else clampf(5.0 - pt, 0.0, 1.0); var s := "DRAG OFF HIT = SMASH, FURTHER = LONGER REACH      HOLD DODGE = SHIELD      HIT THE STICK FAST TO RUN"
 		if pad.used != "touch":
 			var b: Dictionary = pad.c[pad.used]; var o := PackedStringArray(); var key := func(n: String) -> String: return Pad.label(b[n][0] if b[n][0] != "" else b[n][1])
 			for q in [["attack", "HIT"], ["special", "SPECIAL"], ["jump", "JUMP"], ["parry", "PARRY"], ["dodge", "DODGE"], ["power", "POWER"]]: o.append("%s %s" % [key.call(q[0]), q[1]])
-			txt(Vector2(R * .5, 28), "    ".join(o), 15, Color(1, 1, 1, a), 1, 5); s = "%s + %s = SMASH, FURTHER = LONGER REACH      DOUBLE TAP TO RUN" % ["STICK" if pad.used == "pad" else "DIRECTION", key.call("attack")]
-			if pad.used == "key": s = "DIRECTION + %s = SMASH      DOUBLE TAP TO RUN" % key.call("attack")
+			txt(Vector2(R * .5, 28), "    ".join(o), 15, Color(1, 1, 1, a), 1, 5); s = "FLICK + %s = SMASH      TILT + %s = TILT ATTACK      HIT THE STICK FAST TO RUN" % [key.call("attack"), key.call("attack")]
+			if pad.used == "key": s = "DIRECTION AND %s TOGETHER = SMASH      HOLD THEN %s = TILT      DOUBLE TAP TO RUN" % [key.call("attack"), key.call("attack")]
 		txt(Vector2(R * .5, 47 if pad.used != "touch" else 108), s, 12, Color(1, .9, .5, a), 1, 4)
 	for p in pops: var s := to_screen(p[0], R); var a := clampf(p[3] * 3.0, 0.0, 1.0); txt(s, p[1], 20 if (p[1] as String).length() < 4 else 15, Color(p[2], a), 1, 5)
 	if phase == "ready":
