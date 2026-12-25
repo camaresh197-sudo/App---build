@@ -95,6 +95,10 @@ func _ready() -> void:
 		await _jake_run(a, m)
 		get_tree().quit()
 		return
+	if a.size() > 2 and a[2] == "hand":
+		await _hand_run(a, m)
+		get_tree().quit()
+		return
 	var n := int(a[1])
 	if a.size() > 2 and a[2] == "anim":
 		# record the face: a[0]=out dir, a[3]=fps. Timeline of expressions below; one png per frame.
@@ -1635,3 +1639,39 @@ func _hg_solve(hg, side: String, d: float, eval_only: bool, vals: String) -> Dic
 	rep["R_side"] = snappedf(_hg_r(_hg_belt + 0.01, 90.0 * d), 0.001)
 	rep["G"] = [hg._G.get("pel"), hg._G.get("ch"), hg._G.get("shl"), hg._G.get("shr")]
 	return rep
+
+# args: out_dir 0 hand
+func _hand_run(a: Array, m) -> void:
+	var out_dir: String = a[0]
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	m.start_run("a2_4b", 0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var b = m.boss
+	if b == null:
+		print("hand: NO BOSS NODE"); return
+	# Shot 1: guided calibration overlay (step 0)
+	b.hc.start_calibration()
+	b.hc.cal_timer = 0.65
+	b.hc.poll(0.016)
+	m.queue_redraw()
+	for _i in 4: await get_tree().process_frame
+	var img1: Image = get_viewport().get_texture().get_image()
+	img1.save_png(out_dir + "/hand_cal.png")
+	print("hand: shot cal ", b.qa_info())
+	# Shot 2: active gameplay with targets, lasers, shield pulse & simulated finger presses
+	b.hc.skip_calibration()
+	b.ship = Vector2(386.0, 220.0)
+	b._touch_stick = Vector2(0.32, -0.18)
+	b._touch_btns["a"] = true
+	for _i in 90:
+		b.tick(1.0 / 60.0)
+	b._touch_btns["b"] = true
+	b.tick(1.0 / 60.0)
+	b.tick(1.0 / 60.0)
+	m.queue_redraw()
+	for _i in 4: await get_tree().process_frame
+	var img2: Image = get_viewport().get_texture().get_image()
+	img2.save_png(out_dir + "/hand_play.png")
+	print("hand: shot play ", b.qa_info())
+

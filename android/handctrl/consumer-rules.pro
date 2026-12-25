@@ -1,0 +1,3 @@
+-keep class com.camaresh.handctrl.** { *; }
+-keep class com.google.mediapipe.** { *; }
+-keep class androidx.camera.** { *; }

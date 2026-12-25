@@ -64,6 +64,7 @@ func _ready() -> void:
 	if "--anthem" in OS.get_cmdline_user_args(): start_run.call_deferred("a3_3b", 0)   # test: straight into the pre-boss anthem level
 	if "--pillar" in OS.get_cmdline_user_args(): start_run.call_deferred("a3_4b", 0)   # test: straight into The Pillar of Jeff
 	if "--jake" in OS.get_cmdline_user_args(): start_run.call_deferred("a2_4", 0)   # test: straight into Jake's Chili Run
+	if "--hand" in OS.get_cmdline_user_args(): start_run.call_deferred("a2_4b", 0)  # test: straight into Finger Controller arena
 
 var snd: Node
 var card: Node2D      # the title card (title_card.gd)
@@ -168,6 +169,12 @@ func start_run(level_id := "", goal := 0) -> void:
 	if nd.has("jake"):
 		# Jake's Chili Run: 3/4 side-view Techno Rave Disco Jungle Temple Run chase
 		boss = preload("res://scripts/jake_level.gd").new(); boss.m = self; add_child(boss)
+		player = Vector2(_right() * 0.5, 300); target = player
+		_want = "boss"; snd.stop_music()
+		return
+	if nd.has("hand"):
+		# Full Finger Controller: front-camera MediaPipe Hands 21-point calibration + neon arcade
+		boss = preload("res://scripts/hand_level.gd").new(); boss.m = self; add_child(boss)
 		player = Vector2(_right() * 0.5, 300); target = player
 		_want = "boss"; snd.stop_music()
 		return

@@ -75,6 +75,15 @@
           "open": true
         },
         {
+          "id": "a2_4b",
+          "name": "FINGER CONTROLLER",
+          "target": 0,
+          "spawn": 1.0,
+          "speed": 1.0,
+          "hand": true,
+          "open": true
+        },
+        {
           "id": "a2_5",
           "name": "Cosmic Victory Dance",
           "target": 647,
