@@ -291,6 +291,13 @@ func _ready() -> void:
 	_build_chopper(); _build_shooter(); _init_gore()
 	_restart()
 
+var _jaw_bi := -1
+var _jaw_rest := Quaternion.IDENTITY
+var _brow_l_bi := -1
+var _brow_r_bi := -1
+var _brow_l_pos := Vector3.ZERO
+var _brow_r_pos := Vector3.ZERO
+
 func _load_face() -> void:
 	var f := FileAccess.open("res://data/data_anthem_face.json", FileAccess.READ)
 	if f == null: return
@@ -306,6 +313,13 @@ func _load_face() -> void:
 			var nm: String = String(mi.mesh.get_blend_shape_name(si))
 			if not face_mesh.has(nm): face_mesh[nm] = []
 			face_mesh[nm].append([mi, si])
+	if skel != null:
+		_jaw_bi = skel.find_bone("jaw")
+		if _jaw_bi >= 0: _jaw_rest = skel.get_bone_rest(_jaw_bi).basis.get_rotation_quaternion()
+		_brow_l_bi = skel.find_bone("brow.L")
+		if _brow_l_bi >= 0: _brow_l_pos = skel.get_bone_rest(_brow_l_bi).origin
+		_brow_r_bi = skel.find_bone("brow.R")
+		if _brow_r_bi >= 0: _brow_r_pos = skel.get_bone_rest(_brow_r_bi).origin
 	var miss: Array = []
 	for k in keys:
 		if not face_mesh.has(String(k)): miss.append(k)
@@ -324,15 +338,29 @@ func _apply_face(clip: String, t: float) -> void:
 		_face_clip = clip; face_cur.clear()
 	var keys: Array = d.keys
 	var r0: Array = frames[f0]; var r1: Array = frames[f1]
+	var vals := {}
 	for i in keys.size():
 		var k := String(keys[i])
 		var v := float(r0[i]) + (float(r1[i]) - float(r0[i])) * u
+		vals[k] = v
 		var lv: float = float(face_cur.get(k, -999.0))
 		if absf(v - lv) > 0.003 or lv < -900.0:
 			face_cur[k] = v
 			var tgt: Array = face_mesh.get(k, [])
 			for e in tgt:
 				(e[0] as MeshInstance3D).set_blend_shape_value(int(e[1]), v)
+	# Drive jaw bone cleanly with open visemes so lower teeth & tongue drop open instead of staying clenched
+	if skel != null and _jaw_bi >= 0:
+		var jw := maxf(maxf(float(vals.get("jawOpen", 0.0)), 0.85 * float(vals.get("viseme_AA", 0.0))),
+				maxf(0.55 * float(vals.get("viseme_O", 0.0)), 0.40 * float(vals.get("viseme_E", 0.0))))
+		skel.set_bone_pose_rotation(_jaw_bi, (_jaw_rest * Quaternion(Vector3.RIGHT, deg_to_rad(13.5 * clampf(jw, 0.0, 1.0)))).normalized())
+	# Keep bone-driven eyebrows flush with forehead morphs
+	if skel != null and _brow_l_bi >= 0:
+		var dy_l := (0.006 * float(vals.get("browInnerUp", 0.0)) + 0.005 * float(vals.get("browOuterUpLeft", 0.0)) - 0.008 * float(vals.get("browDownLeft", 0.0)))
+		skel.set_bone_pose_position(_brow_l_bi, _brow_l_pos + Vector3(0.0, dy_l, 0.0))
+	if skel != null and _brow_r_bi >= 0:
+		var dy_r := (0.006 * float(vals.get("browInnerUp", 0.0)) + 0.005 * float(vals.get("browOuterUpRight", 0.0)) - 0.008 * float(vals.get("browDownRight", 0.0)))
+		skel.set_bone_pose_position(_brow_r_bi, _brow_r_pos + Vector3(0.0, dy_r, 0.0))
 
 func _restart() -> void:
 	mode = "intro"; tl = 0.0; song_t = 0.0; find_t = 0.0; ear_done = false

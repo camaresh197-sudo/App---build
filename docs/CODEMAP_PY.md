@@ -23,6 +23,7 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
 | `tools/title/build_title_song.py` | 400 | 13962 |
 | `tools/title/scenes.py` | 629 | 34235 |
 | `tools/trump_anthem/bake_trump_anthem.py` | 1008 | 15308 |
+| `tools/trump_anthem/fix_trump_glb.py` | 1123 | 13296 |
 
 ## `tools/piper_sing.py`
 
@@ -870,4 +871,35 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
  814  def clamp01
  815  def sm
  888    def wind
+```
+
+## `tools/trump_anthem/fix_trump_glb.py`
+
+```text
+  62  def load_glb
+  73  def read_raw_buf
+  86  def read_acc
+ 105  def encode_png
+ 111  def recompute_normals
+ 123  def fix_winding
+ 132  def remove_degen
+ 140  def compact_prim
+ 159  def compute_tangents
+ 194  def taubin_smooth
+ 213  def smooth_weights_laplacian
+ 249  def cluster_decimate
+ 325  def make_head_uv
+ 334  def make_head_textures
+ 413  def make_suit_textures
+ 436  def make_tie_textures
+ 456  def clean_hair_texture
+ 472  def box_uv
+ 485  class GLBBuilder
+ 486    def __init__
+ 491    def add_bv
+ 503    def add_acc
+ 519    def add_sparse_vec3
+ 545    def write
+ 563  def main
+ 581    def load_prim
 ```
