@@ -255,7 +255,7 @@ func _steer() -> void:
 	if run_dir == d and ax > 0.5: act("run"); return
 	if st != "walk": act("walk")
 	vel.x = move_toward(vel.x, d * ST.walk * spd() * remap(ax, 0.22, 1.0, 0.35, 1.35), ST.fric * DT)
-	rate = clampf(absf(vel.x) / (2.55 if who == "hero" else 2.3), 0.35, 2.2)
+	rate = clampf(absf(vel.x) / (2.5 if who == "hero" else 1.9), 0.35, 2.2)
 func _dash(d: int) -> void:
 	face = d; run_dir = d; back_run = false; act("dash"); vel.x = d * ST.dash * spd(); L.fx.dust(pos, -d, 6); L.sfx("dash", self)
 func _s_dash() -> void:
