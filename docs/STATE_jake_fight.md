@@ -11,6 +11,7 @@
 ## Rules
 - Controls (user, 2026-12-25): "Over a is a smash attack. Y and b are jump. X is a special attack. Also, running is a double tap and you walk without it". Read as: A attack, stick over + A = smash (holding A alone also winds one up). RT/LT dodge, RB/LB power. Touch: drag off HIT = smash. Saved schemes from before (`v` < 2) are reset.
 - "The heros special attack should be a puke": X stream (hold = longer, stick aims), side X glob, up X puke jet (his way back to the stage), down X puddle that Jake slips on. Jake's X: guns, flying fist, lariat, belly flop.
+- Knock-out lines (user, 2026-12-25: "a little bit further in each direction"): x +-18.5, top 17.5, bottom -11.5 (`BLAST` in level.gd; the camera limits in `_camera` go with it). Check with qa mode `edge`.
 - 3 lives each; stars = lives left. Smash reach = how far the stick is pushed (touch: how far you drag off HIT); holding charges.
 - Jake's level is `.20 + .15 * lives lost`, his damage x .78 (+.10 powered up).
 

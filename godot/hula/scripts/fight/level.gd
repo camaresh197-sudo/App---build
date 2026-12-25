@@ -11,7 +11,7 @@ const HALF := 8.6
 const DEPTH := 1.7
 const PLATS := Arena.PLATS
 const DT := 1.0 / 60.0
-const BLAST := Rect2(-16.5, -10.0, 33.0, 25.5)
+const BLAST := Rect2(-18.5, -11.5, 37.0, 29.0)
 const FONT := "res://fonts/anton.ttf"
 var m
 var first_person := true
@@ -377,8 +377,8 @@ func _camera(dt: float, now := false) -> void:
 		if a.is_empty(): a = [Vector2(0, 2)]
 		var lo: Vector2 = a[0]; var hi: Vector2 = a[0]
 		for q in a: lo = lo.min(q); hi = hi.max(q)
-		lo = lo.clamp(Vector2(-15.0, -6.0), Vector2(15.0, 12.0)); hi = hi.clamp(Vector2(-15.0, -6.0), Vector2(15.0, 12.0))
-		var asp := maxf(float(vp.size.x) / vp.size.y, 1.2); var need := maxf((hi.x - lo.x + 6.2) / asp, hi.y - lo.y + 5.0); need = clampf(need, 5.3, 17.5)
+		lo = lo.clamp(Vector2(-17.0, -7.0), Vector2(17.0, 14.0)); hi = hi.clamp(Vector2(-17.0, -7.0), Vector2(17.0, 14.0))
+		var asp := maxf(float(vp.size.x) / vp.size.y, 1.2); var need := maxf((hi.x - lo.x + 6.2) / asp, hi.y - lo.y + 5.0); need = clampf(need, 5.3, 19.5)
 		if final_ko and slow < .5: need = 4.6
 		var mid := (lo + hi) * .5; mid.y = lo.y - 1.0 + need * .5 - 1.0 - need * .10 if hi.y - lo.y < 3.0 else maxf(mid.y - need * .06, lo.y + need * .5 - 2.4 - need * .06); mid.x *= .97
 		if phase == "end" and not cut.on and end_t > 1.9: var w = hero if result == "win" else jake; mid = w.pos + Vector2(.35 if w == hero else 1.5, 1.35); need = 3.3; k = 3.0

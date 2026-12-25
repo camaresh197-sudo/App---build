@@ -34,6 +34,7 @@ func run(a: Array, main) -> void:
 			print("ms ", Time.get_ticks_msec() - t0)
 		"play": await _play(L)
 		"spec": await _spec(L)
+		"edge": await _edge(L)
 		"perf": await _perf(L)
 		"ends": await _ends(L)
 		"set": await _staged(L)
@@ -178,3 +179,10 @@ func _ends(L) -> void:
 	var n := 0
 	while m.state == m.S.PLAY and n < 60: _go(L, 9); await shot("e%03d" % n); n += 1
 	await shot("e999"); print(L.qa_info(), " stars ", m.run_stars, " hp ", m.hp, " won ", m.won)
+
+# how far out the knock-out lines are, and what the camera shows there: DIR 0 fight edge
+func _edge(L) -> void:
+	L.cut.done_now(); _go(L, 150); L.set_meta("scale", 1.0); var h = L.hero; var Z: Rect2 = L.BLAST
+	for q in [["left", Vector2(Z.position.x + .4, 3)], ["right", Vector2(Z.end.x - .4, 3)], ["top", Vector2(0, Z.end.y - 1.4)], ["bottom", Vector2(10.5, Z.position.y - .6)]]:
+		_reset(L); L.jake.pos = Vector2.ZERO; h.stocks = 3; h.hidden = false; h.pos = q[1]; h.act("scene", "fall"); for i in 60: _go(L, 1)
+		await shot(q[0]); var inside: bool = h.st != "dead" and Z.has_point(h.pos + Vector2(0, 1)); h.pos += (q[1] as Vector2 - Z.get_center()).normalized() * 3.0; h.st = "air"; h.ground = false; h.act("hurt", "tumble"); h.stun = 9.0; _go(L, 2); ck("knocked out " + q[0], inside and h.st == "dead", str(q[1]))
