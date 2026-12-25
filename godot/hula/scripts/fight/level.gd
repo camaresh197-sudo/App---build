@@ -147,7 +147,7 @@ func _ending(dt: float) -> void:
 	if end_t >= 1.9 and end_t - dt < 1.9:
 		w.ground = true; w.plat = 0; w.pos = Vector2(-.5 if w == hero else -1.5, 0); w.vel = Vector2.ZERO; w.push = Vector2.ZERO; w.powered = 0.0; on_power(w, false); w.hidden = false; w.face = 1; w.front = 1.0; w.yaw = .28; w.act("scene", "win"); flash = 1.0; flash_c = Color.WHITE
 		for q in bullets: (q.n as Node).queue_free()
-		bullets = []; puke.clear(); _camera(1.0, true)
+		bullets = []; puke.clear(); clear_item(); _camera(1.0, true)
 		if w == hero:      # what is left of the console comes back down
 			drop = Node3D.new(); world.add_child(drop); drop.position = Vector3(1.25, 9.0, .5); drop_v = Vector3(0, -4.0, 0); jake.rig.screen("low")
 			for q in [["Visor", Vector3.ZERO], ["Console", Vector3(0, 0, .066)], ["PadL", Vector3(.15, -.02, .05)], ["PadR", Vector3(-.128, 0, .066)]]:
@@ -176,7 +176,7 @@ func _step() -> void:
 		else: for b in both: b.cmd.stick = Vector2.ZERO; b.cmd.held = {}; b.cmd.buf = {}
 	for b in both: b.step()
 	if phase == "intro": return
-	_hits(); _bullets(); puke.step()
+	_hits(); _bullets(); puke.step(); _item_step()
 	for b in both:
 		if b.st in ["dead", "scene", "float"]: continue
 		if not BLAST.has_point(b.pos + Vector2(0, 1)): _ko(b)
@@ -304,6 +304,39 @@ func _bullets() -> void:
 func quake(b) -> void:      # the belly flop shakes the floor
 	sfx("quake", b); cam_kick(.7); fx.ring(b.pos + Vector2(0, .1), 3.0, pcol(b), true); fx.dust(b.pos, 1, 9); fx.dust(b.pos, -1, 9)
 	if b.foe.ground and b.foe.plat == b.plat and absf(b.foe.pos.x - b.pos.x) < 3.0 and b.foe.inv == 0 and not (b.foe.st in ["dead", "float", "scene"]): strike(b, b.foe, 6.0, 78, 40, 40, 1 if b.foe.pos.x > b.pos.x else -1, b.foe.pos + Vector2(0, .3), "m")
+# the rage quit: a ring out from him that takes the hero and anything spat at him with it
+const BLAST_R := 2.6
+func blast(b) -> void:
+	sfx("quake", b); cam_kick(.6); fx.ring(b._mid(), BLAST_R, pcol(b)); fx.ring(b.pos + Vector2(0, .1), BLAST_R, Color.WHITE, true); fx.dust(b.pos, 1, 9); fx.dust(b.pos, -1, 9); say_at(b._mid() + Vector2(0, 1.4), "RAGE QUIT!", Color("ff5a3a"))
+	var far := func(q): return Vector2(q.x, q.y).distance_to(b._mid()) > BLAST_R
+	puke.drops = puke.drops.filter(func(d): return far.call(d[0])); puke.globs = puke.globs.filter(func(g): return far.call(g[0]))
+	var o = b.foe
+	if o.inv == 0 and not (o.st in ["dead", "float", "scene"]) and o._mid().distance_to(b._mid()) < BLAST_R: strike(b, o, 7.0, 48, 52, 40, 1 if o.pos.x > b.pos.x else -1, o._mid(), "m")
+
+# the dropped item: a red-and-white ball on the floor that goes off under the hero's feet
+var item = null                 # {x, y, t, n}
+func drop_item(b) -> void:
+	var f: float = puke.floor_at(b.pos.x + b.face * .7, b.pos.y)
+	if f < -50.0: return
+	clear_item(); var n := Node3D.new(); world.add_child(n)
+	for q in [[1.0, Color("e8241c")], [-1.0, Color("f4f4f8")]]:
+		var s := SphereMesh.new(); s.radius = .17; s.height = .17; s.is_hemisphere = true; s.radial_segments = 16; s.rings = 6
+		var m := StandardMaterial3D.new(); m.albedo_color = q[1]; m.roughness = .25; m.emission_enabled = true; m.emission = q[1]; m.emission_energy_multiplier = .25
+		var h := MeshInstance3D.new(); h.mesh = s; h.material_override = m; h.position.y = .014 * q[0]; h.rotation.x = 0.0 if q[0] > 0 else PI; n.add_child(h)
+	for q in [[.175, .03, Color("14121a"), 0.0], [.055, .05, Color.WHITE, .165]]:
+		var c := CylinderMesh.new(); c.top_radius = q[0]; c.bottom_radius = q[0]; c.height = q[1]; var m := StandardMaterial3D.new(); m.albedo_color = q[2]; var h := MeshInstance3D.new(); h.mesh = c; h.material_override = m; h.position.z = q[3]; h.rotation.x = 0.0 if q[3] == 0.0 else PI * .5; n.add_child(h)
+	n.position = Vector3(b.pos.x + b.face * .7, f + .18, 0); item = {"x": n.position.x, "y": f, "t": 8.0, "n": n}; sfx("land", b)
+func clear_item() -> void:
+	if item: (item.n as Node).queue_free()
+	item = null
+func _item_step() -> void:
+	if not item: return
+	item.t -= DT; var n: Node3D = item.n; n.rotation.z = sin(clock * (22.0 if item.t < 2.0 else 6.0)) * .2
+	if item.t <= 0.0: clear_item(); return
+	var h = hero
+	if item.t < 7.6 and h.ground and h.inv == 0 and not (h.st in ["dead", "float", "scene"]) and absf(h.pos.y - item.y) < .1 and absf(h.pos.x - item.x) < .55:
+		var p := Vector2(item.x, item.y + .2); clear_item(); sfx("ko", h, 1.6); fx.ring(p, 1.6, Color("ff5a3a")); fx.burst(p, Color.WHITE, 18, 8.0); say_at(p + Vector2(0, 2.0), "ITEM!", Color("ffcf3a")); strike(jake, h, 9.0, 84, 46, 50, jake.face, p, "m")
+
 func on_power(b, on: bool) -> void:
 	aura[b.who].visible = on
 	if on:
@@ -356,6 +389,8 @@ func _dress(dt: float) -> void:
 		elif jake.st == "tumble": want = "shock"
 		elif jake.st in ["down", "stun"]: want = "dizzy"
 		elif gn != "": want = "aim"
+		elif jake.move == "slam": want = "yell"
+		elif jake.move == "trap": want = "smug"
 		elif jake.st == "taunt" or jake.clip == "win": want = "gg" if phase == "end" and int(clock * 1.4) % 3 < 2 else "happy"
 		elif jake.st == "float": want = "sad"
 		elif jake.st in ["power", "charge"] or (jake.st == "attack" and jake.mv.get("smash", false)): want = "yell"

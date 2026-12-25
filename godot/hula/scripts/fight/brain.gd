@@ -26,6 +26,7 @@ func step() -> void:
 	var s: Array = see[0]; var fp: Vector2 = s[0]
 	gun_cd -= 1; wait -= 1
 	var d: Vector2 = fp - me.pos; var ax := absf(d.x); var side := signf(d.x) if d.x != 0.0 else 1.0
+	if me.who == "jake" and me.st in ["hurt", "tumble"] and me.f <= me.rate and me.parry_cd == 0 and _p(0.10 * lv): c.press("parry")      # now and then he rage quits out of it
 	if me.st in ["dead", "scene", "down", "hurt", "stun"]:
 		if me.st == "down" and me.f > 12.0: c.stick.x = -side if _p(0.5) else side; c.press("jump")
 		plan = ""; return
@@ -57,8 +58,9 @@ func step() -> void:
 		var key := "%s%d" % [s[3], int(foe.stats.smash)]
 		if key != react_done:
 			react_done = key
-			if me.C.has("parry") and me.parry_cd == 0 and ax < 2.6 and _p(0.3 * lv): c.press("parry"); return
+			if me.parry_cd == 0 and ax < 2.3 and _p((0.25 if me.C.has("parry") else 0.10) * lv): c.press("parry"); return
 			if _p(0.16 + 0.5 * lv): plan = "cover" if _p(0.45) else ("roll" if _p(0.45) else "back"); t = 20
+	if s[2] == "attack" and me.st == "air" and ax < 2.4 and absf(d.y) < 2.0 and not me.used.has("dodge") and _p(0.02 * lv): c.press("dodge"); return
 	if s[2] != "attack": react_done = ""
 	# a held smash must be let go
 	if me.st == "attack" and me.mv.get("smash", false):
@@ -97,12 +99,13 @@ func step() -> void:
 	var out: bool = foe.st in ["dead", "float"] or foe.inv > 40
 	if me.meter >= 100.0 and ax > 2.0 and me.powered <= 0.0: c.press("power"); return
 	if out:
+		if foe.st == "dead" and me.ground and me.st != "taunt" and _p(0.3): c.press("taunt"); return
 		if me.meter < 100.0 and me.powered <= 0.0: plan = "power"; t = 50
 		else: way = -signf(me.pos.x); plan = "wait"; t = 24
 		return
 	if gun_cd <= 0 and ax > 4.6 and absf(d.y) < 1.3 and foe.st != "ledge": me._turn_to(foe.pos.x); c.press("special"); gun_cd = int(lerpf(430.0, 250.0, lv)) + rng.randi_range(0, 120); return
 	if absf(d.y) < 1.2 and ax > 3.0 and ax < 5.6 and _p(0.10): c.stick = Vector2(side, 0); c.press("special"); wait = 30; return
-	if absf(d.y) < 1.2 and ax < 2.0 and _p(0.07): c.stick = Vector2(0, -1); c.press("special"); wait = 30; return
+	if absf(d.y) < 1.2 and (ax < 2.0 if me.C.has("puddle") else ax > 1.8 and ax < 4.5 and me.L.item == null) and _p(0.07): c.stick = Vector2(0, -1); c.press("special"); wait = 30; return
 	if d.y > 2.0:
 		plan = "up"; t = 48
 		if _p(0.35 - 0.25 * lv): plan = "wait"; way = side; t = 20

@@ -134,7 +134,9 @@ func step() -> void:
 		powered -= 1.0
 		if powered <= 0.0: L.on_power(self, false)
 	if parry_cd > 0: parry_cd -= 1
-	if parry_cd == 0 and cmd.peek("parry") and C.has("parry") and not (st in ["dead", "scene", "float", "ledge", "ledgeup"]): cmd.take("parry"); parry()
+	if parry_cd == 0 and cmd.peek("parry") and not (st in ["dead", "scene", "float", "ledge", "ledgeup"]):
+		if C.has("parry"): cmd.take("parry"); parry()
+		elif C.has("slam"): cmd.take("parry"); rage_quit()
 	f += rate; bt += 1.0
 	if st != "guard" and st != "guardhit" and st != "stun": shield = minf(50.0, shield + 0.10)
 	call("_s_" + st)
@@ -153,6 +155,11 @@ func parry() -> void:
 	L.stop_sfx("charge"); parry_cd = PARRY_CD; parried = false; stun = 0.0; push *= 0.25; vel *= 0.3; fast = false; helpless = false
 	if not ground: vel.y = maxf(vel.y, 1.5)
 	act("parry"); L.sfx("whoosh_s", self)
+const RAGE_CD := 420      # seven seconds: it needs no timing, so it comes round slowly
+func rage_quit() -> void:      # Jake's answer to the parry: out of anything, and everything near goes flying
+	L.stop_sfx("charge"); parry_cd = RAGE_CD; stun = 0.0; push *= 0.1; vel *= 0.3; fast = false; helpless = false; inv = maxi(inv, 12)
+	if not ground: vel.y = maxf(vel.y, 2.0)
+	attack("slam")
 func _s_parry() -> void:
 	vel.x = move_toward(vel.x, 0.0, ST.fric * DT)
 	var again: bool = parried and (cmd.peek("attack") or cmd.peek("smash") or cmd.peek("special") or cmd.peek("jump") or cmd.peek("dodge"))
@@ -202,7 +209,7 @@ func _special() -> bool:
 			attack("gunair" if not ground else ("guns2" if powered > 0.0 else "gun")); return true
 		attack("puke"); return true
 	if absf(s.y) > absf(s.x) * 0.95:
-		var m := "rise" if s.y > 0.0 else ("puddle" if C.has("puddle") else "dair")
+		var m := "rise" if s.y > 0.0 else ("puddle" if C.has("puddle") else ("trap" if C.has("trap") else "dair"))
 		if used.has(m): return false
 		used[m] = 1
 		if absf(s.x) > 0.25: face = int(signf(s.x))
@@ -369,6 +376,8 @@ func _s_attack() -> void:
 	if mv.has("inv") and n >= mv.inv[0] and n <= mv.inv[1]: inv = maxi(inv, 1)
 	for q in mv.get("shots", []):
 		if n == int(q) and int(cf - rate) < n: L.shoot(self, q)
+	if mv.has("quake") and n == int(mv.quake) and int(cf - rate) < n: L.blast(self)
+	if mv.has("trap") and n == int(mv.trap) and int(cf - rate) < n: L.drop_item(self)
 	if mv.has("puke"):
 		if n >= mv.puke[0] and n <= mv.puke[1]:
 			match move:
@@ -466,7 +475,7 @@ func hurt(d: float, ang: float, base: float, growth: float, dir: int, from, kind
 	else:
 		if push.y > 3.0: ground = false
 		st = "hurt"; f = 0.0; rate = 1.0; play("hurt_up" if ang > 65.0 else ("hurt_h" if d >= 6.0 else "hurt_l"))
-	jumps = maxi(jumps, 1); used.erase("rise"); used.erase("rocket"); used.erase("puddle"); used.erase("dair"); used.erase("dodge")
+	jumps = maxi(jumps, 1); used.erase("rise"); used.erase("rocket"); used.erase("puddle"); used.erase("trap"); used.erase("dair"); used.erase("dodge")
 	L.jake_state(self, "hurt")
 func guard_hit(d: float, dir: int) -> void:
 	shield -= d * 1.15
@@ -525,6 +534,7 @@ func _move() -> void:
 		elif st == "attack" and move == "rocket" and cf < 28: g *= 0.25
 		elif st == "attack" and move in ["puke", "puddle"] and cf < 44: g *= 0.45
 		elif st == "attack" and move == "dair" and cf < 12: g *= 0.4
+		elif st == "attack" and move == "slam" and cf < 14: g *= 0.4
 		vel.y = maxf(vel.y - g * DT, -(ST.ffall if fast else ST.fall) if not (st == "attack" and move == "dair") else -24.0)
 	if push != Vector2.ZERO:
 		var n := maxf(push.length() - 27.0 * DT, 0.0); push = push.normalized() * n
