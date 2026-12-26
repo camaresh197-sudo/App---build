@@ -29,6 +29,11 @@ func step() -> void:
 	var s: Array = see[0]; var fp: Vector2 = s[0]
 	gun_cd -= 1; wait -= 1
 	var d: Vector2 = fp - me.pos; var ax := absf(d.x); var side := signf(d.x) if d.x != 0.0 else 1.0
+	# he knows the tricks too, as often as he is sharp
+	if me.meteor == 8 and not me.ground and _p(0.6 * lv): c.press("jump"); return
+	if me.st == "attack" and me.mv.get("air", false) and me.vel.y < 0.0 and me.pos.y < 0.45 and me.pos.y > 0.0 and _p(0.3 * lv): c.press("dodge"); return
+	if L.item and L.item.by == foe and me.pos.distance_to(Vector2(L.item.x, L.item.y - 1.0)) < 2.2 and _p(0.1 * lv): c.press("attack"); return
+	if L.holding(me) and not me.busy() and ax < 6.0 and _p(0.08): c.stick = Vector2(side, 0); c.press("attack"); return
 	# got him: a few light punches, then throw him at the nearer edge
 	if me.st in ["hold", "pummel"]:
 		if me.held_t <= 1: keep = float(rng.randi_range(10, 62))

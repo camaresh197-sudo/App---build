@@ -8,6 +8,7 @@ damage = 14.0
 base_knockback = 30.0
 knockback_growth = 72.0
 launch_angle = -76.0
+meteor = true
 radius = 0.72
 bone = "BE"
 id = 1

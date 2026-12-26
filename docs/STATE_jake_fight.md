@@ -53,3 +53,10 @@ DONE 2026-12-26 (all of it):
 
 User, 2026-12-26: "They are throwing each other through their heads", then "Clipping issues" (screenshots: the hero's arms through his sombrero on the up and back throws). DONE: nothing goes overhead any more; the back throw swings the held one round behind (`spin`/`depth`), up and down push from in front, the thrown one holds a set pose (`flung*`) instead of spinning. qa `fit` measures body-in-body and arms-in-hat on every throw (all clear); User then: "Fix the small grazes". DONE: rig_hero `_arm` steers his arms round the drawn hat every frame (3 cm gap), head grazes fixed key by key; `fit` lists nothing for either fighter.
 
+
+User, 2026-12-26: "https://en.wikibooks.org/wiki/Super_Smash_Bros._Melee/Techniques/Advanced Implement all non character specific tech listed here in the game"
+- Already there: short hop, SHFFL parts, DI, dash dance, fast fall, edge hogging (one per ledge), ground tech + roll, roll (stick + RT), air dodge/triangle jump, arms outside the hurtbox (disjoint).
+- DONE (qa `tech` 19/19, `play` 106/106; docs/FIGHT_MOVES.md): wavedash slide (+ backwards onto the ledge), L-cancel, wall jump, wall/ceiling tech, dash cancel, fox trot, pivot ("DA dash"), jump-cancel grab vs slower dash grab, meteor cancel (Jake dair meteor, hero dair spike), phantom hit, powershield + reflect, item pick up/throw/catch (the trap ball). 
+- Neoseeker and reddit links could not be fetched; user asked to paste the text.
+- NEXT: user, 2026-12-26: "https://www.ssbwiki.com/Category:Techniques_(SSBM) Use all linked tech on this page" (138 pages).
+- Left out as character-specific or not game tech: bftb, chain throws, DJC, Fox team, kidnapping, missile cancel, projectile sliding, sex kick, SH laser, SmashFest, life stealing (teams).

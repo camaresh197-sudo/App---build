@@ -4,6 +4,7 @@ const Fighter = preload("res://scripts/fight/fighter.gd")
 const AttackData = preload("res://scripts/fight/attack_data.gd")
 const ON := [6.0, 9.0]        # the frames the hands can catch
 const MISS := 28.0            # a grab that found nobody
+const DASH_MISS := 14.0       # ...and this much longer out of a dash (jump-cancel it to avoid that)
 const REACH := 1.45
 const GAP := {"hero": 1.0, "jake": 0.8}      # how far in front the held one stands: as long as the arms are
 const HOLD_MIN := 60.0        # frames before the held one breaks out: one second fresh...
@@ -30,7 +31,7 @@ func step(me: Fighter) -> void:
 func _grab(me: Fighter) -> void:
 	me.vel.x = move_toward(me.vel.x, 0.0, me.ST.fric * 0.6 * me.DT)
 	if me.f >= ON[0] and me.f <= ON[1] and _can(me, me.foe): _catch(me, me.foe); return
-	if me.f >= MISS: me.act("idle")
+	if me.f >= MISS + (DASH_MISS if me.dashgrab else 0.0): me.act("idle")
 
 func _can(me: Fighter, o: Fighter) -> bool:
 	if o.grab_cd > 0 or o.st in ["dead", "scene", "float", "ledge", "ledgeup", "tumble", "down", "getup", "held"] + HELD_BY: return false

@@ -41,6 +41,7 @@ func run(a: Array, main) -> void:
 		"set": await _staged(L)
 		"grabs": await _grabs(L)
 		"fit": _fit(L)
+		"tech": _tech(L)
 func _bot(L, s: int) -> void:
 	var b = preload("res://scripts/fight/brain.gd").new(); b.setup(L, L.hero, L.jake, s + 99); b.lv = .55; L.qa_bot = b; L.brain.rng.seed = s
 func _sim(n: int) -> void:
@@ -323,6 +324,55 @@ func _fit(L) -> void:
 					if q[0] > worst: worst = q[0]; where = "f%d %s %s" % [i, q[1], q[2]]
 			if worst > .02: bad += "%s %.2f (%s)  " % [n, worst, where]
 		print("%s arms through his own hat or head: %s" % [who.who, bad])
+
+# the advanced techniques, with real buttons
+func _ready_(L, x := -3.0) -> void: _reset(L); var h = L.hero; h.pos = Vector2(x, 0); h.face = 1; h.pct = 0.0; h.shield = 50.0; h.inv = 0; h.meter = 0.0; L.clear_item(); L.puke.clear(); L.brain.off = true
+func _jake(L, x: float, pct := 0.0) -> void:
+	var j = L.jake; j.act("idle"); j.pos = Vector2(x, 0); j.face = -1; j.pct = pct; j.ground = true; j.plat = 0; j.inv = 0; j.lag = 0; j.vel = Vector2.ZERO; j.push = Vector2.ZERO; j.cmd.buf = {}; j.cmd.held = {}; j.cmd.last = {}; j.cmd.stick = Vector2.ZERO; j.stocks = 3
+func _wavedash(L, dir: float) -> void:
+	_btn(3, true); _go(L, 2); _btn(3, false); _go(L, 2); _ax(0, dir * .9); _ax(1, .55); _ax(5, 1.0); _go(L, 3); _ax(5, 0.0); _ax(0, 0.0); _ax(1, 0.0)
+func _tech(L) -> void:
+	L.cut.done_now(); _go(L, 140); var h = L.hero; var j = L.jake; Pad_.reset("pad"); Pad_.reset("opt"); L.pad.reload()
+	_ready_(L); var x0: float = h.pos.x; _wavedash(L, 1.0); var on: bool = h.ground; var sl: int = h.slide; _go(L, 45)
+	ck("wavedash: air dodge into the floor slides", on and sl > 0 and h.pos.x - x0 > 1.5 and h.st == "idle", "%.1f m %s" % [h.pos.x - x0, h.st])
+	_ready_(L); x0 = h.pos.x; _wavedash(L, -1.0); _go(L, 16); _btn(0, true); _go(L, 2); ck("attack out of the slide", h.st == "attack" and h.pos.x < x0 - 1.0, "%s %s %.1f" % [h.st, h.move, h.pos.x - x0]); _btn(0, false)
+	_ready_(L, 7.6); h.face = -1; _wavedash(L, 1.0); _go(L, 14); ck("wavedash backwards off the roof = ledge", h.st == "ledge" and h.ledge == 1, "%s %s" % [h.st, h.pos])
+	var lags := []
+	for press in [false, true]:
+		_ready_(L, 0.0); _btn(3, true); _go(L, 1); _btn(3, false); _go(L, 6); _btn(0, true); _go(L, 2); _btn(0, false); var k := 0
+		while not h.ground and k < 90:
+			if press and h.vel.y < 0.0 and h.pos.y < .5: _ax(5, 1.0)
+			_go(L, 1); k += 1
+		lags.append(h.landlag); _ax(5, 0.0); _go(L, 30)
+	ck("L-cancel halves landing lag", lags[1] == ceilf(lags[0] * .5) and lags[0] > lags[1], str(lags))
+	_ready_(L); h.ground = false; h.pos = Vector2(9.05, -2.45); h.ledge_cd = 90; h.act("idle"); h._air("fall"); _ax(0, -1.0); _go(L, 3); var near: int = h.wall(); _ax(0, 1.0); _go(L, 2); ck("wall jump", near == 1 and h.vel.y > 8.0 and h.vel.x > 3.0, "wall %d vel %s %s" % [near, h.vel, h.pos])
+	_ready_(L); h.ground = false; h.pos = Vector2(10.0, -2.45); h.ledge_cd = 90; h.act("idle"); h.hurt(_atk(10, 0, 90, 60), -1, j, ""); _go(L, 1); _ax(5, 1.0); _go(L, 8); ck("wall tech stops the launch", h.st == "air" and h.push == Vector2.ZERO, "%s %s %s" % [h.st, h.push, h.pos])
+	_ready_(L, -6.0); _ax(0, 1.0); _go(L, 16); var was: String = h.st; _ax(0, 0.0); _ax(1, 1.0); _go(L, 2); ck("crouch cancels a run", was == "run" and h.st == "crouch", "%s %s" % [was, h.st])
+	_ready_(L); _ax(0, 1.0); _go(L, 5); _ax(0, 0.0); _go(L, 9); var st1: String = h.st; _ax(0, 1.0); _go(L, 2); ck("fox trot: let go stands, tap dashes again", st1 == "idle" and h.st == "dash", "%s %s" % [st1, h.st])
+	_ready_(L); _ax(0, 1.0); _go(L, 5); _ax(0, -1.0); _go(L, 2); _btn(0, true); _go(L, 2); var at: float = h.pos.x; _go(L, 6); ck("pivot: turn in the dash and attack from a stand", h.st == "attack" and h.face == -1 and absf(h.pos.x - at) < .35, "%s %s %.2f" % [h.move, h.face, h.pos.x - at]); _btn(0, false)
+	_jake(L, 7.0); _ready_(L, -6.0); _ax(0, 1.0); _go(L, 6); _btn(10, true); _go(L, 2); var slow: bool = h.st == "grab" and h.dashgrab; _btn(10, false)
+	_ready_(L, -6.0); _ax(0, 1.0); _go(L, 6); _btn(3, true); _go(L, 1); _btn(10, true); _go(L, 2); ck("jump-cancelled grab is the standing one", slow and h.st == "grab" and not h.dashgrab, "%s %s %s" % [slow, h.st, h.dashgrab])
+	for q in [true, false]:
+		_ready_(L); _btn(3, true); _go(L, 12); _btn(3, false); var a = _atk(8, -76, 40, 60); a.meteor = q; L.strike(j, h, a, 1, h._mid()); _go(L, 14); _btn(3, true); _go(L, 3)
+		ck("meteor cancel: %s" % ("jump gets him out" if q else "a spike cannot be jumped out of"), (h.st == "air" and h.vel.y > 5.0) == q, "%s %.1f" % [h.st, h.vel.y])
+		_btn(3, false); _go(L, 80)
+	_jake(L, 0.0); j.pct = 0.0; L.phantom(h, j, _atk(10, 40, 30, 60), j._mid()); ck("phantom hit: half damage, nothing else", is_equal_approx(j.pct, 5.0) and j.st == "idle" and j.push == Vector2.ZERO, "%.1f %s" % [j.pct, j.st])
+	var got := []
+	for wait in [1, 20]:
+		_ready_(L); _ax(5, 1.0); _go(L, wait); var p0: float = h.pos.x; L.strike(j, h, _atk(10, 40, 30, 60), -1, h._mid()); _go(L, 12); got.append([h.shield > 45.0, absf(h.pos.x - p0) < .05]); _ax(5, 0.0); _go(L, 40)
+	ck("powershield: just in time costs nothing", got[0][0] and got[0][1] and not got[1][0], str(got))
+	_ready_(L); _jake(L, 3.0); j.act("scene", "idle"); j.draw_pose(.016, 0.0); _ax(5, 1.0); _go(L, 1)
+	var mi := MeshInstance3D.new(); L.world.add_child(mi); L.bullets.append({"p": h._mid() + Vector2(1.6, 0), "v": Vector2(-17, 0), "by": j, "n": mi, "life": 1.8, "atk": _atk(4, 20, 10, 20)}); _go(L, 4)
+	ck("powershield sends a shot back", L.bullets.size() == 1 and L.bullets[0].by == h and L.bullets[0].v.x > 0.0 and h.shield > 45.0, "%d" % L.bullets.size()); _ax(5, 0.0); L.bullets = []; mi.queue_free()
+	_ready_(L); _jake(L, 7.0); j.pos = Vector2(-2.2, 0); j.face = -1; L.drop_item(j); _jake(L, 4.0); h.pos = Vector2(L.item.x - .9, 0); h.face = 1; _btn(0, true); _go(L, 3); _btn(0, false); ck("A beside the ball picks it up", L.holding(h), str(L.item.held != null if L.item else null)); _go(L, 6)
+	_btn(0, true); _go(L, 2); _btn(0, false); ck("A again throws it", L.item != null and L.item.by == h and L.item.held == null, h.st); _go(L, 50); ck("and it goes off on Jake", j.pct > 0.0 and L.item == null, "%.0f%%" % j.pct)
+	_go(L, 60); _ready_(L); _jake(L, -2.2); L.drop_item(j); _jake(L, 2.0); h.pos = Vector2(L.item.x - .9, 0); h.face = 1; _btn(0, true); _go(L, 3); _btn(0, false); _go(L, 6); _btn(0, true); _go(L, 2); _btn(0, false)
+	for i in 30:
+		if L.item and L.item.by == h and absf(L.item.x - j.pos.x) < 1.6: j.cmd.press("attack")
+		_go(L, 1)
+		if L.holding(j): break
+	ck("pressing attack as it arrives catches it", L.holding(j) and j.pct == 0.0, "%s %.0f%%" % [j.st, j.pct])
+	L.clear_item(); _reset(L)
 
 # staged moments
 func _staged(L) -> void:

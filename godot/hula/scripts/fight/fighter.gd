@@ -15,14 +15,16 @@ class Cmd:
 	var dash := 99                 # frames since the stick was thrown the same way twice
 	var held := {}
 	var buf := {}                  # action -> frames since pressed
+	var last := {}                 # the same, but not used up by acting on it
 	var flick := 99                # frames since the stick was thrown to its edge
 	var snap := 99                 # frames since the stick was hit hard (from rest to full at once)
 	var full := true               # a fully pushed stick turns an attack into a smash
 	var by_flick := false
-	func press(a: String) -> void: buf[a] = 0; held[a] = true
+	func press(a: String) -> void: buf[a] = 0; last[a] = 0; held[a] = true
 	func age() -> void:
 		flick += 1; dash += 1; snap += 1
 		for a in buf: buf[a] += 1
+		for a in last: last[a] += 1
 	func take(a: String, n := BUF) -> bool:
 		if int(buf.get(a, 99)) <= n: buf[a] = 99; return true
 		return false
@@ -88,6 +90,13 @@ const DODGE_INV := 6         # frames a dodge cannot be hit
 const DODGE_CD := 30         # half a second after a dodge before the next one
 const TAP := 10              # the shield button let go this soon was a dodge
 const DI_MAX := 0.26         # how far (radians) the stick bends a launch
+# the advanced techniques (docs/FIGHT_MOVES.md), in frames
+const PS_WINDOW := 4         # powershield: raised this close to the hit
+const LCANCEL := 7           # shield or grab this soon before landing halves an aerial's landing lag
+const METEOR_WINDOW := 16    # jump this soon after a meteor smash to recover
+const WAVE_LAG := 10         # landing out of an air dodge
+const SLIDE := 34            # the wavedash slide
+const WALL_JUMPS := 3        # per time in the air, each weaker than the last
 var dodge_cd := 0
 var tap_guard := false
 var perfect := 0
@@ -109,6 +118,12 @@ var grab_cd := 0                # frames he cannot be grabbed again
 var tdir := "f"                 # which throw
 var spin := 0.0                 # drawing only: swung round during the back throw...
 var depth := 0.0                # ...and the swung one passes behind
+var ps := 0                      # frames left in which the shield just raised is a powershield
+var slide := 0                   # frames of the long slide after a wavedash
+var meteor := 0                  # hit by a meteor smash: frames left to jump out of it
+var dashgrab := false            # grabbed out of a dash: slower to recover
+var pivot := false               # this dash is a change of direction
+var lcancels := 0
 var hidden := false
 var front := 0.0                # 1 = turned to the camera
 var stats := {"dealt": 0.0, "best": 0, "kos": 0, "smash": 0, "dodges": 0}
@@ -142,7 +157,7 @@ func attack(m: String) -> void:
 	hitbox.arm(mv.get("hit", [])); move_over = false; frames.play(m); _key()
 	if mv.get("smash", false): stats.smash += 1
 func _key() -> void: frames.seek((int(cf) + 0.5) / 60.0, true)      # the hitboxes follow the pose's frame, held smashes and all
-func busy() -> bool: return st in ["grab", "hold", "pummel", "throw", "held", "attack", "hurt", "tumble", "down", "getup", "dodge", "roll", "airdodge", "guardhit", "stun", "ledge", "ledgeup", "power", "dead", "scene", "squat", "land"]
+func busy() -> bool: return st in ["toss", "grab", "hold", "pummel", "throw", "held", "attack", "hurt", "tumble", "down", "getup", "dodge", "roll", "airdodge", "guardhit", "stun", "ledge", "ledgeup", "power", "dead", "scene", "squat", "land"]
 
 func step() -> void:
 	cmd.age(); tech += 1
@@ -160,6 +175,9 @@ func step() -> void:
 	press4 = d4 if d4 != dir_was else 0
 	dir_was = d4
 	if grab_cd > 0: grab_cd -= 1
+	if ps > 0: ps -= 1
+	if slide > 0: slide -= 1
+	if meteor > 0: meteor -= 1
 	if inv > 0: inv -= 1
 	if drop > 0: drop -= 1
 	if powered > 0.0:
@@ -182,7 +200,7 @@ func dir4(s: Vector2, was: int) -> int:
 
 func grab() -> void:
 	if absf(cmd.stick.x) > 0.2: face = int(signf(cmd.stick.x))
-	act("grab"); L.sfx("whoosh_s", self)
+	dashgrab = st in ["dash", "run"]; act("grab"); L.sfx("whoosh_s", self)
 
 # ---------- what he can do from the ground
 func _ground_actions() -> bool:
@@ -195,6 +213,8 @@ func _ground_actions() -> bool:
 	if cmd.take("gun") and C.has("gun"):
 		if foe: _turn_to(foe.pos.x)
 		attack("guns2" if powered > 0.0 else "gun"); return true
+	if L.holding(self) and (cmd.peek("attack") or cmd.peek("grab")): cmd.take("attack"); cmd.take("grab"); L.throw_item(self); act("toss", "throwf"); return true
+	if cmd.peek("attack") and L.can_take(self): cmd.take("attack"); L.take_item(self); return true
 	if cmd.take("grab"): grab(); return true
 	if cmd.take("attack"):
 		var going: bool = st == "run" or (st == "dash" and f > 7.0)
@@ -209,7 +229,7 @@ func _ground_actions() -> bool:
 	if cmd.peek("dodge"):
 		cmd.take("dodge")
 		if absf(s.x) > 0.5 and dodge_cd == 0: _dodge_roll(int(signf(s.x)))
-		else: act("guard"); tap_guard = dodge_cd == 0      # the shield is up at once; let go quickly and it was a dodge
+		else: act("guard"); tap_guard = dodge_cd == 0; ps = PS_WINDOW      # the shield is up at once; let go quickly and it was a dodge
 		return true
 	if cmd.peek("jump"):
 		cmd.take("jump"); act("squat"); return true
@@ -280,7 +300,7 @@ func _steer() -> void:
 	vel.x = move_toward(vel.x, d * lerpf(WALK_MIN, ST.walk * 1.35, clampf((ax - WALK_AT) / (1.0 - WALK_AT), 0.0, 1.0)) * spd(), ST.fric * DT)      # as fast as the stick is held
 	rate = clampf(absf(vel.x) / (2.5 if who == "hero" else 1.9), 0.22, 2.2)
 func _dash(d: int) -> void:
-	face = d; run_dir = d; back_run = false; act("dash"); vel.x = d * ST.dash * spd(); L.fx.dust(pos, -d, 6); L.sfx("dash", self)
+	face = d; run_dir = d; back_run = false; pivot = false; act("dash"); vel.x = d * ST.dash * spd(); L.fx.dust(pos, -d, 6); L.sfx("dash", self)
 
 # ---------- in the air
 func _air(c: String) -> void: hitbox.clear(); st = "air"; f = 0.0; move = ""; mv = {}; rate = 1.0; play(c)
@@ -291,6 +311,7 @@ func _drift(k := 1.0) -> void:
 	if s.y < -0.7 and cmd.flick < 6 and vel.y < 2.0 and not fast: fast = true; vel.y = -ST.ffall; L.fx.star(pos + Vector2(0, 1.0), 0.5, Color.WHITE)
 func _air_actions() -> bool:
 	var s := cmd.stick
+	if L.holding(self) and (cmd.peek("attack") or cmd.peek("grab")): cmd.take("attack"); cmd.take("grab"); L.throw_item(self); play("throwf"); return true
 	if cmd.take("smash"): _aerial(cmd.aim if cmd.aim.length() > 0.2 else s); return true
 	if cmd.take("special") and _special(): return true
 	if cmd.take("gun") and C.has("gunair"):
@@ -340,7 +361,8 @@ func _break() -> void:
 # ---------- being hit
 func _mid() -> Vector2: return pos + Vector2(0, body_h() * 0.52)
 func hurt(atk, dir: int, from, kind: String) -> void:      # the damage calculator: percent, launch and stun
-	spin = 0.0; depth = 0.0
+	spin = 0.0; depth = 0.0; slide = 0; L.drop_held(self)
+	meteor = METEOR_WINDOW if atk.meteor and not ground else 0
 	var d: float = atk.damage; var ang: float = atk.launch_angle; var base: float = atk.base_knockback; var growth: float = atk.knockback_growth
 	pct = minf(pct + d, 999.0)
 	var w: float = ST.weight * (1.12 if powered > 0.0 else 1.0)
@@ -370,6 +392,26 @@ func slip(dir: int) -> void:      # both feet go: up, over and onto his back
 	ground = false; face = dir; st = "tumble"; f = 0.0; play("tumble"); rate = 1.5; stun = 14.0; vel = Vector2(dir * 3.0, 0); push = Vector2(dir * 1.5, 8.5); tech = 99
 func _off_ledge(o: Vector2) -> void: pos += o; ledge = 0; ledge_cd = 34; jumps = 1; used = {}
 
+# ---------- the walls: the sides of the main stage
+func wall() -> int:      # -1 / 1: which side of the stage is beside him, 0 = none within reach
+	if ground or pos.y >= -0.05 or pos.y + body_h() <= -L.DEPTH: return 0
+	var W: float = L.edge_x(minf(pos.y + body_h(), -0.05)) + float(ST.w) * 0.8
+	if absf(pos.x) > W + 0.22 or absf(pos.x) < L.HALF - L.ROUND: return 0
+	return int(signf(pos.x))
+func try_walljump() -> bool:      # the stick flicked away from the wall as he touches it
+	var s := wall(); var n := int(used.get("walljump", 0))
+	if s == 0 or n >= WALL_JUMPS or cmd.stick.x * s < 0.7 or cmd.flick > 7: return false
+	walljump(s); return true
+func walljump(s: int) -> void:
+	var n := int(used.get("walljump", 0)); used["walljump"] = n + 1
+	face = s; fast = false; helpless = false; push = Vector2.ZERO; vel = Vector2(s * ST.air * 1.1, ST.djump * (0.92 - 0.14 * n))
+	_air("jump"); L.sfx("jump", self); L.fx.dust(pos + Vector2(-s * 0.3, 0.6), s, 7); L.fx.ring(pos + Vector2(-s * 0.3, 0.6), 0.8, Color.WHITE, true)
+func _wall_tech(s: int) -> void:      # s: the side to face away to, 0 = the underside
+	var up := cmd.stick.y > 0.5 or cmd.peek("jump"); tech = 99; inv = 14; push = Vector2.ZERO; vel = Vector2.ZERO; stun = 0.0
+	L.sfx("tech", self); L.fx.ring(pos + Vector2(0, 0.8), 1.2, Color.WHITE, true)
+	if up and s != 0: cmd.take("jump"); walljump(s)
+	else: _air("fall")
+
 # ---------- movement and the stage
 func _move() -> void:
 	if st in ["ledge", "ledgeup", "dead", "scene", "float", "held"]: return
@@ -387,6 +429,9 @@ func _move() -> void:
 	pos += v * DT
 	if ground:
 		var p: Array = L.PLATS[plat]
+		if (pos.x < p[0] or pos.x > p[1]) and slide > 0 and plat == 0 and vel.x * face < 0.0 and st in ["land", "idle"]:
+			var side := int(signf(pos.x))
+			if not L.ledge_taken(side, self): slide = 0; ground = false; grab_ledge(side); return
 		if pos.x < p[0] or pos.x > p[1]:
 			# he stops at the edge unless he is running, rolling away or being knocked off
 			var free := st in ["run", "dash", "hurt", "tumble", "walk", "skid", "idle"] or (st == "attack" and move == "dashatk") or push.length() > 4.0
@@ -423,8 +468,13 @@ func _try_land(from: Vector2, v: Vector2) -> void:
 		L.fx.dust(pos, 0, 8 if hard else 4); L.sfx("land_h" if hard else "land", self, 0.7)
 		if st == "attack" and move == "dair" and mv.get("boom", false): L.quake(self)
 		var ll := 4.0
-		if st == "attack": ll = float(mv.get("land", 6)) if cf > 4 else 5.0
-		elif st == "airdodge": ll = 11.0
+		if st == "attack":
+			ll = float(mv.get("land", 6)) if cf > 4 else 5.0
+			if mv.get("air", false) and cf > 4 and (cmd.peek("dodge", LCANCEL) or cmd.peek("grab", LCANCEL)):
+				cmd.take("dodge"); cmd.take("grab"); ll = ceilf(ll * 0.5); lcancels += 1; L.sfx("click", self); L.fx.ring(pos + Vector2(0, 0.1), 0.8, Color("9fe8ff"), true)
+		elif st == "airdodge":
+			ll = WAVE_LAG
+			if absf(vel.x) > 1.5: slide = SLIDE; L.fx.dust(pos, -int(signf(vel.x)), 6); L.sfx("slide", self, 0.5)
 		elif helpless: ll = 20.0
 		elif hard: ll = 6.0
 		helpless = false; push.y = 0.0; act("land", "landh" if ll > 9.0 else "land"); landlag = ll; rate = 1.0
@@ -436,8 +486,13 @@ func _walls(from: Vector2) -> void:      # the sides and the underside of the ma
 	var W: float = L.edge_x(minf(pos.y + body_h(), top)) + hw      # how far out the stage reaches beside him
 	if absf(pos.x) >= W: return
 	var s := signf(pos.x) if pos.x != 0.0 else 1.0
-	if absf(pos.x) <= L.HALF - L.ROUND and from.y + body_h() <= bot + 0.1: pos.y = bot - body_h(); vel.y = minf(vel.y, 0.0); push.y = minf(push.y, 0.0); return
+	var teching := st == "tumble" and tech < 14
+	if absf(pos.x) <= L.HALF - L.ROUND and from.y + body_h() <= bot + 0.1:
+		pos.y = bot - body_h(); vel.y = minf(vel.y, 0.0); push.y = minf(push.y, 0.0)
+		if teching: _wall_tech(0)
+		return
 	pos.x = s * W      # beside it, or up under the curve: out and round
+	if teching: _wall_tech(int(s)); return
 	if vel.x * s < 0.0: vel.x = 0.0
 	if push.x * s < 0.0: push.x *= -0.55
 
@@ -449,8 +504,10 @@ func _try_ledge() -> void:
 		var d: float = (pos.x - e.x) * float(s)
 		if d > (-float(L.ROUND) if rising else -0.05) and d < 1.1 and pos.y < (-0.9 if rising else -0.35) and pos.y > -2.35:
 			if L.ledge_taken(s, self): continue
-			ledge = s; face = -s; pos = Vector2(s * (L.HALF + 0.34), -body_h() * 0.93); vel = Vector2.ZERO; push = Vector2.ZERO; helpless = false; fast = false; jumps = 1; used = {}
-			act("ledge"); inv = 34; L.sfx("ledge", self); L.fx.star(e, 0.6, Color("ffe066")); return
+			grab_ledge(s); return
+func grab_ledge(s: int) -> void:
+	ledge = s; face = -s; pos = Vector2(s * (L.HALF + 0.34), -body_h() * 0.93); vel = Vector2.ZERO; push = Vector2.ZERO; helpless = false; fast = false; jumps = 1; used = {}
+	act("ledge"); inv = 34; L.sfx("ledge", self); L.fx.star(Vector2(float(s) * float(L.HALF), 0.0), 0.6, Color("ffe066"))
 
 # ---------- drawing
 func draw_pose(dt: float, frac := 0.0) -> void:

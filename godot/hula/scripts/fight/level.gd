@@ -224,7 +224,9 @@ func _hits() -> void:
 			var where = o.hurtbox.touch(inner, p, r)
 			if where == null: where = o.hurtbox.touch(was, p, r)
 			if where == null and o.st == "guard" and Geometry2D.get_closest_point_to_segment(o._mid(), inner, p).distance_to(o._mid()) < r + _bubble(o): where = p
-			if where != null and not b.did.has(h.id): o.take_hit(b, h, where)      # both feet of one kick are one hit
+			if where != null and not b.did.has(h.id):      # both feet of one kick are one hit
+				if o.inv == 0 and not (o.st in ["guard", "guardhit"]) and maxf(o.hurtbox.depth(inner, p, r), o.hurtbox.depth(was, p, r)) < PHANTOM: phantom(b, o, h, where)
+				else: o.take_hit(b, h, where)
 	# his shots can be knocked back
 	for q in bullets:
 		for b in both:
@@ -238,6 +240,7 @@ func strike(b, o, atk, dir: int, p: Vector2, how := "", freeze := true) -> void:
 	atk = atk.duplicate(); atk.at = p; atk.how = how
 	var d: float = atk.damage; var kind: String = atk.effect; var a: float = atk.launch_angle
 	var ang := deg_to_rad(a); var v := Vector2(cos(ang) * dir, sin(ang))
+	if o.st == "guard" and o.ps > 0: powershield(b, o, p, freeze); return
 	if o.st in ["guard", "guardhit"]:
 		o.guard_hit(d, dir); (guard_m[o.who].material_override as ShaderMaterial).set_shader_parameter("hit", 1.0); sfx("guard", o); fx.star(p, .6, Color("9fe8ff")); fx.burst(p, Color("9fe8ff"), 8, 6.0)
 		if freeze: b.lag = 5; o.lag = 5
@@ -252,6 +255,17 @@ func strike(b, o, atk, dir: int, p: Vector2, how := "", freeze := true) -> void:
 	b.lag = l; o.lag = l + 1; cam_kick(.05 + d * .012)
 	# is this the one? the last life, and he is not coming back from it
 	if o.stocks == 1 and flies and not final_ko and _dies(o): final_ko = true; slow = .16; slow_t = .85; flash = 1.0; flash_c = Color("ff2030"); sfx("ko", b); say("FINISH!", Color("ff4040"), .8, 60)
+# the shield raised just as it landed: nothing lost, no push, free at once
+func powershield(b, o, p: Vector2, freeze := true) -> void:
+	o.ps = 1; o.tap_guard = false; o.meter = minf(100.0, o.meter + 6.0)
+	if freeze: b.lag = 9; o.lag = 3
+	sfx("reflect", o); fx.ring(p, 1.2, Color.WHITE); fx.star(p, .9, Color.WHITE); say_at(o._mid() + Vector2(0, 1.4), "POWERSHIELD!", Color.WHITE)
+# the very tip of a swing: half the damage and nothing else
+const PHANTOM := .015
+func phantom(b, o, atk, p: Vector2) -> void:
+	b.did[atk.id] = true
+	var d: float = atk.damage * .5 * (1.0 if b == hero else .86); o.pct = minf(o.pct + d, 999.0); b.stats.dealt += d
+	pops.append([p + Vector2(0, .5), "%d" % int(round(d)), Color(.7, .7, .75), .5]); fx.star(p, .35, Color.WHITE)
 # the meters, the numbers that pop off him, the controller shaking
 func _on_hit_landed(b, o, atk) -> void:
 	var d: float = atk.damage
@@ -298,6 +312,7 @@ func _bullets() -> void:
 		if int(q.life * 60.0) % 2 == 0: fx.add(fx.G, Vector3(q.p.x, q.p.y, 0), Vector3.ZERO, .16, .16, -.5, Color("ffa040"), 0)
 		var o = q.by.foe
 		if o.st in ["dead", "scene", "float"]: continue
+		if o.st == "guard" and o.ps > 0 and q.p.distance_to(o._mid()) < _bubble(o) + .25: powershield(q.by, o, q.p, false); _return_shot(q, o); continue      # sent straight back
 		if o.st in ["guard", "guardhit"] and q.p.distance_to(o._mid()) < _bubble(o) + .1: strike(q.by, o, q.atk, int(signf(q.v.x)), q.p, "", false); q.life = -1.0; continue
 		o.hurtbox.refresh(o.rig.pts)
 		if o.hurtbox.touch(q.p - q.v * DT, q.p, q.atk.radius) != null:
@@ -312,7 +327,43 @@ func quake(b) -> void:      # the belly flop shakes the floor
 	sfx("quake", b); cam_kick(.7); fx.ring(b.pos + Vector2(0, .1), 3.0, pcol(b), true); fx.dust(b.pos, 1, 9); fx.dust(b.pos, -1, 9)
 	if b.foe.ground and b.foe.plat == b.plat and absf(b.foe.pos.x - b.pos.x) < QUAKE.radius and b.foe.inv == 0 and not (b.foe.st in ["dead", "float", "scene"]): strike(b, b.foe, QUAKE, 1 if b.foe.pos.x > b.pos.x else -1, b.foe.pos + Vector2(0, .3))
 # the dropped item: a red-and-white ball on the floor that goes off under the hero's feet
-var item = null                 # {x, y, t, n}
+var item = null                 # {x, y, t, n, held: who carries it, v: velocity in flight, by: who threw it}
+func holding(b) -> bool: return item != null and item.held == b
+func can_take(b) -> bool:      # standing by it
+	return item != null and item.held == null and item.by == null and b.ground and absf(b.pos.y - item.y) < .1 and absf(b.pos.x - item.x) < BALL_ITEM.radius + .75
+func take_item(b) -> void: item.held = b; item.t = maxf(item.t, 5.0); sfx("click", b)
+func throw_item(b) -> void:
+	var s: Vector2 = b.cmd.stick
+	if s.length() < .35: s = Vector2(b.face, 0)
+	elif absf(s.x) > .35: b.face = int(signf(s.x))
+	s = s.normalized(); item.held = null; item.by = b; item.v = s * 15.0 + Vector2(0, 3.5); item.x = b.pos.x + s.x * .7; item.y = b.pos.y + 1.3; sfx("whoosh_m", b)
+func drop_held(b) -> void:
+	if holding(b): item.held = null; item.by = null; item.v = Vector2(0, 2.0)
+# pressing attack or grab just before it gets there, or air dodging through it, catches it (a spot dodge does not)
+func _catches(o) -> bool: return int(o.cmd.last.get("attack", 99)) <= 6 or int(o.cmd.last.get("grab", 99)) <= 6 or (o.st == "airdodge" and o.f <= 14.0)
+func _fly_item() -> void:
+	var was := Vector2(item.x, item.y); item.v.y -= 30.0 * DT; var p: Vector2 = was + item.v * DT
+	var o = item.by.foe if item.by else null
+	if o and not (o.st in ["dead", "float", "scene"]):
+		o.hurtbox.refresh(o.rig.pts)
+		if _catches(o) and p.distance_to(o._mid()) < 1.5:
+			o.cmd.take("attack"); o.cmd.take("grab"); item.by = null; take_item(o)
+			if o.st in ["attack", "grab"] and o.f < 9.0: o.act("idle") if o.ground else o._air("fall")      # the press was the catch, not a swing
+			say_at(p + Vector2(0, 1.0), "CAUGHT!", Color("7fe8ff")); return
+		if o.hurtbox.touch(was, p, .18) != null:
+			var by = item.by; clear_item()
+			if o.inv > 0: o.dodged(); return
+			_boom(by, o, p); return
+	var f: float = puke.floor_at(p.x, was.y)
+	if item.v.y < 0.0 and f > -50.0 and p.y <= f + .18:
+		p.y = f + .18
+		if item.v.y < -6.0: item.v = Vector2(item.v.x * .45, -item.v.y * .4); sfx("thud", item.by if item.by else hero, .5)      # one bounce: it can be caught off it
+		else: item.v = Vector2.ZERO; item.by = null; item.y = f; item.x = p.x; (item.n as Node3D).position = Vector3(p.x, f + .18, 0); return
+	item.x = p.x; item.y = p.y; var n: Node3D = item.n; n.position = Vector3(p.x, p.y, 0); n.rotation.z += 14.0 * DT
+	if p.y < -12.0: clear_item()
+func _boom(by, o, p: Vector2) -> void:
+	sfx("ko", o, 1.6); fx.ring(p, 1.6, Color("ff5a3a")); fx.burst(p, Color.WHITE, 18, 8.0); say_at(p + Vector2(0, 2.0), "ITEM!", Color("ffcf3a"))
+	strike(by, o, BALL_ITEM, 1 if o.pos.x >= by.pos.x else -1, p)
 func drop_item(b) -> void:
 	var f: float = puke.floor_at(b.pos.x + b.face * .7, b.pos.y)
 	if f < -50.0: return
@@ -323,7 +374,7 @@ func drop_item(b) -> void:
 		var h := MeshInstance3D.new(); h.mesh = s; h.material_override = m; h.position.y = .014 * q[0]; h.rotation.x = 0.0 if q[0] > 0 else PI; n.add_child(h)
 	for q in [[.175, .03, Color("14121a"), 0.0], [.055, .05, Color.WHITE, .165]]:
 		var c := CylinderMesh.new(); c.top_radius = q[0]; c.bottom_radius = q[0]; c.height = q[1]; var m := StandardMaterial3D.new(); m.albedo_color = q[2]; var h := MeshInstance3D.new(); h.mesh = c; h.material_override = m; h.position.z = q[3]; h.rotation.x = 0.0 if q[3] == 0.0 else PI * .5; n.add_child(h)
-	n.position = Vector3(b.pos.x + b.face * .7, f + .18, 0); item = {"x": n.position.x, "y": f, "t": 8.0, "n": n}; sfx("land", b)
+	n.position = Vector3(b.pos.x + b.face * .7, f + .18, 0); item = {"x": n.position.x, "y": f, "t": 8.0, "n": n, "held": null, "v": Vector2.ZERO, "by": null}; sfx("land", b)
 func clear_item() -> void:
 	if item: (item.n as Node).queue_free()
 	item = null
@@ -331,6 +382,12 @@ func _item_step() -> void:
 	if not item: return
 	item.t -= DT; var n: Node3D = item.n; n.rotation.z = sin(clock * (22.0 if item.t < 2.0 else 6.0)) * .2
 	if item.t <= 0.0: clear_item(); return
+	if item.held:      # in his hand
+		var b = item.held; var q: Vector3 = b.rig.pts.get(b.nm("RH"), Vector3(b.pos.x, b.pos.y + 1.0, 0))
+		item.x = q.x; item.y = q.y; n.position = q + Vector3(0, .06, .12)
+		if b.st in ["dead", "float", "scene"]: clear_item()
+		return
+	if item.v != Vector2.ZERO: _fly_item(); return
 	var h = hero
 	if item.t < 7.6 and h.ground and h.inv == 0 and not (h.st in ["dead", "float", "scene"]) and absf(h.pos.y - item.y) < .1 and absf(h.pos.x - item.x) < BALL_ITEM.radius:
 		var p := Vector2(item.x, item.y + .2); clear_item(); sfx("ko", h, 1.6); fx.ring(p, 1.6, Color("ff5a3a")); fx.burst(p, Color.WHITE, 18, 8.0); say_at(p + Vector2(0, 2.0), "ITEM!", Color("ffcf3a")); strike(jake, h, BALL_ITEM, jake.face, p)

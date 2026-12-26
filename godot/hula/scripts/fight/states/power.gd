@@ -6,6 +6,7 @@ func step(me: Fighter) -> void:
 		"charge": _charge(me)
 		"power": _power(me)
 		"taunt": _taunt(me)
+		"toss": _toss(me)
 # ---------- the power button
 func _charge(me: Fighter) -> void:
 	me.vel.x = move_toward(me.vel.x, 0.0, me.ST.fric * me.DT); me.meter = minf(100.0, me.meter + 0.42)
@@ -20,5 +21,8 @@ func _power(me: Fighter) -> void:
 	if int(me.f) == 25:
 		me.meter = 0.0; me.powered = 600.0; me.L.on_power(me, true)
 	if me.f >= 54.0: me.act("idle")
+func _toss(me: Fighter) -> void:
+	me.vel.x = move_toward(me.vel.x, 0.0, me.ST.fric * me.DT)
+	if me.f >= 18.0: me.act("idle")
 func _taunt(me: Fighter) -> void:
 	if me.f >= 42.0: me.act("idle")

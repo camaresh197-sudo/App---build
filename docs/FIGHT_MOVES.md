@@ -20,3 +20,21 @@ The grab is not an attack move: its timing, hold length and throw paths are cons
 poses are `grabs()` in `moves_hero.gd` (both fighters), and only its damage and knockback are in `attacks/<who>/pummel.tres`
 and `throw<f|b|u|d>.tres`.
 
+
+## Advanced techniques (constants at the top of `fighter.gd`; tests: qa mode `tech`)
+| Technique | Input | What it does |
+|---|---|---|
+| Short hop, fast fall | tap jump; down in the air | low jump; faster fall |
+| Wavedash | jump, then dodge aimed down-diagonal | slides 2 m, any ground action out of it |
+| Wavedash to ledge | the same backwards off the roof | grabs the ledge |
+| L-cancel | dodge or grab up to 7 frames before an aerial lands | half landing lag |
+| Dash dance, fox trot | tap the stick back and forth / let go and tap again | |
+| Dash cancel | down during a dash or run | crouch |
+| Pivot | reverse in the dash, then any action | done from a stand |
+| Jump-cancel grab | jump, grab before leaving the floor | standing grab; a dash grab recovers 14 frames slower |
+| Wall jump | by the stage wall, flick away from it | 3 per airtime, each weaker |
+| Tech, wall/ceiling tech | dodge just before hitting | no bounce; up = wall-tech jump |
+| Meteor cancel | jump or up special within 16 frames of a meteor | recovers. Jake's down air is a meteor, the hero's a spike |
+| Powershield | shield within 4 frames of the hit | no damage or push; shots go back |
+| Phantom hit | (the tip of a swing) | half damage, nothing else |
+| Items | A by the ball picks it up, A throws; press A/grab as it arrives to catch | |

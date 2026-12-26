@@ -6,15 +6,23 @@ func step(me: Fighter) -> void:
 		"dash": _dash(me)
 		"run": _run(me)
 		"skid": _skid(me)
+func _ducked(me: Fighter) -> bool:      # down during a dash or run cancels it
+	if me.cmd.stick.y >= -0.62 or absf(me.cmd.stick.x) >= 0.6: return false
+	me.vel.x *= 0.35; me.run_dir = 0; me.act("crouch"); return true
 func _dash(me: Fighter) -> void:
-	if me._ground_actions(): return
+	var pivot: bool = me.pivot and me.f <= 6.0
+	if me._ground_actions():
+		if pivot and me.st != "dash": me.vel.x = 0.0      # he stops dead and does it from where he stands
+		return
+	if _ducked(me): return
 	var s := me.cmd.stick
-	if absf(s.x) > 0.6 and signf(s.x) != me.face and me.cmd.flick < 5: me._dash(-me.face); return
+	if absf(s.x) > 0.6 and signf(s.x) != me.face and me.cmd.flick < 5: me._dash(-me.face); me.pivot = true; return
 	if me.f >= 11.0:
 		if absf(s.x) > 0.6 and signf(s.x) == me.face: me.act("run")
+		elif absf(s.x) < 0.3: me.run_dir = 0; me.act("idle")      # let go: he stands, free to dash again (the fox trot)
 		else: me.act("skid")
 func _run(me: Fighter) -> void:
-	if me._ground_actions(): return
+	if me._ground_actions() or _ducked(me): return
 	var s := me.cmd.stick
 	if absf(s.x) < 0.5 or signf(s.x) != me.face:
 		me.act("skid"); me.back_run = absf(s.x) > 0.5; me.L.fx.dust(me.pos, me.face, 4); return

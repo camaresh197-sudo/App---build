@@ -16,6 +16,13 @@ func refresh(pts: Dictionary) -> Array:
 		s.global_transform = Transform3D(Basis(Vector3.BACK, (b - a).angle() - PI * .5) if a != b else Basis(), Vector3((a.x + b.x) * .5, (a.y + b.y) * .5, 0))
 	return segments
 
+func depth(a: Vector2, b: Vector2, r: float) -> float:      # how far into him the line reaches
+	var most := -1e9
+	for s in segments:
+		var q := Geometry2D.get_closest_points_between_segments(a, b, s[0], s[1])
+		most = maxf(most, r + float(s[2]) - q[0].distance_to(q[1]))
+	return most
+
 func touch(a: Vector2, b: Vector2, r: float):      # where the line a-b, r thick, meets him, or null
 	for s in segments:
 		var q := Geometry2D.get_closest_points_between_segments(a, b, s[0], s[1])

@@ -2,11 +2,22 @@ extends "res://scripts/fight/states/state.gd"
 # Hit: nothing works until the stun from the knockback runs out.
 const Fighter = preload("res://scripts/fight/fighter.gd")
 func step(me: Fighter) -> void:
+	if _meteor_cancel(me): return
 	match me.st:
 		"hurt": _hurt(me)
 		"tumble": _tumble(me)
 		"down": _down(me)
 		"getup": _getup(me)
+# jump (or up + special) just after a meteor smash: out of it, with a flash
+func _meteor_cancel(me: Fighter) -> bool:
+	if me.meteor <= 0 or me.ground or not me.st in ["hurt", "tumble"]: return false
+	var rise: bool = me.cmd.peek("special", 10) and me.cmd.stick.y > 0.5 and not me.used.has("rise")
+	if not rise and not (me.cmd.peek("jump", 10) and me.jumps > 0): return false
+	me.meteor = 0; me.stun = 0.0; me.push = Vector2.ZERO; me.vel = Vector2.ZERO; me.fast = false
+	me.L.sfx("tech", me); me.L.fx.star(me._mid(), 1.6, Color("7fe8ff")); me.L.fx.ring(me._mid(), 2.0, Color.WHITE); me.L.say_at(me._mid() + Vector2(0, 1.4), "METEOR CANCEL!", Color("7fe8ff"))
+	if rise: me.cmd.take("special"); me.st = "air"; me._special()
+	else: me.cmd.take("jump"); me.jumps -= 1; me.vel = Vector2(me.cmd.stick.x * me.ST.air * me.spd(), me.ST.djump); me._air("djump")
+	return true
 func _hurt(me: Fighter) -> void:
 	if me.f >= me.stun:
 		if me.ground: me.act("idle")
@@ -18,6 +29,7 @@ func _tumble(me: Fighter) -> void:
 		if me.cmd.take("dodge"): me.tech = 0
 		return
 	me._drift(0.75)
+	if me.try_walljump(): return
 	if me.cmd.take("dodge", 2): me.tech = 0
 	if me.cmd.peek("jump") or me.cmd.peek("attack") or me.cmd.peek("special") or me.cmd.peek("smash"): me._air_actions()
 func _down(me: Fighter) -> void:

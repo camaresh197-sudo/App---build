@@ -3,6 +3,7 @@ extends "res://scripts/fight/states/state.gd"
 const Fighter = preload("res://scripts/fight/fighter.gd")
 func step(me: Fighter) -> void:
 	me.vel.x = move_toward(me.vel.x, 0.0, 12.0 * me.DT)
+	if me.cmd.take("grab"): me.grab(); return
 	if me.f >= (3.0 if me.who == "hero" else 4.0):
 		if me.cmd.stick.y > 0.5 and (me.cmd.take("smash") or ((me.cmd.full or (me.cmd.by_flick and me.cmd.snap < 9)) and me.cmd.take("attack"))): me._smash(me.cmd.stick * Vector2(0, 1)); return      # up smash out of the crouch before a jump
 		if me.cmd.stick.y > 0.5 and me.cmd.take("special"): me._special(); return
