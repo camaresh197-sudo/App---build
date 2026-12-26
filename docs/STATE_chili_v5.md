@@ -42,3 +42,4 @@ The scores were also used to tune v5, so they lean its way; nobody has listened 
 - Line 1: "kind of crackle sounding" (user). Suspects: the pan sizzle under it (hiss + pops; the voice's raw take has no extra spikes) and the `air` fuzz in lead(). Sent A = `SIZ=0`, B = `SIZ=0 AIR=0`; make the picked one the default.
 - A and B did not fix it (user). Sent C = `HP=250`, D = `HP=250 SOLO=1` (no doubles, harmony or octave-down WORLD copy under i1). Sizzle and air left as before.
 - C/D: "It just feels like it's breaking the voice" (user). Sent E = `RAW=1 SOLO=1` (take as sung, in the song) and F = the take alone.
+- E/F: "very harsh. I don't think the effects had anything to do with it" (user). i1 take: upper mids (2-5k vs .2-2k) +1.0 dB, most lines -6..-13. Sent G = `SOFT=1`, H = `SOFT=2` (soften.py, with RAW=1 SOLO=1). If still harsh: re-sing i1 (SoulX is at /home/user/soul-ailab/soulx-singer).
