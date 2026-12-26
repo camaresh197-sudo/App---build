@@ -21,7 +21,8 @@ The scores were also used to tune v5, so they lean its way; nobody has listened 
 - Next: the user's verdict in the game.
 
 ## v6 draft (user, 2026-12-26: "One more audit on the chili dogs song for any improvements that can be made")
-- IN THE GAME since b5be3e04 (user: "put it in the game"; pushed 2026-12-26, phone build passed). build_v5.py now makes v6 (v5 itself = the scripts at commit f8a5f1c4). Same words, length, tempo and kicks, except the punchline stop below. Clean version not redone.
+- REVERTED 2026-12-26 (user: "Revert the chili dogs song back to the last one"): the game plays v5 again, the exact file of c14cf2ad; v6 stays as stems/jake_chili_dogs_v6.
+- Was in the game from b5be3e04 (user: "put it in the game"; pushed 2026-12-26, phone build passed). build_v5.py now makes v6 (v5 itself = the scripts at commit f8a5f1c4). Same words, length, tempo and kicks, except the punchline stop below. Clean version not redone.
 - Found in v5 and fixed:
   - "Not Jeff" heard as "Not yet": the de-esser ate the F, a record scratch sat on it (bar 10), the room echo covered it (bar 26). 5 hearings per line, word match: c4 .40 -> .84, c3 .71 -> .83, f4 "are okay" now heard, p3 .88 -> .82, rest equal.
   - Last chorus: "okay" is a long D over an E flat chord -> G minor bar; the band stops for "are okay" (beats 26-28.6) and slams back, where it was nearly empty for 3.5 beats.
