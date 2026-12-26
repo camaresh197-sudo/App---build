@@ -2,6 +2,7 @@
 then compressed, de-essed and given real doubles, chord harmonies, echo throws and a deep answer you can make out."""
 from soften import soften
 from hold import hold
+from esses import esses
 import numpy as np, os, pyworld as pw
 from scipy.signal import butter, sosfilt, sosfiltfilt
 import singer as G
@@ -76,7 +77,7 @@ def one(job):      # everything one sung line needs; returns what to put where
     if n == "LOW":      # the deep answer
         y = load(f"{W}/sing/c1.wav")[:int((LEAD + 1.6 * G.BEAT) * SR)]; low = comp(np.tanh(1.8 * eq(world(y, .78, tune("c1", y) - 15 + sec, W), "high", 70)), up=4); low = fade(low + .5 * eq(low, "high", 1800, 1)) * .62
         [put("vox", low, T(AT[s], q) - LEAD) for s, q in LOW if KEY.get(s, 0) == sec]; return out
-    k = KEY.get(sec, 0); t = T(AT[sec] + bar) - LEAD; y = load(f"{W}/{TAKE.get(n, 'sing/' + n)}.wav"); y = nudge(n, y); y = lift(n, y) if n in G.FIX or n in ("c3", "c4", "c5", "p3", "f4", "b3", "p4") else y; sh = tune(n, y); gt = OPEN if n == "b5" else gate_new if n in G.FIX else gate
+    k = KEY.get(sec, 0); t = T(AT[sec] + bar) - LEAD; y = load(f"{W}/{TAKE.get(n, 'sing/' + n)}.wav"); y = esses(n, y); y = nudge(n, y); y = lift(n, y) if n in G.FIX or n in ("c3", "c4", "c5", "p3", "f4", "b3", "p4") else y; sh = tune(n, y); gt = OPEN if n == "b5" else gate_new if n in G.FIX else gate
     v = fade(gt(n, crisp(n, psola(y, sh + k))))
     if n == "i1":      # the opening line (user: tuned it "breaks the voice" and is "very harsh"): the take as sung, only softened; "say" is held up to the "ch" of the first "chili"
         y = hold(y)
@@ -86,7 +87,7 @@ def one(job):      # everything one sung line needs; returns what to put where
     for w, p, d, m in ends: a, z = int((p - .02) * SR), int((p + d + .05) * SR); put("throw", fade(v[a:z], .02, .05), t + a / SR)
     big = sec in ("final", "outro")
     if n[0] in "cfo" or n in ("p2", "v4", "i1"):
-        f = f"{W}/{DBL.get(n, 'dbl/' + n)}.wav" if n != "f3" else ""; r = load(f) if os.path.exists(f) else y; r = hold(r) if n == "i1" else r; s2 = tune(n, r)
+        f = f"{W}/{DBL.get(n, 'dbl/' + n)}.wav" if n != "f3" else ""; r = load(f) if os.path.exists(f) else y; r = hold(r) if n == "i1" else esses(n, r); s2 = tune(n, r)
         for st, pan, g, dt in ((.09, .85, .62, .017), (-.10, -.85, .62, .026)): put("gang", fade(gt(n, eq(psola(r if pan > 0 else y, (s2 if pan > 0 else sh) + k + st), "high", 220))), t + dt, g, pan)
         put("gang", fade(gt(n, eq(world(r, .84, s2 + k - 12, W), "high", 90))), t + .012, .42, 0)
         for src, base, pan in ((y, sh, -.55), (r, s2, .55)) if big else ((r, s2, .4),):
