@@ -9,13 +9,26 @@ func step(me: Fighter) -> void:
 func _ducked(me: Fighter) -> bool:      # down during a dash or run cancels it
 	if me.cmd.stick.y >= -0.62 or absf(me.cmd.stick.x) >= 0.6: return false
 	me.vel.x *= 0.35; me.run_dir = 0; me.act("crouch"); return true
+# the stick eased back, then pushed: he slides backwards still facing the way he was
+func _moonwalk(me: Fighter, s: Vector2) -> bool:
+	var back := -s.x * me.face
+	if not me.moon:
+		if me.f <= 8.0 and back > 0.12 and back < 0.65: me.mw += 1; return me.mw >= 2 and me.f < 10.0
+		if me.mw < 2 or back < 0.75: return false
+		me.moon = true; me.f = 1.0; me.L.sfx("slide", me, 0.5)
+	me.vel.x = move_toward(me.vel.x, -me.face * me.ST.dash * 0.9 * me.spd(), 190.0 * me.DT)
+	if me.f >= 16.0 or back < 0.3: me.moon = false; me.slide = 12; me.run_dir = 0; me.act("idle")
+	return true
 func _dash(me: Fighter) -> void:
 	var pivot: bool = me.pivot and me.f <= 6.0
 	if me._ground_actions():
-		if pivot and me.st != "dash": me.vel.x = 0.0      # he stops dead and does it from where he stands
+		if pivot and me.st != "dash": me.vel.x = 0.0; me.dashgrab = false      # he stops dead and does it from where he stands
 		return
 	if _ducked(me): return
 	var s := me.cmd.stick
+	if _moonwalk(me, s): return
+	if me.turned and me.f <= 2.0 and absf(s.x) < 0.3:      # flicked back and let go: just the turn
+		me.vel.x = me.carry; me.slide = 20; me.run_dir = 0; me.act("idle"); return
 	if absf(s.x) > 0.6 and signf(s.x) != me.face and me.cmd.flick < 5: me._dash(-me.face); me.pivot = true; return
 	if me.f >= 11.0:
 		if absf(s.x) > 0.6 and signf(s.x) == me.face: me.act("run")

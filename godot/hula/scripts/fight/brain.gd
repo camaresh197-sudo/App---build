@@ -30,6 +30,7 @@ func step() -> void:
 	gun_cd -= 1; wait -= 1
 	var d: Vector2 = fp - me.pos; var ax := absf(d.x); var side := signf(d.x) if d.x != 0.0 else 1.0
 	# he knows the tricks too, as often as he is sharp
+	if me.st in ["held", "stun"] and _p(0.03 + 0.12 * lv): c.press("attack"); return      # mashing out
 	if me.meteor == 8 and not me.ground and _p(0.6 * lv): c.press("jump"); return
 	if me.st == "attack" and me.mv.get("air", false) and me.vel.y < 0.0 and me.pos.y < 0.45 and me.pos.y > 0.0 and _p(0.3 * lv): c.press("dodge"); return
 	if L.item and L.item.by == foe and me.pos.distance_to(Vector2(L.item.x, L.item.y - 1.0)) < 2.2 and _p(0.1 * lv): c.press("attack"); return
@@ -42,7 +43,7 @@ func step() -> void:
 			c.stick = Vector2(0, 1) if foe.pct > 100.0 and absf(me.pos.x) < 4.0 else Vector2(out_side, 0)
 		elif me.st == "hold" and me.held_t % 6 == 3: c.press("attack")
 		return
-	if me.st in ["dead", "scene", "down", "hurt", "stun", "held"]:
+	if me.st in ["dead", "scene", "down", "reset", "hurt", "stun", "held"]:
 		if me.st == "down" and me.f > 12.0: c.stick.x = -side if _p(0.5) else side; c.press("jump")
 		plan = ""; return
 	if me.st == "float":

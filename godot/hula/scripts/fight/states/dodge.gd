@@ -13,6 +13,7 @@ func _dodge(me: Fighter) -> void:
 	if me.f == 2.0: me.inv = maxi(me.inv, me.DODGE_INV)
 	if me.f >= 23.0: me.act("guard" if me.cmd.down("dodge") else "idle")
 func _roll(me: Fighter) -> void:
+	if me.f <= 5.0 and me.L.holding(me) and (me.cmd.peek("attack") or me.cmd.peek("grab")): me.cmd.take("attack"); me.cmd.take("grab"); me.L.throw_item(me); me.slide = 25; me.act("toss", "throwf"); return      # glide toss
 	if me.f == 2.0: me.inv = maxi(me.inv, me.DODGE_INV)
 	me.vel.x *= 0.965
 	if int(me.f) % 5 == 0: me.L.fx.dust(me.pos, 0, 1)

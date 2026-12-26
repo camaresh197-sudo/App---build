@@ -49,6 +49,13 @@ func step(me: Fighter) -> void:
 		if me.move == "puddle" and n == 22 and int(me.cf - me.rate) < n: me.L.puke.make_puddle(me.pos.x + me.face * .85, me.pos.y)
 		if me.move == "rise" and n == 3 and int(me.cf - me.rate) < n: me.vel.x = me.cmd.stick.x * 6.5
 	if flying and not (me.move in ["rise", "rocket"] and n < 30): me._drift(0.85)
+	var s := me.cmd.stick
+	if me.move in ["jab1", "jab2"] and n >= 7:      # jab cancel: shield, duck or turn before the last hit
+		if me.cmd.take("dodge"): me.act("guard"); me.ps = me.PS_WINDOW; return
+		if s.y < -0.62 and absf(s.x) < 0.6: me.act("crouch"); return
+		if s.x * me.face < -0.6: me.face = -me.face; me.act("idle"); return
+	if me.move == "dashatk" and n <= 5 and me.cmd.take("grab"):      # boost grab: the grab takes the lunge with it
+		var v: float = me.vel.x; me.grab(); me.dashgrab = true; me.vel.x = v; return
 	# jab string
 	if me.move == "jab1" and n >= 8 and me.cmd.take("attack"): me.attack("jab2"); return
 	if me.move == "jab2" and n >= 9 and me.cmd.take("attack"): me.attack("jab3"); return

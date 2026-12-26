@@ -34,7 +34,7 @@ func _grab(me: Fighter) -> void:
 	if me.f >= MISS + (DASH_MISS if me.dashgrab else 0.0): me.act("idle")
 
 func _can(me: Fighter, o: Fighter) -> bool:
-	if o.grab_cd > 0 or o.st in ["dead", "scene", "float", "ledge", "ledgeup", "tumble", "down", "getup", "held"] + HELD_BY: return false
+	if o.grab_cd > 0 or o.st in ["dead", "scene", "float", "ledge", "ledgeup", "tumble", "down", "getup", "reset", "held"] + HELD_BY: return false
 	var d: float = (o.pos.x - me.pos.x) * me.face
 	if d < -0.3 or d > REACH or absf(o.pos.y - me.pos.y) > 0.9: return false
 	if o.inv > 0: o.dodged(); return false
@@ -120,7 +120,7 @@ func _release(me: Fighter, o: Fighter) -> void:
 
 func _held(me: Fighter) -> void:
 	me.vel = Vector2.ZERO; me.push = Vector2.ZERO
-	if me.foe.st in HELD_BY: return
+	if me.foe.st in HELD_BY: me.foe.held_t += me.mashed() * me.MASH; return      # mashing gets him out sooner
 	# something else got the one holding him
 	if me.pos.y > float(me.L.PLATS[me.plat][2]) + 0.05: me.ground = false; me._air("fall")
 	else: me.act("idle")

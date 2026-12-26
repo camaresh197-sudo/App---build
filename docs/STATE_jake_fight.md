@@ -58,5 +58,5 @@ User, 2026-12-26: "https://en.wikibooks.org/wiki/Super_Smash_Bros._Melee/Techniq
 - Already there: short hop, SHFFL parts, DI, dash dance, fast fall, edge hogging (one per ledge), ground tech + roll, roll (stick + RT), air dodge/triangle jump, arms outside the hurtbox (disjoint).
 - DONE (qa `tech` 19/19, `play` 106/106; docs/FIGHT_MOVES.md): wavedash slide (+ backwards onto the ledge), L-cancel, wall jump, wall/ceiling tech, dash cancel, fox trot, pivot ("DA dash"), jump-cancel grab vs slower dash grab, meteor cancel (Jake dair meteor, hero dair spike), phantom hit, powershield + reflect, item pick up/throw/catch (the trap ball). 
 - Neoseeker and reddit links could not be fetched; user asked to paste the text.
-- NEXT: user, 2026-12-26: "https://www.ssbwiki.com/Category:Techniques_(SSBM) Use all linked tech on this page" (138 pages).
+- DONE (qa `tech` 40/40, `play` 106/106, 3 sim fights): user, "https://www.ssbwiki.com/Category:Techniques_(SSBM) Use all linked tech on this page" then "Ignore character specific ones". Table in FIGHT_MOVES.md; strategy/jargon entries need no code. Not phone tested. Not pushed.
 - Left out as character-specific or not game tech: bftb, chain throws, DJC, Fox team, kidnapping, missile cancel, projectile sliding, sex kick, SH laser, SmashFest, life stealing (teams).

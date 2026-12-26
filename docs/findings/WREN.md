@@ -828,3 +828,7 @@ Suit hips are at 1.37 m, the hero's at 0.78 m, and the ratios differ per limb (l
 ### W396 (Wren v40, 2026-12-26) Fight: measure the sombrero with hero3d._arm_gap, not a guessed disc
 - My own hat proxy passed poses whose arms still crossed the brim. `hero3d._arm_gap(side "l"/"r", j.hat, scale)` is the drawn shape; rig_hero `_arm` uses it to steer arms round it after the fingers are posed.
 - In fight poses a key's `lh` drives the drawn LEFT hand only when face = 1; mirrored at face = -1.
+
+### W397 (Wren v40, 2026-12-26) Web pages this session cannot read, and fight test traps
+- neoseeker.com answers WebFetch with 403; reddit.com is refused outright. ssbwiki.com and wikibooks read fine. Ask the user to paste blocked pages; do not work round a block.
+- qa: at x=-3 a jump lands on the left platform, not the floor; test landings at x=0. Facing -1, the pose mirrors (key rh drives the drawn left hand).

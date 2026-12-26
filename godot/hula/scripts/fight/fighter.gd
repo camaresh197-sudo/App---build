@@ -16,11 +16,14 @@ class Cmd:
 	var held := {}
 	var buf := {}                  # action -> frames since pressed
 	var last := {}                 # the same, but not used up by acting on it
+	var gap := 999                 # frames between the last two shield presses (tech and V-cancel lock-out)
 	var flick := 99                # frames since the stick was thrown to its edge
 	var snap := 99                 # frames since the stick was hit hard (from rest to full at once)
 	var full := true               # a fully pushed stick turns an attack into a smash
 	var by_flick := false
-	func press(a: String) -> void: buf[a] = 0; last[a] = 0; held[a] = true
+	func press(a: String) -> void:
+		if a == "dodge": gap = int(last.get(a, 999))
+		buf[a] = 0; last[a] = 0; held[a] = true
 	func age() -> void:
 		flick += 1; dash += 1; snap += 1
 		for a in buf: buf[a] += 1
@@ -97,6 +100,14 @@ const METEOR_WINDOW := 16    # jump this soon after a meteor smash to recover
 const WAVE_LAG := 10         # landing out of an air dodge
 const SLIDE := 34            # the wavedash slide
 const WALL_JUMPS := 3        # per time in the air, each weaker than the last
+const SDI := 0.28            # metres a tap of the stick shifts him during the hit freeze, at most SDI_MAX times
+const SDI_MAX := 4
+const ASDI := 0.12           # and as far as the stick is held, as the freeze ends
+const TECH_WINDOW := 20      # tech: the shield pressed this soon before landing...
+const TECH_LOCK := 40        # ...and not pressed already within this long
+const DROP_LAG := 15.0       # letting go of the shield
+const AUTO_END := 8          # an aerial landing this close to its end lands like nothing
+const MASH := 4              # frames each input takes off a grab or a dizzy
 var dodge_cd := 0
 var tap_guard := false
 var perfect := 0
@@ -124,6 +135,16 @@ var meteor := 0                  # hit by a meteor smash: frames left to jump ou
 var dashgrab := false            # grabbed out of a dash: slower to recover
 var pivot := false               # this dash is a change of direction
 var lcancels := 0
+var psc := 0                     # just powershielded: attack out of it at once
+var sdrop := 0                   # frames the stick has been eased down in the shield
+var angle := 0                   # a forward tilt or smash aimed up (1) or down (-1)
+var moon := false                # moonwalking
+var mw := 0                      # frames the stick has been eased back in this dash
+var turned := false              # this dash began by turning round
+var carry := 0.0                 # walking speed kept through that turn
+var resets := 0                  # weak hits taken in a row on the floor
+var sdi_n := 0
+var sdi_was := 0
 var hidden := false
 var front := 0.0                # 1 = turned to the camera
 var stats := {"dealt": 0.0, "best": 0, "kos": 0, "smash": 0, "dodges": 0}
@@ -152,12 +173,12 @@ func _cl() -> Dictionary:
 	return c.clip if c.has("clip") else c
 
 func attack(m: String) -> void:
-	sweep = {}; tap_guard = false; st = "attack"; f = 0.0; move = m; mv = C[m]; did = {}; charge = 0.0; rate = 1.0; landlag = 0.0; let_go = false
+	angle = 0; sweep = {}; tap_guard = false; st = "attack"; f = 0.0; move = m; mv = C[m]; did = {}; charge = 0.0; rate = 1.0; landlag = 0.0; let_go = false
 	play(m)
 	hitbox.arm(mv.get("hit", [])); move_over = false; frames.play(m); _key()
 	if mv.get("smash", false): stats.smash += 1
 func _key() -> void: frames.seek((int(cf) + 0.5) / 60.0, true)      # the hitboxes follow the pose's frame, held smashes and all
-func busy() -> bool: return st in ["toss", "grab", "hold", "pummel", "throw", "held", "attack", "hurt", "tumble", "down", "getup", "dodge", "roll", "airdodge", "guardhit", "stun", "ledge", "ledgeup", "power", "dead", "scene", "squat", "land"]
+func busy() -> bool: return st in ["gdrop", "reset", "toss", "grab", "hold", "pummel", "throw", "held", "attack", "hurt", "tumble", "down", "getup", "dodge", "roll", "airdodge", "guardhit", "stun", "ledge", "ledgeup", "power", "dead", "scene", "squat", "land"]
 
 func step() -> void:
 	cmd.age(); tech += 1
@@ -169,6 +190,7 @@ func step() -> void:
 	if perfect > 0: perfect -= 1
 	if lag > 0:
 		lag -= 1; shake = 0.05 if lag > 0 else 0.0
+		if st in ["hurt", "tumble"] and f == 0.0: _sdi()
 		return
 	shake = 0.0
 	var d4 := dir4(cmd.stick, dir_was)
@@ -177,6 +199,7 @@ func step() -> void:
 	if grab_cd > 0: grab_cd -= 1
 	if ps > 0: ps -= 1
 	if slide > 0: slide -= 1
+	if psc > 0: psc -= 1
 	if meteor > 0: meteor -= 1
 	if inv > 0: inv -= 1
 	if drop > 0: drop -= 1
@@ -191,6 +214,22 @@ func step() -> void:
 	cf += rate      # a held smash is put back on its frame by _s_attack
 	if st == "attack": _key()
 	if ground and st != "attack": used = {}
+
+# smash DI: each new direction tapped during the freeze shifts him; what is still held when it ends shifts him once more
+func _sdi() -> void:
+	var d := dir4(cmd.stick, sdi_was)
+	if d != sdi_was and d != 0 and sdi_n < SDI_MAX: sdi_n += 1; _shift(cmd.stick.normalized() * SDI)
+	sdi_was = d
+	if lag == 0 and cmd.stick.length() > 0.3: _shift(cmd.stick * ASDI)
+func _shift(v: Vector2) -> void:
+	if ground: v.y = 0.0
+	var to := pos + v
+	if not ground and absf(to.x) < L.HALF and pos.y >= 0.0: to.y = maxf(to.y, 0.0)      # never through the floor
+	pos = to
+func mashed() -> int:      # inputs made this step
+	var n := 1 if press4 != 0 else 0
+	for a in ["attack", "special", "jump", "dodge", "grab"]: n += 1 if int(cmd.last.get(a, 99)) == 1 else 0
+	return n
 
 # which of the four ways a stick points, 0 = none; once one is held it takes less to keep it
 func dir4(s: Vector2, was: int) -> int:
@@ -224,7 +263,7 @@ func _ground_actions() -> bool:
 			jab_n = 1; attack("jab1"); return true
 		if absf(s.y) > absf(s.x) * 0.9: attack("utilt" if s.y > 0.0 else "dtilt"); return true
 		if signf(s.x) != face: face = int(signf(s.x))
-		attack("ftilt"); return true
+		attack("ftilt"); angle = int(signf(s.y)) if absf(s.y) > 0.25 else 0; return true
 	if cmd.take("taunt"): act("taunt"); vel.x = 0.0; return true
 	if cmd.peek("dodge"):
 		cmd.take("dodge")
@@ -261,7 +300,7 @@ func _smash(d: Vector2) -> void:
 	if absf(d.y) > absf(d.x) * 1.05: attack("usmash" if d.y > 0.0 else "dsmash"); sdir = Vector2(0, signf(d.y))
 	else:
 		if absf(d.x) > 0.2: face = int(signf(d.x))
-		attack("fsmash"); sdir = Vector2(face, 0)
+		attack("fsmash"); sdir = Vector2(face, 0); angle = int(signf(d.y)) if absf(d.y) > 0.25 else 0
 	reach = _rk(d.length()); charge = 0.0
 
 func _rk(l: float) -> float: return clampf((l - 0.3) / 0.66, 0.0, 1.0)      # stick to range
@@ -300,6 +339,7 @@ func _steer() -> void:
 	vel.x = move_toward(vel.x, d * lerpf(WALK_MIN, ST.walk * 1.35, clampf((ax - WALK_AT) / (1.0 - WALK_AT), 0.0, 1.0)) * spd(), ST.fric * DT)      # as fast as the stick is held
 	rate = clampf(absf(vel.x) / (2.5 if who == "hero" else 1.9), 0.22, 2.2)
 func _dash(d: int) -> void:
+	turned = d != face; carry = vel.x if st == "walk" else 0.0; moon = false; mw = 0
 	face = d; run_dir = d; back_run = false; pivot = false; act("dash"); vel.x = d * ST.dash * spd(); L.fx.dust(pos, -d, 6); L.sfx("dash", self)
 
 # ---------- in the air
@@ -312,6 +352,7 @@ func _drift(k := 1.0) -> void:
 func _air_actions() -> bool:
 	var s := cmd.stick
 	if L.holding(self) and (cmd.peek("attack") or cmd.peek("grab")): cmd.take("attack"); cmd.take("grab"); L.throw_item(self); play("throwf"); return true
+	if cmd.peek("grab") and L.can_take(self, true): cmd.take("grab"); L.take_item(self); return true
 	if cmd.take("smash"): _aerial(cmd.aim if cmd.aim.length() > 0.2 else s); return true
 	if cmd.take("special") and _special(): return true
 	if cmd.take("gun") and C.has("gunair"):
@@ -347,7 +388,7 @@ func take_hit(by, atk, where: Vector2) -> void:
 	var ch: float = absf(by.charge) / 60.0 if smash else 0.0
 	var near: float = lerpf(1.10, 1.0, by.reach) if smash else 1.0      # a short smash hits a little harder than a long one
 	var x = atk.duplicate()
-	x.damage = atk.damage * (1.0 + .42 * ch) * near * (1.22 if by.powered > 0.0 else 1.0) * (1.0 if by.who == "hero" else .86)
+	x.damage = atk.damage * (1.0 + 0.05 * by.angle) * (1.0 + .42 * ch) * near * (1.22 if by.powered > 0.0 else 1.0) * (1.0 if by.who == "hero" else .86)
 	x.knockback_growth = atk.knockback_growth * (1.0 + .12 * ch)
 	L.strike(by, self, x, dir, where, "back" if by.mv.get("back", false) else "")
 func dodged() -> void:      # something went through him: early in a dodge that is a perfect one
@@ -356,20 +397,22 @@ func dodged() -> void:      # something went through him: early in a dodge that 
 	if who == "hero": L.slow = .35; L.slow_t = .45; L.say_at(_mid() + Vector2(0, 1.4), "PERFECT DODGE!", Color("7fe8ff")); L.fx.ring(_mid(), 2.2, Color("7fe8ff"))
 
 func _break() -> void:
-	act("stun"); shield = 20.0; stun = 150.0; L.sfx("shield_break", self); L.fx.burst(_mid(), Color("66d0ff"), 26, 9.0); L.say("GUARD BROKEN!", Color("66d0ff"))
+	act("stun"); ground = false; vel = Vector2(0, 13.0); shield = 20.0; stun = 150.0; L.sfx("shield_break", self); L.fx.burst(_mid(), Color("66d0ff"), 26, 9.0); L.say("GUARD BROKEN!", Color("66d0ff"))
 
 # ---------- being hit
 func _mid() -> Vector2: return pos + Vector2(0, body_h() * 0.52)
 func hurt(atk, dir: int, from, kind: String) -> void:      # the damage calculator: percent, launch and stun
 	spin = 0.0; depth = 0.0; slide = 0; L.drop_held(self)
 	meteor = METEOR_WINDOW if atk.meteor and not ground else 0
+	sdi_n = 0; sdi_was = dir_was; moon = false
 	var d: float = atk.damage; var ang: float = atk.launch_angle; var base: float = atk.base_knockback; var growth: float = atk.knockback_growth
 	pct = minf(pct + d, 999.0)
 	var w: float = ST.weight * (1.12 if powered > 0.0 else 1.0)
 	var kb := base + growth * 0.01 * ((pct * 0.1 + pct * d * 0.05) * (200.0 / (w + 100.0)) * 1.4 + 18.0)
 	if st == "charge": kb *= 1.2; L.stop_sfx("charge")
 	if st == "attack" and mv.get("smash", false) and charge > 0.0: L.stop_sfx("smash_charge")
-	if st == "crouch": kb *= 0.72
+	if st == "crouch": kb *= 0.67      # crouch cancel
+	if not ground and st in ["air", "airdodge"] and int(cmd.last.get("dodge", 99)) <= 3 and cmd.gap >= TECH_LOCK: kb *= 0.95      # V-cancel
 	var a := deg_to_rad(ang)
 	# the victim's own stick bends the angle a little
 	var v := Vector2(cos(a) * dir, sin(a)); var s := cmd.stick
@@ -377,6 +420,8 @@ func hurt(atk, dir: int, from, kind: String) -> void:      # the damage calculat
 	if ground and v.y < -0.3 and kb > 50.0: v = Vector2(v.x, absf(v.y) * 0.8).normalized(); kb *= 0.85
 	stun = maxf(clampf(kb * 0.36, 7.0, 75.0), atk.min_stun); push = v * kb * 0.238 * (1.0 + 0.3 * clampf((kb - 90.0) / 60.0, 0.0, 1.0)); vel = Vector2.ZERO; fast = false; helpless = false; ledge = 0; move = ""; mv = {}
 	if from: from.combo = from.combo + 1 if from.combo_t > 0 else 1; from.combo_t = int(stun) + 26; from.stats.best = maxi(from.stats.best, from.combo); from.stats.dealt += d; last_by = from.who; if signf(from.pos.x - pos.x) != 0 and kind != "back": face = int(signf(from.pos.x - pos.x))
+	if st in ["down", "reset"] and d <= 7.0 and kb < 80.0 and resets < 3:      # a lock: a weak hit keeps him on the floor
+		resets += 1; ground = true; push = Vector2(dir * 1.5, 0); st = "reset"; f = 0.0; rate = 1.0; play("down"); L.jake_state(self, "hurt"); return
 	if kb > 78.0:
 		ground = false; st = "tumble"; f = 0.0; rate = 1.0; play("tumble"); rate = clampf(kb / 110.0, 0.8, 2.2)
 	else:
@@ -437,11 +482,16 @@ func _move() -> void:
 			var free := st in ["run", "dash", "hurt", "tumble", "walk", "skid", "idle"] or (st == "attack" and move == "dashatk") or push.length() > 4.0
 			if st in ["walk", "idle", "skid", "roll", "guard", "guardhit", "attack", "land", "dodge", "power", "charge", "taunt", "down", "getup", "crouch", "stun", "grab", "hold", "pummel", "throw"] and push.length() < 5.0: free = false
 			if st == "walk" and plat > 0 and absf(cmd.stick.x) > 0.6: free = true      # he walks off a platform, but not off the roof
+			if st == "land" and absf(vel.x) > 2.0 and push.length() < 5.0: free = true      # ledge cancel: slid off, no landing lag
+			var teeter: bool = st in ["dash", "run", "skid"] and absf(cmd.stick.x) < 0.3 and push.length() < 5.0      # let go by the edge: he stops on it
+			if teeter: free = false
 			if free:
 				ground = false; coyote = 0
 				if st in ["hurt", "tumble"]: pass
 				else: _air("fall")
-			else: pos.x = clampf(pos.x, p[0], p[1]); vel.x = 0.0; push.x = 0.0
+			else:
+				pos.x = clampf(pos.x, p[0], p[1]); vel.x = 0.0; push.x = 0.0
+				if teeter: run_dir = 0; act("idle")
 		else: pos.y = p[2]
 	else:
 		if v.y <= 0.0: _try_land(from, v)
@@ -455,8 +505,10 @@ func _try_land(from: Vector2, v: Vector2) -> void:
 		if pos.x < p[0] or pos.x > p[1] or from.y < p[2] - 0.02 or pos.y > p[2]: continue
 		if i > 0 and (drop > 0 or (cmd.stick.y < -0.75 and st == "air")): continue
 		pos.y = p[2]; ground = true; plat = i; jumps = 1; var hard := v.y < -17.0 or fast; fast = false; vel.y = 0.0; used = {}
+		if st == "stun": return      # still dizzy
+		resets = 0
 		if st == "tumble":
-			if tech < 14:
+			if tech < TECH_WINDOW:
 				push = Vector2.ZERO; inv = 22; L.sfx("tech", self); L.fx.ring(pos, 1.2, Color.WHITE, true)
 				if absf(cmd.stick.x) > 0.5: _roll(int(signf(cmd.stick.x)))
 				else: act("getup")
@@ -470,6 +522,7 @@ func _try_land(from: Vector2, v: Vector2) -> void:
 		var ll := 4.0
 		if st == "attack":
 			ll = float(mv.get("land", 6)) if cf > 4 else 5.0
+			if mv.get("air", false) and cf >= frames.get_animation(move).length * 60.0 - AUTO_END: ll = 4.0      # auto-cancel
 			if mv.get("air", false) and cf > 4 and (cmd.peek("dodge", LCANCEL) or cmd.peek("grab", LCANCEL)):
 				cmd.take("dodge"); cmd.take("grab"); ll = ceilf(ll * 0.5); lcancels += 1; L.sfx("click", self); L.fx.ring(pos + Vector2(0, 0.1), 0.8, Color("9fe8ff"), true)
 		elif st == "airdodge":
@@ -486,7 +539,7 @@ func _walls(from: Vector2) -> void:      # the sides and the underside of the ma
 	var W: float = L.edge_x(minf(pos.y + body_h(), top)) + hw      # how far out the stage reaches beside him
 	if absf(pos.x) >= W: return
 	var s := signf(pos.x) if pos.x != 0.0 else 1.0
-	var teching := st == "tumble" and tech < 14
+	var teching := st == "tumble" and tech < TECH_WINDOW
 	if absf(pos.x) <= L.HALF - L.ROUND and from.y + body_h() <= bot + 0.1:
 		pos.y = bot - body_h(); vel.y = minf(vel.y, 0.0); push.y = minf(push.y, 0.0)
 		if teching: _wall_tech(0)
@@ -515,6 +568,9 @@ func draw_pose(dt: float, frac := 0.0) -> void:
 	rig.visible = true
 	var a := A.sample(_cl(), cf)
 	if face < 0: a = A.mirror(a)
+	if angle != 0 and st == "attack" and move in ["ftilt", "fsmash"]:      # whatever is reaching out goes up or down with the aim
+		for o in [18, 21, 24, 27]:
+			if a[o + 2] > 0.45: a[o + 1] += angle * 0.22
 	if bt < bn: a = A.mix(snap, a, smoothstep(0.0, 1.0, clampf((bt + frac) / bn, 0.0, 1.0)))
 	shown = a
 	var want := deg_to_rad(lerpf(90.0 - (22.0 if st != "ledge" else 6.0), 16.0, front)) * face

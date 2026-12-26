@@ -22,7 +22,7 @@ func _power(me: Fighter) -> void:
 		me.meter = 0.0; me.powered = 600.0; me.L.on_power(me, true)
 	if me.f >= 54.0: me.act("idle")
 func _toss(me: Fighter) -> void:
-	me.vel.x = move_toward(me.vel.x, 0.0, me.ST.fric * me.DT)
+	me.vel.x = move_toward(me.vel.x, 0.0, me.ST.fric * (0.35 if me.slide > 0 else 1.0) * me.DT)
 	if me.f >= 18.0: me.act("idle")
 func _taunt(me: Fighter) -> void:
 	if me.f >= 42.0: me.act("idle")

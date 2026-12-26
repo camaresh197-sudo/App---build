@@ -241,10 +241,12 @@ func strike(b, o, atk, dir: int, p: Vector2, how := "", freeze := true) -> void:
 	var d: float = atk.damage; var kind: String = atk.effect; var a: float = atk.launch_angle
 	var ang := deg_to_rad(a); var v := Vector2(cos(ang) * dir, sin(ang))
 	if o.st == "guard" and o.ps > 0: powershield(b, o, p, freeze); return
-	if o.st in ["guard", "guardhit"]:
+	# a worn shield no longer covers all of him: a hit outside it goes in
+	if o.st in ["guard", "guardhit"] and not (how == "" and p.distance_to(o._mid()) > _bubble(o) + .12):
 		o.guard_hit(d, dir); (guard_m[o.who].material_override as ShaderMaterial).set_shader_parameter("hit", 1.0); sfx("guard", o); fx.star(p, .6, Color("9fe8ff")); fx.burst(p, Color("9fe8ff"), 8, 6.0)
 		if freeze: b.lag = 5; o.lag = 5
 		o.meter = minf(100.0, o.meter + d * .3); return
+	var ducked: bool = o.st == "crouch"
 	o.hurt(atk, dir, b, how); hit_landed.emit(b, o, atk)
 	if how == "goo": puke.burst(Vector3(p.x, p.y, .25), 4 if kind == "l" else 10, 3.5)
 	else: fx.hit(p, kind, v, pcol(b).lerp(Color("ffb030"), .4))
@@ -252,12 +254,12 @@ func strike(b, o, atk, dir: int, p: Vector2, how := "", freeze := true) -> void:
 	var l := int(clampf(3.0 + d * .62, 4.0, 15.0)) if freeze else (3 if how != "goo" else 0)
 	var flies: bool = o.st == "tumble" and o.push.length() > 27.0
 	if flies: l += 5; flash = maxf(flash, .35); flash_c = Color.WHITE; cam_kick(.5)
-	b.lag = l; o.lag = l + 1; cam_kick(.05 + d * .012)
+	b.lag = l; o.lag = int((l + 1) * .67) if ducked else l + 1; cam_kick(.05 + d * .012)
 	# is this the one? the last life, and he is not coming back from it
 	if o.stocks == 1 and flies and not final_ko and _dies(o): final_ko = true; slow = .16; slow_t = .85; flash = 1.0; flash_c = Color("ff2030"); sfx("ko", b); say("FINISH!", Color("ff4040"), .8, 60)
 # the shield raised just as it landed: nothing lost, no push, free at once
 func powershield(b, o, p: Vector2, freeze := true) -> void:
-	o.ps = 1; o.tap_guard = false; o.meter = minf(100.0, o.meter + 6.0)
+	o.ps = 1; o.psc = 24; o.tap_guard = false; o.meter = minf(100.0, o.meter + 6.0)
 	if freeze: b.lag = 9; o.lag = 3
 	sfx("reflect", o); fx.ring(p, 1.2, Color.WHITE); fx.star(p, .9, Color.WHITE); say_at(o._mid() + Vector2(0, 1.4), "POWERSHIELD!", Color.WHITE)
 # the very tip of a swing: half the damage and nothing else
@@ -312,7 +314,7 @@ func _bullets() -> void:
 		if int(q.life * 60.0) % 2 == 0: fx.add(fx.G, Vector3(q.p.x, q.p.y, 0), Vector3.ZERO, .16, .16, -.5, Color("ffa040"), 0)
 		var o = q.by.foe
 		if o.st in ["dead", "scene", "float"]: continue
-		if o.st == "guard" and o.ps > 0 and q.p.distance_to(o._mid()) < _bubble(o) + .25: powershield(q.by, o, q.p, false); _return_shot(q, o); continue      # sent straight back
+		if o.st == "guard" and o.ps >= 3 and q.p.distance_to(o._mid()) < _bubble(o) + .25: powershield(q.by, o, q.p, false); q.atk.damage *= .3125; _return_shot(q, o); continue      # the first two frames send it straight back, at half strength
 		if o.st in ["guard", "guardhit"] and q.p.distance_to(o._mid()) < _bubble(o) + .1: strike(q.by, o, q.atk, int(signf(q.v.x)), q.p, "", false); q.life = -1.0; continue
 		o.hurtbox.refresh(o.rig.pts)
 		if o.hurtbox.touch(q.p - q.v * DT, q.p, q.atk.radius) != null:
@@ -329,8 +331,8 @@ func quake(b) -> void:      # the belly flop shakes the floor
 # the dropped item: a red-and-white ball on the floor that goes off under the hero's feet
 var item = null                 # {x, y, t, n, held: who carries it, v: velocity in flight, by: who threw it}
 func holding(b) -> bool: return item != null and item.held == b
-func can_take(b) -> bool:      # standing by it
-	return item != null and item.held == null and item.by == null and b.ground and absf(b.pos.y - item.y) < .1 and absf(b.pos.x - item.x) < BALL_ITEM.radius + .75
+func can_take(b, air := false) -> bool:      # standing by it, or grabbing for it from the air
+	return item != null and item.held == null and item.by == null and b.ground != air and absf(b.pos.y - item.y) < (.9 if air else .1) and absf(b.pos.x - item.x) < BALL_ITEM.radius + .75
 func take_item(b) -> void: item.held = b; item.t = maxf(item.t, 5.0); sfx("click", b)
 func throw_item(b) -> void:
 	var s: Vector2 = b.cmd.stick

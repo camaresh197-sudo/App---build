@@ -37,4 +37,20 @@ and `throw<f|b|u|d>.tres`.
 | Meteor cancel | jump or up special within 16 frames of a meteor | recovers. Jake's down air is a meteor, the hero's a spike |
 | Powershield | shield within 4 frames of the hit | no damage or push; shots go back |
 | Phantom hit | (the tip of a swing) | half damage, nothing else |
-| Items | A by the ball picks it up, A throws; press A/grab as it arrives to catch | |
+| Items | A by the ball picks it up (grab in the air), A throws; press A/grab as it arrives to catch | |
+| Jump-cancel throw, glide toss | throw in the jump squat or as a roll starts | keeps the speed |
+| Smash DI | tap the stick during the hit freeze | shifts him, up to 4 taps; the held stick once more |
+| Mashing | any inputs while held or dizzy | out sooner |
+| Crouch cancel | crouching when hit | two thirds the knockback and freeze |
+| V-cancel | dodge within 3 frames before a mid-air hit | 5% less knockback |
+| Lock | a hit of 7% or less on a downed fighter | forced up with no safety |
+| Auto-cancel | land in the last 8 frames of an aerial | 4 frames of lag |
+| Angled tilt / smash | diagonal with a forward attack | aimed up (+5%) or down (-5%) |
+| Jab cancel | shield, crouch or turn during jab 1-2 | |
+| Boost grab | grab in the first frames of a dash attack | the grab slides further |
+| Moonwalk | in a dash, ease the stick back, then push it | slides backwards facing forward |
+| Turn, PC walk | flick back and let go | turns; keeps a walk's speed |
+| Teeter, ledge cancel | let go at the edge in a dash / slide off while landing | stops on it / no landing lag |
+| Shield grab, shield drop | A in the shield / ease the stick down on a platform | |
+| Shield drop lag | letting go of the shield | 15 frames, a jump gets out; a powershield skips it |
+| Shield poke, shield break | hit outside a worn shield / shield runs out | goes in / thrown upward, dizzy |
