@@ -34,3 +34,8 @@ The scores were also used to tune v5, so they lean its way; nobody has listened 
 - Tried and dropped: piano entering late in the ballad (6.77 -> 6.40), brighter consonants everywhere, general hat ducking.
 - Quick loop: `CACHE=f.npz` on build_v5.py, then `check/remix.py f.npz OUT WORK`; at most two at once (memory).
 - Next: a new clean version if the user wants one (offered, not asked for).
+
+## v7, no dips (user, 2026-12-26: "it seems like you silenced the music to make the words clearer. Render four lines at a time. I'll approve them individually")
+- RULE: the music never makes way for the words. Taken out of v6: band stop under "are okay", 2 dB lower band while he sings (GAP), treble cut on consonants (SPOT), quieter ballad. Also filled: older stops under "I want", "Not Jeff", "aren't gay", the last "chili dogs". Kept: tape stop at "Oh wait um".
+- Words heard .896 (v6 .901, same run). build_v5.py makes v7 now; `cutlines.py SONG.wav OUT FIRST LAST` cuts the lines. The game still plays v5.
+- Approval: lines 1-4 sent, none approved yet. Next: his answer, then lines 5-8 (24 in all).
