@@ -86,6 +86,9 @@ def one(job):      # everything one sung line needs; returns what to put where
         for src, base, pan in ((y, sh, -.55), (r, s2, .55)) if big else ((r, s2, .4),):
             h = np.zeros(len(base)); [h.__setitem__(slice(int(p / .005), int((p + d) / .005)), u) for p, d, u in harmony(n, sec, bar, PROGS.get(sec), CH)]; h = np.convolve(np.pad(h, 4, "edge"), np.ones(9) / 9, "valid")
             put("harm", fade(gt(n, eq(lead(psola(src, base + k + h + .05 * np.sign(pan))), "high", 260))), t + (.014 if pan > 0 else .022), .62 if big else .40, pan)
+    if n == "i1":      # the opening line sounded crackly (user): SOLO=1 leaves his one voice, HP=Hz high-passes it
+        if os.environ.get("SOLO"): out = [x for x in out if x[0] not in ("gang", "harm")]
+        if os.environ.get("HP"): out = [(x[0], eq(x[1], "high", float(os.environ["HP"]), 4), *x[2:]) for x in out]
     return out
 LOW = [("chorus", 4), ("chorus", 30), ("verse", 6), ("drop", 7), ("drop", 15), ("drop", 23), ("drop", 30.25), ("final", 4), ("outro", 15)]
 def place(put, **ctx):
