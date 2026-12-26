@@ -1,4 +1,4 @@
-"""Props for Jake's platform fight: visor, Pretendo Bitch 2 (own look: mustard and ketchup), its two controllers, chili-dog pistol, visor face atlas.
+"""Props for Jake's platform fight: head straps, Pretendo Bitch 2 (own look: mustard and ketchup), its two controllers, chili-dog pistol, visor face atlas.
 blender -b -P tools/jake_fight/build_kit.py -- OUT.glb TEXDIR      Metres; +Z front, +Y up in the game (built Z up / -Y front here, the exporter turns it)."""
 import bpy, sys, math, os
 from mathutils import Vector
@@ -93,10 +93,7 @@ def game():      # what Jake himself sees: the game, running
     d.rectangle((362, 134, 412, 196), fill=(150, 96, 44)); d.ellipse((368, 98, 408, 140), fill=(230, 180, 140)); d.pieslice((364, 90, 412, 126), 180, 360, fill=(100, 62, 30)); d.rectangle((362, 112, 414, 124), fill=(20, 20, 24))
     d.text((256, 150), "VS", font=F(70), fill=(255, 196, 40), anchor="mm", stroke_width=5, stroke_fill=(120, 20, 20))
     d.text((256, 228), "PLAYER 1: JAKE", font=F(30), fill=(120, 255, 240), anchor="mm"); im.save(TEX + "/game.png")
-def label():
-    im = Image.new("RGB", (512, 256), (26, 24, 30)); d = ImageDraw.Draw(im); d.rounded_rectangle((14, 14, 497, 241), 26, outline=(255, 196, 40), width=6)
-    d.text((256, 96), "PRETENDO", font=ImageFont.truetype(FONT, 92), fill=(255, 240, 210), anchor="mm"); d.text((256, 188), "BITCH 2", font=ImageFont.truetype(FONT, 70), fill=(232, 60, 40), anchor="mm"); im.save(TEX + "/label.png")
-faces(); game(); label()
+faces(); game()
 # ---------------- materials
 def mat(n, c, r=.45, m=0., e=0., tex=None):
     q = bpy.data.materials.new(n); q.use_nodes = True; b = q.node_tree.nodes["Principled BSDF"]; b.inputs["Base Color"].default_value = (*[(x / 255) ** 2.2 for x in c], 1); b.inputs["Roughness"].default_value = r; b.inputs["Metallic"].default_value = m
@@ -106,7 +103,7 @@ def mat(n, c, r=.45, m=0., e=0., tex=None):
         if e: q.node_tree.links.new(t.outputs[0], b.inputs["Emission Color"])
     return q
 BLK = mat("kit_black", (28, 27, 33), .5); GRY = mat("kit_grey", (78, 78, 90), .42, .2); RUB = mat("kit_rubber", (16, 16, 19), .85); MUS = mat("kit_mustard", (240, 176, 20), .34); KET = mat("kit_ketchup", (205, 38, 26), .32); CRM = mat("kit_cream", (238, 226, 200), .5)
-STR = mat("kit_strap", (120, 30, 36), .9); STL = mat("kit_steel", (150, 150, 158), .28, .9); BUN = mat("kit_bun", (214, 146, 66), .6); SAU = mat("kit_sausage", (176, 62, 34), .25); CHI = mat("kit_chili", (110, 34, 14), .35); GLW = mat("kit_glow", (60, 230, 255), .3, 0, 3.); LAB = mat("kit_label", (255, 255, 255), .4, 0, 0, TEX + "/label.png"); LED = mat("kit_led", (255, 255, 255), .3, 0, 2.2, TEX + "/visor_faces.png")
+STR = mat("kit_strap", (120, 30, 36), .9); STL = mat("kit_steel", (150, 150, 158), .28, .9); BUN = mat("kit_bun", (214, 146, 66), .6); SAU = mat("kit_sausage", (176, 62, 34), .25); CHI = mat("kit_chili", (110, 34, 14), .35); GLW = mat("kit_glow", (60, 230, 255), .3, 0, 3.); LED = mat("kit_led", (255, 255, 255), .3, 0, 2.2, TEX + "/visor_faces.png")
 SCR = mat("kit_game", (255, 255, 255), .25, 0, 1.6, TEX + "/game.png")
 # ---------------- shapes (game axes)
 class P:
@@ -154,26 +151,24 @@ def pad(name, side):      # side -1 = his left hand (mustard), +1 = right (ketch
     p.box((0, -.046 if side < 0 else -.045, .0185), (.011, .011, .004), CRM if side < 0 else GLW, .002, 2); p.box((side * .004, h * .47, -.004), (w * .74, .013, .020), BLK, .005, 3); p.box((side * .004, h * .435, -.0165), (w * .60, .022, .012), BLK, .005, 3)
     for i in range(4): p.box((-side * w * .49, -.03 + i * .02, 0), (.0035, .006, .005), GLW, .0008, 1)
     p.box((0, -h * .50, -.006), (.011, .012, .008), BLK, .002, 2); return p.done()      # the clasp; the strap itself runs to his wrist (rig_jake.gd)
-def console():
-    p = P("Console"); p.box((0, 0, 0), (.212, .118, .015), BLK, .005, 3); p.quad((0, 0, -.0078), .188, .100, SCR, back=True); p.quad((0, .004, .0078), .130, .065, LAB)
-    for s in (-1, 1): p.box((s * .1065, 0, 0), (.004, .104, .010), STL, .001, 1)
-    for i in range(6): p.box((-.03 + i * .012, .0592, 0), (.007, .002, .006), RUB, .0005, 1)
+def console():      # the one screen there is: the game on Jake's side, the LED eyes on ours
+    p = P("Console"); p.box((0, 0, 0), (.212, .118, .018), BLK, .005, 3); p.quad((0, 0, -.0093), .188, .100, SCR, back=True); p.quad((0, 0, .0093), .192, .098, LED)
+    for s in (-1, 1): p.box((s * .1065, 0, 0), (.004, .104, .012), STL, .001, 1)
+    for i in range(6): p.box((-.03 + i * .012, .0592, 0), (.007, .002, .007), RUB, .0005, 1)
     return p.done()
-def visor():      # origin between the eyes. The console sits in the cradle, screen to his face; the outside carries an LED face
+def visor():      # origin between the eyes. Only the head straps and an empty bracket: the console slides into it (rig_jake.gd)
     p = P("Visor")
-    def shell(x, y, z): k = (2 * x / .200) ** 2; return x, y * (1 - .16 * k), z - .034 * k
-    n = 14; o = p.box((0, .004, .028), (.200, .112, .058), BLK, .012, 4)
-    bpy.context.view_layer.objects.active = o; m = o.modifiers; b = m[0]; o.modifiers.remove(b); s = o.modifiers.new("s", "SUBSURF"); s.subdivision_type = "SIMPLE"; s.levels = 4; bpy.ops.object.modifier_apply(modifier="s")
-    for v in o.data.vertices:
-        x, y, z = shell(v.co.x, v.co.z, -v.co.y); e = (abs(x) / .100) ** 6 + (abs(y) / .056) ** 6; k = 1 / max(1, e) ** (1 / 6); v.co = Vector((x * k, -z, y * k))
-    # face pad: dark foam ring that follows the brow, open at the nose
-    p.tube([(-.088, .030, -.028), (-.060, .052, -.006), (0, .056, .004), (.060, .052, -.006), (.088, .030, -.028), (.090, -.012, -.032), (.066, -.040, -.012), (.026, -.040, .004), (0, -.020, .010), (-.026, -.040, .004), (-.066, -.040, -.012), (-.090, -.012, -.032)], .013, RUB, 3, cyc=True)
-    p.box((0, .002, .068), (.226, .128, .022), GRY, .008, 4); p.box((0, .002, .072), (.212, .116, .018), BLK, .005, 3); p.quad((0, .002, .0815), .196, .098, LED); p.quad((0, .006, -.004), .168, .078, SCR, n=14, curve=.024, back=True)      # outside: the eyes. Inside: the game
-    for s in (-1, 1): p.box((s * .112, .002, .066), (.012, .070, .030), MUS if s > 0 else KET, .005, 3); p.cyl((s * .098, .004, -.008), .017, .012, GRY, "x"); p.box((s * .060, .067, .066), (.020, .007, .016), KET if s > 0 else MUS, .002, 2)
-    p.cyl((.085, .070, .052), .0022, .060, STL, "y"); p.ball((.085, .102, .052), (.006, .006, .006), GLW)      # a stupid little antenna
+    # a band across the forehead with a foam pad: nothing in front of the eyes until the console is in
+    p.tube([(-.100, .004, -.010), (-.087, .040, .000), (-.048, .058, .010), (0, .063, .013), (.048, .058, .010), (.087, .040, .000), (.100, .004, -.010)], .0075, STR)
+    p.box((0, .060, .006), (.076, .020, .012), RUB, .005, 3)
+    p.box((0, -.064, .071), (.150, .007, .030), GRY, .002, 2); p.box((0, -.059, .086), (.120, .014, .005), GRY, .0015, 2)      # the shelf it sits on and its lip
+    for s in (-1, 1):
+        p.box((s * .111, -.042, .071), (.007, .050, .026), GRY, .002, 2)      # side clips
+        p.tube([(s * .100, .004, -.012), (s * .112, .000, .030), (s * .111, -.040, .064)], .0050, GRY, 2)      # arms out from the straps
+        p.tube([(s * .100, .004, -.012), (s * .074, -.058, .026), (s * .066, -.064, .060)], .0042, GRY, 2); p.cyl((s * .100, .004, -.012), .011, .010, STL, "x")
     R = [(-.100, .004, -.010), (-.104, .012, -.060), (-.098, .022, -.120), (-.066, .030, -.178), (0, .034, -.200), (.066, .030, -.178), (.098, .022, -.120), (.104, .012, -.060), (.100, .004, -.010)]
     for dy in (-.010, 0, .010): p.tube([(x * 1.0, y + dy, z) for x, y, z in R], .0062, STR)
-    for dx in (-.009, .009): p.tube([(dx, .060, .020), (dx, .112, -.020), (dx, .132, -.080), (dx, .112, -.150), (dx, .040, -.198)], .0056, STR)
+    for dx in (-.009, .009): p.tube([(dx, .060, .000), (dx, .112, -.030), (dx, .132, -.080), (dx, .112, -.150), (dx, .040, -.198)], .0056, STR)
     p.box((0, .034, -.202), (.044, .036, .014), BLK, .005, 3); return p.done()
 def gun():      # muzzle +Z, grip -Y, origin where the hand holds it
     p = P("Gun"); y = .048

@@ -120,7 +120,7 @@ func tick(dt: float) -> void:
 	if once("on", BORN + 7.7): L.sfx("strap")
 	if once("dig2", BORN + 8.6): L.sfx("pocket")
 	var H: Dictionary = r.hold
-	H["Visor"] = "" if f < 356 else ("front" if f < 462 else "head"); H["Console"] = "front" if f >= 530 and f < 622 else ""
+	H["Visor"] = "" if f < 356 else ("front" if f < 462 else "head"); H["Console"] = "" if f < 530 else ("front" if f < 622 else "head")
 	for q in ["L", "R"]: H["Pad" + q] = "" if f < 530 else (("front" if f < 622 else ("head" if f < 766 else "")) + q if f < 766 else "hand")
 	r.flap = smoothstep(312.0, 328.0, f) * (1.0 - smoothstep(562.0, 578.0, f))
 	r.bag = smoothstep(356.0, 384.0, f) if f < 500.0 else smoothstep(530.0, 558.0, f)      # out of the pouch
@@ -142,7 +142,7 @@ func done_now() -> void:
 	on = false; cam = false; kind = ""; var h = L.hero; var j = L.jake
 	for b in bits: (b[0] as Node).queue_free()
 	bits = []; if beam: beam.queue_free(); beam = null
-	var r = j.rig; r.hold = {"PadL": "hand", "PadR": "hand", "GunL": "", "GunR": "", "Visor": "head", "Console": ""}; r.hide_bones = {"prop_chili_dog": 0.0, "prop_console": 0.0}; r.ins = 1.0; r.wear = 1.0; r.bag = 1.0; r.carry = 1.0; r.flap = 0.0; r.screen("angry")
+	var r = j.rig; r.hold = {"PadL": "hand", "PadR": "hand", "GunL": "", "GunR": "", "Visor": "head", "Console": "head"}; r.hide_bones = {"prop_chili_dog": 0.0, "prop_console": 0.0}; r.ins = 1.0; r.wear = 1.0; r.bag = 1.0; r.carry = 1.0; r.flap = 0.0; r.screen("angry")
 	j.hidden = false; h.pos = Vector2(-4.2, 0); j.pos = Vector2(4.2, 0); h.face = 1; j.face = -1; h.act("scene", "idle"); j.act("scene", "idle"); h.rate = 1.0; j.rate = 1.0
 	L.stop_sfx("boot"); L.stop_sfx("reform"); L.phase = "ready"; L.pt = 0.0
 

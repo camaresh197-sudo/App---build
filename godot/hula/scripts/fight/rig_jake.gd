@@ -76,7 +76,7 @@ func build() -> void:
 		else: hole = mi
 	for q in [["Visor", 0.92], ["Console", 0.92], ["PadL", 1.1], ["PadR", 1.1], ["GunL", 1.25], ["GunR", 1.25]]: (props[q[0]] as Node3D).set_meta("k", q[1])
 	var sh := Shader.new(); sh.code = "shader_type spatial;\nrender_mode unshaded;\nuniform sampler2D tex : source_color, filter_linear;\nuniform vec2 grid = vec2(1.0, 1.0);\nuniform vec2 cell = vec2(0.0, 0.0);\nuniform float on = 1.0;\nvoid fragment(){ float gl = on * (0.95 + 0.05 * sin(TIME * 47.0)); vec3 c = texture(tex, (clamp(UV, 0.0, 1.0) + cell) / grid).rgb; ALBEDO = mix(vec3(0.012, 0.013, 0.02), c * 1.3, gl); }"
-	for nm in ["Visor", "Console"]:
+	for nm in ["Console"]:      # the only thing with a screen; the Visor is just the straps that hold it
 		var mi := props[nm] as MeshInstance3D
 		for s in mi.mesh.get_surface_count():
 			var m0 := mi.mesh.surface_get_material(s); var rn := String(m0.resource_name) if m0 else ""
@@ -84,7 +84,7 @@ func build() -> void:
 				var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("tex", (m0 as BaseMaterial3D).albedo_texture); mi.set_surface_override_material(s, m)
 				if rn == "kit_led": m.set_shader_parameter("grid", Vector2(4, 4)); led.append(m)
 				else: lit.append(m)
-		var l := OmniLight3D.new(); l.light_color = Color("7fd8ff"); l.omni_range = .24; l.omni_attenuation = 1.2; l.light_energy = 0.0; l.position = Vector3(0, -.012, -.045); mi.add_child(l); glow.append(l)
+		var l := OmniLight3D.new(); l.light_color = Color("7fd8ff"); l.omni_range = .24; l.omni_attenuation = 1.2; l.light_energy = 0.0; l.position = Vector3(0, -.012, -.04); mi.add_child(l); glow.append(l)
 	for b in ["coat_b_1", "coat_b_2", "coat_l_1", "coat_l_2", "coat_r_1", "coat_r_2", "hair_front", "lanyard_1", "lanyard_2"]: _sw[b] = [Vector2.ZERO, Vector2.ZERO]
 
 func _find(n: Node, c: String) -> Node:
@@ -240,7 +240,7 @@ func _props(dt: float, vel: Vector3) -> void:
 				elif String(n).begins_with("Gun"): t = Transform3D(Basis((hh[3] as Vector3).cross(hh[1]).normalized(), hh[3], hh[1]), hh[0])
 				else: t = front
 			"hang": t = Transform3D(Basis(Vector3.RIGHT, _swing.x) * Basis(Vector3(0, 0, 1), PI + _swing.y), (hh[0] as Vector3) - (hh[1] as Vector3) * 0.10); t.origin += t.basis.y * 0.20
-			"head": t = face_t
+			"head": t = face_t * Transform3D(Basis.IDENTITY, Vector3(0, .002, .066)) if n == "Console" else face_t
 			"headL": t = face_t * Transform3D(FLIP, Vector3(0.128, 0.002, 0.066))
 			"headR": t = face_t * Transform3D(FLIP, Vector3(-0.128, 0.002, 0.066))
 			"front": t = front
