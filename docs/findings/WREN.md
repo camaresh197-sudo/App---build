@@ -836,3 +836,8 @@ Suit hips are at 1.37 m, the hero's at 0.78 m, and the ratios differ per limb (l
 ### W398 (Wren v40, 2026-12-26) A word lost in the mix: find the layer, do not brighten the voice
 - Hear the line as voice only, voice + effects, voice + band, and full minus one layer, five start offsets each: one whisper pass swings by .3. "Jeff" died three ways (de-esser measured against the moment treats an F as pure hiss; a scratch effect on the F; echo). Fix those spots only: brightening or ducking everywhere scored worse and was heard worse.
 - A long sung note keeps its vowel only if nothing big hits before it ends: a chord on the tail of "okay" made it "a king".
+
+### W399 (Wren v40, 2026-12-26) New character from a drawing (El-Taquito Hombre): what cost time
+- Dark hexagons on single vertices when a face shape is on = a GLB loaded at runtime (GLTFDocument) without tangents, not a mesh fault. Import it (tangents get made) before hunting in the geometry.
+- A face cut out of a body mesh cracks when a shape moves its border: fade every shape to zero at the cut. Shading baked under eyelids shows as dirt when they lift: keep it light there.
+- Eyelids as bones, not shapes: a straight-line shape cuts through the eyeball halfway. A flared vest needs part of the upper arm's weight or lowered arms sink into it.

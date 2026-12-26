@@ -21,7 +21,7 @@ The scores were also used to tune v5, so they lean its way; nobody has listened 
 - Next: the user's verdict in the game.
 
 ## v6 draft (user, 2026-12-26: "One more audit on the chili dogs song for any improvements that can be made")
-- DRAFT, NOT in the game. build_v5.py now makes v6 (v5 itself = the scripts at commit f8a5f1c4). Same words, length, tempo and kicks, except the punchline stop below. Clean version not redone.
+- IN THE GAME since b5be3e04 (user: "put it in the game"; pushed 2026-12-26, phone build passed). build_v5.py now makes v6 (v5 itself = the scripts at commit f8a5f1c4). Same words, length, tempo and kicks, except the punchline stop below. Clean version not redone.
 - Found in v5 and fixed:
   - "Not Jeff" heard as "Not yet": the de-esser ate the F, a record scratch sat on it (bar 10), the room echo covered it (bar 26). 5 hearings per line, word match: c4 .40 -> .84, c3 .71 -> .83, f4 "are okay" now heard, p3 .88 -> .82, rest equal.
   - Last chorus: "okay" is a long D over an E flat chord -> G minor bar; the band stops for "are okay" (beats 26-28.6) and slams back, where it was nearly empty for 3.5 beats.
@@ -32,4 +32,4 @@ The scores were also used to tune v5, so they lean its way; nobody has listened 
 - Listening model says the same as v5 (enjoyment 7.25 -> 7.21, quality 7.96 -> 7.96): polish, not a leap. Its noise is about .1 per window.
 - Tried and dropped: piano entering late in the ballad (6.77 -> 6.40), brighter consonants everywhere, general hat ducking.
 - Quick loop: `CACHE=f.npz` on build_v5.py, then `check/remix.py f.npz OUT WORK`; at most two at once (memory).
-- Next: the user's verdict; if yes, into jake_song.ogg and a new clean version.
+- Next: a new clean version if the user wants one (offered, not asked for).
