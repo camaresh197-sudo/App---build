@@ -841,3 +841,8 @@ Suit hips are at 1.37 m, the hero's at 0.78 m, and the ratios differ per limb (l
 - Dark hexagons on single vertices when a face shape is on = a GLB loaded at runtime (GLTFDocument) without tangents, not a mesh fault. Import it (tangents get made) before hunting in the geometry.
 - A face cut out of a body mesh cracks when a shape moves its border: fade every shape to zero at the cut. Shading baked under eyelids shows as dirt when they lift: keep it light there.
 - Eyelids as bones, not shapes: a straight-line shape cuts through the eyeball halfway. A flared vest needs part of the upper arm's weight or lowered arms sink into it.
+
+### W400 — A small copy of a rigged model with face shapes: simplify per part, keep the vertices (2026-12-26)
+- `meshoptimizer` attribute simplify returns a subset of the old vertices, so weights, uv, normals and shapes need no transfer (tools/taquito/lod.py: 134k -> 30k at 1 mm, 5 s). Its Python package calls the C function without argtypes: floats fail and it can segfault; set argtypes yourself.
+- Put baked vertex shading and uv in the attributes, or long triangles smear them; two-sided cloth needs a few mm more gap.
+- Any rig can dance with the pillar crew: give `Moves.solve(key, DIM)` its own lengths, multiply out the rest direction of splayed limbs, ease hand corrections over time (a hard clamp doubled the hand speed).

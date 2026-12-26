@@ -576,6 +576,7 @@ func crew(beat: float, tm: float) -> void:
 			if s < 0.0: p = Moves.mirror(p)                       # the two sides mirror each other
 			root.rotation.y += float(p[9])
 			Moves.crew_apply(dd, p)
+			dd["song_t"] = tm
 			DS.sync(dd, beat)
 			Moves.crew_hips(dd)
 

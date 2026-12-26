@@ -966,6 +966,7 @@ static func build(parent: Node3D, rng: RandomNumberGenerator, style: int, side: 
 static func sync(dd: Dictionary, beat := 0.0) -> void:
 	if str(dd.get("kind", "")) == "patrick":
 		_sync_patrick(dd, beat); return
+	if str(dd.get("kind", "")) == "taquito": dd["drv"].tick(dd, beat); return
 	if str(dd.get("kind", "")) != "proc": return
 	var sk: Skeleton3D = dd["sk"]
 	var bi: Dictionary = dd["bi"]

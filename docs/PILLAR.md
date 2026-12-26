@@ -19,7 +19,7 @@ shows must be put back there (skipping and playing to the end must leave the sam
 **Voices:** Jeff = SoulX-Singer Jeff; every hero line = the suit's robot voice. Texts: `data/data_pillar_audio.json` `intro.captions` (30 cards)
 and `FALL_CAPS` in pillar.gd (same list, fallback). Section times: `intro.marks`.
 **Mouths:** `data/data_pillar_lips.json` (made by `tools/pillar_audio/lips.py` from the vocal takes) moves Jeff's jaw and the suit's LED mouth.
-**Crew:** 8 dancers in formations (V, line, wings, arc), one move for all per 8-beat block (`CREW` table), the two sides mirrored.
+**Crew:** (slot 1 = El-Taquito Hombre, `scripts/pillar_taquito.gd`, 30k model from `tools/taquito`) 8 dancers in formations (V, line, wings, arc), one move for all per 8-beat block (`CREW` table), the two sides mirrored.
 Bloom (`_glow_set`) is for the hero shots only and is off in gameplay.
 
 | Time (s) | Beat | What you see |

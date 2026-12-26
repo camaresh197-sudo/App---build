@@ -1363,7 +1363,9 @@ const ShowScript := preload("res://scripts/pillar_show.gd")
 const MamaScript := preload("res://scripts/pillar_mama.gd")      # skinned Blender mama (slot TRASHY_IDX); the procedural one is the fallback
 const HybridScript := preload("res://scripts/pillar_hybrid.gd")  # skinned MakeHuman Jeff x Living Patrick hybrid (slot HYBRID_IDX)
 const GoofyScript := preload("res://scripts/pillar_goofy.gd")    # skinned MakeHuman goofy adult drooling dancer (slot GOOFY_IDX)
+const TaquitoScript := preload("res://scripts/pillar_taquito.gd")  # El-Taquito Hombre, 30k build of tools/taquito (slot TAQUITO_IDX)
 const HYBRID_IDX := 0              # Jeff x Living Patrick hybrid (front-left slot, opposite Pregnant Mama)
+const TAQUITO_IDX := 1             # El-Taquito Hombre: next to Jeff on his other side from the goofy one, a step behind him
 const GOOFY_IDX := 5               # goofy adult drooling dancer (front-right slot, opposite Hybrid)
 const UNDEAD_IDX := 6              # which dancer slot is the undead Patrick
 const TRASHY_IDX := 4              # the very pregnant, super trashy mama (user: "I like the pregnant one ... make her look super trashy"); slot 4 is also a foreground dancer in the 43 s shot
@@ -1412,6 +1414,8 @@ func _build_dancers() -> void:
 				dd = HybridScript.build(dancer_grp, side)
 			elif di == GOOFY_IDX:
 				dd = GoofyScript.build(dancer_grp, side)
+			elif di == TAQUITO_IDX:
+				dd = TaquitoScript.build(dancer_grp, side)
 			if dd.is_empty():
 				if di == TRASHY_IDX: style = 6           # shimmy + jazz hands for the trashy mama
 				dd = DancerScript.build(dancer_grp, rng, style, side, lit, glow, di == TRASHY_IDX)
@@ -1684,6 +1688,10 @@ func _dance_tick() -> void:
 		if str(dd.get("kind", "")) == "goofy":
 			root.rotation = Vector3(0.0, float(dd["yaw"]), 0.0)
 			GoofyScript.tick(dd, beat, intro_t if state == "intro" else -1.0)
+			continue
+		if str(dd.get("kind", "")) == "taquito":
+			root.rotation = Vector3(0.0, float(dd["yaw"]), 0.0)
+			dd["key"] = TaquitoScript.Moves.at("groove", beat); DancerScript.sync(dd, beat)
 			continue
 		var seq: Array = dd["seq"]
 		var bt := beat + float(dd["off"])

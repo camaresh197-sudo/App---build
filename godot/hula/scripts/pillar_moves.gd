@@ -306,6 +306,7 @@ static func worn_globals(k: Array, rest: Dictionary, par: Dictionary, order: Arr
 
 # ---- crew: onto the control joints of a DancerScript dancer (thighs hang on the root there, so they follow the hips by position)
 static func crew_apply(dd: Dictionary, k: Array) -> void:
+	if str(dd.get("kind", "")) == "taquito": dd["key"] = k; return      # solved for his own proportions in pillar_taquito.gd
 	var r := solve(k, CREW)
 	(dd["pelvis"] as Node3D).position = r["p"]
 	for nm in ["pelvis", "torso", "head", "arm_l", "arm_r", "elbow_l", "elbow_r", "leg_l", "leg_r", "knee_l", "knee_r", "ankle_l", "ankle_r"]:
