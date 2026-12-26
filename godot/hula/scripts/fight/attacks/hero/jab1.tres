@@ -8,6 +8,7 @@ damage = 3.0
 base_knockback = 9.0
 knockback_growth = 10.0
 launch_angle = 60.0
+min_stun = 16.0
 radius = 0.34
 bone = "LH"
 effect = "l"

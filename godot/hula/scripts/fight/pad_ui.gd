@@ -122,7 +122,7 @@ func _edit(e: InputEvent) -> bool:      # drag the touch buttons about
 	if e is InputEventScreenTouch:
 		var p: Vector2 = m._to_field(e.position)
 		if e.pressed:
-			for a in ["power", "attack", "special", "jump", "dodge", "parry", "stick"]:
+			for a in ["power", "attack", "special", "jump", "dodge", "grab", "stick"]:
 				var q: Array = live.place(a, R)
 				if p.distance_to(q[0]) < (Pad.SR if a == "stick" else Pad.BR) * q[1] * 1.1: t_sel = a; t_drag = e.index; t_off = q[0] - p; return true
 		elif e.index == t_drag: t_drag = -1; Save.save(); return true
@@ -154,7 +154,7 @@ func _slot(part: String, a: String, i: int, r: Rect2) -> void:
 	btn(r, Pad.label(code), func(): wait = [part, a, i]; wait_t = 6.0, 12, Color("231d3c") if not lit else Color("b8861a"), wait == [part, a, i])
 func _pad(ox: float) -> void:
 	tx(ox + 6, 62, "TAP A SLOT, THEN PRESS THE BUTTON YOU WANT", 11, Color("9aa3c7")); var y := 70.0
-	for a in ["attack", "special", "jump", "parry", "smash", "dodge", "power", "taunt", "pause"]:
+	for a in ["attack", "special", "jump", "grab", "smash", "dodge", "power", "taunt", "pause"]:
 		m.draw_rect(Rect2(ox, y, 330, 25), Color(1, 1, 1, .045)); tx(ox + 10, y + 18, Pad.NAMES[a], 13, Color.WHITE)
 		for i in 2: _slot("pad", a, i, Rect2(ox + 150 + i * 90, y + 1.5, 86, 22))
 		y += 27.0
@@ -188,7 +188,7 @@ func _who(code: String) -> String:
 	return ", ".join(o)
 func _keys(ox: float) -> void:
 	tx(ox + 6, 62, "TAP A SLOT, THEN PRESS THE KEY YOU WANT.  DOUBLE TAP LEFT OR RIGHT TO RUN.  HOLD CTRL FOR LIGHT ATTACKS", 11, Color("9aa3c7")); var i := 0
-	for a in ["left", "right", "up", "down", "pause", "attack", "special", "jump", "parry", "smash", "dodge", "power", "taunt"]:
+	for a in ["left", "right", "up", "down", "pause", "attack", "special", "jump", "grab", "smash", "dodge", "power", "taunt"]:
 		var x := ox + (0.0 if i < 5 else 380.0); var y := 72.0 + (i if i < 5 else i - 5) * 33.0; m.draw_rect(Rect2(x, y, 356, 31), Color(1, 1, 1, .045)); tx(x + 10, y + 21, Pad.NAMES[a], 14, Color.WHITE)
 		for k in 2: _slot("key", a, k, Rect2(x + 152 + k * 101, y + 2, 97, 27))
 		i += 1

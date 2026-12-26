@@ -24,7 +24,8 @@ func _down(me: Fighter) -> void:
 	me.vel.x = move_toward(me.vel.x, 0.0, 22.0 * me.DT)
 	if me.f == 1.0: me.inv = 10
 	if me.f > 20.0 and (me.cmd.stick.length() > 0.5 or me.cmd.peek("jump") or me.cmd.peek("attack") or me.cmd.peek("dodge")) or me.f > 50.0:
-		if absf(me.cmd.stick.x) > 0.6: me._roll(int(signf(me.cmd.stick.x))); me.inv = 20
+		var s := me.cmd.stick
+		if absf(s.x) > 0.5 and absf(s.x) >= absf(s.y): me._getup_roll(int(signf(s.x))); me.inv = 20
 		else: me.act("getup"); me.inv = 24
 func _getup(me: Fighter) -> void:
 	me.vel.x = 0.0

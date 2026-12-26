@@ -8,7 +8,8 @@ func step(me: Fighter) -> void:
 		"airdodge": _airdodge(me)
 # ---------- defence
 func _dodge(me: Fighter) -> void:
-	me.vel.x = move_toward(me.vel.x, 0.0, me.ST.fric * me.DT)
+	if me.sidestep: me.vel.x *= 0.88
+	else: me.vel.x = move_toward(me.vel.x, 0.0, me.ST.fric * me.DT)
 	if me.f == 2.0: me.inv = maxi(me.inv, me.DODGE_INV)
 	if me.f >= 23.0: me.act("guard" if me.cmd.down("dodge") else "idle")
 func _roll(me: Fighter) -> void:

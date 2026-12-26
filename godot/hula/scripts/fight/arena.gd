@@ -2,6 +2,11 @@ extends Node3D
 # The roof of the disco temple where the chase ended: one big stone stage, three hover-tiles, jungle and temples far below. Still wearing Jake.
 const HALF := 8.6
 const DEPTH := 1.7
+const ROUND := 1.5      # the radius the stage's lower corners are rounded off to
+# how far from the middle the main stage reaches at this height (-DEPTH..0)
+static func edge_x(y: float) -> float:
+	var u := clampf(-DEPTH + ROUND - y, 0.0, ROUND)
+	return HALF - ROUND + sqrt(ROUND * ROUND - u * u)
 const PLATS := [[-8.6, 8.6, 0.0], [-6.7, -2.7, 2.75], [2.7, 6.7, 2.75], [-2.1, 2.1, 5.35]]
 var kit := {}
 var cam: Camera3D
@@ -44,6 +49,30 @@ func block(w: float, h: float, d: float, b := 0.07) -> ArrayMesh:
 		for i in q[2]: var v: Vector3 = q[0][i]; st.set_normal(q[1]); st.set_uv(Vector2(v.x, v.z)); st.add_vertex(v)
 	return st.commit()
 
+# a slab of the stage from y0 up to y1, its ends following the rounded corners
+func curved(y0: float, y1: float, d: float, inset := 0.0, lip := 0.06) -> ArrayMesh:
+	var rows: Array = []      # [y, half width, half depth]
+	var ys := [y0]; var cy := -DEPTH + ROUND
+	for i in range(1, 13):
+		var y := cy - ROUND * cos(PI * .5 * i / 12.0)
+		if y > y0 + .01 and y < y1 - lip - .01: ys.append(y)
+	ys.append(y1 - lip)
+	for y in ys: rows.append([y, edge_x(y) - inset, d * .5])
+	rows.append([y1, edge_x(y1) - inset - lip, d * .5 - lip])
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ring := func(q: Array) -> Array: return [Vector3(-q[1], q[0], q[2]), Vector3(q[1], q[0], q[2]), Vector3(q[1], q[0], -q[2]), Vector3(-q[1], q[0], -q[2])]
+	var norm := func(y: float, side: int) -> Vector3:
+		if side % 2 == 0: return Vector3(0, 0, 1 - side)
+		var u := clampf(cy - y, 0.0, ROUND) / ROUND; return Vector3(sqrt(1.0 - u * u) * (2 - side), -u, 0)
+	for k in rows.size() - 1:
+		var lo: Array = ring.call(rows[k]); var hi: Array = ring.call(rows[k + 1])
+		for i in 4:
+			var q := [[lo[i], rows[k][0]], [hi[(i + 1) % 4], rows[k + 1][0]], [lo[(i + 1) % 4], rows[k][0]], [lo[i], rows[k][0]], [hi[i], rows[k + 1][0]], [hi[(i + 1) % 4], rows[k + 1][0]]]
+			for v in q: st.set_normal(norm.call(v[1], i)); st.set_uv(Vector2((v[0] as Vector3).x + (v[0] as Vector3).z, v[1])); st.add_vertex(v[0])
+	for c in [[ring.call(rows[-1]), Vector3.UP, [0, 2, 1, 0, 3, 2]], [ring.call(rows[0]), Vector3.DOWN, [0, 1, 2, 0, 2, 3]]]:
+		for i in c[2]: var v: Vector3 = c[0][i]; st.set_normal(c[1]); st.set_uv(Vector2(v.x, v.z)); st.add_vertex(v)
+	return st.commit()
+
 func build(mobile: bool) -> void:
 	rng.seed = 77
 	var ps := load("res://art/jake_jungle_kit.glb") as PackedScene
@@ -64,8 +93,8 @@ func build(mobile: bool) -> void:
 	var pink := mat(Color("ff3fa8"), 0.3, 0.0, Color("ff2f9c"), 2.2); var cyan := mat(Color("35e8ff"), 0.3, 0.0, Color("19d8ff"), 2.2); var gold := mat(Color("e8b040"), 0.32, 0.85, Color("a86a10"), 0.25); glow_mats = [pink, cyan]
 	# the stage: slab, cornice with a neon tube, stepped underside
 	var D := 5.4
-	put(self, block(HALF * 2.0, 0.62, D, .06), stone, Vector3(0, -.33, 0)); put(self, block(HALF * 2.0 - .5, .5, D - .4), dark, Vector3(0, -.86, 0))
-	for i in 5: put(self, block(HALF * 2.0 - 2.2 - i * 2.9, .72, D - .9 - i * .7, .09), dark if i % 2 else stone, Vector3(0, -1.42 - i * .70, 0))
+	put(self, curved(-.64, -.02, D), stone, Vector3.ZERO); put(self, curved(-DEPTH, -.60, D - .4, .03), dark, Vector3.ZERO)
+	for i in 5: put(self, block(HALF * 2.0 - 3.2 - i * 2.9, .72, D - .9 - i * .7, .09), dark if i % 2 else stone, Vector3(0, -1.42 - i * .70, 0))
 	put(self, block(3.0, 1.6, 1.6, .2), dark, Vector3(0, -5.4, 0)); put(self, block(1.2, 1.4, .8, .2), stone, Vector3(0, -6.6, 0))
 	var tube := CapsuleMesh.new(); tube.radius = .045; tube.height = HALF * 2.0 - .3; put(self, tube, pink, Vector3(0, -.60, D * .5 + .02), Vector3(0, 0, 90), Vector3.ONE, false)
 	var tube2 := CapsuleMesh.new(); tube2.radius = .035; tube2.height = HALF * 2.0 - 2.6; put(self, tube2, cyan, Vector3(0, -1.10, D * .5 - .18), Vector3(0, 0, 90), Vector3.ONE, false)

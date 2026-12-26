@@ -37,7 +37,6 @@ func step(me: Fighter) -> void:
 	if me.mv.has("inv") and n >= me.mv.inv[0] and n <= me.mv.inv[1]: me.inv = maxi(me.inv, 1)
 	for q in me.mv.get("shots", []):
 		if n == int(q) and int(me.cf - me.rate) < n: me.L.shoot(me, q)
-	if me.mv.has("quake") and n == int(me.mv.quake) and int(me.cf - me.rate) < n: me.L.blast(me)
 	if me.mv.has("trap") and n == int(me.mv.trap) and int(me.cf - me.rate) < n: me.L.drop_item(me)
 	if me.mv.has("puke"):
 		if n >= me.mv.puke[0] and n <= me.mv.puke[1]:

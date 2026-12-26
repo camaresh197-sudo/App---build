@@ -13,22 +13,31 @@ var see: Array = []    # what the foe was doing, a few frames ago
 var react_done := ""
 var hold := 0
 var way := 0.0
+var keep := 0.0      # how long he means to hold somebody before the throw
 
 func setup(level, a, b, seed_n: int) -> void: L = level; me = a; foe = b; rng.seed = seed_n
 func _p(x: float) -> bool: return rng.randf() < x
 
 var off := false     # the tests hold him still
 func step() -> void:
-	var c = me.cmd; c.stick = Vector2.ZERO; c.smash = Vector2.ZERO
-	for k in ["jump", "attack", "special", "smash", "dodge", "power", "gun"]: c.held[k] = false
-	c.full = false
 	if off: return
+	var c = me.cmd; c.stick = Vector2.ZERO; c.smash = Vector2.ZERO
+	for k in ["jump", "attack", "special", "smash", "dodge", "power", "gun", "grab"]: c.held[k] = false
+	c.full = false
 	see.append([foe.pos, foe.vel, foe.st, foe.move, foe.cf, foe.ground])
 	var lagf := int(lerpf(17.0, 7.0, lv)); while see.size() > lagf: see.pop_front()
 	var s: Array = see[0]; var fp: Vector2 = s[0]
 	gun_cd -= 1; wait -= 1
 	var d: Vector2 = fp - me.pos; var ax := absf(d.x); var side := signf(d.x) if d.x != 0.0 else 1.0
-	if me.st in ["dead", "scene", "down", "hurt", "stun"]:
+	# got him: a few light punches, then throw him at the nearer edge
+	if me.st in ["hold", "pummel"]:
+		if me.held_t <= 1: keep = float(rng.randi_range(10, 62))
+		if me.held_t >= minf(keep, me.hold_max - 8.0):
+			var out_side := signf(me.pos.x) if absf(me.pos.x) > 1.0 else float(me.face)
+			c.stick = Vector2(0, 1) if foe.pct > 100.0 and absf(me.pos.x) < 4.0 else Vector2(out_side, 0)
+		elif me.st == "hold" and me.held_t % 6 == 3: c.press("attack")
+		return
+	if me.st in ["dead", "scene", "down", "hurt", "stun", "held"]:
 		if me.st == "down" and me.f > 12.0: c.stick.x = -side if _p(0.5) else side; c.press("jump")
 		plan = ""; return
 	if me.st == "float":
@@ -59,10 +68,11 @@ func step() -> void:
 		var key := "%s%d" % [s[3], int(foe.stats.smash)]
 		if key != react_done:
 			react_done = key
-			if me.parry_cd == 0 and ax < 2.3 and _p((0.25 if me.C.has("parry") else 0.10) * lv): c.press("parry"); return
 			if _p(0.16 + 0.5 * lv): plan = "cover" if _p(0.45) else ("roll" if _p(0.45) else "back"); t = 20
 	if s[2] == "attack" and me.st == "air" and ax < 2.4 and absf(d.y) < 2.0 and not me.used.has("dodge") and _p(0.02 * lv): c.press("dodge"); return
 	if s[2] != "attack": react_done = ""
+	# a shield is no good against a grab
+	if foe.st in ["guard", "guardhit"] and ax < 1.35 and absf(d.y) < 0.6 and me.ground and me.st in ["idle", "walk", "run", "crouch", "skid"] and _p(0.02 + 0.1 * lv): me.face = int(side); c.press("grab"); return
 	# a held smash must be let go
 	if me.st == "attack" and me.mv.get("smash", false):
 		if hold > 0: hold -= 1; c.held["smash"] = true
@@ -147,6 +157,7 @@ func _go(d: Vector2, ax: float, side: float) -> void:
 		if signf(foe.vel.x) == side and ax < 1.0: c.stick = Vector2(0, -1)
 		else: c.stick.x = side
 		c.press("smash")
+	elif ax < 1.4 and _p(0.16): c.stick = Vector2.ZERO; me.face = int(side); c.press("grab")
 	elif _p(0.42): c.stick = Vector2.ZERO; me.face = int(side); c.press("attack")
 	elif _p(0.35): c.stick = Vector2(0, -0.6); c.press("attack")
 	else: c.stick = Vector2(side * 0.55, 0); c.press("attack")

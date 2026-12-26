@@ -816,3 +816,7 @@ Suit hips are at 1.37 m, the hero's at 0.78 m, and the ratios differ per limb (l
 - Jake's dog is its own bone (`prop_chili_dog`) lying across the fist, so posing the hand at his mouth bites the hand. A tiny search over hand position, elbow and wrist twist on the real rig puts the dog's end on the mouth exactly.
 - Poses are mirrored at draw time (he faces -1): for swapped keys in `cut.gd`, "lh" is his left, the pouch side.
 - `prop_fanny_pack`'s highest vertices are its belt loop; the bag's front top slopes down from about y .97 to .95.
+
+### W394 (Wren v40, 2026-12-26) Fight: what a test must do to drive Jake, and early presses
+- `brain.step` cleared stick and held before its `off` check, so a test could not make Jake hold a button. It now returns first when `off`.
+- Grab throws read a newly pressed direction (`press4`). A "not in the first 6 frames" guard silently lost the press; never gate an edge-triggered input by time.

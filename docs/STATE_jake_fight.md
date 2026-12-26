@@ -38,3 +38,15 @@
 ## Tests: `godot ... -- OUTDIR 0 fight MODE` (shotter.gd to qa.gd)
 - `play` scripted pad/touch/rebinding checks (all pass), `sim N` computer against computer (env HLV = hero level, SEED), `ends` (env LOSE=1), `ui`, `cut "t1,t2"`, `set`, `clip FROM TO SEED STEP`, `perf`.
 - 2026-12-25, with Jake eased: hero bots of .2 to .6 won 14 of 17, mostly on the last life; 82 to 232 s. `play` 56 checks pass. `spec` (env Q=puke|glob|rise|puddle) shows the specials. 182 draws, 299k triangles + 245k shadow, about 3 ms of script per tick in the cloud container. NOT measured on a phone; not tried with a real controller.
+
+## User request of 2026-12-26 (after the intro fixes), verbatim
+"He shouldnt be able to shield through a jab. Remove parry. Holding shield and pressing a direction spot dodges in the direction you press. Rb should be a new grab button. You hold the character and throw them in the direction you press. You can do light punches instead of throwing, but they can break out of grabs if you hold them too long. How long that period is depends on how much damage they have. With more damage being harder to break out, but never anything very extreme. If you get knocked down, you can press a direction to do a short roll left or right, depending on what direction you press this roll can't roll you off edges. Make stage edges rounded so you can up special from the corner bottom to a ledge grab"
+
+DONE 2026-12-26 (all of it):
+- Jabs: `min_stun = 16` on jab1/jab2 .tres, so a landed string cannot be shielded out of (read as that; tell the user).
+- Parry and Jake's counterpart "rage quit" removed (supersedes the parry lines above). B jumps; RB grabs; LB alone powers up. Saved pad bindings reset (`v` 5).
+- Shield + a newly pressed direction: left/right side step (~1.2 m), down spot dodge, up a small air dodge. Stick + shield together still rolls.
+- Grab (`states/grab.gd`, `attacks/<who>/pummel|throw*.tres`): goes through shields; A light punch; direction throws; breaks out after `clamp(60 + pct*.6, 60, 150)` frames, set at the catch. Jake's controllers hang by the straps while he holds.
+- Knocked down + left/right: 1.5 m roll, stops at edges.
+- Stage lower corners rounded (`ROUND` 1.5, `arena.gd` edge_x / curved); the up special catches the ledge on the way up.
+- Checked: qa `play` 106/0, `edge` 4/0, `sim 3` uses grab/pummel/throw, stills with qa mode `grabs`. Not tried on a phone or controller.

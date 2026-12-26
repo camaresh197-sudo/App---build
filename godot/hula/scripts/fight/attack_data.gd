@@ -9,6 +9,7 @@ extends Resource
 @export var id := 0                                         # hits sharing an id land only once per move between them
 @export_enum("l", "m", "h") var effect := "m"
 @export var either_side := false                            # launches him away, whichever side he is on
+@export var min_stun := 0.0                                 # never less stun than this: the jabs hold him until the next one
 
 var at := Vector2.ZERO                                      # where it met him, filled in as it lands
 var how := ""                                               # and how: "back", "goo", "slip"

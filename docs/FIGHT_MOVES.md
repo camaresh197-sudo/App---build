@@ -15,3 +15,8 @@ A move is:
 3. **Look and feel** its entry in `moves_<who>.gd`: pose clip, sounds, trails, movement. No damage numbers, no hit frames.
 
 `states/attack.gd` runs every move; `fighter.gd` picks which move a button gives.
+
+The grab is not an attack move: its timing, hold length and throw paths are constants at the top of `states/grab.gd`, its
+poses are `grabs()` in `moves_hero.gd` (both fighters), and only its damage and knockback are in `attacks/<who>/pummel.tres`
+and `throw<f|b|u|d>.tres`.
+

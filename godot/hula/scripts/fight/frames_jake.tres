@@ -529,21 +529,6 @@ tracks/1/keys = {
 "values": [false, true]
 }
 
-[sub_resource type="Animation" id="Animation_4adkr"]
-length = 0.7
-tracks/0/type = "value"
-tracks/0/imported = false
-tracks/0/enabled = true
-tracks/0/path = NodePath(".:move_over")
-tracks/0/interp = 0
-tracks/0/loop_wrap = true
-tracks/0/keys = {
-"times": PackedFloat32Array(0, 0.6666667),
-"transitions": PackedFloat32Array(1, 1),
-"update": 0,
-"values": [false, true]
-}
-
 [sub_resource type="Animation" id="Animation_7bgbg"]
 length = 0.7
 tracks/0/type = "value"
@@ -671,7 +656,6 @@ _data = {
 &"nair": SubResource("Animation_vcsol"),
 &"rise": SubResource("Animation_pptd0"),
 &"rocket": SubResource("Animation_eu2rx"),
-&"slam": SubResource("Animation_4adkr"),
 &"trap": SubResource("Animation_7bgbg"),
 &"uair": SubResource("Animation_wfl38"),
 &"usmash": SubResource("Animation_g71x6"),

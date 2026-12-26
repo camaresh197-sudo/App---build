@@ -2,17 +2,17 @@ extends RefCounted
 # Controls for the platform fight: Xbox pad, keyboard and touch, all of it the player's to change (pad_ui.gd). Saved in Save.data.opt.fight.
 # A binding is a short code: "b0" pad button 0, "a4+" pad axis 4 pushed to plus, "k32" the key with that code.
 const Save = preload("res://scripts/save.gd")
-const ACTS := ["jump", "attack", "special", "smash", "dodge", "parry", "power", "taunt"]
-const NAMES := {"jump": "JUMP", "attack": "ATTACK", "special": "SPECIAL", "smash": "SMASH", "dodge": "DODGE / GUARD", "parry": "PARRY", "power": "POWER UP", "taunt": "TAUNT", "left": "LEFT", "right": "RIGHT", "up": "UP", "down": "DOWN", "pause": "PAUSE"}
-# the user's scheme: A attack (stick pushed over + A = smash), X special, Y jump, B parry
-const PAD := {"jump": ["b3", ""], "parry": ["b1", ""], "attack": ["b0", ""], "special": ["b2", ""], "smash": ["", ""], "dodge": ["a5+", "a4+"], "power": ["b10", "b9"], "taunt": ["b8", ""], "pause": ["b6", ""], "left": ["b13", ""], "right": ["b14", ""], "up": ["b11", ""], "down": ["b12", ""]}
-const PAD2 := {"jump": ["b0", ""], "parry": ["b9", ""], "attack": ["b2", ""], "special": ["b1", ""], "smash": ["b3", ""], "dodge": ["a5+", "a4+"], "power": ["b10", ""], "taunt": ["b8", ""], "pause": ["b6", ""], "left": ["b13", ""], "right": ["b14", ""], "up": ["b11", ""], "down": ["b12", ""]}
-const PAD3 := {"jump": ["b9", ""], "parry": ["b1", ""], "attack": ["a5+", ""], "special": ["a4+", ""], "smash": ["", ""], "dodge": ["b10", ""], "power": ["b7", ""], "taunt": ["b8", ""], "pause": ["b6", ""], "left": ["b13", ""], "right": ["b14", ""], "up": ["b11", ""], "down": ["b12", ""]}
-const KEYS := {"jump": ["k32", ""], "parry": ["k79", ""], "attack": ["k74", ""], "special": ["k75", ""], "smash": ["k85", ""], "dodge": ["k76", "k4194325"], "power": ["k73", ""], "taunt": ["k84", ""], "pause": ["k4194305", ""], "left": ["k65", "k4194319"], "right": ["k68", "k4194321"], "up": ["k87", "k4194320"], "down": ["k83", "k4194322"]}
+const ACTS := ["jump", "attack", "special", "smash", "dodge", "grab", "power", "taunt"]
+const NAMES := {"jump": "JUMP", "attack": "ATTACK", "special": "SPECIAL", "smash": "SMASH", "dodge": "DODGE / GUARD", "grab": "GRAB", "power": "POWER UP", "taunt": "TAUNT", "left": "LEFT", "right": "RIGHT", "up": "UP", "down": "DOWN", "pause": "PAUSE"}
+# the user's scheme: A attack (stick pushed over + A = smash), X special, Y and B jump, RB grab, LB power
+const PAD := {"jump": ["b3", "b1"], "grab": ["b10", ""], "attack": ["b0", ""], "special": ["b2", ""], "smash": ["", ""], "dodge": ["a5+", "a4+"], "power": ["b9", ""], "taunt": ["b8", ""], "pause": ["b6", ""], "left": ["b13", ""], "right": ["b14", ""], "up": ["b11", ""], "down": ["b12", ""]}
+const PAD2 := {"jump": ["b0", ""], "grab": ["b10", ""], "attack": ["b2", ""], "special": ["b1", ""], "smash": ["b3", ""], "dodge": ["a5+", "a4+"], "power": ["b9", ""], "taunt": ["b8", ""], "pause": ["b6", ""], "left": ["b13", ""], "right": ["b14", ""], "up": ["b11", ""], "down": ["b12", ""]}
+const PAD3 := {"jump": ["b9", ""], "grab": ["b10", ""], "attack": ["a5+", ""], "special": ["a4+", ""], "smash": ["", ""], "dodge": ["b1", ""], "power": ["b7", ""], "taunt": ["b8", ""], "pause": ["b6", ""], "left": ["b13", ""], "right": ["b14", ""], "up": ["b11", ""], "down": ["b12", ""]}
+const KEYS := {"jump": ["k32", ""], "grab": ["k79", ""], "attack": ["k74", ""], "special": ["k75", ""], "smash": ["k85", ""], "dodge": ["k76", "k4194325"], "power": ["k73", ""], "taunt": ["k84", ""], "pause": ["k4194305", ""], "left": ["k65", "k4194319"], "right": ["k68", "k4194321"], "up": ["k87", "k4194320"], "down": ["k83", "k4194322"]}
 const PRESETS := {"XBOX": PAD, "CLASSIC": PAD2, "TRIGGERS": PAD3}
 const OPTS := {"smash_mode": "flick", "rstick": "smash", "swap": false, "tapjump": false, "dead": 0.18, "rumble": true, "op": 0.55, "size": 1.0}
 # on screen: how far each button sits from its corner (right-hand side for buttons, left for the stick), and its size
-const TOUCH := {"stick": [104.0, 262.0, 1.0], "attack": [58.0, 256.0, 1.25], "special": [128.0, 306.0, 1.0], "jump": [140.0, 232.0, 1.0], "dodge": [208.0, 300.0, 0.95], "parry": [214.0, 226.0, 0.95], "power": [64.0, 170.0, 0.9]}
+const TOUCH := {"stick": [104.0, 262.0, 1.0], "attack": [58.0, 256.0, 1.25], "special": [128.0, 306.0, 1.0], "jump": [140.0, 232.0, 1.0], "dodge": [208.0, 300.0, 0.95], "grab": [214.0, 226.0, 0.95], "power": [64.0, 170.0, 0.9]}
 const NAME_B := {0: "A", 1: "B", 2: "X", 3: "Y", 4: "VIEW", 5: "XBOX", 6: "MENU", 7: "LS CLICK", 8: "RS CLICK", 9: "LB", 10: "RB", 11: "D-PAD UP", 12: "D-PAD DOWN", 13: "D-PAD LEFT", 14: "D-PAD RIGHT", 15: "SHARE", 16: "P1", 17: "P2", 18: "P3", 19: "P4"}
 const NAME_A := {"a4+": "LT", "a5+": "RT", "a0-": "LS LEFT", "a0+": "LS RIGHT", "a1-": "LS UP", "a1+": "LS DOWN", "a2-": "RS LEFT", "a2+": "RS RIGHT", "a3-": "RS UP", "a3+": "RS DOWN"}
 
@@ -25,6 +25,11 @@ static func conf() -> Dictionary:      # the saved scheme, filled in with defaul
 	if int(c.get("v", 1)) < 4:      # a pushed stick is a tilt now; only a flicked one smashes
 		if c.has("opt") and c.opt.get("smash_mode") == "full": c.opt["smash_mode"] = "flick"
 		c["v"] = 4
+	if int(c.get("v", 1)) < 5:      # the parry is gone: RB grabs, B jumps again
+		c.erase("pad")
+		for part in ["key", "touch"]:
+			if c.has(part) and (c[part] as Dictionary).has("parry"): c[part]["grab"] = c[part].parry; c[part].erase("parry")
+		c["v"] = 5
 	for q in [["pad", PAD], ["key", KEYS], ["opt", OPTS], ["touch", TOUCH]]:
 		if not c.has(q[0]): c[q[0]] = (q[1] as Dictionary).duplicate(true)
 		for k in q[1]:
@@ -185,7 +190,7 @@ func touch(e: InputEvent, p: Vector2, right: float) -> bool:
 	if e is InputEventScreenTouch:
 		if e.pressed:
 			used = "touch"
-			for a in ["attack", "special", "jump", "dodge", "parry", "power"]:
+			for a in ["attack", "special", "jump", "dodge", "grab", "power"]:
 				var q := place(a, right)
 				if p.distance_to(q[0]) < BR * q[1] * 1.28: _grab(a, e.index, p)
 				if t_btn.has(e.index): return true

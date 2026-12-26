@@ -1,8 +1,8 @@
 extends RefCounted
 # The on-screen stick and buttons, drawn the same in the fight and in the CONTROLS screen.
 const Pad = preload("res://scripts/fight/pad.gd")
-const COL := {"attack": Color("ff5148"), "special": Color("4fc3ff"), "jump": Color("6fe06a"), "dodge": Color("c9a2ff"), "parry": Color("35f0c0"), "power": Color("ffcf3a")}
-const TXT := {"attack": "HIT", "special": "SPECIAL", "jump": "JUMP", "dodge": "DODGE", "parry": "PARRY", "power": "POWER"}
+const COL := {"attack": Color("ff5148"), "special": Color("4fc3ff"), "jump": Color("6fe06a"), "dodge": Color("c9a2ff"), "grab": Color("35f0c0"), "power": Color("ffcf3a")}
+const TXT := {"attack": "HIT", "special": "SPECIAL", "jump": "JUMP", "dodge": "DODGE", "grab": "GRAB", "power": "POWER"}
 static func paint(m, pad, R: float, edit: String, meter: float, font: Font) -> void:
 	var op: float = pad.c.opt.op; if edit != "": op = maxf(op, .3)
 	var q: Array = pad.place("stick", R); var at: Vector2 = pad.t_from if pad.t_id >= 0 and edit == "" else q[0]; var sr: float = Pad.SR * q[1]
