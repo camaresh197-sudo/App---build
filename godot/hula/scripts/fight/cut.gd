@@ -1,6 +1,6 @@
 extends RefCounted
-# Before and after the fight. Jake is a mess on the floor; the mess wants another go. He pulls himself together, puts his chili dogs away, slides the
-# Pretendo Bitch 2 into a visor, straps it on, takes a controller in each fist. All on a clock, so it can be skipped or stopped at any second.
+# Before and after the fight. Jake is a mess on the floor; the mess wants another go. He pulls himself together, puts his chili dogs away, opens his
+# pouch, straps the visor on, slides the Pretendo Bitch 2 into it and pulls a controller off each side. All on a clock, so it can be skipped or stopped at any second.
 const A = preload("res://scripts/fight/anim.gd")
 var L
 var on := false
@@ -16,7 +16,7 @@ var did := {}
 var bits: Array = []
 var beam: MeshInstance3D
 var C := {}
-const LEN := 17.2
+const LEN := 18.55
 static func V(x: float, y: float, z: float) -> Vector3: return Vector3(x, y, z)
 
 func setup(level) -> void:
@@ -28,24 +28,27 @@ func setup(level) -> void:
 		[36, {}], [62, stand, "b"],
 		# looks at the dog in his hand; one bite
 		[78, {"rh": V(-.15, -.18, .62), "er": .4, "tr": -.3, "hd": V(24, -8, 0)}], [100, {"hd": V(8, -34, 0)}], [122, {}],      # ...then at him
-		[140, {"rh": V(-.36, .30, .30), "er": 1.0, "hd": V(-4, -8, 0)}], [152, {"hd": V(6, -8, 0)}, "o"], [170, {"rh": V(-.34, .16, .36), "hd": V(2, -20, 0)}], [198, {}],
+		[140, {"rh": V(-.11, .41, .31), "er": 1.24, "tr": -.75, "hd": V(4, -8, 0)}], [152, {"hd": V(7, -8, 0)}, "o"], [170, {"rh": V(-.34, .16, .36), "er": 1.0, "tr": -.3, "hd": V(2, -20, 0)}], [198, {}],      # the end of the dog goes in his mouth
 		# the big one goes in his coat, a pat on the pocket for the other
 		[226, {"rh": V(-.02, -.62, .22), "er": .9, "tr": 0, "sp": V(8, -10, -6), "hd": V(34, 14, 0)}], [246, {"rh": V(-.04, -.78, .12)}, "i"], [258, {"rh": V(.10, -.60, .30), "gr": .1}], [268, {"rh": V(.02, -.70, .18)}, "i"], [278, {"rh": V(.10, -.58, .30)}], [288, {"rh": V(.02, -.70, .18)}, "i"],
-		# digs in the bag: out comes the console (his left) and the visor (his right)
-		[318, {"sp": V(12, 16, 0), "hd": V(38, 24, 0), "lh": V(-.20, -.66, .34), "rh": V(-.45, -.70, .30), "gl": .5, "gr": .5}], [330, {"lh": V(-.16, -.70, .30), "rh": V(-.42, -.74, .28)}], [342, {"lh": V(-.20, -.64, .34), "rh": V(-.46, -.68, .30)}],
-		[372, {"sp": V(0, 0, 0), "hd": V(16, 0, 0), "lh": V(.06, -.02, .62), "rh": V(.06, -.02, .62), "el": .3, "er": .3, "tl": 0, "tr": 0, "gl": .55, "gr": .55}, "b"], [410, {}],
-		# console into the cradle: click
-		[432, {"lh": V(-.02, -.04, .60), "rh": V(-.02, -.04, .60)}, "i"], [444, {"lh": V(.02, .0, .60), "rh": V(.02, .0, .60)}], [462, {}],
+		# (from here "lh" is his left, the pouch side) flips the pouch open, digs, out comes the visor
+		[310, {"lh": V(.15, -.46, .06), "rh": V(.16, -.82, .12), "el": .5, "er": .2, "gl": .3, "gr": .4, "sp": V(10, 0, 0), "hd": V(50, -26, 0)}], [328, {"lh": V(.11, -.36, -.04)}, "o"], [342, {"lh": V(.13, -.57, .05), "gl": .8}], [349, {"lh": V(.16, -.61, .03)}], [356, {"lh": V(.13, -.57, .05)}],
+		[384, {"lh": V(.24, -.23, .33), "sp": V(4, 0, 0), "hd": V(30, -18, 0)}], [404, {"lh": V(.06, -.02, .62), "rh": V(.06, -.02, .62), "el": .3, "er": .3, "gl": .55, "gr": .55, "sp": V(0, 0, 0), "hd": V(16, 0, 0)}, "b"], [420, {}],
 		# up and on
-		[496, {"lh": V(-.12, .56, .34), "rh": V(-.12, .56, .34), "el": 1.1, "er": 1.1, "hd": V(8, 0, 0), "sp": V(-6, 0, 0)}], [516, {"lh": V(-.02, .54, -.10), "rh": V(-.02, .54, -.10), "hd": V(22, 0, 0)}], [528, {"lh": V(.06, .52, -.24), "rh": V(.06, .52, -.24), "hd": V(26, 0, 0)}, "i"], [540, {"hd": V(-2, -6, 0)}],
-		[566, {"lh": V(.20, -.80, .16), "rh": V(.20, -.80, .16), "el": .3, "er": .3, "hd": V(-6, 0, 0), "sp": V(-2, 0, 0)}], [640, {"hd": V(0, -4, 0)}],
+		[440, {"lh": V(-.12, .56, .34), "rh": V(-.12, .56, .34), "el": 1.1, "er": 1.1, "hd": V(8, 0, 0), "sp": V(-6, 0, 0)}], [456, {"lh": V(-.02, .54, -.10), "rh": V(-.02, .54, -.10), "hd": V(22, 0, 0)}], [466, {"lh": V(.06, .52, -.24), "rh": V(.06, .52, -.24), "hd": V(26, 0, 0)}, "i"], [478, {"hd": V(-2, -6, 0)}],
+		# back in the pouch for the console, controllers still on its sides
+		[504, {"lh": V(.15, -.46, .06), "rh": V(.16, -.82, .12), "el": .5, "er": .2, "gl": .3, "gr": .4, "sp": V(10, 0, 0), "hd": V(50, -26, 0)}], [516, {"lh": V(.13, -.57, .05), "gl": .8}], [523, {"lh": V(.16, -.61, .03)}], [530, {"lh": V(.13, -.57, .05)}],
+		[558, {"lh": V(.24, -.23, .33), "sp": V(4, 0, 0), "hd": V(30, -18, 0)}], [578, {"lh": V(.06, -.02, .62), "rh": V(.06, -.02, .62), "el": .3, "er": .3, "gl": .55, "gr": .55, "sp": V(0, 0, 0), "hd": V(16, 0, 0)}, "b"],
+		# up to the visor and in: click
+		[604, {"lh": V(-.02, .46, .46), "rh": V(-.02, .46, .46), "el": 1.1, "er": 1.1, "hd": V(0, 0, 0)}], [622, {"lh": V(-.02, .48, .34), "rh": V(-.02, .48, .34)}, "i"], [632, {}],
+		[646, {"lh": V(.20, -.80, .16), "rh": V(.20, -.80, .16), "el": .3, "er": .3, "hd": V(-6, 0, 0), "sp": V(-2, 0, 0)}], [720, {"hd": V(0, -4, 0)}],
 		# hands to the sides of his face, a controller off each
-		[668, {"lh": V(-.02, .50, .36), "rh": V(-.02, .50, .36), "el": 1.2, "er": 1.2, "gl": .8, "gr": .8}], [684, {}], [696, {"lh": V(.86, .10, .30), "rh": V(.86, .10, .30), "el": 1, "er": 1, "hd": V(0, -4, 0), "p": V(0, -.09, 0), "lf": V(.14, 0, .12), "rf": V(.16, 0, -.12)}, "x"], [724, {}],
+		[748, {"lh": V(-.02, .50, .36), "rh": V(-.02, .50, .36), "el": 1.2, "er": 1.2, "gl": .8, "gr": .8}], [764, {}], [776, {"lh": V(.86, .10, .30), "rh": V(.86, .10, .30), "el": 1, "er": 1, "hd": V(0, -4, 0), "p": V(0, -.09, 0), "lf": V(.14, 0, .12), "rf": V(.16, 0, -.12)}, "x"], [804, {}],
 		# one two, and a crack of the neck
-		[738, {"lh": V(-.02, .02, .58), "rh": V(-.08, -.02, .46), "el": .45, "er": .5, "pr": V(2, -30, 0), "lf": V(.08, 0, .22), "rf": V(.10, 0, -.22)}], [746, {"lh": V(-.1, .08, 1.0), "pr": V(8, -52, 0)}, "x"], [754, {"lh": V(-.02, .02, .58)}], [762, {"rh": V(-.1, .08, 1.0), "pr": V(8, 26, 0), "ch": V(8, 14, 0)}, "x"], [772, {"rh": V(-.08, -.02, .46), "pr": V(2, -30, 0), "ch": V(8, -4, 0)}],
-		[790, {"hd": V(4, -10, 26)}, "b"], [806, {"hd": V(4, -10, -26)}, "b"], [824, {"hd": V(6, -14, 0)}], [846, {"rh": V(-.10, .12, .98), "tr": .6, "er": .6}, "b"], [886, {}], [906, {"rh": V(-.08, -.02, .46), "er": .5, "tr": .1}], [1040, {}]]
+		[818, {"lh": V(-.02, .02, .58), "rh": V(-.08, -.02, .46), "el": .45, "er": .5, "pr": V(2, -30, 0), "lf": V(.08, 0, .22), "rf": V(.10, 0, -.22)}], [826, {"lh": V(-.1, .08, 1.0), "pr": V(8, -52, 0)}, "x"], [834, {"lh": V(-.02, .02, .58)}], [842, {"rh": V(-.1, .08, 1.0), "pr": V(8, 26, 0), "ch": V(8, 14, 0)}, "x"], [852, {"rh": V(-.08, -.02, .46), "pr": V(2, -30, 0), "ch": V(8, -4, 0)}],
+		[870, {"hd": V(4, -10, 26)}, "b"], [886, {"hd": V(4, -10, -26)}, "b"], [904, {"hd": V(6, -14, 0)}], [926, {"rh": V(-.10, .12, .98), "tr": .6, "er": .6}, "b"], [966, {}], [986, {"rh": V(-.08, -.02, .46), "er": .5, "tr": .1}], [1120, {}]]
 	for k in K:      # the dogs are in the hand on his far side, the bag on the near one
-		if k[0] < 310: k[1] = _swap(k[1])
+		if k[0] < 640: k[1] = _swap(k[1])
 	C = A.clip(S, K, false, 1.0)
 
 func _swap(d: Dictionary) -> Dictionary:
@@ -56,7 +59,7 @@ func start() -> void:
 	cam_p = V(-1.6, 1.7, 9.6); cam_l = V(.2, .9, 0)
 	on = true; kind = "intro"; t = 0.0; did = {}; cam = true; snap = true; L.phase = "intro"; L.pt = 0.0
 	var h = L.hero; var j = L.jake; h.act("scene", "face"); j.act("scene", "idle"); j.hidden = true; j.pos = Vector2(3.0, 0); h.pos = Vector2(-3.4, 0); j.C["cut"] = C; j.shown = A.sample(C, 0.0)
-	h.rig.face("grin"); j.rig.hold = {"PadL": "", "PadR": "", "GunL": "", "GunR": "", "Visor": "", "Console": ""}; j.rig.hide_bones = {}; j.rig.screen("boot", 0.0)
+	h.rig.face("grin"); j.rig.hold = {"PadL": "", "PadR": "", "GunL": "", "GunR": "", "Visor": "", "Console": ""}; j.rig.hide_bones = {}; j.rig.screen("boot", 0.0); j.rig.ins = 0.0; j.rig.wear = 0.0; j.rig.bag = 0.0; j.rig.carry = 0.0; j.rig.flap = 0.0
 	# what is left of him
 	var K := [["GutsSausage", null], ["GutsCoil", L.arena.mat(Color("e65470"), .16, .05, Color("5a1020"), .25)], ["GutsChunk", null], ["GutsBun", null], ["GutsChunk", L.arena.mat(Color("ffd000"), .2, 0, Color("a87000"), .4)]]; var r := RandomNumberGenerator.new(); r.seed = 5
 	for i in 44:
@@ -97,32 +100,41 @@ func tick(dt: float) -> void:
 	# --- cameras
 	if once("c1", BORN + 1.15): shot(V(1.15, 1.75, 3.7), V(2.85, 1.42, 0), 30, 2.0, true)
 	if once("c2", BORN + 3.45): shot(V(1.3, 1.35, 3.9), V(2.9, 1.22, 0), 32, 2.0, true)
-	if once("c3", BORN + 5.95): shot(V(1.45, 1.75, 3.0), V(2.75, 1.45, 0), 32, 2.0, true)
-	if once("c4", BORN + 9.1): shot(V(.75, 1.80, 1.5), V(2.8, 1.78, 0), 28, 1.2, true)
-	if once("c5", BORN + 11.0): shot(V(.9, 1.6, 4.6), V(2.7, 1.35, 0), 32, 2.0, true)
-	if once("c6", BORN + 13.0): shot(V(-.6, 1.5, 9.8), V(.2, 1.3, 0), 30, 3.0)
+	if once("c3", BORN + 4.93): shot(V(1.55, 1.68, 2.55), V(2.9, 1.24, .08), 34, 2.0, true)      # the pouch
+	if once("c3b", BORN + 6.5): shot(V(1.3, 1.65, 3.2), V(2.75, 1.45, 0), 32, 2.0, true)         # visor on
+	if once("c3c", BORN + 8.27): shot(V(1.55, 1.68, 2.55), V(2.9, 1.24, .08), 34, 2.0, true)      # the pouch again
+	if once("c3d", BORN + 9.45): shot(V(1.2, 1.7, 2.9), V(2.75, 1.55, 0), 32, 2.0, true)         # console in
+	if once("c4", BORN + 10.75): shot(V(.75, 1.80, 1.5), V(2.8, 1.78, 0), 28, 1.2, true)
+	if once("c5", BORN + 12.33): shot(V(.9, 1.6, 4.6), V(2.7, 1.35, 0), 32, 2.0, true)
+	if once("c6", BORN + 14.33): shot(V(-.6, 1.5, 9.8), V(.2, 1.3, 0), 30, 3.0)
 	# --- faces, sounds, props
-	r.hide_bones["prop_chest_pistol"] = 1.0; r.hide_bones["prop_chili_dog"] = 0.0 if f > 243.0 else (1.0 if f < 226.0 else lerpf(1.0, .5, (f - 226.0) / 17.0)); r.hide_bones["prop_console"] = 0.0 if f > 340.0 else 1.0
-	r.face("shock" if f < 60 else ("calm" if f < 124 else ("yell" if f < 146 else ("chew" if f < 200 else ("calm" if f < 370 else ("grin" if f < 560 else ("shock" if f < 640 else "angry")))))))
+	r.hide_bones["prop_chest_pistol"] = 1.0; r.hide_bones["prop_chili_dog"] = 0.0 if f > 243.0 else (1.0 if f < 226.0 else lerpf(1.0, .5, (f - 226.0) / 17.0)); r.hide_bones["prop_console"] = 0.0 if f > 530.0 else 1.0
+	r.face("shock" if f < 60 else ("calm" if f < 124 else ("yell" if f < 146 else ("chew" if f < 200 else ("calm" if f < 370 else ("grin" if f < 646 else ("shock" if f < 720 else "angry")))))))
 	if once("bite", BORN + 2.45): L.sfx("bite"); for i in 9: L.fx.add(L.fx.H, r.pts.get("HD", V(X, 1.8, .2)) + V(-.1, -.05, .2), V(randf_range(-1.4, .2), randf_range(.2, 1.4), randf_range(0, .8)), .6, .035, 0.0, Color(.45, .16, .06, 1.0), 0, 0.0, .5, -7.0)
 	if once("look", BORN + 2.0): h.rig.face("disgust")
 	if once("pk", BORN + 4.05): L.sfx("pocket")
 	if once("pk2", BORN + 4.5): L.sfx("pocket")
 	if once("pk3", BORN + 4.82): L.sfx("pocket")
-	if once("zip", BORN + 5.3): L.sfx("strap")
+	if once("open", BORN + 5.2): L.sfx("strap")
+	if once("dig", BORN + 5.7): L.sfx("pocket")
+	if once("on", BORN + 7.7): L.sfx("strap")
+	if once("dig2", BORN + 8.6): L.sfx("pocket")
 	var H: Dictionary = r.hold
-	H["Console"] = "" if f < 344 else ("front" if f < 432 else ""); H["Visor"] = "" if f < 344 else ("front" if f < 516 else "head"); H["PadL"] = "" if f < 344 else ("frontL" if f < 516 else ("headL" if f < 686 else "hand")); H["PadR"] = "" if f < 344 else ("frontR" if f < 516 else ("headR" if f < 686 else "hand"))
-	r.dock = clampf(1.0 - (f - 410.0) / 22.0, 0.0, 1.0) if f >= 344.0 else 1.0; r.wear = smoothstep(486.0, 516.0, f)
-	if once("dock", BORN + 7.2): L.sfx("click"); L.fx.star(Vector2(X - .5, 1.5), .5, Color.WHITE); L.cam_kick(.15)
-	if once("on", BORN + 8.75): L.sfx("strap")
-	r.screen("boot" if f < 640 else ("fire" if f > 840 and f < 890 else "angry"), 0.0 if f < 566 else (1.0 if f > 590 or int(t * 24.0) % 2 == 0 else .25))
-	r.game(1.0 if f >= 356 else 0.0)
-	if once("boot", BORN + 9.45): L.sfx("boot")
-	if once("eyes", BORN + 10.67): L.sfx("smash_go"); L.flash = .35; L.flash_c = Color("ffcf3a"); h.rig.face("determined")
-	if once("snap", BORN + 11.45): L.sfx("click"); L.sfx("whoosh_m"); L.fx.star(Vector2(X - .2, 2.0), .7, Color("ffcf3a")); L.cam_kick(.2)
-	if once("j1", BORN + 12.4): L.sfx("whoosh_s")
-	if once("j2", BORN + 12.65): L.sfx("whoosh_s")
-	if once("pt", BORN + 14.0): L.sfx("whoosh_m"); h.act("scene", "idle")
+	H["Visor"] = "" if f < 356 else ("front" if f < 462 else "head"); H["Console"] = "front" if f >= 530 and f < 622 else ""
+	for q in ["L", "R"]: H["Pad" + q] = "" if f < 530 else (("front" if f < 622 else ("head" if f < 766 else "")) + q if f < 766 else "hand")
+	r.flap = smoothstep(312.0, 328.0, f) * (1.0 - smoothstep(562.0, 578.0, f))
+	r.bag = smoothstep(356.0, 384.0, f) if f < 500.0 else smoothstep(530.0, 558.0, f)      # out of the pouch
+	r.carry = smoothstep(384.0, 404.0, f) if f < 500.0 else smoothstep(558.0, 578.0, f)    # from one hand to two
+	r.wear = smoothstep(432.0, 462.0, f); r.ins = smoothstep(604.0, 622.0, f)
+	if once("dock", BORN + 10.37): L.sfx("click"); L.fx.star(Vector2(X - .5, 2.05), .1, Color.WHITE); L.cam_kick(.15)
+	r.screen("boot" if f < 720 else ("fire" if f > 920 and f < 970 else "angry"), 0.0 if f < 646 else (1.0 if f > 670 or int(t * 24.0) % 2 == 0 else .25))
+	r.game(1.0 if f >= 530 else 0.0)
+	if once("boot", BORN + 10.78): L.sfx("boot")
+	if once("eyes", BORN + 12.0): L.sfx("smash_go"); L.flash = .35; L.flash_c = Color("ffcf3a"); h.rig.face("determined")
+	if once("snap", BORN + 12.78): L.sfx("click"); L.sfx("whoosh_m"); L.fx.star(Vector2(X - .2, 2.0), .7, Color("ffcf3a")); L.cam_kick(.2)
+	if once("j1", BORN + 13.73): L.sfx("whoosh_s")
+	if once("j2", BORN + 13.98): L.sfx("whoosh_s")
+	if once("pt", BORN + 15.33): L.sfx("whoosh_m"); h.act("scene", "idle")
 	if t >= LEN: done_now()
 
 func skip() -> void: done_now()
@@ -130,7 +142,7 @@ func done_now() -> void:
 	on = false; cam = false; kind = ""; var h = L.hero; var j = L.jake
 	for b in bits: (b[0] as Node).queue_free()
 	bits = []; if beam: beam.queue_free(); beam = null
-	var r = j.rig; r.hold = {"PadL": "hand", "PadR": "hand", "GunL": "", "GunR": "", "Visor": "head", "Console": ""}; r.hide_bones = {"prop_chili_dog": 0.0, "prop_console": 0.0}; r.dock = 0.0; r.wear = 1.0; r.screen("angry")
+	var r = j.rig; r.hold = {"PadL": "hand", "PadR": "hand", "GunL": "", "GunR": "", "Visor": "head", "Console": ""}; r.hide_bones = {"prop_chili_dog": 0.0, "prop_console": 0.0}; r.ins = 1.0; r.wear = 1.0; r.bag = 1.0; r.carry = 1.0; r.flap = 0.0; r.screen("angry")
 	j.hidden = false; h.pos = Vector2(-4.2, 0); j.pos = Vector2(4.2, 0); h.face = 1; j.face = -1; h.act("scene", "idle"); j.act("scene", "idle"); h.rate = 1.0; j.rate = 1.0
 	L.stop_sfx("boot"); L.stop_sfx("reform"); L.phase = "ready"; L.pt = 0.0
 
@@ -141,6 +153,6 @@ func draw(R: float, H: float) -> void:
 	elif t < 2.1: L.txt(Vector2(R * .5, 84), "CONTINUE?", 40, Color("ffd84a"), 1, 10); L.txt(Vector2(R * .5, 140), str(9 - int((t - 1.1) / .33)), 54, Color.WHITE, 1, 10)
 	elif t < BORN + .9: L.txt(Vector2(R * .5, 96), "+1 LIFE", 46, Color("8dffa0") if int(t * 10.0) % 2 else Color.WHITE, 1, 10)
 	var c := t - BORN
-	if c > 9.5 and c < 10.7: L.txt(Vector2(R * .5, H - 44), "PRETENDO BITCH 2  -  LOADING...", 18, Color("6fe8ff"), 1, 5)
-	if c > 12.6: var k := clampf((c - 12.6) * 5.0, 0.0, 1.0); L.m.draw_rect(Rect2(0, H - 104, R * k, 64), Color(.80, .10, .14, .92)); L.m.draw_rect(Rect2(0, H - 104, R * k, 4), Color("ffcf3a")); L.txt(Vector2(R * .5 + (1.0 - k) * 300.0, H - 58), "JAKE: SECOND HELPING", 42, Color(1, .96, .86, k), 1, 10, .12)
+	if c > 10.83 and c < 12.03: L.txt(Vector2(R * .5, H - 44), "PRETENDO BITCH 2  -  LOADING...", 18, Color("6fe8ff"), 1, 5)
+	if c > 13.93: var k := clampf((c - 13.93) * 5.0, 0.0, 1.0); L.m.draw_rect(Rect2(0, H - 104, R * k, 64), Color(.80, .10, .14, .92)); L.m.draw_rect(Rect2(0, H - 104, R * k, 4), Color("ffcf3a")); L.txt(Vector2(R * .5 + (1.0 - k) * 300.0, H - 58), "JAKE: SECOND HELPING", 42, Color(1, .96, .86, k), 1, 10, .12)
 	if t > .6: L.txt(Vector2(R - 60, H - 8), "TAP TO SKIP" if L.pad.used == "touch" else "ANY BUTTON: SKIP", 11, Color(1, 1, 1, .55), 2, 0)

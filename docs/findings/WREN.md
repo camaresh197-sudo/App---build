@@ -811,3 +811,8 @@ Suit hips are at 1.37 m, the hero's at 0.78 m, and the ratios differ per limb (l
 - A single ball on the fist also passes through a close target. Test limb capsule against body capsules.
 - `smash_mode` "full" made any push past 0.55 a smash, so the tilts existed but could not be reached.
 - Kill lines inside the camera's follow range = dying on screen: cap the camera first, then put the lines past that.
+
+### W393 (Wren v40, 2026-12-26) Fight intro: aim a held prop by solving on the rig
+- Jake's dog is its own bone (`prop_chili_dog`) lying across the fist, so posing the hand at his mouth bites the hand. A tiny search over hand position, elbow and wrist twist on the real rig puts the dog's end on the mouth exactly.
+- Poses are mirrored at draw time (he faces -1): for swapped keys in `cut.gd`, "lh" is his left, the pouch side.
+- `prop_fanny_pack`'s highest vertices are its belt loop; the bag's front top slopes down from about y .97 to .95.

@@ -27,6 +27,8 @@
 - Plan: finish 1-2 and commit; then 3-4 as a pure restructure, checked by identical seeded sims and qa `play`.
 - Parry no longer works in hitstun (request 2 overrides the earlier "at any time" there); tell the user.
 
+- User, 2026-12-26, verbatim: "When Jake takes the last bite before he puts on his headset he bites his hand rather than the chili dog. Also, the pretendo bitch 2 and accessories are in that pouch. Not from thin air. Have him open the pouch, put on the head attachment, insert the console, then pull off the controllers". DONE in `cut.gd` / `rig_jake.gd` (`bag`, `carry`, `wear`, `ins`, `flap`); intro is 1.35 s longer (W393).
+
 - Knock-out lines (user, 2026-12-25: "a little bit further in each direction"): x +-18.5, top 17.5, bottom -11.5 (`BLAST` in level.gd; the camera limits in `_camera` go with it). Check with qa mode `edge`.
 - 3 lives each; stars = lives left. Smash reach = how far the stick is pushed (touch: how far you drag off HIT); holding charges.
 - Jake's level is `.30 + .16 * lives lost`, his damage x .86 (eased once to .20 and .78; the user, 2026-12-25: "I didn't find him too hard", so put back; then hero bots of .3 to .6 won 7 of 9) (+.10 powered up).

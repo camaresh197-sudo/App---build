@@ -31,8 +31,13 @@ var _sw := {}                      # cloth springs
 var _bv := 0.0
 var _bp := 0.0
 var _lv := Vector3.ZERO
-var dock := 0.0                     # intro: how far the console still is from the visor's cradle
+var ins := 1.0                      # intro: 0 = console in his hands, 1 = in the visor's cradle
 var wear := 1.0                     # intro: 0 = visor in his hands, 1 = on his face
+var bag := 1.0                      # intro: 0 = what he is pulling out is still in the pouch
+var carry := 1.0                    # intro: 0 = held by the pouch hand alone, 1 = by both
+var flap := 0.0                     # the pouch lid, 1 = open
+var lid: MeshInstance3D
+var hole: MeshInstance3D
 var _swing := Vector2.ZERO
 var _swv := Vector2.ZERO
 
@@ -64,6 +69,11 @@ func build() -> void:
 		for q in [loop, cord]:
 			var mi := MeshInstance3D.new(); mi.mesh = q; mi.material_override = red; mi.visible = false; sk.add_child(mi); two.append(mi)
 		straps[sd] = two
+	for q in [[Vector3(.158, .013, .152), Color("a8905e")], [Vector3(.128, .007, .112), Color("120c08")]]:      # rounded: a lid and a dark mouth
+		var bm := CylinderMesh.new(); bm.top_radius = .5; bm.bottom_radius = .5; bm.height = 1.0; bm.radial_segments = 24; bm.rings = 0; var m := StandardMaterial3D.new(); m.albedo_color = q[1]; m.roughness = .85
+		var mi := MeshInstance3D.new(); mi.mesh = bm; mi.material_override = m; sk.add_child(mi)
+		if lid == null: lid = mi
+		else: hole = mi
 	for q in [["Visor", 0.92], ["Console", 0.92], ["PadL", 1.1], ["PadR", 1.1], ["GunL", 1.25], ["GunR", 1.25]]: (props[q[0]] as Node3D).set_meta("k", q[1])
 	var sh := Shader.new(); sh.code = "shader_type spatial;\nrender_mode unshaded;\nuniform sampler2D tex : source_color, filter_linear;\nuniform vec2 grid = vec2(1.0, 1.0);\nuniform vec2 cell = vec2(0.0, 0.0);\nuniform float on = 1.0;\nvoid fragment(){ float gl = on * (0.95 + 0.05 * sin(TIME * 47.0)); vec3 c = texture(tex, (clamp(UV, 0.0, 1.0) + cell) / grid).rgb; ALBEDO = mix(vec3(0.012, 0.013, 0.02), c * 1.3, gl); }"
 	for nm in ["Visor", "Console"]:
@@ -211,6 +221,13 @@ func _props(dt: float, vel: Vector3) -> void:
 	var hl := _hand("l"); var hr := _hand("r")
 	var front := Transform3D.IDENTITY; var up := (hl[3] + hr[3] as Vector3).normalized(); var ax := (hl[0] - hr[0] as Vector3).normalized(); if ax.length() < 0.5: ax = Vector3.RIGHT
 	up = (up - ax * up.dot(ax)).normalized(); front = Transform3D(Basis(ax, up, ax.cross(up)), ((hl[0] as Vector3) + (hr[0] as Vector3)) * 0.5)
+	if carry < 1.0: front = Transform3D(Basis.IDENTITY, (hl[0] as Vector3) + Vector3(0, .07, .02)).interpolate_with(front.orthonormalized(), carry)
+	# the pouch on his left hip: its lid, the dark inside, and where things come from
+	var fb: int = ix["prop_fanny_pack"]; var PD := (G[fb] as Transform3D).basis * (RB[fb] as Basis).transposed()
+	var at := func(q: Vector3) -> Vector3: return (G[fb] as Transform3D).origin + PD * (q - H[fb])
+	var lb := PD.orthonormalized() * Basis(Vector3.RIGHT, .19 - flap * 2.0)      # the top of the bag falls away to the front
+	lid.transform = Transform3D(lb * Basis.from_scale(Vector3(.158, .013, .152)), (at.call(Vector3(.217, .966, .055)) as Vector3) + lb * Vector3(0, 0, .076))
+	hole.visible = flap > .05; hole.transform = Transform3D(PD.orthonormalized() * Basis(Vector3.RIGHT, .19) * Basis.from_scale(Vector3(.128, .007, .112)), at.call(Vector3(.217, .954, .128)))
 	# a controller let go of swings from its wrist strap
 	_swv += ((Vector2(-vel.z, vel.x) * 0.10 - _swing) * 90.0 - _swv * 5.0) * clampf(dt, 0.0, 0.033); _swing = (_swing + _swv * clampf(dt, 0.0, 0.033)).limit_length(1.4)
 	for n in props:
@@ -229,12 +246,14 @@ func _props(dt: float, vel: Vector3) -> void:
 			"front": t = front
 			"frontL": t = front * Transform3D(FLIP, Vector3(0.128, 0.0, 0.0))
 			"frontR": t = front * Transform3D(FLIP, Vector3(-0.128, 0.0, 0.0))
-		if w.begins_with("front"):      # held out in front of him: the visor nearest his face, the console with its controllers coming in from further out
+		if w.begins_with("front"):      # held out in front of him: the visor on its way to his face, the console and its controllers on their way into it
 			var side := 0.128 if w == "frontL" else (-0.128 if w == "frontR" else 0.0)
 			var con: bool = n != "Visor"
-			var a := front * Transform3D(Basis.IDENTITY, Vector3(side, 0.03 + (0.16 * dock if con else 0.0), (0.066 + 0.05 * dock) if con else 0.0)); var b := face_t * Transform3D(Basis.IDENTITY, Vector3(side, 0.002, 0.066 if con else 0.0))
+			var a := front * Transform3D(Basis.IDENTITY, Vector3(side, 0.03, 0.0)); var b := face_t * Transform3D(Basis.IDENTITY, Vector3(side, 0.002, 0.066 if con else 0.0))
 			if w in ["frontL", "frontR"]: a.basis = a.basis * FLIP; b.basis = b.basis * FLIP
-			t = Transform3D(Basis(a.basis.orthonormalized().get_rotation_quaternion().slerp(b.basis.orthonormalized().get_rotation_quaternion(), wear)), a.origin.lerp(b.origin, wear))
+			var u := ins if con else wear
+			t = Transform3D(Basis(a.basis.orthonormalized().get_rotation_quaternion().slerp(b.basis.orthonormalized().get_rotation_quaternion(), u)), a.origin.lerp(b.origin, u))
+			if bag < 1.0: t.origin = (at.call(Vector3(.22, .93, .12)) as Vector3).lerp(t.origin, bag); k *= lerpf(.2, 1.0, bag)
 		mi.transform = Transform3D(t.basis * Basis.from_scale(Vector3.ONE * k), t.origin)
 	for sd in ["l", "r"]: _strap(sd)
 
