@@ -39,3 +39,4 @@ The scores were also used to tune v5, so they lean its way; nobody has listened 
 - RULE: the music never makes way for the words. Taken out of v6: band stop under "are okay", 2 dB lower band while he sings (GAP), treble cut on consonants (SPOT), quieter ballad. Also filled: older stops under "I want", "Not Jeff", "aren't gay", the last "chili dogs". Kept: tape stop at "Oh wait um".
 - Words heard .896 (v6 .901, same run). build_v5.py makes v7 now; `cutlines.py SONG.wav OUT FIRST LAST` cuts the lines. The game still plays v5.
 - Approval: lines 1-4 sent, none approved yet. Next: his answer, then lines 5-8 (24 in all).
+- Line 1: "kind of crackle sounding" (user). Suspects: the pan sizzle under it (hiss + pops; the voice's raw take has no extra spikes) and the `air` fuzz in lead(). Sent A = `SIZ=0`, B = `SIZ=0 AIR=0`; make the picked one the default.

@@ -38,7 +38,7 @@ def comp(x, thr=-24, ratio=3.2, up=8, a=.004, r=.09):
 def deess(x, soft=0):      # soft: 1 where a weak consonant lives. There only what is loud against the vowels of the line goes; measured against the moment an F is all hiss, and "Jeff" lost it ("not yet")
     s = eq(x, "high", 5200, 4); e = np.sqrt(np.maximum(eq(s ** 2, "low", 40, 1), 1e-10)); a = np.sqrt(np.maximum(eq(x ** 2, "low", 8, 1), 1e-10)); g = np.clip(1 - .42 * a / e, 0, .75); k = np.clip(1 - .42 * max(np.percentile(a, 85), 1e-5) / e, 0, .75); return x - s * (g + (k - g) * soft)
 def lead(x, soft=0):      # clear and close, without the fuzz
-    x = eq(x, "high", 115, 3); x = x - .30 * eq(eq(x, "high", 230), "low", 520); x = x + .38 * eq(x, "high", 2600, 1); x = comp(deess(x, soft)); air = eq(np.tanh(6 * eq(x, "high", 4500)), "high", 7500, 3); x = np.tanh(1.25 * x) / 1.25; return x + .035 * air
+    x = eq(x, "high", 115, 3); x = x - .30 * eq(eq(x, "high", 230), "low", 520); x = x + .38 * eq(x, "high", 2600, 1); x = comp(deess(x, soft)); air = eq(np.tanh(6 * eq(x, "high", 4500)), "high", 7500, 3); x = np.tanh(1.25 * x) / 1.25; return x + float(os.environ.get("AIR", ".035")) * air
 HARD = {"jeff": 7, "off": 5}      # dB above 2.2 kHz. Only the words that lost their F: brighter everywhere, or in the ballad, sounds worse and is heard worse
 def hard(n, L):
     g = np.zeros(L); [g.__setitem__(slice(max(0, int((p - .07) * SR)), int((p + d) * SR)), HARD[w]) for w, p, d, m in notes(n) if w in HARD]; k = np.hanning(1323); return np.convolve(g, k / k.sum(), "same")
