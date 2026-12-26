@@ -282,11 +282,13 @@ func _arms_own(t) -> Array:
 		for s in [["CH", side + "E", 3], [side + "E", side + "H", 0]]:      # the upper arm from a third out: it starts inside him
 			for k in range(s[2], 7):
 				var c: Vector3 = (T[s[0]] as Vector3).lerp(T[s[1]], k / 6.0)
-				if t.who == "hero":
-					var up: Vector3 = (t.rig.h.j.head as Node3D).global_basis.y.normalized(); var rel: Vector3 = c - (T.HD + up * .2); var y: float = rel.dot(up); var r: float = (rel - up * y).length()
-					if r < .46 and absf(y) < .09: out.append([minf(.46 - r, .09 - absf(y)), "own arm in hat"])
 				var d: float = .2 - c.distance_to(T.HD)
-				if d > 0.0: out.append([d, "own arm in head"])
+				if d > 0.0: out.append([d, "own arm in head", "%s%d" % [side, k + (0 if s[2] else 10)]])
+	if t.who == "hero":      # the hat as it is drawn: hero3d's own brim and crown, sleeve and fingers against them
+		var h = t.rig.h; var hn: Node3D = h.j.hat; var bs: Vector3 = hn.global_basis.get_scale(); var sc := minf(bs.x, minf(bs.y, bs.z))
+		for side in ["l", "r"]:
+			var g: float = h._arm_gap(side, hn, sc) * sc
+			if g < 0.0: out.append([-g, "own arm in hat", side])
 	return out
 func _fit(L) -> void:
 	L.cut.done_now(); _go(L, 150); var h = L.hero; var j = L.jake
@@ -314,11 +316,12 @@ func _fit(L) -> void:
 		_face_off(L, 6.0)
 		for n in who.C:
 			if not (who.C[n] is Dictionary): continue
-			who.act("scene", n); who.bt = 99.0; var worst := 0.0; var len: float = float(who._cl().n)
+			who.act("scene", n); who.bt = 99.0; var worst := 0.0; var where := ""; var len: float = float(who._cl().n)
 			for i in int(len) + 1:
 				who.cf = float(i); who.draw_pose(1.0 / 60.0, 0.0)
-				for q in _arms_own(who): worst = maxf(worst, q[0])
-			if worst > .05: bad += "%s %.2f  " % [n, worst]
+				for q in _arms_own(who):
+					if q[0] > worst: worst = q[0]; where = "f%d %s %s" % [i, q[1], q[2]]
+			if worst > .02: bad += "%s %.2f (%s)  " % [n, worst, where]
 		print("%s arms through his own hat or head: %s" % [who.who, bad])
 
 # staged moments

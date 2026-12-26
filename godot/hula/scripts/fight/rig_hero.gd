@@ -4,6 +4,7 @@ const A = preload("res://scripts/fight/anim.gd")
 const HIP := 0.834
 const MID := 0.92          # the point he flips about
 const ARM := 0.3
+const BRIM_GAP := 0.03      # metres kept between an arm and the sombrero
 var h                      # hero3d
 var tilt: Node3D           # the flip pivot
 var pts := {}              # joint -> world position, filled by apply()
@@ -42,6 +43,7 @@ func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
 	var ang := rel.get_angle(); if ang > PI: ang -= TAU
 	if absf(ang) > 1.35: rel = Quaternion(rel.get_axis(), clampf(ang, -1.35, 1.35))
 	(j.neck as Node3D).quaternion = Quaternion.IDENTITY.slerp(rel, 0.25); (j.neck2 as Node3D).quaternion = Quaternion.IDENTITY.slerp(rel, 0.3); (j.head as Node3D).quaternion = Quaternion.IDENTITY.slerp(rel, 0.45)
+	_hair(dt, vel, cb)      # before the arms: they have to know where the hat is
 	for q in [[1.0, "r", 18, 24, 0], [-1.0, "l", 21, 27, 1]]:
 		var s: float = q[0]; var sd: String = q[1]; var o: int = q[4]
 		# leg
@@ -59,13 +61,6 @@ func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
 		# arm
 		var hv := A.v3(a, q[2]); hv.x *= s
 		var cl: Node3D = j["clav_" + sd]; cl.rotation = Vector3(0, -s * clampf(hv.z * 0.22, -0.2, 0.25), s * clampf(hv.y * 0.32 + 0.05, -0.05, 0.42))
-		var ct := _rel(cl); var sh: Node3D = j["shoulder_" + sd]; var sp0 := ct * sh.position
-		var ra := A.reach(sp0, sp0 + hv * ARM * 2.0, ARM, ARM, A.elbow(a[30 + o], s))
-		var ay: Vector3 = -(ra[2] as Vector3); var u: Vector3 = hv.normalized(); var ep := A.elbow(a[30 + o], s); ep = (ep - u * ep.dot(u)).normalized()
-		var az := -(ep - ay * ep.dot(ay)).normalized(); var ab := Basis(ay.cross(az).normalized(), ay, az)
-		sh.basis = ct.basis.inverse() * ab
-		(j["uarm_" + sd] as Node3D).rotation = Vector3.ZERO
-		(j["elbow_" + sd] as Node3D).rotation = Vector3(-acos(clampf((ra[2] as Vector3).dot(ra[3]), -1.0, 1.0)), 0, 0)
 		var tw: float = -s * (a[32 + o] + 1.0) * PI * 0.5
 		(j["fore_" + sd] as Node3D).rotation = Vector3(0, tw * 0.5, 0)
 		(j["hand_" + sd] as Node3D).rotation = Vector3(0, tw * 0.5, 0)
@@ -74,10 +69,36 @@ func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
 			(j["fg%d_%s" % [f, sd]] as Node3D).rotation = Vector3(-g * 1.5 - 0.12, 0, (f - 1.5) * 0.12 * (1.0 - g))
 			(j["fh%d_%s" % [f, sd]] as Node3D).rotation = Vector3(-g * 1.7 - 0.1, 0, 0)
 		(j["thumb_" + sd] as Node3D).rotation = Vector3(-g * 0.75, 0, 0.7 * s * (1.0 - g * 0.55)); (j["thtip_" + sd] as Node3D).rotation = Vector3(-g * 0.9, 0, 0)
+		_arm(sd, s, hv, a[30 + o])      # after the fingers: they are part of what has to clear
 		h._hand_web(sd)
-	_hair(dt, vel, cb)
 	h.face_update(); h._rig_sync(); h._neck_skin_sync()
 	_points()
+
+func _solve(sd: String, s: float, hv: Vector3, out: float) -> void:
+	var j: Dictionary = h.j; var cl: Node3D = j["clav_" + sd]; var ct := _rel(cl); var sh: Node3D = j["shoulder_" + sd]; var sp0 := ct * sh.position
+	var ra := A.reach(sp0, sp0 + hv * ARM * 2.0, ARM, ARM, A.elbow(out, s))
+	var ay: Vector3 = -(ra[2] as Vector3); var u: Vector3 = hv.normalized(); var ep := A.elbow(out, s); ep = (ep - u * ep.dot(u)).normalized()
+	var az := -(ep - ay * ep.dot(ay)).normalized(); var ab := Basis(ay.cross(az).normalized(), ay, az)
+	sh.basis = ct.basis.inverse() * ab
+	(j["uarm_" + sd] as Node3D).rotation = Vector3.ZERO
+	(j["elbow_" + sd] as Node3D).rotation = Vector3(-acos(clampf((ra[2] as Vector3).dot(ra[3]), -1.0, 1.0)), 0, 0)
+
+# the arm goes round the sombrero, not through it: the hand is taken out wide, then down, as little as clears the brim
+func _arm(sd: String, s: float, hv: Vector3, out: float) -> void:
+	_solve(sd, s, hv, out)
+	var hat: Node3D = h.j.hat
+	if not hat.visible: return
+	var bs := hat.global_basis.get_scale(); var sc := minf(bs.x, minf(bs.y, bs.z))
+	var keep := BRIM_GAP / sc
+	if h._arm_gap(sd, hat, sc) >= keep: return
+	var wide := Vector3(s * maxf(absf(hv.x), 0.75), hv.y, hv.z); var low := Vector3(wide.x, minf(hv.y, -0.3), maxf(hv.z, 0.3))
+	var lo := 0.0; var hi := 1.0
+	for i in 7:
+		var k := (lo + hi) * 0.5
+		_solve(sd, s, hv.lerp(wide, k * 2.0) if k < 0.5 else wide.lerp(low, k * 2.0 - 1.0), out)
+		if h._arm_gap(sd, hat, sc) >= keep: hi = k
+		else: lo = k
+	_solve(sd, s, hv.lerp(wide, hi * 2.0) if hi < 0.5 else wide.lerp(low, hi * 2.0 - 1.0), out)
 
 # the hair and the hat are thrown about by how fast he moves
 func _hair(dt: float, vel: Vector3, cb: Basis) -> void:

@@ -824,3 +824,7 @@ Suit hips are at 1.37 m, the hero's at 0.78 m, and the ratios differ per limb (l
 ### W395 (Wren v40, 2026-12-26) Fight: the sombrero rules out overhead arms; measure clipping with qa `fit`
 - The hero's brim is ~0.9 m wide at forehead height, so hands raised over his head pass through it. Throws keep hands at shoulder height or below.
 - qa mode `fit` measures throws (held body in thrower, own arms in hat) and lists the other clips that graze. Set `bt = 99` after `act()` there, or `draw_pose` shows the previous pose.
+
+### W396 (Wren v40, 2026-12-26) Fight: measure the sombrero with hero3d._arm_gap, not a guessed disc
+- My own hat proxy passed poses whose arms still crossed the brim. `hero3d._arm_gap(side "l"/"r", j.hat, scale)` is the drawn shape; rig_hero `_arm` uses it to steer arms round it after the fingers are posed.
+- In fight poses a key's `lh` drives the drawn LEFT hand only when face = 1; mirrored at face = -1.
