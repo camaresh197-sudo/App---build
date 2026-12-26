@@ -461,3 +461,25 @@ After `split_head_morphs.py`: singing 136-147 fps, intro/announce 153-173 fps, t
   quiet prelude bed under timer/announcer; boss follow spots + cone shafts off so the light behind Trump is not blown
   out; new stumble/backward-fall clip + helicopter (user: "what kind of plane is that? I feel like you need plane
   references", "Use a helicopter").
+
+## v6 GLB: 71c5966 face/hair regression rolled back on the audit mesh (2026-12-25)
+User: "The trump 3d model got worse" -> "Roll it back and apply proper fixes". `71c5966` had replaced the MakeHuman
+vertex-colour face paint (`COLOR_0` on head/brow/eye) with a flat procedural #D49B7A albedo + ORM, darkened `brow`
+to `[0.46,0.35,0.19]`, switched `hair_cards` from `BLEND` to `MASK 0.36` (fuzzy fringe over the forehead) and painted
+a blonde sideburn fade onto the skin texture. In-engine Godot 4.6.3 captures on the giant screen showed the flat
+mottled orange face, thick greenish brows and stiff fringe against the natural v5 face.
+
+`tools/trump_anthem/restore_v5_look.py OLD.glb NEW.glb OUT.glb` builds the shipped `godot/hula/art/trump_anthem.glb`
+from `6e971f0` (v5 look) and `71c5966` (audit mesh):
+- transfers v5 `COLOR_0` onto the welded `head_face` / `head_static` / brow / eye primitives by nearest vertex
+  (head_face max 0.17 mm; decimated static mean 0.014 mm, max 4.4 mm)
+- drops the head albedo/ORM maps and restores `head_skin` white / 0.65; `brow` white / 0.70 / doubleSided
+- `hair_cards` back to `BLEND` with the v5 hair texture; `hair_under` v5 colour / 0.72 / doubleSided
+- keeps the audit mesh (57 meshes, welded head, 26 morph keys, sparse morph targets), tie spring skinning, jaw/brow
+  animation, quaternion fixes, suit/tie PBR maps, smoothed weights and perf trims
+- drops the 2 head images, compacts the buffer (remapping sparse morph bufferViews) and declares `extensionsUsed`
+
+Result: 23.37 MB GLB. Compare stills: `preview/trump_compare/{v5,audit71c,v6}_ingame_{sing,heart}.png`.
+Rebuild:
+`git show 6e971f0:godot/hula/art/trump_anthem.glb > v5.glb`, `git show 71c5966:godot/hula/art/trump_anthem.glb > a.glb`,
+`python tools/trump_anthem/restore_v5_look.py v5.glb a.glb godot/hula/art/trump_anthem.glb`.
