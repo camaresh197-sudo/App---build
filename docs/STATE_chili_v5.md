@@ -41,3 +41,4 @@ The scores were also used to tune v5, so they lean its way; nobody has listened 
 - Approval: lines 1-4 sent, none approved yet. Next: his answer, then lines 5-8 (24 in all).
 - Line 1: "kind of crackle sounding" (user). Suspects: the pan sizzle under it (hiss + pops; the voice's raw take has no extra spikes) and the `air` fuzz in lead(). Sent A = `SIZ=0`, B = `SIZ=0 AIR=0`; make the picked one the default.
 - A and B did not fix it (user). Sent C = `HP=250`, D = `HP=250 SOLO=1` (no doubles, harmony or octave-down WORLD copy under i1). Sizzle and air left as before.
+- C/D: "It just feels like it's breaking the voice" (user). Sent E = `RAW=1 SOLO=1` (take as sung, in the song) and F = the take alone.
