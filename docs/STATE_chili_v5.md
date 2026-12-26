@@ -50,3 +50,4 @@ The scores were also used to tune v5, so they lean its way; nobody has listened 
 - Lines 5-8 APPROVED (user). Sent 9-12, waiting.
 - Line 9 "says chili dog": s was faint and gate-clipped; esses v4 louder+earlier. Sent 09B. 10-12 not judged.
 - Lines 9 (09B) to 12 APPROVED (user). Sent 13-16, waiting.
+- Line 14 "It should be It's okay": b1 trim (.11 s) was not applied in v5 (gate, not gate_new); esses.its does it. Sent 14B. 13,15,16 not judged.

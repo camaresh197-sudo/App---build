@@ -26,3 +26,6 @@ def esses(n, y, log=None):
         if n == "v4": y[at + r:at + L] = q[r:] * tail[r:]; y[at + L:] = 0      # nothing of the vowel after it
         if log is not None: log.append((n, round(p, 2), round(float(have)), round(float(measure(y, p, d)[1]))))
     return y
+
+def its(y):      # line 14 (user: "It should be It's okay"): he starts the "i" too early and it reads "Oh, it's okay"
+    y = y.copy(); a, r = int(.11 * SR), int(.02 * SR); y[:a] = 0; y[a:a + r] *= np.linspace(0, 1, r); return y
