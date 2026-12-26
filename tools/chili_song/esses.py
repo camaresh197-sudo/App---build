@@ -1,4 +1,5 @@
 """Some "dogs" were recorded with no s (user: "I hear as just dog"). His own s from the first "dogs" of c1 is laid onto the end of each of those."""
+import os
 import numpy as np
 from scipy.signal import butter, sosfiltfilt
 from singer import load, notes
@@ -27,5 +28,7 @@ def esses(n, y, log=None):
         if log is not None: log.append((n, round(p, 2), round(float(have)), round(float(measure(y, p, d)[1]))))
     return y
 
-def its(y):      # line 14 (user: "It should be It's okay"): he starts the "i" too early and it reads "Oh, it's okay"
-    y = y.copy(); a, r = int(.11 * SR), int(.02 * SR); y[:a] = 0; y[a:a + r] *= np.linspace(0, 1, r); return y
+def its(y):      # line 14 (user: "oots okay"): the take's vowel is an "oo". His "i" from the opening line's "it's" goes in front of the take's own "ts"; ITS=word takes the whole word
+    word = os.environ.get("ITS") == "word"; a, z, at = (.72, 1.0, .45) if word else (.74, .87, .33)
+    x = load("takes/sing.i1.flac")[int(a * SR):int(z * SR)].copy() * 1.4; r = int(.012 * SR); x[:r] *= np.linspace(0, 1, r); x[-r:] *= np.linspace(1, 0, r)
+    y = y.copy(); e = int(at * SR); s = e - len(x); y[:e - r] = 0; y[e - r:e] *= np.linspace(0, 1, r); y[s:e] += x; return y
