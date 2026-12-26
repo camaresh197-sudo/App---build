@@ -23,5 +23,6 @@ def esses(n, y, log=None):
         g = 10 ** ((v - (2 if n == "v4" else 7) - top) / 20); q = s[:max(0, len(y) - at)] * g; L = len(q); r = int(.03 * SR)
         up = np.minimum(1, np.arange(L) / r); tail = np.clip((L - np.arange(L)) / r, 0, 1)
         y[at:at + L] = y[at:at + L] * (1 - .85 * up * tail) + q * up * tail
+        if n == "v4": y[at + r:at + L] = q[r:] * tail[r:]; y[at + L:] = 0      # nothing of the vowel after it
         if log is not None: log.append((n, round(p, 2), round(float(have)), round(float(measure(y, p, d)[1]))))
     return y
