@@ -44,3 +44,4 @@ The scores were also used to tune v5, so they lean its way; nobody has listened 
 - C/D: "It just feels like it's breaking the voice" (user). Sent E = `RAW=1 SOLO=1` (take as sung, in the song) and F = the take alone.
 - E/F: "very harsh. I don't think the effects had anything to do with it" (user). i1 take: upper mids (2-5k vs .2-2k) +1.0 dB, most lines -6..-13. Sent G = `SOFT=1`, H = `SOFT=2` (soften.py, with RAW=1 SOLO=1). If still harsh: re-sing i1 (SoulX is at /home/user/soul-ailab/soulx-singer).
 - Line 1: user picked G (softened). "say" broke up: the TAKE drops from ~470 to 395 Hz at 3.6 s (user: broke before any change). Fixed by hold.py (re-pitch tail); softener also keeps the sung loudness. These are the i1 defaults (raw, soft, solo). Sent 01I, waiting.
+- 01I voice is good, "but I want the effects back" (user): i1 has its gang/harm stack again (r held too). Sent 01J.

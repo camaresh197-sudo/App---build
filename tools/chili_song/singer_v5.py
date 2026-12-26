@@ -80,19 +80,19 @@ def one(job):      # everything one sung line needs; returns what to put where
     v = fade(gt(n, crisp(n, psola(y, sh + k))))
     if n == "i1":      # the opening line (user: tuned it "breaks the voice" and is "very harsh"): the take as sung, only softened; "say" is held up to the "ch" of the first "chili"
         y = hold(y)
-        v = soften(y, 1) * (np.sqrt(np.mean(v ** 2)) / np.sqrt(np.mean(y ** 2))); v = fade(v[:int(3.80 * SR)], .006, .07)
+        v = soften(y, 1) * (np.sqrt(np.mean(v ** 2)) / np.sqrt(np.mean(y ** 2))); v = fade(v[:int(3.80 * SR)], .006, .07); sh = tune(n, y)
     put("vox", v * (.97 if n == "i1" else 1.5 if n == "f4" and os.environ.get("CLEAN") else 1), t)
     L = [x for x in notes(n) if x[0]]; ends = [L[i] for i in range(len(L)) if i == len(L) - 1 or L[i + 1][1] - L[i][1] - L[i][2] > .9 * B]      # the last word before a gap is thrown into the echo
     for w, p, d, m in ends: a, z = int((p - .02) * SR), int((p + d + .05) * SR); put("throw", fade(v[a:z], .02, .05), t + a / SR)
     big = sec in ("final", "outro")
     if n[0] in "cfo" or n in ("p2", "v4", "i1"):
-        f = f"{W}/{DBL.get(n, 'dbl/' + n)}.wav" if n != "f3" else ""; r = load(f) if os.path.exists(f) else y; s2 = tune(n, r)
+        f = f"{W}/{DBL.get(n, 'dbl/' + n)}.wav" if n != "f3" else ""; r = load(f) if os.path.exists(f) else y; r = hold(r) if n == "i1" else r; s2 = tune(n, r)
         for st, pan, g, dt in ((.09, .85, .62, .017), (-.10, -.85, .62, .026)): put("gang", fade(gt(n, eq(psola(r if pan > 0 else y, (s2 if pan > 0 else sh) + k + st), "high", 220))), t + dt, g, pan)
         put("gang", fade(gt(n, eq(world(r, .84, s2 + k - 12, W), "high", 90))), t + .012, .42, 0)
         for src, base, pan in ((y, sh, -.55), (r, s2, .55)) if big else ((r, s2, .4),):
             h = np.zeros(len(base)); [h.__setitem__(slice(int(p / .005), int((p + d) / .005)), u) for p, d, u in harmony(n, sec, bar, PROGS.get(sec), CH)]; h = np.convolve(np.pad(h, 4, "edge"), np.ones(9) / 9, "valid")
             put("harm", fade(gt(n, eq(lead(psola(src, base + k + h + .05 * np.sign(pan))), "high", 260))), t + (.014 if pan > 0 else .022), .62 if big else .40, pan)
-    if n == "i1": out = [x for x in out if x[0] not in ("gang", "harm")]      # and on his own: no doubles under it
+    if n == "i1": out = [(x[0], fade(x[1][:int(3.80 * SR)], .006, .07), *x[2:]) if x[0] in ("gang", "harm") else x for x in out]      # the stacked voices stop with him
     return out
 LOW = [("chorus", 4), ("chorus", 30), ("verse", 6), ("drop", 7), ("drop", 15), ("drop", 23), ("drop", 30.25), ("final", 4), ("outro", 15)]
 def place(put, **ctx):
