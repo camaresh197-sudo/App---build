@@ -48,3 +48,4 @@ The scores were also used to tune v5, so they lean its way; nobody has listened 
 - Line 1 (01J) APPROVED. Lines 2/3: heard "dog" (user): the second "dogs" had no s in the takes; esses.py adds his own s (also v4, p2, o1). Sent 02B, 03B. Line 4 not judged yet.
 - Lines 1-4 ALL APPROVED (user). Sent 5-8, waiting.
 - Lines 5-8 APPROVED (user). Sent 9-12, waiting.
+- Line 9 "says chili dog": s was faint and gate-clipped; esses v4 louder+earlier. Sent 09B. 10-12 not judged.

@@ -19,8 +19,8 @@ def esses(n, y, log=None):
         if w != "dogs": continue
         v, have = measure(y, p, d)
         if have > -15: continue
-        a = int(p * SR); f = frames(y, a, int(min(len(y), (p + d + .15) * SR))); at = a + (np.where(f > v - 10)[0][-1] + 1) * N; at = min(at, int((p + d + .03) * SR)) - int(.03 * SR)
-        g = 10 ** ((v - 7 - top) / 20); q = s[:max(0, len(y) - at)] * g; L = len(q); r = int(.03 * SR)
+        a = int(p * SR); f = frames(y, a, int(min(len(y), (p + d + .15) * SR))); at = a + (np.where(f > v - 10)[0][-1] + 1) * N; at = min(at, int((p + d + .03) * SR)) - int((.09 if n == "v4" else .03) * SR)      # v4: the rest gate clipped it ("says chili dog"), so earlier
+        g = 10 ** ((v - (2 if n == "v4" else 7) - top) / 20); q = s[:max(0, len(y) - at)] * g; L = len(q); r = int(.03 * SR)
         up = np.minimum(1, np.arange(L) / r); tail = np.clip((L - np.arange(L)) / r, 0, 1)
         y[at:at + L] = y[at:at + L] * (1 - .85 * up * tail) + q * up * tail
         if log is not None: log.append((n, round(p, 2), round(float(have)), round(float(measure(y, p, d)[1]))))
