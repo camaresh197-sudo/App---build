@@ -68,7 +68,7 @@ def bodies(b0, b1, hole=()):
         if q % 2 and not any(a <= q < b for a, b in hole): clapfat(T(b0, q))
 # ================================================ the song
 # intro: the pan heats up, but quieter than the first chorus so that one lands
-b = AT["intro"]; sizzle(0, T(4) + 1.0, float(os.environ.get("SIZ", ".7"))); [kick(T(b, q), .55 + .02 * (q - 4)) for q in range(4, 15)]; acid(b + 1, 2, AC, 140, 1100, 8, .30); cha(T(b, 11.5), .8); put("perc", GS[:, :int(.5 * SR)], T(b, 3), .5, -.3)
+b = AT["intro"]; sizzle(0, T(4) + 1.0, .7); [kick(T(b, q), .55 + .02 * (q - 4)) for q in range(4, 15)]; acid(b + 1, 2, AC, 140, 1100, 8, .30); cha(T(b, 11.5), .8); put("perc", GS[:, :int(.5 * SR)], T(b, 3), .5, -.3)
 for q in range(8, 12): put("drum", HO, T(b, q + .5), .3)
 for q, m in ((3.5, 55), (7.5, 58), (13.5, 62)): synth("tbnS", m, .15, 105, T(b, q), .6)      # a rude synth between his words
 riser(T(b, 8), 7.5 * B, .5); blip(T(b, 11.5), (67, 74, 79), .25, .16); hook(b, [(14, "C")]); reverse(4); roll(b, 13, 16, .3)

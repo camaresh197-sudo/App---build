@@ -1,5 +1,7 @@
 """v5 vocals. Same SoulX takes and score as singer.py, but tuned on the waveform itself (PSOLA) instead of a WORLD resynthesis, which buzzed;
 then compressed, de-essed and given real doubles, chord harmonies, echo throws and a deep answer you can make out."""
+from soften import soften
+from hold import hold
 import numpy as np, os, pyworld as pw
 from scipy.signal import butter, sosfilt, sosfiltfilt
 import singer as G
@@ -38,7 +40,7 @@ def comp(x, thr=-24, ratio=3.2, up=8, a=.004, r=.09):
 def deess(x, soft=0):      # soft: 1 where a weak consonant lives. There only what is loud against the vowels of the line goes; measured against the moment an F is all hiss, and "Jeff" lost it ("not yet")
     s = eq(x, "high", 5200, 4); e = np.sqrt(np.maximum(eq(s ** 2, "low", 40, 1), 1e-10)); a = np.sqrt(np.maximum(eq(x ** 2, "low", 8, 1), 1e-10)); g = np.clip(1 - .42 * a / e, 0, .75); k = np.clip(1 - .42 * max(np.percentile(a, 85), 1e-5) / e, 0, .75); return x - s * (g + (k - g) * soft)
 def lead(x, soft=0):      # clear and close, without the fuzz
-    x = eq(x, "high", 115, 3); x = x - .30 * eq(eq(x, "high", 230), "low", 520); x = x + .38 * eq(x, "high", 2600, 1); x = comp(deess(x, soft)); air = eq(np.tanh(6 * eq(x, "high", 4500)), "high", 7500, 3); x = np.tanh(1.25 * x) / 1.25; return x + float(os.environ.get("AIR", ".035")) * air
+    x = eq(x, "high", 115, 3); x = x - .30 * eq(eq(x, "high", 230), "low", 520); x = x + .38 * eq(x, "high", 2600, 1); x = comp(deess(x, soft)); air = eq(np.tanh(6 * eq(x, "high", 4500)), "high", 7500, 3); x = np.tanh(1.25 * x) / 1.25; return x + .035 * air
 HARD = {"jeff": 7, "off": 5}      # dB above 2.2 kHz. Only the words that lost their F: brighter everywhere, or in the ballad, sounds worse and is heard worse
 def hard(n, L):
     g = np.zeros(L); [g.__setitem__(slice(max(0, int((p - .07) * SR)), int((p + d) * SR)), HARD[w]) for w, p, d, m in notes(n) if w in HARD]; k = np.hanning(1323); return np.convolve(g, k / k.sum(), "same")
@@ -76,8 +78,9 @@ def one(job):      # everything one sung line needs; returns what to put where
         [put("vox", low, T(AT[s], q) - LEAD) for s, q in LOW if KEY.get(s, 0) == sec]; return out
     k = KEY.get(sec, 0); t = T(AT[sec] + bar) - LEAD; y = load(f"{W}/{TAKE.get(n, 'sing/' + n)}.wav"); y = nudge(n, y); y = lift(n, y) if n in G.FIX or n in ("c3", "c4", "c5", "p3", "f4", "b3", "p4") else y; sh = tune(n, y); gt = OPEN if n == "b5" else gate_new if n in G.FIX else gate
     v = fade(gt(n, crisp(n, psola(y, sh + k))))
-    if n == "i1" and os.environ.get("RAW"): v = fade(y) * (np.sqrt(np.mean(v ** 2)) / np.sqrt(np.mean(y ** 2)))      # the take as sung: no tuner, gate, compressor or saturation
-    if n == "i1" and os.environ.get("SOFT"): from soften import soften; v = soften(v, float(os.environ["SOFT"]))      # "very harsh" (user)
+    if n == "i1":      # the opening line (user: tuned it "breaks the voice" and is "very harsh"): the take as sung, only softened; "say" is held up to the "ch" of the first "chili"
+        y = hold(y)
+        v = soften(y, 1) * (np.sqrt(np.mean(v ** 2)) / np.sqrt(np.mean(y ** 2))); v = fade(v[:int(3.80 * SR)], .006, .07)
     put("vox", v * (.97 if n == "i1" else 1.5 if n == "f4" and os.environ.get("CLEAN") else 1), t)
     L = [x for x in notes(n) if x[0]]; ends = [L[i] for i in range(len(L)) if i == len(L) - 1 or L[i + 1][1] - L[i][1] - L[i][2] > .9 * B]      # the last word before a gap is thrown into the echo
     for w, p, d, m in ends: a, z = int((p - .02) * SR), int((p + d + .05) * SR); put("throw", fade(v[a:z], .02, .05), t + a / SR)
@@ -89,9 +92,7 @@ def one(job):      # everything one sung line needs; returns what to put where
         for src, base, pan in ((y, sh, -.55), (r, s2, .55)) if big else ((r, s2, .4),):
             h = np.zeros(len(base)); [h.__setitem__(slice(int(p / .005), int((p + d) / .005)), u) for p, d, u in harmony(n, sec, bar, PROGS.get(sec), CH)]; h = np.convolve(np.pad(h, 4, "edge"), np.ones(9) / 9, "valid")
             put("harm", fade(gt(n, eq(lead(psola(src, base + k + h + .05 * np.sign(pan))), "high", 260))), t + (.014 if pan > 0 else .022), .62 if big else .40, pan)
-    if n == "i1":      # the opening line sounded crackly (user): SOLO=1 leaves his one voice, HP=Hz high-passes it
-        if os.environ.get("SOLO"): out = [x for x in out if x[0] not in ("gang", "harm")]
-        if os.environ.get("HP"): out = [(x[0], eq(x[1], "high", float(os.environ["HP"]), 4), *x[2:]) for x in out]
+    if n == "i1": out = [x for x in out if x[0] not in ("gang", "harm")]      # and on his own: no doubles under it
     return out
 LOW = [("chorus", 4), ("chorus", 30), ("verse", 6), ("drop", 7), ("drop", 15), ("drop", 23), ("drop", 30.25), ("final", 4), ("outro", 15)]
 def place(put, **ctx):
