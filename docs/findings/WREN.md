@@ -820,3 +820,7 @@ Suit hips are at 1.37 m, the hero's at 0.78 m, and the ratios differ per limb (l
 ### W394 (Wren v40, 2026-12-26) Fight: what a test must do to drive Jake, and early presses
 - `brain.step` cleared stick and held before its `off` check, so a test could not make Jake hold a button. It now returns first when `off`.
 - Grab throws read a newly pressed direction (`press4`). A "not in the first 6 frames" guard silently lost the press; never gate an edge-triggered input by time.
+
+### W395 (Wren v40, 2026-12-26) Fight: the sombrero rules out overhead arms; measure clipping with qa `fit`
+- The hero's brim is ~0.9 m wide at forehead height, so hands raised over his head pass through it. Throws keep hands at shoulder height or below.
+- qa mode `fit` measures throws (held body in thrower, own arms in hat) and lists the other clips that graze. Set `bt = 99` after `act()` there, or `draw_pose` shows the previous pose.

@@ -40,6 +40,7 @@ func run(a: Array, main) -> void:
 		"ends": await _ends(L)
 		"set": await _staged(L)
 		"grabs": await _grabs(L)
+		"fit": _fit(L)
 func _bot(L, s: int) -> void:
 	var b = preload("res://scripts/fight/brain.gd").new(); b.setup(L, L.hero, L.jake, s + 99); b.lv = .55; L.qa_bot = b; L.brain.rng.seed = s
 func _sim(n: int) -> void:
@@ -249,9 +250,76 @@ func _grabs(L) -> void:
 		for d in ["f", "b", "u", "d"]:
 			_face_off(L, 1.1, 30.0); h.lag = 0; j.lag = 0
 			if who == j: h.pos = Vector2(0.5, 0); j.pos = Vector2(-0.6, 0); j.face = 1; h.face = -1
-			who.grab(); _go(L, 20); who.act("throw", "throw" + d); who.tdir = d; o.play("held"); _go(L, 9); await shot("%s_t%s1" % [n, d]); _go(L, 8); await shot("%s_t%s2" % [n, d]); _go(L, 40)
+			who.grab(); _go(L, 20); load("res://scripts/fight/states/grab.gd").start(who, d); for i in 4: _go(L, 4 if i else 5); await shot("%s_t%s%d" % [n, d, i + 1])
+			_go(L, 40)
 	_face_off(L, 4.0); j.pos = Vector2(3, 0); h.pos = Vector2(8.0, -3.4); h.ground = false; h._air("fall"); L.camera.track(1.0, true)
 	await shot("corner_1"); _ax(1, -1.0); _btn(2, true); _go(L, 5); await shot("corner_2"); _go(L, 4); await shot("corner_3"); _go(L, 12); await shot("corner_4")
+
+# how far one body is inside the other, in metres (0 = clear): the held one against the holder's head, hat and trunk
+func _ball(a: Vector3, b: Vector3, c: Vector3, r: float) -> float:
+	return r - Geometry3D.get_closest_point_to_segment(c, a, b).distance_to(c)
+func _inside(t, v) -> Array:
+	var T: Dictionary = t.rig.pts; var V: Dictionary = v.rig.pts; var worst := 0.0; var what := ""
+	var parts: Array = [["HD", "CH", .14], ["CH", "PE", .18], ["PE", "LK", .10], ["LK", "LF", .08], ["PE", "RK", .10], ["RK", "RF", .08], ["CH", "LE", .07], ["LE", "LH", .06], ["CH", "RE", .07], ["RE", "RH", .06]]
+	var targets: Array = [["head", T.HD, T.HD, .19], ["trunk", T.CH, T.PE, .17]]
+	if t.who == "hero": for i in 12: var d := Vector3(cos(TAU * i / 12.0), 0, sin(TAU * i / 12.0)) * .42; targets.append(["hat", T.HD + Vector3(0, .2, 0) + d, T.HD + Vector3(0, .2, 0), .07])
+	for q in parts:
+		for g in targets:
+			for k in 7:
+				var c: Vector3 = (V[q[0]] as Vector3).lerp(V[q[1]], k / 6.0); var d: float = _ball(g[1], g[2], c, float(g[3]) + float(q[2]))
+				if d > worst: worst = d; what = "%s in %s" % [q[0], g[0]]
+	if v.who == "hero":      # his hat through the other one's head
+		for i in 12:
+			var c: Vector3 = V.HD + Vector3(0, .2, 0) + Vector3(cos(TAU * i / 12.0), 0, sin(TAU * i / 12.0)) * .5; var d: float = _ball(T.HD, T.HD, c, .24)
+			if d > worst: worst = d; what = "hat in head"
+	for q in _arms_own(t):
+		if q[0] > worst: worst = q[0]; what = q[1]
+	return [worst, what]
+# his own arms through his own hat or head
+func _arms_own(t) -> Array:
+	var T: Dictionary = t.rig.pts; var out: Array = []
+	for side in ["L", "R"]:
+		for s in [["CH", side + "E", 3], [side + "E", side + "H", 0]]:      # the upper arm from a third out: it starts inside him
+			for k in range(s[2], 7):
+				var c: Vector3 = (T[s[0]] as Vector3).lerp(T[s[1]], k / 6.0)
+				if t.who == "hero":
+					var up: Vector3 = (t.rig.h.j.head as Node3D).global_basis.y.normalized(); var rel: Vector3 = c - (T.HD + up * .2); var y: float = rel.dot(up); var r: float = (rel - up * y).length()
+					if r < .46 and absf(y) < .09: out.append([minf(.46 - r, .09 - absf(y)), "own arm in hat"])
+				var d: float = .2 - c.distance_to(T.HD)
+				if d > 0.0: out.append([d, "own arm in head"])
+	return out
+func _fit(L) -> void:
+	L.cut.done_now(); _go(L, 150); var h = L.hero; var j = L.jake
+	for who in [h, j]:
+		var o = who.foe
+		for d in ["f", "b", "u", "d"]:
+			_face_off(L, 1.1, 30.0); h.lag = 0; j.lag = 0
+			if who == j: h.pos = Vector2(0.5, 0); j.pos = Vector2(-0.6, 0); j.face = 1; h.face = -1
+			who.grab(); _go(L, 20); var at: String = "hold %.2f" % _inside(who, o)[0]
+			who.cmd.stick = Vector2.ZERO
+			load("res://scripts/fight/states/grab.gd").start(who, d)
+			var worst := 0.0; var what := ""; var gap := 9.0
+			for i in 48:
+				_go(L, 1)
+				if who.st == "throw" and o.st == "held" and who.f >= 8.0:      # are the hands on them
+					for n in ["LH", "RH"]:
+						var hp: Vector3 = who.rig.pts[n]
+						for s in [["CH", "PE"], ["PE", "LK"], ["PE", "RK"], ["LK", "LF"], ["RK", "RF"]]: gap = minf(gap, Geometry3D.get_closest_point_to_segment(hp, o.rig.pts[s[0]], o.rig.pts[s[1]]).distance_to(hp))
+				var q := _inside(who, o)
+				if q[0] > worst: worst = q[0]; what = "%s at f%d %s them %.2f,%.2f" % [q[1], i, who.st, (o.pos.x - who.pos.x) * who.face, o.pos.y - who.pos.y]
+			ck("%s throws %s clear of himself" % [who.who, d], worst < .05 and (d == "f" or gap < .55), "%.2f m %s; %s; hands %.2f off" % [worst, what, at, gap])
+			_go(L, 40)
+	for who in [h, j]:      # and everything else they do, on their own: worth knowing, not failed
+		var bad := ""
+		_face_off(L, 6.0)
+		for n in who.C:
+			if not (who.C[n] is Dictionary): continue
+			who.act("scene", n); who.bt = 99.0; var worst := 0.0; var len: float = float(who._cl().n)
+			for i in int(len) + 1:
+				who.cf = float(i); who.draw_pose(1.0 / 60.0, 0.0)
+				for q in _arms_own(who): worst = maxf(worst, q[0])
+			if worst > .05: bad += "%s %.2f  " % [n, worst]
+		print("%s arms through his own hat or head: %s" % [who.who, bad])
 
 # staged moments
 func _staged(L) -> void:

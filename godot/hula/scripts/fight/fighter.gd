@@ -107,6 +107,8 @@ var held_t := 0                 # how long he has had them, and how long he can
 var hold_max := 0.0
 var grab_cd := 0                # frames he cannot be grabbed again
 var tdir := "f"                 # which throw
+var spin := 0.0                 # drawing only: swung round during the back throw...
+var depth := 0.0                # ...and the swung one passes behind
 var hidden := false
 var front := 0.0                # 1 = turned to the camera
 var stats := {"dealt": 0.0, "best": 0, "kos": 0, "smash": 0, "dodges": 0}
@@ -124,7 +126,7 @@ func nm(n: String) -> String:      # facing left the pose is mirrored, so what t
 func spd() -> float: return 1.16 if powered > 0.0 else 1.0
 func body_h() -> float: return float(ST.h)
 func act(s: String, c := "", r := 1.0) -> void:
-	hitbox.clear(); move_over = false; tap_guard = false; sidestep = false; st = s; f = 0.0; move = ""; mv = {}; rate = r; charge = 0.0
+	hitbox.clear(); move_over = false; tap_guard = false; sidestep = false; spin = 0.0; depth = 0.0; st = s; f = 0.0; move = ""; mv = {}; rate = r; charge = 0.0
 	play(c if c != "" else s)
 func play(c: String, r := -1.0) -> void:
 	if r >= 0.0: rate = r
@@ -338,6 +340,7 @@ func _break() -> void:
 # ---------- being hit
 func _mid() -> Vector2: return pos + Vector2(0, body_h() * 0.52)
 func hurt(atk, dir: int, from, kind: String) -> void:      # the damage calculator: percent, launch and stun
+	spin = 0.0; depth = 0.0
 	var d: float = atk.damage; var ang: float = atk.launch_angle; var base: float = atk.base_knockback; var growth: float = atk.knockback_growth
 	pct = minf(pct + d, 999.0)
 	var w: float = ST.weight * (1.12 if powered > 0.0 else 1.0)
@@ -458,9 +461,9 @@ func draw_pose(dt: float, frac := 0.0) -> void:
 	if bt < bn: a = A.mix(snap, a, smoothstep(0.0, 1.0, clampf((bt + frac) / bn, 0.0, 1.0)))
 	shown = a
 	var want := deg_to_rad(lerpf(90.0 - (22.0 if st != "ledge" else 6.0), 16.0, front)) * face
-	yaw = lerpf(yaw, want, 1.0 - exp(-dt * 20.0))
+	yaw = lerp_angle(yaw, want, 1.0 - exp(-dt * 20.0))
 	var v := vel + push; var p := pos
 	if lag == 0 and not (st in ["ledge", "ledgeup", "dead", "scene", "float"]) and not ground: p += v * DT * frac
-	position = Vector3(p.x, p.y, 0.0); rig.position = Vector3(randf_range(-1, 1) * shake if shake > 0.0 else 0.0, 0.0, 0.0)
-	rig.rotation.y = yaw
+	position = Vector3(p.x, p.y, depth); rig.position = Vector3(randf_range(-1, 1) * shake if shake > 0.0 else 0.0, 0.0, 0.0)
+	rig.rotation.y = yaw + spin
 	rig.apply(a, dt if lag == 0 else 0.0001, Vector3(0, v.y, v.x * face))

@@ -11,11 +11,13 @@ const HOLD_MAX := 150.0       # ...and two and a half at the very most
 const HOLD_PCT := 0.6         # frames more for each percent of damage on them
 const PUMMEL := 18.0          # one light punch
 const HELD_BY := ["hold", "pummel", "throw"]
-# each throw: when they are let go, when the thrower is free, and where they are carried to meanwhile [frame, forward, up]
-const THROWS := {"f": {"rel": 12, "end": 30, "path": [[0, 0.9, 0.0], [6, .75, .2], [12, 1.3, .25]]},
-	"b": {"rel": 18, "end": 36, "path": [[0, 0.9, 0.0], [6, .6, .8], [12, -.3, 1.6], [18, -1.15, .7]]},
-	"u": {"rel": 14, "end": 32, "path": [[0, 0.9, 0.0], [7, .7, .5], [14, .3, 1.7]]},
-	"d": {"rel": 16, "end": 34, "path": [[0, 0.9, 0.0], [8, .75, 1.0], [16, 1.0, 0.0]]}}
+# each throw: when they are let go, when the thrower is free, and where they are carried to meanwhile [frame, forward, up].
+# Nothing goes over the head: the sombrero is in the way. The back throw swings them round behind instead.
+const THROWS := {"f": {"rel": 12, "end": 30, "path": [[0, .9, 0.0], [6, 1.1, .2], [12, 1.55, .3]]},
+	"b": {"rel": 18, "end": 36},
+	"u": {"rel": 14, "end": 32, "path": [[0, .9, 0.0], [6, 1.05, 0.0], [10, 1.1, .35], [14, 1.15, .85]]},
+	"d": {"rel": 16, "end": 34, "path": [[0, .9, 0.0], [8, 1.45, .55], [16, 1.6, 0.0]]}}
+const SWING := [3.0, 18.0]      # the frames of the back throw's half turn
 
 func step(me: Fighter) -> void:
 	match me.st:
@@ -62,8 +64,10 @@ func _toss(me: Fighter) -> bool:      # a direction pressed: throw them that way
 	if me.cmd.take("smash") and me.cmd.aim.length() > 0.2: d = me.dir4(me.cmd.aim, 0)
 	if d == 0: return false
 	var t := "u" if d == 2 else ("d" if d == -2 else ("f" if d == me.face else "b"))
-	me.act("throw", "throw" + t); me.tdir = t; me.L.sfx("whoosh_m", me); me.foe.play("held")
+	start(me, t)
 	return true
+static func start(me: Fighter, t: String) -> void:
+	me.act("throw", "throw" + t); me.tdir = t; me.L.sfx("whoosh_m", me); me.foe.play("flung" + t)
 
 func _pummel(me: Fighter) -> void:
 	me.vel.x = 0.0
@@ -89,19 +93,28 @@ func _throw(me: Fighter) -> void:
 	var q: Dictionary = THROWS[me.tdir]; var o: Fighter = me.foe
 	if me.f <= float(q.rel):
 		if o.st != "held": me.act("idle"); return
-		var path: Array = q.path; var i := 1
-		while i < path.size() - 1 and me.f > float(path[i][0]): i += 1
-		var a: Array = path[i - 1]; var b: Array = path[i]; var k := clampf((me.f - a[0]) / float(b[0] - a[0]), 0.0, 1.0)
-		_carry(me, lerpf(a[1], b[1], k), lerpf(a[2], b[2], k))
-		if me.f == 5.0: o.play("tumble")
+		if me.tdir == "b": _swing(me, o)
+		else:
+			var path: Array = q.path; var i := 1
+			while i < path.size() - 1 and me.f > float(path[i][0]): i += 1
+			var a: Array = path[i - 1]; var b: Array = path[i]; var k := clampf((me.f - a[0]) / float(b[0] - a[0]), 0.0, 1.0)
+			_carry(me, lerpf(a[1], b[1], k), lerpf(a[2], b[2], k))
 		if me.f == float(q.rel): _release(me, o)
 		return
 	if me.f >= float(q.end): me.act("idle")
+
+# both turn about the thrower, the held one on the far side
+func _swing(me: Fighter, o: Fighter) -> void:
+	var a := PI * smoothstep(0.0, 1.0, clampf((me.f - SWING[0]) / (SWING[1] - SWING[0]), 0.0, 1.0)); var r: float = GAP[me.who] + 0.15
+	_carry(me, r * cos(a), 0.3 * sin(a)); o.depth = -r * sin(a); me.spin = a * me.face; o.spin = me.spin
 
 func _release(me: Fighter, o: Fighter) -> void:
 	var a = AttackData.of(me.who, "throw" + me.tdir)[0].duplicate(); a.damage *= 1.22 if me.powered > 0.0 else 1.0
 	var dir: int = me.face * (-1 if me.tdir == "b" else 1)
 	o.ground = false; o.grab_cd = 45
+	if me.tdir == "b":      # he ends up facing where they went
+		for w in [me, o]: w.yaw = wrapf(w.yaw + w.spin, -PI, PI); w.spin = 0.0; w.depth = 0.0
+		me.face = -me.face; me.snap = me.shown; me.bt = 0.0; me.bn = 5.0
 	me.L.strike(me, o, a, dir, o._mid())
 
 func _held(me: Fighter) -> void:

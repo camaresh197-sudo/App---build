@@ -50,3 +50,6 @@ DONE 2026-12-26 (all of it):
 - Knocked down + left/right: 1.5 m roll, stops at edges.
 - Stage lower corners rounded (`ROUND` 1.5, `arena.gd` edge_x / curved); the up special catches the ledge on the way up.
 - Checked: qa `play` 106/0, `edge` 4/0, `sim 3` uses grab/pummel/throw, stills with qa mode `grabs`. Not tried on a phone or controller.
+
+User, 2026-12-26: "They are throwing each other through their heads", then "Clipping issues" (screenshots: the hero's arms through his sombrero on the up and back throws). DONE: nothing goes overhead any more; the back throw swings the held one round behind (`spin`/`depth`), up and down push from in front, the thrown one holds a set pose (`flung*`) instead of spinning. qa `fit` measures body-in-body and arms-in-hat on every throw (all clear); it also lists small grazes (under 9 cm) in hero ftilt, dsmash, win, ledgeup and Jake guard, fair, ledgeup: not fixed, offered.
+
