@@ -11,7 +11,8 @@ for k in ("retro", "arp", "sub", "hero", "harm", "throw", "hits"): bus[k] = np.z
 KEY = {"final": 2, "outro": 2}      # the last chorus goes up a whole step
 CH.update({"E": (56, 59, 64, 68), "Dm": (53, 57, 62, 65), "Gm7": (55, 58, 62, 65), "EbM": (55, 58, 62, 63)}); RT.update({"E": 28, "Dm": 38 - 12, "Gm7": 31, "EbM": 27})
 A8 = ["Gm", "Gm", "Eb", "F", "Gm", "Bb", "Eb", "F"]; V8 = ["Gm", "Gm", "Eb", "F", "Gm", "Bb", "Eb", "D"]; P8 = ["Gm", "F", "Eb", "F", "Gm", "Eb", "Cm", "D"]; D8 = ["Gm", "Gm", "Eb", "F", "Gm", "Bb", "Eb", "D"]
-PROGS = {"chorus": A8, "verse": V8, "poke": P8, "final": A8, "outro": A8[:4], "ballad": ["Bb", "F", "Gm", "Gm", "Gm", "Eb", "Eb", "F"], "intro": ["Gm"] * 4}
+F8 = A8[:6] + ["Gm", "F"]      # "okay" is a long D: over E flat it scraped
+PROGS = {"chorus": A8, "verse": V8, "poke": P8, "final": F8, "outro": A8[:4], "ballad": ["Bb", "F", "Gm", "Gm", "Gm", "Eb", "Eb", "F"], "intro": ["Gm"] * 4}
 # ------------------------------------------------ new players
 def synth(i, m, d, v, t, g=1.0, pan=0.0, bend=None):      # the answers to his hook. Real horns until 2026-12-25; user: "the horn takes away some of the retro/techno vibe"
     short = i.endswith("S"); low = i.startswith("tbn"); d = min(d, .14) if short else d; n = int((d + .06) * SR); tt = np.arange(n) / SR; p = m + (np.array([bend(x) for x in tt[::64]]).repeat(64)[:n] if bend else 0) + (0 if short else .14 * np.sin(2 * np.pi * 6 * tt) * np.clip(tt / .15 - 1, 0, 1))
@@ -72,17 +73,17 @@ for q in range(8, 12): put("drum", HO, T(b, q + .5), .3)
 for q, m in ((3.5, 55), (7.5, 58), (13.5, 62)): synth("tbnS", m, .15, 105, T(b, q), .6)      # a rude synth between his words
 riser(T(b, 8), 7.5 * B, .5); blip(T(b, 11.5), (67, 74, 79), .25, .16); hook(b, [(14, "C")]); reverse(4); roll(b, 13, 16, .3)
 def chorus(b, last, big):
-    hole = [(20, 22), (24, 25.0)] if last == "jeff" else [(28.5, 32)]; impact(T(b), 1.1 if big else .9); groove(b, b + 8, 3, hole); bodies(b, b + 8, hole); bassline(b, A8, hole); stabs(b, A8, g=.40, hole=hole); supers(b, A8, .26 if big else .18); sub(b, A8, hole)
+    PR = F8 if big else A8; hole = [(20, 22), (24, 25.0)] if last == "jeff" else [(26, 28.6), (31, 32)]; impact(T(b), 1.1 if big else .9); groove(b, b + 8, 3, hole); bodies(b, b + 8, hole); bassline(b, PR, hole); stabs(b, PR, g=.40, hole=hole); supers(b, PR, .26 if big else .18); sub(b, PR, hole)
     hook(b, [(0, "C"), (2, "C"), (4, "L"), (6, "C"), (8, "h3"), (9.5, "C"), (13, "C", 72), (22 if last == "jeff" else 20, "C")]); shaker(b, b + 8, .12, hole)
     blip(T(b, 16), (79, 82, 86, 91), .25, .17); blip(T(b, 17), (86, 91), .25, .17)      # video games
-    riff(b, A8, (1,), "a"); section(b + 3, 2.75, vo("F", 3, 62), .25); section(b + 3, 3.25, vo("F", 3, 65), .7, 118, True)      # the synths answer him
+    riff(b, PR, (1,), "a"); section(b + 3, 2.75, vo("F", 3, 62), .25); section(b + 3, 3.25, vo("F", 3, 65), .7, 118, True)      # the synths answer him
     if last == "jeff":
         squirt(T(b, 18.0), .26, .6); squirt(T(b, 18.75), .42, .7); section(b + 5, 0, [50, 58, 62, 65], .25); section(b + 5, .75, [50, 58, 62, 65], .25)
         for i, m in enumerate((74, 77, 79, 82)): y, p = ORC["vlnS"].note(m, .12, 110); put("band", y, T(b, 24 + i * .25) - p / SR, .55)      # one beat of disco, ripped off
-        put("fx", flt(nz(int(.2 * SR)), 900, 5000) * np.abs(np.sin(np.linspace(0, 9, int(.2 * SR)))) * 1.2, T(b, 25), .8); hook(b, [(26, "C"), (28, "C"), (30, "L")]); riff(b, A8, (7,), "c"); roll(b, 30.5, 32, .4)
-    else: squirt(T(b, 29.75), .26, .6)
+        put("fx", (flt(nz(int(.2 * SR)), 900, 5000) * np.abs(np.sin(np.linspace(0, 9, int(.2 * SR)))))[:int(.12 * SR)] * 1.3, T(b, 25.22), .8); hook(b, [(26, "C"), (28, "C"), (30, "L")]); riff(b, PR, (7,), "c"); roll(b, 30.5, 32, .4)
+    else: squirt(T(b, 29.75), .26, .6); bus["stab"][:, int(T(b, 26) * SR):int(T(b, 28.6) * SR)] *= .12; put("drum", CRASH, T(b, 29), .4); section(b + 7, .72, vo("F", 2, 50) + vo("F", 3, 65), .25, 120); section(b + 7, 1, vo("F", 2, 50) + vo("F", 3, 65), .7, 120, True); section(b + 7, 2.5, vo("F", 3, 65), .25, 116)      # "are okay" stands alone, then the band slams back in
     if big:      # last time round: a counter tune on top, plucks, second crash
-        pluck(b, A8, .17, 24, hole=hole); put("drum", CRASH, T(b + 4), .4)
+        pluck(b, PR, .17, 24, hole=hole); put("drum", CRASH, T(b + 4), .4)
         line(b, [(4, .25, 67), (4.5, .25, 70), (5, .25, 72), (5.5, .8, 74), (6.75, .25, 72), (7, .8, 70)], v=104, g=.8); line(b, [(19, .25, 70), (19.5, .25, 72), (20.0, .7, 74), (20.75, .25, 77), (21, .8, 74)], v=104, g=.8)
 b = AT["chorus"]; chorus(b, "jeff", False); reverse(AT["verse"])
 # verse: strip it back, then let it grow: 4 bars acid and congas, 4 bars with stabs and a square lead
@@ -116,11 +117,11 @@ hero(b + 4, TUNE2, .40, under); line(b + 4, [(q, d, m) for q, d, m in TUNE2 if d
 for r in range(4): cha(T(b + 2 * r, 3.5)); hook(b + 2 * r, [(7, "L")])
 roll(b, 14.5, 16, .45); reverse(b + 4); put("drum", CRASH, T(b + 4), .5); section(b + 7, 3, [50, 57, 62, 66, 69], .3, 120)
 # ballad: as it was, with a cello under it and strings that move
-b = AT["ballad"]; put("drum", CRASH, T(b, 2.5), .10); BAL = [("Bb", 34, (58, 62, 65, 70)), ("F", 33, (57, 60, 65, 69)), ("Gm", 31, (58, 62, 67, 70)), None, ("Gm", 31, (58, 62, 67, 70)), ("Eb", 27, (58, 63, 67, 70)), ("Eb", 27, (55, 58, 63, 67)), ("F", 29, (57, 60, 65, 69))]
+b = AT["ballad"]; BAL = [("Bb", 34, (58, 62, 65, 70)), ("F", 33, (57, 60, 65, 69)), ("Gm", 31, (58, 62, 67, 70)), None, ("Gm", 31, (58, 62, 67, 70)), ("Eb", 27, (58, 63, 67, 70)), ("Eb", 27, (55, 58, 63, 67)), ("F", 29, (57, 60, 65, 69))]
 def bandn(i, m, d, v, t, g): y, p = ORC[i].note(m, d, v); put("band", y, t - p / SR, g)
 for i, x in enumerate(BAL):
     if x is None: continue
-    bandn("piano", x[1] + 12, 3.6 * B, 74, T(b + i), .8); L = 2 if i == 2 else 4; bandn("vc", x[1] + 12 if x[1] > 30 else x[1] + 24, L * B * .97, 80, T(b + i), .42)
+    L = 2 if i == 2 else 4; bandn("piano", x[1] + 12, 3.6 * B, 74, T(b + i), .8); bandn("vc", x[1] + 12 if x[1] > 30 else x[1] + 24, L * B * .97, 80, T(b + i), .42)
     for q in range(L * 2): bandn("piano", x[2][(0, 2, 1, 3, 2, 3, 1, 2)[q]], .9 * B, 60 + 12 * (q == 0) + 5 * (q == 4), T(b + i, q / 2) + R.uniform(0, .012), .75)
     for m in x[2][1:]: bandn("vln", m + 12 if m < 62 else m, L * B * .97, 62 + 3 * i, T(b + i), .26)
     if i > 3: bandn("vla", x[2][1], 2 * B, 74, T(b + i), .3); bandn("vla", x[2][2], 2 * B, 74, T(b + i, 2), .3)
@@ -149,6 +150,7 @@ section(b + 3, 2.5, [50, 55, 62, 67, 70], .25, 120); section(b + 4, 0, [43, 55, 
 print("band", round(time.time() - t0), "s", flush=True)
 singer_v5.place(put, T=T, AT=AT, B=B, W=WORK, KEY=KEY, PROGS=PROGS, CH=CH); print("vocals", round(time.time() - t0), "s", flush=True)
 hy, _ = sf.read(HERE + "/takes/user_hits.flac"); put("hits", hy, 0)
+if "CACHE" in os.environ: np.savez(os.environ["CACHE"], kicks=np.array(kicks), **bus)      # check/remix.py mixes from this without playing it all again
 # ================================================ mix
 duck = np.ones(N, np.float32); n = int(.34 * SR); dip = 1 - .84 * np.exp(-np.arange(n) / SR / .080) * np.clip(np.arange(n) / 60, 0, 1)
 for t, g in kicks: i = int(t * SR); m = min(n, N - i); duck[i:i + m] = np.minimum(duck[i:i + m], 1 - (1 - dip[:m]) * g)
@@ -158,7 +160,7 @@ def dly(x, beats, fb=.42, k=5):
     o = np.zeros_like(x); d = int(beats * B * SR)
     for i in range(1, k + 1): o[i % 2, d * i:] += x.mean(0)[:N - d * i] * fb ** i; o[1 - i % 2, d * i:] += x.mean(0)[:N - d * i] * fb ** i * .3
     return np.stack([flt(c, 500, 4500) for c in o])
-WANT = {"kick": -14.0, "drum": -20.9, "perc": -24, "bass": -18.5, "sub": -19.5, "acid": -25, "stab": -23.5, "lead": -28, "chip": -24.5, "band": -20.5, "fx": -26, "retro": -22, "arp": -29, "hero": -21.5, "vox": float(os.environ.get("VOXDB", "-13.4")), "gang": -24.5, "harm": -25, "hits": None, "throw": None}
+PHONE = float(os.environ.get("PHONE", ".10")); WANT = {"kick": -14.0, "drum": -20.9, "perc": -24, "bass": -18.5, "sub": -20.8, "acid": -25, "stab": -23.5, "lead": -28, "chip": -24.5, "band": -20.5, "fx": -26, "retro": -22, "arp": -29, "hero": -21.5, "vox": float(os.environ.get("VOXDB", "-13.4")), "gang": -24.5, "harm": -25, "hits": None, "throw": None}
 D = {"bass": .85, "sub": 1.0, "acid": .7, "stab": .95, "chip": .5, "lead": .25, "perc": .15, "fx": .4, "arp": .8, "hero": .5, "retro": .25}
 EQ = {"lead": (180, 9000), "acid": (130, None), "stab": (200, None), "arp": (420, None), "retro": (140, None), "hero": (260, None), "bass": (52, None), "chip": (180, 11000), "gang": (180, None), "perc": (95, None)}
 def level(x, want):      # to a set level, measured only where it plays
@@ -167,20 +169,30 @@ X = {}
 for k, v in bus.items():
     x = v.astype(np.float64)
     if k in EQ: x = np.stack([flt(c, *EQ[k]) for c in x])
+    if k in ("bass", "kick"): m = flt(x.mean(0), 70, 160, 1); x = x + m * float(os.environ.get("BODY", ".32")) + (flt(np.tanh(9 * flt(x.mean(0), None, 260)), 300, 1100) * PHONE if k == "bass" else 0)      # the notes sat an octave too low for a phone: a little body, and overtones it can play
     x = x * (1 - D.get(k, 0) * (1 - duck)); X[k] = level(x, WANT[k]) if WANT[k] is not None else x
 X["throw"] *= np.sqrt((X["vox"] ** 2).mean() / max((bus["vox"] ** 2).mean(), 1e-12)); X["hits"] *= .62
 e = np.sqrt(np.maximum(flt(X["vox"].mean(0) ** 2, None, 5, 1), 1e-12)); e = np.clip(e / (np.percentile(e, 97) * .5), 0, 1)
 for k, a in (("stab", .55), ("acid", .55), ("chip", .5), ("lead", .5), ("band", .4), ("perc", .25), ("fx", .4), ("drum", .15), ("retro", .5), ("arp", .5), ("hero", .5)): m = np.stack([flt(c, 700, 5200, 1) for c in X[k]]); X[k] = X[k] - m * a * e      # the band makes room where the words are
+GAP = float(os.environ.get("GAP", "2.0")); es = np.sqrt(np.maximum(flt(X["vox"].mean(0) ** 2, None, 1.1, 1), 1e-12)); es = np.clip(es / (np.percentile(es, 90) * .6), 0, 1); up = 10 ** (GAP * (1 - es) / 20)      # where he does not sing the band steps up: those bars fell 2-4 dB
+for k in ("stab", "retro", "acid", "perc", "drum", "arp", "chip", "bass", "hero"): X[k] = X[k] * up
+spot = np.zeros(N)      # and everything with treble makes way for a tenth of a second for the consonants that got lost: J and F of "Jeff", the "it's" and K of "it's okay"
+for a_, z_ in singer_v5.spots(T, AT): spot[int(a_ * SR):int(z_ * SR)] = 1
+spot = uniform_filter1d(spot, 1000) * float(os.environ.get("SPOT", ".7"))
+for k in ("drum", "perc", "fx", "stab", "retro", "chip", "arp", "band", "lead", "gang"): X[k] = X[k] - np.stack([flt(c, 1500, None, 1) for c in X[k]]) * spot
 def ride(sec, g, only=None): a, z = int(T(AT[sec]) * SR), int(T(AT[sec] + dict(SEC)[sec]) * SR); r = np.ones(N); r[a:z] = 10 ** (g / 20); r = uniform_filter1d(r, 900); [X.__setitem__(k, X[k] * r) for k in X if (k in only if only else True)]
-RIDES = os.environ.get("RIDES", "intro:-.5 drop:1.6 ballad:1.0 awkward:1 build:1.6 final:.3")
+RIDES = os.environ.get("RIDES", "intro:-.5 drop:1.6 ballad:-1.8 awkward:-.5 build:1.6 final:.6")
 for q in RIDES.split(): s_, g_ = q.split(":"); ride(s_, float(g_))
-ride("drop", 2.2, ("stab", "acid", "retro", "arp", "perc")); ride("ballad", float(os.environ.get("BALB", "1.5")), ("band",))
+ride("drop", 2.2, ("stab", "acid", "retro", "arp", "perc")); ride("drop", float(os.environ.get("DROPB", "2.0")), ("hero", "retro", "arp", "acid", "drum")); ride("ballad", float(os.environ.get("BALB", "2.2")), ("band",))
 send = X["stab"] * .28 + X["lead"] * .4 + X["drum"] * .14 + X["perc"] * .20 + X["band"] * .55 + X["chip"] * .3 + X["fx"] * .2 + X["gang"] * .3 + X["retro"] * .22 + X["arp"] * .35 + X["hero"] * .25 + X["harm"] * .4
 cut = np.clip((T(AT["ballad"]) - .03 - np.arange(N) / SR) / .15, 0, 1); early = (np.arange(N) < T(AT["ballad"]) * SR).astype(float)      # the drop's echo stops dead before "It's okay": its tail turned "it's" into "what's"
-wet = (rev(send * early, 1.5) * cut + rev(send * (1 - early), 1.5)) * (1 - .5 * (1 - duck)) * .75; room = rev(X["vox"], .55, 500, 6500, .018) * .65; plate = rev(X["vox"] + .6 * X["throw"], 1.9, 700, 8000, .055) * .20
+wet = (rev(send * early, 1.5) * cut + rev(send * (1 - early), 1.5)) * (1 - .5 * (1 - duck)) * .75; room = rev(X["vox"], .55, 500, 6500, .018) * .65; room *= np.interp(np.arange(N) / SR, [T(AT["ballad"]) - .05, T(AT["ballad"]), T(AT["ballad"], 1.0), T(AT["ballad"], 1.6)], [1, .3, .3, 1]); plate = rev(X["vox"] + .6 * X["throw"], 1.9, 700, 8000, .055) * .20
 echo = dly(X["lead"] * .5 + X["chip"] * .35 + X["hero"] * .25 + X["arp"] * .3 + X["retro"] * .30 + X["throw"] * .55, .75) * duck; echo *= np.where(np.arange(N) < (T(AT["ballad"]) + 1.6) * SR, cut, 1)
 bal = np.zeros(N); bal[int(T(AT["ballad"]) * SR):int(T(AT["build"]) * SR)] = 1; bal = uniform_filter1d(bal, 4000); wet *= 1 - .4 * bal; echo *= 1 - .4 * bal      # the quiet part is close and dry: he is confiding in us
 for k in ("drum", "stab", "hero", "fx", "retro", "arp", "acid", "bass", "sub", "perc"): X[k] *= np.where(np.arange(N) < T(AT["ballad"]) * SR, cut, 1)
+for k in ("stab", "hero", "retro", "arp"):      # the drop lost 3 dB on a phone's one speaker: less of it lives in the sides
+    a_, z_ = int(T(AT["drop"]) * SR), int(T(AT["ballad"]) * SR); s_ = (X[k][0, a_:z_] - X[k][1, a_:z_]) * .16; X[k][0, a_:z_] -= s_; X[k][1, a_:z_] += s_
+wet, room, plate, echo = (z_ * (1 - spot) for z_ in (wet, room, plate, echo))      # no echo over those consonants either
 y = sum(v for k, v in X.items() if k not in ("throw", "kick")) + X["kick"] + wet + room + plate + echo
 lowm = flt(y.mean(0), None, 130); y = np.stack([flt(c, 130) for c in y]) + lowm; y = np.stack([flt(c, 28) for c in y]); y *= np.r_[np.ones(N - SR), np.linspace(1, 0, SR) ** 1.5]
 sf.write(OUT + "/v5_mix.wav", y.T.astype(np.float32), SR, subtype="FLOAT")

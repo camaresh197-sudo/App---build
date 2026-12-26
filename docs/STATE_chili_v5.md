@@ -19,3 +19,17 @@ The scores were also used to tune v5, so they lean its way; nobody has listened 
 - USER (2026-12-25): "I feel like the horn takes away some of the retro/techno vibe" -> no brass and no strings outside the ballad; the same riffs on retro synths (`synth()`).
 - Clean version (user: "a filtered version based on the previous filtered one"): `stems/jake_chili_dogs_v5_clean.mp3`, not in the game. `CLEAN=1` + WORK with `takes/clean.*` over the five lines c3 p3 f4 b3 b4. "Big butts are okay" (final chorus) is the muddiest line.
 - Next: the user's verdict in the game.
+
+## v6 draft (user, 2026-12-26: "One more audit on the chili dogs song for any improvements that can be made")
+- DRAFT, NOT in the game. build_v5.py now makes v6 (v5 itself = the scripts at commit f8a5f1c4). Same words, length, tempo and kicks, except the punchline stop below. Clean version not redone.
+- Found in v5 and fixed:
+  - "Not Jeff" heard as "Not yet": the de-esser ate the F, a record scratch sat on it (bar 10), the room echo covered it (bar 26). 5 hearings per line, word match: c4 .40 -> .84, c3 .71 -> .83, f4 "are okay" now heard, p3 .88 -> .82, rest equal.
+  - Last chorus: "okay" is a long D over an E flat chord -> G minor bar; the band stops for "are okay" (beats 26-28.6) and slams back, where it was nearly empty for 3.5 beats.
+  - "dogs" on B flat over F chords (c2, p2, last line) -> A.
+  - Phrases starting 60-140 ms late pulled in (video games, the last "chili dogs" of p3, second one of the outro).
+  - Phone speaker: the drop was 3 dB quieter than the chorus (one speaker loses its wide synths, no overtones in the bass) -> up 1-2 dB, narrower. Ballad 2 dB down for contrast. Band up to 2 dB up where he is silent.
+  - Last chorus opens with a different take; MP3 peak +0.2 -> -0.4 dB.
+- Listening model says the same as v5 (enjoyment 7.25 -> 7.21, quality 7.96 -> 7.96): polish, not a leap. Its noise is about .1 per window.
+- Tried and dropped: piano entering late in the ballad (6.77 -> 6.40), brighter consonants everywhere, general hat ducking.
+- Quick loop: `CACHE=f.npz` on build_v5.py, then `check/remix.py f.npz OUT WORK`; at most two at once (memory).
+- Next: the user's verdict; if yes, into jake_song.ogg and a new clean version.
