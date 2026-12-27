@@ -61,3 +61,4 @@ The scores were also used to tune v5, so they lean its way; nobody has listened 
 - 17G not commented on; user sent umm.mp3 "Line 18 like this" (measured only): spoken, esses.umm. Sent 18B. 19-20 not judged.
 - 18B: "You changed the voice" (user). Now only cuts/spaces his processed line (no re-pitching). Sent 18C.
 - 18: second clip uhhhh.mp3 "Like this instead" (measured only): slower, long um; his voice spliced/looped, no re-pitch. Sent 18D.
+- 18D: "Why is ummm said so weird?" (looped pieces stuttered). um now one smooth WORLD stretch on its own note. Sent 18E.

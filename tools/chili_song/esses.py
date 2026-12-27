@@ -51,7 +51,11 @@ def umm(v):      # line 18 (user: "like this", with a clip; then "You changed th
         for p in ps[1:]: o = np.r_[o[:-r], o[-r:] * np.linspace(1, 0, r) + p[:r] * np.linspace(0, 1, r), p[r:]]
         return o
     # times from the second clip (user: "Like this instead"): "Oh" .46 s, "wait" .66 s, a long pause, "uhhm" .75 s
-    oh = join(cut(.28, .54), cut(.40, .66)); wait = join(cut(.64, 1.24), cut(1.94, 2.08)); um = join(cut(2.00, 2.30), cut(2.12, 2.30), cut(2.12, 2.62))
+    oh = join(cut(.28, .54), cut(.40, .66)); wait = join(cut(.64, 1.24), cut(1.94, 2.08))
+    import pyworld as pw      # "why is ummm said so weird?": repeating bits of it stuttered, so the vowel is drawn out as one sound, on one note
+    x = v[int(2.06 * SR):int(2.62 * SR)].astype(float); f0, t = pw.harvest(x, SR, f0_floor=100, f0_ceil=500, frame_period=5); sp = pw.cheaptrick(x, f0, t, SR); ap = pw.d4c(x, f0, t, SR)
+    n = len(f0); i = np.round(np.r_[np.arange(0, 16), np.linspace(16, 56, 80), np.arange(57, n)]).astype(int); g = np.where(f0[i] > 0, np.median(f0[16:56][f0[16:56] > 0]), 0)
+    um = pw.synthesize(g, np.ascontiguousarray(sp[i]), np.ascontiguousarray(ap[i]), SR, 5); um *= 10 ** ((db(x) - db(um)) / 20); r = int(.03 * SR); um[:r] *= np.linspace(0, 1, r); um[-r * 3:] *= np.linspace(1, 0, r * 3)
     out = np.zeros(int(3.2 * SR))
     for p, at in ((oh, .20), (wait, .68), (um, 2.20)): a = int(at * SR); out[a:a + len(p)] += p
     return out
