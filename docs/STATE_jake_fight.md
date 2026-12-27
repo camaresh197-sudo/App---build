@@ -69,7 +69,7 @@ User, 2026-12-26: "https://en.wikibooks.org/wiki/Super_Smash_Bros._Melee/Techniq
 - No jab/shield-cancel loop. 190 draws, 300k + 245k shadow tris. Kills from centre start at 40-80 % (smashes, no DI).
 - DONE (user: "Make Jake harder and put the spot-dodge back at 6 frames"): Jake's level .65 + .15 per life lost (max 1.0), damage x 1.08 (was .30 + .16, x .86); SPOT_INV 6. 12 bot fights: hero 5, Jake 7. play 103 pass, 3 FAIL (the A-hold and shield-roll expectations). Next: push on the user's word.
 
-## Second audit 2026-12-27 (user doubted "no errors"); found, NOT fixed yet
+## Second audit 2026-12-27 (user doubted "no errors"); all six FIXED the same day (below)
 - Random-input fights (42, ~290k steps) on top of the scripted tests: no crash, nobody stuck, no soft lock.
 - level.gd _hits: hero is tested first and take_hit ends Jake's move, so when both land on the same frame only the hero's counts.
 - level.gd _step/_ko: after GAME! the winner's controls are dead; off stage he can fall out: life lost after the win (proved: 1 -> 0 lives, hp 0, still "win", 1 star).
@@ -77,3 +77,5 @@ User, 2026-12-26: "https://en.wikibooks.org/wiki/Super_Smash_Bros._Melee/Techniq
 - level.gd _bullets: `break` when a shot meets inv > 0 skips the rest of the list: later shots hang in the air meanwhile.
 - fighter.gd _try_ledge: catches up to ~1.9 m away and puts him on the edge in one step: a visible jump.
 - Bodies overlap: only pushed apart gently, on the same floor. Inside each other 2-5 s of every 120 s, never over 0.4 s, mostly attacks and tumbles.
+- FIXED: _hits collects both sides (fighter.weigh) and deals after; no KO once phase is "end"; dead_t counts real time; bullets `continue`; ledge pull over 6 frames (ledge_grab REACH_T); bodies kept apart on floor and in the air (level BODY_W/BODY_H/THROUGH, _nudge): inside each other 0.1-0.5 s of 120 s.
+- Tests: `fight glitch` (one check per fault, 11 pass), play 106 / tech 40 / fit 8 / edge 4 pass, stale A-hold and roll checks brought up to date. 12 bot fights: hero 7, Jake 5. 18 random-input fights clean. Next: push on the user's word.

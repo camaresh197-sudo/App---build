@@ -42,6 +42,7 @@ func run(a: Array, main) -> void:
 		"grabs": await _grabs(L)
 		"fit": _fit(L)
 		"tech": _tech(L)
+		"glitch": _glitch(L)
 func _bot(L, s: int) -> void:
 	var b = preload("res://scripts/fight/brain.gd").new(); b.setup(L, L.hero, L.jake, s + 99); b.lv = .55; L.qa_bot = b; L.brain.rng.seed = s
 func _sim(n: int) -> void:
@@ -97,7 +98,7 @@ func _play(L) -> void:
 		_reset(L)
 		for i in 24: _ax(q[1], q[2] * (i + 1) / 24.0); _go(L, 1)
 		_btn(0, true); _go(L, 3); ck("eased stick + A = " + q[0], h.move == q[0], h.move)
-	_reset(L); _btn(0, true); _go(L, 40); ck("A held = smash", h.move == "fsmash" and h.charge > 5, "%s %.0f" % [h.move, h.charge])
+	_reset(L); _btn(0, true); _go(L, 40); ck("A held stays a jab", h.move != "fsmash", "%s" % h.move)
 	var far := []
 	for v in [.68, .82, 1.0]:
 		_reset(L); var x0: float = h.pos.x; _ax(0, 1.0); _btn(0, true); _go(L, 3); _ax(0, v); _go(L, 24); _btn(0, false); _go(L, 40); far.append(snappedf(h.pos.x - x0, .01))
@@ -222,7 +223,7 @@ func _close_up(L) -> void:
 		_reset(L); _ax(5, 1.0); _go(L, 14); var x0: Vector2 = h.pos; _ax(q[1], q[2]); _go(L, 2); var s: String = h.st; var top := 0.0
 		for i in 34: _go(L, 1); top = maxf(top, h.pos.y)
 		var dx: float = h.pos.x - x0.x
-		var ok: bool = (s == "dodge" and dx < -.6 and dx > -2.0) if q[0] == "left" else ((s == "dodge" and dx > .6 and dx < 2.0) if q[0] == "right" else ((s == "dodge" and absf(dx) < .1) if q[0] == "down" else (s == "airdodge" and top > .5)))
+		var ok: bool = (s == "roll" and dx < -2.0 and dx > -4.0) if q[0] == "left" else ((s == "roll" and dx > 2.0 and dx < 4.0) if q[0] == "right" else ((s == "dodge" and absf(dx) < .1) if q[0] == "down" else (s == "airdodge" and top > .5)))
 		ck("shield + %s dodges %s" % [q[0], q[0]], ok, "%s %.2f m up %.2f" % [s, dx, top])
 	# knocked down: a short roll either way, never over the edge
 	for q in [[-1.0, -1.0], [1.0, 1.0], [8.3, 1.0], [-8.3, -1.0]]:
@@ -495,3 +496,39 @@ func _probe(L, say := false) -> Dictionary:
 			if say: print("%-8s %d  %s" % [q[0], draws, row])
 	L.brain.off = false
 	return out
+
+# the faults of the 2026-12-27 audit, one check each
+func _clean(L) -> void:
+	L.clear_item(); L.bullets = []; L.puke.clear()
+	for b in L.both: b.hidden = false; b.stocks = 3; b.pct = 0.0; b.inv = 0; b.lag = 0; b.push = Vector2.ZERO; b.vel = Vector2.ZERO; b.plat = 0; b.dodge_cd = 0; b.ledge = 0; b.ledge_cd = 0; b.cmd.buf = {}; b.cmd.last = {}; b.cmd.held = {}; b.cmd.stick = Vector2.ZERO; b.ground = true; b.act("idle")
+func _glitch(L) -> void:
+	L.cut.done_now(); _go(L, 150); L.brain.off = true; var h = L.hero; var j = L.jake; var both := 0
+	for off in range(-1, 4):
+		_clean(L); h.pos = Vector2(-.5, 0); h.face = 1; j.pos = Vector2(.5, 0); j.face = -1; _go(L, 6)
+		if off >= 0: j.attack("jab1"); _go(L, off); h.attack("jab1")
+		else: h.attack("jab1"); _go(L, -off); j.attack("jab1")
+		_go(L, 14); if h.pct > 0.0 and j.pct > 0.0: both += 1
+	ck("hits on the same frame both land", both > 0, str(both))
+	_clean(L); h.pos = Vector2(3, 0); j.pos = Vector2(-5, 0); j.face = 1; _go(L, 4); j.attack("gun"); var a := []
+	for i in 90:
+		_go(L, 1); if L.bullets.size() == 2: h.inv = 3; a.append(L.bullets[1].p.x)
+	var hang := 0; for i in range(1, a.size()): if absf(a[i] - a[i - 1]) < .01: hang += 1
+	ck("a dodged shot does not stop the next", a.size() > 10 and hang == 0, "%d of %d" % [hang, a.size()])
+	var back := []
+	for hz in [60.0, 59.0, 90.0, 120.0]:
+		_clean(L); h._air("fall"); h.ground = false; h.pos = Vector2(40, 0); var t := 0.0
+		for i in 9: if h.st != "dead": L.tick(1.0 / hz)
+		while h.st == "dead" and t < 5.0: L.tick(1.0 / hz); t += 1.0 / hz
+		back.append(snappedf(t, .01))
+	ck("back after a knock-out in the same time at any frame rate", back.min() > 1.05 and back.max() < 1.25, str(back))
+	for who in [h, j]:
+		for from in [Vector2(9.6, -.5), Vector2(8.7, -2.2), Vector2(9.6, -2.2)]:
+			_clean(L); who.foe.pos = Vector2(-4, 0); who._air("fall"); who.ground = false; who.pos = from; var was: Vector2 = who.pos; var most := 0.0
+			for i in 12: L.tick(DT); most = maxf(most, who.pos.distance_to(was)); was = who.pos
+			ck("%s is pulled to the edge, not put there" % who.who, who.st == "ledge" and most < .5 and who.pos.distance_to(who.ledge_at()) < .01, "%.2f m a step" % most)
+	_clean(L); h.pos = Vector2(-2, 0); j.pos = Vector2(0, 0); h.face = 1; _go(L, 3); h.attack("dashatk"); var side := true
+	for i in 40: L.tick(DT); side = side and h.pos.x < j.pos.x
+	ck("he does not go through him", side)
+	_clean(L); h.stocks = 1; j.stocks = 1; h.ground = false; h._air("fall"); h.pos = Vector2(12, -12); j.pos = Vector2(33, 0); j.ground = false; j._air("fall")
+	for i in 700: if not L.finished: L.tick(DT)
+	ck("the winner cannot lose a life", L.result == "win" and h.stocks == 1 and not h.hidden and m.hp == 30.0, "%s %d %s" % [L.result, h.stocks, m.hp])

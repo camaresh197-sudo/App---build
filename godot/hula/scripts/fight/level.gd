@@ -200,15 +200,23 @@ func _step() -> void:
 		owed = maxf(0.0, owed - DT)
 	_hits(); _bullets(); puke.step(); _item_step()
 	for b in both:
-		if b.st in ["dead", "scene", "float"]: continue
+		if phase == "end" or b.st in ["dead", "scene", "float"]: continue      # it is over: the winner cannot lose a life any more
 		if not BLAST.has_point(b.pos + Vector2(0, 1)): fighter_ko.emit(both.find(b))
 	# they do not stand inside each other
 	var d: float = hero.pos.x - jake.pos.x
-	if hero.ground and jake.ground and hero.plat == jake.plat and absf(d) < .72 and not (hero.st in ["roll", "dodge", "ledgeup", "hold", "pummel", "throw", "held"]) and not (jake.st in ["roll", "dodge", "ledgeup", "hold", "pummel", "throw", "held"]):
-		var p: float = (.72 - absf(d)) * .12 * (signf(d) if d != 0.0 else 1.0); hero.pos.x = clampf(hero.pos.x + p, PLATS[hero.plat][0], PLATS[hero.plat][1]); jake.pos.x = clampf(jake.pos.x - p, PLATS[jake.plat][0], PLATS[jake.plat][1])
+	if absf(d) < BODY_W and absf(hero.pos.y - jake.pos.y) < BODY_H and not (hero.st in THROUGH) and not (jake.st in THROUGH):
+		var p: float = (BODY_W - absf(d)) * .25 * (signf(d) if d != 0.0 else -float(hero.face)); _nudge(hero, p); _nudge(jake, -p)
+# how wide a body is, how much of its height counts, and what passes through another one
+const BODY_W := .72
+const BODY_H := 1.3
+const THROUGH := ["roll", "dodge", "airdodge", "ledge", "ledgeup", "hold", "pummel", "throw", "held", "dead", "scene", "float"]
+func _nudge(b, x: float) -> void:
+	b.pos.x += x
+	if b.ground: b.pos.x = clampf(b.pos.x, PLATS[b.plat][0], PLATS[b.plat][1])
 
 func _2(v: Vector3) -> Vector2: return Vector2(v.x, v.y)
 func _hits() -> void:
+	var landed := []      # found first and dealt after, so two hits on the same frame both count
 	for b in both:
 		var o = b.foe
 		if o.st in ["dead", "scene", "float"]: continue
@@ -226,8 +234,11 @@ func _hits() -> void:
 			if where == null: where = o.hurtbox.touch(was, p, r)
 			if where == null and o.st == "guard" and Geometry2D.get_closest_point_to_segment(o._mid(), inner, p).distance_to(o._mid()) < r + _bubble(o): where = p
 			if where != null and not b.did.has(h.id):      # both feet of one kick are one hit
-				if o.inv == 0 and not (o.st in ["guard", "guardhit"]) and maxf(o.hurtbox.depth(inner, p, r), o.hurtbox.depth(was, p, r)) < PHANTOM: phantom(b, o, h, where)
-				else: o.take_hit(b, h, where)
+				if o.inv == 0 and not (o.st in ["guard", "guardhit"]) and maxf(o.hurtbox.depth(inner, p, r), o.hurtbox.depth(was, p, r)) < PHANTOM: b.did[h.id] = true; landed.append([b, o, h, where, {}])
+				else: landed.append([b, o, h, where, o.weigh(b, h)])
+	for q in landed:
+		if q[4].is_empty(): phantom(q[0], q[1], q[2], q[3])
+		else: q[1].take_hit(q[0], q[4], q[3])
 	# his shots can be knocked back
 	for q in bullets:
 		for b in both:
@@ -255,7 +266,7 @@ func strike(b, o, atk, dir: int, p: Vector2, how := "", freeze := true) -> void:
 	var l := int(clampf(3.0 + d * .62, 4.0, 15.0)) if freeze else (3 if how != "goo" else 0)
 	var flies: bool = o.st == "tumble" and o.push.length() > 27.0
 	if flies: l += 5; flash = maxf(flash, .35); flash_c = Color.WHITE; cam_kick(.5)
-	b.lag = l; o.lag = int((l + 1) * .67) if ducked else l + 1; cam_kick(.05 + d * .012)
+	b.lag = maxi(b.lag, l); o.lag = int((l + 1) * .67) if ducked else l + 1; cam_kick(.05 + d * .012)
 	# is this the one? the last life, and he is not coming back from it
 	if not practice and o.stocks == 1 and flies and not final_ko and _dies(o): final_ko = true; slow = .16; slow_t = .85; flash = 1.0; flash_c = Color("ff2030"); sfx("ko", b); say("FINISH!", Color("ff4040"), .8, 60)
 # the shield raised just as it landed: nothing lost, no push, free at once
@@ -290,7 +301,7 @@ func _ko(b) -> void:
 	var p: Vector2 = b.pos + Vector2(0, 1); var c := p.clamp(camera.view.position + Vector2(.6, .6), camera.view.end - Vector2(.6, .6)); var to := Vector2(0, 2.5) - c
 	fx.blast(c, to.normalized(), pcol(b.foe)); sfx("ko", b); sfx("fall_out", b, .8); cam_kick(1.0); flash = .7; flash_c = pcol(b.foe); pad.rumble(1.0, 1.0, .45 if b == hero else .25)
 	if not practice: b.stocks -= 1
-	b.foe.stats.kos += 1; b.powered = 0.0; on_power(b, false); b.act("dead", "tumble"); b.hidden = true; b.dead_t = 70; b.pct = 0.0; b.push = Vector2.ZERO; b.vel = Vector2.ZERO; b.ground = false; b.meter = minf(b.meter, 60.0); b.combo = 0; bump[b.who] = 1.0
+	b.foe.stats.kos += 1; b.powered = 0.0; on_power(b, false); b.act("dead", "tumble"); b.hidden = true; b.dead_t = 70.0; b.pct = 0.0; b.push = Vector2.ZERO; b.vel = Vector2.ZERO; b.ground = false; b.meter = minf(b.meter, 60.0); b.combo = 0; bump[b.who] = 1.0
 	if practice: say_at(Vector2(0, 7.5), "%s: RESPAWN" % ("YOU" if b == hero else "JAKE"), pcol(b))
 	elif b.stocks <= 0 and phase == "fight":
 		phase = "end"; pt = 0.0; end_t = 0.0; result = "win" if b == jake else "lose"; slow = .3; slow_t = .9; say("GAME!", Color("ffe066"), 1.8, 88); sfx("game"); b.foe.inv = 9999
@@ -323,8 +334,8 @@ func _bullets() -> void:
 		if o.hurtbox.touch(q.p - q.v * DT, q.p, q.atk.radius) != null:
 				if o.inv > 0:
 					o.dodged()
-					break
-				strike(q.by, o, q.atk, int(signf(q.v.x)), q.p, "", false); sfx("bullet_hit", o); q.life = -1.0; break
+					continue
+				strike(q.by, o, q.atk, int(signf(q.v.x)), q.p, "", false); sfx("bullet_hit", o); q.life = -1.0; continue
 		if q.p.y < .05 and absf(q.p.x) < HALF: q.life = -1.0; fx.burst(q.p, Color("ffa040"), 6, 5.0)
 	for q in bullets: if q.life <= 0.0: (q.n as Node).queue_free()
 	bullets = bullets.filter(func(q): return q.life > 0.0)
@@ -414,7 +425,7 @@ func _dress(dt: float) -> void:
 	for b in both:
 		# come back after a knock-out
 		if b.st == "dead" and b.stocks > 0 and phase == "fight":
-			b.dead_t -= int(ceil(dt * 60.0))
+			b.dead_t -= dt * 60.0
 			if b.dead_t <= 0: b.hidden = false; b.pos = Vector2(-2.6 if b == hero else 2.6, 7.4); b.face = 1 if b == hero else -1; b.act("float", "idle"); b.inv = 60; b.shield = 50.0; sfx("respawn", b); fx.ring(b._mid(), 2.0, pcol(b))
 		var hv: Node3D = arena.hover[0 if b == hero else 1]
 		if b.st == "float": hv.visible = true; hv.position = Vector3(b.pos.x, b.pos.y, 0)

@@ -86,7 +86,8 @@ var coyote := 0
 var last_by := ""
 var combo := 0
 var combo_t := 0
-var dead_t := 0
+var dead_t := 0.0
+var ledge_from := Vector2.ZERO      # where he was when he caught the edge
 var trail_on := {}
 var sweep := {}              # where each striking limb was a step ago
 const DODGE_INV := 6         # frames a roll / air dodge cannot be hit
@@ -308,7 +309,7 @@ func _smash(d: Vector2) -> void:
 func _rk(l: float) -> float: return clampf((l - 0.3) / 0.66, 0.0, 1.0)      # stick to range
 
 func _dodge_roll(d: int) -> void: dodge_cd = DODGE_CD; _roll(d)
-# from the shield, a direction pressed: left and right roll that way, up hops, down spot-dodges (3-frame invincibility + cooldown)
+# from the shield, a direction pressed: left and right roll that way, up hops, down spot-dodges (6 safe frames + cooldown)
 func _dir_dodge(d: int) -> void:
 	dodge_cd = DODGE_CD
 	if d == 2: act("airdodge"); ground = false; used["dodge"] = 1; vel = Vector2(0, 5.5); fast = false; L.sfx("dodge", self)
@@ -379,9 +380,8 @@ func active() -> Array:      # [shape index, AttackData] of the hitboxes on this
 	return hitbox.live().filter(func(q): return not did.has(q[1].id))
 
 # ---------- being struck: the hurtbox found it, this works out what it does
-func take_hit(by, atk, where: Vector2) -> void:
+func weigh(by, atk) -> Dictionary:      # worked out before anything lands: being hit himself must not change it
 	by.did[atk.id] = true
-	if inv > 0: dodged(); return
 	var dir := 1 if pos.x >= by.pos.x else -1
 	if not atk.either_side: dir = by.face * (-1 if by.mv.get("back", false) else 1)
 	var smash: bool = by.mv.get("smash", false)
@@ -390,7 +390,10 @@ func take_hit(by, atk, where: Vector2) -> void:
 	var x = atk.duplicate()
 	x.damage = atk.damage * (1.0 + 0.05 * by.angle) * (1.0 + .42 * ch) * near * (1.22 if by.powered > 0.0 else 1.0) * (1.0 if by.who == "hero" else 1.08)
 	x.knockback_growth = atk.knockback_growth * (1.0 + .12 * ch)
-	L.strike(by, self, x, dir, where, "back" if by.mv.get("back", false) else "")
+	return {"x": x, "dir": dir, "how": "back" if by.mv.get("back", false) else ""}
+func take_hit(by, w: Dictionary, where: Vector2) -> void:
+	if inv > 0: dodged(); return
+	L.strike(by, self, w.x, w.dir, where, w.how)
 func dodged() -> void:      # something went through him: early in a dodge that is a perfect one
 	if not (st in ["dodge", "roll", "airdodge"] and f < 12.0 and perfect == 0): return
 	perfect = 40; meter = minf(100.0, meter + 14.0); stats.dodges += 1; L.sfx("perfect", self)
@@ -558,8 +561,9 @@ func _try_ledge() -> void:
 		if d > (-float(L.ROUND) if rising else -0.05) and d < 1.1 and pos.y < (-0.9 if rising else -0.35) and pos.y > -2.35:
 			if L.ledge_taken(s, self): continue
 			grab_ledge(s); return
+func ledge_at() -> Vector2: return Vector2(ledge * (L.HALF + 0.34), -body_h() * 0.93)
 func grab_ledge(s: int) -> void:
-	ledge = s; face = -s; pos = Vector2(s * (L.HALF + 0.34), -body_h() * 0.93); vel = Vector2.ZERO; push = Vector2.ZERO; helpless = false; fast = false; jumps = 1; used = {}
+	ledge = s; face = -s; ledge_from = pos; vel = Vector2.ZERO; push = Vector2.ZERO; helpless = false; fast = false; jumps = 1; used = {}
 	act("ledge"); inv = 34; L.sfx("ledge", self); L.fx.star(Vector2(float(s) * float(L.HALF), 0.0), 0.6, Color("ffe066"))
 
 # ---------- drawing

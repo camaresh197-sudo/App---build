@@ -1,12 +1,14 @@
 extends "res://scripts/fight/states/state.gd"
 # Hanging from the edge and climbing up.
 const Fighter = preload("res://scripts/fight/fighter.gd")
+const REACH_T := 6.0      # frames from catching the edge to hanging from it
 func step(me: Fighter) -> void:
 	match me.st:
 		"ledge": _ledge(me)
 		"ledgeup": _ledgeup(me)
 func _ledge(me: Fighter) -> void:
 	me.vel = Vector2.ZERO; me.push = Vector2.ZERO
+	if me.f <= REACH_T: me.pos = me.ledge_from.lerp(me.ledge_at(), smoothstep(0.0, 1.0, me.f / REACH_T))      # pulled in to the edge, not put there
 	if me.f < 8.0: return
 	if me.cmd.take("jump"): me._off_ledge(Vector2(0, 0)); me.ground = false; me.vel = Vector2(me.face * 2.0, me.ST.jump); me._air("jump"); me.L.sfx("jump", me); me.inv = 8; return
 	if me.cmd.peek("attack") or me.cmd.stick.y > 0.5 or me.cmd.stick.x * me.face > 0.6 or me.cmd.peek("dodge"):
