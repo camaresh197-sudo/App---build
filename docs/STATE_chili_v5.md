@@ -58,3 +58,4 @@ The scores were also used to tune v5, so they lean its way; nobody has listened 
 - 17C: right length, "not blend in with the Kay" (user): hum now ends on the k burst, glides up, level matched. Sent 17D.
 - 17D "pitch of the mm is not correct" (user): sent 17E (mm on kay's note 70, default) and 17F (MM=67).
 - User sent a sample clip "Like this" (session uploads, mkay_.mp3; measured only, never used as audio): mm .22 s low and sagging, 60 ms stop, kay +6 semitones. Sent 17G. 18-20 not judged.
+- 17G not commented on; user sent umm.mp3 "Line 18 like this" (measured only): spoken, esses.umm. Sent 18B. 19-20 not judged.
