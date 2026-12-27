@@ -65,6 +65,7 @@ func _ready() -> void:
 	if "--anthem" in OS.get_cmdline_user_args(): start_run.call_deferred("a3_3b", 0)   # test: straight into the pre-boss anthem level
 	if "--pillar" in OS.get_cmdline_user_args(): start_run.call_deferred("a3_4b", 0)   # test: straight into The Pillar of Jeff
 	if "--jakefight" in OS.get_cmdline_user_args(): start_run.call_deferred("a2_4b", 0)   # test: straight into the platform fight with Jake
+	if "--jaketest" in OS.get_cmdline_user_args(): start_run.call_deferred("a2_0", 0)    # test: straight into the 2-1 practice fight stage
 	if "--jake" in OS.get_cmdline_user_args(): start_run.call_deferred("a2_4", 0)   # test: straight into Jake's Chili Run
 
 var snd: Node
@@ -176,7 +177,7 @@ func start_run(level_id := "", goal := 0) -> void:
 		return
 	if nd.has("fight"):
 		# Jake's Second Helping: he comes back for a platform fight on the temple roof (scripts/fight)
-		boss = preload("res://scripts/fight/level.gd").new(); boss.m = self; add_child(boss)
+		boss = preload("res://scripts/fight/level.gd").new(); boss.m = self; boss.practice = bool(nd.get("practice", false)); add_child(boss)
 		_want = "boss"; snd.stop_music()
 		return
 	if nd.has("jake"):
@@ -427,7 +428,7 @@ func _pause_menu(R: float) -> void:
 	draw_string(f, Vector2(R / 2 - w / 2, 110), "PAUSED", HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color("ffd32a"))
 	_btn(Rect2(R / 2 - 110, 136, 220, 46), "RESUME", Color("2ecc71"), func(): set_paused(false), 22)
 	_btn(Rect2(R / 2 - 110, 192, 220, 40), "RESTART", Color("0984e3"), func(): set_paused(false); snd.stop_music(); snd.stop_vox(); start_run(run_level, run_target), 18)
-	if run_level in ["a2_4", "a2_4b"]: _btn(Rect2(R / 2 - 110, 290, 220, 34), "CONTROLS", Color("8e44ad"), func(): controls.open(), 16)
+	if run_level in ["a2_4", "a2_4b", "a2_0"]: _btn(Rect2(R / 2 - 110, 290, 220, 34), "CONTROLS", Color("8e44ad"), func(): controls.open(), 16)
 	_btn(Rect2(R / 2 - 110, 242, 220, 40), "QUIT TO MAP", Color("636e72"), func(): set_paused(false); snd.stop_music(); snd.stop_vox(); _back_to_map(), 18)
 
 func _right() -> float:

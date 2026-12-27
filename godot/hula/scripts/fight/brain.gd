@@ -19,11 +19,33 @@ func setup(level, a, b, seed_n: int) -> void: L = level; me = a; foe = b; rng.se
 func _p(x: float) -> bool: return rng.randf() < x
 
 var off := false     # the tests hold him still
+var dummy := false   # 2-1 practice stage: stand still on stage, only recover if knocked off
 func step() -> void:
 	if off: return
 	var c = me.cmd; c.stick = Vector2.ZERO; c.smash = Vector2.ZERO
 	for k in ["jump", "attack", "special", "smash", "dodge", "power", "gun", "grab"]: c.held[k] = false
 	c.full = false
+	if dummy:
+		if me.st in ["dead", "scene", "hurt", "stun", "held"]: return
+		if me.st == "float":
+			if me.f > 40.0: c.stick.y = -1.0
+			return
+		if me.st == "down":
+			if me.f > 18.0: c.press("jump")
+			return
+		if me.st == "ledge":
+			if me.f > 16.0: c.stick.y = 1.0
+			return
+		var Wd: float = L.HALF
+		if not me.ground and absf(me.pos.x) > Wd - 0.2:
+			var home_d := -signf(me.pos.x); c.stick.x = home_d
+			if me.st in ["air", "tumble"]:
+				if me.pos.y < 0.4 and me.vel.y < 0.0:
+					if me.jumps > 0: c.press("jump"); c.held["jump"] = true
+					elif me.pos.y < -1.6 and not me.used.has("rise") and absf(me.pos.x) < Wd + 16.0: c.stick = Vector2(home_d * 0.5, 0.86); c.press("special")
+					elif me.who == "jake" and absf(me.pos.x) > Wd + 3.0 and not me.used.has("rocket"): c.stick = Vector2(home_d, 0.0); c.press("special")
+					elif me.pos.y < -2.2 and not me.used.has("rise"): c.stick = Vector2(home_d * 0.5, 0.86); c.press("special")
+		return
 	see.append([foe.pos, foe.vel, foe.st, foe.move, foe.cf, foe.ground])
 	var lagf := int(lerpf(17.0, 7.0, lv)); while see.size() > lagf: see.pop_front()
 	var s: Array = see[0]; var fp: Vector2 = s[0]

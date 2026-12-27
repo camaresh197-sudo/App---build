@@ -45,6 +45,16 @@
       "name": "The Pursuit",
       "nodes": [
         {
+          "id": "a2_0",
+          "name": "JAKE'S SECOND HELPING (TEST)",
+          "target": 0,
+          "spawn": 1.0,
+          "speed": 1.0,
+          "fight": true,
+          "practice": true,
+          "open": true
+        },
+        {
           "id": "a2_1",
           "name": "Taco Tuesday Rush",
           "target": 426,
