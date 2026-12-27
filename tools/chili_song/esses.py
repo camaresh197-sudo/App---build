@@ -43,14 +43,10 @@ def mkay(y):      # line 17 (user: "m'mkay, like Mr Mackey"; it "shows as m Kay"
     r, o = int(.02 * SR), int(.008 * SR); e = np.ones(z - a); e[:r] = np.linspace(0, 1, r); e[-o:] = np.linspace(1, 0, o); h *= 10 ** ((-20 - db(h)) / 20) * np.linspace(.85, 1.2, z - a)
     y = y.copy(); y[a:z] = y[a:z] * (1 - e) + h * e; return y
 
-def umm(y):      # line 18 (user: "like this", with a clip): spoken, not sung. Timing, pitch and loudness measured from the clip; the voice is his own take, reshaped
-    import pyworld as pw
-    x = y.astype(float); f0, t = pw.harvest(x, SR, f0_floor=100, f0_ceil=600, frame_period=5); sp = pw.cheaptrick(x, f0, t, SR); ap = pw.d4c(x, f0, t, SR)
-    out = np.zeros(int(2.72 * SR)); idx = lambda a, z: np.arange(int(a * 200), int(z * 200))
-    for src, at, d, ts, hz, lv in ((idx(.28, .66), .30, .36, [0, .25, 1], [172, 165, 176], 0),                       # oh
-                                   (np.r_[idx(.64, 1.0), idx(1.96, 2.06)], .68, .54, [0, .12, .35, .55, 1], [160, 146, 127, 124, 130], -1),      # wait, sliding down
-                                   (idx(2.06, 2.60), 1.84, .50, [0, .15, 1], [128, 110, 111], -7)):                       # um, after the pause, low and soft
-        n = int(d * 200) + 1; k = src[np.linspace(0, len(src) - 1, n).astype(int)]; f = np.where(f0[k] > 0, np.interp(np.arange(n) / n, ts, hz), 0)
-        h = pw.synthesize(f, np.ascontiguousarray(sp[k]), np.ascontiguousarray(ap[k]), SR, 5)[:int(d * SR)]
-        r = int(.02 * SR); h[:r] *= np.linspace(0, 1, r); h[-r * 2:] *= np.linspace(1, 0, r * 2); h *= 10 ** ((-14 + lv - db(h)) / 20); a = int(at * SR); out[a:a + len(h)] += h
+def umm(v):      # line 18 (user: "like this", with a clip; then "You changed the voice"): his sung line, pitch and sound untouched, only cut and spaced like the clip
+    def cut(a, z, lv=0):
+        p = v[int(a * SR):int(z * SR)].copy(); r = int(.02 * SR); p[:r] *= np.linspace(0, 1, r); p[-r:] *= np.linspace(1, 0, r); return p * 10 ** (lv / 20)
+    w, e = cut(.64, 1.0), cut(1.96, 2.06); r = int(.02 * SR); wait = np.r_[w[:-r], w[-r:] + e[:r], e[r:]]
+    out = np.zeros(len(v))
+    for p, at in ((cut(.28, .66), .30), (wait, .68), (cut(2.06, 2.60, -4), 1.84)): a = int(at * SR); out[a:a + len(p)] += p
     return out

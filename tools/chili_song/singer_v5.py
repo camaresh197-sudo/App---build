@@ -82,8 +82,7 @@ def one(job):      # everything one sung line needs; returns what to put where
     if n == "i1":      # the opening line (user: tuned it "breaks the voice" and is "very harsh"): the take as sung, only softened; "say" is held up to the "ch" of the first "chili"
         y = hold(y)
         v = soften(y, 1) * (np.sqrt(np.mean(v ** 2)) / np.sqrt(np.mean(y ** 2))); v = fade(v[:int(3.80 * SR)], .006, .07); sh = tune(n, y)
-    if n == "b5":
-        u = umm(y); v = fade(u) * (np.sqrt(np.mean(v ** 2)) / np.sqrt(np.mean(u ** 2)))      # not tuned to the score: it is talk
+    if n == "b5": v = umm(v)      # talk, spaced like the user's clip
     put("vox", v * (.97 if n == "i1" else 1.5 if n == "f4" and os.environ.get("CLEAN") else 1), t)
     L = [x for x in notes(n) if x[0]]; ends = [L[i] for i in range(len(L)) if i == len(L) - 1 or L[i + 1][1] - L[i][1] - L[i][2] > .9 * B]      # the last word before a gap is thrown into the echo
     for w, p, d, m in ends: a, z = int((p - .02) * SR), int((p + d + .05) * SR); put("throw", fade(v[a:z], .02, .05), t + a / SR)
