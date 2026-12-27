@@ -9,6 +9,7 @@ var sk: Skeleton3D
 var head: MeshInstance3D
 var tilt: Node3D
 var pts := {}
+var grip := {}             # channel of a hand (18, 21) -> [world place it holds, how firmly 0..1]
 var par := PackedInt32Array()
 var H := PackedVector3Array()      # rest joint positions
 var RB: Array = []                 # rest bases
@@ -140,6 +141,7 @@ func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
 		var hv := A.v3(a, q[2]); hv.x *= s
 		var ua: int = ix["upperarm_" + sd]; var la: int = ix["lowerarm_" + sd]; var ha: int = ix["hand_" + sd]
 		var d0 := H[la] - H[ua]; var d1 := H[ha] - H[la]; var l1 := d0.length(); var l2 := d1.length(); var h0: Vector3 = (G[ua] as Transform3D).origin
+		if grip.has(q[2]): hv = hv.lerp((sk.global_transform.affine_inverse() * (grip[q[2]][0] as Vector3) - h0) / (l1 + l2), grip[q[2]][1])
 		var ep := A.elbow(a[30 + o], s); var r := A.reach(h0, h0 + hv * (l1 + l2), l1, l2, ep)
 		var hin: Vector3 = (r[4] as Vector3)      # the elbow's hinge; at rest it is the normal of his bent arm
 		var hin0 := d0.cross(d1).normalized(); var flip := -1.0

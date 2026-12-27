@@ -3,6 +3,7 @@ extends CharacterBody3D
 # What he does in a state is in states/, run by the StateMachine child. He is moved by hand on the z = 0 plane at a
 # fixed 60 steps a second (every number of frames is a 60th), so a fight plays the same on any phone.
 const A = preload("res://scripts/fight/anim.gd")
+const Grab = preload("res://scripts/fight/grips.gd")
 const DT := 1.0 / 60.0
 const SMASH_AT := 0.55          # the stick pushed over this far turns an attack into a smash
 const BUF := 7                 # a press is remembered this many frames
@@ -87,6 +88,9 @@ var last_by := ""
 var combo := 0
 var combo_t := 0
 var dead_t := 0.0
+var flips := 0                   # drawing only: turns he makes in the air after an up throw...
+var flip_n := 1.0                # ...over this many frames
+var grip_was := {}               # where each hand last held on
 var ledge_from := Vector2.ZERO      # where he was when he caught the edge
 var trail_on := {}
 var sweep := {}              # where each striking limb was a step ago
@@ -169,7 +173,9 @@ func act(s: String, c := "", r := 1.0) -> void:
 func play(c: String, r := -1.0) -> void:
 	if r >= 0.0: rate = r
 	if not C.has(c): push_error("fight: no clip " + c); return
-	clip = c; cf = 0.0; snap = shown; bt = 0.0; bn = maxf(_cl().get("in", 3.0), 0.01)
+	clip = c; cf = 0.0; flips = 0; snap = shown.duplicate(); bt = 0.0
+	for i in [15, 16, 17]: snap[i] = wrapf(snap[i], -PI, PI)      # a turned body goes on the short way, never unwinds
+	bn = maxf(_cl().get("in", 3.0), 0.01)
 func _cl() -> Dictionary:
 	var c: Dictionary = C[clip]
 	return c.clip if c.has("clip") else c
@@ -210,6 +216,7 @@ func step() -> void:
 		if powered <= 0.0: L.on_power(self, false)
 	if dodge_cd > 0 and not (st in ["dodge", "roll", "airdodge"]): dodge_cd -= 1
 	f += rate; bt += 1.0
+	if clip in ["flipped", "slammed", "shoved"] and f >= flip_n and st == "tumble": play("tumble")
 	if st != "guard" and st != "guardhit" and st != "stun": shield = minf(50.0, shield + 0.10)
 	machine.step(self)
 	_move()
@@ -577,6 +584,7 @@ func draw_pose(dt: float, frac := 0.0) -> void:
 		for o in [18, 21, 24, 27]:
 			if a[o + 2] > 0.45: a[o + 1] += angle * 0.22
 	if bt < bn: a = A.mix(snap, a, smoothstep(0.0, 1.0, clampf((bt + frac) / bn, 0.0, 1.0)))
+	if flips > 0: a[15] = lerpf(deg_to_rad(-62.0), -TAU * flips, clampf((f + frac) / flip_n, 0.0, 1.0))
 	shown = a
 	var want := deg_to_rad(lerpf(90.0 - (22.0 if st != "ledge" else 6.0), 16.0, front)) * face
 	yaw = lerp_angle(yaw, want, 1.0 - exp(-dt * 20.0))
@@ -584,4 +592,5 @@ func draw_pose(dt: float, frac := 0.0) -> void:
 	if lag == 0 and not (st in ["ledge", "ledgeup", "dead", "scene", "float"]) and not ground: p += v * DT * frac
 	position = Vector3(p.x, p.y, depth); rig.position = Vector3(randf_range(-1, 1) * shake if shake > 0.0 else 0.0, 0.0, 0.0)
 	rig.rotation.y = yaw + spin
+	rig.grip = Grab.grips(self)
 	rig.apply(a, dt if lag == 0 else 0.0001, Vector3(0, v.y, v.x * face))

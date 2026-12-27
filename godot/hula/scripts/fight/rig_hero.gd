@@ -11,6 +11,7 @@ var pts := {}              # joint -> world position, filled by apply()
 var _hs := Vector4.ZERO    # hair and hat springs: hair back, hair side, hat nod, hat lean
 var _hv := Vector4.ZERO
 var glow: Array = []
+var grip := {}             # channel of a hand (18, 21) -> [world place it holds, how firmly 0..1]
 
 func build(owner_node: Node) -> void:
 	tilt = Node3D.new(); tilt.position.y = MID; add_child(tilt)
@@ -61,6 +62,8 @@ func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
 		# arm
 		var hv := A.v3(a, q[2]); hv.x *= s
 		var cl: Node3D = j["clav_" + sd]; cl.rotation = Vector3(0, -s * clampf(hv.z * 0.22, -0.2, 0.25), s * clampf(hv.y * 0.32 + 0.05, -0.05, 0.42))
+		if grip.has(q[2]):
+			var sp0 := _rel(cl) * (j["shoulder_" + sd] as Node3D).position; hv = hv.lerp((root.global_transform.affine_inverse() * (grip[q[2]][0] as Vector3) - sp0) / (ARM * 2.0), grip[q[2]][1])
 		var tw: float = -s * (a[32 + o] + 1.0) * PI * 0.5
 		(j["fore_" + sd] as Node3D).rotation = Vector3(0, tw * 0.5, 0)
 		(j["hand_" + sd] as Node3D).rotation = Vector3(0, tw * 0.5, 0)

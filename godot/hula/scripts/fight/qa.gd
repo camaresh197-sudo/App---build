@@ -533,6 +533,24 @@ func _glitch(L) -> void:
 	_clean(L); h.pos = Vector2(-2, 0); j.pos = Vector2(0, 0); h.face = 1; _go(L, 3); h.attack("dashatk"); var side := true
 	for i in 40: L.tick(DT); side = side and h.pos.x < j.pos.x
 	ck("he does not go through him", side)
+	for who in [h, j]:
+		for n in ["fsmash", "usmash", "dsmash"]:      # a charge is one still pose
+			_clean(L); who.pos = Vector2(-6, 0); who.foe.pos = Vector2(6, 0); who._smash(Vector2(who.face, 0) if n == "fsmash" else (Vector2(0, 1) if n == "usmash" else Vector2(0, -1))); who.cmd.held["smash"] = true; var a0 := PackedFloat32Array(); var drift := 0.0
+			L.brain.off = true; h.cmd.held["smash"] = true
+			for i in 45:
+				who.cmd.held["smash"] = true; who.cmd.press("smash") if false else null; L.pad.down["b0"] = true; L.tick(DT)
+				if i == 30: a0 = who.shown
+				elif i > 30: for k in a0.size(): drift = maxf(drift, absf(who.shown[k] - a0[k]))
+			L.pad.down = {}; who.cmd.held = {}; ck("%s %s charge stands still" % [who.who, n], who.charge > 25.0 and drift < .001, "charge %.0f drift %.4f" % [who.charge, drift]); _go(L, 60)
+	for who in [h, j]:
+		var turns := []
+		for p in [0.0, 45.0, 100.0, 400.0]:
+			_clean(L); who.pos = Vector2(-1, 0); who.foe.pos = Vector2(0.1, 0); who.face = 1; who.foe.face = -1; who.foe.grab_cd = 0; who.foe.pct = p; who.grab(); _go(L, 20)
+			var off := 0.0; for n in ["LH", "RH"]: off = maxf(off, (who.rig.pts[n] as Vector3).distance_to((who.foe.rig.pts.PE as Vector3).lerp(who.foe.rig.pts.CH, .4)))
+			if p == 0.0: ck("%s holds him by the waist" % who.who, who.st == "hold" and off < .36, "%.2f m from the middle of it" % off)
+			load("res://scripts/fight/states/grab.gd").start(who, "u"); var f := 0; for i in 30: _go(L, 1); f = maxi(f, who.foe.flips)
+			turns.append(f); _go(L, 60)
+		ck("%s's up throw turns him over once, more with damage" % who.who, turns[0] == 1 and turns[1] > 1 and turns[2] > turns[1] and turns[3] == 8, str(turns))
 	_clean(L); h.stocks = 1; j.stocks = 1; h.ground = false; h._air("fall"); h.pos = Vector2(12, -12); j.pos = Vector2(33, 0); j.ground = false; j._air("fall")
 	for i in 700: if not L.finished: L.tick(DT)
 	ck("the winner cannot lose a life", L.result == "win" and h.stocks == 1 and not h.hidden and m.hp == 30.0, "%s %d %s" % [L.result, h.stocks, m.hp])

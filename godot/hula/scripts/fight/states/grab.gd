@@ -6,18 +6,22 @@ const ON := [6.0, 9.0]        # the frames the hands can catch
 const MISS := 28.0            # a grab that found nobody
 const DASH_MISS := 14.0       # ...and this much longer out of a dash (jump-cancel it to avoid that)
 const REACH := 1.45
-const GAP := {"hero": 1.0, "jake": 0.8}      # how far in front the held one stands: as long as the arms are
+const GAP := {"hero": .97, "jake": .78}      # how far in front the held one stands: as long as the arms are
 const HOLD_MIN := 60.0        # frames before the held one breaks out: one second fresh...
 const HOLD_MAX := 150.0       # ...and two and a half at the very most
 const HOLD_PCT := 0.6         # frames more for each percent of damage on them
 const PUMMEL := 18.0          # one light punch
+const Grips = preload("res://scripts/fight/grips.gd")
 const HELD_BY := ["hold", "pummel", "throw"]
-# each throw: when they are let go, when the thrower is free, and where they are carried to meanwhile [frame, forward, up].
+# each throw: when they are let go, when the thrower is free, and where they are carried to meanwhile [frame, forward of the hold, up].
 # Nothing goes over the head: the sombrero is in the way. The back throw swings them round behind instead.
-const THROWS := {"f": {"rel": 12, "end": 30, "path": [[0, .9, 0.0], [6, 1.1, .2], [12, 1.55, .3]]},
+const THROWS := {"f": {"rel": 16, "end": 34, "path": [[0, 0.0, 0.0], [7, .20, 0.0], [9, .20, 0.0], [12, .14, 0.0], [16, .52, .12]]},
 	"b": {"rel": 18, "end": 36},
-	"u": {"rel": 14, "end": 32, "path": [[0, .9, 0.0], [6, 1.05, 0.0], [10, 1.1, .35], [14, 1.15, .85]]},
-	"d": {"rel": 16, "end": 34, "path": [[0, .9, 0.0], [8, 1.45, .55], [16, 1.6, 0.0]]}}
+	"u": {"rel": 18, "end": 38, "path": [[0, 0.0, 0.0], [2, .06, 0.0], [6, .02, 0.0], [12, .09, .25], [15, .12, .55], [18, .10, .95]]},
+	"d": {"rel": 16, "end": 38, "path": [[0, 0.0, 0.0], [7, .08, .30], [16, .36, 0.0]]}}
+const KNEE := 8.0            # the forward throw knocks his knee from under him on this frame
+const FLIP_PCT := 30.0       # an up throw turns him over once, and once more for every so many percent
+const FLIP_MAX := 8
 const SWING := [3.0, 18.0]      # the frames of the back throw's half turn
 
 func step(me: Fighter) -> void:
@@ -99,14 +103,16 @@ func _throw(me: Fighter) -> void:
 			var path: Array = q.path; var i := 1
 			while i < path.size() - 1 and me.f > float(path[i][0]): i += 1
 			var a: Array = path[i - 1]; var b: Array = path[i]; var k := clampf((me.f - a[0]) / float(b[0] - a[0]), 0.0, 1.0)
-			_carry(me, lerpf(a[1], b[1], k), lerpf(a[2], b[2], k))
+			_carry(me, GAP[me.who] + lerpf(a[1], b[1], k), lerpf(a[2], b[2], k))
+		if me.tdir == "f" and me.f == KNEE:
+			var k: Vector3 = Grips.place(me, o, "knee", "rh"); me.L.sfx("hit_l", me, .8); me.L.fx.hit(Vector2(k.x, k.y), "l", Vector2(me.face, 0), me.L.pcol(me)); o.rig.react("pain", .4)
 		if me.f == float(q.rel): _release(me, o)
 		return
 	if me.f >= float(q.end): me.act("idle")
 
 # both turn about the thrower, the held one on the far side
 func _swing(me: Fighter, o: Fighter) -> void:
-	var a := PI * smoothstep(0.0, 1.0, clampf((me.f - SWING[0]) / (SWING[1] - SWING[0]), 0.0, 1.0)); var r: float = GAP[me.who] + 0.15
+	var a := PI * smoothstep(0.0, 1.0, clampf((me.f - SWING[0]) / (SWING[1] - SWING[0]), 0.0, 1.0)); var r: float = maxf(GAP[me.who] + 0.06, 0.94)
 	_carry(me, r * cos(a), 0.3 * sin(a)); o.depth = -r * sin(a); me.spin = a * me.face; o.spin = me.spin
 
 func _release(me: Fighter, o: Fighter) -> void:
@@ -116,7 +122,15 @@ func _release(me: Fighter, o: Fighter) -> void:
 	if me.tdir == "b":      # he ends up facing where they went
 		for w in [me, o]: w.yaw = wrapf(w.yaw + w.spin, -PI, PI); w.spin = 0.0; w.depth = 0.0
 		me.face = -me.face; me.snap = me.shown; me.bt = 0.0; me.bn = 5.0
-	me.L.strike(me, o, a, dir, o._mid())
+	var was: float = o.pct; var at: Vector2 = o._mid()
+	if me.tdir == "d":
+		var hd: Vector3 = o.rig.pts.HD; at = Vector2(hd.x, o.L.PLATS[me.plat][2] + .1)
+		me.L.sfx("thud", o, 1.3); me.L.sfx("land_h", me); me.L.fx.dust(Vector2(at.x, at.y - .1), 0, 14); me.L.fx.ring(at, 1.3, Color.WHITE, true); me.L.cam_kick(.4)
+	me.L.strike(me, o, a, dir, at)
+	if not (o.st in ["hurt", "tumble"]): return
+	if me.tdir == "u": o.play("flipped", 1.0); o.bt = 99.0; o.flips = mini(1 + int(was / FLIP_PCT), FLIP_MAX); o.flip_n = maxf(o.stun - 1.0, 12.0)
+	elif me.tdir == "f": o.play("shoved", 1.0); o.bt = 99.0; o.flip_n = maxf(o.stun - 1.0, 12.0)
+	elif me.tdir == "d": o.play("slammed", 1.0); o.bt = 99.0; o.flip_n = maxf(o.stun - 1.0, 12.0)
 
 func _held(me: Fighter) -> void:
 	me.vel = Vector2.ZERO; me.push = Vector2.ZERO

@@ -855,3 +855,6 @@ Suit hips are at 1.37 m, the hero's at 0.78 m, and the ratios differ per limb (l
 
 ### W403 — A green test suite is not an audit (2026-12-27)
 - The fight's scripted tests passed while six real faults stood (same-frame hits, life lost after the win, respawn time by frame rate, hanging bullets, ledge jump, bodies overlapping). What found them: reading every state script for order-of-update and per-frame counters, random input on both fighters with invariants checked each step, one targeted probe per suspicion, and a close-up of every clip. Say which of these were done before calling anything clean.
+
+### W404 — Hands on another body: aim the arm at a live joint, pose the held one first (2026-12-27)
+- Fight poses are per fighter, so hand keys can never stay on a moving partner. `grips.gd` gives a world place from the partner's joints and the rig blends the hand target to it. Draw the held one before the holder or the hands trail a frame. Never add a wobble to a held clip frame: with a snapping ease a 0.02-frame overshoot is several percent of the next pose.

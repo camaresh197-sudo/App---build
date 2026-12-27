@@ -141,7 +141,7 @@ func tick(dt: float) -> void:
 	owed += dt * slow
 	while acc >= DT: acc -= DT; _step()
 	if cut.on: cut.tick(dt)
-	for b in both: b.draw_pose(owed, acc / DT)
+	for b in _held_first(): b.draw_pose(owed, acc / DT)
 	owed = 0.0
 	_dress(dt); fx.tick(dt * slow); arena.tick(dt, beat); camera.track(dt)
 	for w in words: w[2] -= dt
@@ -196,7 +196,7 @@ func _step() -> void:
 	if phase == "intro": return
 	# anything that can hit is tested against them as they are this step, not as they were last drawn
 	if not (hero.active().is_empty() and jake.active().is_empty() and bullets.is_empty() and puke.drops.is_empty() and puke.globs.is_empty()):
-		for b in both: b.draw_pose(minf(owed, DT), 0.0)
+		for b in _held_first(): b.draw_pose(minf(owed, DT), 0.0)
 		owed = maxf(0.0, owed - DT)
 	_hits(); _bullets(); puke.step(); _item_step()
 	for b in both:
@@ -214,6 +214,7 @@ func _nudge(b, x: float) -> void:
 	b.pos.x += x
 	if b.ground: b.pos.x = clampf(b.pos.x, PLATS[b.plat][0], PLATS[b.plat][1])
 
+func _held_first() -> Array: return [jake, hero] if hero.st in ["hold", "pummel", "throw"] else both      # the hands are laid on where the body is now
 func _2(v: Vector3) -> Vector2: return Vector2(v.x, v.y)
 func _hits() -> void:
 	var landed := []      # found first and dealt after, so two hits on the same frame both count

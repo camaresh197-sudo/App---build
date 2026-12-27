@@ -16,10 +16,10 @@ func step(me: Fighter) -> void:
 		var along := absf(d.x) if me.sdir.x != 0.0 else (d.y * me.sdir.y if me.sdir.y > 0.0 else d.length())
 		if on: me.reach = move_toward(me.reach, me._rk(along), 0.09)
 		if on and me.charge < 60.0:
-			me.charge += 1.0; me.cf = float(me.mv.hold) - me.rate + sin(me.charge * 2.2) * 0.02      # stays on the held frame
+			me.charge += 1.0; me.cf = float(me.mv.hold) - me.rate      # exactly on the held frame: past it he is already in the swing
 			if int(me.charge) % 6 == 0: me.L.fx.sparkle(me.rig.pts.get(me.nm("RH"), Vector3(me.pos.x, me.pos.y + 1.2, 0)), Color("ffe066") if me.charge < 40 else Color("ff5030"))
 			if int(me.charge) == 1: me.L.sfx("smash_charge", me, 0.6)
-			me.shake = 0.012 + me.charge * 0.0004; me.vel.x = move_toward(me.vel.x, 0.0, me.ST.fric * me.DT)
+			me.shake = 0.004 + me.charge * 0.0001; me.vel.x = move_toward(me.vel.x, 0.0, me.ST.fric * me.DT)
 			return
 		me.charge = -maxf(me.charge, 0.001); me.cf = float(me.mv.hold); me.L.stop_sfx("smash_charge"); me.L.sfx("smash_go", me)
 	for s in me.mv.get("sfx", []):
