@@ -62,3 +62,8 @@ User, 2026-12-26: "https://en.wikibooks.org/wiki/Super_Smash_Bros._Melee/Techniq
 - Neoseeker and reddit links could not be fetched; user asked to paste the text.
 - DONE (qa `tech` 40/40, `play` 106/106, 3 sim fights): user, "https://www.ssbwiki.com/Category:Techniques_(SSBM) Use all linked tech on this page" then "Ignore character specific ones". Table in FIGHT_MOVES.md; strategy/jargon entries need no code. Not phone tested. Not pushed.
 - Left out as character-specific or not game tech: bftb, chain throws, DJC, Fox team, kidnapping, missile cancel, projectile sliding, sex kick, SH laser, SmashFest, life stealing (teams).
+
+## Audit 2026-12-27 (user: "Do a full audit of the new action fighting gameplay"), nothing changed
+- qa: tech, edge, fit, ends clean; play 102 pass / 4 FAIL, all from 83e001ce's intended-looking changes (A held no longer smashes; shield spot-dodge 3 safe frames; shield+left/right is a 3.2 m roll). Tests not updated.
+- 9 bot fights: hero 8-1 (lv .3 2/3, .55 3/3, .85 3/3), Jake dealt less damage in every one; 118-207 s; every move of both got used.
+- No jab/shield-cancel loop. 190 draws, 300k + 245k shadow tris. Kills from centre start at 40-80 % (smashes, no DI).
