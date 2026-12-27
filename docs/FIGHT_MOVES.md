@@ -21,6 +21,18 @@ poses are `grabs()` in `moves_hero.gd` (both fighters), and only its damage and 
 and `throw<f|b|u|d>.tres`.
 
 
+## Adding a fighter (KEY = his short name)
+Up to four players and the computer's fighters all come from `roster.gd`; nothing else in the fight knows anybody by name.
+1. **Roster** one entry in `LIST`: name, scale, hurtbox size, grab distances, hand and body thicknesses, `coop` (may he play against Jake).
+2. **Rig** `rig_KEY.gd`: `build(level)`, `apply(pose, dt, vel)`, `face`, `react`, `outfit(skin)` (his start state and colour), `dress(me, level, dt)`
+   (props, face and effects of this frame), `meshes()`; fields `tilt`, `pts` (joint name -> world position: PE CH HD LH RH LF RF LK RK LE RE MO...), `grip`, `solid`;
+   constants `MID` and `SHADOW` (the mesh names that throw a shadow in a crowd). Copy `rig_jake.gd` for a skinned glb.
+3. **Moves** `moves_KEY.gd`: `STATS` (all the keys the others have) and `clips()`. The lobby and the endings use `idle`, `win`, `lose`, `taunt`; the shared
+   grab clips come from `grabs()` in `moves_hero.gd`.
+4. **Timing and stats** `frames_KEY.tres` and `attacks/KEY/*.tres`, as above.
+5. **Colours** a line in `tools/jake_fight/dye.py`, then `DYED` in his rig: players 2-4 and the red team get dyed clothes.
+Then run the qa modes `fit`, `hands`, `airhands`, `party`, and `brawl 1` with `HOW=1`.
+
 ## Advanced techniques (constants at the top of `fighter.gd`; tests: qa mode `tech`)
 | Technique | Input | What it does |
 |---|---|---|

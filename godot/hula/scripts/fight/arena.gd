@@ -120,7 +120,7 @@ func build(mobile: bool) -> void:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = stud; mm.instance_count = ds.size(); for k in ds.size(): mm.set_instance_transform(k, ds[k])
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = gold; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(mi)
 		_jet(n, Vector3(0, -.55, 0), cyan if i < 3 else pink); tiles.append([n, p[2], i * 1.7])
-	for i in 2:      # where a fighter comes back
+	for i in 5:      # where a fighter comes back
 		var n := Node3D.new(); add_child(n); n.visible = false; put(n, block(1.7, .14, 1.5, .05), dark, Vector3(0, -.08, 0)); var tr := TorusMesh.new(); tr.inner_radius = .62; tr.outer_radius = .70; put(n, tr, cyan if i == 0 else pink, Vector3(0, .0, 0), Vector3.ZERO, Vector3(1.1, .5, 1), false); _jet(n, Vector3(0, -.2, 0), cyan if i == 0 else pink); hover.append(n)
 	_vines(D); _far(gold, mobile); _mess(); _bake(self)
 	for q in tiles: _bake(q[0])

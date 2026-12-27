@@ -69,6 +69,10 @@ var edges: Array = []          # actions pressed since the last step
 var axes := {}
 var used := "touch"            # what the player touched last: "pad" | "key" | "touch"
 var dev := 0
+const ANY := -2                # `only`: every controller, the keyboard and the screen (one player)
+const LOCAL := -1              # the keyboard and the screen
+const CPU := -3                # nobody (a seat in the lobby)
+var only := ANY                # 0 and up: this controller and nothing else
 var t_stick := Vector2.ZERO    # touch, y up
 var t_id := -1
 var t_from := Vector2.ZERO
@@ -92,7 +96,9 @@ var _hard := 99
 var _t_short := false
 var by_code := {}
 
-func _init() -> void: reload()
+func _init(who := ANY) -> void:
+	only = who; reload()
+	if only >= 0: used = "pad"; dev = only
 func reload() -> void:
 	c = conf(); by_code = {}
 	for p in ["pad", "key"]:
@@ -101,7 +107,10 @@ func reload() -> void:
 				if code != "": by_code[code] = by_code.get(code, []) + [a]
 func clear() -> void: down = {}; edges = []; axes = {}; t_btn = {}; t_hold = {}; t_id = -1; t_stick = Vector2.ZERO; t_smash = Vector2.ZERO; _tap = 0.0; _tap_t = 99; _t_tap = 99; t_run = false
 
+static func source(e: InputEvent) -> int:      # which player's hands it came from
+	return e.device if e is InputEventJoypadButton or e is InputEventJoypadMotion else LOCAL
 func event(e: InputEvent) -> bool:      # true = it was one of ours
+	if only != ANY and source(e) != only: return false
 	if e is InputEventJoypadMotion:
 		dev = e.device; axes[e.axis] = e.axis_value
 		if absf(e.axis_value) > 0.4: used = "pad"
@@ -136,7 +145,7 @@ func feed(cmd) -> void:
 	ls = _dead(L, dz); rs = _dead(R, maxf(dz, 0.3))
 	var s := ls
 	var k := Vector2(float(act_down("right")) - float(act_down("left")), float(act_down("up")) - float(act_down("down")))
-	if k != Vector2.ZERO: s = k.normalized() * (0.55 if Input.is_key_pressed(KEY_CTRL) else 1.0) if absf(k.x) + absf(k.y) > 1.0 else k * (0.55 if Input.is_key_pressed(KEY_CTRL) else 1.0)
+	if k != Vector2.ZERO: s = k.normalized() * (0.55 if only < 0 and Input.is_key_pressed(KEY_CTRL) else 1.0) if absf(k.x) + absf(k.y) > 1.0 else k * (0.55 if only < 0 and Input.is_key_pressed(KEY_CTRL) else 1.0)
 	if t_stick.length() > 0.12: s = t_stick
 	# thrown to the edge = a flick (dash, smash, drop through)
 	_far += 1

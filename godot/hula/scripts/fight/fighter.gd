@@ -5,6 +5,7 @@ extends CharacterBody3D
 const A = preload("res://scripts/fight/anim.gd")
 const AttackData = preload("res://scripts/fight/attack_data.gd")
 const Grab = preload("res://scripts/fight/grips.gd")
+const Roster = preload("res://scripts/fight/roster.gd")
 const DT := 1.0 / 60.0
 const SMASH_AT := 0.55          # the stick pushed over this far turns an attack into a smash
 const BUF := 7                 # a press is remembered this many frames
@@ -43,6 +44,15 @@ class Cmd:
 var move_over := false          # FrameData sets this on the move's last frame
 var L                          # the level: stage, fx, sound
 var who := "hero"
+var slot := 0                   # his place in level.fighters
+var seat := 0                   # the player number, from 0
+var team := 0
+var human := false              # somebody is holding a controller
+var skin := 0                   # which colour he wears
+var lives := 3                  # what he starts with
+var tough := 1.0                # knockback is divided by this
+var hit_by = null               # who hit him last...
+var hit_t := 0.0                # ...and when
 var rig
 var foe
 var C: Dictionary
@@ -85,7 +95,7 @@ var landlag := 0.0
 var jab_n := 0
 var tech := 99
 var coyote := 0
-var last_by := ""
+var combo_on = null              # who the run of hits is on
 var combo := 0
 var combo_t := 0
 var dead_t := 0.0
@@ -190,13 +200,14 @@ var string := false              # the hit he is frozen by has more behind it
 var nudge := Vector2.ZERO        # which way he is slipping out of it...
 var nudge_n := -1                # ...and how far along he is; -1 = not yet
 var hidden := false
+var posed := []                  # what he was doing when he was last drawn
 var front := 0.0                # 1 = turned to the camera
 var stats := {"dealt": 0.0, "best": 0, "kos": 0, "smash": 0, "dodges": 0}
 
 func setup(level, n: String, r, moves) -> void:      # call once he is in the tree
 	L = level; who = n; name = n.capitalize(); rig = r; C = moves.clips(); ST = moves.STATS
-	rig.reparent(self, false); hurtbox.size = 1.0 if n == "hero" else 1.12
-	frames.add_animation_library("", load("res://scripts/fight/frames_%s.tres" % n))
+	rig.reparent(self, false); hurtbox.size = Roster.of(n).body
+	frames.add_animation_library("", Roster.frames(n))
 	shown = A.sample(C.idle, 0.0); snap = shown
 
 func nm(n: String) -> String:      # facing left the pose is mirrored, so what the move calls his right hand is his left one
@@ -298,12 +309,13 @@ func _nudge() -> void:
 	sdi_was = d
 	while nudge_n >= 0 and nudge_n < NUDGE.size():
 		var go: Vector2 = nudge * float(NUDGE[nudge_n]); nudge_n += 1; _shift(go)
-		if foe.st == "attack" and foe.cmd.stick.length() > 0.4 and foe.cmd.stick.normalized().dot(nudge) > 0.7: foe._shift(go)
+		var by = _by(); if by.st == "attack" and by.cmd.stick.length() > 0.4 and by.cmd.stick.normalized().dot(nudge) > 0.7: by._shift(go)
 		if lag > 0: break      # the rest of it at once if the freeze is over
 # hit after hit after hit: he comes down sooner each time
+func _by(): return hit_by if hit_by else foe
 func heavy() -> float:
-	if not (st in ["hurt", "tumble"]) or foe.combo < JUGGLE or foe.combo_t <= 0: return 1.0
-	return minf(1.0 + JUGGLE_G * (foe.combo - JUGGLE + 1), JUGGLE_MAX)
+	if not (st in ["hurt", "tumble"]) or _by().combo < JUGGLE or _by().combo_t <= 0: return 1.0
+	return minf(1.0 + JUGGLE_G * (_by().combo - JUGGLE + 1), JUGGLE_MAX)
 func _shift(v: Vector2) -> void:
 	if ground: v.y = 0.0
 	var to := pos + v
@@ -420,7 +432,7 @@ func _steer() -> void:
 	if run_dir == d and ax > 0.5: act("run"); return
 	if st != "walk": act("walk")
 	vel.x = move_toward(vel.x, d * lerpf(WALK_MIN, ST.walk * 1.35, clampf((ax - WALK_AT) / (1.0 - WALK_AT), 0.0, 1.0)) * spd(), ST.fric * DT)      # as fast as the stick is held
-	rate = clampf(absf(vel.x) / (2.5 if who == "hero" else 1.9), 0.22, 2.2)
+	rate = clampf(absf(vel.x) / float(ST.stride), 0.22, 2.2)
 func _dash(d: int) -> void:
 	turned = d != face; carry = vel.x if st == "walk" else 0.0; moon = false; mw = 0
 	face = d; run_dir = d; back_run = false; pivot = false; act("dash"); vel.x = d * ST.dash * spd(); L.fx.dust(pos, -d, 6); L.sfx("dash", self)
@@ -460,18 +472,20 @@ func _aerial(s: Vector2) -> void:
 
 func active() -> Array:      # [shape index, AttackData] of the hitboxes on this step
 	if st != "attack" or lag > 0: return []
-	return hitbox.live().filter(func(q): return not did.has(q[1].id))
+	var them: Array = L.foes(self)
+	return hitbox.live().filter(func(q): return them.any(func(o): return not struck(o, q[1].id)))
+func struck(o, id) -> bool: return did.has([o.slot, id])      # each hit of a move lands once on everybody
 
 # ---------- being struck: the hurtbox found it, this works out what it does
 func weigh(by, atk) -> Dictionary:      # worked out before anything lands: being hit himself must not change it
-	by.did[atk.id] = true
+	by.did[[slot, atk.id]] = true
 	var dir := 1 if pos.x >= by.pos.x else -1
 	if not atk.either_side: dir = by.face * (-1 if by.mv.get("back", false) else 1)
 	var smash: bool = by.mv.get("smash", false)
 	var ch: float = absf(by.charge) / 60.0 if smash else 0.0
 	var near: float = lerpf(1.10, 1.0, by.reach) if smash else 1.0      # a short smash hits a little harder than a long one
 	var x = atk.duplicate()
-	x.damage = atk.damage * (1.0 + 0.05 * by.angle) * (1.0 + .42 * ch) * near * (1.22 if by.powered > 0.0 else 1.0) * (1.0 if by.who == "hero" else 1.08)
+	x.damage = atk.damage * (1.0 + 0.05 * by.angle) * (1.0 + .42 * ch) * near * (1.22 if by.powered > 0.0 else 1.0) * float(by.ST.power)
 	x.knockback_growth = atk.knockback_growth * (1.0 + .12 * ch)
 	return {"x": x, "dir": dir, "how": "back" if by.mv.get("back", false) else "", "drive": by.momentum()}
 func take_hit(by, w: Dictionary, where: Vector2) -> void:
@@ -480,7 +494,9 @@ func take_hit(by, w: Dictionary, where: Vector2) -> void:
 func dodged() -> void:      # something went through him: early in a dodge that is a perfect one
 	if not (st in ["dodge", "roll", "airdodge"] and f < 12.0 and perfect == 0): return
 	perfect = 40; meter = minf(100.0, meter + 14.0); stats.dodges += 1; L.sfx("perfect", self)
-	if who == "hero": L.slow = .35; L.slow_t = .45; L.say_at(_mid() + Vector2(0, 1.4), "PERFECT DODGE!", Color("7fe8ff")); L.fx.ring(_mid(), 2.2, Color("7fe8ff"))
+	if human:
+		if L.solo: L.slow = .35; L.slow_t = .45      # time slows only for somebody who plays alone
+		L.say_at(_mid() + Vector2(0, 1.4), "PERFECT DODGE!", Color("7fe8ff")); L.fx.ring(_mid(), 2.2, Color("7fe8ff"))
 
 func _break() -> void:
 	act("stun"); ground = false; vel = Vector2(0, 13.0); shield = 20.0; stun = 150.0; L.sfx("shield_break", self); L.fx.burst(_mid(), Color("66d0ff"), 26, 9.0); L.say("GUARD BROKEN!", Color("66d0ff"))
@@ -509,7 +525,7 @@ func hurt(atk, dir: int, from, kind: String) -> void:      # the damage calculat
 	var d: float = atk.damage; var ang: float = atk.launch_angle; var base: float = atk.base_knockback; var growth: float = atk.knockback_growth
 	pct = minf(pct + d, 999.0)
 	var w: float = ST.weight * (1.12 if powered > 0.0 else 1.0)
-	var kb := base + growth * 0.01 * ((pct * 0.1 + pct * d * 0.05) * (200.0 / (w + 100.0)) * 1.4 + 18.0)
+	var kb := base + growth * 0.01 * ((pct * 0.1 + pct * d * 0.05) * (200.0 / (w + 100.0)) * 1.4 + 18.0) / tough
 	if st == "charge": kb *= 1.2; L.stop_sfx("charge")
 	if st == "attack" and mv.get("smash", false) and charge >= 0.0: L.stop_sfx("smash_charge")
 	if st == "crouch": kb *= 0.67      # crouch cancel
@@ -525,16 +541,15 @@ func hurt(atk, dir: int, from, kind: String) -> void:      # the damage calculat
 		if add.x * push.x < 0.0: add.x = signf(add.x) * minf(absf(add.x), absf(push.x) * 0.5)      # slows it, never turns it round
 		if ground: add.y = maxf(add.y, 0.0)      # the floor is in the way
 		push += add
-	if from: from.combo = from.combo + 1 if from.combo_t > 0 else 1; from.combo_t = int(stun) + 26; from.stats.best = maxi(from.stats.best, from.combo); from.stats.dealt += d; last_by = from.who; if signf(from.pos.x - pos.x) != 0 and kind != "back": face = int(signf(from.pos.x - pos.x))
+	if from: hit_t = L.clock; from.combo = from.combo + 1 if from.combo_t > 0 and from.combo_on == self else 1; hit_by = from; from.combo_on = self; from.combo_t = int(stun) + 26; from.stats.best = maxi(from.stats.best, from.combo); from.stats.dealt += d; if signf(from.pos.x - pos.x) != 0 and kind != "back": face = int(signf(from.pos.x - pos.x))
 	if st in ["down", "reset"] and d <= 7.0 and kb < 80.0 and resets < 3:      # a lock: a weak hit keeps him on the floor
-		resets += 1; ground = true; push = Vector2(dir * 1.5, 0); st = "reset"; f = 0.0; rate = 1.0; play("down"); L.jake_state(self, "hurt"); return
+		resets += 1; ground = true; push = Vector2(dir * 1.5, 0); st = "reset"; f = 0.0; rate = 1.0; play("down"); return
 	if kb > 78.0:
 		ground = false; st = "tumble"; f = 0.0; rate = 1.0; play("tumble"); rate = clampf(kb / 110.0, 0.8, 2.2)
 	else:
 		if push.y > 3.0: ground = false
 		st = "hurt"; f = 0.0; rate = 1.0; play("hurt_up" if ang > 65.0 else ("hurt_h" if d >= 6.0 else "hurt_l"))
 	jumps = maxi(jumps, 1); used.erase("rise"); used.erase("rocket"); used.erase("puddle"); used.erase("trap"); used.erase("dair"); used.erase("dodge")
-	L.jake_state(self, "hurt")
 func guard_hit(d: float, dir: int) -> void:
 	shield -= d * 1.15
 	if shield <= 0.0: _break(); return
@@ -691,6 +706,9 @@ func grab_ledge(s: int) -> void:
 func draw_pose(dt: float, frac := 0.0) -> void:
 	if hidden: rig.visible = false; return
 	rig.visible = true
+	if L.fighters.size() > 2 and dt < DT * .6 and posed == [clip, cf, st, face, pos]:      # a crowd: he has just been posed for the hits of this step; only slide him along
+		var q := pos + ((vel + push) * DT * frac if lag == 0 and st in ["air", "tumble", "airdodge"] and not ground else Vector2.ZERO); position = Vector3(q.x, q.y, depth); return
+	posed = [clip, cf, st, face, pos]
 	var a := A.sample(_cl(), cf)
 	a = A.mirror(a) if face < 0 else a.duplicate()      # a copy: what follows must not get into the clip itself
 	if angle != 0 and st == "attack" and move in ["ftilt", "fsmash"]:      # whatever is reaching out goes up or down with the aim

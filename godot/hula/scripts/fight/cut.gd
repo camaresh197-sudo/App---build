@@ -60,7 +60,8 @@ func _swap(d: Dictionary) -> Dictionary:
 func start() -> void:
 	cam_p = V(-1.6, 1.7, 9.6); cam_l = V(.2, .9, 0)
 	on = true; kind = "intro"; t = 0.0; did = {}; cam = true; snap = true; L.phase = "intro"; L.pt = 0.0
-	var h = L.hero; var j = L.jake; h.act("scene", "face"); j.act("scene", "idle"); j.hidden = true; j.pos = Vector2(3.0, 0); h.pos = Vector2(-3.4, 0); j.C["cut"] = C; j.shown = A.sample(C, 0.0)
+	var h = L.hero; var j = L.jake; for b in L.fighters: b.act("scene", "idle"); b.hidden = b != h and b != j
+	h.act("scene", "face"); j.act("scene", "idle"); j.hidden = true; j.pos = Vector2(3.0, 0); h.pos = Vector2(-3.4, 0); j.C["cut"] = C; j.shown = A.sample(C, 0.0)
 	h.rig.face("grin"); j.rig.hold = {"PadL": "", "PadR": "", "GunL": "", "GunR": "", "Visor": "", "Console": ""}; j.rig.hide_bones = {}; j.rig.screen("boot", 0.0); j.rig.ins = 0.0; j.rig.wear = 0.0; j.rig.bag = 0.0; j.rig.carry = 0.0; j.rig.flap = 0.0
 	# what is left of him
 	var K := [["GutsSausage", null], ["GutsCoil", L.arena.mat(Color("e65470"), .16, .05, Color("5a1020"), .25)], ["GutsChunk", null], ["GutsBun", null], ["GutsChunk", L.arena.mat(Color("ffd000"), .2, 0, Color("a87000"), .4)]]; var r := RandomNumberGenerator.new(); r.seed = 5
@@ -144,11 +145,11 @@ func tick(dt: float) -> void:
 
 func skip() -> void: done_now()
 func done_now() -> void:
-	on = false; cam = false; kind = ""; var h = L.hero; var j = L.jake
+	on = false; cam = false; kind = ""
 	for b in bits: (b[0] as Node).queue_free()
 	bits = []; if beam: beam.queue_free(); beam = null
-	var r = j.rig; r.hold = {"PadL": "hand", "PadR": "hand", "GunL": "", "GunR": "", "Visor": "head", "Console": "head"}; r.hide_bones = {"prop_chili_dog": 0.0, "prop_console": 0.0}; r.ins = 1.0; r.wear = 1.0; r.bag = 1.0; r.carry = 1.0; r.flap = 0.0; r.screen("angry")
-	j.hidden = false; h.pos = Vector2(-4.2, 0); j.pos = Vector2(4.2, 0); h.face = 1; j.face = -1; h.act("scene", "idle"); j.act("scene", "idle"); h.rate = 1.0; j.rate = 1.0
+	for b in L.fighters: b.rig.outfit(b.skin); b.act("scene", "idle"); b.rate = 1.0
+	L.place()
 	L.stop_sfx("boot"); L.stop_sfx("reform"); L.phase = "ready"; L.pt = 0.0
 
 func draw(R: float, H: float) -> void:

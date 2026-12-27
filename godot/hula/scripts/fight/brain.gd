@@ -1,5 +1,5 @@
 extends RefCounted
-# Jake at the controls: looks at the fight with a small delay, then pushes the same buttons a player has. lv 0..1 is how sharp he is.
+# The computer at the controls (Jake's, or anybody's): looks at the fight with a small delay, then pushes the same buttons a player has. lv 0..1 is how sharp he is.
 var me
 var foe
 var L
@@ -22,6 +22,7 @@ var off := false     # the tests hold him still
 var dummy := false   # 2-1 practice stage: stand still on stage, only recover if knocked off
 func step() -> void:
 	if off: return
+	if foe != me.foe: foe = me.foe; see = []; plan = ""; t = 0; react_done = ""      # somebody else is nearer now
 	var c = me.cmd; c.stick = Vector2.ZERO; c.smash = Vector2.ZERO
 	for k in ["jump", "attack", "special", "smash", "dodge", "power", "gun", "grab"]: c.held[k] = false
 	c.full = false
@@ -58,7 +59,7 @@ func step() -> void:
 	if me.st in ["held", "stun"] and _p(0.03 + 0.12 * lv): c.press("attack"); return      # mashing out
 	if me.meteor == 8 and not me.ground and _p(0.6 * lv): c.press("jump"); return
 	if me.st == "attack" and me.mv.get("air", false) and me.vel.y < 0.0 and me.pos.y < 0.45 and me.pos.y > 0.0 and _p(0.3 * lv): c.press("dodge"); return
-	if L.item and L.item.by == foe and me.pos.distance_to(Vector2(L.item.x, L.item.y - 1.0)) < 2.2 and _p(0.1 * lv): c.press("attack"); return
+	if L.item and L.item.by and L.item.by.team != me.team and me.pos.distance_to(Vector2(L.item.x, L.item.y - 1.0)) < 2.2 and _p(0.1 * lv): c.press("attack"); return
 	if L.holding(me) and not me.busy() and ax < 6.0 and _p(0.08): c.stick = Vector2(side, 0); c.press("attack"); return
 	# got him: a few light punches, then throw him at the nearer edge
 	if me.st in ["hold", "pummel"]:

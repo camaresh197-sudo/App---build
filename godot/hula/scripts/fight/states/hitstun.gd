@@ -45,4 +45,4 @@ func _reset(me: Fighter) -> void:      # forced to stand, with nothing safe abou
 	if me.f >= 24.0: me.act("getup")
 func _getup(me: Fighter) -> void:
 	me.vel.x = 0.0
-	if me.f >= (26.0 if me.who == "hero" else 29.0): me.act("idle")
+	if me.f >= float(me.ST.getup): me.act("idle")

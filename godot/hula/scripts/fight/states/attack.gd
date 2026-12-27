@@ -45,7 +45,7 @@ func step(me: Fighter) -> void:
 				"puddle": me.L.puke.stream(me, -66.0, 7.5)
 				"glob": if int(me.cf - me.rate) < n: me.L.puke.glob(me)
 		if me.move == "puke" and n >= 24 and n < 44 and not me.cmd.down("special"): me.cf = 44.0      # keeps coming while the button is held
-		if me.move == "puddle" and n == 22 and int(me.cf - me.rate) < n: me.L.puke.make_puddle(me.pos.x + me.face * .85, me.pos.y)
+		if me.move == "puddle" and n == 22 and int(me.cf - me.rate) < n: me.L.puke.make_puddle(me, me.pos.x + me.face * .85, me.pos.y)
 		if me.move == "rise" and n == 3 and int(me.cf - me.rate) < n: me.vel.x = me.cmd.stick.x * 6.5
 	if flying and not (me.move in ["rise", "rocket"] and n < 30): me._drift(0.85)
 	var s := me.cmd.stick

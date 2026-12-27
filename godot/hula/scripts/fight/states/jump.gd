@@ -5,7 +5,7 @@ func step(me: Fighter) -> void:
 	me.vel.x = move_toward(me.vel.x, 0.0, 12.0 * me.DT)
 	if me.L.holding(me) and (me.cmd.peek("attack") or me.cmd.peek("grab")): me.cmd.take("attack"); me.cmd.take("grab"); me.L.throw_item(me); me.slide = 20; me.act("toss", "throwf"); return      # jump-cancel throw
 	if me.cmd.take("grab"): me.grab(); return
-	if me.f >= (3.0 if me.who == "hero" else 4.0):
+	if me.f >= float(me.ST.squat):
 		if me.cmd.stick.y > 0.5 and (me.cmd.take("smash") or ((me.cmd.full or (me.cmd.by_flick and me.cmd.snap < 9)) and me.cmd.take("attack"))): me._smash(me.cmd.stick * Vector2(0, 1)); return      # up smash out of the crouch before a jump
 		if me.cmd.stick.y > 0.5 and me.cmd.take("special"): me._special(); return
 		var hop := not me.cmd.down("jump")

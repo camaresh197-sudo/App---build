@@ -1,0 +1,46 @@
+extends RefCounted
+# Everyone who can fight. A new fighter is one entry here plus four things named after his key:
+#   rig_KEY.gd (build(level), outfit, dress, apply, face, react; pts, tilt, grip, solid, MID, SHADOW), moves_KEY.gd (STATS, clips()), frames_KEY.tres, attacks/KEY/
+# docs/FIGHT_MOVES.md > "Adding a fighter" is the checklist.
+#   name   on the panels and in the lobby             scale  of his rig             body  size of his hurtboxes
+#   gap    how far in front the one he holds stands: as long as his arms are
+#   out    how far his throws take them out first: room to swing, and for a hat       head  the same for the down throw, from his middle to their head
+#   size   half widths for hands laid on him: waist, chest, thigh, knee               tube  how thick he is for the other one's arms: hips, chest, head
+#   coop   can be one of the players against Jake
+const LIST := {
+	"hero": {"name": "VAQUERO", "scale": 1.10, "body": 1.0, "gap": .45, "out": .97, "head": .88, "size": {"w": .225, "ch": .19, "th": .135, "kn": .08}, "tube": [.235, .20, .16], "coop": true},
+	"jake": {"name": "JAKE", "scale": 1.12, "body": 1.12, "gap": .40, "out": .78, "head": .94, "size": {"w": .215, "ch": .18, "th": .10, "kn": .08}, "tube": [.225, .20, .19], "coop": false},
+}
+const MAX_PLAYERS := 4
+# players 1 to 4, then the one they all fight together. A player's outfit is dyed to match (skin 0 = as he is); in teams it is the team's colour
+const TEAM_SKIN := [4, 1]
+const COL := [Color("ffcf3a"), Color("4aa8ff"), Color("5fe06a"), Color("c78bff"), Color("ff4a5e")]
+const TEAM := [Color("ff5a4a"), Color("4aa8ff")]
+const TEAM_NAME := ["RED TEAM", "BLUE TEAM"]
+static func of(who: String) -> Dictionary: return LIST[who]
+static func names(coop := false) -> Array: return LIST.keys().filter(func(k): return LIST[k].coop or not coop)
+static func next(who: String, d: int, coop := false) -> String:
+	var n := names(coop); return n[posmod(maxi(n.find(who), 0) + d, n.size())]
+static func moves(who: String): return load("res://scripts/fight/moves_%s.gd" % who)
+static func frames(who: String): return load("res://scripts/fight/frames_%s.tres" % who)
+static func rig(who: String): return load("res://scripts/fight/rig_%s.gd" % who).new()
+
+# the outfit in another colour: every material named in textures[KEY] wears the dyed copy art/fight/skins/WHO_KEY_SKIN.webp (tools/jake_fight/dye.py),
+# and whatever is named in `tint` (white things) simply takes the player's colour
+static func dye(who: String, skin: int, meshes: Array, textures: Dictionary, tint: Array = []) -> void:
+	var by := {}
+	for key in textures:
+		var p := "res://art/fight/skins/%s_%s_%d.webp" % [who, key, skin]
+		if ResourceLoader.exists(p): for n in textures[key]: by[n] = load(p)
+	var done := {}
+	for mi in meshes:
+		if mi.mesh == null: continue
+		for s in mi.mesh.get_surface_count():
+			var mt = mi.get_surface_override_material(s) if mi.get_surface_override_material(s) else mi.mesh.surface_get_material(s)
+			if mt and mt.has_meta("was"): mt = mt.get_meta("was"); mi.set_surface_override_material(s, mt)      # out of the last colour first
+			if skin <= 0 or not (mt is BaseMaterial3D) or not (by.has(mt.resource_name) or mt.resource_name in tint): continue
+			if not done.has(mt):
+				var c: BaseMaterial3D = mt.duplicate(); c.set_meta("was", mt); done[mt] = c
+				if by.has(mt.resource_name): c.albedo_texture = by[mt.resource_name]
+				else: c.albedo_color = COL[skin].lerp(Color.WHITE, .25)
+			mi.set_surface_override_material(s, done[mt])

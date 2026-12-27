@@ -11,13 +11,16 @@ var tilt: Node3D           # the flip pivot
 var pts := {}              # joint -> world position, filled by apply()
 var _hs := Vector4.ZERO    # hair and hat springs: hair back, hair side, hat nod, hat lean
 var _hv := Vector4.ZERO
+var hoop: Node3D
 var glow: Array = []
 var solid: Array = []      # the other one's body while they are in a grab (grips.gd): his arms stay out of it
 var grip := {}             # channel of a hand (18, 21) -> [world place it holds, how firmly 0..1]
 
-func build(owner_node: Node) -> void:
+func build(L) -> void:
+	hoop = Node3D.new(); hoop.top_level = true; add_child(hoop); hoop.visible = false      # his hula hoop, while he is powered up
+	for i in 24: var tm := CapsuleMesh.new(); tm.radius = .045; tm.height = .30; tm.radial_segments = 8; tm.rings = 2; var a := TAU * i / 24.0; var mi: MeshInstance3D = L.arena.put(hoop, tm, L.arena.mat(Color.WHITE, .3, 0.0, Color("ff3fa8") if i % 2 else Color("35e8ff"), 1.0), Vector3(cos(a), 0, sin(a)) * .98, Vector3.ZERO, Vector3.ONE, false); mi.basis = Basis(Quaternion(Vector3.UP, Vector3(-sin(a), 0, cos(a))))
 	tilt = Node3D.new(); tilt.position.y = MID; add_child(tilt)
-	h = load("res://scripts/hero3d.gd").new(); owner_node.add_child(h)
+	h = load("res://scripts/hero3d.gd").new(); add_child(h)
 	h.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; h.vp.msaa_3d = Viewport.MSAA_DISABLED; h.vp.size = Vector2i(2, 2)
 	h.pvp.render_target_update_mode = SubViewport.UPDATE_DISABLED; h.pvp.msaa_3d = Viewport.MSAA_DISABLED; h.pvp.size = Vector2i(2, 2)
 	h.portrait_on = false; h.process_mode = Node.PROCESS_MODE_DISABLED; h.back = false; h.yaw = 0.0
@@ -135,3 +138,16 @@ func gape(k: float) -> void: h.sing = k      # mouth wide open; -1 = as the face
 func face(n: String) -> void: h.mood(n)
 func react(n: String, s: float) -> void: h.react(n, s)
 func meshes() -> Array: return tilt.find_children("*", "MeshInstance3D", true, false)
+
+const SHADOW := ["outfit", "sombrero"]      # all that throws one when there is a crowd
+const DYED := {"suit": ["outfit", "hat_trim"]}
+func outfit(skin: int) -> void: preload("res://scripts/fight/roster.gd").dye("hero", skin, meshes(), DYED, ["hat_felt"])
+# what hangs off him this frame, and what his face makes of it
+func dress(me, L, _dt: float) -> void:
+	hoop.visible = me.powered > 0.0 and not me.hidden
+	if hoop.visible:
+		var k: float = L.clock * 16.0; var c: Vector3 = pts.get("PE", Vector3.ZERO)
+		hoop.global_transform = Transform3D(Basis.from_euler(Vector3(sin(k) * .18, L.clock * 9.0, cos(k) * .18)).scaled(Vector3.ONE * .72), c + Vector3(cos(k) * .10, .05, sin(k) * .10))
+	if L.cut.on: return
+	var sick: bool = me.st == "attack" and me.mv.has("sick"); gape(1.0 if sick and me.cf >= me.mv.sick[0] and me.cf <= me.mv.sick[1] else -1.0)
+	face("disgust" if sick else ("pain" if me.st in ["hurt", "tumble", "down", "stun", "held"] else ("battle_cry" if me.st in ["power", "charge"] or (me.st == "attack" and me.mv.get("smash", false)) else ("triumph" if me.clip == "win" else ("sorrow" if me.clip == "lose" else "determined")))))

@@ -13,7 +13,7 @@ const ON := {
 	"throwd": [["rh", "waist", 0, 2], ["lh", "waist", 0, 2], ["rh", "skull", 7, 16], ["lh", "skull", 7, 16]]}
 const EASE := 4.0                             # frames from one hold to the next
 # half sizes of a body, clothes and all, measured on the meshes (qa.gd "hands"): waist to the side, chest to the front, thigh, knee to the front
-const SIZE := {"hero": {"w": .225, "ch": .19, "th": .135, "kn": .08}, "jake": {"w": .215, "ch": .18, "th": .10, "kn": .08}}
+const Roster = preload("res://scripts/fight/roster.gd")
 const PALM := .035            # half a hand's thickness
 const FIST := .12             # wrist to knuckles
 const BEND := 1.25            # as far as a wrist turns
@@ -37,7 +37,7 @@ static func grips(me) -> Dictionary:
 
 # a place on his body, in the world, as he is posed now: [where the wrist goes, which way the fingers lie (zero: on along the arm)]
 static func place(me, o, n: String, hand: String) -> Array:
-	var P: Dictionary = o.rig.pts; var Z: Dictionary = SIZE[o.who]; var hold: Basis = me.rig.tilt.global_basis.orthonormalized(); var B: Basis = o.rig.tilt.global_basis.orthonormalized()
+	var P: Dictionary = o.rig.pts; var Z: Dictionary = Roster.of(o.who).size; var hold: Basis = me.rig.tilt.global_basis.orthonormalized(); var B: Basis = o.rig.tilt.global_basis.orthonormalized()
 	var mine: float = (1.0 if (hand == "lh") == (me.face > 0) else -1.0)      # +1: the hand on the +x side of the one holding
 	var sd := signf((hold.x * mine).dot(B.x)); if sd == 0.0: sd = 1.0
 	var pe: Vector3 = P.PE; var up: Vector3 = (P.CH - pe).normalized(); var side := B.x * sd; var fr := side.cross(up).normalized() * sd; var knee: Vector3 = P.LK if sd > 0.0 else P.RK; var foot: Vector3 = P.LF if sd > 0.0 else P.RF
@@ -63,11 +63,10 @@ static func wrist(now: Vector3, want: Vector3, k: float) -> Quaternion:
 	return Quaternion(ax.normalized(), minf(a.angle_to(b), BEND) * minf(k, 1.0)) if ax.length() > .001 else Quaternion.IDENTITY
 
 # His body as tubes [from, to, side axis, half width, to the front, to the back], in the world, for arms that must stay outside it.
-const TUBE := {"hero": [.235, .20, .16], "jake": [.225, .20, .19]}
 static func body(o) -> Array:
 	var P: Dictionary = o.rig.pts
 	if P.is_empty(): return []
-	var x: Vector3 = o.rig.tilt.global_basis.x.normalized(); var pe: Vector3 = P.PE; var up: Vector3 = (P.CH - pe).normalized(); var T: Array = TUBE[o.who]
+	var x: Vector3 = o.rig.tilt.global_basis.x.normalized(); var pe: Vector3 = P.PE; var up: Vector3 = (P.CH - pe).normalized(); var T: Array = Roster.of(o.who).tube
 	var out := [[pe - up * .12, P.CH + up * .16, x, T[0], T[1], T[2]], [P.CH + up * .16, P.HD, x, .10, .10, .11]]
 	var wide: float = .145 if o.who == "hero" else .125
 	for s in [[1.0, P.LK, P.LF], [-1.0, P.RK, P.RF]]: out.append([pe + x * .10 * float(s[0]) - up * .06, s[1], x, wide, .13, .13]); out.append([s[1], s[2], x, wide - .035, .10, .10])

@@ -23,6 +23,7 @@ var straps := {}                   # side -> [loop round the wrist, cord to the 
 var hold := {"PadL": "", "PadR": "", "GunL": "", "GunR": "", "Visor": "", "Console": ""}      # where each prop is: "", "hand", "hang", "head", "front", "visor"
 var led: Array = []                # the eyes outside the visor
 var lit: Array = []                # the game on the sides that face him
+var beam: MeshInstance3D           # the red line: where the next shot goes
 var glow: Array = []               # the light that throws on his face
 var hide_bones := {}               # props of the model that are put away: bone -> scale
 var bs := {}
@@ -44,7 +45,8 @@ var hole: MeshInstance3D
 var _swing := Vector2.ZERO
 var _swv := Vector2.ZERO
 
-func build() -> void:
+func build(L) -> void:
+	beam = MeshInstance3D.new(); var bx := BoxMesh.new(); bx.size = Vector3(1, .035, .035); beam.mesh = bx; beam.material_override = L.arena.mat(Color(1, .1, .1), .3, 0, Color("ff2020"), 4.0); beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; beam.visible = false; beam.top_level = true; add_child(beam)
 	tilt = Node3D.new(); tilt.position.y = MID; add_child(tilt)
 	model = (load("res://art/jake.glb") as PackedScene).instantiate(); model.position.y = -MID; tilt.add_child(model)
 	ap = _find(model, "AnimationPlayer") as AnimationPlayer; if ap: ap.active = false
@@ -317,3 +319,48 @@ func _points() -> void:
 	pts["HD"] += (T.basis * Vector3(0, 0.09, 0.03)); pts["CH"] += T.basis * Vector3(0, 0.15, 0.05)
 	for n in ["GunL", "GunR"]: pts[n] = (props[n] as Node3D).global_transform * Vector3(0, 0.06, 0.2)
 func meshes() -> Array: return model.find_children("*", "MeshInstance3D", true, false)
+
+# as he comes to the fight: everything of his in its place, and his coat in this colour
+const SHADOW := ["Body", "Coat", "Head"]      # all that throws one when there is a crowd
+const DYED := {"coat": ["chili_coat"], "fur": ["chili_fur"]}
+func outfit(skin: int) -> void:
+	hold = {"PadL": "hand", "PadR": "hand", "GunL": "", "GunR": "", "Visor": "head", "Console": "head"}; hide_bones = {"prop_chili_dog": 0.0, "prop_console": 0.0}; ins = 1.0; wear = 1.0; bag = 1.0; carry = 1.0; flap = 0.0; screen("angry")
+	screen("angry"); preload("res://scripts/fight/roster.gd").dye("jake", skin, meshes(), DYED)
+# what hangs off him this frame, and what his face makes of it
+func dress(me, L, dt: float) -> void:
+	# his hands: a controller hangs by its strap while a gun is out
+	var gn: String = ""; var foe = me.foe
+	if me.st == "attack" and me.mv.has("gun"): var q: Array = me.mv.draw; if me.cf >= q[0] and me.cf < q[1]: gn = me.mv.gun
+	if not L.cut.on:
+		for s in ["L", "R"]: var k: String = me.nm("Gun" + s).right(1); hold["Gun" + k] = "hand" if s in gn else ""; hold["Pad" + k] = "hang" if s in gn or me.st in ["grab", "hold", "pummel", "throw"] else "hand"      # hands free to grab with
+		hide_bones["prop_chest_pistol"] = 0.0 if gn != "" else 1.0
+		# the eyes on the visor follow how the fight is going for him
+		var want := "calm"; var near: float = absf(foe.pos.x - me.pos.x)
+		if me.st == "hurt": want = "hurt"
+		elif me.st == "tumble": want = "shock"
+		elif me.st in ["down", "stun"]: want = "dizzy"
+		elif gn != "": want = "aim"
+		elif me.st == "held": want = "shock"
+		elif me.st in ["hold", "pummel", "throw"]: want = "smug"
+		elif me.move == "trap": want = "smug"
+		elif me.st == "taunt" or me.clip == "win": want = "gg" if L.phase == "end" and int(L.clock * 1.4) % 3 < 2 else "happy"
+		elif me.st == "float": want = "sad"
+		elif me.st in ["power", "charge"] or (me.st == "attack" and me.mv.get("smash", false)): want = "yell"
+		elif me.powered > 0.0: want = "fire"
+		elif foe.st == "dead": want = "happy"
+		elif foe.st in ["hurt", "tumble", "down", "stun"]: want = "smug"
+		elif foe.st == "charge" and near < 3.5: want = "shock"
+		elif me.pct > 110.0: want = "low" if int(L.clock * 1.5) % 2 == 0 else "sad"
+		elif me.st == "attack" or near < 2.6: want = "angry"
+		if want in ["calm", "angry", "smug"] and fmod(L.clock, 3.1) < .12: want = "blink"
+		if L.phase != "end" or L.end_t < 1.9 or me in L.winners: screen(want)
+		face("hurt" if want == "hurt" else ("yell" if me.st in ["power", "charge"] or (me.st == "attack" and me.mv.get("smash", false)) else ("grin" if want in ["happy", "gg", "aim"] else "angry")))
+	# belly swells for his belly moves
+	var bl: Array = me.mv.get("belly", []) if me.st == "attack" else []
+	fat = move_toward(fat, .42 if bl and me.cf >= bl[0] and me.cf <= bl[1] else 0.0, dt * 6.0)
+	# red line: where the next shot goes
+	beam.visible = false
+	if me.st == "attack" and me.mv.has("aim") and me.cf >= me.mv.aim[0] and me.cf < me.mv.aim[1] and gn != "":
+		var g0: Vector3 = pts.get(me.nm("GunR"), Vector3.ZERO); var d := Vector2(me.face, 0) if me.move != "gunair" else Vector2(me.face, -.42).normalized(); var len := 20.0
+		if d.y < 0.0: len = minf(20.0, g0.y / -d.y) if absf(g0.x + d.x * g0.y / -d.y) < L.HALF else 20.0
+		beam.visible = int(L.clock * (12.0 + me.cf * .6)) % 3 != 0; beam.global_transform = Transform3D(Basis.from_euler(Vector3(0, 0, d.angle())) * Basis.from_scale(Vector3(len, 1.0 + me.cf * .03, 1.0)), g0 + Vector3(d.x, d.y, 0) * len * .5)

@@ -28,7 +28,7 @@ func open(tb := -1) -> void:
 	on = true; wait = []; live = Pad.new(); tab = tb if tb >= 0 else (0 if not Input.get_connected_joypads().is_empty() or not DisplayServer.is_touchscreen_available() else 2); sel = -1
 func close() -> void:
 	on = false; wait = []; Save.save(); sel = -1
-	if m.boss and "pad" in m.boss and m.boss.pad: m.boss.pad.reload()
+	if m.boss and "pads" in m.boss: for p in m.boss.pads: if p: p.reload()
 func tick(dt: float) -> void:
 	note_t -= dt
 	if not wait.is_empty(): wait_t -= dt; if wait_t <= 0.0: wait = []
