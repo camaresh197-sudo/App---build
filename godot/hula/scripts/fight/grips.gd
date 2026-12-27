@@ -20,7 +20,7 @@ static func grips(me) -> Dictionary:
 		for q in ON.get(me.clip, []):
 			if q[0] != hand: continue
 			var k := minf(clampf((me.f - q[2]) / EASE + 1.0, 0.0, 1.0), clampf((q[3] - me.f) / EASE + 1.0, 0.0, 1.0))
-			if me.st == "hold" and me.held_t < 5: k *= me.held_t / 5.0
+			if me.st == "hold" and me.held_t < 3: k *= me.held_t / 3.0
 			if k <= 0.0: continue
 			var at := "%s%s" % [key, q[1]]
 			if o.st == "held" or not me.grip_was.has(at): me.grip_was[at] = place(me, o, q[1], hand)
@@ -36,7 +36,7 @@ static func place(me, o, n: String, hand: String) -> Vector3:
 	var pe: Vector3 = P.PE; var up: Vector3 = (P.CH - pe).normalized(); var side := B.x * sd; var fr := B.z; var knee: Vector3 = P.LK if sd > 0.0 else P.RK
 	var p := pe
 	match n:
-		"waist": p = pe + up * .13 + side * float(HALF_W[o.who]) - fr * .02
+		"waist": p = pe + up * .13 + side * float(HALF_W[o.who]) - fr * .03      # round the side to the small of the back
 		"seat": p = pe - up * .13 + fr * .04      # scooped up between the legs, as wrestlers do it
 		"leg": p = (pe + side * .09).lerp(knee, .72) + side * .06 + fr * .05
 		"knee": p = knee + fr * .07

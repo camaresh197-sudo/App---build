@@ -548,6 +548,10 @@ func _glitch(L) -> void:
 			_clean(L); who.pos = Vector2(-1, 0); who.foe.pos = Vector2(0.1, 0); who.face = 1; who.foe.face = -1; who.foe.grab_cd = 0; who.foe.pct = p; who.grab(); _go(L, 20)
 			var off := 0.0; for n in ["LH", "RH"]: off = maxf(off, (who.rig.pts[n] as Vector3).distance_to((who.foe.rig.pts.PE as Vector3).lerp(who.foe.rig.pts.CH, .4)))
 			if p == 0.0: ck("%s holds him by the waist" % who.who, who.st == "hold" and off < .36, "%.2f m from the middle of it" % off)
+			if p == 0.0:
+				var bend := 0.0
+				for k in ["L", "R"]: var q: Dictionary = who.rig.pts; var sh: Vector3 = (q.CH as Vector3) + ((q[k + "E"] as Vector3) - q.CH).normalized() * .16; bend = maxf(bend, rad_to_deg((sh - q[k + "E"]).angle_to(q[k + "H"] - q[k + "E"])))
+				ck("%s holds him against his body, elbows bent" % who.who, absf(who.foe.pos.x - who.pos.x) < .5 and bend < 135.0, "%.2f m apart, straightest elbow %.0f deg" % [absf(who.foe.pos.x - who.pos.x), bend])
 			load("res://scripts/fight/states/grab.gd").start(who, "u"); var f := 0; for i in 30: _go(L, 1); f = maxi(f, who.foe.flips)
 			turns.append(f); _go(L, 60)
 		ck("%s's up throw turns him over once, more with damage" % who.who, turns[0] == 1 and turns[1] > 1 and turns[2] > turns[1] and turns[3] == 8, str(turns))

@@ -90,6 +90,7 @@ var combo_t := 0
 var dead_t := 0.0
 var flips := 0                   # drawing only: turns he makes in the air after an up throw...
 var flip_n := 1.0                # ...over this many frames
+var pull := Vector2.ZERO         # where the held one was when caught or thrown, from here
 var grip_was := {}               # where each hand last held on
 var ledge_from := Vector2.ZERO      # where he was when he caught the edge
 var trail_on := {}
