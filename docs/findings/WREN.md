@@ -852,3 +852,6 @@ Suit hips are at 1.37 m, the hero's at 0.78 m, and the ratios differ per limb (l
 
 ### W402 — Fatten a layered skinned model with one blend shape built at load (2026-12-27)
 - `scripts/jake_gut.gd`: one rest-space displacement field over every surface keeps shirt, coat and belt in order; bone scaling slid them apart. ArrayMesh defaults to RELATIVE blend mode: set NORMALIZED before add_blend_shape when passing whole positions. Carried props move rigidly by the field at their vertex centroid.
+
+### W403 — A green test suite is not an audit (2026-12-27)
+- The fight's scripted tests passed while six real faults stood (same-frame hits, life lost after the win, respawn time by frame rate, hanging bullets, ledge jump, bodies overlapping). What found them: reading every state script for order-of-update and per-frame counters, random input on both fighters with invariants checked each step, one targeted probe per suspicion, and a close-up of every clip. Say which of these were done before calling anything clean.
