@@ -48,7 +48,7 @@ WORD_LOOK = {"gay": {"smile": 1.0, "brow_up_L": 0.8, "brow_up_R": 0.8},
              "dead": {"brow_sad": 1.0, "frown": 0.9, "peek": 1.0, "blink": 1.0}}
 BLINK_EVERY = 1.9     # seconds between blinks (seen only when he peeks over the shades)
 # his lines, in song order: verse A0 A2, chorus E2 E3, verse D0 D4 D6, the finale's last line E3fin.
-# Patrick sings A4, A6, C0-C6, D2 and the chorus's E0, E1 (CLAUDE.md > Audio): never key Jeff's mouth to those.
+# Patrick sings A4, A6, C0-C6, D2 and the chorus's E0, E1 (docs/AUDIO.md): never key Jeff's mouth to those.
 CLIPS = ["A0", "A2", "E2", "E3", "C4", "C6", "D0", "D4", "D6", "E3fin"]     # C4, C6: m9 voice since v39 (user)
 PATRICK = {"A4", "A6", "C0", "C2", "D2", "E0", "E1"}
 GRID = 0.42           # seconds per word on the victory song's word grid

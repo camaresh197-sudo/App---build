@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """lipsync_patrick.py: mouth and face tracks for Patrick's sung lines (Wren v36, 2026-12-09).
 
-Patrick sings A4, A6, C0, C2, C4, C6, D2 and the chorus's E0, E1 (Piper lines, CLAUDE.md > Audio); Jeff has the
+Patrick sings A4, A6, C0, C2, C4, C6, D2 and the chorus's E0, E1 (Piper lines, docs/AUDIO.md); Jeff has the
 rest. Word times follow the render's own beat rule (tools/piper_sing.py sing_clip, grid mode; the user chose this
 over guessing a voice model, the patrick Piper voice is not in the repo, bank W241): each word's first phoneme starts
 on its beat (0.15 s lead-in + data_word_timing.json onset, else one word per 0.42 s beat), the word fills 93% of its

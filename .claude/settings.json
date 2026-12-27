@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "echo '{\"systemMessage\":\"Memory bank: before ending the turn, write any new finding to docs/findings/WREN.md (CLAUDE.md).\"}'",
+            "command": "echo '{\"systemMessage\":\"Finding? docs/FINDINGS.md (AGENTS.md rule 1).\"}'",
             "timeout": 5
           }
         ]
