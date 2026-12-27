@@ -64,6 +64,8 @@ O["go"] = room(drive(mix(*[(chip(f, .55, .5) * env(.55, .003, .22) * .16, 0) for
 O["game"] = room(drive(mix((O["ko"] * .7, 0), *[(chip(f, .9, .5) * env(.9, .004, .4) * .12, .02 + i * .11) for i, f in enumerate([330, 440, 554, 880])]), 1.4), .8, .35)
 O["boot"] = room(mix(*[(chip(f, .10, .25) * env(.10, .002, .05) * .22, .06 * i) for i, f in enumerate([330, 330, 392, 494, 392, 587, 659])], (chip(np.array(988.0), .5, .25) * env(.5, .003, .2) * .24, .62), (chip(1319, .6, .25) * env(.6, .003, .25) * .22, .72), (sweep(60, 240, .6) * T(.6) / .6 * .25, 0)), .4, .2)
 O["click"] = mix((filt(noise(.03), 2500, 9000) * env(.03, .0005, .005) * 1.3, 0), (bell(2300, .10, .014) * .6, 0), (sweep(420, 180, .05) * env(.05, .001, .012) * .9, .004), (filt(noise(.03), 1800, 8000) * env(.03, .0005, .006), .045))
+# a neck crack: three dry knuckle pops almost on top of each other over a dull knock
+O["neck"] = mix(*[(filt(noise(.02), 1200, 6500) * env(.02, .0003, .0028) * g, at) for at, g in ((0, 1.6), (.022, 1.1), (.041, .7))], (sweep(700, 240, .03) * env(.03, .0004, .006) * 1.1, 0), (sweep(520, 200, .03) * env(.03, .0004, .005) * .7, .022))
 O["strap"] = filt(noise(.32), 1800, 8000) * (R.random(int(SR * .32)) > .72) * hump(.32, .3) * 1.4
 O["bite"] = room(mix(*[(filt(noise(.05), 500, 5200) * env(.05, .001, .013) * R.uniform(.5, 1.0), .018 * i + R.uniform(0, .01)) for i in range(7)], (filt(noise(.22), 200, 1100) * env(.22, .01, .06) * (1 + np.sin(2 * np.pi * 33 * T(.22))) * .6, .08)), .08, .1)
 O["pocket"] = mix((filt(noise(.16), 400, 3200) * hump(.16, .4) * .9, 0), (sweep(140, 80, .08) * env(.08, .002, .025) * .8, .10))
@@ -81,7 +83,7 @@ O["heave"] = mix((throat(78, .24, [(330, 1.0), (760, .5)]) * hump(.24, .7, 1.2) 
 d = .95; O["puke"] = room(drive(mix((throat(96, d, [(520, 1.0), (980, .8), (2300, .25)]) * np.minimum(T(d) / .03, 1) * np.clip((d - T(d)) / .35, 0, 1) * 1.1, 0), (filt(noise(d), 250, 2600) * (.55 + .45 * filt(noise(d), None, 24) / .03 * .3) * np.minimum(T(d) / .04, 1) * np.clip((d - T(d)) / .3, 0, 1) * .55, .02), (bubbles(d, 60) * .7, .03)), 1.3), .2, .12)
 O["splat"] = mix((filt(noise(.16), 160, 1500) * env(.16, .002, .035) * 1.2, 0), (sweep(260, 70, .10) * env(.10, .002, .03) * .8, 0), (bubbles(.14, 9, 250, 1100) * .7, .02))
 O["slip"] = mix((filt(noise(.12), 500, 2600) * hump(.12, .3) * .7, 0), (sweep(420, 1500, .34, .8) * hump(.34, .5, .8) * .55, .03))
-LOUD = {"heave": .5, "puke": .62, "splat": .55, "slip": .5, "step": .30, "land": .45, "dash": .45, "whoosh_s": .32, "whoosh_m": .45, "whoosh_h": .62, "jump": .42, "djump": .48, "dodge": .45, "roll": .45, "hit_l": .68, "hit_m": .82, "hit_h": .97, "ko": .98, "quake": .95, "gun": .9, "charge": .42, "smash_charge": .38, "click": .6, "strap": .4, "pocket": .5, "hoop": .5, "slide": .4, "ledge": .5, "count": .6, "boot": .6, "bite": .6, "fall_out": .5}
+LOUD = {"heave": .5, "puke": .62, "splat": .55, "slip": .5, "step": .30, "land": .45, "dash": .45, "whoosh_s": .32, "whoosh_m": .45, "whoosh_h": .62, "jump": .42, "djump": .48, "dodge": .45, "roll": .45, "hit_l": .68, "hit_m": .82, "hit_h": .97, "ko": .98, "quake": .95, "gun": .9, "charge": .42, "smash_charge": .38, "click": .6, "neck": .95, "strap": .4, "pocket": .5, "hoop": .5, "slide": .4, "ledge": .5, "count": .6, "boot": .6, "bite": .6, "fall_out": .5}
 os.makedirs(sys.argv[1], exist_ok=True); tot = 0
 for n, x in O.items():
     x = x[:int(np.nonzero(np.abs(x) > 1e-3 * np.abs(x).max())[0][-1]) + 1]; x = filt(x, 28); f = min(len(x) // 4, 400); x[-f:] *= np.linspace(1, 0, f); x = x / np.abs(x).max() * LOUD.get(n, .75)

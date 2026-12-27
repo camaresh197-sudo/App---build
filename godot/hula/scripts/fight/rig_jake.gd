@@ -240,6 +240,7 @@ func _props(dt: float, vel: Vector3) -> void:
 				elif String(n).begins_with("Gun"): t = Transform3D(Basis((hh[3] as Vector3).cross(hh[1]).normalized(), hh[3], hh[1]), hh[0])
 				else: t = front
 			"hang": t = Transform3D(Basis(Vector3.RIGHT, _swing.x) * Basis(Vector3(0, 0, 1), PI + _swing.y), (hh[0] as Vector3) - (hh[1] as Vector3) * 0.10); t.origin += t.basis.y * 0.20
+			"behind": t = Transform3D(Basis(Vector3(0, 0, 1), PI * .75), (hh[0] as Vector3) + HD * Vector3(-.07, -.03, -.16))      # that hand is on top of his head: its pad hangs round the back
 			"head": t = face_t * Transform3D(Basis.IDENTITY, Vector3(0, .002, .066)) if n == "Console" else face_t
 			"headL": t = face_t * Transform3D(FLIP, Vector3(0.128, 0.002, 0.066))
 			"headR": t = face_t * Transform3D(FLIP, Vector3(-0.128, 0.002, 0.066))
@@ -268,7 +269,7 @@ func _grip(sd: String) -> Transform3D:
 	return Transform3D(Basis(y.cross(z), y, z), mid + reach * .22)
 
 func _strap(sd: String) -> void:
-	var n := "PadL" if sd == "l" else "PadR"; var on: bool = hold[n] in ["hand", "hang"]; var loop: MeshInstance3D = straps[sd][0]; var cord: MeshInstance3D = straps[sd][1]
+	var n := "PadL" if sd == "l" else "PadR"; var on: bool = hold[n] in ["hand", "hang", "behind"]; var loop: MeshInstance3D = straps[sd][0]; var cord: MeshInstance3D = straps[sd][1]
 	loop.visible = on; cord.visible = on
 	if not on: return
 	var w: Vector3 = (G[ix["hand_" + sd]] as Transform3D).origin; var u: Vector3 = (w - (G[ix["lowerarm_" + sd]] as Transform3D).origin).normalized()

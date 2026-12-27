@@ -45,8 +45,10 @@ func setup(level) -> void:
 		# hands to the sides of his face, a controller off each
 		[748, {"lh": V(-.02, .50, .36), "rh": V(-.02, .50, .36), "el": 1.2, "er": 1.2, "gl": .8, "gr": .8}], [764, {}], [776, {"lh": V(.86, .10, .30), "rh": V(.86, .10, .30), "el": 1, "er": 1, "hd": V(0, -4, 0), "p": V(0, -.09, 0), "lf": V(.14, 0, .12), "rf": V(.16, 0, -.12)}, "x"], [804, {}],
 		# one two, and a crack of the neck
-		[818, {"lh": V(-.02, .02, .58), "rh": V(-.08, -.02, .46), "el": .45, "er": .5, "pr": V(2, -30, 0), "lf": V(.08, 0, .22), "rf": V(.10, 0, -.22)}], [826, {"lh": V(-.1, .08, 1.0), "pr": V(8, -52, 0)}, "x"], [834, {"lh": V(-.02, .02, .58)}], [842, {"rh": V(-.1, .08, 1.0), "pr": V(8, 26, 0), "ch": V(8, 14, 0)}, "x"], [852, {"rh": V(-.08, -.02, .46), "pr": V(2, -30, 0), "ch": V(8, -4, 0)}],
-		[870, {"hd": V(4, -10, 26)}, "b"], [886, {"hd": V(4, -10, -26)}, "b"], [904, {"hd": V(6, -14, 0)}], [926, {"rh": V(-.10, .12, .98), "tr": .6, "er": .6}, "b"], [966, {}], [986, {"rh": V(-.08, -.02, .46), "er": .5, "tr": .1}], [1120, {}]]
+		[818, {"lh": V(-.02, .02, .58), "rh": V(-.08, -.02, .46), "el": .45, "er": .5, "pr": V(2, -30, 0), "lf": V(.08, 0, .22), "rf": V(.10, 0, -.22)}], [826, {"lh": V(-.1, .08, 1.0), "pr": V(8, -52, 0)}, "x"], [834, {"lh": V(-.02, .02, .58)}], [842, {"rh": V(-.1, .08, 1.0), "pr": V(8, 26, 0), "ch": V(8, 14, 0)}, "x"], [852, {"rh": V(-.08, -.02, .46), "pr": V(2, -30, 0), "ch": V(8, -4, 0)}], [858, {}],
+		# one hand over the top of his head, the other on his chin, and one hard twist: pop
+		[864, {"lh": V(-.10, .22, .48), "rh": V(-.18, .66, .24), "el": .5, "er": 1.5, "gl": .25, "gr": .15, "pr": V(2, -12, 0), "ch": V(2, 0, 0), "hd": V(2, -6, 0)}], [873, {"lh": V(-.34, .17, .36), "rh": V(-.30, .62, .16), "hd": V(2, 8, -6)}], [878, {}],
+		[881, {"hd": V(6, -46, 30), "lh": V(-.50, .15, .30), "rh": V(-.10, .60, .20)}, "x"], [890, {}], [902, {"lh": V(-.05, -.30, .45), "rh": V(-.08, -.20, .45), "el": .5, "er": .5, "hd": V(6, -14, 0), "gl": .8, "gr": .8}], [904, {}], [926, {"rh": V(-.10, .12, .98), "tr": .6, "er": .6}, "b"], [966, {}], [986, {"rh": V(-.08, -.02, .46), "er": .5, "tr": .1}], [1120, {}]]
 	for k in K:      # the dogs are in the hand on his far side, the bag on the near one
 		if k[0] < 640: k[1] = _swap(k[1])
 	C = A.clip(S, K, false, 1.0)
@@ -106,7 +108,9 @@ func tick(dt: float) -> void:
 	if once("c3d", BORN + 9.45): shot(V(1.2, 1.7, 2.9), V(2.75, 1.55, 0), 32, 2.0, true)         # console in
 	if once("c4", BORN + 10.75): shot(V(.75, 1.80, 1.5), V(2.8, 1.78, 0), 28, 1.2, true)
 	if once("c5", BORN + 12.33): shot(V(.9, 1.6, 4.6), V(2.7, 1.35, 0), 32, 2.0, true)
-	if once("c6", BORN + 14.33): shot(V(-.6, 1.5, 9.8), V(.2, 1.3, 0), 30, 3.0)
+	if once("c5n", BORN + 14.28): shot(V(.75, 1.55, 2.9), V(2.95, 1.34, 0), 31, 2.0, true)       # close for the neck crack
+	if once("c6", BORN + 15.0): shot(V(-.6, 1.5, 9.8), V(.2, 1.3, 0), 30, 3.0)
+	if once("neck", BORN + 14.65): L.sfx("neck", null, 1.4)
 	# --- faces, sounds, props
 	r.hide_bones["prop_chest_pistol"] = 1.0; r.hide_bones["prop_chili_dog"] = 0.0 if f > 243.0 else (1.0 if f < 226.0 else lerpf(1.0, .5, (f - 226.0) / 17.0)); r.hide_bones["prop_console"] = 0.0 if f > 530.0 else 1.0
 	r.face("shock" if f < 60 else ("calm" if f < 124 else ("yell" if f < 146 else ("chew" if f < 200 else ("calm" if f < 370 else ("grin" if f < 646 else ("shock" if f < 720 else "angry")))))))
@@ -122,6 +126,7 @@ func tick(dt: float) -> void:
 	var H: Dictionary = r.hold
 	H["Visor"] = "" if f < 356 else ("front" if f < 462 else "head"); H["Console"] = "" if f < 530 else ("front" if f < 622 else "head")
 	for q in ["L", "R"]: H["Pad" + q] = "" if f < 530 else (("front" if f < 622 else ("head" if f < 766 else "")) + q if f < 766 else "hand")
+	if f > 860.0 and f < 900.0: H["PadL"] = "hang"; H["PadR"] = "behind"      # hands free for his neck, the pads swing on their straps
 	r.flap = smoothstep(312.0, 328.0, f) * (1.0 - smoothstep(562.0, 578.0, f))
 	r.bag = smoothstep(356.0, 384.0, f) if f < 500.0 else smoothstep(530.0, 558.0, f)      # out of the pouch
 	r.carry = smoothstep(384.0, 404.0, f) if f < 500.0 else smoothstep(558.0, 578.0, f)    # from one hand to two
