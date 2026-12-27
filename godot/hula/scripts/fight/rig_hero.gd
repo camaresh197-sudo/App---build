@@ -1,6 +1,7 @@
 extends Node3D
 # Drives the code-built hero (hero3d.gd) from the fight's shared poses (anim.gd).
 const A = preload("res://scripts/fight/anim.gd")
+const Grips = preload("res://scripts/fight/grips.gd")
 const HIP := 0.834
 const MID := 0.92          # the point he flips about
 const ARM := 0.3
@@ -11,6 +12,7 @@ var pts := {}              # joint -> world position, filled by apply()
 var _hs := Vector4.ZERO    # hair and hat springs: hair back, hair side, hat nod, hat lean
 var _hv := Vector4.ZERO
 var glow: Array = []
+var solid: Array = []      # the other one's body while they are in a grab (grips.gd): his arms stay out of it
 var grip := {}             # channel of a hand (18, 21) -> [world place it holds, how firmly 0..1]
 
 func build(owner_node: Node) -> void:
@@ -72,7 +74,16 @@ func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
 			(j["fg%d_%s" % [f, sd]] as Node3D).rotation = Vector3(-g * 1.5 - 0.12, 0, (f - 1.5) * 0.12 * (1.0 - g))
 			(j["fh%d_%s" % [f, sd]] as Node3D).rotation = Vector3(-g * 1.7 - 0.1, 0, 0)
 		(j["thumb_" + sd] as Node3D).rotation = Vector3(-g * 0.75, 0, 0.7 * s * (1.0 - g * 0.55)); (j["thtip_" + sd] as Node3D).rotation = Vector3(-g * 0.9, 0, 0)
-		_arm(sd, s, hv, a[30 + o])      # after the fingers: they are part of what has to clear
+		var hn: Node3D = j["hand_" + sd]; var hr := hn.basis; var gi: Basis = root.global_basis.inverse()
+		for it in 7:
+			hn.basis = hr; _arm(sd, s, hv, a[30 + o])      # after the fingers: they are part of what has to clear
+			if grip.has(q[2]): hn.global_basis = Basis(Grips.wrist(-hn.global_basis.y, grip[q[2]][2], grip[q[2]][1])) * hn.global_basis
+			if solid.is_empty() or it == 6: break
+			var w := hn.global_position; var e: Vector3 = (j["elbow_" + sd] as Node3D).global_position; var see := [[w, .045], [w.lerp(e, .33), .05], [w.lerp(e, .66), .055]]
+			for f in [0, 3]: see.append([(j["fg%d_%s" % [f, sd]] as Node3D).global_position, .03]); see.append([(j["fh%d_%s" % [f, sd]] as Node3D).global_position, .025]); see.append([(j["fh%d_%s" % [f, sd]] as Node3D).global_transform * Vector3(0, -.04, 0), .02])
+			var out := Grips.push(solid, see)
+			if out.length() < .003: break
+			hv += gi * out / (ARM * 2.0)
 		h._hand_web(sd)
 	h.face_update(); h._rig_sync(); h._neck_skin_sync()
 	_points()

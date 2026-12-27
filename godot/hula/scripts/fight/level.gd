@@ -61,6 +61,7 @@ var snd := {}
 var chans: Array = []
 var qa_bot = null               # test: the computer plays the hero too
 var trails := {}
+var puffs := 0      # marks left along an air dodge (the tests count them)
 var guard_m := {}
 var aura := {}
 var hoop: Node3D
@@ -209,7 +210,7 @@ func _step() -> void:
 # how wide a body is, how much of its height counts, and what passes through another one
 const BODY_W := .72
 const BODY_H := 1.3
-const THROUGH := ["roll", "dodge", "airdodge", "ledge", "ledgeup", "hold", "pummel", "throw", "held", "dead", "scene", "float"]
+const THROUGH := ["roll", "pdash", "dodge", "airdodge", "ledge", "ledgeup", "hold", "pummel", "throw", "held", "dead", "scene", "float"]
 func _nudge(b, x: float) -> void:
 	b.pos.x += x
 	if b.ground: b.pos.x = clampf(b.pos.x, PLATS[b.plat][0], PLATS[b.plat][1])
@@ -291,9 +292,9 @@ func _on_hit_landed(b, o, atk) -> void:
 	if b == hero and b.combo >= 3 and atk.how != "goo": say_at(o._mid() + Vector2(0, 1.7), "%d HITS" % b.combo, Color("ffe066"))
 func _on_fighter_ko(player_index: int) -> void: _ko(both[player_index])
 func _dies(o) -> bool:      # fly him ahead and see
-	var p: Vector2 = o.pos; var v := Vector2.ZERO; var k: Vector2 = o.push
+	var p: Vector2 = o.pos; var v := Vector2.ZERO; var k: Vector2 = o.push; var hv: float = o.heavy()
 	for i in int(minf(o.stun + 8.0, 100.0)):
-		v.y = maxf(v.y - float(o.ST.grav) * DT, -float(o.ST.fall)); k = k.normalized() * maxf(k.length() - 27.0 * DT, 0.0); p += (v + k) * DT
+		v.y = maxf(v.y - float(o.ST.grav) * hv * DT, -float(o.ST.fall) * hv); k = k.normalized() * maxf(k.length() - 27.0 * DT, 0.0); p += (v + k) * DT
 		if not BLAST.has_point(p + Vector2(0, 1)): return true
 		if p.y < 0.0 and absf(p.x) < HALF: return false
 	return false
@@ -442,7 +443,11 @@ func _dress(dt: float) -> void:
 			g.position = Vector3(b.pos.x, b.pos.y + b.body_h() * .5, 0); g.scale = Vector3(1, 1.08, 1) * _bubble(b); var sm := g.material_override as ShaderMaterial; sm.set_shader_parameter("hp", clampf(b.shield / 40.0, 0, 1)); sm.set_shader_parameter("hit", maxf(0.0, float(sm.get_shader_parameter("hit") if sm.get_shader_parameter("hit") != null else 0.0) - dt * 6.0))
 		var au: MeshInstance3D = aura[b.who]
 		if au.visible: au.position = Vector3(b.pos.x, b.pos.y + 1.15, -.1); if int(clock * 30.0) % 3 == 0: fx.rise_dot(b.pos + Vector2(randf_range(-.6, .6), randf_range(0, 1.2)), pcol(b))
-		if b.st in ["dodge", "roll", "airdodge"] and b.inv > 0 and int(clock * 60.0) % 4 == 0: fx.add(fx.G, Vector3(b.pos.x, b.pos.y + 1.0, -.2), Vector3.ZERO, .2, .75, .2, Color(pcol(b), .28), 0)
+		if b.st == "airdodge":      # first one round flash that says only "he dodged"; the line he took is drawn after that
+			if b.f <= 1.0 and not b.mask_lit: b.mask_lit = true; var go := Vector3(b.vel.x, b.vel.y, 0) * .85; var at := Vector3(b._mid().x, b._mid().y, .3); fx.add(fx.G, at, go, .13, .4, 2.6, Color(pcol(b), .7), 2); fx.add(fx.G, at, go, .13, .9, 1.4, Color(pcol(b), .8), 3)      # it goes with him: left behind, it would point the way
+			elif not b.masked() and b.f < 20.0 and b.vel.length() > 2.0 and int(b.f) % 3 == 0: puffs += 1; fx.add(fx.G, Vector3(b.pos.x, b.pos.y + 1.0, -.2), Vector3.ZERO, .22, .7, .2, Color(pcol(b), .28), 0)
+		else: b.mask_lit = false
+		if b.st in ["dodge", "roll"] and b.inv > 0 and int(clock * 60.0) % 4 == 0: fx.add(fx.G, Vector3(b.pos.x, b.pos.y + 1.0, -.2), Vector3.ZERO, .2, .75, .2, Color(pcol(b), .28), 0)
 		b.rig.tilt.visible = not (b.inv > 0 and b.st in ["air", "idle", "walk", "run", "dash"] and phase == "fight" and int(clock * 20.0) % 2 == 0)
 	# his hoop, while he is powered up
 	hoop.visible = hero.powered > 0.0 and not hero.hidden

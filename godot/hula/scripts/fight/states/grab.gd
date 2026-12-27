@@ -13,6 +13,14 @@ const HOLD_MIN := 60.0        # frames before the held one breaks out: one secon
 const HOLD_MAX := 150.0       # ...and two and a half at the very most
 const HOLD_PCT := 0.6         # frames more for each percent of damage on them
 const PUMMEL := 18.0          # one light punch
+const AIR_MISS := 30.0        # an air grab that found nobody
+const AIR_HOLD := 24.0        # frames to pick a direction in the air: no holding on, no punches
+const AIR_HELD_STICK := 7.0   # a stick that was already pushed counts from here; a new push at once
+const AIR_END := 13.0         # after an air throw he is free this soon: time to follow it up
+const AIR_BREAK := 8.0        # frames after the catch in which the caught one's own grab button breaks it, nothing lost
+const NO_JUMP := 24           # a missed air grab keeps the double jump from him this much longer
+const SLAM_H := 2.6           # a floor or platform this close under them: the down throw drives him into it
+const SLAM_V := 21.0          # how fast
 const Grips = preload("res://scripts/fight/grips.gd")
 const HELD_BY := ["hold", "pummel", "throw"]
 # each throw: when they are let go, when the thrower is free, and where they are carried to meanwhile [frame, forward of OUT, up]; the first is wherever they are held.
@@ -20,7 +28,7 @@ const HELD_BY := ["hold", "pummel", "throw"]
 const THROWS := {"f": {"rel": 16, "end": 34, "path": [[0, 0.0, 0.0], [7, .20, 0.0], [9, .20, 0.0], [12, .14, 0.0], [16, .52, .12]]},
 	"b": {"rel": 18, "end": 36},
 	"u": {"rel": 18, "end": 38, "path": [[0, 0.0, 0.0], [5, .08, 0.0], [12, .09, .25], [15, .12, .55], [18, .10, .95]]},
-	"d": {"rel": 16, "end": 38, "path": [[0, 0.0, 0.0], [7, .20, .30], [12, .38, .14], [16, .38, 0.0]]}}
+	"d": {"rel": 16, "end": 38, "head": {"hero": .88, "jake": .94}, "path": [[0, 0.0, 0.0], [5, .07, .04], [8, .12, .03], [10, .40, .04], [12, .72, .06], [13, .71, .05], [14, .72, .04], [15, .30, .02], [16, .12, 0.0]]}}      # "head": he is turned about his head, which stays this far in front, between the hands
 const KNEE := 8.0            # the forward throw knocks his knee from under him on this frame
 const FLIP_PCT := 30.0       # an up throw turns him over once, and once more for every so many percent
 const FLIP_MAX := 8
@@ -35,24 +43,56 @@ func step(me: Fighter) -> void:
 		"held": _held(me)
 
 func _grab(me: Fighter) -> void:
-	me.vel.x = move_toward(me.vel.x, 0.0, me.ST.fric * 0.6 * me.DT)
-	if me.f >= ON[0] and me.f <= ON[1] and _can(me, me.foe): _catch(me, me.foe); return
+	if me.airgrab: me._drift(0.6)
+	else: me.vel.x = move_toward(me.vel.x, 0.0, me.ST.fric * 0.6 * me.DT)
+	if me.f >= ON[0] and me.f <= ON[1] and _can(me, me.foe):
+		if _both(me, me.foe): _clank(me, me.foe)
+		else: _catch(me, me.foe)
+		return
+	if me.airgrab:
+		if me.f >= AIR_MISS: me.jump_lock = NO_JUMP; me._air("fall")
+		return
 	if me.f >= MISS + (DASH_MISS if me.dashgrab else 0.0): me.act("idle")
 
 func _can(me: Fighter, o: Fighter) -> bool:
-	if o.grab_cd > 0 or o.st in ["dead", "scene", "float", "ledge", "ledgeup", "tumble", "down", "getup", "reset", "held"] + HELD_BY: return false
+	if me.airgrab:      # only somebody who is off the ground too; one who is tumbling will do
+		if me.ground or o.ground or o.used.has("caught") or (o.st == "tumble" and o.f < 6.0): return false
+	if o.grab_cd > 0 or o.st in ["dead", "scene", "float", "ledge", "ledgeup", "down", "getup", "reset", "held"] + HELD_BY or (o.st == "tumble" and not me.airgrab): return false
 	var d: float = (o.pos.x - me.pos.x) * me.face
 	if d < -0.3 or d > REACH or absf(o.pos.y - me.pos.y) > 0.9: return false
-	if o.inv > 0: o.dodged(); return false
+	if o.inv > 0 and not (me.airgrab and o.st == "airdodge" and o.inv <= o.DODGE_INV): o.dodged(); return false      # an air grab goes through an air dodge
 	return true
+
+# both reaching for each other in the air on the same frame (the hero is always stepped first)
+func _both(me: Fighter, o: Fighter) -> bool:
+	return me.airgrab and o.st == "grab" and o.airgrab and o.face == -me.face and o.f + (1.0 if me == me.L.hero else 0.0) >= ON[0] and o.f <= ON[1]
+func _apart(me: Fighter, o: Fighter, v: float, cd: int, s: String) -> void:      # both let go, nobody hurt
+	var side := signf(o.pos.x - me.pos.x) if o.pos.x != me.pos.x else float(me.face)
+	for w in [me, o]:
+		w.spin = 0.0; w.depth = 0.0; w._air("fall"); w.fast = false; w.helpless = false; w.vel = Vector2(0, 4.0); w.push = Vector2(side * (v if w == o else -v), 0.0); w.grab_cd = cd
+	var at := (me._mid() + o._mid()) * .5
+	me.L.sfx("tech", o); me.L.fx.star(at, 1.2, Color("9fe8ff")); me.L.fx.ring(at, 1.6, Color.WHITE); me.L.cam_kick(.15); me.L.say_at(at + Vector2(0, 1.6), s, Color("7fe8ff"))
+func _clank(me: Fighter, o: Fighter) -> void:
+	_apart(me, o, 7.0, 20, "CLANK!")
+	for w in [me, o]: w.used.erase("dodge"); w.dodge_cd = 0      # one more air dodge each, to put themselves right
+# the caught one pressed grab in time
+func _broken(me: Fighter) -> bool:
+	var n: float = me.held_t + (me.f if me.st == "throw" else 0.0)
+	if n > AIR_BREAK or float(me.foe.cmd.last.get("grab", 99)) > n: return false
+	me.foe.cmd.buf["grab"] = 99      # spent: it is not a grab of his own as well
+	_apart(me, me.foe, 6.0, 30, "GRAB BREAK!"); return true
 
 # a shield does not stop it
 func _catch(me: Fighter, o: Fighter) -> void:
 	me.L.stop_sfx("charge"); me.L.stop_sfx("smash_charge")
-	var p: Array = me.L.PLATS[me.plat]; var want: float = me.pos.x + me.face * GAP[me.who]      # both stay on the floor
-	me.pos.x += clampf(want, p[0], p[1]) - want
+	var air: bool = me.airgrab
+	if not air:
+		var p: Array = me.L.PLATS[me.plat]; var want: float = me.pos.x + me.face * GAP[me.who]      # both stay on the floor
+		me.pos.x += clampf(want, p[0], p[1]) - want
 	var off := Vector2((o.pos.x - me.pos.x) * me.face, o.pos.y - me.pos.y)
-	o.act("held"); o.stun = 0.0; o.vel = Vector2.ZERO; o.push = Vector2.ZERO; o.fast = false; o.helpless = false; o.ground = true; o.plat = me.plat; o.face = -me.face
+	me.got = me.vel + me.push
+	o.act("held"); o.stun = 0.0; o.vel = Vector2.ZERO; o.push = Vector2.ZERO; o.fast = false; o.helpless = false; o.ground = not air; o.plat = me.plat; o.face = -me.face
+	if air: o.used.erase("rise"); o.used["caught"] = 1; o.inv = 0      # caught in the air: his up special is his again, and not twice before he lands
 	me.act("hold"); me.vel = Vector2.ZERO; me.push = Vector2.ZERO; me.held_t = 0; me.hold_max = clampf(HOLD_MIN + o.pct * HOLD_PCT, HOLD_MIN, HOLD_MAX)
 	me.pull = off; me.L.sfx("land", me); me.L.fx.star(o._mid(), 0.7, Color.WHITE)
 
@@ -67,12 +107,17 @@ func _hold(me: Fighter) -> void:
 	me.vel.x = 0.0
 	if me.foe.st != "held": me.act("idle"); return
 	_in(me); me.held_t += 1
+	if me.airgrab:      # throw him now or he is gone
+		if _broken(me): return
+		if not _toss(me) and me.held_t >= AIR_HOLD: _break(me)
+		return
 	if me.held_t >= me.hold_max: _break(me); return
 	if _toss(me): return
 	if me.cmd.take("attack") or me.cmd.take("grab"): me.act("pummel")
 
 func _toss(me: Fighter) -> bool:      # a direction pressed: throw them that way
 	var d: int = me.press4
+	if d == 0 and me.airgrab and me.held_t >= AIR_HELD_STICK: d = me.dir4(me.cmd.stick, 0)
 	if me.cmd.take("smash") and me.cmd.aim.length() > 0.2: d = me.dir4(me.cmd.aim, 0)
 	if d == 0: return false
 	var t := "u" if d == 2 else ("d" if d == -2 else ("f" if d == me.face else "b"))
@@ -96,7 +141,9 @@ func _pummel(me: Fighter) -> void:
 # held too long: they twist free and both are shoved apart
 func _break(me: Fighter) -> void:
 	var o: Fighter = me.foe; var s := me.face
-	o.act("idle"); o.push = Vector2(s * 4.5, 0.0); o.inv = 12; o.grab_cd = 50
+	if me.airgrab: o._air("fall"); o.vel.y = 5.0; me.vel.y = 3.0
+	else: o.act("idle")
+	o.push = Vector2(s * 4.5, 0.0); o.inv = 12; o.grab_cd = 50
 	me.act("hurt", "hurt_l"); me.stun = 20.0; me.push = Vector2(-s * 4.0, 0.0)
 	me.L.sfx("tech", o); me.L.fx.ring(o._mid(), 1.4, Color.WHITE); me.L.say_at(o._mid() + Vector2(0, 1.4), "BROKE FREE!", Color.WHITE)
 
@@ -105,18 +152,22 @@ func _throw(me: Fighter) -> void:
 	var q: Dictionary = THROWS[me.tdir]; var o: Fighter = me.foe
 	if me.f <= float(q.rel):
 		if o.st != "held": me.act("idle"); return
+		if me.airgrab and _broken(me): return
 		if me.tdir == "b": _swing(me, o)
 		else:
 			var path: Array = q.path; var i := 1
 			while i < path.size() - 1 and me.f > float(path[i][0]): i += 1
-			var a: Array = path[i - 1]; var b: Array = path[i]; var k := clampf((me.f - a[0]) / float(b[0] - a[0]), 0.0, 1.0)
-			var from := me.pull if i == 1 else Vector2(OUT[me.who] + a[1], a[2])
-			var at := from.lerp(Vector2(OUT[me.who] + b[1], b[2]), smoothstep(0.0, 1.0, k) if i == 1 else k); _carry(me, at.x, at.y)
+			var out: float = q.head[me.who] if q.has("head") else OUT[me.who]; var a: Array = path[i - 1]; var b: Array = path[i]; var k := clampf((me.f - a[0]) / float(b[0] - a[0]), 0.0, 1.0)
+			var from := me.pull if i == 1 else Vector2(out + a[1], a[2])
+			var at := from.lerp(Vector2(out + b[1], b[2]), smoothstep(0.0, 1.0, k) if i == 1 else k); _carry(me, at.x, at.y)
 		if me.tdir == "f" and me.f == KNEE:
-			var k: Vector3 = Grips.place(me, o, "knee", "rh"); me.L.sfx("hit_l", me, .8); me.L.fx.hit(Vector2(k.x, k.y), "l", Vector2(me.face, 0), me.L.pcol(me)); o.rig.react("pain", .4)
+			var k: Vector3 = Grips.place(me, o, "knee", "rh")[0]; me.L.sfx("hit_l", me, .8); me.L.fx.hit(Vector2(k.x, k.y), "l", Vector2(me.face, 0), me.L.pcol(me)); o.rig.react("pain", .4)
 		if me.f == float(q.rel): _release(me, o)
 		return
-	if me.f >= float(q.end): me.act("idle")
+	if not me.ground: me._drift(0.6)
+	if me.f >= (float(q.end) if me.ground or not me.airgrab else float(q.rel) + AIR_END):
+		if me.ground: me.act("idle")
+		else: me._air("fall")
 
 # both turn about the thrower, the held one on the far side
 func _swing(me: Fighter, o: Fighter) -> void:
@@ -124,25 +175,40 @@ func _swing(me: Fighter, o: Fighter) -> void:
 	_carry(me, r * cos(a), 0.3 * sin(a)); o.depth = -r * sin(a); me.spin = a * me.face; o.spin = me.spin
 
 func _release(me: Fighter, o: Fighter) -> void:
-	var a = AttackData.of(me.who, "throw" + me.tdir)[0].duplicate(); a.damage *= 1.22 if me.powered > 0.0 else 1.0
+	var a = AttackData.of(me.who, ("airthrow" if me.airgrab else "throw") + me.tdir)[0].duplicate(); a.damage *= 1.22 if me.powered > 0.0 else 1.0
 	var dir: int = me.face * (-1 if me.tdir == "b" else 1)
 	o.ground = false; o.grab_cd = 45
 	if me.tdir == "b":      # he ends up facing where they went
 		for w in [me, o]: w.yaw = wrapf(w.yaw + w.spin, -PI, PI); w.spin = 0.0; w.depth = 0.0
 		me.face = -me.face; me.snap = me.shown; me.bt = 0.0; me.bn = 5.0
+	var air: bool = me.airgrab
+	var slam := false
+	if air:      # what speed he came in with goes on: some with him, some with the one he throws
+		me.vel = Vector2(clampf(me.got.x * .5, -5.0, 5.0), 3.0)
+		if me.tdir == "u": me.jumps = maxi(me.jumps, 1)      # up after them: his double jump again
+		if me.tdir == "d": slam = _under(me, o)
 	var was: float = o.pct; var at: Vector2 = o._mid()
-	if me.tdir == "d":
+	if me.tdir == "d" and not air:
 		var hd: Vector3 = o.rig.pts.HD; at = Vector2(hd.x, o.L.PLATS[me.plat][2] + .1)
 		me.L.sfx("thud", o, 1.3); me.L.sfx("land_h", me); me.L.fx.dust(Vector2(at.x, at.y - .1), 0, 14); me.L.fx.ring(at, 1.3, Color.WHITE, true); me.L.cam_kick(.4)
 	me.L.strike(me, o, a, dir, at)
 	if not (o.st in ["hurt", "tumble"]): return
+	if air: o.push.x += clampf(me.got.x * .4, -4.0, 4.0)
+	if slam:
+		o.st = "tumble"; o.f = 0.0; o.stun = maxf(o.stun, 40.0); o.push = Vector2(o.push.x + me.face * 1.5, -SLAM_V); o.meteor = 0
+		o.play("slammed", 1.0); o.bt = 99.0; o.flip_n = 40.0; o.slam = true; return
 	if me.tdir == "u": o.play("flipped", 1.0); o.bt = 99.0; o.flips = mini(1 + int(was / FLIP_PCT), FLIP_MAX); o.flip_n = maxf(o.stun - 1.0, 12.0)
 	elif me.tdir == "f": o.play("shoved", 1.0); o.bt = 99.0; o.flip_n = maxf(o.stun - 1.0, 12.0)
-	elif me.tdir == "d": o.play("slammed", 1.0); o.bt = 99.0; o.flip_n = maxf(o.stun - 1.0, 12.0)
+	elif me.tdir == "d" and not air: o.play("slammed", 1.0); o.bt = 99.0; o.flip_n = maxf(o.stun - 1.0, 12.0)
+
+func _under(me: Fighter, o: Fighter) -> bool:      # is there a floor close under him
+	for p in me.L.PLATS:
+		if o.pos.x > p[0] and o.pos.x < p[1] and o.pos.y >= p[2] - .05 and o.pos.y - p[2] < SLAM_H: return true
+	return false
 
 func _held(me: Fighter) -> void:
 	me.vel = Vector2.ZERO; me.push = Vector2.ZERO
 	if me.foe.st in HELD_BY: me.foe.held_t += me.mashed() * me.MASH; return      # mashing gets him out sooner
 	# something else got the one holding him
-	if me.pos.y > float(me.L.PLATS[me.plat][2]) + 0.05: me.ground = false; me._air("fall")
+	if not me.ground or me.pos.y > float(me.L.PLATS[me.plat][2]) + 0.05: me.ground = false; me._air("fall")
 	else: me.act("idle")

@@ -7,7 +7,31 @@ func step(me: Fighter) -> void:
 		"guardhit": _guardhit(me)
 		"stun": _stun(me)
 		"gdrop": _drop(me)
+		"pdash": _pdash(me)
+# the hit met a shield raised that instant, and the stick goes towards them: a dash that passes through, open to any move
+func _out(me: Fighter) -> bool:
+	if 24 - me.psc > me.PDASH_IN or me.psc == 0: return false
+	var to := signf(me.foe.pos.x - me.pos.x) if me.foe.pos.x != me.pos.x else float(me.face); var s := me.cmd.stick
+	if s.x * to < 0.5 or absf(s.y) > absf(s.x): return false
+	me.psc = 0; me.face = int(to); me.run_dir = 0; me.act("pdash", "dash"); me.vel.x = to * me.PDASH; me.inv = maxi(me.inv, int(me.PDASH_END) + 1)
+	me.L.sfx("dash", me); me.L.sfx("whoosh_m", me); me.L.fx.dust(me.pos, -me.face, 9); me.L.fx.ring(me._mid(), 1.2, Color("7fe8ff")); me.L.say_at(me._mid() + Vector2(0, 1.7), "PARRY DASH!", Color("7fe8ff"))
+	return true
+func _pdash(me: Fighter) -> void:
+	if int(me.f) % 2 == 0: me.L.fx.smoke(me._mid(), .4)
+	var c := me.cmd; var go := false
+	for a in ["attack", "smash", "special", "grab", "jump", "gun"]: go = go or c.peek(a)
+	if go and me.f >= 2.0:      # out of it with anything, turned to face them, whichever side he is on by now
+		var to := signf(me.foe.pos.x - me.pos.x) if me.foe.pos.x != me.pos.x else float(me.face)
+		me.face = int(to); me.vel.x *= 0.25; me.st = "idle"
+		if absf(c.stick.x) > absf(c.stick.y): c.stick.x = absf(c.stick.x) * to
+		if me._ground_actions(): return
+		me.st = "pdash"
+	if me.f >= me.PDASH_END:
+		me.vel.x *= 0.5
+		if c.stick.x * me.face > 0.5: me.run_dir = me.face; me.act("run")
+		else: me.face = int(signf(me.foe.pos.x - me.pos.x)) if me.foe.pos.x != me.pos.x else me.face; me.act("idle")
 func _guard(me: Fighter) -> void:
+	if _out(me): return
 	me.vel.x = move_toward(me.vel.x, 0.0, me.ST.fric * me.DT); me.shield -= 0.12
 	if me.shield <= 0.0: me._break(); return
 	if me.tap_guard and not me.cmd.down("dodge") and me.f <= me.TAP: me.dodge_cd = me.DODGE_CD; me.act("dodge"); me.L.sfx("dodge", me); return
@@ -23,6 +47,7 @@ func _guard(me: Fighter) -> void:
 	if not me.cmd.down("dodge") and me.f > 4: me.act("gdrop", "idle")
 # the shield coming down: only a jump gets out early (a powershield skips all of it)
 func _drop(me: Fighter) -> void:
+	if _out(me): return
 	me.vel.x = move_toward(me.vel.x, 0.0, me.ST.fric * me.DT)
 	if me.cmd.take("jump"): me.act("squat"); return
 	if me.f >= me.DROP_LAG: me.act("idle")

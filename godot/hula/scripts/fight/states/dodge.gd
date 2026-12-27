@@ -16,6 +16,11 @@ func _roll(me: Fighter) -> void:
 	if me.f <= 5.0 and me.L.holding(me) and (me.cmd.peek("attack") or me.cmd.peek("grab")): me.cmd.take("attack"); me.cmd.take("grab"); me.L.throw_item(me); me.slide = 25; me.act("toss", "throwf"); return      # glide toss
 	if me.f == 2.0: me.inv = maxi(me.inv, me.DODGE_INV)
 	me.vel.x *= 0.965
+	if me.techroll and me.f >= me.TECH_ROLL_END:
+		var d := int(signf(me.vel.x))
+		if absf(me.cmd.stick.x) > 0.5: me.vel.x *= 0.5; me.snap = me.shown; me._dash(int(signf(me.cmd.stick.x)))      # on into a run, either way
+		else: me.face = int(signf(me.foe.pos.x - me.pos.x)) if me.foe.pos.x != me.pos.x else d; me.vel.x *= 0.4; me.act("idle")
+		return
 	if int(me.f) % 5 == 0: me.L.fx.dust(me.pos, 0, 1)
 	if me.f >= 26.0:
 		if me.clip == "rollf": me.face = -me.face; me.snap = me.shown; me.bt = 0.0; me.bn = 7.0

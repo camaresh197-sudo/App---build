@@ -33,9 +33,16 @@ and `throw<f|b|u|d>.tres`.
 | Pivot | reverse in the dash, then any action | done from a stand |
 | Jump-cancel grab | jump, grab before leaving the floor | standing grab; a dash grab recovers 14 frames slower |
 | Wall jump | by the stage wall, flick away from it | 3 per airtime, each weaker |
-| Tech, wall/ceiling tech | dodge just before hitting | no bounce; up = wall-tech jump |
+| Tech, wall/ceiling tech | dodge just before hitting | no bounce; the stick rolls him 1.5 to 3.4 m (how far it is pushed + the speed he came down with), held = out of it running, through the other one; off a wall he goes where it points, up = jump |
 | Meteor cancel | jump or up special within 16 frames of a meteor | recovers. Jake's down air is a meteor, the hero's a spike |
 | Powershield | shield within 4 frames of the hit | no damage or push; shots go back |
+| Parry dash | powershield, then the stick towards them within 16 frames | dashes through them, safe, any move out of it already facing them |
+| Hitstop nudge | flick the stick in the freeze of a multi-hit move (up special, jab 1-2) | slips .9 m out of the string; the attacker stays on him by holding the same way |
+| Heavy juggle | (6th hit in a row and on) | falls faster with every hit, up to 2.6 times |
+| Feint | jump in the first 7 frames of a smash or heavy special | out of it, tap = hop; sound and flash play all the same, the special is not used up; in the air it costs the double jump |
+| Masked air dodge | (always) | a round flash; the line he takes shows only after 8 frames, to Jake's brain too |
+| Air grab | grab in the air, then a direction at once | only takes someone in the air, beats air dodges; the caught one breaks it with grab within 8 frames |
+| Speed transfer | hit while running or fast-falling | the speed goes into the launch |
 | Phantom hit | (the tip of a swing) | half damage, nothing else |
 | Items | A by the ball picks it up (grab in the air), A throws; press A/grab as it arrives to catch | |
 | Jump-cancel throw, glide toss | throw in the jump squat or as a roll starts | keeps the speed |

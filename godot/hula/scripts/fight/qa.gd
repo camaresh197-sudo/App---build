@@ -41,6 +41,7 @@ func run(a: Array, main) -> void:
 		"set": await _staged(L)
 		"grabs": await _grabs(L)
 		"fit": _fit(L)
+		"hands": _hands(L)
 		"tech": _tech(L)
 		"glitch": _glitch(L)
 func _bot(L, s: int) -> void:
@@ -53,7 +54,7 @@ func _sim(n: int) -> void:
 		while not L.finished and L.clock < 400.0:
 			L.tick(DT); k += 1
 			for j in 2:
-				var b = L.both[j]; var key: String = b.move if b.st == "attack" else b.st
+				var b = L.both[j]; var key: String = b.move if b.st == "attack" else b.st + ("_AIR" if b.airgrab else "")
 				if key != last[j]: last[j] = key; used[b.who + ":" + key] = used.get(b.who + ":" + key, 0) + 1
 			if L.hero.stocks * 10 + L.jake.stocks != (ko[-1][0] if ko else 33): ko.append([L.hero.stocks * 10 + L.jake.stocks, int(L.clock)])
 			if k % 3000 == 0: await m.get_tree().process_frame
@@ -306,16 +307,18 @@ func _fit(L) -> void:
 			who.grab(); _go(L, 20); var at: String = "hold %.2f" % _inside(who, o)[0]
 			who.cmd.stick = Vector2.ZERO
 			load("res://scripts/fight/states/grab.gd").start(who, d)
-			var worst := 0.0; var what := ""; var gap := 9.0
+			var worst := 0.0; var what := ""; var gap := 9.0; var off := 0.0
 			for i in 48:
 				_go(L, 1)
+				if d == "d" and who.st == "throw" and who.f >= 8.0 and who.f <= 15.0:      # his head stays between both hands (the brim, if he wears one)
+					for q in [["lh", "LH"], ["rh", "RH"]]: off = maxf(off, minf(who.rig.pts.LH.distance_to(load("res://scripts/fight/grips.gd").place(who, o, "skull", q[0])[0]), who.rig.pts.RH.distance_to(load("res://scripts/fight/grips.gd").place(who, o, "skull", q[0])[0])))
 				if who.st == "throw" and o.st == "held" and who.f >= 8.0:      # are the hands on them
 					for n in ["LH", "RH"]:
 						var hp: Vector3 = who.rig.pts[n]
 						for s in [["CH", "PE"], ["PE", "LK"], ["PE", "RK"], ["LK", "LF"], ["RK", "RF"]]: gap = minf(gap, Geometry3D.get_closest_point_to_segment(hp, o.rig.pts[s[0]], o.rig.pts[s[1]]).distance_to(hp))
 				var q := _inside(who, o)
 				if q[0] > worst: worst = q[0]; what = "%s at f%d %s them %.2f,%.2f" % [q[1], i, who.st, (o.pos.x - who.pos.x) * who.face, o.pos.y - who.pos.y]
-			ck("%s throws %s clear of himself" % [who.who, d], worst < .05 and (d == "f" or gap < .55), "%.2f m %s; %s; hands %.2f off" % [worst, what, at, gap])
+			ck("%s throws %s clear of himself" % [who.who, d], worst < .05 and (d in ["f", "d"] or gap < .55) and off < .18, "%.2f m %s; %s; hands %.2f off%s" % [worst, what, at, gap, ", %.2f from his head" % off if d == "d" else ""])
 			_go(L, 40)
 	for who in [h, j]:      # and everything else they do, on their own: worth knowing, not failed
 		var bad := ""
@@ -381,6 +384,13 @@ func _tech(L) -> void:
 func _tap_shield(L) -> void: _ax(5, 1.0); _go(L, 1)
 func _tech2(L) -> void:
 	var h = L.hero; var j = L.jake
+	_air_grabs(L)
+	_air_rules(L)
+	_swift(L)
+	_strings(L)
+	_techs(L)
+	_feints(L)
+	_masks(L)
 	var moved := []
 	for tap in [false, true]:
 		_ready_(L, 0.0); L.strike(j, h, _atk(12, 40, 20, 20), 1, h._mid()); var x0: float = h.pos.x
@@ -558,3 +568,240 @@ func _glitch(L) -> void:
 	_clean(L); h.stocks = 1; j.stocks = 1; h.ground = false; h._air("fall"); h.pos = Vector2(12, -12); j.pos = Vector2(33, 0); j.ground = false; j._air("fall")
 	for i in 700: if not L.finished: L.tick(DT)
 	ck("the winner cannot lose a life", L.result == "win" and h.stocks == 1 and not h.hidden and m.hp == 30.0, "%s %d %s" % [L.result, h.stocks, m.hp])
+
+# hands and forearms against the other one's body as it is drawn, through every grab and throw
+func _hands(L) -> void:
+	L.cut.done_now(); _go(L, 150); var H = load("res://scripts/fight/qa_hands.gd").new(L); var only := OS.get_environment("WHO")
+	for who in [L.hero, L.jake]:
+		if only != "" and who.who != only: continue
+		var o = who.foe
+		for d in ["hold", "pummel", "f", "b", "u", "d"]:
+			_face_off(L, 1.1, 30.0); L.hero.lag = 0; L.jake.lag = 0
+			if who == L.jake: L.hero.pos = Vector2(0.5, 0); L.jake.pos = Vector2(-0.6, 0); L.jake.face = 1; L.hero.face = -1
+			who.grab(); _go(L, 0 if d == "hold" else 20); who.cmd.stick = Vector2.ZERO
+			if d == "pummel": who.act("pummel")
+			elif d != "hold": load("res://scripts/fight/states/grab.gd").start(who, d)
+			var worst := 0.0; var what := ""; var line := ""; var looked := 0
+			for i in 30:
+				_go(L, 1)
+				if i % 2 or not (who.st in ["hold", "pummel", "throw"]): continue
+				looked += int(o.st == "held")
+				for pr in [[who, o], [o, who]]:
+					var r: Array = H.test(pr[0], pr[1])
+					if r.is_empty(): continue
+					line += "\n    f%d %s " % [i, pr[0].who]; for z in r: line += "%.2f %s %s; " % z
+					if r[0][0] > worst: worst = r[0][0]; what = "%s's %s at f%d" % [pr[0].who, r[0][1], i]
+			ck("%s %s: no hand inside a body" % [who.who, d], worst < .025 and looked > 4, "%.3f m %s (%d frames held)" % [worst, what, looked])
+			if OS.get_environment("SAY") != "": print("  ", line)
+			_go(L, 60)
+
+# grabs in the air, with the grab button and the stick
+func _air_up(L, foe_air := true) -> void:
+	_ready_(L, 0.0); L.pad.down = {}; var h = L.hero; var j = L.jake
+	for w in [h, j]: w.act("idle"); w.grab_cd = 0; w.pct = 20.0; w.lag = 0; w.vel = Vector2.ZERO; w.push = Vector2.ZERO; w.jumps = 1; w.inv = 0; w.used = {}
+	h.pos = Vector2(0, 3.2 if foe_air else 0.7); h.ground = false; h._air("fall"); h.vel.y = 4.0 if foe_air else 0.0
+	j.pos = Vector2(1.0, 3.2 if foe_air else 0.0); j.face = -1; j.ground = not foe_air
+	if foe_air: j._air("fall"); j.vel.y = 4.0
+	h.cmd.last = {}; h.cmd.stick = Vector2.ZERO
+func _air_grabs(L) -> void:
+	var h = L.hero; var j = L.jake
+	_air_up(L); j.used["rise"] = 1; h.used["rise"] = 1; _btn(10, true); _go(L, 10); _btn(10, false)
+	ck("air grab catches him in the air", h.st == "hold" and j.st == "held" and not h.ground and not j.ground, h.st + " " + j.st)
+	ck("...and gives him his up special back", not j.used.has("rise") and h.used.has("rise"))
+	var y: float = h.pos.y; _go(L, 6); ck("they hang there", absf(h.pos.y - y) < .02 and j.st == "held", "%.2f" % (h.pos.y - y))
+	var p0: float = j.pct; _btn(0, true); _go(L, 3); _btn(0, false); ck("no punches in an air hold", h.st == "hold" and j.pct == p0, h.st); _go(L, 18)
+	ck("not thrown: he breaks out", j.st == "air" and h.st == "hurt" and not j.ground, "%s %s after %d" % [h.st, j.st, h.held_t]); _go(L, 90)
+	_air_up(L, false); _btn(10, true); _go(L, 10); _btn(10, false); ck("an air grab does not take someone on the ground", j.st != "held" and h.st in ["grab", "land"], h.st + " " + j.st); _go(L, 60)
+	ck("a missed one ends", h.st == "idle", h.st)
+	_air_up(L); h.pos.y = 7.0; h.vel.y = 16.0; j.pos.x = 5.0; _btn(10, true); _go(L, 33); _btn(10, false); ck("after a miss he falls as usual", h.st == "air" and not h.airgrab, h.st); _go(L, 90)
+	for q in [["f", 0, 1.0], ["b", 0, -1.0], ["u", 1, -1.0], ["d", 1, 1.0]]:
+		_air_up(L); _btn(10, true); _go(L, 10); _btn(10, false); _ax(q[1], q[2]); _go(L, 2); _ax(q[1], 0.0); var ok: bool = h.st == "throw" and h.tdir == q[0]
+		for i in 30:
+			if j.st != "held": break
+			_go(L, 1)
+		_go(L, 1); var v: Vector2 = j.push; var good: bool = {"f": v.x > 2.0, "b": v.x < -2.0, "u": v.y > 4.0, "d": v.y < -4.0}[q[0]]
+		ck("air throw " + q[0], ok and good and not h.ground and j.pct > 20.0, "%s %s" % [h.tdir, v]); _go(L, 100); ck("...and he lands free", h.st in ["idle", "land"], h.st)
+	_air_up(L); _ax(0, 1.0); _btn(10, true); _go(L, 24); _btn(10, false); _ax(0, 0.0); ck("a stick already held throws him too", h.tdir == "f" and h.st == "throw", h.st); _go(L, 100)
+	_air_up(L); h.pos.y = 1.2; j.pos.y = 1.2; h.vel.y = 0.0; j.vel.y = 0.0; j.push = Vector2(3, 4); j.act("tumble"); j.f = 10.0; j.stun = 40.0; _btn(10, true); _go(L, 9); _btn(10, false); ck("one who is tumbling can be caught", j.st == "held", j.st); _go(L, 100)
+
+# what an air grab beats, what beats it, and what comes of it
+func _catch_air(L) -> void: _air_up(L); L.hero.cmd.press("grab"); _go(L, 7)
+func _air_rules(L) -> void:
+	var h = L.hero; var j = L.jake; var G = load("res://scripts/fight/states/grab.gd")
+	var got := []
+	for lead in [1, 3, 5, 12]:      # his dodge starts so many frames before the hands arrive
+		_air_up(L); h.cmd.press("grab")
+		for i in 9:
+			if i == 6 - lead or (lead > 6 and i == 0): j.act("airdodge"); if lead > 6: j.f = lead - 6.0
+			_go(L, 1)
+		got.append(j.st)
+	ck("air grab goes through an air dodge at any point", got.count("held") == 4, str(got)); _go(L, 90)
+	_air_up(L); j.inv = 60; h.cmd.press("grab"); _go(L, 9); ck("...but not through other safe frames", j.st != "held", j.st); _go(L, 90)
+	# a throw break
+	for q in [[3, true], [7, true], [12, false]]:
+		_catch_air(L); _go(L, int(q[0]) - 1); var p: float = j.pct; j.cmd.press("grab"); _go(L, 2); var x: float = absf(h.pos.x - j.pos.x); _go(L, 8 if q[1] else 1)
+		ck("grab pressed %d frames after the catch %s" % [q[0], "breaks it" if q[1] else "is too late"], (j.st == "air" and h.st == "air" and j.pct == p and absf(h.pos.x - j.pos.x) > x) if q[1] else (j.st == "held"), "%s %s" % [h.st, j.st]); _go(L, 100)
+	_catch_air(L); _go(L, 2); G.start(h, "f"); _go(L, 2); j.cmd.press("grab"); _go(L, 2); ck("a quick throw can still be broken", j.st == "air" and h.st == "air" and j.pct == 20.0, h.st + " " + j.st); _go(L, 100)
+	# both at once
+	_air_up(L); for w in [h, j]: w.used["dodge"] = 1; w.cmd.press("grab")
+	_go(L, 7); ck("two air grabs on one frame clank", h.st == "air" and j.st == "air" and h.push.x < -3.0 and j.push.x > 3.0 and not h.used.has("dodge") and not j.used.has("dodge") and h.pct == 20.0 and j.pct == 20.0, "%s %s %s %s" % [h.st, j.st, h.push, j.push]); _go(L, 100)
+	_air_up(L); h.cmd.press("grab"); _go(L, 1); j.cmd.press("grab"); _go(L, 7); var a1: String = h.st + j.st; _go(L, 100)
+	_air_up(L); j.cmd.press("grab"); _go(L, 1); h.cmd.press("grab"); _go(L, 7); ck("...a frame sooner wins, whoever it is", a1 == "holdheld" and j.st == "hold" and h.st == "held", "%s %s%s" % [a1, h.st, j.st]); _go(L, 100)
+	# a miss
+	_air_up(L); h.pos.y = 12.0; h.vel.y = 18.0; j.pos.x = 6.0; h.cmd.press("grab"); _go(L, 34); h.cmd.press("jump"); _go(L, 2); var no: bool = h.jumps == 1 and h.st == "air"; _go(L, 24); h.cmd.press("jump"); _go(L, 2)
+	ck("a miss keeps his double jump from him a while", no and h.jumps == 0, "%s %d %s" % [no, h.jumps, h.st]); _go(L, 120)
+	_air_up(L); h.pos.y = .8; h.vel.y = -4.0; j.pos.x = 6.0; h.cmd.press("grab"); var lagn := 0; for i in 60: _go(L, 1); lagn += 1 if h.st == "land" else 0
+	ck("landing with a missed one costs him", lagn >= 17, "%d frames" % lagn)
+	# the slam, on the floor and on a soft platform
+	for q in [[1.6, 0, "the floor"], [-1.0, 1, "a platform"]]:
+		var P: Array = L.PLATS[q[1]]; _air_up(L); var y: float = float(P[2]) + 1.3; var mx: float = (float(P[0]) + float(P[1])) * .5 if q[1] else 0.0
+		h.pos = Vector2(mx - .5, y); j.pos = Vector2(mx + .5, y); h.vel = Vector2(4, 1); j.vel.y = 1.0; h.cmd.press("grab"); _go(L, 8); G.start(h, "d"); var up := -9.0; var free := 0; var hit := false; var again := true
+		for i in 120:
+			_go(L, 1)
+			if j.used.has("caught") and not j.slam and j.st == "tumble" and j.push.y > 3.0: hit = true
+			if hit: up = maxf(up, j.pos.y - float(P[2])); free += 1 if h.st in ["air", "land", "idle"] and j.st == "tumble" and j.f < j.stun else 0
+			if hit and not j.ground and j.used.has("caught") == false: again = false
+		ck("air down throw bounces him off " + q[2], hit and up > .8 and up < 4.0 and free >= 12, "%.1f m up, %d frames to follow it" % [up, free]); ck("...and he cannot be air grabbed out of it", again)
+		_air_up(L); h.pos = Vector2(mx - .5, y); j.pos = Vector2(mx + .5, y); h.cmd.press("grab"); _go(L, 8); G.start(h, "d")
+		for i in 60:
+			_go(L, 1)
+			if j.slam and i % 1 == 0 and int(j.cmd.last.get("dodge", 99)) > 60: j.cmd.last["dodge"] = 999; j.cmd.press("dodge")
+			if j.st == "getup": break
+		ck("...and he can tech it", j.st == "getup", j.st); _go(L, 100)
+	# percent
+	for d in ["f", "b", "u", "d"]:
+		var v := []; var st := []
+		for p in [0.0, 60.0, 120.0]:
+			_air_up(L); h.pos.y = 9.0; j.pos.y = 9.0; j.pct = p; h.cmd.press("grab"); _go(L, 8); G.start(h, d); for i in 25: if j.st == "held": _go(L, 1)
+			v.append(j.push.length()); st.append(int(j.stun)); j.lag = 0; h.lag = 0; _go(L, 160)
+		ck("air throw %s grows with percent" % d, v[1] > v[0] * 1.4 and v[2] > v[1] * 1.3, "%.0f %.0f %.0f m/s, stun %s" % (v + [st]))
+	var ko := []
+	for p in range(20, 260, 10):
+		_air_up(L); h.pos = Vector2(8.6, 2.0); j.pos = Vector2(9.6, 2.0); j.pct = p; h.cmd.press("grab"); _go(L, 8); G.start(h, "f"); for i in 25: if j.st == "held": _go(L, 1)
+		if L._dies(j): ko.append(p); break
+		L.pad.down = {}; h.pos = Vector2.ZERO; j.pos = Vector2(4, 0); h.ground = true; j.ground = true; h.act("idle"); j.act("idle"); h.push = Vector2.ZERO; j.push = Vector2.ZERO
+	ck("a forward air throw off the edge finishes at high percent, not low", ko.size() == 1 and ko[0] >= 70 and ko[0] <= 170, str(ko))
+	L.hero.stocks = 3; L.jake.stocks = 3
+
+# the attacker's speed goes into the launch
+func _swift_hit(L, m: String, v: Vector2, quick := false, foe_air := true) -> Vector2:
+	_air_up(L); var h = L.hero; var j = L.jake; j.ground = not foe_air; j.pct = 40.0; h.ground = m in ["dashatk", "fsmash", "jab1"]; h.attack(m); h.vel = v; h.fast = quick
+	j.take_hit(h, j.weigh(h, load("res://scripts/fight/attack_data.gd").of("hero", m)[0]), j._mid()); var out: Vector2 = j.push; j.lag = 0; h.lag = 0; _go(L, 100); return out
+func _swift(L) -> void:
+	var f0 := _swift_hit(L, "fair", Vector2.ZERO); var f1 := _swift_hit(L, "fair", Vector2(3, -13)); var f2 := _swift_hit(L, "fair", Vector2(0, -21), true); var f3 := _swift_hit(L, "fair", Vector2(7.4, 0)); var f4 := _swift_hit(L, "fair", Vector2(0, -21), true, false)
+	ck("a slow hit is just the move", f1.is_equal_approx(f0), "%s %s" % [f0, f1])
+	ck("a fast-falling aerial drives him down", f2.y < f0.y - 9.0 and f2.y < 0.0 and absf(f2.x - f0.x) < .1, "%s to %s" % [f0, f2])
+	ck("...but not into the floor he stands on", f4.y >= 0.0, str(f4))
+	ck("full drift sends him further along", f3.x > f0.x + 2.0 and absf(f3.y - f0.y) < .1, "%s to %s" % [f0, f3])
+	var d0 := _swift_hit(L, "dashatk", Vector2.ZERO); var d1 := _swift_hit(L, "dashatk", Vector2(11.5, 0)); ck("a dash attack at full speed launches him flatter", d1.x > d0.x + 3.5 and absf(atan2(d1.y, d1.x)) < absf(atan2(d0.y, d0.x)), "%s to %s" % [d0, d1])
+	var b0 := _swift_hit(L, "bair", Vector2.ZERO); var b1 := _swift_hit(L, "bair", Vector2(-b0.x, 0).normalized() * 20.0); ck("backing away weakens it, never turns it round", b1.x * b0.x > 0.0 and absf(b1.x) < absf(b0.x), "%s to %s" % [b0, b1])
+	var s0 := _swift_hit(L, "fsmash", Vector2.ZERO); var s1 := _swift_hit(L, "fsmash", Vector2(15, 0)); ck("the lunge of a smash is not counted twice", s0.is_equal_approx(s1), "%s %s" % [s0, s1])
+	var r0 := _swift_hit(L, "rise", Vector2.ZERO); var r1 := _swift_hit(L, "rise", Vector2(0, 24.5)); ck("nor the climb of an up special", r0.is_equal_approx(r1), "%s %s" % [r0, r1])
+	_ready_(L, -4.0); L.hero.pos = Vector2(-4, 0); L.jake.pos = Vector2(0, 0); L.jake.act("idle"); L.jake.pct = 40.0; L.hero.run_dir = 1; _ax(0, 1.0); L.hero.cmd.dash = 0; _go(L, 14); _btn(0, true); _go(L, 2); _btn(0, false); _ax(0, 0.0); var was := Vector2.ZERO; var mv: String = L.hero.move
+	for i in 30:
+		if L.jake.st in ["hurt", "tumble"]: was = L.jake.push; break
+		_go(L, 1)
+	ck("...and it happens in a real run-up", mv == "dashatk" and was.x > d0.x + 2.0, "%s %s" % [mv, was]); _go(L, 100)
+
+# slipping out of a string in the freeze, and getting heavier the longer one goes on
+func _riser(L, tap: Vector2, read := Vector2.ZERO, at := 1) -> Array:
+	_air_up(L); var h = L.hero; var j = L.jake; h.face = 1; j.pos = Vector2(.45, 4.2); h.pos = Vector2(0, 3.2); j.vel = Vector2.ZERO; h.attack("rise"); var hits := 0; var p: float = j.pct; var x0 := 0.0; var moved := 0.0; var froze := 0; var log := ""
+	for i in 45:
+		var fresh: bool = j.lag > 0
+		froze = froze + 1 if fresh else 0
+		j.cmd.stick = tap if fresh and froze >= at else Vector2.ZERO; _ax(0, read.x if fresh and froze >= at else 0.0)
+		if j.nudge_n < 0: x0 = j.pos.x
+		_go(L, 1)
+		log += " %d:%.2f/%d/%d" % [i, j.pos.x, j.lag, j.nudge_n]
+		if fresh and j.nudge_n >= 0: moved = maxf(moved, absf(j.pos.x - x0))
+		if j.pct > p: hits += 1; p = j.pct
+	j.cmd.stick = Vector2.ZERO; _ax(0, 0.0); if OS.get_environment("SAY") != "": print(log)
+	_go(L, 100); return [hits, moved]
+func _strings(L) -> void:
+	var h = L.hero; var j = L.jake; var AD = load("res://scripts/fight/attack_data.gd")
+	var a := _riser(L, Vector2.ZERO); var b := _riser(L, Vector2(1, 0)); var c := _riser(L, Vector2(1, 0), Vector2(1, 0)); var d := _riser(L, Vector2(1, 0), Vector2(-1, 0))
+	ck("a multi-hit move holds one who does nothing", a[0] >= 3, str(a)); ck("a throw of the stick in the freeze slips him out", b[0] < a[0] and b[1] > .8, "%s of %s" % [b, a]); ck("...unless the attacker reads it", c[0] > b[0], str(c)); ck("...a wrong read does not help", d[0] <= b[0], str(d))
+	for q in [["jab1", true], ["jab3", false], ["fair", false], ["rise", true]]:
+		_air_up(L); h.ground = q[0].begins_with("jab"); h.attack(q[0]); j.take_hit(h, j.weigh(h, AD.of("hero", q[0])[0]), j._mid()); ck("%s %s" % [q[0], "can be slipped" if q[1] else "is taken with DI as before"], j.string == q[1]); j.lag = 0; h.lag = 0; _go(L, 90)
+	var top := []; var g := []
+	for n in [1, 5, 6, 9, 14, 40]:
+		_air_up(L); h.pos = Vector2(-6, 0); h.ground = true; h.act("idle"); j.pos = Vector2(4, 6); j.pct = 60.0; h.combo = n - 1; h.combo_t = 200; h.attack("uair"); j.take_hit(h, j.weigh(h, AD.of("hero", "uair")[0]), j._mid()); h.act("idle"); g.append(snappedf(j.heavy(), .01)); var y: float = j.pos.y; var m2 := 0.0; j.lag = 0
+		for i in 60: _go(L, 1); m2 = maxf(m2, j.pos.y - y)
+		top.append(snappedf(m2, .1)); _go(L, 60)
+	ck("five hits in a row change nothing", g[0] == 1.0 and g[1] == 1.0 and top[0] == top[1], "%s %s" % [g, top]); ck("from the sixth he gets heavier each time", g[2] > 1.0 and g[3] > g[2] and g[4] > g[3] and g[5] <= 2.6 and top[2] < top[1] and top[3] < top[2] and top[4] < top[3], str(top))
+	_go(L, 200); ck("...and is himself again when it ends", j.heavy() == 1.0)
+
+# out of a tech with the stick, and out of a perfect shield
+func _fall_tech(L, x: float, v: float, hold := true, foe_x := 9.0) -> Dictionary:
+	_ready_(L, 0.0); var h = L.hero; var j = L.jake; h.act("idle"); j.act("idle"); h.plat = 0; j.plat = 0; j.push = Vector2.ZERO; j.pos = Vector2(foe_x, 0); j.ground = true; h.pos = Vector2(0, 1.2); h.ground = false; h.vel = Vector2.ZERO
+	h.hurt(_atk(8, -30 if v != 0.0 else -90, 80, 10), 1 if v >= 0.0 else -1, j, ""); h.lag = 0; h.push = Vector2(v, -8.0); h.st = "tumble"; h.f = 0.0; h.stun = 60.0; h.cmd.gap = 999; h.cmd.last = {}; h.tech = 0; h.cmd.stick = Vector2.ZERO; _ax(0, x)
+	var out := {"st": "", "v": 0.0, "end": "", "n": 0, "x": 0.0}; var x0 := 0.0
+	for i in 60:
+		_go(L, 1)
+		if out.st == "" and h.ground: out.st = h.st; out.v = h.vel.x; x0 = h.pos.x
+		elif out.st != "" and out.end == "":
+			out.n += 1; out.x = h.pos.x - x0
+			if h.st != out.st: out.end = h.st
+			if not hold and out.n == 10: _ax(0, 0.0)
+	_ax(0, 0.0); _go(L, 60); return out
+func _techs(L) -> void:
+	var h = L.hero; var j = L.jake
+	var n := _fall_tech(L, 0.0, 0.0); var a := _fall_tech(L, 1.0, 0.0); var b := _fall_tech(L, 1.0, 12.0); var c := _fall_tech(L, -1.0, 12.0); var e := _fall_tech(L, .45, 0.0); var g := _fall_tech(L, 1.0, 0.0, false)
+	ck("a tech with no stick stands up on the spot", n.st == "getup" and absf(n.v) < .1, str(n)); ck("a tech roll carries the speed he came down with", a.st == "roll" and b.st == "roll" and b.v > a.v + 2.5 and b.x > a.x + .8, "%s %s" % [a, b])
+	ck("...against it he just rolls", c.st == "roll" and c.v < -8.0 and c.v > -12.0, str(c)); ck("...a small push is a short one", e.st == "roll" and e.v < a.v - 2.0, str(e)); ck("...stick held: out of it running", a.end == "dash" and a.n <= 21, str(a)); ck("...let go: he stands", g.end == "idle", str(g))
+	var x := _fall_tech(L, 1.0, 0.0, false, 1.6); ck("...and it goes through him, to come up behind facing him", h.face == -1 and h.pos.x > j.pos.x, "%.1f %.1f %s" % [h.pos.x, j.pos.x, x])
+	var got := []
+	for q in [Vector2.ZERO, Vector2(1, 0), Vector2(1, .6), Vector2(-1, 0)]:
+		_ready_(L); h.ground = false; h.pos = Vector2(10.0, -2.45); h.ledge_cd = 90; h.act("idle"); h.hurt(_atk(10, 0, 90, 60), -1, j, ""); h.lag = 0; _go(L, 1); h.cmd.gap = 999; h.tech = 0; _ax(0, q.x); _ax(1, -q.y)
+		for i in 12:
+			_go(L, 1)
+			if h.st == "air": break
+		got.append([h.st, h.vel.snapped(Vector2(.1, .1))]); _ax(0, 0.0); _ax(1, 0.0); _go(L, 90)
+	ck("a wall tech goes where the stick points", got.all(func(z): return z[0] == "air") and absf(got[0][1].x) < 1.0 and got[1][1].x > 9.0 and got[2][1].x > 6.0 and got[2][1].y > 6.0 and absf(got[3][1].x) < 1.0, str(got))
+	# parry dash
+	for q in [["held", 1.0, 1.0, ""], ["attack", 1.0, 1.0, "b0"], ["none", 0.0, 1.0, ""], ["away", -1.0, 1.0, ""], ["late shield", 1.0, 8.0, ""]]:
+		_ready_(L, 0.0); j.act("idle"); h.plat = 0; j.plat = 0; j.ground = true; j.vel = Vector2.ZERO; j.push = Vector2.ZERO; j.pos = Vector2(1.0, 0); j.face = -1; j.pct = 0.0; h.dodge_cd = 0; _go(L, 2); h.pos = Vector2.ZERO; j.pos = Vector2(1.0, 0); _ax(5, 1.0); _go(L, int(q[2])); L.strike(j, h, _atk(8, 40, 20, 30), -1, h._mid()); j.attack("ftilt"); j.lag = 9; _go(L, 3); _ax(0, q[1]); var seen := false; var hit := false
+		for i in 40:
+			_go(L, 1); seen = seen or h.st == "pdash"
+			if h.st == "pdash" and h.f == 5.0 and q[3] != "": _btn(0, true)
+			hit = hit or j.pct > 0.0
+			if i == 11: _btn(0, false); _ax(0, 0.0); _ax(5, 0.0)
+		var want: bool = q[0] in ["held", "attack"]; ck("parry dash: %s" % q[0], seen == want and (not want or (h.pct == 0.0 and h.pos.x > j.pos.x if q[0] == "held" else hit)), "%s %s x %.1f / %.1f hit %s" % [seen, h.st, h.pos.x, j.pos.x, hit]); _go(L, 60)
+
+# a smash or a heavy special jumped out of while it is still only a wind-up
+func _feints(L) -> void:
+	var h = L.hero; var j = L.jake; var out := {}
+	for q in [["fsmash", 3, false], ["fsmash", 3, true], ["usmash", 4, false], ["dsmash", 4, false], ["puke", 4, false], ["glob", 4, false], ["fsmash", 12, false], ["puke", 12, false], ["ftilt", 3, false], ["fair", 3, false]]:
+		_ready_(L, 0.0); h.act("idle"); h.plat = 0; j.act("idle"); j.pos = Vector2(1.3, 0); j.plat = 0; j.pct = 0.0; h.used = {}; h.jumps = 1; h.sdir = Vector2(1, 0)
+		if q[0] == "fair": h.ground = false; h.pos.y = 4.0; j.pos.x = 7.0
+		for c in L.chans: c.stop()
+		h.attack(q[0]); _go(L, q[1]); _btn(3, true)
+		if not q[2]: _go(L, 1); _btn(3, false)
+		var top := 0.0; var left := 0
+		for i in 40:
+			_go(L, 1); top = maxf(top, h.pos.y)
+			if h.st != "attack" and left == 0: left = i + 1
+		_btn(3, false); out["%s%d%s" % [q[0], q[1], "full" if q[2] else ""]] = [left, snappedf(top, .1), j.pct, h.used.has(q[0]) or h.used.has("rocket")]; _go(L, 60)
+	for k in ["fsmash3", "usmash4", "dsmash4", "puke4", "glob4"]: ck("feint: %s is jumped out of" % k, out[k][0] in [1, 2] and out[k][1] > .5 and out[k][2] == 0.0 and not out[k][3], str(out[k]))
+	ck("...a tap hops, a hold jumps", out["fsmash3full"][1] > out["fsmash3"][1] + .6, "%s %s" % [out["fsmash3"], out["fsmash3full"]]); ck("...too late and he is in it", not out["fsmash12"][0] in [1, 2, 3] and not out["puke12"][0] in [1, 2, 3] and out["fsmash12"][2] > 0.0, "%s %s" % [out["fsmash12"], out["puke12"]]); ck("...light moves cannot", out["ftilt3"][0] > 8 and out["fair3"][0] > 5, "%s %s" % [out["ftilt3"], out["fair3"]])
+	_air_up(L); h.vel = Vector2.ZERO; h.attack("puddle"); h.used["puddle"] = 1; _go(L, 4); _btn(3, true); _go(L, 3); var once: int = h.jumps; _btn(3, false); ck("...in the air it takes the double jump and gives the special back", h.st == "air" and once == 0 and h.vel.y > 5.0 and not h.used.has("puddle"), "%s %d %s" % [h.st, once, h.used]); _go(L, 100)
+	_air_up(L); h.vel = Vector2.ZERO; h.jumps = 0; h.attack("puddle"); _go(L, 4); _btn(3, true); _go(L, 3); _btn(3, false); ck("...no jump left, no feint", h.st == "attack", h.st); _go(L, 100)
+	var lit := false; _ready_(L, 0.0); h.act("idle"); j.pos = Vector2(5, 0)
+	for c in L.chans: c.stop(); c.set_meta("n", "")
+	h.attack("fsmash"); _go(L, 3); _btn(3, true); _go(L, 1); _btn(3, false); _go(L, 4)
+	for c in L.chans: lit = lit or c.get_meta("n", "") == "smash_charge"
+	ck("...the wind-up is still heard", lit and h.st == "air", h.st); _go(L, 80)
+
+# an air dodge gives its direction away late
+func _masks(L) -> void:
+	var h = L.hero; var j = L.jake; var got := []
+	for v in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, -1), Vector2.ZERO]:
+		_air_up(L); j.pos = Vector2(-7, 0); j.ground = true; h.pos = Vector2(0, 7.5); h.vel = Vector2.ZERO; h.dodge_cd = 0; h.used = {}; _ax(0, v.x); _ax(1, -v.y); _go(L, 1); L.puffs = 0; h.cmd.press("dodge"); var early := 0; var late := 0; var seen := 0; var blind := true; var x0: Vector2 = h.pos
+		for i in 24:
+			_go(L, 1)
+			if h.st != "airdodge": continue
+			seen += 1; L.brain.see.clear(); L.brain.off = false; L.brain.step(); L.brain.off = true
+			if h.f < 8.0: early = L.puffs; blind = blind and (L.brain.see.is_empty() or L.brain.see[-1][1] == Vector2.ZERO)
+			else: late = L.puffs
+		_ax(0, 0.0); _ax(1, 0.0); got.append([early, late, seen > 10, blind, snappedf(h.pos.distance_to(x0), .1)]); _go(L, 60)
+	ck("air dodge: no line for the first 8 frames", got.all(func(q): return q[0] == 0 and q[2]), str(got)); ck("...then it shows, if he went anywhere", got[0][1] > 1 and got[1][1] > 1 and got[2][1] > 0 and got[3][1] == 0, str(got)); ck("...Jake cannot tell which way either until then", got.all(func(q): return q[3]), str(got))

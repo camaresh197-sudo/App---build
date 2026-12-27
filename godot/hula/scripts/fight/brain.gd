@@ -46,12 +46,15 @@ func step() -> void:
 					elif me.who == "jake" and absf(me.pos.x) > Wd + 3.0 and not me.used.has("rocket"): c.stick = Vector2(home_d, 0.0); c.press("special")
 					elif me.pos.y < -2.2 and not me.used.has("rise"): c.stick = Vector2(home_d * 0.5, 0.86); c.press("special")
 		return
-	see.append([foe.pos, foe.vel, foe.st, foe.move, foe.cf, foe.ground])
+	see.append([foe.pos, Vector2.ZERO if foe.masked() else foe.vel, foe.st, foe.move, foe.cf, foe.ground])
 	var lagf := int(lerpf(17.0, 7.0, lv)); while see.size() > lagf: see.pop_front()
 	var s: Array = see[0]; var fp: Vector2 = s[0]
 	gun_cd -= 1; wait -= 1
 	var d: Vector2 = fp - me.pos; var ax := absf(d.x); var side := signf(d.x) if d.x != 0.0 else 1.0
 	# he knows the tricks too, as often as he is sharp
+	if me.st == "held" and foe.airgrab:
+		if foe.held_t == 3 and foe.st == "hold" and _p(.12 + .35 * lv): c.press("grab")      # sometimes quick enough to break it
+		return
 	if me.st in ["held", "stun"] and _p(0.03 + 0.12 * lv): c.press("attack"); return      # mashing out
 	if me.meteor == 8 and not me.ground and _p(0.6 * lv): c.press("jump"); return
 	if me.st == "attack" and me.mv.get("air", false) and me.vel.y < 0.0 and me.pos.y < 0.45 and me.pos.y > 0.0 and _p(0.3 * lv): c.press("dodge"); return
@@ -60,11 +63,15 @@ func step() -> void:
 	# got him: a few light punches, then throw him at the nearer edge
 	if me.st in ["hold", "pummel"]:
 		if me.held_t <= 1: keep = float(rng.randi_range(10, 62))
-		if me.held_t >= minf(keep, me.hold_max - 8.0):
+		if me.held_t >= (minf(keep, me.hold_max - 8.0) if not me.airgrab else minf(keep * .3, 14.0)):
 			var out_side := signf(me.pos.x) if absf(me.pos.x) > 1.0 else float(me.face)
 			c.stick = Vector2(0, 1) if foe.pct > 100.0 and absf(me.pos.x) < 4.0 else Vector2(out_side, 0)
+			if me.airgrab and absf(me.pos.x) < 6.5 and foe.pct < 100.0: c.stick = Vector2(0, -1) if int(keep) % 2 else Vector2(0, 1)      # over the stage: slam him, or up and after him
 		elif me.st == "hold" and me.held_t % 6 == 3: c.press("attack")
 		return
+	if me.psc > 10 and me.st in ["guard", "gdrop"] and ax < 3.5 and _p(.05 + .12 * lv): c.stick = Vector2(side, 0); c.held["dodge"] = true; return      # a perfect shield, and straight at him
+	if me.st == "pdash": c.press("attack" if _p(.6) else "grab"); return
+	if me.lag > 0 and me.string and me.nudge_n < 0 and _p(.03 + .07 * lv): c.stick = Vector2(-side, rng.randf_range(-.6, .6)); return      # slips out of a string now and then
 	if me.st in ["dead", "scene", "down", "reset", "hurt", "stun", "held"]:
 		if me.st == "down" and me.f > 12.0: c.stick.x = -side if _p(0.5) else side; c.press("jump")
 		plan = ""; return
@@ -102,6 +109,8 @@ func step() -> void:
 	# a shield is no good against a grab
 	if foe.st in ["guard", "guardhit"] and ax < 1.35 and absf(d.y) < 0.6 and me.ground and me.st in ["idle", "walk", "run", "crouch", "skid"] and _p(0.02 + 0.1 * lv): me.face = int(side); c.press("grab"); return
 	# a held smash must be let go
+	# only a feint, and mostly when it has drawn a shield or a dodge out of him: then down on top of him
+	if me.st == "attack" and me.mv.get("smash", false) and me.ground and me.cf >= 3.0 and me.cf < 6.0 and ax < 3.5 and _p((.30 if foe.st in ["guard", "dodge", "roll"] else .02) * lv): c.press("jump"); c.stick.x = side; plan = "jumpin"; t = 30; return
 	if me.st == "attack" and me.mv.get("smash", false):
 		if hold > 0: hold -= 1; c.held["smash"] = true
 		c.stick = Vector2(me.face * clampf(ax / 3.2, 0.2, 1.0), 0.0) if me.sdir.x != 0.0 else me.sdir
@@ -156,7 +165,8 @@ func step() -> void:
 
 func _air_hit(d: Vector2, side: float) -> void:
 	var c = me.cmd
-	if d.y > 1.1 and absf(d.x) < 1.5: c.stick = Vector2(0, 1); c.press("attack")
+	if not foe.ground and absf(d.x) < 1.35 and absf(d.y) < .9 and not foe.used.has("caught") and _p(.30 + .25 * lv): c.stick = Vector2.ZERO; me.face = int(side); c.press("grab")
+	elif d.y > 1.1 and absf(d.x) < 1.5: c.stick = Vector2(0, 1); c.press("attack")
 	elif d.y < -1.2 and absf(d.x) < 1.1 and _p(0.5): c.stick = Vector2(0, -1); c.press("attack")
 	elif int(side) == me.face: c.stick = Vector2(side, 0) if _p(0.65) else Vector2.ZERO; c.press("attack")
 	else: c.stick = Vector2(side, 0); c.press("attack")
@@ -175,6 +185,7 @@ func _go(d: Vector2, ax: float, side: float) -> void:
 	wait = int(lerpf(34.0, 10.0, lv)) + rng.randi_range(0, 18); t = 0
 	var punish: bool = foe.st in ["land", "stun", "down", "getup", "skid"] or (foe.st == "attack" and foe.cf > 22.0)
 	var kill: bool = foe.pct > 75.0
+	if foe.st in ["guard", "guardhit"] and ax < 1.5 and absf(d.y) < 1.0 and _p(.2 + .6 * lv): c.stick = Vector2.ZERO; me.face = int(side); c.press("grab"); return      # hiding does not help
 	if d.y > 1.0 and ax < 1.4:
 		c.stick = Vector2(0, 0.6)
 		if kill and _p(0.4): c.stick.y = 1.0; hold = rng.randi_range(0, 8); c.press("smash")

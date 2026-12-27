@@ -5,10 +5,12 @@ const MID := 1.0
 const K := 1.13                # his size next to the hero's numbers (leg length)
 var model: Node3D
 var ap: AnimationPlayer
+const Grips = preload("res://scripts/fight/grips.gd")
 var sk: Skeleton3D
 var head: MeshInstance3D
 var tilt: Node3D
 var pts := {}
+var solid: Array = []      # the other one's body while they are in a grab (grips.gd): his arms stay out of it
 var grip := {}             # channel of a hand (18, 21) -> [world place it holds, how firmly 0..1]
 var par := PackedInt32Array()
 var H := PackedVector3Array()      # rest joint positions
@@ -142,7 +144,16 @@ func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
 		var ua: int = ix["upperarm_" + sd]; var la: int = ix["lowerarm_" + sd]; var ha: int = ix["hand_" + sd]
 		var d0 := H[la] - H[ua]; var d1 := H[ha] - H[la]; var l1 := d0.length(); var l2 := d1.length(); var h0: Vector3 = (G[ua] as Transform3D).origin
 		if grip.has(q[2]): hv = hv.lerp((sk.global_transform.affine_inverse() * (grip[q[2]][0] as Vector3) - h0) / (l1 + l2), grip[q[2]][1])
-		var ep := A.elbow(a[30 + o], s); var r := A.reach(h0, h0 + hv * (l1 + l2), l1, l2, ep)
+		var ep := A.elbow(a[30 + o], s); var r: Array = A.reach(h0, h0 + hv * (l1 + l2), l1, l2, ep)
+		if not solid.is_empty():      # the arm goes round the other one's body
+			var g0 := sk.global_transform; var gb := g0.basis.inverse(); var len: float = (H[ix["middle_01_" + sd]] - H[ha]).length()
+			for it in 6:
+				var fd: Vector3 = r[3]
+				if grip.has(q[2]): fd = Grips.wrist(fd, gb * (grip[q[2]][2] as Vector3), grip[q[2]][1]) * fd
+				var w: Vector3 = r[1]; var e: Vector3 = r[0]; var tip: float = len + .09 * (1.0 - .6 * clampf(a[34 + o], 0.0, 1.0))
+				var out := Grips.push(solid, [[g0 * w, .045], [g0 * w.lerp(e, .33), .05], [g0 * w.lerp(e, .66), .055], [g0 * (w + fd * len), .045], [g0 * (w + fd * tip), .035]])
+				if out.length() < .003: break
+				hv += gb * out / (l1 + l2); r = A.reach(h0, h0 + hv * (l1 + l2), l1, l2, ep)
 		var hin: Vector3 = (r[4] as Vector3)      # the elbow's hinge; at rest it is the normal of his bent arm
 		var hin0 := d0.cross(d1).normalized(); var flip := -1.0
 		hin *= flip
@@ -150,7 +161,9 @@ func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
 		var d2 := H[ix["middle_01_" + sd]] - H[ha]; var back: Vector3 = bk[sd]
 		var tw: float = a[32 + o] * PI * 0.5 * s
 		var f: Vector3 = r[3]; var outw: Vector3 = -hin * s      # palm in, thumb up: the back of the hand looks outward, along the hinge
-		var hb := fr(f, outw.rotated(f, tw)) * fr(d2, back).transposed()
+		var bh := outw.rotated(f, tw)
+		if grip.has(q[2]): var wq: Quaternion = Grips.wrist(f, sk.global_transform.basis.inverse() * (grip[q[2]][2] as Vector3), grip[q[2]][1]); f = wq * f; bh = wq * bh
+		var hb := fr(f, bh) * fr(d2, back).transposed()
 		Q["hand_" + sd] = hb
 		var half := ((Q["lowerarm_" + sd] as Basis).get_rotation_quaternion()).slerp(hb.get_rotation_quaternion(), 0.5)
 		Q["forearm_twist_" + sd] = Basis(_twist_only(Q["lowerarm_" + sd], Basis(half), d1.normalized()))

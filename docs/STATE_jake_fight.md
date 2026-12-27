@@ -87,3 +87,22 @@ User: "Hands should be around the other characters waist when they have them gra
 - Smash charge: the held frame wobbled +-.02 into the next key; it is one still pose now.
 - Checked: `glitch` 21, `play` 115, `tech` 40, `fit` 8, pictures of every throw. Not on a phone. Next: push on the user's word (also holds "stick plus shield dodges at once").
 - User: "Grabbing should bring the other character close to your body. Full extended arms don't make sense". DONE: the catch drags them in over 7 frames to .45 / .40 m (`GAP`, `_in`), the held one arches back (keeps the sombrero clear), elbows bent (107 / 116 deg); throws start from there and take them out to `OUT` first. `glitch` checks distance and elbows (23), `fit` 8.
+
+## Air grabs, 2026-12-27
+User: "Add in air grabs. With air grabs, you must immediately throw them in a direction or they will break out. You can't hold them in air grabs. If you air grab someone, it resets their up special. They must also also be in the air or you can't engage the grab"
+- DONE: grab button in the air (`airgrab`); only takes someone off the ground (tumbling counts). Both hang 24 frames (`AIR_HOLD`): a new stick push throws at once, a stick already held from frame 7, else he breaks out. No punches. The CAUGHT one gets his up special back. Down throw sends him straight down (-78). A miss costs 30 frames, or 12 of landing. Jake does it too (brain `_air_hit`). `tech` 58.
+- DONE (user: "Finish the hand clipping, then push"): hands out of the body. `grips.gd` body tubes + `push`, wrists that bend, fighters square to each other. Down throw rebuilt: he is turned about his head, which stays between the hands (Jake holds the near edge of the sombrero brim) down to the floor. `hands` 12/12 (nothing deeper than 2 cm, on the meshes), `fit` 8/8 (also: hands within .18 m of the head all through the slam).
+
+## Air grab rules and speed transfer, 2026-12-27 (user's design list)
+- Air grabs: go through air dodges (not respawn/other safe frames); the caught one's grab button within 8 frames of the catch breaks it (`AIR_BREAK`), no damage; both on one frame clank, apart, one air dodge back each; a miss = 30 frames, then 24 more without the double jump, 18 of landing lag; one air grab per airtime for the victim (`used.caught`, also after the bounce) so no loops.
+- Air throws have their own data (`airthrowf/b/u/d.tres`): low base, high growth. Attacker free 13 frames after. Up gives him his double jump back; half his entry speed stays with him, .4 goes to the thrown one.
+- Down throw within 2.6 m of a floor or platform = slam: bounces 1.6 m with 34 frames of stun, techable. Otherwise a meteor.
+- Speed transfer (`momentum()`): sideways over 6 m/s passes .35, a fast fall .75 downward, rising over 12 m/s .2. Speed the move sets itself does not count, except the dash attack.
+- `tech` 88. Jake breaks some grabs and slams or launches (brain.gd).
+
+## Defence and mind games, 2026-12-27 (user's design notes, all in one evening)
+- User: "Directional Hitstop Nudging (Reactive DI)", "Combo-Decay Gravity Scaling", "Tech-Roll Momentum Carry", "Universal Parry-Dash", "Startup Feint-Cancels", "Air-Dodge Vector Masking". DONE, table in FIGHT_MOVES.md, constants at the top of `fighter.gd` (NUDGE, JUGGLE*, TECH_KEEP*, PDASH*, FEINT, MASK).
+- No parry button came back (user had it removed): the parry dash hangs on the powershield.
+- Multi-hit = the move still has a higher hit id to come, or jab1/jab2; everything else keeps smash DI.
+- Jake uses them (brain.gd). With them he had slipped to 8 wins of 27 against the .55 hero bot: he feinted too much. Now he feints smashes mostly at a raised shield, and grabs a shielding hero (.2 + .6 lv): 10 of 20.
+- Checked: `tech` 126, `play` 115, `glitch` 23, `fit` 8, `hands` 12, `edge` 4 (edge and ends need xvfb: they take pictures). Not on a phone. Next: the user tries it on the phone.

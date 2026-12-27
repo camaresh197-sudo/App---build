@@ -4,6 +4,7 @@ const Fighter = preload("res://scripts/fight/fighter.gd")
 # ---------- attacks
 func step(me: Fighter) -> void:
 	var n := int(me.cf); var flying: bool = me.mv.get("air", false) or (me.mv.get("any", false) and not me.ground)
+	if me._feint(): return
 	# a hit dragged into a direction, or a jab that is held, turns into a smash
 	if not me.cmd.down("attack"): me.let_go = true
 	if me.cmd.aim.length() > 0.2 and me.cmd.peek("smash", 2):
@@ -18,7 +19,6 @@ func step(me: Fighter) -> void:
 		if on and me.charge < 60.0:
 			me.charge += 1.0; me.cf = float(me.mv.hold) - me.rate      # exactly on the held frame: past it he is already in the swing
 			if int(me.charge) % 6 == 0: me.L.fx.sparkle(me.rig.pts.get(me.nm("RH"), Vector3(me.pos.x, me.pos.y + 1.2, 0)), Color("ffe066") if me.charge < 40 else Color("ff5030"))
-			if int(me.charge) == 1: me.L.sfx("smash_charge", me, 0.6)
 			me.shake = 0.004 + me.charge * 0.0001; me.vel.x = move_toward(me.vel.x, 0.0, me.ST.fric * me.DT)
 			return
 		me.charge = -maxf(me.charge, 0.001); me.cf = float(me.mv.hold); me.L.stop_sfx("smash_charge"); me.L.sfx("smash_go", me)
