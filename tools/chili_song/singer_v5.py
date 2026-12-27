@@ -2,7 +2,7 @@
 then compressed, de-essed and given real doubles, chord harmonies, echo throws and a deep answer you can make out."""
 from soften import soften
 from hold import hold
-from esses import esses, its
+from esses import esses, its, mkay
 import numpy as np, os, pyworld as pw
 from scipy.signal import butter, sosfilt, sosfiltfilt
 import singer as G
@@ -77,7 +77,7 @@ def one(job):      # everything one sung line needs; returns what to put where
     if n == "LOW":      # the deep answer
         y = load(f"{W}/sing/c1.wav")[:int((LEAD + 1.6 * G.BEAT) * SR)]; low = comp(np.tanh(1.8 * eq(world(y, .78, tune("c1", y) - 15 + sec, W), "high", 70)), up=4); low = fade(low + .5 * eq(low, "high", 1800, 1)) * .62
         [put("vox", low, T(AT[s], q) - LEAD) for s, q in LOW if KEY.get(s, 0) == sec]; return out
-    k = KEY.get(sec, 0); t = T(AT[sec] + bar) - LEAD; y = load(f"{W}/{TAKE.get(n, 'sing/' + n)}.wav"); y = esses(n, y); y = its(y) if n == "b1" else y; y = nudge(n, y); y = lift(n, y) if n in G.FIX or n in ("c3", "c4", "c5", "p3", "f4", "b3", "p4") else y; sh = tune(n, y); gt = OPEN if n == "b5" else gate_new if n in G.FIX else gate
+    k = KEY.get(sec, 0); t = T(AT[sec] + bar) - LEAD; y = load(f"{W}/{TAKE.get(n, 'sing/' + n)}.wav"); y = esses(n, y); y = its(y) if n == "b1" else y; y = mkay(y) if n == "b4" else y; y = nudge(n, y); y = lift(n, y) if n in G.FIX or n in ("c3", "c4", "c5", "p3", "f4", "b3", "p4") else y; sh = tune(n, y); gt = OPEN if n == "b5" else gate_new if n in G.FIX else gate
     v = fade(gt(n, crisp(n, psola(y, sh + k))))
     if n == "i1":      # the opening line (user: tuned it "breaks the voice" and is "very harsh"): the take as sung, only softened; "say" is held up to the "ch" of the first "chili"
         y = hold(y)
