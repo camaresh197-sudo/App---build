@@ -9,7 +9,6 @@ func step(me: Fighter) -> void:
 	if me.cmd.aim.length() > 0.2 and me.cmd.peek("smash", 2):
 		if n < 12 and me.move in ["jab1", "ftilt", "utilt", "dtilt"]: me.cmd.take("smash"); me._smash(me.cmd.aim); return
 		if n < 6 and me.move == "nair": me.cmd.take("smash"); me._aerial(me.cmd.aim); return
-	if me.move == "jab1" and n >= 13 and not me.let_go: me._smash(me.cmd.stick if me.cmd.stick.length() > 0.2 else Vector2(me.face, 0) * 0.3); return
 	if me.mv.get("smash", false) and me.charge >= 0.0 and n >= int(me.mv.hold):
 		# the wind-up: hold the button to charge. How far the stick is pushed is how far he goes
 		var on: bool = me.cmd.down("smash") or me.cmd.smash.length() > 0.4 or me.cmd.down("attack")
