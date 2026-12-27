@@ -54,3 +54,4 @@ The scores were also used to tune v5, so they lean its way; nobody has listened 
 - 14B heard "oots okay" (user): take vowel is wrong. Sent 14C (i1 vowel + take's ts, default) and 14D (ITS=word).
 - Line 14 = 14C ("Use the new one", read as C, the new i; default). Lines 1-16 APPROVED. Sent 17-20.
 - Line 17: "m'mkay like Mr Mackey" (user; heard "m Kay"): esses.mkay hums b5's m over b4's "em"+gap. Sent 17B. 18-20 not judged.
+- 17B "That mm is too long" (user): hum now 1.17-1.31 s of the take. Sent 17C.

@@ -36,7 +36,8 @@ def its(y):      # line 14 (user: "oots okay"): the take's vowel is an "oo". His
 def mkay(y):      # line 17 (user: "m'mkay, like Mr Mackey"; it "shows as m Kay"): his "em" and the gap after it become one closed-mouth "mm" (the m of his "um") that runs into "kay"
     import pyworld as pw
     x = load("takes/sing.b5.flac")[int(2.40 * SR):int(2.58 * SR)].astype(float); f0, t = pw.harvest(x, SR, f0_floor=120, f0_ceil=600, frame_period=5)
-    sp = pw.cheaptrick(x, f0, t, SR); ap = pw.d4c(x, f0, t, SR); a, z = int(1.04 * SR), int(1.32 * SR); n = (z - a) * 200 // SR + 2; k = len(sp) // 2
+    sp = pw.cheaptrick(x, f0, t, SR); ap = pw.d4c(x, f0, t, SR); a, z = int(1.17 * SR), int(1.31 * SR)      # short (user: "that mm is too long")
+    q = int(1.05 * SR); y = y.copy(); y[q:a] *= np.concatenate([np.linspace(1, 0, 441), np.zeros(a - q - 441)]); n = (z - a) * 200 // SR + 2; k = len(sp) // 2
     h = pw.synthesize(np.full(n, 440 * 2 ** ((65 - 69) / 12)), np.tile(np.median(sp[k - 6:k + 6], 0), (n, 1)), np.tile(np.median(ap[k - 6:k + 6], 0), (n, 1)), SR, 5)[:z - a]
     r = int(.02 * SR); e = np.ones(z - a); e[:r] = np.linspace(0, 1, r); e[-r:] = np.linspace(1, 0, r); h *= 10 ** ((-18 - db(h)) / 20)
     y = y.copy(); y[a:z] = y[a:z] * (1 - e) + h * e; return y
