@@ -60,3 +60,4 @@ The scores were also used to tune v5, so they lean its way; nobody has listened 
 - User sent a sample clip "Like this" (session uploads, mkay_.mp3; measured only, never used as audio): mm .22 s low and sagging, 60 ms stop, kay +6 semitones. Sent 17G. 18-20 not judged.
 - 17G not commented on; user sent umm.mp3 "Line 18 like this" (measured only): spoken, esses.umm. Sent 18B. 19-20 not judged.
 - 18B: "You changed the voice" (user). Now only cuts/spaces his processed line (no re-pitching). Sent 18C.
+- 18: second clip uhhhh.mp3 "Like this instead" (measured only): slower, long um; his voice spliced/looped, no re-pitch. Sent 18D.

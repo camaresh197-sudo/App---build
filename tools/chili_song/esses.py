@@ -46,7 +46,12 @@ def mkay(y):      # line 17 (user: "m'mkay, like Mr Mackey"; it "shows as m Kay"
 def umm(v):      # line 18 (user: "like this", with a clip; then "You changed the voice"): his sung line, pitch and sound untouched, only cut and spaced like the clip
     def cut(a, z, lv=0):
         p = v[int(a * SR):int(z * SR)].copy(); r = int(.02 * SR); p[:r] *= np.linspace(0, 1, r); p[-r:] *= np.linspace(1, 0, r); return p * 10 ** (lv / 20)
-    w, e = cut(.64, 1.0), cut(1.96, 2.06); r = int(.02 * SR); wait = np.r_[w[:-r], w[-r:] + e[:r], e[r:]]
-    out = np.zeros(len(v))
-    for p, at in ((cut(.28, .66), .30), (wait, .68), (cut(2.00, 2.62), 1.82)): a = int(at * SR); out[a:a + len(p)] += p
+    def join(*ps, r=int(.03 * SR)):
+        o = ps[0]
+        for p in ps[1:]: o = np.r_[o[:-r], o[-r:] * np.linspace(1, 0, r) + p[:r] * np.linspace(0, 1, r), p[r:]]
+        return o
+    # times from the second clip (user: "Like this instead"): "Oh" .46 s, "wait" .66 s, a long pause, "uhhm" .75 s
+    oh = join(cut(.28, .54), cut(.40, .66)); wait = join(cut(.64, 1.24), cut(1.94, 2.08)); um = join(cut(2.00, 2.30), cut(2.12, 2.30), cut(2.12, 2.62))
+    out = np.zeros(int(3.2 * SR))
+    for p, at in ((oh, .20), (wait, .68), (um, 2.20)): a = int(at * SR); out[a:a + len(p)] += p
     return out
