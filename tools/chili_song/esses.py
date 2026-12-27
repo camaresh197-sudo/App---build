@@ -48,5 +48,5 @@ def umm(v):      # line 18 (user: "like this", with a clip; then "You changed th
         p = v[int(a * SR):int(z * SR)].copy(); r = int(.02 * SR); p[:r] *= np.linspace(0, 1, r); p[-r:] *= np.linspace(1, 0, r); return p * 10 ** (lv / 20)
     w, e = cut(.64, 1.0), cut(1.96, 2.06); r = int(.02 * SR); wait = np.r_[w[:-r], w[-r:] + e[:r], e[r:]]
     out = np.zeros(len(v))
-    for p, at in ((cut(.28, .66), .30), (wait, .68), (cut(2.06, 2.60, -4), 1.84)): a = int(at * SR); out[a:a + len(p)] += p
+    for p, at in ((cut(.28, .66), .30), (wait, .68), (cut(2.00, 2.62), 1.82)): a = int(at * SR); out[a:a + len(p)] += p
     return out
