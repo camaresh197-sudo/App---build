@@ -89,7 +89,8 @@ var combo_t := 0
 var dead_t := 0
 var trail_on := {}
 var sweep := {}              # where each striking limb was a step ago
-const DODGE_INV := 6         # frames a dodge cannot be hit
+const DODGE_INV := 6         # frames a roll / air dodge cannot be hit
+const SPOT_INV := 3          # frames a shield spot-dodge (down) cannot be hit
 const DODGE_CD := 30         # half a second after a dodge before the next one
 const TAP := 10              # the shield button let go this soon was a dodge
 const DI_MAX := 0.26         # how far (radians) the stick bends a launch
@@ -256,6 +257,7 @@ func _ground_actions() -> bool:
 	if cmd.peek("attack") and L.can_take(self): cmd.take("attack"); L.take_item(self); return true
 	if cmd.take("grab"): grab(); return true
 	if cmd.take("attack"):
+		if plat > 0 and s.y < -0.55 and absf(s.x) < 0.75: drop = 14; ground = false; _air("fall"); return true
 		var going: bool = st == "run" or (st == "dash" and f > 7.0)
 		if not going and ((cmd.full and s.length() > SMASH_AT) or (cmd.by_flick and cmd.snap < 9 and s.length() > SMASH_AT)): _smash(s); return true
 		if st in ["run", "dash"]: attack("dashatk"); return true
@@ -306,14 +308,12 @@ func _smash(d: Vector2) -> void:
 func _rk(l: float) -> float: return clampf((l - 0.3) / 0.66, 0.0, 1.0)      # stick to range
 
 func _dodge_roll(d: int) -> void: dodge_cd = DODGE_CD; _roll(d)
-# from the shield, a direction pressed: left and right step that way, up hops, down ducks it on the spot
+# from the shield, a direction pressed: left and right roll that way, up hops, down spot-dodges (3-frame invincibility + cooldown)
 func _dir_dodge(d: int) -> void:
 	dodge_cd = DODGE_CD
-	if d == 2: act("airdodge"); ground = false; used["dodge"] = 1; vel = Vector2(0, 5.5); fast = false
-	else:
-		act("dodge"); vel.x = 0.0
-		if d != -2: sidestep = true; vel.x = d * 9.0 * spd(); L.fx.dust(pos, -d, 4)
-	L.sfx("dodge", self)
+	if d == 2: act("airdodge"); ground = false; used["dodge"] = 1; vel = Vector2(0, 5.5); fast = false; L.sfx("dodge", self)
+	elif d == -2: act("dodge"); vel.x = 0.0; L.sfx("dodge", self)
+	else: _roll(d)
 func _getup_roll(d: int) -> void: _roll(d); vel.x = d * 5.4      # short, and it stops at the edge
 func _roll(d: int) -> void:
 	var fwd := d == face
