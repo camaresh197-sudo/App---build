@@ -56,3 +56,4 @@ The scores were also used to tune v5, so they lean its way; nobody has listened 
 - Line 17: "m'mkay like Mr Mackey" (user; heard "m Kay"): esses.mkay hums b5's m over b4's "em"+gap. Sent 17B. 18-20 not judged.
 - 17B "That mm is too long" (user): hum now 1.17-1.31 s of the take. Sent 17C.
 - 17C: right length, "not blend in with the Kay" (user): hum now ends on the k burst, glides up, level matched. Sent 17D.
+- 17D "pitch of the mm is not correct" (user): sent 17E (mm on kay's note 70, default) and 17F (MM=67).
