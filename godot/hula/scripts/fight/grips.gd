@@ -4,6 +4,9 @@ extends RefCounted
 const ON := {
 	"hold": [["rh", "waist", 0, 999], ["lh", "waist", 0, 999]],
 	"pummel": [["lh", "waist", 0, 999], ["rh", "waist", 0, 1], ["rh", "waist", 14, 999]],
+	"airhold": [["rh", "collar", 0, 999], ["lh", "collar", 0, 999]],
+	"airthrowf": [["rh", "collar", 0, 12], ["lh", "collar", 0, 12]], "airthrowb": [["rh", "collar", 0, 15], ["lh", "collar", 0, 15]],
+	"airthrowu": [["rh", "collar", 0, 14], ["lh", "collar", 0, 14]], "airthrowd": [["rh", "collar", 0, 13], ["lh", "collar", 0, 13], ["rh", "chest", 15, 16], ["lh", "chest", 15, 16]],
 	"throwf": [["rh", "waist", 0, 2], ["rh", "knee", 7, 9], ["lh", "waist", 0, 7], ["lh", "chest", 11, 16]],
 	"throwb": [["rh", "waist", 0, 18], ["lh", "waist", 0, 18]],
 	"throwu": [["rh", "waist", 0, 1], ["lh", "waist", 0, 1], ["rh", "seat", 5, 18], ["lh", "leg", 5, 18]],
@@ -47,6 +50,7 @@ static func place(me, o, n: String, hand: String) -> Array:
 			return [hip.lerp(knee, .6) + out * (float(Z.th) + PALM) + ax.cross(out).normalized() * -sd * .02, -fr]
 		"knee": var c := knee + (from - knee).normalized() * float(Z.kn); return [c + (from - c).normalized() * FIST, Vector3.ZERO]
 		"chest": var c: Vector3 = P.CH + fr * float(Z.ch); return [c + (from + Vector3.UP * .1 - c).normalized() * FIST, Vector3.ZERO]
+		"collar": return [(P.CH as Vector3) + side * .15 + up * .06 + fr * (float(Z.ch) + PALM), up - fr * .3 + side * .2]      # a fist of his shirt at each shoulder
 		"skull":      # his head between both hands; the sombrero by its brim, so that no arm goes through it
 			if o.who == "hero": var hat: Vector3 = o.rig.h.j.hat.global_basis.y.normalized(); var near: Vector3 = from - P.HD; near = (near - hat * near.dot(hat) - side * near.dot(side)).normalized(); return [P.HD + hat * .20 + near * .47 + side * .26, -near]      # by the near edge
 			return [P.HD + side * .15 - (P.HD - from).normalized() * .05, Vector3.ZERO]

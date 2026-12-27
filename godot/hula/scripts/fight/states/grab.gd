@@ -22,6 +22,10 @@ const NO_JUMP := 24           # a missed air grab keeps the double jump from him
 const SLAM_H := 2.6           # a floor or platform this close under them: the down throw drives him into it
 const SLAM_V := 21.0          # how fast
 const Grips = preload("res://scripts/fight/grips.gd")
+# Thrown in the air the two roll as one about the one who threw: [frame, how far round (degrees, up and back over him), how far apart].
+const AIR_GAP := .62
+const AIR := {"f": [[0, 0, .62], [5, 14, .66], [12, 14, .66], [16, 6, 1.08]], "b": [[0, 0, .62], [5, 30, .66], [14, 140, .66], [18, 180, 1.08]],
+	"u": [[0, 0, .62], [5, 24, .66], [14, 84, .66], [18, 88, 1.08]], "d": [[0, 0, .62], [4, 14, .62], [13, -90, .58], [16, -90, .92]]}
 const HELD_BY := ["hold", "pummel", "throw"]
 # each throw: when they are let go, when the thrower is free, and where they are carried to meanwhile [frame, forward of OUT, up]; the first is wherever they are held.
 # Nothing goes over the head: the sombrero is in the way. The back throw swings them round behind instead.
@@ -93,15 +97,16 @@ func _catch(me: Fighter, o: Fighter) -> void:
 	me.got = me.vel + me.push
 	o.act("held"); o.stun = 0.0; o.vel = Vector2.ZERO; o.push = Vector2.ZERO; o.fast = false; o.helpless = false; o.ground = not air; o.plat = me.plat; o.face = -me.face
 	if air: o.used.erase("rise"); o.used["caught"] = 1; o.inv = 0      # caught in the air: his up special is his again, and not twice before he lands
-	me.act("hold"); me.vel = Vector2.ZERO; me.push = Vector2.ZERO; me.held_t = 0; me.hold_max = clampf(HOLD_MIN + o.pct * HOLD_PCT, HOLD_MIN, HOLD_MAX)
-	me.pull = off; me.L.sfx("land", me); me.L.fx.star(o._mid(), 0.7, Color.WHITE)
+	me.act("hold", "airhold" if air else "hold"); if air: o.play("airheld")
+	me.vel = Vector2.ZERO; me.push = Vector2.ZERO; me.held_t = 0; me.hold_max = clampf(HOLD_MIN + o.pct * HOLD_PCT, HOLD_MIN, HOLD_MAX)
+	me.pull = off; me.L.sfx("grip", me); me.L.fx.star(o._mid(), 0.7, Color.WHITE)
 
 func _carry(me: Fighter, x: float, y: float) -> void:
 	var o: Fighter = me.foe; o.pos = me.pos + Vector2(x * me.face, y); o.vel = Vector2.ZERO; o.push = Vector2.ZERO
 
 # dragged in from where they were caught, up against him
 func _in(me: Fighter) -> void:
-	var at: Vector2 = me.pull.lerp(Vector2(GAP[me.who], 0.0), smoothstep(0.0, 1.0, minf(float(me.held_t + 1) / PULL, 1.0))); _carry(me, at.x, at.y)
+	var at: Vector2 = me.pull.lerp(Vector2(AIR_GAP if me.airgrab else float(GAP[me.who]), 0.0), smoothstep(0.0, 1.0, minf(float(me.held_t + 1) / PULL, 1.0))); _carry(me, at.x, at.y)
 
 func _hold(me: Fighter) -> void:
 	me.vel.x = 0.0
@@ -124,7 +129,7 @@ func _toss(me: Fighter) -> bool:      # a direction pressed: throw them that way
 	start(me, t)
 	return true
 static func start(me: Fighter, t: String) -> void:
-	me.pull = Vector2((me.foe.pos.x - me.pos.x) * me.face, me.foe.pos.y - me.pos.y); me.act("throw", "throw" + t); me.tdir = t; me.L.sfx("whoosh_m", me); me.foe.play("flung" + t)
+	me.pull = Vector2((me.foe.pos.x - me.pos.x) * me.face, me.foe.pos.y - me.pos.y); var air := "air" if me.airgrab else ""; me.act("throw", air + "throw" + t); me.tdir = t; me.L.sfx("whoosh_m", me); me.foe.play(air + "flung" + t)
 
 func _pummel(me: Fighter) -> void:
 	me.vel.x = 0.0
@@ -153,21 +158,40 @@ func _throw(me: Fighter) -> void:
 	if me.f <= float(q.rel):
 		if o.st != "held": me.act("idle"); return
 		if me.airgrab and _broken(me): return
-		if me.tdir == "b": _swing(me, o)
+		if me.airgrab: _round(me, o)
+		elif me.tdir == "b": _swing(me, o)
 		else:
 			var path: Array = q.path; var i := 1
 			while i < path.size() - 1 and me.f > float(path[i][0]): i += 1
 			var out: float = q.head[me.who] if q.has("head") else OUT[me.who]; var a: Array = path[i - 1]; var b: Array = path[i]; var k := clampf((me.f - a[0]) / float(b[0] - a[0]), 0.0, 1.0)
 			var from := me.pull if i == 1 else Vector2(out + a[1], a[2])
 			var at := from.lerp(Vector2(out + b[1], b[2]), smoothstep(0.0, 1.0, k) if i == 1 else k); _carry(me, at.x, at.y)
-		if me.tdir == "f" and me.f == KNEE:
+		if me.tdir == "f" and me.f == KNEE and not me.airgrab:
 			var k: Vector3 = Grips.place(me, o, "knee", "rh")[0]; me.L.sfx("hit_l", me, .8); me.L.fx.hit(Vector2(k.x, k.y), "l", Vector2(me.face, 0), me.L.pcol(me)); o.rig.react("pain", .4)
 		if me.f == float(q.rel): _release(me, o)
 		return
 	if not me.ground: me._drift(0.6)
+	if me.airgrab or me.roll != 0.0:      # he rolls on, all the way round or back, until he is upright
+		var k := clampf((me.f - float(q.rel)) / AIR_END, 0.0, 1.0); me.roll = 0.0 if me.ground else lerpf(-deg_to_rad(float(AIR[me.tdir][-1][1])), -TAU if me.tdir == "b" else 0.0, k)
 	if me.f >= (float(q.end) if me.ground or not me.airgrab else float(q.rel) + AIR_END):
+		if me.tdir == "b" and me.airgrab: me.face = -me.face      # round to where they went
+		me.roll = 0.0
 		if me.ground: me.act("idle")
 		else: me._air("fall")
+
+# the pair rolling in the air, as stiff as one body: nothing of one gets into the other on the way
+func _round(me: Fighter, o: Fighter) -> void:
+	var K: Array = AIR[me.tdir]; var i := 1
+	while i < K.size() - 1 and me.f > float(K[i][0]): i += 1
+	var a: Array = K[i - 1]; var b: Array = K[i]; var k := smoothstep(0.0, 1.0, clampf((me.f - a[0]) / float(b[0] - a[0]), 0.0, 1.0))
+	var t := deg_to_rad(lerpf(a[1], b[1], k)); var mine: float = me.rig.MID; var his: float = o.rig.MID
+	var v := Vector2(lerpf(a[2], b[2], k), his - mine).rotated(t); v.y += mine - his
+	if i == 1: v = me.pull.lerp(v, k)
+	me.roll = -t; o.roll = t
+	var lie: float = me.FLAT * clampf(-t / (PI * .5), 0.0, 1.0)
+	for p in me.L.PLATS:      # room for him underneath, laid flat: they rise together
+		if me.pos.x > p[0] and me.pos.x < p[1] and me.pos.y >= p[2] - .05 and me.pos.y + v.y < p[2] + .02 - lie: me.pos.y = p[2] + .02 - lie - v.y
+	_carry(me, v.x, v.y)
 
 # both turn about the thrower, the held one on the far side
 func _swing(me: Fighter, o: Fighter) -> void:
@@ -178,7 +202,7 @@ func _release(me: Fighter, o: Fighter) -> void:
 	var a = AttackData.of(me.who, ("airthrow" if me.airgrab else "throw") + me.tdir)[0].duplicate(); a.damage *= 1.22 if me.powered > 0.0 else 1.0
 	var dir: int = me.face * (-1 if me.tdir == "b" else 1)
 	o.ground = false; o.grab_cd = 45
-	if me.tdir == "b":      # he ends up facing where they went
+	if me.tdir == "b" and not me.airgrab:      # he ends up facing where they went
 		for w in [me, o]: w.yaw = wrapf(w.yaw + w.spin, -PI, PI); w.spin = 0.0; w.depth = 0.0
 		me.face = -me.face; me.snap = me.shown; me.bt = 0.0; me.bn = 5.0
 	var air: bool = me.airgrab
@@ -186,7 +210,8 @@ func _release(me: Fighter, o: Fighter) -> void:
 	if air:      # what speed he came in with goes on: some with him, some with the one he throws
 		me.vel = Vector2(clampf(me.got.x * .5, -5.0, 5.0), 3.0)
 		if me.tdir == "u": me.jumps = maxi(me.jumps, 1)      # up after them: his double jump again
-		if me.tdir == "d": slam = _under(me, o)
+		if me.tdir == "d":
+			var was_y: float = o.pos.y; slam = _under(me, o); o.sink = minf(was_y - o.pos.y, 0.0)
 	var was: float = o.pct; var at: Vector2 = o._mid()
 	if me.tdir == "d" and not air:
 		var hd: Vector3 = o.rig.pts.HD; at = Vector2(hd.x, o.L.PLATS[me.plat][2] + .1)
@@ -196,14 +221,15 @@ func _release(me: Fighter, o: Fighter) -> void:
 	if air: o.push.x += clampf(me.got.x * .4, -4.0, 4.0)
 	if slam:
 		o.st = "tumble"; o.f = 0.0; o.stun = maxf(o.stun, 40.0); o.push = Vector2(o.push.x + me.face * 1.5, -SLAM_V); o.meteor = 0
-		o.play("slammed", 1.0); o.bt = 99.0; o.flip_n = 40.0; o.slam = true; return
+		o.play("airslam", 1.0); o.bt = 99.0; o.flip_n = 40.0; o.slam = true; return
+	o.flip_from = deg_to_rad(float(AIR.u[-1][1]) - 360.0) if air else deg_to_rad(-62.0)
 	if me.tdir == "u": o.play("flipped", 1.0); o.bt = 99.0; o.flips = mini(1 + int(was / FLIP_PCT), FLIP_MAX); o.flip_n = maxf(o.stun - 1.0, 12.0)
 	elif me.tdir == "f": o.play("shoved", 1.0); o.bt = 99.0; o.flip_n = maxf(o.stun - 1.0, 12.0)
 	elif me.tdir == "d" and not air: o.play("slammed", 1.0); o.bt = 99.0; o.flip_n = maxf(o.stun - 1.0, 12.0)
 
 func _under(me: Fighter, o: Fighter) -> bool:      # is there a floor close under him
 	for p in me.L.PLATS:
-		if o.pos.x > p[0] and o.pos.x < p[1] and o.pos.y >= p[2] - .05 and o.pos.y - p[2] < SLAM_H: return true
+		if o.pos.x > p[0] and o.pos.x < p[1] and o.pos.y >= p[2] - me.FLAT - .05 and o.pos.y - p[2] < SLAM_H: o.pos.y = maxf(o.pos.y, p[2] + .02); return true
 	return false
 
 func _held(me: Fighter) -> void:

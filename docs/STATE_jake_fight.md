@@ -106,3 +106,12 @@ User: "Add in air grabs. With air grabs, you must immediately throw them in a di
 - Multi-hit = the move still has a higher hit id to come, or jab1/jab2; everything else keeps smash DI.
 - Jake uses them (brain.gd). With them he had slipped to 8 wins of 27 against the .55 hero bot: he feinted too much. Now he feints smashes mostly at a raised shield, and grabs a shielding hero (.2 + .6 lv): 10 of 20.
 - Checked: `tech` 126, `play` 115, `glitch` 23, `fit` 8, `hands` 12, `edge` 4 (edge and ends need xvfb: they take pictures). Not on a phone. Next: the user tries it on the phone.
+
+## Dodge delay, edges, air grab poses, sounds, 2026-12-27
+User: "Too much of a delay between when you can use the next shield dodge. Also, the edge of some attacks don't cause knockback for some reason. Air grabs should be a different animation similar to how a real air grab would be... The sound effects also are not to my liking. For example, it should sound like the hero is throwing up. Half the delay between control again after third normal attack jab too"; "Get rid of the arrows that point when you charge attack"
+- `DODGE_CD` 30 -> 6 frames (replaces the half second above); a tap during those 6 still dodges as soon as they are over.
+- Phantom hits removed (level.gd): any touch is a full hit.
+- Third jab: free 11 frames after the hit ends (hero, was 22), 13 (Jake, was 25).
+- The arrow of a held smash is gone.
+- Air grab: own clips `airgrab/airhold/airheld/airthrow*/airflung*/airslam`; grips "collar"; `roll` turns a fighter about his middle. qa mode `airhands`.
+- Sounds: mostly CC0 recordings now (`tools/jake_fight/cut_rec.py` -> `rec/` -> `build_sfx.py`, CREDITS.md). `name_2`, `name_3` = other takes, never the same twice running (`level.gd sfx`).

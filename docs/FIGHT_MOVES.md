@@ -42,8 +42,8 @@ and `throw<f|b|u|d>.tres`.
 | Feint | jump in the first 7 frames of a smash or heavy special | out of it, tap = hop; sound and flash play all the same, the special is not used up; in the air it costs the double jump |
 | Masked air dodge | (always) | a round flash; the line he takes shows only after 8 frames, to Jake's brain too |
 | Air grab | grab in the air, then a direction at once | only takes someone in the air, beats air dodges; the caught one breaks it with grab within 8 frames |
+| Air throws | direction in an air grab | the pair rolls as one body: forward, up and back he is kicked off with both feet, down he is ridden on to his back; poses `air*` in `grabs()`, path `AIR` in `states/grab.gd` |
 | Speed transfer | hit while running or fast-falling | the speed goes into the launch |
-| Phantom hit | (the tip of a swing) | half damage, nothing else |
 | Items | A by the ball picks it up (grab in the air), A throws; press A/grab as it arrives to catch | |
 | Jump-cancel throw, glide toss | throw in the jump squat or as a roll starts | keeps the speed |
 | Smash DI | tap the stick during the hit freeze | shifts him, up to 4 taps; the held stick once more |

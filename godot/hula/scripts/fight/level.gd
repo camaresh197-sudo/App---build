@@ -58,6 +58,7 @@ var frozen := false
 var mobile := false
 var cut                         # intro and outro (cut.gd)
 var snd := {}
+var took := {}
 var chans: Array = []
 var qa_bot = null               # test: the computer plays the hero too
 var trails := {}
@@ -67,7 +68,6 @@ var aura := {}
 var hoop: Node3D
 var puke                        # the hero's special (puke.gd)
 var beam: MeshInstance3D
-var mark: MeshInstance3D
 var final_ko := false
 var result := ""
 var danger_t := 0.0
@@ -111,23 +111,23 @@ func _props() -> void:
 	hoop = Node3D.new(); world.add_child(hoop); hoop.visible = false
 	for i in 24: var tm := CapsuleMesh.new(); tm.radius = .045; tm.height = .30; tm.radial_segments = 8; tm.rings = 2; var a := TAU * i / 24.0; var mi: MeshInstance3D = arena.put(hoop, tm, arena.mat(Color.WHITE, .3, 0.0, Color("ff3fa8") if i % 2 else Color("35e8ff"), 1.0), Vector3(cos(a), 0, sin(a)) * .98, Vector3.ZERO, Vector3.ONE, false); mi.basis = Basis(Quaternion(Vector3.UP, Vector3(-sin(a), 0, cos(a))))
 	beam = MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(1, .035, .035); beam.mesh = bm; beam.material_override = arena.mat(Color(1, .1, .1), .3, 0, Color("ff2020"), 4.0); beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; beam.visible = false; world.add_child(beam)
-	# the mark on the floor that shows how far a held smash will carry
-	mark = MeshInstance3D.new(); var pm := PrismMesh.new(); pm.size = Vector3(.5, .42, .06); mark.mesh = pm; mark.material_override = arena.mat(Color("ffe066"), .3, 0, Color("ffc020"), 2.6); mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mark.visible = false; world.add_child(mark)
 
 func pcol(b) -> Color: return Color("ffcf3a") if b.who == "hero" else Color("ff4a5e")
 
 # ---------------------------------------------------------------- sound
 func _audio() -> void:
-	for f in ["whoosh_s", "whoosh_m", "whoosh_h", "hit_l", "hit_m", "hit_h", "ko", "jump", "djump", "land", "land_h", "thud", "dash", "step", "dodge", "roll", "tech", "perfect", "guard", "shield_break", "smash_charge", "smash_go", "charge", "power_up", "power_end", "hoop", "slide", "quake", "draw", "gun", "bullet_hit", "reflect", "ledge", "respawn", "count", "go", "game", "boot", "click", "strap", "bite", "pocket", "reform", "fall_out", "heave", "puke", "splat", "slip", "neck"]:
-		var p := "res://audio/fight/%s.ogg" % f
-		if ResourceLoader.exists(p): snd[f] = load(p)
+	for f in ["whoosh_s", "whoosh_m", "whoosh_h", "hit_l", "hit_m", "hit_h", "ko", "jump", "djump", "land", "land_h", "thud", "dash", "step", "dodge", "roll", "tech", "perfect", "guard", "shield_break", "smash_charge", "smash_go", "charge", "power_up", "power_end", "hoop", "slide", "quake", "draw", "gun", "bullet_hit", "reflect", "ledge", "respawn", "count", "go", "game", "boot", "click", "strap", "bite", "pocket", "reform", "fall_out", "heave", "puke", "splat", "slip", "neck", "grip"]:
+		for t in ["", "_2", "_3"]:      # up to three takes of one sound
+			var p := "res://audio/fight/%s%s.ogg" % [f, t]
+			if ResourceLoader.exists(p): (snd.get_or_add(f, []) as Array).append(load(p))
 	for i in 14: var a := AudioStreamPlayer.new(); a.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"; add_child(a); chans.append(a)
 func sfx(n: String, b = null, vol := 1.0) -> void:
 	if not snd.has(n): return
 	var pick: AudioStreamPlayer = chans[0]
 	for c in chans:
 		if not c.playing: pick = c; break
-	pick.stream = snd[n]; pick.set_meta("n", n); pick.volume_db = linear_to_db(clampf(vol, .01, 2.0) * _vol()); pick.pitch_scale = randf_range(.94, 1.06) * (.88 if b == jake and n.begins_with("whoosh") else 1.0) * (1.0 if n in ["count", "go", "game", "boot", "power_up"] else 1.0); pick.play()
+	var take: Array = snd[n]; var i: int = (int(took.get(n, 0)) + randi_range(1, maxi(take.size() - 1, 1))) % take.size(); took[n] = i      # never the same take twice running
+	pick.stream = take[i]; pick.set_meta("n", n); pick.volume_db = linear_to_db(clampf(vol, .01, 2.0) * _vol()); pick.pitch_scale = randf_range(.94, 1.06) * (.88 if b == jake and n.begins_with("whoosh") else 1.0) * (1.0 if n in ["count", "go", "game", "boot", "power_up"] else 1.0); pick.play()
 func _vol() -> float: return 1.0 if AudioServer.get_bus_index("SFX") >= 0 else clampf(float(Save.data.opt.sfx) / 10.0, 0.0, 1.0)
 func stop_sfx(n: String) -> void:
 	for c in chans: if c.playing and c.get_meta("n", "") == n: c.stop()
@@ -236,11 +236,9 @@ func _hits() -> void:
 			if where == null: where = o.hurtbox.touch(was, p, r)
 			if where == null and o.st == "guard" and Geometry2D.get_closest_point_to_segment(o._mid(), inner, p).distance_to(o._mid()) < r + _bubble(o): where = p
 			if where != null and not b.did.has(h.id):      # both feet of one kick are one hit
-				if o.inv == 0 and not (o.st in ["guard", "guardhit"]) and maxf(o.hurtbox.depth(inner, p, r), o.hurtbox.depth(was, p, r)) < PHANTOM: b.did[h.id] = true; landed.append([b, o, h, where, {}])
-				else: landed.append([b, o, h, where, o.weigh(b, h)])
+				landed.append([b, o, h, where, o.weigh(b, h)])      # the very edge of it counts as much as the middle
 	for q in landed:
-		if q[4].is_empty(): phantom(q[0], q[1], q[2], q[3])
-		else: q[1].take_hit(q[0], q[4], q[3])
+		q[1].take_hit(q[0], q[4], q[3])
 	# his shots can be knocked back
 	for q in bullets:
 		for b in both:
@@ -276,12 +274,6 @@ func powershield(b, o, p: Vector2, freeze := true) -> void:
 	o.ps = 1; o.psc = 24; o.tap_guard = false; o.meter = minf(100.0, o.meter + 6.0)
 	if freeze: b.lag = 9; o.lag = 3
 	sfx("reflect", o); fx.ring(p, 1.2, Color.WHITE); fx.star(p, .9, Color.WHITE); say_at(o._mid() + Vector2(0, 1.4), "POWERSHIELD!", Color.WHITE)
-# the very tip of a swing: half the damage and nothing else
-const PHANTOM := .015
-func phantom(b, o, atk, p: Vector2) -> void:
-	b.did[atk.id] = true
-	var d: float = atk.damage * .5 * (1.0 if b == hero else 1.08); o.pct = minf(o.pct + d, 999.0); b.stats.dealt += d
-	pops.append([p + Vector2(0, .5), "%d" % int(round(d)), Color(.7, .7, .75), .5]); fx.star(p, .35, Color.WHITE)
 # the meters, the numbers that pop off him, the controller shaking
 func _on_hit_landed(b, o, atk) -> void:
 	var d: float = atk.damage
@@ -492,13 +484,6 @@ func _dress(dt: float) -> void:
 		var g0: Vector3 = r.pts.get(jake.nm("GunR"), Vector3.ZERO); var d := Vector2(jake.face, 0) if jake.move != "gunair" else Vector2(jake.face, -.42).normalized(); var len := 20.0
 		if d.y < 0.0: len = minf(20.0, g0.y / -d.y) if absf(g0.x + d.x * g0.y / -d.y) < HALF else 20.0
 		beam.visible = int(clock * (12.0 + jake.cf * .6)) % 3 != 0; beam.position = g0 + Vector3(d.x, d.y, 0) * len * .5; beam.rotation = Vector3(0, 0, d.angle()); beam.scale = Vector3(len, 1.0 + jake.cf * .03, 1.0)
-	# where a held smash will reach
-	mark.visible = hero.st == "attack" and hero.mv.get("smash", false) and hero.charge > 3.0
-	if mark.visible:
-		if hero.sdir.x != 0.0: mark.position = Vector3(hero.pos.x + hero.face * (1.25 + 1.3 * hero.reach), hero.pos.y + .55 + sin(clock * 14.0) * .06, .9); mark.rotation = Vector3(0, 0, -PI * .5 * hero.face)
-		elif hero.sdir.y > 0.0: mark.position = Vector3(hero.pos.x, hero.pos.y + 2.7 + .9 * hero.reach, .9); mark.rotation = Vector3.ZERO
-		else: mark.position = Vector3(hero.pos.x + 1.2 + .5 * hero.reach, hero.pos.y + .4, .9); mark.rotation = Vector3(0, 0, -PI * .5)
-		mark.scale = Vector3.ONE * (1.0 + hero.charge * .008); (mark.material_override as StandardMaterial3D).emission = Color("ffc020").lerp(Color("ff2010"), hero.charge / 60.0)
 
 # ---------------------------------------------------------------- input
 func _input(e: InputEvent) -> void:

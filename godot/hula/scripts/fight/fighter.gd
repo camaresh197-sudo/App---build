@@ -90,6 +90,9 @@ var combo := 0
 var combo_t := 0
 var dead_t := 0.0
 var flips := 0                   # drawing only: turns he makes in the air after an up throw...
+var flip_from := 0.0             # ...starting from this lean
+var sink := 0.0                  # drawing only: lower than where he stands, for a back flat on the floor
+var roll := 0.0                  # and how far the pair has rolled in an air throw
 var flip_n := 1.0                # ...over this many frames
 var pull := Vector2.ZERO         # where the held one was when caught or thrown, from here
 var got := Vector2.ZERO          # how fast he was going when he caught them in the air
@@ -105,7 +108,7 @@ var trail_on := {}
 var sweep := {}              # where each striking limb was a step ago
 const DODGE_INV := 6         # frames a roll / air dodge cannot be hit
 const SPOT_INV := 6          # frames a shield spot-dodge (down) cannot be hit
-const DODGE_CD := 30         # half a second after a dodge before the next one
+const DODGE_CD := 6          # frames after a dodge before the next one
 const TAP := 10              # the shield button let go this soon was a dodge
 const DI_MAX := 0.26         # how far (radians) the stick bends a launch
 # the advanced techniques (docs/FIGHT_MOVES.md), in frames
@@ -129,6 +132,7 @@ const SWIFT_UP := 12.0        # ...and rising; falling counts only as a fast fal
 const PASS_X := 0.35          # how much of it is passed on
 const PASS_UP := 0.2
 const PASS_DOWN := 0.75
+const FLAT := .66            # how much lower his middle is when he lies on his back
 const SLAM_UP := 16.0        # how he comes off the floor from an air slam...
 const SLAM_STUN := 34.0      # ...and for how long he can do nothing about it
 const TECH_WINDOW := 20      # tech: the shield pressed this soon before landing...
@@ -203,7 +207,7 @@ func spd() -> float: return 1.16 if powered > 0.0 else 1.0
 func body_h() -> float: return float(ST.h)
 func act(s: String, c := "", r := 1.0) -> void:
 	if not (s in ["hold", "throw"]): airgrab = false
-	slam = false; techroll = false
+	slam = false; techroll = false; roll = 0.0
 	hitbox.clear(); move_over = false; tap_guard = false; sidestep = false; spin = 0.0; depth = 0.0; st = s; f = 0.0; move = ""; mv = {}; rate = r; charge = 0.0
 	play(c if c != "" else s)
 func play(c: String, r := -1.0) -> void:
@@ -270,7 +274,7 @@ func step() -> void:
 	if dodge_cd > 0 and not (st in ["dodge", "roll", "airdodge"]): dodge_cd -= 1
 	f += rate; bt += 1.0
 	if airgrab and not (st in ["grab", "hold", "throw"]): airgrab = false
-	if clip in ["flipped", "slammed", "shoved"] and f >= flip_n and st == "tumble": play("tumble")
+	if clip in ["flipped", "slammed", "airslam", "shoved"] and f >= flip_n and st == "tumble": play("tumble")
 	if st != "guard" and st != "guardhit" and st != "stun": shield = minf(50.0, shield + 0.10)
 	machine.step(self)
 	_move()
@@ -318,7 +322,7 @@ func dir4(s: Vector2, was: int) -> int:
 
 func grab() -> void:
 	if absf(cmd.stick.x) > 0.2: face = int(signf(cmd.stick.x))
-	dashgrab = st in ["dash", "run"]; act("grab"); airgrab = not ground; fast = false; L.sfx("whoosh_s", self)
+	dashgrab = st in ["dash", "run"]; act("grab", "grab" if ground else "airgrab"); airgrab = not ground; fast = false; L.sfx("whoosh_s", self)
 
 # ---------- what he can do from the ground
 func _ground_actions() -> bool:
@@ -349,7 +353,7 @@ func _ground_actions() -> bool:
 		cmd.take("dodge")
 		if dodge_cd == 0 and absf(s.x) > 0.5 and absf(s.x) >= absf(s.y): _dodge_roll(int(signf(s.x)))
 		elif dodge_cd == 0 and s.length() > 0.6 and absf(s.y) > absf(s.x): _dir_dodge(2 if s.y > 0.0 else -2)      # stick already there: no shield first
-		else: act("guard"); tap_guard = dodge_cd == 0; ps = PS_WINDOW      # the shield is up at once; let go quickly and it was a dodge
+		else: act("guard"); tap_guard = true; ps = PS_WINDOW      # the shield is up at once; let go quickly and it was a dodge
 		return true
 	if cmd.peek("jump"):
 		cmd.take("jump"); act("squat"); return true
@@ -496,7 +500,7 @@ func momentum() -> Vector2:
 # ---------- being hit
 func _mid() -> Vector2: return pos + Vector2(0, body_h() * 0.52)
 func hurt(atk, dir: int, from, kind: String) -> void:      # the damage calculator: percent, launch and stun
-	spin = 0.0; depth = 0.0; slide = 0; slam = false; L.drop_held(self)
+	spin = 0.0; depth = 0.0; roll = 0.0; slide = 0; slam = false; L.drop_held(self)
 	meteor = METEOR_WINDOW if atk.meteor and not ground else 0
 	sdi_n = 0; sdi_was = dir_was; moon = false; nudge_n = -1; string = false
 	if from and from.st == "attack" and kind in ["", "back"]:
@@ -631,7 +635,7 @@ func _try_land(from: Vector2, v: Vector2) -> void:
 				return
 			L.sfx("thud", self); L.fx.dust(pos, 0, 12); L.cam_kick(0.18)
 			if slam:
-				slam = false; used["caught"] = 1; L.cam_kick(0.35); L.sfx("land_h", self); L.fx.ring(pos + Vector2(0, .1), 1.3, Color.WHITE, true)
+				slam = false; used["caught"] = 1; sink = -FLAT; lag = 5; L.cam_kick(0.35); L.sfx("land_h", self); L.fx.ring(pos + Vector2(0, .1), 1.3, Color.WHITE, true)
 				push = Vector2(clampf(push.x, -5.0, 5.0), SLAM_UP); ground = false; f = 0.0; stun = SLAM_STUN; flip_n = SLAM_STUN - 1.0; return
 			if push.y < -14.0: push.y = -push.y * 0.72; ground = false; f = maxf(0.0, stun - 10.0); L.sfx("land_h", self); return      # driven into the floor: he bounces
 			push *= 0.4; vel.x += push.x; push = Vector2.ZERO; act("down"); return
@@ -688,17 +692,16 @@ func draw_pose(dt: float, frac := 0.0) -> void:
 	if hidden: rig.visible = false; return
 	rig.visible = true
 	var a := A.sample(_cl(), cf)
-	if face < 0: a = A.mirror(a)
+	a = A.mirror(a) if face < 0 else a.duplicate()      # a copy: what follows must not get into the clip itself
 	if angle != 0 and st == "attack" and move in ["ftilt", "fsmash"]:      # whatever is reaching out goes up or down with the aim
 		for o in [18, 21, 24, 27]:
 			if a[o + 2] > 0.45: a[o + 1] += angle * 0.22
 	if airgrab and not (st in ["grab", "hold", "throw"]): airgrab = false      # over, however it ended
-	if not ground and (airgrab or (st == "held" and foe.airgrab and clip == "held")):      # nothing to stand on: the knees come up
-		var up := [.12, .20, .12, .14, .34, -.20] if airgrab else [.08, .16, -.04, .10, .28, -.22]
-		for i in 6: a[24 + i] = up[i] if face > 0 else up[(i + 3) % 6]
-		a[1] = maxf(a[1], -.16)
 	if bt < bn: a = A.mix(snap, a, smoothstep(0.0, 1.0, clampf((bt + frac) / bn, 0.0, 1.0)))
-	if flips > 0: a[15] = lerpf(deg_to_rad(-62.0), -TAU * flips, clampf((f + frac) / flip_n, 0.0, 1.0))
+	if clip != "airslam": sink = 0.0
+	elif lag == 0: sink = move_toward(sink, -FLAT if slam else 0.0, dt * (24.0 if slam else 5.0))
+	a[42] += sink; a[15] += roll
+	if flips > 0: a[15] = lerpf(flip_from, -TAU * flips, clampf((f + frac) / flip_n, 0.0, 1.0))
 	shown = a
 	var want := deg_to_rad(lerpf(90.0 - (22.0 if st != "ledge" else 6.0), 16.0, front)) * face
 	if st in ["hold", "pummel", "held"] or (st == "throw" and foe.st == "held"): want = face * PI * 0.5      # chest to chest

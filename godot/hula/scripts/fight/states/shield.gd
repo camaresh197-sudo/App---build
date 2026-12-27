@@ -34,7 +34,7 @@ func _guard(me: Fighter) -> void:
 	if _out(me): return
 	me.vel.x = move_toward(me.vel.x, 0.0, me.ST.fric * me.DT); me.shield -= 0.12
 	if me.shield <= 0.0: me._break(); return
-	if me.tap_guard and not me.cmd.down("dodge") and me.f <= me.TAP: me.dodge_cd = me.DODGE_CD; me.act("dodge"); me.L.sfx("dodge", me); return
+	if me.tap_guard and me.dodge_cd == 0 and not me.cmd.down("dodge") and me.f <= me.TAP: me.dodge_cd = me.DODGE_CD; me.act("dodge"); me.L.sfx("dodge", me); return
 	if me.cmd.take("jump"): me.act("squat"); return
 	# shield drop: the stick eased down (not pushed) on a platform
 	var s := me.cmd.stick
@@ -44,7 +44,7 @@ func _guard(me: Fighter) -> void:
 	if me.psc == 0 and not me.L.holding(me) and me.cmd.take("attack"): me.grab(); return      # shield grab: A does it too
 	if me.cmd.peek("smash") or me.cmd.peek("attack") or me.cmd.peek("special") or me.cmd.peek("power") or me.cmd.peek("grab"):
 		if me._ground_actions(): return
-	if not me.cmd.down("dodge") and me.f > 4: me.act("gdrop", "idle")
+	if not me.cmd.down("dodge") and me.f > 4 and not (me.tap_guard and me.dodge_cd > 0): me.act("gdrop", "idle")      # tapped a touch too soon after the last one: the dodge still comes
 # the shield coming down: only a jump gets out early (a powershield skips all of it)
 func _drop(me: Fighter) -> void:
 	if _out(me): return

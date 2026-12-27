@@ -1,4 +1,4 @@
-"""Every sound of the platform fight, made from scratch with numpy. Run: python3 tools/jake_fight/build_sfx.py godot/hula/audio/fight"""
+"""Every sound of the platform fight: cuts of CC0 recordings (rec/, made by cut_rec.py, credits in CREDITS.md) layered with synthesis. name_2, name_3 = other takes, picked at random. Run: python3 tools/jake_fight/build_sfx.py godot/hula/audio/fight"""
 import sys, os
 import numpy as np, soundfile as sf
 from scipy.signal import butter, sosfilt, fftconvolve
@@ -27,6 +27,12 @@ def room(x, d=.25, w=.16, hi=5000): h = noise(d) * np.exp(-T(d) / (d * .28)); h 
 def chip(f, d, duty=.5): p = (np.cumsum(np.broadcast_to(f, int(SR * d))) / SR) % 1; return np.where(p < duty, 1.0, -1.0)
 def bell(f, d, dec): t = T(d); return sum(a * np.sin(2 * np.pi * f * r * t) * np.exp(-t / (dec * q)) for r, a, q in [(1, 1, 1), (2.01, .5, .6), (2.98, .35, .4), (5.1, .2, .22), (7.3, .12, .12)])
 O = {}
+REC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rec")
+def rec(n, k=1.0, d=None):      # a recording, k = speed and pitch, d = cut to this many seconds
+    x = sf.read(f"{REC}/{n}.flac")[0]
+    if k != 1.0: x = np.interp(np.arange(0, len(x) - 1, k), np.arange(len(x)), x)
+    if d and len(x) > d * SR: x = x[:int(d * SR)].copy(); f = int(len(x) * .35); x[-f:] *= np.linspace(1, 0, f) ** 1.5
+    return x
 def punch(w, body, crack, dec):
     th = sweep(body * 2.6, body, .22, .35) * env(.22, .001, dec); sm = filt(noise(.10), 700, 5200) * env(.10, .0008, .018) * crack; fl = filt(noise(.16), 180, 900) * env(.16, .001, .04) * .9
     return room(drive(mix((th * 1.2, 0), (sm, 0), (fl, .002)), 1.5 + w), .18, .12)
@@ -83,9 +89,48 @@ O["heave"] = mix((throat(78, .24, [(330, 1.0), (760, .5)]) * hump(.24, .7, 1.2) 
 d = .95; O["puke"] = room(drive(mix((throat(96, d, [(520, 1.0), (980, .8), (2300, .25)]) * np.minimum(T(d) / .03, 1) * np.clip((d - T(d)) / .35, 0, 1) * 1.1, 0), (filt(noise(d), 250, 2600) * (.55 + .45 * filt(noise(d), None, 24) / .03 * .3) * np.minimum(T(d) / .04, 1) * np.clip((d - T(d)) / .3, 0, 1) * .55, .02), (bubbles(d, 60) * .7, .03)), 1.3), .2, .12)
 O["splat"] = mix((filt(noise(.16), 160, 1500) * env(.16, .002, .035) * 1.2, 0), (sweep(260, 70, .10) * env(.10, .002, .03) * .8, 0), (bubbles(.14, 9, 250, 1100) * .7, .02))
 O["slip"] = mix((filt(noise(.12), 500, 2600) * hump(.12, .3) * .7, 0), (sweep(420, 1500, .34, .8) * hump(.34, .5, .8) * .55, .03))
-LOUD = {"heave": .5, "puke": .62, "splat": .55, "slip": .5, "step": .30, "land": .45, "dash": .45, "whoosh_s": .32, "whoosh_m": .45, "whoosh_h": .62, "jump": .42, "djump": .48, "dodge": .45, "roll": .45, "hit_l": .68, "hit_m": .82, "hit_h": .97, "ko": .98, "quake": .95, "gun": .9, "charge": .42, "smash_charge": .38, "click": .6, "neck": .95, "strap": .4, "pocket": .5, "hoop": .5, "slide": .4, "ledge": .5, "count": .6, "boot": .6, "bite": .6, "fall_out": .5}
+
+# ---- the recorded ones: these take the place of the synthetic ones above
+def low(f0, f1, d, g): return sweep(f0, f1, d, .5) * env(d, .001, d * .35) * g      # weight under a hit
+EVEN = {}
+TAKES = {
+ "hit_l": [mix((rec(f"punch_l{i}"), 0), (rec(f"smack_{i}", 1.15, .12) * .25, 0)) for i in (1, 2, 3)],
+ "hit_m": [mix((rec("punch_m1"), 0), (low(120, 55, .22, .5), 0)), mix((rec("punch_m2"), 0), (low(115, 52, .22, .5), 0)), mix((rec("smack_1", .92), 0), (rec("punch_m3") * .8, 0), (low(110, 50, .22, .55), 0))],
+ "hit_h": [room(drive(mix((rec(f"kick_{i}"), 0), (rec(f"smack_{i}", .85) * .55, .004), (low(105, 38, .40, .8), 0)), 1.5), .4, .14) for i in (1, 2, 3)],
+ "whoosh_s": [rec(f"swing_s{i}", 1.12) for i in (1, 2, 3)], "whoosh_m": [rec("swing_m1"), rec("swing_m2", .95), rec("swing_m3")], "whoosh_h": [mix((rec("swing_h1", .85), 0), (rec("swing_m1", .6) * .5, .02)), mix((rec("swing_m3", .7), 0), (rec("swing_h1", .8) * .6, .03))],
+ "ko": [room(mix((rec("boom_1"), 0), (rec("kick_1", .85) * .9, 0), (rec("smack_2", .8) * .5, 0), (rec("swing_h2", .8) * .35, .05)), .6, .2)],
+ "game": [room(mix((rec("boom_3"), 0), (rec("kick_2", .8) * .8, 0)), .6, .2)], "quake": [mix((rec("boom_2"), 0), (rec("body_2", .7) * .8, 0), (rec("body", .7) * .6, .05))],
+ "fall_out": [mix((rec("swing_h2", .55), 0), (rec("air", .5) * .5, .05))],
+ "jump": [mix((rec("jacket_1", 1.15), 0), (rec("step_2") * .5, 0), (rec("swing_m1", 1.1) * .22, .02))], "djump": [mix((rec("air", .9), 0), (rec("jacket_1") * .6, .02))],
+ "land": [mix((rec("land"), 0), (rec("jacket_1") * .25, .02)), mix((rec("land", .92), 0), (rec("step_1") * .4, .015))], "land_h": [mix((rec("body"), 0), (rec("boots", .85) * .8, 0), (low(90, 40, .3, .5), 0))], "thud": [mix((rec("body_2"), 0), (rec("kick_3", .75) * .7, 0), (low(85, 36, .35, .6), 0))],
+ "dash": [mix((rec("skid", 1.2, .25), 0), (rec("swing_m1") * .5, 0))], "step": [rec("step_1"), rec("step_1", 1.1), rec("step_2", .85)], "slide": [rec("skid")],
+ "dodge": [mix((rec("jacket_1", 1.2), 0), (rec("swing_s1", .8) * .7, .01)), mix((rec("jacket_2", 1.3, .28), 0), (rec("swing_s3", .8) * .7, .01))], "roll": [mix((rec("tumble", 1.1), 0), (rec("land") * .35, .10), (rec("step_1") * .3, .28))],
+ "tech": [mix((rec("smack_3", 1.1, .2) * .6, 0), (rec("land"), .01), (rec("jacket_1") * .4, .05))], "guard": [mix((rec("shield"), 0), (rec("punch_l2") * .5, 0))], "shield_break": [mix((rec("glass"), 0), (rec("boom_3", 1.1, .8) * .7, 0))],
+ "gun": [mix((rec("gun"), 0), (low(150, 45, .2, .4), 0))], "draw": [rec("holster")], "bullet_hit": [mix((rec("punch_l1"), 0), (rec("splat_1") * .5, .01))],
+ "ledge": [mix((rec("leather"), 0), (rec("smack_1", 1.2, .1) * .35, 0))], "grip": [mix((rec("grip"), 0), (rec("leather") * .5, 0))], "pocket": [rec("jacket_2")], "bite": [rec("crunch")],
+ "count": [mix((rec("drum", .8), 0), (rec("kick_1") * .5, 0))], "go": [mix((rec("boom_3", 1.15, 1.1), 0), (rec("kick_2") * .7, 0), (rec("swing_h2", 1.2) * .4, 0))],
+ # throwing up: a gag in the throat, then the roar with all of it coming out and hitting the floor
+ "heave": [rec("retch_1", .92), rec("retch_2", .95)],
+ "puke": [mix((rec("vomit_1", .94, 1.55), 0), (rec("gush", .9) * .25, .16), (rec("gurgle") * .25, .55), (rec("splat_2") * .4, .72), (rec("splat_3", .9) * .35, 1.0)),
+          mix((rec("vomit_2", .92, 1.35), 0), (rec("gush", .85) * .65, .08), (rec("gurgle", .95) * .5, .35), (rec("splat_1") * .5, .55), (rec("splat_2", .9) * .4, .85))],
+ "splat": [mix((rec(f"splat_{i}"), 0), (rec("slap_wet", 1.0 - .06 * i) * .6, .01)) for i in (1, 2, 3)], "slip": [mix((rec("squeak"), 0), (rec("slap_wet") * .15, 0))]}
+def tame(x):      # a click far above the rest of it only makes the rest too quiet
+    for _ in range(6):
+        x = x / np.abs(x).max()
+        if np.sqrt((x ** 2).mean()) > .11: break
+        x = np.tanh(x * 1.5)
+    return x / np.abs(x).max()
+for n, v in TAKES.items():
+    v = [tame(x) for x in v]; r = min(np.sqrt((x ** 2).mean()) for x in v)      # the takes of one sound equally loud
+    for i, x in enumerate(v): O[n if i == 0 else f"{n}_{i + 1}"] = x; EVEN[n if i == 0 else f"{n}_{i + 1}"] = r / np.sqrt((x ** 2).mean())
+O["power_up"] = room(mix((movingband(.42, 200, 6000) * hump(.42, .9, 1.4), 0), (sweep(60, 240, .42) * T(.42) / .42 * .5, 0), (rec("boom_1", 1.1, 1.2), .42), (rec("kick_1") * .6, .42)), .6, .25)
+O["power_end"] = mix((movingband(.5, 2600, 250) * hump(.5, .1), 0), (sweep(260, 70, .5) * env(.5, .01, .18) * .5, 0))
+d = 1.0; t = T(d); O["smash_charge"] = (movingband(d, 260, 2600, .35) * .9 + np.sin(2 * np.pi * np.cumsum(55 * 2 ** (t / d)) / SR) * .5) * np.minimum(t / .06, 1) * np.minimum((d - t) / .05, 1) * (.35 + .65 * t) * (.8 + .2 * np.sin(2 * np.pi * (9 + 9 * t) * t))
+O["smash_go"] = mix((rec("swing_h1", 1.0), 0), (rec("jacket_1") * .4, 0))
+d = 2.4; t = T(d); O["charge"] = (movingband(d, 160, 2400, .4) * .9 + np.sin(2 * np.pi * np.cumsum(48 * 2.2 ** (t / d)) / SR) * .6) * np.minimum(t / .15, 1) * np.minimum((d - t) / .1, 1) * (.4 + .6 * t / d) * (.82 + .18 * np.sin(2 * np.pi * 8 * t))
+LOUD = {"heave": .8, "puke": .95, "grip": .7, "splat": .55, "slip": .5, "step": .30, "land": .45, "dash": .45, "whoosh_s": .32, "whoosh_m": .45, "whoosh_h": .62, "jump": .42, "djump": .48, "dodge": .45, "roll": .45, "hit_l": .68, "hit_m": .82, "hit_h": .97, "ko": .98, "quake": .95, "gun": .9, "charge": .42, "smash_charge": .38, "click": .6, "neck": .95, "strap": .4, "pocket": .5, "hoop": .5, "slide": .4, "ledge": .5, "count": .6, "boot": .6, "bite": .6, "fall_out": .5}
 os.makedirs(sys.argv[1], exist_ok=True); tot = 0
 for n, x in O.items():
-    x = x[:int(np.nonzero(np.abs(x) > 1e-3 * np.abs(x).max())[0][-1]) + 1]; x = filt(x, 28); f = min(len(x) // 4, 400); x[-f:] *= np.linspace(1, 0, f); x = x / np.abs(x).max() * LOUD.get(n, .75)
+    x = x[:int(np.nonzero(np.abs(x) > 1e-3 * np.abs(x).max())[0][-1]) + 1]; x = filt(x, 28); f = min(len(x) // 4, 400); x[-f:] *= np.linspace(1, 0, f); x = x / np.abs(x).max() * LOUD.get(n[:-2] if n[-2:] in ("_2", "_3") else n, .75) * EVEN.get(n, 1.0) ** .7
     p = f"{sys.argv[1]}/{n}.ogg"; sf.write(p, x.astype(np.float32), SR, format="OGG", subtype="VORBIS"); tot += os.path.getsize(p); y, _ = sf.read(p); print(f"{n} {len(x)/SR:.2f}s rms {20*np.log10(np.sqrt((x**2).mean())):.0f} peak {np.abs(y).max():.2f}", end=" | ")
 print("\n", len(O), "files", tot // 1024, "KB")
