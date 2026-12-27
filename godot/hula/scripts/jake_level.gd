@@ -17,8 +17,9 @@ const EXPLODE_T := 116.75
 const SWELL_T := 114.20
 const BPM := 128.0
 const BEAT := 60.0 / BPM             # 0.46875 s
-const BEAT_PHASE := 0.376            # measured kick phase from jake_chili_dogs_final.mp3
+const BEAT_PHASE := 0.0              # the song's kicks sit on the beat grid from 0 (tools/chili_song builds it so)
 
+const EQ_W := 1.5                    # wide flat segments, read as a light strip
 const LANE_W := 2.05                 # lane Z positions: -2.05 (far/left), 0.0 (mid), +2.05 (near/right)
 const RUN_SPD := 15.6                # base world forward speed (m/s)
 const GAP_DISTS := [4.9, 7.8, 11.2, 15.6]   # crisp 3D chase spacing behind Jake for gap_step 0, 1, 2, 3 (fail)
@@ -627,7 +628,7 @@ func _build_world() -> void:
 	var m_ground_fb := PlaneMesh.new(); m_ground_fb.size = Vector2(CHUNK_LEN, 64.0)
 	var m_lane_line := BoxMesh.new(); m_lane_line.size = Vector3(CHUNK_LEN, 0.025, 0.065)
 	var m_tile_fb := BoxMesh.new(); m_tile_fb.size = Vector3(1.94, 0.03, 1.94)
-	var m_eq := BoxMesh.new(); m_eq.size = Vector3(0.46, 1.0, 0.28)
+	var m_eq := BoxMesh.new(); m_eq.size = Vector3(1.0, 1.0, 0.10)
 
 	var km_palm := _kit_mesh("PalmTree")
 	var km_bush := _kit_mesh("TropicalBush")
@@ -674,7 +675,7 @@ func _build_world() -> void:
 		# 8 animated beat equalizer bars batched into ONE MultiMesh per chunk
 		var eq_mm := MultiMesh.new()
 		eq_mm.transform_format = MultiMesh.TRANSFORM_3D
-		eq_mm.mesh = km_eq if km_eq else m_eq
+		eq_mm.mesh = m_eq
 		eq_mm.instance_count = 8
 		for bi in 8:
 			var bx := -CHUNK_LEN * 0.5 + 1.0 + float(bi) * 2.0
@@ -824,6 +825,7 @@ func _build_jake() -> void:
 		if ps:
 			jake_model = ps.instantiate() as Node3D
 			jake_pivot.add_child(jake_model)
+			_lift_jake(jake_model)
 			jake_ap = _find_first(jake_model, "AnimationPlayer") as AnimationPlayer
 			jake_skel = _find_first(jake_model, "Skeleton3D") as Skeleton3D
 			jake_head_mi = _find_mesh_with_bs(jake_model, "fat_face")
@@ -846,6 +848,18 @@ func _build_jake() -> void:
 	smat.albedo_texture = _shadow_tex
 	jake_shadow = _add_mesh(world, sm, smat, Vector3(GAP_DISTS[0], 0.036, 0.0), Vector3.ZERO, Vector3.ONE, false)
 
+func _lift_jake(n: Node) -> void:      # his tan coat sank into the jungle: a little of his own colour as glow
+	if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+		var mi := n as MeshInstance3D
+		for si in mi.mesh.get_surface_count():
+			var mt = mi.get_active_material(si)
+			if mt is StandardMaterial3D and (mt as StandardMaterial3D).albedo_texture != null:
+				var m2: StandardMaterial3D = mt.duplicate(); m2.emission_enabled = true; m2.emission = Color.BLACK
+				m2.emission_texture = m2.albedo_texture; m2.emission_operator = BaseMaterial3D.EMISSION_OP_ADD; m2.emission_energy_multiplier = 0.30
+				mi.set_surface_override_material(si, m2)
+	for c in n.get_children():
+		_lift_jake(c)
+
 func _play_jake_clip(clip: String) -> void:
 	if jake_ap == null or clip == jake_clip: return
 	var want := clip
@@ -864,9 +878,9 @@ func _apply_jake_fatness(fat: float) -> void:
 		var bi: int = int(jake_bones["belly"])
 		var b_rest: Vector3 = jake_rest_pos["belly"]
 		# Rounder sphere-like proportions (local X=width, Y=forward projection, Z=height)
-		var sx := 1.0 + 1.32 * f + jiggle * 0.4
-		var sy := 1.0 + 1.48 * f + jiggle
-		var sz := 1.0 + 1.22 * f - jiggle * 0.3
+		var sx := 1.0 + 0.62 * f + jiggle * 0.4
+		var sy := 1.0 + 0.72 * f + jiggle
+		var sz := 1.0 + 0.60 * f - jiggle * 0.3
 		jake_skel.set_bone_pose_scale(bi, Vector3(sx, sy, sz))
 		jake_skel.set_bone_pose_position(bi, b_rest + Vector3(0.0, -0.04 * f, 0.17 * f))
 	for bn in ["pec_l", "pec_r", "glute_l", "glute_r"]:
@@ -1513,7 +1527,9 @@ func _tick_jake(dt: float, beat_pulse: float) -> void:
 		var waddle_roll := sin(t * 7.8) * (0.04 + 0.11 * minf(1.0, jake_fat))
 		var swell_vib := Vector3(_rng.randf_range(-0.07, 0.07), _rng.randf_range(-0.05, 0.05), _rng.randf_range(-0.07, 0.07)) if t >= SWELL_T else Vector3.ZERO
 		jake_pivot.position = Vector3(jx_pos - 0.95 * dive, jake_y, jake_z) + swell_vib
-		jake_pivot.rotation = Vector3(1.38 * dive, PI * 0.5, waddle_roll)
+		var gut := clampf(jake_fat * 1.4, 0.0, 1.38)      # ahead of the song so it shows by the middle; the camera is behind him: he swells sideways and turns his belly to it, or the joke is hidden
+		jake_pivot.scale = 1.18 * Vector3(1.0 + 1.10 * gut, 1.0 + 0.14 * gut, 1.0 + 1.00 * gut)
+		jake_pivot.rotation = Vector3(1.38 * dive, PI * 0.5 - 0.95 * minf(1.0, gut) * (1.0 - dive), waddle_roll)
 	if jake_shadow:
 		jake_shadow.position = Vector3(jx_pos, 0.035, jake_z)
 
@@ -1539,8 +1555,8 @@ func _tick_environment(dt: float, beat_pulse: float) -> void:
 		var eq_mm: MultiMesh = ch["eq_mm"]
 		for bi in 8:
 			var bx := -CHUNK_LEN * 0.5 + 1.0 + float(bi) * 2.0
-			var h := 0.14 if is_blackout else (0.35 + (1.85 * beat_pulse + 0.55) * (0.5 + 0.5 * sin(t * 6.5 + float(bi) * 0.9)))
-			eq_mm.set_instance_transform(bi, Transform3D(Basis.IDENTITY.scaled(Vector3(1.0, h, 1.0)), Vector3(bx, h * 0.5, -3.72)))
+			var h := 0.08 if is_blackout else (0.10 + (0.42 * beat_pulse + 0.14) * (0.5 + 0.5 * sin(t * 6.5 + float(bi) * 0.9)))
+			eq_mm.set_instance_transform(bi, Transform3D(Basis.IDENTITY.scaled(Vector3(EQ_W, h, 1.0)), Vector3(bx, h * 0.5, -3.72)))
 		if ch["ball"] != null:
 			(ch["ball"] as Node3D).rotation.y += dt * 1.65
 		for vn in ch["vines"]:
@@ -1594,7 +1610,7 @@ func _tick_environment(dt: float, beat_pulse: float) -> void:
 	_mat_tile_a.emission = col_a; _mat_tile_a.emission_energy_multiplier = (0.58 + 0.56 * beat_pulse) * em_k
 	_mat_tile_b.emission = col_b; _mat_tile_b.emission_energy_multiplier = (0.52 + 0.48 * beat_pulse) * em_k
 	_mat_rail.emission = col_b; _mat_rail.emission_energy_multiplier = (1.6 + 1.1 * beat_pulse) * em_k
-	_mat_eq.emission = col_eq; _mat_eq.emission_energy_multiplier = (1.4 + 1.2 * beat_pulse) * em_k
+	_mat_eq.emission = col_eq.lerp(Color("3a1c8c"), 0.75); _mat_eq.albedo_color = Color("241050"); _mat_eq.emission_energy_multiplier = (0.6 + 0.5 * beat_pulse) * em_k
 	_mat_dot_a.emission = col_b; _mat_dot_b.emission = col_a
 	env.ambient_light_energy = amb_e
 	env.fog_light_color = fog_col
