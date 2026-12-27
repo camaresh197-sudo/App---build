@@ -270,7 +270,8 @@ func _ground_actions() -> bool:
 	if cmd.take("taunt"): act("taunt"); vel.x = 0.0; return true
 	if cmd.peek("dodge"):
 		cmd.take("dodge")
-		if absf(s.x) > 0.5 and dodge_cd == 0: _dodge_roll(int(signf(s.x)))
+		if dodge_cd == 0 and absf(s.x) > 0.5 and absf(s.x) >= absf(s.y): _dodge_roll(int(signf(s.x)))
+		elif dodge_cd == 0 and s.length() > 0.6 and absf(s.y) > absf(s.x): _dir_dodge(2 if s.y > 0.0 else -2)      # stick already there: no shield first
 		else: act("guard"); tap_guard = dodge_cd == 0; ps = PS_WINDOW      # the shield is up at once; let go quickly and it was a dodge
 		return true
 	if cmd.peek("jump"):

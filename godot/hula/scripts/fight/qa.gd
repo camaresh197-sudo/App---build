@@ -225,6 +225,10 @@ func _close_up(L) -> void:
 		var dx: float = h.pos.x - x0.x
 		var ok: bool = (s == "roll" and dx < -2.0 and dx > -4.0) if q[0] == "left" else ((s == "roll" and dx > 2.0 and dx < 4.0) if q[0] == "right" else ((s == "dodge" and absf(dx) < .1) if q[0] == "down" else (s == "airdodge" and top > .5)))
 		ck("shield + %s dodges %s" % [q[0], q[0]], ok, "%s %.2f m up %.2f" % [s, dx, top])
+	for q in [["left", 0, -1.0, "roll"], ["right", 0, 1.0, "roll"], ["down", 1, 1.0, "dodge"], ["up", 1, -1.0, "airdodge"]]:
+		_reset(L); _ax(q[1], q[2]); _go(L, 1); _ax(5, 1.0); _go(L, 1); ck("stick %s then shield = dodge at once" % q[0], h.st == q[3], h.st)
+		_reset(L); _ax(q[1], q[2]); _ax(5, 1.0); _go(L, 1); ck("stick %s with shield = dodge at once" % q[0], h.st == q[3], h.st)
+	_reset(L); _ax(1, 1.0); _go(L, 30); var c0: String = h.st; _ax(5, 1.0); _go(L, 1); ck("shield while crouched = spot dodge", c0 == "crouch" and h.st == "dodge", "%s %s" % [c0, h.st])
 	# knocked down: a short roll either way, never over the edge
 	for q in [[-1.0, -1.0], [1.0, 1.0], [8.3, 1.0], [-8.3, -1.0]]:
 		_reset(L); var at: float = q[0] if absf(q[0]) > 2.0 else -3.0; h.pos = Vector2(at, 0); h.act("down"); _go(L, 24); _ax(0, q[1]); _go(L, 2); var s: String = h.st; _ax(0, 0.0); _go(L, 40); var dx: float = h.pos.x - at
