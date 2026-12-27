@@ -81,6 +81,7 @@ var final_ko := false
 var result := ""
 var danger_t := 0.0
 var end_t := 0.0
+var test := false               # the test level (2-1): the lobby, and back to it after every fight; the real one is one player against Jake
 var practice := false           # 2-1 test level: infinite lives for both, stationary dummy Jake who only recovers
 
 func _ready() -> void:
@@ -93,8 +94,9 @@ func _ready() -> void:
 	hit_landed.connect(_on_hit_landed); fighter_ko.connect(_on_fighter_ko); Input.joy_connection_changed.connect(_on_joy)
 	puke = preload("res://scripts/fight/puke.gd").new(); world.add_child(puke); puke.build(self); _audio()
 	cut = preload("res://scripts/fight/cut.gd").new()
-	if practice or Lobby.quick: begin("coop", [Lobby.seat("hero", Pad.ANY)])
-	else: lobby = Lobby.new(); lobby.open(self)
+	test = practice; practice = false
+	if test and not Lobby.quick: lobby = Lobby.new(); lobby.open(self)
+	else: begin("practice" if test else "coop", [Lobby.seat("hero", Pad.ANY)])
 
 # one fighter, standing on the roof: also how the lobby shows them
 func enlist(q: Dictionary, i: int) -> Object:
@@ -104,7 +106,7 @@ func enlist(q: Dictionary, i: int) -> Object:
 
 # seats: what the lobby hands over, in order [{who, dev, team, seat, skin}]. ready: their fighters if they are standing there already
 func begin(how: String, seats: Array, ready := []) -> void:
-	mode = how; lobby = null; var them := seats.duplicate(); ready = ready.duplicate()
+	practice = how == "practice"; mode = "coop" if practice else how; lobby = null; var them := seats.duplicate(); ready = ready.duplicate()
 	if mode == "coop":
 		for q in them: q["team"] = 0
 		them.append({"who": "jake", "dev": Pad.CPU, "team": 1, "seat": Roster.MAX_PLAYERS, "skin": 0})
@@ -224,8 +226,8 @@ func tick(dt: float) -> void:
 			for b in fighters: b.act("idle")
 	elif phase == "end":
 		end_t += dt; _ending(dt)
-		if mode != "coop" and end_t > 9.0: rematch()
-		elif mode == "coop" and end_t > 6.6: finished = true; m.hp = [0.0, 30.0, 60.0, 100.0][clampi(hero.stocks, 0, 3)] if result == "win" else 0.0; m.score = int(hero.stats.dealt * 10.0) + hero.stocks * 1000; m._finish(result == "win")
+		if test and end_t > 9.0: rematch()
+		elif not test and end_t > 6.6: finished = true; m.hp = [0.0, 30.0, 60.0, 100.0][clampi(hero.stocks, 0, 3)] if result == "win" else 0.0; m.score = int(hero.stats.dealt * 10.0) + hero.stocks * 1000; m._finish(result == "win")
 func rematch() -> void:      # back to the lobby, everybody where he sat
 	if finished: return
 	finished = true; Lobby.rematch = true; m.start_run.call_deferred(m.run_level, m.run_target)
@@ -550,7 +552,7 @@ func _input(e: InputEvent) -> void:
 		for p in pads: if p: p.event(e)
 		return
 	if lost and Pad.source(e) >= 0 and (e is InputEventJoypadButton and e.pressed) and not pads.any(func(p): return p != null and p.only == e.device): _found(e.device)
-	if phase == "end" and mode != "coop" and end_t > 3.4 and (e is InputEventJoypadButton or e is InputEventKey) and e.pressed: rematch(); return
+	if phase == "end" and test and end_t > 3.4 and (e is InputEventJoypadButton or e is InputEventKey) and e.pressed: rematch(); return
 	for p in pads:
 		if p == null: continue
 		p.event(e)
@@ -576,7 +578,7 @@ func handle_touch(e: InputEvent, pos: Vector2) -> bool:
 	if lobby:
 		if e is InputEventScreenTouch and e.pressed: lobby.tap(pos)
 		return true
-	if phase == "end" and mode != "coop" and end_t > 3.4 and e is InputEventScreenTouch and e.pressed: rematch(); return true
+	if phase == "end" and test and end_t > 3.4 and e is InputEventScreenTouch and e.pressed: rematch(); return true
 	if cut.on and cut.kind == "intro":
 		if e is InputEventScreenTouch and e.pressed and pt > .5: cut.skip()
 		return true
@@ -616,7 +618,7 @@ func draw_hud(R: float) -> void:
 	if lobby: lobby.draw(R, H)
 	if phase == "end" and mode != "coop" and end_t > 1.9:      # under him: his face is the picture
 		var big := 1.0 + .7 * pow(1.0 - minf((end_t - 1.9) * 5.0, 1.0), 2.0); txt(Vector2(R * .5, H - 34), "%s WINS!" % (Roster.TEAM_NAME[winners[0].team] if mode == "teams" else name_of(winners[0])), int(54 * big), pcol(winners[0]), 1, 12, .12)
-		if end_t > 3.4: txt(Vector2(R * .5, H - 10), "ANY BUTTON: AGAIN", 13, Color(1, 1, 1, .8), 1, 4)
+	if phase == "end" and test and end_t > 3.4: txt(Vector2(R * .5, H - 10), "ANY BUTTON: AGAIN", 13, Color(1, 1, 1, .8), 1, 4)
 	if cut.on: cut.draw(R, H)
 	if (phase in ["ready", "fight"] or (phase == "end" and end_t < 1.9)) and not cut.on:
 		var py := 70.0 if pad.used == "touch" and pad.only < 0 and qa_bot == null else H; var n := fighters.size(); var gap := minf(236.0, (R - (110.0 if py < 100.0 else 24.0)) / n)

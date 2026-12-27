@@ -119,12 +119,14 @@ User: "Too much of a delay between when you can use the next shield dodge. Also,
 ## Up to four players, 2026-12-27
 User: "This will be up to four players. Allow multiple controller support". Asked who fights whom: "Both, chosen before the fight" (free-for-all or
 together against Jake); which fighters: "More characters are being made right now"; push the dodge/grab/sound update first: "Wait" (all goes out together).
-- `lobby.gd`: the level opens on it (not 2-1 practice). Each controller that presses A takes the next of four places; keyboard and touch are one player
-  between them. ALL VS JAKE / FREE-FOR-ALL / TEAMS (LB RB), fighter (left right), team (up down), Y computer, X its fighter, B back. Everybody ready = go.
+- User, 2026-12-27: "Yes, test level only, then push": the lobby and four players are on 2-1 `a2_0` JAKE'S SECOND HELPING (TEST) only (`level.test`), and every
+  fight there ends back in the lobby. The real level `a2_4b` is one player against Jake. PRACTICE (first choice) is the old test stage.
+- `lobby.gd`: the test level opens on it. Each controller that presses A takes the next of four places; keyboard and touch are one player
+  between them. PRACTICE / ALL VS JAKE / FREE-FOR-ALL / TEAMS (LB RB), fighter (left right), team (up down), Y computer, X its fighter, B back. Everybody ready = go.
 - `level.gd`: `fighters`, `pads`, `brains` instead of hero/jake; `foes(b)` is who he can hit (no friendly fire); `b.foe` is whoever is nearest, or the
   other one in a grab. `hero`/`jake` are the first and last fighter, for the story's intro and ending. One player against Jake is unchanged
   (same seeds give the same fights).
-- Against Jake he gets one more life, 10% more weight and a sharper computer for each extra player. Only this mode counts for the map.
+- Against Jake he gets one more life, 10% more weight and a sharper computer for each extra player. Nothing on the test level counts for the map.
 - A pulled controller pauses the game; the next unused one to press a button takes the place over. All controllers share one button layout.
 - `roster.gd` holds what used to be `who == "hero"` numbers. Colours: `tools/jake_fight/dye.py` -> `art/fight/skins/`.
 - A crowd (3 or more): lighter meshes, fewer shadows, one pose per step, 1.35 instead of 1.65 picture scale on phones. NOT measured on a phone, no real controllers tried.

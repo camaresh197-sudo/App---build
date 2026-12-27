@@ -3,7 +3,7 @@ extends RefCounted
 # and the touch screen are one player between them. They stand on the roof as they choose, and those same fighters then fight.
 const Pad = preload("res://scripts/fight/pad.gd")
 const Roster = preload("res://scripts/fight/roster.gd")
-const MODES := [["coop", "ALL VS JAKE"], ["ffa", "FREE-FOR-ALL"], ["teams", "TEAMS"]]
+const MODES := [["practice", "PRACTICE"], ["coop", "ALL VS JAKE"], ["ffa", "FREE-FOR-ALL"], ["teams", "TEAMS"]]
 const N := Roster.MAX_PLAYERS
 const COL_X := [-4.65, -1.55, 1.55, 4.65]
 static var quick := false           # the tests go straight in: one player against Jake
@@ -11,7 +11,7 @@ static var rematch := false         # they have just fought
 static var last := {}               # {mode, seats}: how they sat then
 static func seat(who: String, dev: int, team := 0) -> Dictionary: return {"who": who, "dev": dev, "team": team, "ready": false}
 var L
-var mode := "coop"
+var mode := "practice"
 var seats: Array = [null, null, null, null]      # each null or a seat()
 var models: Array = [null, null, null, null]
 var stick := {}                     # source -> where its stick was
@@ -25,6 +25,7 @@ func open(level) -> void:
 	if last and rematch: mode = last.mode; for i in N: seats[i] = last.seats[i]; if seats[i]: seats[i].ready = false
 	if humans().is_empty(): seats[0] = seat("hero", Pad.ANY)
 	for i in N: _stand(i)
+func jakes() -> bool: return mode in ["practice", "coop"]      # everybody on one side, Jake on the other
 func humans() -> Array: return seats.filter(func(q): return q != null and q.dev != Pad.CPU)
 func cpus() -> Array: return seats.filter(func(q): return q != null and q.dev == Pad.CPU)
 func tick(dt: float) -> void: t += dt; note_t -= dt
@@ -37,7 +38,7 @@ func _find(src: int) -> int:
 func _stand(i: int) -> void:
 	if models[i]: L.fighters.erase(models[i]); models[i].queue_free(); models[i] = null
 	if seats[i] == null: return
-	if mode == "coop" and not Roster.of(seats[i].who).coop: seats[i].who = Roster.names(true)[0]
+	if jakes() and not Roster.of(seats[i].who).coop: seats[i].who = Roster.names(true)[0]
 	seats[i]["seat"] = i; seats[i]["skin"] = _skin(i); var b = L.enlist(seats[i], i); models[i] = b; L.fighters.append(b)
 	b.pos = Vector2(COL_X[i], 0); b.face = 1; b.front = 1.0; b.yaw = .28; b.act("scene", "idle"); b.cf = i * 7.0
 	L.fx.ring(b._mid(), 1.8, Roster.COL[i])
@@ -52,17 +53,17 @@ func join(src: int) -> void:
 	if i < 0:      # a computer gives up its place
 		for k in N: if seats[k].dev == Pad.CPU: i = k
 	if i < 0: _say("FOUR PLAYERS IS FULL"); return
-	seats[i] = seat(Roster.names(mode == "coop")[i % Roster.names(mode == "coop").size()], src, i % 2); L.sfx("respawn"); _stand(i)
+	seats[i] = seat(Roster.names(jakes())[i % Roster.names(jakes()).size()], src, i % 2); L.sfx("respawn"); _stand(i)
 func leave(i: int) -> void: seats[i] = null; L.sfx("fall_out", null, .6); _stand(i)
 func add_cpu() -> void:
-	if mode == "coop": _say("JAKE IS THE COMPUTER'S FIGHTER HERE"); return
+	if jakes(): _say("JAKE IS THE COMPUTER'S FIGHTER HERE"); return
 	var i := seats.find(null)
 	if i < 0: for k in N: if seats[k].dev == Pad.CPU: leave(k)
 	if i < 0: return
 	seats[i] = seat("jake" if i % 2 else "hero", Pad.CPU, i % 2); L.sfx("respawn"); _stand(i)
 func swap(i: int, d: int) -> void:
 	if seats[i].ready: return
-	var to := Roster.next(seats[i].who, d, mode == "coop")
+	var to := Roster.next(seats[i].who, d, jakes())
 	if to == seats[i].who: _say("ONLY ONE FIGHTER TO CHOOSE HERE SO FAR"); return
 	seats[i].who = to; L.sfx("click"); _stand(i)
 func team(i: int) -> void:
@@ -70,11 +71,11 @@ func team(i: int) -> void:
 func set_mode(k: String) -> void:
 	if k == mode: return
 	mode = k; L.sfx("click"); for q in seats: if q: q.ready = false
-	if mode == "coop": for i in N: if seats[i] and seats[i].dev == Pad.CPU: leave(i)
+	if jakes(): for i in N: if seats[i] and seats[i].dev == Pad.CPU: leave(i)
 	for i in N:
-		if seats[i] and mode == "coop" and not Roster.of(seats[i].who).coop: _stand(i)
+		if seats[i] and jakes() and not Roster.of(seats[i].who).coop: _stand(i)
 	_dress()
-	if mode != "coop" and humans().size() == 1 and cpus().is_empty(): add_cpu()
+	if not jakes() and humans().size() == 1 and cpus().is_empty(): add_cpu()
 func _turn_mode(d: int) -> void:
 	var i := 0
 	for k in MODES.size(): if MODES[k][0] == mode: i = k
@@ -87,7 +88,7 @@ func ready(i: int) -> void:
 func try_start() -> void:
 	if humans().any(func(q): return not q.ready): return
 	var why := ""; var all := seats.filter(func(q): return q != null)
-	if mode != "coop" and all.size() < 2: why = "NOBODY TO FIGHT: ADD A COMPUTER OR ANOTHER PLAYER"
+	if not jakes() and all.size() < 2: why = "NOBODY TO FIGHT: ADD A COMPUTER OR ANOTHER PLAYER"
 	elif mode == "teams" and all.all(func(q): return q.team == all[0].team): why = "BOTH TEAMS NEED SOMEBODY"
 	if why: _say(why); for q in humans(): q.ready = false
 	else: go()
@@ -144,24 +145,24 @@ func _arrow(p: Vector2, d: float, c: Color) -> void: L.m.draw_colored_polygon(Pa
 func draw(R: float, H: float) -> void:
 	tapped = []; var touch: bool = DisplayServer.is_touchscreen_available() and Input.get_connected_joypads().is_empty(); var alone := humans().size() == 1
 	L.m.draw_rect(Rect2(0, 0, R, 62), Color(.04, .01, .09, .62)); L.m.draw_rect(Rect2(0, H - 92, R, 92), Color(.04, .01, .09, .55))
-	var w := 150.0; var x0 := R * .5 - w * 1.5 - 8.0
-	for i in 3:
+	var w := 124.0; var x0 := R * .5 - w * 2.0 - 12.0
+	for i in MODES.size():
 		var r := Rect2(x0 + i * (w + 8.0), 8, w, 28); var on: bool = MODES[i][0] == mode; var k: String = MODES[i][0]
 		_box(r, Color("ffcf3a") if on else Color(.18, .10, .30, .9)); L.txt(r.get_center() + Vector2(0, 7), MODES[i][1], 18, Color(.10, .03, .14) if on else Color(1, 1, 1, .8), 1, 0); _press(r, set_mode.bind(k))
 	L.txt(Vector2(x0 - 22, 28), "LB", 13, Color(1, 1, 1, .7), 1, 3); L.txt(Vector2(R - x0 + 22, 28), "RB", 13, Color(1, 1, 1, .7), 1, 3)
-	var what: String = {"coop": "EVERYBODY AGAINST JAKE. HE GETS TOUGHER WITH EACH EXTRA PLAYER", "ffa": "EVERYBODY AGAINST EVERYBODY. LAST ONE STANDING WINS", "teams": "RED AGAINST BLUE. PUSH UP OR DOWN TO CHANGE SIDES"}[mode]
+	var what: String = {"practice": "ENDLESS LIVES, AND A JAKE WHO ONLY STANDS THERE", "coop": "EVERYBODY AGAINST JAKE. HE GETS TOUGHER WITH EACH EXTRA PLAYER", "ffa": "EVERYBODY AGAINST EVERYBODY. LAST ONE STANDING WINS", "teams": "RED AGAINST BLUE. PUSH UP OR DOWN TO CHANGE SIDES"}[mode]
 	L.txt(Vector2(R * .5, 54), note if note_t > 0.0 else what, 13, Color("ff8a6a") if note_t > 0.0 else Color(1, .9, .6), 1, 4)
 	for i in N:
 		var x: float = L.to_screen(Vector2(COL_X[i], 0), R).x; var c: Color = Roster.COL[i]; var q = seats[i]; var y := H - 84.0; var hw: float = minf(82.0, (L.to_screen(Vector2(COL_X[1], 0), R).x - L.to_screen(Vector2(COL_X[0], 0), R).x) * .5 - 7.0)
 		if q == null:
 			var dim := Color(1, 1, 1, .45 + .25 * sin(t * 4.0 + i)); L.txt(Vector2(x, y + 18), "PLAYER %d" % (i + 1), 15, Color(c, .8), 1, 4); L.txt(Vector2(x, y + 36), "PRESS A", 13, dim, 1, 4)
 			var both: bool = _find(Pad.LOCAL) < 0 and _find(Pad.ANY) < 0 and DisplayServer.is_touchscreen_available()
-			if both: var b := Rect2(x - hw, y + 44, hw * (1.0 if mode != "coop" else 2.0) - 3, 24); _box(b, Color(.18, .10, .30, .9)); L.txt(b.get_center() + Vector2(0, 5), "JOIN", 13, Color.WHITE, 1, 0); _press(b, join.bind(Pad.LOCAL))
-			if mode != "coop": var b := Rect2(x + 3 if both else x - hw * .6, y + 44, hw - 3 if both else hw * 1.2, 24); _box(b, Color(.18, .10, .30, .9)); L.txt(b.get_center() + Vector2(0, 5), "+ COMPUTER", 12, Color.WHITE, 1, 0); _press(b, add_cpu)
+			if both: var b := Rect2(x - hw, y + 44, hw * (1.0 if not jakes() else 2.0) - 3, 24); _box(b, Color(.18, .10, .30, .9)); L.txt(b.get_center() + Vector2(0, 5), "JOIN", 13, Color.WHITE, 1, 0); _press(b, join.bind(Pad.LOCAL))
+			if not jakes(): var b := Rect2(x + 3 if both else x - hw * .6, y + 44, hw - 3 if both else hw * 1.2, 24); _box(b, Color(.18, .10, .30, .9)); L.txt(b.get_center() + Vector2(0, 5), "+ COMPUTER", 12, Color.WHITE, 1, 0); _press(b, add_cpu)
 			continue
 		var cpu: bool = q.dev == Pad.CPU; var side: Color = Roster.TEAM[q.team] if mode == "teams" else c
 		_box(Rect2(x - hw, y, hw * 2.0, 46), Color(.05, .02, .10, .8), side); L.txt(Vector2(x, y + 18), "COMPUTER" if cpu else "PLAYER %d" % (i + 1), 13, side, 1, 3); L.txt(Vector2(x, y + 40), Roster.of(q.who).name, 21, Color.WHITE, 1, 4)
-		if Roster.names(mode == "coop").size() > 1 and not q.ready:
+		if Roster.names(jakes()).size() > 1 and not q.ready:
 			for d in [-1, 1]: _arrow(Vector2(x + d * (hw - 14), y + 32), d, side); _press(Rect2(x + (hw - 34 if d > 0 else -hw), y, 34, 46), swap.bind(i, d))
 		if mode == "teams": var tr := Rect2(x - hw * .55, y - 26, hw * 1.1, 21); _box(tr, Color(side, .85)); L.txt(tr.get_center() + Vector2(0, 5), Roster.TEAM_NAME[q.team], 12, Color.WHITE, 1, 3); _press(tr, team.bind(i))
 		var br := Rect2(x - hw * .7, y + 51, hw * 1.4, 24)

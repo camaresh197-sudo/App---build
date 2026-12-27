@@ -862,23 +862,23 @@ func _pb(dev: int, b: int, on := true) -> void: var e := InputEventJoypadButton.
 func _pa(dev: int, x: int, v: float) -> void: var e := InputEventJoypadMotion.new(); e.device = dev; e.axis = x; e.axis_value = v; m.boss._input(e)
 func _tap(dev: int, b: int) -> void: _pb(dev, b); _pb(dev, b, false)
 func _lobby(devs: Array, how: int) -> Object:      # a new lobby with these controllers in it, `how` presses of RB
-	m.start_run("a2_4b", 0); var L = m.boss; L.set_viewports_frozen(false); _go(L, 20)
+	m.start_run("a2_0", 0); var L = m.boss; L.set_viewports_frozen(false); _go(L, 20)
 	for d in devs: _tap(d, JOY_BUTTON_DPAD_UP if d == devs[0] else JOY_BUTTON_A)
-	for i in how: _tap(devs[0], JOY_BUTTON_RIGHT_SHOULDER)
+	for i in how + 1: if devs: _tap(devs[0], JOY_BUTTON_RIGHT_SHOULDER)
 	return L
 func _all_bots(L, sd: int) -> void:      # the computer plays every seat
 	for b in L.fighters: if b.human: var c = preload("res://scripts/fight/brain.gd").new(); c.setup(L, b, b.foe, sd + b.slot); c.lv = .6; L.brains.append(c); L.pads[b.slot] = null; b.human = false
 	for i in L.brains.size(): L.brains[i].rng.seed = sd * 13 + i
 func _party(pics: bool) -> void:
-	var Lob = Lobby_; Lob.last = {}; Lob.rematch = false; var L = _lobby([0], 0)
-	ck("the level opens on the lobby, one player in it", L.lobby != null and L.phase == "lobby" and L.lobby.humans().size() == 1, L.phase); _tap(0, JOY_BUTTON_A); ck("A alone starts the fight with Jake as ever", L.lobby == null and L.solo and L.cut.on and L.fighters.size() == 2 and L.pads[0].only == Pad_.ANY and L.name_of(L.hero) == "YOU", L.phase)
+	var Lob = Lobby_; Lob.last = {}; Lob.rematch = false; var L = _lobby([0], -1)
+	ck("the test level opens on the lobby, one player in it", L.lobby != null and L.phase == "lobby" and L.lobby.humans().size() == 1, L.phase); _tap(0, JOY_BUTTON_A); ck("A alone: practice with the Jake who stands there", L.lobby == null and L.solo and L.practice and L.brain.dummy and not L.cut.on and L.fighters.size() == 2 and L.pads[0].only == Pad_.ANY and L.name_of(L.hero) == "YOU", L.phase)
 	# a finger: READY on the screen, then the same player picks up a controller
 	Lob.last = {}; L = _lobby([], 0); m.queue_redraw(); await m.get_tree().process_frame; await m.get_tree().process_frame; var R: float = m._right()
 	var f := InputEventScreenTouch.new(); f.pressed = true; f.index = 0; var at := Vector2(L.to_screen(Vector2(-4.65, 0), R).x, m.FH - 21.0); L.handle_touch(f, at); ck("READY on the screen starts it too", L.lobby == null and L.pads[0].only == Pad_.ANY, "%s at %s" % [L.phase, at]); L.cut.done_now(); _go(L, 150)
 	var px: float = L.hero.pos.x; _pa(4, 0, 1.0); _go(L, 20); _pa(4, 0, 0.0); ck("alone he can still pick up any controller", L.hero.pos.x > px + .5, "")
 	Lob.last = {}; L = _lobby([0], 1); L.lobby.leave(1); L.lobby.join(Pad_.LOCAL); ck("the screen can sit down beside a controller", L.lobby.humans().size() == 2 and L.lobby.seats[1].dev == Pad_.LOCAL, ""); _tap(0, JOY_BUTTON_A); L.lobby._finger(1); ck("...and they fight, one pad each", L.lobby == null and L.pads[0].only == 0 and L.pads[1].only == Pad_.LOCAL and L.pad == L.pads[1], ""); _go(L, 150)
 	px = L.fighters[1].pos.x; _pa(0, 0, 1.0); _go(L, 20); _pa(0, 0, 0.0); ck("...the controller does not move the one on the screen", absf(L.fighters[1].pos.x - px) < .01, "")
-	m.start_run("a2_0", 0); L = m.boss; ck("the practice stage has no lobby", L.practice and L.lobby == null and L.fighters.size() == 2, L.phase); _go(L, 200)
+	m.start_run("a2_4b", 0); L = m.boss; ck("the real level: no lobby, one player, Jake and his intro", not L.test and not L.practice and L.lobby == null and L.solo and L.cut.on and L.fighters.size() == 2 and not L.brain.dummy and L.pads[0].only == Pad_.ANY and L.jake.lives == 3, L.phase); _go(L, 60)
 	# four controllers
 	L = _lobby([3, 0, 5, 1], 1); var lb = L.lobby
 	ck("four controllers take four places in the order they press", lb.seats.map(func(q): return q.dev) == [3, 0, 5, 1] and L.fighters.size() == 4, str(lb.seats)); _tap(7, JOY_BUTTON_A); ck("a fifth has no place", lb._find(7) < 0 and lb.note != "", lb.note)
@@ -923,8 +923,9 @@ func _party(pics: bool) -> void:
 	# a controller goes
 	L._on_joy(2, false); ck("a controller goes: the game waits", m.paused and L.lost.has(2), str(L.lost)); m.set_paused(false); _pb(9, 0); _pb(9, 0, false); ck("...another one takes his place", L.pads[2].only == 9 and L.lost.is_empty(), str(L.pads[2].only)); L.brain.off = true; F[2].act("idle"); x0 = [F[2].pos.x]; _pa(9, 0, -1.0); _go(L, 20); _pa(9, 0, 0.0); ck("...and plays him", F[2].pos.x < x0[0] - .5, "")
 	F[0].stocks = 1; F[0].pos = Vector2(40, 0); F[0].ground = false; _go(L, 2); ck("player 1 out, the others fight on", L.phase == "fight", L.phase)
-	L.jake.stocks = 1; L.jake.pos = Vector2(40, 0); L.jake.ground = false; _go(L, 2); ck("Jake down: all of them win", L.phase == "end" and L.result == "win" and L.winners.size() == 4, L.result); _go(L, 200); if pics: await _pic(L, "coop_win")
-	_go(L, 300); ck("...and the level is won", L.finished and m.won and m.hp > 0.0, "%s %s" % [m.won, m.hp]); Lob.last = {}; Lob.rematch = false
+	L.jake.stocks = 1; L.jake.pos = Vector2(40, 0); L.jake.ground = false; _go(L, 2); ck("Jake down: all of them win", L.phase == "end" and L.result == "win" and L.winners.size() == 4, L.result); _go(L, 215); if pics: await _pic(L, "coop_win")
+	_tap(1, 0); for i in 3: await m.get_tree().process_frame
+	ck("...and back to the lobby", m.boss.lobby != null and m.boss.lobby.mode == "coop" and m.boss.lobby.humans().size() == 4, ""); Lob.last = {}; Lob.rematch = false
 func _pic(L, n: String) -> void:
 	L.set_viewports_frozen(false); L.camera.track(1.0, true); for b in L.fighters: b.draw_pose(DT)
 	await shot(n)
