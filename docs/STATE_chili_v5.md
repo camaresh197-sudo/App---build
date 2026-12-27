@@ -64,3 +64,4 @@ The scores were also used to tune v5, so they lean its way; nobody has listened 
 - 18D: "Why is ummm said so weird?" (looped pieces stuttered). um now one smooth WORLD stretch on its own note. Sent 18E.
 - Lines 17-20 APPROVED (user: "Those are all good now"). Sent 21-24, waiting. After approval: put v7 in the game only on the user's word.
 - ALL 24 LINES APPROVED (user). Full song = stems/jake_chili_dogs_v7.mp3. NOT in the game yet: ask. Phone (origin/godot) still plays v6; local game file is v5 (revert unpushed).
+- v7 IS in the game (user: "Put the approved song in the game and push it and push El taquito").
