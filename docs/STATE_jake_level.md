@@ -62,3 +62,11 @@
 - **Controller:** A / d-pad up jump, B / X / d-pad down slide, d-pad or left stick lanes, Start pauses.
 - **Props:** `scripts/jake_props.gd` (vines, stumps + arcs, gate), procedural, no new assets.
 - **Checks:** `jake bot <seed>` 8 seeds, 0 hits, all 3 stars; `jake fail` touch / up-down / gate / pad / 3-fail all pass; 13 stills rendered (359-455 draws). Not played on a phone or a real controller.
+
+## 5. Audit (2026-12-27, user: "Audit Jake's chili run"), nothing changed in the game
+- Pass: `jake bot` seeds 1-6 win, 0 hits, 3 stars; `jake fail` (touch, up-down, gate, pad, 3 fails) passes; no script errors; 327-455 draws. No phone test.
+- Jake's fattening barely shows: the camera sees his back and he reads small and tan against the background.
+- `BEAT_PHASE` .376 is wrong for the game's song (kicks sit on the 60/128 grid from 0): beat lights fire ~93 ms early.
+- Lime equalizer bars read like obstacles/pickups; background competes with Jake.
+- Minor: a new material per footstep spark; `chunks[].vines` is never filled.
+- Next: fix on the user's word.
