@@ -48,7 +48,7 @@ def umm(y):      # line 18 (user: "like this", with a clip): spoken, not sung. T
     x = y.astype(float); f0, t = pw.harvest(x, SR, f0_floor=100, f0_ceil=600, frame_period=5); sp = pw.cheaptrick(x, f0, t, SR); ap = pw.d4c(x, f0, t, SR)
     out = np.zeros(int(2.72 * SR)); idx = lambda a, z: np.arange(int(a * 200), int(z * 200))
     for src, at, d, ts, hz, lv in ((idx(.28, .66), .30, .36, [0, .25, 1], [172, 165, 176], 0),                       # oh
-                                   (np.r_[idx(.62, .95), idx(1.80, 2.06)], .68, .54, [0, .12, .35, .55, 1], [160, 146, 127, 124, 130], -1),      # wait, sliding down
+                                   (np.r_[idx(.64, 1.0), idx(1.96, 2.06)], .68, .54, [0, .12, .35, .55, 1], [160, 146, 127, 124, 130], -1),      # wait, sliding down
                                    (idx(2.06, 2.60), 1.84, .50, [0, .15, 1], [128, 110, 111], -7)):                       # um, after the pause, low and soft
         n = int(d * 200) + 1; k = src[np.linspace(0, len(src) - 1, n).astype(int)]; f = np.where(f0[k] > 0, np.interp(np.arange(n) / n, ts, hz), 0)
         h = pw.synthesize(f, np.ascontiguousarray(sp[k]), np.ascontiguousarray(ap[k]), SR, 5)[:int(d * SR)]
