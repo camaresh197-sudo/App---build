@@ -69,4 +69,4 @@
 - `BEAT_PHASE` .376 is wrong for the game's song (kicks sit on the 60/128 grid from 0): beat lights fire ~93 ms early.
 - Lime equalizer bars read like obstacles/pickups; background competes with Jake.
 - Minor: a new material per footstep spark; `chunks[].vines` is never filled.
-- FIXED (user: "Fix 1-3"): Jake widens as a whole body and turns his side to the camera (belly-bone boost tore the coat, reverted), slight glow; BEAT_PHASE 0; edge equalizer is a low dim violet strip. Bots, smoke, stills pass. Next: push on the user's word.
+- FIXED (user: "Fix 1-3"): Jake turns his side to the camera; his gut is a load-time blend shape (scripts/jake_gut.gd, one field through body, clothes and props; replaces belly-bone scaling, which tore the coat), slight glow; BEAT_PHASE 0; edge equalizer is a low dim violet strip. Bots, smoke, stills pass. Next: push on the user's word.

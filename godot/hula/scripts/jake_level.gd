@@ -19,6 +19,7 @@ const BPM := 128.0
 const BEAT := 60.0 / BPM             # 0.46875 s
 const BEAT_PHASE := 0.0              # the song's kicks sit on the beat grid from 0 (tools/chili_song builds it so)
 
+const JakeGut := preload("res://scripts/jake_gut.gd")
 const EQ_W := 1.5                    # wide flat segments, read as a light strip
 const LANE_W := 2.05                 # lane Z positions: -2.05 (far/left), 0.0 (mid), +2.05 (near/right)
 const RUN_SPD := 15.6                # base world forward speed (m/s)
@@ -167,6 +168,7 @@ var _mat_rail: StandardMaterial3D
 var _mat_tile_a: StandardMaterial3D
 var _mat_tile_b: StandardMaterial3D
 var _mat_eq: StandardMaterial3D
+var jake_gut: Array = []              # [[MeshInstance3D, blend shape index]]
 var _mat_palm_glow: StandardMaterial3D
 var _mat_fern_deep: StandardMaterial3D
 var _mat_vine_glow: StandardMaterial3D
@@ -828,6 +830,7 @@ func _build_jake() -> void:
 			_lift_jake(jake_model)
 			jake_ap = _find_first(jake_model, "AnimationPlayer") as AnimationPlayer
 			jake_skel = _find_first(jake_model, "Skeleton3D") as Skeleton3D
+			if jake_skel: jake_gut = JakeGut.build(jake_model, jake_skel)
 			jake_head_mi = _find_mesh_with_bs(jake_model, "fat_face")
 			if jake_head_mi:
 				jake_fat_bs = jake_head_mi.find_blend_shape_by_name("fat_face")
@@ -874,36 +877,13 @@ func _apply_jake_fatness(fat: float) -> void:
 	# Round, full beer-and-chili-dog belly expansion (0 -> hilarious balloon right before explosion!)
 	var f := clampf(fat, 0.0, 1.38)
 	var jiggle := sin(t * 14.0) * 0.05 * minf(1.0, f)
-	if jake_bones.has("belly"):
-		var bi: int = int(jake_bones["belly"])
-		var b_rest: Vector3 = jake_rest_pos["belly"]
-		# Rounder sphere-like proportions (local X=width, Y=forward projection, Z=height)
-		var sx := 1.0 + 0.62 * f + jiggle * 0.4
-		var sy := 1.0 + 0.72 * f + jiggle
-		var sz := 1.0 + 0.60 * f - jiggle * 0.3
-		jake_skel.set_bone_pose_scale(bi, Vector3(sx, sy, sz))
-		jake_skel.set_bone_pose_position(bi, b_rest + Vector3(0.0, -0.04 * f, 0.17 * f))
+	# the gut is one shape through body, clothes and belt (jake_gut.gd); it leads the song so it shows by the middle
+	var gut := clampf(f * 1.25, 0.0, 1.3) + jiggle
+	for g in jake_gut:
+		(g[0] as MeshInstance3D).set_blend_shape_value(int(g[1]), gut)
 	for bn in ["pec_l", "pec_r", "glute_l", "glute_r"]:
 		if jake_bones.has(bn):
-			var idx: int = int(jake_bones[bn])
-			var sc := 1.0 + 0.58 * f
-			jake_skel.set_bone_pose_scale(idx, Vector3(sc, sc, sc))
-	# Keep fanny pack, phones, and coat flaps riding cleanly outside the round belly
-	if jake_bones.has("prop_fanny_pack"):
-		var fi: int = int(jake_bones["prop_fanny_pack"])
-		var fp: Vector3 = jake_rest_pos["prop_fanny_pack"]
-		jake_skel.set_bone_pose_position(fi, fp + Vector3(0.12 * f, -0.03 * f, 0.14 * f))
-	if jake_bones.has("prop_phones"):
-		var pi: int = int(jake_bones["prop_phones"])
-		var pp: Vector3 = jake_rest_pos["prop_phones"]
-		jake_skel.set_bone_pose_position(pi, pp + Vector3(0.0, 0.0, 0.08 * f))
-	for side_n in [["coat_l_1", 1.0], ["coat_r_1", -1.0]]:
-		var cn: String = String(side_n[0])
-		var sx_s: float = float(side_n[1])
-		if jake_bones.has(cn):
-			var ci: int = int(jake_bones[cn])
-			var cp: Vector3 = jake_rest_pos[cn]
-			jake_skel.set_bone_pose_position(ci, cp + Vector3(sx_s * 0.10 * f, 0.0, 0.10 * f))
+			jake_skel.set_bone_pose_scale(int(jake_bones[bn]), Vector3.ONE * (1.0 + 0.25 * f))
 	# Head cheek puff / double chin blendshape
 	if jake_head_mi and jake_fat_bs >= 0:
 		jake_head_mi.set_blend_shape_value(jake_fat_bs, clampf(f * 1.15, 0.0, 1.35))
@@ -1528,7 +1508,7 @@ func _tick_jake(dt: float, beat_pulse: float) -> void:
 		var swell_vib := Vector3(_rng.randf_range(-0.07, 0.07), _rng.randf_range(-0.05, 0.05), _rng.randf_range(-0.07, 0.07)) if t >= SWELL_T else Vector3.ZERO
 		jake_pivot.position = Vector3(jx_pos - 0.95 * dive, jake_y, jake_z) + swell_vib
 		var gut := clampf(jake_fat * 1.4, 0.0, 1.38)      # ahead of the song so it shows by the middle; the camera is behind him: he swells sideways and turns his belly to it, or the joke is hidden
-		jake_pivot.scale = 1.18 * Vector3(1.0 + 1.10 * gut, 1.0 + 0.14 * gut, 1.0 + 1.00 * gut)
+		jake_pivot.scale = 1.18 * Vector3(1.0 + 0.22 * gut, 1.0 + 0.08 * gut, 1.0 + 0.12 * gut)
 		jake_pivot.rotation = Vector3(1.38 * dive, PI * 0.5 - 0.95 * minf(1.0, gut) * (1.0 - dive), waddle_roll)
 	if jake_shadow:
 		jake_shadow.position = Vector3(jx_pos, 0.035, jake_z)

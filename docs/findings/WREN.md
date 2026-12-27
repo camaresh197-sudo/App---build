@@ -849,3 +849,6 @@ Suit hips are at 1.37 m, the hero's at 0.78 m, and the ratios differ per limb (l
 
 ### W401 — Chili run beat lights are off the song (2026-12-27)
 - `jake_level.gd` `BEAT_PHASE := 0.376` came from the old mp3; the chili builds put kicks at `n * 60/128` from 0 (`build_beat.kick(T(b, q))`), so pulses lead by ~93 ms. Set 0 when fixing. An onset detector on the full mix is unreliable here (bass sidechain): read the builder.
+
+### W402 — Fatten a layered skinned model with one blend shape built at load (2026-12-27)
+- `scripts/jake_gut.gd`: one rest-space displacement field over every surface keeps shirt, coat and belt in order; bone scaling slid them apart. ArrayMesh defaults to RELATIVE blend mode: set NORMALIZED before add_blend_shape when passing whole positions. Carried props move rigidly by the field at their vertex centroid.
