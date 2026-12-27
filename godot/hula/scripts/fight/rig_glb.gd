@@ -33,6 +33,8 @@ var shapes := {}
 var _sh := {}
 var jaw := 0.0
 var fat := 0.0
+var belly_flat := 0.0       # 1 = baby born: the bump goes down (Trashy Mama); 0 = pregnant
+var _flat := 0.0
 var _sw := {}
 var _bv := 0.0
 var _bp := 0.0
@@ -176,7 +178,9 @@ func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
 		for _i in 3: _bv += (-_bp * 420.0 - _bv * 9.0 - clampf(acc2.y, -90.0, 90.0) * 0.11) * st; _bp += _bv * st
 		_bp = clampf(_bp, -0.16, 0.16)
 		var f2 := fat
-		S[NM.belly] = Vector3(1.0 + 1.3 * f2 - _bp * 0.4, 1.0 + 1.45 * f2 + _bp * 0.5, 1.0 + 1.2 * f2 + _bp); off[NM.belly] = Vector3(0, -0.04 * f2 + _bp * 0.09, 0.17 * f2)
+		_flat = lerpf(_flat, clampf(belly_flat, 0.0, 1.0), 1.0 - exp(-maxf(dt, 0.0) * 9.0)); var fl := _flat
+		S[NM.belly] = Vector3((1.0 + 1.3 * f2 - _bp * 0.4) * (1.0 + 0.12 * fl), (1.0 + 1.45 * f2 + _bp * 0.5) * (1.0 - 0.46 * fl), (1.0 + 1.2 * f2 + _bp) * (1.0 - 0.56 * fl))
+		off[NM.belly] = Vector3(0, -0.04 * f2 + _bp * 0.09 + 0.05 * fl, 0.17 * f2 - 0.085 * fl)
 	_solve(Q, off, S)
 	for i in par.size():
 		var p := par[i]; var t: Transform3D = G[i] if p < 0 else (G[p] as Transform3D).affine_inverse() * (G[i] as Transform3D)
@@ -231,14 +235,15 @@ const FACES := {
 	"angry": {"browDownLeft": 0.8, "browDownRight": 0.8, "noseSneerLeft": 0.3, "noseSneerRight": 0.3, "angry": 0.8, "sass_brow": 0.4},
 	"yell": {"browDownLeft": 0.8, "browDownRight": 0.8, "jawOpen": 0.8, "v_AA": 0.8, "angry": 0.7, "wide": 0.4},
 	"hurt": {"eyeSquintLeft": 0.8, "eyeSquintRight": 0.8, "jawOpen": 0.4, "browDownLeft": 0.4, "browDownRight": 0.4, "v_AA": 0.5, "pout": 0.5},
+	"pain": {"eyeSquintLeft": 1.0, "eyeSquintRight": 1.0, "cheekSquintLeft": 0.5, "cheekSquintRight": 0.5, "browDownLeft": 0.6, "browDownRight": 0.6, "jawOpen": 0.55, "v_AA": 0.85, "v_OH": 0.35, "pout": 0.35, "angry": 0.85, "blink_L": 1.0, "blink_R": 1.0},
 	"shock": {"eyeWideLeft": 0.9, "eyeWideRight": 0.9, "browOuterUpLeft": 0.8, "browOuterUpRight": 0.8, "jawOpen": 0.5, "wide": 0.8, "v_OH": 0.5},
 	"sad": {"mouthFrownLeft": 0.7, "mouthFrownRight": 0.7, "browInnerUp": 0.5, "pout": 0.6}, "laugh": {"mouthSmileLeft": 0.8, "mouthSmileRight": 0.8, "jawOpen": 0.5, "grin": 0.8, "v_AA": 0.4}
 }
 func face(n: String) -> void:
 	var m: Dictionary = FACES.get(n, {})
-	if n in ["disgust", "pain", "battle_cry", "triumph", "sorrow", "determined"]:
-		m = {"disgust": FACES.hurt, "pain": FACES.hurt, "battle_cry": FACES.yell, "triumph": FACES.happy, "sorrow": FACES.sad, "determined": FACES.angry}[n]
-	shapes = m; jaw = 0.32 if n in ["yell", "battle_cry", "laugh"] else (0.22 if n in ["shock", "hurt", "pain"] else 0.0)
+	if n in ["disgust", "battle_cry", "triumph", "sorrow", "determined"]:
+		m = {"disgust": FACES.hurt, "battle_cry": FACES.yell, "triumph": FACES.happy, "sorrow": FACES.sad, "determined": FACES.angry}[n]
+	shapes = m; jaw = 0.32 if n in ["yell", "battle_cry", "laugh"] else (0.24 if n in ["shock", "hurt", "pain"] else 0.0)
 func screen(_n: String, _on := 1.0) -> void: pass
 func gape(_k: float) -> void: pass
 func react(_n: String, _s: float) -> void: pass
@@ -251,6 +256,14 @@ func dress(me, L, dt: float) -> void:
 		var bl: Array = me.mv.get("belly", []) if me.st == "attack" else []
 		fat = move_toward(fat, .42 if bl and me.cf >= bl[0] and me.cf <= bl[1] else 0.0, dt * 6.0)
 	if L.cut.on: return
+	# Trashy Mama while she gives birth: eyes shut and mouth wide in pain as she pushes, shock as it comes out,
+	# then a pleased grin (gasps between the pushes: eyes pop open while she catches her breath)
+	if me.st == "attack" and me.mv.has("baby"):
+		var cf: float = me.cf
+		if cf < 24.0: face("shock" if ((cf >= 11.0 and cf < 14.0) or (cf >= 18.5 and cf < 21.3)) else "pain")
+		elif cf < 44.0: face("shock")
+		else: face("grin")
+		return
 	var want := "angry"
 	if me.st in ["hurt", "tumble", "down", "stun", "held"]: want = "pain"
 	elif me.st in ["power", "charge"] or (me.st == "attack" and me.mv.get("smash", false)): want = "yell"

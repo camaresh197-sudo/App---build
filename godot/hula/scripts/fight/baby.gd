@@ -1,0 +1,350 @@
+extends Node3D
+# Trashy Mama's neutral special: the baby. It comes out of her between her legs still on the umbilical cord (a thick
+# twisted cord hanging in a loose curve from her to its belly), sits on the floor and cries at the other one. Each wail is a ring round it: whoever
+# stands in it takes a hit (attacks/mama/baby_cry.tres). The cord never lets it get more than TETHER away from her:
+# past that it is dragged along the floor after her.
+const CRY = preload("res://scripts/fight/attacks/mama/baby_cry.tres")
+const DT := 1.0 / 60.0
+const LIFE := 300              # frames it sits before crawling off
+const PULSE := 46              # frames between wails
+const WAIL := 14               # frames each wail is held (mouth open, tears)
+const REACH := 2.6             # how far a wail carries
+const TETHER := 0.85           # the cord's natural length: it can be pulled taut, never longer (it is dragged along after her)
+const EMERGE := 11             # frames it takes to come out from between her legs
+const SC := 0.92               # overall size (about 0.67 m tall sitting)
+const NAVEL := Vector3(0, .30, .16)   # on the baby, +z front (where the cord clips on)
+var L
+var active := false
+var mom = null
+var stage := 0                 # 0 coming out of her, 1 sitting and crying
+var p := Vector2.ZERO
+var f := 0
+var sit := 0
+var cry_t := 0
+var em := 0
+var blink_t := 0
+var facing: Node3D
+var root: Node3D
+var face := 1
+var head: Node3D
+var arm_l: Node3D
+var arm_r: Node3D
+var eye_open: Array = []
+var eye_shut: Array = []
+var mouth_idle: MeshInstance3D
+var mouth_open: Node3D
+var tears: Array = []
+var cord: MeshInstance3D
+var cord_mesh: ImmediateMesh
+var clip: Node3D
+# its mother's colours: tan skin, brown hair with a pink streak and green scrunchie, blue eyes, gold hoops,
+# hot-pink and neon-green bits on a white diaper (see pillar_mama textures)
+var col_skin := Color("c87f58")
+var col_hair := Color("5f2e14")
+var col_diaper := Color("f8f6ff")
+var col_pink := Color("ef2a8b")
+var col_hot := Color("e21e75")
+var col_green := Color("47eb55")
+var col_gold := Color("f5be2e")
+var col_eye := Color("1a89b2")
+var col_lip := Color("ee438b")
+
+func _mat(c: Color, glow := 0.0, rough := .62) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = rough
+	if glow > 0.0: m.emission_enabled = true; m.emission = c; m.emission_energy_multiplier = glow
+	return m
+
+func _ball(parent: Node3D, r: float, pos: Vector3, c: Color, sc := Vector3.ONE, glow := 0.0) -> MeshInstance3D:
+	var s := SphereMesh.new(); s.radius = r; s.height = r * 2.0; s.radial_segments = 20; s.rings = 10
+	var mi := MeshInstance3D.new(); mi.mesh = s; mi.material_override = _mat(c, glow); mi.position = pos; mi.scale = sc; parent.add_child(mi)
+	return mi
+
+func _ring(parent: Node3D, pos: Vector3, r_in: float, r_out: float, c: Color, glow := 0.0) -> MeshInstance3D:
+	var t := TorusMesh.new(); t.inner_radius = r_in; t.outer_radius = r_out; t.rings = 16; t.ring_segments = 8
+	var mi := MeshInstance3D.new(); mi.mesh = t; mi.material_override = _mat(c, glow, .35); mi.position = pos; mi.rotation.x = PI * .5; parent.add_child(mi)
+	return mi
+
+func _limb(parent: Node3D, a: Vector3, b: Vector3, r: float, c: Color) -> MeshInstance3D:
+	var d := b - a; var ln := d.length()
+	var m := CapsuleMesh.new(); m.radius = r; m.height = ln + r * 2.0; m.radial_segments = 14; m.rings = 5
+	var mi := MeshInstance3D.new(); mi.mesh = m; mi.material_override = _mat(c); mi.position = (a + b) * .5
+	var y := d.normalized(); var x := y.cross(Vector3(0, 0, 1))
+	if x.length() < 0.01: x = Vector3.RIGHT
+	else: x = x.normalized()
+	var z := x.cross(y); mi.basis = Basis(x, y, z); parent.add_child(mi)
+	return mi
+
+func build(level) -> void:
+	L = level
+	facing = Node3D.new(); add_child(facing)
+	root = Node3D.new(); facing.add_child(root)
+	# ---- body: chubby tummy and bottom in a thick diaper with pins, bare arms and legs stuck out in front
+	_ball(root, .20, Vector3(0, .185, 0), col_diaper, Vector3(1.02, .88, .92))             # diaper
+	_ball(root, .195, Vector3(0, .272, .005), col_hot, Vector3(.94, .34, .86))            # hot-pink waistband
+	_ball(root, .195, Vector3(0, .300, .005), col_green, Vector3(.93, .11, .85))          # green stitch line
+	for sd in [-1.0, 1.0]: _ball(root, .024, Vector3(sd * .105, .262, .160), col_gold)    # gold pin heads
+	_ball(root, .175, Vector3(0, .32, .01), col_skin, Vector3(.98, 1.02, .88))            # tummy
+	_ball(root, .016, Vector3(0, .305, .166), Color("9c5f42"), Vector3(1, 1, .6))         # belly button
+	# its little studded choker (like her belt)
+	_ball(root, .092, Vector3(0, .412, .015), Color("1e1e23"), Vector3(1.08, .24, .94))
+	for sd in [-1.0, 0.0, 1.0]: _ball(root, .012, Vector3(sd * .052, .414, .096 - absf(sd) * .022), col_gold, Vector3.ONE, .3)
+	for sd in [-1.0, 1.0]:
+		_limb(root, Vector3(sd * .10, .18, .05), Vector3(sd * .17, .145, .24), .070, col_skin)   # thigh
+		_limb(root, Vector3(sd * .17, .145, .24), Vector3(sd * .16, .075, .365), .058, col_skin) # calf
+		_ball(root, .064, Vector3(sd * .16, .06, .395), col_skin, Vector3(1.0, .74, 1.25))       # foot
+		_ball(root, .024, Vector3(sd * .16 - .036, .078, .455), col_skin, Vector3(.9, .8, .8))   # toes
+		_ball(root, .024, Vector3(sd * .16 + .004, .08, .462), col_skin, Vector3(.9, .8, .8))
+		_ball(root, .024, Vector3(sd * .16 + .042, .076, .452), col_skin, Vector3(.9, .8, .8))
+	# ---- arms: little fists in front, on separate pivots so they can wave while it cries
+	for sd in [-1.0, 1.0]:
+		var arm := Node3D.new(); arm.position = Vector3(sd * .145, .36, .03); root.add_child(arm)
+		_limb(arm, Vector3.ZERO, Vector3(sd * .07, -.095, .075), .054, col_skin)
+		_limb(arm, Vector3(sd * .07, -.095, .075), Vector3(-sd * .025, -.16, .195), .047, col_skin)
+		_ball(arm, .052, Vector3(-sd * .03, -.17, .205), col_skin, Vector3(1.0, .92, 1.0))
+		if sd < 0.0: arm_l = arm
+		else: arm_r = arm
+	# ---- head: oversized, round, big eyes looking out, button nose, rosy cheeks
+	head = Node3D.new(); head.position = Vector3(0, .43, 0); root.add_child(head)
+	_ball(head, .192, Vector3(0, .115, .025), col_skin, Vector3(1.0, .98, .94))
+	for sd in [-1.0, 1.0]:
+		_ball(head, .042, Vector3(sd * .188, .10, .02), col_skin, Vector3(.55, 1.0, .78))   # ears
+		_ring(head, Vector3(sd * .206, .058, .03), .022, .034, col_gold, .25)                # tiny gold hoop earrings
+	_ball(head, 0.019, Vector3(0, .092, .205), Color("b06c4c"), Vector3(1.0, .95, .9))     # nose
+	for sd in [-1.0, 1.0]: _ball(head, .034, Vector3(sd * .112, .072, .158), Color("f08a8a"), Vector3(1.0, .85, .45), .18)  # cheeks
+	# eyes: open (white + blue iris + cyan glint), shut (squeezed arc when crying)
+	for sd in [-1.0, 1.0]:
+		var w := _ball(head, .047, Vector3(sd * .073, .14, .162), Color("fffdf8"), Vector3(.92, 1.06, .56)); eye_open.append(w)
+		var ir := _ball(head, .029, Vector3(sd * .073, .137, .195), col_eye, Vector3(1, 1, .45)); eye_open.append(ir)
+		var gl := _ball(head, .010, Vector3(sd * .073 + .011, .15, .206), Color("34cbe6"), Vector3.ONE, .6); eye_open.append(gl)
+		var sh := _ball(head, .042, Vector3(sd * .073, .135, .186), Color("3a2418"), Vector3(.95, .17, .4)); eye_shut.append(sh)
+		_ball(head, .032, Vector3(sd * .073, .202, .165), col_hair, Vector3(1.0, .22, .34))                     # brow
+	# mouth: pouty pink at rest, wide open with tongue when wailing
+	mouth_idle = _ball(head, .027, Vector3(0, .043, .196), col_lip, Vector3(1.15, .52, .45))
+	mouth_open = Node3D.new(); mouth_open.position = Vector3(0, .04, .198); head.add_child(mouth_open)
+	_ball(mouth_open, .036, Vector3.ZERO, Color("7a1e28"), Vector3(1.0, 1.3, .55))
+	_ball(mouth_open, .022, Vector3(0, -.014, .012), col_lip, Vector3(1.05, .7, .5))
+	for sd in [-1.0, 1.0]: tears.append(_ball(head, .022, Vector3(sd * .093, .116, .194), Color("9fdcff"), Vector3(1, 1.35, .6), .85))
+	# ---- hair / accessory: echoes hers (set by _hair)
+	_hair()
+	# ---- the cord: a thick twisted tube drawn between her and its tummy
+	cord_mesh = ImmediateMesh.new(); cord = MeshInstance3D.new(); cord.mesh = cord_mesh
+	var cm := StandardMaterial3D.new(); cm.vertex_color_use_as_albedo = true; cm.roughness = .36; cm.metallic_specular = .55
+	cm.cull_mode = BaseMaterial3D.CULL_DISABLED; cm.rim_enabled = true; cm.rim = .28; cm.rim_tint = .55
+	cord.material_override = cm; cord.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(cord)
+	cord.top_level = true      # vertices are in world space (it runs from her to the baby)
+	# the pale plastic clamp where it meets its tummy: two rounded bars crossed on a little hinge
+	clip = Node3D.new(); add_child(clip); clip.top_level = true
+	for q in [[.013, .086, Vector3.ZERO, Color("f6f1e2")], [.009, .066, Vector3(0, .015, .004), Color("d9d2c2")], [.009, .026, Vector3(0, 0, -.013), Color("b3ab9c")]]:
+		var cm2 := CapsuleMesh.new(); cm2.radius = q[0]; cm2.height = q[1]; cm2.radial_segments = 12; cm2.rings = 4
+		var cq := MeshInstance3D.new(); cq.mesh = cm2; cq.material_override = _mat(q[3], 0.0, .32); cq.position = q[2]; cq.rotation.z = PI * .5
+		cq.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; clip.add_child(cq)
+	visible = false
+	set_process(false)
+
+func _hair() -> void:
+	# its mother's hair: brown cap with a swept fringe, a high side ponytail (brown, pink tip) in a neon-green scrunchie
+	_ball(head, .105, Vector3(0, .25, -.02), col_hair, Vector3(1.62, .62, 1.42))              # hair cap
+	_ball(head, .058, Vector3(-.095, .252, .115), col_hair, Vector3(1.05, .52, .58))          # side-swept fringe
+	_ball(head, .050, Vector3(.075, .268, .125), col_hair, Vector3(1.0, .46, .52))
+	_ball(head, .048, Vector3(.140, .278, -.02), col_hair, Vector3(1.1, .9, .95))             # ponytail root
+	_ring(head, Vector3(.175, .292, -.015), .034, .058, col_green, .22)                        # green scrunchie
+	_ball(head, .052, Vector3(.210, .328, -.02), col_hair)                                     # ponytail
+	_ball(head, .050, Vector3(.248, .386, -.02), col_hair)
+	_ball(head, .044, Vector3(.256, .444, -.02), col_pink)                                     # pink streak / tip
+	_ball(head, .032, Vector3(.228, .486, -.02), col_pink, Vector3(1, 1.25, 1))
+
+func spawn(b) -> void:
+	mom = b; active = true; stage = 0; f = 0; sit = 0; cry_t = 0; em = 0; blink_t = 60
+	face = b.face; facing.rotation.y = PI * .5 * face
+	if b.rig != null: b.rig.set("belly_flat", 1.0)
+	cord_mesh.clear_surfaces(); visible = true; cord.visible = true; clip.visible = true
+	root.scale = Vector3.ONE * (SC * .15)
+	_faces("calm")
+	_place()
+
+func stop() -> void:
+	active = false; visible = false; cord.visible = false; clip.visible = false
+	if mom != null and mom.rig != null: mom.rig.set("belly_flat", 0.0)      # with the baby gone she is pregnant again
+	mom = null
+	cord_mesh.clear_surfaces()
+
+func _faces(m: String) -> void:
+	var cry := m == "cry"
+	for e in eye_open: e.visible = not cry
+	for e in eye_shut: e.visible = cry
+	mouth_idle.visible = not cry
+	mouth_open.visible = cry
+	for t in tears: t.visible = cry
+
+func _anchor() -> Vector2:
+	# between her legs / low on her belly, from the skeleton (she may be squatting, knocked about, facing either way)
+	var pel := Vector2(mom.pos.x, mom.pos.y + .95 * float(mom.ST.scale))
+	var rig = mom.rig
+	if rig and rig.get("pts") and rig.pts.has("PE") and rig.pts.has("BE"):
+		var a: Vector3 = rig.pts["PE"]; var b: Vector3 = rig.pts["BE"]
+		pel = Vector2(lerpf(a.x, b.x, .35) + mom.face * .08, lerpf(a.y, b.y, .15) - .11)
+	return pel
+
+func _place() -> void:
+	position = Vector3(p.x, p.y, 0.0)
+
+func _floor(x: float, y: float) -> float: return L.puke.floor_at(x, y)
+
+func _wail() -> void:
+	L.sfx("baby_cry", mom, 1.0)
+	var c := Vector2(p.x, p.y + .3)
+	L.fx.ring(c, 1.15, Color("ffb0d8"))
+	var foe = mom.foe
+	if foe == null or foe.st in ["dead", "scene", "float"]: return
+	if c.distance_to(foe._mid()) > REACH + CRY.radius: return
+	if foe.inv > 0: foe.dodged(); return
+	L.strike(mom, foe, CRY, 1 if foe.pos.x >= p.x else -1, foe._mid(), "", false)
+
+func step() -> void:
+	if not active: return
+	f += 1
+	if mom != null:
+		face = mom.face      # it faces the same way as its mother (the way the players face)
+		if mom.rig != null: mom.rig.set("belly_flat", 1.0)      # born: her bump goes down (rig_glb)
+	if stage == 0: _emerge()
+	else: _sit_step()
+	_place()
+	_animate()
+	_cord()
+
+func _emerge() -> void:
+	em += 1
+	var a := _anchor()
+	# it slides down and out from between her legs onto the floor right there, still on the cord
+	var fx: float = mom.pos.x + mom.face * .38
+	var fy: float = _floor(fx, a.y)
+	if fy < -50.0: fy = 0.0
+	var k := clampf(float(em) / float(EMERGE), 0.0, 1.0); var e := k * k * (3.0 - 2.0 * k)
+	var ex: float = lerpf(a.x, fx, e); var ey: float = lerpf(a.y, fy, e * e)
+	p = Vector2(ex, ey)
+	root.scale = Vector3.ONE * lerpf(SC * .12, SC, clampf(k * 1.35, 0.0, 1.0))
+	if em >= EMERGE:
+		stage = 1; sit = 0; p = Vector2(fx, fy); cry_t = 8
+		L.sfx("thud", mom, .35); L.fx.dust(p, 0, 3)
+
+func _sit_step() -> void:
+	sit += 1
+	cry_t -= 1
+	if cry_t <= 0:
+		cry_t = PULSE + WAIL; _wail()
+	# the cord keeps it near her: dragged along the floor after her when it runs out of slack
+	if mom != null and mom.st != "dead":
+		var dx: float = p.x - mom.pos.x
+		if absf(dx) > TETHER:
+			var want: float = mom.pos.x + signf(dx) * TETHER
+			p.x = move_toward(p.x, want, maxf(absf(want - p.x) * 14.0, 8.0) * DT)
+			var fy := _floor(p.x, p.y + .1); if fy > -50.0: p.y = fy
+	# off the stage: it goes down with her (the cord follows)
+	if p.y < -12.0: stop(); return
+	if sit >= LIFE:
+		L.fx.dust(Vector2(p.x, p.y), 0, 5); stop()
+
+func _animate() -> void:
+	facing.rotation.y = PI * .5 * face
+	if stage == 0:
+		_faces("calm"); root.rotation = Vector3(0, 0, 0)
+		var a := _anchor()
+		root.rotation.x = clampf((p.x - a.x) * 1.2 * face, -.5, .5)
+		# arms reach out towards the floor while coming out
+		arm_l.rotation = Vector3(-.55, 0, 0); arm_r.rotation = Vector3(-.55, 0, 0)
+		return
+	var crying: bool = cry_t > PULSE
+	_faces("cry" if crying else "calm")
+	if crying:
+		var w := 1.0 - float(cry_t - PULSE) / float(WAIL)      # 0 at the start of a wail → 1 at its end
+		root.rotation = Vector3(-sin(float(f) * 1.6) * .09 * face, 0, 0)     # rocks forward and back in profile
+		root.scale = Vector3.ONE * SC * (1.0 + .05 * (1.0 - w))
+		head.rotation = Vector3(-.10 - .07 * sin(w * 9.0) + sin(float(f) * 1.3) * .05, 0, sin(float(f) * 1.3) * .07)
+		mouth_open.scale = Vector3(1.0, 1.18 + .28 * sin(minf(w * 3.2, 1.0) * PI), 1.0)
+		arm_l.rotation = Vector3(-.42 + .30 * sin(float(f) * 1.9), 0, .10 * sin(float(f) * 1.3))
+		arm_r.rotation = Vector3(-.42 + .30 * sin(float(f) * 1.9 + 1.1), 0, -.10 * sin(float(f) * 1.3))
+		for i in tears.size():
+			var t: MeshInstance3D = tears[i]
+			var drip := fmod(float(sit + i * 7) * .045, 1.0)
+			t.position = Vector3(t.position.x, .116 - drip * .085, .194 + drip * .02)
+			t.scale = Vector3(1, 1.35, .6) * (1.0 - .35 * drip)
+	else:
+		root.rotation = Vector3(-sin(float(f) * .10) * .03 * face, 0, 0)
+		root.scale = Vector3.ONE * SC
+		head.rotation = Vector3(sin(float(f) * .11) * .04, sin(float(f) * .07) * .06, sin(float(f) * .13) * .05)
+		mouth_open.scale = Vector3.ONE
+		arm_l.rotation = Vector3(sin(float(f) * .11) * .05, 0, 0)
+		arm_r.rotation = Vector3(sin(float(f) * .11) * .05, 0, 0)
+		# a blink now and then
+		blink_t -= 1
+		if blink_t <= 0: blink_t = 110
+		var shut: bool = blink_t < 5
+		for e in eye_open: e.scale.y = 1.0 * (.14 if shut else 1.0) if e.scale.z != .45 else (.2 if shut else 1.0)
+
+func _cord() -> void:
+	# a thick, twisted umbilical cord: a pearly three-strand rope with a purple-red vessel spiralling round it, hanging in
+	# a loose curve from her to its tummy. It droops low when there is slack and pulls nearly straight as she walks off.
+	cord_mesh.clear_surfaces()
+	if mom == null or not visible: return
+	var a := _anchor()
+	# its navel, where the cord clips on, in the world (it is turned to face sideways like the fighters)
+	var navel3: Vector3 = facing.transform.basis * (root.transform.basis * (NAVEL * root.scale)) + position
+	var b := Vector2(navel3.x, navel3.y)
+	var len := b.distance_to(a)
+	if len < 0.004: return
+	var R := .025                                           # thick: about 5 cm across
+	var fy: float = _floor(b.x, a.y); if fy < -50.0: fy = 0.0
+	var slack := maxf(0.0, TETHER - len)                    # spare cord while it sits close to her
+	# the cord hangs from both ends: it drops away from her and from its navel, and with slack pools down near the floor
+	var hang := .05 + slack * .95 + len * .03
+	var d1: float = clampf(hang, .05, maxf(.05, a.y - fy - R - .02)); var d2: float = clampf(hang, .05, maxf(.05, b.y - fy - R - .02))
+	var bow := (.03 + slack * .07) * sin(float(f) * .04)    # the loop swings gently in depth
+	var z := 0.30
+	var p0 := Vector3(a.x, a.y, z); var p3 := Vector3(b.x, b.y, z)
+	var p1 := Vector3(a.x, a.y - d1, z + bow); var p2 := Vector3(b.x, b.y - d2, z + bow * .6)
+	var N := clampi(int(len * 70.0) + 14, 24, 64)          # samples along the cord
+	var SIDES := 12                                        # around it
+	var turns := clampf(len / .12, 2.0, 6.0)               # how many rope twists show over its length
+	# centre line: a hanging cubic curve (leaves her going down, hangs, rises into its navel) with a lazy sway
+	var cen: Array = []
+	for i in N + 1:
+		var t := float(i) / float(N); var u := 1.0 - t
+		var q: Vector3 = p0 * (u * u * u) + p1 * (3.0 * u * u * t) + p2 * (3.0 * u * t * t) + p3 * (t * t * t)
+		q.z += sin(t * PI) * .012 * sin(float(f) * .07 + t * 3.0)
+		cen.append(q)
+	# a cross-section ring at every sample: [position, normal, colour]
+	var base_col := Color("efc0b0"); var groove_col := Color("b56a7a"); var vein_col := Color("8f3450"); var vein_hi := Color("c0505e")
+	var rings: Array = []
+	for i in N + 1:
+		var t := float(i) / float(N)
+		var p0c: Vector3 = cen[maxi(i - 1, 0)]; var p1c: Vector3 = cen[mini(i + 1, N)]
+		var tan := (p1c - p0c).normalized()
+		var uu := tan.cross(Vector3(0, 0, 1))
+		if uu.length() < .01: uu = Vector3(1, 0, 0)
+		uu = uu.normalized(); var vv := tan.cross(uu).normalized()
+		var tw := t * TAU * turns + float(f) * .018
+		var ring: Array = []
+		for j in SIDES:
+			var ang := TAU * float(j) / float(SIDES)
+			var ridge := cos(3.0 * (ang + tw))                  # three strands twisting round each other
+			var rr := R * (.80 + .22 * pow(sin(t * PI), .5)) * (1.0 + .14 * ridge) * (1.0 + .05 * sin(t * 9.0))
+			var nrm := uu * cos(ang) + vv * sin(ang)
+			var col := base_col.lerp(groove_col, clampf(-ridge, 0.0, 1.0) * .65)
+			var vein := cos(ang + tw * .5 + .9)                # one purple-red vessel snaking round it
+			if vein > .45: col = col.lerp(vein_col.lerp(vein_hi, .5 + .5 * sin(t * 34.0)), smoothstep(.45, .9, vein) * .85)
+			ring.append([(cen[i] as Vector3) + nrm * rr, nrm, col])
+		rings.append(ring)
+	cord_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in N:
+		var ra: Array = rings[i]; var rb: Array = rings[i + 1]
+		for j in SIDES:
+			var k2 := (j + 1) % SIDES
+			for q in [[ra[j], ra[k2], rb[k2]], [ra[j], rb[k2], rb[j]]]:
+				for vv in q:
+					cord_mesh.surface_set_normal(vv[1]); cord_mesh.surface_set_color(vv[2]); cord_mesh.surface_add_vertex(vv[0])
+	cord_mesh.surface_end()
+	# the clamp, set across the cord where it meets its tummy
+	var t3: Vector3 = ((cen[N] as Vector3) - (cen[N - 1] as Vector3)).normalized()
+	clip.position = Vector3(navel3.x, navel3.y, z + .03)
+	clip.rotation = Vector3(t3.y * .35, -t3.x * .35, atan2(t3.y, t3.x) + PI * .5)
+	clip.visible = true

@@ -37,6 +37,7 @@ func step(me: Fighter) -> void:
 	for q in me.mv.get("shots", []):
 		if n == int(q) and int(me.cf - me.rate) < n: me.L.shoot(me, q)
 	if me.mv.has("trap") and n == int(me.mv.trap) and int(me.cf - me.rate) < n: me.L.drop_item(me)
+	if me.mv.has("baby") and n == int(me.mv.baby) and int(me.cf - me.rate) < n: me.L.birth(me)
 	if me.mv.has("puke"):
 		if n >= me.mv.puke[0] and n <= me.mv.puke[1]:
 			match me.move:

@@ -77,6 +77,7 @@ var puffs := 0      # marks left along an air dodge (the tests count them)
 var guard_m := {}
 var aura := {}
 var puke                        # everything the heroes bring up (puke.gd)
+var baby = null                 # Trashy Mama's special (baby.gd)
 var final_ko := false
 var result := ""
 var danger_t := 0.0
@@ -182,7 +183,7 @@ func pcol(b) -> Color: return Roster.TEAM[b.team] if mode == "teams" else Roster
 
 # ---------------------------------------------------------------- sound
 func _audio() -> void:
-	for f in ["whoosh_s", "whoosh_m", "whoosh_h", "hit_l", "hit_m", "hit_h", "ko", "jump", "djump", "land", "land_h", "thud", "dash", "step", "dodge", "roll", "tech", "perfect", "guard", "shield_break", "smash_charge", "smash_go", "charge", "power_up", "power_end", "hoop", "slide", "quake", "draw", "gun", "bullet_hit", "reflect", "ledge", "respawn", "count", "go", "game", "boot", "click", "strap", "bite", "pocket", "reform", "fall_out", "heave", "puke", "splat", "slip", "neck", "grip"]:
+	for f in ["whoosh_s", "whoosh_m", "whoosh_h", "hit_l", "hit_m", "hit_h", "ko", "jump", "djump", "land", "land_h", "thud", "dash", "step", "dodge", "roll", "tech", "perfect", "guard", "shield_break", "smash_charge", "smash_go", "charge", "power_up", "power_end", "hoop", "slide", "quake", "draw", "gun", "bullet_hit", "reflect", "ledge", "respawn", "count", "go", "game", "boot", "click", "strap", "bite", "pocket", "reform", "fall_out", "heave", "puke", "splat", "slip", "neck", "grip", "baby_cry"]:
 		for t in ["", "_2", "_3"]:      # up to three takes of one sound
 			var p := "res://audio/fight/%s%s.ogg" % [f, t]
 			if ResourceLoader.exists(p): (snd.get_or_add(f, []) as Array).append(load(p))
@@ -237,7 +238,7 @@ func _ending_vs(_dt: float) -> void:
 	if end_t < 1.9 or drop_v.x == 1.0: return
 	drop_v.x = 1.0; flash = 1.0; flash_c = pcol(winners[0]); sfx("respawn")
 	for q in bullets: (q.n as Node).queue_free()
-	bullets = []; puke.clear(); clear_item()
+	bullets = []; puke.clear(); clear_item(); clear_baby()
 	for b in fighters:
 		var i := winners.find(b); b.hidden = i < 0
 		if i < 0: b.st = "dead"; continue
@@ -254,7 +255,7 @@ func _ending(dt: float) -> void:
 		if w == hero: for i in range(1, fighters.size() - 1): _bow(fighters[i], Vector2([-2.2, 2.9, -3.9][i - 1], 0))      # the others beside him
 		else: for b in fighters: if b != jake: b.hidden = true; b.st = "dead"
 		for q in bullets: (q.n as Node).queue_free()
-		bullets = []; puke.clear(); clear_item(); camera.track(1.0, true)
+		bullets = []; puke.clear(); clear_item(); clear_baby(); camera.track(1.0, true)
 		if w == hero:      # what is left of the console comes back down
 			drop = Node3D.new(); world.add_child(drop); drop.position = Vector3(1.25, 9.0, .5); drop_v = Vector3(0, -4.0, 0); jake.rig.screen("low")
 			for q in [["Visor", Vector3.ZERO], ["Console", Vector3(0, 0, .066)], ["PadL", Vector3(.15, -.02, .05)], ["PadR", Vector3(-.128, 0, .066)]]:
@@ -289,7 +290,9 @@ func _step() -> void:
 	if not (fighters.all(func(b): return b.active().is_empty()) and bullets.is_empty() and puke.drops.is_empty() and puke.globs.is_empty()):
 		for b in _held_first(): b.draw_pose(minf(owed, DT), 0.0)
 		owed = maxf(0.0, owed - DT)
-	_hits(); _bullets(); puke.step(); _item_step()
+	_hits(); _bullets(); puke.step()
+	if baby: baby.step()
+	_item_step()
 	for b in fighters:
 		if phase == "end" or b.st in ["dead", "scene", "float"]: continue      # it is over: the winner cannot lose a life any more
 		if not BLAST.has_point(b.pos + Vector2(0, 1)): fighter_ko.emit(b.slot)
@@ -392,6 +395,7 @@ func _ko(b) -> void:
 	var by = b.foe if fighters.size() == 2 else (b.hit_by if b.hit_by and clock - b.hit_t < 8.0 else null)      # nobody's, if he jumped
 	fx.blast(c, to.normalized(), pcol(by if by else b)); sfx("ko", b); sfx("fall_out", b, .8); cam_kick(1.0); flash = .7; flash_c = pcol(by if by else b); flash = .7 if fighters.size() == 2 else .35; for x in fighters: rum(x, 1.0, 1.0, .45 if x == b else .25)
 	if not practice: b.stocks -= 1
+	if baby and baby.mom == b: clear_baby()
 	if by: by.stats.kos += 1
 	b.hit_by = null; b.powered = 0.0; on_power(b, false); b.act("dead", "tumble"); b.hidden = true; b.dead_t = 70.0; b.pct = 0.0; b.push = Vector2.ZERO; b.vel = Vector2.ZERO; b.ground = false; b.meter = minf(b.meter, 60.0); b.combo = 0; bump[b.slot] = 1.0
 	if practice: say_at(Vector2(0, 7.5), "%s: RESPAWN" % name_of(b), pcol(b))
@@ -488,6 +492,12 @@ func drop_item(b) -> void:
 func clear_item() -> void:
 	if item: (item.n as Node).queue_free()
 	item = null
+# Trashy Mama's neutral special: the baby tumbles out between her legs (baby.gd)
+func birth(b) -> void:
+	if baby == null: baby = preload("res://scripts/fight/baby.gd").new(); world.add_child(baby); baby.build(self)
+	baby.spawn(b)
+func clear_baby() -> void:
+	if baby: baby.stop()
 func _item_step() -> void:
 	if not item: return
 	item.t -= DT; var n: Node3D = item.n; n.rotation.z = sin(clock * (22.0 if item.t < 2.0 else 6.0)) * .2

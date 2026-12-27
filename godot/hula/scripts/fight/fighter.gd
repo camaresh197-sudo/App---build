@@ -378,6 +378,9 @@ func _turn_to(x: float) -> void:
 func _special() -> bool:
 	var s := cmd.stick
 	if s.length() < 0.35:
+		if C.has("neutral"):
+			if foe: _turn_to(foe.pos.x)
+			attack("neutral"); return true
 		if C.has("gun"):
 			if foe: _turn_to(foe.pos.x)
 			attack("gunair" if not ground else ("guns2" if powered > 0.0 else "gun")); return true
