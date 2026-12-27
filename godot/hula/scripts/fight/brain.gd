@@ -44,7 +44,7 @@ func step() -> void:
 				if me.pos.y < 0.4 and me.vel.y < 0.0:
 					if me.jumps > 0: c.press("jump"); c.held["jump"] = true
 					elif me.pos.y < -1.6 and not me.used.has("rise") and absf(me.pos.x) < Wd + 16.0: c.stick = Vector2(home_d * 0.5, 0.86); c.press("special")
-					elif me.who == "jake" and absf(me.pos.x) > Wd + 3.0 and not me.used.has("rocket"): c.stick = Vector2(home_d, 0.0); c.press("special")
+					elif me.C.has("rocket") and absf(me.pos.x) > Wd + 3.0 and not me.used.has("rocket"): c.stick = Vector2(home_d, 0.0); c.press("special")
 					elif me.pos.y < -2.2 and not me.used.has("rise"): c.stick = Vector2(home_d * 0.5, 0.86); c.press("special")
 		return
 	see.append([foe.pos, Vector2.ZERO if foe.masked() else foe.vel, foe.st, foe.move, foe.cf, foe.ground])
@@ -96,7 +96,7 @@ func step() -> void:
 			if me.pos.y < 0.4 and me.vel.y < 0.0:
 				if me.jumps > 0: c.press("jump"); c.held["jump"] = true
 				elif me.pos.y < -1.6 and not me.used.has("rise") and absf(me.pos.x) < W + 16.0: c.stick = Vector2(home * 0.5, 0.86); c.press("special")
-				elif me.who == "jake" and absf(me.pos.x) > W + 3.0 and not me.used.has("rocket"): c.stick = Vector2(home, 0.0); c.press("special")
+				elif me.C.has("rocket") and absf(me.pos.x) > W + 3.0 and not me.used.has("rocket"): c.stick = Vector2(home, 0.0); c.press("special")
 				elif me.pos.y < -2.2 and not me.used.has("rise"): c.stick = Vector2(home * 0.5, 0.86); c.press("special")
 		return
 	# a swing is coming: get out of the way or cover up

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/fight/attack_data.gd" id="1_cdmv8"]
+
+[resource]
+script = ExtResource("1_cdmv8")
+damage = 18.24
+base_knockback = 38.16
+knockback_growth = 103.88
+launch_angle = 90.0
+radius = 0.58
+bone = "LH"
+id = 1
+effect = "h"

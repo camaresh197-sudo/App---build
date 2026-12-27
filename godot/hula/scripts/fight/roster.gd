@@ -10,6 +10,9 @@ extends RefCounted
 const LIST := {
 	"hero": {"name": "VAQUERO", "scale": 1.10, "body": 1.0, "gap": .45, "out": .97, "head": .88, "size": {"w": .225, "ch": .19, "th": .135, "kn": .08}, "tube": [.235, .20, .16], "coop": true},
 	"jake": {"name": "JAKE", "scale": 1.12, "body": 1.12, "gap": .40, "out": .78, "head": .94, "size": {"w": .215, "ch": .18, "th": .10, "kn": .08}, "tube": [.225, .20, .19], "coop": true},
+	"patrick": {"name": "PATRICK", "scale": 1.05, "body": 1.06, "gap": .42, "out": .84, "head": .93, "size": {"w": .245, "ch": .21, "th": .12, "kn": .09}, "tube": [.25, .23, .22], "coop": true},
+	"jeff": {"name": "JEFF", "scale": 0.95, "body": 1.10, "gap": .43, "out": .82, "head": .95, "size": {"w": .235, "ch": .21, "th": .11, "kn": .09}, "tube": [.24, .22, .20], "coop": true},
+
 }
 const MAX_PLAYERS := 4
 # players 1 to 4, then the one they all fight together. A player's outfit is dyed to match (skin 0 = as he is); in teams it is the team's colour
