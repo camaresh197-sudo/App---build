@@ -125,7 +125,12 @@ func is_unlocked(a: int, i: int) -> bool:
 	var k := flat_index(a, i)
 	if k <= 0:
 		return true
-	var p := node_by_flat(k - 1)
+	var pk := k - 1
+	while pk >= 0 and node_by_flat(pk).get("practice", false):
+		pk -= 1
+	if pk < 0:
+		return true
+	var p := node_by_flat(pk)
 	return stars(str(p.get("id", ""))) >= 1
 
 func total_stars() -> int:
@@ -196,7 +201,7 @@ func draw(R: float, _t: float) -> void:
 	var ctarget := int(cur.get("target", 0))
 	var open2 := is_unlocked(act, sel)
 	text(Vector2(pr.position.x + 14, pr.position.y + 24), str(cur.get("name", "?")), 16, Color.WHITE)
-	text(Vector2(pr.position.x + 14, pr.position.y + 46), "FIGHT: KNOCK JAKE OFF THE ROOF" if cur.has("fight") else ("RUN: DISCO JUNGLE CHASE" if cur.has("jake") else ("BOSS: CLIMB THE PILLAR & SING" if cur.has("pillar") else ("BOSS: SURVIVE THE SONG" if cur.has("boss") else ("PRE-BOSS: THE NATIONAL ANTHEM" if cur.has("anthem") else "TARGET %d" % ctarget)))), 12, Color("ff5fae") if (cur.has("boss") or cur.has("anthem") or cur.has("pillar") or cur.has("jake")) else Color("9aa3c7"))
+	text(Vector2(pr.position.x + 14, pr.position.y + 46), "TEST: INFINITE LIVES, DUMMY JAKE" if cur.has("practice") else ("FIGHT: KNOCK JAKE OFF THE ROOF" if cur.has("fight") else ("RUN: DISCO JUNGLE CHASE" if cur.has("jake") else ("BOSS: CLIMB THE PILLAR & SING" if cur.has("pillar") else ("BOSS: SURVIVE THE SONG" if cur.has("boss") else ("PRE-BOSS: THE NATIONAL ANTHEM" if cur.has("anthem") else "TARGET %d" % ctarget))))), 12, Color("ff5fae") if (cur.has("boss") or cur.has("anthem") or cur.has("pillar") or cur.has("jake")) else Color("9aa3c7"))
 	var st2 := stars(cid)
 	for s in 3:
 		c.draw_circle(Vector2(pr.position.x + 300 + s * 18, pr.position.y + 30), 5.0, Color("ffd32a") if s < st2 else Color(1, 1, 1, 0.18))
@@ -204,7 +209,7 @@ func draw(R: float, _t: float) -> void:
 		button(Rect2(pr.position.x + 470, pr.position.y + 14, 128, 38), "RIDE!", Color("2ecc71"), func(): c.start_run(cid, ctarget), 18)
 	else:
 		ctext(pr.position.x + 534, pr.position.y + 36, "CLEAR PREVIOUS", 11, Color("e74c3c"))
-	text(Vector2(pr.position.x + 14, pr.position.y + 60), "stars: one for each life left" if cur.has("fight") else "stars: 3 close, 2 slipping, 1 survived" if cur.has("jake") else "stars: 3 at %d HP, 2 at %d" % [int(data.get("stars", [70, 40])[0]), int(data.get("stars", [70, 40])[1])], 9, Color(1, 1, 1, 0.45))
+	text(Vector2(pr.position.x + 14, pr.position.y + 60), "practice: pause to exit" if cur.has("practice") else ("stars: one for each life left" if cur.has("fight") else "stars: 3 close, 2 slipping, 1 survived" if cur.has("jake") else "stars: 3 at %d HP, 2 at %d" % [int(data.get("stars", [70, 40])[0]), int(data.get("stars", [70, 40])[1])]), 9, Color(1, 1, 1, 0.45))
 
 # ---------- small helpers ----------
 func font() -> Font:

@@ -71,6 +71,7 @@ var final_ko := false
 var result := ""
 var danger_t := 0.0
 var end_t := 0.0
+var practice := false           # 2-1 test level: infinite lives for both, stationary dummy Jake who only recovers
 
 func _ready() -> void:
 	mobile = OS.has_feature("mobile") or OS.has_feature("android"); font = load(FONT); rng.randomize()
@@ -86,12 +87,12 @@ func _ready() -> void:
 	camera = preload("res://scripts/fight/camera_rig.gd").new(); world.add_child(camera); camera.setup(self, arena.cam)
 	hit_landed.connect(_on_hit_landed); fighter_ko.connect(_on_fighter_ko)
 	hero.foe = jake; jake.foe = hero; both = [hero, jake]
-	brain = preload("res://scripts/fight/brain.gd").new(); brain.setup(self, jake, hero, int(get_meta("seed")) if has_meta("seed") else randi())
+	brain = preload("res://scripts/fight/brain.gd").new(); brain.setup(self, jake, hero, int(get_meta("seed")) if has_meta("seed") else randi()); brain.dummy = practice
 	puke = preload("res://scripts/fight/puke.gd").new(); world.add_child(puke); puke.build(self)
 	_props(); _audio()
 	hero.pos = Vector2(-4.2, 0); jake.pos = Vector2(4.2, 0); jake.face = -1
 	cut = preload("res://scripts/fight/cut.gd").new(); cut.setup(self)
-	if has_meta("nointro"): cut.done_now()
+	if has_meta("nointro") or practice: cut.done_now()
 	else: cut.start()
 	camera.track(1.0, true)
 
@@ -256,7 +257,7 @@ func strike(b, o, atk, dir: int, p: Vector2, how := "", freeze := true) -> void:
 	if flies: l += 5; flash = maxf(flash, .35); flash_c = Color.WHITE; cam_kick(.5)
 	b.lag = l; o.lag = int((l + 1) * .67) if ducked else l + 1; cam_kick(.05 + d * .012)
 	# is this the one? the last life, and he is not coming back from it
-	if o.stocks == 1 and flies and not final_ko and _dies(o): final_ko = true; slow = .16; slow_t = .85; flash = 1.0; flash_c = Color("ff2030"); sfx("ko", b); say("FINISH!", Color("ff4040"), .8, 60)
+	if not practice and o.stocks == 1 and flies and not final_ko and _dies(o): final_ko = true; slow = .16; slow_t = .85; flash = 1.0; flash_c = Color("ff2030"); sfx("ko", b); say("FINISH!", Color("ff4040"), .8, 60)
 # the shield raised just as it landed: nothing lost, no push, free at once
 func powershield(b, o, p: Vector2, freeze := true) -> void:
 	o.ps = 1; o.psc = 24; o.tap_guard = false; o.meter = minf(100.0, o.meter + 6.0)
@@ -288,8 +289,10 @@ func _dies(o) -> bool:      # fly him ahead and see
 func _ko(b) -> void:
 	var p: Vector2 = b.pos + Vector2(0, 1); var c := p.clamp(camera.view.position + Vector2(.6, .6), camera.view.end - Vector2(.6, .6)); var to := Vector2(0, 2.5) - c
 	fx.blast(c, to.normalized(), pcol(b.foe)); sfx("ko", b); sfx("fall_out", b, .8); cam_kick(1.0); flash = .7; flash_c = pcol(b.foe); pad.rumble(1.0, 1.0, .45 if b == hero else .25)
-	b.stocks -= 1; b.foe.stats.kos += 1; b.powered = 0.0; on_power(b, false); b.act("dead", "tumble"); b.hidden = true; b.dead_t = 70; b.pct = 0.0; b.push = Vector2.ZERO; b.vel = Vector2.ZERO; b.ground = false; b.meter = minf(b.meter, 60.0); b.combo = 0; bump[b.who] = 1.0
-	if b.stocks <= 0 and phase == "fight":
+	if not practice: b.stocks -= 1
+	b.foe.stats.kos += 1; b.powered = 0.0; on_power(b, false); b.act("dead", "tumble"); b.hidden = true; b.dead_t = 70; b.pct = 0.0; b.push = Vector2.ZERO; b.vel = Vector2.ZERO; b.ground = false; b.meter = minf(b.meter, 60.0); b.combo = 0; bump[b.who] = 1.0
+	if practice: say_at(Vector2(0, 7.5), "%s: RESPAWN" % ("YOU" if b == hero else "JAKE"), pcol(b))
+	elif b.stocks <= 0 and phase == "fight":
 		phase = "end"; pt = 0.0; end_t = 0.0; result = "win" if b == jake else "lose"; slow = .3; slow_t = .9; say("GAME!", Color("ffe066"), 1.8, 88); sfx("game"); b.foe.inv = 9999
 	elif b.stocks > 0: say_at(Vector2(0, 7.5), "%s: %d LEFT" % ["YOU" if b == hero else "JAKE", b.stocks], pcol(b))
 func tile_off(b) -> void: arena.hover[0 if b == hero else 1].visible = false
@@ -554,7 +557,9 @@ func _panel(b, x: float, H: float, nm: String, _R: float) -> void:
 	var w := 86.0; m.draw_colored_polygon(PackedVector2Array([Vector2(x - w, y - 44), Vector2(x + w + 10, y - 44), Vector2(x + w, y + 8), Vector2(x - w - 10, y + 8)]), Color(.05, .02, .10, .62)); m.draw_line(Vector2(x - w - 10, y + 8), Vector2(x + w, y + 8), c, 2.5)
 	txt(Vector2(x + 48, y - 6) + j, "%d" % int(b.pct), int(44 + 12 * k), pcol_pct(b.pct), 2, 9, .10); txt(Vector2(x + 52, y - 6) + j * .6, "%", 22, pcol_pct(b.pct), 0, 7, .10)
 	txt(Vector2(x - w + 2, y - 28), nm, 13, c, 0, 4)
-	for i in 3: var q := Vector2(x - w + 9 + i * 15, y - 16); m.draw_circle(q, 5.5, Color(0, 0, 0, .6)); if i < b.stocks: m.draw_circle(q, 4.4, c); m.draw_circle(q + Vector2(-1.2, -1.4), 1.4, Color(1, 1, 1, .8))
+	if practice: txt(Vector2(x - w + 4, y - 10), "∞", 18, c, 0, 4)
+	else:
+		for i in 3: var q := Vector2(x - w + 9 + i * 15, y - 16); m.draw_circle(q, 5.5, Color(0, 0, 0, .6)); if i < b.stocks: m.draw_circle(q, 4.4, c); m.draw_circle(q + Vector2(-1.2, -1.4), 1.4, Color(1, 1, 1, .8))
 	# power
 	var r := Rect2(x - w - 4, y - 1, w * 2.0, 6); m.draw_rect(r, Color(0, 0, 0, .65)); var v: float = b.powered / 600.0 if b.powered > 0.0 else b.meter / 100.0; var full: bool = b.meter >= 100.0 or b.powered > 0.0
 	m.draw_rect(Rect2(r.position, Vector2(r.size.x * v, r.size.y)), Color.WHITE.lerp(c, .5 + .5 * sin(clock * 12.0)) if full else c.darkened(.25))
