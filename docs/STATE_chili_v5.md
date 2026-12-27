@@ -62,3 +62,4 @@ The scores were also used to tune v5, so they lean its way; nobody has listened 
 - 18B: "You changed the voice" (user). Now only cuts/spaces his processed line (no re-pitching). Sent 18C.
 - 18: second clip uhhhh.mp3 "Like this instead" (measured only): slower, long um; his voice spliced/looped, no re-pitch. Sent 18D.
 - 18D: "Why is ummm said so weird?" (looped pieces stuttered). um now one smooth WORLD stretch on its own note. Sent 18E.
+- Lines 17-20 APPROVED (user: "Those are all good now"). Sent 21-24, waiting. After approval: put v7 in the game only on the user's word.
