@@ -53,7 +53,7 @@ Status: `[x]` done and tested headless, `[~]` partly done, `[ ]` not started.
 ## Audio, UI and options
 
 - [ ] **Exclamation phrases** (`mx_phrases`, 18 lines). Needs a playback hook (Piper voice lines
-  are a separate task; see CLAUDE.md "Audio generation").
+  are a separate task; see docs/AUDIO.md).
 - [ ] **Auto-pause when away** option (`blurPause`): pause when the app loses focus.
 - [ ] **Opening cutscene option** (`intro`: first time / every time / never).
 

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """PreToolUse hook for Read: block a whole-file read of a big text file.
 
-A Read with no `limit` on a file over 40 KB is refused with a hint: grep -n
+A Read with no `limit` on a file over 16 KB is refused with a hint: grep -n
 for the spot (or use docs/CODEMAP.md / docs/CODEMAP_PY.md), then Read with
 offset/limit. Images and PDFs pass. Set HULA_READ_GUARD=0 to turn it off.
 """
 import json, os, sys
 
-LIMIT = 40_000
+LIMIT = 16_000
 PASS_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf", ".ipynb"}
 
 try:
