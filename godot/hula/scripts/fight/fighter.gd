@@ -90,7 +90,7 @@ var dead_t := 0
 var trail_on := {}
 var sweep := {}              # where each striking limb was a step ago
 const DODGE_INV := 6         # frames a roll / air dodge cannot be hit
-const SPOT_INV := 3          # frames a shield spot-dodge (down) cannot be hit
+const SPOT_INV := 6          # frames a shield spot-dodge (down) cannot be hit
 const DODGE_CD := 30         # half a second after a dodge before the next one
 const TAP := 10              # the shield button let go this soon was a dodge
 const DI_MAX := 0.26         # how far (radians) the stick bends a launch
@@ -388,7 +388,7 @@ func take_hit(by, atk, where: Vector2) -> void:
 	var ch: float = absf(by.charge) / 60.0 if smash else 0.0
 	var near: float = lerpf(1.10, 1.0, by.reach) if smash else 1.0      # a short smash hits a little harder than a long one
 	var x = atk.duplicate()
-	x.damage = atk.damage * (1.0 + 0.05 * by.angle) * (1.0 + .42 * ch) * near * (1.22 if by.powered > 0.0 else 1.0) * (1.0 if by.who == "hero" else .86)
+	x.damage = atk.damage * (1.0 + 0.05 * by.angle) * (1.0 + .42 * ch) * near * (1.22 if by.powered > 0.0 else 1.0) * (1.0 if by.who == "hero" else 1.08)
 	x.knockback_growth = atk.knockback_growth * (1.0 + .12 * ch)
 	L.strike(by, self, x, dir, where, "back" if by.mv.get("back", false) else "")
 func dodged() -> void:      # something went through him: early in a dodge that is a perfect one

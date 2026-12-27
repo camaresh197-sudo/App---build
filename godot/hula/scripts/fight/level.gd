@@ -190,7 +190,7 @@ func _step() -> void:
 		if qa_bot: qa_bot.step()
 		else: pad.feed(hero.cmd)
 		if phase == "fight":
-			brain.lv = clampf(.30 + .16 * (3 - jake.stocks) + (.10 if jake.powered > 0 else 0.0), 0.0, .85); brain.step()
+			brain.lv = clampf(.65 + .15 * (3 - jake.stocks) + (.10 if jake.powered > 0 else 0.0), 0.0, 1.0); brain.step()
 		else: for b in both: b.cmd.stick = Vector2.ZERO; b.cmd.held = {}; b.cmd.buf = {}
 	for b in both: b.step()
 	if phase == "intro": return
@@ -267,7 +267,7 @@ func powershield(b, o, p: Vector2, freeze := true) -> void:
 const PHANTOM := .015
 func phantom(b, o, atk, p: Vector2) -> void:
 	b.did[atk.id] = true
-	var d: float = atk.damage * .5 * (1.0 if b == hero else .86); o.pct = minf(o.pct + d, 999.0); b.stats.dealt += d
+	var d: float = atk.damage * .5 * (1.0 if b == hero else 1.08); o.pct = minf(o.pct + d, 999.0); b.stats.dealt += d
 	pops.append([p + Vector2(0, .5), "%d" % int(round(d)), Color(.7, .7, .75), .5]); fx.star(p, .35, Color.WHITE)
 # the meters, the numbers that pop off him, the controller shaking
 func _on_hit_landed(b, o, atk) -> void:

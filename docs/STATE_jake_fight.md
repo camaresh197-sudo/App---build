@@ -67,3 +67,4 @@ User, 2026-12-26: "https://en.wikibooks.org/wiki/Super_Smash_Bros._Melee/Techniq
 - qa: tech, edge, fit, ends clean; play 102 pass / 4 FAIL, all from 83e001ce's intended-looking changes (A held no longer smashes; shield spot-dodge 3 safe frames; shield+left/right is a 3.2 m roll). Tests not updated.
 - 9 bot fights: hero 8-1 (lv .3 2/3, .55 3/3, .85 3/3), Jake dealt less damage in every one; 118-207 s; every move of both got used.
 - No jab/shield-cancel loop. 190 draws, 300k + 245k shadow tris. Kills from centre start at 40-80 % (smashes, no DI).
+- DONE (user: "Make Jake harder and put the spot-dodge back at 6 frames"): Jake's level .65 + .15 per life lost (max 1.0), damage x 1.08 (was .30 + .16, x .86); SPOT_INV 6. 12 bot fights: hero 5, Jake 7. play 103 pass, 3 FAIL (the A-hold and shield-roll expectations). Next: push on the user's word.
