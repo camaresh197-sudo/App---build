@@ -34,6 +34,7 @@ func _guard(me: Fighter) -> void:
 	if _out(me): return
 	me.vel.x = move_toward(me.vel.x, 0.0, me.ST.fric * me.DT); me.shield -= 0.12
 	if me.shield <= 0.0: me._break(); return
+	if me.tap_guard and me.dodge_cd > 0 and not me.cmd.down("dodge") and me.f <= me.TAP: me.f = 1.0      # tapped too soon after the last one: it waits its turn
 	if me.tap_guard and me.dodge_cd == 0 and not me.cmd.down("dodge") and me.f <= me.TAP: me.dodge_cd = me.DODGE_CD; me.act("dodge"); me.L.sfx("dodge", me); return
 	if me.cmd.take("jump"): me.act("squat"); return
 	# shield drop: the stick eased down (not pushed) on a platform

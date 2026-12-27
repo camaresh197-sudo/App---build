@@ -109,7 +109,7 @@ User: "Add in air grabs. With air grabs, you must immediately throw them in a di
 
 ## Dodge delay, edges, air grab poses, sounds, 2026-12-27
 User: "Too much of a delay between when you can use the next shield dodge. Also, the edge of some attacks don't cause knockback for some reason. Air grabs should be a different animation similar to how a real air grab would be... The sound effects also are not to my liking. For example, it should sound like the hero is throwing up. Half the delay between control again after third normal attack jab too"; "Get rid of the arrows that point when you charge attack"
-- `DODGE_CD` 30 -> 6 frames (replaces the half second above); a tap during those 6 still dodges as soon as they are over.
+- `DODGE_CD` 30 -> 12 frames (user: "Make it ready again after 0.2"; replaces the half second above); a tap during those 12 still dodges as soon as they are over.
 - Phantom hits removed (level.gd): any touch is a full hit.
 - Third jab: free 11 frames after the hit ends (hero, was 22), 13 (Jake, was 25).
 - The arrow of a held smash is gone.

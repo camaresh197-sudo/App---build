@@ -108,7 +108,7 @@ var trail_on := {}
 var sweep := {}              # where each striking limb was a step ago
 const DODGE_INV := 6         # frames a roll / air dodge cannot be hit
 const SPOT_INV := 6          # frames a shield spot-dodge (down) cannot be hit
-const DODGE_CD := 6          # frames after a dodge before the next one
+const DODGE_CD := 12         # 0.2 s after a dodge before the next one
 const TAP := 10              # the shield button let go this soon was a dodge
 const DI_MAX := 0.26         # how far (radians) the stick bends a launch
 # the advanced techniques (docs/FIGHT_MOVES.md), in frames

@@ -120,7 +120,7 @@ func _play(L) -> void:
 	for i in 30:
 		if h.st == "dodge": break
 		_go(L, 1); again += 1
-	ck("the next shield dodge comes at once", h.st == "dodge" and again <= 6, "%s after %d frames" % [h.st, again + 3])
+	ck("the next shield dodge comes 0.2 s after the last", h.st == "dodge" and again + 3 >= 11 and again + 3 <= 14, "%s after %d frames" % [h.st, again + 3])
 	_reset(L); _ax(0, 1.0); _ax(4, 1.0); _go(L, 4); ck("stick + LT = roll", h.st == "roll", h.st)
 	_reset(L); h.meter = 0.0; _btn(9, true); _go(L, 30); ck("LB charges", h.st == "charge" and h.meter > 8, "%s %.0f" % [h.st, h.meter]); h.meter = 99.9; _go(L, 40); ck("full = power up", h.powered > 0, "%s" % h.powered); h.powered = 0.0; L.on_power(h, false)
 	_reset(L); _ax(0, 1.0); _go(L, 16); ck("stick hit fast = runs", h.st == "run", h.st)
