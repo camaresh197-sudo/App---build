@@ -586,7 +586,7 @@ func handle_touch(e: InputEvent, pos: Vector2) -> bool:
 	if finished or m == null or m.paused: return false
 	if e is InputEventScreenTouch and e.pressed and pos.x > m._right() - 54.0 and pos.y < 46.0: return false
 	if lobby:
-		if e is InputEventScreenTouch and e.pressed: lobby.tap(pos)
+		if e is InputEventScreenTouch or e is InputEventScreenDrag: lobby.touch(e, pos)
 		return true
 	if phase == "end" and test and end_t > 3.4 and e is InputEventScreenTouch and e.pressed: rematch(); return true
 	if cut.on and cut.kind == "intro":

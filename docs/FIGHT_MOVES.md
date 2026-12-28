@@ -31,6 +31,7 @@ Up to four players and the computer's fighters all come from `roster.gd`; nothin
    grab clips come from `grabs()` in `moves_hero.gd`.
 4. **Timing and stats** `frames_KEY.tres` and `attacks/KEY/*.tres`, as above.
 5. **Colours** a line in `tools/jake_fight/dye.py`, then `DYED` in his rig: players 2-4 and the red team get dyed clothes.
+6. **Portrait** `art/fight/portraits/KEY.png`: rendered from his lobby model by the qa mode `portraits` (`godot --path godot/hula -- <out> 0 fight portraits`, needs a display, not `--headless`), then `--import`; the lobby's select tile shows it, and `TILE_COL` in `lobby.gd` gives its tile colour.
 Then run the qa modes `fit`, `hands`, `airhands`, `party`, and `brawl 1` with `HOW=1`.
 
 ## Advanced techniques (constants at the top of `fighter.gd`; tests: qa mode `tech`)

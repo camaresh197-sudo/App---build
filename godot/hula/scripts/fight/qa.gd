@@ -4,6 +4,7 @@ extends RefCounted
 #   pose hero|jake           the arena with both standing         ui                      the controls screens
 #   play                     scripted pad presses, checks what they do
 #   party [pics]            the lobby, four controllers, free-for-all, teams, everybody against Jake
+#   portraits               render every roster fighter's select-screen portrait to art/fight/portraits/KEY.png (needs a display)
 #   sim N                    N quick fights without pictures: who wins, how long, what was used
 const DT := 1.0 / 60.0
 var m
@@ -11,10 +12,11 @@ var out := ""
 func shot(n: String) -> void:
 	m.queue_redraw(); await m.get_tree().process_frame; await RenderingServer.frame_post_draw; m.get_viewport().get_texture().get_image().save_jpg("%s/%s.jpg" % [out, n], .93)
 func run(a: Array, main) -> void:
-	m = main; out = a[0]; var mode: String = a[3]; Lobby_.quick = not mode in ["party", "brawl", "cost", "crowd"]; DirAccess.make_dir_recursive_absolute(out); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); m.set_process(false); AudioServer.set_bus_mute(0, true)
+	m = main; out = a[0]; var mode: String = a[3]; Lobby_.quick = not mode in ["party", "brawl", "cost", "crowd", "portraits"]; DirAccess.make_dir_recursive_absolute(out); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); m.set_process(false); AudioServer.set_bus_mute(0, true)
 	if mode == "ui": await _ui(); return
 	if mode == "sim": await _sim(int(a[4])); return
 	if mode == "party": await _party(a.size() > 4); return
+	if mode == "portraits": await _portraits(); return
 	if mode == "crowd": await _crowd(); return
 	if mode == "cost": _cost(); return
 	if mode == "brawl": _brawl(int(a[4])); return
@@ -878,6 +880,23 @@ func _party(pics: bool) -> void:
 	var px: float = L.hero.pos.x; _pa(4, 0, 1.0); _go(L, 20); _pa(4, 0, 0.0); ck("alone he can still pick up any controller", L.hero.pos.x > px + .5, "")
 	Lob.last = {}; L = _lobby([0], 1); L.lobby.leave(1); L.lobby.join(Pad_.LOCAL); ck("the screen can sit down beside a controller", L.lobby.humans().size() == 2 and L.lobby.seats[1].dev == Pad_.LOCAL, ""); _tap(0, JOY_BUTTON_A); L.lobby._finger(1); ck("...and they fight, one pad each", L.lobby == null and L.pads[0].only == 0 and L.pads[1].only == Pad_.LOCAL and L.pad == L.pads[1], ""); _go(L, 150)
 	px = L.fighters[1].pos.x; _pa(0, 0, 1.0); _go(L, 20); _pa(0, 0, 0.0); ck("...the controller does not move the one on the screen", absf(L.fighters[1].pos.x - px) < .01, "")
+	# the tile select screen: a portrait is clicked or dragged under the hand, and the tabs at the top switch the mode
+	Lob.last = {}; Lob.rematch = false; L = _lobby([], 0); m.queue_redraw(); await m.get_tree().process_frame; await m.get_tree().process_frame; var lob = L.lobby
+	ck("the portraits are a row of tiles, one per fighter", lob.tiles_hit.size() == preload("res://scripts/fight/roster.gd").LIST.size(), str(lob.tiles_hit.size()))
+	var tap := InputEventScreenTouch.new(); tap.pressed = true; tap.index = 0; L.handle_touch(tap, (lob.tiles_hit[3][0] as Rect2).get_center()); L.tick(DT)
+	ck("click a portrait: the hand moves there and takes that fighter", lob.seats[0].who == "jeff" and lob.models[0].who == "jeff" and lob.hand_tile[0] == 3 and lob.hand_pop[0] > 0.0, "%s %s tile %d" % [lob.seats[0].who, lob.models[0].who, lob.hand_tile[0]])
+	var drag := InputEventScreenDrag.new(); drag.index = 0; L.handle_touch(drag, (lob.tiles_hit[4][0] as Rect2).get_center()); L.tick(DT)
+	var rel := InputEventScreenTouch.new(); rel.pressed = false; rel.index = 0; L.handle_touch(rel, Vector2.ZERO)
+	ck("drag the hand across the tiles: each portrait it touches is taken", lob.seats[0].who == "mama" and lob.hand_tile[0] == 4, "%s tile %d" % [lob.seats[0].who, lob.hand_tile[0]])
+	for i in 24: L.tick(DT)
+	ck("the hand settles on its tile", absf(lob.hand_x[0] - float(lob._tile_cx[4])) < 1.5, "%.1f vs %.1f" % [lob.hand_x[0], lob._tile_cx[4]])
+	var R2: float = m._right(); var tabw := 124.0; var tx0 := R2 * .5 - tabw * 2.0 - 12.0
+	m.queue_redraw(); await m.get_tree().process_frame; await m.get_tree().process_frame
+	L.handle_touch(tap, Vector2(tx0 + 3 * (tabw + 8.0) + tabw * .5, 22.0)); ck("the mode tabs at the top switch the mode", lob.mode == "teams", lob.mode)
+	L.handle_touch(tap, Vector2(tx0 + tabw * .5, 22.0)); ck("...all the way back: practice", lob.mode == "practice", lob.mode)
+	L.handle_touch(tap, (lob.tiles_hit[1][0] as Rect2).get_center()); L.tick(DT)
+	ck("Jake's portrait can be picked in practice too, as the gold twin", lob.seats[0].who == "jake" and lob.models[0].who == "jake" and lob.models[0].skin == 5 and lob.hand_tile[0] == 1, "%s skin %d tile %d" % [lob.seats[0].who, lob.models[0].skin, lob.hand_tile[0]])
+	L.handle_touch(rel, Vector2.ZERO)
 	m.start_run("a2_4b", 0); L = m.boss; ck("the real level: no lobby, one player, Jake and his intro", not L.test and not L.practice and L.lobby == null and L.solo and L.cut.on and L.fighters.size() == 2 and not L.brain.dummy and L.pads[0].only == Pad_.ANY and L.jake.lives == 3, L.phase); _go(L, 60)
 	# somebody plays Jake
 	for how in [-1, 0]:
@@ -938,6 +957,29 @@ func _party(pics: bool) -> void:
 func _pic(L, n: String) -> void:
 	L.set_viewports_frozen(false); L.camera.track(1.0, true); for b in L.fighters: b.draw_pose(DT)
 	await shot(n)
+# The select-screen portraits: one bust of each fighter on the lobby stage, as a square PNG (needs a display: run without --headless).
+func _portraits() -> void:
+	var Roster_ = preload("res://scripts/fight/roster.gd")
+	var dir := ProjectSettings.globalize_path("res://art/fight/portraits"); DirAccess.make_dir_recursive_absolute(dir)
+	Lobby_.last = {}; Lobby_.rematch = false; m.start_run("a2_0", 0); var L = m.boss; var lb = L.lobby
+	L.set_viewports_frozen(false); lb.mode = "ffa"; L.fx.visible = false
+	# who: [how far the camera stands, how far above (+) or below (-) his head the middle of the picture is]
+	var framing := {"hero": [1.95, 0.05], "jake": [1.62, -0.05], "patrick": [1.66, -0.06], "jeff": [1.85, 0.02], "mama": [1.58, -0.06]}
+	var cam := Camera3D.new(); cam.fov = 26.0; cam.near = .05; cam.far = 200.0; L.world.add_child(cam)
+	for who in Roster_.LIST:
+		lb.seats[0] = lb.seat(who, Pad_.LOCAL); lb._stand(0)
+		for i in 24: L.tick(DT)
+		var b = lb.models[0]; b.rig.rotation.y = 0.12
+		var hd: Vector3 = b.rig.pts.get("HD", Vector3(b.pos.x, 1.55, 0))
+		var fr: Array = framing.get(who, [1.62, -0.06])
+		cam.current = true; cam.look_at_from_position(Vector3(hd.x + 0.06, hd.y + fr[1], hd.z + fr[0]), Vector3(hd.x, hd.y + fr[1], hd.z), Vector3.UP)
+		L.vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		for i in 3: await m.get_tree().process_frame
+		var img: Image = L.vp.get_texture().get_image(); var sz: Vector2i = img.get_size(); var side: int = mini(sz.y, sz.x)
+		var out_img := img.get_region(Rect2i((sz.x - side) / 2, 0, side, side)); out_img.resize(320, 320, Image.INTERPOLATE_LANCZOS)
+		var path := "%s/%s.png" % [dir, who]; out_img.save_png(path)
+		print("portrait ", who, " hd ", hd, " img ", sz, " -> ", path)
+	lb.seats[0] = null; lb._stand(0); L.fx.visible = true; cam.queue_free(); L.arena.cam.current = true
 # N whole fights of four computers: nothing may break, somebody must win
 func _brawl(n: int) -> void:
 	for i in n:
