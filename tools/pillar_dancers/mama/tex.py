@@ -106,7 +106,7 @@ def skin_base(P, face=False):
     """spray tan: patchy orange-brown with redder joints"""
     a = np.broadcast_to(hx("c98058"), P.shape).copy(); n = fbm(P, 22); m = fbm(P + 3, 70)
     a = mix(a, hx("b5683f"), .32 * ss(.05, .7, n)); a = mix(a, hx("dc9a74"), .30 * ss(.05, .7, -n)); a *= (1 + .035 * m)[..., None]
-    f = noise(P, 900); a = mix(a, hx("8a4a2c"), .35 * ss(1.35, 1.75, f) * ss(-.2, .4, noise(P, 9)))              # freckles
+    f = noise(P, 900); a = mix(a, hx("8a4a2c"), (.16 if face else .35) * ss(1.35, 1.75, f) * ss(-.2, .4, noise(P, 9)))              # freckles
     return a, .00006 * noise(P, 1500) + .00004 * noise(P, 3100, 5)
 
 
@@ -163,17 +163,42 @@ def body():
     save("body_albedo", A); save("body_normal", normal_from(H, P, mask) * .5 + .5, N // 2); save("body_orm", np.stack([.35 + .65 * ao, R, M], -1), N // 2)
 
 
+def human(A, H, R, P, x, y, z, no):
+    """her face as skin instead of vinyl: blotchy blood colour, pores, creases, and shine only where a face is oily"""
+    ax = np.abs(x); f = ss(-.03, -.085, y) * ss(1.545, 1.572, z); G = lambda cx, cz, sx, sz: np.exp(-((ax - cx) / sx) ** 2 - ((z - cz) / sz) ** 2) * f
+    nose, wing, cheek, chin, fore = G(0, 1.622, .013, .012), G(.013, 1.614, .006, .007), G(.045, 1.618, .020, .018), G(0, 1.556, .016, .010), G(0, 1.695, .045, .018)
+    blot = fbm(P, 95); mott = fbm(P + 5, 260); veins = ss(.80, 1.25, 1 - np.abs(noise(P, 330, 4)) * 3) * ss(.0, .6, noise(P, 60, 8))
+    A = mix(A, hx("a8452f"), np.clip(.24 * nose + .34 * wing + .20 * cheek + .20 * chin, 0, .5) * (.75 + .5 * ss(-.5, .6, blot)))                    # blood under the thin skin
+    A = mix(A, hx("c99a62"), .22 * fore); A = mix(A, hx("7d5a4c"), .20 * G(0, 1.588, .020, .006)); A = mix(A, hx("6f4a52"), .30 * G(.026, 1.633, .013, .0045))    # sallow forehead, upper lip, tired eyes
+    A = A * (1 + .070 * blot + .055 * mott)[..., None]; A = mix(A, hx("b03a30"), .30 * veins * np.clip(cheek + wing, 0, 1))
+    for cx, cz, r in ((.041, 1.592, .0016), (-.050, 1.603, .0012), (-.012, 1.553, .0017), (.018, 1.690, .0014), (-.031, 1.698, .0011)):              # spots she picked at
+        d = np.sqrt((x - cx) ** 2 + (z - cz) ** 2); A = mix(A, hx("a5322a"), .55 * g2(d, r * 1.5) * f); H = H + .00030 * g2(d, r) * f
+    # pores: small pits, biggest on nose and inner cheeks; between them the fine criss-cross of skin
+    size = np.clip(.45 + .75 * nose + .6 * wing + .55 * G(.030, 1.622, .016, .014) + .25 * fore + .3 * chin, 0, 1.2); pit = ss(.30, .95, noise(P, 640, 2)) + .6 * ss(.4, 1.0, noise(P + .01, 980, 6))
+    H = H - .000125 * pit * size * f - .000045 * np.abs(noise(P * [1, 1, 1.6], 760, 11)) * f; A = A * (1 - .055 * pit * size * f)[..., None]
+    # creases: forehead, between the brows, crow's feet, under the eye, nose to mouth
+    wob = .0016 * noise(P, 45, 3); cr_ = np.zeros_like(x)
+    for zz, k in ((1.6880, .26), (1.6965, .34)): cr_ += k * g2(z - zz - wob - 2.2 * x * x, .0012) * ss(.040, .024, ax) * (.55 + .45 * ss(-.4, .4, noise(P, 70, 5)))
+    dx, dz = ax - .0465, z - 1.6455
+    for a in (-.42, -.05, .34): cr_ += .38 * g2(dz - a * dx + .3 * wob, .0007) * ss(.001, .004, dx) * ss(.017, .009, dx)
+    ex = ax - .0295; cr_ += .55 * g2(z - 1.6335 - 14 * ex * ex + .25 * wob, .0008) * ss(.019, .011, np.abs(ex)); cr_ += .22 * g2(z - 1.6290 - 11 * ex * ex + .3 * wob, .0008) * ss(.017, .009, np.abs(ex))
+    t = np.clip((1.614 - z) / .034, 0, 1); cr_ += .50 * g2(ax - .0175 - .0135 * t ** .8 + .4 * wob, .0026) * ss(1.616, 1.608, z) * ss(1.577, 1.587, z)
+    cr_ = np.clip(cr_, 0, 1.2) * f; H = H - .00034 * cr_; A = mix(A, A * hx("c08070"), .42 * cr_)
+    oil = np.clip(.9 * nose + .75 * G(0, 1.692, .026, .013) + .45 * G(.048, 1.627, .013, .006) + .35 * chin, 0, 1); r = .60 - .17 * oil + .05 * blot + .06 * mott + .10 * pit * size
+    return A, H, R * (1 - f) + r * f
+
+
 HL_A, HL_Z = [0, 25, 45, 60, 75, 88, 105, 125, 150, 180], [1.722, 1.719, 1.706, 1.690, 1.655, 1.640, 1.645, 1.600, 1.570, 1.562]
 def head():
     N = int(2048 * SC); m = D["Skin_mat"] == 1; uv = np.concatenate([D["Skin_uv"][m], D["Hair_uv"]]); cat = lambda a, b: np.concatenate([D["Skin_" + a][m], b])
     nh = len(D["Hair_uv"]); (P, no, ao, lip, lid), tg = raster(uv, [cat("o", D["Hair_o"]), cat("n", D["Hair_n"]), cat("ao", D["Hair_ao"]), cat("lip", np.zeros((nh, 3))), cat("lid", np.zeros((nh, 3)))], cat("tag", D["Hair_tag"]), N); mask = tg >= 0
     P = fill(P, mask); no = fill(no, mask); ao = fill(ao, mask)[..., 0]; lip = fill(lip, mask)[..., 0]; lid = fill(lid, mask)[..., 0]; tg = fill(tg, mask); x, y, z = [P[..., i].astype(float) for i in range(3)]; ax = np.abs(x)
     vv, uu = np.meshgrid(1 - (np.arange(N) + .5) / N, (np.arange(N) + .5) / N, indexing="ij")
-    A, H = skin_base(P); R = .46 + .06 * noise(P, 80); M = np.zeros_like(R); ex, ey, ez = D["eye"][0]; fr = y < -.06
+    A, H = skin_base(P, True); R = .52 + .06 * noise(P, 80); M = np.zeros_like(R); ex, ey, ez = D["eye"][0]; fr = y < -.06
     # contour, blush, highlight
     A = mix(A, hx("d8405c"), .42 * np.exp(-((ax - .054) / .017) ** 2 - ((z - 1.608 - .35 * (ax - .054)) / .012) ** 2) * fr); A = mix(A, hx("96502f"), .35 * np.exp(-((z - 1.588 - .55 * (ax - .06)) / .008) ** 2) * ss(.035, .055, ax) * fr)
     A = mix(A, hx("ffd9b8"), .40 * np.exp(-(x / .0045) ** 2) * (z > 1.612) * (z < 1.66) * fr); A = mix(A, hx("ffd9b8"), .35 * np.exp(-((ax - .050) / .012) ** 2 - ((z - 1.625) / .005) ** 2) * fr); R -= .14 * np.exp(-((ax - .050) / .014) ** 2 - ((z - 1.624) / .007) ** 2) * fr
-    A = mix(A, hx("b45444"), .30 * np.exp(-(x / .014) ** 2 - ((z - 1.607) / .008) ** 2) * fr)
+    A = mix(A, hx("b45444"), .30 * np.exp(-(x / .014) ** 2 - ((z - 1.607) / .008) ** 2) * fr); A, H, R = human(A, H, R, P, x, y, z, no)
     # eyeshadow: electric blue, lilac towards the brow, shimmer; winged liner; tired red under-eye
     dx, dz = ax - ex, z - ez; near = fr & (np.abs(dx) < .036) & (tg == T["skin"])
     sh = np.exp(-np.clip(np.abs(dx - .003) / .0235, 0, 9) ** 4) * ss(-.002, .004, dz) * ss(.0205 + .12 * np.clip(dx, 0, 1), .010, dz) * near; A = mix(A, hx("b48cff"), .62 * sh); core = np.maximum(ss(.0008, .0035, lid) * near, sh * ss(.0135, .008, dz)); shim = ss(1.2, 1.9, noise(P, 2600)); A = mix(A, hx("1fa0f0"), .88 * core); A = mix(A, hx("d8f4ff"), .7 * core * shim); R = R * (1 - .5 * core)
@@ -183,11 +208,11 @@ def head():
     # brows: thin, over-plucked, drawn on
     t = (ax - .0135) / .040; bz = ez + .0195 + .0125 * np.sin(np.clip(t, 0, 1) * 2.25) * 1.0 - .006 * np.clip(t, 0, 1) ** 2; bw = .0024 * (1 - .75 * np.clip(t, 0, 1) ** 2); br = ss(bw + .0006, bw - .0004, np.abs(z - bz)) * (t > 0) * (t < 1) * fr; A = mix(A, hx("3a1c12"), .93 * br); H += .0003 * br
     # lips: dark liner, glossy bubble-gum pink
-    L = lip / D["Skin_lip"].max(); lm = ss(.07, .16, L); ln = lm * ss(.36, .20, L); A = mix(A, hx("f0408e"), .95 * lm); A = mix(A, hx("8a1a40"), .80 * ln); cr_ = noise(P * [1, .4, .15], 900); A = mix(A, hx("ff9cc8"), .30 * lm * ss(.5, .9, L)); H += lm * .00012 * cr_; R = R * (1 - lm) + lm * .10
+    L = nd.gaussian_filter(lip, 7 * SC) / D["Skin_lip"].max(); lm = ss(.07, .16, L); ln = lm * ss(.36, .20, L); A = mix(A, hx("f0408e"), .95 * lm); A = mix(A, hx("8a1a40"), .80 * ln); cr_ = noise(P * [1, .4, .15], 900); A = mix(A, hx("ff9cc8"), .30 * lm * ss(.5, .9, L)); A = A * (1 - .16 * lm * ss(.1, .8, -cr_))[..., None]; H += lm * .00026 * cr_; R = R * (1 - lm) + lm * (.27 + .10 * ss(.0, .8, -cr_))
     A = mix(A, hx("2a120c"), .95 * ss(.0014, .0009, np.sqrt((x + .0185) ** 2 + (z - 1.6005) ** 2)) * fr)                          # beauty mark
     # hairline: scalp pulled back tight to the ponytail, baby hairs laid down with gel
     a = np.degrees(np.abs(np.arctan2(x, -(y + .045)))); zl = np.interp(a, HL_A, HL_Z); d = z - zl; pt = np.array([0, .055, 1.752]); q = P - pt; nn = np.stack([np.arctan2(q[..., 0], -q[..., 1]), np.arctan2(q[..., 2], np.hypot(q[..., 0], q[..., 1]))], -1); fan = np.arctan2(q[..., 0], np.where(np.abs(q[..., 2]) > 1e-5, -q[..., 1] * .6 + q[..., 2] * .8, 1e-5)); strand = np.interp((fan * 160) % 512, np.arange(513), np.r_[(s_ := nd.gaussian_filter1d(rng.normal(size=512), 1.0, mode="wrap") * 1.6), s_[0]])
-    ear = (ax > .0705) & (y > -.075) & (y < .012) & (z > 1.595) & (z < 1.672); sk = np.isin(tg, [T["skin"], T["scalp"]]); hm = ss(-.0010, .0045, d + .0013 * strand + .0030 * noise(P, 120)) * (~ear) * sk; fuzz = ss(-.009, .002, d + .0022 * strand) * (~ear) * sk * .30
+    ear = (ax > .0705) & (((y + .046) / .030) ** 2 + ((z - 1.627) / .037) ** 2 < 1 + .04 * noise(P, 260)); sk = np.isin(tg, [T["skin"], T["scalp"]]); hm = ss(-.0010, .0045, d + .0013 * strand + .0030 * noise(P, 120)) * (~ear) * sk; fuzz = ss(-.009, .002, d + .0022 * strand) * (~ear) * sk * .30
     C = np.broadcast_to(hx("4a2513"), P.shape) * (1 + .30 * strand)[..., None]; C = mix(C, hx("9a5c30"), .35 * ss(.6, 1.6, strand)); A = mix(A, hx("5a3020"), fuzz); A = mix(A, C, hm); H = H * (1 - hm) + hm * .0005 * strand; R = R * (1 - hm) + hm * (.40 - .06 * strand)
     # mouth, sockets, tongue, teeth (one gold)
     for k, c, r_ in (("mouth", "7a2230", .35), ("socket", "c06a5c", .5), ("tongue", "d85a70", .3)): w_ = tg == T[k]; A = np.where(w_[..., None], hx(c) * (1 + .1 * noise(P, 200))[..., None], A); R = np.where(w_, r_, R)
@@ -207,7 +232,7 @@ def head():
     pk = mix(np.broadcast_to(hx("ff2a92"), P.shape), hx("ff8ad0"), .55 * ss(.3, 1.6, sx)); pk = mix(pk, hx("b00c60"), .6 * ss(.2, 1.5, -sx)); C = mix(base, pk, dye); C *= (1 + .10 * np.cos(fu * 4 * math.pi))[..., None]; A = np.where(HS[..., None], C, A); H = np.where(HS, .00055 * sx, H); R = np.where(HS, .36 - .05 * sx, R); M = np.where(HS, 0, M); ao = np.where(HS, .8 + .2 * ss(.98, .8, t), ao)
     A = A * np.where(HS, 1, (.62 + .38 * ss(.05, .8, ao)))[..., None]; mk = mask & ~HS; nm = normal_from(H, P, mk)
     hn = normal_from(H, np.stack([uu * .10 / cw * 1.0, vv * .55 / (y1 - y0), vv * 0], -1), HS); nm = np.where(HS[..., None], hn, nm)
-    save("head_albedo", A); save("head_normal", nm * .5 + .5, N // 2); save("head_orm", np.stack([.35 + .65 * ao, R, M], -1), N // 2)
+    save("head_albedo", A); save("head_normal", nm * .5 + .5); save("head_orm", np.stack([.35 + .65 * ao, R, M], -1), N // 2)
 
 
 def acc():

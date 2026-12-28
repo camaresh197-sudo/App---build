@@ -263,12 +263,14 @@ crew dancing in one unison arc behind Jeff.
   −0.83 dBFS, 0 clipped).
 - Push gate: `godot --headless --path godot/hula --import` then `godot --headless --path godot/hula --quit-after 120 -- --smoke`.
 
-## Audit of the trashy mama's model, 2026-12-28 (user: "audit trashy mama's model"), nothing changed
+## Audit of the trashy mama's model, 2026-12-28 (user: "audit trashy mama's model")
 Checked: `tools/pillar_dancers/mama/mama.blend` (rest, 18 face shapes, 11 clips), the glb's numbers, 15 cutscene stills. 36,494 tris, weights clean, no flipped faces.
 1. Moves that snap: `mama_pop` frames 82-83 (head 48 cm in 1/30 s) and `mama_drop` 88-89 (hands 60 cm); `mama_stomp` 57 is fast too (37 cm).
 2. Fingertips inside the belly in `mama_idle` (about 4 cm, whole clip). The script flags other clips as well, but its nearest-face test also counts hands resting on thighs.
 3. The scrunchie sits 22 mm off the scalp and nothing joins the ponytail to the head; the swept fringe ends in a cut edge that hovers over the crown.
-4. A skin-coloured point sticks out above each ear seen from the side.
+4. FIXED: a skin-coloured point above each ear (the hair paint skipped a box around the ear; now an oval).
 5. The tube top pulls into a hanging strip at the back edge when she bends (`mama_drop` 76); nipple bumps are sculpted into it.
-6. Smaller: smeared, uneven soles, 11 mm above the floor in nearly every clip; v_EE, v_IH and v_S look nearly the same; hard-edged lips; stray lower lashes.
+6. Smaller: smeared, uneven soles, 11 mm above the floor in nearly every clip; v_EE, v_IH and v_S look nearly the same; stray lower lashes.
+User, 2026-12-28: "Her face looks very plastic". DONE in `tex.py` `human()`: pores, faint creases, blood colour, spots, shine only on nose, forehead, cheekbones and chin; chapped, less glossy lips
+with a round outline; face normal map now 2048. Only the head textures changed (mesh, weights, shapes compared equal). Hair is still very glossy.
 In the game she is small; she is largest at about 40, 46 and 72 s, where 1 shows most.
