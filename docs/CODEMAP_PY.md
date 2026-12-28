@@ -20,6 +20,7 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
 | `tools/pillar_dancers/goofy/parts.py` | 1034 | 13136 |
 | `tools/pillar_dancers/hybrid/parts.py` | 917 | 10914 |
 | `tools/pillar_suit/build_suit.py` | 2070 | 22573 |
+| `tools/taquito/geo.py` | 291 | 10968 |
 | `tools/title/build_title_song.py` | 400 | 13962 |
 | `tools/title/scenes.py` | 629 | 34235 |
 | `tools/trump_anthem/bake_trump_anthem.py` | 1008 | 15308 |
@@ -646,6 +647,58 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
 1934  def clear_scene
 1943  def mb_to_mesh
 1969  def main
+```
+
+## `tools/taquito/geo.py`
+
+```text
+   7  def ss
+   8  def W1
+   9  def WB
+  13  def normals
+  17  def add
+  24  def gridF
+  26  def gridUV
+  27  def spline
+  30  def sweep
+  39  def mir
+  41  def both
+  46  def rad
+  47  def lump
+  48  def surf
+  52  def bodyW
+  57  def warp
+  59  def fields
+  71  def relief
+  77  def axis_list
+  80  def skin
+  81  def deltas
+  86  def jawW
+  88  def headjaw
+  96  def cut
+ 108  def teeth
+ 120  def sheet
+ 126  def roll
+ 142  def cap
+ 156  def stW
+ 157  def stK
+ 166  def limb
+ 175  def seg
+ 177  def smin
+ 178  def march
+ 185  def glove
+ 202  def ringx
+ 204  def lathe
+ 212  def boot
+ 219  def slab
+ 232  def vest
+ 235  def vestW
+ 246  def zf
+ 251  def lobe
+ 259  def rbox
+ 266  def hol
+ 277  def hat
+ 279  def hadd
 ```
 
 ## `tools/title/build_title_song.py`

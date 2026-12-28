@@ -50,6 +50,22 @@ func step(me: Fighter) -> void:
 		if me.move == "puke" and n >= 24 and n < 44 and not me.cmd.down("special"): me.cf = 44.0      # keeps coming while the button is held
 		if me.move == "puddle" and n == 22 and int(me.cf - me.rate) < n: me.L.puke.make_puddle(me, me.pos.x + me.face * .85, me.pos.y)
 		if me.move == "rise" and n == 3 and int(me.cf - me.rate) < n: me.vel.x = me.cmd.stick.x * 6.5
+	if me.mv.has("chili_dog") and n == 2 and int(me.cf - me.rate) < n:
+		var mp: Vector3 = me.rig.pts.get("HD", Vector3(me.pos.x, me.pos.y + 1.5, 0.2))
+		for _i in 8: me.L.fx.add(me.L.fx.H, mp + Vector3(me.face * .12, -.05, .15), Vector3(randf_range(-.8, .8) + me.face * .9, randf_range(.3, 1.5), randf_range(-.2, .5)), .45, .045, 0.0, Color("73290e") if _i % 2 == 0 else Color("ffd224"), 0, 0.0, .6, -7.5)
+	if me.mv.has("chili_jet"):
+		var cj: Array = me.mv.chili_jet
+		if n == int(cj[0]) and int(me.cf - me.rate) < n:
+			me.vel.x = me.cmd.stick.x * 6.5; me.L.cam_kick(.22)
+			me.L.fx.ring(me.pos + Vector2(0, .25), 1.6, Color("ff4818"), true)
+			me.L.fx.burst(me.pos + Vector2(0, .35), Color("cc2808"), 10, 6.5)
+			me.L.fx.burst(me.pos + Vector2(0, .35), Color("ffd224"), 7, 5.5)
+		if n >= int(cj[0]) and n <= int(cj[1]) and n % 2 == 0 and int(me.cf - me.rate) < n:
+			var jp: Vector3 = me.rig.pts.get("PE", Vector3(me.pos.x, me.pos.y + .7, 0)) + Vector3(0, -.18, 0)
+			for _i in 3:
+				var c := Color("ff5814") if _i == 0 else (Color("cc2808") if _i == 1 else Color("ffd224"))
+				me.L.fx.add(me.L.fx.G, jp + Vector3(randf_range(-.18, .18), 0, randf_range(-.12, .12)), Vector3(randf_range(-1.6, 1.6), randf_range(-9.5, -5.5), randf_range(-.4, .4)), .28, .22, .35, c, 0, 0.0, 1.2, -4.0)
+			me.L.fx.smoke(Vector2(jp.x, jp.y), .26)
 	if flying and not (me.move in ["rise", "rocket", "sspec"] and n < 30): me._drift(0.85)
 	var s := me.cmd.stick
 	if me.move in ["jab1", "jab2"] and n >= 7:      # jab cancel: shield, duck or turn before the last hit

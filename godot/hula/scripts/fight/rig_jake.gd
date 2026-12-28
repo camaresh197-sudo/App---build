@@ -329,17 +329,22 @@ func outfit(skin: int) -> void:
 # what hangs off him this frame, and what his face makes of it
 func dress(me, L, dt: float) -> void:
 	# his hands: a controller hangs by its strap while a gun is out
-	var gn: String = ""; var foe = me.foe
+	var gn: String = ""; var foe = me.foe; var dog := false; var jet := false
 	if me.st == "attack" and me.mv.has("gun"): var q: Array = me.mv.draw; if me.cf >= q[0] and me.cf < q[1]: gn = me.mv.gun
+	if me.st == "attack" and me.mv.has("chili_dog"): var cd: Array = me.mv.chili_dog; dog = me.cf >= cd[0] and me.cf < cd[1]
+	if me.st == "attack" and me.mv.has("chili_jet"): var cj: Array = me.mv.chili_jet; jet = me.cf >= cj[0] and me.cf <= cj[1]
 	if not L.cut.on:
-		for s in ["L", "R"]: var k: String = me.nm("Gun" + s).right(1); hold["Gun" + k] = "hand" if s in gn else ""; hold["Pad" + k] = "hang" if s in gn or me.st in ["grab", "hold", "pummel", "throw"] else "hand"      # hands free to grab with
+		for s in ["L", "R"]: var k: String = me.nm("Gun" + s).right(1); hold["Gun" + k] = "hand" if s in gn else ""; hold["Pad" + k] = "hang" if s in gn or dog or me.st in ["grab", "hold", "pummel", "throw"] else "hand"      # hands free to grab or chomp a chili dog
 		hide_bones["prop_chest_pistol"] = 0.0 if gn != "" else 1.0
+		hide_bones["prop_chili_dog"] = 1.0 if dog else 0.0
 		# the eyes on the visor follow how the fight is going for him
 		var want := "calm"; var near: float = absf(foe.pos.x - me.pos.x)
 		if me.st == "hurt": want = "hurt"
 		elif me.st == "tumble": want = "shock"
 		elif me.st in ["down", "stun"]: want = "dizzy"
 		elif gn != "": want = "aim"
+		elif jet: want = "fire"
+		elif dog: want = "happy"
 		elif me.st == "held": want = "shock"
 		elif me.st in ["hold", "pummel", "throw"]: want = "smug"
 		elif me.move == "trap": want = "smug"
@@ -354,7 +359,7 @@ func dress(me, L, dt: float) -> void:
 		elif me.st == "attack" or near < 2.6: want = "angry"
 		if want in ["calm", "angry", "smug"] and fmod(L.clock, 3.1) < .12: want = "blink"
 		if L.phase != "end" or L.end_t < 1.9 or me in L.winners: screen(want)
-		face("hurt" if want == "hurt" else ("yell" if me.st in ["power", "charge"] or (me.st == "attack" and me.mv.get("smash", false)) else ("grin" if want in ["happy", "gg", "aim"] else "angry")))
+		face("hurt" if want == "hurt" else ("chew" if dog else ("yell" if jet or me.st in ["power", "charge"] or (me.st == "attack" and me.mv.get("smash", false)) else ("grin" if want in ["happy", "gg", "aim"] else "angry"))))
 	# belly swells for his belly moves
 	var bl: Array = me.mv.get("belly", []) if me.st == "attack" else []
 	fat = move_toward(fat, .42 if bl and me.cf >= bl[0] and me.cf <= bl[1] else 0.0, dt * 6.0)

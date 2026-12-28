@@ -260,6 +260,14 @@ func _close_up(L) -> void:
 			if got: _ax(1, 0.0)
 		ck("up special from under the corner at %.1f, %.1f grabs the ledge" % [q[0] * q[1], q[2]], got, "%s %s" % [h.st, h.pos])
 		_btn(2, false); _ax(1, 0.0); L.puke.clear()
+	# Jake's chili dog up special: holds chili dog on bite, blasts downward chili_blast projectile, and launches skyward
+	_reset(L); j.pos = Vector2(0.0, 2.0); j.ground = false; j.used = {}; j.vel = Vector2.ZERO; h.pos = Vector2(-4.0, 0.0)
+	var b0: int = L.bullets.size(); j.attack("rise"); _go(L, 3)
+	var dog_vis: bool = float(j.rig.hide_bones.get("prop_chili_dog", 0.0)) > 0.5
+	_go(L, 5); var fired_chili: bool = L.bullets.size() > b0; var vy_launch: float = j.vel.y
+	_go(L, 12); var dog_off: bool = float(j.rig.hide_bones.get("prop_chili_dog", 0.0)) < 0.1 and j.pos.y > 4.0
+	ck("jake chili dog up special shows dog, blasts chili projectile, and launches skyward", dog_vis and fired_chili and vy_launch > 15.0 and dog_off, "dog=%s proj=%s vy=%.1f y=%.2f" % [dog_vis, fired_chili, vy_launch, j.pos.y])
+	_go(L, 60)
 	L.brain.off = false
 
 # the grab, its throws and the stage's rounded end, as pictures: DIR 0 fight grabs

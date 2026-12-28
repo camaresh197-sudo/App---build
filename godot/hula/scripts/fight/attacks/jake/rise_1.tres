@@ -4,12 +4,12 @@
 
 [resource]
 script = ExtResource("1_f6lvd")
-damage = 4.0
+damage = 5.0
 base_knockback = 66.0
 knockback_growth = 6.0
 launch_angle = 84.0
-radius = 1.0
-bone = "CH"
+radius = 1.15
+bone = "PE"
 id = 1
-effect = "l"
+effect = "m"
 either_side = true

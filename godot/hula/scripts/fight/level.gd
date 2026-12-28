@@ -486,8 +486,17 @@ func fire_proj(b, kind: String) -> void:
 			atk = _proj_atk(11.0, 46.0, 72.0, 44.0, 0.34, "h", "goo")
 			var cap2 := CapsuleMesh.new(); cap2.radius = .10; cap2.height = .32; mk.call(cap2, col, Vector3.ZERO, Vector3(0, 0, .4), 0.0)
 			sfx("whoosh_h", b, .95); fx.burst(_2(p), col, 5, 4.0)
+		"chili_blast":
+			p = b.rig.pts.get("PE", Vector3(b.pos.x, b.pos.y + .7, 0)) + Vector3(0, -.22, 0)
+			col = Color("d8320e"); v = Vector2(-b.face * 1.4, -13.5); g = 12.0; life = 1.1; hit_sfx = "splat"; burst_r = 1.45
+			atk = _proj_atk(9.0, 42.0, 62.0, 270.0, 0.44, "h", "goo")
+			arena.put(mi, arena.kit.get("GutsSausage", CapsuleMesh.new()), null, Vector3.ZERO, Vector3(0, 0, .5), Vector3.ONE * 1.25, false)
+			if arena.kit.has("GutsBun"): arena.put(mi, arena.kit["GutsBun"], null, Vector3(.08, -.06, .04), Vector3(.4, .2, 0), Vector3.ONE * 1.05, false)
+			var msp := SphereMesh.new(); msp.radius = .11; msp.height = .22; mk.call(msp, Color("ffd224"), Vector3(-.08, .08, .05), Vector3.ZERO, .5)
+			var csp := SphereMesh.new(); csp.radius = .13; csp.height = .26; mk.call(csp, Color("ff4a12"), Vector3(0, .12, -.04), Vector3.ZERO, .65)
 	mi.position = Vector3(p.x, p.y, 0.0)
-	bullets.append({"p": _2(p), "v": v, "g": g, "by": b, "n": mi, "life": life, "atk": atk, "col": col, "sfx": hit_sfx, "burst": burst_r})
+	var bcol := Color("76a83a") if kind == "jeff_turd" else col
+	bullets.append({"p": _2(p), "v": v, "g": g, "by": b, "n": mi, "life": life, "atk": atk, "col": col, "bcol": bcol, "sfx": hit_sfx, "burst": burst_r})
 func _bullets() -> void:
 	for q in bullets:
 		var g: float = float(q.get("g", 0.0))
@@ -509,7 +518,7 @@ func _bullets() -> void:
 			q.life = -1.0; fx.burst(q.p, col, 8, 5.5)
 			var br: float = float(q.get("burst", 0.0))
 			if br > 0.0:
-				sfx("splat", q.by, .9); fx.ring(Vector2(q.p.x, .12), br, Color("76a83a"), true)
+				sfx("splat", q.by, .9); fx.ring(Vector2(q.p.x, .12), br, q.get("bcol", col), true)
 				for o in foes(q.by):
 					if o.st in ["dead", "scene", "float"] or o.inv > 0: continue
 					if o._mid().distance_to(Vector2(q.p.x, .25)) < br + .35: strike(q.by, o, q.atk, 1 if o.pos.x >= q.p.x else -1, o._mid(), "", false)
