@@ -114,7 +114,7 @@ func begin(how: String, seats: Array, ready := []) -> void:
 	elif mode == "ffa": for i in them.size(): them[i]["team"] = i
 	fighters = []; pads = []; brains = []; pad = null; solo = them.size() == 2 and mode == "coop"
 	for i in them.size():
-		var q: Dictionary = them[i]; var b = ready[i] if i < ready.size() else enlist(q, i)
+		var q: Dictionary = them[i]; var b = ready[i] if i < ready.size() and ready[i] != null else enlist(q, i)
 		b.slot = i; b.seat = int(q.get("seat", i)); b.team = int(q.team); fighters.append(b); bump[i] = 0.0
 		var pd = null
 		if b.human: pd = Pad.new(int(q.dev)); if pad == null or pd.only == Pad.LOCAL: pad = pd

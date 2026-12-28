@@ -901,7 +901,11 @@ func _party(pics: bool) -> void:
 	Lob.last = {}; Lob.rematch = false; L = _lobby([], 0); m.queue_redraw(); await m.get_tree().process_frame; await m.get_tree().process_frame; var lob = L.lobby
 	ck("the portraits are a row of tiles, one per fighter", lob.tiles_hit.size() == preload("res://scripts/fight/roster.gd").LIST.size(), str(lob.tiles_hit.size()))
 	var tap := InputEventScreenTouch.new(); tap.pressed = true; tap.index = 0; L.handle_touch(tap, (lob.tiles_hit[3][0] as Rect2).get_center()); L.tick(DT)
-	ck("click a portrait: the hand moves there and takes that fighter", lob.seats[0].who == "jeff" and lob.models[0].who == "jeff" and lob.hand_tile[0] == 3 and lob.hand_pop[0] > 0.0, "%s %s tile %d" % [lob.seats[0].who, lob.models[0].who, lob.hand_tile[0]])
+	ck("click a portrait: the hand moves there and takes that fighter", lob.seats[0].who == "jeff" and lob.models[0] == null and lob.hand_tile[0] == 3 and lob.hand_pop[0] > 0.0, "%s tile %d" % [lob.seats[0].who, lob.hand_tile[0]])
+	var sw0 := Time.get_ticks_usec()
+	for _k in 20: lob.swap(0, 1)
+	var sw_ms := float(Time.get_ticks_usec() - sw0) / 1000.0
+	ck("rapid character switches have no 3D reload lag (<15ms for 20 switches)", sw_ms < 15.0 and lob.models[0] == null, "%.2f ms" % sw_ms)
 	var drag := InputEventScreenDrag.new(); drag.index = 0; L.handle_touch(drag, (lob.tiles_hit[4][0] as Rect2).get_center()); L.tick(DT)
 	var rel := InputEventScreenTouch.new(); rel.pressed = false; rel.index = 0; L.handle_touch(rel, Vector2.ZERO)
 	ck("drag across tiles and release: takes Mama and locks cursor", lob.seats[0].who == "mama" and lob.hand_tile[0] == 4 and lob.seats[0].ready, "%s tile %d ready %s" % [lob.seats[0].who, lob.hand_tile[0], lob.seats[0].ready])
@@ -913,12 +917,12 @@ func _party(pics: bool) -> void:
 	L.handle_touch(tap, Vector2(tx0 + 3 * (tabw + 8.0) + tabw * .5, 22.0)); ck("the mode tabs at the top switch the mode", lob.mode == "teams", lob.mode)
 	L.handle_touch(tap, Vector2(tx0 + tabw * .5, 22.0)); ck("...all the way back: practice", lob.mode == "practice", lob.mode)
 	L.handle_touch(tap, (lob.tiles_hit[1][0] as Rect2).get_center()); L.tick(DT)
-	ck("Jake's portrait can be picked in practice too, as the gold twin", lob.seats[0].who == "jake" and lob.models[0].who == "jake" and lob.models[0].skin == 5 and lob.hand_tile[0] == 1, "%s skin %d tile %d" % [lob.seats[0].who, lob.models[0].skin, lob.hand_tile[0]])
+	ck("Jake's portrait can be picked in practice too, as the gold twin", lob.seats[0].who == "jake" and int(lob.seats[0].skin) == 5 and lob.hand_tile[0] == 1, "%s skin %d tile %d" % [lob.seats[0].who, int(lob.seats[0].skin), lob.hand_tile[0]])
 	L.handle_touch(rel, Vector2.ZERO)
 	m.start_run("a2_4b", 0); L = m.boss; ck("the real level: no lobby, one player, Jake and his intro", not L.test and not L.practice and L.lobby == null and L.solo and L.cut.on and L.fighters.size() == 2 and not L.brain.dummy and L.pads[0].only == Pad_.ANY and L.jake.lives == 3, L.phase); _go(L, 60)
 	# somebody plays Jake
 	for how in [-1, 0]:
-		Lob.last = {}; Lob.rematch = false; L = _lobby([0], how); _tap(0, JOY_BUTTON_DPAD_RIGHT); ck("Jake can be chosen in %s" % L.lobby.mode, L.lobby.seats[0].who == "jake" and L.lobby.models[0].skin == 5, str(L.lobby.seats[0]))
+		Lob.last = {}; Lob.rematch = false; L = _lobby([0], how); _tap(0, JOY_BUTTON_DPAD_RIGHT); ck("Jake can be chosen in %s" % L.lobby.mode, L.lobby.seats[0].who == "jake" and int(L.lobby.seats[0].skin) == 5, str(L.lobby.seats[0]))
 		if pics: await _pic(L, "lobby_jake%d" % (how + 1))
 		_tap(0, JOY_BUTTON_A); _tap(0, JOY_BUTTON_A); ck("...and he goes in, in another coat", L.lobby == null and not L.cut.on and L.hero.who == "jake" and L.jake.who == "jake" and L.hero.skin != L.jake.skin and L.hero.human, L.phase); _go(L, 150); L.brain.off = true
 		if pics: await _pic(L, "jake_jake%d" % (how + 1))
@@ -927,10 +931,10 @@ func _party(pics: bool) -> void:
 		if how == 0: L.jake.stocks = 1; L.jake.pos = Vector2(40, 0); L.jake.ground = false; _go(L, 220); ck("...and he can win", L.phase == "end" and L.winners == [L.hero], L.phase); if pics: await _pic(L, "jake_wins")
 	# four controllers
 	L = _lobby([3, 0, 5, 1], 1); var lb = L.lobby
-	ck("four controllers take four places in the order they press", lb.seats.map(func(q): return q.dev) == [3, 0, 5, 1] and L.fighters.size() == 4, str(lb.seats)); _tap(7, JOY_BUTTON_A); ck("a fifth has no place", lb._find(7) < 0 and lb.note != "", lb.note)
-	var was: String = lb.seats[1].who; _tap(0, JOY_BUTTON_DPAD_RIGHT); ck("left and right change the fighter, only his own", lb.seats[1].who != was and lb.models[1].who == lb.seats[1].who and lb.seats[0].who == "hero", "%s" % lb.seats[1].who); _tap(0, JOY_BUTTON_DPAD_LEFT)
+	ck("four controllers take four places in the order they press", lb.seats.map(func(q): return q.dev) == [3, 0, 5, 1], str(lb.seats)); _tap(7, JOY_BUTTON_A); ck("a fifth has no place", lb._find(7) < 0 and lb.note != "", lb.note)
+	var was: String = lb.seats[1].who; _tap(0, JOY_BUTTON_DPAD_RIGHT); ck("left and right change the fighter, only his own", lb.seats[1].who != was and lb.seats[0].who == "hero", "%s" % lb.seats[1].who); _tap(0, JOY_BUTTON_DPAD_LEFT)
 	if pics: await _pic(L, "lobby4")
-	_tap(5, JOY_BUTTON_B); ck("B leaves", lb.seats[2] == null and L.fighters.size() == 3, ""); _tap(5, JOY_BUTTON_A); ck("...and A is back in", lb.seats[2] != null and lb.seats[2].dev == 5, "")
+	_tap(5, JOY_BUTTON_B); ck("B leaves", lb.seats[2] == null and lb.humans().size() == 3, ""); _tap(5, JOY_BUTTON_A); ck("...and A is back in", lb.seats[2] != null and lb.seats[2].dev == 5, "")
 	for d in [3, 0, 5]: _tap(d, JOY_BUTTON_A)
 	ck("it waits for the last one", L.lobby != null, ""); _tap(1, JOY_BUTTON_A); _tap(1, JOY_BUTTON_START); ck("everybody locked + start: free-for-all, no cutscene", L.lobby == null and L.mode == "ffa" and L.phase == "ready" and L.fighters.size() == 4 and L.brains.is_empty(), L.phase); _go(L, 150)
 	var F: Array = L.fighters; ck("four sides, each his own", L.foes(F[0]).size() == 3 and L.standing().size() == 4, "")
@@ -981,7 +985,7 @@ func _portraits() -> void:
 	var Roster_ = preload("res://scripts/fight/roster.gd")
 	var dir := ProjectSettings.globalize_path("res://art/fight/portraits"); DirAccess.make_dir_recursive_absolute(dir)
 	Lobby_.last = {}; Lobby_.rematch = false; m.start_run("a2_0", 0); var L = m.boss; var lb = L.lobby
-	L.set_viewports_frozen(false); lb.mode = "ffa"; L.fx.visible = false
+	L.set_viewports_frozen(false); lb.mode = "ffa"; lb.live_models = true; L.fx.visible = false
 	# who: [how far the camera stands, how far above (+) or below (-) his head the middle of the picture is]
 	var framing := {"hero": [1.95, 0.05], "jake": [1.62, -0.05], "patrick": [1.66, -0.06], "jeff": [1.85, 0.02], "mama": [1.58, -0.06]}
 	var cam := Camera3D.new(); cam.fov = 26.0; cam.near = .05; cam.far = 200.0; L.world.add_child(cam)

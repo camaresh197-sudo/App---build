@@ -26,7 +26,11 @@ static func of(who: String) -> Dictionary: return LIST[who]
 static func names(coop := false) -> Array: return LIST.keys().filter(func(k): return LIST[k].coop or not coop)
 static func next(who: String, d: int, coop := false) -> String:
 	var n := names(coop); return n[posmod(maxi(n.find(who), 0) + d, n.size())]
+static var _clip_cache := {}
 static func moves(who: String): return load("res://scripts/fight/moves_%s.gd" % who)
+static func clips(who: String) -> Dictionary:
+	if not _clip_cache.has(who): _clip_cache[who] = moves(who).clips()
+	return (_clip_cache[who] as Dictionary).duplicate()
 static func frames(who: String): return load("res://scripts/fight/frames_%s.tres" % who)
 static func rig(who: String): return load("res://scripts/fight/rig_%s.gd" % who).new()
 

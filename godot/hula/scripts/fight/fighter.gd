@@ -205,7 +205,7 @@ var front := 0.0                # 1 = turned to the camera
 var stats := {"dealt": 0.0, "best": 0, "kos": 0, "smash": 0, "dodges": 0}
 
 func setup(level, n: String, r, moves) -> void:      # call once he is in the tree
-	L = level; who = n; name = n.capitalize(); rig = r; C = moves.clips(); ST = moves.STATS
+	L = level; who = n; name = n.capitalize(); rig = r; C = preload("res://scripts/fight/roster.gd").clips(n); ST = moves.STATS
 	rig.reparent(self, false); hurtbox.size = Roster.of(n).body
 	frames.add_animation_library("", Roster.frames(n))
 	shown = A.sample(C.idle, 0.0); snap = shown

@@ -40,6 +40,7 @@ var _rw := 772.0
 var _rh := 360.0
 var drag_id := -1
 var drag_seat := -1
+var live_models := false              # only true when qa _portraits() needs 3D rigs in the lobby; normal tile select skips heavy GLB reloads
 
 func open(level) -> void:
 	L = level; L.phase = "lobby"
@@ -48,6 +49,7 @@ func open(level) -> void:
 	stick_vec = {}; keys_held = {}
 	hand_pos = [Vector2(-999, -999), Vector2(-999, -999), Vector2(-999, -999), Vector2(-999, -999)]
 	hand_x = [NAN, NAN, NAN, NAN]; hand_tile = [-1, -1, -1, -1]; hand_pop = [0.0, 0.0, 0.0, 0.0]
+	for who in Roster.LIST: _portrait(who)      # warm 2D portrait textures once so hovering never hitches
 	_layout(L.m._right())
 	for i in N:
 		_stand(i)
@@ -135,7 +137,9 @@ func _stand(i: int) -> void:
 	if models[i]: L.fighters.erase(models[i]); models[i].queue_free(); models[i] = null
 	if seats[i] == null: return
 	if jakes() and not Roster.of(seats[i].who).coop: seats[i].who = Roster.names(true)[0]
-	seats[i]["seat"] = i; seats[i]["skin"] = _skin(i); var b = L.enlist(seats[i], i); models[i] = b; L.fighters.append(b)
+	seats[i]["seat"] = i; seats[i]["skin"] = _skin(i)
+	if not live_models: return
+	var b = L.enlist(seats[i], i); models[i] = b; L.fighters.append(b)
 	b.pos = Vector2(COL_X[i], 0); b.face = 1; b.front = 1.0; b.yaw = .28; b.act("scene", "idle"); b.cf = i * 7.0
 	L.fx.ring(b._mid(), 1.8, Roster.COL[i])
 
@@ -143,7 +147,10 @@ func _skin(i: int) -> int:
 	if mode == "teams": return Roster.TEAM_SKIN[seats[i].team]
 	return Roster.TWIN_SKIN if i == 0 and jakes() and seats[i].who == Roster.BOSS else i
 func _dress() -> void:
-	for i in N: if seats[i] and models[i] and models[i].skin != _skin(i): seats[i]["skin"] = _skin(i); models[i].skin = _skin(i); models[i].rig.outfit(_skin(i))
+	for i in N:
+		if seats[i] == null: continue
+		var sk := _skin(i); seats[i]["skin"] = sk
+		if models[i] and models[i].skin != sk: models[i].skin = sk; models[i].rig.outfit(sk)
 
 # ---------------------------------------------------------------- what they can do
 func join(src: int) -> void:
