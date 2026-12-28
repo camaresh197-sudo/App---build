@@ -65,6 +65,15 @@ func blast(p: Vector2, dir: Vector2, col: Color) -> void:      # somebody left t
 		var a := dir.angle() + r(-.20, .20); var v := Vector3(cos(a), sin(a), 0) * r(12.0, 46.0); add(G, _3(p, r(-.5, .5)), v, r(.4, .9), r(.18, .5), 0.0, col.lerp(Color.WHITE, r(0, .8)), 1, 0.0, 2.0, 0.0, 6.0)
 	for i in 5: add(G, _3(p, 0), Vector3(dir.x, dir.y, 0) * i * 7.0, .7, 1.4, 3.5, Color(col, .7), 0, 0.0, 2.0)
 	ring(p, 5.0, col); ring(p, 3.0, Color.WHITE)
+# a wet gush of discharge out of her as the baby fires: a jet along the shot, a spray of droplets and a small puddle
+func squirt(p: Vector2, dirx: float) -> void:
+	for i in 20:
+		var a := r(-.5, .5)
+		var sp := r(5.0, 15.0)
+		add(H, _3(p, r(.1, .5)), Vector3(dirx * cos(a) * sp, sin(a) * sp * .55 + r(.3, 1.8), r(-.15, .15)), r(.22, .5), r(.05, .13), .8, Color("f6f0ff" if i % 3 else "ffd8ee", r(.5, .8)), 0 if i % 2 else 1, 0.0, 2.0, -7.0, 3.0)
+	for i in 6:
+		add(H, _3(p + Vector2(dirx * r(-.1, .2), r(-.02, .12)), r(.0, .3)), Vector3(dirx * r(.5, 2.4), r(-.2, 1.6), 0), r(.5, .95), r(.14, .26), 1.0, Color("f8e6f4", r(.35, .55)), 0, 0.0, 2.2, -2.5)
+	add(H, _3(p + Vector2(dirx * .12, .02), -.05), Vector3.ZERO, 1.8, r(.36, .5), .30, Color("f4dcea", .5), 7, r(0, TAU), 0.0, 0.0, .30)
 # a body bursts: blood mist, spray, lumps of meat and cloth, ropes of gut, and the puddle it leaves
 func gibs(p: Vector2, dirx: float, gy := -999.0) -> void:
 	var reds := [Color("8f0b14"), Color("b3121d"), Color("6a0710"), Color("d41522"), Color("e8746f"), Color("f2a0a0")]

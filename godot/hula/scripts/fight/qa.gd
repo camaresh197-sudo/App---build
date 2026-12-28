@@ -1352,12 +1352,14 @@ func _cannon(_L) -> void:
 	_go(L2, 6)
 	_pb(0, JOY_BUTTON_X, true); _go(L2, 2); _pb(0, JOY_BUTTON_X, false)
 	ck("cannon neutral X starts the neutral special", cm.st == "attack" and cm.move == "neutral", "%s %s" % [cm.st, cm.move])
-	var spawned := false; var violet := false; var flat_shot := 0.0; var blasted := false; var mid_shot := false; var boom_shot := false
+	var spawned := false; var violet := false; var flat_shot := 0.0; var blasted := false; var mid_shot := false; var boom_shot := false; var launch_shot := false
 	for i in 150:
 		_go(L2, 1)
 		if L2.baby != null and L2.baby.active:
 			if not spawned and L2.baby.stage == 9 and L2.baby.cannon:
 				spawned = true; flat_shot = cm.rig.belly_flat
+				if DisplayServer.get_name() != "headless" and not launch_shot:
+					await shot("cannon_launch"); launch_shot = true
 				for mi in L2.baby.find_children("*", "MeshInstance3D", true, false):
 					var mm := (mi as MeshInstance3D).material_override as StandardMaterial3D
 					if mm != null and (mm.albedo_color.is_equal_approx(Color("9531e0")) or mm.albedo_color.is_equal_approx(Color("a035f2")) or mm.albedo_color.is_equal_approx(Color("2d3880"))):

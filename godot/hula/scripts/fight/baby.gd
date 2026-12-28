@@ -25,8 +25,9 @@ const NAVEL := Vector3(0, .30, .16)   # on the baby, +z front (where the cord cl
 # explodes on the first solid object or fighter it hits, hurting everybody in CANNON_RADIUS around the blast.
 const CANNON := 9
 const CANNON_SPEED := 17.0     # m/s it leaves her at
-const CANNON_LIFT := 2.2       # slight upward muzzle lift
-const CANNON_GRAV := 16.0      # m/s^2 in flight
+const CANNON_LIFT := 0.0       # no muzzle lift: it comes out low and level
+const CANNON_STRAIGHT := 15    # frames it flies dead straight out of her before gravity takes it
+const CANNON_GRAV := 16.0      # m/s^2 once it starts to fall
 const CANNON_R := 0.32         # radius against platform tops (its body)
 const CANNON_HIT_R := 0.42     # thickness against a fighter's hurtboxes
 const CANNON_LIFE := 200       # frames before a shot that hit nothing is gone
@@ -39,6 +40,7 @@ var cannon := false            # fired by Cannon Mama (mom.who == "cannon")
 var blasts := 0                # explosions this spawn (qa)
 var p := Vector2.ZERO
 var rescue_t := 0              # frames into the Superman flight back into Mama
+var cannon_t := 0              # frames into the cannonball shot (straight phase, then falls)
 var vy := 0.0
 var held = null                # who is carrying it (stage 3)
 var vel := Vector2.ZERO        # thrown through the air (stage 4)
@@ -224,16 +226,21 @@ func spawn(b) -> void:
 	cord_mesh.clear_surfaces(); visible = true
 	if cannon:
 		# Cannon Mama: straight out of her like a cannonball, no cord, no waiting
-		stage = CANNON
+		stage = CANNON; cannon_t = 0
 		cord.visible = false; clip.visible = false
-		p = Vector2(b.pos.x + b.face * .44, b.pos.y + 1.0)
+		# low down between her legs (her cooch, from the rig), not her head
+		var a := _anchor()
+		var gy := _floor(a.x + b.face * .2, a.y)
+		var y0: float = maxf(a.y + .02, (gy + CANNON_R + .02) if gy > -50.0 else a.y)
+		p = Vector2(a.x + b.face * .2, y0)
 		vel = Vector2(b.face * CANNON_SPEED, CANNON_LIFT)
 		root.scale = Vector3.ONE * SC
 		_faces("cry")
 		_place()
 		L.sfx("cannon", b, 1.05); L.sfx("birth_pop", b, .55)
+		L.fx.squirt(p, b.face)
 		L.fx.ring(p, 1.9, Color("a035f2"), true); L.fx.ring(p, 1.25, Color("30d8f2"), true)
-		L.fx.burst(p + Vector2(b.face * .2, .3), Color("30d8f2"), 14, 7.5)
+		L.fx.burst(p + Vector2(b.face * .2, .25), Color("30d8f2"), 14, 7.5)
 		L.cam_kick(.22)
 		b.vel.x -= b.face * 2.0
 		return
@@ -315,7 +322,7 @@ func _anchor() -> Vector2:
 	if rig and rig.get("pts") and rig.pts.has("PE") and rig.pts.has("BE"):
 		var a: Vector3 = rig.pts["PE"]; var b: Vector3 = rig.pts["BE"]
 		var p_rig := Vector2(lerpf(a.x, b.x, .35) + mom.face * .08, lerpf(a.y, b.y, .15) - .11)
-		if absf(p_rig.x - mom.pos.x) <= 0.35 and absf(p_rig.y - pel.y) <= 0.45:
+		if absf(p_rig.x - mom.pos.x) <= 0.45 and absf(p_rig.y - pel.y) <= 0.85:      # includes sitting right down on the floor
 			return p_rig
 	return pel
 
@@ -454,7 +461,8 @@ func _fly_step() -> void:
 # ---------------------------------------------------------------- Cannon Mama: shot out like a cannonball, explodes on solids or fighters
 func _cannon_step() -> void:
 	var old := p
-	vel.y -= CANNON_GRAV * DT
+	cannon_t += 1
+	if cannon_t > CANNON_STRAIGHT: vel.y -= CANNON_GRAV * DT     # straight shot first, then it drops
 	p += vel * DT
 	face = 1 if vel.x >= 0.0 else -1
 	var glow: Color = Color("30d8f2") if int(f / 2) % 2 == 0 else Color("a035f2")
@@ -470,7 +478,7 @@ func _cannon_step() -> void:
 				o.dodged(); continue
 			_explode(c, signf(vel.x)); return
 	# the stage floor and any platform top it comes down on
-	if vel.y <= 0.0:
+	if vel.y < 0.0:
 		var fy := -99.0
 		for pl in L.PLATS:
 			var top: float = float(pl[2]) + CANNON_R
@@ -490,7 +498,7 @@ func _explode(at: Vector2, dirx: float) -> void:
 	var live: bool = b != null and not (b.st in ["dead", "scene", "float"])
 	# it bursts: blood, guts and bits of the baby fly everywhere, and a puddle stays behind
 	L.fx.gibs(at, dirx, _floor(at.x, at.y))
-	L.sfx("cannon", b, 1.15); L.sfx("birth_pop", b, .9); L.sfx("thud", b, 1.0); L.sfx("quake", b, .5)
+	L.sfx("cannon", b, 1.15); L.sfx("baby_die", b, 1.15); L.sfx("birth_pop", b, .8); L.sfx("thud", b, 1.0); L.sfx("quake", b, .5)
 	L.fx.ring(at, 2.6, Color("d41522"), true); L.fx.ring(at, 1.5, Color.WHITE, true)
 	L.fx.star(at, .95, Color("ffd8d8"))
 	L.fx.burst(at, Color("a035f2"), 8, 9.0, -6.0)

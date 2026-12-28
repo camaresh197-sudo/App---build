@@ -195,6 +195,7 @@ func _audio() -> void:
 		"fart": ["res://audio/sfx_fart.ogg"],
 		"plop": ["res://audio/sfx_plop.ogg"],
 		"cannon": ["res://audio/sfx_cannon.ogg"],
+		"baby_die": ["res://audio/sfx_baby_die.ogg"],
 		"bonk": ["res://audio/sfx_bonk.ogg"],
 		"moan": ["res://audio/sfx_moan.ogg"],
 		"jeff_slap": ["res://audio/pillar/vox_jeff_rude.ogg", "res://audio/pillar/vox_jeff_taunt_3.ogg"],
