@@ -12,6 +12,7 @@ const STATS := {"weight": 114.0, "walk": 2.6, "run": 8.0, "dash": 8.8, "air": 6.
 static func clips() -> Dictionary:
 	var o: Dictionary = Jm.clips()
 	for k in ["gun", "gunair", "guns2", "rocket", "trap"]: o.erase(k)
+	o.jab3["end"] = 28      # same 28-frame jab finisher as Jake (clip sheet runs longer)
 	var S := Jm.stance()
 	# ---- snappy up-attacks
 	o.utilt = {"sfx": [[3, "whoosh_m"], [5, "slap"]], "tr": [["LH", 3, 10]],
@@ -36,7 +37,7 @@ static func clips() -> Dictionary:
 		"clip": A.clip(S, [[0, {}], [9, {"p": V(0, -.40, 0), "pr": V(16, -50, 0), "sp": V(16, -14, 0), "lh": V(.36, -.44, .16), "rh": V(.36, -.44, -.16), "sy": .92}, "o"], [12, {"p": V(0, -.44, .02), "pr": V(10, 20, 0), "rf": V(.04, .08, .92), "ar": -10, "lf": V(.12, 0, -.12), "fl": V(0, 60, 0)}, "x"], [24, {"fl": V(0, 360, 0), "rf": V(.04, .08, .88)}, "l"], [32, {"fl": V(0, 360, 0), "p": V(0, -.20, 0), "sy": 1.0}, "o"], [44, {"fl": V(0, 360, 0)}]], false, 2)}
 	# ---- specials (X): 100% Trashy Mama
 	# Neutral X: Give Birth (authentic strain & arrival pop — ZERO throw-up sound!)
-	o.neutral = {"baby": 24, "sfx": [[5, "birth_push"], [15, "birth_push"], [22, "birth_push"], [24, "birth_pop"]],
+	o.neutral = {"end": 44, "baby": 24, "sfx": [[5, "birth_push"], [15, "birth_push"], [22, "birth_push"], [24, "birth_pop"]],
 		"clip": A.clip(S, [[0, {}],
 			[4, {"p": V(0, -.14, .05), "pr": V(-10, -22, 0), "sp": V(-12, -4, 0), "ch": V(-8, 0, 0), "hd": V(-22, -8, 6), "hk": .35, "lh": V(.44, -.30, -.16), "el": 1.0, "tl": .8, "rh": V(.44, -.30, -.16), "er": 1.0, "tr": .8, "gl": .2, "gr": .2, "lf": V(.14, 0, .22), "rf": V(.16, 0, -.22), "yl": 26, "yr": 34, "sy": 1.02}, "o"],
 			[8, {"p": V(0, -.48, 0), "pr": V(14, -20, 0), "sp": V(12, -2, 0), "ch": V(10, 0, 0), "hd": V(8, -16, 0), "hk": .7, "lh": V(.44, -.50, .18), "el": 1.0, "tl": .5, "rh": V(.44, -.50, .14), "er": 1.0, "tr": .5, "gl": .45, "gr": .45, "lf": V(.34, 0, .26), "rf": V(.34, .02, -.22), "ar": 0, "yl": 46, "yr": 46, "sy": .93}, "i"],

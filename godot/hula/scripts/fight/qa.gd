@@ -129,7 +129,7 @@ func _play(L) -> void:
 	for i in 30:
 		if h.st == "dodge": break
 		_go(L, 1); again += 1
-	ck("the next shield dodge comes 0.2 s after the last", h.st == "dodge" and again + 3 >= 11 and again + 3 <= 14, "%s after %d frames" % [h.st, again + 3])
+	ck("the next shield dodge comes at once, no cooldown", h.st == "dodge" and again + 3 <= 4, "%s after %d frames" % [h.st, again + 3])
 	_reset(L); _ax(0, 1.0); _ax(4, 1.0); _go(L, 4); ck("stick + LT = roll", h.st == "roll", h.st)
 	_reset(L); h.meter = 0.0; _btn(9, true); _go(L, 30); ck("LB charges", h.st == "charge" and h.meter > 8, "%s %.0f" % [h.st, h.meter]); h.meter = 99.9; _go(L, 40); ck("full = power up", h.powered > 0, "%s" % h.powered); h.powered = 0.0; L.on_power(h, false)
 	_reset(L); _ax(0, 1.0); _go(L, 16); ck("stick hit fast = runs", h.st == "run", h.st)
@@ -766,7 +766,7 @@ func _swift(L) -> void:
 		_go(L, 1)
 	ck("...and it happens in a real run-up", mv == "dashatk" and was.x > d0.x + 2.0, "%s %s" % [mv, was]); _go(L, 100)
 
-# the feel pass: dash speed carries into a jump, whiffed strong moves commit longer, and parry timing matters both ways
+# the feel pass: dash speed carries into a jump, Melee-parity lockouts (no whiff surcharge), and parry timing matters both ways
 func _feel(L) -> void:
 	var h = L.hero; var j = L.jake
 	_ready_(L, -5.0); _jake(L, 7.0); _ax(0, 1.0); _go(L, 4); var ground_v: float = h.vel.x
@@ -790,15 +790,15 @@ func _feel(L) -> void:
 			_btn(3, true); _go(L, 1); _btn(3, false)
 			if h.st != "attack": out_at = before + 1.0; break
 		lock.append([out_at, paid, touched]); _go(L, 60)
-	ck("a whiffed smash stays committed longer; a hit is free to act", lock[0][1] and not lock[0][2] and lock[1][2] and not lock[1][1] and lock[1][0] < 36.0 and lock[0][0] >= 38.0 and lock[0][0] <= 44.0, str(lock))
+	ck("a smash frees him at its IASA on hit and on whiff alike", not lock[0][2] and lock[1][2] and lock[0][0] <= 36.0 and lock[1][0] <= 36.0 and absf(lock[0][0] - lock[1][0]) <= 1.5, str(lock))
 	_ready_(L, 0.0); _jake(L, 1.0); _ax(5, 1.0); _go(L, 14); _ax(5, 0.0); _go(L, 2)
 	var was: String = h.st
 	L.strike(j, h, _atk(8, 40, 20, 30), -1, h._mid())
 	ck("a shield let go in time still parries", was == "gdrop" and h.st == "guard" and h.pct == 0.0 and j.lag >= 12 and h.meter >= 10.0, "%s -> %s pct %.0f lag %d meter %.0f" % [was, h.st, h.pct, j.lag, h.meter]); _go(L, 60)
 	_ready_(L, 0.0); _jake(L, 1.0); _ax(5, 1.0); _go(L, 14); _ax(5, 0.0); _go(L, 9); _btn(3, true); _go(L, 2); _btn(3, false)
-	var stuck: bool = h.st == "gdrop"
+	var out_now: bool = h.st in ["squat", "air"]
 	L.strike(j, h, _atk(8, 40, 20, 30), -1, h._mid())
-	ck("a mistimed shield release leaves him open", stuck and h.pct > 0.0, "%s pct %.0f" % [h.st, h.pct]); _go(L, 60)
+	ck("a mistimed shield release can jump out at once (no lockout)", out_now and h.pct > 0.0, "%s pct %.0f" % [h.st, h.pct]); _go(L, 60)
 
 # slipping out of a string in the freeze, and getting heavier the longer one goes on
 func _riser(L, tap: Vector2, read := Vector2.ZERO, at := 1) -> Array:

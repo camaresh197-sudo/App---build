@@ -373,21 +373,21 @@ func strike(b, o, atk, dir: int, p: Vector2, how := "", freeze := true) -> void:
 	if b: b.move_connected = true      # on-hit and on-shield stay tight
 	var d: float = atk.damage; var kind: String = atk.effect; var a: float = atk.launch_angle
 	var ang := deg_to_rad(a); var v := Vector2(cos(ang) * dir, sin(ang))
+	var l := maxi(4, int(floor(d / 3.0)) + 3) if freeze else (3 if how != "goo" else 0)      # Melee hitlag: floor(dmg / 3) + 3
 	if o.st in ["guard", "gdrop"] and o.ps > 0: powershield(b, o, p, freeze); return
 	# a worn shield no longer covers all of him: a hit outside it goes in
 	if o.st in ["guard", "guardhit"] and not (how == "" and p.distance_to(o._mid()) > _bubble(o) + .12):
 		o.guard_hit(d, dir); (guard_m[o.slot].material_override as ShaderMaterial).set_shader_parameter("hit", 1.0); sfx("guard", o); fx.star(p, .6, Color("9fe8ff")); fx.burst(p, Color("9fe8ff"), 8, 6.0)
-		if freeze: b.lag = 5; o.lag = 5
+		if freeze: b.lag = maxi(b.lag, l); o.lag = maxi(o.lag, l)
 		o.meter = minf(100.0, o.meter + d * .3); return
 	var ducked: bool = o.st == "crouch"
 	o.hurt(atk, dir, b, how); hit_landed.emit(b, o, atk)
 	if how == "goo": puke.burst(Vector3(p.x, p.y, .25), 4 if kind == "l" else 10, 3.5)
 	else: fx.hit(p, kind, v, pcol(b).lerp(Color("ffb030"), .4))
 	if how != "goo" or kind != "l": sfx("hit_" + kind, b, clampf(.6 + d * .035, .6, 1.3)); o.rig.react("pain", .5)
-	var l := int(clampf(3.0 + d * .62, 4.0, 15.0)) if freeze else (3 if how != "goo" else 0)
 	var flies: bool = o.st == "tumble" and o.push.length() > 27.0
-	if flies: l += 5; flash = maxf(flash, .35); flash_c = Color.WHITE; cam_kick(.5)
-	b.lag = maxi(b.lag, l); o.lag = int((l + 1) * .67) if ducked else l + 1; cam_kick(.05 + d * .012)
+	if flies: flash = maxf(flash, .35); flash_c = Color.WHITE; cam_kick(.5)
+	b.lag = maxi(b.lag, l); o.lag = int(l * .67) if ducked else l; cam_kick(.05 + d * .012)      # Melee parity: same freeze for both
 	# is this the one? the last life, and he is not coming back from it
 	if not practice and o.stocks == 1 and flies and not final_ko and fighters.all(func(x): return x == o or x.team != o.team or x.stocks <= 0) and standing().size() == 2 and _dies(o): final_ko = true; slow = .16; slow_t = .85; flash = 1.0; flash_c = Color("ff2030"); sfx("ko", b); say("FINISH!", Color("ff4040"), .8, 60)
 # the parry: shield raised or released this close to the hit. Nothing lost, no push, meter gained, big frame advantage

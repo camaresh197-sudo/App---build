@@ -123,13 +123,13 @@ var trail_on := {}
 var sweep := {}              # where each striking limb was a step ago
 const DODGE_INV := 6         # frames a roll / air dodge cannot be hit
 const SPOT_INV := 6          # frames a shield spot-dodge (down) cannot be hit
-const DODGE_CD := 12         # 0.2 s after a dodge before the next one
+const DODGE_CD := 0          # Melee parity: no cooldown between dodges beyond the dodge's own frames
 const TAP := 10              # the shield button let go this soon was a dodge
 const DI_MAX := 0.26         # how far (radians) the stick bends a launch
 # the advanced techniques (docs/FIGHT_MOVES.md), in frames
 const PS_WINDOW := 6         # parry: raised or released this close to the hit
-const PARRY_WHIFF := 5       # a mistimed parry leaves him completely open this many frames
-const WHIFF_LAG := 4         # base extra frames when a strong attack misses
+const PARRY_WHIFF := 0       # Melee parity: a shield release that does not parry gets no extra lockout
+const WHIFF_LAG := 0         # Melee parity: no extra recovery for a missed attack
 const LCANCEL := 7           # shield or grab this soon before landing halves an aerial's landing lag
 const METEOR_WINDOW := 16    # jump this soon after a meteor smash to recover
 const WAVE_LAG := 10         # landing out of an air dodge
@@ -263,12 +263,9 @@ func attack(m: String) -> void:
 		L.fx.star(_mid() + Vector2(-face * 0.35, 0.45), 0.8, Color("ffe066") if mv.get("smash", false) else Color("ff9df0"))
 func masked() -> bool: return st == "airdodge" and f < MASK
 func big() -> bool: return mv.get("smash", false) or move in HEAVY
-# strong attacks that pay whiff recovery: smashes, the five aerials and dash attack
+# strong attacks tracked for whiff recovery: smashes, the five aerials and dash attack
 func strong() -> bool: return mv.get("smash", false) or move in ["nair", "fair", "bair", "uair", "dair", "dashatk"]
-func whiff_frames() -> int:
-	if mv.get("smash", false): return WHIFF_LAG * 2
-	if move in ["fair", "bair", "dair"]: return WHIFF_LAG + 2
-	return WHIFF_LAG
+func whiff_frames() -> int: return WHIFF_LAG      # Melee parity: an attack that misses pays no extra frames
 # last frame any of the move's hitbox shapes is switched on (FrameData keeps this in the animation tracks)
 func _last_active(m: String) -> float:
 	if not frames.has_animation(m): return 0.0
@@ -628,7 +625,7 @@ func hurt(atk, dir: int, from, kind: String) -> void:      # the damage calculat
 func guard_hit(d: float, dir: int) -> void:
 	shield -= d * 1.15
 	if shield <= 0.0: _break(); return
-	tap_guard = false; st = "guardhit"; f = 0.0; rate = 1.0; stun = 4.0 + d * 0.9; vel.x = dir * (2.0 + d * 0.45); play("guardhit")
+	tap_guard = false; st = "guardhit"; f = 0.0; rate = 1.0; stun = maxf(1.0, floorf((d + 4.45) / 2.235)); vel.x = dir * (2.0 + d * 0.45); play("guardhit")      # Melee shieldstun
 func slip(dir: int) -> void:      # both feet go: up, over and onto his back
 	ground = false; face = dir; st = "tumble"; f = 0.0; play("tumble"); rate = 1.5; stun = 14.0; vel = Vector2(dir * 3.0, 0); push = Vector2(dir * 1.5, 8.5); tech = 99
 func _off_ledge(o: Vector2) -> void: pos += o; ledge = 0; ledge_cd = 34; jumps = 1; used = {}
@@ -744,7 +741,7 @@ func _try_land(from: Vector2, v: Vector2) -> void:
 			if absf(vel.x) > 1.5: slide = SLIDE; L.fx.dust(pos, -int(signf(vel.x)), 6); L.sfx("slide", self, 0.5)
 		elif st == "grab": ll = 18.0      # an air grab that found nobody
 		elif helpless: ll = 20.0
-		elif hard: ll = 6.0
+		elif hard: ll = 4.0      # Melee parity: a hard landing is the same 4 frames as any normal landing
 		helpless = false; push.y = 0.0; act("land", "landh" if ll > 9.0 else "land"); landlag = ll; rate = 1.0
 		return
 

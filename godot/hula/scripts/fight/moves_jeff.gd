@@ -11,6 +11,7 @@ const STATS := {"weight": 102.0, "walk": 2.9, "run": 8.4, "dash": 9.4, "air": 7.
 static func clips() -> Dictionary:
 	var o: Dictionary = Jm.clips()
 	for k in ["gun", "gunair", "guns2", "rocket", "trap"]: o.erase(k)
+	o.jab3["end"] = 28      # same 28-frame jab finisher as Jake (clip sheet runs longer)
 	var S := Jm.stance()
 	# ---- snappy up-attacks
 	o.utilt = {"sfx": [[3, "whoosh_m"], [5, "slap"]], "tr": [["RH", 3, 10]],

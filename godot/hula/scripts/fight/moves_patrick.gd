@@ -11,6 +11,7 @@ const STATS := {"weight": 124.0, "walk": 2.8, "run": 7.4, "dash": 8.4, "air": 6.
 static func clips() -> Dictionary:
 	var o: Dictionary = Jm.clips()
 	for k in ["gun", "gunair", "guns2", "rocket", "trap"]: o.erase(k)
+	o.jab3["end"] = 28      # same 28-frame jab finisher as Jake (clip sheet runs longer)
 	var S := Jm.stance()
 	# ---- snappy up-attacks
 	o.utilt = {"sfx": [[3, "whoosh_m"], [5, "bonk"]], "tr": [["HD", 4, 11]],
@@ -44,7 +45,7 @@ static func clips() -> Dictionary:
 	o.rise = {"land": 20, "air": true, "helpless": true, "inv": [1, 5], "pat_geyser": 5, "sfx": [[2, "fart"], [5, "splat"], [5, "quake"]], "tr": [["HD", 5, 24], ["LH", 5, 24], ["RH", 5, 24]], "vel": [[5, null, 25.5]],
 		"clip": A.clip(S, [[0, {}], [4, {"p": V(0, -.44, 0), "pr": V(28, 0, 0), "sp": V(24, 0, 0), "lh": V(.42, -.52, .12), "rh": V(.42, -.52, -.12), "sy": .84}, "o"], [7, {"p": V(0, .12, 0), "pr": V(-10, 0, 0), "sp": V(-12, 0, 0), "hd": V(-24, 0, 0), "hk": .2, "lh": V(.96, .46, 0), "rh": V(.96, .46, 0), "lf": V(.46, .08, .06), "rf": V(.46, .08, -.06), "fl": V(0, 0, 45), "sy": 1.14}, "x"], [24, {"fl": V(0, 0, 360), "lh": V(.90, .40, 0), "rh": V(.90, .40, 0), "sy": 1.02}, "l"], [42, {"fl": V(0, 0, 360), "hk": 1.0, "sy": 1.0}]], false, 1)}
 	# Down B: Heavy Belly Ram
-	o.dspec = {"belly": [8, 34], "sfx": [[6, "whoosh_h"], [13, "bonk"], [20, "slide"]], "vel": [[9, 4.5, null], [14, 10.6, null], [28, 1.0, null], [36, 0.0, null]],
+	o.dspec = {"end": 40, "belly": [8, 34], "sfx": [[6, "whoosh_h"], [13, "bonk"], [20, "slide"]], "vel": [[9, 4.5, null], [14, 10.6, null], [28, 1.0, null], [36, 0.0, null]],
 		"clip": A.clip(S, [[0, {}], [8, {"p": V(0, -.30, -.12), "pr": V(16, -14, 0), "sp": V(14, 0, 0), "ch": V(6, 0, 0), "hd": V(-4, -8, 0), "lh": V(.60, -.45, .10), "rh": V(.60, -.45, -.10), "lf": V(.16, 0, .12), "rf": V(.18, 0, -.14), "sy": .90}, "o"], [14, {"p": V(0, -.06, .28), "pr": V(-22, 0, 0), "sp": V(-24, 0, 0), "ch": V(-10, 0, 0), "hd": V(10, -6, 0), "lh": V(.72, .25, -.34), "rh": V(.72, .25, -.34), "lf": V(.08, 0, .36), "rf": V(.08, .06, -.22), "sy": 1.08}, "x"], [28, {"p": V(0, -.04, .28), "pr": V(-26, 0, 0), "sp": V(-26, 0, 0)}, "l"], [36, {"p": V(0, -.14, .10), "pr": V(6, -20, 0), "sp": V(8, 0, 0), "sy": 1.0}], [46, {}]], false, 1.25)}
 	# ---- taunt & win: Floss / Starfish disco point from boss.gd
 	o.taunt = A.clip(S, [[0, {}], [8, {"p": V(.10, -.08, 0), "pr": V(0, 0, 14), "lh": V(.42, -.38, .36), "rh": V(-.34, -.36, -.26)}, "b"], [18, {"p": V(-.10, -.08, 0), "pr": V(0, 0, -14), "lh": V(-.34, -.36, -.26), "rh": V(.42, -.38, .36)}], [28, {"p": V(.10, -.08, 0), "pr": V(0, 0, 14), "lh": V(.42, -.38, .36), "rh": V(-.34, -.36, -.26)}], [40, {}]], false, 3)

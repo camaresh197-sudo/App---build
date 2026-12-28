@@ -1,4 +1,4 @@
-# STATE: Fight feel pass (parry, whiff lag, momentum jumps)
+﻿# STATE: Fight feel pass (parry, whiff lag, momentum jumps)
 
 ## Confirmed (headless QA in levels_wt, Godot 4.7.2 console)
 - Results: play 117 PASS / 0 FAIL, tech 131 PASS / 0 FAIL, glitch 23 PASS / 0 FAIL.
@@ -19,3 +19,12 @@
 
 ## Next step
 - User review of feel numbers; pushing `greg-custom-levels` needs explicit go-ahead.
+
+## Melee parity pass (in worktree, uncommitted)
+- fighter.gd: DODGE_CD 12->0, PARRY_WHIFF 5->0 (melee parity: no release lockout), WHIFF_LAG 4->0, shieldstun = max(1, floor((d+4.45)/2.235)), hard landing 6->4.
+- level.gd strike: hitlag l = max(4, floor(d/3)+3) for both attacker and defender (no +5 launch bonus, no defender +1); shield hit uses same l (was fixed 5).
+- dodge.gd: spot dodge total 23->22 frames. attack.gd: mv.end sets move_over at frame n>=end.
+- moves_jake: end frames (dashatk 38, rocket 46, gun 34, gunair 28, guns2 48), jake aerials land 8/12/10/16, rise 18, rocket 12, gun shots retimed 14/24, gunair 12, guns2 14..38. hero puke end 48; mama neutral end 44; patrick dspec end 40; jeff/mama/patrick jab3 end 28.
+- qa.gd tests updated for no dodge cooldown, IASA on hit+whiff alike, mistimed release can jump out at once.
+- QA re-run (Godot 4.7.2 headless, play/tech/glitch): 117 PASS/0 FAIL, 131 PASS/0 FAIL, 23 PASS/0 FAIL.
+

@@ -153,6 +153,7 @@ func step(me: Fighter) -> void:
 			if me._ground_actions(): return
 			if absf(s.x) > 0.35 or (s.y < -0.62 and absf(s.x) < 0.6):
 				me.act("idle"); me._steer(); return
+	if me.mv.has("end") and n >= int(me.mv.end): me.move_over = true      # shorter follow-through than the full clip (Melee-parity lockouts)
 	if me.move_over:
 		if me.whiff_paid and me.whiff_extra > 0 and me.whiff_lag == 0:
 			me.whiff_lag = me.whiff_extra; me.whiff_extra = 0
