@@ -21,7 +21,10 @@ void fragment(){
 	else if (kind < 1.5) { a = max(0.0, 1.0 - abs(p.y) * 1.02) * smoothstep(1.0, 0.1, abs(p.x)); a *= a; }
 	else if (kind < 2.5) { a = smoothstep(0.70, 0.86, r) * smoothstep(1.0, 0.92, r) + 0.18 * smoothstep(0.2, 0.95, r) * step(r, 0.95); }
 	else if (kind < 3.5) { float an = atan(p.y, p.x); float s = 0.42 + 0.58 * pow(abs(cos(an * 4.0)), 9.0); a = smoothstep(s, s * 0.35, r); }
-	else { float n = sin(p.x * 3.0 + c.r * 9.0) * sin(p.y * 3.4 + c.g * 7.0) * 0.10; a = smoothstep(0.95, 0.2, r + n) * 0.8; }
+	else if (kind < 4.5) { float n = sin(p.x * 3.0 + c.r * 9.0) * sin(p.y * 3.4 + c.g * 7.0) * 0.10; a = smoothstep(0.95, 0.2, r + n) * 0.8; }
+	else if (kind < 5.5) { float an = atan(p.y, p.x); float s = 0.60 + 0.16 * sin(an * 3.0 + c.r * 11.0) + 0.09 * sin(an * 5.0 + c.g * 8.0); a = smoothstep(s, s * 0.70, r); }
+	else if (kind < 6.5) { float w = abs(p.y - 0.26 * sin(p.x * 5.2 + c.r * 4.0)); a = smoothstep(0.40, 0.16, w) * smoothstep(1.0, 0.66, abs(p.x)); }
+	else { float an = atan(p.y, p.x); float s = 0.68 + 0.17 * sin(an * 2.0 + c.r * 9.0) + 0.11 * sin(an * 5.0 - c.g * 7.0); a = smoothstep(s, s * 0.55, r); }
 	ALBEDO = c.rgb * %s; ALPHA = clamp(a * c.a, 0.0, 1.0);
 }"
 
@@ -62,6 +65,32 @@ func blast(p: Vector2, dir: Vector2, col: Color) -> void:      # somebody left t
 		var a := dir.angle() + r(-.20, .20); var v := Vector3(cos(a), sin(a), 0) * r(12.0, 46.0); add(G, _3(p, r(-.5, .5)), v, r(.4, .9), r(.18, .5), 0.0, col.lerp(Color.WHITE, r(0, .8)), 1, 0.0, 2.0, 0.0, 6.0)
 	for i in 5: add(G, _3(p, 0), Vector3(dir.x, dir.y, 0) * i * 7.0, .7, 1.4, 3.5, Color(col, .7), 0, 0.0, 2.0)
 	ring(p, 5.0, col); ring(p, 3.0, Color.WHITE)
+# a body bursts: blood mist, spray, lumps of meat and cloth, ropes of gut, and the puddle it leaves
+func gibs(p: Vector2, dirx: float, gy := -999.0) -> void:
+	var reds := [Color("8f0b14"), Color("b3121d"), Color("6a0710"), Color("d41522"), Color("e8746f"), Color("f2a0a0")]
+	var flesh := [Color("d9a07a"), Color("c87f58"), Color("e8b98a"), Color("f0b8c0"), Color("f8f6ff"), Color("ef2a8b"), Color("5f2e14")]
+	var on_ground := gy > -50.0
+	var gp := Vector2(p.x, (gy + .02) if on_ground else p.y)
+	# the puddle and spatter it leaves behind
+	add(H, _3(gp + Vector2(r(-.25, .25), 0), -.25), Vector3.ZERO, 4.2, r(1.35, 1.85), .18, Color("7a0a12", .95), 7, r(0, TAU), 0.0, 0.0, .30)
+	for i in 4: add(H, _3(gp + Vector2(r(-1.0, 1.0), r(-.1, .25)), -.24), Vector3.ZERO, r(2.4, 3.4), r(.30, .58), .12, Color("9a0c16", .92), 7, r(0, TAU), 0.0, 0.0, .34)
+	# the red mist
+	for i in 22:
+		add(H, _3(p + Vector2(r(-.25, .25), r(-.25, .25)), r(-.1, .5)), Vector3(r(-3.2, 3.2), r(-.8, 4.2), 0), r(.5, 1.05), r(.24, .52), 1.7, Color(reds[randi() % 4], r(.5, .88)), 0, 0.0, 2.2, -1.5)
+	# spray of droplets
+	for i in 34:
+		var a := (r(-1.1, 1.4) * PI * .5) if i % 3 else r(0, TAU)
+		add(H, _3(p, r(.1, .6)), Vector3(cos(a) * r(2.5, 10.5), sin(a) * r(3.0, 11.5) + 2.5, r(-.3, .3)), r(.4, .9), r(.04, .09), 0.0, reds[randi() % 4], 0, 0.0, 1.5, -24.0)
+	# lumps of meat, bone and cloth
+	for i in 30:
+		var a := r(-.35, 1.35) * PI
+		var v := Vector3(cos(a) * r(3.5, 13.5) + dirx * r(.5, 2.5), sin(a) * r(4.5, 15.0) + 2.0, r(-.5, .5))
+		add(H, _3(p, r(0, .7)), v, r(.9, 1.9), r(.12, .34), 0.0, flesh[randi() % flesh.size()].lerp(reds[randi() % 4], r(.05, .65)), 5, r(0, TAU), 1.0, -18.0)
+	# ropes of gut trailing everywhere
+	for i in 16:
+		var a := r(-.25, 1.25) * PI
+		var v := Vector3(cos(a) * r(2.5, 9.5) + dirx * r(.5, 2.5), sin(a) * r(3.5, 11.0) + 1.5, r(-.3, .3))
+		add(H, _3(p, r(.1, .6)), v, r(1.0, 1.9), r(.55, .95), .16, reds[randi() % 4].lerp(Color("f06a8a"), r(0.0, .6)), 6, r(-1.2, 1.2), .9, -10.0, r(.32, .55))
 func shot(p: Vector3, d: Vector2) -> void:
 	add(G, p, Vector3.ZERO, .08, .5, 2.0, Color("ffd060"), 3, d.angle()); for i in 5: add(G, p, Vector3(d.x, d.y, 0).rotated(Vector3(0, 0, 1), r(-.4, .4)) * r(4, 10), .15, .06, 0.0, Color("ffb040"), 1, 0.0, 3.0, 0.0, 4.0)
 	add(H, p, Vector3(d.x * 1.5, 1.0, 0), .5, .14, .9, Color(.9, .88, .85, .6), 4)

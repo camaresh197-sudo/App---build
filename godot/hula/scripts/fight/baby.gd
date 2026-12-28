@@ -488,13 +488,15 @@ func _explode(at: Vector2, dirx: float) -> void:
 	blasts += 1
 	var b = mom
 	var live: bool = b != null and not (b.st in ["dead", "scene", "float"])
-	L.sfx("cannon", b, 1.15); L.sfx("thud", b, 1.0); L.sfx("quake", b, .5)
-	L.fx.ring(at, 3.6, Color("a035f2"), true); L.fx.ring(at, 2.5, Color("30d8f2"), true); L.fx.ring(at, 1.6, Color.WHITE, true)
-	L.fx.star(at, 1.15, Color.WHITE)
-	L.fx.burst(at, Color("a035f2"), 24, 11.0, -4.0); L.fx.burst(at, Color("30d8f2"), 20, 8.5, -3.0)
-	for i in 5: L.fx.smoke(at + Vector2(cos(float(i) * 1.26) * .55, sin(float(i) * 1.26) * .35 + .1), .30)
-	L.cam_kick(.55)
-	L.flash = maxf(L.flash, .16); L.flash_c = Color("a035f2")
+	# it bursts: blood, guts and bits of the baby fly everywhere, and a puddle stays behind
+	L.fx.gibs(at, dirx, _floor(at.x, at.y))
+	L.sfx("cannon", b, 1.15); L.sfx("birth_pop", b, .9); L.sfx("thud", b, 1.0); L.sfx("quake", b, .5)
+	L.fx.ring(at, 2.6, Color("d41522"), true); L.fx.ring(at, 1.5, Color.WHITE, true)
+	L.fx.star(at, .95, Color("ffd8d8"))
+	L.fx.burst(at, Color("a035f2"), 8, 9.0, -6.0)
+	for i in 3: L.fx.smoke(at + Vector2(cos(float(i) * 2.09) * .45, sin(float(i) * 2.09) * .3 + .1), .30)
+	L.cam_kick(.7)
+	L.flash = maxf(L.flash, .22); L.flash_c = Color("b3121d")
 	if live:
 		for o in L.foes(b):
 			if o.st in ["dead", "scene", "float"] or o.inv > 0: continue

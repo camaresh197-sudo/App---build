@@ -1367,7 +1367,7 @@ func _cannon(_L) -> void:
 		elif spawned and not blasted:
 			blasted = true
 			if DisplayServer.get_name() != "headless" and not boom_shot:
-				await shot("cannon_boom"); boom_shot = true
+				_go(L2, 12); await shot("cannon_boom"); boom_shot = true
 			break
 	ck("neutral X fires the baby as a violet cannonball (stage 9, belly down)", spawned and violet and flat_shot > 0.5, "spawn=%s violet=%s flat=%.2f" % [spawned, violet, flat_shot])
 	ck("cannonball hits the fighter it touches and explodes: he takes damage, she is pregnant again", blasted and jk.pct > 0.0 and not L2.baby.active and int(L2.baby.blasts) == 1 and cm.rig.belly_flat < 0.1,
@@ -1391,7 +1391,7 @@ func _cannon(_L) -> void:
 			last_p = L2.baby.p
 		elif spawned2 and not solid_blast:
 			solid_blast = true
-			if DisplayServer.get_name() != "headless": await shot("cannon_floor")
+			if DisplayServer.get_name() != "headless": _go(L2, 12); await shot("cannon_floor")
 			break
 	ck("with nobody in the way the cannonball lands on the stage floor and explodes", spawned2 and solid_blast and int(L2.baby.blasts) == 1 and last_p.x > 2.0 and last_p.y < 1.2 and absf(jk.pct - jk_before) < 0.01 and cm.rig.belly_flat < 0.1,
 		"spawn=%s blast=%s at=%s blasts=%s jk=%.1f->%.1f flat=%.2f" % [spawned2, solid_blast, last_p, L2.baby.blasts, jk_before, jk.pct, cm.rig.belly_flat])
