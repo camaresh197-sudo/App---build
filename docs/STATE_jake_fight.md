@@ -31,7 +31,7 @@
 
 - User, 2026-12-26, on that: "He puts on the game system twice. The head straps are not the samec". Read as: the head straps are not the game system. The kit's `Visor` is now only straps and an empty bracket; `Console` carries the one screen (LED eyes outside, game inside) and stays visible on his head, with the pads on its sides.
 
-- Knock-out lines (user, 2026-12-25: "a little bit further in each direction"): x +-18.5, top 17.5, bottom -11.5 (`BLAST` in level.gd; the camera limits in `_camera` go with it). Check with qa mode `edge`.
+- Knock-out lines: Melee Battlefield blast lines (side 155.6, top 200, bottom 108.8 units) scaled to our 17.2 m stage width (136.8 units): x +-19.56, top 25.15, bottom -13.68 (`BLAST` in level.gd; camera limits LO/HI +-11 / -3.5..9 in camera_rig.gd). Check with qa mode `edge`.
 - 3 lives each; stars = lives left. Smash reach = how far the stick is pushed (touch: how far you drag off HIT); holding charges.
 - Jake's level is `.30 + .16 * lives lost`, his damage x .86 (eased once to .20 and .78; the user, 2026-12-25: "I didn't find him too hard", so put back; then hero bots of .3 to .6 won 7 of 9) (+.10 powered up).
 
@@ -160,7 +160,7 @@ together against Jake); which fighters: "More characters are being made right no
 
 - User, 2026-12-26, on that: "He puts on the game system twice. The head straps are not the samec". Read as: the head straps are not the game system. The kit's `Visor` is now only straps and an empty bracket; `Console` carries the one screen (LED eyes outside, game inside) and stays visible on his head, with the pads on its sides.
 
-- Knock-out lines (user, 2026-12-25: "a little bit further in each direction"): x +-18.5, top 17.5, bottom -11.5 (`BLAST` in level.gd; the camera limits in `_camera` go with it). Check with qa mode `edge`.
+- Knock-out lines: Melee Battlefield blast lines (side 155.6, top 200, bottom 108.8 units) scaled to our 17.2 m stage width (136.8 units): x +-19.56, top 25.15, bottom -13.68 (`BLAST` in level.gd; camera limits LO/HI +-11 / -3.5..9 in camera_rig.gd). Check with qa mode `edge`.
 - 3 lives each; stars = lives left. Smash reach = how far the stick is pushed (touch: how far you drag off HIT); holding charges.
 - Jake's level is `.30 + .16 * lives lost`, his damage x .86 (eased once to .20 and .78; the user, 2026-12-25: "I didn't find him too hard", so put back; then hero bots of .3 to .6 won 7 of 9) (+.10 powered up).
 

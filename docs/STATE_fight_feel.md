@@ -28,3 +28,9 @@
 - qa.gd tests updated for no dodge cooldown, IASA on hit+whiff alike, mistimed release can jump out at once.
 - QA re-run (Godot 4.7.2 headless, play/tech/glitch): 117 PASS/0 FAIL, 131 PASS/0 FAIL, 23 PASS/0 FAIL.
 
+## Throw scaling + Melee blast lines (2026-12-28)
+- Ground throws now scale distance with victim damage like Melee: fighter.gd hurt() uses weight 100 for all throws (from.st == "throw"), and the 5 moves_* ground throw data have high growth (hero f42/75 b42/75 u42/80 d32/75; others keep their old per-character ratios to hero). Measured hero->Jake dx 0/50/100/150/200%: f 3.4/5.6/10.6/20.2/32.7 m, b 4.3/7.6/15.6 m (then offstage), u height 2.1/3.3/5.4/10.3/19.5, d 1.4/2.1/3.1/4.1/6.6.
+- QA added: "ground throw f|b|u|d grows with percent" (launch push at 0/60/120% rises >1.4x then >1.3x).
+- level.gd BLAST set to Melee Battlefield blast lines scaled by our stage width (17.2 / 136.8): Rect2(-19.56, -13.68, 39.12, 38.83) = side +-19.56, top 25.15, bottom -13.68. Was guessed Rect2(-32, -22, 64, 50). QA `_edge` checks the ratios (headless skips its screenshots).
+- QA final (Godot 4.7.2 headless): play 121/0, tech 131/0, glitch 23/0, edge 1/0. QA `_reset` now restores stocks/hidden/phase/inv between tests because the closer Melee blast lines KO test fighters sooner; `_air_up` also restores both fighters.
+

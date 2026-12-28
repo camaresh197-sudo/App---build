@@ -26,7 +26,7 @@ const PLATS := Arena.PLATS
 const ROUND := Arena.ROUND
 func edge_x(y: float) -> float: return Arena.edge_x(y)
 const DT := 1.0 / 60.0
-const BLAST := Rect2(-32.0, -22.0, 64.0, 50.0)      # knock-out lines: about eight of his heights past the widest the screen gets
+const BLAST := Rect2(-19.56, -13.68, 39.12, 38.83)      # Melee Battlefield blast lines (side 155.6, top 200, bottom 108.8 units) scaled to our stage width 17.2 / 136.8
 var rng := RandomNumberGenerator.new()      # the fight's own dice: the faces roll the engine's on the clock
 var camera                              # camera_rig.gd
 var owed := 0.0                           # fight time not yet posed

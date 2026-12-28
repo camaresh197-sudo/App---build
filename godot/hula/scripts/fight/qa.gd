@@ -92,7 +92,12 @@ func _push(L, v: float, n := 24) -> void: for i in n: _ax(0, v * (i + 1) / n); _
 func _reset(L) -> void:
 	for i in 6: _ax(i, 0.0)
 	for i in 15: _btn(i, false)
-	L.pad.clear(); L.hero.cmd.buf = {}; L.hero.cmd.held = {}; L.hero.pos = Vector2(-3, 0); L.hero.vel = Vector2.ZERO; L.hero.push = Vector2.ZERO; L.hero.ground = true; L.hero.plat = 0; L.hero.act("idle"); L.hero.lag = 0; L.hero.dodge_cd = 0; L.hero.grab_cd = 0; L.jake.pos = Vector2(7, 0); L.jake.act("scene", "idle"); L.brain.wait = 99999; _go(L, 12)
+	L.pad.clear(); L.hero.cmd.buf = {}; L.hero.cmd.held = {}; L.hero.pos = Vector2(-3, 0); L.hero.vel = Vector2.ZERO; L.hero.push = Vector2.ZERO; L.hero.ground = true; L.hero.plat = 0; L.hero.act("idle"); L.hero.lag = 0; L.hero.dodge_cd = 0; L.hero.grab_cd = 0; L.jake.pos = Vector2(7, 0); L.jake.act("scene", "idle"); L.brain.wait = 99999
+	if L.phase == "end":
+		L.phase = "fight"; L.end_t = 0.0; L.slow = 1.0; L.slow_t = 0.0; L.finished = false; L.final_ko = false; L.result = ""; L.winners = []
+	for b in L.fighters:
+		b.stocks = 3; b.hidden = false; b.dead_t = 0.0; b.inv = 0
+	_go(L, 12)
 func ck(n: String, ok: bool, s := "") -> void: print("%s %s %s" % ["PASS" if ok else "FAIL", n, s])
 func _play(L) -> void:
 	L.cut.done_now(); _go(L, 140); var h = L.hero; Pad_.reset("pad"); Pad_.reset("opt"); L.pad.reload()
@@ -228,6 +233,16 @@ func _close_up(L) -> void:
 			if k == Vector2.ZERO and j.st in ["hurt", "tumble"]: k = j.push
 		var went: bool = (k.x > 1.0 if q[0] == "forward" else (k.x < -1.0 if q[0] == "back" else k.y > absf(k.x)))
 		ck("thrown " + q[0], t == "throw" + q[0][0] and went and j.pct > 44.0, "%s push %s %.0f%%" % [t, k, j.pct])
+	# how far a ground throw sends him grows with his damage, as in Melee
+	for q in [["f", 0, 1.0], ["b", 0, -1.0], ["u", 1, -1.0], ["d", 1, 1.0]]:
+		var v := []
+		for p in [0.0, 60.0, 120.0]:
+			_grabbed(L, p); _ax(q[1], q[2]); _go(L, 3); var k := Vector2.ZERO
+			for i in 30:
+				_go(L, 1)
+				if k == Vector2.ZERO and j.st in ["hurt", "tumble"]: k = j.push
+			v.append(k.length()); _go(L, 40)
+		ck("ground throw %s grows with percent" % q[0], v.size() == 3 and v[1] > v[0] * 1.4 and v[2] > v[1] * 1.3, str(v))
 	var held := []
 	for p in [0.0, 60.0, 150.0, 500.0]:
 		_face_off(L, 1.1, p); _btn(10, true); var n := 0
@@ -528,9 +543,10 @@ func _ends(L) -> void:
 # how far out the knock-out lines are, and what the camera shows there: DIR 0 fight edge
 func _edge(L) -> void:
 	L.cut.done_now(); _go(L, 150); L.set_meta("scale", 1.0); var h = L.hero; var Z: Rect2 = L.BLAST
+	ck("knock-out lines match Melee Battlefield", absf(Z.position.x + 19.56) < .02 and absf(Z.end.x - 19.56) < .02 and absf(Z.end.y - 25.15) < .02 and absf(Z.position.y + 13.68) < .02, str(Z))
 	for q in [["left", Vector2(Z.position.x + .4, 3)], ["right", Vector2(Z.end.x - .4, 3)], ["top", Vector2(0, Z.end.y - 1.4)], ["bottom", Vector2(10.5, Z.position.y - .6)]]:
 		_reset(L); L.jake.pos = Vector2.ZERO; h.stocks = 3; h.hidden = false; h.pos = q[1]; h.act("scene", "fall"); for i in 60: _go(L, 1)
-		await shot(q[0]); var inside: bool = h.st != "dead" and Z.has_point(h.pos + Vector2(0, 1)); h.pos += (q[1] as Vector2 - Z.get_center()).normalized() * 3.0; h.st = "air"; h.ground = false; h.act("hurt", "tumble"); h.stun = 9.0; _go(L, 2); ck("knocked out " + q[0], inside and h.st == "dead", str(q[1]))
+		if DisplayServer.get_name() != "headless": await shot(q[0]); var inside: bool = h.st != "dead" and Z.has_point(h.pos + Vector2(0, 1)); h.pos += (q[1] as Vector2 - Z.get_center()).normalized() * 3.0; h.st = "air"; h.ground = false; h.act("hurt", "tumble"); h.stun = 9.0; _go(L, 2); ck("knocked out " + q[0], inside and h.st == "dead", str(q[1]))
 # every attack against Jake standing still, near to far, drawing every step (60 fps) or every third one (a slow phone)
 func _probe(L, say := false) -> Dictionary:
 	L.cut.done_now(); _go(L, 150); L.brain.off = true; var h = L.hero; var jk = L.jake; var out := {}
@@ -661,7 +677,7 @@ func _air_hands(L) -> void:
 # grabs in the air, with the grab button and the stick
 func _air_up(L, foe_air := true) -> void:
 	_ready_(L, 0.0); L.pad.down = {}; var h = L.hero; var j = L.jake
-	for w in [h, j]: w.act("idle"); w.grab_cd = 0; w.pct = 20.0; w.lag = 0; w.vel = Vector2.ZERO; w.push = Vector2.ZERO; w.jumps = 1; w.inv = 0; w.used = {}
+	for w in [h, j]: w.act("idle"); w.grab_cd = 0; w.pct = 20.0; w.lag = 0; w.vel = Vector2.ZERO; w.push = Vector2.ZERO; w.jumps = 1; w.inv = 0; w.used = {}; w.stocks = 3; w.hidden = false
 	h.pos = Vector2(0, 3.2 if foe_air else 0.7); h.ground = false; h._air("fall"); h.vel.y = 4.0 if foe_air else 0.0
 	j.pos = Vector2(1.0, 3.2 if foe_air else 0.0); j.face = -1; j.ground = not foe_air
 	if foe_air: j._air("fall"); j.vel.y = 4.0

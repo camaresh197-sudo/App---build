@@ -596,7 +596,7 @@ func hurt(atk, dir: int, from, kind: String) -> void:      # the damage calculat
 		for q in AttackData.of(from.who, from.move): if q.id > atk.id: string = true
 	var d: float = atk.damage; var ang: float = atk.launch_angle; var base: float = atk.base_knockback; var growth: float = atk.knockback_growth
 	pct = minf(pct + d, 999.0)
-	var w: float = ST.weight * (1.12 if powered > 0.0 else 1.0)
+	var w: float = 100.0 if from != null and from.st == "throw" else ST.weight * (1.12 if powered > 0.0 else 1.0)      # Melee: every throw treats the victim as weight 100
 	var kb := base + growth * 0.01 * ((pct * 0.1 + pct * d * 0.05) * (200.0 / (w + 100.0)) * 1.4 + 18.0) / tough
 	if st == "charge": kb *= 1.2; L.stop_sfx("charge")
 	if st == "attack" and mv.get("smash", false) and charge >= 0.0: L.stop_sfx("smash_charge")
