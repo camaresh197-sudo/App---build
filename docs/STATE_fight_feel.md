@@ -34,3 +34,9 @@
 - level.gd BLAST set to Melee Battlefield blast lines scaled by our stage width (17.2 / 136.8): Rect2(-19.56, -13.68, 39.12, 38.83) = side +-19.56, top 25.15, bottom -13.68. Was guessed Rect2(-32, -22, 64, 50). QA `_edge` checks the ratios (headless skips its screenshots).
 - QA final (Godot 4.7.2 headless): play 121/0, tech 131/0, glitch 23/0, edge 1/0. QA `_reset` now restores stocks/hidden/phase/inv between tests because the closer Melee blast lines KO test fighters sooner; `_air_up` also restores both fighters.
 
+
+## Melee reference check (2026-12-28, after push 6ba14d8a)
+- SmashWiki Melee run speeds: 1.1 (Zelda/Jiggs) .. 2.3 (CF); Mario/Marth 1.5-1.8; dash 1.5-2.0 typical. Falling speed 1.3 (Jiggs) .. 3.1 (Falco); Marth 2.2, Mario 1.7, Sheik 2.13.
+- Converted at our scale 17.2 m / 136.8 units = 0.12573 m/unit (1 u/f = 7.544 m/s): hero run 9.4 -> 1.25 u/f, jake 1.03, jeff 1.11, mama 1.06, patrick 0.98 (roster is slow-mid vs Melee); dash 10.2 -> 1.35. Air 7.4 -> 0.98 (Melee mid-high), air_acc 46 -> 0.102 u/f2 (top of Melee range), grav 44 -> 0.097 u/f2 (Marth 0.085), fall 13.5 -> 1.79 u/f (Mario 1.7), ffall 21 -> 2.78, jump 18.6 -> 2.47 u/f = ~31 u apex (Marth ~38), squat 3-4 f = Melee.
+- BLAST ratios match Melee Battlefield: side 19.56 = 2.275x half-width (155.6/68.4), bottom 13.68 = 1.59x half-width (108.8/68.4), top 25.15.
+- Open question for user: raise ground run/dash ~25-40% to match Melee's ground pace (air/gravity already in range)?
