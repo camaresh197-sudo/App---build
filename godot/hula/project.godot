@@ -16,7 +16,7 @@ window/size/window_width_override=1544
 window/size/window_height_override=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
-window/handheld/orientation=0
+window/handheld/orientation=4
 
 [input_devices]
 pointing/emulate_touch_from_mouse=true
