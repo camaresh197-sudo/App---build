@@ -5,6 +5,12 @@ const Fighter = preload("res://scripts/fight/fighter.gd")
 func step(me: Fighter) -> void:
 	var n := int(me.cf); var flying: bool = me.mv.get("air", false) or (me.mv.get("any", false) and not me.ground)
 	if me._feint(): return
+	# any aerial that has just connected cancels straight into a second aerial
+	if me.move_connected and not me.ground and me.mv.get("air", false) and me.move in me.AERIALS:
+		if me.aerial_cancel_req:
+			var cd: Vector2 = me.aerial_cancel_dir; me.aerial_cancel_req = false; me._aerial(cd, true); return
+		if me.cmd.take("smash"): me._aerial(me.cmd.aim if me.cmd.aim.length() > 0.2 else me.cmd.stick, true); return
+		if me.cmd.take("attack"): me._aerial(me.cmd.stick, true); return
 	# whiff lag: once the last hitbox has switched off without touching anybody, a strong attack owes extra recovery
 	if me.strong() and not me.whiff_paid and not me.move_connected:
 		if not me.hitbox.live().is_empty(): me.had_active = true
@@ -17,7 +23,7 @@ func step(me: Fighter) -> void:
 		if n < 6 and me.move == "nair": me.cmd.take("smash"); me._aerial(me.cmd.aim); return
 	if me.mv.get("smash", false) and me.charge >= 0.0 and n >= int(me.mv.hold):
 		# the wind-up: hold the button to charge. How far the stick is pushed is how far he goes
-		var on: bool = me.cmd.down("smash") or me.cmd.smash.length() > 0.4 or me.cmd.down("attack")
+		var on: bool = me.cmd.down("attack") or (me.cmd.down("smash") and not me.cmd.rstick)      # the smash stick never charges, a smash button and A do
 		var d := me.cmd.smash if me.cmd.smash.length() > 0.25 else me.cmd.stick
 		var along := absf(d.x) if me.sdir.x != 0.0 else (d.y * me.sdir.y if me.sdir.y > 0.0 else d.length())
 		if on: me.reach = move_toward(me.reach, me._rk(along), 0.09)
@@ -135,8 +141,9 @@ func step(me: Fighter) -> void:
 			me.L.fx.smoke(Vector2(jp.x, jp.y), .26)
 	if flying and not (me.move in ["rise", "rocket", "sspec"] and n < 30): me._drift(0.85)
 	var s := me.cmd.stick
-	if me.move in ["jab1", "jab2"] and n >= 7:      # jab cancel: shield, duck or turn before the last hit
-		if me.cmd.take("dodge"): me.act("guard"); me.ps = me.PS_WINDOW; return
+	if me.move in ["jab1", "jab2"] and n >= 7:      # jab cancel: shield, duck or turn before the last hit (Melee)
+		if me.cmd.down("dodge") or me.cmd.peek("dodge", 8):      # holding shield (or pressing it early) cancels the moment the hitbox is off
+			me.cmd.buf["dodge"] = 99; me.act("guard"); me.ps = me.PS_WINDOW; return
 		if s.y < -0.62 and absf(s.x) < 0.6: me.act("crouch"); return
 		if s.x * me.face < -0.6: me.face = -me.face; me.act("idle"); return
 	if me.move == "dashatk" and n <= 5 and me.cmd.take("grab"):      # boost grab: the grab takes the lunge with it
@@ -161,5 +168,6 @@ func step(me: Fighter) -> void:
 			me.whiff_lag -= 1
 			return      # hold the recovery pose for the extra whiff frames
 		if me.mv.get("helpless", false): me.helpless = true
+		if not me.ground and me.aerial_follow and not me.move_connected: me.helpless = true      # the follow-up missed: helpless special-fall
 		if me.ground: me.act("crouch" if me.move == "dtilt" and me.cmd.stick.y < -0.6 else "idle")
 		else: me._air("fall")

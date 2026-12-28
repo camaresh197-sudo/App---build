@@ -27,6 +27,7 @@ class Cmd:
 	var full := true               # a fully pushed stick turns an attack into a smash
 	var by_flick := false
 	var tap_jump := false          # true when buffered jump came from stick-up tapjump rather than a Jump button
+	var rstick := false            # the smash stick is held down (it smashes, but unlike a smash button it never charges)
 	func press(a: String) -> void:
 		if a == "dodge": gap = int(last.get(a, 999))
 		buf[a] = 0; last[a] = 0; held[a] = true
@@ -166,6 +167,11 @@ const TECH_LOCK := 40        # ...and not pressed already within this long
 const DROP_LAG := 15.0       # letting go of the shield
 const AUTO_END := 8          # an aerial landing this close to its end lands like nothing
 const MASH := 4              # frames each input takes off a grab or a dizzy
+const AERIALS := ["nair", "fair", "bair", "uair", "dair"]
+const HIT_CARRY := 0.25      # a sweetspotted aerial lets this much of the attacker's velocity drift him through the hitlag
+const SLIDE_GRAB := 8        # first frames of a wavedash slide: a grab takes the whole slide with it, without friction
+const SLIDE_LOCK := 25       # a missed sliding grab locks the shield and spot dodge this long
+const SLAM_HOP := 7.0        # the small upward hop a down-throw slam leaves the thrower with
 const CARRY_FRIC := 2.5      # m/s²: how slowly a jump keeps its grounded dash speed
 const AIR_FRIC := 4.0        # m/s²: how slowly it bleeds off with no stick held
 var dodge_cd := 0
@@ -198,7 +204,15 @@ var whiff_lag := 0               # extra whiff recovery frames still to serve
 var whiff_end := 0.0             # frame of the move's last active hitbox
 var had_active := false          # the hitbox has been live during this move
 var hit_fall := false            # hit-fall queued during an aerial's hitlag
+var hit_carry := Vector2.ZERO    # velocity carried through the hitlag of a sweetspotted aerial
+var aerial_follow := false       # this aerial was cancelled into from another that had just hit
+var aerial_cancel_req := false   # an aerial cancel asked for during the hitlag...
+var aerial_cancel_dir := Vector2.ZERO      # ...and where the stick pointed
 var slide := 0                   # frames of the long slide after a wavedash
+var slide_f := 0                 # frames of it he has been free to act in
+var slide_grab := false          # this grab took the whole slide with it: no friction
+var guard_lock := 0              # frames his shield and spot dodge are locked out (missed sliding grab)
+var queued_smash := Vector2.ZERO # a smash asked for during a dodge: it comes out the frame he is free
 var meteor := 0                  # hit by a meteor smash: frames left to jump out of it
 var dashgrab := false            # grabbed out of a dash: slower to recover
 var pivot := false               # this dash is a change of direction
@@ -237,7 +251,7 @@ func spd() -> float: return 1.16 if powered > 0.0 else 1.0
 func body_h() -> float: return float(ST.h)
 func act(s: String, c := "", r := 1.0) -> void:
 	if not (s in ["hold", "throw"]): airgrab = false
-	slam = false; techroll = false; roll = 0.0
+	slam = false; techroll = false; roll = 0.0; hit_carry = Vector2.ZERO; aerial_follow = false; aerial_cancel_req = false; aerial_cancel_dir = Vector2.ZERO; slide_grab = false; queued_smash = Vector2.ZERO
 	hitbox.clear(); move_over = false; tap_guard = false; sidestep = false; spin = 0.0; depth = 0.0; st = s; f = 0.0; move = ""; mv = {}; rate = r; charge = 0.0
 	whiff_paid = false; whiff_extra = 0; whiff_lag = 0; had_active = false; hit_fall = false; parry_open = 0
 	play(c if c != "" else s)
@@ -254,6 +268,7 @@ func _cl() -> Dictionary:
 func attack(m: String) -> void:
 	angle = 0; sweep = {}; tap_guard = false; st = "attack"; f = 0.0; move = m; mv = C[m]; did = {}; charge = 0.0; rate = 1.0; landlag = 0.0; let_go = false
 	move_connected = false; whiff_paid = false; whiff_extra = 0; whiff_lag = 0; had_active = false; hit_fall = false; parry_open = 0
+	hit_carry = Vector2.ZERO; aerial_follow = false; aerial_cancel_req = false; aerial_cancel_dir = Vector2.ZERO; queued_smash = Vector2.ZERO
 	whiff_end = _last_active(m) if strong() else 0.0
 	play(m)
 	hitbox.arm(mv.get("hit", [])); move_over = false; frames.play(m); _key()
@@ -291,6 +306,15 @@ func busy() -> bool: return st in ["pdash", "gdrop", "reset", "toss", "grab", "h
 
 func step() -> void:
 	cmd.age(); tech += 1
+	# Melee buffers the dodge's follow-up: a smash asked for during it comes out the frame he is free (a held item goes with a glide toss first)
+	if st in ["dodge", "roll"] and lag == 0 and not L.holding(self):
+		if cmd.peek("smash"):
+			var sd: Vector2 = cmd.aim if cmd.aim.length() > 0.2 else cmd.stick
+			if cmd.take("smash"): queued_smash = sd if sd.length() > 0.2 else Vector2(face, 0)
+		if queued_smash == Vector2.ZERO and cmd.peek("attack"):
+			if _smash_gesture(): cmd.take("attack"); queued_smash = cmd.stick if cmd.stick.length() > 0.2 else Vector2(face, 0)
+			elif int(cmd.buf.get("attack", 99)) <= 4: cmd.buf["attack"] = 1      # a plain A waits for the last frame too
+	elif st not in ["dodge", "roll"]: queued_smash = Vector2.ZERO
 	if cmd.stick.x * run_dir < 0.35: run_dir = 0
 	if ledge_cd > 0: ledge_cd -= 1
 	if combo_t > 0:
@@ -299,11 +323,18 @@ func step() -> void:
 	if perfect > 0: perfect -= 1
 	if lag > 0:
 		lag -= 1; shake = 0.05 if lag > 0 else 0.0
+		if hit_carry != Vector2.ZERO: _shift(hit_carry * DT)
 		if st in ["hurt", "tumble"] and f == 0.0:
 			if string: _nudge()
 			else: _sdi()
-		if st == "attack" and not ground and mv.get("air", false) and cmd.stick.y < -0.5: hit_fall = true
-		if lag == 0 and hit_fall: _hit_fall()
+		if st == "attack" and not ground and mv.get("air", false):
+			if cmd.stick.y < -0.5: hit_fall = true
+			if move_connected and move in AERIALS:
+				if cmd.take("smash"): aerial_cancel_req = true; aerial_cancel_dir = cmd.aim if cmd.aim.length() > 0.2 else cmd.stick
+				elif cmd.take("attack"): aerial_cancel_req = true; aerial_cancel_dir = cmd.stick
+		if lag == 0:
+			hit_carry = Vector2.ZERO
+			if hit_fall: _hit_fall()
 		return
 	shake = 0.0
 	var d4 := dir4(cmd.stick, dir_was)
@@ -315,7 +346,11 @@ func step() -> void:
 		ps -= 1
 		if ps == 0 and st == "gdrop" and parry_open == 0: parry_open = PARRY_WHIFF      # let go at the wrong time: wide open
 	elif parry_open > 0: parry_open -= 1
-	if slide > 0: slide -= 1
+	if guard_lock > 0: guard_lock -= 1
+	if slide > 0:
+		slide -= 1
+		if st != "land": slide_f += 1      # only the frames he is free to act in count as the grab window
+	else: slide_f = 0
 	if psc > 0: psc -= 1
 	if meteor > 0: meteor -= 1
 	if inv > 0: inv -= 1
@@ -398,13 +433,17 @@ func _ground_actions() -> bool:
 		attack("guns2" if powered > 0.0 else "gun"); return true
 	if L.holding(self) and (cmd.peek("attack") or cmd.peek("grab")): cmd.take("attack"); cmd.take("grab"); L.throw_item(self); act("toss", "throwf"); return true
 	if cmd.peek("attack") and L.can_take(self): cmd.take("attack"); L.take_item(self); return true
-	if cmd.take("grab"): grab(); return true
+	if cmd.take("grab"):
+		var sliding: bool = slide > 0 and slide_f < SLIDE_GRAB and absf(vel.x) > 1.5
+		grab()
+		if sliding: slide_grab = true
+		return true
 	if cmd.take("attack"):
 		if cmd.tap_jump and s.y > 0.5: cmd.take("jump")
 		if plat > 0 and s.y < -0.55 and absf(s.x) < 0.75: drop = 14; ground = false; _air("fall"); return true
 		var going: bool = st == "run" or (st == "dash" and f > 7.0)
 		var up_flick: bool = s.y > SMASH_AT and absf(s.y) > absf(s.x) * 1.05
-		if (not going or up_flick) and ((cmd.full and s.length() > SMASH_AT) or (cmd.by_flick and cmd.snap < 9 and s.length() > SMASH_AT)): _smash(s); return true
+		if (not going or up_flick) and _smash_gesture(): _smash(s); return true
 		if st in ["run", "dash"]: attack("dashatk"); return true
 		if s.length() < 0.28:
 			jab_n = 1; attack("jab1"); return true
@@ -414,6 +453,7 @@ func _ground_actions() -> bool:
 	if cmd.take("taunt"): act("taunt"); vel.x = 0.0; return true
 	if cmd.peek("dodge"):
 		cmd.take("dodge")
+		if guard_lock > 0: return true      # a missed sliding grab: shield and dodge stay locked out
 		if dodge_cd == 0 and absf(s.x) > 0.5 and absf(s.x) >= absf(s.y): _dodge_roll(int(signf(s.x)))
 		elif dodge_cd == 0 and s.length() > 0.6 and absf(s.y) > absf(s.x): _dir_dodge(2 if s.y > 0.0 else -2)      # stick already there: no shield first
 		else: act("guard"); tap_guard = true; ps = PS_WINDOW      # the shield is up at once; let go quickly and it was a dodge
@@ -447,6 +487,17 @@ func _special() -> bool:
 	if used.has("rocket"): return false
 	used["rocket"] = 1; face = int(signf(s.x)); attack(sm); fast = false; push *= 0.3
 	return true
+
+# a flicked stick (or a fully pushed one) with the attack button: a smash, not a tilt
+func _smash_gesture() -> bool:
+	var s := cmd.stick
+	return s.length() > SMASH_AT and (cmd.full or (cmd.by_flick and cmd.snap < 9))
+# the smash he asked for while in a dodge, if any: the dodge hands straight over to it
+func _dodge_smash() -> bool:
+	if queued_smash == Vector2.ZERO: return false
+	var d: Vector2 = queued_smash; queued_smash = Vector2.ZERO
+	cmd.buf["attack"] = 99; cmd.buf["smash"] = 99
+	_smash(d); return true
 
 func _smash(d: Vector2) -> void:
 	vel.x = 0.0      # stay planted in place on smashes instead of sliding
@@ -498,6 +549,7 @@ func _dash(d: int) -> void:
 func _air(c: String) -> void:
 	hitbox.clear(); st = "air"; f = 0.0; move = ""; mv = {}; rate = 1.0; play(c)
 	whiff_paid = false; whiff_extra = 0; whiff_lag = 0; had_active = false; hit_fall = false
+	hit_carry = Vector2.ZERO; aerial_follow = false; aerial_cancel_req = false; aerial_cancel_dir = Vector2.ZERO; queued_smash = Vector2.ZERO
 # fast-fall queued during the hitlag of a landed aerial: starts the moment the freeze ends
 func _hit_fall() -> void:
 	hit_fall = false
@@ -536,11 +588,12 @@ func _air_actions() -> bool:
 		vel.x = dj; push *= 0.4
 		_air("djump"); L.fx.ring(pos, 1.0, Color("7fe8ff"), true); L.sfx("djump", self); return true
 	return false
-func _aerial(s: Vector2) -> void:
+func _aerial(s: Vector2, follow := false) -> void:
 	if s.length() < 0.3: attack("nair")
 	elif absf(s.y) > absf(s.x) * 0.95: attack("uair" if s.y > 0.0 else "dair")
 	elif signf(s.x) == face: attack("fair")
 	else: attack("bair")
+	aerial_follow = follow
 
 func active() -> Array:      # [shape index, AttackData] of the hitboxes on this step
 	if st != "attack" or lag > 0: return []
@@ -738,7 +791,7 @@ func _try_land(from: Vector2, v: Vector2) -> void:
 				cmd.take("dodge"); cmd.take("grab"); ll = ceilf(ll * 0.5); lcancels += 1; L.sfx("click", self); L.fx.ring(pos + Vector2(0, 0.1), 0.8, Color("9fe8ff"), true)
 		elif st == "airdodge":
 			ll = WAVE_LAG
-			if absf(vel.x) > 1.5: slide = SLIDE; L.fx.dust(pos, -int(signf(vel.x)), 6); L.sfx("slide", self, 0.5)
+			if absf(vel.x) > 1.5: slide = SLIDE; slide_f = 0; L.fx.dust(pos, -int(signf(vel.x)), 6); L.sfx("slide", self, 0.5)
 		elif st == "grab": ll = 18.0      # an air grab that found nobody
 		elif helpless: ll = 20.0
 		elif hard: ll = 4.0      # Melee parity: a hard landing is the same 4 frames as any normal landing

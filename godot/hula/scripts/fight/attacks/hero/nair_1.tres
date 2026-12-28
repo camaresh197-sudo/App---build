@@ -12,3 +12,4 @@ radius = 0.5
 bone = "RF"
 id = 1
 either_side = true
+sweet = true

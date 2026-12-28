@@ -11,3 +11,4 @@ launch_angle = 78.0
 radius = 0.52
 bone = "RF"
 id = 1
+sweet = true

@@ -228,13 +228,29 @@ func _close_up(L) -> void:
 	_face_off(L); _ax(5, 1.0); _go(L, 4); _btn(10, true); _go(L, 12); ck("grab out of the shield", h.st == "hold", h.st)
 	_grabbed(L); _btn(0, true); _go(L, 14); _btn(0, false); ck("A gives a light punch while holding", j.pct > 0.5 and j.pct < 2.5 and j.st == "held", "%.1f%% %s %s" % [j.pct, h.st, j.st])
 	for q in [["forward", 0, 1.0], ["back", 0, -1.0], ["up", 1, -1.0], ["down", 1, 1.0]]:
-		_grabbed(L, 40.0); _ax(q[1], q[2]); _go(L, 3); var t: String = h.clip; var k := Vector2.ZERO
+		_grabbed(L, 40.0); _ax(q[1], q[2]); _go(L, 3); var t: String = h.clip; var k := Vector2.ZERO; var slam := false
 		for i in 40:
 			_go(L, 1)
-			if k == Vector2.ZERO and j.st in ["hurt", "tumble"]: k = j.push
-		var went: bool = (k.x > 1.0 if q[0] == "forward" else (k.x < -1.0 if q[0] == "back" else k.y > absf(k.x)))
+			if k == Vector2.ZERO and j.st in ["hurt", "tumble"]: k = j.push; slam = j.slam
+		var went: bool = (k.x > 1.0 if q[0] == "forward" else (k.x < -1.0 if q[0] == "back" else (k.y < -10.0 and slam if q[0] == "down" else k.y > absf(k.x))))
 		ck("thrown " + q[0], t == "throw" + q[0][0] and went and j.pct > 44.0, "%s push %s %.0f%%" % [t, k, j.pct])
-	# how far a ground throw sends him grows with his damage, as in Melee
+	# down throw: the meteor ground-slam: driven into the floor, bounces off it (unless he techs), and the thrower hops after him
+	_grabbed(L, 0.0); _ax(1, 1.0); _go(L, 3); var drove := false; var bounced := false; var btop := 0.0; var hop := 0.0
+	for i in 90:
+		_go(L, 1)
+		if j.slam and j.push.y < -15.0: drove = true
+		if j.used.has("caught") and j.st == "tumble" and j.push.y > 3.0: bounced = true
+		if bounced: btop = maxf(btop, j.pos.y)
+		hop = maxf(hop, h.pos.y)
+	ck("ground down throw drives him into the floor and bounces him", drove and bounced and btop > .8 and btop < 4.0, "drove %s bounced %s up %.1f m" % [drove, bounced, btop])
+	ck("...and the thrower hops up to follow", hop > .4, "%.1f m" % hop)
+	_grabbed(L, 0.0); _ax(1, 1.0); _go(L, 3)
+	for i in 60:
+		_go(L, 1)
+		if j.slam and int(j.cmd.last.get("dodge", 99)) > 60: j.cmd.last["dodge"] = 999; j.cmd.press("dodge")
+		if j.st == "getup": break
+	ck("...and he can tech the ground slam", j.st == "getup", j.st); _go(L, 80)
+	# how far a ground throw sends him grows with his damage, as in Melee (the down throw's horizontal drive; its slam down is a set speed)
 	for q in [["f", 0, 1.0], ["b", 0, -1.0], ["u", 1, -1.0], ["d", 1, 1.0]]:
 		var v := []
 		for p in [0.0, 60.0, 120.0]:
@@ -242,8 +258,9 @@ func _close_up(L) -> void:
 			for i in 30:
 				_go(L, 1)
 				if k == Vector2.ZERO and j.st in ["hurt", "tumble"]: k = j.push
-			v.append(k.length()); _go(L, 40)
-		ck("ground throw %s grows with percent" % q[0], v.size() == 3 and v[1] > v[0] * 1.4 and v[2] > v[1] * 1.3, str(v))
+			v.append(absf(k.x) if q[0] == "d" else k.length()); _go(L, 40)
+		var grew: bool = v.size() == 3 and ((v[1] > v[0] * 1.4 and v[2] > v[1] * 1.3) if q[0] != "d" else (v[1] > v[0] * 1.2 and v[2] > v[1] * 1.15))
+		ck("ground throw %s grows with percent" % q[0], grew, str(v))
 	var held := []
 	for p in [0.0, 60.0, 150.0, 500.0]:
 		_face_off(L, 1.1, p); _btn(10, true); var n := 0
@@ -442,6 +459,7 @@ func _tech2(L) -> void:
 	_air_rules(L)
 	_swift(L)
 	_feel(L)
+	_feel2(L)
 	_strings(L)
 	_techs(L)
 	_feints(L)
@@ -816,6 +834,69 @@ func _feel(L) -> void:
 	var out_now: bool = h.st in ["squat", "air"]
 	L.strike(j, h, _atk(8, 40, 20, 30), -1, h._mid())
 	ck("a mistimed shield release can jump out at once (no lockout)", out_now and h.pct > 0.0, "%s pct %.0f" % [h.st, h.pct]); _go(L, 60)
+
+# combat feel 2: sweetspot hitlag drift, chaining an aerial on hit, the wavedash grab, and Melee input details
+func _feel2(L) -> void:
+	var h = L.hero; var j = L.jake; var AD = load("res://scripts/fight/attack_data.gd")
+	# a sweetspotted aerial keeps a quarter of the attacker's speed through the hitlag; a sour hit does not
+	for sweet in [true, false]:
+		_air_up(L); h.vel = Vector2(8.0, 0.0); h.push = Vector2.ZERO; h.attack("fair")
+		var pick = null
+		for q in AD.of("hero", "fair"):
+			if q.sweet == sweet: pick = q; break
+		L.strike(h, j, pick, 1, j._mid())
+		var lag: int = h.lag; var x0: float = h.pos.x; _go(L, lag); var dx: float = h.pos.x - x0
+		if sweet: ck("a sweetspot aerial drifts him through the hitlag", lag >= 4 and dx > 0.12 and dx < 0.5, "%.2f m over %d frozen frames" % [dx, lag])
+		else: ck("...a sour hit does not", lag >= 4 and absf(dx) < 0.02, "%.2f m over %d frozen frames" % [dx, lag])
+		_go(L, 100)
+	# an aerial that hits chains straight into another; if that one whiffs he is helpless
+	_air_up(L); h.pos = Vector2(0, 12.0); h.vel = Vector2(8.0, 0.0); h.push = Vector2.ZERO; h.attack("fair")
+	var sw = null
+	for q in AD.of("hero", "fair"):
+		if q.sweet: sw = q; break
+	L.strike(h, j, sw, 1, j._mid())
+	j.pos = Vector2(8.0, 12.0); j.vel = Vector2.ZERO; j.push = Vector2.ZERO
+	_btn(0, true); _go(L, 2); _btn(0, false)
+	var chained := false
+	for i in 20:
+		h.pos.y = 12.0; h.vel.y = 0.0; _go(L, 1)
+		if h.move == "nair" and h.aerial_follow: chained = true; break
+	ck("an aerial that hits cancels into a second aerial", chained and h.st == "attack", "%s follow %s" % [h.move, h.aerial_follow])
+	var help := false
+	for i in 80:
+		h.pos.y = 12.0; h.vel.y = 0.0; j.pos = Vector2(8.0, 12.0); j.vel = Vector2.ZERO; _go(L, 1)
+		help = help or (h.helpless and not h.ground)
+	ck("...a follow-up that misses leaves him helpless", chained and help, "helpless %s st %s" % [help, h.st])
+	_go(L, 120)
+	# a grab in the first frames of the wavedash slide keeps the whole slide (no friction); a miss locks shield and spot dodge
+	_ready_(L, -1.0); _jake(L, 8.0); _wavedash(L, 1.0)
+	var w := 0
+	while h.st != "idle" and w < 20: _go(L, 1); w += 1
+	_btn(10, true); _go(L, 1); _btn(10, false)
+	var grabbed: bool = h.st == "grab" and h.slide_grab; var v0: float = h.vel.x
+	_go(L, 5); var v1: float = h.vel.x
+	ck("a grab out of the wavedash slide keeps the whole slide", grabbed and v0 > 4.0 and absf(v1 - v0) < 0.15, "%s %.2f -> %.2f" % [h.st, v0, v1])
+	_go(L, 24)
+	ck("...a missed sliding grab locks his shield out", h.st == "idle" and h.guard_lock > 0, "%s lock %d" % [h.st, h.guard_lock])
+	# Melee input details: push up out of a run to jump, hold shield through a roll to keep it up, buffer a smash out of a dodge
+	L.pad.c.opt.tapjump = true
+	_ready_(L, -6.0); _jake(L, 6.0); _ax(0, 1.0); _go(L, 14); var running: String = h.st
+	_ax(0, 0.8); _ax(1, -1.0); _go(L, 7)
+	ck("stick up during a run jumps", running == "run" and h.st in ["squat", "air"] and (h.st == "squat" or h.vel.x > 7.0), "%s -> %s %.1f" % [running, h.st, h.vel.x])
+	_ax(0, 0.0); _ax(1, 0.0)
+	L.pad.c.opt.tapjump = false; _go(L, 90)
+	_ready_(L, 0.0); _ax(5, 1.0); _go(L, 4); _ax(0, 1.0); _go(L, 2); var rolling: String = h.st
+	_ax(0, 0.0); _go(L, 28)
+	ck("letting a roll end while still holding shield brings it back up", rolling == "roll" and h.st == "guard" and h.cmd.down("dodge"), "%s -> %s" % [rolling, h.st])
+	_ax(5, 0.0); _go(L, 30)
+	_ready_(L, 0.0); _jake(L, 6.0); _ax(5, 1.0); _go(L, 4); _ax(1, 1.0); _go(L, 2)
+	_ax(1, 0.0); _ax(5, 0.0); _ax(0, 1.0); _btn(0, true); _go(L, 1); _btn(0, false)
+	var fired := ""
+	for i in 30:
+		_go(L, 1)
+		if h.st == "attack": fired = h.move; break
+	ck("a smash asked for during a spot dodge comes out when it ends", fired == "fsmash", fired)
+	_ax(0, 0.0); _go(L, 60)
 
 # slipping out of a string in the freeze, and getting heavier the longer one goes on
 func _riser(L, tap: Vector2, read := Vector2.ZERO, at := 1) -> Array:

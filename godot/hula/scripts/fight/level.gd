@@ -381,6 +381,8 @@ func strike(b, o, atk, dir: int, p: Vector2, how := "", freeze := true) -> void:
 		if freeze: b.lag = maxi(b.lag, l); o.lag = maxi(o.lag, l)
 		o.meter = minf(100.0, o.meter + d * .3); return
 	var ducked: bool = o.st == "crouch"
+	if b and freeze and not b.ground and b.st == "attack" and atk.sweet and b.mv.get("air", false) and b.move in b.AERIALS:
+		b.hit_carry = (b.vel + b.push) * b.HIT_CARRY      # a sweetspotted aerial drifts him on through the hitlag
 	o.hurt(atk, dir, b, how); hit_landed.emit(b, o, atk)
 	if how == "goo": puke.burst(Vector3(p.x, p.y, .25), 4 if kind == "l" else 10, 3.5)
 	else: fx.hit(p, kind, v, pcol(b).lerp(Color("ffb030"), .4))

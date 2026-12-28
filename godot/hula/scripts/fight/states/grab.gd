@@ -47,7 +47,7 @@ func step(me: Fighter) -> void:
 
 func _grab(me: Fighter) -> void:
 	if me.airgrab: me._drift(0.6)
-	else: me.vel.x = move_toward(me.vel.x, 0.0, me.ST.fric * 0.6 * me.DT)
+	elif not me.slide_grab: me.vel.x = move_toward(me.vel.x, 0.0, me.ST.fric * 0.6 * me.DT)      # a sliding grab keeps its whole speed, no friction
 	if me.f >= ON[0] and me.f <= ON[1]:
 		var o = _nearest(me)
 		if o:
@@ -57,7 +57,9 @@ func _grab(me: Fighter) -> void:
 	if me.airgrab:
 		if me.f >= AIR_MISS: me.jump_lock = NO_JUMP; me._air("fall")
 		return
-	if me.f >= MISS + (DASH_MISS if me.dashgrab else 0.0): me.act("idle")
+	if me.f >= MISS + (DASH_MISS if me.dashgrab else 0.0):
+		if me.slide_grab: me.slide_grab = false; me.guard_lock = Fighter.SLIDE_LOCK; me.dodge_cd = maxi(me.dodge_cd, Fighter.SLIDE_LOCK)      # missed: shield and spot dodge locked out
+		me.act("idle")
 
 func _nearest(me: Fighter):      # of everybody he could catch now
 	var best = null
@@ -182,7 +184,9 @@ func _throw(me: Fighter) -> void:
 	if me.f >= (float(q.end) if me.ground or not me.airgrab else float(q.rel) + AIR_END):
 		if me.tdir == "b" and me.airgrab: me.face = -me.face      # round to where they went
 		me.roll = 0.0
-		if me.ground: me.act("idle")
+		if me.ground and me.tdir == "d":      # the slam pops him up a little to follow it
+			me.ground = false; me.vel = Vector2(0.0, Fighter.SLAM_HOP); me.fast = false; me._air("jump"); me.L.sfx("jump", me, .8)
+		elif me.ground: me.act("idle")
 		else: me._air("fall")
 
 # the pair rolling in the air, as stiff as one body: nothing of one gets into the other on the way
@@ -214,10 +218,12 @@ func _release(me: Fighter, o: Fighter) -> void:
 	var air: bool = me.airgrab
 	var slam := false
 	if air:      # what speed he came in with goes on: some with him, some with the one he throws
-		me.vel = Vector2(clampf(me.got.x * .5, -5.0, 5.0), 3.0)
+		me.vel = Vector2(clampf(me.got.x * .5, -5.0, 5.0), Fighter.SLAM_HOP if me.tdir == "d" else 3.0)
 		if me.tdir == "u": me.jumps = maxi(me.jumps, 1)      # up after them: his double jump again
 		if me.tdir == "d":
 			var was_y: float = o.pos.y; slam = _under(me, o); o.sink = minf(was_y - o.pos.y, 0.0)
+	elif me.tdir == "d":
+		slam = _under(me, o)      # the meteor ground-slam: floor under them = driven into it
 	var was: float = o.pct; var at: Vector2 = o._mid()
 	if me.tdir == "d" and not air:
 		var hd: Vector3 = o.rig.pts.HD; at = Vector2(hd.x, o.L.PLATS[me.plat][2] + .1)
@@ -227,7 +233,7 @@ func _release(me: Fighter, o: Fighter) -> void:
 	if air: o.push.x += clampf(me.got.x * .4, -4.0, 4.0)
 	if slam:
 		o.st = "tumble"; o.f = 0.0; o.stun = maxf(o.stun, 40.0); o.push = Vector2(o.push.x + me.face * 1.5, -SLAM_V); o.meteor = 0
-		o.play("airslam", 1.0); o.bt = 99.0; o.flip_n = 40.0; o.slam = true; return
+		o.play("airslam" if air else "slammed", 1.0); o.bt = 99.0; o.flip_n = 40.0; o.slam = true; return
 	o.flip_from = deg_to_rad(float(AIR.u[-1][1]) - 360.0) if air else deg_to_rad(-62.0)
 	if me.tdir == "u": o.play("flipped", 1.0); o.bt = 99.0; o.flips = mini(1 + int(was / FLIP_PCT), FLIP_MAX); o.flip_n = maxf(o.stun - 1.0, 12.0)
 	elif me.tdir == "f": o.play("shoved", 1.0); o.bt = 99.0; o.flip_n = maxf(o.stun - 1.0, 12.0)

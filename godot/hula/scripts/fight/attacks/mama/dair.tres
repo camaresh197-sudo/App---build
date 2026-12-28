@@ -12,3 +12,4 @@ radius = 0.58
 bone = "RF"
 effect = "h"
 meteor = true
+sweet = true

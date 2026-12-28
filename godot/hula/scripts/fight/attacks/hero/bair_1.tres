@@ -12,3 +12,4 @@ radius = 0.52
 bone = "LF"
 id = 1
 effect = "h"
+sweet = true

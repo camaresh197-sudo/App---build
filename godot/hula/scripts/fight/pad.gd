@@ -159,10 +159,10 @@ func feed(cmd) -> void:
 		cmd.snap = 0
 		if k == Vector2.ZERO and absf(s.x) > absf(s.y): cmd.dash = 0      # (keys are always instant, so they run by double tap)
 	var had_jump_btn: bool = "jump" in edges
-	if o.tapjump and s.y > 0.8 and _was.y <= 0.8 and _far < 9:
-		if not had_jump_btn: edges.append("jump"); cmd.tap_jump = true
-		cmd.held["jump"] = true
-	elif had_jump_btn:
+	# stick up jumps from wherever the stick was (a run held to the side included); it needs a fresh push up, not a flick to centre first
+	if o.tapjump and not had_jump_btn and s.y > TAP_Y and _was.y <= TAP_Y:
+		edges.append("jump"); cmd.tap_jump = true
+	elif had_jump_btn or s.y <= 0.5:
 		cmd.tap_jump = false
 	_was = s; cmd.stick = s; cmd.full = o.smash_mode == "full"; cmd.by_flick = o.smash_mode == "flick"
 	_tap_t += 1; _t_tap += 1
@@ -174,6 +174,7 @@ func feed(cmd) -> void:
 		_tap_t = 0
 	cmd.smash = Vector2.ZERO
 	var r := rs if o.rstick != "off" else Vector2.ZERO
+	cmd.rstick = o.rstick == "smash" and r.length() > 0.5
 	if r.length() > 0.5:
 		if o.rstick == "smash": cmd.smash = r
 		if not _rwas:
@@ -195,6 +196,7 @@ func rumble(w: float, s: float, t: float) -> void:
 	elif used == "touch" and OS.has_feature("mobile") and Save.data.opt.vibe: Input.vibrate_handheld(int(t * 500.0 * clampf(s + w, 0.2, 1.0)))
 
 # ---------------------------------------------------------------- touch
+const TAP_Y := 0.68      # stick up this far is a tap jump (a keyboard's up-plus-side diagonal is 0.707)
 const HARD := 5      # steps from resting to full that count as hitting the stick fast
 const BR := 27.0      # button radius
 const SR := 52.0      # how far the thumb stick travels
