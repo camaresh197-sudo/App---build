@@ -9,6 +9,15 @@ static func paint(m, pad, R: float, edit: String, meter: float, font: Font) -> v
 	m.draw_circle(at, sr, Color(.05, .03, .12, op * .45)); m.draw_arc(at, sr, 0, TAU, 48, Color(1, 1, 1, op * .6) if edit != "stick" else Color.WHITE, 2.0, true)
 	m.draw_arc(at, sr * .58, 0, TAU, 48, Color(1, .35, .3, op * .5), 1.2, true)      # past this ring a hit is a smash
 	var th: Vector2 = Vector2(pad.t_stick.x, -pad.t_stick.y) * sr * .9 if edit == "" else Vector2.ZERO; m.draw_circle(at + th, sr * .40, Color(1, 1, 1, op * .55)); m.draw_arc(at + th, sr * .40, 0, TAU, 30, Color(1, 1, 1, op), 1.6, true)
+	# the smash stick: a small gold stick on the right, like a pad's right stick (SMASH / ATTACK per the RIGHT STICK option)
+	if pad.c.opt.rstick != "off" or edit != "":
+		var sq: Array = pad.place("sstick", R); var sb: Vector2 = pad.t_sfrom if pad.t_sid >= 0 and edit == "" else sq[0]; var ss: float = Pad.SR * sq[1]
+		var so: float = op * (.4 if pad.c.opt.rstick == "off" else 1.0)
+		m.draw_circle(sb, ss, Color(.05, .03, .12, so * .45)); m.draw_arc(sb, ss, 0, TAU, 48, Color(1, .82, .35, so * .7) if edit != "sstick" else Color.WHITE, 2.0, true)
+		m.draw_arc(sb, ss * .5, 0, TAU, 40, Color(1, .35, .3, so * .5), 1.2, true)      # past this ring the smash comes out
+		var sh: Vector2 = Vector2(pad.t_ss.x, -pad.t_ss.y) * ss * .85 if edit == "" else Vector2.ZERO; var live_on: bool = pad.t_sid >= 0 and edit == "" and pad.t_ss.length() > .25
+		m.draw_circle(sb + sh, ss * .38, Color(1, .84, .4, so * (.75 if live_on else .45))); m.draw_arc(sb + sh, ss * .38, 0, TAU, 30, Color(1, .95, .7, so * .9), 1.6, true)
+		var sw := font.get_string_size("SMASH", HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x; m.draw_string_outline(font, sb + Vector2(-sw * .5, ss + 12), "SMASH", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, 2, Color(.05, .02, .09, so)); m.draw_string(font, sb + Vector2(-sw * .5, ss + 12), "SMASH", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(1, .85, .45, so * .85))
 	for a in COL:
 		var b: Array = pad.place(a, R); var c: Color = COL[a]; var on: bool = pad.t_hold.has(a) and edit == ""; var r: float = Pad.BR * b[1]; var dim: bool = a == "power" and meter < 1.0
 		m.draw_circle(b[0], r, Color(c, op * (.8 if on else (.18 if dim else .40)))); m.draw_arc(b[0], r, 0, TAU, 36, Color(c.lightened(.35), op * (1.0 if not dim else .6)) if edit != a else Color.WHITE, 2.2, true)

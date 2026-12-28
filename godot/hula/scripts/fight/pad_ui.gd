@@ -122,9 +122,9 @@ func _edit(e: InputEvent) -> bool:      # drag the touch buttons about
 	if e is InputEventScreenTouch:
 		var p: Vector2 = m._to_field(e.position)
 		if e.pressed:
-			for a in ["power", "attack", "special", "jump", "dodge", "grab", "stick"]:
+			for a in ["power", "attack", "special", "jump", "dodge", "grab", "stick", "sstick"]:
 				var q: Array = live.place(a, R)
-				if p.distance_to(q[0]) < (Pad.SR if a == "stick" else Pad.BR) * q[1] * 1.1: t_sel = a; t_drag = e.index; t_off = q[0] - p; return true
+				if p.distance_to(q[0]) < (Pad.SR if a in ["stick", "sstick"] else Pad.BR) * q[1] * 1.1: t_sel = a; t_drag = e.index; t_off = q[0] - p; return true
 		elif e.index == t_drag: t_drag = -1; Save.save(); return true
 	elif e is InputEventScreenDrag and e.index == t_drag:
 		var p: Vector2 = (m._to_field(e.position) + t_off).clamp(Vector2(26, 100), Vector2(R - 26, m.FH - 26)); var q: Array = live.c.touch[t_sel]; q[0] = p.x if t_sel == "stick" else R - p.x; q[1] = p.y; return true

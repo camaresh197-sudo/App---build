@@ -778,7 +778,7 @@ func draw_hud(R: float) -> void:
 			if s.x < 6 or s.x > R - 6 or s.y < 2 or s.y > H - 2:
 				var c := Vector2(clampf(s.x, 30, R - 30), clampf(s.y, 30, H - 30)); m.draw_circle(c, 17, Color(.05, .02, .1, .8)); m.draw_arc(c, 17, 0, TAU, 26, pcol(b), 2.5, true); var d := (s - c).normalized(); m.draw_colored_polygon(PackedVector2Array([c + d * 25, c + d.rotated(.5) * 17, c + d.rotated(-.5) * 17]), pcol(b)); txt(c + Vector2(0, 6), name_of(b), 12, Color.WHITE, 1, 3)
 	if (phase == "ready" or (phase == "fight" and pt < 5.0)) and not cut.on and qa_bot == null and hero.human:      # the buttons as they are set now
-		var a := 1.0 if phase == "ready" else clampf(5.0 - pt, 0.0, 1.0); var s := "DRAG OFF HIT = SMASH, FURTHER = LONGER REACH      HOLD DODGE = SHIELD      SHIELD + DIRECTION = DODGE      HIT THE STICK FAST TO RUN"
+		var a := 1.0 if phase == "ready" else clampf(5.0 - pt, 0.0, 1.0); var s := "SMASH STICK: PUSH = SMASH, FURTHER = LONGER REACH      DRAG OFF HIT = SMASH      HOLD DODGE = SHIELD      SHIELD + DIRECTION = DODGE      HIT THE STICK FAST TO RUN"
 		if pad.used != "touch":
 			var b: Dictionary = pad.c[pad.used]; var o := PackedStringArray(); var key := func(n: String) -> String: return Pad.label(b[n][0] if b[n][0] != "" else b[n][1])
 			for q in [["attack", "HIT"], ["special", "SPECIAL"], ["jump", "JUMP"], ["grab", "GRAB"], ["dodge", "DODGE"], ["power", "POWER"]]: o.append("%s %s" % [key.call(q[0]), q[1]])
