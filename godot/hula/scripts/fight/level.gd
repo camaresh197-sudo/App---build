@@ -633,8 +633,12 @@ func _dress(dt: float) -> void:
 # ---------------------------------------------------------------- input
 func _input(e: InputEvent) -> void:
 	if finished or frozen or m == null or m.paused or m.state != m.S.PLAY: return
+	if lobby:
+		if e is InputEventMouseMotion: lobby.hover_mouse(m._to_field(e.position)); return
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT: lobby.right_click(); return
+		if e is InputEventKey or e is InputEventJoypadButton or e is InputEventJoypadMotion: lobby.input(e); return
+		return
 	if not (e is InputEventKey or e is InputEventJoypadButton or e is InputEventJoypadMotion): return
-	if lobby: lobby.input(e); return
 	if cut.on and cut.kind == "intro":
 		if (e is InputEventJoypadButton or e is InputEventKey) and e.pressed and not (e is InputEventKey and e.echo) and pt > .5: cut.skip()
 		for p in pads: if p: p.event(e)

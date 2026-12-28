@@ -88,7 +88,8 @@ func _input(e: InputEvent) -> void:
 				if (b[0] as Rect2).has_point(_to_field(e.position)): snd.sfx("click"); (b[1] as Callable).call(); break
 		return
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_ESCAPE, KEY_P] and state == S.PLAY:
-		set_paused(not paused); get_viewport().set_input_as_handled(); return
+		if not (e.keycode == KEY_ESCAPE and boss and boss.get("lobby") != null):
+			set_paused(not paused); get_viewport().set_input_as_handled(); return
 	# touch only (the project turns mouse clicks into touches too). The hero moves by how far the finger has dragged,
 	# so tapping a spot does nothing by itself and a drag moves him the same distance, like the HTML game.
 	# v50: on a computer the right mouse button drags the camera (the left one steers, as a touch)
