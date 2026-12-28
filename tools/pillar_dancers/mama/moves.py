@@ -24,7 +24,7 @@ _sm = lambda f: f * f * (3 - 2 * f)
 def _back(f): return 1.07 * _sm(f / .78) if f < .78 else 1 + .07 * (1 - _sm((f - .78) / .22))      # starts and lands softly; the old one did 70% of a move in its first frame
 EASE = dict(lin=lambda f: f, smooth=lambda f: f * f * (3 - 2 * f), out=lambda f: _sm(min(1, f / .88)), **{"in": lambda f: _sm(max(0, f - .06) / .94)}, back=_back, snap=lambda f: 1 - (1 - min(1, f * 1.8)) ** 4)
 ARM = dict(th=14, ph=10, bd=18, bx=0, by=0, bz=1, fist=.22, wx=0, wz=0, tw=0, shr=0, point=0)
-LIFT = dict(belly=.043, under=.043, back=.037, mouth=.055)      # wrist height over the skin; a flat hand on a round belly needs more
+LIFT = dict(belly=.043, under=.043, back=.037, butt=.040, mouth=.055)      # wrist height over the skin; a flat hand on a round belly needs more
 CURL = dict(belly=-.03, under=-.03, back=.02)                    # how far the fingers close on each contact
 CON = ("hip", "belly", "under", "back", "butt", "knee", "chest", "mouth")
 BASE = dict(yaw=0, rx=0, ry=0, rz=0, hx=0, hy=-.035, hz=0, **{a + b: 0 for a in ("hr_", "sp_", "ch_", "nk_", "hd_") for b in "xyz"})
@@ -137,7 +137,7 @@ class Rig:
         bv = BVHTree.FromPolygons(V.tolist(), Fc)
         for sd in "lr":
             ua, la, ha = I["upperarm_" + sd], I["lowerarm_" + sd], I["hand_" + sd]; kids = [k for k, n in enumerate(s.n) if n.endswith("_" + sd) and n.split("_")[0] in ("thumb", "index", "middle", "ring", "pinky")]
-            pts = [(X[ha], .030), ((X[ha] + X[I["middle_01_" + sd]]) / 2, .020)] + [(X[k], .013) for k in kids] + [(X[k] + Q[k] @ (s.Tl[k] - s.H[k]), .010) for k in kids if "_03_" in s.n[k]]
+            pts = [(X[ha], .030), ((X[ha] + X[I["middle_01_" + sd]]) / 2, .020)] + [(X[k], .017) for k in kids] + [(X[k] + Q[k] @ (s.Tl[k] - s.H[k]), .015) for k in kids if "_03_" in s.n[k]]
             mv = np.zeros(3)
             for _ in range(40):
                 best = (1e-4, None)
@@ -148,6 +148,18 @@ class Rig:
                     if dp > best[0]: best = (dp, no)
                 if best[1] is None: break
                 mv = mv + best[1] * best[0]
+            else:                                                  # pushed to and fro between two sides: take the shortest straight way out instead
+                def deep(o):
+                    w_ = 0
+                    for p, r in pts:
+                        co, no, _i, d = bv.find_nearest((p + o).tolist(), .25)
+                        if co is not None: w_ = max(w_, r + d if (p + o - np.array(co)) @ np.array(no) < 0 else r - d)
+                    return w_
+                sx = 1 if sd == "l" else -1; dirs = [unit(np.array([sx * x, y, z], float)) for x in (0, .5, 1) for y in (-1, 0, 1) for z in (-1, 0, 1) if x or y or z]
+                for q in np.arange(.01, .20, .01):
+                    e, k_ = min((deep(v * q), i) for i, v in enumerate(dirs))
+                    if e < .003: break
+                mv = dirs[k_] * q
             m = np.linalg.norm(mv)
             if m < 1e-4: continue
             h, K, w = X[ua].copy(), X[la].copy(), X[ha] + mv; L1, L2 = np.linalg.norm(K - h), np.linalg.norm(X[ha] - K); d = w - h; D = np.clip(np.linalg.norm(d), .12, (L1 + L2) * .998); u = unit(d); w = h + u * D
@@ -175,7 +187,9 @@ def pop():                                                         # belly pops:
     fw = dict(co, hy=-.05, hz=.08, hr_x=-14, sp_x=-9, ch_x=-5, hd_x=5); L = dict(fw, hr_y=34, ch_y=-24, hx=.10, hr_z=-8, hd_y=16, hd_z=-9); R = mirror(L); R = {**fw, **R}
     up = dict(fw, aL_back=0, aR_back=0, aL_belly=1, aR_belly=1, hy=-.17, hz=.05, hr_x=-10, ch_x=4, hd_x=16)
     fr_ = {"a%s_%s" % (x, k): v for x in "LR" for k, v in dict(back=0, belly=0, th=48, ph=8, bd=55, bz=1, bx=0, by=0).items()}; out = dict(co, hy=-.08, hr_x=0, sp_x=0, ch_x=0, **fr_); co.update({k: v for k, v in fr_.items() if k[3:] not in CON})
-    return Keys([(0, co, "smooth"), (.5, fw, "back"), (1, co, "smooth"), (1.5, L, "back"), (2, co, "smooth"), (2.5, R, "back"), (3, co, "smooth"), (3.4, fw, "back"), (3.7, out, "smooth"), (4.05, up, "smooth"), (4.5, dict(up, hr_z=9, hx=-.06, hy=-.10, hd_z=9), "smooth"), (5, dict(up, hr_z=-9, hx=.06, hd_z=-9), "smooth"), (5.4, out, "smooth"), (6, co, "smooth"), (6.5, L, "back"), (7, R, "back"), (7.5, fw, "back")])
+    side = dict(co, hy=-.09, hr_x=5, sp_x=3, ch_x=2, **{"a%s_%s" % (x, k): v for x in "LR" for k, v in dict(back=0, th=56, ph=-42, bd=48, bx=.2, by=-1, bz=-.2).items()})      # out and round the hips, never through them
+    co.update({k: side[k] for k in fr_ if k[3:] not in CON})
+    return Keys([(0, co, "smooth"), (.5, fw, "back"), (1, co, "smooth"), (1.5, L, "back"), (2, co, "smooth"), (2.5, R, "back"), (3, co, "smooth"), (3.35, fw, "back"), (3.62, dict(side, hr_x=-6, sp_x=-4), "smooth"), (3.88, out, "smooth"), (4.2, up, "smooth"), (4.6, dict(up, hr_z=9, hx=-.06, hy=-.10, hd_z=9), "smooth"), (5, dict(up, hr_z=-9, hx=.06, hd_z=-9), "smooth"), (5.3, out, "smooth"), (5.68, side, "smooth"), (6.08, co, "smooth"), (6.5, L, "back"), (7, R, "back"), (7.5, fw, "back")])
 def hype(u):                                                       # both arms up, bouncing, big pumps, stomping knees
     b = .5 - .5 * Cs(u); pu = .5 + .5 * S(u - .1); l = S(u / 4); kl, kr = P_(S(u / 2)) ** 1.5, P_(-S(u / 2)) ** 1.5
     return dict(hx=.07 * S(u / 2), hy=-.055 - .075 * b, hr_z=9 * S(u / 2), hr_y=12 * l, hr_x=-3, sp_z=-6 * S(u / 2), ch_x=-12 + 9 * b, ch_y=-10 * l, nk_x=-4, hd_x=-12 + 14 * b, hd_z=8 * S(u / 2), hd_y=12 * l, aL_th=158 + 12 * pu, aL_ph=22, aL_bd=62 - 50 * pu, aL_by=1, aL_bz=.25, aL_bx=-.25, aR_th=158 + 12 * pu, aR_ph=22, aR_bd=62 - 50 * pu, aR_by=1, aR_bz=.25, aR_bx=-.25, aL_fist=.05, aR_fist=.05, aL_wx=-30 + 40 * pu, aR_wx=-30 + 40 * pu, fL_dx=.05, fR_dx=.05, fL_lift=.17 * kl, fR_lift=.17 * kr, fL_dz=.07 * kl, fR_dz=.07 * kr, fL_pitch=16 * kl, fR_pitch=16 * kr)
@@ -192,7 +206,7 @@ def stomp():                                                       # stomp, stom
     kn = dict(r, hx=-.07, hr_z=10, ch_y=16, hd_y=-8, hy=-.04, fL_lift=.24, fL_dz=.15, fL_pitch=14, fL_kx=.5, aR_th=70, aR_ph=70, aL_th=42, aL_ph=-30); kr = {**r, **mirror(kn)}; dn = dict(r, hy=-.15, ch_x=8, hd_x=4)
     wide = dict(r, aL_th=128, aL_ph=20, aL_bd=26, aL_by=1, aL_fist=0, aR_th=128, aR_ph=20, aR_bd=26, aR_by=1, aR_fist=0, ch_x=-8, hd_x=-14, hy=-.04); clap = dict(wide, aL_th=150, aL_ph=48, aL_bd=52, aL_bx=-1, aL_by=.5, aL_bz=.2, aR_th=150, aR_ph=48, aR_bd=52, aR_bx=-1, aR_by=.5, aR_bz=.2, hy=-.12)
     slap = dict(r, yaw=42, hr_x=12, hr_z=-14, hx=.09, ch_x=8, ch_y=16, hd_y=-44, nk_y=-14, hd_x=-6, aL_butt=1, aR_knee=0, aR_hip=1, hy=-.13)
-    return Keys([(0, dn, "smooth"), (.5, kn, "out"), (1, dn, "in"), (1.5, kr, "out"), (2, dn, "in"), (2.5, wide, "out"), (2.95, clap, "in"), (3.35, wide, "out"), (3.75, clap, "in"), (4.5, dict(slap, aL_butt=0, aL_th=70, aL_ph=-40, aL_bd=40, aL_fist=0), "smooth"), (5, slap, "in"), (5.5, dict(slap, aL_butt=0, aL_th=70, aL_ph=-40, aL_bd=40, aL_fist=0, hr_z=-6), "out"), (6, slap, "in"), (6.6, dict(r, hy=-.05), "smooth"), (7, dn, "in"), (7.5, dict(r, hy=-.05), "out")])
+    return Keys([(0, dn, "smooth"), (.5, kn, "out"), (1, dn, "in"), (1.5, kr, "out"), (2, dn, "in"), (2.5, wide, "out"), (2.95, clap, "in"), (3.35, wide, "out"), (3.75, clap, "in"), (4.5, dict(slap, aL_butt=0, aL_th=70, aL_ph=-40, aL_bd=40, aL_fist=0), "smooth"), (5, slap, "in"), (5.5, dict(slap, aL_butt=0, aL_th=70, aL_ph=-40, aL_bd=40, aL_fist=0, hr_z=-6), "out"), (6, slap, "in"), (6.35, dict(slap, aL_butt=0, aL_th=66, aL_ph=-25, aL_bd=40, aL_fist=.2, yaw=26, hr_z=-6), "smooth"), (6.75, dict(r, hy=-.07), "smooth"), (7, dn, "in"), (7.5, dict(r, hy=-.05), "out")])
 def drop():                                                        # slow wind down low, hands up the body, pop back up
     a = dict(OFF, hy=-.06, hr_z=10, hx=-.07, ch_x=-6, hd_x=-8, aL_th=165, aL_ph=20, aL_bd=60, aL_bx=-1, aL_by=.6, aL_bz=-.3, aR_th=165, aR_ph=20, aR_bd=60, aR_bx=-1, aR_by=.6, aR_bz=-.3, fL_dx=.12, fR_dx=.12, fL_yaw=36, fR_yaw=36, fL_kx=.8, fR_kx=.8)
     m = lambda hy, s, **k: dict(a, hy=hy, hx=.07 * s, hr_z=-11 * s, sp_z=8 * s, hd_z=8 * s, hd_y=10 * s, **k); low = dict(m(-.36, 0), aL_knee=1, aR_knee=1, hr_x=8, sp_x=6, hd_x=-12, ch_x=-4)
