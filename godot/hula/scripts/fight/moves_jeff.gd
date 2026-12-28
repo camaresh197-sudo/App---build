@@ -1,19 +1,54 @@
 extends RefCounted
-# Jeff's clips and attacks. He shares the pose library (moves_jake.gd) but has his own tall, heavy stats, his own attack
-# data (attacks/jeff) and a neutral special of his own: the wide diva slap.
+# Jeff's unique moveset (fabulous diva superstar from boss.gd / pillar.gd):
+#   Neutral X: Diva Backhand Slap   Side X: Blown Heart Kiss   Up X: Diva Backflip Star Leap   Down X: Turd Drop & Stink Cloud
+#   Unique smashes (Hip Bump, Stiletto High Kick, Stiletto Stomp), Runway Strut dash attack, Stiletto Spike dair, Vogue uair.
 const A = preload("res://scripts/fight/anim.gd")
 const AttackData = preload("res://scripts/fight/attack_data.gd")
 const Jm = preload("res://scripts/fight/moves_jake.gd")
 static func V(x: float, y: float, z: float) -> Vector3: return Vector3(x, y, z)
-const STATS := {"weight": 128.0, "walk": 2.5, "run": 6.9, "dash": 7.8, "air": 5.8, "air_acc": 32.0, "fric": 40.0, "grav": 48.0, "jump": 17.0, "hop": 11.6, "djump": 16.4, "fall": 14.8, "ffall": 22.4, "stride": 2.4, "power": 1.04, "squat": 4.0, "getup": 28.0, "voice": .96, "scale": 0.95, "h": 2.15, "w": 0.46}
+const STATS := {"weight": 116.0, "walk": 2.7, "run": 7.6, "dash": 8.6, "air": 6.4, "air_acc": 36.0, "fric": 44.0, "grav": 46.0, "jump": 17.8, "hop": 12.1, "djump": 17.0, "fall": 14.2, "ffall": 21.8, "stride": 2.4, "power": 1.04, "squat": 3.0, "getup": 26.0, "voice": 1.02, "scale": 0.95, "h": 2.15, "w": 0.46}
 
 static func clips() -> Dictionary:
 	var o: Dictionary = Jm.clips()
-	for k in ["gun", "gunair", "guns2"]: o.erase(k)
+	for k in ["gun", "gunair", "guns2", "rocket", "trap"]: o.erase(k)
 	var S := Jm.stance()
-	# neutral special (X on the spot): the diva slap, a long wind-up and a wide backhand across the other one
-	o.neutral = {"sfx": [[5, "whoosh_m"], [11, "whoosh_h"], [13, "slash"]], "tr": [["RH", 8, 16], ["LH", 8, 16]], "vel": [[10, 3.0, null]],
+	# ---- snappy up-attacks
+	o.utilt = {"sfx": [[3, "whoosh_m"], [5, "slap"]], "tr": [["RH", 3, 10]],
+		"clip": A.clip(S, [[0, {}], [3, {"p": V(0, -.26, .02), "pr": V(12, -38, 0), "sp": V(12, -10, 0), "rh": V(.22, -.56, .24), "lh": V(.36, -.32, .12)}, "o"], [5, {"p": V(0, .06, .06), "pr": V(-10, 30, 0), "sp": V(-14, 14, 0), "ch": V(-8, 12, 0), "hd": V(-22, 0, 8), "rh": V(-.06, .96, .34), "er": .4, "lh": V(.42, -.34, .06), "sy": 1.07}, "x"], [10, {"rh": V(-.20, .94, .18), "sy": 1.0}], [22, {}]], false, 1)}
+	o.uair = {"land": 5, "air": true, "sfx": [[3, "whoosh_m"]], "tr": [["RF", 3, 12]],
+		"clip": A.clip(S, [[0, {}], [3, {"pr": V(8, -20, 0), "sp": V(12, 0, 0), "rf": V(.05, .36, -.10), "lf": V(.04, .34, .16), "lh": V(.45, .35, .1), "rh": V(.45, .35, -.1)}, "o"], [5, {"pr": V(-34, 24, 0), "sp": V(-20, 8, 0), "hd": V(-20, 0, 0), "rf": V(-.04, .98, .58), "ar": -45, "lf": V(.04, .16, -.18), "lh": V(.60, .42, .05), "rh": V(.58, .38, -.05), "sy": 1.06}, "x"], [11, {"rf": V(-.10, .94, .22), "pr": V(-38, 36, 0), "sy": 1.0}], [25, {"pr": V(4, -22, 0), "sp": V(4, 0, 0), "lh": V(.7, .4, .2), "rh": V(.7, .3, 0)}]], false, 1)}
+	# ---- runway catwalk strut slap (replaces Jake's belly slide)
+	o.dashatk = {"sfx": [[4, "whoosh_m"], [7, "slap"]], "tr": [["RH", 5, 16]], "vel": [[4, 11.2, null], [17, 2.5, null]],
+		"clip": A.clip(S, [[0, {}], [4, {"p": V(0, -.06, .04), "pr": V(-6, -54, 8), "sp": V(-6, -18, 0), "rh": V(.66, .28, -.28), "lh": V(.38, -.36, .10), "lf": V(.06, .10, .34)}, "o"], [8, {"p": V(0, -.02, .18), "pr": V(4, 34, -10), "sp": V(4, 22, 0), "ch": V(2, 26, 0), "hd": V(-6, -10, 6), "rh": V(-.28, .22, .94), "er": .35, "tr": .9, "lh": V(.48, -.24, -.22), "lf": V(.06, 0, .46), "rf": V(.08, .08, -.28)}, "x"], [16, {"rh": V(-.54, .14, .78), "pr": V(6, 44, -6)}], [30, {}]], false, 1)}
+	# ---- stiletto heel dive spike (replaces Jake's belly flop)
+	o.dair = {"land": 14, "air": true, "sfx": [[7, "whoosh_h"], [11, "slap"]], "tr": [["RF", 8, 22]], "vel": [[2, 0.0, 5.2], [10, 1.5, -18.0]],
+		"clip": A.clip(S, [[0, {}], [7, {"p": V(0, .06, 0), "pr": V(-14, -20, 0), "sp": V(-10, 0, 0), "rf": V(.04, .56, .24), "lf": V(.05, .44, -.10), "lh": V(.55, .48, .10), "rh": V(.55, .48, -.10)}, "o"], [10, {"p": V(0, .0, .04), "pr": V(18, 12, 0), "sp": V(16, 0, 0), "hd": V(24, 0, 0), "rf": V(-.02, -.16, .24), "ar": -50, "lf": V(.08, .48, -.22), "lh": V(.62, .56, -.10), "rh": V(.62, .56, -.15), "sy": 1.08}, "x"], [22, {"rf": V(-.02, -.14, .20)}], [36, {"sy": 1.0}]], false, 1)}
+	# ---- unique smashes with crisp IASA + Jeff voice clips
+	# fsmash: Dramatic Hip Bump & Disco Flourish
+	o.fsmash = {"hold": 11, "smash": true, "iasa": 32, "sfx": [[12, "whoosh_h"], [13, "slap"], [12, "jeff_smash"]], "tr": [["PE", 12, 22], ["RH", 12, 22]], "lunge": [12, 18, 8.5],
+		"clip": A.clip(S, [[0, {}], [6, {"p": V(0, -.14, -.14), "pr": V(6, -80, -14), "sp": V(4, -20, 0), "hd": V(0, 40, 0), "lh": V(.36, -.34, .18), "rh": V(.52, .34, -.26)}, "o"], [11, {"p": V(0, -.18, -.20), "pr": V(8, -90, -18), "rh": V(.56, .42, -.30)}], [14, {"p": V(0, -.08, .30), "pr": V(-14, 70, 24), "sp": V(-16, 20, -12), "ch": V(-10, 22, 0), "hd": V(-10, -24, 10), "rh": V(-.16, .74, .68), "lh": V(.42, -.40, -.12), "lf": V(.08, 0, .44), "rf": V(.06, .08, -.32), "sy": 1.06}, "x"], [22, {"p": V(0, -.10, .32), "rh": V(-.24, .78, .62), "sy": 1.0}], [38, {}]], false, 2)}
+	# usmash: Stiletto Overhead High Kick
+	o.usmash = {"hold": 9, "smash": true, "iasa": 29, "sfx": [[10, "whoosh_h"], [11, "slap"]], "tr": [["RF", 10, 20]], "lunge": [10, 15, 3.5],
+		"clip": A.clip(S, [[0, {}], [9, {"p": V(0, -.36, .0), "pr": V(18, -28, 0), "sp": V(18, 0, 0), "lh": V(.30, -.46, .20), "rh": V(.30, -.46, -.20), "sy": .92}, "o"], [12, {"dy": .22, "p": V(0, .06, .06), "pr": V(-38, 22, 0), "sp": V(-22, 10, 0), "hd": V(-26, 0, 0), "rf": V(-.04, 1.05, .44), "ar": -56, "lf": V(.06, 0, .08), "lh": V(.58, .34, -.12), "rh": V(.58, .34, -.18), "sy": 1.10}, "x"], [19, {"dy": .12, "rf": V(-.08, 1.00, .14), "sy": 1.0}], [28, {"dy": 0.0, "p": V(0, -.14, 0), "rf": V(.06, .18, .12)}], [42, {}]], false, 2)}
+	# dsmash: Stiletto Stomp Split (Jeff's intro stomp from boss.gd)
+	o.dsmash = {"hold": 8, "smash": true, "iasa": 33, "quake_at": 13, "sfx": [[9, "whoosh_h"], [13, "thud"], [12, "jeff_slap"]], "tr": [["RF", 10, 22], ["LF", 10, 22]],
+		"clip": A.clip(S, [[0, {}], [8, {"p": V(0, -.10, 0), "pr": V(-10, -24, 0), "sp": V(-8, 0, 0), "rf": V(.10, .62, .22), "lh": V(.50, .44, .12), "rh": V(.50, .44, -.12), "sy": 1.06}, "o"], [12, {"p": V(0, -.48, .02), "pr": V(14, 0, 0), "sp": V(12, 0, 0), "hd": V(-6, 0, 0), "lf": V(.42, 0, .38), "rf": V(.42, 0, -.38), "lh": V(.64, .16, .20), "rh": V(.64, .16, -.20), "sy": .88}, "x"], [22, {"p": V(0, -.46, .02), "sy": .94}], [32, {"p": V(0, -.18, 0), "sy": 1.0}], [44, {}]], false, 2)}
+	# ---- specials (X): 100% Jeff
+	# Neutral X: Diva Backhand Slap with Jeff voice
+	o.neutral = {"sfx": [[5, "whoosh_m"], [11, "slap"], [7, "jeff_slap"]], "tr": [["RH", 8, 16], ["LH", 8, 16]], "vel": [[10, 3.6, null]],
 		"clip": A.clip(S, [[0, {}], [7, {"p": V(0, -.08, -.06), "pr": V(0, -70, 0), "sp": V(0, -26, 0), "ch": V(0, -22, 0), "hd": V(2, 26, 0), "rh": V(.70, .30, -.38), "er": 1.2, "lh": V(-.04, .18, .60), "lf": V(.08, 0, .24), "rf": V(.10, 0, -.26)}, "o"], [11, {"p": V(0, -.10, .10), "pr": V(6, -30, 0), "sp": V(6, 24, 0), "ch": V(4, 30, 0), "hd": V(0, 10, 0), "rh": V(-.36, .10, .90), "er": .25, "tr": .8, "lh": V(.42, -.30, -.10), "lf": V(.06, 0, .34), "rf": V(.08, .04, -.2)}, "x"], [15, {"rh": V(-.72, -.06, .66), "pr": V(4, 34, 0), "ch": V(8, 44, 0)}, "o"], [26, {"p": V(0, -.12, .06), "pr": V(2, -26, 0), "sp": V(4, 0, 0), "rh": V(-.05, .02, .48), "er": .6, "tr": .2, "ch": V(8, -4, 0)}], [38, {}]], false, 1.25)}
+	# Side X: Blown Heart Kiss projectile (from boss.gd blow_kiss!)
+	o.sspec = {"any": true, "land": 8, "proj": [12, "kiss"], "sfx": [[4, "whoosh_s"], [8, "jeff_taunt"]],
+		"clip": A.clip(S, [[0, {}], [7, {"p": V(0, -.06, .02), "pr": V(-6, -24, 0), "sp": V(-8, 6, 0), "hd": V(-6, -12, 8), "rh": V(-.04, .46, .28), "er": 1.2, "tr": -.5, "lh": V(.38, -.42, .08)}, "o"], [12, {"p": V(0, -.04, .12), "pr": V(-8, 8, 0), "sp": V(-6, 12, 0), "hd": V(-10, -4, 6), "rh": V(-.06, .34, .92), "er": .2, "tr": .6, "lh": V(.40, -.44, -.04), "sy": 1.04}, "x"], [20, {"rh": V(-.04, .30, .86), "sy": 1.0}], [32, {}]], false, 1)}
+	# Up X: Diva Backflip Star Leap (spin_drop from boss.gd!)
+	o.rise = {"land": 18, "air": true, "helpless": true, "inv": [1, 5], "sfx": [[2, "whoosh_h"], [6, "slap"]], "tr": [["RF", 4, 24], ["LF", 4, 24]], "vel": [[4, 3.0, 25.0]],
+		"clip": A.clip(S, [[0, {}], [4, {"p": V(0, -.36, 0), "pr": V(24, -12, 0), "sp": V(22, 0, 0), "lh": V(.34, -.46, -.28), "rh": V(.34, -.46, -.28), "sy": .9}, "o"], [8, {"p": V(0, .08, 0), "pr": V(-16, 0, 0), "sp": V(-16, 0, 0), "hk": .3, "fl": V(-80, 0, 0), "rf": V(-.02, .80, .54), "lf": V(.04, .48, -.20), "lh": V(.62, .48, .05), "rh": V(.62, .48, -.05), "sy": 1.08}, "x"], [18, {"fl": V(-220, 0, 0), "rf": V(-.02, .84, .42)}, "l"], [28, {"fl": V(-360, 0, 0), "hk": 1.0, "sy": 1.0}, "o"], [42, {"fl": V(-360, 0, 0)}]], false, 1)}
+	# Down X: Jeff's Infamous Turd Drop & Stink Cloud (from boss.gd E1!)
+	o.dspec = {"any": true, "land": 10, "proj": [14, "jeff_turd"], "sfx": [[4, "jeff_shit"]],
+		"clip": A.clip(S, [[0, {}], [6, {"p": V(0, -.34, -.04), "pr": V(32, -140, 0), "sp": V(24, 0, 0), "hd": V(-18, 40, 0), "lh": V(.32, -.42, .22), "rh": V(.32, -.42, -.22), "sy": .92}, "o"], [14, {"p": V(0, -.44, -.08), "pr": V(44, -155, 0), "sp": V(32, 0, 0), "hd": V(-26, 48, 0), "lh": V(.36, -.52, .28), "rh": V(.36, -.52, -.28), "sy": .86}, "x"], [24, {"p": V(0, -.26, -.02), "pr": V(20, -80, 0), "sy": .98}, "o"], [36, {}]], false, 1)}
+	# ---- taunt & win: Vogue & blow kiss
+	o.taunt = A.clip(S, [[0, {}], [8, {"p": V(0, -.04, .02), "pr": V(-6, -24, 0), "hd": V(-4, -14, 8), "lh": V(.20, .42, .34), "rh": V(.20, .42, .30), "el": 1.1, "er": 1.1}, "o"], [20, {"rh": V(-.06, .34, .88), "lh": V(.38, -.44, .08), "hd": V(-8, 10, -6)}], [38, {}]], false, 3)
+	o.win = A.clip(S, [[0, {}], [10, {"p": V(0, -.04, .04), "pr": V(-10, -20, 8), "sp": V(-10, 10, 0), "hd": V(-6, -18, 10), "lh": V(.38, -.44, .12), "rh": V(.16, .46, .32)}, "b"], [24, {"pr": V(-8, 18, -8), "rh": V(-.04, .36, .84), "hd": V(-4, 16, -8)}], [42, {"pr": V(-10, -20, 8), "rh": V(.18, .44, .34)}], [56, {}]], false, 4)
 	for m in o:
 		if o[m] is Dictionary and o[m].has("clip"): o[m]["hit"] = AttackData.of("jeff", m)
 	return o

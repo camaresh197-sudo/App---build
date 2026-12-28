@@ -9,7 +9,8 @@ const LIFE := 300              # frames it sits before crawling off
 const PULSE := 46              # frames between wails
 const WAIL := 14               # frames each wail is held (mouth open, tears)
 const REACH := 2.6             # how far a wail carries
-const TETHER := 0.85           # the cord's natural length: it can be pulled taut, never longer (it is dragged along after her)
+const TETHER := 0.85           # slack length where it sits on the floor before starting to follow her
+const MAX_CORD := 1.15         # hard max 2D cord length: the cord never stretches past this
 const EMERGE := 11             # frames it takes to come out from between her legs
 const SC := 0.92               # overall size (about 0.67 m tall sitting)
 const NAVEL := Vector3(0, .30, .16)   # on the baby, +z front (where the cord clips on)
@@ -18,6 +19,8 @@ var active := false
 var mom = null
 var stage := 0                 # 0 coming out of her, 1 sitting and crying
 var p := Vector2.ZERO
+var vy := 0.0
+var moving := 0.0
 var f := 0
 var sit := 0
 var cry_t := 0
@@ -154,7 +157,7 @@ func _hair() -> void:
 	_ball(head, .032, Vector3(.228, .486, -.02), col_pink, Vector3(1, 1.25, 1))
 
 func spawn(b) -> void:
-	mom = b; active = true; stage = 0; f = 0; sit = 0; cry_t = 0; em = 0; blink_t = 60
+	mom = b; active = true; stage = 0; f = 0; sit = 0; cry_t = 0; em = 0; blink_t = 60; vy = 0.0; moving = 0.0
 	face = b.face; facing.rotation.y = PI * .5 * face
 	if b.rig != null: b.rig.set("belly_flat", 1.0)
 	cord_mesh.clear_surfaces(); visible = true; cord.visible = true; clip.visible = true
@@ -178,11 +181,13 @@ func _faces(m: String) -> void:
 
 func _anchor() -> Vector2:
 	# between her legs / low on her belly, from the skeleton (she may be squatting, knocked about, facing either way)
-	var pel := Vector2(mom.pos.x, mom.pos.y + .95 * float(mom.ST.scale))
+	var pel := Vector2(mom.pos.x + mom.face * .08, mom.pos.y + .84 * float(mom.ST.get("scale", 1.0)))
 	var rig = mom.rig
 	if rig and rig.get("pts") and rig.pts.has("PE") and rig.pts.has("BE"):
 		var a: Vector3 = rig.pts["PE"]; var b: Vector3 = rig.pts["BE"]
-		pel = Vector2(lerpf(a.x, b.x, .35) + mom.face * .08, lerpf(a.y, b.y, .15) - .11)
+		var p_rig := Vector2(lerpf(a.x, b.x, .35) + mom.face * .08, lerpf(a.y, b.y, .15) - .11)
+		if absf(p_rig.x - mom.pos.x) <= 0.35 and absf(p_rig.y - pel.y) <= 0.45:
+			return p_rig
 	return pel
 
 func _place() -> void:
@@ -224,7 +229,7 @@ func _emerge() -> void:
 	p = Vector2(ex, ey)
 	root.scale = Vector3.ONE * lerpf(SC * .12, SC, clampf(k * 1.35, 0.0, 1.0))
 	if em >= EMERGE:
-		stage = 1; sit = 0; p = Vector2(fx, fy); cry_t = 8
+		stage = 1; sit = 0; p = Vector2(fx, fy); vy = 0.0; cry_t = 8
 		L.sfx("thud", mom, .35); L.fx.dust(p, 0, 3)
 
 func _sit_step() -> void:
@@ -232,13 +237,38 @@ func _sit_step() -> void:
 	cry_t -= 1
 	if cry_t <= 0:
 		cry_t = PULSE + WAIL; _wail()
-	# the cord keeps it near her: dragged along the floor after her when it runs out of slack
+	var old_x := p.x
+	# once Mama moves past slack length, the baby actively follows her and the cord NEVER stretches past MAX_CORD in 2D
 	if mom != null and mom.st != "dead":
+		var a := _anchor()
+		var nav_y := NAVEL.y * SC
 		var dx: float = p.x - mom.pos.x
 		if absf(dx) > TETHER:
-			var want: float = mom.pos.x + signf(dx) * TETHER
-			p.x = move_toward(p.x, want, maxf(absf(want - p.x) * 14.0, 8.0) * DT)
-			var fy := _floor(p.x, p.y + .1); if fy > -50.0: p.y = fy
+			var want_x: float = mom.pos.x + signf(dx) * (TETHER * 0.88)
+			p.x = move_toward(p.x, want_x, maxf(absf(want_x - p.x) * 16.0, 9.5) * DT)
+		# gravity & floor settling
+		vy = maxf(vy - 28.0 * DT, -16.0)
+		p.y += vy * DT
+		var fy := _floor(p.x, p.y + 0.18)
+		if fy > -50.0 and p.y <= fy:
+			p.y = fy; vy = 0.0
+		# hard 2D cord constraint: never let the umbilical cord grow past MAX_CORD
+		var nb := Vector2(p.x, p.y + nav_y)
+		var d := nb - a
+		if d.length() > MAX_CORD:
+			var cl := a + d.normalized() * MAX_CORD
+			p.x = cl.x
+			p.y = cl.y - nav_y
+			var fy2 := _floor(p.x, p.y + 0.18)
+			if fy2 > -50.0 and p.y < fy2:
+				p.y = fy2
+				var dy_f := (p.y + nav_y) - a.y
+				if absf(dy_f) < MAX_CORD:
+					var max_dx := sqrt(maxf(0.0, MAX_CORD * MAX_CORD - dy_f * dy_f))
+					p.x = clampf(p.x, a.x - max_dx, a.x + max_dx)
+			if vy < 0.0: vy = 0.0
+	moving = move_toward(moving, clampf(absf(p.x - old_x) / (6.0 * DT), 0.0, 1.0), 8.0 * DT)
+	if moving > 0.45 and int(sit) % 10 == 0: L.fx.dust(p, -int(signf(p.x - old_x)), 2)
 	# off the stage: it goes down with her (the cord follows)
 	if p.y < -12.0: stop(); return
 	if sit >= LIFE:
@@ -247,12 +277,13 @@ func _sit_step() -> void:
 func _animate() -> void:
 	facing.rotation.y = PI * .5 * face
 	if stage == 0:
-		_faces("calm"); root.rotation = Vector3(0, 0, 0)
+		_faces("calm"); root.rotation = Vector3(0, 0, 0); root.position.y = 0.0
 		var a := _anchor()
 		root.rotation.x = clampf((p.x - a.x) * 1.2 * face, -.5, .5)
 		# arms reach out towards the floor while coming out
 		arm_l.rotation = Vector3(-.55, 0, 0); arm_r.rotation = Vector3(-.55, 0, 0)
 		return
+	root.position.y = absf(sin(float(f) * 0.42)) * 0.055 * moving
 	var crying: bool = cry_t > PULSE
 	_faces("cry" if crying else "calm")
 	if crying:
@@ -273,8 +304,8 @@ func _animate() -> void:
 		root.scale = Vector3.ONE * SC
 		head.rotation = Vector3(sin(float(f) * .11) * .04, sin(float(f) * .07) * .06, sin(float(f) * .13) * .05)
 		mouth_open.scale = Vector3.ONE
-		arm_l.rotation = Vector3(sin(float(f) * .11) * .05, 0, 0)
-		arm_r.rotation = Vector3(sin(float(f) * .11) * .05, 0, 0)
+		arm_l.rotation = Vector3(sin(float(f) * .11) * .05 - moving * .25, 0, 0)
+		arm_r.rotation = Vector3(sin(float(f) * .11) * .05 - moving * .25, 0, 0)
 		# a blink now and then
 		blink_t -= 1
 		if blink_t <= 0: blink_t = 110

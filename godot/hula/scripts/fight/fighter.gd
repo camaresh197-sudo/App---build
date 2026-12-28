@@ -342,6 +342,8 @@ func _ground_actions() -> bool:
 	if cmd.take("power"):
 		if meter >= 100.0: act("power"); inv = 60; vel = Vector2.ZERO; L.sfx("power_up", self); return true
 		act("charge"); L.sfx("charge", self); return true
+	if cmd.peek("jump") and (cmd.peek("attack", 1) or cmd.peek("smash", 1)):
+		cmd.take("jump"); act("squat"); return true      # jump + attack/smash together: enter squat for instant short-hop aerial
 	if cmd.take("smash"): _smash(cmd.aim if cmd.aim.length() > 0.2 else (s if s.length() > 0.2 else Vector2(face, 0) * 0.3)); return true
 	if cmd.take("special") and _special(): return true
 	if cmd.take("gun") and C.has("gun"):
@@ -386,14 +388,15 @@ func _special() -> bool:
 			attack("gunair" if not ground else ("guns2" if powered > 0.0 else "gun")); return true
 		attack("puke"); return true
 	if absf(s.y) > absf(s.x) * 0.95:
-		var m := "rise" if s.y > 0.0 else ("puddle" if C.has("puddle") else ("trap" if C.has("trap") else "dair"))
+		var m := "rise" if s.y > 0.0 else ("dspec" if C.has("dspec") else ("puddle" if C.has("puddle") else ("trap" if C.has("trap") else "dair")))
 		if used.has(m): return false
 		used[m] = 1
 		if absf(s.x) > 0.25: face = int(signf(s.x))
 		attack(m); fast = false; if m == "rise": push *= 0.3
 		return true
+	var sm := "sspec" if C.has("sspec") else ("glob" if C.has("glob") else "rocket")
 	if used.has("rocket"): return false
-	used["rocket"] = 1; face = int(signf(s.x)); attack("glob" if C.has("glob") else "rocket"); fast = false; push *= 0.3
+	used["rocket"] = 1; face = int(signf(s.x)); attack(sm); fast = false; push *= 0.3
 	return true
 
 func _smash(d: Vector2) -> void:
@@ -434,7 +437,8 @@ func _steer() -> void:
 	if d != face: face = d; snap = shown; bt = 0.0; bn = 7.0
 	if run_dir == d and ax > 0.5: act("run"); return
 	if st != "walk": act("walk")
-	vel.x = move_toward(vel.x, d * lerpf(WALK_MIN, ST.walk * 1.35, clampf((ax - WALK_AT) / (1.0 - WALK_AT), 0.0, 1.0)) * spd(), ST.fric * DT)      # as fast as the stick is held
+	var tr: float = 2.2 if vel.x * d < 0.0 else 1.0
+	vel.x = move_toward(vel.x, d * lerpf(WALK_MIN, ST.walk * 1.35, clampf((ax - WALK_AT) / (1.0 - WALK_AT), 0.0, 1.0)) * spd(), ST.fric * tr * DT)      # as fast as the stick is held
 	rate = clampf(absf(vel.x) / float(ST.stride), 0.22, 2.2)
 func _dash(d: int) -> void:
 	turned = d != face; carry = vel.x if st == "walk" else 0.0; moon = false; mw = 0

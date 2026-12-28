@@ -38,6 +38,8 @@ func step(me: Fighter) -> void:
 		if n == int(q) and int(me.cf - me.rate) < n: me.L.shoot(me, q)
 	if me.mv.has("trap") and n == int(me.mv.trap) and int(me.cf - me.rate) < n: me.L.drop_item(me)
 	if me.mv.has("baby") and n == int(me.mv.baby) and int(me.cf - me.rate) < n: me.L.birth(me)
+	if me.mv.has("proj") and n == int(me.mv.proj[0]) and int(me.cf - me.rate) < n: me.L.fire_proj(me, str(me.mv.proj[1]))
+	if me.mv.has("quake_at") and n == int(me.mv.quake_at) and int(me.cf - me.rate) < n: me.L.quake(me)
 	if me.mv.has("puke"):
 		if n >= me.mv.puke[0] and n <= me.mv.puke[1]:
 			match me.move:
@@ -48,7 +50,7 @@ func step(me: Fighter) -> void:
 		if me.move == "puke" and n >= 24 and n < 44 and not me.cmd.down("special"): me.cf = 44.0      # keeps coming while the button is held
 		if me.move == "puddle" and n == 22 and int(me.cf - me.rate) < n: me.L.puke.make_puddle(me, me.pos.x + me.face * .85, me.pos.y)
 		if me.move == "rise" and n == 3 and int(me.cf - me.rate) < n: me.vel.x = me.cmd.stick.x * 6.5
-	if flying and not (me.move in ["rise", "rocket"] and n < 30): me._drift(0.85)
+	if flying and not (me.move in ["rise", "rocket", "sspec"] and n < 30): me._drift(0.85)
 	var s := me.cmd.stick
 	if me.move in ["jab1", "jab2"] and n >= 7:      # jab cancel: shield, duck or turn before the last hit
 		if me.cmd.take("dodge"): me.act("guard"); me.ps = me.PS_WINDOW; return
@@ -59,6 +61,13 @@ func step(me: Fighter) -> void:
 	# jab string
 	if me.move == "jab1" and n >= 8 and me.cmd.take("attack"): me.attack("jab2"); return
 	if me.move == "jab2" and n >= 9 and me.cmd.take("attack"): me.attack("jab3"); return
+	# smash IASA: return control right after the follow-through instead of freezing through long endlag
+	if me.ground and me.mv.get("smash", false) and me.charge < 0.0:
+		var iasa: int = int(me.mv.get("iasa", maxi(26, int(me.frames.get_animation(me.move).length * 60.0) - 18)))
+		if n >= iasa:
+			if me._ground_actions(): return
+			if absf(s.x) > 0.35 or (s.y < -0.62 and absf(s.x) < 0.6):
+				me.act("idle"); me._steer(); return
 	if me.move_over:
 		if me.mv.get("helpless", false): me.helpless = true
 		if me.ground: me.act("crouch" if me.move == "dtilt" and me.cmd.stick.y < -0.6 else "idle")

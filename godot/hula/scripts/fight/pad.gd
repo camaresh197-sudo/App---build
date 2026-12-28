@@ -147,14 +147,15 @@ func feed(cmd) -> void:
 	var k := Vector2(float(act_down("right")) - float(act_down("left")), float(act_down("up")) - float(act_down("down")))
 	if k != Vector2.ZERO: s = k.normalized() * (0.55 if only < 0 and Input.is_key_pressed(KEY_CTRL) else 1.0) if absf(k.x) + absf(k.y) > 1.0 else k * (0.55 if only < 0 and Input.is_key_pressed(KEY_CTRL) else 1.0)
 	if t_stick.length() > 0.12: s = t_stick
-	# thrown to the edge = a flick (dash, smash, drop through)
+	# thrown to the edge = a flick (dash, smash, drop through); snapping straight across also counts as a reversal flick
 	_far += 1
 	if s.length() < 0.35: _far = 0
-	if s.length() > 0.8 and (_was.length() <= 0.8 or _was.dot(s) < 0.2) and _far < 9:
+	var rev: bool = s.length() > 0.7 and _was.length() > 0.5 and _was.dot(s) < -0.2
+	if (s.length() > 0.8 and (_was.length() <= 0.8 or _was.dot(s) < 0.2) and _far < 9) or rev:
 		cmd.flick = 0
 	_hard += 1
 	if s.length() < 0.2: _hard = 0
-	if s.length() > 0.8 and (_was.length() <= 0.8 or _was.dot(s) < 0.2) and _hard <= HARD:      # hit fast: a smash with attack, otherwise he runs
+	if (s.length() > 0.8 and (_was.length() <= 0.8 or _was.dot(s) < 0.2) and _hard <= HARD) or (rev and absf(s.x) > absf(s.y)):      # hit fast: a smash with attack, otherwise he runs
 		cmd.snap = 0
 		if k == Vector2.ZERO and absf(s.x) > absf(s.y): cmd.dash = 0      # (keys are always instant, so they run by double tap)
 	if o.tapjump and s.y > 0.8 and _was.y <= 0.8 and _far < 9: edges.append("jump"); cmd.held["jump"] = true

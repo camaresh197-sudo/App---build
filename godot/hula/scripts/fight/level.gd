@@ -183,18 +183,41 @@ func pcol(b) -> Color: return Roster.TEAM[b.team] if mode == "teams" else Roster
 
 # ---------------------------------------------------------------- sound
 func _audio() -> void:
-	for f in ["whoosh_s", "whoosh_m", "whoosh_h", "hit_l", "hit_m", "hit_h", "ko", "jump", "djump", "land", "land_h", "thud", "dash", "step", "dodge", "roll", "tech", "perfect", "guard", "shield_break", "smash_charge", "smash_go", "charge", "power_up", "power_end", "hoop", "slide", "quake", "draw", "gun", "bullet_hit", "reflect", "ledge", "respawn", "count", "go", "game", "boot", "click", "strap", "bite", "pocket", "reform", "fall_out", "heave", "puke", "splat", "slip", "neck", "grip", "baby_cry"]:
+	for f in ["whoosh_s", "whoosh_m", "whoosh_h", "hit_l", "hit_m", "hit_h", "ko", "jump", "djump", "land", "land_h", "thud", "dash", "step", "dodge", "roll", "tech", "perfect", "guard", "shield_break", "smash_charge", "smash_go", "charge", "power_up", "power_end", "hoop", "slide", "quake", "draw", "gun", "bullet_hit", "reflect", "ledge", "respawn", "count", "go", "game", "boot", "click", "strap", "bite", "pocket", "reform", "fall_out", "heave", "puke", "splat", "slip", "neck", "grip", "baby_cry", "birth_push", "birth_pop"]:
 		for t in ["", "_2", "_3"]:      # up to three takes of one sound
 			var p := "res://audio/fight/%s%s.ogg" % [f, t]
 			if ResourceLoader.exists(p): (snd.get_or_add(f, []) as Array).append(load(p))
+	var extra := {
+		"slap": ["res://audio/sfx_slap.ogg"],
+		"fart": ["res://audio/sfx_fart.ogg"],
+		"plop": ["res://audio/sfx_plop.ogg"],
+		"cannon": ["res://audio/sfx_cannon.ogg"],
+		"bonk": ["res://audio/sfx_bonk.ogg"],
+		"moan": ["res://audio/sfx_moan.ogg"],
+		"jeff_slap": ["res://audio/pillar/vox_jeff_rude.ogg", "res://audio/pillar/vox_jeff_taunt_3.ogg"],
+		"jeff_shit": ["res://audio/pillar/vox_jeff_shit_call.ogg"],
+		"jeff_taunt": ["res://audio/pillar/vox_jeff_taunt_4.ogg", "res://audio/pillar/vox_jeff_taunt_6.ogg", "res://audio/pillar/vox_jeff_taunt_8.ogg"],
+		"jeff_smash": ["res://audio/vox/D6.ogg", "res://audio/vox/E3.ogg"],
+		"pat_cannon": ["res://audio/vox/F1.ogg", "res://audio/vox/tag1.ogg"],
+		"pat_turd": ["res://audio/vox/E1.ogg"],
+		"pat_smash": ["res://audio/vox/E0.ogg", "res://audio/vox/tag3.ogg"],
+	}
+	for k in extra:
+		for p in extra[k]:
+			if ResourceLoader.exists(p): (snd.get_or_add(k, []) as Array).append(load(p))
 	for i in 14: var a := AudioStreamPlayer.new(); a.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"; add_child(a); chans.append(a)
 func sfx(n: String, b = null, vol := 1.0) -> void:
 	if not snd.has(n): return
+	var is_vox: bool = n.begins_with("jeff_") or n.begins_with("pat_")
+	if is_vox:
+		var pref := "jeff_" if n.begins_with("jeff_") else "pat_"
+		for c in chans:
+			if c.playing and str(c.get_meta("n", "")).begins_with(pref): c.stop()
 	var pick: AudioStreamPlayer = chans[0]
 	for c in chans:
 		if not c.playing: pick = c; break
 	var take: Array = snd[n]; var i: int = (int(took.get(n, 0)) + randi_range(1, maxi(take.size() - 1, 1))) % take.size(); took[n] = i      # never the same take twice running
-	pick.stream = take[i]; pick.set_meta("n", n); pick.volume_db = linear_to_db(clampf(vol, .01, 2.0) * _vol()); pick.pitch_scale = randf_range(.94, 1.06) * (float(b.ST.voice) if b and n.begins_with("whoosh") else 1.0) * (1.0 if n in ["count", "go", "game", "boot", "power_up"] else 1.0); pick.play()
+	pick.stream = take[i]; pick.set_meta("n", n); pick.volume_db = linear_to_db(clampf(vol, .01, 2.0) * _vol()); pick.pitch_scale = 1.0 if (is_vox or n in ["count", "go", "game", "boot", "power_up"]) else randf_range(.94, 1.06) * (float(b.ST.voice) if b and n.begins_with("whoosh") else 1.0); pick.play()
 func _vol() -> float: return 1.0 if AudioServer.get_bus_index("SFX") >= 0 else clampf(float(Save.data.opt.sfx) / 10.0, 0.0, 1.0)
 func stop_sfx(n: String) -> void:
 	for c in chans: if c.playing and c.get_meta("n", "") == n: c.stop()
@@ -420,10 +443,58 @@ func shoot(b, n: int) -> void:
 	elif b.mv.get("gun", "R") == "LR": d = Vector2(b.face, rng.randf_range(-.03, .10)).normalized()
 	var mi: MeshInstance3D = arena.put(world, arena.kit.get("GutsSausage", SphereMesh.new()), null, p, Vector3(0, 0, 0), Vector3.ONE * 1.1, false)
 	bullets.append({"p": _2(p), "v": d * 17.0, "by": b, "n": mi, "life": 1.8, "atk": GUN_SHOT.duplicate()}); fx.shot(p, d); sfx("gun", b); cam_kick(.10); b.vel.x -= b.face * 1.3
+func _proj_atk(dmg: float, bkb: float, kbg: float, ang: float, rad: float, eff := "m", how := "") -> Resource:
+	var a := preload("res://scripts/fight/attack_data.gd").new()
+	a.damage = dmg; a.base_knockback = bkb; a.knockback_growth = kbg; a.launch_angle = ang; a.radius = rad; a.effect = eff; a.how = how
+	return a
+func fire_proj(b, kind: String) -> void:
+	var col := Color("ff5fae"); var v := Vector2(b.face * 14.0, 0.0); var g := 0.0; var life := 1.6; var hit_sfx := "hit_m"; var burst_r := 0.0
+	var p: Vector3 = b.rig.pts.get(b.nm("RH"), Vector3(b.pos.x + b.face * .5, b.pos.y + 1.3, 0))
+	var atk := _proj_atk(9.0, 38.0, 62.0, 48.0, 0.34, "m")
+	var mi := Node3D.new(); world.add_child(mi)
+	var mk := func(mesh: Mesh, c: Color, pos3 := Vector3.ZERO, rot3 := Vector3.ZERO, glow := 0.25) -> void:
+		var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = .35
+		if glow > 0.0: m.emission_enabled = true; m.emission = c; m.emission_energy_multiplier = glow
+		var h := MeshInstance3D.new(); h.mesh = mesh; h.material_override = m; h.position = pos3; h.rotation = rot3; h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.add_child(h)
+	match kind:
+		"kiss":
+			p = b.rig.pts.get("HD", Vector3(b.pos.x, b.pos.y + 1.6, 0)) + Vector3(b.face * .35, -.04, 0)
+			col = Color("ff4fa8"); v = Vector2(b.face * 13.8, 0.4); g = 0.0; life = 1.7; hit_sfx = "slap"
+			atk = _proj_atk(9.0, 36.0, 64.0, 56.0, 0.36, "m")
+			for sd in [-1.0, 1.0]:
+				var s := SphereMesh.new(); s.radius = .15; s.height = .30; mk.call(s, col, Vector3(sd * .09, .05, 0), Vector3.ZERO, .55)
+			var tip := CylinderMesh.new(); tip.top_radius = .17; tip.bottom_radius = .01; tip.height = .24; mk.call(tip, col, Vector3(0, -.09, 0), Vector3.ZERO, .55)
+			fx.ring(_2(p), 0.7, col); sfx("moan", b, .85)
+		"jeff_turd":
+			p = b.rig.pts.get("PE", Vector3(b.pos.x, b.pos.y + .95, 0)) + Vector3(-b.face * .28, -.10, 0)
+			col = Color("6b4226"); v = Vector2(-b.face * 3.4, 3.8); g = 24.0; life = 1.6; hit_sfx = "splat"; burst_r = 1.45
+			atk = _proj_atk(11.0, 44.0, 68.0, 68.0, 0.38, "h", "goo")
+			var cap := CapsuleMesh.new(); cap.radius = .11; cap.height = .34; mk.call(cap, col, Vector3.ZERO, Vector3(0, 0, .5), 0.0)
+			var nub := SphereMesh.new(); nub.radius = .10; nub.height = .20; mk.call(nub, Color("4a2c18"), Vector3(.08, -.05, 0), Vector3.ZERO, 0.0)
+			fx.burst(_2(p), Color("6ea842"), 8, 4.5); sfx("fart", b, .95); sfx("plop", b, .85)
+		"tshirt":
+			p = b.rig.pts.get(b.nm("RH"), Vector3(b.pos.x + b.face * .55, b.pos.y + 1.25, 0)) + Vector3(b.face * .25, 0, 0)
+			var cols := [Color("ffe234"), Color("39d0ff"), Color("ff5fae"), Color("7dff6a"), Color("ff8c3a")]
+			col = cols[rng.randi() % cols.size()]; v = Vector2(b.face * 18.5, 1.2); g = 3.5; life = 1.5; hit_sfx = "bonk"
+			atk = _proj_atk(10.0, 42.0, 66.0, 36.0, 0.35, "h")
+			var roll := CylinderMesh.new(); roll.top_radius = .11; roll.bottom_radius = .11; roll.height = .42; mk.call(roll, col, Vector3.ZERO, Vector3(0, 0, PI * .5), .3)
+			var band := CylinderMesh.new(); band.top_radius = .118; band.bottom_radius = .118; band.height = .05; mk.call(band, Color.WHITE, Vector3.ZERO, Vector3(0, 0, PI * .5), .2)
+			fx.shot(p, v.normalized()); fx.burst(_2(p), col, 10, 7.0); sfx("cannon", b, 1.0); cam_kick(.18); b.vel.x -= b.face * 2.2
+		"pat_turd":
+			p = b.rig.pts.get(b.nm("RH"), Vector3(b.pos.x + b.face * .5, b.pos.y + 1.55, 0))
+			col = Color("5a3418"); v = Vector2(b.face * 16.2, 4.6); g = 18.0; life = 1.6; hit_sfx = "splat"
+			atk = _proj_atk(11.0, 46.0, 72.0, 44.0, 0.34, "h", "goo")
+			var cap2 := CapsuleMesh.new(); cap2.radius = .10; cap2.height = .32; mk.call(cap2, col, Vector3.ZERO, Vector3(0, 0, .4), 0.0)
+			sfx("whoosh_h", b, .95); fx.burst(_2(p), col, 5, 4.0)
+	mi.position = Vector3(p.x, p.y, 0.0)
+	bullets.append({"p": _2(p), "v": v, "g": g, "by": b, "n": mi, "life": life, "atk": atk, "col": col, "sfx": hit_sfx, "burst": burst_r})
 func _bullets() -> void:
 	for q in bullets:
-		q.life -= DT; q.p += q.v * DT; (q.n as Node3D).position = Vector3(q.p.x, q.p.y, 0); (q.n as Node3D).rotation = Vector3(clock * 25.0, 0, (q.v as Vector2).angle())
-		if int(q.life * 60.0) % 2 == 0: fx.add(fx.G, Vector3(q.p.x, q.p.y, 0), Vector3.ZERO, .16, .16, -.5, Color("ffa040"), 0)
+		var g: float = float(q.get("g", 0.0))
+		if g != 0.0: q.v.y -= g * DT
+		q.life -= DT; q.p += q.v * DT; (q.n as Node3D).position = Vector3(q.p.x, q.p.y, 0); (q.n as Node3D).rotation = Vector3(clock * 20.0, 0, (q.v as Vector2).angle())
+		var col: Color = q.get("col", Color("ffa040"))
+		if int(q.life * 60.0) % 2 == 0: fx.add(fx.G, Vector3(q.p.x, q.p.y, 0), Vector3.ZERO, .16, .16, -.5, col, 0)
 		for o in foes(q.by):
 			if o.st in ["dead", "scene", "float"]: continue
 			if o.st == "guard" and o.ps >= 3 and q.p.distance_to(o._mid()) < _bubble(o) + .25: powershield(q.by, o, q.p, false); q.atk.damage *= .3125; _return_shot(q, o); break      # the first two frames send it straight back, at half strength
@@ -433,8 +504,15 @@ func _bullets() -> void:
 					if o.inv > 0:
 						o.dodged()
 						continue
-					strike(q.by, o, q.atk, int(signf(q.v.x)), q.p, "", false); sfx("bullet_hit", o); q.life = -1.0; break
-		if q.p.y < .05 and absf(q.p.x) < HALF: q.life = -1.0; fx.burst(q.p, Color("ffa040"), 6, 5.0)
+					strike(q.by, o, q.atk, int(signf(q.v.x)), q.p, "", false); sfx(str(q.get("sfx", "bullet_hit")), o); fx.burst(q.p, col, 10, 6.5); q.life = -1.0; break
+		if q.p.y < .05 and absf(q.p.x) < HALF:
+			q.life = -1.0; fx.burst(q.p, col, 8, 5.5)
+			var br: float = float(q.get("burst", 0.0))
+			if br > 0.0:
+				sfx("splat", q.by, .9); fx.ring(Vector2(q.p.x, .12), br, Color("76a83a"), true)
+				for o in foes(q.by):
+					if o.st in ["dead", "scene", "float"] or o.inv > 0: continue
+					if o._mid().distance_to(Vector2(q.p.x, .25)) < br + .35: strike(q.by, o, q.atk, 1 if o.pos.x >= q.p.x else -1, o._mid(), "", false)
 	for q in bullets: if q.life <= 0.0: (q.n as Node).queue_free()
 	bullets = bullets.filter(func(q): return q.life > 0.0)
 func quake(b) -> void:      # the belly flop shakes the floor
