@@ -4,6 +4,7 @@ extends Node3D
 # stands in it takes a hit (attacks/mama/baby_cry.tres). The cord never lets it get more than TETHER away from her:
 # past that it is dragged along the floor after her.
 const CRY = preload("res://scripts/fight/attacks/mama/baby_cry.tres")
+const BLAST = preload("res://scripts/fight/attacks/cannon/baby_blast.tres")
 const DT := 1.0 / 60.0
 const LIFE := 300              # frames it sits before crawling off
 const PULSE := 46              # frames between wails
@@ -20,10 +21,22 @@ const RESCUE_V0 := 14.0         # thrown off the stage: it comes back like Super
 const RESCUE_V1 := 34.0         # and topping out here
 const RESCUE_ACC := 85.0        # m/s^2 of acceleration on the way back into her
 const NAVEL := Vector3(0, .30, .16)   # on the baby, +z front (where the cord clips on)
+# Cannon Mama's neutral special: instead of sitting on the cord, the baby is fired out like a cannonball (stage 9) and
+# explodes on the first solid object or fighter it hits, hurting everybody in CANNON_RADIUS around the blast.
+const CANNON := 9
+const CANNON_SPEED := 17.0     # m/s it leaves her at
+const CANNON_LIFT := 2.2       # slight upward muzzle lift
+const CANNON_GRAV := 16.0      # m/s^2 in flight
+const CANNON_R := 0.32         # radius against platform tops (its body)
+const CANNON_HIT_R := 0.42     # thickness against a fighter's hurtboxes
+const CANNON_LIFE := 200       # frames before a shot that hit nothing is gone
+const CANNON_RADIUS := 2.35    # how far the explosion reaches
 var L
 var active := false
 var mom = null
-var stage := 0                 # 0 coming out, 1 sitting on the cord, 2 loose on the floor, 3 held, 4 thrown, 5 in the crib, 6 crawling to her, 7 climbing in, 8 flying back into her (Superman)
+var stage := 0                 # 0 coming out, 1 sitting on the cord, 2 loose on the floor, 3 held, 4 thrown, 5 in the crib, 6 crawling to her, 7 climbing in, 8 flying back into her (Superman), 9 cannonball shot
+var cannon := false            # fired by Cannon Mama (mom.who == "cannon")
+var blasts := 0                # explosions this spawn (qa)
 var p := Vector2.ZERO
 var rescue_t := 0              # frames into the Superman flight back into Mama
 var vy := 0.0
@@ -69,6 +82,15 @@ var col_green := Color("47eb55")
 var col_gold := Color("f5be2e")
 var col_eye := Color("1a89b2")
 var col_lip := Color("ee438b")
+# Cannon Mama's alternate palette: same family remaps as her texture sheets (art/fight/palettes/make_cannon.py)
+const PAL_CANNON := {
+	Color("5f2e14"): Color("2d3880"),      # brown hair -> midnight indigo
+	Color("ef2a8b"): Color("a035f2"),      # pink streak / tip -> violet
+	Color("e21e75"): Color("9531e0"),      # hot-pink diaper waistband -> deeper violet
+	Color("47eb55"): Color("30d8f2"),      # neon-green scrunchie and stitch line -> electric cyan
+	Color("1a89b2"): Color("f2a724"),      # blue eyes -> amber
+	Color("34cbe6"): Color("ffe6a0"),      # cyan eye glint -> pale gold
+}
 
 func _mat(c: Color, glow := 0.0, rough := .62) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = rough
@@ -188,19 +210,49 @@ func _hair() -> void:
 	_ball(head, .032, Vector3(.228, .486, -.02), col_pink, Vector3(1, 1.25, 1))
 
 func spawn(b) -> void:
-	mom = b; active = true; stage = 0; f = 0; sit = 0; cry_t = 0; em = 0; blink_t = 60; vy = 0.0; moving = 0.0
+	mom = b; active = true; stage = 0; f = 0; sit = 0; cry_t = 0; em = 0; blink_t = 60; vy = 0.0; moving = 0.0; blasts = 0
 	held = null; vel = Vector2.ZERO; loose_t = 0.0; return_from_crib = false; climb_t = 0; bounce = 0; crib = null
 	rescue_t = 0
+	cannon = b.who == "cannon"
 	if leg_l != null: leg_l.rotation = Vector3.ZERO
 	if leg_r != null: leg_r.rotation = Vector3.ZERO
 	for w in super_wave: w.visible = false
 	root.position = Vector3.ZERO; root.rotation = Vector3.ZERO
 	face = b.face; facing.rotation.y = PI * .5 * face
 	if b.rig != null: b.rig.set("belly_flat", 1.0)
-	cord_mesh.clear_surfaces(); visible = true; cord.visible = true; clip.visible = true
+	_paint(cannon)
+	cord_mesh.clear_surfaces(); visible = true
+	if cannon:
+		# Cannon Mama: straight out of her like a cannonball, no cord, no waiting
+		stage = CANNON
+		cord.visible = false; clip.visible = false
+		p = Vector2(b.pos.x + b.face * .44, b.pos.y + 1.0)
+		vel = Vector2(b.face * CANNON_SPEED, CANNON_LIFT)
+		root.scale = Vector3.ONE * SC
+		_faces("cry")
+		_place()
+		L.sfx("cannon", b, 1.05); L.sfx("birth_pop", b, .55)
+		L.fx.ring(p, 1.9, Color("a035f2"), true); L.fx.ring(p, 1.25, Color("30d8f2"), true)
+		L.fx.burst(p + Vector2(b.face * .2, .3), Color("30d8f2"), 14, 7.5)
+		L.cam_kick(.22)
+		b.vel.x -= b.face * 2.0
+		return
+	cord.visible = true; clip.visible = true
 	root.scale = Vector3.ONE * (SC * .15)
 	_faces("calm")
 	_place()
+
+# Cannon Mama's baby in her alternate violet / cyan palette (or back to Mama's when she fires next)
+func _paint(cannon_on: bool) -> void:
+	var mp: Dictionary = PAL_CANNON if cannon_on else {}
+	for mi in find_children("*", "MeshInstance3D", true, false):
+		var mt := (mi as MeshInstance3D).material_override as StandardMaterial3D
+		if mt == null: continue
+		if not mt.has_meta("base"): mt.set_meta("base", mt.albedo_color)
+		var base: Color = mt.get_meta("base")
+		var to: Color = mp.get(base, base)
+		mt.albedo_color = to
+		if mt.emission_enabled: mt.emission = to
 
 func stop() -> void:
 	active = false; stage = -1; visible = false; cord.visible = false; clip.visible = false
@@ -297,6 +349,7 @@ func step() -> void:
 		6: _crawl_step()
 		7: _climb_step()
 		8: _rescue_step()
+		CANNON: _cannon_step()
 	if not active: return
 	_place()
 	_animate()
@@ -397,6 +450,60 @@ func _fly_step() -> void:
 			vel = Vector2.ZERO; stage = 2; sit = 0; vy = 0.0
 			L.fx.dust(p, 0, 4); L.sfx("thud", mom, .35); return
 	if _off_stage(): _begin_superman()
+
+# ---------------------------------------------------------------- Cannon Mama: shot out like a cannonball, explodes on solids or fighters
+func _cannon_step() -> void:
+	var old := p
+	vel.y -= CANNON_GRAV * DT
+	p += vel * DT
+	face = 1 if vel.x >= 0.0 else -1
+	var glow: Color = Color("30d8f2") if int(f / 2) % 2 == 0 else Color("a035f2")
+	L.fx.add(L.fx.G, Vector3(p.x, p.y + .34, .05), Vector3.ZERO, .24, .26, -.35, glow, 0)
+	# fighters: touching any hurtbox sets it off
+	if mom != null:
+		var a := old + Vector2(0, .34); var c := p + Vector2(0, .34)
+		for o in L.foes(mom):
+			if o.st in ["dead", "scene", "float"]: continue
+			o.hurtbox.refresh(o.rig.pts)
+			if o.hurtbox.touch(a, c, CANNON_HIT_R) == null: continue
+			if o.inv > 0:
+				o.dodged(); continue
+			_explode(c, signf(vel.x)); return
+	# the stage floor and any platform top it comes down on
+	if vel.y <= 0.0:
+		var fy := -99.0
+		for pl in L.PLATS:
+			var top: float = float(pl[2]) + CANNON_R
+			if p.x > float(pl[0]) - .02 and p.x < float(pl[1]) + .02 and old.y >= top - .001 and p.y <= top:
+				fy = maxf(fy, top)
+		if fy > -50.0:
+			_explode(Vector2(p.x, fy + .03), signf(vel.x)); return
+	# flew off the arena without hitting anything, or lived too long: gone without a blast
+	if not L.BLAST.has_point(p + Vector2(0, .34)) or f > CANNON_LIFE:
+		L.fx.burst(p + Vector2(0, .34), Color("a035f2"), 8, 4.0)
+		stop()
+
+func _explode(at: Vector2, dirx: float) -> void:
+	if not active: return
+	blasts += 1
+	var b = mom
+	var live: bool = b != null and not (b.st in ["dead", "scene", "float"])
+	L.sfx("cannon", b, 1.15); L.sfx("thud", b, 1.0); L.sfx("quake", b, .5)
+	L.fx.ring(at, 3.6, Color("a035f2"), true); L.fx.ring(at, 2.5, Color("30d8f2"), true); L.fx.ring(at, 1.6, Color.WHITE, true)
+	L.fx.star(at, 1.15, Color.WHITE)
+	L.fx.burst(at, Color("a035f2"), 24, 11.0, -4.0); L.fx.burst(at, Color("30d8f2"), 20, 8.5, -3.0)
+	for i in 5: L.fx.smoke(at + Vector2(cos(float(i) * 1.26) * .55, sin(float(i) * 1.26) * .35 + .1), .30)
+	L.cam_kick(.55)
+	L.flash = maxf(L.flash, .16); L.flash_c = Color("a035f2")
+	if live:
+		for o in L.foes(b):
+			if o.st in ["dead", "scene", "float"] or o.inv > 0: continue
+			if o._mid().distance_to(at) > CANNON_RADIUS: continue
+			var away: float = o.pos.x - at.x
+			var d: int = int(signf(away)) if absf(away) > 0.05 else (int(signf(dirx)) if dirx != 0.0 else 1)
+			L.strike(b, o, BLAST.duplicate(), d, o._mid(), "", false)
+	L.say_at(at + Vector2(0, .9), "BOOM!", Color("30d8f2"))
+	stop()
 
 # ---------------------------------------------------------------- thrown anywhere: off the stage it flies back into Mama (Superman)
 func _off_stage() -> bool:
@@ -514,6 +621,8 @@ func _animate() -> void:
 			_climb_anim(); return
 		8:
 			_rescue_anim(); return
+		CANNON:
+			_cannon_anim(); return
 	root.position.y = absf(sin(float(f) * 0.42)) * 0.055 * moving
 	if stage == 2:
 		_loose_anim(); return
@@ -610,6 +719,20 @@ func _climb_anim() -> void:
 	mouth_open.scale = Vector3.ONE
 	arm_l.rotation = Vector3(-1.4 + .2 * sin(float(f) * .9), 0, .10)
 	arm_r.rotation = Vector3(-1.4 + .2 * sin(float(f) * .9 + .8), 0, -.10)
+
+# Cannonball: curled up, arms and legs tucked in, spinning forward around its middle
+func _cannon_anim() -> void:
+	_faces("cry")
+	root.scale = Vector3.ONE * SC
+	var c := .36 * SC
+	var th := float(f) * .62
+	root.rotation = Vector3(th, 0, 0)
+	root.position = Vector3(0, c - c * cos(th), -c * sin(th))
+	head.rotation = Vector3(-.22, 0, 0)
+	mouth_open.scale = Vector3(1.0, 1.2, 1.0)
+	arm_l.rotation = Vector3(-1.35, 0, .22); arm_r.rotation = Vector3(-1.35, 0, -.22)
+	if leg_l != null: leg_l.rotation = Vector3(-.85, 0, .10)
+	if leg_r != null: leg_r.rotation = Vector3(-.85, 0, -.10)
 
 # Full on Superman pose: flat out on its tummy, one fist punched straight ahead, the other arm at its side,
 # legs straightened out behind it, chin up, and a pulsing shockwave ring around it.

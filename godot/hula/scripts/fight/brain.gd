@@ -171,6 +171,10 @@ func step() -> void:
 		if me.meter < 100.0 and me.powered <= 0.0: plan = "power"; t = 50
 		else: way = -signf(me.pos.x); plan = "wait"; t = 24
 		return
+	# Cannon Mama: fire the cannonball baby at mid range whenever no shot of hers is out
+	if me.who == "cannon" and me.ground and absf(d.y) < 1.8 and ax > 2.0 and ax < 10.0 and foe.st != "ledge" \
+			and (L.baby == null or not L.baby.active or L.baby.mom != me) and _p(0.06 + 0.10 * lv):
+		me._turn_to(foe.pos.x); c.press("special"); gun_cd = 45; wait = 46; return
 	if gun_cd <= 0 and ax > 4.6 and absf(d.y) < 1.3 and foe.st != "ledge": me._turn_to(foe.pos.x); c.press("special"); gun_cd = int(lerpf(430.0, 250.0, lv)) + rng.randi_range(0, 120); return
 	if absf(d.y) < 1.2 and ax > 3.0 and ax < 5.6 and _p(0.10): c.stick = Vector2(side, 0); c.press("special"); wait = 30; return
 	if absf(d.y) < 1.2 and (ax < 2.0 if me.C.has("puddle") else ax > 1.8 and ax < 4.5 and me.L.item == null) and _p(0.07): c.stick = Vector2(0, -1); c.press("special"); wait = 30; return

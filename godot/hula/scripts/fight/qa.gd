@@ -12,11 +12,11 @@ var out := ""
 func shot(n: String) -> void:
 	m.queue_redraw(); await m.get_tree().process_frame; await RenderingServer.frame_post_draw; m.get_viewport().get_texture().get_image().save_jpg("%s/%s.jpg" % [out, n], .93)
 func run(a: Array, main) -> void:
-	m = main; out = a[0]; var mode: String = a[3]; Lobby_.quick = not mode in ["party", "brawl", "cost", "crowd", "portraits", "mamababy"]; DirAccess.make_dir_recursive_absolute(out); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); m.set_process(false); AudioServer.set_bus_mute(0, true)
+	m = main; out = a[0]; var mode: String = a[3]; Lobby_.quick = not mode in ["party", "brawl", "cost", "crowd", "portraits", "mamababy", "cannon"]; DirAccess.make_dir_recursive_absolute(out); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); m.set_process(false); AudioServer.set_bus_mute(0, true)
 	if mode == "ui": await _ui(); return
 	if mode == "sim": await _sim(int(a[4])); return
 	if mode == "party": await _party(a.size() > 4); return
-	if mode == "portraits": await _portraits(); return
+	if mode == "portraits": await _portraits(a); return
 	if mode == "crowd": await _crowd(); return
 	if mode == "cost": _cost(); return
 	if mode == "brawl": _brawl(int(a[4])); return
@@ -41,6 +41,7 @@ func run(a: Array, main) -> void:
 			print("ms ", Time.get_ticks_msec() - t0)
 		"play": await _play(L)
 		"mamababy": await _mamababy(L)
+		"cannon": await _cannon(L)
 		"spec": await _spec(L)
 		"probe": _probe(L, true)
 		"edge": await _edge(L)
@@ -1154,15 +1155,17 @@ func _pic(L, n: String) -> void:
 	L.set_viewports_frozen(false); L.camera.track(1.0, true); for b in L.fighters: b.draw_pose(DT)
 	await shot(n)
 # The select-screen portraits: one bust of each fighter on the lobby stage, as a square PNG (needs a display: run without --headless).
-func _portraits() -> void:
+func _portraits(a: Array = []) -> void:
 	var Roster_ = preload("res://scripts/fight/roster.gd")
+	var only: String = a[4] if a.size() > 4 else ""      # optional: just this one fighter's portrait
 	var dir := ProjectSettings.globalize_path("res://art/fight/portraits"); DirAccess.make_dir_recursive_absolute(dir)
 	Lobby_.last = {}; Lobby_.rematch = false; m.start_run("a2_0", 0); var L = m.boss; var lb = L.lobby
 	L.set_viewports_frozen(false); lb.mode = "ffa"; lb.live_models = true; L.fx.visible = false
 	# who: [how far the camera stands, how far above (+) or below (-) his head the middle of the picture is]
-	var framing := {"hero": [1.95, 0.05], "jake": [1.62, -0.05], "patrick": [1.66, -0.06], "jeff": [1.85, 0.02], "mama": [1.58, -0.06]}
+	var framing := {"hero": [1.95, 0.05], "jake": [1.62, -0.05], "patrick": [1.66, -0.06], "jeff": [1.85, 0.02], "mama": [1.58, -0.06], "cannon": [1.58, -0.06]}
 	var cam := Camera3D.new(); cam.fov = 26.0; cam.near = .05; cam.far = 200.0; L.world.add_child(cam)
 	for who in Roster_.LIST:
+		if only != "" and who != only: continue
 		lb.seats[0] = lb.seat(who, Pad_.LOCAL); lb._stand(0)
 		for i in 24: L.tick(DT)
 		var b = lb.models[0]; b.rig.rotation.y = 0.12
@@ -1316,4 +1319,80 @@ func _mamababy(_L) -> void:
 	var born_ok: bool = not mama.clip_swap.is_empty()
 	L2._ko(mama); _go(L2, 5)
 	ck("KO after the birth resets her to the pregnant moveset", born_ok and mama.clip_swap.is_empty() and (L2.crib == null or not L2.crib.is_open()), "born=%s swap=%s" % [born_ok, mama.clip_swap])
+	Lob.last = {}; Lob.rematch = false
+
+# Cannon Mama: palette clone of Trashy Mama, neutral X fires the baby like a cannonball that explodes on solids or fighters
+func _cannon(_L) -> void:
+	var Lob = Lobby_
+	var Roster_ = preload("res://scripts/fight/roster.gd")
+	Lob.last = {}; Lob.rematch = false
+	var L2 = _lobby([0, 1, 2, 3], 1); var lb = L2.lobby
+	lb.pick(0, "cannon"); lb.pick(1, "jake"); lb.pick(2, "hero"); lb.pick(3, "patrick")
+	for d in 4: _tap(d, JOY_BUTTON_A)
+	_tap(0, JOY_BUTTON_START); _go(L2, 60)
+	L2.cut.done_now(); _go(L2, 140)
+	var cm = L2.fighters[0]; var jk = L2.fighters[1]
+	ck("cannon is a roster fighter and can be picked", cm.who == "cannon" and Roster_.LIST.has("cannon") and lb.tiles_hit.size() == Roster_.LIST.size(), "who=%s tiles=%d" % [cm.who, lb.tiles_hit.size()])
+	# her three albedo sheets are the cannon palette
+	var tex := {}
+	for mi in cm.rig.meshes():
+		var m := mi as MeshInstance3D
+		if m.mesh == null: continue
+		for s in m.mesh.get_surface_count():
+			var mt = m.get_surface_override_material(s) if m.get_surface_override_material(s) else m.mesh.surface_get_material(s)
+			if mt is BaseMaterial3D and String(mt.resource_name) in ["mama_body", "mama_head", "mama_acc"]:
+				var tx: Texture2D = (mt as BaseMaterial3D).albedo_texture
+				tex[String(mt.resource_name)] = tx.resource_path if tx != null else ""
+	ck("her body, head and accessories wear the cannon palette", tex.size() == 3 and tex.values().all(func(p): return p.contains("palettes/cannon_")), str(tex))
+	# 1. neutral X: baby is fired as a violet cannonball; hitting the other fighter sets it off
+	cm.pos = Vector2(-3.0, 0.0); cm.face = 1; cm.vel = Vector2.ZERO; cm.push = Vector2.ZERO; cm.ground = true; cm.plat = 0; cm.act("idle")
+	jk.pos = Vector2(3.2, 0.0); jk.face = -1; jk.vel = Vector2.ZERO; jk.push = Vector2.ZERO; jk.ground = true; jk.plat = 0; jk.pct = 0.0; jk.inv = 0; jk.act("idle")
+	L2.fighters[2].pos = Vector2(6.8, 0.0); L2.fighters[2].vel = Vector2.ZERO; L2.fighters[2].act("idle")
+	L2.fighters[3].pos = Vector2(7.8, 0.0); L2.fighters[3].vel = Vector2.ZERO; L2.fighters[3].act("idle")
+	_go(L2, 6)
+	_pb(0, JOY_BUTTON_X, true); _go(L2, 2); _pb(0, JOY_BUTTON_X, false)
+	ck("cannon neutral X starts the neutral special", cm.st == "attack" and cm.move == "neutral", "%s %s" % [cm.st, cm.move])
+	var spawned := false; var violet := false; var flat_shot := 0.0; var blasted := false; var mid_shot := false; var boom_shot := false
+	for i in 150:
+		_go(L2, 1)
+		if L2.baby != null and L2.baby.active:
+			if not spawned and L2.baby.stage == 9 and L2.baby.cannon:
+				spawned = true; flat_shot = cm.rig.belly_flat
+				for mi in L2.baby.find_children("*", "MeshInstance3D", true, false):
+					var mm := (mi as MeshInstance3D).material_override as StandardMaterial3D
+					if mm != null and (mm.albedo_color.is_equal_approx(Color("9531e0")) or mm.albedo_color.is_equal_approx(Color("a035f2")) or mm.albedo_color.is_equal_approx(Color("2d3880"))):
+						violet = true
+			if DisplayServer.get_name() != "headless" and not mid_shot and L2.baby.p.x > 0.2:
+				await shot("cannon_shot"); mid_shot = true
+		elif spawned and not blasted:
+			blasted = true
+			if DisplayServer.get_name() != "headless" and not boom_shot:
+				await shot("cannon_boom"); boom_shot = true
+			break
+	ck("neutral X fires the baby as a violet cannonball (stage 9, belly down)", spawned and violet and flat_shot > 0.5, "spawn=%s violet=%s flat=%.2f" % [spawned, violet, flat_shot])
+	ck("cannonball hits the fighter it touches and explodes: he takes damage, she is pregnant again", blasted and jk.pct > 0.0 and not L2.baby.active and int(L2.baby.blasts) == 1 and cm.rig.belly_flat < 0.1,
+		"blast=%s jk=%.1f blasts=%s flat=%.2f" % [blasted, jk.pct, L2.baby.blasts, cm.rig.belly_flat])
+	# 2. everybody out of the way (up on the platforms): it lands on the stage floor and explodes there
+	var plats := [[6.8, 0.0, 0], [4.5, 2.75, 2], [5.5, 2.75, 2], [0.0, 5.35, 3]]      # x, y, platform
+	var who_list := [cm, jk, L2.fighters[2], L2.fighters[3]]
+	for i in 4:
+		var b = who_list[i]; b.pos = Vector2(plats[i][0], plats[i][1]); b.vel = Vector2.ZERO; b.push = Vector2.ZERO
+		b.ground = true; b.plat = int(plats[i][2]); b.lag = 0; b.act("idle")
+	cm.pos = Vector2(-3.0, 0.0); cm.face = 1; cm.plat = 0
+	_go(L2, 12)
+	cm.pos = Vector2(-3.0, 0.0); cm.vel = Vector2.ZERO; cm.push = Vector2.ZERO; cm.face = 1; cm.ground = true; cm.plat = 0; cm.act("idle")
+	var jk_before: float = jk.pct
+	_pb(0, JOY_BUTTON_X, true); _go(L2, 2); _pb(0, JOY_BUTTON_X, false)
+	var spawned2 := false; var solid_blast := false; var last_p := Vector2.ZERO
+	for i in 150:
+		_go(L2, 1)
+		if L2.baby != null and L2.baby.active:
+			if L2.baby.stage == 9 and L2.baby.cannon: spawned2 = true
+			last_p = L2.baby.p
+		elif spawned2 and not solid_blast:
+			solid_blast = true
+			if DisplayServer.get_name() != "headless": await shot("cannon_floor")
+			break
+	ck("with nobody in the way the cannonball lands on the stage floor and explodes", spawned2 and solid_blast and int(L2.baby.blasts) == 1 and last_p.x > 2.0 and last_p.y < 1.2 and absf(jk.pct - jk_before) < 0.01 and cm.rig.belly_flat < 0.1,
+		"spawn=%s blast=%s at=%s blasts=%s jk=%.1f->%.1f flat=%.2f" % [spawned2, solid_blast, last_p, L2.baby.blasts, jk_before, jk.pct, cm.rig.belly_flat])
 	Lob.last = {}; Lob.rematch = false
