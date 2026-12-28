@@ -65,24 +65,30 @@ func blast(p: Vector2, dir: Vector2, col: Color) -> void:      # somebody left t
 		var a := dir.angle() + r(-.20, .20); var v := Vector3(cos(a), sin(a), 0) * r(12.0, 46.0); add(G, _3(p, r(-.5, .5)), v, r(.4, .9), r(.18, .5), 0.0, col.lerp(Color.WHITE, r(0, .8)), 1, 0.0, 2.0, 0.0, 6.0)
 	for i in 5: add(G, _3(p, 0), Vector3(dir.x, dir.y, 0) * i * 7.0, .7, 1.4, 3.5, Color(col, .7), 0, 0.0, 2.0)
 	ring(p, 5.0, col); ring(p, 3.0, Color.WHITE)
-# a wet gush of discharge out of her as the baby fires: a bright jet along the shot, a pale spray, drips and a puddle
+# a wet squirt of clear discharge out of her as the baby fires: a tight jet of glossy beads and streaks, drips, and a wet puddle
 func squirt(p: Vector2, dirx: float, gy := -999.0) -> void:
-	for i in 22:
-		var a := r(-.34, .34)
-		var sp := r(4.5, 12.0)
-		var v := Vector3(dirx * cos(a) * sp, sin(a) * sp * .35 + r(-.2, 1.2), 0)
-		add(G, _3(p + Vector2(dirx * r(0.0, .18), r(-.04, .08)), r(.2, .6)), v, r(.35, .7), r(.11, .24), .5, Color("fff0fa" if i % 3 else "ffc4ea", .95), 1, 0.0, 2.6, -6.0, 4.5)
-	for i in 26:
-		var a := r(-.85, .85)
-		var sp := r(2.0, 8.5)
-		add(H, _3(p + Vector2(dirx * r(0.0, .2), r(-.05, .12)), r(.1, .5)), Vector3(dirx * cos(a) * sp, sin(a) * sp * .55 + r(.3, 2.4), 0), r(.55, 1.1), r(.14, .34), 1.1, Color("fff4fb" if i % 2 else "ffd9f0", r(.65, .95)), 0 if i % 3 else 1, 0.0, 2.2, -8.0, 3.0)
-	for i in 10:
-		add(H, _3(p + Vector2(dirx * r(-.1, .35), r(0.0, .1)), r(.1, .4)), Vector3(dirx * r(-.3, 1.3), r(-.2, 1.2), 0), r(.5, .9), r(.05, .11), .35, Color("fff0fa", .9), 0, 0.0, 1.5, -18.0)
+	# the jet itself: fast beads and thin streaks in a narrow cone along the shot
+	for i in 14:
+		var a := r(-.20, .20)
+		var sp := r(7.0, 15.0)
+		var v := Vector3(dirx * cos(a) * sp, sin(a) * sp * .30 + r(0.1, 1.0), 0)
+		add(G, _3(p + Vector2(dirx * r(0.0, .12), r(-.02, .06)), r(.25, .55)), v, r(.28, .5), r(.055, .10), .15, Color("eef4ff" if i % 3 else "ffe0f2", .9), 1, 0.0, 2.4, -10.0, 3.8)
+	# round wet droplets thrown out and falling in arcs
+	for i in 20:
+		var a := r(-.55, .55)
+		var sp := r(3.0, 10.0)
+		add(H, _3(p + Vector2(dirx * r(0.0, .12), r(-.02, .08)), r(.2, .5)), Vector3(dirx * cos(a) * sp, sin(a) * sp * .50 + r(.3, 1.8), 0), r(.35, .7), r(.055, .12), .10, Color("f4f8ff" if i % 2 else "ffe6f4", r(.8, .95)), 0, 0.0, 1.4, -16.0)
+	# short pearly strands at the start of the squirt
+	for i in 7:
+		var a := r(-.28, .28)
+		add(H, _3(p + Vector2(dirx * r(0.0, .1), r(-.03, .05)), r(.25, .5)), Vector3(dirx * cos(a) * r(4.0, 8.0), sin(a) * r(3.0, 6.0) + r(.2, 1.2), 0), r(.22, .4), r(.07, .11), .2, Color("fff2fa", .85), 1, 0.0, 2.0, -10.0, 3.2)
+	# drips running off between her legs
 	for i in 6:
-		add(H, _3(p + Vector2(dirx * r(-.15, .25), r(-.05, .18)), r(.0, .35)), Vector3(dirx * r(.3, 1.8), r(0.0, 1.4), 0), r(.7, 1.2), r(.22, .42), 1.2, Color("fff2fa", r(.5, .75)), 0, 0.0, 2.0, -2.0)
+		add(H, _3(p + Vector2(dirx * r(-.06, .22), r(0.0, .05)), r(.1, .35)), Vector3(dirx * r(-.2, .7), r(-.3, .7), 0), r(.45, .8), r(.05, .09), .12, Color("f6f7ff", .9), 0, 0.0, 1.2, -18.0)
+	# the wet puddle it leaves on the floor
 	var gp := Vector2(p.x + dirx * .12, (gy + .02) if gy > -50.0 else p.y + .02)
-	add(H, _3(gp, -.2), Vector3.ZERO, 3.6, r(.95, 1.35), .25, Color("f8e2f0", .8), 7, r(0, TAU), 0.0, 0.0, .30)
-	add(H, _3(gp + Vector2(dirx * r(.3, .7), r(-.04, .1)), -.19), Vector3.ZERO, 2.8, r(.4, .65), .18, Color("f4d6ea", .75), 7, r(0, TAU), 0.0, 0.0, .32)
+	add(H, _3(gp, -.2), Vector3.ZERO, 3.6, r(.8, 1.15), .22, Color("f2dcea", .65), 7, r(0, TAU), 0.0, 0.0, .28)
+	add(H, _3(gp + Vector2(dirx * r(.3, .7), r(-.04, .1)), -.19), Vector3.ZERO, 2.8, r(.35, .6), .15, Color("efd4e6", .6), 7, r(0, TAU), 0.0, 0.0, .30)
 # a body bursts: blood mist, spray, lumps of meat and cloth, ropes of gut, and the puddle it leaves
 func gibs(p: Vector2, dirx: float, gy := -999.0) -> void:
 	var reds := [Color("8f0b14"), Color("b3121d"), Color("6a0710"), Color("d41522"), Color("e8746f"), Color("f2a0a0")]
