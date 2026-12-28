@@ -512,7 +512,6 @@ func _explode(at: Vector2, dirx: float) -> void:
 			var away: float = o.pos.x - at.x
 			var d: int = int(signf(away)) if absf(away) > 0.05 else (int(signf(dirx)) if dirx != 0.0 else 1)
 			L.strike(b, o, BLAST.duplicate(), d, o._mid(), "", false)
-	L.say_at(at + Vector2(0, .9), "BOOM!", Color("30d8f2"))
 	stop()
 
 # ---------------------------------------------------------------- thrown anywhere: off the stage it flies back into Mama (Superman)
