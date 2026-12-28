@@ -24,6 +24,7 @@ class Cmd:
 	var snap := 99                 # frames since the stick was hit hard (from rest to full at once)
 	var full := true               # a fully pushed stick turns an attack into a smash
 	var by_flick := false
+	var tap_jump := false          # true when buffered jump came from stick-up tapjump rather than a Jump button
 	func press(a: String) -> void:
 		if a == "dodge": gap = int(last.get(a, 999))
 		buf[a] = 0; last[a] = 0; held[a] = true
@@ -200,6 +201,8 @@ var string := false              # the hit he is frozen by has more behind it
 var nudge := Vector2.ZERO        # which way he is slipping out of it...
 var nudge_n := -1                # ...and how far along he is; -1 = not yet
 var hidden := false
+var tap_jumped := false
+var pat_charge := 0.0           # Patrick stored shit-throw charge (0..1), persists across roll cancels
 var posed := []                  # what he was doing when he was last drawn
 var front := 0.0                # 1 = turned to the camera
 var stats := {"dealt": 0.0, "best": 0, "kos": 0, "smash": 0, "dodges": 0}
@@ -287,6 +290,10 @@ func step() -> void:
 	if airgrab and not (st in ["grab", "hold", "throw"]): airgrab = false
 	if clip in ["flipped", "slammed", "airslam", "shoved"] and f >= flip_n and st == "tumble": play("tumble")
 	if st != "guard" and st != "guardhit" and st != "stun": shield = minf(50.0, shield + 0.10)
+	if st == "dead": pat_charge = 0.0
+	if hidden and st != "dead" and st != "scene" and not (st == "attack" and mv.has("warp")): hidden = false
+	if pat_charge > 0.15 and st != "dead" and int(bt) % (4 if pat_charge >= 0.99 else 8) == 0:
+		L.fx.sparkle(rig.pts.get(nm("RH"), Vector3(pos.x, pos.y + 1.2, 0)), Color("ffd224") if pat_charge >= 0.99 else Color("76a83a"))
 	machine.step(self)
 	_move()
 	cf += rate      # a held smash is put back on its frame by _s_attack
@@ -342,9 +349,11 @@ func _ground_actions() -> bool:
 	if cmd.take("power"):
 		if meter >= 100.0: act("power"); inv = 60; vel = Vector2.ZERO; L.sfx("power_up", self); return true
 		act("charge"); L.sfx("charge", self); return true
-	if cmd.peek("jump") and (cmd.peek("attack", 1) or cmd.peek("smash", 1)):
-		cmd.take("jump"); act("squat"); return true      # jump + attack/smash together: enter squat for instant short-hop aerial
-	if cmd.take("smash"): _smash(cmd.aim if cmd.aim.length() > 0.2 else (s if s.length() > 0.2 else Vector2(face, 0) * 0.3)); return true
+	if cmd.peek("jump") and not cmd.tap_jump and (cmd.peek("attack", 1) or cmd.peek("smash", 1)):
+		cmd.take("jump"); tap_jumped = false; act("squat"); return true      # Jump button + Attack/Smash together: instant short-hop aerial
+	if cmd.take("smash"):
+		if cmd.tap_jump: cmd.take("jump")
+		_smash(cmd.aim if cmd.aim.length() > 0.2 else (s if s.length() > 0.2 else Vector2(face, 0) * 0.3)); return true
 	if cmd.take("special") and _special(): return true
 	if cmd.take("gun") and C.has("gun"):
 		if foe: _turn_to(foe.pos.x)
@@ -353,9 +362,11 @@ func _ground_actions() -> bool:
 	if cmd.peek("attack") and L.can_take(self): cmd.take("attack"); L.take_item(self); return true
 	if cmd.take("grab"): grab(); return true
 	if cmd.take("attack"):
+		if cmd.tap_jump and s.y > 0.5: cmd.take("jump")
 		if plat > 0 and s.y < -0.55 and absf(s.x) < 0.75: drop = 14; ground = false; _air("fall"); return true
 		var going: bool = st == "run" or (st == "dash" and f > 7.0)
-		if not going and ((cmd.full and s.length() > SMASH_AT) or (cmd.by_flick and cmd.snap < 9 and s.length() > SMASH_AT)): _smash(s); return true
+		var up_flick: bool = s.y > SMASH_AT and absf(s.y) > absf(s.x) * 1.05
+		if (not going or up_flick) and ((cmd.full and s.length() > SMASH_AT) or (cmd.by_flick and cmd.snap < 9 and s.length() > SMASH_AT)): _smash(s); return true
 		if st in ["run", "dash"]: attack("dashatk"); return true
 		if s.length() < 0.28:
 			jab_n = 1; attack("jab1"); return true
@@ -370,7 +381,7 @@ func _ground_actions() -> bool:
 		else: act("guard"); tap_guard = true; ps = PS_WINDOW      # the shield is up at once; let go quickly and it was a dodge
 		return true
 	if cmd.peek("jump"):
-		cmd.take("jump"); act("squat"); return true
+		cmd.take("jump"); tap_jumped = cmd.tap_jump; act("squat"); return true
 	return false
 
 func _turn_to(x: float) -> void:
@@ -400,6 +411,7 @@ func _special() -> bool:
 	return true
 
 func _smash(d: Vector2) -> void:
+	vel.x = 0.0      # stay planted in place on smashes instead of sliding
 	if absf(d.y) > absf(d.x) * 1.05: attack("usmash" if d.y > 0.0 else "dsmash"); sdir = Vector2(0, signf(d.y))
 	else:
 		if absf(d.x) > 0.2: face = int(signf(d.x))

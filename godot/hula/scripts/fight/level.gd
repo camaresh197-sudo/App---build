@@ -198,9 +198,6 @@ func _audio() -> void:
 		"jeff_shit": ["res://audio/pillar/vox_jeff_shit_call.ogg"],
 		"jeff_taunt": ["res://audio/pillar/vox_jeff_taunt_4.ogg", "res://audio/pillar/vox_jeff_taunt_6.ogg", "res://audio/pillar/vox_jeff_taunt_8.ogg"],
 		"jeff_smash": ["res://audio/vox/D6.ogg", "res://audio/vox/E3.ogg"],
-		"pat_cannon": ["res://audio/vox/F1.ogg", "res://audio/vox/tag1.ogg"],
-		"pat_turd": ["res://audio/vox/E1.ogg"],
-		"pat_smash": ["res://audio/vox/E0.ogg", "res://audio/vox/tag3.ogg"],
 	}
 	for k in extra:
 		for p in extra[k]:
@@ -480,12 +477,27 @@ func fire_proj(b, kind: String) -> void:
 			var roll := CylinderMesh.new(); roll.top_radius = .11; roll.bottom_radius = .11; roll.height = .42; mk.call(roll, col, Vector3.ZERO, Vector3(0, 0, PI * .5), .3)
 			var band := CylinderMesh.new(); band.top_radius = .118; band.bottom_radius = .118; band.height = .05; mk.call(band, Color.WHITE, Vector3.ZERO, Vector3(0, 0, PI * .5), .2)
 			fx.shot(p, v.normalized()); fx.burst(_2(p), col, 10, 7.0); sfx("cannon", b, 1.0); cam_kick(.18); b.vel.x -= b.face * 2.2
-		"pat_turd":
+		"pat_turd_charged":
+			var c: float = clampf(float(b.pat_charge), 0.0, 1.0); b.pat_charge = 0.0
 			p = b.rig.pts.get(b.nm("RH"), Vector3(b.pos.x + b.face * .5, b.pos.y + 1.55, 0))
-			col = Color("5a3418"); v = Vector2(b.face * 16.2, 4.6); g = 18.0; life = 1.6; hit_sfx = "splat"
-			atk = _proj_atk(11.0, 46.0, 72.0, 44.0, 0.34, "h", "goo")
-			var cap2 := CapsuleMesh.new(); cap2.radius = .10; cap2.height = .32; mk.call(cap2, col, Vector3.ZERO, Vector3(0, 0, .4), 0.0)
-			sfx("whoosh_h", b, .95); fx.burst(_2(p), col, 5, 4.0)
+			col = Color("5a3418").lerp(Color("76a83a"), c * .45)
+			v = Vector2(b.face * lerpf(11.5, 25.0, c), lerpf(4.8, 1.8, c)); g = lerpf(20.0, 4.0, c); life = 1.6; hit_sfx = "splat"
+			burst_r = lerpf(0.0, 1.5, c) if c > 0.5 else 0.0
+			atk = _proj_atk(lerpf(7.0, 22.0, c), lerpf(34.0, 62.0, c), lerpf(50.0, 96.0, c), lerpf(48.0, 34.0, c), lerpf(0.28, 0.56, c), "h" if c > 0.4 else "m", "goo")
+			var sc := lerpf(0.85, 1.9, c)
+			var capc := CapsuleMesh.new(); capc.radius = .10 * sc; capc.height = .32 * sc; mk.call(capc, col, Vector3.ZERO, Vector3(0, 0, .4), c * .5)
+			if c > 0.5:
+				var gl := SphereMesh.new(); gl.radius = .11 * sc; gl.height = .22 * sc; mk.call(gl, Color("ffd224"), Vector3(0, .06 * sc, 0), Vector3.ZERO, .7)
+				fx.ring(_2(p), 1.0 + c * 0.9, Color("ffd224")); cam_kick(.15 + c * .25)
+			sfx("whoosh_h" if c > 0.4 else "whoosh_m", b, 1.0); fx.burst(_2(p), col, 5 + int(c * 10), 4.0 + c * 5.0)
+		"jeff_confetti":
+			p = b.rig.pts.get("PE", Vector3(b.pos.x, b.pos.y + .7, 0)) + Vector3(0, -.22, 0)
+			col = Color("ff5fae"); v = Vector2(-b.face * 1.8, -14.0); g = 10.0; life = 1.0; hit_sfx = "bonk"; burst_r = 1.55
+			atk = _proj_atk(8.0, 40.0, 60.0, 270.0, 0.42, "h")
+			var star_c := [Color("ff5fae"), Color("39d0ff"), Color("ffe234")]
+			for si in 3:
+				var sp := SphereMesh.new(); sp.radius = .13; sp.height = .26; mk.call(sp, star_c[si], Vector3((si - 1) * .12, (si % 2) * .08, 0), Vector3.ZERO, .75)
+			fx.burst(_2(p), Color("ff5fae"), 12, 7.5)
 		"chili_blast":
 			p = b.rig.pts.get("PE", Vector3(b.pos.x, b.pos.y + .7, 0)) + Vector3(0, -.22, 0)
 			col = Color("d8320e"); v = Vector2(-b.face * 1.4, -13.5); g = 12.0; life = 1.1; hit_sfx = "splat"; burst_r = 1.45
@@ -497,6 +509,30 @@ func fire_proj(b, kind: String) -> void:
 	mi.position = Vector3(p.x, p.y, 0.0)
 	var bcol := Color("76a83a") if kind == "jeff_turd" else col
 	bullets.append({"p": _2(p), "v": v, "g": g, "by": b, "n": mi, "life": life, "atk": atk, "col": col, "bcol": bcol, "sfx": hit_sfx, "burst": burst_r})
+func diva_flash(b) -> void:      # Jeff Neutral B: Vogue spotlight shockwave that reflects projectiles & pops nearby foes
+	var c: Vector2 = b._mid(); fx.ring(c, 2.3, Color("ff5fae")); fx.ring(c, 1.5, Color("ffe234")); fx.burst(c, Color("ff80c8"), 14, 8.0); cam_kick(.18)
+	for q in bullets:
+		if q.by != b and (q.p as Vector2).distance_to(c) < 2.2:
+			_return_shot(q, b)
+	var atk := _proj_atk(8.0, 44.0, 64.0, 72.0, 1.9, "m")
+	for o in foes(b):
+		if o.st in ["dead", "scene", "float"] or o.inv > 0: continue
+		if o._mid().distance_to(c) < 2.1: strike(b, o, atk, 1 if o.pos.x >= b.pos.x else -1, o._mid(), "", false)
+func pat_geyser(b) -> void:      # Patrick Up B: pressurized mud-geyser bomb underneath + dual arcing turd globs
+	var c: Vector2 = b.pos + Vector2(0, .2); fx.ring(c, 2.4, Color("6b4226"), true); fx.ring(c, 1.7, Color("76a83a"), true); fx.burst(c, Color("6b4226"), 16, 8.5); cam_kick(.32)
+	var atk := _proj_atk(9.0, 46.0, 66.0, 62.0, 0.36, "h", "goo")
+	for sd in [-1.0, 1.0]:
+		var mi := Node3D.new(); world.add_child(mi)
+		var m := StandardMaterial3D.new(); m.albedo_color = Color("5a3418"); m.roughness = .4
+		var h := MeshInstance3D.new(); var cap := CapsuleMesh.new(); cap.radius = .11; cap.height = .32; h.mesh = cap; h.material_override = m; h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.add_child(h)
+		mi.position = Vector3(c.x + sd * .3, c.y, 0.0)
+		bullets.append({"p": Vector2(c.x + sd * .3, c.y), "v": Vector2(sd * 7.2, 5.2), "g": 24.0, "by": b, "n": mi, "life": 1.2, "atk": atk.duplicate(), "col": Color("5a3418"), "bcol": Color("76a83a"), "sfx": "splat", "burst": 1.15})
+func mama_warp_pop(b) -> void:      # Mama Up B: pink heart shockwave on teleport arrival
+	var c: Vector2 = b._mid(); fx.ring(c, 2.2, Color("ff4fa8")); fx.ring(c, 1.3, Color("ffe234")); fx.burst(c, Color("ff5fae"), 16, 8.5); cam_kick(.24)
+	var atk := _proj_atk(10.0, 50.0, 74.0, 64.0, 1.85, "h")
+	for o in foes(b):
+		if o.st in ["dead", "scene", "float"] or o.inv > 0: continue
+		if o._mid().distance_to(c) < 2.0: strike(b, o, atk, 1 if o.pos.x >= b.pos.x else -1, o._mid(), "", false)
 func _bullets() -> void:
 	for q in bullets:
 		var g: float = float(q.get("g", 0.0))

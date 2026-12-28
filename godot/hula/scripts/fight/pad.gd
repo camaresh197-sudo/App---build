@@ -158,7 +158,12 @@ func feed(cmd) -> void:
 	if (s.length() > 0.8 and (_was.length() <= 0.8 or _was.dot(s) < 0.2) and _hard <= HARD) or (rev and absf(s.x) > absf(s.y)):      # hit fast: a smash with attack, otherwise he runs
 		cmd.snap = 0
 		if k == Vector2.ZERO and absf(s.x) > absf(s.y): cmd.dash = 0      # (keys are always instant, so they run by double tap)
-	if o.tapjump and s.y > 0.8 and _was.y <= 0.8 and _far < 9: edges.append("jump"); cmd.held["jump"] = true
+	var had_jump_btn: bool = "jump" in edges
+	if o.tapjump and s.y > 0.8 and _was.y <= 0.8 and _far < 9:
+		if not had_jump_btn: edges.append("jump"); cmd.tap_jump = true
+		cmd.held["jump"] = true
+	elif had_jump_btn:
+		cmd.tap_jump = false
 	_was = s; cmd.stick = s; cmd.full = o.smash_mode == "full"; cmd.by_flick = o.smash_mode == "flick"
 	_tap_t += 1; _t_tap += 1
 	if absf(s.x) < 0.35: _arm = true; _over = 0.0

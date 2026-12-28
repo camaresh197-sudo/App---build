@@ -28,10 +28,43 @@ func step(me: Fighter) -> void:
 		if n == int(v[0]) and int(me.cf - me.rate) < n:
 			if v[1] != null: me.vel.x = float(v[1]) * me.face * me.spd()
 			if v[2] != null: me.vel.y = float(v[2]); if me.vel.y > 0.0: me.ground = false; me.fast = false
+	if me.mv.has("pat_charge"):
+		var hc: int = int(me.mv.pat_charge)
+		if me.pat_charge >= 0.99 and n == 1 and int(me.cf - me.rate) < 1:
+			me.cf = float(hc + 1); n = hc + 1      # already fully charged: throw immediately!
+		elif n == hc:
+			var sx: float = me.cmd.stick.x
+			if absf(sx) > 0.55:
+				# pause & store energy, perform roll dodge (or air dodge if airborne)
+				if me.ground: me._dodge_roll(int(signf(sx)))
+				elif not me.used.has("dodge"): me._dir_dodge(2)
+				else: me._air("fall")
+				return
+			if me.cmd.take("dodge"):
+				if me.ground: me.act("guard"); me.ps = me.PS_WINDOW
+				elif not me.used.has("dodge"): me._dir_dodge(2)
+				else: me._air("fall")
+				return
+			if me.cmd.take("special") or me.cmd.take("attack"):
+				me.cf = float(hc + 1); n = hc + 1      # press B/A again to release throw!
+			else:
+				var was_full: bool = me.pat_charge >= 0.99
+				me.pat_charge = minf(1.0, me.pat_charge + 0.55 * me.DT)
+				me.cf = float(hc) - me.rate
+				me.vel.x = move_toward(me.vel.x, 0.0, me.ST.fric * 2.0 * me.DT) if me.ground else move_toward(me.vel.x, 0.0, 8.0 * me.DT)
+				me.shake = 0.003 + me.pat_charge * 0.006
+				var hp: Vector3 = me.rig.pts.get(me.nm("RH"), Vector3(me.pos.x, me.pos.y + 1.3, 0))
+				if int(me.bt) % 3 == 0:
+					me.L.fx.sparkle(hp, Color("ffd224") if me.pat_charge >= 0.99 else (Color("76a83a") if int(me.bt) % 6 == 0 else Color("6b4226")))
+				if not was_full and me.pat_charge >= 0.99:
+					me.L.sfx("click", me, 1.1); me.L.fx.ring(Vector2(hp.x, hp.y), 1.3, Color("ffd224"))
+				return
 	if me.mv.has("lunge"):
 		var g: Array = me.mv.lunge
 		if n >= g[0] and n < g[1]: me.vel.x = me.face * float(g[2]) * lerpf(0.15, 1.75, me.reach) * (sign(me.sdir.x * me.face) if me.sdir.x != 0.0 else clampf(me.cmd.stick.x * me.face, -1.0, 1.0))
 		elif n >= g[1]: me.vel.x = move_toward(me.vel.x, 0.0, me.ST.fric * 1.5 * me.DT)
+	elif me.ground and me.mv.get("smash", false):
+		me.vel.x = move_toward(me.vel.x, 0.0, me.ST.fric * 3.0 * me.DT)      # stay planted in place on smashes
 	elif not flying and n > 2: me.vel.x = move_toward(me.vel.x, 0.0, me.ST.fric * (0.45 if me.move != "dashatk" else 0.12) * me.DT)
 	if me.mv.has("inv") and n >= me.mv.inv[0] and n <= me.mv.inv[1]: me.inv = maxi(me.inv, 1)
 	for q in me.mv.get("shots", []):
@@ -40,6 +73,35 @@ func step(me: Fighter) -> void:
 	if me.mv.has("baby") and n == int(me.mv.baby) and int(me.cf - me.rate) < n: me.L.birth(me)
 	if me.mv.has("proj") and n == int(me.mv.proj[0]) and int(me.cf - me.rate) < n: me.L.fire_proj(me, str(me.mv.proj[1]))
 	if me.mv.has("quake_at") and n == int(me.mv.quake_at) and int(me.cf - me.rate) < n: me.L.quake(me)
+	if me.mv.has("diva_flash") and n == int(me.mv.diva_flash) and int(me.cf - me.rate) < n: me.L.diva_flash(me)
+	if me.mv.has("pat_geyser") and n == int(me.mv.pat_geyser) and int(me.cf - me.rate) < n:
+		me.vel.x = me.cmd.stick.x * 6.5; me.L.pat_geyser(me)
+	if me.mv.has("disco_jet"):
+		var dj: Array = me.mv.disco_jet
+		if n == int(dj[0]) and int(me.cf - me.rate) < n:
+			me.vel.x = me.cmd.stick.x * 7.2; me.L.cam_kick(.22)
+			me.L.fx.ring(me.pos + Vector2(0, .3), 1.8, Color("ff5fae"), true)
+			me.L.fx.burst(me.pos + Vector2(0, .4), Color("ffd224"), 10, 6.8)
+		if n >= int(dj[0]) and n <= int(dj[1]) and n % 2 == 0 and int(me.cf - me.rate) < n:
+			var cols := [Color("ff5fae"), Color("39d0ff"), Color("ffe234"), Color("c78bff")]
+			var dp: Vector3 = me.rig.pts.get("PE", Vector3(me.pos.x, me.pos.y + .7, 0))
+			for _i in 2: me.L.fx.add(me.L.fx.G, dp + Vector3(randf_range(-.25, .25), -.15, randf_range(-.15, .15)), Vector3(randf_range(-2.2, 2.2), randf_range(-6.5, -2.5), 0), .34, .22, .20, cols[(n + _i) % cols.size()], 3, randf() * TAU, 1.5, -2.0)
+	if me.mv.has("warp"):
+		var wp: Array = me.mv.warp; var w0 := int(wp[0]); var w1 := int(wp[1]); var dist := float(wp[2])
+		if n == w0 and int(me.cf - me.rate) < n:
+			me.L.fx.ring(me._mid(), 1.6, Color("ff5fae")); me.L.fx.burst(me._mid(), Color("ff80c8"), 14, 7.5)
+			var wd := me.cmd.stick
+			if wd.length() < 0.25 or wd.y < -0.25: wd = Vector2(0.0, 1.0)
+			else: wd = Vector2(wd.x, maxf(wd.y, 0.28)).normalized()
+			var np: Vector2 = me.pos + wd * dist
+			np.x = clampf(np.x, -11.5, 11.5)
+			np.y = maxf(np.y, 0.25 if absf(np.x) < me.L.HALF else -3.2)
+			me.pos = np; me.vel = Vector2.ZERO; me.ground = false; me.fast = false; me.hidden = true
+		elif n >= w0 and n < w1:
+			me.vel = Vector2.ZERO; me.hidden = true
+		elif n == w1 and int(me.cf - me.rate) < n:
+			me.hidden = false; me.vel = Vector2(me.cmd.stick.x * 3.5, 5.2)
+			me.L.mama_warp_pop(me)
 	if me.mv.has("puke"):
 		if n >= me.mv.puke[0] and n <= me.mv.puke[1]:
 			match me.move:

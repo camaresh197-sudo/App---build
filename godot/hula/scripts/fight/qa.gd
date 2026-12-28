@@ -109,10 +109,11 @@ func _play(L) -> void:
 		for i in 24: _ax(q[1], q[2] * (i + 1) / 24.0); _go(L, 1)
 		_btn(0, true); _go(L, 3); ck("eased stick + A = " + q[0], h.move == q[0], h.move)
 	_reset(L); _btn(0, true); _go(L, 40); ck("A held stays a jab", h.move != "fsmash", "%s" % h.move)
-	var far := []
-	for v in [.68, .82, 1.0]:
-		_reset(L); var x0: float = h.pos.x; _ax(0, 1.0); _btn(0, true); _go(L, 3); _ax(0, v); _go(L, 24); _btn(0, false); _go(L, 40); far.append(snappedf(h.pos.x - x0, .01))
-	ck("smash reach follows the stick", far[0] < far[1] - .15 and far[1] < far[2] - .15, str(far))
+	_reset(L); var sx0: float = h.pos.x; _ax(0, 1.0); _btn(0, true); _go(L, 3); _ax(0, 0.0); _go(L, 7); _btn(0, false); _go(L, 40)
+	ck("fsmash stays planted in place (no slide)", absf(h.pos.x - sx0) < 0.15, "dx=%.2f" % (h.pos.x - sx0))
+	_reset(L); L.pad.c.opt.tapjump = true; _ax(1, -1.0); _go(L, 1); _btn(0, true); _go(L, 4)
+	ck("up smash works even with tapjump enabled", h.move == "usmash" and h.ground, "%s %s ground=%s" % [h.st, h.move, h.ground])
+	L.pad.c.opt.tapjump = false; _btn(0, false); _ax(1, 0.0)
 	_reset(L); _ax(0, 1.0); _btn(0, true); _go(L, 60); ck("held smash charges", h.move == "fsmash" and h.charge > 30, "%.0f" % h.charge); _btn(0, false); _go(L, 3); ck("let go = goes", h.charge < 0)
 	_reset(L); _ax(3, -1.0); _go(L, 4); ck("right stick up = up smash", h.move == "usmash", h.move)
 	_reset(L); _ax(5, 1.0); _go(L, 2); ck("RT = shield at once", h.st == "guard", h.st); _go(L, 24); ck("RT held = stays shielded", h.st == "guard", h.st)
@@ -972,11 +973,42 @@ func _party(pics: bool) -> void:
 	ck("four against Jake: the intro plays", L.mode == "coop" and L.cut.on and L.fighters.size() == 5 and L.jake.who == "jake" and L.jake.lives == 6 and not L.jake.human, "%d" % L.jake.lives); L.cut.done_now(); if pics: _go(L, 8); await _pic(L, "coop_ready")
 	_go(L, 150); F = L.fighters; ck("everybody is there when it is over", F.all(func(b): return not b.hidden), "")
 	# a controller goes
-	L._on_joy(2, false); ck("a controller goes: the game waits", m.paused and L.lost.has(2), str(L.lost)); m.set_paused(false); _pb(9, 0); _pb(9, 0, false); ck("...another one takes his place", L.pads[2].only == 9 and L.lost.is_empty(), str(L.pads[2].only)); L.brain.off = true; F[2].act("idle"); x0 = [F[2].pos.x]; _pa(9, 0, -1.0); _go(L, 20); _pa(9, 0, 0.0); ck("...and plays him", F[2].pos.x < x0[0] - .5, "")
+	L._on_joy(2, false); ck("a controller goes: the game waits", m.paused and L.lost.has(2), str(L.lost)); m.set_paused(false); _pb(9, 0); _pb(9, 0, false); ck("...another one takes his place", L.pads[2].only == 9 and L.lost.is_empty(), str(L.pads[2].only)); L.brain.off = true; F[2].act("idle"); L.pads[2].edges = []; F[2].cmd.buf = {}; x0 = [F[2].pos.x]; _pa(9, 0, -1.0); _go(L, 20); _pa(9, 0, 0.0); ck("...and plays him", F[2].pos.x < x0[0] - .5, "")
 	F[0].stocks = 1; F[0].pos = Vector2(40, 0); F[0].ground = false; _go(L, 2); ck("player 1 out, the others fight on", L.phase == "fight", L.phase)
 	L.jake.stocks = 1; L.jake.pos = Vector2(40, 0); L.jake.ground = false; _go(L, 2); ck("Jake down: all of them win", L.phase == "end" and L.result == "win" and L.winners.size() == 4, L.result); _go(L, 215); if pics: await _pic(L, "coop_win")
 	_tap(1, 0); for i in 3: await m.get_tree().process_frame
 	ck("...and back to the lobby", m.boss.lobby != null and m.boss.lobby.mode == "coop" and m.boss.lobby.humans().size() == 4, ""); Lob.last = {}; Lob.rematch = false
+	# Unique specials & up-specials: Patrick charge-throw + roll-cancel store, mud geyser, Jeff confetti vault, Mama teleport
+	L = _lobby([0, 1, 2, 3], 1); var lb2 = L.lobby
+	lb2.pick(0, "patrick"); lb2.pick(1, "jeff"); lb2.pick(2, "mama"); lb2.pick(3, "jake")
+	for d in 4: _tap(d, JOY_BUTTON_A)
+	_tap(0, JOY_BUTTON_START); _go(L, 150)
+	var pat = L.fighters[0]; var jeff = L.fighters[1]; var mama = L.fighters[2]; var jk = L.fighters[3]
+	pat.pos = Vector2(-5.0, 0.0); pat.ground = true; pat.act("idle"); pat.face = 1
+	jeff.pos = Vector2(5.5, 0.0); mama.pos = Vector2(7.0, 0.0); jk.pos = Vector2(-7.5, 0.0)
+	pat.attack("neutral"); _go(L, 35)
+	var ch1: float = pat.pat_charge
+	_pa(0, 0, 1.0); _go(L, 3); _pa(0, 0, 0.0)
+	var rolled: bool = pat.st == "roll" and pat.pat_charge >= ch1 - 0.01 and pat.pat_charge > 0.2
+	_go(L, 35); pat.act("idle")
+	var nb0: int = L.bullets.size(); pat.attack("neutral"); _go(L, 12); _pb(0, 2); _go(L, 2); _pb(0, 2, false); _go(L, 6)
+	var threw_charged: bool = L.bullets.size() > nb0 and pat.pat_charge < 0.05
+	ck("patrick B charges shit throw, left/right roll-cancels keeping charge, B throws charged", ch1 > 0.2 and rolled and threw_charged, "ch=%.2f roll=%s threw=%s rem=%.2f nb=%d" % [ch1, rolled, threw_charged, pat.pat_charge, L.bullets.size() - nb0])
+	for q in L.bullets: (q.n as Node).queue_free()
+	L.bullets.clear()
+	pat.pos = Vector2(-2.0, 1.5); pat.ground = false; pat.used = {}; pat.attack("rise"); _go(L, 7)
+	ck("patrick up B mud geyser spawns dual globs & catapults skyward", L.bullets.size() >= 2 and pat.vel.y > 15.0, "globs=%d vy=%.1f" % [L.bullets.size(), pat.vel.y])
+	for q in L.bullets: (q.n as Node).queue_free()
+	L.bullets.clear()
+	jeff.pos = Vector2(2.0, 1.5); jeff.ground = false; jeff.used = {}; jeff.attack("rise"); _go(L, 7)
+	ck("jeff up B disco confetti vault fires confetti & backflips skyward", L.bullets.size() >= 1 and jeff.vel.y > 15.0, "proj=%d vy=%.1f" % [L.bullets.size(), jeff.vel.y])
+	for q in L.bullets: (q.n as Node).queue_free()
+	L.bullets.clear()
+	mama.pos = Vector2(0.0, 1.0); mama.ground = false; mama.used = {}; mama.attack("rise"); _go(L, 10)
+	var mid_warp: bool = mama.hidden and mama.pos.y > 5.0
+	_go(L, 10); var popped: bool = not mama.hidden and mama.pos.y > 5.0
+	ck("mama up B heart-kiss teleports (vanishes, warps up, reappears)", mid_warp and popped, "mid=%s pop=%s y=%.2f" % [mid_warp, popped, mama.pos.y])
+	Lob.last = {}; Lob.rematch = false
 func _pic(L, n: String) -> void:
 	L.set_viewports_frozen(false); L.camera.track(1.0, true); for b in L.fighters: b.draw_pose(DT)
 	await shot(n)
