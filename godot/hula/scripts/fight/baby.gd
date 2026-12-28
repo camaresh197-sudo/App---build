@@ -16,12 +16,16 @@ const LOOSE_TIME := 2.5        # seconds after the cord is cut: if nobody picks 
 const CRAWL := 6.4             # m/s it crawls back to her
 const CLIMB := 20              # frames to climb back inside her
 const SC := 0.92               # overall size (about 0.67 m tall sitting)
+const RESCUE_V0 := 14.0         # thrown off the stage: it comes back like Superman, starting at this speed
+const RESCUE_V1 := 34.0         # and topping out here
+const RESCUE_ACC := 85.0        # m/s^2 of acceleration on the way back into her
 const NAVEL := Vector3(0, .30, .16)   # on the baby, +z front (where the cord clips on)
 var L
 var active := false
 var mom = null
-var stage := 0                 # 0 coming out, 1 sitting on the cord, 2 loose on the floor, 3 held, 4 thrown, 5 in the crib, 6 crawling to her, 7 climbing in
+var stage := 0                 # 0 coming out, 1 sitting on the cord, 2 loose on the floor, 3 held, 4 thrown, 5 in the crib, 6 crawling to her, 7 climbing in, 8 flying back into her (Superman)
 var p := Vector2.ZERO
+var rescue_t := 0              # frames into the Superman flight back into Mama
 var vy := 0.0
 var held = null                # who is carrying it (stage 3)
 var vel := Vector2.ZERO        # thrown through the air (stage 4)
@@ -51,6 +55,9 @@ var tears: Array = []
 var cord: MeshInstance3D
 var cord_mesh: ImmediateMesh
 var clip: Node3D
+var leg_l: Node3D
+var leg_r: Node3D
+var super_wave: Array = []      # glowing shockwave rings around it while it flies back into her
 # its mother's colours: tan skin, brown hair with a pink streak and green scrunchie, blue eyes, gold hoops,
 # hot-pink and neon-green bits on a white diaper (see pillar_mama textures)
 var col_skin := Color("c87f58")
@@ -103,12 +110,16 @@ func build(level) -> void:
 	_ball(root, .092, Vector3(0, .412, .015), Color("1e1e23"), Vector3(1.08, .24, .94))
 	for sd in [-1.0, 0.0, 1.0]: _ball(root, .012, Vector3(sd * .052, .414, .096 - absf(sd) * .022), col_gold, Vector3.ONE, .3)
 	for sd in [-1.0, 1.0]:
-		_limb(root, Vector3(sd * .10, .18, .05), Vector3(sd * .17, .145, .24), .070, col_skin)   # thigh
-		_limb(root, Vector3(sd * .17, .145, .24), Vector3(sd * .16, .075, .365), .058, col_skin) # calf
-		_ball(root, .064, Vector3(sd * .16, .06, .395), col_skin, Vector3(1.0, .74, 1.25))       # foot
-		_ball(root, .024, Vector3(sd * .16 - .036, .078, .455), col_skin, Vector3(.9, .8, .8))   # toes
-		_ball(root, .024, Vector3(sd * .16 + .004, .08, .462), col_skin, Vector3(.9, .8, .8))
-		_ball(root, .024, Vector3(sd * .16 + .042, .076, .452), col_skin, Vector3(.9, .8, .8))
+		# legs on hip pivots so the Superman flight can straighten them out behind it
+		var leg := Node3D.new(); leg.position = Vector3(sd * .10, .18, .05); root.add_child(leg)
+		_limb(leg, Vector3.ZERO, Vector3(sd * .07, -.035, .19), .070, col_skin)                # thigh
+		_limb(leg, Vector3(sd * .07, -.035, .19), Vector3(sd * .06, -.105, .315), .058, col_skin) # calf
+		_ball(leg, .064, Vector3(sd * .06, -.12, .345), col_skin, Vector3(1.0, .74, 1.25))       # foot
+		_ball(leg, .024, Vector3(sd * .06 - .036, -.102, .405), col_skin, Vector3(.9, .8, .8))   # toes
+		_ball(leg, .024, Vector3(sd * .06 + .004, -.10, .412), col_skin, Vector3(.9, .8, .8))
+		_ball(leg, .024, Vector3(sd * .06 + .042, -.104, .402), col_skin, Vector3(.9, .8, .8))
+		if sd < 0.0: leg_l = leg
+		else: leg_r = leg
 	# ---- arms: little fists in front, on separate pivots so they can wave while it cries
 	for sd in [-1.0, 1.0]:
 		var arm := Node3D.new(); arm.position = Vector3(sd * .145, .36, .03); root.add_child(arm)
@@ -152,6 +163,15 @@ func build(level) -> void:
 		var cm2 := CapsuleMesh.new(); cm2.radius = q[0]; cm2.height = q[1]; cm2.radial_segments = 12; cm2.rings = 4
 		var cq := MeshInstance3D.new(); cq.mesh = cm2; cq.material_override = _mat(q[3], 0.0, .32); cq.position = q[2]; cq.rotation.z = PI * .5
 		cq.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; clip.add_child(cq)
+	# ---- shockwave rings around the baby while it flies back into Mama (shown only in stage 8)
+	for i in 2:
+		var w := _ring(self, Vector3.ZERO, .20, .245, Color("9fe8ff"), 1.0)
+		var wm := StandardMaterial3D.new()
+		wm.albedo_color = Color(0.72, 0.95, 1.0, 0.9); wm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; wm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		wm.emission_enabled = true; wm.emission = Color("9fe8ff"); wm.emission_energy_multiplier = 1.6
+		w.material_override = wm; w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; w.visible = false
+		super_wave.append(w)
 	visible = false
 	set_process(false)
 
@@ -170,6 +190,11 @@ func _hair() -> void:
 func spawn(b) -> void:
 	mom = b; active = true; stage = 0; f = 0; sit = 0; cry_t = 0; em = 0; blink_t = 60; vy = 0.0; moving = 0.0
 	held = null; vel = Vector2.ZERO; loose_t = 0.0; return_from_crib = false; climb_t = 0; bounce = 0; crib = null
+	rescue_t = 0
+	if leg_l != null: leg_l.rotation = Vector3.ZERO
+	if leg_r != null: leg_r.rotation = Vector3.ZERO
+	for w in super_wave: w.visible = false
+	root.position = Vector3.ZERO; root.rotation = Vector3.ZERO
 	face = b.face; facing.rotation.y = PI * .5 * face
 	if b.rig != null: b.rig.set("belly_flat", 1.0)
 	cord_mesh.clear_surfaces(); visible = true; cord.visible = true; clip.visible = true
@@ -179,6 +204,7 @@ func spawn(b) -> void:
 
 func stop() -> void:
 	active = false; stage = -1; visible = false; cord.visible = false; clip.visible = false
+	for w in super_wave: w.visible = false
 	held = null; vel = Vector2.ZERO; crib = null
 	if mom != null and mom.rig != null: mom.rig.set("belly_flat", 0.0)      # with the baby gone she is pregnant again
 	mom = null
@@ -270,6 +296,7 @@ func step() -> void:
 		5: _crib_step()
 		6: _crawl_step()
 		7: _climb_step()
+		8: _rescue_step()
 	if not active: return
 	_place()
 	_animate()
@@ -342,7 +369,7 @@ func _loose_step() -> void:
 	vy = maxf(vy - 28.0 * DT, -16.0); p.y += vy * DT
 	var fy := _floor(p.x, p.y + 0.18)
 	if fy > -50.0 and p.y <= fy: p.y = fy; vy = 0.0
-	if p.y < -12.0 or absf(p.x) > 13.5: L.baby_lost(mom); return
+	if _off_stage(): _begin_superman(); return
 	loose_t = maxf(0.0, loose_t - DT)
 	if loose_t <= 0.0: _begin_return(false)      # nobody picked it up in time: it crawls back inside her
 
@@ -369,7 +396,62 @@ func _fly_step() -> void:
 		else:
 			vel = Vector2.ZERO; stage = 2; sit = 0; vy = 0.0
 			L.fx.dust(p, 0, 4); L.sfx("thud", mom, .35); return
-	if p.y < -12.0 or absf(p.x) > 13.5: L.baby_lost(mom)
+	if _off_stage(): _begin_superman()
+
+# ---------------------------------------------------------------- thrown anywhere: off the stage it flies back into Mama (Superman)
+func _off_stage() -> bool:
+	var B: Rect2 = L.BLAST
+	if p.x < B.position.x or p.x > B.end.x or p.y < B.position.y or p.y > B.end.y: return true
+	return p.y < -2.2 and _floor(p.x, p.y) < -50.0      # fell past the stage floor into the pit
+
+func _begin_superman() -> void:
+	if mom == null or mom.st in ["dead", "scene", "float"]:
+		if mom != null: L.baby_lost(mom)
+		else: stop()
+		return
+	stage = 8; rescue_t = 0; sit = 0; held = null; crib = null; bounce = 0; vy = 0.0
+	vel = Vector2.ZERO
+	var a := _anchor()
+	face = 1 if a.x >= p.x else -1
+	root.scale = Vector3.ONE * SC
+	L.sfx("whoosh_m", mom, 1.1)
+	# the sonic boom: a bright shockwave around the baby as it turns back
+	var c := Vector2(p.x, p.y)
+	L.fx.ring(c, 2.2, Color("9fe8ff"), true)
+	L.fx.ring(c, 1.3, Color.WHITE)
+	L.fx.burst(c, Color("dff8ff"), 12, 7.5, -2.0)
+
+func _rescue_step() -> void:
+	rescue_t += 1
+	if mom == null or mom.st in ["dead", "scene", "float"]:
+		stop(); return
+	var tgt := _anchor() + Vector2(0, 0.05)
+	var d := tgt - p
+	var dist := d.length()
+	var sp := minf(RESCUE_V1, RESCUE_V0 + float(rescue_t) * RESCUE_ACC * DT)
+	if dist <= sp * DT + 0.26:
+		_slam_into_mama(tgt); return
+	var dir := d / maxf(dist, 0.0001)
+	face = 1 if dir.x >= 0.0 else -1
+	vel = dir * sp
+	p += dir * sp * DT
+	if rescue_t % 5 == 2:
+		L.fx.ring(p, 1.15, Color("9fe8ff"), true)
+	if rescue_t % 3 == 1:
+		L.fx.dust(p + Vector2(0, .08), -face, 1)
+
+func _slam_into_mama(tgt: Vector2) -> void:
+	p = tgt
+	var c := Vector2(tgt.x, tgt.y)
+	L.sfx("birth_pop", mom, 1.0)
+	# shockwave around the baby as it goes back inside her
+	L.fx.ring(c, 3.0, Color("9fe8ff"), true)
+	L.fx.ring(c, 1.7, Color.WHITE)
+	L.fx.ring(c, 1.15, Color("ffb0d8"))
+	L.fx.burst(c, Color("dff8ff"), 24, 10.0, -4.0)
+	L.fx.dust(Vector2(c.x, c.y - .55), 0, 6)
+	L.cam_kick(0.45)
+	L.baby_returned(mom)
 
 func _enter_crib(cr) -> void:
 	crib = cr; stage = 5; sit = 0; vel = Vector2.ZERO; held = null; bounce = 0; vy = 0.0
@@ -409,6 +491,11 @@ func _climb_step() -> void:
 
 func _animate() -> void:
 	facing.rotation.y = PI * .5 * face
+	root.position = Vector3.ZERO
+	if leg_l != null: leg_l.rotation = Vector3.ZERO
+	if leg_r != null: leg_r.rotation = Vector3.ZERO
+	if stage != 8:
+		for w in super_wave: w.visible = false
 	match stage:
 		0:
 			_faces("calm"); root.rotation = Vector3(0, 0, 0); root.position.y = 0.0
@@ -425,6 +512,8 @@ func _animate() -> void:
 			_crawl_anim(); return
 		7:
 			_climb_anim(); return
+		8:
+			_rescue_anim(); return
 	root.position.y = absf(sin(float(f) * 0.42)) * 0.055 * moving
 	if stage == 2:
 		_loose_anim(); return
@@ -521,6 +610,30 @@ func _climb_anim() -> void:
 	mouth_open.scale = Vector3.ONE
 	arm_l.rotation = Vector3(-1.4 + .2 * sin(float(f) * .9), 0, .10)
 	arm_r.rotation = Vector3(-1.4 + .2 * sin(float(f) * .9 + .8), 0, -.10)
+
+# Full on Superman pose: flat out on its tummy, one fist punched straight ahead, the other arm at its side,
+# legs straightened out behind it, chin up, and a pulsing shockwave ring around it.
+func _rescue_anim() -> void:
+	_faces("calm")
+	root.scale = Vector3.ONE * SC
+	root.position = Vector3(0, .12, -.42)
+	root.rotation = Vector3(PI * .5, 0, 0)
+	head.rotation = Vector3(-.52, 0, 0)
+	mouth_open.scale = Vector3.ONE
+	var wob := sin(float(rescue_t) * .50)
+	arm_r.rotation = Vector3(-2.18 + wob * .04, 0, -.44)      # right fist straight out front
+	arm_l.rotation = Vector3(.42 + wob * .05, 0, .16)         # left arm tucked back along its side
+	if leg_l != null: leg_l.rotation = Vector3(1.32, 0, .04)
+	if leg_r != null: leg_r.rotation = Vector3(1.32, 0, -.04)
+	for i in super_wave.size():
+		var w: MeshInstance3D = super_wave[i]
+		w.visible = true
+		var k := fmod(float(rescue_t) * 0.135 + float(i) * 0.5, 1.0)
+		var s := 0.42 + 1.85 * k
+		w.scale = Vector3(s, s, s)
+		w.rotation.z = float(face) * k * 0.9
+		var wm: StandardMaterial3D = w.material_override
+		wm.albedo_color.a = (1.0 - k) * 0.9
 
 func _cord() -> void:
 	# a thick, twisted umbilical cord: a pearly three-strand rope with a purple-red vessel spiralling round it, hanging in

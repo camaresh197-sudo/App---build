@@ -1242,6 +1242,7 @@ func _mamababy(_L) -> void:
 	ck("cord cut: loose baby, open crib, moveset unchanged", L2.baby.stage == 2 and L2.crib != null and L2.crib.is_open() and mama.clip_swap.is_empty(),
 		"stage=%s crib=%s swap=%s" % [L2.baby.stage, L2.crib != null and L2.crib.is_open(), mama.clip_swap])
 	_go(L2, 22)
+	if DisplayServer.get_name() != "headless": await shot("mama_crib")
 	# 3. pick up the baby with A
 	_pb(0, JOY_BUTTON_A, true); _go(L2, 2); _pb(0, JOY_BUTTON_A, false)
 	ck("A picks up the loose baby", L2.holding_baby(mama), "stage=%s held=%s" % [L2.baby.stage, L2.baby.held])
@@ -1256,7 +1257,10 @@ func _mamababy(_L) -> void:
 	jk.pos = Vector2(-2.1, 0.0); jk.vel = Vector2.ZERO; jk.push = Vector2.ZERO; jk.pct = 0.0; jk.act("idle"); jk.ground = true
 	_pa(0, 1, 1.0); _pb(0, JOY_BUTTON_X, true); _go(L2, 2); _pb(0, JOY_BUTTON_X, false); _pa(0, 1, 0.0)
 	var twk: bool = mama.move == "twerk"
-	_go(L2, 48)
+	if DisplayServer.get_name() != "headless":
+		_go(L2, 9); await shot("mama_twerk"); _go(L2, 39)
+	else:
+		_go(L2, 48)
 	ck("post-birth down X is twerk and hits", twk and jk.pct > 0.0, "move=%s jk pct=%.1f" % [mama.move, jk.pct])
 	# 6. neutral X after birth: call the baby back out of the crib and inside her -> pregnant again
 	jk.pos = Vector2(6.0, 0.0); jk.act("idle"); jk.pct = 0.0; jk.push = Vector2.ZERO
@@ -1277,8 +1281,33 @@ func _mamababy(_L) -> void:
 	ck("after 2.5 s the baby starts crawling back inside her", L2.baby.stage in [6, 7], "stage=%s" % L2.baby.stage)
 	_go(L2, 90)
 	ck("...and she is pregnant again, crib gone", (not L2.baby.active) and mama.clip_swap.is_empty() and (L2.crib == null or not L2.crib.is_open()), "baby=%s crib=%s" % [L2.baby.active, L2.crib != null and L2.crib.is_open()])
-	# 8. KO while in the crib resets her to pregnant
-	mama.pos = Vector2(2.0, 0.0); mama.act("idle")
+	# 8. thrown off the stage: the baby turns Superman (pose + shockwave rings), flies back into her and re-pregnates her
+	mama.pos = Vector2(7.6, 0.0); mama.face = 1; mama.act("idle"); jk.pos = Vector2(0.0, 0.0); jk.act("idle")
+	_pb(0, JOY_BUTTON_X, true); _go(L2, 2); _pb(0, JOY_BUTTON_X, false); _go(L2, 62)
+	_pa(0, 1, 1.0); _pb(0, JOY_BUTTON_X, true); _go(L2, 2); _pb(0, JOY_BUTTON_X, false); _pa(0, 1, 0.0); _go(L2, 12)
+	_go(L2, 22)
+	_pb(0, JOY_BUTTON_A, true); _go(L2, 2); _pb(0, JOY_BUTTON_A, false)
+	_pa(0, 0, 1.0); _pb(0, JOY_BUTTON_A, true); _go(L2, 2); _pb(0, JOY_BUTTON_A, false); _pa(0, 0, 0.0)
+	var seen_super := false; var pose_ok := false; var wave_ok := false; var shots := 0
+	for i in 150:
+		_go(L2, 1)
+		if L2.baby == null or not L2.baby.active: break
+		if L2.baby.stage == 8:
+			seen_super = true
+			if absf(L2.baby.root.rotation.x - PI * 0.5) < 0.06 and absf(L2.baby.arm_r.rotation.x + 2.18) < 0.25 \
+					and L2.baby.leg_r.rotation.x > 1.0 and L2.baby.leg_l.rotation.x > 1.0:
+				pose_ok = true
+			if L2.baby.super_wave.size() >= 2 and L2.baby.super_wave[0].visible and L2.baby.super_wave[0].material_override.albedo_color.a > 0.0:
+				wave_ok = true
+			if DisplayServer.get_name() != "headless" and shots < 4 and L2.camera.view.grow(-1.5).has_point(L2.baby.p) and i % 2 == 0:
+				await shot("mama_superman_%d" % shots); shots += 1
+	if DisplayServer.get_name() != "headless": await shot("mama_slam")
+	ck("thrown off the stage: baby turns Superman, shockwave around it, flies into mama -> pregnant again",
+		seen_super and pose_ok and wave_ok and not L2.baby.active and mama.clip_swap.is_empty() \
+		and absf(float(mama.ST.power) - 1.08) < 0.001 and (L2.crib == null or not L2.crib.is_open()),
+		"super=%s pose=%s wave=%s baby=%s swap=%s power=%s crib=%s" % [seen_super, pose_ok, wave_ok, L2.baby.active, mama.clip_swap, mama.ST.power, L2.crib != null and L2.crib.is_open()])
+	# 9. KO while in the crib resets her to pregnant
+	mama.pos = Vector2(2.0, 0.0); mama.face = 1; mama.act("idle"); jk.pos = Vector2(6.0, 0.0); jk.act("idle")
 	_pb(0, JOY_BUTTON_X, true); _go(L2, 2); _pb(0, JOY_BUTTON_X, false); _go(L2, 62)
 	_pa(0, 1, 1.0); _pb(0, JOY_BUTTON_X, true); _go(L2, 2); _pb(0, JOY_BUTTON_X, false); _pa(0, 1, 0.0); _go(L2, 12)
 	_go(L2, 22)

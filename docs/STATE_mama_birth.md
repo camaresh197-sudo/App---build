@@ -10,6 +10,7 @@ Birth state machine (worktree greg-custom-levels, 2026-12-28):
 - fighter.gd: `moves_script`, `clip_swap`, `move_name()`, `set_form()`; `_special()` translates neutral / dspec / sspec via clip_swap (and only auto-turns to foe when not in alt neutral); `L.down_special(self)` hook before normal down-B.
 - brain.gd: bot runs the baby line (picks up loose baby, throws toward crib, cordcut down-B, call_baby on rare chance).
 - frames_mama.tres: new animations cordcut, recall, twerk (+ dspec subresource repair).
+- Thrown anywhere: a thrown or loose baby that leaves the stage (outside `L.BLAST` or pit `p.y < -2.2` with no floor under it) enters stage 8 (`_begin_superman` / `_rescue_step` / `_slam_into_mama`): accelerates 14->34 m/s into Mama's anchor, full Superman pose (`root.rotation.x = PI*.5`, right fist straight ahead `arm_r.rotation.x=-2.18`, left arm tucked, legs on hip pivots `leg_l/leg_r.rotation.x=1.32` straightened behind, chin up), two pulsing glow shockwave rings attached (`super_wave`) + expanding `fx.ring` trail + launch burst; on arrival big shockwave rings, burst, dust, `cam_kick(.45)`, then `L.baby_returned(mom)` -> pregnant again, bump back, crib closes. Verified windowed: `%TEMP%\opencode\qa_mama_baby\mama_superman_0.jpg`, `mama_slam.jpg`; QA mamababy 14/14.
 
 Verified (headless, Godot 4.6.3):
 - `--import` exit 0, no Parse Error; `-- --smoke --quit-after 120` no SCRIPT ERROR.
