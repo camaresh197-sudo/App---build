@@ -61,6 +61,25 @@ func step() -> void:
 	if me.st == "attack" and me.mv.get("air", false) and me.vel.y < 0.0 and me.pos.y < 0.45 and me.pos.y > 0.0 and _p(0.3 * lv): c.press("dodge"); return
 	if L.item and L.item.by and L.item.by.team != me.team and me.pos.distance_to(Vector2(L.item.x, L.item.y - 1.0)) < 2.2 and _p(0.1 * lv): c.press("attack"); return
 	if L.holding(me) and not me.busy() and ax < 6.0 and _p(0.08): c.stick = Vector2(side, 0); c.press("attack"); return
+	# Mama's baby line: snip the cord, pick the baby up and throw it into the crib, later call it back in
+	if L.holding_baby(me) and not me.busy():
+		var cr = L.crib
+		var tx: float = cr.x if cr != null and cr.is_open() else me.pos.x + side * 3.0
+		var bd: float = tx - me.pos.x
+		c.stick = Vector2(signf(bd) if absf(bd) > 0.5 else 0.0, 0.18)
+		if absf(bd) < 4.6 and absf(bd) > 0.5 and _p(.22): c.press("attack")
+		elif _p(.02): c.stick = Vector2(side, .2); c.press("attack")
+		return
+	if me.who == "mama" and not me.busy() and L.baby != null and L.baby.active and L.baby.mom == me:
+		if L.baby.stage == 2:
+			var bx: float = L.baby.p.x - me.pos.x
+			c.stick = Vector2(signf(bx) if absf(bx) > 0.45 else 0.0, 0.0)
+			if absf(bx) < 0.95 and _p(.35): c.press("attack")
+			return
+		if L.baby.stage == 1 and me.ground and not me.busy() and _p(.03):
+			c.stick = Vector2(0, -1); c.press("special"); return
+		if L.baby.stage == 5 and L.crib != null and L.crib.is_open() and _p(.004):
+			c.press("special"); return
 	# got him: a few light punches, then throw him at the nearer edge
 	if me.st in ["hold", "pummel"]:
 		if me.held_t <= 1: keep = float(rng.randi_range(10, 62))

@@ -12,7 +12,7 @@ var out := ""
 func shot(n: String) -> void:
 	m.queue_redraw(); await m.get_tree().process_frame; await RenderingServer.frame_post_draw; m.get_viewport().get_texture().get_image().save_jpg("%s/%s.jpg" % [out, n], .93)
 func run(a: Array, main) -> void:
-	m = main; out = a[0]; var mode: String = a[3]; Lobby_.quick = not mode in ["party", "brawl", "cost", "crowd", "portraits"]; DirAccess.make_dir_recursive_absolute(out); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); m.set_process(false); AudioServer.set_bus_mute(0, true)
+	m = main; out = a[0]; var mode: String = a[3]; Lobby_.quick = not mode in ["party", "brawl", "cost", "crowd", "portraits", "mamababy"]; DirAccess.make_dir_recursive_absolute(out); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); m.set_process(false); AudioServer.set_bus_mute(0, true)
 	if mode == "ui": await _ui(); return
 	if mode == "sim": await _sim(int(a[4])); return
 	if mode == "party": await _party(a.size() > 4); return
@@ -40,6 +40,7 @@ func run(a: Array, main) -> void:
 				if n % int(a[6]) == 0: await shot("b%05d" % n); print("%05d %s" % [n, L.qa_info()])
 			print("ms ", Time.get_ticks_msec() - t0)
 		"play": await _play(L)
+		"mamababy": await _mamababy(L)
 		"spec": await _spec(L)
 		"probe": _probe(L, true)
 		"edge": await _edge(L)
@@ -1214,3 +1215,76 @@ func _crowd() -> void:
 				var t := 0; for s in mi.mesh.get_surface_count(): var k: int = mi.mesh.surface_get_array_index_len(s) if mi.mesh is ArrayMesh else 300; t += k / 3
 				by.append([t, String(mi.name), mi.cast_shadow])
 			by.sort_custom(func(x, y): return x[0] > y[0]); print("  ", b.who, " ", by.size(), " meshes, ", by.reduce(func(a, x): return a + x[0], 0), " triangles: ", by.slice(0, 8))
+
+func _mamababy(_L) -> void:
+	var Lob = Lobby_
+	Lob.last = {}; Lob.rematch = false
+	var L2 = _lobby([0, 1, 2, 3], 1); var lb = L2.lobby
+	lb.pick(0, "mama"); lb.pick(1, "jake"); lb.pick(2, "hero"); lb.pick(3, "patrick")
+	for d in 4: _tap(d, JOY_BUTTON_A)
+	_tap(0, JOY_BUTTON_START); _go(L2, 60)
+	L2.cut.done_now(); _go(L2, 140)
+	var mama = L2.fighters[0]; var jk = L2.fighters[1]
+	L2.fighters[2].pos = Vector2(-7.5, 0.0); L2.fighters[3].pos = Vector2(7.5, 0.0)
+	mama.pos = Vector2(-3.0, 0.0); mama.face = 1; mama.ground = true; mama.act("idle")
+	jk.pos = Vector2(6.0, 0.0); jk.face = -1; jk.ground = true; jk.act("idle")
+	_go(L2, 5)
+	# 1. neutral X gives birth, moveset stays pregnant
+	_pb(0, JOY_BUTTON_X, true); _go(L2, 2); _pb(0, JOY_BUTTON_X, false)
+	ck("mama neutral X starts birth", mama.st == "attack" and mama.move == "neutral", "%s %s" % [mama.st, mama.move])
+	_go(L2, 55)
+	ck("baby born on cord; moveset still pregnant", L2.baby != null and L2.baby.active and L2.baby.stage == 1 and mama.clip_swap.is_empty() and absf(float(mama.ST.power) - 1.08) < 0.001 and mama.rig.belly_flat > 0.5,
+		"stage=%s swap=%s power=%s flat=%s" % [L2.baby.stage if L2.baby else -9, mama.clip_swap, mama.ST.power, mama.rig.belly_flat])
+	# 2. down X cuts the cord and spawns the crib
+	_pa(0, 1, 1.0); _pb(0, JOY_BUTTON_X, true); _go(L2, 2); _pb(0, JOY_BUTTON_X, false); _pa(0, 1, 0.0)
+	ck("down X on the cord starts cordcut", mama.st == "attack" and mama.move == "cordcut", "%s %s" % [mama.st, mama.move])
+	_go(L2, 12)
+	ck("cord cut: loose baby, open crib, moveset unchanged", L2.baby.stage == 2 and L2.crib != null and L2.crib.is_open() and mama.clip_swap.is_empty(),
+		"stage=%s crib=%s swap=%s" % [L2.baby.stage, L2.crib != null and L2.crib.is_open(), mama.clip_swap])
+	_go(L2, 22)
+	# 3. pick up the baby with A
+	_pb(0, JOY_BUTTON_A, true); _go(L2, 2); _pb(0, JOY_BUTTON_A, false)
+	ck("A picks up the loose baby", L2.holding_baby(mama), "stage=%s held=%s" % [L2.baby.stage, L2.baby.held])
+	# 4. throw it toward the crib with A + stick toward crib
+	var toward := signf(L2.crib.x - mama.pos.x)
+	_pa(0, 0, toward); _pb(0, JOY_BUTTON_A, true); _go(L2, 2); _pb(0, JOY_BUTTON_A, false); _pa(0, 0, 0.0)
+	_go(L2, 25)
+	ck("thrown baby lands in the crib: faster/weaker moveset", L2.baby.stage == 5 and not mama.clip_swap.is_empty() and absf(float(mama.ST.power) - 0.82) < 0.001 and float(mama.ST.run) > 12.0,
+		"stage=%s swap=%s power=%s run=%s flat=%s p=%s vel=%s crib=%s,%s" % [L2.baby.stage, mama.clip_swap, mama.ST.power, mama.ST.run, mama.rig.belly_flat, L2.baby.p, L2.baby.vel, L2.crib.x if L2.crib else -99, L2.crib.y if L2.crib else -99])
+	# 5. down X after birth is the twerk and hits
+	_go(L2, 20); mama.pos = Vector2(-3.0, 0.0); mama.vel = Vector2.ZERO; mama.push = Vector2.ZERO; mama.act("idle"); mama.face = 1
+	jk.pos = Vector2(-2.1, 0.0); jk.vel = Vector2.ZERO; jk.push = Vector2.ZERO; jk.pct = 0.0; jk.act("idle"); jk.ground = true
+	_pa(0, 1, 1.0); _pb(0, JOY_BUTTON_X, true); _go(L2, 2); _pb(0, JOY_BUTTON_X, false); _pa(0, 1, 0.0)
+	var twk: bool = mama.move == "twerk"
+	_go(L2, 48)
+	ck("post-birth down X is twerk and hits", twk and jk.pct > 0.0, "move=%s jk pct=%.1f" % [mama.move, jk.pct])
+	# 6. neutral X after birth: call the baby back out of the crib and inside her -> pregnant again
+	jk.pos = Vector2(6.0, 0.0); jk.act("idle"); jk.pct = 0.0; jk.push = Vector2.ZERO
+	_go(L2, 10); mama.pos = Vector2(-3.0, 0.0); mama.act("idle")
+	_pb(0, JOY_BUTTON_X, true); _go(L2, 2); _pb(0, JOY_BUTTON_X, false)
+	ck("post-birth neutral X starts recall", mama.st == "attack" and mama.move == "recall", "%s %s" % [mama.st, mama.move])
+	_go(L2, 100)
+	ck("baby crawls out of crib and back inside: pregnant again", (not L2.baby.active) and mama.clip_swap.is_empty() and absf(float(mama.ST.power) - 1.08) < 0.001 and (L2.crib == null or not L2.crib.is_open()) and mama.rig.belly_flat < 0.5,
+		"baby=%s swap=%s power=%s crib=%s flat=%s" % [L2.baby.active, mama.clip_swap, mama.ST.power, L2.crib != null and L2.crib.is_open(), mama.rig.belly_flat])
+	# 7. 2.5 s without picking the baby up: it crawls back inside her
+	mama.pos = Vector2(2.0, 0.0); mama.face = 1; mama.act("idle")
+	_pb(0, JOY_BUTTON_X, true); _go(L2, 2); _pb(0, JOY_BUTTON_X, false); _go(L2, 62)
+	_pa(0, 1, 1.0); _pb(0, JOY_BUTTON_X, true); _go(L2, 2); _pb(0, JOY_BUTTON_X, false); _pa(0, 1, 0.0); _go(L2, 12)
+	_go(L2, 65)
+	ck("loose baby still waiting under 2.5 s", L2.baby.stage == 2 and L2.baby.loose_t > 0.0, "stage=%s t=%.2f" % [L2.baby.stage, L2.baby.loose_t])
+	_go(L2, 70)
+	_go(L2, 15)
+	ck("after 2.5 s the baby starts crawling back inside her", L2.baby.stage in [6, 7], "stage=%s" % L2.baby.stage)
+	_go(L2, 90)
+	ck("...and she is pregnant again, crib gone", (not L2.baby.active) and mama.clip_swap.is_empty() and (L2.crib == null or not L2.crib.is_open()), "baby=%s crib=%s" % [L2.baby.active, L2.crib != null and L2.crib.is_open()])
+	# 8. KO while in the crib resets her to pregnant
+	mama.pos = Vector2(2.0, 0.0); mama.act("idle")
+	_pb(0, JOY_BUTTON_X, true); _go(L2, 2); _pb(0, JOY_BUTTON_X, false); _go(L2, 62)
+	_pa(0, 1, 1.0); _pb(0, JOY_BUTTON_X, true); _go(L2, 2); _pb(0, JOY_BUTTON_X, false); _pa(0, 1, 0.0); _go(L2, 12)
+	_go(L2, 22)
+	_pb(0, JOY_BUTTON_A, true); _go(L2, 2); _pb(0, JOY_BUTTON_A, false)
+	_pa(0, 0, 1.0); _pb(0, JOY_BUTTON_A, true); _go(L2, 2); _pb(0, JOY_BUTTON_A, false); _pa(0, 0, 0.0); _go(L2, 25)
+	var born_ok: bool = not mama.clip_swap.is_empty()
+	L2._ko(mama); _go(L2, 5)
+	ck("KO after the birth resets her to the pregnant moveset", born_ok and mama.clip_swap.is_empty() and (L2.crib == null or not L2.crib.is_open()), "born=%s swap=%s" % [born_ok, mama.clip_swap])
+	Lob.last = {}; Lob.rematch = false

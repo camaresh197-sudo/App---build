@@ -12,14 +12,25 @@ const REACH := 2.6             # how far a wail carries
 const TETHER := 0.85           # slack length where it sits on the floor before starting to follow her
 const MAX_CORD := 1.15         # hard max 2D cord length: the cord never stretches past this
 const EMERGE := 11             # frames it takes to come out from between her legs
+const LOOSE_TIME := 2.5        # seconds after the cord is cut: if nobody picks it up in time it crawls back inside her
+const CRAWL := 6.4             # m/s it crawls back to her
+const CLIMB := 20              # frames to climb back inside her
 const SC := 0.92               # overall size (about 0.67 m tall sitting)
 const NAVEL := Vector3(0, .30, .16)   # on the baby, +z front (where the cord clips on)
 var L
 var active := false
 var mom = null
-var stage := 0                 # 0 coming out of her, 1 sitting and crying
+var stage := 0                 # 0 coming out, 1 sitting on the cord, 2 loose on the floor, 3 held, 4 thrown, 5 in the crib, 6 crawling to her, 7 climbing in
 var p := Vector2.ZERO
 var vy := 0.0
+var held = null                # who is carrying it (stage 3)
+var vel := Vector2.ZERO        # thrown through the air (stage 4)
+var loose_t := 0.0             # seconds left to pick it up before it crawls back inside her
+var return_from_crib := false
+var climb_t := 0               # frames into climbing back inside her
+var crawl_from := Vector2.ZERO
+var bounce := 0
+var crib = null
 var moving := 0.0
 var f := 0
 var sit := 0
@@ -158,6 +169,7 @@ func _hair() -> void:
 
 func spawn(b) -> void:
 	mom = b; active = true; stage = 0; f = 0; sit = 0; cry_t = 0; em = 0; blink_t = 60; vy = 0.0; moving = 0.0
+	held = null; vel = Vector2.ZERO; loose_t = 0.0; return_from_crib = false; climb_t = 0; bounce = 0; crib = null
 	face = b.face; facing.rotation.y = PI * .5 * face
 	if b.rig != null: b.rig.set("belly_flat", 1.0)
 	cord_mesh.clear_surfaces(); visible = true; cord.visible = true; clip.visible = true
@@ -166,10 +178,49 @@ func spawn(b) -> void:
 	_place()
 
 func stop() -> void:
-	active = false; visible = false; cord.visible = false; clip.visible = false
+	active = false; stage = -1; visible = false; cord.visible = false; clip.visible = false
+	held = null; vel = Vector2.ZERO; crib = null
 	if mom != null and mom.rig != null: mom.rig.set("belly_flat", 0.0)      # with the baby gone she is pregnant again
 	mom = null
 	cord_mesh.clear_surfaces()
+
+# down-B while it is still on the cord: the cord is snipped and it is loose on the floor (pickup-able)
+func cut() -> bool:
+	if not active or stage != 1: return false
+	stage = 2; sit = 0; loose_t = LOOSE_TIME; vel = Vector2.ZERO; held = null; bounce = 0; f = 0
+	vy = 0.0; cord.visible = false; clip.visible = false; cord_mesh.clear_surfaces(); _faces("calm")
+	return true
+
+func pick_up(b) -> bool:
+	if not active or stage != 2: return false
+	held = b; stage = 3; vel = Vector2.ZERO; bounce = 0
+	return true
+
+func throw_from(b, dir: Vector2) -> void:
+	if stage != 3: return
+	held = null; stage = 4; bounce = 0
+	vel = dir * 15.0 + Vector2(0, 3.5)
+	p = Vector2(b.pos.x + dir.x * .55, b.pos.y + 1.18)
+	root.rotation = Vector3.ZERO
+
+func drop(b) -> void:
+	if stage != 3: return
+	held = null; stage = 2; vel = Vector2.ZERO; sit = 0; vy = 0.0
+	var fx_: float = b.pos.x + b.face * .25
+	var fy := _floor(fx_, b.pos.y + .3)
+	p = Vector2(fx_, fy if fy > -50.0 else 0.0)
+
+func recall() -> bool:      # Mama pressed B after the birth: crawl out of the crib and back inside her
+	if not active or stage != 5: return false
+	if crib != null: p = Vector2(crib.x, crib.y)
+	_begin_return(crib != null)
+	return true
+
+func _begin_return(from_crib: bool) -> void:
+	return_from_crib = from_crib
+	stage = 6; sit = 0; held = null; vel = Vector2.ZERO; vy = 0.0
+	root.scale = Vector3.ONE * SC
+	L.sfx("baby_cry", mom, .75)
 
 func _faces(m: String) -> void:
 	var cry := m == "cry"
@@ -191,7 +242,8 @@ func _anchor() -> Vector2:
 	return pel
 
 func _place() -> void:
-	position = Vector3(p.x, p.y, 0.0)
+	if stage == 5 and crib != null: position = Vector3(crib.x - 0.06 * face, crib.y + .30, 0.02)
+	else: position = Vector3(p.x, p.y, 0.0)
 
 func _floor(x: float, y: float) -> float: return L.puke.floor_at(x, y)
 
@@ -208,16 +260,24 @@ func _wail() -> void:
 func step() -> void:
 	if not active: return
 	f += 1
-	if mom != null:
-		face = mom.face      # it faces the same way as its mother (the way the players face)
-		if mom.rig != null: mom.rig.set("belly_flat", 1.0)      # born: her bump goes down (rig_glb)
-	if stage == 0: _emerge()
-	else: _sit_step()
+	if mom != null and mom.rig != null: mom.rig.set("belly_flat", 1.0)      # the baby is outside her: her bump stays down (rig_glb)
+	match stage:
+		0: _emerge()
+		1: _sit_step()
+		2: _loose_step()
+		3: _held_step()
+		4: _fly_step()
+		5: _crib_step()
+		6: _crawl_step()
+		7: _climb_step()
+	if not active: return
 	_place()
 	_animate()
-	_cord()
+	if stage in [0, 1]: _cord()
+	elif cord.visible: cord_mesh.clear_surfaces(); cord.visible = false; clip.visible = false
 
 func _emerge() -> void:
+	if mom != null: face = mom.face
 	em += 1
 	var a := _anchor()
 	# it slides down and out from between her legs onto the floor right there, still on the cord
@@ -233,6 +293,7 @@ func _emerge() -> void:
 		L.sfx("thud", mom, .35); L.fx.dust(p, 0, 3)
 
 func _sit_step() -> void:
+	if mom != null: face = mom.face      # it faces the same way as its mother (the way the players face)
 	sit += 1
 	cry_t -= 1
 	if cry_t <= 0:
@@ -274,16 +335,99 @@ func _sit_step() -> void:
 	if sit >= LIFE:
 		L.fx.dust(Vector2(p.x, p.y), 0, 5); stop()
 
+# ---------------------------------------------------------------- after the cord is cut
+func _loose_step() -> void:
+	if mom != null: face = mom.face
+	sit += 1
+	vy = maxf(vy - 28.0 * DT, -16.0); p.y += vy * DT
+	var fy := _floor(p.x, p.y + 0.18)
+	if fy > -50.0 and p.y <= fy: p.y = fy; vy = 0.0
+	if p.y < -12.0 or absf(p.x) > 13.5: L.baby_lost(mom); return
+	loose_t = maxf(0.0, loose_t - DT)
+	if loose_t <= 0.0: _begin_return(false)      # nobody picked it up in time: it crawls back inside her
+
+func _held_step() -> void:
+	var h = held
+	if h == null or h.st in ["dead", "float", "scene"]:
+		if h != null: drop(h)
+		return
+	face = h.face
+	p = Vector2(h.pos.x + h.face * .30, h.pos.y + h.body_h() * .54)
+
+func _fly_step() -> void:
+	var old := p
+	vel.y -= 30.0 * DT; p += vel * DT
+	face = 1 if vel.x >= 0.0 else -1
+	var cr = L.crib
+	if cr != null and cr.is_open() and absf(p.x - cr.x) < 0.72 and p.y > cr.y + 0.02 and p.y < cr.y + 2.15:
+		_enter_crib(cr); return
+	var fy := _floor(p.x, old.y)
+	if vel.y < 0.0 and fy > -50.0 and p.y <= fy + .12:
+		p.y = fy
+		if vel.y < -7.0 and bounce == 0:
+			bounce += 1; vel = Vector2(vel.x * .45, -vel.y * .38); L.sfx("thud", mom, .35)
+		else:
+			vel = Vector2.ZERO; stage = 2; sit = 0; vy = 0.0
+			L.fx.dust(p, 0, 4); L.sfx("thud", mom, .35); return
+	if p.y < -12.0 or absf(p.x) > 13.5: L.baby_lost(mom)
+
+func _enter_crib(cr) -> void:
+	crib = cr; stage = 5; sit = 0; vel = Vector2.ZERO; held = null; bounce = 0; vy = 0.0
+	p = Vector2(cr.x, cr.y); root.scale = Vector3.ONE * SC
+	L.sfx("plop", mom, .6); L.fx.dust(Vector2(cr.x, cr.y), 0, 4)
+	L.baby_entered_crib(mom, cr)
+
+func _crib_step() -> void:
+	if mom != null: face = mom.face
+	sit += 1
+
+func _crawl_step() -> void:
+	if mom == null or mom.st in ["dead", "scene", "float"]: return
+	sit += 1
+	var dx: float = mom.pos.x - p.x; var adx := absf(dx)
+	if adx > 0.34 or absf(p.y - mom.pos.y) > 0.6:
+		if adx > 0.05: face = 1 if dx > 0.0 else -1
+		var sp := CRAWL + clampf((adx - 2.0) * 2.0, 0.0, 9.0)      # hurries to catch up if she walked off
+		p.x = move_toward(p.x, mom.pos.x - signf(dx) * 0.24, sp * DT)
+		var fy := _floor(p.x, p.y + 0.18)
+		if fy > -50.0: p.y = move_toward(p.y, fy, 22.0 * DT)
+		if int(sit) % 11 == 0 and adx > 1.0: L.fx.dust(p, -face, 2)
+	if adx <= 0.38 and absf(p.y - mom.pos.y) <= 0.65:
+		stage = 7; climb_t = 0; crawl_from = p; face = mom.face
+		L.sfx("grip", mom, .5)
+
+func _climb_step() -> void:
+	climb_t += 1
+	var k := clampf(float(climb_t) / float(CLIMB), 0.0, 1.0)
+	var a := _anchor() if mom != null else p
+	var e := k * k * (3.0 - 2.0 * k)
+	p = crawl_from.lerp(a, e)
+	root.scale = Vector3.ONE * SC * maxf(0.04, 1.0 - e * .94)
+	if climb_t >= CLIMB:
+		var m = mom
+		L.baby_returned(m)
+
 func _animate() -> void:
 	facing.rotation.y = PI * .5 * face
-	if stage == 0:
-		_faces("calm"); root.rotation = Vector3(0, 0, 0); root.position.y = 0.0
-		var a := _anchor()
-		root.rotation.x = clampf((p.x - a.x) * 1.2 * face, -.5, .5)
-		# arms reach out towards the floor while coming out
-		arm_l.rotation = Vector3(-.55, 0, 0); arm_r.rotation = Vector3(-.55, 0, 0)
-		return
+	match stage:
+		0:
+			_faces("calm"); root.rotation = Vector3(0, 0, 0); root.position.y = 0.0
+			var a := _anchor()
+			root.rotation.x = clampf((p.x - a.x) * 1.2 * face, -.5, .5)
+			# arms reach out towards the floor while coming out
+			arm_l.rotation = Vector3(-.55, 0, 0); arm_r.rotation = Vector3(-.55, 0, 0)
+			return
+		3, 4:
+			_air_anim(); return
+		5:
+			_crib_anim(); return
+		6:
+			_crawl_anim(); return
+		7:
+			_climb_anim(); return
 	root.position.y = absf(sin(float(f) * 0.42)) * 0.055 * moving
+	if stage == 2:
+		_loose_anim(); return
 	var crying: bool = cry_t > PULSE
 	_faces("cry" if crying else "calm")
 	if crying:
@@ -311,6 +455,72 @@ func _animate() -> void:
 		if blink_t <= 0: blink_t = 110
 		var shut: bool = blink_t < 5
 		for e in eye_open: e.scale.y = 1.0 * (.14 if shut else 1.0) if e.scale.z != .45 else (.2 if shut else 1.0)
+
+func _loose_anim() -> void:
+	root.position.y = 0.0
+	root.scale = Vector3.ONE * SC
+	root.rotation = Vector3(-sin(float(f) * .12) * .04 * face, 0, 0)
+	var late: bool = loose_t < 0.8
+	if late:
+		_faces("cry")
+		head.rotation = Vector3(sin(float(f) * 2.0) * .07, sin(float(f) * 1.4) * .10, sin(float(f) * 1.8) * .08)
+		mouth_open.scale = Vector3(1.0, 1.06 + .12 * sin(float(f) * 1.9), 1.0)
+		arm_l.rotation = Vector3(-1.35 + .28 * sin(float(f) * 1.8), 0, .14)
+		arm_r.rotation = Vector3(-1.35 + .28 * sin(float(f) * 1.8 + 1.4), 0, -.14)
+	else:
+		_faces("calm")
+		head.rotation = Vector3(sin(float(f) * .13) * .08, sin(float(f) * .09) * .24, sin(float(f) * .15) * .06)
+		mouth_open.scale = Vector3.ONE
+		arm_l.rotation = Vector3(-1.50 + .26 * sin(float(f) * .30), 0, .18 + .10 * sin(float(f) * .30))
+		arm_r.rotation = Vector3(-1.50 + .26 * sin(float(f) * .30 + .5), 0, -.18 - .10 * sin(float(f) * .30 + .5))
+
+func _air_anim() -> void:
+	root.position.y = 0.0
+	root.scale = Vector3.ONE * SC
+	if stage == 3:
+		_faces("calm"); root.rotation = Vector3.ZERO
+		head.rotation = Vector3(sin(float(f) * .1) * .05, .16 * face, 0)
+		mouth_open.scale = Vector3.ONE
+		arm_l.rotation = Vector3(-1.15 + .12 * sin(float(f) * .4), 0, .10)
+		arm_r.rotation = Vector3(-1.15 + .12 * sin(float(f) * .4 + .6), 0, -.10)
+	else:
+		_faces("cry"); root.rotation = Vector3(-clampf(vel.y * .03, -.5, .5) * face, 0, 0)
+		head.rotation = Vector3.ZERO
+		mouth_open.scale = Vector3(1.0, 1.15, 1.0)
+		arm_l.rotation = Vector3(-1.2 + .35 * sin(float(f) * 1.6), 0, .15)
+		arm_r.rotation = Vector3(-1.2 + .35 * sin(float(f) * 1.6 + 1.2), 0, -.15)
+
+func _crib_anim() -> void:
+	root.position.y = 0.0
+	root.rotation = Vector3.ZERO
+	root.scale = Vector3.ONE * SC
+	_faces("calm")
+	head.rotation = Vector3(sin(float(f) * .09) * .05, sin(float(f) * .05) * .12, sin(float(f) * .11) * .05)
+	mouth_open.scale = Vector3.ONE
+	var asleep: bool = int(f / 80) % 3 == 2
+	for e in eye_open: e.visible = not asleep
+	for e in eye_shut: e.visible = asleep
+	arm_l.rotation = Vector3(-.35 + sin(float(f) * .09) * .06, 0, .05)
+	arm_r.rotation = Vector3(-.35 + sin(float(f) * .09 + .5) * .06, 0, -.05)
+
+func _crawl_anim() -> void:
+	root.position.y = absf(sin(float(f) * .42)) * .045
+	root.rotation = Vector3(.42 * face, 0, 0)
+	root.scale = Vector3.ONE * SC
+	_faces("calm")
+	head.rotation = Vector3(-.30, 0, 0)
+	mouth_open.scale = Vector3.ONE
+	arm_l.rotation = Vector3(-1.0 + .55 * sin(float(f) * .42), 0, .10)
+	arm_r.rotation = Vector3(-1.0 + .55 * sin(float(f) * .42 + PI), 0, -.10)
+
+func _climb_anim() -> void:
+	root.position.y = 0.0
+	root.rotation = Vector3(.30 * face, 0, 0)
+	_faces("calm")
+	head.rotation = Vector3(-.2, 0, 0)
+	mouth_open.scale = Vector3.ONE
+	arm_l.rotation = Vector3(-1.4 + .2 * sin(float(f) * .9), 0, .10)
+	arm_r.rotation = Vector3(-1.4 + .2 * sin(float(f) * .9 + .8), 0, -.10)
 
 func _cord() -> void:
 	# a thick, twisted umbilical cord: a pearly three-strand rope with a purple-red vessel spiralling round it, hanging in

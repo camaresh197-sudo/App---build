@@ -82,6 +82,8 @@ func step(me: Fighter) -> void:
 		if n == int(q) and int(me.cf - me.rate) < n: me.L.shoot(me, q)
 	if me.mv.has("trap") and n == int(me.mv.trap) and int(me.cf - me.rate) < n: me.L.drop_item(me)
 	if me.mv.has("baby") and n == int(me.mv.baby) and int(me.cf - me.rate) < n: me.L.birth(me)
+	if me.mv.has("cut_cord") and n == int(me.mv.cut_cord) and int(me.cf - me.rate) < n: me.L.cut_cord(me)
+	if me.mv.has("call_baby") and n == int(me.mv.call_baby) and int(me.cf - me.rate) < n: me.L.call_baby(me)
 	if me.mv.has("proj") and n == int(me.mv.proj[0]) and int(me.cf - me.rate) < n: me.L.fire_proj(me, str(me.mv.proj[1]))
 	if me.mv.has("quake_at") and n == int(me.mv.quake_at) and int(me.cf - me.rate) < n: me.L.quake(me)
 	if me.mv.has("diva_flash") and n == int(me.mv.diva_flash) and int(me.cf - me.rate) < n: me.L.diva_flash(me)

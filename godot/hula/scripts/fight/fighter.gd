@@ -63,6 +63,8 @@ var rig
 var foe
 var C: Dictionary
 var ST: Dictionary
+var moves_script = null         # his moves_*.gd script
+var clip_swap := {}             # move key -> other move key while in an alternate form (Mama after the birth)
 var cmd := Cmd.new()
 var pos := Vector2.ZERO
 var vel := Vector2.ZERO
@@ -238,7 +240,7 @@ var front := 0.0                # 1 = turned to the camera
 var stats := {"dealt": 0.0, "best": 0, "kos": 0, "smash": 0, "dodges": 0}
 
 func setup(level, n: String, r, moves) -> void:      # call once he is in the tree
-	L = level; who = n; name = n.capitalize(); rig = r; C = preload("res://scripts/fight/roster.gd").clips(n); ST = moves.STATS
+	L = level; who = n; name = n.capitalize(); rig = r; C = preload("res://scripts/fight/roster.gd").clips(n); ST = moves.STATS.duplicate(); moves_script = moves
 	rig.reparent(self, false); hurtbox.size = Roster.of(n).body
 	frames.add_animation_library("", Roster.frames(n))
 	shown = A.sample(C.idle, 0.0); snap = shown
@@ -248,6 +250,10 @@ func nm(n: String) -> String:      # facing left the pose is mirrored, so what t
 	if n.begins_with("Gun"): return "GunL" if n == "GunR" else "GunR"
 	return ("R" if n[0] == "L" else "L") + n[1] if n in ["LH", "RH", "LF", "RF", "LK", "RK", "LE", "RE"] else n
 func spd() -> float: return 1.16 if powered > 0.0 else 1.0
+func move_name(m: String) -> String: return str(clip_swap.get(m, m))
+func set_form(alt: Dictionary, stats) -> void:      # switch to another form's moves and numbers ({} = his normal ones)
+	clip_swap = alt
+	if stats != null: ST = stats.duplicate()
 func body_h() -> float: return float(ST.h)
 func act(s: String, c := "", r := 1.0) -> void:
 	if not (s in ["hold", "throw"]): airgrab = false
@@ -307,7 +313,7 @@ func busy() -> bool: return st in ["pdash", "gdrop", "reset", "toss", "grab", "h
 func step() -> void:
 	cmd.age(); tech += 1
 	# Melee buffers the dodge's follow-up: a smash asked for during it comes out the frame he is free (a held item goes with a glide toss first)
-	if st in ["dodge", "roll"] and lag == 0 and not L.holding(self):
+	if st in ["dodge", "roll"] and lag == 0 and not L.holding(self) and not L.holding_baby(self):
 		if cmd.peek("smash"):
 			var sd: Vector2 = cmd.aim if cmd.aim.length() > 0.2 else cmd.stick
 			if cmd.take("smash"): queued_smash = sd if sd.length() > 0.2 else Vector2(face, 0)
@@ -431,7 +437,10 @@ func _ground_actions() -> bool:
 	if cmd.take("gun") and C.has("gun"):
 		if foe: _turn_to(foe.pos.x)
 		attack("guns2" if powered > 0.0 else "gun"); return true
+	if L.holding_baby(self) and (cmd.peek("attack") or cmd.peek("grab")):
+		cmd.take("attack"); cmd.take("grab"); L.throw_baby(self); act("toss", "throwf"); return true
 	if L.holding(self) and (cmd.peek("attack") or cmd.peek("grab")): cmd.take("attack"); cmd.take("grab"); L.throw_item(self); act("toss", "throwf"); return true
+	if cmd.peek("attack") and L.can_take_baby(self): cmd.take("attack"); L.take_baby(self); return true
 	if cmd.peek("attack") and L.can_take(self): cmd.take("attack"); L.take_item(self); return true
 	if cmd.take("grab"):
 		var sliding: bool = slide > 0 and slide_f < SLIDE_GRAB and absf(vel.x) > 1.5
@@ -470,22 +479,23 @@ func _special() -> bool:
 	var s := cmd.stick
 	if s.length() < 0.35:
 		if C.has("neutral"):
-			if foe: _turn_to(foe.pos.x)
-			attack("neutral"); return true
+			if foe and not clip_swap.has("neutral"): _turn_to(foe.pos.x)
+			attack(move_name("neutral")); return true
 		if C.has("gun"):
 			if foe: _turn_to(foe.pos.x)
 			attack("gunair" if not ground else ("guns2" if powered > 0.0 else "gun")); return true
 		attack("puke"); return true
 	if absf(s.y) > absf(s.x) * 0.95:
+		if s.y < 0.0 and L.down_special(self): return true
 		var m := "rise" if s.y > 0.0 else ("dspec" if C.has("dspec") else ("puddle" if C.has("puddle") else ("trap" if C.has("trap") else "dair")))
 		if used.has(m): return false
 		used[m] = 1
 		if absf(s.x) > 0.25: face = int(signf(s.x))
-		attack(m); fast = false; if m == "rise": push *= 0.3
+		attack(move_name(m)); fast = false; if m == "rise": push *= 0.3
 		return true
 	var sm := "sspec" if C.has("sspec") else ("glob" if C.has("glob") else "rocket")
 	if used.has("rocket"): return false
-	used["rocket"] = 1; face = int(signf(s.x)); attack(sm); fast = false; push *= 0.3
+	used["rocket"] = 1; face = int(signf(s.x)); attack(move_name(sm)); fast = false; push *= 0.3
 	return true
 
 # a flicked stick (or a fully pushed one) with the attack button: a smash, not a tilt
@@ -565,6 +575,7 @@ func _drift(k := 1.0) -> void:
 	if s.y < -0.7 and cmd.flick < 6 and vel.y < 2.0 and not fast: fast = true; vel.y = -ST.ffall; L.fx.star(pos + Vector2(0, 1.0), 0.5, Color.WHITE)
 func _air_actions() -> bool:
 	var s := cmd.stick
+	if L.holding_baby(self) and (cmd.peek("attack") or cmd.peek("grab")): cmd.take("attack"); cmd.take("grab"); L.throw_baby(self); play("throwf"); return true
 	if L.holding(self) and (cmd.peek("attack") or cmd.peek("grab")): cmd.take("attack"); cmd.take("grab"); L.throw_item(self); play("throwf"); return true
 	if cmd.peek("grab") and L.can_take(self, true): cmd.take("grab"); L.take_item(self); return true
 	if cmd.take("grab"): grab(); return true
