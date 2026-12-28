@@ -16,7 +16,7 @@ static func swap(d: Dictionary) -> Dictionary:      # the same key on the other 
 	return o
 
 const HP := 96.0
-const STATS := {"weight": 96.0, "walk": 2.5, "run": 9.4, "dash": 10.2, "air": 7.4, "air_acc": 46.0, "fric": 48.0, "grav": 44.0, "jump": 18.6, "hop": 12.6, "djump": 17.6, "fall": 13.5, "ffall": 21.0, "stride": 2.5, "power": 1.0, "squat": 3.0, "getup": 26.0, "voice": 1.0, "h": 1.9, "w": 0.34}
+const STATS := {"weight": 96.0, "walk": 2.5, "run": 13.2, "dash": 14.3, "air": 7.4, "air_acc": 46.0, "fric": 48.0, "grav": 44.0, "jump": 18.6, "hop": 12.6, "djump": 17.6, "fall": 13.5, "ffall": 21.0, "stride": 2.5, "power": 1.0, "squat": 3.0, "getup": 26.0, "voice": 1.0, "h": 1.9, "w": 0.34}
 
 static func stance() -> PackedFloat32Array:
 	return A.put(A.blank(), {"p": V(0, -.075, 0), "pr": V(8, -34, 0), "sp": V(10, -8, 0), "ch": V(4, -4, 0), "hd": V(4, -16, 0), "lh": V(-.06, .10, .60), "rh": V(-.16, .10, .42), "el": .15, "er": .2, "tl": .15, "tr": .15, "gl": 1.0, "gr": 1.0,
