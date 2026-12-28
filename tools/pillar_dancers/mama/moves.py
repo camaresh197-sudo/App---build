@@ -104,7 +104,7 @@ class Rig:
             for k in CON:
                 w = a(k)
                 if w <= 1e-3: continue
-                if k == "knee": K, pl = knee[sd]; up_ = unit(X[I["thigh_" + sd]] - K); q, nn, fd = K + pl * .062 + up_ * .055, pl, unit(-up_ + sx * .3 * np.cross(pl, up_)); hf = None
+                if k == "knee": K, pl = knee[sd]; up_ = unit(X[I["thigh_" + sd]] - K); q, nn, fd = K + pl * .085 + up_ * .100, pl, unit(-up_ + sx * .3 * np.cross(pl, up_)); hf = None
                 else:
                     c0, n0, fd0 = s.con[sd][k]; j = I["head"] if k == "mouth" else I["spine_03"] if k == "chest" else I["pelvis"] if k in ("butt", "under") else pv; q = X[j] + Q[j] @ (c0 - s.H[j]); nn = Q[j] @ n0; fd = Q[j] @ fd0
                 fd = unit(fd - nn * (fd @ nn)); W = W + w * (q + nn * LIFT.get(k, .030) - fd * .085); ws += w; cu += w * CURL.get(k, .10); Hq = Hq + w * fr(fd, nn) @ fr(d2, bk).T
@@ -125,20 +125,20 @@ class Rig:
                 for j in range(3):
                     k = I["%s_0%d_%s" % (fn, j + 1, sd)]; dd = s.Tl[k] - s.H[k]; axs = np.cross(dd, -bk) if fn != "thumb" else np.cross(dd, unit(s.H[I["pinky_01_" + sd]] - s.H[I["thumb_01_" + sd]]) - bk * .8); E[k] = axang(axs, np.radians((80, 92, 60)[j] * cv if fn != "thumb" else (18, 38, 50)[j] * cv))
         for k in s.order: fk(k)
-        if s.body is not None: s.collide(Q, X)
         return Q, X
 
     body = None                                                    # (vertices, sparse weights, faces) of torso and legs, set by build.py
-    def collide(s, Q, X):
-        """push a hand that is in the body out through the nearest skin; the elbow follows, the hand keeps its angle"""
+    def collide(s, Q, X, jig={}):
+        """-> {side: offset} that brings a hand that is in the body out through the nearest skin"""
         from mathutils.bvhtree import BVHTree
         V0, W, Fc = s.body; I = s.i; V = np.zeros_like(V0)
-        for k, (ix, w) in W.items(): V[ix] += w[:, None] * ((V0[ix] - s.H[k]) @ Q[k].T + X[k])
-        bv = BVHTree.FromPolygons(V.tolist(), Fc)
+        for k, (ix, w) in W.items(): V[ix] += w[:, None] * ((V0[ix] - s.H[k]) @ Q[k].T + X[k] + (Q[s.p[k]] @ jig[s.n[k]] if s.n[k] in jig else 0))
+        bv = BVHTree.FromPolygons(V.tolist(), Fc); out = {}
         for sd in "lr":
             ua, la, ha = I["upperarm_" + sd], I["lowerarm_" + sd], I["hand_" + sd]; kids = [k for k, n in enumerate(s.n) if n.endswith("_" + sd) and n.split("_")[0] in ("thumb", "index", "middle", "ring", "pinky")]
             pts = [(X[ha], .030), ((X[ha] + X[I["middle_01_" + sd]]) / 2, .020)] + [(X[k], .017) for k in kids] + [(X[k] + Q[k] @ (s.Tl[k] - s.H[k]), .015) for k in kids if "_03_" in s.n[k]]
-            mv = np.zeros(3)
+            mv = np.zeros(3); far = (np.linalg.norm(X[la] - X[ua]) + np.linalg.norm(X[ha] - X[la])) * .996
+            def reach(o): d = X[ha] + o - X[ua]; m = np.linalg.norm(d); return X[ua] + d * min(1, far / m) - X[ha]      # never ask for more than the arm has
             for _ in range(40):
                 best = (1e-4, None)
                 for p, r in pts:
@@ -147,7 +147,7 @@ class Rig:
                     no = np.array(no); side = (p + mv - np.array(co)) @ no; dp = r + d if side < 0 else r - d
                     if dp > best[0]: best = (dp, no)
                 if best[1] is None: break
-                mv = mv + best[1] * best[0]
+                mv = reach(mv + best[1] * best[0])
             else:                                                  # pushed to and fro between two sides: take the shortest straight way out instead
                 def deep(o):
                     w_ = 0
@@ -157,15 +157,19 @@ class Rig:
                     return w_
                 sx = 1 if sd == "l" else -1; dirs = [unit(np.array([sx * x, y, z], float)) for x in (0, .5, 1) for y in (-1, 0, 1) for z in (-1, 0, 1) if x or y or z]
                 for q in np.arange(.01, .20, .01):
-                    e, k_ = min((deep(v * q), i) for i, v in enumerate(dirs))
+                    e, k_ = min((deep(reach(v * q)), i) for i, v in enumerate(dirs))
                     if e < .003: break
-                mv = dirs[k_] * q
-            m = np.linalg.norm(mv)
-            if m < 1e-4: continue
-            h, K, w = X[ua].copy(), X[la].copy(), X[ha] + mv; L1, L2 = np.linalg.norm(K - h), np.linalg.norm(X[ha] - K); d = w - h; D = np.clip(np.linalg.norm(d), .12, (L1 + L2) * .998); u = unit(d); w = h + u * D
-            pl = K - h; pl = unit(pl - u * (pl @ u)); ca = np.clip((L1 ** 2 + D * D - L2 ** 2) / (2 * L1 * D), -1, 1); K2 = h + u * L1 * ca + pl * L1 * np.sqrt(1 - ca * ca)
-            Q[ua] = between(K - h, K2 - h) @ Q[ua]; Q[la] = between(X[ha] - K, w - K2) @ Q[la]; sh = w - X[ha]; X[la] = K2; X[ha] = w
-            for k in kids: X[k] = X[k] + sh
+                mv = reach(dirs[k_] * q)
+            out[sd] = mv
+        return out
+    def shift(s, Q, X, sd, mv):
+        """move the hand by mv; the elbow follows, the hand keeps its angle"""
+        if np.linalg.norm(mv) < 1e-4: return
+        I = s.i; ua, la, ha = I["upperarm_" + sd], I["lowerarm_" + sd], I["hand_" + sd]; kids = [k for k, n in enumerate(s.n) if n.endswith("_" + sd) and n.split("_")[0] in ("thumb", "index", "middle", "ring", "pinky")]
+        h, K, w = X[ua].copy(), X[la].copy(), X[ha] + mv; L1, L2 = np.linalg.norm(K - h), np.linalg.norm(X[ha] - K); d = w - h; D = np.clip(np.linalg.norm(d), .12, (L1 + L2) * .998); u = unit(d); w = h + u * D
+        pl = K - h; pl = unit(pl - u * (pl @ u)); ca = np.clip((L1 ** 2 + D * D - L2 ** 2) / (2 * L1 * D), -1, 1); K2 = h + u * L1 * ca + pl * L1 * np.sqrt(1 - ca * ca)
+        Q[ua] = between(K - h, K2 - h) @ Q[ua]; Q[la] = between(X[ha] - K, w - K2) @ Q[la]; sh = w - X[ha]; X[la] = K2; X[ha] = w
+        for k in kids: X[k] = X[k] + sh
 
 
 # ------------------------------------------------------------------------------------------- choreography
@@ -278,8 +282,29 @@ def quat(m):
     else:
         i = int(np.argmax(np.diag(m))); j, k = (i + 1) % 3, (i + 2) % 3; r = np.sqrt(max(1e-12, 1 + m[i, i] - m[j, j] - m[k, k])); q = np.zeros(4); q[1 + i] = r / 2; q[0] = (m[k, j] - m[j, k]) / (2 * r); q[1 + j] = (m[j, i] + m[i, j]) / (2 * r); q[1 + k] = (m[k, i] + m[i, k]) / (2 * r)
     return q / np.linalg.norm(q)
+def arms_last(rig, QX, loc):
+    """soften arm pops (periodic), then clear the hands off the body as it really is, jiggle included. Nothing may move the arms after this"""
+    I, F = rig.i, len(QX) - 1; ar = [k for k in rig.order if rig.n[k].split("_")[0] in ("clavicle", "upperarm", "lowerarm", "hand", "thumb", "index", "middle", "ring", "pinky")]; E = {k: np.array([Q[rig.p[k]].T @ Q[k] for Q, X in QX[:F]]) for k in ar}
+    for k in ar:
+        if rig.n[k].split("_")[0] in ("clavicle", "upperarm", "lowerarm", "hand"): U, _, Vt = np.linalg.svd(.22 * np.roll(E[k], 1, 0) + .56 * E[k] + .22 * np.roll(E[k], -1, 0)); E[k] = U @ Vt
+    base = []; T = np.zeros((F, 2, 3)); N = 6
+    for f in range(F):
+        Q, X = QX[f]
+        for k in ar: p = rig.p[k]; Q[k] = Q[p] @ E[k][f]; X[k] = X[p] + Q[p] @ (rig.H[k] - rig.H[p])
+        base.append((Q.copy(), X.copy()))
+    for it in range(N if rig.body is not None else 0):                        # push out, spread the push over the neighbouring frames, push out the rest
+        for f in range(F):
+            Q, X = base[f][0].copy(), base[f][1].copy()
+            for a, sd in enumerate("lr"): rig.shift(Q, X, sd, T[f, a])
+            mv = rig.collide(Q, X, loc[f])
+            for a, sd in enumerate("lr"):
+                T[f, a] += mv[sd]
+                if it == N - 1: rig.shift(Q, X, sd, mv[sd])
+            QX[f] = (Q, X)
+        if it < N - 1: T = .25 * np.roll(T, 1, 0) + .5 * T + .25 * np.roll(T, -1, 0)
+    QX[F] = (QX[0][0].copy(), QX[0][1].copy())
 def bake(rig, fn):
-    n = len(rig.n); rig.last = {}; QX = [rig.pose({**BASE, **fn(f / FR * NB)}) for f in range(FR + 1)]; loc, rot = secondary(rig, QX); q = np.zeros((FR + 1, n, 4)); l = np.zeros((FR + 1, n, 3))
+    n = len(rig.n); rig.last = {}; QX = [rig.pose({**BASE, **fn(f / FR * NB)}) for f in range(FR + 1)]; loc, rot = secondary(rig, QX); arms_last(rig, QX, loc); q = np.zeros((FR + 1, n, 4)); l = np.zeros((FR + 1, n, 3))
     for f, (Q, X) in enumerate(QX):
         for k in range(n):
             p = rig.p[k]; E = Q[k] if p < 0 else Q[p].T @ Q[k]; E = rot[f].get(rig.n[k], E); B = rig.R[k].T @ (C @ E @ C.T) @ rig.R[k]; q[f, k] = quat(B)
@@ -287,6 +312,4 @@ def bake(rig, fn):
             t = X[k] - rig.H[k] if p < 0 else Q[p].T @ (X[k] - X[p]) - (rig.H[k] - rig.H[p])
             if rig.n[k] in loc[f]: t = t + loc[f][rig.n[k]]
             l[f, k] = rig.R[k].T @ (C @ t)
-    bi = [k for k, x in enumerate(rig.n) if x.split("_")[0] in ("clavicle", "upperarm", "lowerarm", "hand")]; a = q[:FR, bi]                 # soften arm pops (periodic)
-    pv, nx = np.roll(a, 1, 0), np.roll(a, -1, 0); sg = lambda b: b * np.where((a * b).sum(-1, keepdims=True) < 0, -1, 1); a = .22 * sg(pv) + .56 * a + .22 * sg(nx); q[:FR, bi] = a / np.linalg.norm(a, axis=-1, keepdims=True)
     q[FR] = q[0] * np.sign((q[0] * q[FR]).sum(-1, keepdims=True) + 1e-12); l[FR] = l[0]; return q, l, QX
