@@ -6,7 +6,7 @@ from mathutils.bvhtree import BVHTree
 # acc atlas rectangles (x0, x1, y0, y1), y up
 RECT = dict(boot=(0, .5, .5, 1), sole=(.5, 1, .75, 1), gps=(.5, .75, .5, .75), bootwhite=(.76, 1, .62, .74), bootgreen=(.76, 1, .5, .61), scrunchie=(0, .3, .3, .49),
             black=(.31, .6, .3, .49), gold=(0, .12, 0, .12), silver=(.13, .25, 0, .12), nail=(.26, .38, 0, .12), gem=(.39, .5, 0, .12), led=(.51, .6, 0, .12), led2=(.61, .7, 0, .12),
-            liner=(.61, .8, .3, .49))
+            liner=(.61, .8, .3, .49), tread=(0, .36, .13, .29))
 HAIR = (.545, .995, .01, .70)        # strand strips in the head atlas: 4 columns (roots brown -> pink dip-dye)
 
 
@@ -128,20 +128,30 @@ def build(c):
                 flick = np.array([side[0] * .055, .045 * (.4 + e[1] * .4), .0]) * max(0, t - .72) * 3.4
                 q.append(base + (np.asarray(pt) - base) * (1 if k < 2 else .25 + .75 * 1) + (e * r0 if k == 0 else (np.array([e[0] * 1.15, 0, 0]) + np.array([0, 1, 0]) * e.dot([0, .72, -.45]) * .75) * f) + flick + j * .010 * t + np.array([0, 0, -1]) * (L - 1) * .42 * t)
             lock(hair, q, w0 * rng.uniform(.85, 1.2), .011, T["hair"], wpony, [1, 2, 3, 1, 2][int(rng.integers(5))] if ring else 0, n=11, out=lambda q_: q_ - (Cc + [0, .10, -.2]) + np.array([0, .02, 0]))
-    # bangs swept to her left + face-framing strands (own bones)
     hw = B(head=1.0)
+    # the gathered hair between skull and scrunchie, so the tail grows out of her head
+    h0, _ = hit(Cc + (base - Cc) * 3, Cc - base); nk = []; x0, x1, y0, y1 = HAIR; TH = np.linspace(0, 2 * math.pi, 20, endpoint=False)
+    for t, r in ((0, .056), (.35, .043), (.75, .034), (1.0, .031), (1.25, .028)):
+        q = []
+        for a in TH:
+            e = (a_ * math.cos(a) + b_ * math.sin(a)) * (r + .0016 * math.cos(a * 10)); p_ = h0 + (base - h0) * t + e
+            if t == 0: d = p_ - Cc; d /= np.linalg.norm(d); p_ = hit(Cc + d * .5, -d)[0] - d * .004
+            q.append(p_)
+        nk.append(q)
+    grid(hair, nk, T["hair"], hw, (x0, x0 + (x1 - x0) / 4, y0, y1), voff=(1, .72))
+    # bangs swept to her left + face-framing strands (own bones); every lock starts under the hair at the tie
     def on(p, lift):                                       # push a point onto the skull + lift
         d = np.asarray(p, float) - Cc; d /= np.linalg.norm(d); h, n = hit(Cc + d * .5, -d); return h + d * lift
     for i in range(6):
         t = i / 5; x0 = -.028 + .046 * t
-        q = [on(cz((x0 * .6, .005, 1.78)), .012), on(cz((x0 + .006, -.075, 1.775)), .020 + .003 * (i % 2)), on(cz((x0 + .030 + .008 * i, -.125, 1.738 - .004 * i)), .020), on(cz((x0 + .052 + .009 * i, -.120, 1.712 - .006 * i)), .014)]
-        lock(hair, q, .023, .008, T["hair"], lambda a, b: hw, [0, 1, 2, 0, 1, 3][i], n=8, out=lambda q_: q_ - Cc, vr=(0, .30 + .04 * (i % 3)))
+        q = [on(cz((x0 * .5, .042, 1.775)), -.005), on(cz((x0 * .7, -.010, 1.785)), .007), on(cz((x0 + .006, -.075, 1.775)), .015 + .003 * (i % 2)), on(cz((x0 + .030 + .008 * i, -.125, 1.738 - .004 * i)), .020), on(cz((x0 + .052 + .009 * i, -.120, 1.712 - .006 * i)), .014)]
+        lock(hair, q, .023, .008, T["hair"], lambda a, b: hw, [0, 1, 2, 0, 1, 3][i], n=11, out=lambda q_: q_ - Cc, vr=(0, .30 + .04 * (i % 3)))
     for s, sx in (("l", 1), ("r", -1)):
         for i in range(3):
             y = -.112 + .024 * i; x = .077 + .003 * i; ln = 1.560 - .030 * i - (.015 if s == "r" else 0)
-            q = [on(cz((sx * .050, y + .01, 1.765)), .012), on(cz((sx * (x - .004), y, 1.715)), .012), cz((sx * (x + .012), y - .004, 1.655)), cz((sx * (x + .016), y - .010, 1.60)), cz((sx * (x + .004 + .006 * i), y - .020, ln))]
+            q = [on(cz((sx * .026, y + .055, 1.780)), -.005), on(cz((sx * .050, y + .015, 1.765)), .008), on(cz((sx * (x - .004), y, 1.715)), .012), cz((sx * (x + .012), y - .004, 1.655)), cz((sx * (x + .016), y - .010, 1.60)), cz((sx * (x + .004 + .006 * i), y - .020, ln))]
             wf = lambda q_, t: B(head=1 - float(ss(.25, .7, t)), **{"strand_" + s: float(ss(.25, .7, t))})
-            lock(hair, q, .0165, .0065, T["hair"], wf, [2, 1, 3][i], n=10, k=6, out=lambda q_: q_ - Cc)
+            lock(hair, q, .0165, .0065, T["hair"], wf, [2, 1, 3][i], n=12, k=6, out=lambda q_: q_ - Cc)
     # pleated scrunchie
     rows = []
     for i in range(7):
@@ -226,7 +236,8 @@ def build(c):
             t = 2 * math.pi * i / n; yy = math.cos(t); y = (.085 if yy > 0 else .200) * np.sign(yy) * abs(yy) ** .85; x = math.sin(t); x = np.sign(x) * abs(x) ** .72 * cy(y); out.append((x, y))
         ring = lambda k, z, dy=0: [pl(x * k, y * k + dy, z + .020 * float(ss(-.13, -.21, y)) * (1 if z < .02 else .5)) for x, y in out]
         rows = [ring(.86, .0), ring(1.0, .006), ring(1.04, .028), ring(.985, .034), ring(.985, .042), ring(1.045, .048), ring(1.045, .074), ring(1.0, SOLE + .001), ring(.90, SOLE + .002)]
-        grid(acc, rows, T["sole"], wfoot, RECT["sole"], cap0=True, uoff=(0, 1))
+        grid(acc, rows, T["sole"], wfoot, RECT["sole"], uoff=(0, 1))
+        tr = RECT["tread"]; acc.add(rows[0], [list(range(n))[::-1]], [[(tr[0] + .01 + (tr[1] - tr[0] - .02) * (out[j][1] + .200) / .285, (tr[2] + tr[3]) / 2 + (tr[3] - tr[2] - .02) * out[j][0] * sx / .14) for j in range(n)][::-1]], T["sole"], wfoot)
         # one-piece upper: lofted from the sole outline over the toe box and instep into three fat rolls
         shin = HEAD["calf_" + s]; n = 24; T0 = [2 * math.pi * i / n for i in range(n)]; O = []
         for t in T0:
@@ -286,7 +297,7 @@ def build(c):
     lsel = np.isin(G, ["helper-l-eyelashes-1", "helper-r-eyelashes-1", "helper-l-eyelashes-2", "helper-r-eyelashes-2"]); lf = F[lsel]; lu = mhuv(c, lsel); ids = np.unique(lf); inv = {i: k for k, i in enumerate(ids)}
     LV = S[ids].copy(); up2 = np.isin(ids, np.unique(F[np.isin(G, ["helper-l-eyelashes-2", "helper-r-eyelashes-2"])]))
     for i in range(len(LV)):
-        co, n, _, dd = bvh.find_nearest(Vector(LV[i])); k = 1.75 if up2[i] else 1.15; co = np.array(co); LV[i] = co + (LV[i] - co) * k + (np.array([np.sign(LV[i][0]) * .35, 0, .35]) * dd * .9 if up2[i] else 0)
+        co, n, _, dd = bvh.find_nearest(Vector(LV[i])); k = 1.75 if up2[i] else .70; co = np.array(co); LV[i] = co + (LV[i] - co) * k + (np.array([np.sign(LV[i][0]) * .35, 0, .35]) * dd * .9 if up2[i] else 0)
     lash = c["make"]("Lashes", LV, [[inv[i] for i in f] for f in lf], list(lu), [T["lash"]] * len(lf), S0[ids], np.tile(B(head=1), (len(ids), 1)), {k: d[ids] for k, d in c["face_d"].items()})
     o1 = c["make"]("Hair", hair.v, hair.f, hair.u, hair.t, hair.v, np.array(hair.w)); o2 = c["make"]("Acc", acc.v, acc.f, acc.u, acc.t, acc.v, np.array(acc.w))
     return [o1, o2, lash]

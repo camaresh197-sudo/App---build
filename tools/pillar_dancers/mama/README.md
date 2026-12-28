@@ -1,5 +1,5 @@
 # Pregnant mama (pillar dancer slot 4)
-36,494 tris (limit 40k), 67 bones, 18 face shapes, 11 eight-beat clips. `mama.blend` is the finished model.
+37,012 tris (limit 40k), 67 bones, 18 face shapes, 11 eight-beat clips. `mama.blend` is the finished model.
 Body: MakeHuman HM08 base mesh, targets and rig weights (CC0 1.0, makehumancommunity/mpfb2 `src/mpfb/data`; set `MPFB_DATA`).
 
 1. `blender -b --factory-startup -P geo.py -- g.blend` : shape, clothes, hair, jewellery, rig, weights, face shapes (+ `g.npz` paint data)

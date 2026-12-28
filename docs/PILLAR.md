@@ -273,4 +273,10 @@ Checked: `tools/pillar_dancers/mama/mama.blend` (rest, 18 face shapes, 11 clips)
 6. Smaller: smeared, uneven soles, 11 mm above the floor in nearly every clip; v_EE, v_IH and v_S look nearly the same; stray lower lashes.
 User, 2026-12-28: "Her face looks very plastic". DONE in `tex.py` `human()`: pores, faint creases, blood colour, spots, shine only on nose, forehead, cheekbones and chin; chapped, less glossy lips
 with a round outline; face normal map now 2048. Only the head textures changed (mesh, weights, shapes compared equal). Hair is still very glossy.
+User, 2026-12-28: "Fix her hair and the other faults". DONE (now 37,012 tris; measured on the rebuilt `mama.blend`, pose cleared between clips):
+- Hair: matte (roughness .62, scalp .60, finer relief), a gathered cone joins the scalp to the scrunchie, fringe and face strands start under the hair at the tie.
+- 1: fastest bone per 1/30 s now pop 19 cm (was 48), drop 25 (60), stomp 31 (37.5, the slap), rest 20 or less. Soft-start easings, longer moves, smoother ponytail.
+- 2: `moves.py` `collide()` pushes a hand out of torso and legs, the elbow follows (`rig.body`, set by `build.py`). Idle, drop, hype, cheer, shimmy: clear. LEFT: pop, hands brush about 5 cm through her sides at frame 78 on their way behind her; whip and twerk, up to 2 cm into the thighs they rest on.
+- 5: straight smooth hem and top edge, cups fitted to a smooth dome. 6: painted tread on flat soles, mouth shapes EE, IH and S redrawn, lashes painted solid (they were rows of dots), short lower ones.
+- CORRECTION to 6: the soles were never above the floor. The audit script kept the previous clip's root height.
 In the game she is small; she is largest at about 40, 46 and 72 s, where 1 shows most.

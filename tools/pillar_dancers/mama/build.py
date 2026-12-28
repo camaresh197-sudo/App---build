@@ -12,6 +12,13 @@ sk = bpy.data.objects["Skin"].data; bv = BVHTree.FromPolygons([v.co[:] for v in 
 def surf(o, d):
     h = bv.ray_cast(Vector(C @ o), Vector(C @ d)); q, n = np.array(h[0]) @ C, np.array(h[1]) @ C; return q, n * -np.sign(n @ d)
 rig = moves.Rig(nm, [nm.index(b.parent.name) if b.parent else -1 for b in B], np.array([b.head_local for b in B]), np.array([b.tail_local for b in B]), np.array([np.array(b.matrix_local.to_3x3()) for b in B]), surf)
+# torso and legs for the hands to collide with
+vn_ = {g.index: g.name for g in bpy.data.objects["Skin"].vertex_groups}; w_ = np.zeros((len(sk.vertices), len(nm)))
+for v in sk.vertices:
+    for g in v.groups: w_[v.index, nm.index(vn_[g.group])] = g.weight
+w_ /= np.maximum(w_.sum(1, keepdims=True), 1e-9); top_ = [nm[i] for i in w_.argmax(1)]; ok_ = np.array([n.split("_")[0] in ("pelvis", "spine", "belly", "breast", "butt", "thigh", "calf") for n in top_])
+fc_ = [tuple(p.vertices) for p in sk.polygons if all(ok_[i] for i in p.vertices)]; us_ = sorted({i for f in fc_ for i in f}); ix_ = {i: k for k, i in enumerate(us_)}; W_ = w_[us_]
+rig.body = (np.array([sk.vertices[i].co[:] for i in us_]) @ C, {k: (np.nonzero(W_[:, k] > 1e-3)[0], W_[W_[:, k] > 1e-3, k]) for k in range(len(nm)) if (W_[:, k] > 1e-3).any()}, [tuple(ix_[i] for i in f) for f in fc_])
 # head and body part company (only the head carries face shapes); normals are kept from the one-piece mesh so the neck stays seamless
 so = bpy.data.objects["Skin"]; me = so.data; mi = np.zeros(len(me.polygons), int); me.polygons.foreach_get("material_index", mi); vn = np.zeros(len(me.vertices) * 3); me.vertices.foreach_get("normal", vn); at = me.attributes.new("keepn", "FLOAT_VECTOR", "POINT"); at.data.foreach_set("vector", vn)
 bd = so.copy(); bd.data = me.copy(); bd.name = "Body"; bpy.context.scene.collection.objects.link(bd); so.name = "Head"; import bmesh

@@ -202,8 +202,8 @@ def ctr(f):
     for v in f.verts: s += v[L_o]
     return s / len(f.verts)
 # --- outfit lines (ORIG coordinates)
-def bra_top(p): return 1.352 - .020 * math.exp(-(p.x / .028) ** 2) * (p.y < 0) + (.012 * math.exp(-((abs(p.x) - .075) / .045) ** 2) if p.y < -.03 else -.010)
-def bra_bot(p): return 1.168 if p.y < -.03 else 1.225
+def bra_top(p): return 1.352 - .020 * math.exp(-(p.x / .028) ** 2) * (p.y < 0) + (lambda k: .012 * math.exp(-((abs(p.x) - .075) / .045) ** 2) * k - .010 * (1 - k))(float(ss(-.012, -.055, p.y)))
+def bra_bot(p): return 1.168 + .057 * float(ss(-.075, .045, p.y))      # one smooth line round the body: a step here tore open when she bent
 f_bra = lambda p: min(bra_top(p) - p.z, p.z - bra_bot(p))
 def waist(p): return .985 + .045 * ss(-.10, .06, p.y) - .055 * ss(-.05, -.16, p.y)
 def hem(p): return .762 - .022 * ss(.0, .09, p.y) + .022 * ss(.12, .24, abs(p.x))
@@ -230,6 +230,11 @@ for fld, t, off, cuff in ((f_bra, "bra", .0055, .011), (f_sh, "shorts", .0085, .
         for _ in range(45):
             nw = {v: sum((e.other_vert(v).co for e in v.link_edges), Vector((0, 0, 0))) / len(v.link_edges) - v.co for v in ap}
             for v, d in nw.items(): move(v, d * .6)
+        bm.normal_update(); fr_ = [v for v in inner if v.normal.y < -.1]; Q_ = np.array([v.co[:] for v in fr_]); new = {}      # the cloth spans the cup: a local quadric per vertex, so no bump under 3 cm survives
+        for v, c_ in zip(fr_, Q_):
+            d_ = Q_[:, [0, 2]] - c_[[0, 2]]; w_ = np.exp(-(d_ ** 2).sum(1) / .046 ** 2); m_ = w_ > .01
+            B_ = np.c_[np.ones(m_.sum()), d_[m_], d_[m_] ** 2, d_[m_, 0] * d_[m_, 1]] * w_[m_, None] ** .5; new[v] = np.linalg.lstsq(B_, Q_[m_, 1] * w_[m_] ** .5, rcond=None)[0][0]
+        for v in fr_: move(v, Vector((0, (new[v] - v.co.y) * float(ss(.1, .45, -v.normal.y)) * (0 if v in edge else 1), 0)))
     for _ in range(4):                                                                 # iron the cut line itself
         nw = {}
         for v in edge:

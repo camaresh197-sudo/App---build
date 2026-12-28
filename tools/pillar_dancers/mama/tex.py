@@ -138,7 +138,7 @@ def body():
             A = mix(A, hx("c01830"), .85 * t); A = mix(A, hx("20141c"), .9 * near * ins * ss(.35, .05, np.abs(f)) * (np.abs(f) < .35)); bn = near * (np.abs(hx_) < 1.45) * ss(.30, .26, np.abs(hy - .02 - .12 * np.sin(hx_ * 2))); A = mix(A, hx("f0dcb8"), .92 * bn)
             t_, dt = stamp(500, 110); dt.text((250, 55), "BABY #6", font=ImageFont.truetype("/usr/share/fonts/opentype/inter/Inter-Black.otf", 92), fill=255, anchor="mm"); A = mix(A, hx("20141c"), sample(t_, .5 + hx_ / 2.7, .5 + (hy - .02 - .12 * np.sin(hx_ * 2)) / .50) * bn)
     # ---- bandeau: neon ribbed tube with shirring in the middle and a contrast band
-    b_ = tg == T["bra"]; b_ = fill(b_, mask); top = 1.352 - .020 * np.exp(-(x / .028) ** 2) * (y < 0) + np.where(y < -.03, .012 * np.exp(-((ax - .075) / .045) ** 2), -.010); bot = np.where(y < -.03, 1.168, 1.225); dt_, db = top - z, z - bot
+    b_ = tg == T["bra"]; b_ = fill(b_, mask); top = 1.352 - .020 * np.exp(-(x / .028) ** 2) * (y < 0) + (lambda k: .012 * np.exp(-((ax - .075) / .045) ** 2) * k - .010 * (1 - k))(ss(-.012, -.055, y)); bot = 1.168 + .057 * ss(-.075, .045, y); dt_, db = top - z, z - bot
     ang = np.arctan2(x, -(y + .03)); rib = np.sin(ang * 150); sh_ = g2(x, .022) * (y < 0); fold = np.sin(z * 520 + 2 * noise(P, 50)) * sh_ + .7 * noise(P * [1, 1, .25], 60) * (1 - sh_)
     C = np.broadcast_to(hx("43e02c"), P.shape) * (1 + .05 * rib + .10 * fold)[..., None]; C = mix(C, hx("b9ff5a"), .35 * ss(.2, 1, fold)); bandm = np.maximum(ss(.0125, .0115, dt_), ss(.0125, .0115, db)); C = mix(C, hx("1fa81e"), .75 * bandm); stch = (np.sin(ang * 260) > -.2) * np.maximum(g2(dt_ - .0145, .0010), g2(db - .0145, .0010)); C = mix(C, hx("eaffc8"), .9 * stch)
     A = np.where(b_[..., None], C, A); H = np.where(b_, .00022 * rib * (1 - bandm) + .0011 * fold * (1 - bandm) + .0009 * bandm + .0003 * stch, H); R = np.where(b_, .62, R)
@@ -213,7 +213,7 @@ def head():
     # hairline: scalp pulled back tight to the ponytail, baby hairs laid down with gel
     a = np.degrees(np.abs(np.arctan2(x, -(y + .045)))); zl = np.interp(a, HL_A, HL_Z); d = z - zl; pt = np.array([0, .055, 1.752]); q = P - pt; nn = np.stack([np.arctan2(q[..., 0], -q[..., 1]), np.arctan2(q[..., 2], np.hypot(q[..., 0], q[..., 1]))], -1); fan = np.arctan2(q[..., 0], np.where(np.abs(q[..., 2]) > 1e-5, -q[..., 1] * .6 + q[..., 2] * .8, 1e-5)); strand = np.interp((fan * 160) % 512, np.arange(513), np.r_[(s_ := nd.gaussian_filter1d(rng.normal(size=512), 1.0, mode="wrap") * 1.6), s_[0]])
     ear = (ax > .0705) & (((y + .046) / .030) ** 2 + ((z - 1.627) / .037) ** 2 < 1 + .04 * noise(P, 260)); sk = np.isin(tg, [T["skin"], T["scalp"]]); hm = ss(-.0010, .0045, d + .0013 * strand + .0030 * noise(P, 120)) * (~ear) * sk; fuzz = ss(-.009, .002, d + .0022 * strand) * (~ear) * sk * .30
-    C = np.broadcast_to(hx("4a2513"), P.shape) * (1 + .30 * strand)[..., None]; C = mix(C, hx("9a5c30"), .35 * ss(.6, 1.6, strand)); A = mix(A, hx("5a3020"), fuzz); A = mix(A, C, hm); H = H * (1 - hm) + hm * .0005 * strand; R = R * (1 - hm) + hm * (.40 - .06 * strand)
+    C = np.broadcast_to(hx("4a2513"), P.shape) * (1 + .30 * strand)[..., None]; C = mix(C, hx("9a5c30"), .35 * ss(.6, 1.6, strand)); A = mix(A, hx("5a3020"), fuzz); A = mix(A, C, hm); H = H * (1 - hm) + hm * .0005 * strand; R = R * (1 - hm) + hm * (.60 - .06 * strand)
     # mouth, sockets, tongue, teeth (one gold)
     for k, c, r_ in (("mouth", "7a2230", .35), ("socket", "c06a5c", .5), ("tongue", "d85a70", .3)): w_ = tg == T[k]; A = np.where(w_[..., None], hx(c) * (1 + .1 * noise(P, 200))[..., None], A); R = np.where(w_, r_, R)
     te = tg == T["teeth"]; tz = z - np.median(z[te & mask]) if te.any() else z; ta = np.arctan2(x, -(y + .105)); gap = g2((ta / .235 + .5) % 1 - .5, .07); C = np.broadcast_to(hx("f4ecd8"), P.shape) * (1 - .35 * gap)[..., None]; up = np.median(z[te & mask]); go = te & (z > up) & (ta / .235 > .5) & (ta / .235 < 1.5); C = np.where(go[..., None], hx("ffc23c") * (1 - .4 * gap)[..., None], C); A = np.where(te[..., None], C, A); R = np.where(te, .18, R); M = np.where(go, 1.0, M)
@@ -229,7 +229,7 @@ def head():
     x0, x1, y0, y1 = .545, .995, .01, .70; HS = (uu > x0) & (uu < x1) & (vv > y0) & (vv < y1); cw = (x1 - x0) / 4; k = np.clip(((uu - x0) / cw).astype(int), 0, 3); fu = ((uu - x0) / cw) % 1; t = np.clip((vv - y0) / (y1 - y0), 0, 1)
     ln_ = nd.gaussian_filter(rng.normal(size=(int(40), N * 1)), (1.6, 1.1), mode="wrap"); ln_ /= ln_.std(); sx = nd.map_coordinates(ln_, [t * 9 + 2 * k, uu * N + 5 * np.sin(t * 5 + k)], order=1, mode="wrap"); fine = nd.gaussian_filter1d(rng.normal(size=N), .7); fine /= fine.std(); sx = .7 * sx + .5 * np.broadcast_to(fine, (N, N))
     dye = ss(.58, .30, t + .05 * sx + np.array([.0, .06, -.05, .02])[k]); base = mix(np.broadcast_to(hx("54290f"), P.shape), hx("8f5226"), .45 * ss(.2, 1.6, sx) + np.array([0, .25, .1, .4])[k] * .6); base = mix(base, hx("2c1408"), .55 * ss(.2, 1.5, -sx)); base = mix(base, hx("2a1208"), .45 * ss(.86, 1.0, t))
-    pk = mix(np.broadcast_to(hx("ff2a92"), P.shape), hx("ff8ad0"), .55 * ss(.3, 1.6, sx)); pk = mix(pk, hx("b00c60"), .6 * ss(.2, 1.5, -sx)); C = mix(base, pk, dye); C *= (1 + .10 * np.cos(fu * 4 * math.pi))[..., None]; A = np.where(HS[..., None], C, A); H = np.where(HS, .00055 * sx, H); R = np.where(HS, .36 - .05 * sx, R); M = np.where(HS, 0, M); ao = np.where(HS, .8 + .2 * ss(.98, .8, t), ao)
+    pk = mix(np.broadcast_to(hx("ff2a92"), P.shape), hx("ff8ad0"), .55 * ss(.3, 1.6, sx)); pk = mix(pk, hx("b00c60"), .6 * ss(.2, 1.5, -sx)); C = mix(base, pk, dye); C *= (1 + .10 * np.cos(fu * 4 * math.pi))[..., None]; A = np.where(HS[..., None], C, A); H = np.where(HS, .00034 * sx, H); R = np.where(HS, .62 - .05 * sx, R); M = np.where(HS, 0, M); ao = np.where(HS, .8 + .2 * ss(.98, .8, t), ao)
     A = A * np.where(HS, 1, (.62 + .38 * ss(.05, .8, ao)))[..., None]; mk = mask & ~HS; nm = normal_from(H, P, mk)
     hn = normal_from(H, np.stack([uu * .10 / cw * 1.0, vv * .55 / (y1 - y0), vv * 0], -1), HS); nm = np.where(HS[..., None], hn, nm)
     save("head_albedo", A); save("head_normal", nm * .5 + .5); save("head_orm", np.stack([.35 + .65 * ao, R, M], -1), N // 2)
@@ -250,6 +250,9 @@ def acc():
     put("boot", boot, booth, lambda u, v: .20 + .06 * n1, 0)
     def sole(u, v): C = mix(flat("f8f6ff"), hx("cfc8dc"), .35 * ss(.2, 1.5, n1)); C = mix(C, hx("ff4aa4"), ss(.035, .025, np.abs(v - .50))); C = mix(C, hx("55e040"), ss(.022, .014, np.abs(v - .73))); return mix(C, hx("5a4a50"), .7 * ss(.20, .05, v + .03 * n1))
     put("sole", sole, lambda u, v: .003 * (np.sin(u * 2 * math.pi * 44) > 0) * (v > .28) * (v < .44), .42, 0)
+    def tread(u, v):                                                             # worn rubber: chevrons, a pink heel plug, dirt under heel and ball
+        ch = ss(.10, .16, np.abs(((u * 13 + np.abs(v - .5) * 5) % 1) - .5)); C = mix(flat("efeaf4"), hx("9a90a4"), .75 * (1 - ch)); C = mix(C, hx("ff4aa4"), ss(.10, .09, np.hypot((u - .84), (v - .5) * .45))); return mix(C, hx("6a5a58"), .55 * ss(-.6, 1.4, n1) * np.clip(g2(u - .30, .20) + g2(u - .85, .14), 0, 1))
+    put("tread", tread, lambda u, v: .0022 * ss(.10, .16, np.abs(((u * 13 + np.abs(v - .5) * 5) % 1) - .5)), .62, 0)
     for k, c, c2 in (("bootwhite", "ffffff", "c9c4d8"), ("bootgreen", "4be23a", "1e8a20")): put(k, lambda u, v, c=c, c2=c2: mix(flat(c), hx(c2), .8 * ((np.abs(v - .5) > .30) & (np.sin(u * 200) > 0)) + .25 * ss(.2, 1.5, n1)), lambda u, v: .0009 * np.sin(u * 420) * .4 + .0004 * n2, .55, 0)
     put("scrunchie", lambda u, v: mix(mix(flat("39ea35"), hx("c2ff6a"), .5 + .5 * np.sin(u * 2 * math.pi * 28)), hx("107a18"), .45 * ss(.0, 1.6, n1)), lambda u, v: .003 * np.sin(u * 2 * math.pi * 28), .30, 0)
     put("black", lambda u, v: mix(flat("1a181d"), hx("4a4450"), .30 * ss(.4, 1.6, n2) + .8 * (np.sin(u * 380) > 0) * ss(.03, .02, np.abs(np.abs(v - .5) - .22))), lambda u, v: .00012 * n2, .38, 0)
@@ -266,12 +269,12 @@ def acc():
 
 def lash():
     N = 512; S_ = 4; im = Image.new("L", (N * S_, N * S_), 0); d = ImageDraw.Draw(im); W_ = N * S_
-    for i in range(54):                                                          # upper row: v .5 (root) .. 1 (tip)
-        u = (i + .5) / 54; L_ = (.24 + .22 * (i % 3 == 0)) * (.7 + .5 * u); c = (.02 * rng.uniform(-1, 1) + .035); p = cr([(u * W_, W_ * .5), ((u + c * .4) * W_, W_ * (.5 - L_ * .5)), ((u + c) * W_, W_ * (.5 - L_))], 26)
-        for (a, b), r in zip(p, np.linspace(15, 3, 26)): d.ellipse((a - r, b - r, a + r, b + r), fill=255)
+    for i in range(34):                                                          # upper row: v .5 (root) .. 1 (tip)
+        u = (i + .5) / 34; L_ = (.25 + .17 * (i % 2 == 0)) * (.7 + .5 * u); c = (.02 * rng.uniform(-1, 1) + .035); p = cr([(u * W_, W_ * .5), ((u + c * .4) * W_, W_ * (.5 - L_ * .5)), ((u + c) * W_, W_ * (.5 - L_))], 160)
+        for (a, b), r in zip(p, np.linspace(30, 7, 160)): d.ellipse((a - r, b - r, a + r, b + r), fill=255)
     d.rectangle((0, W_ * .445, W_, W_ * .5), fill=255)
     for i in range(26):
-        u = (i + .5) / 26; L_ = .26; p = [(u * W_, W_ * (.52)), ((u + .01) * W_, W_ * (.52 + L_))]; d.line(p, fill=255, width=14)
+        u = (i + .5) / 26; L_ = .13; p = [(u * W_, W_ * (.52)), ((u + .01) * W_, W_ * (.52 + L_))]; d.line(p, fill=255, width=16)
     d.rectangle((0, W_ * .505, W_, W_ * .53), fill=255); a = np.asarray(im.resize((N, N), Image.LANCZOS), float) / 255; save("lash", np.dstack([np.ones((N, N, 3)) * .02, a]))
 
 

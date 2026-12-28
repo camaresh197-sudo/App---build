@@ -8,10 +8,10 @@ def u(n):
     return RAW[n]
 SH = {
     "v_AA": {"mouth-open": .85, "mouth-elevation": .25}, "v_AE": {"mouth-open": .55, "mouth-retraction": .5, "mouth-elevation": .25},
-    "v_EE": {"mouth-open": .20, "mouth-retraction": .8, "mouth-parling": 1.0}, "v_IH": {"mouth-open": .25, "mouth-retraction": .3, "mouth-parling": .4},
+    "v_EE": {"mouth-open": .16, "mouth-retraction": 1.25, "mouth-parling": 1.0, "mouth-corner-puller": .25}, "v_IH": {"mouth-open": .42, "mouth-retraction": .25, "mouth-parling": .5},
     "v_OH": {"mouth-open": .55, "mouth-pursing": .55, "mouth-protusion": .5}, "v_OO": {"mouth-open": .22, "mouth-pursing": .9, "mouth-protusion": .8},
     "v_MBP": {"mouth-compression": .8}, "v_FV": {"mouth-open": .10, "mouth-elevation": .55, "mouth-compression": .25},
-    "v_L": {"mouth-open": .36, "mouth-parling": .5, "tongue": 1}, "v_S": {"mouth-open": .08, "mouth-parling": 1.0, "mouth-retraction": .35},
+    "v_L": {"mouth-open": .36, "mouth-parling": .5, "tongue": 1}, "v_S": {"mouth-open": .04, "mouth-parling": 1.0, "mouth-pursing": .22},
     "blink_L": {"eye-left-closure": 1.0}, "blink_R": {"eye-right-closure": 1.0},
     "wide": {"eye-left-opened-up": .8, "eye-right-opened-up": .8, "eyebrows-left-up": .7, "eyebrows-right-up": .7},
     "sass_brow": {"eyebrows-left-up": 1.0, "eyebrows-right-down": .7, "eye-right-slit": .3},

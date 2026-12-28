@@ -20,9 +20,12 @@ def between(a, b):
     a, b = unit(a), unit(b); c = np.cross(a, b); n = np.linalg.norm(c); return np.eye(3) if n < 1e-7 else axang(c, np.arctan2(n, a @ b))
 S = lambda x: float(np.sin(2 * np.pi * x)); Cs = lambda x: float(np.cos(2 * np.pi * x)); P_ = lambda x: max(0.0, x)
 bump = lambda u, c, w, n=NB: float(np.exp(-((((u - c) + n / 2) % n - n / 2) / w) ** 2))
-def _back(f): s = 1.70158; f -= 1; return f * f * ((s + 1) * f + s) + 1
-EASE = dict(lin=lambda f: f, smooth=lambda f: f * f * (3 - 2 * f), out=lambda f: 1 - (1 - f) ** 3, **{"in": lambda f: f ** 3}, back=_back, snap=lambda f: 1 - (1 - min(1, f * 1.8)) ** 4)
+_sm = lambda f: f * f * (3 - 2 * f)
+def _back(f): return 1.07 * _sm(f / .78) if f < .78 else 1 + .07 * (1 - _sm((f - .78) / .22))      # starts and lands softly; the old one did 70% of a move in its first frame
+EASE = dict(lin=lambda f: f, smooth=lambda f: f * f * (3 - 2 * f), out=lambda f: _sm(min(1, f / .88)), **{"in": lambda f: _sm(max(0, f - .06) / .94)}, back=_back, snap=lambda f: 1 - (1 - min(1, f * 1.8)) ** 4)
 ARM = dict(th=14, ph=10, bd=18, bx=0, by=0, bz=1, fist=.22, wx=0, wz=0, tw=0, shr=0, point=0)
+LIFT = dict(belly=.043, under=.043, back=.037, mouth=.055)      # wrist height over the skin; a flat hand on a round belly needs more
+CURL = dict(belly=-.03, under=-.03, back=.02)                    # how far the fingers close on each contact
 CON = ("hip", "belly", "under", "back", "butt", "knee", "chest", "mouth")
 BASE = dict(yaw=0, rx=0, ry=0, rz=0, hx=0, hy=-.035, hz=0, **{a + b: 0 for a in ("hr_", "sp_", "ch_", "nk_", "hd_") for b in "xyz"})
 for s in "LR":
@@ -60,7 +63,7 @@ class Rig:
         s.con = {}; s.last = {}
         for sd, sx in (("l", 1), ("r", -1)):
             c = {}
-            for k, o, d, fd in (("hip", (sx * .5, 1.075, .035), (-sx, 0, 0), (0, -.45, 1)), ("belly", (sx * .085, 1.125, .8), (0, 0, -1), (-sx, -.35, .3)), ("under", (sx * .085, .985, .8), (0, 0, -1), (-sx, -.25, .2)),
+            for k, o, d, fd in (("hip", (sx * .5, 1.075, .035), (-sx, 0, 0), (0, -.45, 1)), ("belly", (sx * .085, 1.125, .8), (0, 0, -1), (-sx, -.35, .3)), ("under", (sx * .125, 1.050, .8), (0, 0, -1), (-sx, -.10, .2)),
                                  ("back", (sx * .10, 1.085, -.6), (0, 0, 1), (-sx * .5, -1, 0)), ("butt", (sx * .13, .935, -.6), (0, 0, 1), (-sx * .2, -1, 0)), ("chest", (sx * .085, 1.40, .8), (0, 0, -1), (-sx, .55, 0)), ("mouth", (sx * .085, 1.655, .8), (0, 0, -1), (-sx * .35, 1, 0))):
                 q, n = surf(np.array(o), np.array(d, float)); c[k] = (q, n, unit(fd))
             s.con[sd] = c
@@ -97,14 +100,14 @@ class Rig:
         for sd, sx in (("l", 1), ("r", -1)):
             a = lambda k: P["a%s_%s" % (sd.upper(), k)]; ua, la, ha = I["upperarm_" + sd], I["lowerarm_" + sd], I["hand_" + sd]; h = X[ua]; d0, d1, d2 = s.H[la] - s.H[ua], s.H[ha] - s.H[la], s.H[I["middle_01_" + sd]] - s.H[ha]; L1, L2 = np.linalg.norm(d0), np.linalg.norm(d1); bk = getattr(s, "bk_" + sd)
             t, f = np.radians(a("th")), np.radians(a("ph")); du = np.array([sx * np.cos(f) * np.sin(t), -np.cos(t), np.sin(f) * np.sin(t)]); bh = np.array([sx * a("bx"), a("by"), a("bz")], float); pp = bh - du * (bh @ du); pp = unit(pp if np.linalg.norm(pp) > 1e-3 else np.cross(du, [0, 0, 1.])); b = np.radians(a("bd")); df = unit(du * np.cos(b) + pp * np.sin(b)); du, df = ch @ du, ch @ df; hin = ch @ np.cross(unit([sx * np.cos(f) * np.sin(t), -np.cos(t), np.sin(f) * np.sin(t)]), pp)
-            W = X[ha] * 0; ws = 0; Hq = np.zeros((3, 3))
+            W = X[ha] * 0; ws = 0; cu = 0; Hq = np.zeros((3, 3))
             for k in CON:
                 w = a(k)
                 if w <= 1e-3: continue
                 if k == "knee": K, pl = knee[sd]; up_ = unit(X[I["thigh_" + sd]] - K); q, nn, fd = K + pl * .062 + up_ * .055, pl, unit(-up_ + sx * .3 * np.cross(pl, up_)); hf = None
                 else:
                     c0, n0, fd0 = s.con[sd][k]; j = I["head"] if k == "mouth" else I["spine_03"] if k == "chest" else I["pelvis"] if k in ("butt", "under") else pv; q = X[j] + Q[j] @ (c0 - s.H[j]); nn = Q[j] @ n0; fd = Q[j] @ fd0
-                fd = unit(fd - nn * (fd @ nn)); W = W + w * (q + nn * (.030 if k != "mouth" else .055) - fd * .085); ws += w; Hq = Hq + w * fr(fd, nn) @ fr(d2, bk).T
+                fd = unit(fd - nn * (fd @ nn)); W = W + w * (q + nn * LIFT.get(k, .030) - fd * .085); ws += w; cu += w * CURL.get(k, .10); Hq = Hq + w * fr(fd, nn) @ fr(d2, bk).T
             m1 = min(1, ws); g0 = unit(np.cross(d0, [0, 0, 1.0])); g1 = unit(g0 - unit(d1) * (g0 @ unit(d1)))
             def limb(du, df, hin): h2 = unit(hin - du * (hin @ du)); h3 = unit(hin - df * (hin @ df)); return fr(du, h2) @ fr(d0, g0).T, fr(df, h3) @ fr(d1, g1).T
             Ru, Qf = limb(du, df, hin); Qh = Qf @ axang(d1, np.radians(sx * a("tw"))) @ axang(np.cross(d2, bk), np.radians(a("wx"))) @ axang(bk, np.radians(sx * a("wz"))); lf = np.radians(sx * a("tw")) * .5
@@ -116,13 +119,41 @@ class Rig:
                 for k_ in "hufr": s.last.pop(sd + k_, None)
             Rq[ua] = Ru; Rq[la] = Qf @ axang(d1, lf); Rq[ha] = Qh                                          # forearm carries half of the wrist twist
             for fi, fn in enumerate(("thumb", "index", "middle", "ring", "pinky")):
-                cv = a("fist"); cv = cv * (1 - m1) + .10 * m1; pt = a("point") * (1 - m1)
+                cv = a("fist"); cv = cv * (1 - m1) + cu / max(ws, 1e-6) * m1; pt = a("point") * (1 - m1)
                 if fn == "index": cv = cv * (1 - pt)
                 elif pt > 0: cv = cv * (1 - pt) + pt * (1.0 if fn != "thumb" else .8)
                 for j in range(3):
                     k = I["%s_0%d_%s" % (fn, j + 1, sd)]; dd = s.Tl[k] - s.H[k]; axs = np.cross(dd, -bk) if fn != "thumb" else np.cross(dd, unit(s.H[I["pinky_01_" + sd]] - s.H[I["thumb_01_" + sd]]) - bk * .8); E[k] = axang(axs, np.radians((80, 92, 60)[j] * cv if fn != "thumb" else (18, 38, 50)[j] * cv))
         for k in s.order: fk(k)
+        if s.body is not None: s.collide(Q, X)
         return Q, X
+
+    body = None                                                    # (vertices, sparse weights, faces) of torso and legs, set by build.py
+    def collide(s, Q, X):
+        """push a hand that is in the body out through the nearest skin; the elbow follows, the hand keeps its angle"""
+        from mathutils.bvhtree import BVHTree
+        V0, W, Fc = s.body; I = s.i; V = np.zeros_like(V0)
+        for k, (ix, w) in W.items(): V[ix] += w[:, None] * ((V0[ix] - s.H[k]) @ Q[k].T + X[k])
+        bv = BVHTree.FromPolygons(V.tolist(), Fc)
+        for sd in "lr":
+            ua, la, ha = I["upperarm_" + sd], I["lowerarm_" + sd], I["hand_" + sd]; kids = [k for k, n in enumerate(s.n) if n.endswith("_" + sd) and n.split("_")[0] in ("thumb", "index", "middle", "ring", "pinky")]
+            pts = [(X[ha], .030), ((X[ha] + X[I["middle_01_" + sd]]) / 2, .020)] + [(X[k], .013) for k in kids] + [(X[k] + Q[k] @ (s.Tl[k] - s.H[k]), .010) for k in kids if "_03_" in s.n[k]]
+            mv = np.zeros(3)
+            for _ in range(40):
+                best = (1e-4, None)
+                for p, r in pts:
+                    co, no, _i, d = bv.find_nearest((p + mv).tolist(), .25)
+                    if co is None: continue
+                    no = np.array(no); side = (p + mv - np.array(co)) @ no; dp = r + d if side < 0 else r - d
+                    if dp > best[0]: best = (dp, no)
+                if best[1] is None: break
+                mv = mv + best[1] * best[0]
+            m = np.linalg.norm(mv)
+            if m < 1e-4: continue
+            h, K, w = X[ua].copy(), X[la].copy(), X[ha] + mv; L1, L2 = np.linalg.norm(K - h), np.linalg.norm(X[ha] - K); d = w - h; D = np.clip(np.linalg.norm(d), .12, (L1 + L2) * .998); u = unit(d); w = h + u * D
+            pl = K - h; pl = unit(pl - u * (pl @ u)); ca = np.clip((L1 ** 2 + D * D - L2 ** 2) / (2 * L1 * D), -1, 1); K2 = h + u * L1 * ca + pl * L1 * np.sqrt(1 - ca * ca)
+            Q[ua] = between(K - h, K2 - h) @ Q[ua]; Q[la] = between(X[ha] - K, w - K2) @ Q[la]; sh = w - X[ha]; X[la] = K2; X[ha] = w
+            for k in kids: X[k] = X[k] + sh
 
 
 # ------------------------------------------------------------------------------------------- choreography
@@ -140,11 +171,11 @@ def shimmy(u):                                                     # shoulder sh
     return dict(hx=.11 * l, hy=-.09 - .035 * (.5 - .5 * Cs(u)), hr_z=13 * l, hr_y=-10 * l, sp_z=-9 * l, ch_y=15 * a * s4, ch_x=-9 + 6 * S(u / 4 + .25), ch_z=-7 * l, nk_y=-7 * a * s4, hd_y=-6 * a * s4 + 12 * l, hd_x=-7, hd_z=10 * S(u / 4 - .1), aL_th=88 + 9 * s4, aL_ph=26 - 14 * s4, aL_bd=74, aL_bz=.4, aL_by=.8, aR_th=88 - 9 * s4, aR_ph=26 + 14 * s4, aR_bd=74, aR_bz=.4, aR_by=.8, aL_wx=-28, aR_wx=-28, aL_shr=7 * s4, aR_shr=-7 * s4, fL_dx=.07 + .03 * l, fR_dx=.07 - .03 * l, fL_yaw=24, fR_yaw=24, **step(u + 1, .035, 4))
 HIPL = dict(aL_hip=1); HIPR = dict(aR_hip=1); OFF = {"a%s_%s" % (s, k): 0 for s in "LR" for k in CON}
 def pop():                                                         # belly pops: bump thrown left / right / front, back-hand on the spine
-    co = dict(OFF, hy=-.10, hz=-.06, hr_x=16, sp_x=10, ch_x=8, hd_x=-4, aL_back=1, aR_back=1, fL_dx=.09, fR_dx=.09, fL_yaw=26, fR_yaw=26, hr_y=0, ch_y=0, hd_y=0, hx=0, hr_z=0, hd_z=0, sp_z=0)
-    fw = dict(co, hy=-.05, hz=.09, hr_x=-17, sp_x=-13, ch_x=-7, hd_x=6); L = dict(fw, hr_y=34, ch_y=-24, hx=.10, hr_z=-8, hd_y=16, hd_z=-9); R = mirror(L); R = {**fw, **R}
+    co = dict(OFF, hy=-.10, hz=-.05, hr_x=11, sp_x=6, ch_x=4, hd_x=-2, aL_back=1, aR_back=1, fL_dx=.09, fR_dx=.09, fL_yaw=26, fR_yaw=26, hr_y=0, ch_y=0, hd_y=0, hx=0, hr_z=0, hd_z=0, sp_z=0)
+    fw = dict(co, hy=-.05, hz=.08, hr_x=-14, sp_x=-9, ch_x=-5, hd_x=5); L = dict(fw, hr_y=34, ch_y=-24, hx=.10, hr_z=-8, hd_y=16, hd_z=-9); R = mirror(L); R = {**fw, **R}
     up = dict(fw, aL_back=0, aR_back=0, aL_belly=1, aR_belly=1, hy=-.17, hz=.05, hr_x=-10, ch_x=4, hd_x=16)
     fr_ = {"a%s_%s" % (x, k): v for x in "LR" for k, v in dict(back=0, belly=0, th=48, ph=8, bd=55, bz=1, bx=0, by=0).items()}; out = dict(co, hy=-.08, hr_x=0, sp_x=0, ch_x=0, **fr_); co.update({k: v for k, v in fr_.items() if k[3:] not in CON})
-    return Keys([(0, co, "smooth"), (.5, fw, "back"), (1, co, "smooth"), (1.5, L, "back"), (2, co, "smooth"), (2.5, R, "back"), (3, co, "smooth"), (3.4, fw, "back"), (3.7, out, "smooth"), (4.05, up, "smooth"), (4.5, dict(up, hr_z=9, hx=-.06, hy=-.10, hd_z=9), "smooth"), (5, dict(up, hr_z=-9, hx=.06, hd_z=-9), "smooth"), (5.5, dict(up, hr_z=9, hx=-.06, hy=-.10, hd_z=9), "smooth"), (5.8, out, "smooth"), (6.15, co, "smooth"), (6.5, L, "back"), (7, R, "back"), (7.5, fw, "back")])
+    return Keys([(0, co, "smooth"), (.5, fw, "back"), (1, co, "smooth"), (1.5, L, "back"), (2, co, "smooth"), (2.5, R, "back"), (3, co, "smooth"), (3.4, fw, "back"), (3.7, out, "smooth"), (4.05, up, "smooth"), (4.5, dict(up, hr_z=9, hx=-.06, hy=-.10, hd_z=9), "smooth"), (5, dict(up, hr_z=-9, hx=.06, hd_z=-9), "smooth"), (5.4, out, "smooth"), (6, co, "smooth"), (6.5, L, "back"), (7, R, "back"), (7.5, fw, "back")])
 def hype(u):                                                       # both arms up, bouncing, big pumps, stomping knees
     b = .5 - .5 * Cs(u); pu = .5 + .5 * S(u - .1); l = S(u / 4); kl, kr = P_(S(u / 2)) ** 1.5, P_(-S(u / 2)) ** 1.5
     return dict(hx=.07 * S(u / 2), hy=-.055 - .075 * b, hr_z=9 * S(u / 2), hr_y=12 * l, hr_x=-3, sp_z=-6 * S(u / 2), ch_x=-12 + 9 * b, ch_y=-10 * l, nk_x=-4, hd_x=-12 + 14 * b, hd_z=8 * S(u / 2), hd_y=12 * l, aL_th=158 + 12 * pu, aL_ph=22, aL_bd=62 - 50 * pu, aL_by=1, aL_bz=.25, aL_bx=-.25, aR_th=158 + 12 * pu, aR_ph=22, aR_bd=62 - 50 * pu, aR_by=1, aR_bz=.25, aR_bx=-.25, aL_fist=.05, aR_fist=.05, aL_wx=-30 + 40 * pu, aR_wx=-30 + 40 * pu, fL_dx=.05, fR_dx=.05, fL_lift=.17 * kl, fR_lift=.17 * kr, fL_dz=.07 * kl, fR_dz=.07 * kr, fL_pitch=16 * kl, fR_pitch=16 * kr)
@@ -152,7 +183,7 @@ def sass():                                                        # hand on hip
     b = dict(OFF, hx=.10, hy=-.05, hr_z=-13, hr_y=10, sp_z=9, ch_z=7, ch_y=-8, ch_x=-6, nk_z=-4, hd_z=-9, hd_y=-10, hd_x=-6, aL_hip=1, fR_dx=.10, fL_dx=.02, fR_yaw=34, fL_yaw=12, aR_th=62, aR_ph=66, aR_bd=100, aR_bx=.25, aR_by=1, aR_bz=.1, aR_point=1, aR_fist=.1, aR_wz=0, fR_dz=.07)
     wl, wr = dict(b, aR_wz=26, aR_bx=.65, hd_z=8, nk_y=10), dict(b, aR_wz=-26, aR_bx=-.35, hd_z=-10, nk_y=-10); hand = dict(b, aR_th=84, aR_ph=68, aR_bd=28, aR_by=.8, aR_point=0, aR_fist=0, aR_wx=-68, hd_y=34, hd_x=-14, hd_z=6, nk_y=14, ch_y=-20)
     nail = dict(OFF, hx=-.10, hy=-.07, hr_z=13, hr_y=-10, sp_z=-9, ch_z=-7, ch_y=8, ch_x=-3, nk_y=0, hd_z=8, hd_y=22, hd_x=14, aR_hip=1, aL_th=56, aL_ph=58, aL_bd=112, aL_bx=.1, aL_by=1, aL_bz=.35, aL_fist=.38, aL_wx=22, aL_tw=150, fL_dx=.10, fR_dx=.02, fL_yaw=34, fR_yaw=12, fL_dz=.07, fR_dz=0); blow = dict(nail, aL_bd=122, aL_th=66, hd_x=6, hd_y=16, aL_fist=.15, hy=-.10)
-    return Keys([(0, wl, "smooth"), (.5, wr, "smooth"), (1, wl, "smooth"), (1.5, wr, "smooth"), (2, wl, "smooth"), (2.6, dict(b, hy=-.10), "smooth"), (3, hand, "back"), (3.8, dict(hand, hy=-.10, nk_y=20), "smooth"), (4.6, nail, "smooth"), (5.2, dict(nail, hy=-.10, aL_fist=.25), "smooth"), (5.8, blow, "smooth"), (6.4, nail, "smooth"), (7, dict(nail, hy=-.10, hr_z=16), "smooth"), (7.4, dict(b, hy=-.09), "smooth")])
+    return Keys([(0, wl, "smooth"), (.5, wr, "smooth"), (1, wl, "smooth"), (1.5, wr, "smooth"), (2, wl, "smooth"), (2.6, dict(b, hy=-.10), "smooth"), (3, hand, "back"), (3.8, dict(hand, hy=-.10, nk_y=20), "smooth"), (4.6, nail, "smooth"), (5.2, dict(nail, hy=-.10, aL_fist=.25), "smooth"), (5.8, blow, "smooth"), (6.3, nail, "smooth"), (6.7, dict(nail, hy=-.10, hr_z=16), "smooth"), (7.5, dict(b, hy=-.09), "smooth")])
 def whip(u):                                                       # hair whip: head circles, wide squat, hands on knees then up
     k = u / 2; e = 1 - bump(u, 0, .8)
     return dict(hy=-.17 - .05 * (.5 - .5 * Cs(u)), hz=-.03, hx=.05 * S(k), hr_x=12 + 6 * Cs(k), hr_z=6 * S(k), sp_x=12 + 10 * e * Cs(k), sp_z=11 * e * S(k), ch_x=6 + 14 * e * Cs(k), ch_z=15 * e * S(k), nk_x=20 * e * Cs(k), nk_z=16 * e * S(k), hd_x=24 * e * Cs(k) - 6, hd_z=22 * e * S(k), hd_y=-14 * e * S(k), aL_knee=1, aR_knee=1, aL_th=45, aR_th=45, fL_dx=.12, fR_dx=.12, fL_yaw=32, fR_yaw=32, fL_kx=.7, fR_kx=.7)
@@ -161,11 +192,11 @@ def stomp():                                                       # stomp, stom
     kn = dict(r, hx=-.07, hr_z=10, ch_y=16, hd_y=-8, hy=-.04, fL_lift=.24, fL_dz=.15, fL_pitch=14, fL_kx=.5, aR_th=70, aR_ph=70, aL_th=42, aL_ph=-30); kr = {**r, **mirror(kn)}; dn = dict(r, hy=-.15, ch_x=8, hd_x=4)
     wide = dict(r, aL_th=128, aL_ph=20, aL_bd=26, aL_by=1, aL_fist=0, aR_th=128, aR_ph=20, aR_bd=26, aR_by=1, aR_fist=0, ch_x=-8, hd_x=-14, hy=-.04); clap = dict(wide, aL_th=150, aL_ph=48, aL_bd=52, aL_bx=-1, aL_by=.5, aL_bz=.2, aR_th=150, aR_ph=48, aR_bd=52, aR_bx=-1, aR_by=.5, aR_bz=.2, hy=-.12)
     slap = dict(r, yaw=42, hr_x=12, hr_z=-14, hx=.09, ch_x=8, ch_y=16, hd_y=-44, nk_y=-14, hd_x=-6, aL_butt=1, aR_knee=0, aR_hip=1, hy=-.13)
-    return Keys([(0, dn, "smooth"), (.5, kn, "out"), (1, dn, "in"), (1.5, kr, "out"), (2, dn, "in"), (2.5, wide, "out"), (3, clap, "in"), (3.5, wide, "out"), (4, clap, "in"), (4.6, dict(slap, aL_butt=0, aL_th=70, aL_ph=-40, aL_bd=40, aL_fist=0), "smooth"), (5, slap, "in"), (5.5, dict(slap, aL_butt=0, aL_th=70, aL_ph=-40, aL_bd=40, aL_fist=0, hr_z=-6), "out"), (6, slap, "in"), (6.6, dict(r, hy=-.05), "smooth"), (7, dn, "in"), (7.5, dict(r, hy=-.05), "out")])
+    return Keys([(0, dn, "smooth"), (.5, kn, "out"), (1, dn, "in"), (1.5, kr, "out"), (2, dn, "in"), (2.5, wide, "out"), (2.95, clap, "in"), (3.35, wide, "out"), (3.75, clap, "in"), (4.5, dict(slap, aL_butt=0, aL_th=70, aL_ph=-40, aL_bd=40, aL_fist=0), "smooth"), (5, slap, "in"), (5.5, dict(slap, aL_butt=0, aL_th=70, aL_ph=-40, aL_bd=40, aL_fist=0, hr_z=-6), "out"), (6, slap, "in"), (6.6, dict(r, hy=-.05), "smooth"), (7, dn, "in"), (7.5, dict(r, hy=-.05), "out")])
 def drop():                                                        # slow wind down low, hands up the body, pop back up
     a = dict(OFF, hy=-.06, hr_z=10, hx=-.07, ch_x=-6, hd_x=-8, aL_th=165, aL_ph=20, aL_bd=60, aL_bx=-1, aL_by=.6, aL_bz=-.3, aR_th=165, aR_ph=20, aR_bd=60, aR_bx=-1, aR_by=.6, aR_bz=-.3, fL_dx=.12, fR_dx=.12, fL_yaw=36, fR_yaw=36, fL_kx=.8, fR_kx=.8)
     m = lambda hy, s, **k: dict(a, hy=hy, hx=.07 * s, hr_z=-11 * s, sp_z=8 * s, hd_z=8 * s, hd_y=10 * s, **k); low = dict(m(-.36, 0), aL_knee=1, aR_knee=1, hr_x=8, sp_x=6, hd_x=-12, ch_x=-4)
-    return Keys([(0, a, "smooth"), (1, m(-.13, 1), "smooth"), (2, m(-.21, -1), "smooth"), (3, m(-.29, 1), "smooth"), (4, low, "smooth"), (4.5, dict(low, hy=-.31), "smooth"), (5, low, "smooth"), (5.5, dict(low, hy=-.31, hr_x=20), "smooth"), (6, dict(low, hr_x=26, hy=-.30), "smooth"), (6.6, dict(a, hy=-.12, hr_x=22, sp_x=14, ch_x=10, aL_knee=.6, aR_knee=.6), "smooth"), (7.2, dict(a, hy=-.03, ch_x=-16, hd_x=-20, hr_x=-8), "back")])
+    return Keys([(0, a, "smooth"), (1, m(-.13, 1), "smooth"), (2, m(-.21, -1), "smooth"), (3, m(-.29, 1), "smooth"), (4, low, "smooth"), (4.5, dict(low, hy=-.31), "smooth"), (5, low, "smooth"), (5.5, dict(low, hy=-.31, hr_x=20), "smooth"), (5.9, dict(low, hr_x=24, hy=-.30), "smooth"), (6.5, dict(a, hy=-.17, hr_x=18, sp_x=11, ch_x=6, aL_knee=.6, aR_knee=.6), "smooth"), (7.5, dict(a, hy=-.03, ch_x=-14, hd_x=-16, hr_x=-7), "back")])
 def idle(u):                                                       # tired feet: sways, rubs the bump, hand on the aching back
     l = S(u / 8); b = .5 - .5 * Cs(u / 2)
     return dict(hx=.045 * l, hy=-.030 - .012 * b, hr_z=7 * l, hr_y=4 * S(u / 8 + .2), hr_x=-5, sp_z=-5 * l, sp_x=-4, ch_x=-3 + 2.5 * S(u / 4), ch_z=-3 * l, nk_z=-3 * l, hd_z=7 * S(u / 8 - .1), hd_y=12 * S(u / 8 + .3), hd_x=-2 + 3 * S(u / 4 + .2), aL_belly=.5 + .5 * S(u / 4), aL_under=.5 - .5 * S(u / 4), aR_back=1, fL_dx=.03, fR_dx=.05, fL_yaw=16, fR_yaw=24)
@@ -212,8 +243,9 @@ def secondary(rig, QX):
             fi = (st - F * sub * 2) // sub; Q0, X0 = QX[fi % F]
             for k in JIG: loc[fi][k] = Q0[rig.p[I[k]]].T @ J[k][0]
             tips.append([pts[c][0].copy() - pts[c][0][0] for c in range(len(CH))])
-    for c in range(len(CH)):                                                   # a touch of smoothing, periodic
-        a = np.array([t[c] for t in tips[:F]]); a = .25 * np.roll(a, 1, 0) + .5 * a + .25 * np.roll(a, -1, 0)
+    for c in range(len(CH)):                                                   # a touch of smoothing, periodic (the ponytail is heavy: more)
+        a = np.array([t[c] for t in tips[:F]])
+        for _ in range(6 if c == 0 else 1): a = .25 * np.roll(a, 1, 0) + .5 * a + .25 * np.roll(a, -1, 0)
         for f in range(F + 1): tips[f][c] = a[f % F]
     for fi in range(F + 1):
             Q0, X0 = QX[fi % F]
