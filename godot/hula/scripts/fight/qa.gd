@@ -425,6 +425,7 @@ func _tech2(L) -> void:
 	_air_grabs(L)
 	_air_rules(L)
 	_swift(L)
+	_feel(L)
 	_strings(L)
 	_techs(L)
 	_feints(L)
@@ -764,6 +765,40 @@ func _swift(L) -> void:
 		if L.jake.st in ["hurt", "tumble"]: was = L.jake.push; break
 		_go(L, 1)
 	ck("...and it happens in a real run-up", mv == "dashatk" and was.x > d0.x + 2.0, "%s %s" % [mv, was]); _go(L, 100)
+
+# the feel pass: dash speed carries into a jump, whiffed strong moves commit longer, and parry timing matters both ways
+func _feel(L) -> void:
+	var h = L.hero; var j = L.jake
+	_ready_(L, -5.0); _jake(L, 7.0); _ax(0, 1.0); _go(L, 4); var ground_v: float = h.vel.x
+	_btn(3, true); _go(L, 1); _btn(3, false)
+	var k := 0
+	while h.st != "air" and k < 8: _go(L, 1); k += 1
+	var air_v: float = h.vel.x
+	_go(L, 8); var drift_v: float = h.vel.x
+	ck("a dash jump carries the ground speed", h.st == "air" and ground_v > 9.5 and air_v > 9.0 and drift_v > 8.7, "ground %.2f air %.2f after 8 %.2f" % [ground_v, air_v, drift_v])
+	_btn(3, true); _go(L, 1); _btn(3, false); _go(L, 1)
+	ck("...and the double jump keeps it", h.clip == "djump" and h.vel.x > 8.7, "%s %.2f" % [h.clip, h.vel.x])
+	_ax(0, 0.0); _go(L, 90)
+	var lock := []
+	for far in [20.0, 1.2]:
+		_ready_(L, 0.0); _jake(L, far); j.ground = true; j.plat = 0; j.vel = Vector2.ZERO
+		h.attack("fsmash"); _go(L, 16)
+		var out_at := -1.0; var paid := false; var touched := false
+		for i in 60:
+			paid = paid or h.whiff_paid; touched = touched or h.move_connected
+			var before: float = h.cf
+			_btn(3, true); _go(L, 1); _btn(3, false)
+			if h.st != "attack": out_at = before + 1.0; break
+		lock.append([out_at, paid, touched]); _go(L, 60)
+	ck("a whiffed smash stays committed longer; a hit is free to act", lock[0][1] and not lock[0][2] and lock[1][2] and not lock[1][1] and lock[1][0] < 36.0 and lock[0][0] >= 38.0 and lock[0][0] <= 44.0, str(lock))
+	_ready_(L, 0.0); _jake(L, 1.0); _ax(5, 1.0); _go(L, 14); _ax(5, 0.0); _go(L, 2)
+	var was: String = h.st
+	L.strike(j, h, _atk(8, 40, 20, 30), -1, h._mid())
+	ck("a shield let go in time still parries", was == "gdrop" and h.st == "guard" and h.pct == 0.0 and j.lag >= 12 and h.meter >= 10.0, "%s -> %s pct %.0f lag %d meter %.0f" % [was, h.st, h.pct, j.lag, h.meter]); _go(L, 60)
+	_ready_(L, 0.0); _jake(L, 1.0); _ax(5, 1.0); _go(L, 14); _ax(5, 0.0); _go(L, 9); _btn(3, true); _go(L, 2); _btn(3, false)
+	var stuck: bool = h.st == "gdrop"
+	L.strike(j, h, _atk(8, 40, 20, 30), -1, h._mid())
+	ck("a mistimed shield release leaves him open", stuck and h.pct > 0.0, "%s pct %.0f" % [h.st, h.pct]); _go(L, 60)
 
 # slipping out of a string in the freeze, and getting heavier the longer one goes on
 func _riser(L, tap: Vector2, read := Vector2.ZERO, at := 1) -> Array:

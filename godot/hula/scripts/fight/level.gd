@@ -365,14 +365,15 @@ func _hits() -> void:
 			if q.by.team == b.team: continue
 			for x in b.active():
 				var at: String = b.nm(x[1].bone)
-				if b.rig.pts.has(at) and _2(b.rig.pts[at]).distance_to(q.p) < x[1].radius + .4: _return_shot(q, b); break
+				if b.rig.pts.has(at) and _2(b.rig.pts[at]).distance_to(q.p) < x[1].radius + .4: b.move_connected = true; _return_shot(q, b); break
 func _bubble(b) -> float: return 1.18 * lerpf(.55, 1.0, b.shield / 50.0)
 
 func strike(b, o, atk, dir: int, p: Vector2, how := "", freeze := true) -> void:
 	atk = atk.duplicate(); atk.at = p; atk.how = how
+	if b: b.move_connected = true      # on-hit and on-shield stay tight
 	var d: float = atk.damage; var kind: String = atk.effect; var a: float = atk.launch_angle
 	var ang := deg_to_rad(a); var v := Vector2(cos(ang) * dir, sin(ang))
-	if o.st == "guard" and o.ps > 0: powershield(b, o, p, freeze); return
+	if o.st in ["guard", "gdrop"] and o.ps > 0: powershield(b, o, p, freeze); return
 	# a worn shield no longer covers all of him: a hit outside it goes in
 	if o.st in ["guard", "guardhit"] and not (how == "" and p.distance_to(o._mid()) > _bubble(o) + .12):
 		o.guard_hit(d, dir); (guard_m[o.slot].material_override as ShaderMaterial).set_shader_parameter("hit", 1.0); sfx("guard", o); fx.star(p, .6, Color("9fe8ff")); fx.burst(p, Color("9fe8ff"), 8, 6.0)
@@ -389,11 +390,16 @@ func strike(b, o, atk, dir: int, p: Vector2, how := "", freeze := true) -> void:
 	b.lag = maxi(b.lag, l); o.lag = int((l + 1) * .67) if ducked else l + 1; cam_kick(.05 + d * .012)
 	# is this the one? the last life, and he is not coming back from it
 	if not practice and o.stocks == 1 and flies and not final_ko and fighters.all(func(x): return x == o or x.team != o.team or x.stocks <= 0) and standing().size() == 2 and _dies(o): final_ko = true; slow = .16; slow_t = .85; flash = 1.0; flash_c = Color("ff2030"); sfx("ko", b); say("FINISH!", Color("ff4040"), .8, 60)
-# the shield raised just as it landed: nothing lost, no push, free at once
+# the parry: shield raised or released this close to the hit. Nothing lost, no push, meter gained, big frame advantage
 func powershield(b, o, p: Vector2, freeze := true) -> void:
-	o.ps = 1; o.psc = 24; o.tap_guard = false; o.meter = minf(100.0, o.meter + 6.0)
-	if freeze: b.lag = 9; o.lag = 3
-	sfx("reflect", o); fx.ring(p, 1.2, Color.WHITE); fx.star(p, .9, Color.WHITE); say_at(o._mid() + Vector2(0, 1.4), "POWERSHIELD!", Color.WHITE)
+	if b: b.move_connected = true
+	o.ps = 1; o.psc = 24; o.tap_guard = false; o.parry_open = 0; o.meter = minf(100.0, o.meter + 10.0)
+	if o.st in ["gdrop", "guardhit"] or (o.st == "guard" and not o.cmd.down("dodge")):
+		o.st = "guard"; o.f = 0.0; o.play("guard")      # a release parry snaps back into the ready pose
+	if freeze:
+		if b: b.lag = maxi(b.lag, 12)
+		o.lag = 2
+	sfx("reflect", o); fx.ring(p, 1.2, Color.WHITE); fx.star(p, .9, Color.WHITE); say_at(o._mid() + Vector2(0, 1.4), "PARRY!", Color("ffe066"))
 # the meters, the numbers that pop off him, the controller shaking
 func _on_hit_landed(b, o, atk) -> void:
 	var d: float = atk.damage
@@ -542,7 +548,7 @@ func _bullets() -> void:
 		if int(q.life * 60.0) % 2 == 0: fx.add(fx.G, Vector3(q.p.x, q.p.y, 0), Vector3.ZERO, .16, .16, -.5, col, 0)
 		for o in foes(q.by):
 			if o.st in ["dead", "scene", "float"]: continue
-			if o.st == "guard" and o.ps >= 3 and q.p.distance_to(o._mid()) < _bubble(o) + .25: powershield(q.by, o, q.p, false); q.atk.damage *= .3125; _return_shot(q, o); break      # the first two frames send it straight back, at half strength
+			if o.st in ["guard", "gdrop"] and o.ps > 0 and q.p.distance_to(o._mid()) < _bubble(o) + .25: powershield(q.by, o, q.p, false); q.atk.damage *= .3125; _return_shot(q, o); break      # parry window sends it straight back, at half strength
 			if o.st in ["guard", "guardhit"] and q.p.distance_to(o._mid()) < _bubble(o) + .1: strike(q.by, o, q.atk, int(signf(q.v.x)), q.p, "", false); q.life = -1.0; break
 			o.hurtbox.refresh(o.rig.pts)
 			if o.hurtbox.touch(q.p - q.v * DT, q.p, q.atk.radius) != null:

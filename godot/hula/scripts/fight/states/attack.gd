@@ -5,6 +5,11 @@ const Fighter = preload("res://scripts/fight/fighter.gd")
 func step(me: Fighter) -> void:
 	var n := int(me.cf); var flying: bool = me.mv.get("air", false) or (me.mv.get("any", false) and not me.ground)
 	if me._feint(): return
+	# whiff lag: once the last hitbox has switched off without touching anybody, a strong attack owes extra recovery
+	if me.strong() and not me.whiff_paid and not me.move_connected:
+		if not me.hitbox.live().is_empty(): me.had_active = true
+		elif me.had_active and me.cf > me.whiff_end + 0.5:
+			me.whiff_paid = true; me.whiff_extra = me.whiff_frames()
 	# a hit dragged into a direction, or a jab that is held, turns into a smash
 	if not me.cmd.down("attack"): me.let_go = true
 	if me.cmd.aim.length() > 0.2 and me.cmd.peek("smash", 2):
@@ -142,11 +147,18 @@ func step(me: Fighter) -> void:
 	# smash IASA: return control right after the follow-through instead of freezing through long endlag
 	if me.ground and me.mv.get("smash", false) and me.charge < 0.0:
 		var iasa: int = int(me.mv.get("iasa", maxi(26, int(me.frames.get_animation(me.move).length * 60.0) - 18)))
-		if n >= iasa:
+		if me.whiff_paid: iasa += me.whiff_extra      # a whiffed smash stays committed for its extra recovery
+		if n >= iasa and me.whiff_lag == 0:
+			me.whiff_extra = 0      # the extra whiff recovery was served through the extended IASA, not twice at the end
 			if me._ground_actions(): return
 			if absf(s.x) > 0.35 or (s.y < -0.62 and absf(s.x) < 0.6):
 				me.act("idle"); me._steer(); return
 	if me.move_over:
+		if me.whiff_paid and me.whiff_extra > 0 and me.whiff_lag == 0:
+			me.whiff_lag = me.whiff_extra; me.whiff_extra = 0
+		if me.whiff_lag > 0:
+			me.whiff_lag -= 1
+			return      # hold the recovery pose for the extra whiff frames
 		if me.mv.get("helpless", false): me.helpless = true
 		if me.ground: me.act("crouch" if me.move == "dtilt" and me.cmd.stick.y < -0.6 else "idle")
 		else: me._air("fall")

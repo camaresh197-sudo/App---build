@@ -45,11 +45,13 @@ func _guard(me: Fighter) -> void:
 	if me.psc == 0 and not me.L.holding(me) and me.cmd.take("attack"): me.grab(); return      # shield grab: A does it too
 	if me.cmd.peek("smash") or me.cmd.peek("attack") or me.cmd.peek("special") or me.cmd.peek("power") or me.cmd.peek("grab"):
 		if me._ground_actions(): return
-	if not me.cmd.down("dodge") and me.f > 4 and not (me.tap_guard and me.dodge_cd > 0): me.act("gdrop", "idle")      # tapped a touch too soon after the last one: the dodge still comes
-# the shield coming down: only a jump gets out early (a powershield skips all of it)
+	if not me.cmd.down("dodge") and me.f > 4 and not (me.tap_guard and me.dodge_cd > 0) and me.psc == 0:
+		me.act("gdrop", "idle"); me.ps = me.PS_WINDOW      # releasing the shield is a 6-frame parry window too
+# the shield coming down: a jump gets out early, but a mistimed release leaves him completely open
 func _drop(me: Fighter) -> void:
 	if _out(me): return
 	me.vel.x = move_toward(me.vel.x, 0.0, me.ST.fric * me.DT)
+	if me.parry_open > 0: return      # no jump, no move, no shield: just punish
 	if me.cmd.take("jump"): me.act("squat"); return
 	if me.f >= me.DROP_LAG: me.act("idle")
 func _guardhit(me: Fighter) -> void:

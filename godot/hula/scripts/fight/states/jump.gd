@@ -13,7 +13,9 @@ func step(me: Fighter) -> void:
 		var sh_atk: bool = not me.tap_jumped and not sh_smash and me.cmd.take("attack")
 		var hop := not me.cmd.down("jump") or sh_smash or sh_atk
 		me.tap_jumped = false
-		me.ground = false; me.vel.y = (me.ST.hop if hop else me.ST.jump); me.vel.x = clampf(me.vel.x + me.cmd.stick.x * 2.0, -me.ST.air * 1.15, me.ST.air * 1.15) * me.spd(); me.jumps = 1; me.fast = false
+		me.ground = false; me.vel.y = (me.ST.hop if hop else me.ST.jump)
+		var carry: float = maxf(me.ST.air * 1.15, absf(me.vel.x))      # a dash jump keeps its ground speed
+		me.vel.x = clampf(me.vel.x + me.cmd.stick.x * 2.0, -carry, carry) * me.spd(); me.jumps = 1; me.fast = false; me.hit_fall = false
 		me._air("jump"); me.L.fx.ring(me.pos + Vector2(0, 0.05), 0.9, Color(1, 1, 1, 0.5), true); me.L.fx.dust(me.pos, 0, 6); me.L.sfx("jump", me)
 		if sh_smash: me._aerial(me.cmd.aim if me.cmd.aim.length() > 0.2 else me.cmd.stick)
 		elif sh_atk: me._aerial(me.cmd.stick)

@@ -6,7 +6,7 @@ const A = preload("res://scripts/fight/anim.gd")
 const AttackData = preload("res://scripts/fight/attack_data.gd")
 const Jm = preload("res://scripts/fight/moves_jake.gd")
 static func V(x: float, y: float, z: float) -> Vector3: return Vector3(x, y, z)
-const STATS := {"weight": 116.0, "walk": 2.7, "run": 7.6, "dash": 8.6, "air": 6.4, "air_acc": 36.0, "fric": 44.0, "grav": 46.0, "jump": 17.8, "hop": 12.1, "djump": 17.0, "fall": 14.2, "ffall": 21.8, "stride": 2.4, "power": 1.04, "squat": 3.0, "getup": 26.0, "voice": 1.02, "scale": 0.95, "h": 2.15, "w": 0.46}
+const STATS := {"weight": 102.0, "walk": 2.9, "run": 8.4, "dash": 9.4, "air": 7.1, "air_acc": 43.0, "fric": 47.0, "grav": 43.0, "jump": 18.8, "hop": 12.8, "djump": 18.2, "fall": 13.6, "ffall": 21.2, "stride": 2.6, "power": 0.94, "squat": 3.0, "getup": 24.0, "voice": 1.02, "scale": 0.95, "h": 2.15, "w": 0.46}
 
 static func clips() -> Dictionary:
 	var o: Dictionary = Jm.clips()

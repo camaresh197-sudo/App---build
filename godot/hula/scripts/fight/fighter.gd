@@ -8,10 +8,12 @@ const Grab = preload("res://scripts/fight/grips.gd")
 const Roster = preload("res://scripts/fight/roster.gd")
 const DT := 1.0 / 60.0
 const SMASH_AT := 0.55          # the stick pushed over this far turns an attack into a smash
-const BUF := 7                 # a press is remembered this many frames
 
 # what the player (pad.gd) or the computer (brain.gd) wants this frame
 class Cmd:
+	# crisp, separate input buffers: attacks 3-5 frames, a little longer for jump/special/drop
+	const BUF := 4
+	const FRAMES := {"attack": 4, "smash": 4, "special": 5, "grab": 4, "gun": 4, "jump": 5, "dodge": 3, "power": 3, "taunt": 3, "drop": 5}
 	var stick := Vector2.ZERO      # y up
 	var smash := Vector2.ZERO      # the smash stick or the dragged smash button, y up; zero = let go
 	var aim := Vector2.ZERO        # where the smash stick pointed when it was pressed; zero = use the stick
@@ -32,10 +34,12 @@ class Cmd:
 		flick += 1; dash += 1; snap += 1
 		for a in buf: buf[a] += 1
 		for a in last: last[a] += 1
-	func take(a: String, n := BUF) -> bool:
-		if int(buf.get(a, 99)) <= n: buf[a] = 99; return true
+	func _window(a: String, n: int) -> int:
+		return n if n >= 0 else int(FRAMES.get(a, BUF))
+	func take(a: String, n := -1) -> bool:
+		if int(buf.get(a, 99)) <= _window(a, n): buf[a] = 99; return true
 		return false
-	func peek(a: String, n := BUF) -> bool: return int(buf.get(a, 99)) <= n
+	func peek(a: String, n := -1) -> bool: return int(buf.get(a, 99)) <= _window(a, n)
 	func down(a: String) -> bool: return bool(held.get(a, false))
 
 @onready var machine: Node = $StateMachine
@@ -123,7 +127,9 @@ const DODGE_CD := 12         # 0.2 s after a dodge before the next one
 const TAP := 10              # the shield button let go this soon was a dodge
 const DI_MAX := 0.26         # how far (radians) the stick bends a launch
 # the advanced techniques (docs/FIGHT_MOVES.md), in frames
-const PS_WINDOW := 4         # powershield: raised this close to the hit
+const PS_WINDOW := 6         # parry: raised or released this close to the hit
+const PARRY_WHIFF := 5       # a mistimed parry leaves him completely open this many frames
+const WHIFF_LAG := 4         # base extra frames when a strong attack misses
 const LCANCEL := 7           # shield or grab this soon before landing halves an aerial's landing lag
 const METEOR_WINDOW := 16    # jump this soon after a meteor smash to recover
 const WAVE_LAG := 10         # landing out of an air dodge
@@ -160,6 +166,8 @@ const TECH_LOCK := 40        # ...and not pressed already within this long
 const DROP_LAG := 15.0       # letting go of the shield
 const AUTO_END := 8          # an aerial landing this close to its end lands like nothing
 const MASH := 4              # frames each input takes off a grab or a dizzy
+const CARRY_FRIC := 2.5      # m/s²: how slowly a jump keeps its grounded dash speed
+const AIR_FRIC := 4.0        # m/s²: how slowly it bleeds off with no stick held
 var dodge_cd := 0
 var tap_guard := false
 var perfect := 0
@@ -181,7 +189,15 @@ var grab_cd := 0                # frames he cannot be grabbed again
 var tdir := "f"                 # which throw
 var spin := 0.0                 # drawing only: swung round during the back throw...
 var depth := 0.0                # ...and the swung one passes behind
-var ps := 0                      # frames left in which the shield just raised is a powershield
+var ps := 0                      # frames left in which the shield just raised or released is a parry
+var parry_open := 0              # frames a mistimed parry leaves him open (no shield)
+var move_connected := false      # the current attack touched somebody (hit or shield)
+var whiff_paid := false          # this move is confirmed to have whiffed
+var whiff_extra := 0             # extra recovery frames owed by a whiff
+var whiff_lag := 0               # extra whiff recovery frames still to serve
+var whiff_end := 0.0             # frame of the move's last active hitbox
+var had_active := false          # the hitbox has been live during this move
+var hit_fall := false            # hit-fall queued during an aerial's hitlag
 var slide := 0                   # frames of the long slide after a wavedash
 var meteor := 0                  # hit by a meteor smash: frames left to jump out of it
 var dashgrab := false            # grabbed out of a dash: slower to recover
@@ -223,6 +239,7 @@ func act(s: String, c := "", r := 1.0) -> void:
 	if not (s in ["hold", "throw"]): airgrab = false
 	slam = false; techroll = false; roll = 0.0
 	hitbox.clear(); move_over = false; tap_guard = false; sidestep = false; spin = 0.0; depth = 0.0; st = s; f = 0.0; move = ""; mv = {}; rate = r; charge = 0.0
+	whiff_paid = false; whiff_extra = 0; whiff_lag = 0; had_active = false; hit_fall = false; parry_open = 0
 	play(c if c != "" else s)
 func play(c: String, r := -1.0) -> void:
 	if r >= 0.0: rate = r
@@ -236,6 +253,8 @@ func _cl() -> Dictionary:
 
 func attack(m: String) -> void:
 	angle = 0; sweep = {}; tap_guard = false; st = "attack"; f = 0.0; move = m; mv = C[m]; did = {}; charge = 0.0; rate = 1.0; landlag = 0.0; let_go = false
+	move_connected = false; whiff_paid = false; whiff_extra = 0; whiff_lag = 0; had_active = false; hit_fall = false; parry_open = 0
+	whiff_end = _last_active(m) if strong() else 0.0
 	play(m)
 	hitbox.arm(mv.get("hit", [])); move_over = false; frames.play(m); _key()
 	if mv.get("smash", false): stats.smash += 1
@@ -244,6 +263,23 @@ func attack(m: String) -> void:
 		L.fx.star(_mid() + Vector2(-face * 0.35, 0.45), 0.8, Color("ffe066") if mv.get("smash", false) else Color("ff9df0"))
 func masked() -> bool: return st == "airdodge" and f < MASK
 func big() -> bool: return mv.get("smash", false) or move in HEAVY
+# strong attacks that pay whiff recovery: smashes, the five aerials and dash attack
+func strong() -> bool: return mv.get("smash", false) or move in ["nair", "fair", "bair", "uair", "dair", "dashatk"]
+func whiff_frames() -> int:
+	if mv.get("smash", false): return WHIFF_LAG * 2
+	if move in ["fair", "bair", "dair"]: return WHIFF_LAG + 2
+	return WHIFF_LAG
+# last frame any of the move's hitbox shapes is switched on (FrameData keeps this in the animation tracks)
+func _last_active(m: String) -> float:
+	if not frames.has_animation(m): return 0.0
+	var a: Animation = frames.get_animation(m)
+	var last := 0.0
+	for i in a.get_track_count():
+		var p := str(a.track_get_path(i))
+		if p.contains("Hitbox/Hit") and p.ends_with(":disabled"):
+			for k in a.track_get_key_count(i):
+				if not bool(a.track_get_key_value(i, k)): last = maxf(last, a.track_get_key_time(i, k))
+	return last * 60.0
 # the wind-up was a lie: a jump out of it, a hop if the button is only tapped
 func _feint() -> bool:
 	if not big() or cf >= FEINT or cf >= float(mv.get("hold", 99)) or not cmd.peek("jump") or float(cmd.last.get("jump", 99)) > f: return false
@@ -269,6 +305,8 @@ func step() -> void:
 		if st in ["hurt", "tumble"] and f == 0.0:
 			if string: _nudge()
 			else: _sdi()
+		if st == "attack" and not ground and mv.get("air", false) and cmd.stick.y < -0.5: hit_fall = true
+		if lag == 0 and hit_fall: _hit_fall()
 		return
 	shake = 0.0
 	var d4 := dir4(cmd.stick, dir_was)
@@ -276,7 +314,10 @@ func step() -> void:
 	dir_was = d4
 	if grab_cd > 0: grab_cd -= 1
 	if jump_lock > 0: jump_lock -= 1
-	if ps > 0: ps -= 1
+	if ps > 0:
+		ps -= 1
+		if ps == 0 and st == "gdrop" and parry_open == 0: parry_open = PARRY_WHIFF      # let go at the wrong time: wide open
+	elif parry_open > 0: parry_open -= 1
 	if slide > 0: slide -= 1
 	if psc > 0: psc -= 1
 	if meteor > 0: meteor -= 1
@@ -457,11 +498,21 @@ func _dash(d: int) -> void:
 	face = d; run_dir = d; back_run = false; pivot = false; act("dash"); vel.x = d * ST.dash * spd(); L.fx.dust(pos, -d, 6); L.sfx("dash", self)
 
 # ---------- in the air
-func _air(c: String) -> void: hitbox.clear(); st = "air"; f = 0.0; move = ""; mv = {}; rate = 1.0; play(c)
+func _air(c: String) -> void:
+	hitbox.clear(); st = "air"; f = 0.0; move = ""; mv = {}; rate = 1.0; play(c)
+	whiff_paid = false; whiff_extra = 0; whiff_lag = 0; had_active = false; hit_fall = false
+# fast-fall queued during the hitlag of a landed aerial: starts the moment the freeze ends
+func _hit_fall() -> void:
+	hit_fall = false
+	if ground or st != "attack" or not mv.get("air", false): return
+	fast = true; vel.y = minf(vel.y, -float(ST.ffall)); L.fx.star(pos + Vector2(0, 1.0), 0.5, Color.WHITE)
 func _drift(k := 1.0) -> void:
 	var s := cmd.stick
-	if absf(s.x) > 0.2: vel.x = move_toward(vel.x, s.x * ST.air * spd() * k, ST.air_acc * DT * k)
-	else: vel.x = move_toward(vel.x, 0.0, 9.0 * DT)
+	if absf(s.x) > 0.2:
+		var want: float = s.x * ST.air * spd() * k
+		if signf(vel.x) == signf(want) and absf(vel.x) > absf(want): vel.x = move_toward(vel.x, want, CARRY_FRIC * DT)      # dash speed carries, only easing off slowly
+		else: vel.x = move_toward(vel.x, want, ST.air_acc * DT * k)
+	else: vel.x = move_toward(vel.x, 0.0, AIR_FRIC * DT)
 	if s.y < -0.7 and cmd.flick < 6 and vel.y < 2.0 and not fast: fast = true; vel.y = -ST.ffall; L.fx.star(pos + Vector2(0, 1.0), 0.5, Color.WHITE)
 func _air_actions() -> bool:
 	var s := cmd.stick
@@ -480,7 +531,12 @@ func _air_actions() -> bool:
 		else: vel.y = maxf(vel.y, 1.0)
 		L.sfx("dodge", self); return true
 	if cmd.peek("jump") and jumps > 0 and jump_lock == 0:
-		cmd.take("jump"); jumps -= 1; fast = false; vel.y = ST.djump; vel.x = cmd.stick.x * ST.air * spd(); push *= 0.4
+		cmd.take("jump"); jumps -= 1; fast = false; vel.y = ST.djump
+		var dj: float = cmd.stick.x * ST.air * spd()
+		if absf(cmd.stick.x) > 0.2:
+			if signf(vel.x) == signf(dj) and absf(vel.x) > absf(dj): dj = vel.x      # carried speed survives the double jump too
+		else: dj = vel.x * 0.8
+		vel.x = dj; push *= 0.4
 		_air("djump"); L.fx.ring(pos, 1.0, Color("7fe8ff"), true); L.sfx("djump", self); return true
 	return false
 func _aerial(s: Vector2) -> void:
@@ -524,7 +580,7 @@ func _break() -> void:
 func momentum() -> Vector2:
 	if st != "attack": return Vector2.ZERO
 	var v := vel
-	if mv.has("lunge"): v.x = 0.0
+	if mv.has("lunge") or (ground and mv.get("smash", false)): v.x = 0.0      # planted smashes do not pass on their slide
 	for q in mv.get("vel", []):
 		if q[1] != null and move != "dashatk": v.x = 0.0
 		if q[2] != null: v.y = 0.0
@@ -680,6 +736,7 @@ func _try_land(from: Vector2, v: Vector2) -> void:
 		if st == "attack":
 			ll = float(mv.get("land", 6)) if cf > 4 else 5.0
 			if mv.get("air", false) and cf >= frames.get_animation(move).length * 60.0 - AUTO_END: ll = 4.0      # auto-cancel
+			if whiff_paid: ll += float(whiff_lag if whiff_lag > 0 else whiff_extra)      # a whiffed strong aerial pays its recovery on landing
 			if mv.get("air", false) and cf > 4 and (cmd.peek("dodge", LCANCEL) or cmd.peek("grab", LCANCEL)):
 				cmd.take("dodge"); cmd.take("grab"); ll = ceilf(ll * 0.5); lcancels += 1; L.sfx("click", self); L.fx.ring(pos + Vector2(0, 0.1), 0.8, Color("9fe8ff"), true)
 		elif st == "airdodge":
