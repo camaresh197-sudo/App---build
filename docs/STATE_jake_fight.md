@@ -121,6 +121,8 @@ User: "This will be up to four players. Allow multiple controller support". Aske
 together against Jake); which fighters: "More characters are being made right now"; push the dodge/grab/sound update first: "Wait" (all goes out together).
 - User, 2026-12-27: "Yes, test level only, then push": the lobby and four players are on 2-1 `a2_0` JAKE'S SECOND HELPING (TEST) only (`level.test`), and every
   fight there ends back in the lobby. The real level `a2_4b` is one player against Jake. PRACTICE (first choice) is the old test stage.
+- User, 2026-12-27: "It only let's me pick the hero": Jake can be chosen in every mode now; a player 1 Jake wears gold against Jake (`TWIN_SKIN`), and the intro is skipped.
+- User, same evening: "Open up all the characters in all the modes" / "There should be five". Only hero and jake exist in `roster.gd`; the other three were on no branch, release or issue on 2026-12-28. Every fighter gets `coop` true.
 - `lobby.gd`: the test level opens on it. Each controller that presses A takes the next of four places; keyboard and touch are one player
   between them. PRACTICE / ALL VS JAKE / FREE-FOR-ALL / TEAMS (LB RB), fighter (left right), team (up down), Y computer, X its fighter, B back. Everybody ready = go.
 - `level.gd`: `fighters`, `pads`, `brains` instead of hero/jake; `foes(b)` is who he can hit (no friendly fire); `b.foe` is whoever is nearest, or the

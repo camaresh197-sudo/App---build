@@ -879,6 +879,15 @@ func _party(pics: bool) -> void:
 	Lob.last = {}; L = _lobby([0], 1); L.lobby.leave(1); L.lobby.join(Pad_.LOCAL); ck("the screen can sit down beside a controller", L.lobby.humans().size() == 2 and L.lobby.seats[1].dev == Pad_.LOCAL, ""); _tap(0, JOY_BUTTON_A); L.lobby._finger(1); ck("...and they fight, one pad each", L.lobby == null and L.pads[0].only == 0 and L.pads[1].only == Pad_.LOCAL and L.pad == L.pads[1], ""); _go(L, 150)
 	px = L.fighters[1].pos.x; _pa(0, 0, 1.0); _go(L, 20); _pa(0, 0, 0.0); ck("...the controller does not move the one on the screen", absf(L.fighters[1].pos.x - px) < .01, "")
 	m.start_run("a2_4b", 0); L = m.boss; ck("the real level: no lobby, one player, Jake and his intro", not L.test and not L.practice and L.lobby == null and L.solo and L.cut.on and L.fighters.size() == 2 and not L.brain.dummy and L.pads[0].only == Pad_.ANY and L.jake.lives == 3, L.phase); _go(L, 60)
+	# somebody plays Jake
+	for how in [-1, 0]:
+		Lob.last = {}; Lob.rematch = false; L = _lobby([0], how); _tap(0, JOY_BUTTON_DPAD_RIGHT); ck("Jake can be chosen in %s" % L.lobby.mode, L.lobby.seats[0].who == "jake" and L.lobby.models[0].skin == 5, str(L.lobby.seats[0]))
+		if pics: await _pic(L, "lobby_jake%d" % (how + 1))
+		_tap(0, JOY_BUTTON_A); ck("...and he goes in, in another coat", L.lobby == null and not L.cut.on and L.hero.who == "jake" and L.jake.who == "jake" and L.hero.skin != L.jake.skin and L.hero.human, L.phase); _go(L, 150); L.brain.off = true
+		if pics: await _pic(L, "jake_jake%d" % (how + 1))
+		var p0: float = L.jake.pct; _tap(0, 2); var shots := 0; for i in 60: _go(L, 1); shots = maxi(shots, L.bullets.size() + int(L.jake.pct > p0))      # point blank they land at once
+		ck("...X fires his guns", shots > 0, "%d" % shots); _go(L, 60); L.hero.pos = Vector2(-.5, 0); L.jake.pos = Vector2(.5, 0); L.hero.face = 1; L.hero.act("idle"); L.jake.act("idle"); L.jake.pct = 0.0; L.jake.inv = 0; _tap(0, 0); _go(L, 20); ck("...and A hits the other one", L.jake.pct > 0.0, "%.0f%%" % L.jake.pct)
+		if how == 0: L.jake.stocks = 1; L.jake.pos = Vector2(40, 0); L.jake.ground = false; _go(L, 220); ck("...and he can win", L.phase == "end" and L.winners == [L.hero], L.phase); if pics: await _pic(L, "jake_wins")
 	# four controllers
 	L = _lobby([3, 0, 5, 1], 1); var lb = L.lobby
 	ck("four controllers take four places in the order they press", lb.seats.map(func(q): return q.dev) == [3, 0, 5, 1] and L.fighters.size() == 4, str(lb.seats)); _tap(7, JOY_BUTTON_A); ck("a fifth has no place", lb._find(7) < 0 and lb.note != "", lb.note)

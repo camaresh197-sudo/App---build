@@ -7,8 +7,8 @@ import numpy as np
 from PIL import Image
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../godot/hula")
 OUT = os.path.join(R, "art/fight/skins"); SIZE = 1024
-# player 2 blue, 3 green, 4 purple, and 4 = the red team: hue in degrees, colourfulness x, brightness x
-DYE = {1: (214, .95, 1.10), 2: (132, .85, .88), 3: (276, .80, 1.05), 4: (354, 1.0, .95)}
+# player 2 blue, 3 green, 4 purple, 4 = the red team, 5 = gold, for a player 1 who is the same as the one they fight: hue in degrees, colourfulness x, brightness x
+DYE = {1: (214, .95, 1.10), 2: (132, .85, .88), 3: (276, .80, 1.05), 4: (354, 1.0, .95), 5: (47, 1.0, 1.45)}
 JOBS = [("hero", "suit", "art/hero_outfit_albedo.png", (342, 9), .50, 1.0),
         ("jake", "coat", "art/jake_coat_albedo.jpg", (0, 60), .15, 1.15), ("jake", "fur", "art/jake_fur.png", (0, 60), .15, 1.15)]
 
@@ -28,7 +28,7 @@ for who, key, src, (lo, hi), smin, light in JOBS:
     c = ((h - lo) % 360) <= ((hi - lo) % 360); w = (c * np.clip((s - smin) / .12, 0, 1))[..., None]
     mid = (lo + ((hi - lo) % 360) / 2) % 360; off = ((h - mid + 180) % 360) - 180      # what variation of hue there was stays, softer
     for n, (hue, cs, cv) in DYE.items():
-        if n == 4 and who == "hero": continue      # he is red already
+        if n >= 4 and who == "hero": continue      # he is red already, and nobody fights him as the boss
         o = a * (1 - w) + rgb((hue + off * .4) % 360, np.clip(s * cs, 0, 1), np.clip(v * cv * light, 0, 1)) * w
         q = Image.fromarray((o * 255 + .5).astype(np.uint8))
         if al is not None and np.asarray(al).min() < 255: q.putalpha(al.resize((SIZE, SIZE), Image.LANCZOS))

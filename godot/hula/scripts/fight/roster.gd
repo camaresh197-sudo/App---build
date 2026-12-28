@@ -9,11 +9,13 @@ extends RefCounted
 #   coop   can be one of the players against Jake
 const LIST := {
 	"hero": {"name": "VAQUERO", "scale": 1.10, "body": 1.0, "gap": .45, "out": .97, "head": .88, "size": {"w": .225, "ch": .19, "th": .135, "kn": .08}, "tube": [.235, .20, .16], "coop": true},
-	"jake": {"name": "JAKE", "scale": 1.12, "body": 1.12, "gap": .40, "out": .78, "head": .94, "size": {"w": .215, "ch": .18, "th": .10, "kn": .08}, "tube": [.225, .20, .19], "coop": false},
+	"jake": {"name": "JAKE", "scale": 1.12, "body": 1.12, "gap": .40, "out": .78, "head": .94, "size": {"w": .215, "ch": .18, "th": .10, "kn": .08}, "tube": [.225, .20, .19], "coop": true},
 }
 const MAX_PLAYERS := 4
 # players 1 to 4, then the one they all fight together. A player's outfit is dyed to match (skin 0 = as he is); in teams it is the team's colour
 const TEAM_SKIN := [4, 1]
+const BOSS := "jake"            # who they all fight together...
+const TWIN_SKIN := 5            # ...and what a player 1 wears who chose the same one
 const COL := [Color("ffcf3a"), Color("4aa8ff"), Color("5fe06a"), Color("c78bff"), Color("ff4a5e")]
 const TEAM := [Color("ff5a4a"), Color("4aa8ff")]
 const TEAM_NAME := ["RED TEAM", "BLUE TEAM"]
@@ -42,5 +44,5 @@ static func dye(who: String, skin: int, meshes: Array, textures: Dictionary, tin
 			if not done.has(mt):
 				var c: BaseMaterial3D = mt.duplicate(); c.set_meta("was", mt); done[mt] = c
 				if by.has(mt.resource_name): c.albedo_texture = by[mt.resource_name]
-				else: c.albedo_color = COL[skin].lerp(Color.WHITE, .25)
+				else: c.albedo_color = COL[mini(skin, COL.size() - 1)].lerp(Color.WHITE, .25)
 			mi.set_surface_override_material(s, done[mt])

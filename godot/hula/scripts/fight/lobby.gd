@@ -43,7 +43,9 @@ func _stand(i: int) -> void:
 	b.pos = Vector2(COL_X[i], 0); b.face = 1; b.front = 1.0; b.yaw = .28; b.act("scene", "idle"); b.cf = i * 7.0
 	L.fx.ring(b._mid(), 1.8, Roster.COL[i])
 
-func _skin(i: int) -> int: return Roster.TEAM_SKIN[seats[i].team] if mode == "teams" else i
+func _skin(i: int) -> int:
+	if mode == "teams": return Roster.TEAM_SKIN[seats[i].team]
+	return Roster.TWIN_SKIN if i == 0 and jakes() and seats[i].who == Roster.BOSS else i
 func _dress() -> void:
 	for i in N: if seats[i] and models[i] and models[i].skin != _skin(i): seats[i]["skin"] = _skin(i); models[i].skin = _skin(i); models[i].rig.outfit(_skin(i))
 
@@ -53,7 +55,7 @@ func join(src: int) -> void:
 	if i < 0:      # a computer gives up its place
 		for k in N: if seats[k].dev == Pad.CPU: i = k
 	if i < 0: _say("FOUR PLAYERS IS FULL"); return
-	seats[i] = seat(Roster.names(jakes())[i % Roster.names(jakes()).size()], src, i % 2); L.sfx("respawn"); _stand(i)
+	seats[i] = seat("hero" if jakes() else Roster.names()[i % Roster.names().size()], src, i % 2); L.sfx("respawn"); _stand(i)
 func leave(i: int) -> void: seats[i] = null; L.sfx("fall_out", null, .6); _stand(i)
 func add_cpu() -> void:
 	if jakes(): _say("JAKE IS THE COMPUTER'S FIGHTER HERE"); return

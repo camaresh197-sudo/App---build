@@ -109,7 +109,7 @@ func begin(how: String, seats: Array, ready := []) -> void:
 	practice = how == "practice"; mode = "coop" if practice else how; lobby = null; var them := seats.duplicate(); ready = ready.duplicate()
 	if mode == "coop":
 		for q in them: q["team"] = 0
-		them.append({"who": "jake", "dev": Pad.CPU, "team": 1, "seat": Roster.MAX_PLAYERS, "skin": 0})
+		them.append({"who": Roster.BOSS, "dev": Pad.CPU, "team": 1, "seat": Roster.MAX_PLAYERS, "skin": 0})
 	elif mode == "ffa": for i in them.size(): them[i]["team"] = i
 	fighters = []; pads = []; brains = []; pad = null; solo = them.size() == 2 and mode == "coop"
 	for i in them.size():
@@ -131,7 +131,7 @@ func begin(how: String, seats: Array, ready := []) -> void:
 	for b in fighters: b.stocks = b.lives
 	if fighters.size() > 2: _crowd()
 	_props(); place(); cut.setup(self)
-	if mode != "coop" or has_meta("nointro") or practice or (Lobby.rematch and not solo): cut.done_now()
+	if mode != "coop" or has_meta("nointro") or practice or (Lobby.rematch and not solo) or hero.who != "hero": cut.done_now()      # the intro is the hero's
 	else: cut.start()
 	camera.track(1.0, true)
 # three or more: everybody is small on the screen, so the light versions of their meshes do, and only the big parts of them throw a shadow
@@ -622,7 +622,7 @@ func draw_hud(R: float) -> void:
 	if cut.on: cut.draw(R, H)
 	if (phase in ["ready", "fight"] or (phase == "end" and end_t < 1.9)) and not cut.on:
 		var py := 70.0 if pad.used == "touch" and pad.only < 0 and qa_bot == null else H; var n := fighters.size(); var gap := minf(236.0, (R - (110.0 if py < 100.0 else 24.0)) / n)
-		for b in fighters: _panel(b, R * .5 + (b.slot - (n - 1) * .5) * gap, py, ("%s  " % name_of(b) if n > 2 and name_of(b) != "JAKE" else "") + String(Roster.of(b.who).name), minf(1.0, gap / 214.0))
+		for b in fighters: _panel(b, R * .5 + (b.slot - (n - 1) * .5) * gap, py, ("%s  " % name_of(b) if (n > 2 or hero.who == jake.who) and name_of(b) != "JAKE" else "") + String(Roster.of(b.who).name), minf(1.0, gap / 214.0))
 		if n > 2 or mode != "coop":      # whose is whose, over their heads
 			for b in fighters:
 				if b.hidden or b.st == "dead" or (phase == "end" and end_t > 1.9): continue
