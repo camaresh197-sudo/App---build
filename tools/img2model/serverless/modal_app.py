@@ -41,9 +41,9 @@ _SECRETS = [modal.Secret.from_name("img2model-api-key")] if USE_SECRET else []
 
 def _build_trellis2_image() -> modal.Image:
     return (
-        modal.Image.from_registry("nvidia/cuda:12.4.1-devel-ubuntu22.04", add_python="3.10")
+        modal.Image.from_registry("nvidia/cuda:12.4.1-devel-ubuntu22.04", add_python="3.11")
         .apt_install(
-            "git", "wget", "curl", "build-essential", "cmake", "ninja-build",
+            "git", "wget", "curl", "build-essential", "clang", "cmake", "ninja-build",
             "libgl1", "libglib2.0-0", "libegl1", "libgles2", "libxrender1", "libxi6",
         )
         .env({
@@ -63,7 +63,10 @@ def _build_trellis2_image() -> modal.Image:
         )
         .run_commands(
             "git clone --depth 1 --recursive https://github.com/microsoft/TRELLIS.2.git /opt/TRELLIS.2",
+        )
+        .run_commands(
             "cd /opt/TRELLIS.2 && bash setup.sh --basic --flash-attn --nvdiffrast --nvdiffrec --cumesh --o-voxel --flexgemm",
+            gpu="L40S",
         )
         .add_local_file(HERE / "schema.py", remote_path="/app/schema.py")
         .add_local_file(HERE / "gpu_runner.py", remote_path="/app/gpu_runner.py")
@@ -72,9 +75,9 @@ def _build_trellis2_image() -> modal.Image:
 
 def _build_hunyuan21_image() -> modal.Image:
     return (
-        modal.Image.from_registry("nvidia/cuda:12.4.1-devel-ubuntu22.04", add_python="3.10")
+        modal.Image.from_registry("nvidia/cuda:12.4.1-devel-ubuntu22.04", add_python="3.11")
         .apt_install(
-            "git", "wget", "curl", "build-essential", "cmake", "ninja-build",
+            "git", "wget", "curl", "build-essential", "clang", "cmake", "ninja-build",
             "libgl1", "libglib2.0-0", "libegl1", "libgles2", "libxrender1",
         )
         .env({
