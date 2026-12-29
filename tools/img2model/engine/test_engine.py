@@ -107,8 +107,54 @@ def test_singleview_non_mirrored_back():
     print(f"PASS test_singleview_non_mirrored_back: front_lum={f_lum:.2f} back_lum={b_lum:.2f}")
 
 
+def test_hybrid_routing():
+    """Verify hybrid auto-router picks cat for quadruped, human for upright turnaround, neural for single/bust."""
+    from engine.hybrid import choose_backend
+
+    dummy = np.ones((64, 64, 3), dtype=np.float32)
+    mask = np.ones((64, 64), dtype=bool)
+    # Single view -> neural
+    assert choose_backend([ViewPanel("front", 0.0, dummy, mask, dummy, (0, 0, 64, 64), 0.8, 1.0)]) == "neural"
+    # Quadruped turnaround (wide side > 1.38 * front) -> cat
+    assert choose_backend([
+        ViewPanel("front", 0.0, dummy, mask, dummy, (0, 0, 64, 64), 0.42, 1.0),
+        ViewPanel("side_r", 90.0, dummy, mask, dummy, (0, 0, 64, 64), 1.25, 1.0),
+        ViewPanel("back", 180.0, dummy, mask, dummy, (0, 0, 64, 64), 0.42, 1.0),
+    ]) == "cat"
+    # Upright human turnaround -> human
+    assert choose_backend([
+        ViewPanel("front", 0.0, dummy, mask, dummy, (0, 0, 64, 64), 0.55, 1.0),
+        ViewPanel("back", 180.0, dummy, mask, dummy, (0, 0, 64, 64), 0.55, 1.0),
+        ViewPanel("side_r", 90.0, dummy, mask, dummy, (0, 0, 64, 64), 0.25, 1.0),
+    ]) == "human"
+    # Wide bust (aspect >= 0.78, no back) -> neural
+    assert choose_backend([
+        ViewPanel("front", 0.0, dummy, mask, dummy, (0, 0, 64, 64), 0.85, 1.0),
+        ViewPanel("side_r", 90.0, dummy, mask, dummy, (0, 0, 64, 64), 0.78, 1.0),
+        ViewPanel("three_quarter_r", 38.0, dummy, mask, dummy, (0, 0, 64, 64), 0.82, 1.0),
+    ]) == "neural"
+    print("PASS test_hybrid_routing: cat / human / neural routing verified")
+
+
+def test_enclosed_bg_hole_cutout():
+    """Verify enclosed gray background loop (e.g. strap/handle) is cut out while interior bright logo stays solid."""
+    from engine.views import cut_mask
+
+    H, W = 128, 128
+    rgb = np.full((H, W, 3), 0.82, dtype=np.float32)     # studio gray backdrop
+    rgb[20:108, 24:104] = [0.12, 0.12, 0.14]             # dark backpack body
+    rgb[44:72, 40:64] = 0.82                             # enclosed gray strap loop hole (28x24 = 672px)
+    rgb[44:60, 72:88] = [0.96, 0.96, 0.96]               # bright white patch/eye (must NOT be punched!)
+    fg = cut_mask(rgb, tol=0.10)
+    assert not fg[58, 52], "enclosed gray strap hole should be cut out!"
+    assert fg[52, 80], "bright white logo patch must stay foreground!"
+    print("PASS test_enclosed_bg_hole_cutout: strap hole removed, white patch preserved")
+
+
 if __name__ == "__main__":
     test_kuhn_mesher_sphere()
     test_multiview_quadruped_topology()
     test_singleview_non_mirrored_back()
+    test_hybrid_routing()
+    test_enclosed_bg_hole_cutout()
     print("ALL ENGINE UNIT TESTS PASSED")

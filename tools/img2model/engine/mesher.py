@@ -147,7 +147,7 @@ def taubin_smooth(verts: np.ndarray, faces: np.ndarray, iters: int = 6, lam: flo
     return V
 
 
-def extract_mesh(vol: SDFVolume, taubin_iters: int = 6, newton_steps: int = 2) -> MeshData:
+def extract_mesh(vol: SDFVolume, taubin_iters: int = 6, newton_steps: int = 2, center_mesh: bool = True) -> MeshData:
     """Extract a clean, watertight, outward-oriented triangle mesh from the zero isosurface F = 0."""
     F = vol.sdf
     nx, ny, nz = F.shape
@@ -305,13 +305,12 @@ def extract_mesh(vol: SDFVolume, taubin_iters: int = 6, newton_steps: int = 2) -
         disp = np.where(dmag > cap, disp * (cap / np.maximum(dmag, 1e-8)), disp)
         verts = (verts + disp).astype(np.float32)
 
-    # Shift base to Z=0 and center X=0 (matching build.py convention)
-    mn = verts.min(axis=0)
-    mx = verts.max(axis=0)
-    verts[:, 0] -= 0.5 * (mn[0] + mx[0])
-    verts[:, 2] -= mn[2]
-    # Keep Y centered around 0
-    verts[:, 1] -= 0.5 * (mn[1] + mx[1])
+    if center_mesh:
+        mn = verts.min(axis=0)
+        mx = verts.max(axis=0)
+        verts[:, 0] -= 0.5 * (mn[0] + mx[0])
+        verts[:, 2] -= mn[2]
+        verts[:, 1] -= 0.5 * (mn[1] + mx[1])
 
     vnorm = compute_vertex_normals(verts, faces)
     return MeshData(verts=verts, faces=faces, normals=vnorm)

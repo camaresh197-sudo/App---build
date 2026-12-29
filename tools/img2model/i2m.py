@@ -194,6 +194,25 @@ def main() -> int:
     pe.add_argument("--no-render", action="store_true")
     pe.add_argument("--no-glb", action="store_true")
 
+    ph = sub.add_parser("hybrid", help="Hybrid 3D engine: Parametric Quad Characters (human/cat) + Neural Triplane 3D (props/busts)")
+    ph.add_argument("image", type=Path)
+    ph.add_argument("--out", type=Path, required=True)
+    ph.add_argument("--backend", choices=["auto", "human", "cat", "neural"], default="auto")
+    ph.add_argument("--name", default=None)
+    ph.add_argument("--height", type=float, default=1.0)
+    ph.add_argument("--panels", default=None, help="explicit boxes '[role:]x0,y0,x1,y1;...' in source pixels")
+    ph.add_argument("--fine-res", type=int, default=144, help="neural narrow-band fine resolution (default 144)")
+    ph.add_argument("--target-tris", type=int, default=48000)
+    ph.add_argument("--front-detail", type=float, default=0.50, help="neural front high-res detail blend [0..1]")
+    ph.add_argument("--tol", type=float, default=0.10)
+    ph.add_argument("--grad", type=float, default=0.045)
+    ph.add_argument("--bg", choices=["auto", "none"], default="auto")
+    ph.add_argument("--res", type=int, default=640)
+    ph.add_argument("--samples", type=int, default=14)
+    ph.add_argument("--views", default="front,three_quarter,side,back")
+    ph.add_argument("--no-render", action="store_true")
+    ph.add_argument("--no-glb", action="store_true")
+
     a = ap.parse_args()
     py = sys.executable
 
@@ -296,6 +315,37 @@ def main() -> int:
         if not a.no_render and (mdir / "renders" / "front.png").exists():
             print(run_cmd([py, HERE / "compare.py", "--analysis", adir, "--renders", mdir / "renders", "--out", mdir], echo=False), end="")
             print(f"sheets: {mdir / 'compare.png'} | {mdir / 'views.png'} | {mdir / (json.loads(spec_path.read_text(encoding='utf-8')).get('name', 'model') + '.glb')}")
+        return 0
+
+    if a.cmd == "hybrid":
+        adir = a.out / "analysis"; rdir = a.out / "recon"; mdir = a.out / "model"
+        hcmd = [
+            py, HERE / "engine" / "hybrid.py", a.image, "--out", a.out,
+            "--backend", a.backend, "--height", a.height, "--fine-res", a.fine_res,
+            "--target-tris", a.target_tris, "--front-detail", a.front_detail,
+            "--tol", a.tol, "--grad", a.grad, "--bg", a.bg,
+        ]
+        if a.name:
+            hcmd += ["--name", a.name]
+        if a.panels:
+            hcmd += ["--panels", a.panels]
+        print(run_cmd(hcmd, echo=False), end="")
+        plan = json.loads((rdir / "hybrid_plan.json").read_text(encoding="utf-8"))
+        builder_script = HERE / plan["builder_script"]
+        spec_path = Path(plan["spec_path"])
+        blender = find_blender()
+        cmd = [blender, "--background", "--python-exit-code", "1", "--python", builder_script, "--", spec_path, "--out", mdir,
+               "--res", a.res, "--samples", a.samples, "--views", a.views]
+        if a.no_render:
+            cmd.append("--no-render")
+        if a.no_glb:
+            cmd.append("--no-glb")
+        out = run_cmd(cmd, echo=False)
+        keep = [l for l in out.splitlines() if l.startswith(("BUILD_OK", "out:", "build:")) or "Error" in l or "Traceback" in l]
+        print("\n".join(keep))
+        if not a.no_render and (mdir / "renders" / "front.png").exists():
+            print(run_cmd([py, HERE / "compare.py", "--analysis", adir, "--renders", mdir / "renders", "--out", mdir], echo=False), end="")
+            print(f"sheets: {mdir / 'compare.png'} | {mdir / 'views.png'} | {mdir / (plan['model_name'] + '.glb')}")
         return 0
 
     if a.cmd == "run":

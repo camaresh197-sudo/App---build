@@ -286,9 +286,33 @@ def cut_mask(
         bg = _gradient_bg_flood(rgb, grad)
 
     fg = ~bg
+    fg = _cut_enclosed_bg_holes(rgb, fg, b_med, tol=tol)
     fg = _strip_thin_guides(fg)
     fg = _fill_small_holes(fg, max_hole_frac=0.004)
     return fg
+
+
+def _cut_enclosed_bg_holes(rgb: np.ndarray, fg: np.ndarray, b_med: np.ndarray, tol: float) -> np.ndarray:
+    """Cut out enclosed uniform background loops inside straps, handles, or arm gaps."""
+    b_dist = np.sqrt(((rgb - b_med[None, None, :]) ** 2).sum(axis=2))
+    # Strict color match to border background, strictly inside current fg
+    cand = fg & (b_dist < min(tol * 0.85, 0.075))
+    if not cand.any():
+        return fg
+    lab, n = ndimage.label(cand)
+    if n == 0:
+        return fg
+    out = fg.copy()
+    sizes = ndimage.sum(cand, lab, index=np.arange(1, n + 1))
+    for i, sz in enumerate(sizes, start=1):
+        if sz < 45:
+            continue
+        m = lab == i
+        # Must be genuinely flat/uniform background color (not textured gray clothing or eyes)
+        px = rgb[m]
+        if float(px.std()) < 0.038 and float(b_dist[m].mean()) < min(tol * 0.72, 0.060):
+            out[m] = False
+    return out
 
 
 def _fill_small_holes(mask: np.ndarray, max_hole_frac: float = 0.004) -> np.ndarray:
