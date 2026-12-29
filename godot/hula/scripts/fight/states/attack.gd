@@ -91,6 +91,7 @@ func step(me: Fighter) -> void:
 	if me.mv.has("call_baby") and n == int(me.mv.call_baby) and int(me.cf - me.rate) < n: me.L.call_baby(me)
 	if me.mv.has("proj") and n == int(me.mv.proj[0]) and int(me.cf - me.rate) < n: me.L.fire_proj(me, str(me.mv.proj[1]))
 	if me.mv.has("quake_at") and n == int(me.mv.quake_at) and int(me.cf - me.rate) < n: me.L.quake(me)
+	if me.mv.has("butter_slam") and n == int(me.mv.butter_slam) and int(me.cf - me.rate) < n: me.L.butter_slam(me)
 	if me.mv.has("diva_flash") and n == int(me.mv.diva_flash) and int(me.cf - me.rate) < n: me.L.diva_flash(me)
 	if me.mv.has("rainbow_beam") and n == int(me.mv.rainbow_beam) and int(me.cf - me.rate) < n: me.L.rainbow_beam(me)
 	if me.mv.has("pat_geyser") and n == int(me.mv.pat_geyser) and int(me.cf - me.rate) < n:
@@ -147,6 +148,19 @@ func step(me: Fighter) -> void:
 			me.L.fx.ring(me.pos + Vector2(0, .25), 1.6, Color("7a4a20"), true)
 		var ld: float = me.did.get("load", 0.0)
 		if n >= int(cj[0]) and n <= int(lerpf(cj[1], cj[2], ld)): me.L.puke.runs(me, int(lerpf(3.0, 22.0, ld)), ld)
+	if me.mv.has("toast_eject"):
+		var te: Array = me.mv.toast_eject
+		if n == int(te[0]) and int(me.cf - me.rate) < n:
+			me.vel.x = me.cmd.stick.x * 7.0; me.L.cam_kick(.24)
+			me.L.fx.ring(me.pos + Vector2(0, .25), 1.9, Color("ff7a18"), true)
+			me.L.fx.ring(me.pos + Vector2(0, .35), 1.2, Color("ffe234"), true)
+			me.L.fx.burst(me.pos + Vector2(0, .35), Color("ff8c28"), 12, 7.2)
+		if n >= int(te[0]) and n <= int(te[1]) and n % 2 == 0 and int(me.cf - me.rate) < n:
+			var tp: Vector3 = me.rig.pts.get("PE", Vector3(me.pos.x, me.pos.y + .5, 0)) + Vector3(0, -.18, 0)
+			for _i in 3:
+				var tc := Color("ff6a14") if _i == 0 else (Color("ffe234") if _i == 1 else Color("e89238"))
+				me.L.fx.add(me.L.fx.G, tp + Vector3(randf_range(-.22, .22), 0, randf_range(-.10, .10)), Vector3(randf_range(-2.0, 2.0), randf_range(-8.5, -4.2), randf_range(-.3, .3)), .28, .18, .22, tc, 0, 0.0, 1.1, -5.0)
+			me.L.fx.smoke(Vector2(tp.x, tp.y), .22)
 	if flying and not (me.move in ["rise", "rocket", "sspec"] and n < 30): me._drift(0.85)
 	# slap after slap for as long as the button keeps being pressed: a press any time during one brings the next
 	if me.mv.has("chain"):
@@ -163,14 +177,19 @@ func step(me: Fighter) -> void:
 	# jab string
 	if me.move == "jab1" and n >= 8 and me.cmd.take("attack"): me.attack("jab2"); return
 	if me.move == "jab2" and n >= 9 and me.cmd.take("attack"): me.attack("jab3"); return
-	# smash IASA: return control right after the follow-through instead of freezing through long endlag
+	# jab3 IASA: barely any delay after the 3rd hit before you can act or move again
+	if me.ground and me.move == "jab3" and n >= (14 if me.who == "hero" else 16):
+		if me._ground_actions(): return
+		if absf(s.x) > 0.15 or (s.y < -0.55 and absf(s.x) < 0.6):
+			me.act("idle"); me._steer(); return
+	# smash IASA: return control right after the active swing instead of waiting through endlag
 	if me.ground and me.mv.get("smash", false) and me.charge < 0.0:
-		var iasa: int = int(me.mv.get("iasa", maxi(26, int(me.frames.get_animation(me.move).length * 60.0) - 18)))
+		var iasa: int = int(me.mv.get("iasa", maxi(20, int(me.frames.get_animation(me.move).length * 60.0) - 24)))
 		if me.whiff_paid: iasa += me.whiff_extra      # a whiffed smash stays committed for its extra recovery
 		if n >= iasa and me.whiff_lag == 0:
 			me.whiff_extra = 0      # the extra whiff recovery was served through the extended IASA, not twice at the end
 			if me._ground_actions(): return
-			if absf(s.x) > 0.35 or (s.y < -0.62 and absf(s.x) < 0.6):
+			if absf(s.x) > 0.15 or (s.y < -0.55 and absf(s.x) < 0.6):
 				me.act("idle"); me._steer(); return
 	if me.move == "sspec" and me.did.has("yelling"):
 		if n >= int(me.mv.get("yell", 28)): me.move_over = true      # yell clip ran its course

@@ -481,7 +481,7 @@ func _proj_atk(dmg: float, bkb: float, kbg: float, ang: float, rad: float, eff :
 	a.damage = dmg; a.base_knockback = bkb; a.knockback_growth = kbg; a.launch_angle = ang; a.radius = rad; a.effect = eff; a.how = how
 	return a
 func fire_proj(b, kind: String) -> void:
-	var col := Color("ff5fae"); var v := Vector2(b.face * 14.0, 0.0); var g := 0.0; var life := 1.6; var hit_sfx := "hit_m"; var burst_r := 0.0; var upright := false; var vscale := 1.0
+	var col := Color("ff5fae"); var v := Vector2(b.face * 14.0, 0.0); var g := 0.0; var life := 1.6; var hit_sfx := "hit_m"; var burst_r := 0.0; var upright := false; var vscale := 1.0; var bounces := 0
 	var p: Vector3 = b.rig.pts.get(b.nm("RH"), Vector3(b.pos.x + b.face * .5, b.pos.y + 1.3, 0))
 	var atk := _proj_atk(9.0, 38.0, 62.0, 48.0, 0.34, "m")
 	var mi := Node3D.new(); world.add_child(mi)
@@ -569,9 +569,17 @@ func fire_proj(b, kind: String) -> void:
 			for si in 3:
 				var sp := SphereMesh.new(); sp.radius = .13; sp.height = .26; mk.call(sp, star_c[si], Vector3((si - 1) * .12, (si % 2) * .08, 0), Vector3.ZERO, .75)
 			fx.burst(_2(p), Color("ff5fae"), 12, 7.5)
+		"toast_crumb":
+			p = b.rig.pts.get("MO", Vector3(b.pos.x + b.face * .35, b.pos.y + .72, 0))
+			col = Color("e89238"); v = Vector2(b.face * 13.5, 4.2); g = 22.0; life = 2.0; hit_sfx = "bonk"; bounces = 2
+			atk = _proj_atk(8.0, 36.0, 58.0, 52.0, 0.34, "m")
+			var core := BoxMesh.new(); core.size = Vector3(.26, .24, .22); mk.call(core, Color("e8b25a"), Vector3.ZERO, Vector3(.2, .3, 0), .2)
+			var crust := BoxMesh.new(); crust.size = Vector3(.28, .08, .24); mk.call(crust, Color("6c3917"), Vector3(0, .11, 0), Vector3(.2, .3, 0), 0.0)
+			var pat := BoxMesh.new(); pat.size = Vector3(.12, .05, .12); mk.call(pat, Color("ffe234"), Vector3(0, -.09, .06), Vector3.ZERO, .45)
+			fx.burst(_2(p), Color("e8b25a"), 7, 4.8)
 	mi.position = Vector3(p.x, p.y, 0.0)
 	var bcol := Color("76a83a") if kind == "jeff_turd" else col
-	bullets.append({"p": _2(p), "v": v, "g": g, "by": b, "n": mi, "life": life, "atk": atk, "col": col, "bcol": bcol, "sfx": hit_sfx, "burst": burst_r, "upright": upright, "vscale": vscale})
+	bullets.append({"p": _2(p), "v": v, "g": g, "by": b, "n": mi, "life": life, "atk": atk, "col": col, "bcol": bcol, "sfx": hit_sfx, "burst": burst_r, "upright": upright, "bounces": bounces, "vscale": vscale})
 func diva_flash(b) -> void:      # Jeff Neutral B: Vogue spotlight shockwave that reflects projectiles & pops nearby foes
 	var c: Vector2 = b._mid(); fx.ring(c, 2.3, Color("ff5fae")); fx.ring(c, 1.5, Color("ffe234")); fx.burst(c, Color("ff80c8"), 14, 8.0); cam_kick(.18)
 	for q in bullets:
@@ -687,6 +695,9 @@ func mama_warp_pop(b) -> void:      # Mama Up B: pink heart shockwave on telepor
 	for o in foes(b):
 		if o.st in ["dead", "scene", "float"] or o.inv > 0: continue
 		if o._mid().distance_to(c) < 2.0: strike(b, o, atk, 1 if o.pos.x >= b.pos.x else -1, o._mid(), "", false)
+func butter_slam(b) -> void:      # freshtoast2 Down B: melted butter bounce-slam splash
+	var c: Vector2 = b.pos + Vector2(0, .15); fx.ring(c, 2.4, Color("ffe234"), true); fx.ring(c, 1.5, Color("ffcf3a"), true)
+	fx.burst(c, Color("ffe234"), 16, 7.8); fx.burst(c, Color("e89238"), 8, 5.2); cam_kick(.28)
 func _bullets() -> void:
 	for q in bullets:
 		var g: float = float(q.get("g", 0.0))
@@ -709,6 +720,10 @@ func _bullets() -> void:
 						continue
 					strike(q.by, o, q.atk, int(signf(q.v.x)), q.p, "", false); sfx(str(q.get("sfx", "bullet_hit")), o); fx.burst(q.p, col, 10, 6.5); q.life = -1.0; break
 		if q.p.y < .05 and absf(q.p.x) < HALF:
+			if int(q.get("bounces", 0)) > 0:
+				q.bounces = int(q.bounces) - 1; q.p.y = 0.08; q.v.y = maxf(absf(q.v.y) * 0.72, 4.5)
+				fx.burst(q.p, col, 5, 3.8); sfx("bonk", q.by, .55)
+				continue
 			q.life = -1.0; fx.burst(q.p, col, 8, 5.5)
 			var br: float = float(q.get("burst", 0.0))
 			if br > 0.0:

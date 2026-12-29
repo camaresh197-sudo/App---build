@@ -1336,7 +1336,7 @@ func _party(pics: bool) -> void:
 	for d in [3, 0, 5]: _tap(d, JOY_BUTTON_A)
 	ck("it waits for the last one", L.lobby != null, ""); _tap(1, JOY_BUTTON_A); _tap(1, JOY_BUTTON_START); ck("everybody locked + start: free-for-all, no cutscene", L.lobby == null and L.mode == "ffa" and L.phase == "ready" and L.fighters.size() == 4 and L.brains.is_empty(), L.phase); _go(L, 150)
 	var F: Array = L.fighters; ck("four sides, each his own", L.foes(F[0]).size() == 3 and L.standing().size() == 4, "")
-	var x0: Array = F.map(func(b): return b.pos.x); _pa(5, 0, 1.0); _go(L, 20); _pa(5, 0, 0.0); ck("each controller moves its own fighter and nobody else", F[2].pos.x > x0[2] + .5 and absf(F[0].pos.x - x0[0]) < .01 and absf(F[1].pos.x - x0[1]) < .01 and absf(F[3].pos.x - x0[3]) < .01, str(F.map(func(b): return b.pos.x)))
+	var x0: Array = F.map(func(b): return b.pos.x); _pa(5, 0, 1.0); _go(L, 12); _pa(5, 0, 0.0); ck("each controller moves its own fighter and nobody else", F[2].pos.x > x0[2] + .5 and absf(F[0].pos.x - x0[0]) < .01 and absf(F[1].pos.x - x0[1]) < .01 and absf(F[3].pos.x - x0[3]) < .01, str(F.map(func(b): return b.pos.x)))
 	_pb(3, 3); _go(L, 12); _pb(3, 3, false); ck("...and jumps its own", not F[0].ground and F[1].ground and F[2].ground and F[3].ground, ""); _go(L, 90)
 	# one swing through two people
 	for b in F: b.act("idle"); b.vel = Vector2.ZERO; b.pct = 0.0; b.inv = 0; b.plat = 0; b.ground = true
@@ -1428,6 +1428,28 @@ func _party(pics: bool) -> void:
 	ck("mama left/right + special = side B cry; foe in range is forced to rush over with ice cream", msm == "attack/sspec" and gs and off, "%s gift=%s offer=%s" % [msm, gs, off])
 	ck("...she yells at him and knocks him back", yl and kn and jk.pct >= 10.0 and absf(jk.pos.x - jx0) > 1.5, "yell=%s knocked=%s jake=%.0f dx=%.2f" % [yl, kn, jk.pct, jk.pos.x - jx0])
 	L.clear_gift()
+	# freshtoast2: spawns, fires bouncing crouton projectile, rockets skyward on Toaster Spring Eject
+	Lob.last = {}; Lob.rematch = false
+	var L3 = _lobby([0, 1], 1); var lb3 = L3.lobby
+	lb3.pick(0, "freshtoast2"); lb3.pick(1, "jake")
+	for d in 2: _tap(d, JOY_BUTTON_A)
+	_tap(0, JOY_BUTTON_START); _go(L3, 150)
+	var ft = L3.fighters[0]; var j3 = L3.fighters[1]
+	ft.pos = Vector2(-4.0, 0.0); ft.face = 1; ft.ground = true; ft.act("idle"); j3.pos = Vector2(7.0, 0.0); j3.act("idle")
+	var nb_ft: int = L3.bullets.size(); ft.attack("neutral"); _go(L3, 12)
+	var fired_crumb: bool = L3.bullets.size() > nb_ft and int(L3.bullets[-1].get("bounces", 0)) == 2
+	var bounced := false
+	for _i in 45:
+		_go(L3, 1)
+		if L3.bullets.size() > nb_ft and int(L3.bullets[-1].get("bounces", 0)) < 2: bounced = true; break
+	for q in L3.bullets: (q.n as Node).queue_free()
+	L3.bullets.clear()
+	ft.pos = Vector2(-1.5, 0.0); ft.face = 1; ft.ground = true; ft.act("idle")
+	j3.pos = Vector2(0.0, 0.0); j3.pct = 0.0; j3.inv = 0; j3.act("idle")
+	ft.attack("sspec"); _go(L3, 18)
+	var sspec_hit: bool = j3.pct > 0.0
+	ft.lag = 0; ft.vel = Vector2.ZERO; ft.pos = Vector2(-1.0, 1.0); ft.ground = false; ft.used = {}; ft._air("fall"); ft.attack("rise"); _go(L3, 8)
+	ck("freshtoast2 spawns, crouton bounces, sspec hits, and toaster eject launches skyward", ft.who == "freshtoast2" and fired_crumb and bounced and sspec_hit and ft.vel.y > 16.0, "who=%s crumb=%s bounce=%s sspec=%.1f vy=%.1f" % [ft.who, fired_crumb, bounced, j3.pct, ft.vel.y])
 	Lob.last = {}; Lob.rematch = false
 func _pic(L, n: String) -> void:
 	L.set_viewports_frozen(false); L.camera.track(1.0, true); for b in L.fighters: b.draw_pose(DT)
@@ -1440,7 +1462,7 @@ func _portraits(a: Array = []) -> void:
 	Lobby_.last = {}; Lobby_.rematch = false; m.start_run("a2_0", 0); var L = m.boss; var lb = L.lobby
 	L.set_viewports_frozen(false); lb.mode = "ffa"; lb.live_models = true; L.fx.visible = false
 	# who: [how far the camera stands, how far above (+) or below (-) his head the middle of the picture is]
-	var framing := {"hero": [1.95, 0.05], "jake": [1.62, -0.05], "patrick": [1.66, -0.06], "jeff": [1.85, 0.02], "mama": [1.58, -0.06], "cannon": [1.58, -0.06]}
+	var framing := {"hero": [1.95, 0.05], "jake": [1.62, -0.05], "patrick": [1.66, -0.06], "jeff": [1.85, 0.02], "mama": [1.58, -0.06], "cannon": [1.58, -0.06], "freshtoast2": [3.85, -0.38]}
 	var cam := Camera3D.new(); cam.fov = 26.0; cam.near = .05; cam.far = 200.0; L.world.add_child(cam)
 	for who in Roster_.LIST:
 		if only != "" and who != only: continue
@@ -1461,6 +1483,7 @@ func _portraits(a: Array = []) -> void:
 func _brawl(n: int) -> void:
 	for i in n:
 		seed(i + 1); Lobby_.last = {}; var how: int = int(OS.get_environment("HOW")); var L = _lobby([0, 1, 2, 3], how); for d in 4: _tap(d, JOY_BUTTON_A)
+		_tap(0, JOY_BUTTON_START)
 		L.cut.done_now(); L.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; L.rng.seed = i; L.puke.rng.seed = i; _all_bots(L, i + 3); var t0 := Time.get_ticks_msec(); var worst := 0
 		while L.phase != "end" and L.clock < 400.0: var u := Time.get_ticks_usec(); var was: Array = L.fighters.map(func(b): return b.st + ":" + b.move); L.tick(DT); u = Time.get_ticks_usec() - u; worst = maxi(worst, u); if u > 60000: print("spike %.0f ms at %.2f %s -> %s" % [u / 1000.0, L.clock, was, L.fighters.map(func(b): return b.st + ":" + b.move)])
 		print("%s brawl %s %d: %s after %.0f s, lives %s, dealt %s, kos %s; %.2f ms a step, worst %.1f" % ["PASS" if L.phase == "end" else "FAIL", L.mode, i, L.winners.map(func(b): return L.name_of(b)), L.clock, L.fighters.map(func(b): return b.stocks), L.fighters.map(func(b): return int(b.stats.dealt)), L.fighters.map(func(b): return b.stats.kos), (Time.get_ticks_msec() - t0) / (L.clock * 60.0), worst / 1000.0])
@@ -1470,7 +1493,7 @@ func _cost() -> void:
 	for how in [["two", 1], ["five", 4]]:
 		seed(3); Lobby_.quick = how[1] == 1; Lobby_.last = {}; Lobby_.rematch = false; var L
 		if how[1] == 1: m.start_run("a2_4b", 0); L = m.boss
-		else: L = _lobby([0, 1, 2, 3], 0); for d in 4: _tap(d, JOY_BUTTON_A)
+		else: L = _lobby([0, 1, 2, 3], 0); for d in 4: _tap(d, JOY_BUTTON_A); _tap(0, JOY_BUTTON_START)
 		L.cut.done_now(); L.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; _all_bots(L, 5); _go(L, 160); var spikes := []; var t0 := Time.get_ticks_usec()
 		for i in 1200:
 			var u := Time.get_ticks_usec(); L.tick(DT); u = Time.get_ticks_usec() - u
