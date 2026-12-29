@@ -2,7 +2,7 @@ extends Node3D
 # Drives freshtoast2 (Toast Squirrel): legless bouncing slice of angry toast with volume-preserving
 # squash-and-stretch, rhythmic hops, live 3D eyelid/eye/teeth expressions, and toaster-heat glow.
 const A = preload("res://scripts/fight/anim.gd")
-const MID := 0.59
+const MID := 0.625
 const SHADOW := ["Body"]
 
 var model: Node3D
@@ -194,10 +194,10 @@ func _animate_face(dt: float) -> void:
 
 func _points(a: PackedFloat32Array) -> void:
 	var T := squash_node.global_transform
-	var pe := T * Vector3(0.0, 0.34, 0.0)
-	var ch := T * Vector3(0.0, 0.62, 0.0)
-	var hd := T * Vector3(0.0, 0.94, 0.04)
-	var mo := T * Vector3(0.0, 0.49, 0.24)
+	var pe := T * Vector3(0.0, 0.36, 0.0)
+	var ch := T * Vector3(0.0, 0.65, 0.0)
+	var hd := T * Vector3(0.0, 1.00, 0.04)
+	var mo := T * Vector3(0.0, 0.515, 0.24)
 	# Map limb anchors onto toast cheeks / corners + extend smoothly on attack reach (a[18..23])
 	var lh_loc := Vector3(-0.48 - maxf(0.0, a[18]) * 0.22, 0.58 + a[19] * 0.36, 0.14 + a[20] * 0.55)
 	var rh_loc := Vector3(+0.48 + maxf(0.0, a[21]) * 0.22, 0.58 + a[22] * 0.36, 0.14 + a[23] * 0.55)
