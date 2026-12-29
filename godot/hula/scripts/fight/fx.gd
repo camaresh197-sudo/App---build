@@ -65,29 +65,37 @@ func blast(p: Vector2, dir: Vector2, col: Color) -> void:      # somebody left t
 		var a := dir.angle() + r(-.20, .20); var v := Vector3(cos(a), sin(a), 0) * r(12.0, 46.0); add(G, _3(p, r(-.5, .5)), v, r(.4, .9), r(.18, .5), 0.0, col.lerp(Color.WHITE, r(0, .8)), 1, 0.0, 2.0, 0.0, 6.0)
 	for i in 5: add(G, _3(p, 0), Vector3(dir.x, dir.y, 0) * i * 7.0, .7, 1.4, 3.5, Color(col, .7), 0, 0.0, 2.0)
 	ring(p, 5.0, col); ring(p, 3.0, Color.WHITE)
-# a sloppy, slimey gush of discharge out of her as the baby fires: sagging matte globs, runny strings, heavy drips and a splattered puddle
+# a sloppy, slimey gush of discharge out of her as the baby fires: translucent creamy gel globs with a pink-red tinge,
+# runny stretchy strings, heavy drips and a smeared puddle (like thick cervical mucus)
 func squirt(p: Vector2, dirx: float, gy := -999.0) -> void:
-	var goo := [Color("efe0d4"), Color("f3e2e6"), Color("f7e6e2"), Color("ead6dc")]
-	# the soft sloppy mass squeezing out at her crotch and sagging down
+	var gel := [Color("eee6c9"), Color("f1ead2"), Color("e9dcc0"), Color("f4ece2"), Color("f0e2df")]
+	var tinge := [Color("e2a49a"), Color("d98a86"), Color("edc2b4"), Color("e8b6a8")]
+	# the soft sloppy gel squeezing out at her crotch and sagging down
 	for i in 10:
-		add(H, _3(p + Vector2(dirx * r(0.0, .24), r(-.10, .10)), r(.12, .5)), Vector3(dirx * r(.3, 1.8), r(-1.4, .4), 0), r(.55, .95), r(.16, .28), .22, Color(goo[randi() % 4], r(.8, .92)), 5, r(0, TAU), 1.6, -9.0)
-	# slow thick globs flopping out along the shot, drooping as they go
+		add(H, _3(p + Vector2(dirx * r(0.0, .24), r(-.10, .10)), r(.12, .5)), Vector3(dirx * r(.3, 1.8), r(-1.4, .4), 0), r(.55, .95), r(.16, .28), .22, Color(gel[randi() % gel.size()], r(.68, .84)), 5, r(0, TAU), 1.6, -9.0)
+	# slow thick gel globs flopping out along the shot, drooping as they go (some streaked pink-red)
 	for i in 14:
 		var a := r(-.42, .42)
 		var sp := r(2.0, 5.6)
-		add(H, _3(p + Vector2(dirx * r(0.05, .22), r(-.06, .1)), r(.15, .5)), Vector3(dirx * cos(a) * sp, sin(a) * sp * .40 + r(-.4, 1.0), 0), r(.6, 1.1), r(.07, .17), .20, Color(goo[randi() % 4], r(.78, .92)), 5, r(0, TAU), 1.3, -12.0)
-	# runny strings of slime stretching and sagging
+		var c := Color(gel[randi() % gel.size()]) if i % 4 else Color(tinge[randi() % tinge.size()])
+		add(H, _3(p + Vector2(dirx * r(0.05, .22), r(-.06, .1)), r(.15, .5)), Vector3(dirx * cos(a) * sp, sin(a) * sp * .40 + r(-.4, 1.0), 0), r(.6, 1.1), r(.07, .17), .20, Color(c, r(.66, .82)), 5, r(0, TAU), 1.3, -12.0)
+	# runny strings of gel stretching and sagging (thin pink-tinged threads too)
 	for i in 10:
 		var a := r(-.34, .34)
-		add(H, _3(p + Vector2(dirx * r(0.04, .2), r(-.04, .08)), r(.15, .45)), Vector3(dirx * cos(a) * r(1.8, 4.8), sin(a) * r(1.2, 3.6) + r(-.5, .8), 0), r(.75, 1.25), r(.42, .78), .12, Color(goo[randi() % 4], r(.8, .92)), 6, r(-.9, .9), 1.0, -10.0, r(.26, .42))
+		var c := Color(gel[randi() % gel.size()]) if i % 3 else Color(tinge[randi() % tinge.size()])
+		add(H, _3(p + Vector2(dirx * r(0.04, .2), r(-.04, .08)), r(.15, .45)), Vector3(dirx * cos(a) * r(1.8, 4.8), sin(a) * r(1.2, 3.6) + r(-.5, .8), 0), r(.75, 1.25), r(.42, .78), .12, Color(c, r(.68, .84)), 6, r(-.9, .9), 1.0, -10.0, r(.26, .42))
 	# heavy drips running off her crotch down onto the floor
 	for i in 9:
-		add(H, _3(p + Vector2(dirx * r(-.08, .22), r(0.0, .06)), r(.1, .35)), Vector3(dirx * r(-.3, .8), r(-1.0, .2), 0), r(.65, 1.05), r(.06, .12), .16, Color(goo[randi() % 4], .92), 5, r(0, TAU), .9, -15.0)
-	# the messy slime puddle and stray splats on the floor
+		add(H, _3(p + Vector2(dirx * r(-.08, .22), r(0.0, .06)), r(.1, .35)), Vector3(dirx * r(-.3, .8), r(-1.0, .2), 0), r(.65, 1.05), r(.06, .12), .16, Color(gel[randi() % gel.size()], .8), 5, r(0, TAU), .9, -15.0)
+	# the messy gel puddle (creamy with a pink-red smear) and stray splats on the floor
 	var gp := Vector2(p.x + dirx * .12, (gy + .02) if gy > -50.0 else p.y + .02)
-	add(H, _3(gp, -.2), Vector3.ZERO, 4.6, r(1.05, 1.45), .3, Color("e8d0d8", .86), 7, r(0, TAU), 0.0, 0.0, .26)
+	add(H, _3(gp, -.2), Vector3.ZERO, 4.6, r(1.05, 1.45), .3, Color("e6dccc", .8), 7, r(0, TAU), 0.0, 0.0, .26)
+	add(H, _3(gp + Vector2(dirx * r(.1, .5), r(-.06, .08)), -.185), Vector3.ZERO, 4.0, r(.45, .75), .2, Color("d99890", .72), 7, r(0, TAU), 0.0, 0.0, .28)
 	for i in 4:
-		add(H, _3(gp + Vector2(dirx * r(-.2, .9) + r(-.25, .25), r(-.12, .14)), -.19), Vector3.ZERO, r(2.6, 3.8), r(.32, .62), .16, Color(goo[randi() % 4], .82), 7, r(0, TAU), 0.0, 0.0, r(.26, .34))
+		add(H, _3(gp + Vector2(dirx * r(-.2, .9) + r(-.25, .25), r(-.12, .14)), -.19), Vector3.ZERO, r(2.6, 3.8), r(.32, .62), .16, Color(gel[randi() % gel.size()], .74), 7, r(0, TAU), 0.0, 0.0, r(.26, .34))
+	# wet slime sheen along the thickest gel (soft warm, not white sparkles)
+	for i in 4:
+		add(G, _3(p + Vector2(dirx * r(.04, .26), r(-.02, .12)), r(.35, .55)), Vector3(dirx * r(.8, 3.2), r(-.2, .8), 0), r(.18, .3), r(.03, .05), 0.0, Color("fff0dc", .45), 1, 0.0, 1.4, -8.0, 2.5)
 # a body bursts: blood mist, spray, lumps of meat and cloth, ropes of gut, and the puddle it leaves
 func gibs(p: Vector2, dirx: float, gy := -999.0) -> void:
 	var reds := [Color("8f0b14"), Color("b3121d"), Color("6a0710"), Color("d41522"), Color("e8746f"), Color("f2a0a0")]
