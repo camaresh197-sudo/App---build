@@ -1,0 +1,62 @@
+{
+ "name": "head_3view_test",
+ "height": 1.0,
+ "auto_normalize": true,
+ "materials": {
+  "skin": {"color": "#bf8b77", "rough": 0.62},
+  "skin_shade": {"color": "#9e6f5d", "rough": 0.65},
+  "skin_light": {"color": "#d6a390", "rough": 0.58},
+  "hair": {"color": "#3a261d", "rough": 0.82},
+  "beard": {"color": "#40291f", "rough": 0.85},
+  "brow": {"color": "#2a1911", "rough": 0.85},
+  "shirt": {"color": "#5b2b26", "rough": 0.82},
+  "lip": {"color": "#a0685e", "rough": 0.55},
+  "eye_white": {"color": "#d8d4cd", "rough": 0.35},
+  "iris": {"color": "#6f8c8c", "rough": 0.3},
+  "pupil": {"color": "#171210", "rough": 0.25}
+ },
+ "parts": [
+  {"name": "shirt_body", "type": "box", "group": "body", "pos": [0, 0.02, 0.055], "size": [0.30, 0.25, 0.11], "bevel": 0.04, "mat": "shirt"},
+  {"name": "shoulder", "type": "sphere", "group": "body", "pos": [0.17, 0.02, 0.125], "size": [0.16, 0.26, 0.16], "mat": "shirt", "mirror_x": true},
+  {"name": "traps", "type": "sphere", "group": "body", "pos": [0, 0.03, 0.15], "size": [0.30, 0.23, 0.13], "mat": "shirt"},
+  {"name": "collar", "type": "cylinder", "group": "body", "pos": [0, 0.025, 0.17], "size": [0.24, 0.22, 0.055], "mat": "shirt"},
+
+  {"name": "neck", "type": "cylinder", "group": "head", "pos": [0, 0.03, 0.22], "size": [0.175, 0.19, 0.16], "mat": "skin_shade"},
+  {"name": "neck_back", "type": "sphere", "group": "head", "pos": [0, 0.06, 0.24], "size": [0.20, 0.22, 0.16], "mat": "skin_shade"},
+
+  {"name": "skull", "type": "sphere", "group": "head", "pos": [0, 0.025, 0.575], "size": [0.45, 0.52, 0.62], "mat": "skin"},
+  {"name": "face_mid", "type": "sphere", "group": "head", "pos": [0, -0.065, 0.50], "size": [0.40, 0.36, 0.44], "mat": "skin"},
+  {"name": "jaw", "type": "sphere", "group": "head", "pos": [0, -0.045, 0.34], "size": [0.36, 0.38, 0.28], "mat": "skin"},
+
+  {"name": "beard_chin", "type": "sphere", "group": "beard", "pos": [0, -0.065, 0.32], "size": [0.33, 0.36, 0.26], "mat": "beard"},
+  {"name": "beard_jaw", "type": "sphere", "group": "beard", "pos": [0.175, -0.07, 0.35], "size": [0.09, 0.28, 0.28], "mat": "beard", "mirror_x": true},
+  {"name": "beard_cheek", "type": "sphere", "group": "beard", "pos": [0.165, -0.12, 0.43], "size": [0.12, 0.26, 0.30], "mat": "beard", "mirror_x": true},
+  {"name": "mustache", "type": "sphere", "group": "beard", "pos": [0.048, -0.262, 0.432], "size": [0.085, 0.045, 0.034], "rot": [0, 0, -10], "mat": "beard", "mirror_x": true},
+  {"name": "beard_underlip", "type": "sphere", "group": "beard", "pos": [0, -0.245, 0.345], "size": [0.11, 0.05, 0.075], "mat": "beard"},
+
+  {"name": "ear", "type": "sphere", "group": "head", "pos": [0.245, 0.015, 0.505], "size": [0.075, 0.14, 0.19], "rot": [0, 0, 8], "mat": "skin_light", "mirror_x": true},
+  {"name": "ear_inner", "type": "sphere", "group": "head", "pos": [0.255, -0.02, 0.505], "size": [0.04, 0.085, 0.12], "mat": "skin_shade", "mirror_x": true},
+
+  {"name": "eye_white", "type": "sphere", "group": "face", "pos": [0.088, -0.222, 0.565], "size": [0.078, 0.036, 0.040], "mat": "eye_white", "mirror_x": true},
+  {"name": "iris", "type": "sphere", "group": "face", "pos": [0.086, -0.236, 0.565], "size": [0.036, 0.022, 0.036], "mat": "iris", "mirror_x": true},
+  {"name": "pupil", "type": "sphere", "group": "face", "pos": [0.086, -0.244, 0.565], "size": [0.017, 0.012, 0.017], "mat": "pupil", "mirror_x": true},
+  {"name": "brow", "type": "sphere", "group": "face", "pos": [0.092, -0.232, 0.622], "size": [0.135, 0.045, 0.032], "rot": [0, 0, -4], "mat": "brow", "mirror_x": true},
+  {"name": "eyelid", "type": "sphere", "group": "face", "pos": [0.088, -0.218, 0.588], "size": [0.082, 0.040, 0.018], "mat": "skin_shade", "mirror_x": true},
+
+  {"name": "nose_bridge", "type": "sphere", "group": "face", "pos": [0, -0.255, 0.53], "size": [0.075, 0.12, 0.17], "rot": [14, 0, 0], "mat": "skin"},
+  {"name": "nose_tip", "type": "sphere", "group": "face", "pos": [0, -0.305, 0.475], "size": [0.09, 0.095, 0.075], "mat": "skin_light"},
+  {"name": "nostril", "type": "sphere", "group": "face", "pos": [0.043, -0.283, 0.468], "size": [0.052, 0.065, 0.045], "mat": "skin", "mirror_x": true},
+
+  {"name": "upper_lip", "type": "sphere", "group": "face", "pos": [0, -0.262, 0.407], "size": [0.13, 0.042, 0.028], "mat": "lip"},
+  {"name": "lower_lip", "type": "sphere", "group": "face", "pos": [0, -0.258, 0.378], "size": [0.105, 0.042, 0.030], "mat": "lip"},
+
+  {"name": "hair_cap", "type": "sphere", "group": "hair", "pos": [0, 0.045, 0.785], "size": [0.565, 0.60, 0.415], "mat": "hair"},
+  {"name": "hair_top", "type": "sphere", "group": "hair", "pos": [0.01, 0.015, 0.935], "size": [0.24, 0.28, 0.12], "mat": "hair"},
+  {"name": "hair_back", "type": "sphere", "group": "hair", "pos": [0, 0.155, 0.66], "size": [0.53, 0.38, 0.46], "mat": "hair"},
+  {"name": "hair_side", "type": "sphere", "group": "hair", "pos": [0.252, 0.055, 0.69], "size": [0.095, 0.36, 0.32], "mat": "hair", "mirror_x": true},
+  {"name": "fringe", "type": "sphere", "group": "hair", "pos": [-0.02, -0.175, 0.835], "size": [0.44, 0.20, 0.16], "rot": [10, 0, 0], "mat": "hair"},
+  {"name": "fringe_lock", "type": "sphere", "group": "hair", "pos": [0.10, -0.225, 0.79], "size": [0.20, 0.085, 0.085], "rot": [0, 18, -8], "mat": "hair"},
+  {"name": "fringe_lock2", "type": "sphere", "group": "hair", "pos": [-0.11, -0.22, 0.80], "size": [0.18, 0.08, 0.08], "rot": [0, -14, 8], "mat": "hair"},
+  {"name": "sideburn", "type": "sphere", "group": "hair", "pos": [0.225, -0.075, 0.655], "size": [0.085, 0.18, 0.24], "mat": "hair", "mirror_x": true}
+ ]
+}
