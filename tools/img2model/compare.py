@@ -144,6 +144,45 @@ def main() -> int:
         "mean_color_err_0_255": round(col_err, 2),
         "worst_rows": worst, "rows": rows,
     }
+
+    # Optional multi-view silhouette scoring (side / back) so flat slabs cannot hide behind front IoU
+    extra_scores = {}
+    for vname, ref_fname, ren_fname in [
+        ("side", "cutout_side.png", "side.png"),
+        ("back", "cutout_back.png", "back.png"),
+    ]:
+        rp = adir / ref_fname
+        np_ren = rdir / ren_fname
+        if rp.exists() and np_ren.exists():
+            r_im = tight_crop_rgba(Image.open(rp).convert("RGBA"))
+            m_im = tight_crop_rgba(Image.open(np_ren).convert("RGBA"))
+            rw_e, rh_e = r_im.size
+            mw_e, mh_e = m_im.size
+            # Align by height, bottom-centre, testing both normal and mirrored side facing
+            sc_e = rh_e / max(1, mh_e)
+            nw_e = max(1, round(mw_e * sc_e))
+            m_res = m_im.resize((nw_e, rh_e), Image.LANCZOS)
+            r_msk = np.asarray(r_im)[:, :, 3] > 127
+            best_iou = -1.0
+            for flip in ([False, True] if vname == "side" else [False]):
+                cand_im = m_res.transpose(Image.FLIP_LEFT_RIGHT) if flip else m_res
+                c_arr_e = np.asarray(cand_im)[:, :, 3] > 127
+                pad_w = max(rw_e, nw_e)
+                a_m = np.zeros((rh_e, pad_w), dtype=bool)
+                b_m = np.zeros((rh_e, pad_w), dtype=bool)
+                ox_a = (pad_w - rw_e) // 2
+                ox_b = (pad_w - nw_e) // 2
+                a_m[:, ox_a:ox_a + rw_e] = r_msk
+                b_m[:, ox_b:ox_b + nw_e] = c_arr_e
+                cur_iou = float((a_m & b_m).sum() / max(1, (a_m | b_m).sum()))
+                if cur_iou > best_iou:
+                    best_iou = cur_iou
+            extra_scores[f"{vname}_iou"] = round(best_iou, 4)
+            res[f"{vname}_iou"] = round(best_iou, 4)
+    if extra_scores:
+        all_ious = [iou] + list(extra_scores.values())
+        res["multiview_mean_iou"] = round(float(np.mean(all_ious)), 4)
+
     (out / "compare.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
 
     # ---------------------------------------------------------------- compare.png
@@ -172,9 +211,10 @@ def main() -> int:
         dr.text((x + 12, 9), label, fill=(235, 238, 245), font=f1)
         if i < 2:
             dr.line([(x + P - 1, 0), (x + P - 1, head + P + foot)], fill=(45, 50, 60), width=1)
-    foot_txt = (f"IoU {iou:.2f}  (ref covered {recall * 100:.0f}%, render inside ref {precision * 100:.0f}%)   "
+    extra_txt = ("  " + "  ".join(f"{k}={v:.2f}" for k, v in extra_scores.items())) if extra_scores else ""
+    foot_txt = (f"IoU {iou:.2f}{extra_txt}  (ref covered {recall * 100:.0f}%, render inside ref {precision * 100:.0f}%)   "
                 f"aspect ref {aspect_ref:.2f} vs render {aspect_ren:.2f} ({(aspect_ren / aspect_ref - 1) * 100:+.0f}%)   "
-                f"colour err {col_err:.0f}/255   red=ref only, blue=render only, pale=overlap")
+                f"colour err {col_err:.0f}/255")
     dr.text((12, head + P + 7), foot_txt, fill=(190, 196, 208), font=f2)
     sheet.save(out / "compare.png")
 
@@ -189,7 +229,8 @@ def main() -> int:
             dv.text((i * P + 12, 9), v.replace("_", " ").upper(), fill=(235, 238, 245), font=f1)
         vs.save(out / "views.png")
 
-    print(f"COMPARE front_iou={iou:.3f} ref_covered={recall:.3f} render_inside_ref={precision:.3f} "
+    mv_str = (" " + " ".join(f"{k}={v:.3f}" for k, v in extra_scores.items())) if extra_scores else ""
+    print(f"COMPARE front_iou={iou:.3f}{mv_str} ref_covered={recall:.3f} render_inside_ref={precision:.3f} "
           f"aspect_ref={aspect_ref:.3f} aspect_render={aspect_ren:.3f} ({(aspect_ren / aspect_ref - 1) * 100:+.1f}%) "
           f"color_err={col_err:.1f}/255")
     print("WORST HEIGHT BANDS (z  ref_w -> render_w  diff  ref_x0..x1):")

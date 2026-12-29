@@ -271,6 +271,7 @@ def main():
         faces = data["faces"].astype(np.int64)
         cols = data["colors"].astype(np.float64)
         uv = data["uv"].astype(np.float32) if "uv" in data else None
+        loop_uv = data["loop_uv"].astype(np.float32) if "loop_uv" in data else None
         me = bpy.data.meshes.new(name)
         me.from_pydata(verts.tolist(), [], faces.tolist())
         me.update()
@@ -282,11 +283,17 @@ def main():
         o = bpy.data.objects.new(name, me)
         scene.collection.objects.link(o)
         o.parent = root
-        if uv is not None:
+        has_uv = False
+        if loop_uv is not None and len(loop_uv) == len(me.loops):
+            uvl = me.uv_layers.new(name="UVMap")
+            uvl.data.foreach_set("uv", loop_uv.ravel())
+            has_uv = True
+        elif uv is not None:
             vidx = np.empty(len(me.loops), dtype=np.int32)
             me.loops.foreach_get("vertex_index", vidx)
             uvl = me.uv_layers.new(name="UVMap")
             uvl.data.foreach_set("uv", uv[vidx].ravel())
+            has_uv = True
         # colour attribute in linear space (sRGB photo colours -> linear), kept as fallback/export
         lin = np.where(cols <= 0.04045, cols / 12.92, ((cols + 0.055) / 1.055) ** 2.4)
         rgba = np.concatenate([lin, np.ones((len(lin), 1))], axis=1).astype(np.float32)
@@ -303,7 +310,7 @@ def main():
         if "Specular IOR Level" in bsdf.inputs:
             bsdf.inputs["Specular IOR Level"].default_value = 0.25
         tex_name = spec.get("texture")
-        if tex_name and uv is not None:
+        if tex_name and has_uv:
             tp = Path(tex_name)
             if not tp.is_absolute():
                 tp = (mp.parent / tp).resolve()
@@ -316,6 +323,18 @@ def main():
             attr.layer_name = "Col"
             nt.links.new(attr.outputs["Color"], bsdf.inputs["Base Color"])
         me.materials.append(m)
+        target_tris = int(spec.get("target_tris", 0) or 0)
+        if target_tris > 0 and len(faces) > target_tris:
+            mod = o.modifiers.new("Decimate", 'DECIMATE')
+            mod.decimate_type = 'COLLAPSE'
+            mod.ratio = max(0.05, min(1.0, target_tris / float(len(faces))))
+            mod.use_collapse_triangulate = True
+            try:
+                mod.delimit = {'UV'}
+            except Exception:
+                pass
+            activate(o)
+            bpy.ops.object.modifier_apply(modifier=mod.name)
         objs.append(o)
     else:
         for p in spec.get("parts", []):
@@ -406,7 +425,12 @@ def main():
     scene.render.engine = 'CYCLES'
     scene.cycles.device = 'CPU'
     scene.cycles.samples = samples
-    scene.cycles.use_denoising = True
+    has_oidn = False
+    try:
+        has_oidn = bool(getattr(bpy.app.build_options, "openimagedenoise", False))
+    except Exception:
+        has_oidn = False
+    scene.cycles.use_denoising = has_oidn
     scene.render.resolution_x = res; scene.render.resolution_y = res
     scene.render.resolution_percentage = 100
     scene.render.film_transparent = True
@@ -419,18 +443,25 @@ def main():
         pass
 
     span = max(H, W, D, 1e-3)
-    ortho = max(H, W) * 1.12
 
     def set_cam(view):
         if view == "front":
             d = Vector((0, -1, 0))
+            ortho = max(H, W) * 1.12
         elif view == "back":
             d = Vector((0, 1, 0))
+            ortho = max(H, W) * 1.12
         elif view == "side":
             d = Vector((1, 0, 0))
+            ortho = max(H, D) * 1.12
+        elif view == "side_l":
+            d = Vector((-1, 0, 0))
+            ortho = max(H, D) * 1.12
         elif view in ("three_quarter", "34"):
             az = math.radians(35); el = math.radians(12)
             d = Vector((math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el)))
+            proj_w = abs(W * math.cos(az)) + abs(D * math.sin(az))
+            ortho = max(H, proj_w) * 1.12
         else:
             raise SystemExit(f"build: unknown view '{view}'")
         cam.location = center + d * (span * 4.0)

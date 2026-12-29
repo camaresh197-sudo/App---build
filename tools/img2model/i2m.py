@@ -51,7 +51,13 @@ def find_blender() -> str:
 def run_cmd(cmd, echo=True):
     if echo:
         print(">>", " ".join(str(c) for c in cmd[:3]), "..." if len(cmd) > 3 else "")
-    p = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    env = None
+    exe_name = Path(str(cmd[0])).name.lower()
+    if "blender" in exe_name:
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("PYENV", "_PYENV"))}
+        if "PATH" in env:
+            env["PATH"] = os.pathsep.join(p for p in env["PATH"].split(os.pathsep) if "pyenv" not in p)
+    p = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
     if p.returncode != 0:
         print(p.stdout[-4000:])
         print(p.stderr[-4000:], file=sys.stderr)
@@ -164,6 +170,30 @@ def main() -> int:
     pq.add_argument("--no-glb", action="store_true")
     pq.add_argument("--skip-analyze", action="store_true")
 
+    pe = sub.add_parser("engine", help="SculptSDF custom 3D volumetric SDF engine -> Blender build + multi-view score")
+    pe.add_argument("image", type=Path)
+    pe.add_argument("--out", type=Path, required=True)
+    pe.add_argument("--name", default=None)
+    pe.add_argument("--height", type=float, default=1.0)
+    pe.add_argument("--panels", default=None, help="explicit boxes '[role:]x0,y0,x1,y1;...' in source pixels")
+    pe.add_argument("--mode", choices=["auto", "multiview", "single"], default="auto")
+    pe.add_argument("--grid", type=int, default=144)
+    pe.add_argument("--smooth-k", type=float, default=0.08)
+    pe.add_argument("--sdf-smooth", type=float, default=0.65)
+    pe.add_argument("--taubin", type=int, default=6)
+    pe.add_argument("--depth-strength", type=float, default=0.22)
+    pe.add_argument("--no-depth", action="store_true")
+    pe.add_argument("--atlas", type=int, default=1024)
+    pe.add_argument("--target-tris", type=int, default=32000)
+    pe.add_argument("--tol", type=float, default=0.10)
+    pe.add_argument("--grad", type=float, default=0.045)
+    pe.add_argument("--bg", choices=["auto", "none"], default="auto")
+    pe.add_argument("--res", type=int, default=640)
+    pe.add_argument("--samples", type=int, default=12)
+    pe.add_argument("--views", default="front,three_quarter,side,back")
+    pe.add_argument("--no-render", action="store_true")
+    pe.add_argument("--no-glb", action="store_true")
+
     a = ap.parse_args()
     py = sys.executable
 
@@ -223,6 +253,38 @@ def main() -> int:
         spec_path = rdir / "spec.json"
         blender = find_blender()
         cmd = [blender, "--background", "--python", HERE / "build.py", "--", spec_path, "--out", mdir,
+               "--res", a.res, "--samples", a.samples, "--views", a.views]
+        if a.no_render:
+            cmd.append("--no-render")
+        if a.no_glb:
+            cmd.append("--no-glb")
+        out = run_cmd(cmd, echo=False)
+        keep = [l for l in out.splitlines() if l.startswith(("BUILD_OK", "out:", "build:")) or "Error" in l or "Traceback" in l]
+        print("\n".join(keep))
+        if not a.no_render and (mdir / "renders" / "front.png").exists():
+            print(run_cmd([py, HERE / "compare.py", "--analysis", adir, "--renders", mdir / "renders", "--out", mdir], echo=False), end="")
+            print(f"sheets: {mdir / 'compare.png'} | {mdir / 'views.png'} | {mdir / (json.loads(spec_path.read_text(encoding='utf-8')).get('name', 'model') + '.glb')}")
+        return 0
+
+    if a.cmd == "engine":
+        adir = a.out / "analysis"; rdir = a.out / "recon"; mdir = a.out / "model"
+        ecmd = [
+            py, HERE / "engine" / "pipeline.py", a.image, "--out", a.out,
+            "--height", a.height, "--mode", a.mode, "--grid", a.grid,
+            "--smooth-k", a.smooth_k, "--sdf-smooth", a.sdf_smooth, "--taubin", a.taubin,
+            "--depth-strength", a.depth_strength, "--atlas", a.atlas, "--target-tris", a.target_tris,
+            "--tol", a.tol, "--grad", a.grad, "--bg", a.bg,
+        ]
+        if a.name:
+            ecmd += ["--name", a.name]
+        if a.panels:
+            ecmd += ["--panels", a.panels]
+        if a.no_depth:
+            ecmd.append("--no-depth")
+        print(run_cmd(ecmd, echo=False), end="")
+        spec_path = rdir / "spec.json"
+        blender = find_blender()
+        cmd = [blender, "--background", "--python-exit-code", "1", "--python", HERE / "build.py", "--", spec_path, "--out", mdir,
                "--res", a.res, "--samples", a.samples, "--views", a.views]
         if a.no_render:
             cmd.append("--no-render")

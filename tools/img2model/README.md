@@ -1,23 +1,28 @@
 # img2model — reference image → Blender model → silhouette score
 
-Two paths, same render/score tail:
+Three paths, same Blender render/export/score tail:
 
-1. **`reconstruct` (photos, turnarounds, any reference you want to look like the image):** no LLM
-   and no primitive guessing. A front + profile sheet becomes a smooth lofted mesh whose rings
-   follow the measured front widths and side depths, with a baked photo atlas projected from the
-   views (front → face, profiles → sides/back). A single image becomes a rounded relief carved
-   from its silhouette with the photo projected on it.
-2. **`run` with `spec.json` (stylized / cartoon characters, anything you want as clean named parts):**
-   the image is measured first (bbox, silhouette profile every 1/24 of height, palette with each
-   colour's bbox, side-view depth if present); an LLM fills a compact JSON list of primitives
+1. **`engine` (SculptSDF — custom volumetric 3D SDF engine, recommended):** our own 5-stage CPU
+   reconstruction engine (`tools/img2model/engine/`): spike-safe cutout & automatic turnaround panel
+   calibration → 2D SDF + medial-axis tube field + local ONNX depth sensor (Apache-2.0, pure-math
+   fallback via `--no-depth`) → smooth-max multi-view 3D SDF + depth relief carving + pose-divergent
+   limb preservation (or tubular single-view SDF) → watertight Kuhn Marching Tetrahedra + Newton
+   snap + Taubin smoothing → Z-buffer occlusion-aware 6-chart UV atlas bake (non-mirrored rim
+   fallback on unseen backs). Works on quadrupeds (4 legs, belly arch, tail), full-body A-pose /
+   standing turnarounds, heads, and single views.
+2. **`reconstruct` (legacy loft / relief):** older vertical-axis loft or 2.5D relief path.
+3. **`run` with `spec.json` (stylized / cartoon characters as clean named primitives):**
+   the image is measured first; an LLM fills a compact JSON list of primitives
    (`sphere`, `box`, `cylinder`, `cone`, `torus`, `loft`, `lathe`) from those numbers, and the same
    builder/renderer/scorer runs.
 
-```
-python tools/img2model/i2m.py reconstruct tools/img2model/examples/refs/head_3view.jpg --out out/head --res 640 --samples 12
-# -> out/head/analysis/  (measurements)
-# -> out/head/recon/     (mesh.npz, albedo.png, spec.json, meta.json)
-# -> out/head/model/     (head_3view_recon.blend, .glb, renders/, compare.png, views.png, compare.json)
+```bash
+# SculptSDF custom 3D engine (auto-detects multi-view sheets or single views)
+python3 tools/img2model/i2m.py engine tools/img2model/examples/refs/hero_apose_sheet.jpg --out out/hero --grid 144 --res 640 --samples 12
+python3 tools/img2model/i2m.py engine tools/img2model/examples/refs/cat_ref_sheet.jpg --out out/cat --grid 128 --res 640 --samples 12
+# -> out/<name>/analysis/  (calibrated view cutouts + analysis.json)
+# -> out/<name>/recon/     (mesh.npz with loop_uv, albedo.png 6-chart atlas, spec.json, meta.json)
+# -> out/<name>/model/     (<name>_sdf.blend, .glb, renders/, compare.png, views.png, compare.json)
 ```
 
 Why it is faster and more accurate than a model writing a one-off Blender script:
