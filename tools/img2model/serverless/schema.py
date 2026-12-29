@@ -30,7 +30,7 @@ class GenerateRequest:
     extra_views_b64: dict[str, str] = field(default_factory=dict)  # optional {"side_r": ..., "back": ...}
     resolution: int = 1024                   # TRELLIS.2: 512 | 1024 | 1536; Hunyuan2.1 Paint: 512 | 768
     texture_size: int = 2048                 # Exported PBR texture resolution: 1024 | 2048 | 4096
-    decimation_target: int = 32000           # Mobile-friendly high-detail triangle budget (higher detail than low-poly game chars, 60fps on phone)
+    decimation_target: int = 100000          # High-detail triangle budget (avoids o_voxel limb speckles; decimate locally for low-poly LODs)
     seed: int = 42
     remesh: bool = True                      # Clean remeshing in TRELLIS.2 o_voxel.postprocess.to_glb
     webp_textures: bool = False              # Set True for 3-4x smaller mobile-streaming GLBs (EXT_texture_webp)

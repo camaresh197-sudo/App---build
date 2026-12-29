@@ -220,7 +220,13 @@ def _bilateral_smooth_rgb(
 class MultiViewProjector:
     """Occlusion-aware multi-view colour projector with non-mirrored rim fallback."""
 
-    def __init__(self, mesh: MeshData, views: Sequence[ViewPanel], height: float):
+    def __init__(
+        self,
+        mesh: MeshData,
+        views: Sequence[ViewPanel],
+        height: float,
+        pre_denoise: bool = True,
+    ):
         self.mesh = mesh
         self.views = list(views)
         # If the sheet provides only one side profile (e.g. side_r on cat_ref_sheet / chili_face_sheet),
@@ -262,7 +268,7 @@ class MultiViewProjector:
             _, (ciy, cix) = ndimage.distance_transform_edt(~core, return_distances=True, return_indices=True)
             rgb_clean = v.rgb[ciy, cix].astype(np.float32)
             # Gentle pre-projection bilateral denoise strips JPEG/scanner grain while keeping eyes/edges razor-sharp
-            if min(rgb_clean.shape[:2]) >= 64:
+            if pre_denoise and min(rgb_clean.shape[:2]) >= 64:
                 rgb_clean = _bilateral_smooth_rgb(rgb_clean, radius=2, sigma_s=1.35, sigma_r=0.072)
             edge_w = np.clip(d_in / max(3.0, v.mask.shape[0] * 0.014), 0.12, 1.0).astype(np.float32)
             # Strict interior mask (eroded 1px) prevents out-of-silhouette points from grabbing nearby detached limbs!
@@ -616,9 +622,17 @@ def bake_on_existing_uvs(
     views: Sequence[ViewPanel],
     height: float,
     atlas_size: int = 2048,
+    pre_denoise: bool = False,
+    smooth_passes: int = 0,
+    unsharp_amount: float = 0.28,
 ) -> TexturedMesh:
-    """Bake occlusion-aware multi-view photos directly onto guaranteed zero-overlap `loop_uv`."""
-    proj = MultiViewProjector(mesh, views, height)
+    """Bake occlusion-aware multi-view photos directly onto guaranteed zero-overlap `loop_uv`.
+
+    Defaults to crisp, unblurred projection (`pre_denoise=False`, `smooth_passes=0`) so sharp
+    reference sheets keep eyes, hair, logos, and stitching clear; pass `smooth_passes=2` when
+    baking noisy/low-res JPEG sources.
+    """
+    proj = MultiViewProjector(mesh, views, height, pre_denoise=pre_denoise)
     v_cols, _ = proj.sample(mesh.verts, mesh.normals)
 
     S = int(atlas_size)
@@ -757,14 +771,14 @@ def bake_on_existing_uvs(
     if atlas_cov.any():
         _, (iy, ix) = ndimage.distance_transform_edt(~atlas_cov, return_distances=True, return_indices=True)
         atlas_f[~atlas_cov] = atlas_f[iy[~atlas_cov], ix[~atlas_cov]]
-        n_passes = 2 if S >= 1024 else 1
-        for _ in range(n_passes):
+        for _ in range(max(0, int(smooth_passes))):
             atlas_f = _bilateral_smooth_rgb(atlas_f, radius=2, sigma_s=1.8, sigma_r=0.095)
-        # Gentle luminance-only crispness restores sharp edges after bilateral smoothing without adding noise
-        lum = 0.299 * atlas_f[:, :, 0] + 0.587 * atlas_f[:, :, 1] + 0.114 * atlas_f[:, :, 2]
-        lum_blur = ndimage.gaussian_filter(lum, sigma=1.2)
-        detail = np.clip(lum - lum_blur, -0.12, 0.12)
-        atlas_f = np.clip(atlas_f + (0.12 * detail)[:, :, None], 0.0, 1.0)
+        # Luminance-only crispness pops sharp eyes, hair, logos, and stitching without chroma noise
+        if unsharp_amount > 0.0:
+            lum = 0.299 * atlas_f[:, :, 0] + 0.587 * atlas_f[:, :, 1] + 0.114 * atlas_f[:, :, 2]
+            lum_blur = ndimage.gaussian_filter(lum, sigma=1.15)
+            detail = np.clip(lum - lum_blur, -0.14, 0.14)
+            atlas_f = np.clip(atlas_f + (float(unsharp_amount) * detail)[:, :, None], 0.0, 1.0)
 
     atlas_u8 = np.clip(atlas_f * 255.0 + 0.5, 0, 255).astype(np.uint8)
     return TexturedMesh(
