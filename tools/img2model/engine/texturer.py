@@ -183,6 +183,40 @@ def _sample_rgb_bilinear(img: np.ndarray, cols: np.ndarray, rows: np.ndarray) ->
     return ((v00 * (1.0 - fc) + v01 * fc) * (1.0 - fr) + (v10 * (1.0 - fc) + v11 * fc) * fr).astype(np.float32)
 
 
+def _bilateral_smooth_rgb(
+    img: np.ndarray,
+    radius: int = 2,
+    sigma_s: float = 1.6,
+    sigma_r: float = 0.085,
+) -> np.ndarray:
+    """Fast vectorized edge-preserving 2D bilateral filter on (H, W, 3) float32 in [0, 1].
+
+    Smooths JPEG grain, brush noise, and projection stippling while keeping sharp color boundaries
+    (eyes, eyebrows, logos, teeth, clothing seams) crisp.
+    """
+    if radius <= 0 or img.shape[0] < 4 or img.shape[1] < 4:
+        return img
+    h, w = img.shape[:2]
+    pad = np.pad(img, ((radius, radius), (radius, radius), (0, 0)), mode="edge")
+    acc = np.zeros_like(img, dtype=np.float32)
+    wsum = np.zeros((h, w), dtype=np.float32)
+    inv_2ss2 = 0.5 / max(sigma_s * sigma_s, 1e-6)
+    inv_2sr2 = 0.5 / max(sigma_r * sigma_r, 1e-6)
+
+    for dy in range(-radius, radius + 1):
+        y0 = radius + dy
+        for dx in range(-radius, radius + 1):
+            x0 = radius + dx
+            sp_w = float(np.exp(-(dx * dx + dy * dy) * inv_2ss2))
+            shifted = pad[y0:y0 + h, x0:x0 + w]
+            diff = shifted - img
+            d2 = diff[:, :, 0] * diff[:, :, 0] + diff[:, :, 1] * diff[:, :, 1] + diff[:, :, 2] * diff[:, :, 2]
+            wt = sp_w * np.exp(-d2 * inv_2sr2).astype(np.float32)
+            acc += shifted * wt[:, :, None]
+            wsum += wt
+    return np.clip(acc / np.maximum(wsum[:, :, None], 1e-6), 0.0, 1.0).astype(np.float32)
+
+
 class MultiViewProjector:
     """Occlusion-aware multi-view colour projector with non-mirrored rim fallback."""
 
@@ -227,6 +261,9 @@ class MultiViewProjector:
                 core = v.mask
             _, (ciy, cix) = ndimage.distance_transform_edt(~core, return_distances=True, return_indices=True)
             rgb_clean = v.rgb[ciy, cix].astype(np.float32)
+            # Gentle pre-projection bilateral denoise strips JPEG/scanner grain while keeping eyes/edges razor-sharp
+            if min(rgb_clean.shape[:2]) >= 64:
+                rgb_clean = _bilateral_smooth_rgb(rgb_clean, radius=2, sigma_s=1.35, sigma_r=0.072)
             edge_w = np.clip(d_in / max(3.0, v.mask.shape[0] * 0.014), 0.12, 1.0).astype(np.float32)
             # Strict interior mask (eroded 1px) prevents out-of-silhouette points from grabbing nearby detached limbs!
             er1 = ndimage.binary_erosion(v.mask, iterations=1)
@@ -293,11 +330,14 @@ class MultiViewProjector:
             zc = np.clip(np.round(un[idx] * (zw - 1.0)).astype(np.int32), 0, zw - 1)
             zr = np.clip(np.round(zn[idx] * (zh - 1.0)).astype(np.int32), 0, zh - 1)
             z_front = zbuf[zr, zc]
-            visible = t[idx] >= (z_front - self.vis_tol)
+            # Smooth depth-visibility ramp prevents jagged 1px occlusion stippling around ears, hair, and collars
+            vis_w = np.clip((t[idx] - (z_front - 1.9 * self.vis_tol)) / max(1.4 * self.vis_tol, 1e-5), 0.0, 1.0)
+            visible = vis_w > 0.02
             if not visible.any():
                 continue
 
             vidx = idx[visible]
+            vis_w = vis_w[visible]
             cols = np.clip(un[vidx] * (vw - 1.0), 0.0, vw - 1.0001)
             rows = np.clip(zn[vidx] * (vh - 1.0), 0.0, vh - 1.0001)
             ci = np.clip(np.round(cols).astype(np.int32), 0, vw - 1)
@@ -307,14 +347,15 @@ class MultiViewProjector:
             if not in_fg.any():
                 continue
             vidx = vidx[in_fg]
+            vis_w = vis_w[in_fg]
             cols = cols[in_fg]; rows = rows[in_fg]
             ci = ci[in_fg]; ri = ri[in_fg]
             ew = cd["edge_w"][ri, ci]
 
             if has_both_fb:
-                w = (np.maximum(ndot[vidx] + 0.06, 0.0) ** 3.8) * cd["prio"] * ew
+                w = (np.maximum(ndot[vidx] + 0.06, 0.0) ** 3.8) * cd["prio"] * ew * vis_w
             else:
-                w = (np.maximum(ndot[vidx], 0.0) ** 4.5) * cd["prio"] * ew
+                w = (np.maximum(ndot[vidx], 0.0) ** 4.5) * cd["prio"] * ew * vis_w
             # Prevent side profiles from double-projecting eyes/mouth onto front-facing cheeks when front exists.
             # Keeping a small 0.02 floor ensures occluded flanks still receive clean side texture when front has w=0.
             if v.role in ("side_r", "side_l") and ("front" in roles_all):
@@ -338,6 +379,20 @@ class MultiViewProjector:
             zn = 1.0 - (z - fb_cd["z_min"]) / max(fb_cd["z_max"] - fb_cd["z_min"], 1e-5)
             cols = np.clip(un * (vw - 1.0), 0.0, vw - 1.0001)
             rows = np.clip(zn * (vh - 1.0), 0.0, vh - 1.0001)
+            # For unseen back-facing points using a side view fallback, pull from the side profile's rear rim
+            # column at height `rows` (hair/jacket back) rather than projecting across the ear/face center!
+            if v.role in ("side_r", "side_l"):
+                ri = np.clip(np.round(rows).astype(np.int32), 0, vh - 1)
+                inset = max(4, int(round(vw * 0.03)))
+                back_cols = np.empty(vh, dtype=np.float32)
+                for r in range(vh):
+                    xs = np.nonzero(v.mask[r])[0]
+                    if len(xs) > 0:
+                        back_cols[r] = float(max(xs[0], xs[-1] - inset)) if v.role == "side_r" else float(min(xs[-1], xs[0] + inset))
+                    else:
+                        back_cols[r] = float(vw - 1 - inset) if v.role == "side_r" else float(inset)
+                is_back = norms[unseen, 1] > 0.15
+                cols = np.where(is_back, back_cols[ri], cols)
             fb_rgb = _sample_rgb_bilinear(fb_cd["rim_rgb"], cols, rows)
             acc[unseen] = fb_rgb
             wsum[unseen] = 1.0
@@ -668,7 +723,7 @@ def bake_on_existing_uvs(
             g_cols = cols_baked[good]
             stride = max(1, len(g_pts) // 240000)
             tree = cKDTree(g_pts[::stride])
-            k_nn = min(4, len(g_pts[::stride]))
+            k_nn = min(6, len(g_pts[::stride]))
             dists, idxs = tree.query(P_all[bad], k=k_nn, workers=-1)
             if k_nn == 1:
                 dists = dists[:, None]
@@ -682,7 +737,7 @@ def bake_on_existing_uvs(
                 cols_baked[bad] = nn_cols
             else:
                 # Single view or front+side: fill local crevices in 3D, and use clean non-mirrored rim_rgb for far back
-                far_cut = 0.032 * proj.span
+                far_cut = 0.036 * proj.span
                 local_mask = dists[:, 0] < far_cut
                 bad_idx = np.nonzero(bad)[0]
                 if local_mask.any():
@@ -697,14 +752,19 @@ def bake_on_existing_uvs(
         atlas_f[img_r, RX] = cols_baked
         atlas_cov[img_r, RX] = True
 
-    # Subtle luminance-only unsharp mask restores photo crispness (eyes, hair, cloth, fur) without color halos
+    # Edge-preserving bilateral texture smoothing (2 passes on 1024+ atlases) eliminates mottled skin/hair
+    # stipple and projection crunch while keeping eyes, brows, logos, and clothing boundaries razor sharp!
     if atlas_cov.any():
         _, (iy, ix) = ndimage.distance_transform_edt(~atlas_cov, return_distances=True, return_indices=True)
         atlas_f[~atlas_cov] = atlas_f[iy[~atlas_cov], ix[~atlas_cov]]
+        n_passes = 2 if S >= 1024 else 1
+        for _ in range(n_passes):
+            atlas_f = _bilateral_smooth_rgb(atlas_f, radius=2, sigma_s=1.8, sigma_r=0.095)
+        # Gentle luminance-only crispness restores sharp edges after bilateral smoothing without adding noise
         lum = 0.299 * atlas_f[:, :, 0] + 0.587 * atlas_f[:, :, 1] + 0.114 * atlas_f[:, :, 2]
-        lum_blur = ndimage.gaussian_filter(lum, sigma=1.1)
-        detail = np.clip(lum - lum_blur, -0.16, 0.16)
-        atlas_f = np.clip(atlas_f + (0.30 * detail)[:, :, None], 0.0, 1.0)
+        lum_blur = ndimage.gaussian_filter(lum, sigma=1.2)
+        detail = np.clip(lum - lum_blur, -0.12, 0.12)
+        atlas_f = np.clip(atlas_f + (0.12 * detail)[:, :, None], 0.0, 1.0)
 
     atlas_u8 = np.clip(atlas_f * 255.0 + 0.5, 0, 255).astype(np.uint8)
     return TexturedMesh(
@@ -718,22 +778,22 @@ def bake_on_existing_uvs(
 
 
 def build_pbr_maps(atlas_u8: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Derive subtle micro-detail bump (height) and smart roughness 8-bit maps from a baked albedo atlas."""
+    """Derive clean micro-detail bump (height) and smart roughness 8-bit maps from a smoothed albedo atlas."""
     af = atlas_u8.astype(np.float32) / 255.0
     lum = 0.299 * af[:, :, 0] + 0.587 * af[:, :, 1] + 0.114 * af[:, :, 2]
 
-    # Micro-detail high-pass height map (denoised slightly so skin stays smooth while hair/cloth/fur/crust pop)
-    lum_sm = ndimage.gaussian_filter(lum, sigma=0.75)
-    lum_lp = ndimage.gaussian_filter(lum, sigma=5.5)
-    hp = np.clip(lum_sm - lum_lp, -0.25, 0.25)
-    bump = np.clip(0.5 + hp * 1.45, 0.0, 1.0)
+    # Soft tanh-clamped micro-relief: avoids carving harsh trenches along dark comic ink outlines or seams
+    lum_sm = ndimage.gaussian_filter(lum, sigma=1.15)
+    lum_lp = ndimage.gaussian_filter(lum, sigma=6.0)
+    hp = np.tanh((lum_sm - lum_lp) * 2.8) * 0.16
+    bump = np.clip(0.5 + hp * 1.35, 0.0, 1.0)
     bump_u8 = np.clip(bump * 255.0 + 0.5, 0, 255).astype(np.uint8)
 
-    # Subtle material roughness: dark glossy features (eyes, headphones, soles) get slightly sleeker specularity (~0.52),
-    # matte cloth/skin/crust stays soft (~0.76-0.84)
+    # Subtle material roughness: dark glossy features (eyes, headphones, soles) get sleeker specularity (~0.50),
+    # matte skin/cloth/crust stays soft (~0.74-0.84)
     sat = af.max(axis=2) - af.min(axis=2)
-    rough = 0.56 + 0.24 * np.clip(lum * 1.25, 0.0, 1.0) + 0.06 * np.clip(sat, 0.0, 1.0)
-    rough = ndimage.gaussian_filter(np.clip(rough, 0.48, 0.86), sigma=2.0)
+    rough = 0.54 + 0.24 * np.clip(lum * 1.25, 0.0, 1.0) + 0.06 * np.clip(sat, 0.0, 1.0)
+    rough = ndimage.gaussian_filter(np.clip(rough, 0.46, 0.85), sigma=2.5)
     rough_u8 = np.clip(rough * 255.0 + 0.5, 0, 255).astype(np.uint8)
     return bump_u8, rough_u8
 

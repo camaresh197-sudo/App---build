@@ -308,7 +308,9 @@ def main():
         bsdf = nt.nodes.get("Principled BSDF")
         bsdf.inputs["Roughness"].default_value = float(spec.get("recon_rough", 0.85))
         if "Specular IOR Level" in bsdf.inputs:
-            bsdf.inputs["Specular IOR Level"].default_value = 0.25
+            bsdf.inputs["Specular IOR Level"].default_value = 0.32
+        if "Coat Weight" in bsdf.inputs:
+            bsdf.inputs["Coat Weight"].default_value = 0.04
         tex_name = spec.get("texture")
         if tex_name and has_uv:
             tp = Path(tex_name)
@@ -425,23 +427,30 @@ def main():
             o.data.calc_loop_triangles()
             tris += len(o.data.loop_triangles)
 
-    # ------------------------------------------------------------------ studio
+    # ------------------------------------------------------------------ studio softbox rig
+    span = max(H, W, D, 1e-3)
     world = bpy.data.worlds.new("World"); scene.world = world; world.use_nodes = True
     bg = world.node_tree.nodes["Background"]
-    bg.inputs[0].default_value = (0.62, 0.65, 0.72, 1.0)
-    bg.inputs[1].default_value = 0.62
+    bg.inputs[0].default_value = (0.64, 0.67, 0.74, 1.0)
+    bg.inputs[1].default_value = 0.65
 
-    def sun(nm, loc, energy, col=(1, 1, 1), angle=0.35):
-        bpy.ops.object.light_add(type='SUN', location=loc)
+    def softbox(nm, dir_vec, energy, col=(1, 1, 1), size_mult=2.2):
+        dv = Vector(dir_vec).normalized()
+        loc = center + dv * (span * 2.8)
+        bpy.ops.object.light_add(type='AREA', location=loc)
         l = bpy.context.active_object; l.name = nm
-        l.data.energy = energy; l.data.color = col; l.data.angle = angle
-        d = center - Vector(loc)
-        l.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
+        l.data.shape = 'RECTANGLE'
+        l.data.size = span * size_mult
+        l.data.size_y = span * size_mult * 0.85
+        # Scale radiant power with span^2 so illumination stays identical across 0.35m cats and 1.75m humans
+        l.data.energy = energy * (span * span) * 18.0
+        l.data.color = col
+        l.rotation_euler = (center - loc).to_track_quat('-Z', 'Y').to_euler()
         return l
 
-    sun("key", (-2.0, -3.0, 3.0), 2.7, (1.0, 0.97, 0.93), 0.38)
-    sun("fill", (3.0, -2.2, 1.4), 1.35, (0.84, 0.90, 1.0), 0.60)
-    sun("rim", (0.6, 3.0, 2.6), 1.9, (1.0, 0.94, 0.85), 0.45)
+    softbox("key", (-0.55, -0.78, 0.62), 2.35, (1.0, 0.97, 0.94), 2.4)
+    softbox("fill", (0.72, -0.58, 0.35), 1.35, (0.86, 0.92, 1.0), 2.8)
+    softbox("rim", (0.18, 0.85, 0.65), 1.65, (1.0, 0.95, 0.88), 2.2)
 
     cam_data = bpy.data.cameras.new("cam")
     cam = bpy.data.objects.new("cam", cam_data)

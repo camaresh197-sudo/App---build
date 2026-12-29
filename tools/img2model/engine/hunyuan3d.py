@@ -152,7 +152,7 @@ def _align_mesh_to_views(
 
 
 def _filter_views_for_projection(views: Sequence[ViewPanel]) -> list[ViewPanel]:
-    """Keep clean views for UV projection — avoid A-pose side-arm skin bleeding onto torso flanks."""
+    """Keep clean orthogonal views for UV projection — avoid A-pose arm bleed and 3/4 ear/collar ghosting."""
     front = next((v for v in views if v.role == "front"), views[0])
     back = next((v for v in views if v.role == "back"), None)
     side = next((v for v in views if v.role in ("side_r", "side_l")), None)
@@ -161,6 +161,12 @@ def _filter_views_for_projection(views: Sequence[ViewPanel]) -> list[ViewPanel]:
         f_asp = front.width_model / max(front.height_model, 1e-5)
         if f_asp < 0.78 and front.width_model > side.width_model * 1.65:
             return [front, back]
+    # When clean orthogonal front + side both exist, drop perspective-tilted 3/4 views so they never
+    # double-project mismatched ears, jawlines, or collars on top of the clean side profile!
+    if side is not None:
+        clean = [v for v in views if v.role not in ("three_quarter_r", "three_quarter_l")]
+        if clean:
+            return clean
     return list(views)
 
 
@@ -176,7 +182,7 @@ def reconstruct_hunyuan(
     steps: int = 5,
     guidance: float = 5.0,
     seed: int = 42,
-    taubin_iters: int = 5,
+    taubin_iters: int = 8,
     atlas_size: int = 2048,
     target_tris: int = 64000,
     tol: float = 0.10,
@@ -325,7 +331,7 @@ def reconstruct_hunyuan(
     t5 = time.time()
     sdf_raw = (-f_log).astype(np.float32)
     sdf_scaled = np.tanh(sdf_raw * 2.0) * (3.0 * step)
-    sdf_scaled = ndimage.gaussian_filter(sdf_scaled, sigma=0.55).astype(np.float32)
+    sdf_scaled = ndimage.gaussian_filter(sdf_scaled, sigma=0.65).astype(np.float32)
 
     origin = np.array([-R, -R, -R], dtype=np.float32)
     vol = SDFVolume(sdf=sdf_scaled, origin=origin, step=step, bbox_min=origin, bbox_max=-origin, mode_used="hunyuan2mini", meta={})
@@ -405,8 +411,8 @@ def reconstruct_hunyuan(
         "texture": "albedo.png",
         "rough_texture": "rough.png",
         "bump_texture": "bump.png",
-        "bump_strength": 0.14,
-        "bump_distance": 0.0025,
+        "bump_strength": 0.055,
+        "bump_distance": 0.0020,
         "recon_rough": 0.72,
         # Already cleanly decimated BEFORE Smart UV Project so build.py never needs to touch UV topology
         "target_tris": 0 if used_smart_uv else int(target_tris),

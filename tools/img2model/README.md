@@ -7,12 +7,12 @@ Four paths, same Blender render/export/score tail:
    - **`hunyuan` (default):** caches Hunyuan3D-2mini-Turbo ONNX weights (`creador/hunyuan3d-2mini-turbo-onnx`:
      native 518px DINOv2-Giant int8 + 0.6B 5-step Turbo DiT + ShapeVAE) in `~/.cache/img2model/hunyuan2mini/`
      (never committed; ~2.5 GB peak RAM via sequential load/unload), evaluates our coarse-to-fine narrow-band
-     grid (`48³ -> 192³`, ~2–8% active band), extracts watertight geometry via our Kuhn 6-tet mesher
-     (`mesher.py`), decimates to 64k tris & unwraps zero-overlap UVs in headless Blender (`unwrap_smart.py`),
-     and bakes crisp 2048×2048 multi-view PBR maps (`albedo.png`, `bump.png`, `rough.png`) with adaptive
-     silhouette defringing, 3D-space KDTree seam inpainting, luminance unsharp sharpening, and AgX lighting.
+     grid (`48³ -> 192³`, ~2–8% active band), extracts watertight geometry (`mesher.py`), strips floating
+     dust, decimates to 64k tris with gentle smoothing & zero-overlap Smart UV (`unwrap_smart.py`), and bakes
+     2048×2048 PBR maps (`albedo.png`, `bump.png`, `rough.png`) with edge-preserving bilateral texture
+     smoothing, smooth Z-buffer visibility, 3D KDTree seam inpainting, and wrap-around softbox AgX lighting.
      Runs 100% on CPU in ~3.5 min (`--latents 1536`, `--latents 2048` for hero assets; cached `latents.npy`).
-     *License note:* Hunyuan3D-2.0 Community License (free in the US; not granted in EU/UK/South Korea).
+     *License note:* Hunyuan3D-2.0 Community License (free in the US up to 1M MAU; not granted in EU/UK/South Korea).
    - **`neural` (fast MIT fallback, ~20–35 s CPU):** open MIT TripoSR ONNX (`~/.cache/img2model/triposr/`)
      + `44³ -> 144³` narrow-band Kuhn mesher + front detail sharpening (`neural3d.py`).
    - **`human` / `cat` (fast parametric quad fallback, ~8 s CPU):** clean Subdivision-Surface multi-part

@@ -48,11 +48,52 @@ def main():
     bpy.context.view_layer.objects.active = obj
     obj.select_set(True)
 
+    # Strip tiny floating dust/wisp components (< 2% of total faces) before decimation
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.faces.ensure_lookup_table()
+    visited = set()
+    comps = []
+    for f in bm.faces:
+        if f.index in visited:
+            continue
+        stack = [f]
+        comp = []
+        visited.add(f.index)
+        while stack:
+            cur = stack.pop()
+            comp.append(cur)
+            for e in cur.edges:
+                for lf in e.link_faces:
+                    if lf.index not in visited:
+                        visited.add(lf.index)
+                        stack.append(lf)
+        comps.append(comp)
+    if len(comps) > 1:
+        tot_f = len(bm.faces)
+        keep_thresh = max(64, int(tot_f * 0.02))
+        largest = max(comps, key=len)
+        del_faces = []
+        for comp in comps:
+            if comp is not largest and len(comp) < keep_thresh:
+                del_faces.extend(comp)
+        if del_faces:
+            bmesh.ops.delete(bm, geom=del_faces, context='FACES')
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+
     # Decimate cleanly BEFORE UV unwrap so zero UV seams are torn afterwards
-    if target_tris > 0 and len(me.polygons) > target_tris:
+    if target_tris > 0 and len(obj.data.polygons) > target_tris:
         mod = obj.modifiers.new("Decimate", 'DECIMATE')
-        mod.ratio = max(0.05, float(target_tris) / float(len(me.polygons)))
+        mod.ratio = max(0.05, float(target_tris) / float(len(obj.data.polygons)))
         bpy.ops.object.modifier_apply(modifier=mod.name)
+
+    # Gentle volume-safe smoothing relaxes pinched decimation slivers on hair/ears/cheeks
+    smod = obj.modifiers.new("Smooth", 'SMOOTH')
+    smod.factor = 0.35
+    smod.iterations = 2
+    bpy.ops.object.modifier_apply(modifier=smod.name)
 
     # Clean degenerate slivers + triangulate cleanly so every polygon has 3 healthy loops
     bm = bmesh.new()
@@ -69,8 +110,8 @@ def main():
     bpy.ops.object.mode_set(mode='EDIT')
     bpy.ops.mesh.select_all(action='SELECT')
     bpy.ops.uv.smart_project(
-        angle_limit=math.radians(66.0),
-        island_margin=0.006,
+        angle_limit=math.radians(68.0),
+        island_margin=0.005,
         area_weight=0.0,
         correct_aspect=True,
         scale_to_bounds=True,

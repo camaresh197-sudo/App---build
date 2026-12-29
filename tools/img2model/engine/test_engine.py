@@ -142,10 +142,30 @@ def test_enclosed_bg_hole_cutout():
     print("PASS test_enclosed_bg_hole_cutout: strap hole removed, white patch preserved")
 
 
+def test_bilateral_texture_smoother():
+    """Verify bilateral smoother reduces flat-region noise while keeping sharp color boundaries crisp."""
+    from engine.texturer import _bilateral_smooth_rgb
+
+    rng = np.random.default_rng(7)
+    img = np.zeros((64, 64, 3), dtype=np.float32)
+    img[:, :32] = 0.20
+    img[:, 32:] = 0.85
+    noisy = np.clip(img + rng.normal(0.0, 0.03, img.shape).astype(np.float32), 0.0, 1.0)
+    out = _bilateral_smooth_rgb(noisy, radius=2, sigma_s=1.8, sigma_r=0.095)
+
+    std_in = float(noisy[8:56, 4:26, 0].std())
+    std_out = float(out[8:56, 4:26, 0].std())
+    edge_jump = float(out[32, 32, 0] - out[32, 31, 0])
+    assert std_out < std_in * 0.45, f"expected >=55% noise reduction, got {std_in:.4f} -> {std_out:.4f}"
+    assert edge_jump > 0.55, f"expected sharp edge preserved (>0.55), got {edge_jump:.3f}"
+    print(f"PASS test_bilateral_texture_smoother: noise std {std_in:.4f}->{std_out:.4f}, edge={edge_jump:.2f}")
+
+
 if __name__ == "__main__":
     test_kuhn_mesher_sphere()
     test_multiview_quadruped_topology()
     test_singleview_non_mirrored_back()
     test_hybrid_routing()
     test_enclosed_bg_hole_cutout()
+    test_bilateral_texture_smoother()
     print("ALL ENGINE UNIT TESTS PASSED")
