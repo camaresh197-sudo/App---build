@@ -82,10 +82,58 @@ class ServerlessGPURunner:
         self._unload()
         os.environ.setdefault("OPENCV_IO_ENABLE_OPENEXR", "1")
         os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
+        os.environ.setdefault("ATTN_BACKEND", "sdpa")
+        os.environ.setdefault("SPARSE_ATTN_BACKEND", "xformers")
         trellis_root = os.environ.get("TRELLIS2_DIR", "/opt/TRELLIS.2")
         if os.path.isdir(trellis_root) and trellis_root not in sys.path:
             sys.path.insert(0, trellis_root)
+        # Swap gated/non-commercial briaai/RMBG-2.0 (CC BY-NC 4.0) for MIT ZhengPeng7/BiRefNet.
+        # Patch BOTH rembg.BiRefNet AND transformers.AutoModelForImageSegmentation so every load path redirects cleanly.
+        mit_rembg = os.environ.get("REMBG_MODEL", "ZhengPeng7/BiRefNet")
+        try:
+            from transformers import AutoModelForImageSegmentation as _AutoSeg
+
+            if not getattr(_AutoSeg.from_pretrained, "_i2m_mit_patched", False):
+                _orig_seg_fp = _AutoSeg.from_pretrained
+
+                def _mit_seg_fp(pretrained_model_name_or_path, *args, **kwargs):
+                    if "RMBG-2.0" in str(pretrained_model_name_or_path):
+                        pretrained_model_name_or_path = mit_rembg
+                    return _orig_seg_fp(pretrained_model_name_or_path, *args, **kwargs)
+
+                _mit_seg_fp._i2m_mit_patched = True
+                _AutoSeg.from_pretrained = _mit_seg_fp
+        except Exception:
+            pass
+        try:
+            from trellis2.pipelines import rembg as _rembg
+
+            if not getattr(_rembg.BiRefNet, "_i2m_mit_patched", False):
+                _orig_biref_init = _rembg.BiRefNet.__init__
+
+                def _mit_biref_init(self_obj, model_name: str = mit_rembg, *args, **kwargs):
+                    if "RMBG-2.0" in str(model_name):
+                        model_name = mit_rembg
+                    return _orig_biref_init(self_obj, model_name, *args, **kwargs)
+
+                _rembg.BiRefNet.__init__ = _mit_biref_init
+                _rembg.BiRefNet._i2m_mit_patched = True
+        except Exception:
+            pass
+
         from trellis2.pipelines import Trellis2ImageTo3DPipeline
+        try:
+            from trellis2.modules.attention import config as _attn_cfg
+            _attn_cfg.BACKEND = "sdpa"
+        except Exception:
+            pass
+        try:
+            from trellis2.modules.sparse import config as _sparse_cfg
+            _sparse_cfg.ATTN = "xformers"
+            if hasattr(_sparse_cfg, "set_attn_backend"):
+                _sparse_cfg.set_attn_backend("xformers")
+        except Exception:
+            pass
 
         repo = os.environ.get("TRELLIS2_MODEL", "microsoft/TRELLIS.2-4B")
         pipe = Trellis2ImageTo3DPipeline.from_pretrained(repo)

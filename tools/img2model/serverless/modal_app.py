@@ -29,6 +29,7 @@ APP_NAME = os.environ.get("IMG2MODEL_MODAL_APP", "img2model-gpu")
 GPU_TYPE = os.environ.get("IMG2MODEL_MODAL_GPU", "L40S")  # 48GB VRAM fits TRELLIS.2-4B & Hunyuan3D-2.1+Paint
 GPU_FLAVOR = os.environ.get("IMG2MODEL_GPU_FLAVOR", "trellis2")  # "trellis2" (MIT) | "hunyuan21"
 USE_SECRET = os.environ.get("IMG2MODEL_USE_SECRET", "0") == "1"
+USE_HF_SECRET = os.environ.get("IMG2MODEL_HF_SECRET", "0") == "1"
 
 HERE = Path(__file__).resolve().parent
 HF_CACHE_DIR = "/root/.cache/huggingface"
@@ -37,6 +38,8 @@ app = modal.App(APP_NAME)
 hf_volume = modal.Volume.from_name("img2model-hf-cache", create_if_missing=True)
 
 _SECRETS = [modal.Secret.from_name("img2model-api-key")] if USE_SECRET else []
+# Always include hf-token unconditionally so local deploy and remote container hydration see identical Modal deps.
+_GPU_SECRETS = [modal.Secret.from_name("hf-token")] + _SECRETS
 
 
 def _build_trellis2_image() -> modal.Image:
@@ -67,6 +70,11 @@ def _build_trellis2_image() -> modal.Image:
         .run_commands(
             "cd /opt/TRELLIS.2 && bash setup.sh --basic --flash-attn --nvdiffrast --nvdiffrec --cumesh --o-voxel --flexgemm",
             gpu="L40S",
+        )
+        .pip_install("einops", "kornia", "timm", "transformers>=4.56,<5")
+        .pip_install(
+            "xformers==0.0.29.post3",
+            extra_index_url="https://download.pytorch.org/whl/cu124",
         )
         .add_local_file(HERE / "schema.py", remote_path="/app/schema.py")
         .add_local_file(HERE / "gpu_runner.py", remote_path="/app/gpu_runner.py")
@@ -117,7 +125,7 @@ web_image = (
     timeout=600,
     scaledown_window=120,
     volumes={HF_CACHE_DIR: hf_volume},
-    secrets=_SECRETS,
+    secrets=_GPU_SECRETS,
 )
 class GPUWorker:
     """Warm-cached serverless GPU container — scales down to $0 after 2 min idle."""
