@@ -65,32 +65,29 @@ func blast(p: Vector2, dir: Vector2, col: Color) -> void:      # somebody left t
 		var a := dir.angle() + r(-.20, .20); var v := Vector3(cos(a), sin(a), 0) * r(12.0, 46.0); add(G, _3(p, r(-.5, .5)), v, r(.4, .9), r(.18, .5), 0.0, col.lerp(Color.WHITE, r(0, .8)), 1, 0.0, 2.0, 0.0, 6.0)
 	for i in 5: add(G, _3(p, 0), Vector3(dir.x, dir.y, 0) * i * 7.0, .7, 1.4, 3.5, Color(col, .7), 0, 0.0, 2.0)
 	ring(p, 5.0, col); ring(p, 3.0, Color.WHITE)
-# a thick gooey gush of discharge out of her as the baby fires: slow stretched globs, elastic strands, heavy drips and a glossy puddle
+# a sloppy, slimey gush of discharge out of her as the baby fires: sagging matte globs, runny strings, heavy drips and a splattered puddle
 func squirt(p: Vector2, dirx: float, gy := -999.0) -> void:
-	var goo := [Color("fff5ec"), Color("fbe8f4"), Color("ffe0ef"), Color("f4e3ee")]
-	# the thick mass squeezing out at her crotch
+	var goo := [Color("efe0d4"), Color("f3e2e6"), Color("f7e6e2"), Color("ead6dc")]
+	# the soft sloppy mass squeezing out at her crotch and sagging down
 	for i in 10:
-		add(H, _3(p + Vector2(dirx * r(0.0, .28), r(-.06, .14)), r(.15, .55)), Vector3(dirx * r(.4, 2.4), r(-.4, 1.6), 0), r(.45, .8), r(.16, .28), .35, Color(goo[randi() % 4], .95), 0, 0.0, 1.8, -6.0)
-	# slow stretched gooey globs flung out along the shot
+		add(H, _3(p + Vector2(dirx * r(0.0, .24), r(-.10, .10)), r(.12, .5)), Vector3(dirx * r(.3, 1.8), r(-1.4, .4), 0), r(.55, .95), r(.16, .28), .22, Color(goo[randi() % 4], r(.8, .92)), 5, r(0, TAU), 1.6, -9.0)
+	# slow thick globs flopping out along the shot, drooping as they go
 	for i in 14:
-		var a := r(-.36, .36)
-		var sp := r(2.5, 7.0)
-		add(H, _3(p + Vector2(dirx * r(0.05, .25), r(-.04, .12)), r(.2, .5)), Vector3(dirx * cos(a) * sp, sin(a) * sp * .45 + r(.2, 1.6), 0), r(.45, .85), r(.06, .16), .28, Color(goo[randi() % 4], r(.88, .98)), 5, r(0, TAU), 1.2, -13.0)
-	# elastic strands of goo stretching and falling
-	for i in 8:
-		var a := r(-.30, .30)
-		add(H, _3(p + Vector2(dirx * r(0.05, .22), r(-.02, .1)), r(.2, .45)), Vector3(dirx * cos(a) * r(2.2, 5.5), sin(a) * r(2.0, 4.5) + r(.2, 1.2), 0), r(.55, .95), r(.45, .75), .18, Color(goo[randi() % 4], .92), 6, r(-.7, .7), 1.1, -11.0, r(.34, .52))
-	# heavy drips running off her crotch onto the floor
-	for i in 7:
-		add(H, _3(p + Vector2(dirx * r(-.08, .24), r(0.0, .06)), r(.1, .35)), Vector3(dirx * r(-.2, .9), r(-.2, .8), 0), r(.55, .9), r(.07, .13), .28, Color(goo[randi() % 4], .95), 0, 0.0, 1.0, -16.0)
-	# a couple of wet shine glints on the thickest globs
-	for i in 6:
-		add(G, _3(p + Vector2(dirx * r(.05, .3), r(0.0, .15)), r(.35, .6)), Vector3(dirx * r(1.0, 4.0), r(0.0, 1.2), 0), r(.18, .32), r(.035, .06), 0.0, Color("fff8ff", .8), 0, 0.0, 1.6, -8.0)
-	# the glossy goo puddle it leaves on the floor
+		var a := r(-.42, .42)
+		var sp := r(2.0, 5.6)
+		add(H, _3(p + Vector2(dirx * r(0.05, .22), r(-.06, .1)), r(.15, .5)), Vector3(dirx * cos(a) * sp, sin(a) * sp * .40 + r(-.4, 1.0), 0), r(.6, 1.1), r(.07, .17), .20, Color(goo[randi() % 4], r(.78, .92)), 5, r(0, TAU), 1.3, -12.0)
+	# runny strings of slime stretching and sagging
+	for i in 10:
+		var a := r(-.34, .34)
+		add(H, _3(p + Vector2(dirx * r(0.04, .2), r(-.04, .08)), r(.15, .45)), Vector3(dirx * cos(a) * r(1.8, 4.8), sin(a) * r(1.2, 3.6) + r(-.5, .8), 0), r(.75, 1.25), r(.42, .78), .12, Color(goo[randi() % 4], r(.8, .92)), 6, r(-.9, .9), 1.0, -10.0, r(.26, .42))
+	# heavy drips running off her crotch down onto the floor
+	for i in 9:
+		add(H, _3(p + Vector2(dirx * r(-.08, .22), r(0.0, .06)), r(.1, .35)), Vector3(dirx * r(-.3, .8), r(-1.0, .2), 0), r(.65, 1.05), r(.06, .12), .16, Color(goo[randi() % 4], .92), 5, r(0, TAU), .9, -15.0)
+	# the messy slime puddle and stray splats on the floor
 	var gp := Vector2(p.x + dirx * .12, (gy + .02) if gy > -50.0 else p.y + .02)
-	add(H, _3(gp, -.2), Vector3.ZERO, 4.2, r(1.0, 1.4), .28, Color("f6e0ee", .88), 7, r(0, TAU), 0.0, 0.0, .28)
-	add(H, _3(gp + Vector2(dirx * r(.35, .8), r(-.04, .1)), -.19), Vector3.ZERO, 3.2, r(.4, .7), .2, Color("f0d2e4", .85), 7, r(0, TAU), 0.0, 0.0, .30)
-	add(G, _3(gp + Vector2(dirx * r(.1, .4), r(.05, .16)), -.1), Vector3.ZERO, .9, .22, .05, Color("fff4fb", .35), 0, 0.0, 0.0, 0.0, .35)
+	add(H, _3(gp, -.2), Vector3.ZERO, 4.6, r(1.05, 1.45), .3, Color("e8d0d8", .86), 7, r(0, TAU), 0.0, 0.0, .26)
+	for i in 4:
+		add(H, _3(gp + Vector2(dirx * r(-.2, .9) + r(-.25, .25), r(-.12, .14)), -.19), Vector3.ZERO, r(2.6, 3.8), r(.32, .62), .16, Color(goo[randi() % 4], .82), 7, r(0, TAU), 0.0, 0.0, r(.26, .34))
 # a body bursts: blood mist, spray, lumps of meat and cloth, ropes of gut, and the puddle it leaves
 func gibs(p: Vector2, dirx: float, gy := -999.0) -> void:
 	var reds := [Color("8f0b14"), Color("b3121d"), Color("6a0710"), Color("d41522"), Color("e8746f"), Color("f2a0a0")]
