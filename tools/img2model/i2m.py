@@ -194,16 +194,19 @@ def main() -> int:
     pe.add_argument("--no-render", action="store_true")
     pe.add_argument("--no-glb", action="store_true")
 
-    ph = sub.add_parser("hybrid", help="Hybrid 3D engine: Parametric Quad Characters (human/cat) + Neural Triplane 3D (props/busts)")
+    ph = sub.add_parser("hybrid", help="Hybrid 3D engine: Hunyuan3D-2mini + 2048px UV projection (default), fast TripoSR, or Parametric Quad")
     ph.add_argument("image", type=Path)
     ph.add_argument("--out", type=Path, required=True)
-    ph.add_argument("--backend", choices=["auto", "human", "cat", "neural"], default="auto")
+    ph.add_argument("--backend", choices=["auto", "hunyuan", "neural", "human", "cat"], default="auto")
     ph.add_argument("--name", default=None)
     ph.add_argument("--height", type=float, default=1.0)
     ph.add_argument("--panels", default=None, help="explicit boxes '[role:]x0,y0,x1,y1;...' in source pixels")
-    ph.add_argument("--fine-res", type=int, default=144, help="neural narrow-band fine resolution (default 144)")
+    ph.add_argument("--fine-res", type=int, default=160, help="narrow-band fine resolution (default 160)")
+    ph.add_argument("--latents", type=int, default=1536, help="Hunyuan3D DiT latent count (default 1536; 3072 max)")
+    ph.add_argument("--steps", type=int, default=5, help="Hunyuan3D Turbo flow steps (default 5)")
+    ph.add_argument("--atlas", type=int, default=2048, help="UV texture atlas resolution (default 2048)")
     ph.add_argument("--target-tris", type=int, default=48000)
-    ph.add_argument("--front-detail", type=float, default=0.50, help="neural front high-res detail blend [0..1]")
+    ph.add_argument("--front-detail", type=float, default=0.50, help="TripoSR front high-res detail blend [0..1]")
     ph.add_argument("--tol", type=float, default=0.10)
     ph.add_argument("--grad", type=float, default=0.045)
     ph.add_argument("--bg", choices=["auto", "none"], default="auto")
@@ -322,6 +325,7 @@ def main() -> int:
         hcmd = [
             py, HERE / "engine" / "hybrid.py", a.image, "--out", a.out,
             "--backend", a.backend, "--height", a.height, "--fine-res", a.fine_res,
+            "--latents", a.latents, "--steps", a.steps, "--atlas", a.atlas,
             "--target-tris", a.target_tris, "--front-detail", a.front_detail,
             "--tol", a.tol, "--grad", a.grad, "--bg", a.bg,
         ]

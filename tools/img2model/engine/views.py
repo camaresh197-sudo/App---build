@@ -285,18 +285,50 @@ def cut_mask(
     else:
         bg = _gradient_bg_flood(rgb, grad)
 
+    # Clear soft neutral studio floor shadows connected to neutral backdrops (e.g. under paws/tail/shoes)
+    b_sat = float(b_med.max() - b_med.min())
+    b_lum = float(b_med.mean())
+    b_lo = float(min(np.median(rgb[0]), np.median(rgb[-1])))
+    b_hi = float(max(np.median(rgb[0]), np.median(rgb[-1])))
+    if b_lum > 0.45 and b_sat < 0.07:
+        px_sat = rgb.max(axis=2) - rgb.min(axis=2)
+        px_lum = rgb.mean(axis=2)
+        shadow_cand = bg | ((px_sat < 0.055) & (px_lum >= max(0.45, b_lo - 0.12)) & (px_lum <= b_hi + 0.04))
+        slab, sn = ndimage.label(shadow_cand)
+        if sn > 0:
+            sel = np.unique(np.concatenate([slab[0], slab[-1], slab[:, 0], slab[:, -1]]))
+            sel = sel[sel > 0]
+            bg_sh = np.isin(slab, sel)
+            if bg_sh.mean() <= 0.95:
+                bg = bg_sh
+
     fg = ~bg
-    fg = _cut_enclosed_bg_holes(rgb, fg, b_med, tol=tol)
+    fg = _cut_enclosed_bg_holes(rgb, fg, b_med, tol=tol, b_lo=b_lo, b_hi=b_hi)
     fg = _strip_thin_guides(fg)
     fg = _fill_small_holes(fg, max_hole_frac=0.004)
     return fg
 
 
-def _cut_enclosed_bg_holes(rgb: np.ndarray, fg: np.ndarray, b_med: np.ndarray, tol: float) -> np.ndarray:
-    """Cut out enclosed uniform background loops inside straps, handles, or arm gaps."""
+def _cut_enclosed_bg_holes(
+    rgb: np.ndarray,
+    fg: np.ndarray,
+    b_med: np.ndarray,
+    tol: float,
+    b_lo: float | None = None,
+    b_hi: float | None = None,
+) -> np.ndarray:
+    """Cut out enclosed uniform background loops inside straps, handles, or between legs."""
     b_dist = np.sqrt(((rgb - b_med[None, None, :]) ** 2).sum(axis=2))
-    # Strict color match to border background, strictly inside current fg
+    b_sat = float(b_med.max() - b_med.min())
+    px_sat = rgb.max(axis=2) - rgb.min(axis=2)
+    px_lum = rgb.mean(axis=2)
+    b_lum = float(b_med.mean())
+    lo_l = b_lo if b_lo is not None else b_lum
+    hi_l = b_hi if b_hi is not None else b_lum
+    # Match border background OR soft neutral studio shadow (strictly <= backdrop max lum, never bright white eyes/logos!)
     cand = fg & (b_dist < min(tol * 0.85, 0.075))
+    if b_lum > 0.45 and b_sat < 0.07:
+        cand = cand | (fg & (px_sat < 0.05) & (px_lum >= max(0.48, lo_l - 0.10)) & (px_lum <= hi_l + 0.03) & (b_dist < 0.30))
     if not cand.any():
         return fg
     lab, n = ndimage.label(cand)
@@ -308,9 +340,8 @@ def _cut_enclosed_bg_holes(rgb: np.ndarray, fg: np.ndarray, b_med: np.ndarray, t
         if sz < 45:
             continue
         m = lab == i
-        # Must be genuinely flat/uniform background color (not textured gray clothing or eyes)
         px = rgb[m]
-        if float(px.std()) < 0.038 and float(b_dist[m].mean()) < min(tol * 0.72, 0.060):
+        if float(px.std()) < 0.055 and float(b_dist[m].mean()) < 0.28:
             out[m] = False
     return out
 

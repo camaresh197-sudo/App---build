@@ -222,6 +222,9 @@ class MultiViewProjector:
             # Erode >=3px inside silhouette so anti-aliased gray backdrop never enters rim_rgb
             d_in = ndimage.distance_transform_edt(v.mask).astype(np.float32)
             edge_w = np.clip(d_in / max(3.0, v.mask.shape[0] * 0.014), 0.10, 1.0).astype(np.float32)
+            # Strict interior mask (eroded 1px) prevents out-of-silhouette points from grabbing nearby detached limbs!
+            er1 = ndimage.binary_erosion(v.mask, iterations=1)
+            strict_mask = er1 if er1.any() else v.mask
             r_lo = max(3.0, v.mask.shape[0] * 0.012)
             r_hi = max(r_lo + 4.0, v.mask.shape[0] * 0.065)
             rim_band = v.mask & (d_in >= r_lo) & (d_in <= r_hi)
@@ -242,11 +245,12 @@ class MultiViewProjector:
                 "z_min": z_min, "z_max": z_max,
                 "u_axis": u_axis, "cam_dir": cam_dir,
                 "edge_w": edge_w,
+                "strict_mask": strict_mask,
                 "rim_rgb": rim_rgb.astype(np.float32),
                 "prio": prio,
             })
 
-    def sample(self, pts: np.ndarray, norms: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    def sample(self, pts: np.ndarray, norms: np.ndarray, use_fallback: bool = True) -> tuple[np.ndarray, np.ndarray]:
         """Project arbitrary 3D points + normals into all visible views.
 
         Returns (rgb (N, 3) float32, total_weight (N,) float32).
@@ -255,6 +259,10 @@ class MultiViewProjector:
         acc = np.zeros((n, 3), dtype=np.float32)
         wsum = np.zeros(n, dtype=np.float32)
 
+        roles_all = {cd["view"].role for cd in self.cam_data}
+        has_both_fb = ("front" in roles_all) and ("back" in roles_all)
+        ndot_cut = -0.04 if has_both_fb else 0.08
+
         for cd in self.cam_data:
             v: ViewPanel = cd["view"]
             vh, vw = v.mask.shape
@@ -262,7 +270,7 @@ class MultiViewProjector:
             zh, zw = zbuf.shape
 
             ndot = norms @ cd["cam_dir"]
-            front_facing = ndot > 0.08
+            front_facing = ndot > ndot_cut
             if not front_facing.any():
                 continue
 
@@ -272,7 +280,7 @@ class MultiViewProjector:
 
             un = (u - cd["u_min"]) / max(cd["u_max"] - cd["u_min"], 1e-5)
             zn = 1.0 - (z - cd["z_min"]) / max(cd["z_max"] - cd["z_min"], 1e-5)
-            in_b = front_facing & (un >= -0.01) & (un <= 1.01) & (zn >= -0.01) & (zn <= 1.01)
+            in_b = front_facing & (un >= 0.0) & (un <= 1.0) & (zn >= 0.0) & (zn <= 1.0)
             if not in_b.any():
                 continue
 
@@ -289,18 +297,31 @@ class MultiViewProjector:
             rows = np.clip(zn[vidx] * (vh - 1.0), 0.0, vh - 1.0001)
             ci = np.clip(np.round(cols).astype(np.int32), 0, vw - 1)
             ri = np.clip(np.round(rows).astype(np.int32), 0, vh - 1)
+            # Only sample pixels strictly inside this view's silhouette (prevents detached arm-skin bleed on torso sides!)
+            in_fg = cd["strict_mask"][ri, ci]
+            if not in_fg.any():
+                continue
+            vidx = vidx[in_fg]
+            cols = cols[in_fg]; rows = rows[in_fg]
+            ci = ci[in_fg]; ri = ri[in_fg]
             ew = cd["edge_w"][ri, ci]
 
-            w = (np.maximum(ndot[vidx], 0.0) ** 4.5) * cd["prio"] * ew
+            if has_both_fb:
+                w = (np.maximum(ndot[vidx] + 0.06, 0.0) ** 3.8) * cd["prio"] * ew
+            else:
+                w = (np.maximum(ndot[vidx], 0.0) ** 4.5) * cd["prio"] * ew
+            # Prevent side profiles from double-projecting eyes/mouth onto front-facing cheeks when front exists.
+            # Keeping a small 0.02 floor ensures occluded flanks still receive clean side texture when front has w=0.
+            if v.role in ("side_r", "side_l") and ("front" in roles_all):
+                front_ness = np.clip((-norms[vidx, 1] + 0.12) / 0.28, 0.0, 1.0)
+                w = w * (1.0 - 0.98 * front_ness)
             rgb = _sample_rgb_bilinear(v.rgb_padded, cols, rows)
             acc[vidx] += rgb * w[:, None]
             wsum[vidx] += w
 
         # Fallback for unseen points (e.g. single-view back, back of head when only front+sides exist):
-        # Prefer side-profile rim/rear if available (gives clean hair/back-of-neck on head_3view!),
-        # otherwise use front rim-colour diffusion (clean hair/fur/jacket, NEVER mirrored face!).
         unseen = wsum < 1e-4
-        if unseen.any():
+        if use_fallback and unseen.any():
             side_cds = [c for c in self.cam_data if c["view"].role in ("side_r", "side_l")]
             front_cds = [c for c in self.cam_data if c["view"].role == "front"]
             fb_cd = side_cds[0] if side_cds else (front_cds[0] if front_cds else self.cam_data[0])
@@ -503,11 +524,142 @@ def bake_mesh_textures(
             order = np.argsort(t_chart)
             P_all = P_all[order]; N_all = N_all[order]
             RX = RX[order]; img_r = img_r[order]
-            cols_baked, _ = proj.sample(P_all, N_all)
+            has_both_fb = ("front" in {v.role for v in views}) and ("back" in {v.role for v in views})
+            cols_baked, w_baked = proj.sample(P_all, N_all, use_fallback=(not has_both_fb))
+            if has_both_fb:
+                good = w_baked > 1e-4
+                atlas_f[img_r[good], RX[good]] = cols_baked[good]
+                atlas_cov[img_r[good], RX[good]] = True
+            else:
+                atlas_f[img_r, RX] = cols_baked
+                atlas_cov[img_r, RX] = True
+
+    # 4. Dilate/bleed valid texels into gutter margins so mipmaps & UV borders have ZERO black seams!
+    if atlas_cov.any():
+        _, (iy, ix) = ndimage.distance_transform_edt(~atlas_cov, return_distances=True, return_indices=True)
+        atlas_f[~atlas_cov] = atlas_f[iy[~atlas_cov], ix[~atlas_cov]]
+
+    atlas_u8 = np.clip(atlas_f * 255.0 + 0.5, 0, 255).astype(np.uint8)
+    return TexturedMesh(
+        verts=mesh.verts,
+        faces=mesh.faces,
+        normals=mesh.normals,
+        colors=v_cols,
+        loop_uv=loop_uv,
+        atlas=atlas_u8,
+    )
+
+
+def bake_on_existing_uvs(
+    mesh: MeshData,
+    loop_uv: np.ndarray,
+    views: Sequence[ViewPanel],
+    height: float,
+    atlas_size: int = 2048,
+) -> TexturedMesh:
+    """Bake occlusion-aware multi-view photos directly onto guaranteed zero-overlap `loop_uv`."""
+    proj = MultiViewProjector(mesh, views, height)
+    v_cols, _ = proj.sample(mesh.verts, mesh.normals)
+
+    S = int(atlas_size)
+    nf = len(mesh.faces)
+    uv_tri = loop_uv.reshape(nf, 3, 2)
+    u0 = uv_tri[:, 0, 0] * S; v0p = uv_tri[:, 0, 1] * S
+    u1 = uv_tri[:, 1, 0] * S; v1p = uv_tri[:, 1, 1] * S
+    u2 = uv_tri[:, 2, 0] * S; v2p = uv_tri[:, 2, 1] * S
+
+    p0 = mesh.verts[mesh.faces[:, 0]]
+    p1 = mesh.verts[mesh.faces[:, 1]]
+    p2 = mesh.verts[mesh.faces[:, 2]]
+    n0 = mesh.normals[mesh.faces[:, 0]]
+    n1 = mesh.normals[mesh.faces[:, 1]]
+    n2 = mesh.normals[mesh.faces[:, 2]]
+
+    bx0 = np.clip(np.floor(np.minimum(np.minimum(u0, u1), u2)).astype(np.int32), 0, S - 1)
+    bx1 = np.clip(np.ceil(np.maximum(np.maximum(u0, u1), u2)).astype(np.int32), 0, S - 1)
+    by0 = np.clip(np.floor(np.minimum(np.minimum(v0p, v1p), v2p)).astype(np.int32), 0, S - 1)
+    by1 = np.clip(np.ceil(np.maximum(np.maximum(v0p, v1p), v2p)).astype(np.int32), 0, S - 1)
+    bw = bx1 - bx0 + 1
+    bh = by1 - by0 + 1
+    area_bb = bw * bh
+
+    tex_pts, tex_nrms, tex_rx, tex_ry = [], [], [], []
+    small = np.nonzero((area_bb > 0) & (area_bb <= 256))[0]
+    batch = 20000
+    for s0 in range(0, len(small), batch):
+        bi = small[s0:s0 + batch]
+        counts = area_bb[bi]
+        tot = int(counts.sum())
+        if tot == 0:
+            continue
+        tr = np.repeat(bi, counts)
+        starts = np.cumsum(counts) - counts
+        local = np.arange(tot, dtype=np.int32) - np.repeat(starts, counts)
+        w_rep = bw[tr]
+        rx = bx0[tr] + (local % w_rep)
+        ry = by0[tr] + (local // w_rep)
+        fx = rx.astype(np.float32) + 0.5
+        fy = ry.astype(np.float32) + 0.5
+
+        ax, ay = u0[tr], v0p[tr]
+        bx, by = u1[tr], v1p[tr]
+        cx, cy = u2[tr], v2p[tr]
+        denom = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+        vd = np.abs(denom) > 1e-6
+        inv_d = np.where(vd, 1.0 / np.where(vd, denom, 1.0), 0.0)
+        l0 = ((by - cy) * (fx - cx) + (cx - bx) * (fy - cy)) * inv_d
+        l1 = ((cy - ay) * (fx - cx) + (ax - cx) * (fy - cy)) * inv_d
+        l2 = 1.0 - l0 - l1
+        ins = vd & (l0 >= -0.05) & (l1 >= -0.05) & (l2 >= -0.05)
+        if ins.any():
+            ii = tr[ins]
+            w0 = l0[ins][:, None]; w1 = l1[ins][:, None]; w2 = l2[ins][:, None]
+            P = p0[ii] * w0 + p1[ii] * w1 + p2[ii] * w2
+            N = n0[ii] * w0 + n1[ii] * w1 + n2[ii] * w2
+            N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-8)
+            tex_pts.append(P); tex_nrms.append(N)
+            tex_rx.append(rx[ins]); tex_ry.append(ry[ins])
+
+    big = np.nonzero(area_bb > 256)[0]
+    for i in big:
+        xs = np.arange(bx0[i], bx1[i] + 1, dtype=np.float32) + 0.5
+        ys = np.arange(by0[i], by1[i] + 1, dtype=np.float32) + 0.5
+        gx, gy = np.meshgrid(xs, ys)
+        denom = (v1p[i] - v2p[i]) * (u0[i] - u2[i]) + (u2[i] - u1[i]) * (v0p[i] - v2p[i])
+        if abs(denom) < 1e-6:
+            continue
+        l0 = ((v1p[i] - v2p[i]) * (gx - u2[i]) + (u2[i] - u1[i]) * (gy - v2p[i])) / denom
+        l1 = ((v2p[i] - v0p[i]) * (gx - u2[i]) + (u0[i] - u2[i]) * (gy - v2p[i])) / denom
+        l2 = 1.0 - l0 - l1
+        ins = (l0 >= -0.05) & (l1 >= -0.05) & (l2 >= -0.05)
+        if ins.any():
+            w0 = l0[ins][:, None]; w1 = l1[ins][:, None]; w2 = l2[ins][:, None]
+            P = p0[i] * w0 + p1[i] * w1 + p2[i] * w2
+            N = n0[i] * w0 + n1[i] * w1 + n2[i] * w2
+            N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-8)
+            tex_pts.append(P); tex_nrms.append(N)
+            tex_rx.append((gx[ins] - 0.5).astype(np.int32))
+            tex_ry.append((gy[ins] - 0.5).astype(np.int32))
+
+    atlas_f = np.zeros((S, S, 3), dtype=np.float32)
+    atlas_cov = np.zeros((S, S), dtype=bool)
+    if tex_pts:
+        P_all = np.concatenate(tex_pts, axis=0)
+        N_all = np.concatenate(tex_nrms, axis=0)
+        RX = np.concatenate(tex_rx, axis=0)
+        RY = np.concatenate(tex_ry, axis=0)
+        img_r = S - 1 - RY
+        has_both_fb = ("front" in {v.role for v in views}) and ("back" in {v.role for v in views})
+        cols_baked, w_baked = proj.sample(P_all, N_all, use_fallback=(not has_both_fb))
+        if has_both_fb:
+            good = w_baked > 1e-4
+            atlas_f[img_r[good], RX[good]] = cols_baked[good]
+            atlas_cov[img_r[good], RX[good]] = True
+        else:
             atlas_f[img_r, RX] = cols_baked
             atlas_cov[img_r, RX] = True
 
-    # 4. Dilate/bleed valid texels into gutter margins so mipmaps & UV borders have ZERO black seams!
+    # Because Smart UV islands NEVER overlap, EDT neighbor bleed fills side seams & gutters from THAT SAME ISLAND!
     if atlas_cov.any():
         _, (iy, ix) = ndimage.distance_transform_edt(~atlas_cov, return_distances=True, return_indices=True)
         atlas_f[~atlas_cov] = atlas_f[iy[~atlas_cov], ix[~atlas_cov]]

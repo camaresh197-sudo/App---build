@@ -2,28 +2,35 @@
 
 Four paths, same Blender render/export/score tail:
 
-1. **`hybrid` (Recommended — Parametric Quad Characters + Neural Triplane 3D):** unified router
-   (`tools/img2model/engine/hybrid.py`) that picks the best backend automatically (`--backend auto|human|cat|neural`):
-   - **Human / Cat turnarounds (`parametric/`):** builds clean, separate, Subdivision-Surface
-     quad-topology Godot-riggable parts (~8 s on CPU) with fitted proportions, arm angle,
-     auto-detected headphones/backpack, and foreground-masked front decals.
-   - **Props, mascots, busts & single-view assets (`neural3d.py`):** caches open MIT TripoSR ONNX
-     weights in `~/.cache/img2model/triposr/`, runs our coarse-to-fine narrow-band CPU evaluator
-     (`44³ -> 144³`), meshes via our Kuhn 6-tet mesher, and sharpens front detail via z-buffered
-     normal blending (~20–35 s on CPU).
+1. **`hybrid` (Recommended — Hunyuan3D-2mini-Turbo + Zero-Overlap 2048px UV Projection):** unified
+   router (`tools/img2model/engine/hybrid.py`, `--backend auto|hunyuan|neural|human|cat`):
+   - **`hunyuan` (default):** caches Hunyuan3D-2mini-Turbo ONNX weights (`creador/hunyuan3d-2mini-turbo-onnx`:
+     native 518px DINOv2-Giant int8 + 0.6B 5-step Turbo DiT + ShapeVAE) in `~/.cache/img2model/hunyuan2mini/`
+     (never committed; ~2.5 GB peak RAM via sequential load/unload), evaluates our coarse-to-fine narrow-band
+     grid (`44³ -> 160³`, ~2–6% active band), extracts watertight geometry via our Kuhn 6-tet mesher
+     (`mesher.py`), decimates & unwraps zero-overlap UVs in headless Blender (`unwrap_smart.py`), and bakes
+     crisp 2048×2048 occlusion-aware multi-view photo textures (`texturer.py: bake_on_existing_uvs`).
+     Runs 100% on CPU in ~3 min (`--latents 1536`, cached `recon/latents.npy` -> ~30–40 s re-bakes).
+     *License note:* Hunyuan3D-2.0 Community License (free in the US; not granted in EU/UK/South Korea).
+   - **`neural` (fast MIT fallback, ~20–35 s CPU):** open MIT TripoSR ONNX (`~/.cache/img2model/triposr/`)
+     + `44³ -> 144³` narrow-band Kuhn mesher + front detail sharpening (`neural3d.py`).
+   - **`human` / `cat` (fast parametric quad fallback, ~8 s CPU):** clean Subdivision-Surface multi-part
+     parametric builders (`parametric/{fitter,human_builder,cat_builder}.py`).
 2. **`engine` (SculptSDF — pure volumetric SDF):** pure multi-view/single-view voxel SDF carver +
    Depth Anything V2-Small ONNX (`--no-depth` pure math fallback) + 6-chart UV atlas bake.
 3. **`reconstruct` (legacy loft / relief):** older vertical-axis loft or 2.5D relief path.
 4. **`run` with `spec.json` (manual stylized primitives):** declarative JSON primitive builder.
 
 ```bash
-# Hybrid 3D engine (auto-routes human/cat turnarounds vs neural 3D props/busts)
+# Default Hunyuan3D-2mini + Zero-Overlap 2048px Multi-View UV Projection (~3 min on CPU)
 python3 tools/img2model/i2m.py hybrid tools/img2model/examples/refs/hero_apose_sheet.jpg --out out/hero
 python3 tools/img2model/i2m.py hybrid tools/img2model/examples/refs/cat_ref_sheet.jpg --out out/cat
 python3 tools/img2model/i2m.py hybrid tools/img2model/examples/refs/chili_face_sheet.jpg --out out/chili
 python3 tools/img2model/i2m.py hybrid tools/img2model/examples/refs/freshtoast2_ref.jpg --out out/toast
+# Fast MIT TripoSR fallback (~30 s) or parametric quad fallback (~8 s):
+python3 tools/img2model/i2m.py hybrid IMAGE.jpg --out out/fast --backend neural
 # -> out/<name>/analysis/  (calibrated view cutouts + analysis.json)
-# -> out/<name>/recon/     (hybrid_plan.json + param_spec.json/decals OR mesh.npz/spec.json)
+# -> out/<name>/recon/     (hybrid_plan.json, latents.npy cache, mesh.npz, 2048px albedo.png, spec.json)
 # -> out/<name>/model/     (<name>.blend, .glb, renders/, compare.png, views.png, compare.json)
 ```
 

@@ -108,32 +108,23 @@ def test_singleview_non_mirrored_back():
 
 
 def test_hybrid_routing():
-    """Verify hybrid auto-router picks cat for quadruped, human for upright turnaround, neural for single/bust."""
+    """Verify hybrid auto-router defaults to hunyuan and zero-overlap UV baking works cleanly."""
     from engine.hybrid import choose_backend
+    from engine.mesher import MeshData
+    from engine.texturer import bake_on_existing_uvs
 
     dummy = np.ones((64, 64, 3), dtype=np.float32)
     mask = np.ones((64, 64), dtype=bool)
-    # Single view -> neural
-    assert choose_backend([ViewPanel("front", 0.0, dummy, mask, dummy, (0, 0, 64, 64), 0.8, 1.0)]) == "neural"
-    # Quadruped turnaround (wide side > 1.38 * front) -> cat
-    assert choose_backend([
-        ViewPanel("front", 0.0, dummy, mask, dummy, (0, 0, 64, 64), 0.42, 1.0),
-        ViewPanel("side_r", 90.0, dummy, mask, dummy, (0, 0, 64, 64), 1.25, 1.0),
-        ViewPanel("back", 180.0, dummy, mask, dummy, (0, 0, 64, 64), 0.42, 1.0),
-    ]) == "cat"
-    # Upright human turnaround -> human
-    assert choose_backend([
-        ViewPanel("front", 0.0, dummy, mask, dummy, (0, 0, 64, 64), 0.55, 1.0),
-        ViewPanel("back", 180.0, dummy, mask, dummy, (0, 0, 64, 64), 0.55, 1.0),
-        ViewPanel("side_r", 90.0, dummy, mask, dummy, (0, 0, 64, 64), 0.25, 1.0),
-    ]) == "human"
-    # Wide bust (aspect >= 0.78, no back) -> neural
-    assert choose_backend([
-        ViewPanel("front", 0.0, dummy, mask, dummy, (0, 0, 64, 64), 0.85, 1.0),
-        ViewPanel("side_r", 90.0, dummy, mask, dummy, (0, 0, 64, 64), 0.78, 1.0),
-        ViewPanel("three_quarter_r", 38.0, dummy, mask, dummy, (0, 0, 64, 64), 0.82, 1.0),
-    ]) == "neural"
-    print("PASS test_hybrid_routing: cat / human / neural routing verified")
+    vf = ViewPanel("front", 0.0, dummy, mask, dummy, (0, 0, 64, 64), 0.8, 1.0)
+    assert choose_backend([vf]) == "hunyuan"
+    # Verify bake_on_existing_uvs produces valid atlas + matching loop_uv
+    verts = np.array([[-0.3, 0.0, 0.0], [0.3, 0.0, 0.0], [0.0, 0.0, 1.0]], dtype=np.float32)
+    faces = np.array([[0, 1, 2]], dtype=np.int32)
+    norms = np.array([[0.0, -1.0, 0.0]] * 3, dtype=np.float32)
+    uv = np.array([[0.1, 0.1], [0.9, 0.1], [0.5, 0.9]], dtype=np.float32)
+    tex = bake_on_existing_uvs(MeshData(verts, faces, norms), uv, [vf], height=1.0, atlas_size=128)
+    assert tex.atlas.shape == (128, 128, 3) and tex.loop_uv.shape == (3, 2)
+    print("PASS test_hybrid_routing: hunyuan default + zero-overlap UV bake verified")
 
 
 def test_enclosed_bg_hole_cutout():

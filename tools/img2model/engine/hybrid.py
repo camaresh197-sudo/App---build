@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Hybrid Image-to-3D Router: combines Parametric Quad-Topology Characters + Neural Triplane 3D.
+"""Hybrid Image-to-3D Router: Hunyuan3D-2mini-Turbo + Zero-Overlap 2048px UV Projection (default),
+with optional fast TripoSR (`neural`) and Parametric Quad (`human`/`cat`) backends.
 
-Auto-routing rules (`--backend auto`):
-  - Quadruped turnaround (wide side profile + front/back, e.g. cat_ref_sheet) -> `cat` (parametric quad cat)
-  - Upright humanoid turnaround (front + back/side with tall aspect < 0.80)   -> `human` (parametric quad human)
-  - Everything else (props, mascots, busts/heads, sneakers, backpacks, single view) -> `neural` (TripoSR ONNX + our Kuhn mesher)
+Auto-routing (`--backend auto`):
+  - Defaults to `hunyuan` (Hunyuan3D-2mini-Turbo ONNX + 44^3->160^3 narrow band + Kuhn mesher +
+    Blender zero-overlap Smart UV Project + 2048px multi-view UV photo projection) for full-body
+    characters, quadrupeds, busts, and props.
 
-Any target can also override routing via `--backend human|cat|neural`.
+Any target can override routing via `--backend hunyuan|neural|human|cat`.
 Writes `OUT/recon/hybrid_plan.json` telling `i2m.py` which Blender builder and spec to invoke.
 """
 from __future__ import annotations
@@ -19,34 +20,22 @@ from typing import Sequence
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from engine.hunyuan3d import reconstruct_hunyuan
     from engine.neural3d import reconstruct_neural
     from engine.parametric.fitter import fit_cat_sheet, fit_human_sheet
     from engine.views import ViewPanel, extract_views
 else:
+    from .hunyuan3d import reconstruct_hunyuan
     from .neural3d import reconstruct_neural
     from .parametric.fitter import fit_cat_sheet, fit_human_sheet
     from .views import ViewPanel, extract_views
 
 
 def choose_backend(views: Sequence[ViewPanel]) -> str:
-    """Automatically choose the best Hybrid backend ('human', 'cat', or 'neural') for the extracted views."""
-    if len(views) < 2:
-        return "neural"
-    front = next((v for v in views if v.role == "front"), views[0])
-    back = next((v for v in views if v.role == "back"), None)
-    side = next((v for v in views if v.role in ("side_r", "side_l")), None)
-
-    f_asp = front.width_model / max(front.height_model, 1e-5)
-    # 1. Quadruped turnaround: side profile is substantially wider than front view
-    if side is not None and side.width_model > front.width_model * 1.38:
-        return "cat"
-
-    # 2. Full-body humanoid turnaround: tall upright figure (aspect < 0.78) with front + side or back
-    if f_asp < 0.78 and (back is not None or (side is not None and side.width_model < front.width_model * 0.85)):
-        return "human"
-
-    # 3. Heads/busts (e.g. chili_face_sheet: aspect ~0.84, front+side+3/4), props, mascots -> Neural 3D
-    return "neural"
+    """Choose the best Hybrid backend ('hunyuan' default for highest sculpted + UV quality)."""
+    # Hunyuan3D-2mini-Turbo + 2048px Multi-View UV Photo Projection works cleanly across
+    # full-body humans, quadrupeds, busts, and props; callers can still pick fast 'neural', 'human', or 'cat'.
+    return "hunyuan"
 
 
 def run_hybrid(
@@ -56,7 +45,10 @@ def run_hybrid(
     height: float = 1.0,
     name: str | None = None,
     panels_spec: str | None = None,
-    fine_res: int = 144,
+    fine_res: int = 160,
+    num_latents: int = 1536,
+    steps: int = 5,
+    atlas_size: int = 2048,
     target_tris: int = 48000,
     front_detail: float = 0.50,
     tol: float = 0.10,
@@ -68,15 +60,39 @@ def run_hybrid(
     if backend == "auto":
         views = extract_views(image_path, target_height=height, panels_spec=panels_spec, tol=tol, grad=grad, bg_mode=bg_mode)
         chosen = choose_backend(views)
-    elif backend in ("human", "cat", "neural"):
+    elif backend in ("hunyuan", "human", "cat", "neural"):
         chosen = backend
     else:
-        raise SystemExit(f"hybrid: unknown backend '{backend}' (expected auto|human|cat|neural)")
+        raise SystemExit(f"hybrid: unknown backend '{backend}' (expected auto|hunyuan|neural|human|cat)")
 
     rdir = out_dir / "recon"
     rdir.mkdir(parents=True, exist_ok=True)
 
-    if chosen == "human":
+    if chosen == "hunyuan":
+        reconstruct_hunyuan(
+            image_path,
+            out_dir,
+            height=height,
+            name=name,
+            panels_spec=panels_spec,
+            fine_res=fine_res,
+            num_latents=num_latents,
+            steps=steps,
+            atlas_size=atlas_size,
+            target_tris=target_tris,
+            tol=tol,
+            grad=grad,
+            bg_mode=bg_mode,
+        )
+        spec_p = rdir / "spec.json"
+        spec_d = json.loads(spec_p.read_text(encoding="utf-8"))
+        plan = {
+            "backend": "hunyuan",
+            "builder_script": "build.py",
+            "spec_path": str(spec_p),
+            "model_name": spec_d.get("name", image_path.stem),
+        }
+    elif chosen == "human":
         res = fit_human_sheet(image_path, out_dir, height=height, panels_spec=panels_spec, name=name)
         plan = {
             "backend": "human",
@@ -99,7 +115,7 @@ def run_hybrid(
             height=height,
             name=name,
             panels_spec=panels_spec,
-            fine_res=fine_res,
+            fine_res=min(fine_res, 144),
             target_tris=target_tris,
             front_detail=front_detail,
             tol=tol,
@@ -124,11 +140,14 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("image", type=Path)
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--backend", choices=["auto", "human", "cat", "neural"], default="auto")
+    ap.add_argument("--backend", choices=["auto", "hunyuan", "neural", "human", "cat"], default="auto")
     ap.add_argument("--name", default=None)
     ap.add_argument("--height", type=float, default=1.0)
     ap.add_argument("--panels", default=None)
-    ap.add_argument("--fine-res", type=int, default=144)
+    ap.add_argument("--fine-res", type=int, default=160)
+    ap.add_argument("--latents", type=int, default=1536)
+    ap.add_argument("--steps", type=int, default=5)
+    ap.add_argument("--atlas", type=int, default=2048)
     ap.add_argument("--target-tris", type=int, default=48000)
     ap.add_argument("--front-detail", type=float, default=0.50)
     ap.add_argument("--tol", type=float, default=0.10)
@@ -144,6 +163,9 @@ def main() -> int:
         name=a.name,
         panels_spec=a.panels,
         fine_res=a.fine_res,
+        num_latents=a.latents,
+        steps=a.steps,
+        atlas_size=a.atlas,
         target_tris=a.target_tris,
         front_detail=a.front_detail,
         tol=a.tol,
