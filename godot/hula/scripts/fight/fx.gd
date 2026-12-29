@@ -7,6 +7,8 @@ var haze: MultiMesh
 var G: Array = []       # [pos, vel, life, max, size, grow, colour, shape, rot, drag, gravity, stretch]
 var H: Array = []
 var ribbons: Array = []
+var goos: Array = []       # real liquid blobs (Cannon Mama's discharge): they fall and flatten into puddles
+var _goo_mats := {}
 var cam: Camera3D
 var rng := RandomNumberGenerator.new()
 var _q := [0, 0]
@@ -65,37 +67,61 @@ func blast(p: Vector2, dir: Vector2, col: Color) -> void:      # somebody left t
 		var a := dir.angle() + r(-.20, .20); var v := Vector3(cos(a), sin(a), 0) * r(12.0, 46.0); add(G, _3(p, r(-.5, .5)), v, r(.4, .9), r(.18, .5), 0.0, col.lerp(Color.WHITE, r(0, .8)), 1, 0.0, 2.0, 0.0, 6.0)
 	for i in 5: add(G, _3(p, 0), Vector3(dir.x, dir.y, 0) * i * 7.0, .7, 1.4, 3.5, Color(col, .7), 0, 0.0, 2.0)
 	ring(p, 5.0, col); ring(p, 3.0, Color.WHITE)
-# a sloppy, slimey gush of discharge out of her as the baby fires: translucent creamy gel globs with a pink-red tinge,
-# runny stretchy strings, heavy drips and a smeared puddle (like thick cervical mucus)
-func squirt(p: Vector2, dirx: float, gy := -999.0) -> void:
-	var gel := [Color("eee6c9"), Color("f1ead2"), Color("e9dcc0"), Color("f4ece2"), Color("f0e2df")]
-	var tinge := [Color("e2a49a"), Color("d98a86"), Color("edc2b4"), Color("e8b6a8")]
-	# the soft sloppy gel squeezing out at her crotch and sagging down
+# ---- thick liquid discharge as real blobs (not particles): they flop out of her, fall and flatten into pooled puddles
+class Goo extends MeshInstance3D:
+	var vel := Vector3.ZERO
+	var r := 0.1
+	var gy := 0.0
+	var landed := false
+	var age := 0.0
+	var life := 9.0
+	var flat_scale := Vector3.ONE
+	func _init() -> void:
+		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var sm := SphereMesh.new(); sm.radius = 1.0; sm.height = 2.0; sm.radial_segments = 14; sm.rings = 7
+		mesh = sm
+
+func _goo_mat(c: Color) -> StandardMaterial3D:
+	var k := c.to_html(false)
+	if not _goo_mats.has(k):
+		var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = 1.0; m.metallic = 0.0
+		m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED; m.emission_enabled = false
+		_goo_mats[k] = m
+	return _goo_mats[k]
+
+func _goo_new(at: Vector3, vel: Vector3, r: float, c: Color, gy: float, life := -1.0) -> Goo:
+	var g := Goo.new(); g.material_override = _goo_mat(c); g.position = at; g.vel = vel; g.r = r; g.gy = gy
+	g.life = rng.randf_range(8.0, 11.0) if life < 0.0 else life
+	g.scale = Vector3(r * rng.randf_range(.85, 1.15), r * rng.randf_range(.75, 1.0), r * rng.randf_range(.85, 1.1))
+	add_child(g); goos.append(g); return g
+
+func _goo_flat(x: float, gy: float, z: float, rx: float, rz: float, c: Color, life := -1.0) -> Goo:
+	# a puddle already spread on the floor
+	var g := _goo_new(Vector3(x, gy + rx * .16, z), Vector3.ZERO, rx, c, gy, life)
+	g.landed = true; g.flat_scale = Vector3(rx, rx * .16, rz)
+	g.scale = g.flat_scale
+	return g
+
+func goo_shot(p: Vector2, dirx: float, gy := -999.0) -> void:
+	var fy: float = gy if gy > -50.0 else p.y
+	var gel := [Color("e6dcc0"), Color("ece4ca"), Color("e0d2b4"), Color("eee6da"), Color("e8d8d2")]
+	var tinge := [Color("d4928a"), Color("c87a74"), Color("dcaa9c")]
+	var c0 := Vector3(p.x, p.y - .02, .02)
+	# a pool already spreading under her (cream, with a pink-red smear and stray splats)
+	_goo_flat(p.x + dirx * rng.randf_range(-.15, .25), fy, -.18, rng.randf_range(.42, .56), rng.randf_range(.34, .46), Color(gel[1]), 9.0)
+	_goo_flat(p.x + dirx * rng.randf_range(.25, .6), fy, -.17, rng.randf_range(.30, .44), rng.randf_range(.26, .38), Color(gel[3]), 8.5)
+	_goo_flat(p.x + dirx * rng.randf_range(-.05, .35), fy, -.19, rng.randf_range(.22, .34), rng.randf_range(.18, .28), Color(tinge[0]), 8.0)
+	_goo_flat(p.x - dirx * rng.randf_range(.35, .55), fy, -.16, rng.randf_range(.12, .2), rng.randf_range(.1, .16), Color(gel[2]), 7.5)
+	# thick lumps squeezing out of her and flopping forward; they land and squash into puddles
 	for i in 10:
-		add(H, _3(p + Vector2(dirx * r(0.0, .24), r(-.10, .10)), r(.12, .5)), Vector3(dirx * r(.3, 1.8), r(-1.4, .4), 0), r(.55, .95), r(.16, .28), .22, Color(gel[randi() % gel.size()], r(.68, .84)), 5, r(0, TAU), 1.6, -9.0)
-	# slow thick gel globs flopping out along the shot, drooping as they go (some streaked pink-red)
-	for i in 14:
-		var a := r(-.42, .42)
-		var sp := r(2.0, 5.6)
+		var a := rng.randf_range(-.45, .45)
+		var sp := rng.randf_range(1.6, 4.8)
 		var c := Color(gel[randi() % gel.size()]) if i % 4 else Color(tinge[randi() % tinge.size()])
-		add(H, _3(p + Vector2(dirx * r(0.05, .22), r(-.06, .1)), r(.15, .5)), Vector3(dirx * cos(a) * sp, sin(a) * sp * .40 + r(-.4, 1.0), 0), r(.6, 1.1), r(.07, .17), .20, Color(c, r(.66, .82)), 5, r(0, TAU), 1.3, -12.0)
-	# runny strings of gel stretching and sagging (thin pink-tinged threads too)
-	for i in 10:
-		var a := r(-.34, .34)
-		var c := Color(gel[randi() % gel.size()]) if i % 3 else Color(tinge[randi() % tinge.size()])
-		add(H, _3(p + Vector2(dirx * r(0.04, .2), r(-.04, .08)), r(.15, .45)), Vector3(dirx * cos(a) * r(1.8, 4.8), sin(a) * r(1.2, 3.6) + r(-.5, .8), 0), r(.75, 1.25), r(.42, .78), .12, Color(c, r(.68, .84)), 6, r(-.9, .9), 1.0, -10.0, r(.26, .42))
-	# heavy drips running off her crotch down onto the floor
-	for i in 9:
-		add(H, _3(p + Vector2(dirx * r(-.08, .22), r(0.0, .06)), r(.1, .35)), Vector3(dirx * r(-.3, .8), r(-1.0, .2), 0), r(.65, 1.05), r(.06, .12), .16, Color(gel[randi() % gel.size()], .8), 5, r(0, TAU), .9, -15.0)
-	# the messy gel puddle (creamy with a pink-red smear) and stray splats on the floor
-	var gp := Vector2(p.x + dirx * .12, (gy + .02) if gy > -50.0 else p.y + .02)
-	add(H, _3(gp, -.2), Vector3.ZERO, 4.6, r(1.05, 1.45), .3, Color("e6dccc", .8), 7, r(0, TAU), 0.0, 0.0, .26)
-	add(H, _3(gp + Vector2(dirx * r(.1, .5), r(-.06, .08)), -.185), Vector3.ZERO, 4.0, r(.45, .75), .2, Color("d99890", .72), 7, r(0, TAU), 0.0, 0.0, .28)
-	for i in 4:
-		add(H, _3(gp + Vector2(dirx * r(-.2, .9) + r(-.25, .25), r(-.12, .14)), -.19), Vector3.ZERO, r(2.6, 3.8), r(.32, .62), .16, Color(gel[randi() % gel.size()], .74), 7, r(0, TAU), 0.0, 0.0, r(.26, .34))
-	# wet slime sheen along the thickest gel (soft warm, not white sparkles)
-	for i in 4:
-		add(G, _3(p + Vector2(dirx * r(.04, .26), r(-.02, .12)), r(.35, .55)), Vector3(dirx * r(.8, 3.2), r(-.2, .8), 0), r(.18, .3), r(.03, .05), 0.0, Color("fff0dc", .45), 1, 0.0, 1.4, -8.0, 2.5)
+		var off := Vector3(dirx * rng.randf_range(-.08, .14), rng.randf_range(-.03, .05), rng.randf_range(.0, .08))
+		_goo_new(c0 + off, Vector3(dirx * cos(a) * sp, sin(a) * sp * .35 + rng.randf_range(.1, 1.3), 0), rng.randf_range(.07, .145), c, fy)
+	# heavy drips running straight down between her legs
+	for i in 5:
+		_goo_new(c0 + Vector3(dirx * rng.randf_range(-.04, .16), rng.randf_range(-.05, .02), rng.randf_range(.0, .08)), Vector3(dirx * rng.randf_range(-.2, .5), rng.randf_range(-1.4, -.3), 0), rng.randf_range(.04, .075), Color(gel[randi() % gel.size()]), fy)
 # a body bursts: blood mist, spray, lumps of meat and cloth, ropes of gut, and the puddle it leaves
 func gibs(p: Vector2, dirx: float, gy := -999.0) -> void:
 	var reds := [Color("8f0b14"), Color("b3121d"), Color("6a0710"), Color("d41522"), Color("e8746f"), Color("f2a0a0")]
@@ -146,6 +172,24 @@ func tick(dt: float) -> void:
 			mm.set_instance_transform(n, Transform3D(b, e[0])); var c: Color = e[6]; c.a *= k if int(e[7]) != 3 else minf(1.0, k * 2.0); mm.set_instance_color(n, c); mm.set_instance_custom_data(n, Color(float(e[7]), 0, 0, 0)); n += 1
 		mm.visible_instance_count = n
 	for rb in ribbons: rb.tick(dt)
+	# the liquid blobs: fall under gravity, then flatten into puddles where they land; pools shrink away at the end
+	for g in goos.duplicate():
+		var gg := g as Goo
+		gg.age += dt
+		if not gg.landed:
+			gg.vel.y -= 26.0 * dt
+			gg.position += gg.vel * dt
+			if gg.position.y <= gg.gy + gg.r * .75:
+				gg.landed = true; gg.vel = Vector3.ZERO
+				gg.flat_scale = Vector3(gg.r * rng.randf_range(1.5, 2.2), gg.r * .16, gg.r * rng.randf_range(1.4, 2.0))
+				gg.scale = gg.flat_scale
+				gg.position.y = gg.gy + gg.flat_scale.y * .9
+				gg.position.z = rng.randf_range(-.2, .06)
+		else:
+			var k: float = clampf((gg.life - gg.age) / 1.5, 0.0, 1.0)
+			if k < 1.0: gg.scale = gg.flat_scale * maxf(k, .001)
+		if gg.age >= gg.life or gg.position.y < gg.gy - 6.0:
+			goos.erase(g); gg.queue_free()
 
 # a smear behind a fist or a boot
 class Ribbon extends MeshInstance3D:

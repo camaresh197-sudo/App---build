@@ -238,7 +238,7 @@ func spawn(b) -> void:
 		_faces("cry")
 		_place()
 		L.sfx("cannon", b, 1.05); L.sfx("birth_pop", b, .55)
-		L.fx.squirt(p, b.face, _floor(p.x, p.y))
+		L.fx.goo_shot(p, b.face, _floor(p.x, p.y))
 		L.fx.ring(p, 1.9, Color("a035f2"), true); L.fx.ring(p, 1.25, Color("30d8f2"), true)
 		L.fx.burst(p + Vector2(b.face * .2, .25), Color("30d8f2"), 14, 7.5)
 		L.cam_kick(.22)
