@@ -318,6 +318,34 @@ def main():
             tn = nt.nodes.new("ShaderNodeTexImage")
             tn.image = img
             nt.links.new(tn.outputs["Color"], bsdf.inputs["Base Color"])
+
+            rough_name = spec.get("rough_texture")
+            if rough_name:
+                rp = Path(rough_name)
+                if not rp.is_absolute():
+                    rp = (mp.parent / rp).resolve()
+                if rp.exists():
+                    r_img = bpy.data.images.load(str(rp))
+                    r_img.colorspace_settings.name = 'Non-Color'
+                    rn = nt.nodes.new("ShaderNodeTexImage")
+                    rn.image = r_img
+                    nt.links.new(rn.outputs["Color"], bsdf.inputs["Roughness"])
+
+            bump_name = spec.get("bump_texture")
+            if bump_name:
+                bp = Path(bump_name)
+                if not bp.is_absolute():
+                    bp = (mp.parent / bp).resolve()
+                if bp.exists():
+                    b_img = bpy.data.images.load(str(bp))
+                    b_img.colorspace_settings.name = 'Non-Color'
+                    bn = nt.nodes.new("ShaderNodeTexImage")
+                    bn.image = b_img
+                    bump = nt.nodes.new("ShaderNodeBump")
+                    bump.inputs["Strength"].default_value = float(spec.get("bump_strength", 0.14))
+                    bump.inputs["Distance"].default_value = float(spec.get("bump_distance", 0.0025))
+                    nt.links.new(bn.outputs["Color"], bump.inputs["Height"])
+                    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
         else:
             attr = nt.nodes.new("ShaderNodeVertexColor")
             attr.layer_name = "Col"
@@ -400,10 +428,10 @@ def main():
     # ------------------------------------------------------------------ studio
     world = bpy.data.worlds.new("World"); scene.world = world; world.use_nodes = True
     bg = world.node_tree.nodes["Background"]
-    bg.inputs[0].default_value = (0.55, 0.58, 0.65, 1.0)
-    bg.inputs[1].default_value = 0.45
+    bg.inputs[0].default_value = (0.62, 0.65, 0.72, 1.0)
+    bg.inputs[1].default_value = 0.62
 
-    def sun(nm, loc, energy, col=(1, 1, 1), angle=0.25):
+    def sun(nm, loc, energy, col=(1, 1, 1), angle=0.35):
         bpy.ops.object.light_add(type='SUN', location=loc)
         l = bpy.context.active_object; l.name = nm
         l.data.energy = energy; l.data.color = col; l.data.angle = angle
@@ -411,9 +439,9 @@ def main():
         l.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
         return l
 
-    sun("key", (-2.0, -3.0, 3.0), 3.4, (1.0, 0.96, 0.9), 0.3)
-    sun("fill", (3.0, -2.0, 1.2), 1.1, (0.78, 0.86, 1.0), 0.5)
-    sun("rim", (0.6, 3.0, 2.6), 2.2, (1.0, 0.92, 0.8), 0.4)
+    sun("key", (-2.0, -3.0, 3.0), 2.7, (1.0, 0.97, 0.93), 0.38)
+    sun("fill", (3.0, -2.2, 1.4), 1.35, (0.84, 0.90, 1.0), 0.60)
+    sun("rim", (0.6, 3.0, 2.6), 1.9, (1.0, 0.94, 0.85), 0.45)
 
     cam_data = bpy.data.cameras.new("cam")
     cam = bpy.data.objects.new("cam", cam_data)
@@ -436,11 +464,16 @@ def main():
     scene.render.film_transparent = True
     scene.render.image_settings.file_format = 'PNG'
     scene.render.image_settings.color_mode = 'RGBA'
-    scene.view_settings.view_transform = 'Standard'
     try:
-        scene.view_settings.look = 'Medium High Contrast'
+        scene.view_settings.view_transform = 'AgX'
+        scene.view_settings.look = 'None'
+        scene.view_settings.exposure = 0.20
     except Exception:
-        pass
+        scene.view_settings.view_transform = 'Standard'
+        try:
+            scene.view_settings.look = 'Medium High Contrast'
+        except Exception:
+            pass
 
     span = max(H, W, D, 1e-3)
 

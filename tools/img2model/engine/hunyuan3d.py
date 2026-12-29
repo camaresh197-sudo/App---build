@@ -170,15 +170,15 @@ def reconstruct_hunyuan(
     height: float = 1.0,
     name: str | None = None,
     panels_spec: str | None = None,
-    fine_res: int = 160,
-    coarse_res: int = 44,
+    fine_res: int = 192,
+    coarse_res: int = 48,
     num_latents: int = 1536,
     steps: int = 5,
     guidance: float = 5.0,
     seed: int = 42,
-    taubin_iters: int = 3,
+    taubin_iters: int = 5,
     atlas_size: int = 2048,
-    target_tris: int = 48000,
+    target_tris: int = 64000,
     tol: float = 0.10,
     grad: float = 0.045,
     bg_mode: str = "auto",
@@ -325,7 +325,7 @@ def reconstruct_hunyuan(
     t5 = time.time()
     sdf_raw = (-f_log).astype(np.float32)
     sdf_scaled = np.tanh(sdf_raw * 2.0) * (3.0 * step)
-    sdf_scaled = ndimage.gaussian_filter(sdf_scaled, sigma=0.40).astype(np.float32)
+    sdf_scaled = ndimage.gaussian_filter(sdf_scaled, sigma=0.55).astype(np.float32)
 
     origin = np.array([-R, -R, -R], dtype=np.float32)
     vol = SDFVolume(sdf=sdf_scaled, origin=origin, step=step, bbox_min=origin, bbox_max=-origin, mode_used="hunyuan2mini", meta={})
@@ -352,7 +352,7 @@ def reconstruct_hunyuan(
     try:
         import shutil
         import subprocess
-        from .texturer import bake_on_existing_uvs
+        from .texturer import bake_on_existing_uvs, build_pbr_maps
 
         blender_bin = os.environ.get("BLENDER") or shutil.which("blender") or shutil.which("blender.exe")
         if blender_bin:
@@ -378,13 +378,17 @@ def reconstruct_hunyuan(
         print(f"  [hy3d] smart_uv fallback ({ex})", flush=True)
 
     if not used_smart_uv:
+        from .texturer import build_pbr_maps
         vnorm = compute_vertex_normals(verts_b, mesh_raw.faces)
         mesh_aligned = MeshData(verts=verts_b, faces=mesh_raw.faces, normals=vnorm)
         tex = bake_mesh_textures(mesh_aligned, proj_views, height=float(height), atlas_size=atlas_size)
+    bump_u8, rough_u8 = build_pbr_maps(tex.atlas)
     t_tex = time.time() - t6
 
     model_name = name or (image_path.stem + "_hy3d")
     Image.fromarray(tex.atlas, "RGB").save(rdir / "albedo.png")
+    Image.fromarray(bump_u8, "L").save(rdir / "bump.png")
+    Image.fromarray(rough_u8, "L").save(rdir / "rough.png")
     np.savez_compressed(
         rdir / "mesh.npz",
         verts=tex.verts.astype(np.float32),
@@ -399,6 +403,10 @@ def reconstruct_hunyuan(
         "auto_normalize": True,
         "mesh_file": "mesh.npz",
         "texture": "albedo.png",
+        "rough_texture": "rough.png",
+        "bump_texture": "bump.png",
+        "bump_strength": 0.14,
+        "bump_distance": 0.0025,
         "recon_rough": 0.72,
         # Already cleanly decimated BEFORE Smart UV Project so build.py never needs to touch UV topology
         "target_tris": 0 if used_smart_uv else int(target_tris),

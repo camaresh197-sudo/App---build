@@ -54,21 +54,23 @@ def main():
         mod.ratio = max(0.05, float(target_tris) / float(len(me.polygons)))
         bpy.ops.object.modifier_apply(modifier=mod.name)
 
-    # Triangulate cleanly so every polygon has exactly 3 loops
+    # Clean degenerate slivers + triangulate cleanly so every polygon has 3 healthy loops
     bm = bmesh.new()
     bm.from_mesh(obj.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bmesh.ops.dissolve_degenerate(bm, dist=1e-5, edges=bm.edges)
     bmesh.ops.triangulate(bm, faces=bm.faces)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(obj.data)
     bm.free()
     obj.data.update()
 
-    # Guaranteed zero-overlap Smart UV Project!
+    # Guaranteed zero-overlap Smart UV Project with larger contiguous islands (fewer seams, higher texel density)
     bpy.ops.object.mode_set(mode='EDIT')
     bpy.ops.mesh.select_all(action='SELECT')
     bpy.ops.uv.smart_project(
-        angle_limit=math.radians(62.0),
-        island_margin=0.008,
+        angle_limit=math.radians(66.0),
+        island_margin=0.006,
         area_weight=0.0,
         correct_aspect=True,
         scale_to_bounds=True,

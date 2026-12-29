@@ -45,11 +45,11 @@ def run_hybrid(
     height: float = 1.0,
     name: str | None = None,
     panels_spec: str | None = None,
-    fine_res: int = 160,
+    fine_res: int = 192,
     num_latents: int = 1536,
     steps: int = 5,
     atlas_size: int = 2048,
-    target_tris: int = 48000,
+    target_tris: int = 64000,
     front_detail: float = 0.50,
     tol: float = 0.10,
     grad: float = 0.045,
@@ -144,11 +144,11 @@ def main() -> int:
     ap.add_argument("--name", default=None)
     ap.add_argument("--height", type=float, default=1.0)
     ap.add_argument("--panels", default=None)
-    ap.add_argument("--fine-res", type=int, default=160)
+    ap.add_argument("--fine-res", type=int, default=192)
     ap.add_argument("--latents", type=int, default=1536)
     ap.add_argument("--steps", type=int, default=5)
     ap.add_argument("--atlas", type=int, default=2048)
-    ap.add_argument("--target-tris", type=int, default=48000)
+    ap.add_argument("--target-tris", type=int, default=64000)
     ap.add_argument("--front-detail", type=float, default=0.50)
     ap.add_argument("--tol", type=float, default=0.10)
     ap.add_argument("--grad", type=float, default=0.045)

@@ -219,9 +219,15 @@ class MultiViewProjector:
         for v, prio_mult in extra_views:
             zbuf, u_min, u_max, z_min, z_max = _rasterize_zbuffer(mesh.verts, mesh.faces, v, height)
             u_axis, cam_dir = _view_basis(v.azimuth_deg)
-            # Erode >=3px inside silhouette so anti-aliased gray backdrop never enters rim_rgb
+            # Adaptive silhouette defringe (1.2-2.2px by panel height) strips dark anti-aliased halos without eating thin rims
             d_in = ndimage.distance_transform_edt(v.mask).astype(np.float32)
-            edge_w = np.clip(d_in / max(3.0, v.mask.shape[0] * 0.014), 0.10, 1.0).astype(np.float32)
+            defringe_r = max(1.2, min(2.2, v.mask.shape[0] * 0.004))
+            core = v.mask & (d_in >= defringe_r)
+            if not core.any():
+                core = v.mask
+            _, (ciy, cix) = ndimage.distance_transform_edt(~core, return_distances=True, return_indices=True)
+            rgb_clean = v.rgb[ciy, cix].astype(np.float32)
+            edge_w = np.clip(d_in / max(3.0, v.mask.shape[0] * 0.014), 0.12, 1.0).astype(np.float32)
             # Strict interior mask (eroded 1px) prevents out-of-silhouette points from grabbing nearby detached limbs!
             er1 = ndimage.binary_erosion(v.mask, iterations=1)
             strict_mask = er1 if er1.any() else v.mask
@@ -229,11 +235,9 @@ class MultiViewProjector:
             r_hi = max(r_lo + 4.0, v.mask.shape[0] * 0.065)
             rim_band = v.mask & (d_in >= r_lo) & (d_in <= r_hi)
             if not rim_band.any():
-                rim_band = v.mask & (d_in >= 2.0)
-            if not rim_band.any():
-                rim_band = v.mask
+                rim_band = core
             _, (riy, rix) = ndimage.distance_transform_edt(~rim_band, return_distances=True, return_indices=True)
-            rim_rgb = v.rgb_padded[riy, rix]
+            rim_rgb = rgb_clean[riy, rix]
             rim_rgb = ndimage.gaussian_filter(rim_rgb, sigma=(max(2.0, v.mask.shape[0] * 0.015),
                                                               max(2.0, v.mask.shape[0] * 0.015), 0.0))
             prio = {"front": 2.8, "back": 1.8, "side_r": 1.3, "side_l": 1.3,
@@ -246,6 +250,7 @@ class MultiViewProjector:
                 "u_axis": u_axis, "cam_dir": cam_dir,
                 "edge_w": edge_w,
                 "strict_mask": strict_mask,
+                "rgb_clean": rgb_clean,
                 "rim_rgb": rim_rgb.astype(np.float32),
                 "prio": prio,
             })
@@ -315,7 +320,7 @@ class MultiViewProjector:
             if v.role in ("side_r", "side_l") and ("front" in roles_all):
                 front_ness = np.clip((-norms[vidx, 1] + 0.12) / 0.28, 0.0, 1.0)
                 w = w * (1.0 - 0.98 * front_ness)
-            rgb = _sample_rgb_bilinear(v.rgb_padded, cols, rows)
+            rgb = _sample_rgb_bilinear(cd["rgb_clean"], cols, rows)
             acc[vidx] += rgb * w[:, None]
             wsum[vidx] += w
 
@@ -644,25 +649,62 @@ def bake_on_existing_uvs(
     atlas_f = np.zeros((S, S, 3), dtype=np.float32)
     atlas_cov = np.zeros((S, S), dtype=bool)
     if tex_pts:
+        from scipy.spatial import cKDTree
+
         P_all = np.concatenate(tex_pts, axis=0)
         N_all = np.concatenate(tex_nrms, axis=0)
         RX = np.concatenate(tex_rx, axis=0)
         RY = np.concatenate(tex_ry, axis=0)
         img_r = S - 1 - RY
         has_both_fb = ("front" in {v.role for v in views}) and ("back" in {v.role for v in views})
-        cols_baked, w_baked = proj.sample(P_all, N_all, use_fallback=(not has_both_fb))
-        if has_both_fb:
-            good = w_baked > 1e-4
-            atlas_f[img_r[good], RX[good]] = cols_baked[good]
-            atlas_cov[img_r[good], RX[good]] = True
-        else:
-            atlas_f[img_r, RX] = cols_baked
-            atlas_cov[img_r, RX] = True
+        cols_baked, w_baked = proj.sample(P_all, N_all, use_fallback=False)
+        good = w_baked > 1e-4
+        bad = ~good
 
-    # Because Smart UV islands NEVER overlap, EDT neighbor bleed fills side seams & gutters from THAT SAME ISLAND!
+        if bad.any() and good.any():
+            # 3D-space inpainting: fill grazing seam / crevice texels from the nearest covered 3D surface
+            # neighbors (NEVER jumping across 2D UV island gutters from unrelated dark limbs/garments!)
+            g_pts = P_all[good]
+            g_cols = cols_baked[good]
+            stride = max(1, len(g_pts) // 240000)
+            tree = cKDTree(g_pts[::stride])
+            k_nn = min(4, len(g_pts[::stride]))
+            dists, idxs = tree.query(P_all[bad], k=k_nn, workers=-1)
+            if k_nn == 1:
+                dists = dists[:, None]
+                idxs = idxs[:, None]
+            inv_w = 1.0 / np.maximum(dists, 1e-5)
+            inv_w /= np.maximum(inv_w.sum(axis=1, keepdims=True), 1e-8)
+            nn_cols = (g_cols[::stride][idxs] * inv_w[:, :, None]).sum(axis=1)
+
+            if has_both_fb:
+                # Front + Back both exist: every unseen texel is a narrow side/grazing seam -> fill 100% in 3D!
+                cols_baked[bad] = nn_cols
+            else:
+                # Single view or front+side: fill local crevices in 3D, and use clean non-mirrored rim_rgb for far back
+                far_cut = 0.032 * proj.span
+                local_mask = dists[:, 0] < far_cut
+                bad_idx = np.nonzero(bad)[0]
+                if local_mask.any():
+                    cols_baked[bad_idx[local_mask]] = nn_cols[local_mask]
+                if (~local_mask).any():
+                    far_idx = bad_idx[~local_mask]
+                    fb_cols, _ = proj.sample(P_all[far_idx], N_all[far_idx], use_fallback=True)
+                    cols_baked[far_idx] = fb_cols
+        elif bad.any():
+            cols_baked, _ = proj.sample(P_all, N_all, use_fallback=True)
+
+        atlas_f[img_r, RX] = cols_baked
+        atlas_cov[img_r, RX] = True
+
+    # Subtle luminance-only unsharp mask restores photo crispness (eyes, hair, cloth, fur) without color halos
     if atlas_cov.any():
         _, (iy, ix) = ndimage.distance_transform_edt(~atlas_cov, return_distances=True, return_indices=True)
         atlas_f[~atlas_cov] = atlas_f[iy[~atlas_cov], ix[~atlas_cov]]
+        lum = 0.299 * atlas_f[:, :, 0] + 0.587 * atlas_f[:, :, 1] + 0.114 * atlas_f[:, :, 2]
+        lum_blur = ndimage.gaussian_filter(lum, sigma=1.1)
+        detail = np.clip(lum - lum_blur, -0.16, 0.16)
+        atlas_f = np.clip(atlas_f + (0.30 * detail)[:, :, None], 0.0, 1.0)
 
     atlas_u8 = np.clip(atlas_f * 255.0 + 0.5, 0, 255).astype(np.uint8)
     return TexturedMesh(
@@ -673,6 +715,27 @@ def bake_on_existing_uvs(
         loop_uv=loop_uv,
         atlas=atlas_u8,
     )
+
+
+def build_pbr_maps(atlas_u8: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Derive subtle micro-detail bump (height) and smart roughness 8-bit maps from a baked albedo atlas."""
+    af = atlas_u8.astype(np.float32) / 255.0
+    lum = 0.299 * af[:, :, 0] + 0.587 * af[:, :, 1] + 0.114 * af[:, :, 2]
+
+    # Micro-detail high-pass height map (denoised slightly so skin stays smooth while hair/cloth/fur/crust pop)
+    lum_sm = ndimage.gaussian_filter(lum, sigma=0.75)
+    lum_lp = ndimage.gaussian_filter(lum, sigma=5.5)
+    hp = np.clip(lum_sm - lum_lp, -0.25, 0.25)
+    bump = np.clip(0.5 + hp * 1.45, 0.0, 1.0)
+    bump_u8 = np.clip(bump * 255.0 + 0.5, 0, 255).astype(np.uint8)
+
+    # Subtle material roughness: dark glossy features (eyes, headphones, soles) get slightly sleeker specularity (~0.52),
+    # matte cloth/skin/crust stays soft (~0.76-0.84)
+    sat = af.max(axis=2) - af.min(axis=2)
+    rough = 0.56 + 0.24 * np.clip(lum * 1.25, 0.0, 1.0) + 0.06 * np.clip(sat, 0.0, 1.0)
+    rough = ndimage.gaussian_filter(np.clip(rough, 0.48, 0.86), sigma=2.0)
+    rough_u8 = np.clip(rough * 255.0 + 0.5, 0, 255).astype(np.uint8)
+    return bump_u8, rough_u8
 
 
 def save_atlas(atlas_u8: np.ndarray, path) -> None:
