@@ -147,16 +147,26 @@ class ServerlessGPURunner:
             return self._hy3d_shape, self._hy3d_paint
         self._unload()
         hy_root = os.environ.get("HUNYUAN3D21_DIR", "/opt/Hunyuan3D-2.1")
-        for sub in ("hy3dshape", "hy3dpaint"):
-            p = os.path.join(hy_root, sub)
+        for sub in ("", "hy3dshape", "hy3dpaint"):
+            p = os.path.join(hy_root, sub) if sub else hy_root
             if os.path.isdir(p) and p not in sys.path:
                 sys.path.insert(0, p)
+        try:
+            from torchvision_fix import apply_fix
+            apply_fix()
+        except Exception:
+            pass
         from hy3dshape.pipelines import Hunyuan3DDiTFlowMatchingPipeline
         from textureGenPipeline import Hunyuan3DPaintConfig, Hunyuan3DPaintPipeline
 
         repo = os.environ.get("HUNYUAN21_MODEL", "tencent/Hunyuan3D-2.1")
         shape_pipe = Hunyuan3DDiTFlowMatchingPipeline.from_pretrained(repo)
-        paint_cfg = Hunyuan3DPaintConfig(max_num_view=6, resolution=512)
+        paint_res = int(os.environ.get("HUNYUAN21_PAINT_RES", "768"))
+        paint_views = int(os.environ.get("HUNYUAN21_PAINT_VIEWS", "6"))
+        paint_cfg = Hunyuan3DPaintConfig(max_num_view=paint_views, resolution=paint_res)
+        paint_cfg.realesrgan_ckpt_path = os.path.join(hy_root, "hy3dpaint/ckpt/RealESRGAN_x4plus.pth")
+        paint_cfg.multiview_cfg_path = os.path.join(hy_root, "hy3dpaint/cfgs/hunyuan-paint-pbr.yaml")
+        paint_cfg.custom_pipeline = os.path.join(hy_root, "hy3dpaint/hunyuanpaintpbr")
         paint_pipe = Hunyuan3DPaintPipeline(paint_cfg)
         self._hy3d_shape = shape_pipe
         self._hy3d_paint = paint_pipe
@@ -203,28 +213,116 @@ class ServerlessGPURunner:
         }
 
     def _run_hunyuan21(self, img: Image.Image, req: GenerateRequest, workdir: Path) -> tuple[Path, dict[str, Any]]:
+        import numpy as np
         import torch
+        import trimesh
 
         shape_pipe, paint_pipe = self._ensure_hunyuan21()
+        # Strip background if input has no real transparency so ShapeVAE never extrudes a photo rectangle
+        shape_img = img
+        has_alpha = (shape_img.mode == "RGBA") and (int(np.asarray(shape_img.getchannel("A")).min()) < 250)
+        if not has_alpha:
+            try:
+                from rembg import remove as rembg_remove
+                shape_img = rembg_remove(shape_img.convert("RGB")).convert("RGBA")
+            except Exception:
+                from hy3dshape.rembg import BackgroundRemover
+                shape_img = BackgroundRemover()(shape_img.convert("RGB")).convert("RGBA")
+        # Tight-crop alpha and center inside a 768x768 transparent square canvas with margin
+        arr = np.asarray(shape_img)
+        ys, xs = np.where(arr[:, :, 3] > 16)
+        if len(ys) > 16:
+            crop = shape_img.crop((int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1))
+            side = 768
+            sc = (side * 0.86) / max(crop.width, crop.height)
+            nw, nh = max(1, int(round(crop.width * sc))), max(1, int(round(crop.height * sc)))
+            res = crop.resize((nw, nh), Image.LANCZOS)
+            sq = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+            sq.paste(res, ((side - nw) // 2, (side - nh) // 2))
+            shape_img = sq
         in_png = workdir / "input.png"
-        img.save(in_png)
+        shape_img.save(in_png)
 
         gen = torch.Generator(device="cuda").manual_seed(int(req.seed)) if torch.cuda.is_available() else None
-        shape_kwargs: dict[str, Any] = {"image": str(in_png)}
+        shape_kwargs: dict[str, Any] = {"image": shape_img}
         if gen is not None:
             shape_kwargs["generator"] = gen
         mesh_untextured = shape_pipe(**shape_kwargs)[0]
+        # Simplify raw ShapeVAE mesh in-memory (<=60k tris) so xatlas UV unwrap finishes in ~2-3s
+        # instead of stalling on 560k faces.
+        paint_target = max(10000, min(int(req.decimation_target), 60000))
+        if hasattr(mesh_untextured, "faces") and len(mesh_untextured.faces) > paint_target:
+            try:
+                import fast_simplification
+                v_in = np.asarray(mesh_untextured.vertices, dtype=np.float32)
+                f_in = np.asarray(mesh_untextured.faces, dtype=np.int32)
+                v_out, f_out = fast_simplification.simplify(v_in, f_in, target_count=int(paint_target))
+                mesh_untextured = trimesh.Trimesh(vertices=v_out, faces=f_out, process=False)
+            except Exception:
+                import pymeshlab
+                ms = pymeshlab.MeshSet()
+                ms.add_mesh(pymeshlab.Mesh(
+                    vertex_matrix=np.asarray(mesh_untextured.vertices, dtype=np.float64),
+                    face_matrix=np.asarray(mesh_untextured.faces, dtype=np.int32),
+                ))
+                ms.meshing_decimation_quadric_edge_collapse(targetfacenum=paint_target, preservenormal=True)
+                cm = ms.current_mesh()
+                mesh_untextured = trimesh.Trimesh(
+                    vertices=cm.vertex_matrix(),
+                    faces=cm.face_matrix(),
+                    process=False,
+                )
         raw_glb = workdir / "shape_raw.glb"
         mesh_untextured.export(str(raw_glb))
 
+        out_obj = workdir / f"{req.name}_painted.obj"
+        painted_path = paint_pipe(
+            mesh_path=str(raw_glb),
+            image_path=shape_img,
+            output_mesh_path=str(out_obj),
+            use_remesh=False,
+            save_glb=False,
+        )
+        obj_file = Path(painted_path) if isinstance(painted_path, (str, Path)) and Path(painted_path).exists() else out_obj
+
+        # Pack textured OBJ + PBR albedo/metallic/roughness into a clean glTF 2.0 GLB via trimesh
         out_glb = workdir / f"{req.name}.glb"
-        painted = paint_pipe(str(raw_glb), image_path=str(in_png), output_mesh_path=str(out_glb))
-        if isinstance(painted, (str, Path)) and Path(painted).exists():
-            out_glb = Path(painted)
-        elif not out_glb.exists() and hasattr(painted, "export"):
-            painted.export(str(out_glb))
+        tm = trimesh.load(str(obj_file), force="mesh")
+        base = obj_file.with_suffix("")
+        def _find_tex(suffix: str) -> Path | None:
+            for ext in (".jpg", ".png", ".jpeg"):
+                cand = Path(f"{base}{suffix}{ext}")
+                if cand.exists():
+                    return cand
+            return None
+
+        diff_p = _find_tex("")
+        met_p = _find_tex("_metallic")
+        rgh_p = _find_tex("_roughness")
+        if diff_p is not None:
+            diff_im = Image.open(diff_p).convert("RGB")
+            mr_im = None
+            if met_p is not None or rgh_p is not None:
+                sz = diff_im.size
+                r_ch = np.asarray(Image.open(rgh_p).convert("L").resize(sz, Image.BILINEAR), dtype=np.uint8) if rgh_p else np.full((sz[1], sz[0]), 200, dtype=np.uint8)
+                m_ch = np.asarray(Image.open(met_p).convert("L").resize(sz, Image.BILINEAR), dtype=np.uint8) if met_p else np.zeros((sz[1], sz[0]), dtype=np.uint8)
+                z_ch = np.zeros_like(r_ch)
+                # glTF 2.0 metallicRoughnessTexture: G = roughness, B = metallic
+                mr_im = Image.fromarray(np.stack([z_ch, r_ch, m_ch], axis=-1), "RGB")
+            mat = trimesh.visual.material.PBRMaterial(
+                baseColorTexture=diff_im,
+                metallicRoughnessTexture=mr_im,
+                metallicFactor=1.0 if mr_im is not None else 0.0,
+                roughnessFactor=1.0 if mr_im is not None else 0.72,
+            )
+            if hasattr(tm.visual, "uv") and tm.visual.uv is not None:
+                tm.visual = trimesh.visual.TextureVisuals(uv=tm.visual.uv, material=mat)
+        # Ensure smooth per-vertex normals are baked into the glTF binary for mobile/game engines
+        _ = tm.vertex_normals
+        tm.export(str(out_glb), include_normals=True)
         return out_glb, {
-            "views": 6,
+            "paint_views": int(os.environ.get("HUNYUAN21_PAINT_VIEWS", "6")),
+            "paint_res": int(os.environ.get("HUNYUAN21_PAINT_RES", "768")),
             "texture_size": req.texture_size,
             "license": "Hunyuan3D-2.1-Community",
         }

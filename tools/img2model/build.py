@@ -273,6 +273,13 @@ def main():
             if o.parent is None:
                 o.parent = root
             if o.type == 'MESH':
+                try:
+                    o.data.use_auto_smooth = False
+                except Exception:
+                    pass
+                for poly in o.data.polygons:
+                    poly.use_smooth = True
+                o.data.update()
                 objs.append(o)
     elif mesh_file:
         # reconstruction mesh (tools/img2model/reconstruct.py): verts/faces + per-vertex photo colours

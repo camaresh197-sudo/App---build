@@ -97,14 +97,26 @@ def _build_hunyuan21_image() -> modal.Image:
             "torch==2.5.1", "torchvision==0.20.1", "torchaudio==2.5.1",
             extra_index_url="https://download.pytorch.org/whl/cu124",
         )
-        .pip_install("fastapi[standard]>=0.115", "pillow", "numpy", "huggingface_hub", "trimesh")
+        .pip_install(
+            "fastapi[standard]>=0.115", "pillow", "numpy<2", "scipy", "einops", "pandas",
+            "huggingface_hub>=0.26,<0.32", "transformers==4.46.0", "diffusers==0.30.0",
+            "accelerate==1.1.1", "safetensors", "pytorch-lightning", "torchmetrics",
+            "opencv-python-headless", "imageio", "scikit-image", "rembg", "onnxruntime",
+            "realesrgan", "basicsr", "trimesh", "pymeshlab", "pygltflib", "xatlas",
+            "omegaconf", "pyyaml", "configargparse", "tqdm", "psutil", "pybind11", "ninja",
+            "cupy-cuda12x",
+        )
         .run_commands(
             "git clone --depth 1 https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1.git /opt/Hunyuan3D-2.1",
-            "cd /opt/Hunyuan3D-2.1 && pip install -r requirements.txt",
-            "cd /opt/Hunyuan3D-2.1/hy3dpaint/custom_rasterizer && pip install -e .",
-            "cd /opt/Hunyuan3D-2.1/hy3dpaint/DifferentiableRenderer && bash compile_mesh_painter.sh",
             "mkdir -p /opt/Hunyuan3D-2.1/hy3dpaint/ckpt && wget -q https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth -P /opt/Hunyuan3D-2.1/hy3dpaint/ckpt",
         )
+        .run_commands(
+            "cd /opt/Hunyuan3D-2.1/hy3dpaint/custom_rasterizer && pip install --no-build-isolation -e .",
+            "cd /opt/Hunyuan3D-2.1/hy3dpaint/DifferentiableRenderer && bash compile_mesh_painter.sh",
+            gpu="L40S",
+        )
+        .pip_install("timm", "kornia", "peft", "sentencepiece", "ftfy", "fast-simplification")
+        .apt_install("libopengl0")
         .add_local_file(HERE / "schema.py", remote_path="/app/schema.py")
         .add_local_file(HERE / "gpu_runner.py", remote_path="/app/gpu_runner.py")
     )
