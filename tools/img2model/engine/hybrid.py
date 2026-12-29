@@ -23,18 +23,21 @@ if __package__ in (None, ""):
     from engine.hunyuan3d import reconstruct_hunyuan
     from engine.neural3d import reconstruct_neural
     from engine.parametric.fitter import fit_cat_sheet, fit_human_sheet
+    from engine.remote import reconstruct_remote
     from engine.views import ViewPanel, extract_views
 else:
     from .hunyuan3d import reconstruct_hunyuan
     from .neural3d import reconstruct_neural
     from .parametric.fitter import fit_cat_sheet, fit_human_sheet
+    from .remote import reconstruct_remote
     from .views import ViewPanel, extract_views
 
 
 def choose_backend(views: Sequence[ViewPanel]) -> str:
-    """Choose the best Hybrid backend ('hunyuan' default for highest sculpted + UV quality)."""
+    """Choose the best Hybrid backend ('hunyuan' default for highest local CPU quality)."""
     # Hunyuan3D-2mini-Turbo + 2048px Multi-View UV Photo Projection works cleanly across
-    # full-body humans, quadrupeds, busts, and props; callers can still pick fast 'neural', 'human', or 'cat'.
+    # full-body humans, quadrupeds, busts, and props; callers can also select 'remote' (Serverless GPU),
+    # fast 'neural' (TripoSR MIT), or parametric 'human'/'cat'.
     return "hunyuan"
 
 
@@ -54,21 +57,50 @@ def run_hybrid(
     tol: float = 0.10,
     grad: float = 0.045,
     bg_mode: str = "auto",
+    endpoint: str | None = None,
+    api_key: str | None = None,
+    gpu_model: str = "trellis2",
+    gpu_res: int = 1024,
 ) -> dict:
     """Run the chosen Hybrid backend and write `OUT/recon/hybrid_plan.json`."""
     out_dir = Path(out_dir)
     if backend == "auto":
         views = extract_views(image_path, target_height=height, panels_spec=panels_spec, tol=tol, grad=grad, bg_mode=bg_mode)
         chosen = choose_backend(views)
-    elif backend in ("hunyuan", "human", "cat", "neural"):
+    elif backend in ("hunyuan", "human", "cat", "neural", "remote"):
         chosen = backend
     else:
-        raise SystemExit(f"hybrid: unknown backend '{backend}' (expected auto|hunyuan|neural|human|cat)")
+        raise SystemExit(f"hybrid: unknown backend '{backend}' (expected auto|hunyuan|remote|neural|human|cat)")
 
     rdir = out_dir / "recon"
     rdir.mkdir(parents=True, exist_ok=True)
 
-    if chosen == "hunyuan":
+    if chosen == "remote":
+        reconstruct_remote(
+            image_path,
+            out_dir,
+            endpoint=endpoint,
+            api_key=api_key,
+            gpu_model=gpu_model,
+            gpu_res=gpu_res,
+            atlas_size=atlas_size,
+            target_tris=target_tris,
+            height=height,
+            name=name,
+            panels_spec=panels_spec,
+            tol=tol,
+            grad=grad,
+            bg_mode=bg_mode,
+        )
+        spec_p = rdir / "spec.json"
+        spec_d = json.loads(spec_p.read_text(encoding="utf-8"))
+        plan = {
+            "backend": "remote",
+            "builder_script": "build.py",
+            "spec_path": str(spec_p),
+            "model_name": spec_d.get("name", image_path.stem),
+        }
+    elif chosen == "hunyuan":
         reconstruct_hunyuan(
             image_path,
             out_dir,
@@ -140,7 +172,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("image", type=Path)
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--backend", choices=["auto", "hunyuan", "neural", "human", "cat"], default="auto")
+    ap.add_argument("--backend", choices=["auto", "hunyuan", "remote", "neural", "human", "cat"], default="auto")
     ap.add_argument("--name", default=None)
     ap.add_argument("--height", type=float, default=1.0)
     ap.add_argument("--panels", default=None)
@@ -153,6 +185,10 @@ def main() -> int:
     ap.add_argument("--tol", type=float, default=0.10)
     ap.add_argument("--grad", type=float, default=0.045)
     ap.add_argument("--bg", choices=["auto", "none"], default="auto")
+    ap.add_argument("--endpoint", default=None, help="Serverless GPU endpoint URL (or IMG2MODEL_GPU_URL env)")
+    ap.add_argument("--api-key", default=None, help="Bearer token for serverless GPU (or IMG2MODEL_API_KEY env)")
+    ap.add_argument("--gpu-model", choices=["trellis2", "hunyuan21"], default="trellis2")
+    ap.add_argument("--gpu-res", type=int, choices=[512, 768, 1024, 1536], default=1024)
     a = ap.parse_args()
 
     run_hybrid(
@@ -171,6 +207,10 @@ def main() -> int:
         tol=a.tol,
         grad=a.grad,
         bg_mode=a.bg,
+        endpoint=a.endpoint,
+        api_key=a.api_key,
+        gpu_model=a.gpu_model,
+        gpu_res=a.gpu_res,
     )
     return 0
 

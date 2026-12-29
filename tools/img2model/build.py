@@ -260,8 +260,21 @@ def main():
     scene.collection.objects.link(root)
     groups = {}
     objs = []
+    glb_file = spec.get("glb_file")
     mesh_file = spec.get("mesh_file")
-    if mesh_file:
+    if glb_file:
+        gp = Path(glb_file)
+        if not gp.is_absolute():
+            gp = (Path(spec_path).parent / gp).resolve()
+        before = set(scene.objects)
+        bpy.ops.import_scene.gltf(filepath=str(gp))
+        imported = [o for o in scene.objects if o not in before]
+        for o in imported:
+            if o.parent is None:
+                o.parent = root
+            if o.type == 'MESH':
+                objs.append(o)
+    elif mesh_file:
         # reconstruction mesh (tools/img2model/reconstruct.py): verts/faces + per-vertex photo colours
         mp = Path(mesh_file)
         if not mp.is_absolute():

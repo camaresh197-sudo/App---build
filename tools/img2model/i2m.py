@@ -194,10 +194,10 @@ def main() -> int:
     pe.add_argument("--no-render", action="store_true")
     pe.add_argument("--no-glb", action="store_true")
 
-    ph = sub.add_parser("hybrid", help="Hybrid 3D engine: Hunyuan3D-2mini + 2048px UV projection (default), fast TripoSR, or Parametric Quad")
+    ph = sub.add_parser("hybrid", help="Hybrid 3D engine: Hunyuan3D-2mini CPU (default), Serverless GPU (--backend remote), TripoSR, or Parametric Quad")
     ph.add_argument("image", type=Path)
     ph.add_argument("--out", type=Path, required=True)
-    ph.add_argument("--backend", choices=["auto", "hunyuan", "neural", "human", "cat"], default="auto")
+    ph.add_argument("--backend", choices=["auto", "hunyuan", "remote", "neural", "human", "cat"], default="auto")
     ph.add_argument("--name", default=None)
     ph.add_argument("--height", type=float, default=1.0)
     ph.add_argument("--panels", default=None, help="explicit boxes '[role:]x0,y0,x1,y1;...' in source pixels")
@@ -207,6 +207,10 @@ def main() -> int:
     ph.add_argument("--atlas", type=int, default=2048, help="UV texture atlas resolution (default 2048)")
     ph.add_argument("--target-tris", type=int, default=64000)
     ph.add_argument("--front-detail", type=float, default=0.50, help="TripoSR front high-res detail blend [0..1]")
+    ph.add_argument("--endpoint", default=None, help="Serverless GPU endpoint URL (or IMG2MODEL_GPU_URL env)")
+    ph.add_argument("--api-key", default=None, help="Serverless GPU bearer token (or IMG2MODEL_API_KEY env)")
+    ph.add_argument("--gpu-model", choices=["trellis2", "hunyuan21"], default="trellis2", help="Serverless GPU model (default trellis2 MIT)")
+    ph.add_argument("--gpu-res", type=int, choices=[512, 768, 1024, 1536], default=1024, help="Serverless GPU resolution (default 1024)")
     ph.add_argument("--tol", type=float, default=0.10)
     ph.add_argument("--grad", type=float, default=0.045)
     ph.add_argument("--bg", choices=["auto", "none"], default="auto")
@@ -327,12 +331,17 @@ def main() -> int:
             "--backend", a.backend, "--height", a.height, "--fine-res", a.fine_res,
             "--latents", a.latents, "--steps", a.steps, "--atlas", a.atlas,
             "--target-tris", a.target_tris, "--front-detail", a.front_detail,
+            "--gpu-model", a.gpu_model, "--gpu-res", a.gpu_res,
             "--tol", a.tol, "--grad", a.grad, "--bg", a.bg,
         ]
         if a.name:
             hcmd += ["--name", a.name]
         if a.panels:
             hcmd += ["--panels", a.panels]
+        if a.endpoint:
+            hcmd += ["--endpoint", a.endpoint]
+        if a.api_key:
+            hcmd += ["--api-key", a.api_key]
         print(run_cmd(hcmd, echo=False), end="")
         plan = json.loads((rdir / "hybrid_plan.json").read_text(encoding="utf-8"))
         builder_script = HERE / plan["builder_script"]

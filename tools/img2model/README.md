@@ -13,6 +13,10 @@ Four paths, same Blender render/export/score tail:
      smoothing, smooth Z-buffer visibility, 3D KDTree seam inpainting, and wrap-around softbox AgX lighting.
      Runs 100% on CPU in ~3.5 min (`--latents 1536`, `--latents 2048` for hero assets; cached `latents.npy`).
      *License note:* Hunyuan3D-2.0 Community License (free in the US up to 1M MAU; not granted in EU/UK/South Korea).
+   - **`remote` (Serverless GPU — highest mobile/AAA PBR quality, ~$0.01–$0.04/model):** calls our
+     scale-to-zero Modal or RunPod worker (`tools/img2model/serverless/`, `--gpu-model trellis2` MIT
+     or `hunyuan21`) via `engine/remote.py`, returning a ready-to-stream `.glb` (default 32k mobile tris,
+     2048px native PBR) and feeding the exact same Blender softbox preview & IoU compare tail.
    - **`neural` (fast MIT fallback, ~20–35 s CPU):** open MIT TripoSR ONNX (`~/.cache/img2model/triposr/`)
      + `44³ -> 144³` narrow-band Kuhn mesher + front detail sharpening (`neural3d.py`).
    - **`human` / `cat` (fast parametric quad fallback, ~8 s CPU):** clean Subdivision-Surface multi-part

@@ -18,11 +18,19 @@
 | `cat_ref_sheet.jpg` | `side_r` (3-view UV) | 64k tris + 2048px PBR | **0.757** | **0.833** | 0.485 | **13.2/255** |
 | `chili_face_sheet.jpg` | `front` (orthogonal F+S UV) | 64k tris + 2048px PBR | **0.938** | **0.760** | — | 29.3/255 |
 
+## Serverless GPU Backend (`tools/img2model/serverless/` + `engine/remote.py`)
+- Ready-to-deploy scale-to-zero workers (**$0 idle**, ~$0.01–$0.04/model on L40S 48 GB) for mobile-app-grade PBR `.glb` assets (default `32k` mobile tris + 2048px PBR + optional WebP texture compression):
+  - `serverless/modal_app.py`: 2-command Modal deploy (`GET /health`, `POST /v1/generate`, `POST /v1/generate/glb`, persistent HF Volume, optional Bearer secret).
+  - `serverless/runpod_handler.py` + `Dockerfile.runpod`: RunPod Serverless / Docker CUDA 12.4 container (`MODEL_FLAVOR=trellis2` MIT default, or `hunyuan21`).
+  - `serverless/gpu_runner.py`: unified warm-cached runner supporting **MIT `microsoft/TRELLIS.2-4B`** (O-Voxel native PBR) and **`tencent/Hunyuan3D-2.1`** (3.3B Shape + 2B Paint).
+  - `engine/remote.py` + `build.py` (`glb_file`): wired as `i2m.py hybrid ... --backend remote --endpoint <url> --gpu-model trellis2`.
+  - Offline tests (`python3 tools/img2model/serverless/test_serverless.py`): **3/3 PASS** (schema, Bearer auth, mock Modal + RunPod HTTP roundtrip + SHA-256).
+
 ## Quick Usage
 ```bash
+# Local CPU (~3.5 min)
 python3 tools/img2model/i2m.py hybrid tools/img2model/examples/refs/hero_apose_sheet.jpg --out out/hero
-python3 tools/img2model/i2m.py hybrid tools/img2model/examples/refs/cat_ref_sheet.jpg --out out/cat
-python3 tools/img2model/i2m.py hybrid tools/img2model/examples/refs/chili_face_sheet.jpg --out out/chili
-python3 tools/img2model/i2m.py hybrid tools/img2model/examples/refs/freshtoast_sheet.jpg \
-  --panels "front:105,40,775,705;back:785,580,995,795" --latents 2048 --out out/freshtoast
+# Serverless GPU (~15-35 s, mobile-ready native PBR GLB)
+python3 tools/img2model/i2m.py hybrid tools/img2model/examples/refs/hero_apose_sheet.jpg \
+  --backend remote --endpoint https://<workspace>--img2model-gpu-api.modal.run --gpu-model trellis2 --out out/hero_gpu
 ```

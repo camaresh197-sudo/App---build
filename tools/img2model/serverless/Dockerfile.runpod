@@ -1,0 +1,54 @@
+# Multi-flavor CUDA 12.4 Serverless GPU image for RunPod Serverless (or any GPU container host).
+#
+# Build TRELLIS.2-4B (MIT license, default):
+#   docker build -f tools/img2model/serverless/Dockerfile.runpod \
+#     --build-arg MODEL_FLAVOR=trellis2 -t img2model-gpu:trellis2 tools/img2model/serverless
+#
+# Build Hunyuan3D-2.1 + Paint PBR:
+#   docker build -f tools/img2model/serverless/Dockerfile.runpod \
+#     --build-arg MODEL_FLAVOR=hunyuan21 -t img2model-gpu:hunyuan21 tools/img2model/serverless
+
+FROM nvidia/cuda:12.4.1-devel-ubuntu22.04
+
+ARG MODEL_FLAVOR=trellis2
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    CUDA_HOME=/usr/local/cuda-12.4 \
+    TORCH_CUDA_ARCH_LIST="8.6;8.9;9.0" \
+    HF_HOME=/runpod-volume/huggingface \
+    OPENCV_IO_ENABLE_OPENEXR=1 \
+    PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3.10 python3.10-dev python3-pip git wget curl build-essential cmake ninja-build \
+    libgl1 libglib2.0-0 libegl1 libgles2 libxrender1 libxi6 \
+    && rm -rf /var/lib/apt/lists/* \
+    && ln -sf /usr/bin/python3.10 /usr/bin/python \
+    && ln -sf /usr/bin/pip3 /usr/bin/pip
+
+RUN pip install --no-cache-dir --upgrade pip setuptools wheel
+
+RUN if [ "$MODEL_FLAVOR" = "hunyuan21" ]; then \
+      pip install --no-cache-dir torch==2.5.1 torchvision==0.20.1 torchaudio==2.5.1 \
+        --index-url https://download.pytorch.org/whl/cu124 && \
+      git clone --depth 1 https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1.git /opt/Hunyuan3D-2.1 && \
+      pip install --no-cache-dir -r /opt/Hunyuan3D-2.1/requirements.txt && \
+      cd /opt/Hunyuan3D-2.1/hy3dpaint/custom_rasterizer && pip install -e . && \
+      cd /opt/Hunyuan3D-2.1/hy3dpaint/DifferentiableRenderer && bash compile_mesh_painter.sh && \
+      mkdir -p /opt/Hunyuan3D-2.1/hy3dpaint/ckpt && \
+      wget -q https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth \
+        -P /opt/Hunyuan3D-2.1/hy3dpaint/ckpt; \
+    else \
+      pip install --no-cache-dir torch==2.6.0 torchvision==0.21.0 torchaudio==2.6.0 \
+        --index-url https://download.pytorch.org/whl/cu124 && \
+      git clone --depth 1 --recursive https://github.com/microsoft/TRELLIS.2.git /opt/TRELLIS.2 && \
+      cd /opt/TRELLIS.2 && \
+      bash setup.sh --basic --flash-attn --nvdiffrast --nvdiffrec --cumesh --o-voxel --flexgemm; \
+    fi
+
+RUN pip install --no-cache-dir runpod pillow numpy scipy huggingface_hub trimesh
+
+WORKDIR /app
+COPY schema.py gpu_runner.py runpod_handler.py /app/
+
+CMD ["python", "-u", "/app/runpod_handler.py"]
