@@ -119,7 +119,10 @@ def detect_landmarks(parts, overrides=None, opts=None):
     allv = np.concatenate([p.verts for p in parts], axis=0)
     mn = allv.min(axis=0)
     mx = allv.max(axis=0)
-    cx = float(np.median(allv[:, 0]))
+    # body centre line: midpoint of the legs (a vertex median leans toward hats, hair, hand props)
+    legs = allv[(allv[:, 2] > mn[2] + 0.05 * (mx[2] - mn[2])) & (allv[:, 2] < mn[2] + 0.40 * (mx[2] - mn[2])), 0]
+    cx = (float(0.5 * (np.percentile(legs, 1) + np.percentile(legs, 99))) if len(legs) > 50
+          else float(np.median(allv[:, 0])))
     cy_bbox = float(0.5 * (mn[1] + mx[1]))
     ground = float(mn[2])
     top = float(mx[2])
@@ -262,7 +265,7 @@ def detect_landmarks(parts, overrides=None, opts=None):
         # farthest arm point along the fitted direction, from the shoulder
         rel = pts - sh
         t_max = float(np.max(rel @ dirv))
-        total = max(t_max, 0.42 * H)
+        total = max(t_max, 0.25 * H)    # trust the mesh: short arms must not push the wrist past the hand
         total = min(total, 0.62 * H)
         el = sh + dirv * (total * 0.42)
         wr = sh + dirv * (total * 0.75)

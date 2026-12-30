@@ -363,6 +363,8 @@ def main():
         dye_mats = {}
         albedo_paths = []
         for name, info in sorted(mats.items()):
+            if name.startswith("hand_skin"):
+                continue        # hands.swap's skin: borrows the face texture and must never be dyed
             tex = (info or {}).get("tex", "")
             if not tex.startswith("res://"):
                 continue
