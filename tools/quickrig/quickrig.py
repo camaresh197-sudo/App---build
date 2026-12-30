@@ -21,6 +21,7 @@ Options:
   --name NAME        output file prefix (default input stem)
   --keep-blend       do not write the _rigged.blend (GLB + reports only)
   --no-export        skip the GLB export
+  --scan-hands       (--fight) keep the scan's hands instead of fitting the sculpted ones (hands.py)
 """
 import argparse
 import json
@@ -41,6 +42,7 @@ import detect          # noqa: E402
 import weights         # noqa: E402
 import checks          # noqa: E402
 import fight           # noqa: E402
+import hands           # noqa: E402
 
 
 def log(msg):
@@ -71,6 +73,8 @@ def parse_args():
                    help="force a uniform scale on the fight model (e.g. 1.8 for a 1.0-unit scan)")
     p.add_argument("--fight-name", default=None, metavar="NAME",
                    help="display name on the roster (default: KEY in caps); needs --fight")
+    p.add_argument("--scan-hands", action="store_true",
+                   help="keep the scan's own hands (default for --fight: fit the sculpted five-finger hands, hands.py)")
     return p.parse_args(argv)
 
 
@@ -279,6 +283,8 @@ def main():
         validation = checks.validate_weights(arm, parts)
         log("fight rename bones=%d dot-names ok=%s validation_ok=%s" % (
             fight_info["rename"]["bones"], len(fight.FIGHT_REQUIRED), validation["ok"]))
+        if not args.scan_hands:
+            hands.swap(arm, meshes, log=log)
 
     preview_path = None
     if render and view_files:

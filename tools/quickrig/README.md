@@ -127,6 +127,7 @@ python "$env:TEMP\opencode\blender_locked.py" --background --factory-startup `
 - Static GLB verification: all required joints + parents, eyes in front, left = +X, toes
   forward, elbow hinge, feet on ground, centred.
 - Writes `<name>_fight.json` (MID = height/2, K = height/1.75, roster scale = 1.93/height).
+- `--fight` replaces the scan's hands with sculpted five-finger hands (`hands.py` + `hands_donor.glb`), coloured with the character's own cheek material; `--scan-hands` keeps the old ones. For a fighter already rigged: `blender --background --python tools/quickrig/hands.py -- in.glb out.glb`.
 - Every installed fighter gets a low crouch with its hands on its knees, sized to its own height, and a crouch jab (press attack while crouched). Source: `duck.gd`.
 - `--game DIR` installs `<key>.glb`, `rig_<key>.gd`, `moves_<key>.gd` (Jeff's moveset),
   `frames_<key>.tres`, `attacks/<key>/*.tres` and appends the `roster.gd` entry (display
