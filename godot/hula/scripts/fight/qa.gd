@@ -6,9 +6,13 @@ extends RefCounted
 #   party [pics]            the lobby, four controllers, free-for-all, teams, everybody against Jake
 #   portraits               render every roster fighter's select-screen portrait to art/fight/portraits/KEY.png (needs a display)
 #   sim N                    N quick fights without pictures: who wins, how long, what was used
+#   autori                   AUTORI SMASH seated as hero: his move sfx, taunt, hurt/ko, power, win/lose stings (shots for a video)
 const DT := 1.0 / 60.0
+const Roster_ = preload("res://scripts/fight/roster.gd")
 var m
 var out := ""
+var _au_clocks: Array = []
+var _au_n := 0
 func shot(n: String) -> void:
 	m.queue_redraw(); await m.get_tree().process_frame; await RenderingServer.frame_post_draw; m.get_viewport().get_texture().get_image().save_jpg("%s/%s.jpg" % [out, n], .93)
 func run(a: Array, main) -> void:
@@ -50,6 +54,7 @@ func run(a: Array, main) -> void:
 		"mamababy": await _mamababy(L)
 		"cannon": await _cannon(L)
 		"spec": await _spec(L)
+		"autori": await _autori(L)
 		"probe": _probe(L, true)
 		"edge": await _edge(L)
 		"perf": await _perf(L)
@@ -551,6 +556,91 @@ func _spec(L) -> void:
 		_reset(L); h.face = 1; L.jake.pos.x = -.6 if q == "puke" else 1.6; L.jake.act("idle"); L.brain.t = 9999; L.brain.plan = "none"; _btn(2, true); h.attack(q)
 		for i in 14: _go(L, 4); await shot("%s_%02d" % [q, i]) if OS.get_environment("Q") in ["", q] else null
 		_btn(2, false); _go(L, 100); L.puke.clear()
+func _au_reset(L, au, jk) -> void:
+	for q in L.bullets: (q.n as Node).queue_free()
+	L.bullets = []; L.puke.clear(); L.clear_item()
+	for b in L.fighters:
+		b.st = "idle"; b.f = 0.0; b.rate = 1.0; b.move = ""; b.mv = {}; b.vel = Vector2.ZERO; b.push = Vector2.ZERO; b.ground = true; b.plat = 0; b.inv = 0; b.hidden = false; b.pct = 0.0; b.stocks = 3; b.charge = -1.0; b.used = {}; b.stun = 0.0; b.hit_by = null; b.powered = 0.0; b.act("idle")
+	au.pos = Vector2(-2.4, 0); au.face = 1; au.jumps = 1
+	jk.pos = Vector2(1.8, 0); jk.face = -1; jk.jumps = 1
+	L.phase = "fight"; L.slow = 1.0; L.slow_t = 0.0
+	_go(L, 6)
+func _au_go(L, ticks: int, every := 2) -> void:
+	for i in ticks:
+		L.tick(DT)
+		if (i % every == every - 1) and DisplayServer.get_name() != "headless":
+			var nm := "a%05d" % _au_n
+			await shot(nm)
+			_au_clocks.append(L.clock)
+			_au_n += 1
+func _au_has(L, from: int, n: String) -> bool:
+	for e in L.snd_events.slice(from):
+		if e[1] == n: return true
+	return false
+func _au_seat(L, seats: Array) -> void:
+	for b in L.fighters:
+		b.rig.queue_free(); b.queue_free()
+	L.fighters = []; L.bullets = []; L.winners = []; L.final_ko = false
+	L.begin("coop" if seats.size() == 1 else "ffa", seats)
+	L.snd_log = true; L.end_t = 0.0; L.finished = false; L.set_meta("scale", 1.0)      # clock keeps running: one timeline for the QA video + its audio mix
+	_go(L, 140)
+# AUTORI SMASH as hero: every move's sfx, the taunt takes, hurt / ko / power voice and the win / lose stings.
+# Env QA_SHOTS=0 or headless: checks only (no frames). Frames go to OUT/a%05d.jpg + audio_events.json for the QA video.
+func _autori(L) -> void:
+	_au_clocks = []; _au_n = 0
+	_au_seat(L, [{"who": "autori", "dev": Pad_.ANY, "team": 0, "seat": 0, "skin": 0}])
+	var au = L.hero; var jk = L.jake; var t0: float
+	ck("autori is the hero", au.who == "autori" and jk.who == Roster_.BOSS and L.phase == "fight", "%s vs %s %s" % [au.who, jk.who, L.phase])
+	L.brain.off = true
+	var scenes: Array = [
+		["TAUNT", func(): au.act("taunt"), 54, ["autori_v_taunt"]],
+		["TAUNT 2", func(): au.act("taunt"), 54, ["autori_v_taunt"]],
+		["TAUNT 3", func(): au.act("taunt"), 54, ["autori_v_taunt"]],
+		["NEUTRAL X - DIVA SPOTLIGHT FLASH", func(): au.attack("neutral"), 36, ["autori_flash", "autori_v_ole"]],
+		["SIDE X - BLOWN HEART KISS", func(): au.attack("sspec"), 40, ["autori_kiss", "autori_v_besito"]],
+		["UP X - CONFETTI CANNON VAULT", func(): au.attack("rise"), 46, ["autori_cannon", "autori_v_arriba"]],
+		["DOWN X - TURD DROP", func(): au.attack("dspec"), 44, ["autori_turd", "autori_v_ijole"]],
+		["FSMASH - HIP BUMP", func(): au.attack("fsmash"), 48, ["autori_hip", "autori_v_ole"]],
+		["USMASH - STILETTO HIGH KICK", func(): au.attack("usmash"), 40, ["autori_kick", "autori_v_upa"]],
+		["DSMASH - STILETTO STOMP", func(): au.attack("dsmash"), 42, ["autori_stomp"]],
+		["DASH ATTACK - RUNWAY SLAP", func(): au.attack("dashatk"), 34, ["autori_slap"]],
+		["POWER UP", func(): au.meter = 100.0; au.act("power"), 40, ["autori_v_aguas"]],
+		["HURT", func(): jk.attack("jab1"), 30, ["autori_v_ay"]],
+	]
+	for sc in scenes:
+		_au_reset(L, au, jk)
+		if sc[0] == "HURT": jk.pos = Vector2(au.pos.x + 0.85, 0); jk.face = -1
+		var from: int = L.snd_events.size()
+		(sc[1] as Callable).call()
+		await _au_go(L, int(sc[2]))
+		var got: Array = []
+		for want in sc[3]:
+			if _au_has(L, from, want): got.append(want)
+		ck("autori audio: %s" % sc[0], got.size() == (sc[3] as Array).size(), "played %s" % str(got))
+	# lose: last stock, alone against Jake -> KO voice, then the sad-trumpet lose sting at the bow
+	_au_reset(L, au, jk); var from2: int = L.snd_events.size()
+	au.stocks = 1; L._ko(au)
+	await _au_go(L, 260)      # bow at end_t 1.9 s + room for the full SoulX lose sting
+	ck("autori audio: KO voice", _au_has(L, from2, "autori_v_ko"), str(L.snd_events.slice(from2)))
+	ck("autori audio: LOSE sting", _au_has(L, from2, "autori_lose") and L.result == "lose", "result %s" % L.result)
+	# win (coop ending): Jake's last stock -> mariachi win sting at the bow
+	_au_seat(L, [{"who": "autori", "dev": Pad_.ANY, "team": 0, "seat": 0, "skin": 0}])
+	au = L.hero; jk = L.jake; L.brain.off = true; _au_reset(L, au, jk); var from3: int = L.snd_events.size()
+	jk.stocks = 1; L._ko(jk)
+	await _au_go(L, 260)
+	ck("autori audio: WIN sting", _au_has(L, from3, "autori_win") and L.result == "win", "result %s" % L.result)
+	# win (versus ending, _ending_vs): same sting path for non-coop modes
+	_au_seat(L, [{"who": "autori", "dev": Pad_.ANY, "team": 0, "seat": 0, "skin": 0}, {"who": "jake", "dev": Pad_.CPU, "team": 1, "seat": 1, "skin": 0}])
+	au = L.hero; jk = L.jake; if L.brains.size() > 0: L.brains[0].off = true
+	_au_reset(L, au, jk); var from4: int = L.snd_events.size()
+	jk.stocks = 1; L._ko(jk)
+	await _au_go(L, 260)
+	ck("autori audio: WIN sting (versus ending)", _au_has(L, from4, "autori_win") and L.result == "win", "result %s" % L.result)
+	if _au_clocks.size() > 0:
+		var js := {"fps": 30, "frames": _au_clocks.size(), "clocks": _au_clocks, "events": L.snd_events}
+		var fh := FileAccess.open(out + "/audio_events.json", FileAccess.WRITE)
+		if fh: fh.store_string(JSON.stringify(js)); fh.close()
+		print("autori frames ", _au_clocks.size(), " events ", L.snd_events.size())
 func _perf(L) -> void:
 	L.cut.done_now(); _bot(L, 3); _go(L, 200); var ti := 0; var tr := 0; var k := 0
 	for i in 40:

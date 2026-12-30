@@ -309,6 +309,8 @@ def parse_args():
     p.add_argument("--paint-sides", action="store_true", help="repaint both sides of the head")
     p.add_argument("--heal-seams", action="store_true", help="repaint dark smears on sleeves and shoulders")
     p.add_argument("--no-portrait", action="store_true", help="skip the lobby portrait render")
+    p.add_argument("--quick", action="store_true",
+                   help="fast rebuild check: implies --no-dye --no-portrait (one Godot import only)")
     p.add_argument("--dye-hue", default=None, metavar="LO,HI",
                    help="cloth hue window in degrees (default: auto from the albedo maps)")
     p.add_argument("--dye-sat", type=float, default=0.5, help="minimum saturation to count as cloth (0.5)")
@@ -319,6 +321,9 @@ def parse_args():
 def main():
     args = parse_args()
     t0 = time.time()
+    if args.quick:
+        args.no_dye = True
+        args.no_portrait = True
     key = fight.valid_key(args.key)
     src = os.path.abspath(args.src)
     game = os.path.abspath(args.game)
@@ -347,6 +352,13 @@ def main():
             raise SystemExit("make_fighter: Godot not found (pass --godot or set GODOT; or --no-import)")
 
     # 1. Blender quickrig + base install (glb, rig, moves, frames, attacks, roster)
+    rig_path = os.path.join(game, "scripts", "fight", "rig_%s.gd" % key)
+    prev_rig = None
+    if args.no_dye and os.path.isfile(rig_path):
+        with open(rig_path, "r", encoding="utf-8", newline="") as fh:
+            prev_rig = fh.read()
+        if "func outfit(" not in prev_rig:
+            prev_rig = None
     cmd = [blender, "--background", "--factory-startup", "--python",
            os.path.join(HERE, "quickrig.py"), "--",
            src, out_dir, "--fight", key, "--name", key, "--fight-name", display,
@@ -380,6 +392,21 @@ def main():
     glb_in_game = os.path.join(game, "art", key + ".glb")
     if not os.path.isfile(glb_in_game):
         raise SystemExit("make_fighter: install failed (no art/%s.glb)" % key)
+    if prev_rig is not None:
+        # the dye pass is what normally rewrites the DYED/outfit() block into the rig;
+        # a --quick/--no-dye rebuild must keep the one already in the project
+        kept = False
+        for rp in (rig_path, os.path.join(out_dir, "rig_%s.gd" % key)):
+            cur = ""
+            if os.path.isfile(rp):
+                with open(rp, "r", encoding="utf-8", newline="") as fh:
+                    cur = fh.read()
+            if "func outfit(" not in cur:
+                with open(rp, "w", encoding="utf-8", newline="") as fh:
+                    fh.write(prev_rig)
+                kept = True
+        if kept:
+            log("kept existing rig_%s.gd DYED/outfit() block (dye pass skipped)" % key)
     log("installed base fighter files: art/%s.glb, rig_%s.gd, moves_%s.gd, frames_%s.tres, attacks/%s/*, roster.gd"
         % (key, key, key, key, key))
 
@@ -448,14 +475,16 @@ def main():
                     godot_import(godot, game)
 
     # 4. lobby portrait + final import
+    portrait = False
     if not args.no_portrait:
         if render_portrait(godot, game, key):
+            portrait = True
             godot_import(godot, game)
         else:
             log("portrait skipped/failed (re-run with a display or make it by hand: godot --path %s -- <out> 0 fight portraits %s)" % (game, key))
 
     log("DONE %s in %.0fs - art/%s.glb, rig_/moves_/frames_/attacks, roster '%s', %d skin(s)%s"
-        % (key, time.time() - t0, key, display, len(skins), ", portrait" if os.path.exists(os.path.join(game, "art", "fight", "portraits", key + ".png")) else ""))
+        % (key, time.time() - t0, key, display, len(skins), ", portrait" if portrait else ""))
     log("next: run the fight and pick %s in the lobby (or use a per-fighter QA mode)" % display)
 
 

@@ -318,6 +318,9 @@ func dress(me, L, dt: float) -> void:
 	elif me.st == "taunt" or me.clip == "win": want = "happy"
 	elif me.st == "float" or me.clip == "lose": want = "sad"
 	face(want)
+	# idle blink: eyes shut for a beat every few seconds while he is just moving around
+	if want == "angry" and me.st in ["idle", "walk", "run", "dash", "air", "crouch", "guard"] and fmod(L.clock, 3.3) < 0.13:
+		shapes = shapes.duplicate(); shapes["blink_L"] = 1.0; shapes["blink_R"] = 1.0
 
 func _points() -> void:
 	var T := sk.global_transform

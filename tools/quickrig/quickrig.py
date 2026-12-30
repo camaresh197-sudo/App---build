@@ -43,6 +43,7 @@ import weights         # noqa: E402
 import checks          # noqa: E402
 import fight           # noqa: E402
 import hands           # noqa: E402
+import face            # noqa: E402
 import tuck            # noqa: E402
 import seams           # noqa: E402
 import ears            # noqa: E402
@@ -243,6 +244,13 @@ def main():
         len(w_report["nearest"]), len(w_report["heat_ok"]), len(w_report["heat_fallback"]),
         w_stats["filled"]))
 
+    # ---- face pass: jaw weights, mouth cut + cavity, expression blend shapes --
+    face_report = face.apply(arm, parts, J, log=log)
+    if face_report.get("applied"):
+        fin = weights.finalize_all(arm, parts)
+        face_report["finalize"] = fin
+        log("face: finalize verts=%d filled=%d" % (fin["verts"], fin["filled"]))
+
     # ---- validation + test poses --------------------------------------------
     validation = checks.validate_weights(arm, parts)
     log("validation ok=%s unweighted=%d bad_sum=%d over4=%d max_inf=%d max_sum_err=%.6f bones_used=%d" % (
@@ -376,6 +384,7 @@ def main():
         "landmarks": detect.joints_for_report(J),
         "weights": w_report, "weight_finalize": w_stats,
         "validation": validation, "poses": pose_stats, "glb_check": glb_check,
+        "face": face_report,
         "options": {"organic": args.organic, "landmarks_override": args.landmarks,
                     "profile": profile, "fight": fight_key, "game": args.game},
     }
