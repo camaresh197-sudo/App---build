@@ -11,7 +11,7 @@ extends Node
 
 const Pad = preload("res://scripts/fight/pad.gd")
 const SONG_PATH := "res://audio/jake/jake_song.ogg"
-const JAKE_GLB := "res://art/jake.glb"
+const JAKE_GLB := "res://art/jake_i2m_apose.glb"      # the 2-5 (img2model) Jake, used by every Chili Run level
 const SONG_LEN := 119.25
 const EXPLODE_T := 116.75
 const SWELL_T := 114.20
@@ -804,7 +804,7 @@ func _build_hero() -> void:
 	smat.albedo_texture = _shadow_tex
 	hero_shadow = _add_mesh(world, sm, smat, Vector3(0.0, 0.036, 0.0), Vector3.ZERO, Vector3.ONE, false)
 
-# ---------------------------------------------------------------- Jake 3D mount (res://art/jake.glb)
+# ---------------------------------------------------------------- Jake 3D mount (art/jake_i2m_apose.glb)
 func _find_first(n: Node, cls: String) -> Node:
 	if n.is_class(cls): return n
 	for c in n.get_children():
@@ -894,7 +894,7 @@ func _apply_jake_fatness(fat: float) -> void:
 	# Round, full beer-and-chili-dog belly expansion (0 -> hilarious balloon right before explosion!)
 	var f := clampf(fat, 0.0, 1.38)
 	var heft := clampf(f / 1.05, 0.0, 1.0)
-	var ph := fposmod(jake_stride, 1.0) if jake_glb != JAKE_GLB else fposmod(t * 1.24, 1.0)
+	var ph := fposmod(jake_stride, 1.0)
 	var step := cos(TAU * 2.0 * (ph - 0.2))       # lowest just after each foot lands
 	var swing := heft * (0.25 + 0.75 * heft)      # the bigger, the further it swings
 	var bounce := (step + 0.3 * sin(TAU * 4.0 * ph)) * 0.62 * swing
@@ -1541,7 +1541,7 @@ func _tick_jake(dt: float, beat_pulse: float) -> void:
 		if t >= SWELL_T: spd_anim = 1.45
 		jake_ap.speed_scale = 1.0
 		jake_ap.advance(dt * spd_anim)
-		if jake_glb != JAKE_GLB: _run_jake_legs(dt)
+		_run_jake_legs(dt)
 	_apply_jake_fatness(jake_fat)
 
 func _tick_environment(dt: float, beat_pulse: float) -> void:

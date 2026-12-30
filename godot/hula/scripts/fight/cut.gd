@@ -26,29 +26,35 @@ func setup(level) -> void:
 	var K: Array = [
 		[0, {"p": V(0, -.62, 0), "pr": V(30, -10, 0), "sp": V(40, 0, 0), "ch": V(20, 0, 0), "hd": V(50, 0, 0), "lh": V(.1, -.6, .5), "rh": V(.1, -.6, .5), "lf": V(.1, 0, .2), "rf": V(.1, .02, -.3), "ar": 60, "gr": .6, "gl": .4}],
 		[36, {}], [62, stand, "b"],
+		[70, {"p": V(0, -.045, 0), "sp": V(2, -2, 0), "hd": V(6, -9, 0)}],
 		# looks at the dog in his hand; one bite
-		[78, {"rh": V(-.15, -.18, .62), "er": .4, "tr": -.3, "hd": V(24, -8, 0)}], [100, {"hd": V(8, -34, 0)}], [122, {}],      # ...then at him
-		[140, {"rh": V(-.11, .41, .31), "er": 1.24, "tr": -.75, "hd": V(4, -8, 0)}], [152, {"hd": V(7, -8, 0)}, "o"], [170, {"rh": V(-.34, .16, .36), "er": 1.0, "tr": -.3, "hd": V(2, -20, 0)}], [198, {}],      # the end of the dog goes in his mouth
+		[78, {"rh": V(-.15, -.18, .62), "er": .3, "tr": .2, "hd": V(24, -8, 0), "p": V(0, -.03, 0), "sp": V(0, 0, 0)}], [100, {"hd": V(8, -34, 0)}], [110, {"rh": V(-.17, -.14, .62), "hd": V(11, -30, 0)}], [122, {"rh": V(-.15, -.18, .62), "hd": V(8, -34, 0)}],      # ...then at him
+		[132, {"rh": V(-.17, -.02, .52), "er": .2, "tr": .28, "hd": V(15, -26, 0)}], [143, {"rh": V(-.155, .26, .31), "er": .08, "tr": .32, "hd": V(4, -8, 0)}, "o"], [153, {"hd": V(7, -8, 0)}, "o"],
+		[162, {"rh": V(-.16, .245, .292), "er": .1, "tr": .4, "hd": V(3, -13, 0)}], [171, {"rh": V(-.15, .262, .312), "hd": V(1, -18, 0)}], [180, {"rh": V(-.165, .246, .294), "hd": V(4, -14, 0)}], [189, {"rh": V(-.152, .258, .31), "hd": V(2, -17, 0)}], [200, {"rh": V(-.15, .01, .5), "er": .2, "tr": .2, "hd": V(8, -12, 0)}],      # the end of the dog goes in his mouth; chewing bobs
+		[214, {"rh": V(-.12, -.20, .54), "er": .3, "tr": .15, "hd": V(10, -8, 0)}],      # savours it on the way down
 		# the big one goes in his coat, a pat on the pocket for the other
 		[226, {"rh": V(-.02, -.62, .22), "er": .9, "tr": 0, "sp": V(8, -10, -6), "hd": V(34, 14, 0)}], [246, {"rh": V(-.04, -.78, .12)}, "i"], [258, {"rh": V(.10, -.60, .30), "gr": .1}], [268, {"rh": V(.02, -.70, .18)}, "i"], [278, {"rh": V(.10, -.58, .30)}], [288, {"rh": V(.02, -.70, .18)}, "i"],
 		# (from here "lh" is his left, the pouch side) flips the pouch open, digs, out comes the visor
 		[310, {"lh": V(.15, -.46, .06), "rh": V(.16, -.82, .12), "el": .5, "er": .2, "gl": .3, "gr": .4, "sp": V(10, 0, 0), "hd": V(50, -26, 0)}], [328, {"lh": V(.11, -.36, -.04)}, "o"], [342, {"lh": V(.13, -.57, .05), "gl": .8}], [349, {"lh": V(.16, -.61, .03)}], [356, {"lh": V(.13, -.57, .05)}],
 		[384, {"lh": V(.24, -.23, .33), "sp": V(4, 0, 0), "hd": V(30, -18, 0)}], [404, {"lh": V(.06, -.02, .62), "rh": V(.06, -.02, .62), "el": .3, "er": .3, "gl": .55, "gr": .55, "sp": V(0, 0, 0), "hd": V(16, 0, 0)}, "b"], [420, {}],
 		# up and on
-		[440, {"lh": V(.02, .56, .34), "rh": V(.02, .56, .34), "el": 1.1, "er": 1.1, "hd": V(8, 0, 0), "sp": V(-6, 0, 0)}], [456, {"lh": V(.12, .54, -.10), "rh": V(.12, .54, -.10), "hd": V(22, 0, 0)}], [466, {"lh": V(.06, .52, -.24), "rh": V(.06, .52, -.24), "hd": V(26, 0, 0)}, "i"], [478, {"hd": V(-2, -6, 0)}],
+		[432, {"hd": V(23, 0, 0), "sp": V(3, 0, 0)}],
+		[440, {"lh": V(.02, .56, .34), "rh": V(.02, .56, .34), "el": 1.1, "er": 1.1, "hd": V(8, 0, 0), "sp": V(-6, 0, 0)}], [456, {"lh": V(.12, .54, -.10), "rh": V(.12, .54, -.10), "hd": V(22, 0, 0)}], [466, {"lh": V(.06, .52, -.24), "rh": V(.06, .52, -.24), "hd": V(26, 0, 0)}, "i"], [478, {"hd": V(-2, -6, 0), "sp": V(-4, 0, 0)}],
 		# back in the pouch for the console, controllers still on its sides
 		[504, {"lh": V(.15, -.46, .06), "rh": V(.16, -.82, .12), "el": .5, "er": .2, "gl": .3, "gr": .4, "sp": V(10, 0, 0), "hd": V(50, -26, 0)}], [516, {"lh": V(.13, -.57, .05), "gl": .8}], [523, {"lh": V(.16, -.61, .03)}], [530, {"lh": V(.13, -.57, .05)}],
 		[558, {"lh": V(.24, -.23, .33), "sp": V(4, 0, 0), "hd": V(30, -18, 0)}], [578, {"lh": V(.06, -.02, .62), "rh": V(.06, -.02, .62), "el": .3, "er": .3, "gl": .55, "gr": .55, "sp": V(0, 0, 0), "hd": V(16, 0, 0)}, "b"],
 		# up to the visor and in: click
 		[604, {"lh": V(-.02, .46, .46), "rh": V(-.02, .46, .46), "el": 1.1, "er": 1.1, "hd": V(0, 0, 0)}], [622, {"lh": V(-.02, .48, .34), "rh": V(-.02, .48, .34)}, "i"], [632, {}],
-		[646, {"lh": V(.20, -.80, .16), "rh": V(.20, -.80, .16), "el": .3, "er": .3, "hd": V(-6, 0, 0), "sp": V(-2, 0, 0)}], [720, {"hd": V(0, -4, 0)}],
+		[646, {"lh": V(.20, -.80, .16), "rh": V(.20, -.80, .16), "el": .3, "er": .3, "hd": V(-6, 0, 0), "sp": V(-2, 0, 0)}],
+		# waiting on the load: peeks left, then right
+		[666, {"hd": V(3, -14, 3), "sp": V(-1, -3, 0)}], [688, {"hd": V(-4, 11, -3), "sp": V(-2, 3, 0)}], [704, {"hd": V(1, -3, 1), "sp": V(-2, -1, 0)}], [720, {"hd": V(0, -4, 0), "sp": V(-2, 0, 0)}],
 		# hands to the sides of his face, a controller off each
 		[748, {"lh": V(-.02, .50, .36), "rh": V(-.02, .50, .36), "el": 1.2, "er": 1.2, "gl": .8, "gr": .8}], [764, {}], [776, {"lh": V(.86, .10, .30), "rh": V(.86, .10, .30), "el": 1, "er": 1, "hd": V(0, -4, 0), "p": V(0, -.09, 0), "lf": V(.14, 0, .12), "rf": V(.16, 0, -.12)}, "x"], [804, {}],
 		# one two, and a crack of the neck
 		[818, {"lh": V(-.02, .02, .58), "rh": V(-.08, -.02, .46), "el": .45, "er": .5, "pr": V(2, -30, 0), "lf": V(.08, 0, .22), "rf": V(.10, 0, -.22)}], [826, {"lh": V(-.1, .08, 1.0), "pr": V(8, -52, 0)}, "x"], [834, {"lh": V(-.02, .02, .58)}], [842, {"rh": V(-.1, .08, 1.0), "pr": V(8, 26, 0), "ch": V(8, 14, 0)}, "x"], [852, {"rh": V(-.08, -.02, .46), "pr": V(2, -30, 0), "ch": V(8, -4, 0)}], [858, {}],
 		# one hand over the top of his head, the other on his chin, and one hard twist: pop
-		[864, {"lh": V(-.10, .22, .48), "rh": V(-.18, .66, .24), "el": .5, "er": 1.5, "gl": .25, "gr": .15, "pr": V(2, -12, 0), "ch": V(2, 0, 0), "hd": V(2, -6, 0)}], [873, {"lh": V(-.34, .17, .36), "rh": V(-.30, .62, .16), "hd": V(2, 8, -6)}], [878, {}],
-		[881, {"hd": V(6, -46, 30), "lh": V(-.50, .15, .30), "rh": V(-.10, .60, .20)}, "x"], [890, {}], [902, {"lh": V(-.05, -.30, .45), "rh": V(-.08, -.20, .45), "el": .5, "er": .5, "hd": V(6, -14, 0), "gl": .8, "gr": .8}], [904, {}], [926, {"rh": V(-.10, .12, .98), "tr": .6, "er": .6}, "b"], [966, {}], [986, {"rh": V(-.08, -.02, .46), "er": .5, "tr": .1}], [1120, {}]]
+		[864, {"lh": V(-.174, .154, .13), "rh": V(-.375, .67, .158), "el": .3, "er": 1.5, "tl": .22, "tr": .93, "gl": .15, "gr": .08, "pr": V(2, -12, 0), "ch": V(2, 0, 0), "hd": V(2, -6, 0)}], [873, {"hd": V(2, 5, -5)}], [878, {}],
+		[881, {"hd": V(6, -46, 30), "lh": V(-.45, .10, .28), "rh": V(-.18, .52, .24)}, "x"], [890, {}], [902, {"lh": V(-.05, -.30, .45), "rh": V(-.08, -.20, .45), "el": .5, "er": .5, "hd": V(6, -14, 0), "gl": .8, "gr": .8}], [904, {}], [926, {"rh": V(-.10, .12, .98), "tr": .6, "er": .6}, "b"], [966, {}], [986, {"rh": V(-.08, -.02, .46), "er": .5, "tr": .1}], [1120, {}]]
 	for k in K:      # the dogs are in the hand on his far side, the bag on the near one
 		if k[0] < 640: k[1] = _swap(k[1])
 	C = A.clip(S, K, false, 1.0)
@@ -114,7 +120,10 @@ func tick(dt: float) -> void:
 	if once("neck", BORN + 14.65): L.sfx("neck", null, 1.4)
 	# --- faces, sounds, props
 	r.hide_bones["prop_chest_pistol"] = 1.0; r.hide_bones["prop_chili_dog"] = 0.0 if f > 243.0 else (1.0 if f < 226.0 else lerpf(1.0, .5, (f - 226.0) / 17.0)); r.hide_bones["prop_console"] = 0.0 if f > 530.0 else 1.0
-	r.face("shock" if f < 60 else ("calm" if f < 124 else ("yell" if f < 146 else ("chew" if f < 200 else ("calm" if f < 370 else ("grin" if f < 646 else ("shock" if f < 720 else "angry")))))))
+	var fc := "shock" if f < 60 else ("calm" if f < 120 else ("yell" if f < 153 else ("chew" if f < 202 else ("happy" if f < 224 else ("calm" if f < 370 else ("grin" if f < 646 else ("smug" if f < 730 else "angry")))))))
+	for w in [[96, 104], [206, 213], [336, 343], [490, 497], [908, 915]]:
+		if f >= float(w[0]) and f < float(w[1]): fc = "blink"
+	r.face(fc)
 	if once("bite", BORN + 2.45): L.sfx("bite"); for i in 9: L.fx.add(L.fx.H, r.pts.get("HD", V(X, 1.8, .2)) + V(-.1, -.05, .2), V(randf_range(-1.4, .2), randf_range(.2, 1.4), randf_range(0, .8)), .6, .035, 0.0, Color(.45, .16, .06, 1.0), 0, 0.0, .5, -7.0)
 	if once("look", BORN + 2.0): h.rig.face("disgust")
 	if once("pk", BORN + 4.05): L.sfx("pocket")
@@ -127,7 +136,7 @@ func tick(dt: float) -> void:
 	var H: Dictionary = r.hold
 	H["Visor"] = "" if f < 356 else ("front" if f < 462 else "head"); H["Console"] = "" if f < 530 else ("front" if f < 622 else "head")
 	for q in ["L", "R"]: H["Pad" + q] = "" if f < 530 else (("front" if f < 622 else ("head" if f < 766 else "")) + q if f < 766 else "hand")
-	if f > 860.0 and f < 900.0: H["PadL"] = "hang"; H["PadR"] = "behind"      # hands free for his neck, the pads swing on their straps
+	if f > 856.0 and f < 899.0: H["PadL"] = ""; H["PadR"] = ""      # hands on his head and jaw: the pads hang out of the shot
 	r.flap = smoothstep(312.0, 328.0, f) * (1.0 - smoothstep(562.0, 578.0, f))
 	r.bag = smoothstep(356.0, 384.0, f) if f < 500.0 else smoothstep(530.0, 558.0, f)      # out of the pouch
 	r.carry = smoothstep(384.0, 404.0, f) if f < 500.0 else smoothstep(558.0, 578.0, f)    # from one hand to two

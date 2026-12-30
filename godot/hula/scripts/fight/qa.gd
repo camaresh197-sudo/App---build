@@ -1,6 +1,6 @@
 extends RefCounted
 # Tests of the platform fight, run through shotter.gd: OUT 0 fight <mode> ...
-#   cut "0.5,3.2"            the intro at these seconds           bots SEED SECS EVERY    computer against computer, a picture every so many frames
+#   cut "0.5,3.2"            the intro at these seconds           cutvid [LEN]           every intro frame at 30 fps (for a video)           bots SEED SECS EVERY    computer against computer, a picture every so many frames
 #   pose hero|jake           the arena with both standing         ui                      the controls screens
 #   play                     scripted pad presses, checks what they do
 #   party [pics]            the lobby, four controllers, free-for-all, teams, everybody against Jake
@@ -28,6 +28,13 @@ func run(a: Array, main) -> void:
 				while L.cut.on and L.cut.t < float(ts): L.tick(1.0 / 30.0)
 				L.camera.track(1.0, true) if a.size() > 5 else null
 				await shot("c%05.2f" % float(ts))
+		"cutvid":      # the whole intro at 30 fps: f00000.jpg, f00001.jpg ... (encode with ffmpeg)
+			L.set_meta("scale", 1.0); var nv := 0; var lim: float = float(a[4]) if a.size() > 4 else L.cut.LEN + 0.4
+			while L.cut.on and L.cut.t < lim:
+				L.tick(1.0 / 30.0)
+				if not L.cut.on: break
+				await shot("f%05d" % nv); nv += 1
+			print("cutvid frames ", nv, " cut t ", L.cut.t)
 		"clip":      # from to : every 1/30 s
 			var n := 0; var bots: bool = a.size() > 6 and int(a[6]) > 0; L.set_meta("scale", 1.0); var step: int = int(a[7]) if a.size() > 7 else 2
 			if bots: L.cut.done_now(); _bot(L, int(a[6]))

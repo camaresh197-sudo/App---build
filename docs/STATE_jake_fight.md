@@ -270,3 +270,28 @@ ig_jeff.gd on
 ig_glb.gd (build(level), outfit, dress, meshes, SHADOW) and moves_patrick.gd / moves_jeff.gd, rames_*.tres, ttacks/*/.
 - Chosen through the test level's lobby (left/right cycles Roster.names; coop true so they can play against Jake); no separate select screen. Intro cut only for hero vs Jake.
 - Checked: import and smoke on the merged tree; QA pending at this entry.
+
+## 2026-12-30: new (img2model) Jake in the cutscene
+- rig_jake.gd now loads art/jake_i2m_apose.glb; old rest (jake.glb) still drives the clip maths (H/RB/G), new skeleton is solved as D_old * align[n] on its own rest offsets; align only for clavicle/upperarm/lowerarm/forearm_twist/hand/fingers (rest direction new -> old), Root unaligned.
+- Faces: new FACES on the new blend shapes; chew blend shape pulses (3.3 Hz) and blink has a faster rate so 5-frame blinks read.
+- cut.gd: bite dip + snappier raise, chew/savour bobs, visor-raise head dip, peeks left/right while the visor loads, blink windows.
+- qa.gd: \cutvid [LEN]\ renders the whole intro to f00000.jpg... at 30 fps for ffmpeg.
+- Output: E:/autori_work/jake_second_helping_new.mp4 and jake_second_helping_old_vs_new.mp4 (old cut_vid_old left, new right).
+- Dog prop fix (S225): rig_jake.gd align["prop_chili_dog"] = 1.42 * R (new rest world -> old rest world, PCA axes of rest-world dog verts) + dog_off; the old jake.glb dog is 1.42x the 2-5 dog. E:/autori_work/dog_fix.py recomputes both from the two GLBs (glTF rest world == Godot get_bone_global_rest, verified).
+- cut.gd 143 key: rh=V(-.26,.25,.38) er=-.70 tr=-1.05 -> dog tip at the mouth, dog horizontal, fist below-left (was brow/wrist). Rest mouth point (0,1.50,0.11); camera right (0.905,0,0.416).
+- QA: cutvid render E:/autori_work/cut_vid_new3 (960x540, 556 frames); old reference cut_vid_old.
+
+## 2026-12-30 later: bite arm + mouth + neck crack
+- User complaints fixed: arm bending/snap at the bite, mouth not opening ("trash"), hand looked like it grabbed the dog instead of wrapping the bun, neck crack needed one palm on head + one palm on jaw.
+- Mouth: FACES "yell" = {"yell":0.9, "angry":0.45, "jawOpen":0.55} (Jake_Mouth cavity opens; the head 'yell' shape alone does not part the lips). Jaw bone drop stays 0: 0.30 rad + jawOpen .85 dropped the chin away from the lips/teeth (gaping maw). Chew = {"chew":0.42, "happy":0.85, "smug":0.2}, chew pulse 2.4 Hz, min 0.30.
+- Bite arm (cut.gd lines 31-34): er stays tucked (0.2-0.3), never flared/up. The old keys swung er .35 -> 1.24 -> 1.0 (elbow flipped over his head = the snap; er=-.7 swung the hinge the other way). f143 rh=V(-.155,.26,.31) er=.08 tr=.32: elbow down by his ribs, palm up under the bun, dog tip at the open mouth (probe: E:/autori_work/probe_bite.py). f132 transitional rh=V(-.17,-.02,.52) er=.2 tr=.28; chew bobs 162-189 around the same pose; f200 lower to chest rh=V(-.15,.01,.5) er=.2 tr=.2; f214 er .3.
+- Hand on the bun: the dog sits across the palm along the knuckle line (palm side +z, dog centre 6-8cm above the wrist with palm up); the old tr=-.75 made the palm face down so the fist sat on top of the bun.
+- Neck crack: f864 key lh=V(-.174,.154,.13) el=.3 tl=.22 gl=.15 (near hand: palm cupping the right jaw/chin rest (-.058,1.432,.078)); rh=V(-.375,.67,.158) er=1.5 tr=.93 gr=.08 (palm flat on the crown rest (-.015,1.748,.03), normal down). f873 wind-up hd=V(2,5,-5), f878 hold, f881 snap hd=V(6,-46,30) "x" with hands released (lh V(-.45,.10,.28), rh V(-.18,.52,.24)); pads "" while 856<f<899 (hang/behind dangled in front of the jaw).
+- QA: E:/autori_work/cut_vid_new4 (960x540, 556 frames, 30 fps); E:/autori_work/jake_second_helping_new4.mp4; E:/autori_work/jake_second_helping_old_vs_new4.mp4 (cut_vid_old left, new4 right, same timestamps).
+
+## 2026-12-30: 2-5 Jake (jake_i2m_apose.glb) smash-ready pass
+- Moveset: unchanged (moves_jake.gd / frames_jake.tres untouched); the same clips drive the new skeleton (old rest math -> rest-aligned new rig). Verified in play: qa `play` all pass; `sim 3` 3 clean bot fights (run/jump/attacks/gun/guns2/grabs/throws/KO all used, no script errors); `grabs` pictures render every Jake grab/throw; bot `clip` 5-20 s renders a full fight with the new model (E:/autori_work/newjake_clip, newjake_grabs, newjake_set).
+- Skins: DYED in rig_jake.gd was still the old model's material names (chili_coat/chili_fur) -> `outfit(skin)` did nothing on the new atlas. Now DYED = {"coat": ["jake_apose_mat"]} and tools/jake_fight/dye.py dyes the khaki jacket in art/jake_i2m_apose_albedo.png (hue 30-58, sat>.15, value .25-.78 so skin/hair/jeans stay); jake_coat_1..5.webp regenerated + imported. Checked skin 1 (blue) on the 3D lobby model: jacket blue, face/hair intact.
+- Crowd shadows: SHADOW was ["Body","Coat","Head"] (old mesh names); new nodes are Jake_APose / Jake_Hands / Jake_Props -> SHADOW updated (otherwise 3+ players dropped most of his shadow).
+- Lobby portrait art/fight/portraits/jake.png re-rendered from the new model (`qa portraits jake`); old portrait was the old Jake (backup E:/autori_work/jake_portrait_old.png).
+- Known small leftovers (same as before the model swap, not fixed): qa `hands` 4 checks over the .025 m limit (hero b/u/d 0.03-0.07 m, jake hold/pummel/u 0.025-0.056 m arm/hand graze on held body); qa `fit` 1 fail hero throws u (hero's own hat), jake throws f/b/u/d pass; qa `tech` 1 fail ("a throw of the stick in the freeze slips him out", hero/string mechanic). Old skin files jake_fur_*.webp are now unused (new atlas has no separate fur material).

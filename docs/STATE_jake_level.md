@@ -70,3 +70,9 @@
 - Lime equalizer bars read like obstacles/pickups; background competes with Jake.
 - Minor: a new material per footstep spark; `chunks[].vines` is never filled.
 - FIXED (user: "Fix 1-3"): Jake turns his side to the camera; his gut is a load-time blend shape (scripts/jake_gut.gd, one field through body, clothes and props; replaces belly-bone scaling, which tore the coat), slight glow; BEAT_PHASE 0; edge equalizer is a low dim violet strip. Bots, smoke, stills pass. Next: push on the user's word.
+
+## 2026-12-30: old Jake replaced everywhere by the 2-5 Jake
+- jake_level.gd default `JAKE_GLB` is now `res://art/jake_i2m_apose.glb`, so a2_4 (JAKE'S CHILI RUN) and a2_5 both run the new model (a2_5's data_map jake_glb override still works and points to the same file); old-model `jake_glb != JAKE_GLB` branches removed (always stride phase + `_run_jake_legs`).
+- `qa jake stills` (13 stills in E:/autori_work/jake_run_new1, sheet jake_run_new1_sheet.jpg / zoom jake_run_new1_zoom.jpg): new Jake runs/jumps/shoots/swells/fattens/explodes in the runner; 13 clips, 13 bones, fat_face blend shape idx 8 on Jake_APose, JakeGut adds gut/sag/sway after the 9 own shapes.
+- `qa jake bot` full song: `state=2 won=true stars=3 t=119.25 fat=1.38`, no errors.
+- rig_jake.gd no longer loads art/jake.glb: old rest skeleton baked into `godot/hula/scripts/fight/jake_rest_old.gd` (88 bones, names/parents/pos/basis from jake.glb) so the fight clip maths is unchanged and old jake.glb is referenced by no runtime script (file still in art/, not deleted). Fight QA after the change: play all pass (56 PASS, 0 FAIL at the point the log was checked), cut stills render the new Jake correctly (cut_restchk).
