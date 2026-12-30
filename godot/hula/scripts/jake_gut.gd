@@ -58,27 +58,39 @@ static func build(model: Node, skel: Skeleton3D) -> Array:
 	for n in model.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		var src := mi.mesh as ArrayMesh
-		if src == null or src.get_blend_shape_count() > 0 or String(mi.name) == "Hair": continue
+		var nm_s := String(mi.name)
+		if src == null or mi.skin == null or nm_s in ["Hair", "Jake_Mouth", "Jake_Eyelids"]: continue
+		var prev_count := src.get_blend_shape_count()
+		var is_rel := prev_count > 0 and src.blend_shape_mode == Mesh.BLEND_SHAPE_MODE_RELATIVE
 		var am := ArrayMesh.new()
-		am.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED      # the arrays below are whole positions
+		am.blend_shape_mode = src.blend_shape_mode if prev_count > 0 else Mesh.BLEND_SHAPE_MODE_NORMALIZED
+		for b in prev_count:
+			am.add_blend_shape(src.get_blend_shape_name(b))
+		var gut_idx := prev_count
 		am.add_blend_shape("gut")
 		for s in src.get_surface_count():
 			var a := src.surface_get_arrays(s)
-			var shape := _shape(a, mi.skin, skel, rigid)
+			var bs_arrs: Array = src.surface_get_blend_shape_arrays(s) if prev_count > 0 else []
+			var shape := _shape(a, mi.skin, skel, rigid, is_rel)
+			bs_arrs.append(shape)
 			var flags := 0
 			if (a[Mesh.ARRAY_BONES] as PackedInt32Array).size() == 8 * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
 				flags = Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
-			am.add_surface_from_arrays(src.surface_get_primitive_type(s), a, [shape], {}, flags)
+			am.add_surface_from_arrays(src.surface_get_primitive_type(s), a, bs_arrs, {}, flags)
 			am.surface_set_material(am.get_surface_count() - 1, src.surface_get_material(s))
 		var over: Array = []
 		for s in src.get_surface_count(): over.append(mi.get_surface_override_material(s))
+		var prev_vals: Array[float] = []
+		for b in prev_count: prev_vals.append(mi.get_blend_shape_value(b))
 		mi.mesh = am
 		for s in over.size(): mi.set_surface_override_material(s, over[s])
-		out.append([mi, 0])
+		for b in prev_count: mi.set_blend_shape_value(b, prev_vals[b])
+		out.append([mi, gut_idx])
 	return out
 
 ## The blend shape arrays of one surface: moved positions, with normals and tangents bent to match.
-static func _shape(a: Array, skin: Skin, skel: Skeleton3D, rigid: Dictionary) -> Array:
+## When is_rel is true (BLEND_SHAPE_MODE_RELATIVE), stores deltas relative to the base surface.
+static func _shape(a: Array, skin: Skin, skel: Skeleton3D, rigid: Dictionary, is_rel := false) -> Array:
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var nr: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
 	var tg = a[Mesh.ARRAY_TANGENT]
@@ -120,6 +132,14 @@ static func _shape(a: Array, skin: Skin, skel: Skeleton3D, rigid: Dictionary) ->
 		if nt != null:
 			var t := (j * Vector3(tg[i * 4], tg[i * 4 + 1], tg[i * 4 + 2])).normalized()
 			nt[i * 4] = t.x; nt[i * 4 + 1] = t.y; nt[i * 4 + 2] = t.z
+	if is_rel:
+		for i in v.size():
+			nv[i] -= v[i]
+			nn[i] -= nr[i]
+			if nt != null:
+				nt[i * 4] -= tg[i * 4]
+				nt[i * 4 + 1] -= tg[i * 4 + 1]
+				nt[i * 4 + 2] -= tg[i * 4 + 2]
 	var out := []
 	out.resize(Mesh.ARRAY_MAX)
 	out[Mesh.ARRAY_VERTEX] = nv
