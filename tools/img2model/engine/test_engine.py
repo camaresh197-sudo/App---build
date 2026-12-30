@@ -13,7 +13,7 @@ from engine import EngineConfig
 from engine.cues import compute_medial_depth, compute_sdf_2d, extract_cues
 from engine.mesher import extract_mesh
 from engine.sdf_engine import SDFVolume, _smax, solve_sdf
-from engine.texturer import bake_mesh_textures
+from engine.texturer import MultiViewProjector, bake_mesh_textures
 from engine.views import ROLE_AZIMUTH, ViewPanel, pad_foreground_rgb
 
 
@@ -161,6 +161,33 @@ def test_bilateral_texture_smoother():
     print(f"PASS test_bilateral_texture_smoother: noise std {std_in:.4f}->{std_out:.4f}, edge={edge_jump:.2f}")
 
 
+def test_side_profile_owns_the_side_of_the_head():
+    """Side of the head, turned a little forward (cheek and ear): the profile photo must win over the 3/4 photo,
+    whose drawn angle is never exact and put a second ear there. A front-facing cheek still ignores the profile."""
+    from types import SimpleNamespace
+    u, v = np.meshgrid(np.linspace(0, 2 * np.pi, 65), np.linspace(0.001, np.pi - 0.001, 33))
+    pts = np.stack([0.5 * np.sin(v) * np.cos(u), 0.5 * np.sin(v) * np.sin(u), 0.5 - 0.5 * np.cos(v)], -1).reshape(-1, 3)
+    faces = [t for r in range(32) for c in range(64) for a in [r * 65 + c]
+             for t in ((a, a + 1, a + 66), (a, a + 66, a + 65))]
+    mesh = SimpleNamespace(verts=pts.astype(np.float32), faces=np.array(faces, dtype=np.int32))
+    S = 128
+    yy, xx = np.mgrid[0:S, 0:S]
+    mask = np.hypot(xx - 63.5, yy - 63.5) <= 63.5
+
+    def panel(role, col):
+        rgb = np.zeros((S, S, 3), dtype=np.float32) + np.array(col, dtype=np.float32)
+        return ViewPanel(role, ROLE_AZIMUTH[role], rgb, mask, rgb.copy(), (0, 0, S, S), 1.0, 1.0)
+
+    proj = MultiViewProjector(mesh, [panel("front", (0, 0, 1)), panel("side_r", (0, 1, 0)), panel("side_l", (0, 1, 0)),
+                                     panel("three_quarter_r", (1, 0, 0))], 1.0, pre_denoise=False)
+    deg = np.deg2rad([20.0, 75.0])      # turned forward from straight sideways
+    n = np.stack([np.cos(deg), -np.sin(deg), np.zeros(2)], -1).astype(np.float32)
+    rgb, _ = proj.sample(n * 0.5 + np.array([0, 0, 0.5], dtype=np.float32), n)
+    assert rgb[0, 1] > 0.8 and rgb[0, 0] < 0.15, f"3/4 photo bleeds onto the side of the head: {rgb[0]}"
+    assert rgb[1, 1] < 0.1, f"profile painted on a front-facing cheek: {rgb[1]}"
+    print(f"PASS test_side_profile_owns_the_side_of_the_head: side_share={rgb[0, 1]:.2f}")
+
+
 if __name__ == "__main__":
     test_kuhn_mesher_sphere()
     test_multiview_quadruped_topology()
@@ -168,4 +195,5 @@ if __name__ == "__main__":
     test_hybrid_routing()
     test_enclosed_bg_hole_cutout()
     test_bilateral_texture_smoother()
+    test_side_profile_owns_the_side_of_the_head()
     print("ALL ENGINE UNIT TESTS PASSED")

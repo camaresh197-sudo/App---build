@@ -5,7 +5,7 @@ is repainted with that cloth's colour. Off by default: it would also paint out a
 import numpy as np
 
 ARM = ("shoulder", "upperarm", "forearm")
-CHEST = ("chest_up", "chest", "neck", "spine")
+CHEST = ("chest_up", "chest", "spine")      # not the neck: it painted the collar's red onto the hair at the nape
 CELL = 0.022      # m; the cloth round a texel is read from the cells this far each side of its own
 
 

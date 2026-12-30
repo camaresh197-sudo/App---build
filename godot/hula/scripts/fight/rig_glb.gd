@@ -3,6 +3,7 @@ extends Node3D
 # the poses are 43 numbers in the fighter's own frame, mapped onto whatever bones the model has by role name.
 const A = preload("res://scripts/fight/anim.gd")
 const Grips = preload("res://scripts/fight/grips.gd")
+const Hybrid = preload("res://scripts/fight/hybrid.gd")
 var who := ""
 var MODEL := ""
 var SCHEME := "dot"         # "dot": Jeff / "pat": Patrick / "mama": Trashy Mama
@@ -23,6 +24,8 @@ var props := {}
 var hold := {}
 var par := PackedInt32Array()
 var CLEAR := false          # tool-rigged fighters: keep the hands out of his own chest
+var HYBRID := false         # tool-rigged fighters: the layered rig's helper bones (hybrid.gd)
+var _hy := {}
 var _torso: Array = []      # [bottom, top, half width, middle z, to the front, to the back], at rest
 static var _torsos := {}
 var H := PackedVector3Array()
@@ -191,6 +194,7 @@ func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
 				else: axs = nx.cross((H[_b("pinky_" + sd + "_1")] - H[_b("thumb_" + sd + "_1")]).normalized() - back * 0.8)
 				acc = acc * Basis(axs.normalized(), deg_to_rad(([76, 88, 56] if fn != "thumb" else [16, 34, 46])[jn] * gg)); Q[NM[key]] = acc
 	_sway(Q, off, S, dt, vel)
+	if HYBRID: Hybrid.drive(self, Q, off, dt, vel)
 	if HAS_BELLY and ix.has(NM.belly):
 		var st := clampf(dt, 0.001, 0.05) / 3.0; var pel: Basis = Q[NM.pelvis]
 		var acc2 := (vel - _lv) / maxf(dt, 0.004); _lv = vel

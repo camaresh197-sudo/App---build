@@ -45,6 +45,8 @@ import fight           # noqa: E402
 import hands           # noqa: E402
 import tuck            # noqa: E402
 import seams           # noqa: E402
+import ears            # noqa: E402
+import bones as helper_bones  # noqa: E402
 
 
 def log(msg):
@@ -77,6 +79,8 @@ def parse_args():
                    help="display name on the roster (default: KEY in caps); needs --fight")
     p.add_argument("--scan-hands", action="store_true",
                    help="keep the scan's own hands (default for --fight: fit the sculpted five-finger hands, hands.py)")
+    p.add_argument("--fix-ear", choices=("left", "right"),
+                   help="his side that shows a second, painted ear: repaint it from the other side (ears.py); needs --fight")
     p.add_argument("--heal-seams", action="store_true",
                    help="repaint dark projection smears on the sleeves and shoulders (seams.py); needs --fight")
     return p.parse_args(argv)
@@ -288,10 +292,13 @@ def main():
         log("fight rename bones=%d dot-names ok=%s validation_ok=%s" % (
             fight_info["rename"]["bones"], len(fight.FIGHT_REQUIRED), validation["ok"]))
         tuck.tuck(arm, meshes, log=log)
+        if args.fix_ear:
+            ears.fix(arm, meshes, args.fix_ear, log=log)
         if args.heal_seams:
             seams.heal(arm, meshes, log=log)
         if not args.scan_hands:
             hands.swap(arm, meshes, log=log)
+        fight_info["details"] = helper_bones.add(arm, [o for o in bpy.context.scene.objects if o.type == "MESH" and o.find_armature() is arm], log=log)
 
     preview_path = None
     if render and view_files:

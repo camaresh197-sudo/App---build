@@ -365,7 +365,9 @@ class MultiViewProjector:
             # Prevent side profiles from double-projecting eyes/mouth onto front-facing cheeks when front exists.
             # Keeping a small 0.02 floor ensures occluded flanks still receive clean side texture when front has w=0.
             if v.role in ("side_r", "side_l") and ("front" in roles_all):
-                front_ness = np.clip((-norms[vidx, 1] + 0.12) / 0.28, 0.0, 1.0)
+                # only surfaces that really face the front (past about 27 deg): switching the profile off from
+                # 0 deg left the cheek and ear to the 3/4 photo, which painted a second ear there
+                front_ness = np.clip((-norms[vidx, 1] - 0.45) / 0.3, 0.0, 1.0)
                 w = w * (1.0 - 0.98 * front_ness)
             rgb = _sample_rgb_bilinear(cd["rgb_clean"], cols, rows)
             acc[vidx] += rgb * w[:, None]

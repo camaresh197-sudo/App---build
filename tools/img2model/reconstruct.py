@@ -348,7 +348,9 @@ def texture(V: np.ndarray, N: np.ndarray, panels: list[dict], fi: int, sides: li
     if len(side_views) == 1:
         (cd, p, ysign, sp, _b) = side_views[0]
         views.append(((1.0, 0.0, 0.0), p, ysign, sp, 0.0))
-        views.append(((-1.0, 0.0, 0.0), p, -ysign, sp, 0.0))      # mirrored sample for the unseen side
+        # the unseen side is the mirror image across the middle, so front stays front: the same mapping (the
+        # flipped sign put his ear, mark or pocket as far in front of centre as it should be behind)
+        views.append(((-1.0, 0.0, 0.0), p, ysign, sp, 0.0))
     else:
         views.extend(side_views[:2])
 
