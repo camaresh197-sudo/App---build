@@ -123,10 +123,10 @@ def sha256_hex(raw: bytes) -> str:
 
 
 def verify_bearer_token(auth_header: str | None, expected_token: str | None = None) -> bool:
-    """Constant-time bearer token verification. If no server token is configured, allow open dev access."""
+    """Constant-time bearer token verification. No server token configured means nobody gets in."""
     expected = expected_token if expected_token is not None else os.environ.get("IMG2MODEL_API_KEY", "").strip()
     if not expected:
-        return True
+        return False
     if not auth_header:
         return False
     prefix = "Bearer "

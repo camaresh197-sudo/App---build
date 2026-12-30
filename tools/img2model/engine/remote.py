@@ -63,6 +63,9 @@ def call_serverless_gpu(
     req.validate()
     target_url, is_runpod = _normalize_endpoint(endpoint)
     token = (api_key if api_key is not None else os.environ.get("IMG2MODEL_API_KEY", "")).strip()
+    key_file = Path.home() / ".img2model_key"  # written by serverless/secure_deploy.py
+    if not token and api_key is None and key_file.exists() and ".modal.run" in target_url:
+        token = key_file.read_text().strip()
 
     body_obj = {"input": req.to_dict()} if is_runpod else req.to_dict()
     body_bytes = json.dumps(body_obj).encode("utf-8")
