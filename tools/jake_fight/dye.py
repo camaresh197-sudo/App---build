@@ -11,9 +11,8 @@ OUT = os.path.join(R, "art/fight/skins"); SIZE = 1024
 # player 2 blue, 3 green, 4 purple, 4 = the red team, 5 = gold, for a player 1 who is the same as the one they fight: hue in degrees, colourfulness x, brightness x
 DYE = {1: (214, .95, 1.10), 2: (132, .85, .88), 3: (276, .80, 1.05), 4: (354, 1.0, .95), 5: (47, 1.0, 1.45)}
 JOBS = [("hero", "suit", "art/hero_outfit_albedo.png", (342, 9), .50, 1.0),
-        # Jake (2-5 img2model model): the khaki jacket is in the one A-pose atlas (skin, hair, jeans are other hues);
-        # the value band keeps the dark hair and the pale skin out of the dye
-        ("jake", "coat", "art/jake_i2m_apose_albedo.png", (30, 58), .15, 1.12, .25, .78),
+        # Jake: jacket, shirt and jeans are one sheet; keep/jake_coat.png (from tools/jake_model/build.py) leaves only the jacket to dye
+        ("jake", "coat", "art/jake_model_cloth_albedo.jpg", (12, 64), .04, 1.10),
         ("autori", "photo_skin", "art/autori_albedo.png", (350, 14), 0.5, 1.0),
         ("autori", "photo_skin_001", "art/autori_albedo_4.png", (350, 14), 0.5, 1.0)]
 

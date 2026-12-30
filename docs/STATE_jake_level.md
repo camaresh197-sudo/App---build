@@ -76,3 +76,9 @@
 - `qa jake stills` (13 stills in E:/autori_work/jake_run_new1, sheet jake_run_new1_sheet.jpg / zoom jake_run_new1_zoom.jpg): new Jake runs/jumps/shoots/swells/fattens/explodes in the runner; 13 clips, 13 bones, fat_face blend shape idx 8 on Jake_APose, JakeGut adds gut/sag/sway after the 9 own shapes.
 - `qa jake bot` full song: `state=2 won=true stars=3 t=119.25 fat=1.38`, no errors.
 - rig_jake.gd no longer loads art/jake.glb: old rest skeleton baked into `godot/hula/scripts/fight/jake_rest_old.gd` (88 bones, names/parents/pos/basis from jake.glb) so the fight clip maths is unchanged and old jake.glb is referenced by no runtime script (file still in art/, not deleted). Fight QA after the change: play all pass (56 PASS, 0 FAIL at the point the log was checked), cut stills render the new Jake correctly (cut_restchk).
+
+## 2026-12-30: Jake rebuilt (Wren 40, user: "Audit and Improve the new jake character")
+- `res://art/jake_model.glb` in a2_4, a2_5 and the fight; built by `tools/jake_model/build.py` (its README has the numbers). The three earlier models are in `tools/jake_model/src/`, out of the game.
+- Moves exactly like the first Jake: his skeleton and 13 clips bone for bone (difference 0.0), 35 face shapes. Gut (`jake_gut.gd`) and legs-at-speed (`_run_jake_legs`) unchanged.
+- Sounds: `audio/jake/*.ogg` from `tools/jake_model/sounds.py`; `_jsfx` / `_jake_noises` in jake_level.gd. Bites, chews and gulps follow the clip's jaw (`JAKE_BITES`), footfalls follow `jake_stride` and turn into stomps with slosh as he fattens, burps every 9-14 s, aim whine for the .88 s of the beam, squirt, splash on a hit, 2.55 s swell, burst. `SND=1` prints what is heard when. Measured over the song: feet and chews 16-25 dB under it, burps and shots about 13 under, the burst 2 over.
+- Checks: `jake bot` 3 stars, 0 hits; `jake fail` passes; 13 stills. Not played on a phone.

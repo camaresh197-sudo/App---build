@@ -195,6 +195,10 @@ func _audio() -> void:
 		for t in ["", "_2", "_3"]:      # up to three takes of one sound
 			var p := "res://audio/fight/%s%s.ogg" % [f, t]
 			if ResourceLoader.exists(p): (snd.get_or_add(f, []) as Array).append(load(p))
+	for f in ["step", "land", "belly", "slosh", "munch", "chew", "gulp", "burp"]:      # Jake's own (tools/jake_model/sounds.py)
+		for i in range(1, 5):
+			var p := "res://audio/jake/%s%s.ogg" % [f, "" if i == 1 else "_%d" % i]
+			if ResourceLoader.exists(p): (snd.get_or_add("jk_" + f, []) as Array).append(load(p))
 	var extra := {
 		"slap": ["res://audio/sfx_slap.ogg"],
 		"fart": ["res://audio/sfx_fart.ogg"],
@@ -212,7 +216,9 @@ func _audio() -> void:
 		for p in extra[k]:
 			if ResourceLoader.exists(p): (snd.get_or_add(k, []) as Array).append(load(p))
 	for i in 14: var a := AudioStreamPlayer.new(); a.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"; add_child(a); chans.append(a)
+const OWN := {"jake": {"step": "jk_step", "land_h": "jk_land"}}      # fighters who sound different doing the same thing
 func sfx(n: String, b = null, vol := 1.0) -> void:
+	if b and OWN.has(b.who) and snd.has(OWN[b.who].get(n, "")): n = OWN[b.who][n]
 	if not snd.has(n): return
 	var is_vox: bool = n.begins_with("jeff_") or n.begins_with("pat_") or n.begins_with("autori_v_")
 	if is_vox:
@@ -297,7 +303,7 @@ func _ending(dt: float) -> void:
 				for s in src.mesh.get_surface_count(): mi.set_surface_override_material(s, src.get_surface_override_material(s))
 			drop.scale = Vector3.ONE * 1.5
 		else: say("GG EZ", Color("ff4a5e"), 4.4, 64)
-	if w == jake and end_t > 3.9 and w.clip == "win": w.act("scene", "taunt"); w.front = .55
+	if w == jake and end_t > 3.9 and w.clip == "win": w.act("scene", "taunt"); w.front = .55; sfx("jk_burp", w)
 	if w == jake and w.clip == "taunt" and w.cf > 42.0: w.cf = 0.0; sfx("step", w)
 	if drop:
 		drop_v.y -= 26.0 * dt; drop.position += drop_v * dt; drop.rotation += Vector3(drop_v.y * .5, .6, drop_v.x) * dt * (1.0 if drop.position.y > .2 else 0.0)
@@ -401,6 +407,7 @@ func strike(b, o, atk, dir: int, p: Vector2, how := "", freeze := true) -> void:
 	o.hurt(atk, dir, b, how); hit_landed.emit(b, o, atk)
 	if how == "goo": puke.burst(Vector3(p.x, p.y, .25), 4 if kind == "l" else 10, 3.5)
 	else: fx.hit(p, kind, v, pcol(b).lerp(Color("ffb030"), .4))
+	if b and freeze and b.who == "jake" and b.st == "attack" and b.mv.has("belly"): sfx("jk_belly", b)
 	if how != "goo" or kind != "l": sfx("hit_" + kind, b, clampf(.6 + d * .035, .6, 1.3)); o.rig.react("pain", .5)
 	var flies: bool = o.st == "tumble" and o.push.length() > 27.0
 	if flies: flash = maxf(flash, .35); flash_c = Color.WHITE; cam_kick(.5)

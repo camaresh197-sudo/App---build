@@ -124,7 +124,11 @@ func tick(dt: float) -> void:
 	for w in [[96, 104], [206, 213], [336, 343], [490, 497], [908, 915]]:
 		if f >= float(w[0]) and f < float(w[1]): fc = "blink"
 	r.face(fc)
-	if once("bite", BORN + 2.45): L.sfx("bite"); for i in 9: L.fx.add(L.fx.H, r.pts.get("HD", V(X, 1.8, .2)) + V(-.1, -.05, .2), V(randf_range(-1.4, .2), randf_range(.2, 1.4), randf_range(0, .8)), .6, .035, 0.0, Color(.45, .16, .06, 1.0), 0, 0.0, .5, -7.0)
+	if once("chew1", BORN + 2.78): L.sfx("jk_chew")
+	if once("chew2", BORN + 3.18): L.sfx("jk_chew")
+	if once("gulp", BORN + 3.40): L.sfx("jk_gulp")
+	if once("burp", BORN + 3.62): L.sfx("jk_burp", null, .8)
+	if once("bite", BORN + 2.45): L.sfx("jk_munch", null, 1.2); for i in 9: L.fx.add(L.fx.H, r.pts.get("HD", V(X, 1.8, .2)) + V(-.1, -.05, .2), V(randf_range(-1.4, .2), randf_range(.2, 1.4), randf_range(0, .8)), .6, .035, 0.0, Color(.45, .16, .06, 1.0), 0, 0.0, .5, -7.0)
 	if once("look", BORN + 2.0): h.rig.face("disgust")
 	if once("pk", BORN + 4.05): L.sfx("pocket")
 	if once("pk2", BORN + 4.5): L.sfx("pocket")

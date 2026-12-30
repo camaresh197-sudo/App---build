@@ -11,7 +11,7 @@ extends Node
 
 const Pad = preload("res://scripts/fight/pad.gd")
 const SONG_PATH := "res://audio/jake/jake_song.ogg"
-const JAKE_GLB := "res://art/jake_i2m_apose.glb"      # the 2-5 (img2model) Jake, used by every Chili Run level
+const JAKE_GLB := "res://art/jake_model.glb"      # tools/jake_model: the 2-5 look on the first Jake's bones and clips
 const SONG_LEN := 119.25
 const EXPLODE_T := 116.75
 const SWELL_T := 114.20
@@ -229,8 +229,66 @@ func _setup_audio() -> void:
 	sfx_boost_p = _make_sfx_player(_gen_chime_wav(), -17.5)
 	sfx_shot_p = _make_sfx_player(_gen_pew_wav(), -17.0)
 	sfx_boom_p = _make_sfx_player(_gen_boom_wav(), -11.0)
+	_load_jake_sounds()
 
-func _make_sfx_player(wav: AudioStreamWAV, db: float) -> AudioStreamPlayer:
+# Jake's own noises (audio/jake, built by tools/jake_model/sounds.py): he is quieter the further ahead he runs
+const JAKE_SFX := ["munch", "chew", "gulp", "burp", "slosh", "rumble", "step", "stomp", "rustle", "land", "aim", "squirt", "splash", "swell", "burst"]
+var jake_snd := {}                  # name -> takes
+var _snd_took := {}
+var _snd_pool: Array = []
+var _foot := 0                      # footfalls so far
+var _bites := 0
+var _burp_t := 7.0
+func _load_jake_sounds() -> void:
+	for n in JAKE_SFX:
+		for i in range(1, 5):
+			var p := "res://audio/jake/%s%s.ogg" % [n, "" if i == 1 else "_%d" % i]
+			if ResourceLoader.exists(p): (jake_snd.get_or_add(n, []) as Array).append(load(p))
+	for i in 8: _snd_pool.append(_make_sfx_player(null, -12.0))
+
+func _jsfx(n: String, db := -12.0, pitch := 1.0) -> AudioStreamPlayer:
+	if not jake_snd.has(n): return null
+	var p: AudioStreamPlayer = _snd_pool[0]
+	for q in _snd_pool:
+		if not q.playing: p = q; break
+	var take: Array = jake_snd[n]
+	_snd_took[n] = (int(_snd_took.get(n, 0)) + randi_range(1, maxi(take.size() - 1, 1))) % take.size()      # never the same take twice running
+	p.stream = take[_snd_took[n]]; p.volume_db = db - clampf((gap_dist - 8.0) * 0.35, 0.0, 6.0); p.pitch_scale = pitch * randf_range(0.95, 1.05); p.play()
+	if _snd_say: print("SND %.3f %s %d %.1f %.3f" % [t, n, _snd_took[n], p.volume_db, p.pitch_scale])      # SND=1: what is heard when
+	return p
+
+# feet, belly, mouth: each keeps the time of what is seen
+func _jake_noises(was: float) -> void:
+	var heft := clampf(jake_fat, 0.0, 1.0)
+	if jake_y <= 0.02 and int((jake_stride - 0.2) * 2.0) != int((was - 0.2) * 2.0):      # a foot lands
+		_foot += 1
+		if heft > 0.35: _jsfx("stomp", lerpf(-26.0, -13.0, heft), lerpf(1.12, 0.86, heft))
+		else: _jsfx("step", -20.0)
+		if heft > 0.30 and _foot % 4 == 0: _jsfx("slosh", lerpf(-24.0, -13.0, heft), lerpf(1.15, 0.85, heft))
+	if jake_ap and (jake_ap.current_animation == "jake_run_eat" or jake_ap.current_animation == "jake_swell"):
+		var at := jake_ap.current_animation_position
+		var bites: Array = JAKE_BITES[jake_ap.current_animation]
+		for b in bites:
+			if _clip_at < b + 0.12 and at >= b + 0.12:      # his teeth meet just after the mouth is widest open
+				_bites += 1
+				_jsfx("munch", -11.0)
+			if _clip_at < b + 0.62 and at >= b + 0.62: _jsfx("chew", -15.0)
+			if _bites % 3 == 0 and _clip_at < b + 1.05 and at >= b + 1.05 and t < SWELL_T: _jsfx("gulp", -14.0)
+		_clip_at = at
+	else: _clip_at = 0.0
+	if heft > 0.12 and jake_shoot_state == "idle" and t < SWELL_T - 2.0:
+		_burp_t -= jake_dt
+		if _burp_t <= 0.0:
+			_burp_t = randf_range(9.0, 14.0) - 3.0 * heft
+			if randf() < 0.3 and heft > 0.4: _jsfx("rumble", -13.0)
+			else: _jsfx("burp", lerpf(-15.0, -10.0, heft), lerpf(1.12, 0.84, heft))
+const JAKE_BITES := {"jake_run_eat": [0.40, 2.20], "jake_swell": [0.43, 1.33, 2.23, 3.13]}      # when his mouth is widest open in the clips
+var _clip_at := 0.0
+var _swelling := false
+var _snd_say := OS.get_environment("SND") != ""
+var jake_dt := 0.0
+
+func _make_sfx_player(wav: AudioStream, db: float) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
 	p.bus = "SFX"
 	p.volume_db = db
@@ -804,7 +862,7 @@ func _build_hero() -> void:
 	smat.albedo_texture = _shadow_tex
 	hero_shadow = _add_mesh(world, sm, smat, Vector3(0.0, 0.036, 0.0), Vector3.ZERO, Vector3.ONE, false)
 
-# ---------------------------------------------------------------- Jake 3D mount (art/jake_i2m_apose.glb)
+# ---------------------------------------------------------------- Jake 3D mount (art/jake_model.glb)
 func _find_first(n: Node, cls: String) -> Node:
 	if n.is_class(cls): return n
 	for c in n.get_children():
@@ -1097,10 +1155,10 @@ func _jake_avoid_obstacles() -> void:
 		if dx > 0.2 and dx < 5.5 and int(ob["lane"]) == jake_lane:
 			var k := String(ob["kind"])
 			if (k == "low" or k == "stump") and jake_hop_t <= 0.0:
-				jake_hop_t = 0.52
+				jake_hop_t = 0.52; _jsfx("rustle", -13.0)
 				return
 			if k == "window":
-				if jake_dive_t <= 0.0: jake_dive_t = 0.62
+				if jake_dive_t <= 0.0: jake_dive_t = 0.62; _jsfx("rustle", -12.0)
 				return
 			# Otherwise weave cleanly into an unobstructed lane!
 			for cand in [1, 0, 2]:
@@ -1131,7 +1189,7 @@ func _spawn_bullet(wx: float, li: int) -> void:
 	var tail := CylinderMesh.new(); tail.top_radius = 0.19; tail.bottom_radius = 0.02; tail.height = 1.25; tail.radial_segments = 8
 	_add_mesh(nd, tail, _mat_boost, Vector3(0.66, 0.0, 0.0), Vector3(0.0, 0.0, 90.0))
 	bullets.append({"node": nd, "x": wx, "lane": li, "vx": -19.5, "hit": false})
-	if sfx_shot_p: sfx_shot_p.play()
+	if _jsfx("squirt", -9.0) == null and sfx_shot_p: sfx_shot_p.play()
 
 func _spawn_eating_crumbs() -> void:
 	var jx := world_x + gap_dist
@@ -1151,7 +1209,8 @@ func _trigger_jake_explosion() -> void:
 	if telegraph_beam: telegraph_beam.visible = false
 	if telegraph_ring: telegraph_ring.visible = false
 	if muzzle_flash: muzzle_flash.visible = false
-	if sfx_boom_p: sfx_boom_p.play()
+	for q in _snd_pool: q.stop()
+	if _jsfx("burst", -4.0) == null and sfx_boom_p: sfx_boom_p.play()
 	if m: m.shake = maxf(m.shake, 0.55)
 
 	var origin := Vector3(world_x + gap_dist, 1.32, jake_z)
@@ -1444,6 +1503,7 @@ func _tick_jake(dt: float, beat_pulse: float) -> void:
 
 	# Jake smartly avoids obstacles & hops low barriers so he never clips through totems!
 	_jake_avoid_obstacles()
+	if t >= SWELL_T and not _swelling: _swelling = true; _jsfx("swell", -6.0)
 	if t >= SWELL_T - 1.5:
 		jake_lane = 1
 	else:
@@ -1454,12 +1514,14 @@ func _tick_jake(dt: float, beat_pulse: float) -> void:
 	jake_z = lerpf(jake_z, _lane_to_z(jake_lane), 1.0 - exp(-9.5 * dt))
 	if jake_hop_t > 0.0:
 		jake_hop_t = maxf(0.0, jake_hop_t - dt)
+		if jake_hop_t <= 0.0: _jsfx("land", lerpf(-19.0, -10.0, minf(jake_fat, 1.0)))
 		jake_y = sin((1.0 - jake_hop_t / 0.52) * PI) * 1.35
 	else:
 		jake_y = 0.0
 	var dive := 0.0
 	if jake_dive_t > 0.0:
 		jake_dive_t = maxf(0.0, jake_dive_t - dt)
+		if jake_dive_t <= 0.0: _jsfx("land", lerpf(-16.0, -9.0, minf(jake_fat, 1.0)))
 		var du := 1.0 - jake_dive_t / 0.62
 		jake_y = sin(du * PI) * 1.55
 		dive = clampf(sin(du * PI) * 1.5, 0.0, 1.0)
@@ -1487,6 +1549,7 @@ func _tick_jake(dt: float, beat_pulse: float) -> void:
 				jake_shoot_t = 0.0
 				jake_shoot_lane = lane
 				jake_lane = lane
+				_jsfx("aim", -9.0)
 				_play_jake_clip("jake_shoot")
 	elif jake_shoot_state == "aim":
 		jake_shoot_t += dt
@@ -1541,7 +1604,10 @@ func _tick_jake(dt: float, beat_pulse: float) -> void:
 		if t >= SWELL_T: spd_anim = 1.45
 		jake_ap.speed_scale = 1.0
 		jake_ap.advance(dt * spd_anim)
+		var was := jake_stride
 		_run_jake_legs(dt)
+		jake_dt = dt
+		_jake_noises(was)
 	_apply_jake_fatness(jake_fat)
 
 func _tick_environment(dt: float, beat_pulse: float) -> void:
@@ -1767,6 +1833,7 @@ func _take_fail(_src: String) -> void:
 	hit_flash = 0.85
 	if m: m.shake = maxf(m.shake, 0.28)
 	if sfx_hit_p: sfx_hit_p.play()
+	if _src == "shot": _jsfx("splash", -9.0)
 	_spawn_spark_burst(Vector3(world_x, hero_y + 1.0, lane_z), Color("ff3b30"), 14)
 	if not god:
 		gap_step += 1

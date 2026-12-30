@@ -462,7 +462,10 @@ func _ground_actions() -> bool:
 		if absf(s.y) > absf(s.x) * 0.9: attack("utilt" if s.y > 0.0 else "dtilt"); return true
 		if signf(s.x) != face: face = int(signf(s.x))
 		attack("ftilt"); angle = int(signf(s.y)) if absf(s.y) > 0.25 else 0; return true
-	if cmd.take("taunt"): act("taunt"); vel.x = 0.0; return true
+	if cmd.take("taunt"):
+		act("taunt"); vel.x = 0.0
+		if who == "jake": L.sfx("jk_burp", self)
+		return true
 	if cmd.peek("dodge"):
 		cmd.take("dodge")
 		if guard_lock > 0: return true      # a missed sliding grab: shield and dodge stay locked out

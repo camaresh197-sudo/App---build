@@ -6,31 +6,29 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
 
 | File | Lines | ~Tokens |
 |---|---:|---:|
-| `tools\piper_sing.py` | 1543 | 18793 |
-| `tools\boss_duet\build_duet.py` | 1868 | 38901 |
-| `tools\boss_duet\moves.py` | 390 | 10836 |
-| `tools\boss_jeff\build_jeff.py` | 2192 | 36809 |
-| `tools\boss_jeff\v2\build_parts.py` | 410 | 13397 |
-| `tools\boss_starfish\fix_patrick_glb.py` | 1016 | 12121 |
-| `tools\fighters\duo\cat_coat.py` | 270 | 9971 |
-| `tools\fighters\duo\skin.py` | 381 | 12373 |
-| `tools\fighters\duo\tex.py` | 279 | 11307 |
-| `tools\jake_level\build_jungle_kit.py` | 1341 | 15237 |
-| `tools\pillar_anims\clips.py` | 885 | 11874 |
-| `tools\pillar_audio\build_songs.py` | 854 | 11398 |
-| `tools\pillar_dancers\build_hybrid.py` | 871 | 10557 |
-| `tools\pillar_dancers\build_pregnant_mama.py` | 1226 | 14960 |
-| `tools\pillar_dancers\goofy\parts.py` | 1034 | 13136 |
-| `tools\pillar_dancers\hybrid\parts.py` | 917 | 10914 |
-| `tools\pillar_suit\build_suit.py` | 2070 | 22573 |
-| `tools\taquito\geo.py` | 291 | 10968 |
-| `tools\title\build_title_song.py` | 400 | 13962 |
-| `tools\title\scenes.py` | 629 | 34235 |
-| `tools\trump_anthem\bake_trump_anthem.py` | 1008 | 15308 |
-| `tools\trump_anthem\fix_trump_glb.py` | 1123 | 13296 |
-| `tools\wb\wb.py` | 806 | 9860 |
+| `tools/piper_sing.py` | 1543 | 18793 |
+| `tools/boss_duet/build_duet.py` | 1868 | 38901 |
+| `tools/boss_duet/moves.py` | 390 | 10836 |
+| `tools/boss_jeff/build_jeff.py` | 2192 | 36809 |
+| `tools/boss_jeff/v2/build_parts.py` | 410 | 13397 |
+| `tools/boss_starfish/fix_patrick_glb.py` | 1016 | 12121 |
+| `tools/fighters/duo/skin.py` | 381 | 12373 |
+| `tools/fighters/duo/tex.py` | 279 | 11307 |
+| `tools/jake_level/build_jungle_kit.py` | 1341 | 15237 |
+| `tools/pillar_anims/clips.py` | 885 | 11874 |
+| `tools/pillar_audio/build_songs.py` | 854 | 11398 |
+| `tools/pillar_dancers/build_hybrid.py` | 871 | 10557 |
+| `tools/pillar_dancers/build_pregnant_mama.py` | 1226 | 14960 |
+| `tools/pillar_dancers/goofy/parts.py` | 1034 | 13136 |
+| `tools/pillar_dancers/hybrid/parts.py` | 917 | 10914 |
+| `tools/pillar_suit/build_suit.py` | 2070 | 22573 |
+| `tools/taquito/geo.py` | 291 | 10968 |
+| `tools/title/build_title_song.py` | 400 | 13962 |
+| `tools/title/scenes.py` | 629 | 34235 |
+| `tools/trump_anthem/bake_trump_anthem.py` | 1008 | 15308 |
+| `tools/trump_anthem/fix_trump_glb.py` | 1123 | 13296 |
 
-## `tools\piper_sing.py`
+## `tools/piper_sing.py`
 
 ```text
   87  def phonics
@@ -80,7 +78,7 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
 1517    def done
 ```
 
-## `tools\boss_duet\build_duet.py`
+## `tools/boss_duet/build_duet.py`
 
 ```text
   32  def arg
@@ -173,7 +171,7 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
 1778  def plant_log
 ```
 
-## `tools\boss_duet\moves.py`
+## `tools/boss_duet/moves.py`
 
 ```text
   19  def ss
@@ -198,7 +196,7 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
  357    def two
 ```
 
-## `tools\boss_jeff\build_jeff.py`
+## `tools/boss_jeff/build_jeff.py`
 
 ```text
   32  def mat
@@ -298,7 +296,7 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
 2158    def lowest
 ```
 
-## `tools\boss_jeff\v2\build_parts.py`
+## `tools/boss_jeff/v2/build_parts.py`
 
 ```text
    7  def unit
@@ -329,7 +327,7 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
  401    def at
 ```
 
-## `tools\boss_starfish\fix_patrick_glb.py`
+## `tools/boss_starfish/fix_patrick_glb.py`
 
 ```text
   59  def load_glb
@@ -358,43 +356,7 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
  808    def is_face_bone
 ```
 
-## `tools\fighters\duo\cat_coat.py`
-
-```text
-  13  def in_ear
-  18  def clean
-  26  def look
-  30  def front_share
-  35  def fields
-  49  def tufts
-  58  def even
-  67  def iris
-  75  def locks
-  89  def rear
-  94  def tiles
-  99  def frame
- 104  def temple
- 109  def strands
- 115    def lay
- 129  def bibs
- 134  def trim
- 141  def SEG
- 146  def under
- 149  def locks_on
- 158  def lean
- 163  def on_tail
- 171  def tailness
- 174  def body_fields
- 189  def trunk_coat
- 194    def col
- 197    def gn
- 207  def main
- 213    def gain
- 220    def calm
- 225    def colour
-```
-
-## `tools\fighters\duo\skin.py`
+## `tools/fighters/duo/skin.py`
 
 ```text
   20  def poly
@@ -422,7 +384,7 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
  360  def sprigs
 ```
 
-## `tools\fighters\duo\tex.py`
+## `tools/fighters/duo/tex.py`
 
 ```text
   15  def noise
@@ -460,7 +422,7 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
  275    def run
 ```
 
-## `tools\jake_level\build_jungle_kit.py`
+## `tools/jake_level/build_jungle_kit.py`
 
 ```text
   35  def _fbm
@@ -498,7 +460,7 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
 1259  def main
 ```
 
-## `tools\pillar_anims\clips.py`
+## `tools/pillar_anims/clips.py`
 
 ```text
   17  def register
@@ -545,7 +507,7 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
  731    def P
 ```
 
-## `tools\pillar_audio\build_songs.py`
+## `tools/pillar_audio/build_songs.py`
 
 ```text
   46  def gtr_hit
@@ -584,7 +546,7 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
  821  def main
 ```
 
-## `tools\pillar_dancers\build_hybrid.py`
+## `tools/pillar_dancers/build_hybrid.py`
 
 ```text
   36  def srgb_to_lin
@@ -608,7 +570,7 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
  814  def main
 ```
 
-## `tools\pillar_dancers\build_pregnant_mama.py`
+## `tools/pillar_dancers/build_pregnant_mama.py`
 
 ```text
   40  def srgb_to_lin
@@ -634,7 +596,7 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
 1157  def main
 ```
 
-## `tools\pillar_dancers\goofy\parts.py`
+## `tools/pillar_dancers/goofy/parts.py`
 
 ```text
   45  class P
@@ -657,7 +619,7 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
  301    def on_skull
 ```
 
-## `tools\pillar_dancers\hybrid\parts.py`
+## `tools/pillar_dancers/hybrid/parts.py`
 
 ```text
   33  class P
@@ -684,7 +646,7 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
  659    def tail_w
 ```
 
-## `tools\pillar_suit\build_suit.py`
+## `tools/pillar_suit/build_suit.py`
 
 ```text
   34  def srgb_to_linear
@@ -755,7 +717,7 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
 1969  def main
 ```
 
-## `tools\taquito\geo.py`
+## `tools/taquito/geo.py`
 
 ```text
    7  def ss
@@ -807,7 +769,7 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
  279  def hadd
 ```
 
-## `tools\title\build_title_song.py`
+## `tools/title/build_title_song.py`
 
 ```text
   16  def narrator
@@ -871,7 +833,7 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
  389  def mouth
 ```
 
-## `tools\title\scenes.py`
+## `tools/title/scenes.py`
 
 ```text
   14  def scalp
@@ -971,7 +933,7 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
  622  def _moon
 ```
 
-## `tools\trump_anthem\bake_trump_anthem.py`
+## `tools/trump_anthem/bake_trump_anthem.py`
 
 ```text
   27  def log
@@ -1032,7 +994,7 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
  888    def wind
 ```
 
-## `tools\trump_anthem\fix_trump_glb.py`
+## `tools/trump_anthem/fix_trump_glb.py`
 
 ```text
   62  def load_glb
@@ -1061,48 +1023,4 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
  545    def write
  563  def main
  581    def load_prim
-```
-
-## `tools\wb\wb.py`
-
-```text
-  31  def log
-  35  class quiet
-  37    def __enter__
-  40    def __exit__
-  44  def open_file
-  49  def renders
-  54  def meshes
-  59  def world_bounds
-  68  def inward_share
-  79  def cmd_info
-  95    def flag
- 148  def g2b
- 153  def godot_light_dir
- 162  def srgb_lin
- 167  def stage
- 217  def aim_game
- 224  def aim
- 231  def contact_sheet
- 246  def cmd_render
- 280  def mirror
- 287  def cmd_measure
- 311  def cmd_export
- 330  def bvh
- 336  def cmd_pen
- 356  def _region
- 363  def _weight
- 377  def _vec
- 382  def _apply
- 406  def cmd_edit
- 509  def before_after
- 534  def _overlap_pairs
- 535    def tree
- 549  def cmd_sweep
- 573    def pose_frame
- 636  def _mask_from_image
- 651  def _fill_rows
- 661  def cmd_compare
- 737  def cmd_selftest
- 749  def main
 ```

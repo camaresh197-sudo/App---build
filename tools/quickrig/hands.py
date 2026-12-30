@@ -5,7 +5,7 @@ sized from the forearm, turned to the arm, coloured to the character's face, wei
 move to the new knuckles so fists and open hands curl cleanly. quickrig.py runs this on every --fight rig.
 
   blender --background --python tools/quickrig/hands.py -- in.glb out.glb [--skin r,g,b]   # an already rigged fighter
-  blender --background --python tools/quickrig/hands.py -- --make-donor jake.glb hands_donor.glb
+  blender --background --python tools/quickrig/hands.py -- --make-donor tools/jake_model/src/jake_i2m_apose.glb hands_donor.glb
 """
 import os
 import sys

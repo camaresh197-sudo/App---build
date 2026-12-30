@@ -295,3 +295,10 @@ ig_glb.gd (build(level), outfit, dress, meshes, SHADOW) and moves_patrick.gd / m
 - Crowd shadows: SHADOW was ["Body","Coat","Head"] (old mesh names); new nodes are Jake_APose / Jake_Hands / Jake_Props -> SHADOW updated (otherwise 3+ players dropped most of his shadow).
 - Lobby portrait art/fight/portraits/jake.png re-rendered from the new model (`qa portraits jake`); old portrait was the old Jake (backup E:/autori_work/jake_portrait_old.png).
 - Known small leftovers (same as before the model swap, not fixed): qa `hands` 4 checks over the .025 m limit (hero b/u/d 0.03-0.07 m, jake hold/pummel/u 0.025-0.056 m arm/hand graze on held body); qa `fit` 1 fail hero throws u (hero's own hat), jake throws f/b/u/d pass; qa `tech` 1 fail ("a throw of the stick in the freeze slips him out", hero/string mechanic). Old skin files jake_fur_*.webp are now unused (new atlas has no separate fur material).
+
+## 2026-12-30: rebuilt Jake (jake_model.glb), first Jake's motion again (Wren 40)
+- `rig_jake.gd` drives the clips on the model's own skeleton again (no rest table, no re-aligning: `jake_rest_old.gd` removed); chew pulse, fast blink and the FACES of the cutscene pass are kept. `cut.gd` staging unchanged.
+- He is wider than the first Jake (jacket): `size`/`tube` in roster.gd measured new, else three grab hands sank 28-35 mm into his thigh. `tube` side is .252: at .238 two throws sat on the 25 mm limit.
+- Skins: only the jacket is dyed; `keep/jake_coat.png` (written by the build) masks shirt and jeans.
+- Sounds: `OWN` in level.gd swaps a fighter's step and hard landing for his own; belly moves slosh and slap (`jk_belly`), taunt and win burp, the intro chews, gulps and burps.
+- Checks: `play` 130, `tech` 140, `glitch` 23, `fit` 8, `hands` 12, no fail.

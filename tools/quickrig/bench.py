@@ -19,7 +19,8 @@ sys.path.insert(0, HERE)
 import detect  # noqa: E402
 
 ART = os.path.join(HERE, "..", "..", "godot", "hula", "art")
-MODELS = ["jake_i2m_apose", "jake", "jeff_boss", "patrick", "patrick_undead",
+JAKE = "../../../tools/jake_model/src/"      # the two models today's Jake was made of
+MODELS = [JAKE + "jake_i2m_apose", JAKE + "jake_old", "jake_model", "jeff_boss", "patrick", "patrick_undead",
           "hero_outfit", "robot_jeff", "pillar_mama", "jp_hybrid"]
 # joint -> bone names across the project's three naming schemes
 TRUTH = {"shoulder": ("upperarm",), "elbow": ("forearm", "lowerarm"), "wrist": ("hand",),
