@@ -6,6 +6,7 @@ const K := 1.13                # his size next to the hero's numbers (leg length
 var model: Node3D
 var ap: AnimationPlayer
 const Grips = preload("res://scripts/fight/grips.gd")
+const OldRest = preload("res://scripts/fight/jake_rest_old.gd")      # old Jake rest skeleton: the clip maths numbers stay identical
 var sk: Skeleton3D
 var head: MeshInstance3D
 var tilt: Node3D
@@ -77,12 +78,12 @@ func build(L) -> void:
 	for sd in ["l", "r"]:
 		var upn := (Hn[ixn["index_01_" + sd]] - Hn[ixn["hand_" + sd]]).cross(Hn[ixn["pinky_01_" + sd]] - Hn[ixn["hand_" + sd]]).normalized()
 		bkn[sd] = upn if upn.y > 0.0 else -upn
-	# old rest (the clip maths keeps its numbers)
-	var old: Node3D = (load("res://art/jake.glb") as PackedScene).instantiate()
-	var osk := _find(old, "Skeleton3D") as Skeleton3D
-	for i in osk.get_bone_count():
-		var g := osk.get_bone_global_rest(i); ix[osk.get_bone_name(i)] = i; par.append(osk.get_bone_parent(i)); H.append(g.origin); RB.append(g.basis.orthonormalized()); G.append(g); names_old.append(osk.get_bone_name(i))
-	old.free()
+	# old rest (the clip maths keeps its numbers): baked from the old jake.glb so it is not loaded any more
+	for i in OldRest.NAMES.size():
+		var bn: String = OldRest.NAMES[i]
+		var b0 := Basis(Vector3(OldRest.BASIS[i * 9], OldRest.BASIS[i * 9 + 1], OldRest.BASIS[i * 9 + 2]), Vector3(OldRest.BASIS[i * 9 + 3], OldRest.BASIS[i * 9 + 4], OldRest.BASIS[i * 9 + 5]), Vector3(OldRest.BASIS[i * 9 + 6], OldRest.BASIS[i * 9 + 7], OldRest.BASIS[i * 9 + 8]))
+		var g := Transform3D(b0, Vector3(OldRest.POS[i * 3], OldRest.POS[i * 3 + 1], OldRest.POS[i * 3 + 2]))
+		ix[bn] = i; par.append(OldRest.PARENT[i]); H.append(g.origin); RB.append(g.basis.orthonormalized()); G.append(g); names_old.append(bn)
 	for sd in ["l", "r"]:
 		var up := (H[ix["index_01_" + sd]] - H[ix["hand_" + sd]]).cross(H[ix["pinky_01_" + sd]] - H[ix["hand_" + sd]]).normalized()
 		bk[sd] = up if up.y > 0.0 else -up
