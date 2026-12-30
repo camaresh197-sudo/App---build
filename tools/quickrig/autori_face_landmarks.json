@@ -1,0 +1,9 @@
+{
+  "_doc": "Jaw/mouth anchors measured on the source El Charro mesh (slices), in source-model units. ONLY these four joints are overridden: eyes, head, limbs and every helper-bone landmark must come from detect.py's own finders (Wren's nose-profile eye finder), otherwise the 88-bone hybrid helpers and the painted ears land in the wrong place.",
+  "joints": {
+    "jaw_hinge": [0.0, 0.02, 0.8],
+    "jaw_tip": [0.0, -0.052, 0.777],
+    "mouth_l": [0.0165, -0.088, 0.8],
+    "mouth_r": [-0.0165, -0.088, 0.8]
+  }
+}
