@@ -18,35 +18,62 @@ import numpy as np
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     if len(argv) < 2:
-        raise SystemExit("unwrap_smart: need IN.npz OUT.npz [--target-tris N]")
+        raise SystemExit("unwrap_smart: need IN.(npz|glb) OUT.npz [--target-tris N] [--height H]")
     in_p = Path(argv[0])
     out_p = Path(argv[1])
     target_tris = 48000
+    target_h = 0.0
     i = 2
     while i < len(argv):
         if argv[i] == "--target-tris":
             target_tris = int(argv[i + 1]); i += 2
+        elif argv[i] == "--height":
+            target_h = float(argv[i + 1]); i += 2
         else:
             i += 1
 
-    data = np.load(in_p)
-    verts = data["verts"].astype(np.float64)
-    faces = data["faces"].astype(np.int64)
-
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    me = bpy.data.meshes.new("mesh")
-    me.from_pydata(verts.tolist(), [], faces.tolist())
-    me.update()
-    bm = bmesh.new()
-    bm.from_mesh(me)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bm.to_mesh(me)
-    bm.free()
+    if in_p.suffix.lower() in (".glb", ".gltf"):
+        bpy.ops.import_scene.gltf(filepath=str(in_p))
+        meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH']
+        if not meshes:
+            raise SystemExit(f"unwrap_smart: no meshes found in {in_p}")
+        bpy.ops.object.select_all(action='DESELECT')
+        for o in meshes:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = meshes[0]
+        if len(meshes) > 1:
+            bpy.ops.object.join()
+        obj = bpy.context.active_object
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        if target_h > 0.0:
+            co = np.array([v.co[:] for v in obj.data.vertices], dtype=np.float64)
+            mn = co.min(axis=0); mx = co.max(axis=0)
+            s = target_h / max(mx[2] - mn[2], 1e-6)
+            cx = 0.5 * (mn[0] + mx[0]); cy = 0.5 * (mn[1] + mx[1])
+            for v in obj.data.vertices:
+                v.co.x = (v.co.x - cx) * s
+                v.co.y = (v.co.y - cy) * s
+                v.co.z = (v.co.z - mn[2]) * s
+            obj.data.update()
+    else:
+        data = np.load(in_p)
+        verts = data["verts"].astype(np.float64)
+        faces = data["faces"].astype(np.int64)
+        me = bpy.data.meshes.new("mesh")
+        me.from_pydata(verts.tolist(), [], faces.tolist())
+        me.update()
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.to_mesh(me)
+        bm.free()
 
-    obj = bpy.data.objects.new("mesh", me)
-    bpy.context.scene.collection.objects.link(obj)
-    bpy.context.view_layer.objects.active = obj
-    obj.select_set(True)
+        obj = bpy.data.objects.new("mesh", me)
+        bpy.context.scene.collection.objects.link(obj)
+        bpy.context.view_layer.objects.active = obj
+        obj.select_set(True)
+
 
     # Strip tiny floating dust/wisp components (< 2% of total faces) before decimation
     bm = bmesh.new()

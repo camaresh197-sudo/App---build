@@ -447,14 +447,14 @@ def main():
             o.data.calc_loop_triangles()
             tris += len(o.data.loop_triangles)
 
-    # ------------------------------------------------------------------ crisp studio lighting rig
+    # ------------------------------------------------------------------ bright crisp 360 studio lighting rig
     span = max(H, W, D, 1e-3)
     world = bpy.data.worlds.new("World"); scene.world = world; world.use_nodes = True
     bg = world.node_tree.nodes["Background"]
-    bg.inputs[0].default_value = (0.28, 0.30, 0.34, 1.0)
-    bg.inputs[1].default_value = 0.36
+    bg.inputs[0].default_value = (0.72, 0.74, 0.78, 1.0)
+    bg.inputs[1].default_value = 0.46
 
-    def softbox(nm, dir_vec, energy, col=(1, 1, 1), size_mult=1.35):
+    def softbox(nm, dir_vec, energy, col=(1, 1, 1), size_mult=1.40):
         dv = Vector(dir_vec).normalized()
         loc = center + dv * (span * 2.8)
         bpy.ops.object.light_add(type='AREA', location=loc)
@@ -468,9 +468,9 @@ def main():
         l.rotation_euler = (center - loc).to_track_quat('-Z', 'Y').to_euler()
         return l
 
-    softbox("key", (-0.52, -0.82, 0.56), 2.75, (1.0, 0.98, 0.95), 1.30)
-    softbox("fill", (0.76, -0.52, 0.30), 1.15, (0.90, 0.94, 1.0), 1.85)
-    softbox("rim", (0.20, 0.88, 0.58), 1.55, (1.0, 0.96, 0.90), 1.25)
+    softbox("key", (-0.42, -0.84, 0.48), 3.40, (1.0, 0.99, 0.97), 1.35)
+    softbox("fill", (0.72, -0.60, 0.25), 1.85, (0.96, 0.98, 1.0), 1.85)
+    softbox("back_key", (0.35, 0.88, 0.46), 2.85, (1.0, 0.99, 0.97), 1.55)
 
     cam_data = bpy.data.cameras.new("cam")
     cam = bpy.data.objects.new("cam", cam_data)
@@ -493,21 +493,13 @@ def main():
     scene.render.film_transparent = True
     scene.render.image_settings.file_format = 'PNG'
     scene.render.image_settings.color_mode = 'RGBA'
+    # Standard preserves exact vibrant sRGB reference colors without AgX milky desaturation or dark shadow crush
+    scene.view_settings.view_transform = 'Standard'
     try:
-        scene.view_settings.view_transform = 'AgX'
-        for look_cand in ('AgX - Punchy', 'AgX - Medium High Contrast', 'Medium High Contrast'):
-            try:
-                scene.view_settings.look = look_cand
-                break
-            except Exception:
-                continue
-        scene.view_settings.exposure = 0.18
+        scene.view_settings.look = 'None'
     except Exception:
-        scene.view_settings.view_transform = 'Standard'
-        try:
-            scene.view_settings.look = 'Medium High Contrast'
-        except Exception:
-            pass
+        pass
+    scene.view_settings.exposure = -0.18
 
     span = max(H, W, D, 1e-3)
 

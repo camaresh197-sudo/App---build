@@ -172,12 +172,76 @@ def reconstruct_remote(
     glb_path = rdir / "remote.glb"
     glb_path.write_bytes(glb_bytes)
 
-    spec = {
+    spec: dict = {
         "name": model_name,
         "height": float(height),
         "auto_normalize": True,
         "glb_file": "remote.glb",
     }
+
+    # Hunyuan3D-2mv returns an untextured 380^3 multi-view shape GLB: automatically unwrap
+    # zero-overlap Smart UVs and bake crisp 2048px real-photo textures + matte PBR maps.
+    if gpu_model == "hunyuan2mv" and views:
+        import shutil
+        import subprocess
+        from .mesher import MeshData
+        from .texturer import bake_on_existing_uvs, build_pbr_maps, save_atlas
+
+        blender_bin = os.environ.get("BLENDER") or shutil.which("blender") or shutil.which("blender.exe")
+        if blender_bin:
+            env = {k: v for k, v in os.environ.items() if not k.startswith(("PYENV", "_PYENV"))}
+            if "PATH" in env:
+                env["PATH"] = os.pathsep.join(p for p in env["PATH"].split(os.pathsep) if "pyenv" not in p)
+            unw_script = Path(__file__).resolve().parent / "unwrap_smart.py"
+            unw_npz = rdir / "mesh_unwrapped.npz"
+            p = subprocess.run(
+                [
+                    blender_bin, "--background", "--python-exit-code", "1",
+                    "--python", str(unw_script), "--",
+                    str(glb_path), str(unw_npz),
+                    "--target-tris", str(int(target_tris)),
+                    "--height", str(float(height)),
+                ],
+                capture_output=True, text=True, env=env,
+            )
+            if p.returncode == 0 and unw_npz.exists():
+                ud = np.load(unw_npz)
+                uv_verts = ud["verts"].astype(np.float32)
+                uv_faces = ud["faces"].astype(np.int32)
+                loop_uv = ud["loop_uv"].astype(np.float32).reshape(-1, 2)
+                vn = np.zeros_like(uv_verts, dtype=np.float64)
+                p0 = uv_verts[uv_faces[:, 0]].astype(np.float64)
+                p1 = uv_verts[uv_faces[:, 1]].astype(np.float64)
+                p2 = uv_verts[uv_faces[:, 2]].astype(np.float64)
+                fn = np.cross(p1 - p0, p2 - p0)
+                np.add.at(vn, uv_faces[:, 0], fn)
+                np.add.at(vn, uv_faces[:, 1], fn)
+                np.add.at(vn, uv_faces[:, 2], fn)
+                vn = (vn / np.maximum(np.linalg.norm(vn, axis=1, keepdims=True), 1e-12)).astype(np.float32)
+                mesh_data = MeshData(verts=uv_verts, faces=uv_faces, normals=vn)
+                tm = bake_on_existing_uvs(
+                    mesh_data, loop_uv, views, height=float(height), atlas_size=tex_sz,
+                    pre_denoise=False, smooth_passes=0, unsharp_amount=0.35,
+                )
+                bump, rough = build_pbr_maps(tm.atlas)
+                save_atlas(tm.atlas, rdir / "albedo.png")
+                Image.fromarray(bump, "L").save(rdir / "bump.png")
+                Image.fromarray(rough, "L").save(rdir / "rough.png")
+                np.savez_compressed(rdir / "mesh.npz", verts=uv_verts, faces=uv_faces, colors=tm.colors, loop_uv=loop_uv)
+                spec = {
+                    "name": model_name,
+                    "height": float(height),
+                    "auto_normalize": True,
+                    "mesh_file": "mesh.npz",
+                    "texture": "albedo.png",
+                    "rough_texture": "rough.png",
+                    "bump_texture": "bump.png",
+                    "bump_strength": 0.065,
+                    "bump_distance": 0.0015,
+                    "recon_rough": 0.86,
+                    "target_tris": 0,
+                }
+
     (rdir / "spec.json").write_text(json.dumps(spec, indent=1), encoding="utf-8")
 
     meta = {
@@ -196,3 +260,4 @@ def reconstruct_remote(
         f"glb={len(glb_bytes) // 1024}KB server={resp.elapsed_s:.1f}s tot={meta['total_elapsed_s']:.1f}s"
     )
     return meta
+
