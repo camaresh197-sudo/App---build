@@ -93,6 +93,9 @@ var jake_y := 0.0
 var jake_hop_t := 0.0
 var jake_lane_cd := 2.4
 var jake_fat := 0.0
+const JAKE_CADENCE := 1.9             # strides a second at RUN_SPD (the clip itself takes 3.5 s for one)
+var jake_stride := 0.0               # strides run so far: legs, footfalls and belly all keep this time
+var run_spd_now := RUN_SPD
 var jake_clip := ""
 var jake_shoot_state := "idle"       # idle -> aim -> fire
 var jake_shoot_t := 0.0
@@ -169,7 +172,7 @@ var _mat_rail: StandardMaterial3D
 var _mat_tile_a: StandardMaterial3D
 var _mat_tile_b: StandardMaterial3D
 var _mat_eq: StandardMaterial3D
-var jake_gut: Array = []              # [[MeshInstance3D, blend shape index]]
+var jake_gut: Array = []              # from JakeGut.build, for JakeGut.apply
 var _mat_palm_glow: StandardMaterial3D
 var _mat_fern_deep: StandardMaterial3D
 var _mat_vine_glow: StandardMaterial3D
@@ -873,15 +876,33 @@ func _play_jake_clip(clip: String) -> void:
 	jake_clip = clip
 	jake_ap.play(want, 0.14)
 
+## The legs run at the speed he is going, over whatever the rest of him is playing.
+func _run_jake_legs(dt: float) -> void:
+	if jake_skel == null or not jake_ap.has_animation("jake_run_eat"): return
+	jake_stride += dt * JAKE_CADENCE * (run_spd_now / RUN_SPD) * (1.0 - 0.16 * minf(1.0, jake_fat))
+	var an := jake_ap.get_animation("jake_run_eat")
+	var at := fposmod(jake_stride, 1.0) * an.length
+	for i in an.get_track_count():
+		if an.track_get_type(i) != Animation.TYPE_ROTATION_3D: continue
+		var bn := String(an.track_get_path(i).get_concatenated_subnames())
+		if not (bn.begins_with("thigh") or bn.begins_with("calf") or bn.begins_with("foot") or bn.begins_with("ball")): continue
+		jake_skel.set_bone_pose_rotation(jake_skel.find_bone(bn), an.rotation_track_interpolate(i, at))
+	if jake_pivot: jake_pivot.position.y += 0.07 * absf(sin(TAU * (jake_stride - 0.12)))
+
 func _apply_jake_fatness(fat: float) -> void:
 	if jake_skel == null or jake_exploded: return
 	# Round, full beer-and-chili-dog belly expansion (0 -> hilarious balloon right before explosion!)
 	var f := clampf(fat, 0.0, 1.38)
-	var jiggle := sin(t * 14.0) * 0.05 * minf(1.0, f)
+	var heft := clampf(f / 1.05, 0.0, 1.0)
+	var ph := fposmod(jake_stride, 1.0) if jake_glb != JAKE_GLB else fposmod(t * 1.24, 1.0)
+	var step := cos(TAU * 2.0 * (ph - 0.2))       # lowest just after each foot lands
+	var swing := heft * (0.25 + 0.75 * heft)      # the bigger, the further it swings
+	var bounce := (step + 0.3 * sin(TAU * 4.0 * ph)) * 0.62 * swing
+	var jiggle := -step * 0.09 * swing
+	var sway := sin(TAU * (ph - 0.3)) * 0.85 * swing
 	# the gut is one shape through body, clothes and belt (jake_gut.gd); it leads the song so it shows by the middle
 	var gut := clampf(f * 1.25, 0.0, 1.3) + jiggle
-	for g in jake_gut:
-		(g[0] as MeshInstance3D).set_blend_shape_value(int(g[1]), gut)
+	JakeGut.apply(jake_gut, gut, heft * heft + bounce, sway)
 	for bn in ["pec_l", "pec_r", "glute_l", "glute_r"]:
 		if jake_bones.has(bn):
 			jake_skel.set_bone_pose_scale(int(jake_bones[bn]), Vector3.ONE * (1.0 + 0.25 * f))
@@ -1320,6 +1341,7 @@ func tick(dt: float) -> void:
 	if jake_exploded:
 		spd = lerpf(RUN_SPD * 0.45, 0.0, clampf(explode_t / 1.4, 0.0, 1.0))
 	world_x += spd * dtc
+	run_spd_now = spd
 
 	var target_z := _lane_to_z(lane)
 	var prev_z := lane_z
@@ -1509,7 +1531,7 @@ func _tick_jake(dt: float, beat_pulse: float) -> void:
 		var swell_vib := Vector3(_rng.randf_range(-0.07, 0.07), _rng.randf_range(-0.05, 0.05), _rng.randf_range(-0.07, 0.07)) if t >= SWELL_T else Vector3.ZERO
 		jake_pivot.position = Vector3(jx_pos - 0.95 * dive, jake_y, jake_z) + swell_vib
 		var gut := clampf(jake_fat * 1.4, 0.0, 1.38)      # ahead of the song so it shows by the middle; the camera is behind him: he swells sideways and turns his belly to it, or the joke is hidden
-		jake_pivot.scale = 1.18 * Vector3(1.0 + 0.22 * gut, 1.0 + 0.08 * gut, 1.0 + 0.12 * gut)
+		jake_pivot.scale = Vector3.ONE * 1.18      # the swelling is all in the shapes, so what he carries keeps its size
 		jake_pivot.rotation = Vector3(1.38 * dive, PI * 0.5 - 0.95 * minf(1.0, gut) * (1.0 - dive), waddle_roll)
 	if jake_shadow:
 		jake_shadow.position = Vector3(jx_pos, 0.035, jake_z)
@@ -1519,6 +1541,7 @@ func _tick_jake(dt: float, beat_pulse: float) -> void:
 		if t >= SWELL_T: spd_anim = 1.45
 		jake_ap.speed_scale = 1.0
 		jake_ap.advance(dt * spd_anim)
+		if jake_glb != JAKE_GLB: _run_jake_legs(dt)
 	_apply_jake_fatness(jake_fat)
 
 func _tick_environment(dt: float, beat_pulse: float) -> void:
