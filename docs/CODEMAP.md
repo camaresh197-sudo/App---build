@@ -16,10 +16,10 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
 | `scripts/cutscene_scene.gd` | 79 | 576 |
 | `scripts/hero3d.gd` | 4222 | 70062 |
 | `scripts/jake_gut.gd` | 128 | 1470 |
-| `scripts/jake_level.gd` | 1987 | 20416 |
+| `scripts/jake_level.gd` | 1993 | 20484 |
 | `scripts/jake_props.gd` | 395 | 4460 |
 | `scripts/legacy.gd` | 10 | 126 |
-| `scripts/main.gd` | 643 | 7818 |
+| `scripts/main.gd` | 645 | 7835 |
 | `scripts/map.gd` | 244 | 2134 |
 | `scripts/menu.gd` | 1278 | 16003 |
 | `scripts/pillar.gd` | 5214 | 59917 |
@@ -1042,82 +1042,82 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
   43  const STUMBLE_DUR
   44  const INVULN_DUR
   45  const BOOST_DUR
- 165  const KIT_PATH
- 197  func _ready() -> void
- 216  func _setup_audio() -> void
- 229  func _make_sfx_player(wav: AudioStreamWAV, db: float) -> AudioStreamPlayer
- 237  func _wav_from_samples(samples: PackedFloat32Array, rate: int = 22050) -> AudioStreamWAV
- 251  func _gen_thud_wav() -> AudioStreamWAV
- 260  func _gen_chime_wav() -> AudioStreamWAV
- 270  func _gen_pew_wav() -> AudioStreamWAV
- 280  func _gen_boom_wav() -> AudioStreamWAV
- 293  func _start_song() -> void
- 299  func _setup_viewport() -> void
- 408  func _resize_vp() -> void
- 419  func _collect_kit_meshes(n: Node) -> void
- 427  func _load_kit() -> void
- 437  func _kit_mesh(key: String) -> Mesh
- 443  func _tex_from_img(img: Image) -> ImageTexture
- 447  func _make_soft_glow_tex() -> ImageTexture
- 460  func _make_splat_tex() -> ImageTexture
- 476  func _make_laser_shader() -> Shader
- 494  func _make_holo_curtain_mat() -> ShaderMaterial
- 512  func _std_mat(col: Color, rough := 0.55, metal := 0.0, emit := Color.BLACK, emit_e := 0.0, transp ...
- 526  func _build_materials() -> void
- 580  func _add_mesh(parent: Node3D, mesh: Mesh, mat: Material, pos := Vector3.ZERO, rot_deg := Vector3....
- 594  func _mm_add(buckets: Dictionary, key: String, mesh: Mesh, mat: Material, xf: Transform3D, shadows...
- 600  func _mm_flush(parent: Node3D, buckets: Dictionary) -> void
- 619  func _xf(pos: Vector3, rot_deg := Vector3.ZERO, scl := Vector3.ONE) -> Transform3D
- 623  func _build_world() -> void
- 771  func _build_hero() -> void
- 804  func _find_first(n: Node, cls: String) -> Node
- 811  func _find_mesh_with_bs(n: Node, bs_name: String) -> MeshInstance3D
- 821  func _build_jake() -> void
- 854  func _lift_jake(n: Node) -> void:      # his tan coat sank into the jungle: a little of his own co...
- 866  func _play_jake_clip(clip: String) -> void
- 875  func _apply_jake_fatness(fat: float) -> void
- 895  func _build_telegraph_and_fx() -> void
- 924  func _lane_to_z(li: int) -> float
- 927  func _spawn_obstacle(wx: float, li: int, kind: String, visual := true) -> void
- 970  func _spawn_booster(wx: float, li: int) -> void
- 986  static func build_course(seed_: int) -> Array
-1026  static func _make_row(kind: String, r: RandomNumberGenerator) -> Dictionary
-1051  func _schedule_spawns() -> void
-1070  func _jake_avoid_obstacles() -> void
-1095  func _gate_dx() -> float
-1103  func _spawn_bullet(wx: float, li: int) -> void
-1114  func _spawn_eating_crumbs() -> void
-1123  func _trigger_jake_explosion() -> void
-1188  func _spawn_spark_burst(pos: Vector3, col: Color, count: int = 12) -> void
-1196  func _try_lane(delta: int) -> void
-1202  func _try_jump() -> void
-1211  func _try_slide() -> void
-1218  func _process_swipe_delta(pos: Vector2, is_release: bool) -> bool
-1237  func _input(e: InputEvent) -> void
-1268  func handle_touch(e: InputEvent, pos: Vector2) -> bool
-1294  func tap(_pos: Vector2) -> bool
-1297  func look_by(_rel: Vector2) -> void
-1301  func tick(dt: float) -> void
-1400  func _tick_jake(dt: float, beat_pulse: float) -> void
-1523  func _tick_environment(dt: float, beat_pulse: float) -> void
-1622  func _tick_entities(dt: float, beat_pulse: float) -> void
-1727  func _touches(kind: String) -> bool
-1733  func _land_dust() -> void
-1736  func _take_fail(_src: String) -> void
-1756  func _take_booster() -> void
-1766  func _tick_camera(_dt: float, beat_pulse: float) -> void
-1785  func draw_bg(R: float) -> void
-1788  func draw_field(R: float) -> void
-1795  func _draw_txt(f: Font, pos: Vector2, txt: String, sz: int, col: Color) -> void
-1799  func draw_hud(R: float) -> void
-1879  func hud_hidden() -> bool
-1882  func set_viewports_frozen(on: bool) -> void
-1888  func on_finish() -> void
-1904  func _exit_tree() -> void
-1909  func qa_jump(sec: float, step_override: int = -1) -> void
-1935  func qa_force_shoot() -> void
-1943  func bot_step() -> void
-1982  func qa_info() -> String
+ 166  const KIT_PATH
+ 198  func _ready() -> void
+ 217  func _setup_audio() -> void
+ 230  func _make_sfx_player(wav: AudioStreamWAV, db: float) -> AudioStreamPlayer
+ 238  func _wav_from_samples(samples: PackedFloat32Array, rate: int = 22050) -> AudioStreamWAV
+ 252  func _gen_thud_wav() -> AudioStreamWAV
+ 261  func _gen_chime_wav() -> AudioStreamWAV
+ 271  func _gen_pew_wav() -> AudioStreamWAV
+ 281  func _gen_boom_wav() -> AudioStreamWAV
+ 294  func _start_song() -> void
+ 300  func _setup_viewport() -> void
+ 409  func _resize_vp() -> void
+ 420  func _collect_kit_meshes(n: Node) -> void
+ 428  func _load_kit() -> void
+ 438  func _kit_mesh(key: String) -> Mesh
+ 444  func _tex_from_img(img: Image) -> ImageTexture
+ 448  func _make_soft_glow_tex() -> ImageTexture
+ 461  func _make_splat_tex() -> ImageTexture
+ 477  func _make_laser_shader() -> Shader
+ 495  func _make_holo_curtain_mat() -> ShaderMaterial
+ 513  func _std_mat(col: Color, rough := 0.55, metal := 0.0, emit := Color.BLACK, emit_e := 0.0, transp ...
+ 527  func _build_materials() -> void
+ 581  func _add_mesh(parent: Node3D, mesh: Mesh, mat: Material, pos := Vector3.ZERO, rot_deg := Vector3....
+ 595  func _mm_add(buckets: Dictionary, key: String, mesh: Mesh, mat: Material, xf: Transform3D, shadows...
+ 601  func _mm_flush(parent: Node3D, buckets: Dictionary) -> void
+ 620  func _xf(pos: Vector3, rot_deg := Vector3.ZERO, scl := Vector3.ONE) -> Transform3D
+ 624  func _build_world() -> void
+ 772  func _build_hero() -> void
+ 805  func _find_first(n: Node, cls: String) -> Node
+ 812  func _find_mesh_with_bs(n: Node, bs_name: String) -> MeshInstance3D
+ 822  func _build_jake() -> void
+ 855  func _lift_jake(n: Node) -> void:      # his tan coat sank into the jungle: a little of his own co...
+ 867  func _play_jake_clip(clip: String) -> void
+ 876  func _apply_jake_fatness(fat: float) -> void
+ 901  func _build_telegraph_and_fx() -> void
+ 930  func _lane_to_z(li: int) -> float
+ 933  func _spawn_obstacle(wx: float, li: int, kind: String, visual := true) -> void
+ 976  func _spawn_booster(wx: float, li: int) -> void
+ 992  static func build_course(seed_: int) -> Array
+1032  static func _make_row(kind: String, r: RandomNumberGenerator) -> Dictionary
+1057  func _schedule_spawns() -> void
+1076  func _jake_avoid_obstacles() -> void
+1101  func _gate_dx() -> float
+1109  func _spawn_bullet(wx: float, li: int) -> void
+1120  func _spawn_eating_crumbs() -> void
+1129  func _trigger_jake_explosion() -> void
+1194  func _spawn_spark_burst(pos: Vector3, col: Color, count: int = 12) -> void
+1202  func _try_lane(delta: int) -> void
+1208  func _try_jump() -> void
+1217  func _try_slide() -> void
+1224  func _process_swipe_delta(pos: Vector2, is_release: bool) -> bool
+1243  func _input(e: InputEvent) -> void
+1274  func handle_touch(e: InputEvent, pos: Vector2) -> bool
+1300  func tap(_pos: Vector2) -> bool
+1303  func look_by(_rel: Vector2) -> void
+1307  func tick(dt: float) -> void
+1406  func _tick_jake(dt: float, beat_pulse: float) -> void
+1529  func _tick_environment(dt: float, beat_pulse: float) -> void
+1628  func _tick_entities(dt: float, beat_pulse: float) -> void
+1733  func _touches(kind: String) -> bool
+1739  func _land_dust() -> void
+1742  func _take_fail(_src: String) -> void
+1762  func _take_booster() -> void
+1772  func _tick_camera(_dt: float, beat_pulse: float) -> void
+1791  func draw_bg(R: float) -> void
+1794  func draw_field(R: float) -> void
+1801  func _draw_txt(f: Font, pos: Vector2, txt: String, sz: int, col: Color) -> void
+1805  func draw_hud(R: float) -> void
+1885  func hud_hidden() -> bool
+1888  func set_viewports_frozen(on: bool) -> void
+1894  func on_finish() -> void
+1910  func _exit_tree() -> void
+1915  func qa_jump(sec: float, step_override: int = -1) -> void
+1941  func qa_force_shoot() -> void
+1949  func bot_step() -> void
+1988  func qa_info() -> String
 ```
 
 ## `scripts/jake_props.gd`
@@ -1174,34 +1174,34 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
   83  func _input(e: InputEvent) -> void
  139  func _to_field(p: Vector2) -> Vector2
  143  func start_run(level_id := "", goal := 0) -> void
- 192  func _end_boss() -> void
- 200  func open_map() -> void
- 207  func _process(dt: float) -> void
- 334  func _xp_need() -> float
- 338  func _open_pick() -> void
- 345  func _take_pick(i: int) -> void
- 359  func _director(dt: float) -> void
- 373  func _finish(win: bool) -> void
- 397  func _back_to_map() -> void
- 408  func set_paused(on: bool) -> void
- 417  func _pause_btn(R: float) -> void
- 425  func _pause_menu(R: float) -> void
- 435  func _right() -> float
- 440  func _fps(R: float) -> void
- 447  func _draw() -> void
- 497  func _vis_h() -> float
- 500  func _below(R: float, col: Color) -> void
- 504  func _sky(R: float) -> void
- 520  func _hero(p: Vector2, tm: float, k := 1.0) -> void
- 531  func _sticky_drops(top_left: Vector2, ww: float, hh: float) -> void
- 540  func _ship(sh: Dictionary) -> void
- 552  func _btn(r: Rect2, label: String, col: Color, fn: Callable, fs := 22) -> void
- 561  func _toast(R: float) -> void
- 568  func _hud(R: float) -> void
- 583  func _portrait_hud() -> void
- 590  func _pick(R: float) -> void
- 610  func _wrap(text: String, f: Font, fs: int, w: float) -> Array
- 622  func _over(R: float) -> void
+ 194  func _end_boss() -> void
+ 202  func open_map() -> void
+ 209  func _process(dt: float) -> void
+ 336  func _xp_need() -> float
+ 340  func _open_pick() -> void
+ 347  func _take_pick(i: int) -> void
+ 361  func _director(dt: float) -> void
+ 375  func _finish(win: bool) -> void
+ 399  func _back_to_map() -> void
+ 410  func set_paused(on: bool) -> void
+ 419  func _pause_btn(R: float) -> void
+ 427  func _pause_menu(R: float) -> void
+ 437  func _right() -> float
+ 442  func _fps(R: float) -> void
+ 449  func _draw() -> void
+ 499  func _vis_h() -> float
+ 502  func _below(R: float, col: Color) -> void
+ 506  func _sky(R: float) -> void
+ 522  func _hero(p: Vector2, tm: float, k := 1.0) -> void
+ 533  func _sticky_drops(top_left: Vector2, ww: float, hh: float) -> void
+ 542  func _ship(sh: Dictionary) -> void
+ 554  func _btn(r: Rect2, label: String, col: Color, fn: Callable, fs := 22) -> void
+ 563  func _toast(R: float) -> void
+ 570  func _hud(R: float) -> void
+ 585  func _portrait_hud() -> void
+ 592  func _pick(R: float) -> void
+ 612  func _wrap(text: String, f: Font, fs: int, w: float) -> Array
+ 624  func _over(R: float) -> void
 ```
 
 ## `scripts/map.gd`
