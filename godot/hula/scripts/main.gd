@@ -183,7 +183,9 @@ func start_run(level_id := "", goal := 0) -> void:
 		return
 	if nd.has("jake"):
 		# Jake's Chili Run: 3/4 side-view Techno Rave Disco Jungle Temple Run chase
-		boss = preload("res://scripts/jake_level.gd").new(); boss.m = self; add_child(boss)
+		boss = preload("res://scripts/jake_level.gd").new(); boss.m = self
+		if nd.has("jake_glb"): boss.jake_glb = str(nd.get("jake_glb"))
+		add_child(boss)
 		player = Vector2(_right() * 0.5, 300); target = player
 		_want = "boss"; snd.stop_music()
 		return

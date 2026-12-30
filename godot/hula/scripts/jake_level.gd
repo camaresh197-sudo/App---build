@@ -45,6 +45,7 @@ const INVULN_DUR := 1.20
 const BOOST_DUR := 0.95
 
 var m: Node2D
+var jake_glb := JAKE_GLB
 var first_person := true             # hides main.gd's default portrait & 2D hero viewport
 var finished := false
 var t := 0.0                         # song / level clock (s)
@@ -822,8 +823,8 @@ func _build_jake() -> void:
 	jake_pivot = Node3D.new(); jake_pivot.name = "JakeRunner"; world.add_child(jake_pivot)
 	jake_pivot.rotation.y = PI * 0.5    # glTF +Z forward -> faces +X (running left -> right!)
 	jake_pivot.scale = Vector3.ONE * 1.18
-	if ResourceLoader.exists(JAKE_GLB):
-		var ps := load(JAKE_GLB) as PackedScene
+	if ResourceLoader.exists(jake_glb):
+		var ps := load(jake_glb) as PackedScene
 		if ps:
 			jake_model = ps.instantiate() as Node3D
 			jake_pivot.add_child(jake_model)
@@ -881,6 +882,11 @@ func _apply_jake_fatness(fat: float) -> void:
 	var gut := clampf(f * 1.25, 0.0, 1.3) + jiggle
 	for g in jake_gut:
 		(g[0] as MeshInstance3D).set_blend_shape_value(int(g[1]), gut)
+	if jake_glb != JAKE_GLB:
+		for bn in ["belly", "spine_01"]:
+			if jake_bones.has(bn):
+				var sw := 1.0 + (0.42 if bn == "belly" else 0.18) * f + jiggle * 0.4
+				jake_skel.set_bone_pose_scale(int(jake_bones[bn]), Vector3(sw, 1.0 + 0.06 * f, sw))
 	for bn in ["pec_l", "pec_r", "glute_l", "glute_r"]:
 		if jake_bones.has(bn):
 			jake_skel.set_bone_pose_scale(int(jake_bones[bn]), Vector3.ONE * (1.0 + 0.25 * f))
