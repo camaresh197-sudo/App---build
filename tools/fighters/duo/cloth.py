@@ -3,6 +3,7 @@ import bpy, bmesh, math
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 
 
 def cut(bm, field):
@@ -41,18 +42,39 @@ def loops(bm):
     return out
 
 
+def whole(e):
+    """merging this edge keeps the cloth one clean sheet: its ends share no neighbours but the tips of its own triangles"""
+    a, b = e.verts; A, B = ({x.other_vert(v) for x in v.link_edges} for v in (a, b)); return len(e.link_faces) == 2 and len(A & B) == sum(len(f.verts) == 3 for f in e.link_faces) and not any(len({a, b} & set(f.verts)) == 2 and e not in f.edges for f in a.link_faces) and all(len(x.link_edges) > 3 for x in A & B)
+
+
+def slivers(bm, thin_=.0032):
+    """merge away faces narrower than this: they lie flat at rest and flip over (a hard dark fleck) as soon as the cloth bends"""
+    n = 0
+    for _ in range(6):
+        used, E = set(), []
+        for f in bm.faces:
+            e, l = min(f.edges, key=lambda e: e.calc_length()), max(e.calc_length() for e in f.edges)
+            if l and f.calc_area() * (2 if len(f.edges) == 3 else 1) / l < thin_ and e.calc_length() < 2.2 * thin_ and not any(v.is_boundary for v in e.verts) and whole(e):
+                near = {x for v in e.verts for k in v.link_edges for x in k.verts}
+                if not near & used: used |= near; E.append(e)
+        if not E: break
+        n += len(E); bmesh.ops.collapse(bm, edges=E, uvs=True)
+    bmesh.ops.dissolve_degenerate(bm, dist=1e-5, edges=bm.edges[:]); bm.normal_update(); return n
+
+
 def hem(bm, L, tag, T, depth, width=.0035, back=.024, uvl=None):
     """turn the edge under: a soft rolled lip, then cloth going back up inside"""
-    bm.normal_update(); lt = bm.faces.layers.int["tag"]; Ls = set(L); n = len(L); rows = [L]; info = []
+    bm.normal_update(); lt = bm.faces.layers.int["tag"]; Ls = set(L); n = len(L); rows = [L]; info = []; near = BVHTree.FromBMesh(bm)
     for v in L:
         inn = [e.other_vert(v).co for e in v.link_edges if e.other_vert(v) not in Ls]; d = (v.co - sum(inn, Vector()) / len(inn)).normalized() if inn else Vector((0, 0, -1)); info.append((v.co.copy(), d, v.normal.copy()))
     ed = {frozenset((L[i], L[(i + 1) % n])): L[i] for i in range(n)}; f0 = next(iter(next(e for e in L[0].link_edges if len(e.link_faces) == 1).link_faces)); flip = None
-    for a, b in ((width, -.4 * width), (.4 * width, -depth), (-back, -depth * 1.25)):
-        rows.append([bm.verts.new(c + d * a + m * b, ) for c, d, m in info])
+    for a, b in ((width, -.4 * width), (.4 * width, -depth), (-back * .6, -depth * 1.9)):
+        rows.append([bm.verts.new(c + d * a + m * b) for c, d, m in info] if a > 0 else [bm.verts.new((lambda h: h[0] + h[1] * b)(near.find_nearest(c + d * a))) for c, d, m in info])      # the lining follows the cloth, or it pokes out through its folds
         for v, s in zip(rows[-1], L): v.copy_from(s) if False else None
-    dl, ol = bm.verts.layers.deform.active, bm.verts.layers.float_vector["orig"]
+    dl, ol = bm.verts.layers.deform.active, bm.verts.layers.float_vector["orig"]; new_ = {v for q in rows[1:] for v in q}; cloth_ = [v for v in bm.verts if v not in new_]; kd = KDTree(len(cloth_)); [kd.insert(v.co, i_) for i_, v in enumerate(cloth_)]; kd.balance()
     for r in rows[1:]:
         for v, s in zip(r, L):
+            if r is rows[-1]: s = cloth_[kd.find(v.co)[1]]                         # moves with the cloth it lies behind
             v[ol] = s[ol]
             for k, w in s[dl].items(): v[dl][k] = w
     for i in range(n):
@@ -115,6 +137,9 @@ def shirt(c):
         for _ in range(4):
             q = [(L[i - 1].co + L[(i + 1) % len(L)].co) / 2 for i in range(len(L))]
             for v, p in zip(L, q): v.co = v.co.lerp(p, .45)
+    print('SHIRT slivers merged', slivers(bm))
+    low_ = [v for v in bm.verts if not v.is_boundary and v.co.z < HEM + .045]
+    for _ in range(8): bmesh.ops.smooth_vert(bm, verts=low_, factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=False)      # the band over the evened edge follows it: a dent there threw a hard dark fleck
     uvl = bm.loops.layers.uv.active
     for L in loops(bm):
         top = sum(v.co.z for v in L) / len(L) > NK[2] - .10 and abs(sum(v.co.x for v in L) / len(L)) < .05
@@ -122,6 +147,8 @@ def shirt(c):
             bm.normal_update(); lt = bm.faces.layers.int["tag"]; dl = bm.verts.layers.deform.active; n = len(L); Ls = set(L); info = []
             for v in L:
                 inn = [e.other_vert(v).co for e in v.link_edges if e.other_vert(v) not in Ls]; d = (v.co - sum(inn, Vector()) / len(inn)).normalized() if inn else Vector((0, 0, 1)); p, nn, _, dd = bv.find_nearest(v.co); up = (Vector((0, 0, 1)) - nn * nn.z).normalized(); info.append((v.co.copy(), (d * .4 + up * .6).normalized(), nn.copy()))
+            for _ in range(14): info = [((info[i][0] * 2 + info[i - 1][0] + info[(i + 1) % n][0]) / 4, (info[i][1] * 2 + info[i - 1][1] + info[(i + 1) % n][1]).normalized(), (info[i][2] * 2 + info[i - 1][2] + info[(i + 1) % n][2]).normalized()) for i in range(n)]      # one even ring: the cut leaves points a hair apart that lean differently, which showed as nicks
+            for v, q in zip(L, info): v.co = q[0]
             rows = [L]
             for a, b in ((.0010, .0030), (.0060, .0040), (.0150, .0030), (.0168, .0008), (.0140, -.0010), (.0, -.0030)): rows.append([bm.verts.new(p + d * a + nn * b) for p, d, nn in info])
             for r in rows[1:]:
@@ -185,7 +212,7 @@ def jeans(c):
     for s, sx in (("l", 1), ("r", -1)):
         h, k, a = H["thigh_" + s], H["calf_" + s], H["foot_" + s]; z = co[:, 2]; zz = [a[2], k[2], h[2]]; ax = np.stack([np.interp(z, zz, [a[i], k[i], h[i]]) for i in range(2)], 1); R = co[:, :2] - ax; l = np.maximum(np.linalg.norm(R, axis=1), 1e-6); th = np.arctan2(R[:, 0] * sx, -R[:, 1]); w = (np.sign(P[:, 0]) == sx) * ss(.84, .76, z); f = 0
         for z0, am, wd, tl, ph, lo in ((.128, .0075, .009, .010, .3, .35), (.158, .0070, .010, .014, 2.8, .30), (.190, .0062, .011, .016, 4.6, .25), (.226, .0050, .012, .020, 1.4, .15), (.268, .0038, .014, .022, 3.4, .1), (.318, .0026, .016, .024, 5.2, 0), (.468, .0042, .012, .020, 3.0, 0), (.505, .0052, .013, -.018, 3.3, 0), (.545, .0042, .014, .022, 2.8, 0), (.585, .0028, .016, .03, 3.6, 0), (.735, .0036, .015, .045, .6, 0), (.775, .0034, .016, .05, .2, 0)):
-            loc = lo + (1 - lo) * np.clip(.25 + .85 * np.cos(th - ph + (0 if s == "l" else .5)), 0, 1); c_ = z0 + tl * np.sin(th + ph) + .004 * np.sin(3 * th + ph); f = f + am * loc * (np.exp(-((z - c_) / wd) ** 2) - .55 * np.exp(-((z - c_ - 1.55 * wd) / (wd * .8)) ** 2))
+            loc = lo + (1 - lo) * np.clip(.25 + .85 * np.cos(th - ph + (0 if s == "l" else .5)), 0, 1); c_ = z0 + tl * np.sin(th + ph) + .004 * np.sin(3 * th + ph); f = f + 1.7 * am * loc * (np.exp(-((z - c_) / wd) ** 2) - .55 * np.exp(-((z - c_ - 1.55 * wd) / (wd * .8)) ** 2))
         dn[:, :2] += (R / l[:, None]) * (f * w * ss(HE + .004, HE + .020, z))[:, None]
     co = co + dn; c_ = ss(.105, .0, np.abs(co[:, 0])) * ss(.76, .845, co[:, 2]) * ss(.955, .87, co[:, 2]); co[:, 2] -= .046 * c_          # the rise hangs lower than the body's crotch
     o.data.vertices.foreach_set("co", co.ravel())
@@ -194,6 +221,7 @@ def jeans(c):
     for v in bm.verts:                                                        # never inside the leg; the foot is hidden by the shoe
         if v.co.z > .20: q, n, i, d = bv.find_nearest(v.co); s_ = (v.co - q).dot(n); v.co = v.co + n * max(0, .005 - s_) if d < .06 else v.co
     bm.to_mesh(o.data); bm.free(); thin(o, .62); bm = bmesh.new(); bm.from_mesh(o.data)
+    print('JEANS slivers merged', slivers(bm))
     uvl = bm.loops.layers.uv.active; print('JEANS loops', [(len(L), tuple(round(x, 2) for x in L[0].co)) for L in loops(bm)])
     for L in loops(bm): hem(bm, L, T["jeans"], T, .004, back=.03, uvl=uvl)
     bm.normal_update(); bm.to_mesh(o.data); bm.free(); return o

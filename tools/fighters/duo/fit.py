@@ -97,15 +97,15 @@ def targets(f, S, fine):
     for i, (a, b) in zip(MID, tr.PROF): add(i, 0., tr.py(a), tr.fz(b - tr.DY))
     c, r = ballpos(); up, lo = [np.array(sorted(q)) for q in (tr.LID_UP, tr.LID_LO)]; d0, d1 = up[0, 0], up[-1, 0]
     for i, k, u, dx, dz, rr in zip(f.rim, f.rimf, f.rimup, f.rimdx, f.rimdz, f.rimr):              # lids lie on the eyeball and keep their thickness
-        d = d0 + (d1 - d0) * k; y = np.interp(d, up[:, 0], up[:, 1]) if u else np.interp(d, lo[:, 0], lo[:, 1]); x, z = d * px + dx, tr.fz(y) + dz; R = r + .0006 + rr * .7 * r + .0030 * np.clip(1 - k / .25, 0, 1) ** 1.5; h = R * R - (x - c[0]) ** 2 - (z - c[2]) ** 2; w_ = np.clip((k - .82) / .18, 0, 1) ** 2; add(i, x, (c[1] - np.sqrt(max(h, 9e-6))) * (1 - w_) + tr.py(tr.CORNER_PX) * w_, z, 1.0 if fine else .3)
+        d = d0 + (d1 - d0) * k; y = np.interp(d, up[:, 0], up[:, 1]) if u else np.interp(d, lo[:, 0], lo[:, 1]); x, z = d * px + dx, tr.fz(y) + dz; R = r + .0006 + (.0030 if u else .0010) * np.sin(np.pi * np.clip(k, 0, 1)) ** .7 + rr * .7 * r + .0030 * np.clip(1 - k / .25, 0, 1) ** 1.5; h = R * R - (x - c[0]) ** 2 - (z - c[2]) ** 2; w_ = np.clip((k - .82) / .18, 0, 1) ** 2; add(i, x, (c[1] - np.sqrt(max(h, 9e-6))) * (1 - w_) + tr.py(tr.CORNER_PX) * w_, z, 1.0 if fine else .3)
     if fine:                                                                                     # the fold: one row of points tucked in along it, the next row hangs over it
         cr = np.array(tr.CREASE, float); B = f.base
-        for row, dy, over in ((f.fold, -1.2, .0003), (f.over, .5, .0024)):
+        for row, dy, over in ((f.fold, -1.2, .0005), (f.over, .5, .0013)):
             u_ = (B[row][:, 0] - B[row[0], 0]) / (B[row[-1], 0] - B[row[0], 0])
             for i, k in zip(row, u_):
                 if k > .90: continue
-                d = cr[0, 0] + (cr[-1, 0] - cr[0, 0]) * k; e = np.sin(np.pi * np.clip(k, .06, .94)) ** .5; x, z = d * px, tr.fz(np.interp(d, cr[:, 0], cr[:, 1]) + dy * e); R = r + .0006 + over * e + .003 * np.clip(1 - k / .25, 0, 1) ** 1.5; h = R * R - (x - c[0]) ** 2 - (z - c[2]) ** 2; w_ = np.clip((k - .82) / .18, 0, 1) ** 2; add(i, x, (c[1] - np.sqrt(max(h, 9e-6))) * (1 - w_) + tr.py(tr.CORNER_PX) * w_, z, 1.)
-    for v in (7767, 7768, 7769, 7770, 7771, 7772): add(v, 43.5 * px, tr.py(276), None, .8)          # pink inner corner: ends behind the eyeball
+                d = cr[0, 0] + (cr[-1, 0] - cr[0, 0]) * k; e = np.sin(np.pi * np.clip(k, .06, .94)) ** .5; x, z = d * px, tr.fz(np.interp(d, cr[:, 0], cr[:, 1]) + dy * e); R = r + .0027 + .0012 * e + over * e + .003 * np.clip(1 - k / .25, 0, 1) ** 1.5; h = R * R - (x - c[0]) ** 2 - (z - c[2]) ** 2; w_ = np.clip((k - .82) / .18, 0, 1) ** 2; add(i, x, (c[1] - np.sqrt(max(h, 9e-6))) * (1 - w_) + tr.py(tr.CORNER_PX) * w_, z, 1.)
+    for v in (7767, 7768, 7769, 7770, 7771, 7772): add(v, 43.5 * px, tr.py(279), None, .8)          # pink inner corner: ends behind the eyeball
     for v in (13360, 13361, 13363, 13364, 13365): add(v, 40.5 * px, tr.py(271), None, .5)
     add(f.cor, 61 * px, tr.py(tr.MOUTH_CORNER_Y), tr.fz(514))
     for v, (tx, ty, s_) in list(tr.NOSE.items())[: None if fine else 5]: add(v, tx * px, tr.py(s_), tr.fz(ty), .8)

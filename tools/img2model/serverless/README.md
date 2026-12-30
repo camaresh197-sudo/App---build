@@ -18,20 +18,10 @@ Deploy full-scale GPU Image-to-3D + native PBR synthesis behind a scale-to-zero 
    pip install modal
    modal setup
    ```
-2. *(Optional, recommended for apps)* Store a bearer API token:
+2. Deploy with a key (required; without one every request is refused):
    ```bash
-   modal secret create img2model-api-key IMG2MODEL_API_KEY="replace-with-random-secret"
-   ```
-3. Deploy (default: MIT `trellis2` on L40S 48 GB; weights persist on a Modal Volume `img2model-hf-cache`):
-   ```bash
-   # Open dev deploy:
-   modal deploy tools/img2model/serverless/modal_app.py
-
-   # Auth-protected deploy:
-   IMG2MODEL_USE_SECRET=1 modal deploy tools/img2model/serverless/modal_app.py
-
-   # Or deploy Hunyuan3D-2.1 + Paint PBR instead:
-   IMG2MODEL_GPU_FLAVOR=hunyuan21 IMG2MODEL_USE_SECRET=1 modal deploy tools/img2model/serverless/modal_app.py
+   python tools/img2model/serverless/secure_deploy.py          # both apps, key saved to ~/.img2model_key
+   python tools/img2model/serverless/secure_deploy.py --new    # replace a leaked key
    ```
 Modal prints your live base URL: `https://<workspace>--img2model-gpu-api.modal.run`.
 

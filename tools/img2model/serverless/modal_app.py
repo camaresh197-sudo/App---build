@@ -4,9 +4,8 @@ Deploy in 2 commands (from repo root):
   pip install modal && modal setup
   modal deploy tools/img2model/serverless/modal_app.py
 
-Optional API key protection (recommended before exposing to a public app):
-  modal secret create img2model-api-key IMG2MODEL_API_KEY="your-strong-random-token"
-  IMG2MODEL_USE_SECRET=1 modal deploy tools/img2model/serverless/modal_app.py
+API key (required: every request needs "Authorization: Bearer <key>"):
+  python tools/img2model/serverless/secure_deploy.py     # makes the key and deploys both apps
 
 Choose which model container to bake into the image (default: MIT TRELLIS.2-4B):
   IMG2MODEL_GPU_FLAVOR=trellis2 modal deploy tools/img2model/serverless/modal_app.py
@@ -28,7 +27,6 @@ import modal
 APP_NAME = os.environ.get("IMG2MODEL_MODAL_APP", "img2model-gpu")
 GPU_TYPE = os.environ.get("IMG2MODEL_MODAL_GPU", "L40S")  # 48GB VRAM fits TRELLIS.2-4B & Hunyuan3D-2.1+Paint
 GPU_FLAVOR = os.environ.get("IMG2MODEL_GPU_FLAVOR", "trellis2")  # "trellis2" (MIT) | "hunyuan21"
-USE_SECRET = os.environ.get("IMG2MODEL_USE_SECRET", "0") == "1"
 USE_HF_SECRET = os.environ.get("IMG2MODEL_HF_SECRET", "0") == "1"
 
 HERE = Path(__file__).resolve().parent
@@ -37,7 +35,8 @@ HF_CACHE_DIR = "/root/.cache/huggingface"
 app = modal.App(APP_NAME)
 hf_volume = modal.Volume.from_name("img2model-hf-cache", create_if_missing=True)
 
-_SECRETS = [modal.Secret.from_name("img2model-api-key")] if USE_SECRET else []
+# Always attached: an app without the key must not deploy. (An env switch here never reached the container.)
+_SECRETS = [modal.Secret.from_name("img2model-api-key")]
 # Always include hf-token unconditionally so local deploy and remote container hydration see identical Modal deps.
 _GPU_SECRETS = [modal.Secret.from_name("hf-token")] + _SECRETS
 

@@ -54,7 +54,8 @@ def test_schema_and_auth() -> None:
     assert verify_bearer_token("Bearer secret123", expected_token="secret123")
     assert not verify_bearer_token("Bearer wrong", expected_token="secret123")
     assert not verify_bearer_token(None, expected_token="secret123")
-    assert verify_bearer_token(None, expected_token="")
+    assert not verify_bearer_token(None, expected_token="")
+    assert not verify_bearer_token("Bearer anything", expected_token="")
     print("PASS test_schema_and_auth: validation and Bearer auth verified")
 
 

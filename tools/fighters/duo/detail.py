@@ -86,7 +86,7 @@ def smooth_area(co, edges, w, n):
     return co
 
 
-def nose_shape(co, edges, nos):
+def nose_shape(co, edges, nos, nr):
     """the side outline exactly as traced, and the nostrils a little deeper"""
     d = np.abs(co[:, 0]) / tr.PX; z = co[:, 2]; want = np.array(tr.PROF_NOSE, float); zz = tr.fz(want[:, 0] - tr.DY); yy = tr.py(want[:, 1] - 1.0)
     mid = np.nonzero((d < 9) & (co[:, 1] < -.150) & (z > zz.min() - .004) & (z < zz.max() + .004))[0]; bins = np.linspace(zz.min(), zz.max(), 26); have, at = [], []
@@ -98,22 +98,59 @@ def nose_shape(co, edges, nos):
     front = np.interp(z, bins, have); w = (1 - S_(8, 34, d)) * (1 - S_(.004, .017, co[:, 1] - front)) * S_(zz.min() - .002, zz.min() + .006, z) * (1 - S_(zz.max() - .008, zz.max(), z))
     co = co.copy(); co[:, 1] += np.interp(z, bins, delta) * w
     up = S_(0, 1, nos) * (co[:, 1] < -.135); co[:, 2] += tr.NOSTRIL_UP * up
+    s = (co[:, 1] - tr.Y0) / tr.PX + tr.X0; h = (tr.EYE_Z - co[:, 2]) / tr.PX + tr.EYE_PX + tr.DY; (d0, s0), (d1, s1) = tr.NOSTRIL_AXIS; c = d0 + (d1 - d0) * np.clip((s - s0) / (s1 - s0), 0, 1)
+    hole = (1 - S_(1.8, 4.6, np.abs(d - c))) * S_(196, 204, s) * (1 - S_(219, 227, s)) * (h > 450) * (h < 471) * (nr[:, 2] < .15); co[:, 2] += tr.NOSTRIL_RISE * tr.PX * hole      # a real opening, not a dent
+    lobe = np.exp(-((d - 33) / 7.5) ** 2 - ((s - 230) / 9.5) ** 2) * S_(444, 461, h) * (1 - S_(467, 474, h)) * (1 - hole); co[:, 2] -= tr.WING_DROP * tr.PX * lobe; pinch = np.exp(-((d - 28.5) / 4.5) ** 2) * S_(200, 212, s) * (1 - S_(231, 239, s)) * S_(452, 460, h) * (1 - S_(474, 480, h)); co[:, 0] -= np.sign(co[:, 0]) * tr.WING_IN * tr.PX * pinch      # each wing ends in a round lobe
+    wb = np.array(tr.WING_BACK, float); s = (co[:, 1] - tr.Y0) / tr.PX + tr.X0; h = (tr.EYE_Z - co[:, 2]) / tr.PX + tr.EYE_PX + tr.DY; co[:, 1] += tr.PX * np.interp(h, wb[:, 0], wb[:, 1]) * S_(220, 236, s) * (1 - S_(247, 266, s)) * S_(17, 26, d) * (1 - S_(42, 58, d))      # the ball of each wing reaches back over the cheek
+    fo = np.array(tr.CHEEK_FOLD, float); s = (co[:, 1] - tr.Y0) / tr.PX + tr.X0; co += nr * (-.0007 * np.exp(-((s - np.interp(h, fo[:, 1], fo[:, 0])) / 3.2) ** 2) * S_(440, 450, h) * (1 - S_(474, 488, h)) * S_(38, 44, d) * (1 - S_(70, 84, d)))[:, None]
     line_ = np.array([(tr.py(a), tr.fz(b - tr.DY)) for a, b in tr.ALA_CREASE]); q = co[:, 1:]; dist = np.full(len(co), 9.0)
     for a, b in zip(line_[:-1], line_[1:]): t = np.clip(((q - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1); dist = np.minimum(dist, np.linalg.norm(q - a - t[:, None] * (b - a), axis=1))
     sl = np.array([(a * tr.PX, tr.fz(b)) for a, b in tr.SILL]); q2 = np.stack([np.abs(co[:, 0]), co[:, 2]], 1); ds = np.full(len(co), 9.0)
     for a, b in zip(sl[:-1], sl[1:]): t = np.clip(((q2 - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1); ds = np.minimum(ds, np.linalg.norm(q2 - a - t[:, None] * (b - a), axis=1))
     near_ = (np.abs(co[:, 1] - np.median(co[(ds < .002) & (co[:, 1] < -.150), 1])) < .006) & (co[:, 1] < -.150); roll = np.clip(1 - (ds / .0026) ** 2, 0, 1) ** 2 * near_
     co[:, 1] -= .0010 * roll; co[:, 2] += .0007 * roll
-    side = S_(.008, .012, np.abs(co[:, 0])) * (1 - S_(.026, .030, np.abs(co[:, 0]))) * (co[:, 1] < -.150); co[:, 0] -= np.sign(co[:, 0]) * .00022 * np.clip(1 - (dist / .0034) ** 2, 0, 1) ** 2 * side      # the fold that rounds the ala off
+    side = S_(.008, .012, np.abs(co[:, 0])) * (1 - S_(.026, .030, np.abs(co[:, 0]))) * (co[:, 1] < -.150); co[:, 0] -= np.sign(co[:, 0]) * .0004 * np.clip(1 - (dist / .0034) ** 2, 0, 1) ** 2 * side      # the fold that rounds the ala off
     return co
+
+
+def grown(on, edges, k):
+    """the points on, and k rings of neighbours"""
+    on = on.copy()
+    for _ in range(k): g = on.copy(); g[edges[on[edges[:, 0]], 1]] = True; g[edges[on[edges[:, 1]], 0]] = True; on = g
+    return on
+
+
+def throat(co, edges):
+    """one smooth round neck under the chin, in place of a thin ridge with deep hollows beside it"""
+    co = co.copy(); n = len(co); T_ = np.array(tr.THROAT, float); C_ = np.array(tr.CREASE_LOW, float); cr = lambda d: np.interp(d, C_[:, 0], C_[:, 1])
+    side = lambda c: (np.abs(c[:, 0]) / tr.PX, (c[:, 1] - tr.Y0) / tr.PX + tr.X0, (tr.EYE_Z - c[:, 2]) / tr.PX + tr.EYE_PX + tr.DY)
+    front = lambda d, h: np.interp(h, T_[:, 1], T_[:, 0]) + 116 * (1 - np.sqrt(1 - np.minimum(d / 122, .97) ** 2))
+    d, s, h = side(co); w = (1 - S_(82, 110, d)) * (1 - S_(690, 765, h)); hh = np.maximum(h, cr(d)); on = (s > front(d, hh) + .5) & (h > cr(d) - 34) & (s < 485) & (w > .01)
+    seed = on & (np.abs(d - 20) < 14) & (np.abs(h - 680) < 25)
+    while True:
+        g = seed.copy(); a, b = edges[:, 0], edges[:, 1]; g[b[seed[a]]] = True; g[a[seed[b]]] = True; g &= on
+        if g.sum() == seed.sum(): break
+        seed = g
+    on = seed; q = co.copy(); q[on, 1] = tr.py(front(d, hh)[on]); q[on, 2] = tr.fz(hh[on] - tr.DY); deg = np.maximum(np.bincount(edges.ravel(), minlength=n), 1)[:, None]
+    for _ in range(80):
+        m = np.zeros_like(q); np.add.at(m, edges[:, 0], q[edges[:, 1]]); np.add.at(m, edges[:, 1], q[edges[:, 0]]); q[on] = .4 * q[on] + .6 * (m / deg)[on]; d1, s1, h1 = side(q); low = on & (h1 > cr(d1) - 1); q[low, 1] = tr.py(front(d1, h1)[low])
+    co += (q - co) * (w * on)[:, None]; d, s, h = side(co); print("throat points moved", int(on.sum()))
+    co = smooth_area(co, edges, np.exp(-((h - cr(d)) / 9) ** 2) * (np.abs(s - front(d, cr(d))) < 26) * (d < 112), 8)
+    neck = S_(4, 14, h - cr(d)) * (1 - S_(730, 765, h)) * (s < 470) * (d < 122); corner = np.exp(-((d - 104) / 20) ** 2 - ((h - 572) / 26) ** 2) * S_(372, 390, s) * (1 - S_(440, 462, s)) * grown(on, edges, 5)
+    return smooth_area(co, edges, np.clip(.8 * neck + corner, 0, 1), 30)
+
+
+def chin_out(co):
+    """the solve leaves the chin some 5 mm behind the profile in the picture: bring it out to the traced line"""
+    d = np.abs(co[:, 0]) / tr.PX; h = (tr.EYE_Z - co[:, 2]) / tr.PX + tr.EYE_PX; co = co.copy(); co[:, 1] -= .0046 * S_(546, 566, h) * (1 - S_(592, 622, h)) * (1 - S_(16, 74, d)) * (co[:, 1] < -.10); return co
 
 
 def corner_tuck(co):
     """the skin at the inner eye corner may only just show in front of the eyeball, not swell over it"""
     px = tr.PX; bx, by, bf, br = tr.BALL; cy, cz = tr.py(bf) + br, tr.fz(by); up, lo = [np.array(sorted(q)) for q in (tr.LID_UP, tr.LID_LO)]
     d = np.abs(co[:, 0]) / px; y = (tr.EYE_Z - co[:, 2]) / px + tr.EYE_PX; h = br ** 2 - (np.abs(co[:, 0]) - bx * px) ** 2 - (co[:, 2] - cz) ** 2
-    inside = (h > 0) & (d > 33) & (d < 62) & (y > np.interp(d, up[:, 0], up[:, 1]) + .8) & (y < np.interp(d, lo[:, 0], lo[:, 1]) - .8)
-    ball = cy - np.sqrt(np.maximum(h, 0)); back = S_(42, 47, d); lim = ball - .0004 + back * .0014
+    inside = (h > 0) & (d > 33) & (d < 62) & (y > np.interp(d, up[:, 0], up[:, 1]) + .3) & (y < np.interp(d, lo[:, 0], lo[:, 1]) - .3)
+    ball = cy - np.sqrt(np.maximum(h, 0)); back = S_(41, 46, d); lim = ball - .0004 + back * .0024
     co = co.copy(); m = inside & (co[:, 1] < lim); co[m, 1] = lim[m]; print("corner points tucked", int(m.sum())); return co
 
 
@@ -121,7 +158,7 @@ def apply(me):
     """me: a mesh with a point float attribute 'ear' and colour 'c' -> refined in place"""
     bm = bmesh.new(); bm.from_mesh(me); jaw_edges(bm); lip_edges(bm); bm.normal_update(); bm.verts.index_update()
     co = np.array([v.co for v in bm.verts]); nr = np.array([v.normal for v in bm.verts]); edges = np.array([(e.verts[0].index, e.verts[1].index) for e in bm.edges]); lay = bm.verts.layers.float["ear"]; ear = np.array([v[lay] for v in bm.verts]); ln_ = bm.verts.layers.float["nos"]; nos = np.array([v[ln_] for v in bm.verts])
-    co, cav = ear_shape(co, edges, ear, nr); co = nose_shape(co, edges, nos); co = corner_tuck(co); co = jaw_shape(co); co, lu, lv, hollow = lip_shape(co, nr); kc = np.exp(-(((np.abs(co[:, 0]) - 61 * tr.PX) ** 2 + (co[:, 2] - tr.fz(514)) ** 2) / .0048 ** 2)) * (co[:, 1] < -.135); co = smooth_area(co, edges, kc, 30); co = smooth_area(co, edges, S_(2.5, 6, lv) * (1 - S_(20, 28, lv)) * (1 - S_(85, 100, np.abs(co[:, 0]) / tr.PX)) * S_(.1, .4, -nr[:, 1]) * (co[:, 1] < -.13), 14)
+    co, cav = ear_shape(co, edges, ear, nr); co = nose_shape(co, edges, nos, nr); co = corner_tuck(co); co = chin_out(jaw_shape(co)); co = throat(co, edges); co, lu, lv, hollow = lip_shape(co, nr); kc = np.exp(-(((np.abs(co[:, 0]) - 61 * tr.PX) ** 2 + (co[:, 2] - tr.fz(514)) ** 2) / .0048 ** 2)) * (co[:, 1] < -.135); co = smooth_area(co, edges, kc, 30); co = smooth_area(co, edges, S_(2.5, 6, lv) * (1 - S_(20, 28, lv)) * (1 - S_(85, 100, np.abs(co[:, 0]) / tr.PX)) * S_(.1, .4, -nr[:, 1]) * (co[:, 1] < -.13), 14)
     low, u = signed(co[:, 1:], line()); on = (np.abs(low) < .0009) & (u > .12) & (u < .95) & (np.abs(co[:, 0]) > .012) & (co[:, 1] < -.04)
     cr = bm.edges.layers.float.get("crease_edge") or bm.edges.layers.float.new("crease_edge"); bm.edges.index_update()
     for e in bm.edges:

@@ -89,7 +89,7 @@ def body():
     a, b, h = [np.array(q) * [1, 1, 1] for q in D["arm"][0]]; Q = P * [1, 1, 1]; Q[..., 0] = x; v = h - b; t = ((Q - b) @ v) / (v @ v); nail = ss(.35, .7, muv("mpfb_fingernails.jpg", U)) * (t > 1); A = mix(A, hx("c27a62"), .30 * ss(1.25, 1.75, t)); A = mix(A, hx("bf7860"), .25 * g2(t, .10))
     up = ss(.1, .6, no[..., 2]); vein = np.abs(noise(P, 38)) ; A = mix(A, hx("9d8a86"), .20 * ss(.10, .0, vein) * ss(.3, .8, t) * up); H += .0004 * ss(.12, .0, vein) * ss(.3, .8, t) * ss(1.45, 1.2, t) * up                                             # veins on forearm and back of the hand
     hair = noise(np.stack([Q @ np.cross(v / np.linalg.norm(v), [0, 0, 1.]), Q @ v / np.linalg.norm(v) * .10, P[..., 2]], -1), 700); A = mix(A, hx("6b442c"), .26 * ss(.75, 1.3, hair) * ss(.05, .3, t) * ss(1.0, .8, t) * ss(-.3, .4, no[..., 2]))
-    kn = np.abs(((t * 9.5) % 1) - .5); H -= .00012 * ss(.09, 0, kn) * ss(1.3, 1.5, t); A = mix(A, hx("e3b3a0"), .75 * nail); R -= .22 * nail; k = tg == T["sock"]; A[k] = hx("222226"); write("body", A, H, R, np.zeros_like(R), ao, P, mask)
+    kn = np.abs(((t * 9.5) % 1) - .5); H -= .00012 * ss(.09, 0, kn) * ss(1.3, 1.5, t); A = mix(A, hx("e3b3a0"), .75 * nail); R -= .22 * nail; k = tg == T["sock"]; A[k] = hx("222226"); write("body", A * .93, H, R, np.zeros_like(R), ao, P, mask)
 
 
 # ================================================================= cloth: red shirt with my own mask print, washed black jeans
@@ -99,17 +99,27 @@ def shirt_print(X, Z):
     f = np.abs(((a / (2 * math.pi) * n) % 1) - .5) * 2                                   # 0 between spokes, 1 on them: rings sag towards the middle
     for k in range(1, 8): q = out * (k / 7) ** 1.15; lines = np.maximum(lines, ss(.0017, .0008, np.abs(r - q * (.90 + .10 * f ** 2))))
     lines = lines * ss(out + .001, out - .001, r * (1 / (.90 + .10 * f ** 2)) * .995); x = np.abs(X)
-    def eye(g):                                                                         # swept teardrop, wide end outside
-        u, w = x - .0600, Z - .004; t = math.radians(32); p, q = u * math.cos(t) + w * math.sin(t), -u * math.sin(t) + w * math.cos(t); s = np.clip((p + .052) / .104, 0, 1); top = .0330 * np.sin(math.pi * s ** 1.15) ** .80 + .006 * s; bot = -.0370 * np.sin(math.pi * s ** 1.05) ** .85 - .001; return np.minimum(np.minimum(top - q, q - bot), np.minimum(p + .052, .052 - p) * 1.0) - g
-    return lines, ss(-.0006, .0006, eye(0)), ss(-.0006, .0006, eye(.0105))
+    from PIL import ImageDraw
+    def lens(pts):                                                                      # a smooth closed shape through these points (mm from the middle, right side), mirrored
+        q = np.array(pts, float); k = len(q); t = np.arange(k * 16) / 16; j = t.astype(int); w = (t - j)[:, None]; p0, p1, p2, p3 = [q[(j + o_) % k] for o_ in (-1, 0, 1, 2)]; c_ = .5 * (2 * p1 + (p2 - p0) * w + (2 * p0 - 5 * p1 + 4 * p2 - p3) * w ** 2 + (3 * p1 - p0 - 3 * p2 + p3) * w ** 3)
+        im = Image.new("L", (2400, 2400)); ImageDraw.Draw(im).polygon([(1200 + 10 * u, 1200 - 10 * v) for u, v in c_], fill=255); m = nd.gaussian_filter(np.asarray(im, float) / 255, 4); return nd.map_coordinates(m, [1200 - Z * 1e4, 1200 + x * 1e4], order=1, mode="constant")
+    return lines, lens([(12, -24), (24, 2), (44, 22), (70, 42), (96, 58), (100, 36), (96, 10), (86, -17), (64, -36), (38, -42), (20, -36)]), lens([(27, -16), (40, 2), (60, 17), (84, 29), (85, 10), (77, -11), (59, -24), (39, -25)])
 
+
+def folds(th, z, rows):
+    """soft cloth folds round a tube: (height, depth, width, tilt, where it is deepest (angle), how far round it goes)"""
+    f = 0
+    for i, (z0, am, wd, tl, ph, go) in enumerate(rows): c_ = z0 + tl * np.sin(th - ph) + .22 * wd * np.sin(5 * th + 7 * i); f = f + am * np.clip(go + (1 - go) * np.cos(th - ph), 0, 1) ** 1.3 * (np.exp(-((z - c_) / wd) ** 2) - .6 * np.exp(-((z - c_ + 1.6 * wd) / (wd * .8)) ** 2))
+    return f
 
 def cloth():
     N = int(2048 * SC); (P, O, no, ao), tg = load(["Shirt", "Jeans"], N); mask = tg >= 0; ao = ao[..., 0]; P = fill(P, mask).astype(float); O = fill(O, mask).astype(float); no = fill(no, mask); x, y, z = [P[..., i] for i in range(3)]; ax = np.abs(x); sh = (tg == T["shirt"]) | (tg == T["collar"]); A = np.zeros(P.shape); H = np.zeros(x.shape); R = np.full(x.shape, .86)
     # shirt
     a = np.broadcast_to(hx("9c2023"), P.shape).copy(); n = fbm(P, 11); a = mix(a, hx("7c1519"), .55 * ss(.05, .9, n)); a = mix(a, hx("b8403c"), .42 * ss(.05, .9, -n)); a = mix(a, hx("5f1115"), .22 * ss(.3, 1.0, fbm(P + 5, 34))); a = mix(a, hx("c25a52"), .20 * ss(.45, 1.1, noise(P * [1, 1, .35], 95))); a *= (1 + .05 * noise(P, 900))[..., None]
-    ln, bk, wh = shirt_print(x, z - 1.268); fr = (no[..., 1] < -.12) & (ax < .16); worn = ss(-1.1, -.3, noise(P, 170) + .5 * noise(P, 420)); a = mix(a, hx("37090d"), .88 * ln * fr * (1 - bk) * worn); a = mix(a, hx("131114"), .95 * bk * fr * (.9 + .1 * worn)); a = mix(a, hx("e9e6e0"), .96 * wh * fr * worn)
+    ln, bk, wh = shirt_print(x, z - 1.325); fr = (no[..., 1] < -.12) & (ax < .16); worn = ss(-1.1, -.3, noise(P, 170) + .5 * noise(P, 420)); a = mix(a, hx("37090d"), .88 * ln * fr * (1 - bk) * worn); a = mix(a, hx("131114"), .95 * bk * fr * (.94 + .06 * worn)); a = mix(a, hx("dfdcd8"), .96 * wh * fr * (.93 + .07 * worn))
     h = .00012 * np.sin(x * 5200) * np.sin(z * 5200) + .00035 * fbm(P, 60); wr = noise(np.stack([x * .9, y * .9, z * 2.2], -1), 16) + .6 * noise(np.stack([x * 1.6 + z, y, z * 1.4], -1), 24, 4); h += .0014 * np.abs(wr) ** 1.4 * ss(1.02, 1.12, 2.30 - z)                                   # soft creases
+    ts = np.arctan2(x, -(y - .005)); rows = [(.975, .0032, .010, .010, .5, .25), (1.000, .0036, .011, .016, -.8, .2), (1.030, .0034, .012, -.018, .9, .1), (1.062, .0030, .013, .020, -.3, .0), (1.100, .0024, .014, -.022, .5, -.1), (.985, .0036, .011, .014, 2.8, .2), (1.018, .0038, .012, -.016, -2.7, .15), (1.055, .0034, .013, .020, 2.6, .05), (1.095, .0026, .014, -.024, -2.9, -.05), (1.150, .0018, .016, .030, 1.5, -.3), (1.150, .0018, .016, -.030, -1.5, -.3)]
+    fo = folds(ts, z, rows) * (np.abs(O[..., 0]) < .20); h = h + .8 * fo; fo = nd.gaussian_filter(fo, 1.5); lowz = ss(1.24, 1.08, z); a = a * ((.95 - .13 * lowz) * (1 + .03 * np.clip(fo / .0034, 0, 1) - .30 * np.clip(-fo / .0020 - .1, 0, 1)))[..., None]      # the slack over the waistband lies in swags
     HEM = float(D["HEM"]); zz = O[..., 2]; seam = lambda d, w=.0009: g2(d, w); st = lambda u: (np.sin(u * 2100) > -.35)
     for off in (.018, .0225): k = seam(zz - HEM - off, .0007) * st(np.arctan2(x, -y) * .16); h -= .0004 * k; a = mix(a, hx("6d1216"), .55 * k)
     arm = D["arm"][0]; Q = O.copy(); Q[..., 0] = np.abs(Q[..., 0]); v = arm[1] - arm[0]; t = ((Q - arm[0]) @ v) / (v @ v); al = np.linalg.norm(v)
@@ -117,8 +127,10 @@ def cloth():
     k = seam(np.abs(O[..., 0]) - .166 - .10 * (O[..., 2] - 1.42), .0016) * (O[..., 2] > 1.24); h -= .0009 * k; a = mix(a, hx("5c0f13"), .40 * k)                                     # armhole seam
     co = tg == T["collar"]; rib = np.sin(np.arctan2(x, -(y + .01)) * 190); h = np.where(co, .0005 * rib, h); a = np.where(co[..., None], a * (.90 + .07 * rib)[..., None], a); A[sh] = a[sh]; H[sh] = h[sh]
     # jeans: washed black denim
-    j = ~sh; sx = np.sign(x); leg = D["leg"][0]; axx = np.interp(z, [leg[2][2], leg[1][2], leg[0][2]], [leg[2][0], leg[1][0], leg[0][0]]); axy = np.interp(z, [leg[2][2], leg[1][2], leg[0][2]], [leg[2][1], leg[1][1], leg[0][1]]); u, w = ax - axx, y - axy; th = np.arctan2(u, -w); a = np.broadcast_to(hx("262526"), P.shape).copy(); tw = np.sin((th * .085 + z) * 3600) * np.sin((th * .085 - z * .3) * 5200); a = mix(a, hx("4a494b"), .20 * ss(.0, 1, tw)); fade = g2(th - .1, .62) * (g2(z - .72, .13) * .75 + g2(z - .50, .075) * .55 + g2(z - .33, .10) * .30); seat = g2(np.abs(th) - 2.7, .7) * g2(z - .90, .07) * .4; a = mix(a, hx("5a5756"), np.clip(fade + seat, 0, 1) * (.62 + .30 * fbm(P, 60))); a = mix(a, hx("171718"), .35 * ss(.1, .9, fbm(P + 4, 14)))
-    wh = g2(((z - .86 + .35 * (ax - .03)) * 26 % 1) - .5, .16) * ss(.80, .84, z) * ss(.91, .885, z) * (w < 0) * ss(.03, .06, ax); a = mix(a, hx("716d6b"), .22 * wh); h = .00010 * tw; cr = noise(np.stack([th * .07, z * 1.0, 0 * z], -1), [26, 26, 62]) ; h += .0010 * np.abs(cr) ** 1.3 * (.35 + ss(.30, .12, z) + g2(z - .52, .07)); fr = ss(.02, -.02, w)
+    j = ~sh; sx = np.sign(x); leg = D["leg"][0]; axx = np.interp(z, [leg[2][2], leg[1][2], leg[0][2]], [leg[2][0], leg[1][0], leg[0][0]]); axy = np.interp(z, [leg[2][2], leg[1][2], leg[0][2]], [leg[2][1], leg[1][1], leg[0][1]]); u, w = ax - axx, y - axy; th = np.arctan2(u, -w); a = np.broadcast_to(hx("1c1b1b"), P.shape).copy(); tw = np.sin((th * .085 + z) * 3600) * np.sin((th * .085 - z * .3) * 5200); a = mix(a, hx("3a393a"), .20 * ss(.0, 1, tw)); fade = g2(th - .1, .62) * (g2(z - .72, .13) * .75 + g2(z - .50, .075) * .55 + g2(z - .33, .10) * .30); seat = g2(np.abs(th) - 2.7, .7) * g2(z - .90, .07) * .4; a = mix(a, hx("4d4a48"), np.clip(fade + seat, 0, 1) * (.58 + .34 * fbm(P, 60))); a = mix(a, hx("111112"), .45 * ss(.1, .9, fbm(P + 4, 14)))
+    wh = g2(((z - .86 + .35 * (ax - .03)) * 26 % 1) - .5, .16) * ss(.80, .84, z) * ss(.91, .885, z) * (w < 0) * ss(.03, .06, ax); a = mix(a, hx("716d6b"), .22 * wh); fr_ = np.where(x > 0, 0, .5); rows = [(.125, .0050, .0065, .008, .3, .5), (.146, .0052, .007, -.010, 2.6, .45), (.168, .0050, .0075, .011, -1.6, .4), (.192, .0044, .008, -.012, .9, .35), (.220, .0036, .009, .014, -2.4, .25), (.252, .0028, .010, .016, 1.6, .1), (.290, .0020, .012, .018, -.6, 0), (.455, .0034, .009, .016, 3.0, .15), (.482, .0040, .010, -.018, 2.7, .2), (.512, .0042, .010, .016, -2.8, .2), (.545, .0036, .011, .022, 2.9, .1), (.500, .0022, .010, .012, -.4, -.1), (.530, .0022, .011, -.014, .5, -.1), (.580, .0024, .013, -.026, 3.0, 0), (.735, .0024, .012, .040, -.9, -.1), (.770, .0028, .013, .050, -.9, -.1), (.805, .0028, .013, .056, -.8, -.1), (.790, .0024, .012, .030, 2.9, 0)]
+    fo = folds(th + fr_, z, rows); a = a * ((1 - .20 * ss(.70, .45, z) - .12 * ss(.76, .86, z)) * (1 + np.clip(fo / .0042 - .1, -1, 1) * .62))[..., None] * np.array([1.03, .985, .92]); a = mix(a, hx("575350"), .42 * ss(.45, 1.1, fo / .0042))      # worn pale along the ridges, dark in the hollows
+    h = .00010 * tw + .85 * fo; cr = noise(np.stack([th * .07, z * 1.0, 0 * z], -1), [26, 26, 62]) ; h += .0010 * np.abs(cr) ** 1.3 * (.35 + ss(.30, .12, z) + g2(z - .52, .07)); fr = ss(.02, -.02, w)
     ST = hx("6f5a43")
     def stitch(d, run, s=.0008, depth=.0005): global_ = seam(d, s) * (np.sin(run * 1500) > -.2); return global_
     def line(a, h, d, run, dbl=True, ridge=.0010):

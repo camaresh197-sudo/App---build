@@ -13,9 +13,9 @@ def mat(d, n, strand=False, two=False):
     else: s = t.nodes.new("ShaderNodeSeparateColor"); L(tex(n + "_orm", True).outputs[0], s.inputs[0]); L(s.outputs[1], b.inputs["Roughness"]); L(s.outputs[2], b.inputs["Metallic"])
     m.use_backface_culling = not (strand or two); return m
 def assign(d):
-    M = {n: mat(d, n, n == "strand", n == "head") for n in ("body", "head", "cloth", "gear", "strand", "cat")}
+    M = {n: mat(d, n, n == "strand", n == "head") for n in ("body", "head", "cloth", "gear", "strand", "cat") if os.path.exists(os.path.join(d, n + "_albedo.png"))}
     for n, ms in (("Skin", ("body", "head")), ("Shirt", ("cloth",)), ("Jeans", ("cloth",)), ("Shoes", ("gear",)), ("Phones", ("gear",)), ("Backpack", ("gear",)), ("Hair", ("strand",)), ("Beard", ("strand",)), ("Fur", ("strand",)), ("Cat", ("cat",))):
-        if n not in bpy.data.objects: continue
+        if n not in bpy.data.objects or not all(k in M for k in ms): continue
         me = bpy.data.objects[n].data; me.materials.clear(); [me.materials.append(M[k]) for k in ms]; x = np.zeros(len(me.polygons), int)
         if n == "Skin": me.attributes["mat"].data.foreach_get("value", x)
         me.polygons.foreach_set("material_index", x)
