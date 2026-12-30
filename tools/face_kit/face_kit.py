@@ -121,37 +121,59 @@ for _ in range(2):
 
 # 2) cut a real lip slit: bisect at mouth height, then split the cut edges inside the mouth width
 mz = float(mouth[2])
-zone = [f for f in bm.faces if abs(f.calc_center_median().x - mouth[0]) < hw + 0.01 and abs(f.calc_center_median().z - mz) < 0.03 and f.calc_center_median().y < my + 0.04]
+zone = [f for f in bm.faces if abs(f.calc_center_median().x - mouth[0]) < hw + 0.015 and abs(f.calc_center_median().z - mz) < 0.035 and f.calc_center_median().y < my + 0.04]
 geom = list(zone) + [e for f in zone for e in f.edges] + [v for f in zone for v in f.verts]
 r = bmesh.ops.bisect_plane(bm, geom=list(dict.fromkeys(geom)), plane_co=(0, 0, mz), plane_no=(0, 0, 1))
 cut = [e for e in r["geom_cut"] if isinstance(e, bmesh.types.BMEdge)]
-slit = [e for e in cut if abs(e.verts[0].co.x - mouth[0]) < hw and abs(e.verts[1].co.x - mouth[0]) < hw and e.verts[0].co.y < my + 0.03]
+slit = [e for e in cut if abs(e.verts[0].co.x - mouth[0]) < hw and abs(e.verts[1].co.x - mouth[0]) < hw and e.verts[0].co.y < my + 0.03 and e.verts[1].co.y < my + 0.03]
+
+# Split edges ONLY on the interior of the slit, then cleanly duplicate the lower-lip edge vertices
+# by detaching faces BELOW mz from faces ABOVE mz along the slit edges.
+lower_faces_adj = {f for e in slit for f in e.link_faces if f.calc_center_median().z < mz}
+upper_faces_adj = {f for e in slit for f in e.link_faces if f.calc_center_median().z >= mz}
 res = bmesh.ops.split_edges(bm, edges=slit)
 bm.verts.ensure_lookup_table(); bm.faces.ensure_lookup_table()
-slit_v = {v for e in res["edges"] for v in e.verts}
-lower_slit = {v for v in slit_v if sum(f.calc_center_median().z for f in v.link_faces) / max(len(v.link_faces), 1) < mz}
-print("SLIT edges", len(slit), "verts", len(slit_v), "lower", len(lower_slit))
+# Recompute topological side for every vertex on the cut plane inside mouth width
+slit_verts_now = {v for f in (lower_faces_adj | upper_faces_adj) for v in f.verts if abs(v.co.z - mz) < 1e-4 and abs(v.co.x - mouth[0]) < hw + 1e-4 and v.co.y < my + 0.035}
+# If any vertex still links both an upper and a lower face near the slit, split it only at the corner
+is_lower_v = set()
+is_upper_v = set()
+for v in slit_verts_now:
+    zs = [f.calc_center_median().z for f in v.link_faces]
+    if not zs: continue
+    if all(zz < mz for zz in zs):
+        is_lower_v.add(v)
+    elif all(zz >= mz for zz in zs):
+        is_upper_v.add(v)
+print("SLIT edges", len(slit), "lower_only", len(is_lower_v), "upper_only", len(is_upper_v), "shared_corner", len(slit_verts_now - is_lower_v - is_upper_v))
 
+bm.verts.index_update()
+low_idx = {v.index for v in is_lower_v}
+up_idx = {v.index for v in is_upper_v}
+shared_idx = {v.index for v in (slit_verts_now - is_lower_v - is_upper_v)}
 bm.to_mesh(body.data); bm.free(); body.data.update()
 base = np.array([v.co[:] for v in body.data.vertices], dtype=np.float64)
-# map lower-slit verts by position+side (indices stay stable after to_mesh)
-bm = bmesh.new(); bm.from_mesh(body.data); bm.verts.ensure_lookup_table()
-low_idx = set()
-for v in bm.verts:
-    if abs(v.co.z - mz) < 1e-5 and abs(v.co.x - mouth[0]) < hw + 1e-4 and v.co.y < my + 0.03 and len(v.link_faces):
-        if sum(f.calc_center_median().z for f in v.link_faces) / len(v.link_faces) < mz - 1e-6: low_idx.add(v.index)
-bm.free()
-
 def sstep(a, b, x):
     t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 x, y, z = base[:, 0], base[:, 1], base[:, 2]
-frontw = 1 - sstep(my + 0.02, my + 0.10, y)
-mjaw = np.zeros(len(base))
-chin_h = max(mz - chin, 0.03)
-lat = 1 - sstep(0.5 * fw, 0.85 * fw, np.abs(x - mouth[0]))
-below = sstep(0.0, 0.004, mz - z) * (1 - sstep(0.0, 0.05, chin - z))
-mjaw = np.where(z < mz - 1e-5, below * lat * frontw, 0.0)
-for i in low_idx: mjaw[i] = max(mjaw[i], 1.0)   # lower lip edge rides the jaw fully
+frontw = 1 - sstep(my + 0.02, my + 0.09, y)
+dx = np.abs(x - mouth[0])
+# Width of jaw motion starts strictly inside the cut slit (hw) at the lip line so NO uncut edge stretches,
+# and widens slightly lower down near the chin for natural jaw drop.
+dz_below = np.maximum(0.0, mz - z)
+eff_hw = hw * 1.05 + 0.45 * np.minimum(dz_below, 0.05)
+lip_lat = 1.0 - sstep(hw * 0.38, hw * 0.96, dx)
+jaw_lat = 1.0 - sstep(hw * 0.45, eff_hw, dx)
+# Smooth vertical falloff: 1 from lip line through chin, tapering smoothly to 0 into the neck
+below_mask = sstep(chin - 0.035, chin + 0.01, z)
+mjaw = np.where(z < mz - 1e-5, below_mask * jaw_lat * frontw, 0.0)
+# At the slit edge itself, use the exact same smooth lip_lat so corners stay pinned with zero seam
+for i in low_idx:
+    mjaw[i] = float(lip_lat[i]) * float(frontw[i])
+for i in up_idx:
+    mjaw[i] = 0.0
+for i in shared_idx:
+    mjaw[i] = 0.0
 
 def jaw_key(d):
     k = base.copy(); k[:, 2] -= mjaw * d; k[:, 1] += mjaw * d * 0.12; return k
@@ -162,7 +184,7 @@ def blink_key(c, f=1.0):
     zc = c[2] - 0.15 * ezr
     k[:, 2] = z + (zc - z) * w * np.where(z > c[2], 0.95, 0.55)
     return k
-d0 = 0.030 * (eye_sep / 0.053)
+d0 = 0.022 * (eye_sep / 0.053)
 o = body
 o.shape_key_add(name="Basis", from_mix=False)
 for nm, arr in (("jawOpen", jaw_key(d0)), ("yell", jaw_key(1.35 * d0)), ("chew", jaw_key(0.45 * d0)),
@@ -178,28 +200,52 @@ def mat(name, rgba, rough=0.7, spec=0.15):
     b.inputs["Base Color"].default_value = rgba; b.inputs["Roughness"].default_value = rough
     if "Specular IOR Level" in b.inputs: b.inputs["Specular IOR Level"].default_value = spec
     return m
-m_cav = mat("fk_cavity", (0.05, 0.008, 0.012, 1), 0.95, 0.04); m_tee = mat("fk_teeth", (0.88, 0.84, 0.74, 1), 0.35, 0.3)
+m_cav = mat("fk_cavity", (0.05, 0.008, 0.012, 1), 0.95, 0.04); m_tee = mat("fk_teeth", (0.80, 0.76, 0.68, 1), 0.35, 0.3)
 m_ton = mat("fk_tongue", (0.62, 0.18, 0.2, 1), 0.5, 0.2)
-bmm = bmesh.new(); lowflag = []
-def blob(c, rx, ry, rz, mi, lower, segs=18, rings=9):
+bmm = bmesh.new()
+tag_layer = bmm.verts.layers.int.new("fk_tag")  # 0=cav, 1=up_teeth, 2=low_teeth, 3=tongue
+TAG = {"cav": 0, "up": 1, "low": 2, "tongue": 3}
+def surf_y(x_, z_):
+    ok, loc, _, _ = body.ray_cast(Vector((x_, -1.0, z_)), Vector((0, 1, 0)))
+    return float(loc.y) if ok else my
+def blob(c, rx, ry, rz, mi, tag_name, segs=18, rings=9):
     vs = bmesh.ops.create_uvsphere(bmm, u_segments=segs, v_segments=rings, radius=1.0)["verts"]
+    ti = TAG[tag_name]
     for v in vs:
-        v.co = Vector((c[0] + v.co.x * rx, c[1] + v.co.y * ry, c[2] + v.co.z * rz)); lowflag.append(lower)
+        x_ = c[0] + v.co.x * rx; z_ = c[2] + v.co.z * rz
+        v.co = Vector((x_, surf_y(x_, z_) + c[1] + v.co.y * ry, z_))
+        v[tag_layer] = ti
     for f in {f for v in vs for f in v.link_faces}: f.material_index = mi; f.smooth = True
-ok_, loc_, _, _ = body.ray_cast(Vector((mouth[0], -1.0, mz)), Vector((0, 1, 0)))
-sy = float(loc_.y) if ok_ else my
-cy = sy + 0.014
-blob((mouth[0], cy, mz - 0.006), hw * 0.95, 0.007, 0.030, 0, False)
-blob((mouth[0], cy - 0.005, mz + 0.0035), hw * 0.72, 0.003, 0.0045, 1, False)
-blob((mouth[0], cy - 0.005, mz - 0.0075), hw * 0.62, 0.003, 0.0040, 1, True)
-blob((mouth[0], cy - 0.004, mz - 0.014), hw * 0.55, 0.006, 0.0060, 2, True)
+# Depth behind the local front face surface (per-vertex raycast snapped):
+cy_cav = 0.016
+cy_tee = 0.0110
+cy_ton = 0.0125
+blob((mouth[0], cy_cav, mz - 0.012), hw * 1.25, 0.006, 0.024, 0, "cav", segs=22, rings=10)
+blob((mouth[0], cy_tee, mz - 0.0010), hw * 0.72, 0.0022, 0.0030, 1, "up", segs=22, rings=8)
+blob((mouth[0], cy_tee + 0.001, mz + 0.0010), hw * 0.62, 0.0020, 0.0026, 1, "low", segs=20, rings=8)
+blob((mouth[0], cy_ton, mz - 0.0010), hw * 0.56, 0.0040, 0.0042, 2, "tongue", segs=18, rings=8)
+bmm.verts.index_update(); bmm.verts.ensure_lookup_table()
+tags = np.array([v[tag_layer] for v in bmm.verts], dtype=np.int32)
 mesh = bpy.data.meshes.new("FaceKit_Mouth"); bmm.to_mesh(mesh); bmm.free()
 mo = bpy.data.objects.new("FaceKit_Mouth", mesh); scene.collection.objects.link(mo)
 for m in (m_cav, m_tee, m_ton): mesh.materials.append(m)
-rest = np.array([v.co[:] for v in mesh.vertices], dtype=np.float32); lf = np.array(lowflag)
+open_co = np.array([v.co[:] for v in mesh.vertices], dtype=np.float32)
+# Hide Basis deeply inside the skull and pinched flat at mz so zero bleed at rest
+hid = open_co.copy()
+hid[:, 1] += 0.025
+hid[:, 2] = mz + (hid[:, 2] - mz) * 0.05
+hid[:, 0] = mouth[0] + (hid[:, 0] - mouth[0]) * 0.5
+mo.data.vertices.foreach_set("co", hid.ravel()); mo.data.update()
 mo.shape_key_add(name="Basis", from_mix=False)
 for nm, dd in (("jawOpen", d0), ("yell", 1.35 * d0), ("chew", 0.45 * d0)):
-    k = rest.copy(); k[lf, 2] -= dd; mo.shape_key_add(name=nm, from_mix=False).data.foreach_set("co", k.ravel())
+    k = open_co.copy()
+    is_cav = (tags == TAG["cav"])
+    k[is_cav, 2] = mz + (k[is_cav, 2] - mz) * (0.45 + 0.72 * (dd / d0))
+    is_low = (tags == TAG["low"])
+    k[is_low, 2] -= dd * 0.78
+    is_ton = (tags == TAG["tongue"])
+    k[is_ton, 2] -= dd * 0.55
+    mo.shape_key_add(name=nm, from_mix=False).data.foreach_set("co", k.ravel())
 
 lm = dict(mouth=mouth.tolist(), eye_L=eyeL.tolist(), eye_R=eyeR.tolist(), scale=S, height=H, head_top=float(head_top),
           body_mesh=body.name, jaw_weight_note="FaceKit_Mouth binds to head; body shape keys jawOpen/yell/chew/blink* live on the body")
