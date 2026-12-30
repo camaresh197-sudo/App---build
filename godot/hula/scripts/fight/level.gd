@@ -135,6 +135,7 @@ func begin(how: String, seats: Array, ready := []) -> void:
 	if mode == "coop":      # the more of them, the harder he is to be rid of
 		var more: int = them.size() - 2; jake.lives = 3 + more; jake.tough = 1.0 + .10 * more
 	for b in fighters: b.stocks = b.lives
+	vp.mesh_lod_threshold = 1.0      # (a crowd may have been here before)
 	if fighters.size() > 2: _crowd()
 	_props(); place(); cut.setup(self)
 	if mode != "coop" or has_meta("nointro") or practice or (Lobby.rematch and not solo) or hero.who != "hero": cut.done_now()      # the intro is the hero's
@@ -142,7 +143,6 @@ func begin(how: String, seats: Array, ready := []) -> void:
 	camera.track(1.0, true)
 # three or more: everybody is small on the screen, so the light versions of their meshes do, and only the big parts of them throw a shadow
 func _crowd() -> void:
-	if mobile: set_meta("scale", 1.35)
 	vp.mesh_lod_threshold = 3.0
 	for b in fighters: for mi in b.rig.meshes(): if not String(mi.name) in b.rig.SHADOW: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 func place() -> void:      # where they start: the players' side and Jake's, or spread over the roof
@@ -821,8 +821,12 @@ func on_finish() -> void:
 	if vp: vp.render_target_update_mode = SubViewport.UPDATE_DISABLED      # the last picture stays behind the result
 
 # ---------------------------------------------------------------- picture
+# phones (user, 2026-12-30: "720p for four fighters, 1080p for two"): lines of picture per line of the 360 the game is laid out in, never more than the screen has
+static func render_scale(phone: bool, n: int, screen: int, fh: float) -> float:
+	if not phone: return 2.0
+	return clampf(minf(1080.0 if n <= 2 else 720.0, float(screen)) / fh, 1.35, 3.0)
 func draw_bg(R: float) -> void:
-	var sc: float = get_meta("scale", 1.65 if mobile else 2.0); var s := Vector2i(clampi(int(R * sc), 480, 1544), clampi(int(m.FH * sc), 270, 720)); if vp.size != s and not finished: vp.size = s
+	var sc: float = get_meta("scale", render_scale(mobile, fighters.size(), DisplayServer.window_get_size().y, m.FH)); var s := Vector2i(clampi(int(R * sc), 480, 2560 if mobile else 1544), clampi(int(m.FH * sc), 270, 1080 if mobile else 720)); if vp.size != s and not finished: vp.size = s
 	m.draw_texture_rect(vp.get_texture(), Rect2(0, 0, R, m.FH), false)
 func draw_field(_R: float) -> void: pass
 func to_screen(p: Vector2, R: float) -> Vector2:
