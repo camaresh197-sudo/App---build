@@ -61,6 +61,25 @@ func step() -> void:
 	if me.st == "attack" and me.mv.get("air", false) and me.vel.y < 0.0 and me.pos.y < 0.45 and me.pos.y > 0.0 and _p(0.3 * lv): c.press("dodge"); return
 	if L.item and L.item.by and L.item.by.team != me.team and me.pos.distance_to(Vector2(L.item.x, L.item.y - 1.0)) < 2.2 and _p(0.1 * lv): c.press("attack"); return
 	if L.holding(me) and not me.busy() and ax < 6.0 and _p(0.08): c.stick = Vector2(side, 0); c.press("attack"); return
+	# Mama's baby line: snip the cord, pick the baby up and throw it into the crib, later call it back in
+	if L.holding_baby(me) and not me.busy():
+		var cr = L.crib
+		var tx: float = cr.x if cr != null and cr.is_open() else me.pos.x + side * 3.0
+		var bd: float = tx - me.pos.x
+		c.stick = Vector2(signf(bd) if absf(bd) > 0.5 else 0.0, 0.18)
+		if absf(bd) < 4.6 and absf(bd) > 0.5 and _p(.22): c.press("attack")
+		elif _p(.02): c.stick = Vector2(side, .2); c.press("attack")
+		return
+	if me.who == "mama" and not me.busy() and L.baby != null and L.baby.active and L.baby.mom == me:
+		if L.baby.stage == 2:
+			var bx: float = L.baby.p.x - me.pos.x
+			c.stick = Vector2(signf(bx) if absf(bx) > 0.45 else 0.0, 0.0)
+			if absf(bx) < 0.95 and _p(.35): c.press("attack")
+			return
+		if L.baby.stage == 1 and me.ground and not me.busy() and _p(.03):
+			c.stick = Vector2(0, -1); c.press("special"); return
+		if L.baby.stage == 5 and L.crib != null and L.crib.is_open() and _p(.004):
+			c.press("special"); return
 	# got him: a few light punches, then throw him at the nearer edge
 	if me.st in ["hold", "pummel"]:
 		if me.held_t <= 1: keep = float(rng.randi_range(10, 62))
@@ -152,6 +171,10 @@ func step() -> void:
 		if me.meter < 100.0 and me.powered <= 0.0: plan = "power"; t = 50
 		else: way = -signf(me.pos.x); plan = "wait"; t = 24
 		return
+	# Cannon Mama: fire the cannonball baby at mid range whenever no shot of hers is out
+	if me.who == "cannon" and me.ground and absf(d.y) < 1.8 and ax > 2.0 and ax < 10.0 and foe.st != "ledge" \
+			and (L.baby == null or not L.baby.active or L.baby.mom != me) and _p(0.06 + 0.10 * lv):
+		me._turn_to(foe.pos.x); c.press("special"); gun_cd = 45; wait = 46; return
 	if gun_cd <= 0 and ax > 4.6 and absf(d.y) < 1.3 and foe.st != "ledge": me._turn_to(foe.pos.x); c.press("special"); gun_cd = int(lerpf(430.0, 250.0, lv)) + rng.randi_range(0, 120); return
 	if absf(d.y) < 1.2 and ax > 3.0 and ax < 5.6 and _p(0.10): c.stick = Vector2(side, 0); c.press("special"); wait = 30; return
 	if absf(d.y) < 1.2 and (ax < 2.0 if me.C.has("puddle") else ax > 1.8 and ax < 4.5 and me.L.item == null) and _p(0.07): c.stick = Vector2(0, -1); c.press("special"); wait = 30; return

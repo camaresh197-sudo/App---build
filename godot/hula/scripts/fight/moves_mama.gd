@@ -7,7 +7,11 @@ const A = preload("res://scripts/fight/anim.gd")
 const AttackData = preload("res://scripts/fight/attack_data.gd")
 const Jm = preload("res://scripts/fight/moves_jake.gd")
 static func V(x: float, y: float, z: float) -> Vector3: return Vector3(x, y, z)
-const STATS := {"weight": 114.0, "walk": 2.6, "run": 8.0, "dash": 8.8, "air": 6.5, "air_acc": 37.0, "fric": 43.0, "grav": 46.0, "jump": 17.9, "hop": 12.2, "djump": 17.1, "fall": 14.8, "ffall": 22.2, "stride": 2.3, "power": 1.08, "squat": 4.0, "getup": 29.0, "voice": 1.05, "scale": 1.04, "h": 2.0, "w": 0.42}
+const STATS := {"weight": 114.0, "walk": 2.6, "run": 11.0, "dash": 12.1, "air": 6.5, "air_acc": 37.0, "fric": 43.0, "grav": 46.0, "jump": 17.9, "hop": 12.2, "djump": 17.1, "fall": 14.8, "ffall": 22.2, "stride": 2.3, "power": 1.08, "squat": 4.0, "getup": 29.0, "voice": 1.05, "scale": 1.04, "h": 2.0, "w": 0.42}
+# After the baby is in the crib: faster on her feet, but her hits are weaker (power scales damage in fighter.weigh)
+const STATS_BORN := {"weight": 108.0, "walk": 3.3, "run": 14.0, "dash": 15.4, "air": 7.8, "air_acc": 44.0, "fric": 43.0, "grav": 46.0, "jump": 20.0, "hop": 13.4, "djump": 19.2, "fall": 15.6, "ffall": 24.0, "stride": 2.8, "power": 0.82, "squat": 3.0, "getup": 24.0, "voice": 1.1, "scale": 1.04, "h": 2.0, "w": 0.42}
+# Born moveset: B calls the baby back out of the crib, down-B becomes the twerk
+const ALT_BORN := {"neutral": "recall", "dspec": "twerk"}
 
 static func clips() -> Dictionary:
 	var o: Dictionary = Jm.clips()
@@ -65,6 +69,38 @@ static func clips() -> Dictionary:
 	# Down X: Tantrum Heel Stomp Quake
 	o.dspec = {"land": 10, "quake_at": 13, "sfx": [[5, "whoosh_m"], [13, "quake"], [13, "thud"]], "tr": [["RF", 8, 18]],
 		"clip": A.clip(S, [[0, {}], [7, {"p": V(0, -.04, 0), "pr": V(-10, -16, 0), "lh": V(.36, -.44, .16), "rh": V(.36, -.44, .12), "rf": V(.10, .58, .22), "sy": 1.06}, "o"], [13, {"p": V(0, -.36, .04), "pr": V(14, -14, 0), "sp": V(14, 0, 0), "hd": V(14, -10, 0), "lh": V(.42, -.42, .18), "rh": V(.42, -.42, .14), "rf": V(.12, 0, .26), "lf": V(.12, 0, -.20), "sy": .88}, "x"], [22, {"p": V(0, -.20, .02), "sy": .98}], [34, {}]], false, 1)}
+	# Down X while the baby is out on the cord: snip the umbilical cord (level.cut_cord spawns the crib)
+	o.cordcut = {"end": 25, "cut_cord": 8, "sfx": [[4, "whoosh_s"], [8, "click"], [10, "whoosh_s"]],
+		"clip": A.clip(S, [[0, {}],
+			[4, {"p": V(0, -.12, .02), "pr": V(14, -8, 0), "sp": V(10, 0, 0), "ch": V(8, 0, 0), "hd": V(24, -6, 0), "lh": V(.26, -.34, .34), "rh": V(.30, -.34, .36), "el": .9, "er": .9, "hk": .5}, "o"],
+			[8, {"p": V(0, -.18, .04), "pr": V(22, -6, 0), "sp": V(14, 0, 0), "ch": V(10, -8, 0), "hd": V(28, 6, 0), "lh": V(.12, -.42, .46), "rh": V(.04, -.38, .50), "el": 1.1, "er": .5, "gl": .6, "gr": .6}, "x"],
+			[10, {"lh": V(.28, -.36, .40), "rh": V(-.06, -.34, .48), "gl": .1, "gr": .1}, "o"],
+			[20, {"p": V(0, -.04, 0), "pr": V(4, -6, 0), "sp": V(2, 0, 0), "ch": V(0, 0, 0), "hd": V(6, 0, 0), "lh": V(.30, -.40, .12), "rh": V(.30, -.40, .20), "gl": .85, "gr": .85, "hk": 1.0}],
+			[28, {}]], false, 1)}
+	# Born B: pats her lap and calls the baby out of the crib to crawl back inside her (level.call_baby)
+	o.recall = {"end": 40, "call_baby": 8, "sfx": [[3, "whoosh_s"], [9, "slap"]],
+		"clip": A.clip(S, [[0, {}],
+			[5, {"p": V(0, -.14, .02), "pr": V(12, -6, 0), "sp": V(8, 0, 0), "ch": V(6, 0, 0), "hd": V(18, 0, 0), "lh": V(.26, -.46, .22), "rh": V(.26, -.46, .22), "el": .6, "er": .6, "gl": .3, "gr": .3, "lf": V(.10, 0, .14), "rf": V(.10, 0, -.10), "hk": .4}, "o"],
+			[9, {"lh": V(.22, -.56, .20), "rh": V(.22, -.56, .20), "p": V(0, -.18, .02)}, "x"],
+			[13, {"p": V(0, -.08, .02), "pr": V(4, -4, 0), "sp": V(-4, 8, 0), "ch": V(-4, 10, 0), "hd": V(6, -12, 6), "lh": V(.52, .10, .30), "rh": V(.52, .10, .30), "el": .5, "er": .5, "gl": 0.0, "gr": 0.0, "hk": .8}, "b"],
+			[20, {"lh": V(.24, .04, .46), "rh": V(.24, .04, .46), "er": .9, "el": .9}, "o"],
+			[26, {"lh": V(.52, .10, .30), "rh": V(.52, .10, .30), "el": .5, "er": .5}, "o"],
+			[34, {"p": V(0, -.04, 0), "pr": V(2, -4, 0), "sp": V(0, 0, 0), "ch": V(2, 0, 0), "hd": V(14, -14, 4), "lh": V(.18, -.10, .34), "rh": V(.18, -.10, .34), "el": .7, "er": .7, "gl": .2, "gr": .2, "hk": .6}],
+			[42, {}]], false, 2.0)}
+	# Born Down X: Twerk (four bouncing hip pops, hits on both sides)
+	o.twerk = {"end": 47, "sfx": [[7, "whoosh_s"], [9, "slap"], [16, "whoosh_s"], [23, "whoosh_s"], [30, "slap"]],
+		"clip": A.clip(S, [[0, {}],
+			[5, {"p": V(0, -.16, -.02), "pr": V(30, -8, 0), "sp": V(10, 2, 0), "ch": V(8, 4, 0), "hd": V(4, 10, 4), "hk": .8, "lh": V(.26, -.42, .26), "rh": V(.26, -.42, .26), "el": .7, "er": .7, "lf": V(.14, 0, .12), "rf": V(.14, 0, -.12), "yl": 24, "yr": 34}, "o"],
+			[9, {"p": V(0, -.14, -.10), "pr": V(34, -16, 0), "sp": V(8, 8, 0), "ch": V(4, 10, 0), "hd": V(0, 14, 6), "sy": 1.08, "hk": .7}, "x"],
+			[13, {"p": V(0, -.27, -.01), "pr": V(46, -4, 0), "sp": V(15, 2, 0), "ch": V(10, 2, 0), "sy": .93}, "o"],
+			[16, {"p": V(0, -.14, -.11), "pr": V(34, -18, 0), "sp": V(8, 10, 0), "ch": V(4, 12, 0), "hd": V(0, 16, 6), "sy": 1.09}, "x"],
+			[20, {"p": V(0, -.28, -.01), "pr": V(47, -4, 0), "sp": V(15, 2, 0), "ch": V(10, 2, 0), "sy": .93}, "o"],
+			[23, {"p": V(0, -.14, -.11), "pr": V(34, -18, 0), "sp": V(8, 10, 0), "ch": V(4, 12, 0), "hd": V(0, 16, 6), "sy": 1.09}, "x"],
+			[27, {"p": V(0, -.29, 0), "pr": V(48, -4, 0), "sp": V(16, 2, 0), "ch": V(10, 2, 0), "sy": .92}, "o"],
+			[30, {"p": V(0, -.10, -.13), "pr": V(30, -20, 0), "sp": V(4, 12, 0), "ch": V(0, 14, 0), "hd": V(-6, 18, 8), "sy": 1.14, "lf": V(.18, 0, .12), "rf": V(.18, 0, -.12)}, "x"],
+			[34, {"p": V(0, -.27, -.01), "pr": V(46, -4, 0), "sp": V(15, 2, 0), "ch": V(10, 2, 0), "sy": .94, "hd": V(0, 10, 4)}, "o"],
+			[40, {"p": V(0, -.10, 0), "pr": V(14, -6, 0), "sp": V(4, 2, 0), "ch": V(2, 2, 0), "hd": V(2, 4, 0), "lh": V(.32, -.42, .10), "rh": V(.32, -.40, .12), "lf": V(.08, 0, .04), "rf": V(.08, 0, -.04), "yl": 10, "yr": 16, "sy": 1.0}],
+			[50, {}]], false, 1.5)}
 	# her win: hands on hips, a sassy head roll
 	o.win = A.clip(S, [[0, {}], [10, {"p": V(0, -.06, .04), "pr": V(-8, -18, 0), "sp": V(-10, 8, 0), "ch": V(-6, 12, 0), "hd": V(-4, -22, 8), "lh": V(.34, -.44, .18), "rh": V(.34, -.44, .14), "el": 1.0, "er": 1.0}, "b"], [22, {"hd": V(-2, 18, -8), "ch": V(-6, -8, 0)}], [34, {"hd": V(-4, -22, 8), "ch": V(-6, 12, 0)}], [46, {"hd": V(-2, 18, -8), "ch": V(-6, -8, 0)}], [58, {}]], false, 4)
 	# her taunt: blows a kiss down at them

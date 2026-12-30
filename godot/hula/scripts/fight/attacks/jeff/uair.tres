@@ -11,3 +11,4 @@ launch_angle = 82.0
 radius = 0.58
 bone = "RF"
 effect = "m"
+sweet = true

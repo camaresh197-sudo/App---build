@@ -40,3 +40,9 @@
 - Converted at our scale 17.2 m / 136.8 units = 0.12573 m/unit (1 u/f = 7.544 m/s): hero run 9.4 -> 1.25 u/f, jake 1.03, jeff 1.11, mama 1.06, patrick 0.98 (roster is slow-mid vs Melee); dash 10.2 -> 1.35. Air 7.4 -> 0.98 (Melee mid-high), air_acc 46 -> 0.102 u/f2 (top of Melee range), grav 44 -> 0.097 u/f2 (Marth 0.085), fall 13.5 -> 1.79 u/f (Mario 1.7), ffall 21 -> 2.78, jump 18.6 -> 2.47 u/f = ~31 u apex (Marth ~38), squat 3-4 f = Melee.
 - BLAST ratios match Melee Battlefield: side 19.56 = 2.275x half-width (155.6/68.4), bottom 13.68 = 1.59x half-width (108.8/68.4), top 25.15.
 - Open question for user: raise ground run/dash ~25-40% to match Melee's ground pace (air/gravity already in range)?
+
+## Ground pace boost (2026-12-28)
+- User approved raising run/dash to Melee ground pace. moves_*.gd STATS: hero 13.2/14.3, jeff 11.7/13.1, mama 11.0/12.1, jake 10.6/11.7, patrick 10.0/11.4 (was 9.4/10.2, 8.4/9.4, 8.0/8.8, 7.8/8.6, 7.4/8.4); = 1.33-1.90 Melee u/f run (CF 2.3, Marth 1.8, Mario 1.5, Zelda 1.1). Dash keeps old dash/run ratio (~1.08-1.14x).
+- Side effect: full-speed jump carries ~10-11 m (air time 51 f, CARRY_FRIC 2.5); dash attack clamped to stage. qa.gd play test moves hero to x=5.0 before the run-jump check so it lands with runway.
+- QA (Godot 4.6.3 headless): play 121/0, tech 131/0, glitch 23/0, edge 1/0. Note: tech '\_riser' wrong-read case is flaky between 3 and 4 hits run-to-run (also seen at baseline); rerun passed 131/0.
+- Committed locally, not pushed yet (needs user go-ahead).

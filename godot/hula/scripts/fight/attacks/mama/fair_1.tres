@@ -12,3 +12,4 @@ radius = 0.56
 bone = "RH"
 id = 1
 effect = "h"
+sweet = true

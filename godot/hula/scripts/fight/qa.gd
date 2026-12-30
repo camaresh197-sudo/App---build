@@ -12,11 +12,11 @@ var out := ""
 func shot(n: String) -> void:
 	m.queue_redraw(); await m.get_tree().process_frame; await RenderingServer.frame_post_draw; m.get_viewport().get_texture().get_image().save_jpg("%s/%s.jpg" % [out, n], .93)
 func run(a: Array, main) -> void:
-	m = main; out = a[0]; var mode: String = a[3]; Lobby_.quick = not mode in ["party", "brawl", "cost", "crowd", "portraits"]; DirAccess.make_dir_recursive_absolute(out); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); m.set_process(false); AudioServer.set_bus_mute(0, true)
+	m = main; out = a[0]; var mode: String = a[3]; Lobby_.quick = not mode in ["party", "brawl", "cost", "crowd", "portraits", "mamababy", "cannon"]; DirAccess.make_dir_recursive_absolute(out); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); m.set_process(false); AudioServer.set_bus_mute(0, true)
 	if mode == "ui": await _ui(); return
 	if mode == "sim": await _sim(int(a[4])); return
 	if mode == "party": await _party(a.size() > 4); return
-	if mode == "portraits": await _portraits(); return
+	if mode == "portraits": await _portraits(a); return
 	if mode == "crowd": await _crowd(); return
 	if mode == "cost": _cost(); return
 	if mode == "brawl": _brawl(int(a[4])); return
@@ -40,6 +40,8 @@ func run(a: Array, main) -> void:
 				if n % int(a[6]) == 0: await shot("b%05d" % n); print("%05d %s" % [n, L.qa_info()])
 			print("ms ", Time.get_ticks_msec() - t0)
 		"play": await _play(L)
+		"mamababy": await _mamababy(L)
+		"cannon": await _cannon(L)
 		"spec": await _spec(L)
 		"probe": _probe(L, true)
 		"edge": await _edge(L)
@@ -146,6 +148,7 @@ func _play(L) -> void:
 	ck("walking follows the stick", paces[0] > 0.4 and paces[0] < paces[1] and paces[1] < paces[2] and paces[2] < paces[3], str(paces) + " m/s")
 	_reset(L); _btn(14, true); _go(L, 20); ck("one press of the d-pad = walks", h.st == "walk", h.st); _reset(L); _btn(14, true); _go(L, 5); _btn(14, false); _go(L, 5); _btn(14, true); _go(L, 3); ck("double tap = dash", h.st == "dash", h.st); _go(L, 20); ck("then run", h.st == "run", h.st)
 	h.pos.x = 7.0; _btn(14, false); _ax(0, -1.0); _go(L, 26); ck("turns round running", h.st in ["dash", "run"] and h.face == -1, "%s %d" % [h.st, h.face]); _btn(3, true); _go(L, 4); _btn(3, false); _go(L, 5)
+	h.pos.x = 5.0      # a full-speed jump carries ~11 m now: keep the landing and the 10 frames after it on the stage
 	for i in 60:
 		_go(L, 1)
 		if h.ground: break
@@ -194,6 +197,13 @@ func _play(L) -> void:
 	_reset(L); T.call(1, tp.call("attack"), true); _go(L, 2); ck("touch hit", h.move == "jab1", h.move); T.call(1, Vector2.ZERO, false)
 	_reset(L); T.call(1, tp.call("attack"), true); _go(L, 3); D.call(1, tp.call("attack") + Vector2(-50, 0)); _go(L, 6); ck("hit dragged left = smash", h.move == "fsmash" and h.face == -1, "%s %d" % [h.move, h.face]); T.call(1, Vector2.ZERO, false)
 	_reset(L); T.call(1, tp.call("attack"), true); D.call(1, tp.call("attack") + Vector2(0, -50)); T.call(1, Vector2.ZERO, false); _go(L, 4); ck("hit flicked up = up smash", h.move == "usmash", h.move)
+	# the touch smash stick (like a pad's right stick)
+	_reset(L); T.call(2, tp.call("sstick") + Vector2(40, 0), true); _go(L, 3); ck("smash stick right = fsmash", h.move == "fsmash", h.move); T.call(2, Vector2.ZERO, false)
+	_reset(L); T.call(2, tp.call("sstick") + Vector2(0, -40), true); _go(L, 3); ck("smash stick up = up smash", h.move == "usmash", h.move); T.call(2, Vector2.ZERO, false)
+	_reset(L); T.call(2, tp.call("sstick") + Vector2(0, 40), true); _go(L, 3); ck("smash stick down = down smash", h.move == "dsmash", h.move); T.call(2, Vector2.ZERO, false)
+	_reset(L); T.call(2, tp.call("sstick"), true); _go(L, 2); D.call(2, tp.call("sstick") + Vector2(-40, 0)); _go(L, 14); ck("smash stick dragged left = fsmash facing left", h.move == "fsmash" and h.face == -1, "%s %d" % [h.move, h.face])
+	ck("held smash stick does not charge", h.charge <= 0.0, "%.0f" % h.charge); T.call(2, Vector2.ZERO, false)
+	Pad_.conf().opt.rstick = "attack"; _reset(L); T.call(2, tp.call("sstick") + Vector2(30, 0), true); _go(L, 3); ck("smash stick in ATTACK mode = tilt", h.move == "ftilt", h.move); T.call(2, Vector2.ZERO, false); Pad_.reset("opt"); L.pad.reload()
 	_reset(L); T.call(1, tp.call("special"), true); _go(L, 3); ck("touch special", h.move == "puke", h.move); T.call(1, Vector2.ZERO, false); _go(L, 90)
 	_reset(L); T.call(1, tp.call("jump"), true); _go(L, 10); ck("touch jump", h.st == "air", h.st); T.call(1, Vector2.ZERO, false)
 	_reset(L); T.call(1, tp.call("grab"), true); _go(L, 3); ck("touch grab", h.st == "grab", h.st); T.call(1, Vector2.ZERO, false); _go(L, 40)
@@ -227,13 +237,29 @@ func _close_up(L) -> void:
 	_face_off(L); _ax(5, 1.0); _go(L, 4); _btn(10, true); _go(L, 12); ck("grab out of the shield", h.st == "hold", h.st)
 	_grabbed(L); _btn(0, true); _go(L, 14); _btn(0, false); ck("A gives a light punch while holding", j.pct > 0.5 and j.pct < 2.5 and j.st == "held", "%.1f%% %s %s" % [j.pct, h.st, j.st])
 	for q in [["forward", 0, 1.0], ["back", 0, -1.0], ["up", 1, -1.0], ["down", 1, 1.0]]:
-		_grabbed(L, 40.0); _ax(q[1], q[2]); _go(L, 3); var t: String = h.clip; var k := Vector2.ZERO
+		_grabbed(L, 40.0); _ax(q[1], q[2]); _go(L, 3); var t: String = h.clip; var k := Vector2.ZERO; var slam := false
 		for i in 40:
 			_go(L, 1)
-			if k == Vector2.ZERO and j.st in ["hurt", "tumble"]: k = j.push
-		var went: bool = (k.x > 1.0 if q[0] == "forward" else (k.x < -1.0 if q[0] == "back" else k.y > absf(k.x)))
+			if k == Vector2.ZERO and j.st in ["hurt", "tumble"]: k = j.push; slam = j.slam
+		var went: bool = (k.x > 1.0 if q[0] == "forward" else (k.x < -1.0 if q[0] == "back" else (k.y < -10.0 and slam if q[0] == "down" else k.y > absf(k.x))))
 		ck("thrown " + q[0], t == "throw" + q[0][0] and went and j.pct > 44.0, "%s push %s %.0f%%" % [t, k, j.pct])
-	# how far a ground throw sends him grows with his damage, as in Melee
+	# down throw: the meteor ground-slam: driven into the floor, bounces off it (unless he techs), and the thrower hops after him
+	_grabbed(L, 0.0); _ax(1, 1.0); _go(L, 3); var drove := false; var bounced := false; var btop := 0.0; var hop := 0.0
+	for i in 90:
+		_go(L, 1)
+		if j.slam and j.push.y < -15.0: drove = true
+		if j.used.has("caught") and j.st == "tumble" and j.push.y > 3.0: bounced = true
+		if bounced: btop = maxf(btop, j.pos.y)
+		hop = maxf(hop, h.pos.y)
+	ck("ground down throw drives him into the floor and bounces him", drove and bounced and btop > .8 and btop < 4.0, "drove %s bounced %s up %.1f m" % [drove, bounced, btop])
+	ck("...and the thrower hops up to follow", hop > .4, "%.1f m" % hop)
+	_grabbed(L, 0.0); _ax(1, 1.0); _go(L, 3)
+	for i in 60:
+		_go(L, 1)
+		if j.slam and int(j.cmd.last.get("dodge", 99)) > 60: j.cmd.last["dodge"] = 999; j.cmd.press("dodge")
+		if j.st == "getup": break
+	ck("...and he can tech the ground slam", j.st == "getup", j.st); _go(L, 80)
+	# how far a ground throw sends him grows with his damage, as in Melee (the down throw's horizontal drive; its slam down is a set speed)
 	for q in [["f", 0, 1.0], ["b", 0, -1.0], ["u", 1, -1.0], ["d", 1, 1.0]]:
 		var v := []
 		for p in [0.0, 60.0, 120.0]:
@@ -241,8 +267,9 @@ func _close_up(L) -> void:
 			for i in 30:
 				_go(L, 1)
 				if k == Vector2.ZERO and j.st in ["hurt", "tumble"]: k = j.push
-			v.append(k.length()); _go(L, 40)
-		ck("ground throw %s grows with percent" % q[0], v.size() == 3 and v[1] > v[0] * 1.4 and v[2] > v[1] * 1.3, str(v))
+			v.append(absf(k.x) if q[0] == "d" else k.length()); _go(L, 40)
+		var grew: bool = v.size() == 3 and ((v[1] > v[0] * 1.4 and v[2] > v[1] * 1.3) if q[0] != "d" else (v[1] > v[0] * 1.2 and v[2] > v[1] * 1.15))
+		ck("ground throw %s grows with percent" % q[0], grew, str(v))
 	var held := []
 	for p in [0.0, 60.0, 150.0, 500.0]:
 		_face_off(L, 1.1, p); _btn(10, true); var n := 0
@@ -441,6 +468,7 @@ func _tech2(L) -> void:
 	_air_rules(L)
 	_swift(L)
 	_feel(L)
+	_feel2(L)
 	_strings(L)
 	_techs(L)
 	_feints(L)
@@ -816,6 +844,69 @@ func _feel(L) -> void:
 	L.strike(j, h, _atk(8, 40, 20, 30), -1, h._mid())
 	ck("a mistimed shield release can jump out at once (no lockout)", out_now and h.pct > 0.0, "%s pct %.0f" % [h.st, h.pct]); _go(L, 60)
 
+# combat feel 2: sweetspot hitlag drift, chaining an aerial on hit, the wavedash grab, and Melee input details
+func _feel2(L) -> void:
+	var h = L.hero; var j = L.jake; var AD = load("res://scripts/fight/attack_data.gd")
+	# a sweetspotted aerial keeps a quarter of the attacker's speed through the hitlag; a sour hit does not
+	for sweet in [true, false]:
+		_air_up(L); h.vel = Vector2(8.0, 0.0); h.push = Vector2.ZERO; h.attack("fair")
+		var pick = null
+		for q in AD.of("hero", "fair"):
+			if q.sweet == sweet: pick = q; break
+		L.strike(h, j, pick, 1, j._mid())
+		var lag: int = h.lag; var x0: float = h.pos.x; _go(L, lag); var dx: float = h.pos.x - x0
+		if sweet: ck("a sweetspot aerial drifts him through the hitlag", lag >= 4 and dx > 0.12 and dx < 0.5, "%.2f m over %d frozen frames" % [dx, lag])
+		else: ck("...a sour hit does not", lag >= 4 and absf(dx) < 0.02, "%.2f m over %d frozen frames" % [dx, lag])
+		_go(L, 100)
+	# an aerial that hits chains straight into another; if that one whiffs he is helpless
+	_air_up(L); h.pos = Vector2(0, 12.0); h.vel = Vector2(8.0, 0.0); h.push = Vector2.ZERO; h.attack("fair")
+	var sw = null
+	for q in AD.of("hero", "fair"):
+		if q.sweet: sw = q; break
+	L.strike(h, j, sw, 1, j._mid())
+	j.pos = Vector2(8.0, 12.0); j.vel = Vector2.ZERO; j.push = Vector2.ZERO
+	_btn(0, true); _go(L, 2); _btn(0, false)
+	var chained := false
+	for i in 20:
+		h.pos.y = 12.0; h.vel.y = 0.0; _go(L, 1)
+		if h.move == "nair" and h.aerial_follow: chained = true; break
+	ck("an aerial that hits cancels into a second aerial", chained and h.st == "attack", "%s follow %s" % [h.move, h.aerial_follow])
+	var help := false
+	for i in 80:
+		h.pos.y = 12.0; h.vel.y = 0.0; j.pos = Vector2(8.0, 12.0); j.vel = Vector2.ZERO; _go(L, 1)
+		help = help or (h.helpless and not h.ground)
+	ck("...a follow-up that misses leaves him helpless", chained and help, "helpless %s st %s" % [help, h.st])
+	_go(L, 120)
+	# a grab in the first frames of the wavedash slide keeps the whole slide (no friction); a miss locks shield and spot dodge
+	_ready_(L, -1.0); _jake(L, 8.0); _wavedash(L, 1.0)
+	var w := 0
+	while h.st != "idle" and w < 20: _go(L, 1); w += 1
+	_btn(10, true); _go(L, 1); _btn(10, false)
+	var grabbed: bool = h.st == "grab" and h.slide_grab; var v0: float = h.vel.x
+	_go(L, 5); var v1: float = h.vel.x
+	ck("a grab out of the wavedash slide keeps the whole slide", grabbed and v0 > 4.0 and absf(v1 - v0) < 0.15, "%s %.2f -> %.2f" % [h.st, v0, v1])
+	_go(L, 24)
+	ck("...a missed sliding grab locks his shield out", h.st == "idle" and h.guard_lock > 0, "%s lock %d" % [h.st, h.guard_lock])
+	# Melee input details: push up out of a run to jump, hold shield through a roll to keep it up, buffer a smash out of a dodge
+	L.pad.c.opt.tapjump = true
+	_ready_(L, -6.0); _jake(L, 6.0); _ax(0, 1.0); _go(L, 14); var running: String = h.st
+	_ax(0, 0.8); _ax(1, -1.0); _go(L, 7)
+	ck("stick up during a run jumps", running == "run" and h.st in ["squat", "air"] and (h.st == "squat" or h.vel.x > 7.0), "%s -> %s %.1f" % [running, h.st, h.vel.x])
+	_ax(0, 0.0); _ax(1, 0.0)
+	L.pad.c.opt.tapjump = false; _go(L, 90)
+	_ready_(L, 0.0); _ax(5, 1.0); _go(L, 4); _ax(0, 1.0); _go(L, 2); var rolling: String = h.st
+	_ax(0, 0.0); _go(L, 28)
+	ck("letting a roll end while still holding shield brings it back up", rolling == "roll" and h.st == "guard" and h.cmd.down("dodge"), "%s -> %s" % [rolling, h.st])
+	_ax(5, 0.0); _go(L, 30)
+	_ready_(L, 0.0); _jake(L, 6.0); _ax(5, 1.0); _go(L, 4); _ax(1, 1.0); _go(L, 2)
+	_ax(1, 0.0); _ax(5, 0.0); _ax(0, 1.0); _btn(0, true); _go(L, 1); _btn(0, false)
+	var fired := ""
+	for i in 30:
+		_go(L, 1)
+		if h.st == "attack": fired = h.move; break
+	ck("a smash asked for during a spot dodge comes out when it ends", fired == "fsmash", fired)
+	_ax(0, 0.0); _go(L, 60)
+
 # slipping out of a string in the freeze, and getting heavier the longer one goes on
 func _riser(L, tap: Vector2, read := Vector2.ZERO, at := 1) -> Array:
 	_air_up(L); var h = L.hero; var j = L.jake; h.face = 1; j.pos = Vector2(.45, 4.2); h.pos = Vector2(0, 3.2); j.vel = Vector2.ZERO; h.attack("rise"); var hits := 0; var p: float = j.pct; var x0 := 0.0; var moved := 0.0; var froze := 0; var log := ""
@@ -1064,15 +1155,17 @@ func _pic(L, n: String) -> void:
 	L.set_viewports_frozen(false); L.camera.track(1.0, true); for b in L.fighters: b.draw_pose(DT)
 	await shot(n)
 # The select-screen portraits: one bust of each fighter on the lobby stage, as a square PNG (needs a display: run without --headless).
-func _portraits() -> void:
+func _portraits(a: Array = []) -> void:
 	var Roster_ = preload("res://scripts/fight/roster.gd")
+	var only: String = a[4] if a.size() > 4 else ""      # optional: just this one fighter's portrait
 	var dir := ProjectSettings.globalize_path("res://art/fight/portraits"); DirAccess.make_dir_recursive_absolute(dir)
 	Lobby_.last = {}; Lobby_.rematch = false; m.start_run("a2_0", 0); var L = m.boss; var lb = L.lobby
 	L.set_viewports_frozen(false); lb.mode = "ffa"; lb.live_models = true; L.fx.visible = false
 	# who: [how far the camera stands, how far above (+) or below (-) his head the middle of the picture is]
-	var framing := {"hero": [1.95, 0.05], "jake": [1.62, -0.05], "patrick": [1.66, -0.06], "jeff": [1.85, 0.02], "mama": [1.58, -0.06]}
+	var framing := {"hero": [1.95, 0.05], "jake": [1.62, -0.05], "patrick": [1.66, -0.06], "jeff": [1.85, 0.02], "mama": [1.58, -0.06], "cannon": [1.58, -0.06]}
 	var cam := Camera3D.new(); cam.fov = 26.0; cam.near = .05; cam.far = 200.0; L.world.add_child(cam)
 	for who in Roster_.LIST:
+		if only != "" and who != only: continue
 		lb.seats[0] = lb.seat(who, Pad_.LOCAL); lb._stand(0)
 		for i in 24: L.tick(DT)
 		var b = lb.models[0]; b.rig.rotation.y = 0.12
@@ -1125,3 +1218,183 @@ func _crowd() -> void:
 				var t := 0; for s in mi.mesh.get_surface_count(): var k: int = mi.mesh.surface_get_array_index_len(s) if mi.mesh is ArrayMesh else 300; t += k / 3
 				by.append([t, String(mi.name), mi.cast_shadow])
 			by.sort_custom(func(x, y): return x[0] > y[0]); print("  ", b.who, " ", by.size(), " meshes, ", by.reduce(func(a, x): return a + x[0], 0), " triangles: ", by.slice(0, 8))
+
+func _mamababy(_L) -> void:
+	var Lob = Lobby_
+	Lob.last = {}; Lob.rematch = false
+	var L2 = _lobby([0, 1, 2, 3], 1); var lb = L2.lobby
+	lb.pick(0, "mama"); lb.pick(1, "jake"); lb.pick(2, "hero"); lb.pick(3, "patrick")
+	for d in 4: _tap(d, JOY_BUTTON_A)
+	_tap(0, JOY_BUTTON_START); _go(L2, 60)
+	L2.cut.done_now(); _go(L2, 140)
+	var mama = L2.fighters[0]; var jk = L2.fighters[1]
+	L2.fighters[2].pos = Vector2(-7.5, 0.0); L2.fighters[3].pos = Vector2(7.5, 0.0)
+	mama.pos = Vector2(-3.0, 0.0); mama.face = 1; mama.ground = true; mama.act("idle")
+	jk.pos = Vector2(6.0, 0.0); jk.face = -1; jk.ground = true; jk.act("idle")
+	_go(L2, 5)
+	# 1. neutral X gives birth, moveset stays pregnant
+	_pb(0, JOY_BUTTON_X, true); _go(L2, 2); _pb(0, JOY_BUTTON_X, false)
+	ck("mama neutral X starts birth", mama.st == "attack" and mama.move == "neutral", "%s %s" % [mama.st, mama.move])
+	_go(L2, 55)
+	ck("baby born on cord; moveset still pregnant", L2.baby != null and L2.baby.active and L2.baby.stage == 1 and mama.clip_swap.is_empty() and absf(float(mama.ST.power) - 1.08) < 0.001 and mama.rig.belly_flat > 0.5,
+		"stage=%s swap=%s power=%s flat=%s" % [L2.baby.stage if L2.baby else -9, mama.clip_swap, mama.ST.power, mama.rig.belly_flat])
+	# 2. down X cuts the cord and spawns the crib
+	_pa(0, 1, 1.0); _pb(0, JOY_BUTTON_X, true); _go(L2, 2); _pb(0, JOY_BUTTON_X, false); _pa(0, 1, 0.0)
+	ck("down X on the cord starts cordcut", mama.st == "attack" and mama.move == "cordcut", "%s %s" % [mama.st, mama.move])
+	_go(L2, 12)
+	ck("cord cut: loose baby, open crib, moveset unchanged", L2.baby.stage == 2 and L2.crib != null and L2.crib.is_open() and mama.clip_swap.is_empty(),
+		"stage=%s crib=%s swap=%s" % [L2.baby.stage, L2.crib != null and L2.crib.is_open(), mama.clip_swap])
+	_go(L2, 22)
+	if DisplayServer.get_name() != "headless": await shot("mama_crib")
+	# 3. pick up the baby with A
+	_pb(0, JOY_BUTTON_A, true); _go(L2, 2); _pb(0, JOY_BUTTON_A, false)
+	ck("A picks up the loose baby", L2.holding_baby(mama), "stage=%s held=%s" % [L2.baby.stage, L2.baby.held])
+	# 4. throw it toward the crib with A + stick toward crib
+	var toward := signf(L2.crib.x - mama.pos.x)
+	_pa(0, 0, toward); _pb(0, JOY_BUTTON_A, true); _go(L2, 2); _pb(0, JOY_BUTTON_A, false); _pa(0, 0, 0.0)
+	_go(L2, 25)
+	ck("thrown baby lands in the crib: faster/weaker moveset", L2.baby.stage == 5 and not mama.clip_swap.is_empty() and absf(float(mama.ST.power) - 0.82) < 0.001 and float(mama.ST.run) > 12.0,
+		"stage=%s swap=%s power=%s run=%s flat=%s p=%s vel=%s crib=%s,%s" % [L2.baby.stage, mama.clip_swap, mama.ST.power, mama.ST.run, mama.rig.belly_flat, L2.baby.p, L2.baby.vel, L2.crib.x if L2.crib else -99, L2.crib.y if L2.crib else -99])
+	# 5. down X after birth is the twerk and hits
+	_go(L2, 20); mama.pos = Vector2(-3.0, 0.0); mama.vel = Vector2.ZERO; mama.push = Vector2.ZERO; mama.act("idle"); mama.face = 1
+	jk.pos = Vector2(-2.1, 0.0); jk.vel = Vector2.ZERO; jk.push = Vector2.ZERO; jk.pct = 0.0; jk.act("idle"); jk.ground = true
+	_pa(0, 1, 1.0); _pb(0, JOY_BUTTON_X, true); _go(L2, 2); _pb(0, JOY_BUTTON_X, false); _pa(0, 1, 0.0)
+	var twk: bool = mama.move == "twerk"
+	if DisplayServer.get_name() != "headless":
+		_go(L2, 9); await shot("mama_twerk"); _go(L2, 39)
+	else:
+		_go(L2, 48)
+	ck("post-birth down X is twerk and hits", twk and jk.pct > 0.0, "move=%s jk pct=%.1f" % [mama.move, jk.pct])
+	# 6. neutral X after birth: call the baby back out of the crib and inside her -> pregnant again
+	jk.pos = Vector2(6.0, 0.0); jk.act("idle"); jk.pct = 0.0; jk.push = Vector2.ZERO
+	_go(L2, 10); mama.pos = Vector2(-3.0, 0.0); mama.act("idle")
+	_pb(0, JOY_BUTTON_X, true); _go(L2, 2); _pb(0, JOY_BUTTON_X, false)
+	ck("post-birth neutral X starts recall", mama.st == "attack" and mama.move == "recall", "%s %s" % [mama.st, mama.move])
+	_go(L2, 100)
+	ck("baby crawls out of crib and back inside: pregnant again", (not L2.baby.active) and mama.clip_swap.is_empty() and absf(float(mama.ST.power) - 1.08) < 0.001 and (L2.crib == null or not L2.crib.is_open()) and mama.rig.belly_flat < 0.5,
+		"baby=%s swap=%s power=%s crib=%s flat=%s" % [L2.baby.active, mama.clip_swap, mama.ST.power, L2.crib != null and L2.crib.is_open(), mama.rig.belly_flat])
+	# 7. 2.5 s without picking the baby up: it crawls back inside her
+	mama.pos = Vector2(2.0, 0.0); mama.face = 1; mama.act("idle")
+	_pb(0, JOY_BUTTON_X, true); _go(L2, 2); _pb(0, JOY_BUTTON_X, false); _go(L2, 62)
+	_pa(0, 1, 1.0); _pb(0, JOY_BUTTON_X, true); _go(L2, 2); _pb(0, JOY_BUTTON_X, false); _pa(0, 1, 0.0); _go(L2, 12)
+	_go(L2, 65)
+	ck("loose baby still waiting under 2.5 s", L2.baby.stage == 2 and L2.baby.loose_t > 0.0, "stage=%s t=%.2f" % [L2.baby.stage, L2.baby.loose_t])
+	_go(L2, 70)
+	_go(L2, 15)
+	ck("after 2.5 s the baby starts crawling back inside her", L2.baby.stage in [6, 7], "stage=%s" % L2.baby.stage)
+	_go(L2, 90)
+	ck("...and she is pregnant again, crib gone", (not L2.baby.active) and mama.clip_swap.is_empty() and (L2.crib == null or not L2.crib.is_open()), "baby=%s crib=%s" % [L2.baby.active, L2.crib != null and L2.crib.is_open()])
+	# 8. thrown off the stage: the baby turns Superman (pose + shockwave rings), flies back into her and re-pregnates her
+	mama.pos = Vector2(7.6, 0.0); mama.face = 1; mama.act("idle"); jk.pos = Vector2(0.0, 0.0); jk.act("idle")
+	_pb(0, JOY_BUTTON_X, true); _go(L2, 2); _pb(0, JOY_BUTTON_X, false); _go(L2, 62)
+	_pa(0, 1, 1.0); _pb(0, JOY_BUTTON_X, true); _go(L2, 2); _pb(0, JOY_BUTTON_X, false); _pa(0, 1, 0.0); _go(L2, 12)
+	_go(L2, 22)
+	_pb(0, JOY_BUTTON_A, true); _go(L2, 2); _pb(0, JOY_BUTTON_A, false)
+	_pa(0, 0, 1.0); _pb(0, JOY_BUTTON_A, true); _go(L2, 2); _pb(0, JOY_BUTTON_A, false); _pa(0, 0, 0.0)
+	var seen_super := false; var pose_ok := false; var wave_ok := false; var shots := 0
+	for i in 150:
+		_go(L2, 1)
+		if L2.baby == null or not L2.baby.active: break
+		if L2.baby.stage == 8:
+			seen_super = true
+			if absf(L2.baby.root.rotation.x - PI * 0.5) < 0.06 and absf(L2.baby.arm_r.rotation.x + 2.18) < 0.25 \
+					and L2.baby.leg_r.rotation.x > 1.0 and L2.baby.leg_l.rotation.x > 1.0:
+				pose_ok = true
+			if L2.baby.super_wave.size() >= 2 and L2.baby.super_wave[0].visible and L2.baby.super_wave[0].material_override.albedo_color.a > 0.0:
+				wave_ok = true
+			if DisplayServer.get_name() != "headless" and shots < 4 and L2.camera.view.grow(-1.5).has_point(L2.baby.p) and i % 2 == 0:
+				await shot("mama_superman_%d" % shots); shots += 1
+	if DisplayServer.get_name() != "headless": await shot("mama_slam")
+	ck("thrown off the stage: baby turns Superman, shockwave around it, flies into mama -> pregnant again",
+		seen_super and pose_ok and wave_ok and not L2.baby.active and mama.clip_swap.is_empty() \
+		and absf(float(mama.ST.power) - 1.08) < 0.001 and (L2.crib == null or not L2.crib.is_open()),
+		"super=%s pose=%s wave=%s baby=%s swap=%s power=%s crib=%s" % [seen_super, pose_ok, wave_ok, L2.baby.active, mama.clip_swap, mama.ST.power, L2.crib != null and L2.crib.is_open()])
+	# 9. KO while in the crib resets her to pregnant
+	mama.pos = Vector2(2.0, 0.0); mama.face = 1; mama.act("idle"); jk.pos = Vector2(6.0, 0.0); jk.act("idle")
+	_pb(0, JOY_BUTTON_X, true); _go(L2, 2); _pb(0, JOY_BUTTON_X, false); _go(L2, 62)
+	_pa(0, 1, 1.0); _pb(0, JOY_BUTTON_X, true); _go(L2, 2); _pb(0, JOY_BUTTON_X, false); _pa(0, 1, 0.0); _go(L2, 12)
+	_go(L2, 22)
+	_pb(0, JOY_BUTTON_A, true); _go(L2, 2); _pb(0, JOY_BUTTON_A, false)
+	_pa(0, 0, 1.0); _pb(0, JOY_BUTTON_A, true); _go(L2, 2); _pb(0, JOY_BUTTON_A, false); _pa(0, 0, 0.0); _go(L2, 25)
+	var born_ok: bool = not mama.clip_swap.is_empty()
+	L2._ko(mama); _go(L2, 5)
+	ck("KO after the birth resets her to the pregnant moveset", born_ok and mama.clip_swap.is_empty() and (L2.crib == null or not L2.crib.is_open()), "born=%s swap=%s" % [born_ok, mama.clip_swap])
+	Lob.last = {}; Lob.rematch = false
+
+# Cannon Mama: palette clone of Trashy Mama, neutral X fires the baby like a cannonball that explodes on solids or fighters
+func _cannon(_L) -> void:
+	var Lob = Lobby_
+	var Roster_ = preload("res://scripts/fight/roster.gd")
+	Lob.last = {}; Lob.rematch = false
+	var L2 = _lobby([0, 1, 2, 3], 1); var lb = L2.lobby
+	lb.pick(0, "cannon"); lb.pick(1, "jake"); lb.pick(2, "hero"); lb.pick(3, "patrick")
+	for d in 4: _tap(d, JOY_BUTTON_A)
+	_tap(0, JOY_BUTTON_START); _go(L2, 60)
+	L2.cut.done_now(); _go(L2, 140)
+	var cm = L2.fighters[0]; var jk = L2.fighters[1]
+	ck("cannon is a roster fighter and can be picked", cm.who == "cannon" and Roster_.LIST.has("cannon") and lb.tiles_hit.size() == Roster_.LIST.size(), "who=%s tiles=%d" % [cm.who, lb.tiles_hit.size()])
+	# her three albedo sheets are the cannon palette
+	var tex := {}
+	for mi in cm.rig.meshes():
+		var m := mi as MeshInstance3D
+		if m.mesh == null: continue
+		for s in m.mesh.get_surface_count():
+			var mt = m.get_surface_override_material(s) if m.get_surface_override_material(s) else m.mesh.surface_get_material(s)
+			if mt is BaseMaterial3D and String(mt.resource_name) in ["mama_body", "mama_head", "mama_acc"]:
+				var tx: Texture2D = (mt as BaseMaterial3D).albedo_texture
+				tex[String(mt.resource_name)] = tx.resource_path if tx != null else ""
+	ck("her body, head and accessories wear the cannon palette", tex.size() == 3 and tex.values().all(func(p): return p.contains("palettes/cannon_")), str(tex))
+	# 1. neutral X: baby is fired as a violet cannonball; hitting the other fighter sets it off
+	cm.pos = Vector2(-3.0, 0.0); cm.face = 1; cm.vel = Vector2.ZERO; cm.push = Vector2.ZERO; cm.ground = true; cm.plat = 0; cm.act("idle")
+	jk.pos = Vector2(3.2, 0.0); jk.face = -1; jk.vel = Vector2.ZERO; jk.push = Vector2.ZERO; jk.ground = true; jk.plat = 0; jk.pct = 0.0; jk.inv = 0; jk.act("idle")
+	L2.fighters[2].pos = Vector2(6.8, 0.0); L2.fighters[2].vel = Vector2.ZERO; L2.fighters[2].act("idle")
+	L2.fighters[3].pos = Vector2(7.8, 0.0); L2.fighters[3].vel = Vector2.ZERO; L2.fighters[3].act("idle")
+	_go(L2, 6)
+	_pb(0, JOY_BUTTON_X, true); _go(L2, 2); _pb(0, JOY_BUTTON_X, false)
+	ck("cannon neutral X starts the neutral special", cm.st == "attack" and cm.move == "neutral", "%s %s" % [cm.st, cm.move])
+	var spawned := false; var violet := false; var flat_shot := 0.0; var blasted := false; var mid_shot := false; var boom_shot := false; var launch_shot := false
+	for i in 150:
+		_go(L2, 1)
+		if L2.baby != null and L2.baby.active:
+			if not spawned and L2.baby.stage == 9 and L2.baby.cannon:
+				spawned = true; flat_shot = cm.rig.belly_flat
+				if DisplayServer.get_name() != "headless" and not launch_shot:
+					await shot("cannon_launch"); launch_shot = true
+				for mi in L2.baby.find_children("*", "MeshInstance3D", true, false):
+					var mm := (mi as MeshInstance3D).material_override as StandardMaterial3D
+					if mm != null and (mm.albedo_color.is_equal_approx(Color("9531e0")) or mm.albedo_color.is_equal_approx(Color("a035f2")) or mm.albedo_color.is_equal_approx(Color("2d3880"))):
+						violet = true
+			if DisplayServer.get_name() != "headless" and not mid_shot and L2.baby.p.x > 0.2:
+				await shot("cannon_shot"); mid_shot = true
+		elif spawned and not blasted:
+			blasted = true
+			if DisplayServer.get_name() != "headless" and not boom_shot:
+				_go(L2, 12); await shot("cannon_boom"); boom_shot = true
+			break
+	ck("neutral X fires the baby as a violet cannonball (stage 9, belly down)", spawned and violet and flat_shot > 0.5, "spawn=%s violet=%s flat=%.2f" % [spawned, violet, flat_shot])
+	ck("cannonball hits the fighter it touches and explodes: he takes damage, she is pregnant again", blasted and jk.pct > 0.0 and not L2.baby.active and int(L2.baby.blasts) == 1 and cm.rig.belly_flat < 0.1,
+		"blast=%s jk=%.1f blasts=%s flat=%.2f" % [blasted, jk.pct, L2.baby.blasts, cm.rig.belly_flat])
+	# 2. everybody out of the way (up on the platforms): it lands on the stage floor and explodes there
+	var plats := [[6.8, 0.0, 0], [4.5, 2.75, 2], [5.5, 2.75, 2], [0.0, 5.35, 3]]      # x, y, platform
+	var who_list := [cm, jk, L2.fighters[2], L2.fighters[3]]
+	for i in 4:
+		var b = who_list[i]; b.pos = Vector2(plats[i][0], plats[i][1]); b.vel = Vector2.ZERO; b.push = Vector2.ZERO
+		b.ground = true; b.plat = int(plats[i][2]); b.lag = 0; b.act("idle")
+	cm.pos = Vector2(-3.0, 0.0); cm.face = 1; cm.plat = 0
+	_go(L2, 12)
+	cm.pos = Vector2(-3.0, 0.0); cm.vel = Vector2.ZERO; cm.push = Vector2.ZERO; cm.face = 1; cm.ground = true; cm.plat = 0; cm.act("idle")
+	var jk_before: float = jk.pct
+	_pb(0, JOY_BUTTON_X, true); _go(L2, 2); _pb(0, JOY_BUTTON_X, false)
+	var spawned2 := false; var solid_blast := false; var last_p := Vector2.ZERO
+	for i in 150:
+		_go(L2, 1)
+		if L2.baby != null and L2.baby.active:
+			if L2.baby.stage == 9 and L2.baby.cannon: spawned2 = true
+			last_p = L2.baby.p
+		elif spawned2 and not solid_blast:
+			solid_blast = true
+			if DisplayServer.get_name() != "headless": _go(L2, 12); await shot("cannon_floor")
+			break
+	ck("with nobody in the way the cannonball lands on the stage floor and explodes", spawned2 and solid_blast and int(L2.baby.blasts) == 1 and last_p.x > 2.0 and last_p.y < 1.2 and absf(jk.pct - jk_before) < 0.01 and cm.rig.belly_flat < 0.1,
+		"spawn=%s blast=%s at=%s blasts=%s jk=%.1f->%.1f flat=%.2f" % [spawned2, solid_blast, last_p, L2.baby.blasts, jk_before, jk.pct, cm.rig.belly_flat])
+	Lob.last = {}; Lob.rematch = false

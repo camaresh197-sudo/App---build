@@ -12,6 +12,7 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
 | `tools/boss_jeff/build_jeff.py` | 2192 | 36809 |
 | `tools/boss_jeff/v2/build_parts.py` | 410 | 13397 |
 | `tools/boss_starfish/fix_patrick_glb.py` | 1016 | 12121 |
+| `tools/fighters/duo/tex.py` | 267 | 10638 |
 | `tools/jake_level/build_jungle_kit.py` | 1341 | 15237 |
 | `tools/pillar_anims/clips.py` | 885 | 11874 |
 | `tools/pillar_audio/build_songs.py` | 854 | 11398 |
@@ -352,6 +353,43 @@ Read a slice (`offset`/`limit`) of these files, not the whole file.
  585    def load_prim
  775    def remap_joints
  808    def is_face_bone
+```
+
+## `tools/fighters/duo/tex.py`
+
+```text
+  15  def noise
+  16  def fbm
+  17  def mix
+  20  def raster
+  32  def fill
+  33  def normal_from
+  36  def save
+  38  def write
+  41  def load
+  48  def skin
+  52  def muv
+  55  def head
+  87  def body
+  96  def shirt_print
+ 102    def eye
+ 107  def cloth
+ 123    def stitch
+ 124    def line
+ 138  def stamp
+ 139  def samp
+ 140  def cr
+ 144  def daisies
+ 150  def kitty
+ 153    def both
+ 165  def gear
+ 194    def pen
+ 196    def word
+ 205  def cat
+ 228  def strands
+ 231    def hair_block
+ 236    def tuft
+ 263    def run
 ```
 
 ## `tools/jake_level/build_jungle_kit.py`

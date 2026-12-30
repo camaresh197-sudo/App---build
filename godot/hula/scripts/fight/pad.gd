@@ -12,7 +12,7 @@ const KEYS := {"jump": ["k32", ""], "grab": ["k79", ""], "attack": ["k74", ""], 
 const PRESETS := {"XBOX": PAD, "CLASSIC": PAD2, "TRIGGERS": PAD3}
 const OPTS := {"smash_mode": "flick", "rstick": "smash", "swap": false, "tapjump": false, "dead": 0.18, "rumble": true, "op": 0.55, "size": 1.0}
 # on screen: how far each button sits from its corner (right-hand side for buttons, left for the stick), and its size
-const TOUCH := {"stick": [104.0, 262.0, 1.0], "attack": [58.0, 256.0, 1.25], "special": [128.0, 306.0, 1.0], "jump": [140.0, 232.0, 1.0], "dodge": [208.0, 300.0, 0.95], "grab": [214.0, 226.0, 0.95], "power": [64.0, 170.0, 0.9]}
+const TOUCH := {"stick": [104.0, 262.0, 1.0], "sstick": [172.0, 156.0, 0.85], "attack": [58.0, 256.0, 1.25], "special": [128.0, 306.0, 1.0], "jump": [140.0, 232.0, 1.0], "dodge": [208.0, 300.0, 0.95], "grab": [214.0, 226.0, 0.95], "power": [64.0, 170.0, 0.9]}
 const NAME_B := {0: "A", 1: "B", 2: "X", 3: "Y", 4: "VIEW", 5: "XBOX", 6: "MENU", 7: "LS CLICK", 8: "RS CLICK", 9: "LB", 10: "RB", 11: "D-PAD UP", 12: "D-PAD DOWN", 13: "D-PAD LEFT", 14: "D-PAD RIGHT", 15: "SHARE", 16: "P1", 17: "P2", 18: "P3", 19: "P4"}
 const NAME_A := {"a4+": "LT", "a5+": "RT", "a0-": "LS LEFT", "a0+": "LS RIGHT", "a1-": "LS UP", "a1+": "LS DOWN", "a2-": "RS LEFT", "a2+": "RS RIGHT", "a3-": "RS UP", "a3+": "RS DOWN"}
 
@@ -81,6 +81,10 @@ var t_btn := {}                # finger -> [action, start, now, dragged off]
 var t_hold := {}
 var t_smash := Vector2.ZERO
 var t_last := Vector2.ZERO
+var t_ss := Vector2.ZERO       # the touch smash stick (the right stick on a pad), y up
+var t_sid := -1
+var t_sfrom := Vector2.ZERO
+var t_sat := Vector2.ZERO
 var ls := Vector2.ZERO
 var rs := Vector2.ZERO
 var _was := Vector2.ZERO
@@ -105,7 +109,7 @@ func reload() -> void:
 		for a in c[p]:
 			for code in c[p][a]:
 				if code != "": by_code[code] = by_code.get(code, []) + [a]
-func clear() -> void: down = {}; edges = []; axes = {}; t_btn = {}; t_hold = {}; t_id = -1; t_stick = Vector2.ZERO; t_smash = Vector2.ZERO; _tap = 0.0; _tap_t = 99; _t_tap = 99; t_run = false
+func clear() -> void: down = {}; edges = []; axes = {}; t_btn = {}; t_hold = {}; t_id = -1; t_stick = Vector2.ZERO; t_smash = Vector2.ZERO; t_ss = Vector2.ZERO; t_sid = -1; _tap = 0.0; _tap_t = 99; _t_tap = 99; t_run = false
 
 static func source(e: InputEvent) -> int:      # which player's hands it came from
 	return e.device if e is InputEventJoypadButton or e is InputEventJoypadMotion else LOCAL
@@ -159,10 +163,10 @@ func feed(cmd) -> void:
 		cmd.snap = 0
 		if k == Vector2.ZERO and absf(s.x) > absf(s.y): cmd.dash = 0      # (keys are always instant, so they run by double tap)
 	var had_jump_btn: bool = "jump" in edges
-	if o.tapjump and s.y > 0.8 and _was.y <= 0.8 and _far < 9:
-		if not had_jump_btn: edges.append("jump"); cmd.tap_jump = true
-		cmd.held["jump"] = true
-	elif had_jump_btn:
+	# stick up jumps from wherever the stick was (a run held to the side included); it needs a fresh push up, not a flick to centre first
+	if o.tapjump and not had_jump_btn and s.y > TAP_Y and _was.y <= TAP_Y:
+		edges.append("jump"); cmd.tap_jump = true
+	elif had_jump_btn or s.y <= 0.5:
 		cmd.tap_jump = false
 	_was = s; cmd.stick = s; cmd.full = o.smash_mode == "full"; cmd.by_flick = o.smash_mode == "flick"
 	_tap_t += 1; _t_tap += 1
@@ -174,6 +178,8 @@ func feed(cmd) -> void:
 		_tap_t = 0
 	cmd.smash = Vector2.ZERO
 	var r := rs if o.rstick != "off" else Vector2.ZERO
+	if o.rstick != "off" and t_ss.length() > 0.25: r = t_ss
+	cmd.rstick = o.rstick == "smash" and r.length() > 0.5
 	if r.length() > 0.5:
 		if o.rstick == "smash": cmd.smash = r
 		if not _rwas:
@@ -195,6 +201,7 @@ func rumble(w: float, s: float, t: float) -> void:
 	elif used == "touch" and OS.has_feature("mobile") and Save.data.opt.vibe: Input.vibrate_handheld(int(t * 500.0 * clampf(s + w, 0.2, 1.0)))
 
 # ---------------------------------------------------------------- touch
+const TAP_Y := 0.68      # stick up this far is a tap jump (a keyboard's up-plus-side diagonal is 0.707)
 const HARD := 5      # steps from resting to full that count as hitting the stick fast
 const BR := 27.0      # button radius
 const SR := 52.0      # how far the thumb stick travels
@@ -213,14 +220,20 @@ func touch(e: InputEvent, p: Vector2, right: float) -> bool:
 				t_run = _t_short and _t_tap <= 24; _t_tap = 0; t_id = e.index; var h := place("stick", right); t_from = p if p.distance_to(h[0]) > SR * 1.1 * h[1] else h[0]; t_at = p; _stick(right)
 				if t_stick.length() > 0.35: _hard = 99      # a thumb landing off centre is not a flick
 				return true
+			if c.opt.rstick != "off" and t_sid == -1:
+				var q := place("sstick", right)
+				if p.distance_to(q[0]) < SR * q[1] * 1.25:
+					t_sid = e.index; t_sfrom = p if p.distance_to(q[0]) > SR * q[1] * 1.05 else q[0]; t_sat = p; _sstick(right); return true
 			return false
 		if e.index == t_id: t_id = -1; t_stick = Vector2.ZERO; _t_short = _t_tap <= 13; t_run = false; return true
+		if e.index == t_sid: t_sid = -1; t_ss = Vector2.ZERO; return true
 		if t_btn.has(e.index):
 			var a: String = t_btn[e.index][0]; t_btn.erase(e.index); t_hold.erase(a)
 			if a == "attack": t_last = t_smash if "smash" in edges else Vector2.ZERO; t_smash = Vector2.ZERO
 			return true
 	elif e is InputEventScreenDrag:
 		if e.index == t_id: t_at = p; _stick(right); return true
+		if e.index == t_sid: t_sat = p; _sstick(right); return true
 		if t_btn.has(e.index):
 			var b: Array = t_btn[e.index]; b[2] = p
 			if b[0] == "attack":      # drag off the button: a smash, its direction and its range
@@ -235,3 +248,7 @@ func _stick(right: float) -> void:
 	var k: float = place("stick", right)[1]; var d := (t_at - t_from) / (SR * k)
 	if d.length() > 1.25: t_from = t_at - d.normalized() * SR * k * 1.25      # the base follows a thumb that runs past the edge
 	t_stick = _dead(Vector2(d.x, -d.y).limit_length(1.0), 0.14)
+func _sstick(right: float) -> void:
+	var k: float = place("sstick", right)[1]; var d := (t_sat - t_sfrom) / (SR * k)
+	if d.length() > 1.25: t_sfrom = t_sat - d.normalized() * SR * k * 1.25
+	t_ss = _dead(Vector2(d.x, -d.y).limit_length(1.0), 0.14)

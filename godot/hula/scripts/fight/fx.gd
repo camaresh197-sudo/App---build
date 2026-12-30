@@ -7,6 +7,8 @@ var haze: MultiMesh
 var G: Array = []       # [pos, vel, life, max, size, grow, colour, shape, rot, drag, gravity, stretch]
 var H: Array = []
 var ribbons: Array = []
+var goos: Array = []       # real liquid blobs (Cannon Mama's discharge): they fall and flatten into puddles
+var _goo_mats := {}
 var cam: Camera3D
 var rng := RandomNumberGenerator.new()
 var _q := [0, 0]
@@ -21,7 +23,10 @@ void fragment(){
 	else if (kind < 1.5) { a = max(0.0, 1.0 - abs(p.y) * 1.02) * smoothstep(1.0, 0.1, abs(p.x)); a *= a; }
 	else if (kind < 2.5) { a = smoothstep(0.70, 0.86, r) * smoothstep(1.0, 0.92, r) + 0.18 * smoothstep(0.2, 0.95, r) * step(r, 0.95); }
 	else if (kind < 3.5) { float an = atan(p.y, p.x); float s = 0.42 + 0.58 * pow(abs(cos(an * 4.0)), 9.0); a = smoothstep(s, s * 0.35, r); }
-	else { float n = sin(p.x * 3.0 + c.r * 9.0) * sin(p.y * 3.4 + c.g * 7.0) * 0.10; a = smoothstep(0.95, 0.2, r + n) * 0.8; }
+	else if (kind < 4.5) { float n = sin(p.x * 3.0 + c.r * 9.0) * sin(p.y * 3.4 + c.g * 7.0) * 0.10; a = smoothstep(0.95, 0.2, r + n) * 0.8; }
+	else if (kind < 5.5) { float an = atan(p.y, p.x); float s = 0.60 + 0.16 * sin(an * 3.0 + c.r * 11.0) + 0.09 * sin(an * 5.0 + c.g * 8.0); a = smoothstep(s, s * 0.70, r); }
+	else if (kind < 6.5) { float w = abs(p.y - 0.26 * sin(p.x * 5.2 + c.r * 4.0)); a = smoothstep(0.40, 0.16, w) * smoothstep(1.0, 0.66, abs(p.x)); }
+	else { float an = atan(p.y, p.x); float s = 0.68 + 0.17 * sin(an * 2.0 + c.r * 9.0) + 0.11 * sin(an * 5.0 - c.g * 7.0); a = smoothstep(s, s * 0.55, r); }
 	ALBEDO = c.rgb * %s; ALPHA = clamp(a * c.a, 0.0, 1.0);
 }"
 
@@ -62,6 +67,87 @@ func blast(p: Vector2, dir: Vector2, col: Color) -> void:      # somebody left t
 		var a := dir.angle() + r(-.20, .20); var v := Vector3(cos(a), sin(a), 0) * r(12.0, 46.0); add(G, _3(p, r(-.5, .5)), v, r(.4, .9), r(.18, .5), 0.0, col.lerp(Color.WHITE, r(0, .8)), 1, 0.0, 2.0, 0.0, 6.0)
 	for i in 5: add(G, _3(p, 0), Vector3(dir.x, dir.y, 0) * i * 7.0, .7, 1.4, 3.5, Color(col, .7), 0, 0.0, 2.0)
 	ring(p, 5.0, col); ring(p, 3.0, Color.WHITE)
+# ---- thick liquid discharge as real blobs (not particles): they flop out of her, fall and flatten into pooled puddles
+class Goo extends MeshInstance3D:
+	var vel := Vector3.ZERO
+	var r := 0.1
+	var gy := 0.0
+	var landed := false
+	var age := 0.0
+	var life := 9.0
+	var flat_scale := Vector3.ONE
+	func _init() -> void:
+		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var sm := SphereMesh.new(); sm.radius = 1.0; sm.height = 2.0; sm.radial_segments = 14; sm.rings = 7
+		mesh = sm
+
+func _goo_mat(c: Color) -> StandardMaterial3D:
+	var k := c.to_html(false)
+	if not _goo_mats.has(k):
+		var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = 1.0; m.metallic = 0.0
+		m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED; m.emission_enabled = false
+		_goo_mats[k] = m
+	return _goo_mats[k]
+
+func _goo_new(at: Vector3, vel: Vector3, r: float, c: Color, gy: float, life := -1.0) -> Goo:
+	var g := Goo.new(); g.material_override = _goo_mat(c); g.position = at; g.vel = vel; g.r = r; g.gy = gy
+	g.life = rng.randf_range(8.0, 11.0) if life < 0.0 else life
+	g.scale = Vector3(r * rng.randf_range(.85, 1.15), r * rng.randf_range(.75, 1.0), r * rng.randf_range(.85, 1.1))
+	add_child(g); goos.append(g); return g
+
+func _goo_flat(x: float, gy: float, z: float, rx: float, rz: float, c: Color, life := -1.0) -> Goo:
+	# a puddle already spread on the floor
+	var g := _goo_new(Vector3(x, gy + rx * .16, z), Vector3.ZERO, rx, c, gy, life)
+	g.landed = true; g.flat_scale = Vector3(rx, rx * .16, rz)
+	g.scale = g.flat_scale
+	return g
+
+func goo_shot(p: Vector2, dirx: float, gy := -999.0) -> void:
+	var fy: float = gy if gy > -50.0 else p.y
+	var gel := [Color("e6dcc0"), Color("ece4ca"), Color("e0d2b4"), Color("eee6da"), Color("e8d8d2")]
+	var tinge := [Color("d4928a"), Color("c87a74"), Color("dcaa9c")]
+	var c0 := Vector3(p.x, p.y - .02, .02)
+	# a pool already spreading under her (cream, with a pink-red smear and stray splats)
+	_goo_flat(p.x + dirx * rng.randf_range(-.15, .25), fy, -.18, rng.randf_range(.42, .56), rng.randf_range(.34, .46), Color(gel[1]), 9.0)
+	_goo_flat(p.x + dirx * rng.randf_range(.25, .6), fy, -.17, rng.randf_range(.30, .44), rng.randf_range(.26, .38), Color(gel[3]), 8.5)
+	_goo_flat(p.x + dirx * rng.randf_range(-.05, .35), fy, -.19, rng.randf_range(.22, .34), rng.randf_range(.18, .28), Color(tinge[0]), 8.0)
+	_goo_flat(p.x - dirx * rng.randf_range(.35, .55), fy, -.16, rng.randf_range(.12, .2), rng.randf_range(.1, .16), Color(gel[2]), 7.5)
+	# thick lumps squeezing out of her and flopping forward; they land and squash into puddles
+	for i in 10:
+		var a := rng.randf_range(-.45, .45)
+		var sp := rng.randf_range(1.6, 4.8)
+		var c := Color(gel[randi() % gel.size()]) if i % 4 else Color(tinge[randi() % tinge.size()])
+		var off := Vector3(dirx * rng.randf_range(-.08, .14), rng.randf_range(-.03, .05), rng.randf_range(.0, .08))
+		_goo_new(c0 + off, Vector3(dirx * cos(a) * sp, sin(a) * sp * .35 + rng.randf_range(.1, 1.3), 0), rng.randf_range(.07, .145), c, fy)
+	# heavy drips running straight down between her legs
+	for i in 5:
+		_goo_new(c0 + Vector3(dirx * rng.randf_range(-.04, .16), rng.randf_range(-.05, .02), rng.randf_range(.0, .08)), Vector3(dirx * rng.randf_range(-.2, .5), rng.randf_range(-1.4, -.3), 0), rng.randf_range(.04, .075), Color(gel[randi() % gel.size()]), fy)
+# a body bursts: blood mist, spray, lumps of meat and cloth, ropes of gut, and the puddle it leaves
+func gibs(p: Vector2, dirx: float, gy := -999.0) -> void:
+	var reds := [Color("8f0b14"), Color("b3121d"), Color("6a0710"), Color("d41522"), Color("e8746f"), Color("f2a0a0")]
+	var flesh := [Color("d9a07a"), Color("c87f58"), Color("e8b98a"), Color("f0b8c0"), Color("f8f6ff"), Color("ef2a8b"), Color("5f2e14")]
+	var on_ground := gy > -50.0
+	var gp := Vector2(p.x, (gy + .02) if on_ground else p.y)
+	# the puddle and spatter it leaves behind
+	add(H, _3(gp + Vector2(r(-.25, .25), 0), -.25), Vector3.ZERO, 4.2, r(1.35, 1.85), .18, Color("7a0a12", .95), 7, r(0, TAU), 0.0, 0.0, .30)
+	for i in 4: add(H, _3(gp + Vector2(r(-1.0, 1.0), r(-.1, .25)), -.24), Vector3.ZERO, r(2.4, 3.4), r(.30, .58), .12, Color("9a0c16", .92), 7, r(0, TAU), 0.0, 0.0, .34)
+	# the red mist
+	for i in 22:
+		add(H, _3(p + Vector2(r(-.25, .25), r(-.25, .25)), r(-.1, .5)), Vector3(r(-3.2, 3.2), r(-.8, 4.2), 0), r(.5, 1.05), r(.24, .52), 1.7, Color(reds[randi() % 4], r(.5, .88)), 0, 0.0, 2.2, -1.5)
+	# spray of droplets
+	for i in 34:
+		var a := (r(-1.1, 1.4) * PI * .5) if i % 3 else r(0, TAU)
+		add(H, _3(p, r(.1, .6)), Vector3(cos(a) * r(2.5, 10.5), sin(a) * r(3.0, 11.5) + 2.5, r(-.3, .3)), r(.4, .9), r(.04, .09), 0.0, reds[randi() % 4], 0, 0.0, 1.5, -24.0)
+	# lumps of meat, bone and cloth
+	for i in 30:
+		var a := r(-.35, 1.35) * PI
+		var v := Vector3(cos(a) * r(3.5, 13.5) + dirx * r(.5, 2.5), sin(a) * r(4.5, 15.0) + 2.0, r(-.5, .5))
+		add(H, _3(p, r(0, .7)), v, r(.9, 1.9), r(.12, .34), 0.0, flesh[randi() % flesh.size()].lerp(reds[randi() % 4], r(.05, .65)), 5, r(0, TAU), 1.0, -18.0)
+	# ropes of gut trailing everywhere
+	for i in 16:
+		var a := r(-.25, 1.25) * PI
+		var v := Vector3(cos(a) * r(2.5, 9.5) + dirx * r(.5, 2.5), sin(a) * r(3.5, 11.0) + 1.5, r(-.3, .3))
+		add(H, _3(p, r(.1, .6)), v, r(1.0, 1.9), r(.55, .95), .16, reds[randi() % 4].lerp(Color("f06a8a"), r(0.0, .6)), 6, r(-1.2, 1.2), .9, -10.0, r(.32, .55))
 func shot(p: Vector3, d: Vector2) -> void:
 	add(G, p, Vector3.ZERO, .08, .5, 2.0, Color("ffd060"), 3, d.angle()); for i in 5: add(G, p, Vector3(d.x, d.y, 0).rotated(Vector3(0, 0, 1), r(-.4, .4)) * r(4, 10), .15, .06, 0.0, Color("ffb040"), 1, 0.0, 3.0, 0.0, 4.0)
 	add(H, p, Vector3(d.x * 1.5, 1.0, 0), .5, .14, .9, Color(.9, .88, .85, .6), 4)
@@ -86,6 +172,24 @@ func tick(dt: float) -> void:
 			mm.set_instance_transform(n, Transform3D(b, e[0])); var c: Color = e[6]; c.a *= k if int(e[7]) != 3 else minf(1.0, k * 2.0); mm.set_instance_color(n, c); mm.set_instance_custom_data(n, Color(float(e[7]), 0, 0, 0)); n += 1
 		mm.visible_instance_count = n
 	for rb in ribbons: rb.tick(dt)
+	# the liquid blobs: fall under gravity, then flatten into puddles where they land; pools shrink away at the end
+	for g in goos.duplicate():
+		var gg := g as Goo
+		gg.age += dt
+		if not gg.landed:
+			gg.vel.y -= 26.0 * dt
+			gg.position += gg.vel * dt
+			if gg.position.y <= gg.gy + gg.r * .75:
+				gg.landed = true; gg.vel = Vector3.ZERO
+				gg.flat_scale = Vector3(gg.r * rng.randf_range(1.5, 2.2), gg.r * .16, gg.r * rng.randf_range(1.4, 2.0))
+				gg.scale = gg.flat_scale
+				gg.position.y = gg.gy + gg.flat_scale.y * .9
+				gg.position.z = rng.randf_range(-.2, .06)
+		else:
+			var k: float = clampf((gg.life - gg.age) / 1.5, 0.0, 1.0)
+			if k < 1.0: gg.scale = gg.flat_scale * maxf(k, .001)
+		if gg.age >= gg.life or gg.position.y < gg.gy - 6.0:
+			goos.erase(g); gg.queue_free()
 
 # a smear behind a fist or a boot
 class Ribbon extends MeshInstance3D:

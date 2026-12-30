@@ -12,3 +12,4 @@ radius = 0.72
 bone = "PE"
 effect = "h"
 meteor = true
+sweet = true

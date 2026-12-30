@@ -42,7 +42,7 @@ func _guard(me: Fighter) -> void:
 	me.sdrop = me.sdrop + 1 if me.plat > 0 and s.y < -0.35 and s.y > -0.58 and absf(s.x) < 0.5 else 0
 	if me.sdrop >= 4: me.sdrop = 0; me.drop = 12; me.ground = false; me._air("fall"); return
 	if me.press4 != 0 and me.dodge_cd == 0: me._dir_dodge(me.press4); return
-	if me.psc == 0 and not me.L.holding(me) and me.cmd.take("attack"): me.grab(); return      # shield grab: A does it too
+	if me.psc == 0 and not me.L.holding(me) and me.cmd.peek("attack") and not me._smash_gesture(): me.cmd.take("attack"); me.grab(); return      # shield grab: A does it too (but a flicked stick + A is a smash)
 	if me.cmd.peek("smash") or me.cmd.peek("attack") or me.cmd.peek("special") or me.cmd.peek("power") or me.cmd.peek("grab"):
 		if me._ground_actions(): return
 	if not me.cmd.down("dodge") and me.f > 4 and not (me.tap_guard and me.dodge_cd > 0) and me.psc == 0:

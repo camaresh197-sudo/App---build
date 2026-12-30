@@ -9,6 +9,8 @@ const GUN_SHOT = preload("res://scripts/fight/attacks/jake/gun_shot.tres")
 const BALL_ITEM = preload("res://scripts/fight/attacks/jake/ball_item.tres")
 const QUAKE = preload("res://scripts/fight/attacks/hero/bellyflop_quake.tres")
 const POWER_BURST = preload("res://scripts/fight/attacks/shared/power_up_burst.tres")
+const MamaMoves = preload("res://scripts/fight/moves_mama.gd")
+const CribScript = preload("res://scripts/fight/crib.gd")
 
 # ---- the contracts the fight hangs on (player_index: his place in `fighters`)
 signal hit_landed(attacker, defender, attack_data)     # a hit got through; attack_data is the AttackData as it hit, charge and all
@@ -78,6 +80,7 @@ var guard_m := {}
 var aura := {}
 var puke                        # everything the heroes bring up (puke.gd)
 var baby = null                 # Trashy Mama's special (baby.gd)
+var crib = null                 # the crib that pops up when she cuts the cord (crib.gd)
 var final_ko := false
 var result := ""
 var danger_t := 0.0
@@ -192,6 +195,7 @@ func _audio() -> void:
 		"fart": ["res://audio/sfx_fart.ogg"],
 		"plop": ["res://audio/sfx_plop.ogg"],
 		"cannon": ["res://audio/sfx_cannon.ogg"],
+		"baby_die": ["res://audio/sfx_baby_die.ogg"],
 		"bonk": ["res://audio/sfx_bonk.ogg"],
 		"moan": ["res://audio/sfx_moan.ogg"],
 		"jeff_slap": ["res://audio/pillar/vox_jeff_rude.ogg", "res://audio/pillar/vox_jeff_taunt_3.ogg"],
@@ -312,6 +316,7 @@ func _step() -> void:
 		owed = maxf(0.0, owed - DT)
 	_hits(); _bullets(); puke.step()
 	if baby: baby.step()
+	if crib: crib.tick(DT, clock)
 	_item_step()
 	for b in fighters:
 		if phase == "end" or b.st in ["dead", "scene", "float"]: continue      # it is over: the winner cannot lose a life any more
@@ -381,6 +386,8 @@ func strike(b, o, atk, dir: int, p: Vector2, how := "", freeze := true) -> void:
 		if freeze: b.lag = maxi(b.lag, l); o.lag = maxi(o.lag, l)
 		o.meter = minf(100.0, o.meter + d * .3); return
 	var ducked: bool = o.st == "crouch"
+	if b and freeze and not b.ground and b.st == "attack" and atk.sweet and b.mv.get("air", false) and b.move in b.AERIALS:
+		b.hit_carry = (b.vel + b.push) * b.HIT_CARRY      # a sweetspotted aerial drifts him on through the hitlag
 	o.hurt(atk, dir, b, how); hit_landed.emit(b, o, atk)
 	if how == "goo": puke.burst(Vector3(p.x, p.y, .25), 4 if kind == "l" else 10, 3.5)
 	else: fx.hit(p, kind, v, pcol(b).lerp(Color("ffb030"), .4))
@@ -582,6 +589,7 @@ func throw_item(b) -> void:
 	s = s.normalized(); item.held = null; item.by = b; item.v = s * 15.0 + Vector2(0, 3.5); item.x = b.pos.x + s.x * .7; item.y = b.pos.y + 1.3; sfx("whoosh_m", b)
 func drop_held(b) -> void:
 	if holding(b): item.held = null; item.by = null; item.v = Vector2(0, 2.0)
+	if holding_baby(b): baby.drop(b)
 # pressing attack or grab just before it gets there, or air dodging through it, catches it (a spot dodge does not)
 func _catches(o) -> bool: return int(o.cmd.last.get("attack", 99)) <= 6 or int(o.cmd.last.get("grab", 99)) <= 6 or (o.st == "airdodge" and o.f <= 14.0)
 func _fly_item() -> void:
@@ -626,7 +634,64 @@ func birth(b) -> void:
 	if baby == null: baby = preload("res://scripts/fight/baby.gd").new(); world.add_child(baby); baby.build(self)
 	baby.spawn(b)
 func clear_baby() -> void:
+	var m = baby.mom if baby != null else null
 	if baby: baby.stop()
+	if crib: crib.close()
+	if m != null: _reset_mama(m)
+# ---- Mama's birth line, step two: down-B snips the cord (crib.gd pops up), pick the baby up and throw it in the crib.
+# In the crib she loses the bump and swaps to her faster, weaker moveset (down-B twerk, B calls the baby back).
+func down_special(b) -> bool:
+	if b.who == "mama" and b.ground and baby != null and baby.active and baby.mom == b and baby.stage == 1:
+		b.attack("cordcut"); return true
+	return false
+func cut_cord(b) -> void:
+	if baby == null or baby.mom != b or not baby.cut(): return
+	if crib == null: crib = CribScript.new(); world.add_child(crib); crib.build(self)
+	var cx: float = clampf(b.pos.x + b.face * 1.85, PLATS[0][0] + 1.0, PLATS[0][1] - 1.0)
+	crib.open_at(cx, PLATS[0][2])
+	var at := Vector2(baby.p.x, baby.p.y + .34)
+	sfx("click", b, 1.1); sfx("birth_pop", b, .5)
+	fx.burst(at, Color("ffd8e8"), 9, 5.0); fx.ring(at, .9, Color("ffb0d8"), true)
+	fx.ring(Vector2(cx, PLATS[0][2] + .1), 1.5, Color("ffb0d8"), true); fx.dust(Vector2(cx, PLATS[0][2]), 0, 5)
+	say_at(at + Vector2(0, 1.0), "SNIP! THROW IT IN THE CRIB!", Color("ffb0d8"))
+func can_take_baby(b, _air := false) -> bool:
+	return baby != null and baby.active and baby.stage == 2 and b.ground and absf(b.pos.x - baby.p.x) < 1.0 and absf(b.pos.y - baby.p.y) < 0.45
+func holding_baby(b) -> bool: return baby != null and baby.active and baby.stage == 3 and baby.held == b
+func take_baby(b) -> void:
+	if baby != null and baby.pick_up(b):
+		sfx("grip", b, 1.0); say_at(Vector2(baby.p.x, baby.p.y + 1.15), "GOT THE BABY!", Color("ffd0e8"))
+func throw_baby(b) -> void:
+	if not holding_baby(b): return
+	var s: Vector2 = b.cmd.stick
+	if s.length() < .35: s = Vector2(b.face, 0)
+	elif absf(s.x) > .35: b.face = int(signf(s.x))
+	baby.throw_from(b, s.normalized()); sfx("whoosh_m", b)
+func baby_entered_crib(m, cr) -> void:
+	if cr != null: cr.settle()
+	if m != null:
+		m.set_form(MamaMoves.ALT_BORN, MamaMoves.STATS_BORN)
+		if m.rig != null: m.rig.set("belly_flat", 1.0)
+	var c := Vector2(cr.x, cr.y) if cr != null else Vector2.ZERO
+	sfx("birth_pop", m, .9); fx.ring(c + Vector2(0, .7), 1.9, Color("ffb0d8"), true); fx.burst(c + Vector2(0, .6), Color("ffd0e8"), 18, 7.0)
+	say_at(c + Vector2(0, 1.85), "BABY IN CRIB!", Color("ffb0d8"))
+	if m != null: say_at(m.pos + Vector2(0, 2.25), "FASTER, WEAKER!", Color("ffe066"))
+func call_baby(m) -> void:
+	if m == null or not m.clip_swap.has("neutral"): return
+	if baby != null and baby.active and baby.stage == 5 and baby.recall():
+		var bp: Vector2 = Vector2(crib.x, crib.y + .7) if crib != null else m.pos + Vector2(0, .7)
+		sfx("whoosh_s", m, .8); fx.ring(bp, 1.2, Color("ffb0d8"), true)
+func baby_returned(m) -> void:
+	if baby != null and baby.mom == m: baby.stop()
+	if crib != null: crib.close()
+	_reset_mama(m)
+	if m != null:
+		sfx("birth_pop", m, .7); fx.ring(m.pos + Vector2(0, 1.0), 1.3, Color("ffd0e8"), true)
+		say_at(m.pos + Vector2(0, 2.25), "PREGNANT AGAIN!", Color("ffd0e8"))
+func baby_lost(m) -> void: baby_returned(m)
+func _reset_mama(m) -> void:
+	if m == null: return
+	if m.moves_script == MamaMoves: m.set_form({}, MamaMoves.STATS)
+	if m.rig != null: m.rig.set("belly_flat", 0.0)
 func _item_step() -> void:
 	if not item: return
 	item.t -= DT; var n: Node3D = item.n; n.rotation.z = sin(clock * (22.0 if item.t < 2.0 else 6.0)) * .2
@@ -776,7 +841,7 @@ func draw_hud(R: float) -> void:
 			if s.x < 6 or s.x > R - 6 or s.y < 2 or s.y > H - 2:
 				var c := Vector2(clampf(s.x, 30, R - 30), clampf(s.y, 30, H - 30)); m.draw_circle(c, 17, Color(.05, .02, .1, .8)); m.draw_arc(c, 17, 0, TAU, 26, pcol(b), 2.5, true); var d := (s - c).normalized(); m.draw_colored_polygon(PackedVector2Array([c + d * 25, c + d.rotated(.5) * 17, c + d.rotated(-.5) * 17]), pcol(b)); txt(c + Vector2(0, 6), name_of(b), 12, Color.WHITE, 1, 3)
 	if (phase == "ready" or (phase == "fight" and pt < 5.0)) and not cut.on and qa_bot == null and hero.human:      # the buttons as they are set now
-		var a := 1.0 if phase == "ready" else clampf(5.0 - pt, 0.0, 1.0); var s := "DRAG OFF HIT = SMASH, FURTHER = LONGER REACH      HOLD DODGE = SHIELD      SHIELD + DIRECTION = DODGE      HIT THE STICK FAST TO RUN"
+		var a := 1.0 if phase == "ready" else clampf(5.0 - pt, 0.0, 1.0); var s := "SMASH STICK: PUSH = SMASH, FURTHER = LONGER REACH      DRAG OFF HIT = SMASH      HOLD DODGE = SHIELD      SHIELD + DIRECTION = DODGE      HIT THE STICK FAST TO RUN"
 		if pad.used != "touch":
 			var b: Dictionary = pad.c[pad.used]; var o := PackedStringArray(); var key := func(n: String) -> String: return Pad.label(b[n][0] if b[n][0] != "" else b[n][1])
 			for q in [["attack", "HIT"], ["special", "SPECIAL"], ["jump", "JUMP"], ["grab", "GRAB"], ["dodge", "DODGE"], ["power", "POWER"]]: o.append("%s %s" % [key.call(q[0]), q[1]])
