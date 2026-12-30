@@ -187,7 +187,7 @@ def main() -> int:
     ap.add_argument("--bg", choices=["auto", "none"], default="auto")
     ap.add_argument("--endpoint", default=None, help="Serverless GPU endpoint URL (or IMG2MODEL_GPU_URL env)")
     ap.add_argument("--api-key", default=None, help="Bearer token for serverless GPU (or IMG2MODEL_API_KEY env)")
-    ap.add_argument("--gpu-model", choices=["trellis2", "hunyuan21"], default="trellis2")
+    ap.add_argument("--gpu-model", choices=["trellis2", "hunyuan21", "hunyuan2mv"], default="trellis2")
     ap.add_argument("--gpu-res", type=int, choices=[512, 768, 1024, 1536], default=1024)
     a = ap.parse_args()
 

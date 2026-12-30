@@ -259,9 +259,9 @@ class MultiViewProjector:
         for v, prio_mult in extra_views:
             zbuf, u_min, u_max, z_min, z_max = _rasterize_zbuffer(mesh.verts, mesh.faces, v, height)
             u_axis, cam_dir = _view_basis(v.azimuth_deg)
-            # Adaptive silhouette defringe (1.2-2.2px by panel height) strips dark anti-aliased halos without eating thin rims
+            # Adaptive silhouette defringe (2.0-3.5px by panel height) strips gray backdrop halos from hair tips & collars
             d_in = ndimage.distance_transform_edt(v.mask).astype(np.float32)
-            defringe_r = max(1.2, min(2.2, v.mask.shape[0] * 0.004))
+            defringe_r = max(2.0, min(3.5, v.mask.shape[0] * 0.006))
             core = v.mask & (d_in >= defringe_r)
             if not core.any():
                 core = v.mask
@@ -773,12 +773,18 @@ def bake_on_existing_uvs(
         atlas_f[~atlas_cov] = atlas_f[iy[~atlas_cov], ix[~atlas_cov]]
         for _ in range(max(0, int(smooth_passes))):
             atlas_f = _bilateral_smooth_rgb(atlas_f, radius=2, sigma_s=1.8, sigma_r=0.095)
-        # Luminance-only crispness pops sharp eyes, hair, logos, and stitching without chroma noise
+        # Two-scale luminance clarity + gentle contrast/chroma preservation: keeps eyes, hair, logos,
+        # and fabric creases razor-sharp and rich without milky haze or chroma noise.
         if unsharp_amount > 0.0:
             lum = 0.299 * atlas_f[:, :, 0] + 0.587 * atlas_f[:, :, 1] + 0.114 * atlas_f[:, :, 2]
-            lum_blur = ndimage.gaussian_filter(lum, sigma=1.15)
-            detail = np.clip(lum - lum_blur, -0.14, 0.14)
-            atlas_f = np.clip(atlas_f + (float(unsharp_amount) * detail)[:, :, None], 0.0, 1.0)
+            fine = np.clip(lum - ndimage.gaussian_filter(lum, sigma=0.85), -0.16, 0.16)
+            mid = np.clip(lum - ndimage.gaussian_filter(lum, sigma=3.0), -0.10, 0.10)
+            boost = float(unsharp_amount) * (fine + 0.35 * mid)
+            atlas_f = np.clip(atlas_f + boost[:, :, None], 0.0, 1.0)
+            # Crisp S-curve micro-contrast & gentle chroma richness (counters projection flattening)
+            atlas_f = np.clip((atlas_f - 0.5) * 1.07 + 0.49, 0.0, 1.0)
+            lum2 = (0.299 * atlas_f[:, :, 0] + 0.587 * atlas_f[:, :, 1] + 0.114 * atlas_f[:, :, 2])[:, :, None]
+            atlas_f = np.clip(lum2 + (atlas_f - lum2) * 1.10, 0.0, 1.0)
 
     atlas_u8 = np.clip(atlas_f * 255.0 + 0.5, 0, 255).astype(np.uint8)
     return TexturedMesh(
@@ -792,22 +798,22 @@ def bake_on_existing_uvs(
 
 
 def build_pbr_maps(atlas_u8: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Derive clean micro-detail bump (height) and smart roughness 8-bit maps from a smoothed albedo atlas."""
+    """Derive crisp micro-detail bump (height) and matte-balanced roughness 8-bit maps from albedo."""
     af = atlas_u8.astype(np.float32) / 255.0
     lum = 0.299 * af[:, :, 0] + 0.587 * af[:, :, 1] + 0.114 * af[:, :, 2]
 
-    # Soft tanh-clamped micro-relief: avoids carving harsh trenches along dark comic ink outlines or seams
-    lum_sm = ndimage.gaussian_filter(lum, sigma=1.15)
-    lum_lp = ndimage.gaussian_filter(lum, sigma=6.0)
-    hp = np.tanh((lum_sm - lum_lp) * 2.8) * 0.16
-    bump = np.clip(0.5 + hp * 1.35, 0.0, 1.0)
+    # Crisp tanh-clamped micro-relief for fabric weave, hair strands, and seams without harsh trenches
+    lum_sm = ndimage.gaussian_filter(lum, sigma=0.80)
+    lum_lp = ndimage.gaussian_filter(lum, sigma=4.5)
+    hp = np.tanh((lum_sm - lum_lp) * 3.2) * 0.20
+    bump = np.clip(0.5 + hp * 1.45, 0.0, 1.0)
     bump_u8 = np.clip(bump * 255.0 + 0.5, 0, 255).astype(np.uint8)
 
-    # Subtle material roughness: dark glossy features (eyes, headphones, soles) get sleeker specularity (~0.50),
-    # matte skin/cloth/crust stays soft (~0.74-0.84)
+    # Natural matte roughness (0.74-0.92): prevents dark jeans, hair, and cloth from catching milky
+    # white specular glare while leaving subtle sheen on highlights/skin.
     sat = af.max(axis=2) - af.min(axis=2)
-    rough = 0.54 + 0.24 * np.clip(lum * 1.25, 0.0, 1.0) + 0.06 * np.clip(sat, 0.0, 1.0)
-    rough = ndimage.gaussian_filter(np.clip(rough, 0.46, 0.85), sigma=2.5)
+    rough = 0.88 - 0.10 * np.clip(lum * 1.1, 0.0, 1.0) + 0.04 * np.clip(sat, 0.0, 1.0)
+    rough = ndimage.gaussian_filter(np.clip(rough, 0.74, 0.93), sigma=2.0)
     rough_u8 = np.clip(rough * 255.0 + 0.5, 0, 255).astype(np.uint8)
     return bump_u8, rough_u8
 

@@ -326,11 +326,11 @@ def main():
         m = bpy.data.materials.new("photo_skin"); m.use_nodes = True
         nt = m.node_tree
         bsdf = nt.nodes.get("Principled BSDF")
-        bsdf.inputs["Roughness"].default_value = float(spec.get("recon_rough", 0.85))
+        bsdf.inputs["Roughness"].default_value = float(spec.get("recon_rough", 0.86))
         if "Specular IOR Level" in bsdf.inputs:
-            bsdf.inputs["Specular IOR Level"].default_value = 0.32
+            bsdf.inputs["Specular IOR Level"].default_value = 0.14
         if "Coat Weight" in bsdf.inputs:
-            bsdf.inputs["Coat Weight"].default_value = 0.04
+            bsdf.inputs["Coat Weight"].default_value = 0.0
         tex_name = spec.get("texture")
         if tex_name and has_uv:
             tp = Path(tex_name)
@@ -447,14 +447,14 @@ def main():
             o.data.calc_loop_triangles()
             tris += len(o.data.loop_triangles)
 
-    # ------------------------------------------------------------------ studio softbox rig
+    # ------------------------------------------------------------------ crisp studio lighting rig
     span = max(H, W, D, 1e-3)
     world = bpy.data.worlds.new("World"); scene.world = world; world.use_nodes = True
     bg = world.node_tree.nodes["Background"]
-    bg.inputs[0].default_value = (0.64, 0.67, 0.74, 1.0)
-    bg.inputs[1].default_value = 0.65
+    bg.inputs[0].default_value = (0.28, 0.30, 0.34, 1.0)
+    bg.inputs[1].default_value = 0.36
 
-    def softbox(nm, dir_vec, energy, col=(1, 1, 1), size_mult=2.2):
+    def softbox(nm, dir_vec, energy, col=(1, 1, 1), size_mult=1.35):
         dv = Vector(dir_vec).normalized()
         loc = center + dv * (span * 2.8)
         bpy.ops.object.light_add(type='AREA', location=loc)
@@ -468,9 +468,9 @@ def main():
         l.rotation_euler = (center - loc).to_track_quat('-Z', 'Y').to_euler()
         return l
 
-    softbox("key", (-0.55, -0.78, 0.62), 2.35, (1.0, 0.97, 0.94), 2.4)
-    softbox("fill", (0.72, -0.58, 0.35), 1.35, (0.86, 0.92, 1.0), 2.8)
-    softbox("rim", (0.18, 0.85, 0.65), 1.65, (1.0, 0.95, 0.88), 2.2)
+    softbox("key", (-0.52, -0.82, 0.56), 2.75, (1.0, 0.98, 0.95), 1.30)
+    softbox("fill", (0.76, -0.52, 0.30), 1.15, (0.90, 0.94, 1.0), 1.85)
+    softbox("rim", (0.20, 0.88, 0.58), 1.55, (1.0, 0.96, 0.90), 1.25)
 
     cam_data = bpy.data.cameras.new("cam")
     cam = bpy.data.objects.new("cam", cam_data)
@@ -495,8 +495,13 @@ def main():
     scene.render.image_settings.color_mode = 'RGBA'
     try:
         scene.view_settings.view_transform = 'AgX'
-        scene.view_settings.look = 'None'
-        scene.view_settings.exposure = 0.20
+        for look_cand in ('AgX - Punchy', 'AgX - Medium High Contrast', 'Medium High Contrast'):
+            try:
+                scene.view_settings.look = look_cand
+                break
+            except Exception:
+                continue
+        scene.view_settings.exposure = 0.18
     except Exception:
         scene.view_settings.view_transform = 'Standard'
         try:

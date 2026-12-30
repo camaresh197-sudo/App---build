@@ -209,7 +209,7 @@ def main() -> int:
     ph.add_argument("--front-detail", type=float, default=0.50, help="TripoSR front high-res detail blend [0..1]")
     ph.add_argument("--endpoint", default=None, help="Serverless GPU endpoint URL (or IMG2MODEL_GPU_URL env)")
     ph.add_argument("--api-key", default=None, help="Serverless GPU bearer token (or IMG2MODEL_API_KEY env)")
-    ph.add_argument("--gpu-model", choices=["trellis2", "hunyuan21"], default="trellis2", help="Serverless GPU model (default trellis2 MIT)")
+    ph.add_argument("--gpu-model", choices=["trellis2", "hunyuan21", "hunyuan2mv"], default="trellis2", help="Serverless GPU model (default trellis2 MIT)")
     ph.add_argument("--gpu-res", type=int, choices=[512, 768, 1024, 1536], default=1024, help="Serverless GPU resolution (default 1024)")
     ph.add_argument("--tol", type=float, default=0.10)
     ph.add_argument("--grad", type=float, default=0.045)
