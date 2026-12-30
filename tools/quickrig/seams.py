@@ -125,3 +125,131 @@ def heal(arm, meshes, log=print):
             done += int(hit.sum())
             log("healed %d dark texels of %d on %s's arms and shoulders (%s)" % (hit.sum(), len(x), obj.name, img.name))
     return done
+
+
+SKIN = ("head", "jaw", "brow", "lid_up", "lid_low", "lip", "hair", "neck_up")
+
+
+def _raster(tri_uv, w, h, slack):
+    """Texel x, y and barycentric weights under one triangle."""
+    a, b, c = (tri_uv[i] * (w - 1, h - 1) for i in range(3))
+    lo = np.floor(np.minimum(np.minimum(a, b), c) - 1).astype(int)
+    hi = np.ceil(np.maximum(np.maximum(a, b), c) + 1).astype(int)
+    d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
+    if abs(d) < 1e-9 or (hi - lo).max() > 200:
+        return None
+    gx, gy = np.meshgrid(np.arange(lo[0], hi[0] + 1), np.arange(lo[1], hi[1] + 1))
+    u = ((b[1] - c[1]) * (gx - c[0]) + (c[0] - b[0]) * (gy - c[1])) / d
+    v = ((c[1] - a[1]) * (gx - c[0]) + (a[0] - c[0]) * (gy - c[1])) / d
+    bary = np.stack([u, v, 1.0 - u - v], axis=-1)
+    m = np.all(bary >= -slack / max(np.sqrt(abs(d)), 1.0), axis=-1)
+    return gx[m] % w, gy[m] % h, bary[m]
+
+
+def _paint(a, x, y, pos, region, usable, low, high, grain=0.0):
+    """Repaint the texels of a region that are far darker than the clean ones round them."""
+    col = a[y, x, :3].copy()
+    val = col.max(axis=1)
+    keys = np.floor(pos / CELL).astype(np.int64)
+    cells, where = np.unique(keys, axis=0, return_inverse=True)
+    where = where.ravel()
+    good = usable(col) & region
+    index = {tuple(c): i for i, c in enumerate(cells)}
+    pools = [[] for _ in cells]
+    for t in np.nonzero(good)[0][::3]:
+        pools[where[t]].append(t)
+    pools = [p[::max(1, len(p) // 20)] for p in pools]
+    ref = np.zeros((len(cells), 3), dtype=np.float32)
+    have = np.zeros(len(cells), dtype=bool)
+    for i in np.unique(where[region]):
+        c = cells[i]
+        for r in (2, 4):         # further out where the smear is bigger than the neighbourhood
+            near = [index.get((c[0] + dx, c[1] + dy, c[2] + dz)) for dx in range(-r, r + 1)
+                    for dy in range(-r, r + 1) for dz in range(-r, r + 1)]
+            pool = [t for j in near if j is not None for t in pools[j]]
+            if len(pool) >= 25:
+                ref[i] = np.median(col[pool], axis=0)
+                have[i] = True
+                break
+    target = ref[where]
+    top = np.maximum(target.max(axis=1), 1e-6)
+    k = np.clip((high - val / top) / (high - low), 0.0, 1.0) * have[where] * region
+    hit = k > 0
+    if grain:        # a weave, so a big patch does not read as a flat sticker
+        import ears
+        target = target * (1.0 + grain * (ears._noise(pos, (0.003,) * 3) + 0.6 * ears._noise(pos, (0.012,) * 3)))[:, None]
+    a[y[hit], x[hit], :3] = np.clip(col[hit] + (target[hit] - col[hit]) * k[hit, None], 0.0, 1.0)
+    return int(hit.sum())
+
+
+def head_texels(arm, meshes):
+    """(obj, image, x, y, world position, is hat) for every texel of the head, per texture. After the helper bones."""
+    for obj in meshes:
+        me = obj.data
+        if not me.uv_layers:
+            continue
+        names = {g.index: g.name.split(".")[0] for g in obj.vertex_groups}
+        kind = []
+        for v in me.vertices:
+            g = names[max(v.groups, key=lambda g: g.weight).group] if v.groups else ""
+            kind.append("hat" if g == "hat" else "skin" if g in SKIN else "")
+        uv = me.uv_layers.active.data
+        co = np.array([obj.matrix_world @ v.co for v in me.vertices])
+        me.calc_loop_triangles()
+        for slot in range(len(obj.material_slots)):
+            img = _image(obj.material_slots[slot].material)
+            if img is None or img.channels < 3:
+                continue
+            w, h = img.size
+            tris = []
+            for t in me.loop_triangles:
+                k = [kind[i] for i in t.vertices]
+                if t.material_index == slot and all(k):
+                    tris.append((k.count("hat") >= 2, np.array([uv[l].uv for l in t.loops]), co[list(t.vertices)]))
+            if len(tris) < 100:
+                continue
+            # margins only into texels no triangle owns, or paint would creep onto the chart next door
+            owned = np.zeros((h, w), dtype=bool)
+            for _k, tuv, _p in tris:
+                got = _raster(tuv, w, h, 0.0)
+                if got:
+                    owned[got[1], got[0]] = True
+            xs, ys, ps, hats = [], [], [], []
+            for k, tuv, p in tris:
+                got = _raster(tuv, w, h, 0.9)
+                if not got:
+                    continue
+                x, y, bary = got
+                keep = np.all(bary >= 0.0, axis=1) | ~owned[y, x]
+                xs.append(x[keep])
+                ys.append(y[keep])
+                ps.append(bary[keep] @ p)
+                hats.append(np.full(keep.sum(), k))
+            yield (obj, img) + tuple(np.concatenate(v) for v in (xs, ys, ps, hats))
+
+
+def heal_hat(arm, meshes, log=print):
+    """Hair smeared onto the hat brim by the projection: repainted with the hat round it."""
+    eyes = [arm.data.bones.get("eye." + s) for s in ("L", "R")]
+    if None in eyes:
+        return 0
+    el, er = (np.array(arm.matrix_world @ b.head_local) for b in eyes)
+    e = float(np.linalg.norm(el - er))
+    cx, _ey, ez = (el + er) / 2.0
+    done = 0
+    for obj, img, x, y, pos, hat in head_texels(arm, meshes):
+        # only the brim and crown: the hair under the brim can carry the hat bone too, and stays
+        line = ez + 0.65 * e - (pos[:, 1] - _ey) * 0.24      # where the brim sits, lower at the back
+        brim = hat & ((np.abs(pos[:, 0] - cx) > 1.7 * e) | (pos[:, 2] > line + 0.15 * e))
+        w, h = img.size
+        px = np.empty(w * h * img.channels, dtype=np.float32)
+        img.pixels.foreach_get(px)
+        cream = lambda c: (c.max(axis=1) > 0.55) & (c.max(axis=1) < 0.86) & (_srgb_sat(c) < 0.4)
+        n = _paint(px.reshape(h, w, img.channels), x, y, pos, brim, cream, 0.66, 0.90, grain=0.07)
+        if n:
+            img.pixels.foreach_set(px)
+            img.update()
+            img.pack()
+            done += n
+            log("healed %d dark texels on %s's hat (%s)" % (n, obj.name, img.name))
+    return done

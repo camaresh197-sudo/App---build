@@ -149,7 +149,7 @@ python "$env:TEMP\opencode\blender_locked.py" --background --factory-startup `
 - **88 bones (hero-style)**: `bones.py` adds 32 helpers to every `--fight` rig: limb twists, half-way joint bones,
   second neck bone, belly, brows, lids, lip, hat and hair; `scripts/fight/hybrid.gd` drives them when the rig sets
   `HYBRID`. `detect.find_details` finds where they go (armpits, chest, belly, buttocks, heels, crotch, face, hat brim).
-- **Two ears on one side**: `--fix-ear left|right` (his own side) repaints it from the other side (`ears.py`).
+- **Two ears, blotches on the sides of the head**: `--paint-sides` repaints both sides from their shape (`ears.py`).
 
 ## Limits (v1)
 
