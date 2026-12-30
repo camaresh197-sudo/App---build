@@ -29,6 +29,7 @@ var bkn := {}                      # back of each hand at rest (new rest)
 var face_meshes := []              # [[MeshInstance3D, {shape: idx}], ...]
 var POUCH_D := Vector3.ZERO        # old -> new rest shift of the hip pack
 var align := {}                    # bone name -> rest-direction alignment (new A-pose rest -> old rest)
+var dog_off := Vector3.ZERO         # old dog rest offset in the fist -> new rest offset
 var bk := {}                       # back of each hand at rest
 var props := {}                    # name -> Node3D (Visor, Console, PadL, PadR, GunL, GunR)
 var straps := {}                   # side -> [loop round the wrist, cord to the controller]
@@ -207,7 +208,9 @@ func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
 	_cloth(Q, off, S, dt, vel, a)
 	for b in hide_bones: S[b] = maxf(float(hide_bones[b]), 0.001)
 	# old rig first (the clip maths runs in its numbers), then the same poses rest-aligned onto the 2-5 Jake
-	_solve_new(_solve(Q, off, S), off, S)
+	var offn := off.duplicate()
+	if not dog_off.is_zero_approx(): offn["prop_chili_dog"] = dog_off
+	_solve_new(_solve(Q, off, S), offn, S)
 	_props(dt, vel); _face(dt); _points()
 
 func _twist_only(base: Basis, to: Basis, ax: Vector3) -> Basis:      # the part of the wrist's turn that is about the forearm
@@ -267,6 +270,11 @@ func _arm_align() -> void:
 		t1 = (t1 - f1 * t1.dot(f1)).normalized()
 		var ah := Basis(t0, f0, t0.cross(f0)) * Basis(t1, f1, t1.cross(f1)).transposed()
 		align["hand_" + sd] = ah
+		# the dog: the 2-5 dog prop is a 1/1.42 copy of the old one; map its rest frame (new rest world -> old rest world,
+		# principal axes, long axis = the sausage) so it sits and points in the fist exactly as the old rig's dog did
+		if sd == "r":
+			align["prop_chili_dog"] = Basis(Vector3(-1.05408, 0.95034, 0.04677), Vector3(-0.76944, -0.89243, 0.79243), Vector3(0.55973, 0.56288, 1.17740))
+			dog_off = Vector3(-0.00715, 0.01291, 0.03995)
 		for fnm in ["thumb", "index", "middle", "ring", "pinky"]:
 			for jn in 3:
 				var bn := "%s_0%d_%s" % [fnm, jn + 1, sd]
@@ -379,7 +387,7 @@ func _face(dt: float) -> void:
 	for n in _sh:
 		_sh[n] = lerpf(_sh[n], float(shapes.get(n, 0.0)), 1.0 - exp(-dt * (42.0 if n == "blink" else 16.0)))
 		var v: float = _sh[n]
-		if n == "chew": v *= 0.42 + 0.58 * (0.5 + 0.5 * sin(_ft * TAU * 3.3))      # keep chewing: chew shape pulses instead of freezing
+		if n == "chew": v *= 0.30 + 0.70 * (0.5 + 0.5 * sin(_ft * TAU * 2.4))      # keep chewing: chew shape pulses instead of freezing
 		for fm in face_meshes:
 			var sm: Dictionary = fm[1]
 			if sm.has(n): (fm[0] as MeshInstance3D).set_blend_shape_value(sm[n], v)
@@ -388,8 +396,8 @@ func _face(dt: float) -> void:
 # the mouth cavity on Jake_Mouth (jawOpen, yell, chew) and the lids on Jake_Eyelids (blink, blink_L, blink_R)
 const FACES := {
 	"calm": {"smug": 0.35}, "grin": {"happy": 0.8, "smug": 0.25}, "angry": {"angry": 0.85},
-	"yell": {"yell": 0.9, "angry": 0.45}, "hurt": {"hurt": 0.9, "blink": 0.5},
-	"shock": {"shock": 1.0, "jawOpen": 0.45}, "chew": {"chew": 1.0, "happy": 0.3}, "sad": {"sad": 1.0},
+	"yell": {"yell": 0.9, "angry": 0.45, "jawOpen": 0.55}, "hurt": {"hurt": 0.9, "blink": 0.5},
+	"shock": {"shock": 1.0, "jawOpen": 0.45}, "chew": {"chew": 0.42, "happy": 0.85, "smug": 0.2}, "sad": {"sad": 1.0},
 	"laugh": {"happy": 0.9, "jawOpen": 0.5}, "smug": {"smug": 0.8}, "happy": {"happy": 0.9}, "blink": {"blink": 1.0}}
 func face(n: String) -> void:
 	shapes = FACES.get(n, {}); jaw = 0.0
@@ -403,8 +411,8 @@ func _points() -> void:
 func meshes() -> Array: return model.find_children("*", "MeshInstance3D", true, false)
 
 # as he comes to the fight: everything of his in its place, and his coat in this colour
-const SHADOW := ["Body", "Coat", "Head"]      # all that throws one when there is a crowd
-const DYED := {"coat": ["chili_coat"], "fur": ["chili_fur"]}
+const SHADOW := ["Jake_APose", "Jake_Hands", "Jake_Props"]      # all that throws one when there is a crowd (the 2-5 model's mesh nodes)
+const DYED := {"coat": ["jake_apose_mat"]}      # the jacket is in the one A-pose atlas (tools/jake_fight/dye.py)
 func outfit(skin: int) -> void:
 	hold = {"PadL": "hand", "PadR": "hand", "GunL": "", "GunR": "", "Visor": "head", "Console": "head"}; hide_bones = {"prop_chili_dog": 0.0, "prop_console": 0.0}; ins = 1.0; wear = 1.0; bag = 1.0; carry = 1.0; flap = 0.0; screen("angry")
 	screen("angry"); preload("res://scripts/fight/roster.gd").dye("jake", skin, meshes(), DYED)

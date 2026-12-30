@@ -11,8 +11,9 @@ OUT = os.path.join(R, "art/fight/skins"); SIZE = 1024
 # player 2 blue, 3 green, 4 purple, 4 = the red team, 5 = gold, for a player 1 who is the same as the one they fight: hue in degrees, colourfulness x, brightness x
 DYE = {1: (214, .95, 1.10), 2: (132, .85, .88), 3: (276, .80, 1.05), 4: (354, 1.0, .95), 5: (47, 1.0, 1.45)}
 JOBS = [("hero", "suit", "art/hero_outfit_albedo.png", (342, 9), .50, 1.0),
-        ("jake", "coat", "art/jake_coat_albedo.jpg", (0, 60), .15, 1.15),
-        ("jake", "fur", "art/jake_fur.png", (0, 60), .15, 1.15),
+        # Jake (2-5 img2model model): the khaki jacket is in the one A-pose atlas (skin, hair, jeans are other hues);
+        # the value band keeps the dark hair and the pale skin out of the dye
+        ("jake", "coat", "art/jake_i2m_apose_albedo.png", (30, 58), .15, 1.12, .25, .78),
         ("autori", "photo_skin", "art/autori_albedo.png", (350, 14), 0.5, 1.0),
         ("autori", "photo_skin_001", "art/autori_albedo_4.png", (350, 14), 0.5, 1.0)]
 
@@ -27,11 +28,12 @@ def rgb(h, s, v):
 
 os.makedirs(OUT, exist_ok=True)
 ONLY = sys.argv[1:]      # fighters to redo; none = everyone
-for who, key, src, (lo, hi), smin, light in JOBS:
+for who, key, src, (lo, hi), smin, light, *vband in JOBS:
     if ONLY and who not in ONLY: continue
     im = Image.open(os.path.join(R, src)); al = im.getchannel("A") if im.mode == "RGBA" else None
     a = np.asarray(im.convert("RGB").resize((SIZE, SIZE), Image.LANCZOS)).astype(np.float32) / 255; h, s, v = hsv(a)
     c = ((h - lo) % 360) <= ((hi - lo) % 360); w = (c * np.clip((s - smin) / .12, 0, 1))[..., None]
+    if vband: w = w * ((v >= vband[0]) & (v <= vband[1]))[..., None]
     keep = os.path.join(os.path.dirname(os.path.abspath(__file__)), "keep", f"{who}_{key}.png")      # white = face: never dyed
     if os.path.exists(keep): w = w * (1 - np.asarray(Image.open(keep).convert("L").resize((SIZE, SIZE))).astype(np.float32)[..., None] / 255)
     mid = (lo + ((hi - lo) % 360) / 2) % 360; off = ((h - mid + 180) % 360) - 180      # what variation of hue there was stays, softer
