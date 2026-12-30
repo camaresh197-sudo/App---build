@@ -238,6 +238,7 @@ var pat_charge := 0.0           # Patrick stored shit-throw charge (0..1), persi
 var posed := []                  # what he was doing when he was last drawn
 var front := 0.0                # 1 = turned to the camera
 var stats := {"dealt": 0.0, "best": 0, "kos": 0, "smash": 0, "dodges": 0}
+var vox_t := -9.0               # L.clock of the last hurt voice line (keeps rapid hits from spamming it)
 
 func setup(level, n: String, r, moves) -> void:      # call once he is in the tree
 	L = level; who = n; name = n.capitalize(); rig = r; C = preload("res://scripts/fight/roster.gd").clips(n); ST = moves.STATS.duplicate(); moves_script = moves
@@ -653,6 +654,8 @@ func momentum() -> Vector2:
 
 # ---------- being hit
 func _mid() -> Vector2: return pos + Vector2(0, body_h() * 0.52)
+func vox(k: String, vol := 1.0) -> void:      # the fighter's own voice line, when his move table names one
+	if ST.has(k): L.sfx(ST[k], self, vol)
 func hurt(atk, dir: int, from, kind: String) -> void:      # the damage calculator: percent, launch and stun
 	spin = 0.0; depth = 0.0; roll = 0.0; slide = 0; slam = false; L.drop_held(self)
 	meteor = METEOR_WINDOW if atk.meteor and not ground else 0
@@ -687,6 +690,7 @@ func hurt(atk, dir: int, from, kind: String) -> void:      # the damage calculat
 	else:
 		if push.y > 3.0: ground = false
 		st = "hurt"; f = 0.0; rate = 1.0; play("hurt_up" if ang > 65.0 else ("hurt_h" if d >= 6.0 else "hurt_l"))
+	if L.clock - vox_t > 0.45: vox_t = L.clock; vox("vox_hurt", .85)
 	jumps = maxi(jumps, 1); used.erase("rise"); used.erase("rocket"); used.erase("puddle"); used.erase("trap"); used.erase("dair"); used.erase("dodge")
 func guard_hit(d: float, dir: int) -> void:
 	shield -= d * 1.15

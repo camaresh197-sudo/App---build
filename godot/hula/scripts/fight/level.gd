@@ -73,6 +73,8 @@ var cut                         # intro and outro (cut.gd)
 var snd := {}
 var took := {}
 var chans: Array = []
+var snd_log := false            # QA: record every sfx played as [clock, name, vol] in snd_events
+var snd_events: Array = []
 var qa_bot = null               # test: the computer plays the hero too
 var trails := {}
 var puffs := 0      # marks left along an air dodge (the tests count them)
@@ -186,7 +188,10 @@ func pcol(b) -> Color: return Roster.TEAM[b.team] if mode == "teams" else Roster
 
 # ---------------------------------------------------------------- sound
 func _audio() -> void:
-	for f in ["whoosh_s", "whoosh_m", "whoosh_h", "hit_l", "hit_m", "hit_h", "ko", "jump", "djump", "land", "land_h", "thud", "dash", "step", "dodge", "roll", "tech", "perfect", "guard", "shield_break", "smash_charge", "smash_go", "charge", "power_up", "power_end", "hoop", "slide", "quake", "draw", "gun", "bullet_hit", "reflect", "ledge", "respawn", "count", "go", "game", "boot", "click", "strap", "bite", "pocket", "reform", "fall_out", "heave", "puke", "splat", "slip", "neck", "grip", "baby_cry", "birth_push", "birth_pop"]:
+	var list := ["whoosh_s", "whoosh_m", "whoosh_h", "hit_l", "hit_m", "hit_h", "ko", "jump", "djump", "land", "land_h", "thud", "dash", "step", "dodge", "roll", "tech", "perfect", "guard", "shield_break", "smash_charge", "smash_go", "charge", "power_up", "power_end", "hoop", "slide", "quake", "draw", "gun", "bullet_hit", "reflect", "ledge", "respawn", "count", "go", "game", "boot", "click", "strap", "bite", "pocket", "reform", "fall_out", "heave", "puke", "splat", "slip", "neck", "grip", "baby_cry", "birth_push", "birth_pop"]
+	# AUTORI SMASH: charro/diva move sfx + vaquero voice (tools/jake_fight/build_autori_audio.py)
+	list.append_array(["autori_flash", "autori_kiss", "autori_cannon", "autori_turd", "autori_hip", "autori_stomp", "autori_kick", "autori_slap", "autori_win", "autori_lose", "autori_v_taunt", "autori_v_ole", "autori_v_besito", "autori_v_arriba", "autori_v_ijole", "autori_v_upa", "autori_v_aguas", "autori_v_ay", "autori_v_ko"])
+	for f in list:
 		for t in ["", "_2", "_3"]:      # up to three takes of one sound
 			var p := "res://audio/fight/%s%s.ogg" % [f, t]
 			if ResourceLoader.exists(p): (snd.get_or_add(f, []) as Array).append(load(p))
@@ -209,9 +214,9 @@ func _audio() -> void:
 	for i in 14: var a := AudioStreamPlayer.new(); a.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"; add_child(a); chans.append(a)
 func sfx(n: String, b = null, vol := 1.0) -> void:
 	if not snd.has(n): return
-	var is_vox: bool = n.begins_with("jeff_") or n.begins_with("pat_")
+	var is_vox: bool = n.begins_with("jeff_") or n.begins_with("pat_") or n.begins_with("autori_v_")
 	if is_vox:
-		var pref := "jeff_" if n.begins_with("jeff_") else "pat_"
+		var pref := "jeff_" if n.begins_with("jeff_") else ("pat_" if n.begins_with("pat_") else "autori_v_")
 		for c in chans:
 			if c.playing and str(c.get_meta("n", "")).begins_with(pref): c.stop()
 	var pick: AudioStreamPlayer = chans[0]
@@ -219,6 +224,7 @@ func sfx(n: String, b = null, vol := 1.0) -> void:
 		if not c.playing: pick = c; break
 	var take: Array = snd[n]; var i: int = (int(took.get(n, 0)) + randi_range(1, maxi(take.size() - 1, 1))) % take.size(); took[n] = i      # never the same take twice running
 	pick.stream = take[i]; pick.set_meta("n", n); pick.volume_db = linear_to_db(clampf(vol, .01, 2.0) * _vol()); pick.pitch_scale = 1.0 if (is_vox or n in ["count", "go", "game", "boot", "power_up"]) else randf_range(.94, 1.06) * (float(b.ST.voice) if b and n.begins_with("whoosh") else 1.0); pick.play()
+	if snd_log: snd_events.append([clock, n, vol, i, pick.pitch_scale])
 func _vol() -> float: return 1.0 if AudioServer.get_bus_index("SFX") >= 0 else clampf(float(Save.data.opt.sfx) / 10.0, 0.0, 1.0)
 func stop_sfx(n: String) -> void:
 	for c in chans: if c.playing and c.get_meta("n", "") == n: c.stop()
@@ -261,6 +267,8 @@ func bow_x(i: int, n: int) -> float: return (i - (n - 1) * .5) * 1.7
 func _ending_vs(_dt: float) -> void:
 	if end_t < 1.9 or drop_v.x == 1.0: return
 	drop_v.x = 1.0; flash = 1.0; flash_c = pcol(winners[0]); sfx("respawn")
+	for b in fighters:
+		if b.who == "autori": sfx("autori_win" if winners.has(b) else "autori_lose", b, .95)      # AUTORI's own mariachi win / sad-trumpet lose stings
 	for q in bullets: (q.n as Node).queue_free()
 	bullets = []; puke.clear(); clear_item(); clear_baby()
 	for b in fighters:
@@ -276,6 +284,8 @@ func _ending(dt: float) -> void:
 	var w = hero if result == "win" else jake
 	if end_t >= 1.9 and end_t - dt < 1.9:
 		_bow(w, Vector2(-.5 if w == hero else -1.5, 0)); flash = 1.0; flash_c = Color.WHITE
+		for b in fighters:
+			if b.who == "autori": sfx("autori_win" if b == w else "autori_lose", b, .95)
 		if w == hero: for i in range(1, fighters.size() - 1): _bow(fighters[i], Vector2([-2.2, 2.9, -3.9][i - 1], 0))      # the others beside him
 		else: for b in fighters: if b != jake: b.hidden = true; b.st = "dead"
 		for q in bullets: (q.n as Node).queue_free()
@@ -426,7 +436,7 @@ func _dies(o) -> bool:      # fly him ahead and see
 func _ko(b) -> void:
 	var p: Vector2 = b.pos + Vector2(0, 1); var c := p.clamp(camera.view.position + Vector2(.6, .6), camera.view.end - Vector2(.6, .6)); var to := Vector2(0, 2.5) - c
 	var by = b.foe if fighters.size() == 2 else (b.hit_by if b.hit_by and clock - b.hit_t < 8.0 else null)      # nobody's, if he jumped
-	fx.blast(c, to.normalized(), pcol(by if by else b)); sfx("ko", b); sfx("fall_out", b, .8); cam_kick(1.0); flash = .7; flash_c = pcol(by if by else b); flash = .7 if fighters.size() == 2 else .35; for x in fighters: rum(x, 1.0, 1.0, .45 if x == b else .25)
+	fx.blast(c, to.normalized(), pcol(by if by else b)); sfx("ko", b); sfx("fall_out", b, .8); if b.ST.has("vox_ko"): sfx(b.ST.vox_ko, b, .9); cam_kick(1.0); flash = .7; flash_c = pcol(by if by else b); flash = .7 if fighters.size() == 2 else .35; for x in fighters: rum(x, 1.0, 1.0, .45 if x == b else .25)
 	if not practice: b.stocks -= 1
 	if baby and baby.mom == b: clear_baby()
 	if by: by.stats.kos += 1

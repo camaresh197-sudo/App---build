@@ -10,8 +10,10 @@
 - **Face melt fix (2026-12-30, WIP, build8):** `face.py` rewritten so head skin is no longer weighted to the Jaw bone; lips-only seam cut + smooth drop field (hard side step), half-ellipsoid mouth pocket hidden at rest behind `skin_front_y`, teeth/tongue strips, additive-safe eye shapes (blink 0.16, eyeSquint 0.90), inner-brow `angry`. Build8 QA: worst jawOpen stretch 3.02 (was 132), folded 6 (was 38); shots in `E:\autori_work\shots8_sheet.png`. Still to polish: tooth speck in closed-mouth shots, side-view cheek smear, `pain` eye band. Details in `docs/STATE_quickrig.md`.
 - Earlier full game install verified (lobby flow 7/7 PASS, 56 bones, 80 clips draw, 19 attack moves fire, skin override swap, party QA unchanged); this was on the pre-face GLB.
 
+- **Fight audio + QA (2026-12-30, done):** `tools/jake_fight/build_autori_audio.py` -> 23 ogg in `godot/hula/audio/fight/autori_*.ogg` (9 move SFX: flash, kiss, cannon, turd, hip, stomp, kick, slap; 11 vaquero voice lines via Piper `es_MX-claude-high` pitched down: taunt x3 takes, ole, besito, arriba, ijole, upa, aguas, ay x3 takes, ko, win, lose; `autori_win` mariachi / `autori_lose` sad-trumpet stings). Wired in `moves_autori.gd` (STATS `vox_taunt/vox_hurt/vox_ko/vox_power` + per-move `sfx`), `level.gd` (autori list, `autori_v_` voice-interrupt prefix, KO voice, win/lose sting at both bows), `fighter.gd` (`vox()`, hurt voice throttle `vox_t`), `states/power.gd` (power/taunt voices). `qa.gd` mode `autori`: 18/18 PASS headless + windowed; `play` 130/0. QA outputs `E:\autori_work\autori_smash_qa.mp4` (19.9 s, 960x540, replayed sound mix), `autori_smash_qa_sheet.jpg`, `stills/` (16 stills), built by `tools/jake_fight/build_autori_qa.py` from `E:\autori_work\qa_audio`.
+
 ## Next
-- Commit in `E:\wt_autori_push` (done/pending user go-ahead to push `wt_autori_push:godot`).
+- Commit in `E:\wt_autori_push`; ask user before pushing `greg-autori-smash:godot` (4+ commits unpushed).
 - Moveset is still Jeff's clone (no El Charro-specific moves authored); portrait uses default framing (`framing` map in qa.gd has no autori entry).
 
 ## Paths/numbers
