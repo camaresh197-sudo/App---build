@@ -23,7 +23,7 @@ MODELS = ["jake_i2m_apose", "jake", "jeff_boss", "patrick", "patrick_undead",
           "hero_outfit", "robot_jeff", "pillar_mama", "jp_hybrid"]
 # joint -> bone names across the project's three naming schemes
 TRUTH = {"shoulder": ("upperarm",), "elbow": ("forearm", "lowerarm"), "wrist": ("hand",),
-         "hip": ("thigh",), "knee": ("shin", "calf"), "ankle": ("foot",), "head": ()}
+         "hip": ("thigh",), "knee": ("shin", "calf"), "ankle": ("foot",), "eye": ("eye",), "head": ()}
 
 
 def truth_joints(arm):

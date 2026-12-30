@@ -23,5 +23,10 @@
 - Ask user before pushing worktree commits to `godot`.
 - Moveset is still Jeff's clone (no El Charro-specific moves authored); portrait uses default framing (`framing` map in qa.gd has no autori entry).
 
+## Merged with 88-bone hero rig (2026-12-30, pushed to godot)
+- origin/godot gained Wren's hero rig (bones.py 32 helper bones -> 88 joints, hybrid.gd, ears/seams/tuck, sculpted hands); merged into greg-autori-smash: quickrig.py keeps our face pass AND origin's hero pipeline (face.apply/finalize before validation; tuck/seams/hands/helper_bones.add after fight rename); rig_glb.gd has Hybrid.drive + blink shapes.
+- Rebuilt AUTORI with `make_fighter.py preview/el_charro_model/el_charro.glb autori --display "AUTORI SMASH" --fight-scale 1.8 --landmarks .../el_charro_landmarks_src.json --game E:\wt_autori_push\godot\hula --out-dir E:\autori_work\build10 --force --paint-sides --heal-seams` (196 s): face seam 360 faces/46 edges, cavity 656 v/556 f, 28 shapes, 88 joints, fight glb ok; audio-wired moves_autori.gd restored after build (make_fighter rewrites it from Jeff's clone).
+- Verified on merged build: `--import`, `qa.gd autori` 18/0 PASS headless + windowed (671 frames, 165 events), smoke rc=0 (no SCRIPT ERROR), `tools/quickrig/shots.py autori` 13 faces clean -> `E:\autori_work\shots_merge_sheet.png`; QA video/sheet rebuilt (`E:\autori_work\autori_smash_qa.mp4`, 24.07 s, 9.08 MB).
+
 ## Paths/numbers
 - landmarks: `preview/el_charro_model/rig/el_charro_landmarks_src.json`; build out `E:\autori_work\build3`; face renders `E:\autori_work\godot_faces`; Godot binary `C:\Users\Camden\Documents\Default Project\sandbox\godot\Godot_v4.6.3-stable_win64_console.exe`; Blender `...\sandbox\blender\blender-5.2.4-windows-x64\blender.exe`.

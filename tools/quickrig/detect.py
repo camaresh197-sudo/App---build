@@ -111,6 +111,52 @@ def _lerp(a, b, t):
     return a + (b - a) * t
 
 
+def _face_eyes(allv, cx, cy, fwd, H, z0, z1):
+    """(half spacing, y, z) of the eyes, read off the face: the nose tip is the front-most point of the middle line
+    under any hat, and the eyes sit above and either side of it in proportion to the head's width there. A hat is
+    where the head gets suddenly much wider; measuring the face across a brim put the eyes out by the ears."""
+    sign = -1.0 if fwd[1] < 0 else 1.0
+    front = allv[:, 1] * sign
+    mid = np.abs(allv[:, 0] - cx)
+    brim, seen = z1, []
+    for z in np.arange(z0 + 0.02 * H, z1, 0.006 * H):
+        band = mid[np.abs(allv[:, 2] - z) < 0.004 * H]
+        if len(band) < 8:
+            continue
+        half = float(np.percentile(band, 98))
+        if len(seen) >= 6 and half > 1.45 * float(np.median(seen)):
+            brim = z
+            break
+        seen.append(half)
+    # the side profile of the face, bottom up, until something overhangs it (a hat brim, a cap's bill)
+    zs, fs = [], []
+    for z in np.arange(z0 + 0.02 * H, brim - 0.008 * H, 0.012 * H):
+        m = (mid < 0.012 * H) & (np.abs(allv[:, 2] - z) < 0.006 * H)
+        if m.sum() < 2:
+            continue
+        f = float(front[m].max())
+        if len(fs) >= 3 and f - fs[-1] > 0.018 * H:
+            break
+        zs.append(z)
+        fs.append(f)
+    if len(fs) < 3 or not seen:
+        return 0.02 * H, cy + sign * 0.06 * H, z0 + 0.45 * (z1 - z0)
+    # the nose is the lowest bump that comes about as far forward as anything on the face
+    bumps = [k for k in range(1, len(fs) - 1) if fs[k] >= fs[k - 1] and fs[k] >= fs[k + 1] and fs[k] > max(fs) - 0.008 * H]
+    nose_z = float(zs[bumps[0] if bumps else int(np.argmax(fs))])
+    # the head's half width just over the nose, slice by slice so a brim edge at the top cannot widen it
+    halves = []
+    for z in np.arange(nose_z, min(nose_z + 0.04 * H, brim), 0.006 * H):
+        band = mid[np.abs(allv[:, 2] - z) < 0.003 * H]
+        if len(band) >= 8:
+            halves.append(float(np.percentile(band, 98)))
+    half = float(np.percentile(halves, 30)) if halves else float(np.median(seen))
+    ex, ez = 0.40 * half, min(nose_z + 0.45 * half, brim - 0.008 * H)
+    spot = (np.abs(mid - ex) < 0.012 * H) & (np.abs(allv[:, 2] - ez) < 0.012 * H)
+    ey = sign * (float(front[spot].max()) - 0.008 * H) if spot.any() else cy + sign * 0.06 * H
+    return ex, ey, ez
+
+
 def detect_landmarks(parts, overrides=None, opts=None):
     """parts: list[Part] (verts already in world/armature space). Returns J dict of
     Vector/np landmarks."""
@@ -218,6 +264,7 @@ def detect_landmarks(parts, overrides=None, opts=None):
     crotch = silhouette_crotch()
 
     def silhouette_arm(side):
+        SH_X, SH_DROP = 0.11, 0.042
         sg = 1.0 if side == "l" else -1.0
         xs = (allv[:, 0] - cx) * sg
         mask = (xs > 0.16 * H) & (allv[:, 2] > ground + 0.35 * H) & (allv[:, 2] < ground + 0.86 * H)
@@ -276,6 +323,7 @@ def detect_landmarks(parts, overrides=None, opts=None):
             arm = [k for k, x in enumerate(bx) if x < hx - 0.04 * H]
             if len(arm) >= 3:
                 bx, bz, by = [bx[k] for k in arm], [bz[k] for k in arm], [by[k] for k in arm]
+        lost = True
         if len(bx) < 2:
             b_ang = 0.0
             y_arm = float(np.median(pts[:, 1])) if len(pts) else cy_bbox
@@ -309,6 +357,26 @@ def detect_landmarks(parts, overrides=None, opts=None):
         el = sh + dirv * (total * 0.42)
         wr = sh + dirv * (total * 0.75)
         he = sh + dirv * total
+        # The sleeve's middle runs under the joint: the shoulder sits a little below the top of the body there
+        # (not the top of a hat brim above it). The elbow and wrist stay on the sleeve.
+        col = np.sort(allv[np.abs(xs - SH_X * H) < 0.012 * H, 2])
+        col = col[col > sh[2] - 0.02 * H]
+        if not lost and len(col) > 3 and col[0] < sh[2] + 0.05 * H:
+            gap = np.nonzero(np.diff(col) > 0.02 * H)[0]
+            top_here = float(col[gap[0]] if len(gap) else col[-1])
+            z = float(np.clip(top_here - SH_DROP * H, sh[2], sh[2] + 0.07 * H))
+            sh = np.array([cx + sg * SH_X * H, y_arm, z])
+            # raising the shoulder must not leave a long upper arm on a stub of a forearm
+            back = el - wr
+            if np.linalg.norm(el - sh) > 1.35 * np.linalg.norm(back):
+                lo, hi = 0.0, 1.0
+                for _ in range(30):
+                    u = 0.5 * (lo + hi)
+                    if np.linalg.norm(el + back * u - sh) > 1.2 * np.linalg.norm(back) * (1.0 + u):
+                        lo = u
+                    else:
+                        hi = u
+                el = el + back * lo
         return sh, el, wr, he
 
     def silhouette_leg(side):
@@ -489,27 +557,17 @@ def detect_landmarks(parts, overrides=None, opts=None):
     J["head_top"] = Vector((cx, head_cy, head_top_z))
 
     # eyes
+    found = None
+    if not (body.get("eye_l") and body.get("eye_r")):
+        found = _face_eyes(allv, cx, cy, fwd, H, head_base_z, head_top_z)
     for side in ("l", "r"):
         eyes = body.get("eye_" + side)
+        sg = 1.0 if side == "l" else -1.0
         if eyes:
-            c = _avg_centroid(eyes)
-            J["eye_" + side] = Vector(c)
+            J["eye_" + side] = Vector(_avg_centroid(eyes))
         else:
-            hz0, hz1 = head_base_z, head_top_z
-            hm = (allv[:, 2] >= hz0) & (allv[:, 2] <= hz1)
-            pts = allv[hm]
-            if len(pts) > 20:
-                xhalf = 0.5 * float(np.percentile(pts[:, 0], 98) - np.percentile(pts[:, 0], 2))
-                fy = float(pts[:, 1].min()) if fwd[1] < 0 else float(pts[:, 1].max())
-                y_back = float(pts[:, 1].max()) if fwd[1] < 0 else float(pts[:, 1].min())
-                depth = abs(y_back - fy)
-                ey = fy + float(fwd[1]) * (-0.18 * depth)
-            else:
-                xhalf, fy, depth, ey = 0.05 * H, cy, 0.1 * H, cy - 0.08 * H
-            sg = 1.0 if side == "l" else -1.0
-            J["eye_" + side] = Vector((cx + sg * 0.42 * xhalf,
-                                       ey,
-                                       hz0 + 0.45 * (hz1 - hz0)))
+            x, y, z = found
+            J["eye_" + side] = Vector((cx + sg * x, y, z))
     # jaw
     if jaw_p is not None:
         jc = jaw_p.centroid
@@ -554,3 +612,92 @@ def landmarks_meta(J):
         "cx": round(float(J.get("cx", 0.0)), 4),
         "cy": round(float(J.get("cy", 0.0)), 4),
     }
+
+
+def find_details(V, joints, fwd_y=-1.0):
+    """Second pass, on the rigged mesh: the places the helper bones need (armpits, chest, belly, buttocks, crotch,
+    face, hat brim, hair). V = (n,3) vertex positions, joints = bone name -> (x,y,z); the face looks down fwd_y.
+    Every point is read off the mesh; one that cannot be found is left out."""
+    J = {k: np.asarray(v, dtype=float) for k, v in joints.items()}
+    H = float(V[:, 2].max() - V[:, 2].min())
+    f = V[:, 1] * fwd_y      # larger = further forward
+    out = {}
+
+    def at(x, z, rx=0.012, rz=0.012, front=True):
+        """The front-most (or back-most) surface point in a small window, or None."""
+        m = (np.abs(V[:, 0] - x) < rx * H) & (np.abs(V[:, 2] - z) < rz * H)
+        if m.sum() < 3:
+            return None
+        i = np.nonzero(m)[0]
+        return V[i[np.argmax(f[i]) if front else np.argmin(f[i])]].copy()
+
+    def put(name, p):
+        if p is not None:
+            out[name] = [round(float(c), 4) for c in p]
+
+    cx = float(J["hips"][0])
+    for s, sg in (("l", 1.0), ("r", -1.0)):
+        S = s.upper()
+        sh, el, hip = J["upperarm." + S], J["forearm." + S], J["thigh." + S]
+        x = cx + (sh[0] - cx) * 0.55
+        put("chest_" + s, at(x, sh[2] - 0.055 * H))
+        put("buttock_" + s, at(hip[0], hip[2], 0.02, 0.02, front=False))
+        heel = J["foot." + S]
+        put("heel_" + s, at(heel[0], float(V[:, 2].min()) + 0.015 * H, 0.025, 0.015, front=False))
+        # armpit: the highest height, walking up beside the chest, where the arm and the body still have air between
+        pit = None
+        for z in np.arange(sh[2] - 0.18 * H, sh[2], 0.008 * H):
+            band = np.sort((V[:, 0] - cx)[(np.abs(V[:, 2] - z) < 0.006 * H) & ((V[:, 0] - cx) * sg > 0)] * sg)
+            band = band[(band > abs(sh[0] - cx) * 0.55) & (band < abs(sh[0] - cx) * 1.7)]
+            gap = np.nonzero(np.diff(band) > 0.012 * H)[0]
+            if len(gap):
+                pit = np.array([cx + sg * band[gap[0]], sh[1], z])
+        put("armpit_" + s, pit)
+
+    # crotch: the highest height where the two legs still have air between them
+    top = float(J["hips"][2])
+    crotch = None
+    for z in np.arange(top - 0.22 * H, top, 0.008 * H):
+        band = np.sort((V[:, 0] - cx)[np.abs(V[:, 2] - z) < 0.006 * H])
+        band = band[np.abs(band) < abs(J["thigh.L"][0] - cx) * 1.2]
+        if len(band) > 3 and np.diff(band).max() > 0.012 * H:
+            crotch = np.array([cx, J["hips"][1], z])
+    put("crotch", crotch)
+
+    belly_z = 0.5 * (J["hips"][2] + J["chest"][2])
+    put("belly_front", at(cx, belly_z, 0.02, 0.02))
+    put("chest_front", at(cx, J["chest_up"][2], 0.02, 0.02))
+
+    head, neck = J["head"], J["neck"]
+    eye = J.get("eye.L")
+    if eye is not None:
+        ez = float(eye[2])
+        for s, sg in (("l", 1.0), ("r", -1.0)):
+            e = J["eye." + s.upper()]
+            put("eye_" + s, at(e[0], ez, 0.006, 0.006))
+            put("brow_" + s, at(e[0], ez + 0.016 * H, 0.007, 0.005))
+            put("lid_up_" + s, at(e[0], ez + 0.007 * H, 0.007, 0.004))
+            put("lid_low_" + s, at(e[0], ez - 0.007 * H, 0.007, 0.004))
+        # nose tip: the furthest forward on the middle line below the eyes; mouth and chin under it
+        m = (np.abs(V[:, 0] - head[0]) < 0.012 * H) & (V[:, 2] < ez - 0.008 * H) & (V[:, 2] > ez - 0.05 * H)
+        if m.sum() > 5:
+            i = np.nonzero(m)[0]
+            nose = V[i[np.argmax(f[i])]].copy()
+            out["nose"] = [round(float(c), 4) for c in nose]
+            put("mouth", at(head[0], nose[2] - 0.022 * H, 0.012, 0.006))
+            put("chin", at(head[0], nose[2] - 0.045 * H, 0.012, 0.008))
+        # a hat: somewhere above the eyes the head gets much wider than at the eyes
+        def half(z):
+            band = np.abs(V[:, 0] - head[0])[np.abs(V[:, 2] - z) < 0.008 * H]
+            return float(np.percentile(band, 99)) if len(band) > 10 else 0.0
+        face = half(ez - 0.045 * H)      # under the eyes: a low brim would count at eye height
+        zs = np.arange(ez + 0.015 * H, float(V[:, 2].max()), 0.008 * H)
+        wide = [(half(z), z) for z in zs]
+        if wide and face > 0 and max(wide)[0] > 1.45 * face:
+            r, z = max(wide)
+            out["hat_brim"] = [round(float(head[0]), 4), round(float(head[1]), 4), round(float(z), 4)]
+            out["hat_radius"] = round(r, 4)
+    put("nape", at(head[0], neck[2] + 0.02 * H, 0.015, 0.012, front=False))
+    for s, sg in (("l", 1.0), ("r", -1.0)):
+        put("hair_" + s, at(head[0] + sg * 0.035 * H, head[2] + 0.01 * H, 0.02, 0.02, front=False))
+    return out

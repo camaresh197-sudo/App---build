@@ -6,6 +6,7 @@ func _init() -> void:
 	SWAY = []
 	HIDE = []
 	CLEAR = true
+	HYBRID = true
 
 const DYED := {"photo_skin": ["photo_skin"], "photo_skin_001": ["photo_skin.001"]}
 func outfit(skin: int = 0) -> void:

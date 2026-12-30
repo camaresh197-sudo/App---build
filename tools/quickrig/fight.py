@@ -463,6 +463,7 @@ def rig_script_text(key, meta, dyed=None):
         '\tSWAY = []\n'
         '\tHIDE = []\n'
         '\tCLEAR = true\n'
+        '\tHYBRID = true\n'
     ) % (key.upper(), meta["height"], key, key, meta["mid"], meta["k"]) + dyed_block(key, dyed)
 
 

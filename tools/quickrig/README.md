@@ -136,6 +136,9 @@ python "$env:TEMP\opencode\blender_locked.py" --background --factory-startup `
   bodies with short arms playing a borrowed moveset.
 - The same fighters hold a boxer's guard (elbows to the ribs, fists up) instead of the borrowed
   one, which folds flat across a thick chest. The sleeve end is shaped round the wrist and sealed.
+- A head-and-bust sunk into a headless body is tucked back inside where it pokes out (tuck.py).
+- `--heal-seams` repaints the dark smears a photo-projected texture gets on sleeves and shoulders
+  (seams.py). Off by default: it would also paint out a real black stripe.
 - Colour swaps skip the face (`faceuv.py` -> `tools/jake_fight/keep/`), and each fighter gets its own
   lobby tile colour.
 - Every installed fighter gets a low crouch with its hands on its knees, sized to its own height, and a crouch jab (press attack while crouched). Source: `duck.gd`.
@@ -143,6 +146,10 @@ python "$env:TEMP\opencode\blender_locked.py" --background --factory-startup `
   `frames_<key>.tres`, `attacks/<key>/*.tres` and appends the `roster.gd` entry (display
   name from `--fight-name`); then run `godot --headless --path DIR --import` once.
   Dye skins and the lobby portrait are added by `make_fighter.py` (above).
+- **88 bones (hero-style)**: `bones.py` adds 32 helpers to every `--fight` rig: limb twists, half-way joint bones,
+  second neck bone, belly, brows, lids, lip, hat and hair; `scripts/fight/hybrid.gd` drives them when the rig sets
+  `HYBRID`. `detect.find_details` finds where they go (armpits, chest, belly, buttocks, heels, crotch, face, hat brim).
+- **Two ears, blotches on the sides of the head**: `--paint-sides` repaints both sides from their shape (`ears.py`).
 
 ## Limits (v1)
 

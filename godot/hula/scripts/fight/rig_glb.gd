@@ -3,6 +3,7 @@ extends Node3D
 # the poses are 43 numbers in the fighter's own frame, mapped onto whatever bones the model has by role name.
 const A = preload("res://scripts/fight/anim.gd")
 const Grips = preload("res://scripts/fight/grips.gd")
+const Hybrid = preload("res://scripts/fight/hybrid.gd")
 var who := ""
 var MODEL := ""
 var SCHEME := "dot"         # "dot": Jeff / "pat": Patrick / "mama": Trashy Mama
@@ -23,6 +24,8 @@ var props := {}
 var hold := {}
 var par := PackedInt32Array()
 var CLEAR := false          # tool-rigged fighters: keep the hands out of his own chest
+var HYBRID := false         # tool-rigged fighters: the layered rig's helper bones (hybrid.gd)
+var _hy := {}
 var _torso: Array = []      # [bottom, top, half width, middle z, to the front, to the back], at rest
 static var _torsos := {}
 var H := PackedVector3Array()
@@ -136,12 +139,12 @@ func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
 		var hv := A.v3(a, q[2]); var guard := 0.0
 		if CLEAR:      # a borrowed guard folds flat across a thick chest: elbows to the ribs, fists up, instead
 			guard = clampf((0.30 - hv.distance_to(Vector3(-.02, .02, .58) if o == 0 else Vector3(-.08, -.02, .46))) / 0.18, 0.0, 1.0)
-			hv += Vector3(0, .16, -.04) * guard
+			hv += Vector3(0, .08, -.04) * guard
 		hv.x *= s
 		var ua: int = _b("upperarm_" + sd); var la: int = _b("lowerarm_" + sd); var ha: int = _b("hand_" + sd)
 		var d0 := H[la] - H[ua]; var d1 := H[ha] - H[la]; var l1 := d0.length(); var l2 := d1.length(); var h0: Vector3 = (G[ua] as Transform3D).origin
 		if grip.has(q[2]): hv = hv.lerp((sk.global_transform.affine_inverse() * (grip[q[2]][0] as Vector3) - h0) / (l1 + l2), grip[q[2]][1])
-		var ep := A.elbow(a[30 + o] - 0.8 * guard, s); var r: Array = A.reach(h0, h0 + hv * (l1 + l2), l1, l2, ep)
+		var ep := A.elbow(a[30 + o] - 0.6 * guard, s); var r: Array = A.reach(h0, h0 + hv * (l1 + l2), l1, l2, ep)
 		if not _torso.is_empty():      # a thick shirt and short arms: the hand stays outside it
 			var cs: int = _b("sp2"); var D: Basis = (G[cs] as Transform3D).basis.orthonormalized() * (RB[cs] as Basis).inverse()
 			var o0: Vector3 = (G[cs] as Transform3D).origin; var hl: float = H[_b("middle_" + sd + "_1")].distance_to(H[ha])
@@ -191,6 +194,7 @@ func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
 				else: axs = nx.cross((H[_b("pinky_" + sd + "_1")] - H[_b("thumb_" + sd + "_1")]).normalized() - back * 0.8)
 				acc = acc * Basis(axs.normalized(), deg_to_rad(([76, 88, 56] if fn != "thumb" else [16, 34, 46])[jn] * gg)); Q[NM[key]] = acc
 	_sway(Q, off, S, dt, vel)
+	if HYBRID: Hybrid.drive(self, Q, off, dt, vel)
 	if HAS_BELLY and ix.has(NM.belly):
 		var st := clampf(dt, 0.001, 0.05) / 3.0; var pel: Basis = Q[NM.pelvis]
 		var acc2 := (vel - _lv) / maxf(dt, 0.004); _lv = vel
