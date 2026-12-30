@@ -882,11 +882,6 @@ func _apply_jake_fatness(fat: float) -> void:
 	var gut := clampf(f * 1.25, 0.0, 1.3) + jiggle
 	for g in jake_gut:
 		(g[0] as MeshInstance3D).set_blend_shape_value(int(g[1]), gut)
-	if jake_glb != JAKE_GLB:
-		for bn in ["belly", "spine_01"]:
-			if jake_bones.has(bn):
-				var sw := 1.0 + (0.42 if bn == "belly" else 0.18) * f + jiggle * 0.4
-				jake_skel.set_bone_pose_scale(int(jake_bones[bn]), Vector3(sw, 1.0 + 0.06 * f, sw))
 	for bn in ["pec_l", "pec_r", "glute_l", "glute_r"]:
 		if jake_bones.has(bn):
 			jake_skel.set_bone_pose_scale(int(jake_bones[bn]), Vector3.ONE * (1.0 + 0.25 * f))
