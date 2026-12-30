@@ -13,6 +13,7 @@ import sys
 import bmesh
 import bpy
 import numpy as np
+from mathutils.kdtree import KDTree
 from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -85,6 +86,11 @@ def _groups(obj, names):
     return {g.index for g in obj.vertex_groups if g.name in names}
 
 
+def _see_through(mat):
+    bsdf = next((n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None) if mat and mat.node_tree else None
+    return bsdf is not None and (bsdf.inputs["Alpha"].is_linked or bsdf.inputs["Alpha"].default_value < 0.99)
+
+
 def _skin_patch(arm, meshes):
     """A smooth bit of cheek in the character's own head texture -> (material, uv centre, uv radius), or None."""
     head = arm.matrix_world @ arm.data.bones["head"].head_local
@@ -106,7 +112,7 @@ def _skin_patch(arm, meshes):
                 continue
             mat = obj.material_slots[poly.material_index].material
             img = _base_image(mat)
-            if img is None:
+            if img is None or _see_through(mat):      # hair and lash cards: skin borrowed from them is cut away
                 continue
             if img.name not in cache:
                 w, h = img.size
@@ -213,16 +219,37 @@ def _cut_sleeve(obj, arm_names, hand_names, wrist, f, forearm_name):
     return bm, rim, obj.matrix_world @ c, radius
 
 
-def _close_cuff(bm, rim, centre, f, radius):
-    """Turn the sleeve's edge inward until it meets the wrist, so there is no way to see into the arm."""
+def _close_cuff(bm, rim, centre, f, radius, sleeve_r, wrist):
+    """Shape the sleeve's end round the wrist (flat one way, wide the other) and seal it, so the hand
+    comes out of the middle of a fitted cuff: no open mouth to see into, however wide the scan's sleeve."""
     if not rim:
         return
-    res = bmesh.ops.extrude_edge_only(bm, edges=rim)
-    for v in (g for g in res["geom"] if isinstance(g, bmesh.types.BMVert)):
+    reach = 0.075
+    around = [(p - centre) - f * (p - centre).dot(f) for p in wrist]
+    for v in bm.verts:
         off = v.co - centre
-        off -= f * off.dot(f)
-        k = min(1.0, radius / max(off.length, 1e-6))
-        v.co = centre + off * k - f * 0.006
+        along = off.dot(f)
+        radial = off - f * along
+        out = radial.length
+        if not (-reach < along <= 1e-3) or not (1e-6 < out <= 1.6 * sleeve_r):
+            continue
+        u = radial / out
+        fits = 1.08 * max(max((p.dot(u) for p in around), default=out), 0.006)      # how far the wrist reaches this way
+        if fits >= out:
+            continue
+        t = (along + reach) / reach
+        v.co = centre + f * along + u * (out + (fits - out) * t * t * (3.0 - 2.0 * t))
+    res = bmesh.ops.extrude_edge_only(bm, edges=rim)
+    new = [g for g in res["geom"] if isinstance(g, bmesh.types.BMVert)]
+    faces = [g for g in res["geom"] if isinstance(g, bmesh.types.BMEdge)]
+    faces = list({fc for e in faces for fc in e.link_faces})
+    for v in new:
+        v.co = centre - f * 0.004
+    bm.normal_update()
+    for fc in faces:
+        if fc.is_valid and fc.normal.dot(f) < 0.0:
+            fc.normal_flip()
+    bmesh.ops.remove_doubles(bm, verts=new, dist=1e-6)
 
 
 def swap(arm, meshes, donor_path=DONOR, skin=None, log=_log):
@@ -248,7 +275,18 @@ def swap(arm, meshes, donor_path=DONOR, skin=None, log=_log):
         ht, et = _bone(arm, "hand." + side), _bone(arm, "forearm." + side)
         hd, ed = _bone(d_arm, "hand_" + d_side), _bone(d_arm, "lowerarm_" + d_side)
         Bt = _frame(ht, et, _bone(arm, "index.1." + side), _bone(arm, "pinky.1." + side))
-        Bd = _frame(hd, ed, _bone(d_arm, "index_01_" + d_side), _bone(d_arm, "pinky_01_" + d_side))
+        mine = {i for i, p in enumerate(d_co) if p.x * sx > 0.0}
+        # the donor's wrist opening: centre and radius
+        uses = {}
+        for face in faces:
+            if face[0] in mine:
+                for a, b in zip(face, face[1:] + face[:1]):
+                    uses[frozenset((a, b))] = uses.get(frozenset((a, b)), 0) + 1
+        ring = {i for e, n in uses.items() if n == 1 for i in e if (d_co[i] - hd).dot((hd - ed).normalized()) < 0.03}
+        # middle of the opening by its extent: an average leans to wherever the vertices are crowded
+        mid = (Vector([min(d_co[i][k] for i in ring) for k in range(3)]) + Vector([max(d_co[i][k] for i in ring) for k in range(3)])) / 2
+        palm = (_bone(d_arm, "middle_01_" + d_side) - mid).normalized()      # straight palm = no bent wrist
+        Bd = _frame(mid, mid - palm, _bone(d_arm, "index_01_" + d_side), _bone(d_arm, "pinky_01_" + d_side))
         R = Bt @ Bd.transposed()
         f_t, f_d = (ht - et).normalized(), (hd - ed).normalized()
         names = {"hand." + side} | {"%s.%d.%s" % (fn, k, side) for fn in FINGERS for k in (1, 2, 3)}
@@ -266,21 +304,12 @@ def swap(arm, meshes, donor_path=DONOR, skin=None, log=_log):
                 cuffs.append((obj,) + cut)
                 log("%s: cut %d scan hand verts" % (side, len(gone)))
 
-        mine = {i for i, p in enumerate(d_co) if p.x * sx > 0.0}
         d_len = max((d_co[i] - hd).dot(f_d) for i in mine)
         forearm = (ht - et).length
         length = min(max(old_len or 0.85 * forearm, 0.70 * forearm), 1.0 * forearm)
         s = length / d_len
+        ring_r = float(np.median([((d_co[i] - mid) - palm * (d_co[i] - mid).dot(palm)).length for i in ring])) * s
 
-        # the donor's wrist opening: centre and radius
-        uses = {}
-        for face in faces:
-            if face[0] in mine:
-                for a, b in zip(face, face[1:] + face[:1]):
-                    uses[frozenset((a, b))] = uses.get(frozenset((a, b)), 0) + 1
-        ring = {i for e, n in uses.items() if n == 1 for i in e if (d_co[i] - hd).dot(f_d) < 0.03}
-        mid = sum((d_co[i] for i in ring), Vector()) / max(1, len(ring))
-        ring_r = float(np.median([((d_co[i] - mid) - f_d * (d_co[i] - mid).dot(f_d)).length for i in ring])) * s
 
         main = max(cuffs, key=lambda c: len(c[2]), default=None)
         centre = main[3] if main and main[2] else ht - f_t * 0.012
@@ -300,7 +329,7 @@ def swap(arm, meshes, donor_path=DONOR, skin=None, log=_log):
 
         for obj, bm, rim, _c, _r in cuffs:
             inv_o = obj.matrix_world.inverted()
-            _close_cuff(bm, rim, inv_o @ centre, (inv_o.to_3x3() @ f_t).normalized(), 0.96 * ring_r * taper)
+            _close_cuff(bm, rim, inv_o @ centre, (inv_o.to_3x3() @ f_t).normalized(), 0.96 * ring_r * taper, _r, [inv_o @ place(d_co[i]) for i in ring])
             bm.to_mesh(obj.data)
             bm.free()
             obj.data.update()
@@ -358,6 +387,7 @@ def swap(arm, meshes, donor_path=DONOR, skin=None, log=_log):
 
     bm = bmesh.new()
     bm.from_mesh(me)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
     dv = bm.verts.layers.deform.verify()
     for side in ("L", "R"):
         ht, et = inv @ _bone(arm, "hand." + side), inv @ _bone(arm, "forearm." + side)
@@ -418,20 +448,23 @@ def make_donor(src, out, tris=9000):
     for o in new:
         if o not in (arm, obj):
             bpy.data.objects.remove(o, do_unlink=True)
-    bm = bmesh.new()
-    bm.from_mesh(obj.data)
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
     inv = obj.matrix_world.inverted()
-    for side, sx in (("l", 1.0), ("r", -1.0)):      # a clean cut just past the wrist: Jake's cuff left a ragged edge
-        wrist, elbow = inv @ _bone(arm, "hand_" + side), inv @ _bone(arm, "lowerarm_" + side)
-        f = (wrist - elbow).normalized()
-        geom = [v for v in bm.verts if (obj.matrix_world @ v.co).x * sx > 0.0]
-        keep = set(geom)
-        geom += [e for e in bm.edges if e.verts[0] in keep] + [fc for fc in bm.faces if fc.verts[0] in keep]
-        bmesh.ops.bisect_plane(bm, geom=geom, plane_co=wrist + f * 0.008, plane_no=f, clear_inner=True)
-    seen, islands = set(), []
-    for v in bm.verts:      # the two hands only, no stray rings or threads
-        if v not in seen:
+
+    def saw(bm, at):
+        """Keep what lies beyond `at` metres past each wrist, leaving one open loop per hand."""
+        for side, sx in (("l", 1.0), ("r", -1.0)):
+            wrist, elbow = inv @ _bone(arm, "hand_" + side), inv @ _bone(arm, "lowerarm_" + side)
+            f = (wrist - elbow).normalized()
+            geom = [v for v in bm.verts if (obj.matrix_world @ v.co).x * sx > 0.0]
+            keep = set(geom)
+            geom += [e for e in bm.edges if e.verts[0] in keep] + [fc for fc in bm.faces if fc.verts[0] in keep]
+            bmesh.ops.bisect_plane(bm, geom=geom, plane_co=wrist + f * at, plane_no=f, clear_inner=True)
+
+    def two_biggest(bm):
+        seen, islands = set(), []
+        for v in bm.verts:
+            if v in seen:
+                continue
             island, todo = [v], [v]
             seen.add(v)
             while todo:
@@ -442,17 +475,64 @@ def make_donor(src, out, tris=9000):
                             island.append(o)
                             todo.append(o)
             islands.append(island)
-    islands.sort(key=len, reverse=True)
-    bmesh.ops.delete(bm, geom=[v for isl in islands[2:] for v in isl], context="VERTS")
-    bm.to_mesh(obj.data)
-    bm.free()
+        islands.sort(key=len, reverse=True)
+        bmesh.ops.delete(bm, geom=[v for isl in islands[2:] for v in isl], context="VERTS")
+
+    # the source hands are a cracked shell: what they weigh and how they are shaded is read off them,
+    # then they are closed and rebuilt as one solid each
     cols = _vert_colours(obj, set(range(len(obj.data.vertices))))
     lum = {i: float(np.dot(c, (0.2126, 0.7152, 0.0722))) for i, c in cols.items()}
     mid = float(np.median(list(lum.values()))) if lum else 1.0
+    names = {g.index: g.name for g in obj.vertex_groups}
+    was = [(v.co.copy(), {names[g.group]: g.weight for g in v.groups}, lum.get(v.index, mid)) for v in obj.data.vertices]
+    tree = KDTree(len(was))
+    for i, (co, _w, _l) in enumerate(was):
+        tree.insert(co, i)
+    tree.balance()
+
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=8e-4)
+    saw(bm, 0.008)
+    two_biggest(bm)
+    bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0)
+    bm.to_mesh(obj.data)
+    bm.free()
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    while obj.data.shape_keys:
+        obj.shape_key_remove(obj.data.shape_keys.key_blocks[0])
+    obj.modifiers.clear()
+    mod = obj.modifiers.new("solid", "REMESH")
+    mod.mode, mod.voxel_size = "VOXEL", 0.0024
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    mod = obj.modifiers.new("dec", "DECIMATE")
+    mod.ratio = min(1.0, tris / max(1, sum(len(p.vertices) - 2 for p in obj.data.polygons)))
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    two_biggest(bm)
+    saw(bm, 0.014)
+    bm.to_mesh(obj.data)
+    bm.free()
+
+    obj.vertex_groups.clear()
+    groups, shade = {}, []
+    for v in obj.data.vertices:
+        _co, weights, light = was[tree.find(v.co)[1]]
+        for name, w in weights.items():
+            if name not in groups:
+                groups[name] = obj.vertex_groups.new(name=name)
+            groups[name].add([v.index], w, "REPLACE")
+        shade.append(min(max(light / mid, 0.82), 1.12))
+    for old in list(obj.data.color_attributes):
+        obj.data.color_attributes.remove(old)
     attr = obj.data.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
-    for i in range(len(obj.data.vertices)):
-        k = min(max(lum.get(i, mid) / mid, 0.82), 1.12)
+    for i, k in enumerate(shade):
         attr.data[i].color = (k, k, k, 1.0)
+    obj.modifiers.new("arm", "ARMATURE").object = arm
+    for p in obj.data.polygons:
+        p.use_smooth = True      # flat faces would export as loose triangles, every edge an open one
     mat = bpy.data.materials.new("donor")
     mat.use_nodes = True
     node = mat.node_tree.nodes.new("ShaderNodeVertexColor")
@@ -462,13 +542,6 @@ def make_donor(src, out, tris=9000):
     obj.data.materials.append(mat)
     for name in [u.name for u in obj.data.uv_layers]:
         obj.data.uv_layers.remove(obj.data.uv_layers[name])
-    while obj.data.shape_keys:
-        obj.shape_key_remove(obj.data.shape_keys.key_blocks[0])
-    mod = obj.modifiers.new("dec", "DECIMATE")
-    mod.ratio = min(1.0, tris / max(1, sum(len(p.vertices) - 2 for p in obj.data.polygons)))
-    bpy.context.view_layer.objects.active = obj
-    bpy.ops.object.modifier_move_to_index(modifier=mod.name, index=0)
-    bpy.ops.object.modifier_apply(modifier=mod.name)
     obj.name = obj.data.name = "Jake_Hands"
     _export(out)
     _log("donor %s: %d tris" % (out, sum(len(p.vertices) - 2 for p in obj.data.polygons)))

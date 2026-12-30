@@ -235,13 +235,47 @@ def detect_landmarks(parts, overrides=None, opts=None):
         xmax = float(np.percentile(xsp, 99.7))
         edges = np.linspace(0.16 * H, xmax, max(6, int((xmax - 0.16 * H) / (0.03 * H)) + 2))
         bx, bz, by = [], [], []
+        # A slice may also hold a wing, a hat brim, a pouch or a big head. Keep every separate
+        # run of each slice, then take the straight line from the hand that most slices agree on.
+        slices = []
         for i in range(len(edges) - 1):
             m = (xsp >= edges[i]) & (xsp < edges[i + 1])
             if m.sum() < 6:
                 continue
-            bx.append(0.5 * (edges[i] + edges[i + 1]))
-            bz.append(float(np.median(pts[m, 2])))
-            by.append(float(np.median(pts[m, 1])))
+            zs = np.sort(pts[m, 2])
+            runs = [r for r in np.split(zs, np.nonzero(np.diff(zs) > 0.025 * H)[0] + 1) if len(r) >= 3] or [zs]
+            slices.append((0.5 * (edges[i] + edges[i + 1]), m,
+                           [(float(np.median(r)), float(r[0]), float(r[-1])) for r in runs]))
+        if slices:
+            # the hand: the lowest thing in the outer quarter (a wing tip can reach further out)
+            anchor = min((sl for sl in slices if sl[0] >= 0.75 * slices[-1][0]), key=lambda sl: min(sl[2])[0])
+            hx = anchor[0]
+            hz, h0, h1 = min(anchor[2])
+            best = (-1.0, [(anchor, (hz, h0, h1))])
+            slices = [sl for sl in slices if sl[0] <= hx]
+            for x, _, runs in slices[:-1]:
+                for z, _, _ in runs:
+                    slope = (z - hz) / (x - hx)
+                    if not -2.0 <= slope <= 0.3:          # an A or T pose arm is never steeper
+                        continue
+                    picks, miss = [], 0.0
+                    for sl in slices:
+                        run = min(sl[2], key=lambda r: abs(r[0] - (hz + slope * (sl[0] - hx))))
+                        off = abs(run[0] - (hz + slope * (sl[0] - hx)))
+                        if off <= 0.05 * H:
+                            picks.append((sl, run))
+                            miss += off
+                    score = len(picks) - miss / (0.5 * H) - 0.3 * abs(slope + 1.4)
+                    if score > best[0]:
+                        best = (score, picks)
+            for (x, m, _), (z, lo, hi) in best[1]:
+                bx.append(x)
+                bz.append(z)
+                by.append(float(np.median(pts[m & (pts[:, 2] >= lo) & (pts[:, 2] <= hi), 1])))
+            # the hand hangs at its own angle: aim the line with the arm only
+            arm = [k for k, x in enumerate(bx) if x < hx - 0.04 * H]
+            if len(arm) >= 3:
+                bx, bz, by = [bx[k] for k in arm], [bz[k] for k in arm], [by[k] for k in arm]
         if len(bx) < 2:
             b_ang = 0.0
             y_arm = float(np.median(pts[:, 1])) if len(pts) else cy_bbox
@@ -253,6 +287,11 @@ def detect_landmarks(parts, overrides=None, opts=None):
             keep = res <= max(3.0 * np.median(res), 0.01 * H)
             if keep.sum() >= 2:
                 b, a = np.polyfit(bx[keep], bz[keep], 1)
+            lost = b < -2.05     # steeper than an A pose can be: wings or armour, not the arm
+            if lost:             # fall back on ordinary proportions, aimed at the hand
+                a_z = ground + 0.70 * H
+                b = (hz - a_z) / max(hx - 0.12 * H, 0.05 * H)
+                a = a_z - b * 0.12 * H
             b = float(np.clip(b, -2.5, 0.6))
             b_ang = b
         dirv = np.array([sg * 1.0, 0.0, b_ang])
@@ -278,25 +317,12 @@ def detect_landmarks(parts, overrides=None, opts=None):
         xs = (allv[:, 0] - cx) * sg
         shin_mask = side_mask & (allv[:, 2] > ground + 0.05 * H) & (allv[:, 2] < ground + 0.32 * H) & (xs < 0.2 * H)
         leg_x = float(np.median(xs[shin_mask])) if shin_mask.sum() > 20 else 0.06 * H
-        hip_z = crotch + 0.03 * H
-        ankle_z = ground + 0.039 * H
-        # knee: narrowest x-extent slice between ankle+0.12H and hip-0.08H
-        zlo = ankle_z + 0.12 * H
-        zhi = hip_z - 0.08 * H
-        knee_z = 0.5 * (hip_z + ankle_z)
-        best = None
-        if zhi > zlo + 0.02 * H:
-            zb = np.linspace(zlo, zhi, 9)
-            for i in range(len(zb) - 1):
-                m = side_mask & (allv[:, 2] >= zb[i]) & (allv[:, 2] < zb[i + 1]) & (np.abs(xs - leg_x) < 0.14 * H)
-                pts = allv[m]
-                if len(pts) < 8:
-                    continue
-                width = float(np.percentile(xs[m], 95) - np.percentile(xs[m], 5))
-                if best is None or width < best[0]:
-                    best = (width, 0.5 * (zb[i] + zb[i + 1]))
-            if best is not None:
-                knee_z = best[1]
+        # The gap between the legs ends well below the hips on anything wearing clothes, so the
+        # joints are placed from the shoulder height (bench.py: hips 0.66 of it, on every body).
+        sh_rel = 0.5 * (J["shoulder_l"].z + J["shoulder_r"].z) - ground
+        hip_z = ground + float(np.clip(0.66 * sh_rel, crotch - ground + 0.03 * H, crotch - ground + 0.24 * H))
+        ankle_z = ground + 0.062 * H
+        knee_z = ankle_z + 0.49 * (hip_z - ankle_z)
         foot_mask = side_mask & (allv[:, 2] < ground + 0.14 * H) & (xs < 0.28 * H)
         fpts = allv[foot_mask]
         if len(fpts) > 10:
@@ -434,19 +460,23 @@ def detect_landmarks(parts, overrides=None, opts=None):
         neck_z = float(neck_p.bmin[2])
         neck_top_z = float(neck_p.bmax[2])
     else:
-        neck_z = max(sh_z + 0.02 * H, ground + 0.80 * H) if neck_p is None else sh_z
+        neck_z = ground + 1.04 * (sh_z - ground)
         neck_top_z = neck_z + 0.05 * H
     if head_p is not None:
         head_bot_z = float(head_p.bmin[2])
         head_top_z = float(head_p.bmax[2])
         head_base_z = max(neck_top_z, head_bot_z)
     else:
-        head_base_z = ground + 0.87 * H
+        head_base_z = ground + 1.13 * (sh_z - ground)
         head_top_z = top
     head_base_z = max(head_base_z, neck_z + 0.02 * H)
     if head_top_z <= head_base_z + 0.02 * H:
         head_top_z = head_base_z + 0.11 * H
-    head_cy = float(head_p.centroid[1]) if head_p is not None else cy
+    if head_p is not None:
+        head_cy = float(head_p.centroid[1])
+    else:      # the middle of the head itself: a big belly drags the torso's centre in front of the face
+        hm = (allv[:, 2] >= head_base_z) & (allv[:, 2] <= head_top_z) & (np.abs(allv[:, 0] - cx) < 0.12 * H)
+        head_cy = float(np.percentile(allv[hm, 1], [2, 98]).mean()) if hm.sum() > 20 else cy
     J["cx"] = cx
     J["cy"] = cy
     J["height"] = float(max(head_top_z - ground, 0.5 * H, 1e-6))

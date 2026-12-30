@@ -46,13 +46,17 @@ need the repo's existing animations.
    `thigh_L`, `shin_L`, `foot_L`, `toe_L`, `uarm_l_1`, `fore_l_1`, `hand_l_5`, `pelvis`, `torso`,
    `neck`, `head`, `jaw`, `iris`/`pupil` ... (`_l`/`_r`/`.L`/`.R`/`Left`/`Right`; side is taken from
    geometry so mirrored labels self-correct).
-3. Silhouette / anthropometric fallback (Drillis & Contini fractions of height; T/A-pose arm
-   line fit, leg-gap crotch, narrowest-slice knee).
+3. Silhouette / proportions, for bare scans: the arm is the straight line from the hand that most
+   slices agree on; hips, knees, neck and head are placed from the shoulder height (the leg gap ends
+   far below the hips on anything clothed); the centre line is the midpoint of the legs.
+
+Score any change to this on the project's own characters before keeping it:
+`blender --background --python tools/quickrig/bench.py -- --shots DIR` (strips each to a bare scan
+and compares the guess with its real bones; mean error about 1-4% of height, was up to 14%).
 
 If a limb is off, edit the generated `_landmarks.json` (`{"joints": {"hips": [x,y,z], ...}}`,
 optional top-level `forward`, `arm_angle_deg`) and re-run with `--landmarks`.
-Scan meshes with no named parts (e.g. img2model / hunyuan2mv output) need the joint override:
-the silhouette fallback is fooled by vertex-density bias, baggy pants and hanging arms. Optional
+Bare scans (img2model / hunyuan2mv output) normally need no override. Optional
 top-level scalars `cx`, `cy`, `ground`, `height` override the frame (axis, Root position).
 
 ## Weighting
@@ -128,6 +132,12 @@ python "$env:TEMP\opencode\blender_locked.py" --background --factory-startup `
   forward, elbow hinge, feet on ground, centred.
 - Writes `<name>_fight.json` (MID = height/2, K = height/1.75, roster scale = 1.93/height).
 - `--fight` replaces the scan's hands with sculpted five-finger hands (`hands.py` + `hands_donor.glb`), coloured with the character's own cheek material; `--scan-hands` keeps the old ones. For a fighter already rigged: `blender --background --python tools/quickrig/hands.py -- in.glb out.glb`.
+- Tool fighters keep their hands out of their own chest (`CLEAR = true` in `rig_KEY.gd`), for thick
+  bodies with short arms playing a borrowed moveset.
+- The same fighters hold a boxer's guard (elbows to the ribs, fists up) instead of the borrowed
+  one, which folds flat across a thick chest. The sleeve end is shaped round the wrist and sealed.
+- Colour swaps skip the face (`faceuv.py` -> `tools/jake_fight/keep/`), and each fighter gets its own
+  lobby tile colour.
 - Every installed fighter gets a low crouch with its hands on its knees, sized to its own height, and a crouch jab (press attack while crouched). Source: `duck.gd`.
 - `--game DIR` installs `<key>.glb`, `rig_<key>.gd`, `moves_<key>.gd` (Jeff's moveset),
   `frames_<key>.tres`, `attacks/<key>/*.tres` and appends the `roster.gd` entry (display

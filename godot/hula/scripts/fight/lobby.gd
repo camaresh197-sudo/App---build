@@ -316,6 +316,9 @@ func touch_seat() -> int:
 		for i in N:
 			if seats[i] and seats[i].dev == dev and not seats[i].ready: return i
 	return -1
+func _fit(s: String, size: int, room: float) -> int:      # a long name is set smaller, not spilled over the next tile
+	var w: float = L.font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	return size if w <= room else maxi(8, int(size * room / w))
 func _tile_who(p: Vector2) -> String:
 	for q in tiles_hit:
 		if (q[0] as Rect2).has_point(p): return q[1]
@@ -413,7 +416,7 @@ func _hands() -> void:
 		_hand(hand_pos[s] + Vector2(0.0, bob), col, 0.94, hand_pop[s], locked, "P%d" % (s + 1))
 # one portrait tile: tinted body, the face, the nameplate, the badges of who stands on it; dimmed with a padlock if the mode does not allow him
 func _tile(k: int, who: String, r: Rect2) -> void:
-	var m = L.m; var accent: Color = TILE_COL.get(who, Color("ffcf3a"))
+	var m = L.m; var accent: Color = TILE_COL.get(who, Color(String(Roster.of(who).get("col", "ffcf3a"))))
 	var open_: bool = not (jakes() and not Roster.of(who).coop)
 	var sacks: Array = []
 	var has_locked := false
@@ -436,7 +439,7 @@ func _tile(k: int, who: String, r: Rect2) -> void:
 	# nameplate
 	var ny: float = p0.y + ps + 2.0
 	m.draw_rect(Rect2(rr.position.x + 3.0, ny, rr.size.x - 6.0, rr.end.y - ny - 2.0), Color(.03, .01, .07, .58))
-	L.txt(Vector2(rr.position.x + rr.size.x * .5, ny + 16.0), Roster.of(who).name, 14, Color(1, 1, 1, .96) if open_ else Color(1, 1, 1, .38), 1, 4)
+	L.txt(Vector2(rr.position.x + rr.size.x * .5, ny + 16.0), Roster.of(who).name, _fit(Roster.of(who).name, 14, rr.size.x - 8.0), Color(1, 1, 1, .96) if open_ else Color(1, 1, 1, .38), 1, 4)
 	# outline
 	var edge: Color = (Color("5fe06a") if has_locked else (accent.lerp(Color.WHITE, .35) if hot else Color(accent, .55))) if open_ else Color(.45, .42, .5, .55)
 	var pts := _slant(rr, kk); pts.append(pts[0]); m.draw_polyline(pts, edge, 3.5 if has_locked else (3.0 if hot else 2.0), true)

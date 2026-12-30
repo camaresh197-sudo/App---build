@@ -5,6 +5,7 @@ func _init() -> void:
 	who = "autori"; MODEL = "res://art/autori.glb"; SCHEME = "dot"; MID = 0.900; K = 1.029; HAS_BELLY = false
 	SWAY = []
 	HIDE = []
+	CLEAR = true
 
 const DYED := {"photo_skin": ["photo_skin"], "photo_skin_001": ["photo_skin.001"]}
 func outfit(skin: int = 0) -> void:

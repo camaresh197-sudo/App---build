@@ -22,6 +22,9 @@ var grip := {}
 var props := {}
 var hold := {}
 var par := PackedInt32Array()
+var CLEAR := false          # tool-rigged fighters: keep the hands out of his own chest
+var _torso: Array = []      # [bottom, top, half width, middle z, to the front, to the back], at rest
+static var _torsos := {}
 var H := PackedVector3Array()
 var RB: Array = []
 var G: Array = []
@@ -63,6 +66,7 @@ func build(_level = null) -> void:
 		var hi: int = _b("hand_" + sd); var ii: int = _b("index_" + sd + "_1"); var pi: int = _b("pinky_" + sd + "_1")
 		var up := (H[ii] - H[hi]).cross(H[pi] - H[hi]).normalized()
 		bk[sd] = up if up.y > 0.0 else -up
+	if CLEAR: _torso = _measure()
 	for b in SWAY:
 		if ix.has(b): _sw[b] = [Vector2.ZERO, Vector2.ZERO]
 
@@ -129,11 +133,26 @@ func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
 	_solve(Q, off, S)
 	for q in [[1.0, "l", 18, 0], [-1.0, "r", 21, 1]]:
 		var s: float = q[0]; var sd: String = q[1]; var o: int = q[3]
-		var hv := A.v3(a, q[2]); hv.x *= s
+		var hv := A.v3(a, q[2]); var guard := 0.0
+		if CLEAR:      # a borrowed guard folds flat across a thick chest: elbows to the ribs, fists up, instead
+			guard = clampf((0.30 - hv.distance_to(Vector3(-.02, .02, .58) if o == 0 else Vector3(-.08, -.02, .46))) / 0.18, 0.0, 1.0)
+			hv += Vector3(0, .16, -.04) * guard
+		hv.x *= s
 		var ua: int = _b("upperarm_" + sd); var la: int = _b("lowerarm_" + sd); var ha: int = _b("hand_" + sd)
 		var d0 := H[la] - H[ua]; var d1 := H[ha] - H[la]; var l1 := d0.length(); var l2 := d1.length(); var h0: Vector3 = (G[ua] as Transform3D).origin
 		if grip.has(q[2]): hv = hv.lerp((sk.global_transform.affine_inverse() * (grip[q[2]][0] as Vector3) - h0) / (l1 + l2), grip[q[2]][1])
-		var ep := A.elbow(a[30 + o], s); var r: Array = A.reach(h0, h0 + hv * (l1 + l2), l1, l2, ep)
+		var ep := A.elbow(a[30 + o] - 0.8 * guard, s); var r: Array = A.reach(h0, h0 + hv * (l1 + l2), l1, l2, ep)
+		if not _torso.is_empty():      # a thick shirt and short arms: the hand stays outside it
+			var cs: int = _b("sp2"); var D: Basis = (G[cs] as Transform3D).basis.orthonormalized() * (RB[cs] as Basis).inverse()
+			var o0: Vector3 = (G[cs] as Transform3D).origin; var hl: float = H[_b("middle_" + sd + "_1")].distance_to(H[ha])
+			var front := A.v3(a, q[2]).z >= 0.0
+			for it in 6:
+				var dz := 0.0
+				for p: Vector3 in [r[1], r[1] + (r[3] as Vector3) * hl, r[1] + (r[3] as Vector3) * (hl + .06)]:
+					var need := _inside(D.inverse() * (p - o0) + H[cs], front)
+					if absf(need) > absf(dz): dz = need
+				if absf(dz) < .004: break
+				hv += D * Vector3(0, 0, dz) / (l1 + l2); r = A.reach(h0, h0 + hv * (l1 + l2), l1, l2, ep)
 		if not solid.is_empty():      # the arm goes round the other one's body
 			var g0 := sk.global_transform; var gb := g0.basis.inverse(); var len: float = (H[_b("middle_" + sd + "_1")] - H[ha]).length()
 			for it in 6:
@@ -186,6 +205,31 @@ func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
 		var p := par[i]; var t: Transform3D = G[i] if p < 0 else (G[p] as Transform3D).affine_inverse() * (G[i] as Transform3D)
 		sk.set_bone_pose(i, t)
 	_face(dt); _points()
+
+# how far to move a point (rest space) along z to get it out of his chest; 0 when it is clear
+func _inside(u: Vector3, front: bool) -> float:
+	if u.y < _torso[0] or u.y > _torso[1] or absf(u.x) >= _torso[2]: return 0.0
+	var k := sqrt(1.0 - pow(u.x / _torso[2], 2.0))
+	var zf: float = _torso[3] + _torso[4] * k + .03; var zb: float = _torso[3] - _torso[5] * k - .03
+	if u.z >= zf or u.z <= zb: return 0.0
+	return zf - u.z if front else zb - u.z
+
+# the size of his chest and belly, read off the mesh once (the middle strip, so no arm counts)
+func _measure() -> Array:
+	if _torsos.has(MODEL): return _torsos[MODEL]
+	var low: float = H[_b("sp1")].y; var high: float = H[_b("sp3")].y; var half: float = absf(H[_b("upperarm_l")].x) * 0.85
+	var zs := PackedFloat32Array()
+	for n in model.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.mesh == null: continue
+		for i in mi.mesh.get_surface_count():
+			for v: Vector3 in mi.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+				if v.y > low and v.y < high and absf(v.x) < half * 0.5: zs.append(v.z)
+	if zs.size() < 20: return []
+	zs.sort()
+	var zb: float = zs[int(zs.size() * 0.01)]; var zf: float = zs[int(zs.size() * 0.99)]; var zc := (zf + zb) * 0.5
+	_torsos[MODEL] = [low - .05, H[_b("neck")].y, half, zc, zf - zc, zc - zb]
+	return _torsos[MODEL]
 
 func _twist_only(base: Basis, to: Basis, ax: Vector3) -> Basis:      # the part of the wrist's turn that is about the forearm
 	var q := (base.inverse() * to).get_rotation_quaternion(); var p := ax * Vector3(q.x, q.y, q.z).dot(ax); var t := Quaternion(p.x, p.y, p.z, q.w)

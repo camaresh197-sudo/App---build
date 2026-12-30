@@ -14,7 +14,7 @@ const LIST := {
 	"jeff": {"name": "JEFF", "scale": 0.95, "body": 1.10, "gap": .43, "out": .82, "head": .95, "size": {"w": .235, "ch": .21, "th": .11, "kn": .09}, "tube": [.24, .22, .20], "coop": true},
 	"mama": {"name": "MAMA", "scale": 1.04, "body": 1.06, "gap": .41, "out": .82, "head": .93, "size": {"w": .235, "ch": .215, "th": .115, "kn": .085}, "tube": [.24, .225, .215], "coop": true},
 	"cannon": {"name": "CANNON", "scale": 1.04, "body": 1.06, "gap": .41, "out": .82, "head": .93, "size": {"w": .235, "ch": .215, "th": .115, "kn": .085}, "tube": [.24, .225, .215], "coop": true},
-	"autori": {"name": "AUTORI SMASH", "scale": 1.072, "body": 1.0, "gap": .43, "out": .82, "head": .95, "size": {"w": .235, "ch": .21, "th": .11, "kn": .09}, "tube": [.24, .22, .20], "coop": true},
+	"autori": {"name": "AUTORI SMASH", "col": "2fd6c3", "scale": 1.072, "body": 1.0, "gap": .43, "out": .82, "head": .95, "size": {"w": .235, "ch": .21, "th": .11, "kn": .09}, "tube": [.24, .22, .20], "coop": true},
 }
 const MAX_PLAYERS := 4
 # players 1 to 4, then the one they all fight together. A player's outfit is dyed to match (skin 0 = as he is); in teams it is the team's colour

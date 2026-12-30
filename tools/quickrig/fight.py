@@ -462,15 +462,18 @@ def rig_script_text(key, meta, dyed=None):
         '\twho = "%s"; MODEL = "res://art/%s.glb"; SCHEME = "dot"; MID = %.3f; K = %.3f; HAS_BELLY = false\n'
         '\tSWAY = []\n'
         '\tHIDE = []\n'
+        '\tCLEAR = true\n'
     ) % (key.upper(), meta["height"], key, key, meta["mid"], meta["k"]) + dyed_block(key, dyed)
 
 
 def roster_entry_line(key, meta, display_name=None):
     nm = display_name or key.upper()
-    return ('\t"%s": {"name": "%s", "scale": %.3f, "body": 1.0, "gap": .43, "out": .82, '
+    # a lobby tile colour of his own: the same for the same key, none of the hand-picked ones
+    col = ("2fd6c3", "ff9a2e", "4ea8ff", "c8e635", "ff5cd0", "f2f2f2")[sum(map(ord, key)) % 6]
+    return ('\t"%s": {"name": "%s", "col": "%s", "scale": %.3f, "body": 1.0, "gap": .43, "out": .82, '
             '"head": .95, "size": {"w": .235, "ch": .21, "th": .11, "kn": .09}, '
             '"tube": [.24, .22, .20], "coop": true},'
-            % (key, nm.replace('"', '\\"'), meta["roster_scale"]))
+            % (key, nm.replace('"', '\\"'), col, meta["roster_scale"]))
 
 
 def _split_top(s):

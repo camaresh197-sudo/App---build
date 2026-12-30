@@ -3,6 +3,7 @@ Only the cloth changes: the gold, the skin and the boots of the hero's sheet are
 A new fighter: add a line to JOBS with the hues of his cloth (degrees, from..to) and how colourful a pixel must be to count,
 and list the materials that wear it in his rig's DYED."""
 import os
+import sys
 import numpy as np
 from PIL import Image
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../godot/hula")
@@ -25,10 +26,14 @@ def rgb(h, s, v):
     return np.stack([f(5), f(3), f(1)], -1)
 
 os.makedirs(OUT, exist_ok=True)
+ONLY = sys.argv[1:]      # fighters to redo; none = everyone
 for who, key, src, (lo, hi), smin, light in JOBS:
+    if ONLY and who not in ONLY: continue
     im = Image.open(os.path.join(R, src)); al = im.getchannel("A") if im.mode == "RGBA" else None
     a = np.asarray(im.convert("RGB").resize((SIZE, SIZE), Image.LANCZOS)).astype(np.float32) / 255; h, s, v = hsv(a)
     c = ((h - lo) % 360) <= ((hi - lo) % 360); w = (c * np.clip((s - smin) / .12, 0, 1))[..., None]
+    keep = os.path.join(os.path.dirname(os.path.abspath(__file__)), "keep", f"{who}_{key}.png")      # white = face: never dyed
+    if os.path.exists(keep): w = w * (1 - np.asarray(Image.open(keep).convert("L").resize((SIZE, SIZE))).astype(np.float32)[..., None] / 255)
     mid = (lo + ((hi - lo) % 360) / 2) % 360; off = ((h - mid + 180) % 360) - 180      # what variation of hue there was stays, softer
     for n, (hue, cs, cv) in DYE.items():
         if n >= 4 and who == "hero": continue      # he is red already, and nobody fights him as the boss

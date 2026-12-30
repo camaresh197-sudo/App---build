@@ -258,6 +258,34 @@ def write_rig(game, key, meta, dyed):
     return rig_path
 
 
+def write_face_masks(blender, glb, dye_path, key, dye_mats):
+    """tools/jake_fight/keep/KEY_MAT.png, white over his face, so no colour swap repaints lips or skin."""
+    import glob
+    from PIL import Image, ImageDraw, ImageFilter
+    exe = find_blender(blender)
+    tmp = os.path.join(tempfile.gettempdir(), "qr_face_%s.json" % key)
+    subprocess.run([exe, "--background", "--python", os.path.join(HERE, "faceuv.py"), "--", glb, tmp],
+                   capture_output=True, timeout=300)
+    if not os.path.isfile(tmp):
+        log("WARNING: face mask not made; colour swaps may tint the face")
+        return
+    with open(tmp, encoding="utf-8") as fh:
+        polys = json.load(fh)
+    os.remove(tmp)
+    keep = os.path.join(os.path.dirname(dye_path), "keep")
+    for old in glob.glob(os.path.join(keep, key + "_*.png")):
+        os.remove(old)
+    for mk, (name, _rel, _abs) in dye_mats.items():
+        if not polys.get(name):
+            continue
+        im = Image.new("L", (1024, 1024), 0)
+        d = ImageDraw.Draw(im)
+        for uv in polys[name]:
+            d.polygon([(u * 1023, (1.0 - v) * 1023) for u, v in uv], fill=255, outline=255)
+        os.makedirs(keep, exist_ok=True)
+        im.filter(ImageFilter.MaxFilter(5)).save(os.path.join(keep, "%s_%s.png" % (key, mk)), optimize=True)
+
+
 # ---------------------------------------------------------------- main
 def parse_args():
     p = argparse.ArgumentParser(prog="make_fighter.py",
@@ -397,12 +425,13 @@ def main():
                     log("WARNING: %s missing; wrote DYED but could not generate skins" % dye_path)
                 else:
                     fight.patch_dye_py(dye_path, jobs, log=log)
+                    write_face_masks(args.blender, glb_in_game, dye_path, key, dye_mats)
                     write_rig(game, key, meta, dyed)
                     # keep the copy in out_dir in sync
                     with open(os.path.join(out_dir, "rig_%s.gd" % key), "w", encoding="utf-8", newline="\n") as fh:
                         fh.write(fight.rig_script_text(key, meta, dyed=dyed))
-                    log("dye hue %s sat %.2f for materials %s" % (hue, args.dye_sat, ", ".join(sorted(mats))))
-                    p = subprocess.run([sys.executable, dye_path], cwd=game, capture_output=True, text=True,
+                    log("dye hue %s sat %.2f for materials %s" % (hue, args.dye_sat, ", ".join(sorted(v[0] for v in dye_mats.values()))))
+                    p = subprocess.run([sys.executable, dye_path, key], cwd=game, capture_output=True, text=True,
                                        timeout=300)
                     if p.returncode != 0:
                         log("WARNING: dye.py failed: " + ((p.stdout or "") + (p.stderr or ""))[-400:])
