@@ -1,38 +1,7 @@
 """Every sound of the platform fight: cuts of CC0 recordings (rec/, made by cut_rec.py, credits in CREDITS.md) layered with synthesis. name_2, name_3 = other takes, picked at random. Run: python3 tools/jake_fight/build_sfx.py godot/hula/audio/fight"""
 import sys, os
-import numpy as np, soundfile as sf
-from scipy.signal import butter, sosfilt, fftconvolve
-SR = 44100; R = np.random.default_rng(4)
-def T(d): return np.arange(int(SR * d)) / SR
-def noise(d): return R.standard_normal(int(SR * d))
-def filt(x, lo=None, hi=None, o=2):
-    if lo: x = sosfilt(butter(o, lo, "highpass", fs=SR, output="sos"), x)
-    if hi: x = sosfilt(butter(o, min(hi, SR * .45), "lowpass", fs=SR, output="sos"), x)
-    return x
-def sweep(f0, f1, d, k=1.0):      # sine whose pitch slides
-    u = (T(d) / d) ** k; return np.sin(2 * np.pi * np.cumsum(f0 * (f1 / f0) ** u) / SR)
-def env(d, a=.002, dec=.1): t = T(d); return np.minimum(t / a, 1) * np.exp(-np.maximum(t - a, 0) / dec)
-def hump(d, p=.45, w=2.0): u = T(d) / d; return np.where(u < p, u / p, (1 - u) / (1 - p)) ** w
-def movingband(d, f0, f1, q=.5):      # noise through a band that slides: a swish
-    n = noise(d); out = np.zeros_like(n); B = 14; e = np.linspace(0, len(n), B + 1).astype(int); w = 900
-    for i in range(B):
-        f = f0 * (f1 / f0) ** ((i + .5) / B); s = filt(n, f * (1 - q * .6), f * (1 + q)); m = np.zeros_like(n); m[e[i]:e[i + 1]] = 1; m = np.convolve(m, np.hanning(w) / np.hanning(w).sum(), "same"); out += s * m
-    return out
-def mix(*a):
-    n = max(int(o * SR) + len(x) for x, o in a); y = np.zeros(n)
-    for x, o in a: i = int(o * SR); y[i:i + len(x)] += x
-    return y
-def drive(x, k): return np.tanh(x * k) / np.tanh(k)
-def room(x, d=.25, w=.16, hi=5000): h = noise(d) * np.exp(-T(d) / (d * .28)); h = filt(h, 200, hi); h /= np.sqrt((h ** 2).sum()); y = w * fftconvolve(x, h); y[:len(x)] += x; return y
-def chip(f, d, duty=.5): p = (np.cumsum(np.broadcast_to(f, int(SR * d))) / SR) % 1; return np.where(p < duty, 1.0, -1.0)
-def bell(f, d, dec): t = T(d); return sum(a * np.sin(2 * np.pi * f * r * t) * np.exp(-t / (dec * q)) for r, a, q in [(1, 1, 1), (2.01, .5, .6), (2.98, .35, .4), (5.1, .2, .22), (7.3, .12, .12)])
+from sfxkit import *
 O = {}
-REC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rec")
-def rec(n, k=1.0, d=None):      # a recording, k = speed and pitch, d = cut to this many seconds
-    x = sf.read(f"{REC}/{n}.flac")[0]
-    if k != 1.0: x = np.interp(np.arange(0, len(x) - 1, k), np.arange(len(x)), x)
-    if d and len(x) > d * SR: x = x[:int(d * SR)].copy(); f = int(len(x) * .35); x[-f:] *= np.linspace(1, 0, f) ** 1.5
-    return x
 def punch(w, body, crack, dec):
     th = sweep(body * 2.6, body, .22, .35) * env(.22, .001, dec); sm = filt(noise(.10), 700, 5200) * env(.10, .0008, .018) * crack; fl = filt(noise(.16), 180, 900) * env(.16, .001, .04) * .9
     return room(drive(mix((th * 1.2, 0), (sm, 0), (fl, .002)), 1.5 + w), .18, .12)
@@ -77,14 +46,6 @@ O["bite"] = room(mix(*[(filt(noise(.05), 500, 5200) * env(.05, .001, .013) * R.u
 O["pocket"] = mix((filt(noise(.16), 400, 3200) * hump(.16, .4) * .9, 0), (sweep(140, 80, .08) * env(.08, .002, .025) * .8, .10))
 d = 1.1; t = T(d); O["reform"] = room(mix((movingband(d, 250, 5200, .5) * (t / d) ** 1.4 * 1.0, 0), (np.sin(2 * np.pi * np.cumsum(120 * 7 ** (t / d)) / SR) * (t / d) * .4, 0), *[(sweep(R.uniform(200, 380), R.uniform(500, 900), .06) * env(.06, .003, .02) * .5, R.uniform(.05, 1.0)) for _ in range(16)]), .4, .25)
 # the hero's stomach
-def throat(f0, d, shape):      # a rough buzzing throat through an open mouth
-    t = T(d); f = np.interp(t / d, [0, .3, 1], [f0 * .8, f0, f0 * .7]) * (1 + .06 * filt(noise(d), None, 30) / .03 * .02) * (1 + .10 * np.sin(2 * np.pi * 27 * t)); s = 2 * ((np.cumsum(f) / SR) % 1) - 1
-    s = s * (1 + .5 * np.sign(np.sin(np.pi * np.cumsum(f) / SR))) + noise(d) * .12
-    return sum(filt(s, c * .8, c * 1.25) * g for c, g in shape)
-def bubbles(d, n, lo=180, hi=900):
-    y = np.zeros(int(SR * d) + SR // 4)
-    for _ in range(n): f = R.uniform(lo, hi); b = sweep(f, f * R.uniform(1.4, 2.4), .035) * env(.035, .004, .012); i = R.integers(0, int(SR * d)); y[i:i + len(b)] += b * R.uniform(.3, 1)
-    return y[:int(SR * d)]
 O["heave"] = mix((throat(78, .24, [(330, 1.0), (760, .5)]) * hump(.24, .7, 1.2) * 1.3, 0), (sweep(120, 260, .07) * env(.07, .005, .03) * .6, .16))
 d = .95; O["puke"] = room(drive(mix((throat(96, d, [(520, 1.0), (980, .8), (2300, .25)]) * np.minimum(T(d) / .03, 1) * np.clip((d - T(d)) / .35, 0, 1) * 1.1, 0), (filt(noise(d), 250, 2600) * (.55 + .45 * filt(noise(d), None, 24) / .03 * .3) * np.minimum(T(d) / .04, 1) * np.clip((d - T(d)) / .3, 0, 1) * .55, .02), (bubbles(d, 60) * .7, .03)), 1.3), .2, .12)
 O["splat"] = mix((filt(noise(.16), 160, 1500) * env(.16, .002, .035) * 1.2, 0), (sweep(260, 70, .10) * env(.10, .002, .03) * .8, 0), (bubbles(.14, 9, 250, 1100) * .7, .02))

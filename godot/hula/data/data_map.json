@@ -39,7 +39,7 @@
           "spawn": 1.0,
           "speed": 1.0,
           "jake": true,
-          "jake_glb": "res://art/jake_i2m_apose.glb",
+          "jake_glb": "res://art/jake_model.glb",
           "open": true
         }
       ]
