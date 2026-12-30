@@ -13,6 +13,8 @@ V, VT, F, FT, G = mh.load_base(); S0 = man_shape.shaped(V); S0[:, 2] -= S0[np.un
 WARP = man_shape.Warp(S0, F, G); UP = np.array([0, 0, SOLE])
 t_ = np.unique(F[np.isin(G, ["helper-upper-teeth", "helper-lower-teeth", "helper-tongue"])]); S0[t_] += [0, .0035, 0]
 S = WARP(S0) + UP; face_d = {k: WARP(S0 + d) + UP - S for k, d in man_face.shapes(S0, ss).items()}
+if os.environ.get("MAN_HEAD"):                       # the head fitted to his pictures (bare.py save): same vertices, blended in at the collar
+    fit_ = np.load(os.environ["MAN_HEAD"])["S"] + UP; k_ = ss(1.405 + SOLE, 1.445 + SOLE, S[:, 2]) * (np.abs(S[:, 0]) < .15); S = S * (1 - k_[:, None]) + fit_ * k_[:, None]; print("HEAD from", os.environ["MAN_HEAD"], int((k_ > 0).sum()), "points")
 J = lambda g, X=S: X[np.unique(F[G == g])].mean(0)
 bones, W = mh.rig("game_engine")
 bpy.ops.wm.read_factory_settings(use_empty=True); col = bpy.context.scene.collection
@@ -97,7 +99,7 @@ def make(name, verts, faces, uvs, tags, orig, wts, shapes=None):
 AX = {s: (HEAD["upperarm_" + s], HEAD["lowerarm_" + s]) for s in "lr"}
 def armt(p):                                         # 0 shoulder .. 1 elbow
     s = "l" if p[0] > 0 else "r"; a, b = AX[s]; d = b - a; return float((np.asarray(p) - a) @ d / (d @ d))
-SLEEVE = .70; HEM = .940; NK = J("joint-neck")
+SLEEVE = .70; HEM = .983; NK = J("joint-neck")
 def neckline(p): return NK[2] - .036 + .42 * (p[1] - NK[1]) + .55 * max(abs(p[0]) - .035, 0)
 fi = np.nonzero(np.isin(G, ["body", "helper-l-eye", "helper-r-eye", "helper-upper-teeth", "helper-lower-teeth", "helper-tongue"]))[0]; c0 = S[F[fi]].mean(1); o0 = S0[F[fi]].mean(1); uvc = VT[FT[fi]].mean(1); body = G[fi] == "body"
 at = np.array([armt(p) if abs(p[0]) > .15 else -1 for p in c0]); hands = np.abs(c0[:, 0]) > .15
