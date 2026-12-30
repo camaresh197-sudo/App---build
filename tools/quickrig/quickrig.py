@@ -42,11 +42,8 @@ import detect          # noqa: E402
 import weights         # noqa: E402
 import checks          # noqa: E402
 import fight           # noqa: E402
-<<<<<<< HEAD
 import hands           # noqa: E402
-=======
 import face            # noqa: E402
->>>>>>> cea9d1b4 (fight: face pass for AUTORI SMASH (jaw bone, mouth cavity, blink/expressions))
 
 
 def log(msg):
