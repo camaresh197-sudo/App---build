@@ -637,6 +637,35 @@ def add_crouch_jab(game_dir, key):
     return changed
 
 
+def add_gait(game_dir, key):
+    """Give an installed fighter the hero's walk and run at the hero's speeds:
+    gait.gd in scripts/fight, and moves_<key>.gd pointed at it. Safe to run
+    again. Returns the files it changed."""
+    fight_dir = os.path.join(os.path.abspath(game_dir), "scripts", "fight")
+    changed = []
+    dst = os.path.join(fight_dir, "gait.gd")
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "gait.gd"), "rb") as fh:
+        gait = fh.read()
+    if not os.path.isfile(dst) or open(dst, "rb").read() != gait:
+        with open(dst, "wb") as fh:
+            fh.write(gait)
+        changed.append(dst)
+    path = os.path.join(fight_dir, "moves_%s.gd" % key)
+    with open(path, "r", encoding="utf-8", newline="") as fh:
+        text = fh.read()
+    if "gait.gd" in text:
+        return changed
+    new, a = re.subn(r"^const STATS := (\{[^}]*\})",
+                     r'static var STATS: Dictionary = preload("res://scripts/fight/gait.gd").pace(\1)', text, count=1, flags=re.M)
+    new, b = re.subn(r"^\tfor m in o:", '\tpreload("res://scripts/fight/gait.gd").clips(o)\n\tfor m in o:', new, count=1, flags=re.M)
+    if a != 1 or b != 1:
+        raise RuntimeError("no place for the hero's walk and run in " + path)
+    with open(path, "w", encoding="utf-8", newline="") as fh:
+        fh.write(new)
+    changed.append(path)
+    return changed
+
+
 def install_fighter(game_dir, key, glb_path, meta, force=False, log=None, display_name=None,
                     dyed=None, dye_jobs=None):
     """Copy the rigged glb + generated fighter files into a Godot project that
@@ -695,6 +724,7 @@ def install_fighter(game_dir, key, glb_path, meta, force=False, log=None, displa
             shutil.copyfile(os.path.join(src_atk, fn), os.path.join(dst_atk, fn))
             written.append(os.path.join(dst_atk, fn))
     written += [p for p in add_crouch_jab(game_dir, key) if p not in written]
+    written += [p for p in add_gait(game_dir, key) if p not in written]
 
     # 5. roster.gd entry (kept at the end of LIST so existing tile indexes stay)
     roster_new = patch_roster(roster_txt, key, roster_entry_line(key, meta, display_name), force=force)

@@ -7,8 +7,8 @@ const A = preload("res://scripts/fight/anim.gd")
 const AttackData = preload("res://scripts/fight/attack_data.gd")
 const Jm = preload("res://scripts/fight/moves_jake.gd")
 static func V(x: float, y: float, z: float) -> Vector3: return Vector3(x, y, z)
-const STATS := {"weight": 102.0, "walk": 2.9, "run": 11.7, "dash": 13.1, "air": 7.1, "air_acc": 43.0, "fric": 47.0, "grav": 43.0, "jump": 18.8, "hop": 12.8, "djump": 18.2, "fall": 13.6, "ffall": 21.2, "stride": 2.6, "power": 0.94, "squat": 3.0, "getup": 24.0, "voice": 1.02, "scale": 0.95, "h": 2.15, "w": 0.46,
-		"vox_taunt": "autori_v_taunt", "vox_hurt": "autori_v_ay", "vox_ko": "autori_v_ko", "vox_power": "autori_v_aguas"}
+static var STATS: Dictionary = preload("res://scripts/fight/gait.gd").pace({"weight": 102.0, "walk": 2.9, "run": 11.7, "dash": 13.1, "air": 7.1, "air_acc": 43.0, "fric": 47.0, "grav": 43.0, "jump": 18.8, "hop": 12.8, "djump": 18.2, "fall": 13.6, "ffall": 21.2, "stride": 2.6, "power": 0.94, "squat": 3.0, "getup": 24.0, "voice": 1.02, "scale": 0.95, "h": 2.15, "w": 0.46,
+		"vox_taunt": "autori_v_taunt", "vox_hurt": "autori_v_ay", "vox_ko": "autori_v_ko", "vox_power": "autori_v_aguas"})
 
 static func clips() -> Dictionary:
 	var o: Dictionary = Jm.clips()
@@ -54,6 +54,7 @@ static func clips() -> Dictionary:
 	o.win = A.clip(S, [[0, {}], [10, {"p": V(0, -.04, .04), "pr": V(-10, -20, 8), "sp": V(-10, 10, 0), "hd": V(-6, -18, 10), "lh": V(.38, -.44, .12), "rh": V(.16, .46, .32)}, "b"], [24, {"pr": V(-8, 18, -8), "rh": V(-.04, .36, .84), "hd": V(-4, 16, -8)}], [42, {"pr": V(-10, -20, 8), "rh": V(.18, .44, .34)}], [56, {}]], false, 4)
 	o.crouch = preload("res://scripts/fight/duck.gd").crouch(S)
 	o.cjab = preload("res://scripts/fight/duck.gd").jab(S)
+	preload("res://scripts/fight/gait.gd").clips(o)
 	for m in o:
 		if o[m] is Dictionary and o[m].has("clip"): o[m]["hit"] = AttackData.of("autori", m)
 	return o

@@ -2,6 +2,7 @@ extends CharacterBody3D
 # One fighter (fighter.tscn): movement, damage and stocks, the damage calculator, and the things every state shares.
 # What he does in a state is in states/, run by the StateMachine child. He is moved by hand on the z = 0 plane at a
 # fixed 60 steps a second (every number of frames is a 60th), so a fight plays the same on any phone.
+const Gait = preload("res://scripts/fight/gait.gd")
 const A = preload("res://scripts/fight/anim.gd")
 const AttackData = preload("res://scripts/fight/attack_data.gd")
 const Grab = preload("res://scripts/fight/grips.gd")
@@ -874,5 +875,6 @@ func draw_pose(dt: float, frac := 0.0) -> void:
 	if lag == 0 and not (st in ["ledge", "ledgeup", "dead", "scene", "float"]) and not ground: p += v * DT * frac
 	position = Vector3(p.x, p.y, depth); rig.position = Vector3(randf_range(-1, 1) * shake if shake > 0.0 else 0.0, 0.0, 0.0)
 	rig.rotation.y = yaw + spin
+	if rig.get("HYBRID"): rig.gait = move_toward(rig.gait, 1.0 if clip in Gait.CLIPS else 0.0, dt * 10.0)
 	rig.grip = Grab.grips(self); rig.solid = Grab.body(foe) if st in ["hold", "pummel", "throw", "held"] else []
 	rig.apply(a, dt if lag == 0 else 0.0001, Vector3(0, v.y, v.x * face))

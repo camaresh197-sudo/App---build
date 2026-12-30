@@ -26,6 +26,7 @@ var par := PackedInt32Array()
 var CLEAR := false          # tool-rigged fighters: keep the hands out of his own chest
 var HYBRID := false         # tool-rigged fighters: the layered rig's helper bones (hybrid.gd)
 var _hy := {}
+var gait := 0.0            # tool-rigged fighters: 1 = walking or running, set by fighter.gd; the hero's stride is copied joint for joint
 var _torso: Array = []      # [bottom, top, half width, middle z, to the front, to the back], at rest
 static var _torsos := {}
 var H := PackedVector3Array()
@@ -114,6 +115,7 @@ func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
 	var S := {}      # bone -> scale
 	var off := {}
 	var pb := A.eul(a, 3); Q[NM.pelvis] = pb; off[NM.pelvis] = A.v3(a, 0) * K
+	var stride := _stride(a, pb, off) if gait > 0.0 else []
 	var sp := A.eul(a, 6, 0.5); Q[NM.sp1] = pb * sp; Q[NM.sp2] = pb * sp * sp; var cb := pb * sp * sp * A.eul(a, 9); Q[NM.sp3] = cb
 	var want := A.eul(a, 12); var rel := want.get_rotation_quaternion().slerp((cb.inverse() * want).get_rotation_quaternion(), clampf(a[40], 0.0, 1.0))
 	var ang := rel.get_angle(); if ang > PI: ang -= TAU
@@ -127,7 +129,9 @@ func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
 		var lf := A.v3(a, q[3]) * K; var tgt := Vector3(H[ft].x + s * (lf.x + 0.03), H[ft].y + lf.y, H[ft].z + lf.z)
 		var yw: float = (a[38 + o] + 0.18) * s; var pole := Vector3(sin(yw) + s * 0.14, 0.0, cos(yw))
 		var hp: Vector3 = (G[th] as Transform3D).origin
-		var r := A.reach(hp, tgt, H[cf].distance_to(H[th]), H[ft].distance_to(H[cf]), pole); var u := (tgt - hp).normalized(); var pl := (pole - u * pole.dot(u)).normalized(); var b0 := Vector3(s * 0.10, 0, 1)
+		var r := A.reach(hp, tgt, H[cf].distance_to(H[th]), H[ft].distance_to(H[cf]), pole); var u := (tgt - hp).normalized(); var pl := (pole - u * pole.dot(u)).normalized()
+		if gait > 0.0: r[2] = (r[2] as Vector3).slerp(stride[o][0], gait); r[3] = (r[3] as Vector3).slerp(stride[o][1], gait); pl = pl.slerp(stride[o][2], gait)
+		var b0 := Vector3(s * 0.10, 0, 1)
 		Q[NM["thigh_" + sd]] = fr(r[2], pl) * fr(H[cf] - H[th], b0).transposed(); Q[NM["calf_" + sd]] = fr(r[3], pl) * fr(H[ft] - H[cf], b0).transposed()
 		Q[NM["foot_" + sd]] = Basis(Vector3.UP, yw - 0.18 * s) * Basis(Vector3.RIGHT, a[36 + o])
 		if NM["ball_" + sd] != NM["foot_" + sd]: Q[NM["ball_" + sd]] = (Q[NM["foot_" + sd]] as Basis) * Basis(Vector3.RIGHT, -clampf(a[36 + o], 0.0, 0.8) * 0.8 if lf.y < 0.14 else 0.1)
@@ -138,14 +142,18 @@ func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
 		var s: float = q[0]; var sd: String = q[1]; var o: int = q[3]
 		var hv := A.v3(a, q[2]); var guard := 0.0
 		if CLEAR:      # a borrowed guard folds flat across a thick chest: elbows to the ribs, fists up, instead
-			guard = clampf((0.30 - hv.distance_to(Vector3(-.02, .02, .58) if o == 0 else Vector3(-.08, -.02, .46))) / 0.18, 0.0, 1.0)
+			guard = clampf((0.30 - hv.distance_to(Vector3(-.02, .02, .58) if o == 0 else Vector3(-.08, -.02, .46))) / 0.18, 0.0, 1.0) * (1.0 - gait)
 			hv += Vector3(0, .08, -.04) * guard
 		hv.x *= s
 		var ua: int = _b("upperarm_" + sd); var la: int = _b("lowerarm_" + sd); var ha: int = _b("hand_" + sd)
 		var d0 := H[la] - H[ua]; var d1 := H[ha] - H[la]; var l1 := d0.length(); var l2 := d1.length(); var h0: Vector3 = (G[ua] as Transform3D).origin
 		if grip.has(q[2]): hv = hv.lerp((sk.global_transform.affine_inverse() * (grip[q[2]][0] as Vector3) - h0) / (l1 + l2), grip[q[2]][1])
 		var ep := A.elbow(a[30 + o] - 0.6 * guard, s); var r: Array = A.reach(h0, h0 + hv * (l1 + l2), l1, l2, ep)
-		if not _torso.is_empty():      # a thick shirt and short arms: the hand stays outside it
+		if gait > 0.0:      # both halves of the hero's arm are the same length: bend this one as his bends, not to where his hand is
+			var hr: Array = A.reach(Vector3.ZERO, A.v3(a, q[2]) * Vector3(s, 1, 1) * .6, .3, .3, A.elbow(a[30 + o], s))
+			for i in [2, 3, 4]: r[i] = (r[i] as Vector3).slerp(hr[i], gait)
+			r[0] = h0 + (r[2] as Vector3) * l1; r[1] = (r[0] as Vector3) + (r[3] as Vector3) * l2
+		if not _torso.is_empty() and gait < 1.0:      # a thick shirt and short arms: the hand stays outside it
 			var cs: int = _b("sp2"); var D: Basis = (G[cs] as Transform3D).basis.orthonormalized() * (RB[cs] as Basis).inverse()
 			var o0: Vector3 = (G[cs] as Transform3D).origin; var hl: float = H[_b("middle_" + sd + "_1")].distance_to(H[ha])
 			var front := A.v3(a, q[2]).z >= 0.0
@@ -211,6 +219,21 @@ func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
 	_face(dt); _points()
 
 # how far to move a point (rest space) along z to get it out of his chest; 0 when it is clear
+# the hero's legs in this pose: [thigh, shin, knee plane] for each side. The hips are put at the height that keeps the lower foot
+# where his would be, so other leg lengths neither float nor sink
+func _stride(a: PackedFloat32Array, pb: Basis, off: Dictionary) -> Array:
+	var o := []; var lift := -INF; var pel: int = _b("pelvis"); var p0: Vector3 = H[pel] + (off[NM.pelvis] as Vector3)
+	for q in [[1.0, "l", 24, 0], [-1.0, "r", 27, 1]]:
+		var s: float = q[0]; var lf := A.v3(a, q[2]); var yw: float = a[38 + int(q[3])] * s; var pole := Vector3(sin(yw) + s * 0.12, 0.0, cos(yw))
+		var hp := Vector3(a[0], 0.834 + a[1], a[2]) + pb * Vector3(0.1 * s, -0.04, 0); var tgt := Vector3(s * (0.125 + lf.x), 0.1 + lf.y, lf.z)
+		var r := A.reach(hp, tgt, 0.36, 0.34, pole); var u := (tgt - hp).normalized()
+		o.append([r[2], r[3], (pole - u * pole.dot(u)).normalized()])
+		var th: int = _b("thigh_" + q[1]); var cf: int = _b("calf_" + q[1]); var ft: int = _b("foot_" + q[1])
+		var foot: Vector3 = p0 + pb * (H[th] - H[pel]) + (r[2] as Vector3) * H[cf].distance_to(H[th]) + (r[3] as Vector3) * H[ft].distance_to(H[cf])
+		lift = maxf(lift, H[ft].y + lf.y * K - foot.y)
+	off[NM.pelvis] = (off[NM.pelvis] as Vector3) + Vector3(0, lift * gait, 0)
+	return o
+
 func _inside(u: Vector3, front: bool) -> float:
 	if u.y < _torso[0] or u.y > _torso[1] or absf(u.x) >= _torso[2]: return 0.0
 	var k := sqrt(1.0 - pow(u.x / _torso[2], 2.0))

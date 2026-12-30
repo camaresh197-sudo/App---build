@@ -142,6 +142,7 @@ python "$env:TEMP\opencode\blender_locked.py" --background --factory-startup `
 - Colour swaps skip the face (`faceuv.py` -> `tools/jake_fight/keep/`), and each fighter gets its own
   lobby tile colour.
 - Every installed fighter gets a low crouch with its hands on its knees, sized to its own height, and a crouch jab (press attack while crouched). Source: `duck.gd`.
+- Every installed fighter walks and runs exactly like the hero, at the hero's speeds. Source: `gait.gd`. Check it with `WHO=<key>` and the harness mode `fight gait`.
 - `--game DIR` installs `<key>.glb`, `rig_<key>.gd`, `moves_<key>.gd` (Jeff's moveset),
   `frames_<key>.tres`, `attacks/<key>/*.tres` and appends the `roster.gd` entry (display
   name from `--fight-name`); then run `godot --headless --path DIR --import` once.

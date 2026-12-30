@@ -7,6 +7,7 @@ extends RefCounted
 #   portraits               render every roster fighter's select-screen portrait to art/fight/portraits/KEY.png (needs a display)
 #   sim N                    N quick fights without pictures: who wins, how long, what was used
 #   autori                   AUTORI SMASH seated as hero: his move sfx, taunt, hurt/ko, power, win/lose stings (shots for a video)
+#   gait [pics]              WHO=autori walks and runs beside the hero: same speed, same step, same joint angles
 const DT := 1.0 / 60.0
 const Roster_ = preload("res://scripts/fight/roster.gd")
 var m
@@ -55,6 +56,7 @@ func run(a: Array, main) -> void:
 		"cannon": await _cannon(L)
 		"spec": await _spec(L)
 		"autori": await _autori(L)
+		"gait": await preload("res://scripts/fight/qa_gait.gd").run(self, L, a.size() > 4)
 		"probe": _probe(L, true)
 		"edge": await _edge(L)
 		"perf": await _perf(L)
