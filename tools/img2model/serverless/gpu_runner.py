@@ -61,11 +61,13 @@ class ServerlessGPURunner:
         self._trellis2_pipe: Any = None
         self._hy3d_shape: Any = None
         self._hy3d_paint: Any = None
+        self._hy3d_mv: Any = None
 
     def _unload(self) -> None:
         self._trellis2_pipe = None
         self._hy3d_shape = None
         self._hy3d_paint = None
+        self._hy3d_mv = None
         self._loaded_name = None
         gc.collect()
         try:
@@ -327,6 +329,97 @@ class ServerlessGPURunner:
             "license": "Hunyuan3D-2.1-Community",
         }
 
+    @staticmethod
+    def _prep_rgba_square(img: Image.Image, side: int = 768) -> Image.Image:
+        import numpy as np
+
+        has_alpha = (img.mode == "RGBA") and (int(np.asarray(img.getchannel("A")).min()) < 250)
+        out = img
+        if not has_alpha:
+            from rembg import remove as rembg_remove
+            out = rembg_remove(img.convert("RGB")).convert("RGBA")
+        arr = np.asarray(out)
+        ys, xs = np.where(arr[:, :, 3] > 16)
+        if len(ys) > 16:
+            crop = out.crop((int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1))
+            sc = (side * 0.86) / max(crop.width, crop.height)
+            nw, nh = max(1, int(round(crop.width * sc))), max(1, int(round(crop.height * sc)))
+            res = crop.resize((nw, nh), Image.LANCZOS)
+            sq = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+            sq.paste(res, ((side - nw) // 2, (side - nh) // 2))
+            return sq
+        return out
+
+    def _ensure_hunyuan2mv(self) -> Any:
+        if self._loaded_name == "hunyuan2mv" and self._hy3d_mv is not None:
+            return self._hy3d_mv
+        self._unload()
+        hy2_root = os.environ.get("HUNYUAN3D2_DIR", "/opt/Hunyuan3D-2")
+        if os.path.isdir(hy2_root) and hy2_root not in sys.path:
+            sys.path.insert(0, hy2_root)
+        from hy3dgen.shapegen import Hunyuan3DDiTFlowMatchingPipeline
+
+        repo = os.environ.get("HUNYUAN2MV_MODEL", "tencent/Hunyuan3D-2mv")
+        sub = os.environ.get("HUNYUAN2MV_SUBFOLDER", "hunyuan3d-dit-v2-mv")
+        pipe = Hunyuan3DDiTFlowMatchingPipeline.from_pretrained(repo, subfolder=sub, variant="fp16")
+        self._hy3d_mv = pipe
+        self._loaded_name = "hunyuan2mv"
+        return pipe
+
+    def _run_hunyuan2mv(self, img: Image.Image, req: GenerateRequest, workdir: Path) -> tuple[Path, dict[str, Any]]:
+        import numpy as np
+        import torch
+        import trimesh
+
+        pipe = self._ensure_hunyuan2mv()
+        mv_images: dict[str, Image.Image] = {"front": self._prep_rgba_square(img)}
+        role_map = {
+            "left": "left",
+            "side_r": "left",   # engine/views.py side_r faces left (matching Hunyuan3D-2mv left.png)
+            "right": "right",
+            "side_l": "right",  # engine/views.py side_l faces right
+            "back": "back",
+        }
+        for k, vb64 in (req.extra_views_b64 or {}).items():
+            mv_key = role_map.get(k.lower())
+            if not mv_key or mv_key in mv_images:
+                continue
+            vi = Image.open(io.BytesIO(decode_bytes_b64(vb64)))
+            if vi.mode not in ("RGB", "RGBA"):
+                vi = vi.convert("RGBA")
+            mv_images[mv_key] = self._prep_rgba_square(vi)
+
+        octree_res = 380 if req.resolution >= 768 else 256
+        gen = torch.Generator(device="cuda").manual_seed(int(req.seed)) if torch.cuda.is_available() else None
+        mesh = pipe(
+            image=mv_images,
+            num_inference_steps=50,
+            octree_resolution=octree_res,
+            num_chunks=20000,
+            generator=gen,
+            output_type="trimesh",
+        )[0]
+
+        target_faces = max(10000, int(req.decimation_target))
+        if hasattr(mesh, "faces") and len(mesh.faces) > target_faces:
+            import fast_simplification
+            v_out, f_out = fast_simplification.simplify(
+                np.asarray(mesh.vertices, dtype=np.float32),
+                np.asarray(mesh.faces, dtype=np.int32),
+                target_count=target_faces,
+            )
+            mesh = trimesh.Trimesh(vertices=v_out, faces=f_out, process=False)
+
+        _ = mesh.vertex_normals
+        out_glb = workdir / f"{req.name}.glb"
+        mesh.export(str(out_glb), include_normals=True)
+        return out_glb, {
+            "views_used": sorted(mv_images.keys()),
+            "octree_resolution": octree_res,
+            "tris": int(len(mesh.faces)),
+            "license": "Hunyuan3D-2-Community",
+        }
+
     def generate(self, req: GenerateRequest) -> GenerateResponse:
         t0 = time.time()
         try:
@@ -342,6 +435,8 @@ class ServerlessGPURunner:
                     out_glb, meta = self._run_trellis2(img, req, workdir)
                 elif req.model == "hunyuan21":
                     out_glb, meta = self._run_hunyuan21(img, req, workdir)
+                elif req.model == "hunyuan2mv":
+                    out_glb, meta = self._run_hunyuan2mv(img, req, workdir)
                 else:
                     raise ValueError(f"Unknown model: {req.model}")
 

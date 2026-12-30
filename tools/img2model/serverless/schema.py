@@ -17,7 +17,7 @@ import os
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-SUPPORTED_MODELS = ("trellis2", "hunyuan21")
+SUPPORTED_MODELS = ("trellis2", "hunyuan21", "hunyuan2mv")
 DEFAULT_GPU_MODEL = "trellis2"
 
 

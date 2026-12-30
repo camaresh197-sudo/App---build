@@ -117,6 +117,7 @@ def _build_hunyuan21_image() -> modal.Image:
         )
         .pip_install("timm", "kornia", "peft", "sentencepiece", "ftfy", "fast-simplification")
         .apt_install("libopengl0")
+        .run_commands("git clone --depth 1 https://github.com/Tencent-Hunyuan/Hunyuan3D-2.git /opt/Hunyuan3D-2")
         .add_local_file(HERE / "schema.py", remote_path="/app/schema.py")
         .add_local_file(HERE / "gpu_runner.py", remote_path="/app/gpu_runner.py")
     )
