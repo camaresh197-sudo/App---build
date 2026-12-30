@@ -654,6 +654,7 @@ _data = {
 &"gun": SubResource("Animation_schxr"),
 &"gunair": SubResource("Animation_m5j4p"),
 &"guns2": SubResource("Animation_k5jih"),
+&"cjab": SubResource("Animation_nd04x"),
 &"jab1": SubResource("Animation_nd04x"),
 &"jab2": SubResource("Animation_nbr3i"),
 &"jab3": SubResource("Animation_hg0lf"),

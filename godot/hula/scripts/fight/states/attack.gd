@@ -171,5 +171,8 @@ func step(me: Fighter) -> void:
 			return      # hold the recovery pose for the extra whiff frames
 		if me.mv.get("helpless", false): me.helpless = true
 		if not me.ground and me.aerial_follow and not me.move_connected: me.helpless = true      # the follow-up missed: helpless special-fall
-		if me.ground: me.act("crouch" if me.move == "dtilt" and me.cmd.stick.y < -0.6 else "idle")
+		if me.ground:
+			var jabbed: bool = me.move == "cjab"
+			me.act("crouch" if me.move in ["dtilt", "cjab"] and me.cmd.stick.y < -0.6 else "idle")
+			if jabbed and me.st == "crouch": me.cf = 6.0      # already down: not up and into the duck again
 		else: me._air("fall")

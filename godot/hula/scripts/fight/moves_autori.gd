@@ -50,6 +50,8 @@ static func clips() -> Dictionary:
 	# ---- taunt & win: Vogue & blow kiss
 	o.taunt = A.clip(S, [[0, {}], [8, {"p": V(0, -.04, .02), "pr": V(-6, -24, 0), "hd": V(-4, -14, 8), "lh": V(.20, .42, .34), "rh": V(.20, .42, .30), "el": 1.1, "er": 1.1}, "o"], [20, {"rh": V(-.06, .34, .88), "lh": V(.38, -.44, .08), "hd": V(-8, 10, -6)}], [38, {}]], false, 3)
 	o.win = A.clip(S, [[0, {}], [10, {"p": V(0, -.04, .04), "pr": V(-10, -20, 8), "sp": V(-10, 10, 0), "hd": V(-6, -18, 10), "lh": V(.38, -.44, .12), "rh": V(.16, .46, .32)}, "b"], [24, {"pr": V(-8, 18, -8), "rh": V(-.04, .36, .84), "hd": V(-4, 16, -8)}], [42, {"pr": V(-10, -20, 8), "rh": V(.18, .44, .34)}], [56, {}]], false, 4)
+	o.crouch = preload("res://scripts/fight/duck.gd").crouch(S)
+	o.cjab = preload("res://scripts/fight/duck.gd").jab(S)
 	for m in o:
 		if o[m] is Dictionary and o[m].has("clip"): o[m]["hit"] = AttackData.of("autori", m)
 	return o

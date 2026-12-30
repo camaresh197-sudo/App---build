@@ -575,6 +575,64 @@ def patch_roster(text, key, entry, force=False):
     return text[:m.start()] + m.group(1) + body + m.group(3) + text[m.end():]
 
 
+CJAB_TRES = """[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/fight/attack_data.gd" id="1_cj"]
+
+[resource]
+script = ExtResource("1_cj")
+damage = 2.6
+base_knockback = 12.0
+knockback_growth = 18.0
+launch_angle = 60.0
+min_stun = 12.0
+radius = 0.36
+bone = "RH"
+effect = "l"
+"""
+
+
+def add_crouch_jab(game_dir, key):
+    """Give an installed fighter the tool's duck (hands on knees, sized to its
+    own height) and crouch jab: duck.gd in scripts/fight, the two clips in
+    moves_<key>.gd, the jab's hit frames in frames_<key>.tres and
+    attacks/<key>/cjab.tres. Safe to run again. Returns the files it changed."""
+    fight_dir = os.path.join(os.path.abspath(game_dir), "scripts", "fight")
+    changed = []
+    duck_src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "duck.gd")
+    duck_dst = os.path.join(fight_dir, "duck.gd")
+    with open(duck_src, "rb") as fh:
+        duck = fh.read()
+    if not os.path.isfile(duck_dst) or open(duck_dst, "rb").read() != duck:
+        with open(duck_dst, "wb") as fh:
+            fh.write(duck)
+        changed.append(duck_dst)
+
+    def edit(path, pattern, repl):
+        with open(path, "r", encoding="utf-8", newline="") as fh:
+            text = fh.read()
+        if "cjab" in text:
+            return
+        new, n = re.subn(pattern, repl, text, count=1, flags=re.M)
+        if n != 1:
+            raise RuntimeError("no place for the crouch jab in " + path)
+        with open(path, "w", encoding="utf-8", newline="") as fh:
+            fh.write(new)
+        changed.append(path)
+
+    edit(os.path.join(fight_dir, "moves_%s.gd" % key), r"^\tfor m in o:",
+         '\to.crouch = preload("res://scripts/fight/duck.gd").crouch(S)\n'
+         '\to.cjab = preload("res://scripts/fight/duck.gd").jab(S)\n\tfor m in o:')
+    edit(os.path.join(fight_dir, "frames_%s.tres" % key),
+         r'^&"jab1": (SubResource\("[^"]+"\)),(\r?\n)', r'&"cjab": \1,\2&"jab1": \1,\2')
+    data = os.path.join(fight_dir, "attacks", key, "cjab.tres")
+    if not os.path.isfile(data):
+        with open(data, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(CJAB_TRES)
+        changed.append(data)
+    return changed
+
+
 def install_fighter(game_dir, key, glb_path, meta, force=False, log=None, display_name=None,
                     dyed=None, dye_jobs=None):
     """Copy the rigged glb + generated fighter files into a Godot project that
@@ -632,6 +690,7 @@ def install_fighter(game_dir, key, glb_path, meta, force=False, log=None, displa
         if fn.endswith(".tres"):
             shutil.copyfile(os.path.join(src_atk, fn), os.path.join(dst_atk, fn))
             written.append(os.path.join(dst_atk, fn))
+    written += [p for p in add_crouch_jab(game_dir, key) if p not in written]
 
     # 5. roster.gd entry (kept at the end of LIST so existing tile indexes stay)
     roster_new = patch_roster(roster_txt, key, roster_entry_line(key, meta, display_name), force=force)

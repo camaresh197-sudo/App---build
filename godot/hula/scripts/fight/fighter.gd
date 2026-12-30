@@ -243,6 +243,7 @@ func setup(level, n: String, r, moves) -> void:      # call once he is in the tr
 	L = level; who = n; name = n.capitalize(); rig = r; C = preload("res://scripts/fight/roster.gd").clips(n); ST = moves.STATS.duplicate(); moves_script = moves
 	rig.reparent(self, false); hurtbox.size = Roster.of(n).body
 	frames.add_animation_library("", Roster.frames(n))
+	if C.has("cjab"): load("res://scripts/fight/duck.gd").fit(self)      # fighters made by tools/quickrig
 	shown = A.sample(C.idle, 0.0); snap = shown
 
 func nm(n: String) -> String:      # facing left the pose is mirrored, so what the move calls his right hand is his left one
@@ -449,6 +450,7 @@ func _ground_actions() -> bool:
 		return true
 	if cmd.take("attack"):
 		if cmd.tap_jump and s.y > 0.5: cmd.take("jump")
+		if st == "crouch" and s.y < -0.55 and absf(s.x) < 0.6 and C.has("cjab"): attack("cjab"); return true      # ducked already: the crouch jab (a light push down with attack is still dtilt)
 		if plat > 0 and s.y < -0.55 and absf(s.x) < 0.75: drop = 14; ground = false; _air("fall"); return true
 		var going: bool = st == "run" or (st == "dash" and f > 7.0)
 		var up_flick: bool = s.y > SMASH_AT and absf(s.y) > absf(s.x) * 1.05
