@@ -1,16 +1,21 @@
 """AUTORI SMASH (El Charro) fighting-game audio: vaquero voice, move SFX, taunts, win/lose stings.
 
-Voice: Piper TTS `es_MX-claude-high` (Mexican Spanish, pitched down a touch for a chesty vaquero),
-cleaned and lightly saturated. Everything else is numpy/scipy synthesis (mariachi trumpet, nylon
-guitar strums, maracas, camera flash, kiss, cannon, turd drop...) layered with cuts of the CC0
-recordings in tools/jake_fight/rec.
+Voice: SoulX-Singer takes with a NEW VocalSet reference, male3 row_straight (dark baritone, ~160 Hz),
+never the m9 voice used for Jeff/the chili-song vaquero nor m4/m6. Targets + prompt metadata come
+from tools/jake_fight/soulx_meta_autori.py; takes are rendered by tools/pillar_audio/soulx_run.py
+in the SoulX venv (default work dir E:\\hula-render\\work\\autori_soulx) and post-processed here
+(EQ, light saturation, tiny room). Everything else is numpy/scipy synthesis (mariachi trumpet,
+nylon guitar strums, maracas, camera flash, kiss, cannon, turd drop...) layered with cuts of the
+CC0 recordings in tools/jake_fight/rec. `--piper` keeps the old Piper TTS voice as a fallback.
 
 Outputs go to godot/hula/audio/fight/ as autori_*.ogg (voice lines: autori_v_*.ogg).
-Run: python tools/jake_fight/build_autori_audio.py [--out DIR] [--raw DIR]
+Run: python tools/jake_fight/build_autori_audio.py [--out DIR] [--raw DIR] [--voice-dir DIR]
+     [--render] [--piper]
 """
 import argparse
 import math
 import os
+import subprocess
 import sys
 
 import numpy as np
@@ -278,8 +283,34 @@ def voice_fx(x, sr, pitch=1.05, sat=1.3, wet=.10, hi=6200, ls_trim=True):
     return y
 
 
-# text, length_scale, pitch, gain, wet
+# ---------------------------------------------------------------- SoulX voice takes
+# AUTORI's own voice: VocalSet male3 row_straight (unique baritone; not the m9 Jeff/chili vaquero).
+# Takes live in a SoulX output dir; override with --voice-dir or AUTORI_SOULX_DIR.
+def _voice_dirs():
+    return [c for c in (os.environ.get("AUTORI_SOULX_DIR", ""), r"E:\hula-render\work\autori_soulx\out_s1",
+                        os.path.join(HERE, "soulx_out")) if c and os.path.isdir(c)]
+
+
+# text, gain, wet
 VOICE = {
+    "autori_v_taunt": ("\u00a1Ol\u00e9, ol\u00e9 y ol\u00e9!", .95, .12),
+    "autori_v_taunt_2": ("\u00a1\u00c1ndale, vaquero! \u00bfEso es todo?", .95, .12),
+    "autori_v_taunt_3": ("\u00a1Ay, ay, ay! \u00a1Viva el charro!", .95, .12),
+    "autori_v_ole": ("\u00a1Ol\u00e9!", .95, .12),
+    "autori_v_besito": ("\u00a1Un besito!", .95, .10),
+    "autori_v_arriba": ("\u00a1Arriba!", .95, .12),
+    "autori_v_ijole": ("\u00a1H\u00edjole!", .95, .10),
+    "autori_v_upa": ("\u00a1\u00dapa!", .95, .10),
+    "autori_v_aguas": ("\u00a1Aguas!", .95, .12),
+    "autori_v_ay": ("\u00a1Ay!", .92, .08),
+    "autori_v_ay_2": ("\u00a1Uy!", .92, .08),
+    "autori_v_ay_3": ("\u00a1Ay, ay, ay!", .92, .10),
+    "autori_v_ko": ("\u00a1Aaaaay!", .95, .16),
+    "autori_v_win": ("\u00a1Viva! \u00a1Soy el rey del rodeo!", .92, .12),
+    "autori_v_lose": ("Ay... me ganaste, compadre.", .85, .14),
+}
+# old Piper voice parameters (text, length_scale, pitch, gain, wet), only with --piper
+VOICE_PIPER = {
     # taunts (voice takes; a short guitar strum is prepended in build())
     "autori_v_taunt": ("\u00a1Ol\u00e9, ol\u00e9 y ol\u00e9!", 1.0, 1.05, .95, .12),
     "autori_v_taunt_2": ("\u00a1\u00c1ndale, vaquero! \u00bfEso es todo?", 0.98, 1.05, .95, .12),
@@ -302,19 +333,77 @@ VOICE = {
 }
 
 
-def build_voice(raw_dir):
+def soulx_fx(x, sr, gain=1.0, wet=.12, sat=1.25, hi=9000):
+    """24 kHz SoulX-Singer take -> 44.1 kHz fighting-game vaquero line: trim, chest/presence EQ, light drive, room."""
+    n = int(len(x) / sr * SR)
+    y = np.interp(np.arange(n) * (sr / SR), np.arange(len(x)), x).astype(np.float64)
+    y = y - y.mean()
+    y = filt(y, 75, hi)
+    y = y + 0.22 * filt(y, 150, 380)
+    y = y + 0.25 * filt(y, 2200, 4200)
+    hop = int(SR * .004)
+    nf = len(y) // hop
+    e = np.array([np.sqrt(np.mean(y[i * hop:(i + 1) * hop] ** 2) + 1e-12) for i in range(nf)])
+    idx = np.nonzero(e > e.max() * .03)[0]
+    if len(idx):
+        a = max(0, idx[0] * hop - int(.010 * SR))
+        b = min(len(y), (idx[-1] + 2) * hop)
+        y = y[a:b].copy()
+    y = y / (np.abs(y).max() + 1e-9)
+    y = drive(y * sat, 1.5)
+    y = filt(y, 70, hi)
+    fi = int(.006 * SR)
+    fo = int(.03 * SR)
+    y[:fi] *= np.linspace(0, 1, fi)
+    y[-fo:] *= np.linspace(1, 0, fo)
+    if wet:
+        y = room(y, .20, wet, 4200)[:len(y) + int(.12 * SR)]
+    return y * gain
+
+
+def build_voice(raw_dir, voice_dir=None, use_piper=False):
     out = {}
-    for name, (text, ls, pitch, gain, wet) in VOICE.items():
-        x, sr = piper(text, length_scale=ls)
-        y = voice_fx(x, sr, pitch=pitch, wet=wet)
-        out[name] = y * gain
-        log(f"voice {name}: {len(y) / SR:.2f}s  {text!r}")
+    if use_piper:
+        for name, (text, ls, pitch, gain, wet) in VOICE_PIPER.items():
+            x, sr = piper(text, length_scale=ls)
+            y = voice_fx(x, sr, pitch=pitch, wet=wet)
+            out[name] = y * gain
+            log(f"voice {name} (piper): {len(y) / SR:.2f}s  {text!r}")
+    else:
+        dirs = [voice_dir] if voice_dir else _voice_dirs()
+        for name, (text, gain, wet) in VOICE.items():
+            src = next((os.path.join(d, name + ".wav") for d in dirs if os.path.isfile(os.path.join(d, name + ".wav"))), None)
+            if not src:
+                raise SystemExit("missing SoulX take %s.wav (looked in %s) - run soulx_meta_autori.py then soulx_run.py, or pass --voice-dir" % (name, dirs))
+            x, sr = sf.read(src, dtype="float64")
+            if x.ndim > 1:
+                x = x.mean(axis=1)
+            y = soulx_fx(x, sr, gain=gain, wet=wet)
+            out[name] = y
+            log(f"voice {name}: {len(y) / SR:.2f}s  {text!r}  <- {src}")
     # saved raw wav for reference / QA
     if raw_dir:
         os.makedirs(raw_dir, exist_ok=True)
         for name, y in out.items():
             sf.write(os.path.join(raw_dir, name + ".wav"), (y / (np.abs(y).max() + 1e-9) * .9).astype(np.float32), SR)
     return out
+
+
+def render_soulx(work, voice_dir, steps=16, cfg=3.0, seed=12306):
+    """Make prompt/targets if missing, then run tools/pillar_audio/soulx_run.py (SoulX venv) into voice_dir."""
+    os.makedirs(work, exist_ok=True)
+    if not os.path.isfile(os.path.join(work, "prompt.json")) or not os.path.isdir(os.path.join(work, "targets")):
+        subprocess.run([sys.executable, os.path.join(HERE, "soulx_meta_autori.py"), work], check=True)
+    py = os.environ.get("SOULX_PY") or r"E:\hula-render\soulx\venv\Scripts\python.exe"
+    env = dict(os.environ)
+    env.setdefault("SOULX_REPO", r"E:\hula-render\soulx\repo")
+    env.setdefault("SOULX_MODEL", r"E:\hula-render\soulx\model\model.pt")
+    cmd = [py, os.path.join(REPO, "tools", "pillar_audio", "soulx_run.py"),
+           "--prompt_wav", os.path.join(work, "prompt.wav"), "--prompt_meta", os.path.join(work, "prompt.json"),
+           "--targets", os.path.join(work, "index.json"), "--target_dir", os.path.join(work, "targets"),
+           "--out_dir", voice_dir, "--n_steps", str(steps), "--cfg", str(cfg), "--seed", str(seed)]
+    log("soulx render: " + " ".join(cmd))
+    subprocess.run(cmd, check=True, env=env)
 
 
 # ---------------------------------------------------------------- SFX & stings
@@ -442,8 +531,8 @@ def build_sfx(V):
         (trumpet(587.33, .10, .60, decay=.2), 0.76),
         (trumpet(739.99, .62, .72, decay=.42), 0.88),
         (trumpet(440.0, .62, .45, decay=.40), 0.88),
-        # voice over the held chord
-        (V["autori_v_win"] * .80, 0.78),
+        # voice over the held chord (SoulX line is ~3 s: enter on the fanfare's held D)
+        (V["autori_v_win"] * .80, 0.62),
     )
     win = mex_room(win, .75, .22)
     O["autori_win"] = drive(win / np.abs(win).max() * 1.15, 1.4)
@@ -477,13 +566,25 @@ def build_sfx(V):
     return O
 
 
+SOULX_WORK = r"E:\hula-render\work\autori_soulx"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=os.path.join(REPO, "godot", "hula", "audio", "fight"))
     ap.add_argument("--raw", default=os.path.join(os.environ.get("TEMP", "."), "opencode", "autori_audio_raw"))
+    ap.add_argument("--voice-dir", default=None, help="SoulX take folder (default: %s\\out_s1)" % SOULX_WORK)
+    ap.add_argument("--work", default=SOULX_WORK, help="SoulX work dir (prompt, targets, takes)")
+    ap.add_argument("--render", action="store_true", help="render missing SoulX takes first (venv + model required)")
+    ap.add_argument("--steps", type=int, default=16)
+    ap.add_argument("--seed", type=int, default=12306)
+    ap.add_argument("--piper", action="store_true", help="use the old Piper es_MX voice instead of SoulX takes")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
-    V = build_voice(a.raw)
+    voice_dir = a.voice_dir or os.path.join(a.work, "out_s1")
+    if a.render and not a.piper:
+        render_soulx(a.work, voice_dir, steps=a.steps, seed=a.seed)
+    V = build_voice(a.raw, voice_dir=voice_dir, use_piper=a.piper)
     O = build_sfx(V)
     # taunt takes: short D strum lead-in, then the voice line, each with a different little flourish
     for i, k in enumerate(["autori_v_taunt", "autori_v_taunt_2", "autori_v_taunt_3"]):

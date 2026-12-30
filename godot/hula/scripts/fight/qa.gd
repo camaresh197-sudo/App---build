@@ -620,21 +620,21 @@ func _autori(L) -> void:
 	# lose: last stock, alone against Jake -> KO voice, then the sad-trumpet lose sting at the bow
 	_au_reset(L, au, jk); var from2: int = L.snd_events.size()
 	au.stocks = 1; L._ko(au)
-	await _au_go(L, 150)
+	await _au_go(L, 260)      # bow at end_t 1.9 s + room for the full SoulX lose sting
 	ck("autori audio: KO voice", _au_has(L, from2, "autori_v_ko"), str(L.snd_events.slice(from2)))
 	ck("autori audio: LOSE sting", _au_has(L, from2, "autori_lose") and L.result == "lose", "result %s" % L.result)
 	# win (coop ending): Jake's last stock -> mariachi win sting at the bow
 	_au_seat(L, [{"who": "autori", "dev": Pad_.ANY, "team": 0, "seat": 0, "skin": 0}])
 	au = L.hero; jk = L.jake; L.brain.off = true; _au_reset(L, au, jk); var from3: int = L.snd_events.size()
 	jk.stocks = 1; L._ko(jk)
-	await _au_go(L, 160)
+	await _au_go(L, 260)
 	ck("autori audio: WIN sting", _au_has(L, from3, "autori_win") and L.result == "win", "result %s" % L.result)
 	# win (versus ending, _ending_vs): same sting path for non-coop modes
 	_au_seat(L, [{"who": "autori", "dev": Pad_.ANY, "team": 0, "seat": 0, "skin": 0}, {"who": "jake", "dev": Pad_.CPU, "team": 1, "seat": 1, "skin": 0}])
 	au = L.hero; jk = L.jake; if L.brains.size() > 0: L.brains[0].off = true
 	_au_reset(L, au, jk); var from4: int = L.snd_events.size()
 	jk.stocks = 1; L._ko(jk)
-	await _au_go(L, 160)
+	await _au_go(L, 260)
 	ck("autori audio: WIN sting (versus ending)", _au_has(L, from4, "autori_win") and L.result == "win", "result %s" % L.result)
 	if _au_clocks.size() > 0:
 		var js := {"fps": 30, "frames": _au_clocks.size(), "clocks": _au_clocks, "events": L.snd_events}
