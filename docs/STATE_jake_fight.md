@@ -270,3 +270,10 @@ ig_jeff.gd on
 ig_glb.gd (build(level), outfit, dress, meshes, SHADOW) and moves_patrick.gd / moves_jeff.gd, rames_*.tres, ttacks/*/.
 - Chosen through the test level's lobby (left/right cycles Roster.names; coop true so they can play against Jake); no separate select screen. Intro cut only for hero vs Jake.
 - Checked: import and smoke on the merged tree; QA pending at this entry.
+
+## 2026-12-30: new (img2model) Jake in the cutscene
+- rig_jake.gd now loads art/jake_i2m_apose.glb; old rest (jake.glb) still drives the clip maths (H/RB/G), new skeleton is solved as D_old * align[n] on its own rest offsets; align only for clavicle/upperarm/lowerarm/forearm_twist/hand/fingers (rest direction new -> old), Root unaligned.
+- Faces: new FACES on the new blend shapes; chew blend shape pulses (3.3 Hz) and blink has a faster rate so 5-frame blinks read.
+- cut.gd: bite dip + snappier raise, chew/savour bobs, visor-raise head dip, peeks left/right while the visor loads, blink windows.
+- qa.gd: \cutvid [LEN]\ renders the whole intro to f00000.jpg... at 30 fps for ffmpeg.
+- Output: E:/autori_work/jake_second_helping_new.mp4 and jake_second_helping_old_vs_new.mp4 (old cut_vid_old left, new right).
