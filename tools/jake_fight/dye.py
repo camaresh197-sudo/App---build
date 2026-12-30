@@ -10,7 +10,10 @@ OUT = os.path.join(R, "art/fight/skins"); SIZE = 1024
 # player 2 blue, 3 green, 4 purple, 4 = the red team, 5 = gold, for a player 1 who is the same as the one they fight: hue in degrees, colourfulness x, brightness x
 DYE = {1: (214, .95, 1.10), 2: (132, .85, .88), 3: (276, .80, 1.05), 4: (354, 1.0, .95), 5: (47, 1.0, 1.45)}
 JOBS = [("hero", "suit", "art/hero_outfit_albedo.png", (342, 9), .50, 1.0),
-        ("jake", "coat", "art/jake_coat_albedo.jpg", (0, 60), .15, 1.15), ("jake", "fur", "art/jake_fur.png", (0, 60), .15, 1.15)]
+        ("jake", "coat", "art/jake_coat_albedo.jpg", (0, 60), .15, 1.15),
+        ("jake", "fur", "art/jake_fur.png", (0, 60), .15, 1.15),
+        ("autori", "photo_skin", "art/autori_albedo.png", (350, 14), 0.5, 1.0),
+        ("autori", "photo_skin_001", "art/autori_albedo_4.png", (350, 14), 0.5, 1.0)]
 
 def hsv(a):
     mx = a.max(-1); mn = a.min(-1); d = mx - mn; q = np.where(d > 0, d, 1); r, g, b = a[..., 0], a[..., 1], a[..., 2]
