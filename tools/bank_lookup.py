@@ -49,8 +49,28 @@ def records(path):
 
 def main(argv):
     args = argv[1:]
-    full = "--full" in args
-    args = [a for a in args if a != "--full"]
+    full = False
+    limit = None
+    clean = []
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a == "--full":
+            full = True
+        elif a == "--limit":
+            i += 1
+            if i >= len(args) or not args[i].isdigit():
+                print("bank_lookup: --limit needs a number", file=sys.stderr)
+                return 2
+            limit = max(1, int(args[i]))
+        elif a.startswith("--") and a not in ("--domain", "--id"):
+            print("bank_lookup: unknown option %s (options: <terms...>, --id ID, --domain D, --full, --limit N)" % a,
+                  file=sys.stderr)
+            return 2
+        else:
+            clean.append(a)
+        i += 1
+    args = clean
     path = DEFAULT
     mode = None
     if args and (args[0].endswith(".md") or os.path.exists(args[0])):
@@ -78,12 +98,15 @@ def main(argv):
             if all(t.lower() in low for t in rest):
                 out.append(rec)
     if full or mode == "--id" or len(out) <= FULL_UPTO:
-        for rec in out:
+        for rec in (out[-limit:] if limit else out):
             print(rec)
     else:
-        for rec in out[-COMPACT_MAX:]:
+        show = out[-COMPACT_MAX:]
+        if limit:
+            show = show[-limit:]
+        for rec in show:
             print(compact(rec))
-        hidden = max(0, len(out) - COMPACT_MAX)
+        hidden = max(0, len(out) - len(show))
         print(f"# {len(out)} matches, compact" + (f" (oldest {hidden} hidden)" if hidden else "")
               + ". Full record: --id <ID>. Narrow with more terms, or --full for everything.")
     if not out:
