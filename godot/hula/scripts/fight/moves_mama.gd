@@ -7,17 +7,28 @@ const A = preload("res://scripts/fight/anim.gd")
 const AttackData = preload("res://scripts/fight/attack_data.gd")
 const Jm = preload("res://scripts/fight/moves_jake.gd")
 static func V(x: float, y: float, z: float) -> Vector3: return Vector3(x, y, z)
-const STATS := {"weight": 114.0, "walk": 2.6, "run": 11.0, "dash": 12.1, "air": 6.5, "air_acc": 37.0, "fric": 43.0, "grav": 46.0, "jump": 17.9, "hop": 12.2, "djump": 17.1, "fall": 14.8, "ffall": 22.2, "stride": 2.3, "power": 1.08, "squat": 4.0, "getup": 29.0, "voice": 1.05, "scale": 1.04, "h": 2.0, "w": 0.42}
+const STATS := {"weight": 114.0, "walk": 2.6, "run": 11.0, "dash": 12.1, "air": 6.5, "air_acc": 37.0, "fric": 43.0, "grav": 46.0, "jump": 17.9, "hop": 12.2, "djump": 17.1, "fall": 14.8, "ffall": 22.2, "stride": 1.7, "power": 1.08, "squat": 4.0, "getup": 29.0, "voice": 1.05, "scale": 1.04, "h": 2.0, "w": 0.42}
 # After the baby is in the crib: faster on her feet, but her hits are weaker (power scales damage in fighter.weigh)
-const STATS_BORN := {"weight": 108.0, "walk": 3.3, "run": 14.0, "dash": 15.4, "air": 7.8, "air_acc": 44.0, "fric": 43.0, "grav": 46.0, "jump": 20.0, "hop": 13.4, "djump": 19.2, "fall": 15.6, "ffall": 24.0, "stride": 2.8, "power": 0.82, "squat": 3.0, "getup": 24.0, "voice": 1.1, "scale": 1.04, "h": 2.0, "w": 0.42}
+const STATS_BORN := {"weight": 108.0, "walk": 3.3, "run": 14.0, "dash": 15.4, "air": 7.8, "air_acc": 44.0, "fric": 43.0, "grav": 46.0, "jump": 20.0, "hop": 13.4, "djump": 19.2, "fall": 15.6, "ffall": 24.0, "stride": 1.7, "power": 0.82, "squat": 3.0, "getup": 24.0, "voice": 1.1, "scale": 1.04, "h": 2.0, "w": 0.42}
 # Born moveset: B calls the baby back out of the crib, down-B becomes the twerk
 const ALT_BORN := {"neutral": "recall", "dspec": "twerk"}
+
+# her walk (user, 2026-12-30, from a clip of a penguin: "Trashy mama should walk like this"): a waddle. Stiff from hips to hat, she rocks over the
+# foot she stands on; short flat steps, toes out, arms held off her sides like flippers, the one over the lifted foot tipping up
+static func waddle(S: PackedFloat32Array) -> Dictionary:
+	var w0 := {"p": V(0, -.030, 0), "pr": V(-3, -7, 0), "sp": V(-3, 0, 0), "ch": V(-3, 0, 0), "hd": V(-3, -4, 0), "lh": V(.84, -.30, .08), "rh": V(.84, -.30, .08), "el": .9, "er": .9, "tl": 1.0, "tr": 1.0, "gl": .08, "gr": .08, "lf": V(-.08, 0, .23), "rf": V(-.08, 0, -.23), "al": -5, "ar": 8, "yl": 30, "yr": 30}
+	var w1 := {"p": V(.060, -.030, 0), "pr": V(-3, -6, -10), "sp": V(-3, 0, -6), "ch": V(-3, 0, -3), "hd": V(-3, -4, -7), "lh": V(.76, -.52, .06), "rh": V(.92, -.04, .06), "lf": V(-.08, 0, .102), "rf": V(-.01, .10, -.16), "al": 0, "ar": 6}
+	var w2 := {"p": V(.080, -.022, 0), "pr": V(-3, 0, -13), "sp": V(-3, 0, -7), "ch": V(-3, 0, -4), "hd": V(-3, -4, -9), "lh": V(.72, -.58, .05), "rh": V(.92, .04, .05), "lf": V(-.08, 0, 0), "rf": V(.02, .13, .02), "ar": -8}
+	var w3 := {"p": V(.045, -.028, 0), "pr": V(-3, 5, -7), "sp": V(-3, 0, -4), "ch": V(-3, 0, -2), "hd": V(-3, -4, -5), "lh": V(.78, -.46, .06), "rh": V(.90, -.12, .06), "lf": V(-.08, 0, -.128), "rf": V(-.03, .06, .20), "al": 3, "ar": -10}
+	var w4: Dictionary = Jm.swap(w0)
+	return A.clip(S, [[0, w0], [5, w1, "l"], [9, w2, "l"], [14, w3, "l"], [18, w4, "l"], [23, Jm.swap(w1), "l"], [27, Jm.swap(w2), "l"], [32, Jm.swap(w3), "l"], [36, w0, "l"]], true, 6)
 
 static func clips() -> Dictionary:
 	var o: Dictionary = Jm.clips()
 	for k in ["gun", "gunair", "guns2", "rocket", "trap"]: o.erase(k)
 	o.jab3["end"] = 28      # same 28-frame jab finisher as Jake (clip sheet runs longer)
 	var S := Jm.stance()
+	o.walk = waddle(S)
 	# ---- snappy up-attacks
 	o.utilt = {"sfx": [[3, "whoosh_m"], [5, "slap"]], "tr": [["LH", 3, 10]],
 		"clip": A.clip(S, [[0, {}], [3, {"p": V(0, -.26, .02), "pr": V(12, -24, 0), "sp": V(12, 8, 0), "lh": V(.14, -.58, .20), "rh": V(.36, -.44, .12)}, "o"], [5, {"p": V(0, .06, .06), "pr": V(-10, -40, 0), "sp": V(-14, -10, 0), "hd": V(-22, -6, 8), "lh": V(-.04, .95, .36), "rh": V(.36, -.44, .12), "sy": 1.07}, "x"], [10, {"lh": V(-.12, .94, .18), "sy": 1.0}], [23, {}]], false, 1)}
