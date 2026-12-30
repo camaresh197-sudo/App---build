@@ -1,4 +1,4 @@
-"""face_kit.py: PRE-RIG face kit for img2model / AUTORI characters.
+"""face_kit.py (v2: real face deformation): PRE-RIG face kit for img2model / AUTORI characters.
 
 Run headless:  blender --background --python tools/face_kit/face_kit.py -- IN.glb OUT.glb [--proof DIR]
               [--mouth x,y,z] [--eyes xl,yl,zl,xr,yr,zr]   (override auto landmarks, metres, after normalise)
@@ -106,90 +106,109 @@ print("LANDMARKS", dict(mouth=mouth.round(4).tolist(), eyeL=eyeL.round(4).tolist
 eye_sep = abs(eyeL[0] - eyeR[0])
 S = eye_sep / 0.071   # Jake's eye separation = 0.071 -> uniform kit scale
 
-def surf_y(x, z, fb):
-    ok, loc, _, _ = body.ray_cast(Vector((x, -1.0, z)), Vector((0, 1, 0)))
-    return float(loc.y) if ok else fb
 
+bm = bmesh.new(); bm.from_mesh(body.data)
+ey = (eyeL[1] + eyeR[1]) / 2; my = mouth[1]
+hw = 0.45 * eye_sep                    # mouth half-width
+ex, ezr = 0.34 * eye_sep, 0.26 * eye_sep   # eye region half-width / half-height
+
+# 1) densify the front-face skin around eyes + mouth so the deformers have vertices to push
+def near(v, c, rx, rz): return abs(v.co.x - c[0]) < rx and abs(v.co.z - c[2]) < rz and v.co.y < c[1] + 0.05
+for _ in range(2):
+    ed = [e for e in bm.edges if any(near(v, c, rx, rz) for v in e.verts for c, rx, rz in
+          ((eyeL, ex * 1.5, ezr * 1.6), (eyeR, ex * 1.5, ezr * 1.6), (mouth, hw * 1.6, 0.05 * eye_sep * 8)))]
+    bmesh.ops.subdivide_edges(bm, edges=ed, cuts=1, use_grid_fill=True)
+
+# 2) cut a real lip slit: bisect at mouth height, then split the cut edges inside the mouth width
+mz = float(mouth[2])
+zone = [f for f in bm.faces if abs(f.calc_center_median().x - mouth[0]) < hw + 0.01 and abs(f.calc_center_median().z - mz) < 0.03 and f.calc_center_median().y < my + 0.04]
+geom = list(zone) + [e for f in zone for e in f.edges] + [v for f in zone for v in f.verts]
+r = bmesh.ops.bisect_plane(bm, geom=list(dict.fromkeys(geom)), plane_co=(0, 0, mz), plane_no=(0, 0, 1))
+cut = [e for e in r["geom_cut"] if isinstance(e, bmesh.types.BMEdge)]
+slit = [e for e in cut if abs(e.verts[0].co.x - mouth[0]) < hw and abs(e.verts[1].co.x - mouth[0]) < hw and e.verts[0].co.y < my + 0.03]
+res = bmesh.ops.split_edges(bm, edges=slit)
+bm.verts.ensure_lookup_table(); bm.faces.ensure_lookup_table()
+slit_v = {v for e in res["edges"] for v in e.verts}
+lower_slit = {v for v in slit_v if sum(f.calc_center_median().z for f in v.link_faces) / max(len(v.link_faces), 1) < mz}
+print("SLIT edges", len(slit), "verts", len(slit_v), "lower", len(lower_slit))
+
+bm.to_mesh(body.data); bm.free(); body.data.update()
+base = np.array([v.co[:] for v in body.data.vertices], dtype=np.float64)
+# map lower-slit verts by position+side (indices stay stable after to_mesh)
+bm = bmesh.new(); bm.from_mesh(body.data); bm.verts.ensure_lookup_table()
+low_idx = set()
+for v in bm.verts:
+    if abs(v.co.z - mz) < 1e-5 and abs(v.co.x - mouth[0]) < hw + 1e-4 and v.co.y < my + 0.03 and len(v.link_faces):
+        if sum(f.calc_center_median().z for f in v.link_faces) / len(v.link_faces) < mz - 1e-6: low_idx.add(v.index)
+bm.free()
+
+def sstep(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+x, y, z = base[:, 0], base[:, 1], base[:, 2]
+frontw = 1 - sstep(my + 0.02, my + 0.10, y)
+mjaw = np.zeros(len(base))
+chin_h = max(mz - chin, 0.03)
+lat = 1 - sstep(0.5 * fw, 0.85 * fw, np.abs(x - mouth[0]))
+below = sstep(0.0, 0.004, mz - z) * (1 - sstep(0.0, 0.05, chin - z))
+mjaw = np.where(z < mz - 1e-5, below * lat * frontw, 0.0)
+for i in low_idx: mjaw[i] = max(mjaw[i], 1.0)   # lower lip edge rides the jaw fully
+
+def jaw_key(d):
+    k = base.copy(); k[:, 2] -= mjaw * d; k[:, 1] += mjaw * d * 0.12; return k
+def blink_key(c, f=1.0):
+    k = base.copy()
+    dx = (x - c[0]) / ex; dz = (z - c[2]) / np.where(z > c[2], ezr, ezr * 0.55)
+    w = np.clip(1 - (dx * dx + dz * dz), 0, 1) ** 0.7 * (1 - sstep(ey + 0.03, ey + 0.08, y)) * f
+    zc = c[2] - 0.15 * ezr
+    k[:, 2] = z + (zc - z) * w * np.where(z > c[2], 0.95, 0.55)
+    return k
+d0 = 0.030 * (eye_sep / 0.053)
+o = body
+o.shape_key_add(name="Basis", from_mix=False)
+for nm, arr in (("jawOpen", jaw_key(d0)), ("yell", jaw_key(1.35 * d0)), ("chew", jaw_key(0.45 * d0)),
+                ("blink_L", blink_key(eyeL)), ("blink_R", blink_key(eyeR))):
+    o.shape_key_add(name=nm, from_mix=False).data.foreach_set("co", arr.ravel())
+both = blink_key(eyeL) + blink_key(eyeR) - base
+o.shape_key_add(name="blink", from_mix=False).data.foreach_set("co", both.ravel())
+
+# 3) mouth interior behind the slit: dark cavity, upper teeth (static), lower teeth + tongue (follow the jaw)
 def mat(name, rgba, rough=0.7, spec=0.15):
     m = bpy.data.materials.new(name); m.use_nodes = True
     b = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
     b.inputs["Base Color"].default_value = rgba; b.inputs["Roughness"].default_value = rough
     if "Specular IOR Level" in b.inputs: b.inputs["Specular IOR Level"].default_value = spec
     return m
-
-# skin/lip colours sampled from the albedo around the mouth
-def avg_rgb(c, r):
-    sel = np.linalg.norm(cen - c, axis=1) < r
-    return rgb[sel].mean(axis=0) if sel.any() else np.array([0.6, 0.4, 0.3])
-skin = avg_rgb((eyeL + eyeR) / 2 - np.array([0, 0, 0.03 * S]), 0.02 * S) * 0.78
-lipc = np.clip(avg_rgb(mouth, 0.012 * S) * 0.8, 0, 1)
-m_lip = mat("fk_lip", (*lipc, 1), 0.72); m_cav = mat("fk_cavity", (0.06, 0.01, 0.016, 1), 0.94, 0.04)
-m_tee = mat("fk_teeth", (0.92, 0.89, 0.80, 1), 0.3, 0.32); m_ton = mat("fk_tongue", (0.68, 0.2, 0.24, 1), 0.46, 0.22)
-m_skin = mat("fk_lid", (*skin, 1), 0.82, 0.1); m_lash = mat("fk_lash", (0.045, 0.024, 0.016, 1), 0.82, 0.06)
-
-def blob(bm, c, rx, ry, rz, mi, yo, segs=20, rings=10):
-    vs = bmesh.ops.create_uvsphere(bm, u_segments=segs, v_segments=rings, radius=1.0)["verts"]
+m_cav = mat("fk_cavity", (0.05, 0.008, 0.012, 1), 0.95, 0.04); m_tee = mat("fk_teeth", (0.88, 0.84, 0.74, 1), 0.35, 0.3)
+m_ton = mat("fk_tongue", (0.62, 0.18, 0.2, 1), 0.5, 0.2)
+bmm = bmesh.new(); lowflag = []
+def blob(c, rx, ry, rz, mi, lower, segs=18, rings=9):
+    vs = bmesh.ops.create_uvsphere(bmm, u_segments=segs, v_segments=rings, radius=1.0)["verts"]
     for v in vs:
-        x = c[0] + v.co.x * rx * S; z = c[2] + v.co.z * rz * S
-        v.co = Vector((x, surf_y(x, z, c[1]) + yo * S + v.co.y * ry * S, z))
+        v.co = Vector((c[0] + v.co.x * rx, c[1] + v.co.y * ry, c[2] + v.co.z * rz)); lowflag.append(lower)
     for f in {f for v in vs for f in v.link_faces}: f.material_index = mi; f.smooth = True
+ok_, loc_, _, _ = body.ray_cast(Vector((mouth[0], -1.0, mz)), Vector((0, 1, 0)))
+sy = float(loc_.y) if ok_ else my
+cy = sy + 0.014
+blob((mouth[0], cy, mz - 0.006), hw * 0.95, 0.007, 0.030, 0, False)
+blob((mouth[0], cy - 0.005, mz + 0.0035), hw * 0.72, 0.003, 0.0045, 1, False)
+blob((mouth[0], cy - 0.005, mz - 0.0075), hw * 0.62, 0.003, 0.0040, 1, True)
+blob((mouth[0], cy - 0.004, mz - 0.014), hw * 0.55, 0.006, 0.0060, 2, True)
+mesh = bpy.data.meshes.new("FaceKit_Mouth"); bmm.to_mesh(mesh); bmm.free()
+mo = bpy.data.objects.new("FaceKit_Mouth", mesh); scene.collection.objects.link(mo)
+for m in (m_cav, m_tee, m_ton): mesh.materials.append(m)
+rest = np.array([v.co[:] for v in mesh.vertices], dtype=np.float32); lf = np.array(lowflag)
+mo.shape_key_add(name="Basis", from_mix=False)
+for nm, dd in (("jawOpen", d0), ("yell", 1.35 * d0), ("chew", 0.45 * d0)):
+    k = rest.copy(); k[lf, 2] -= dd; mo.shape_key_add(name=nm, from_mix=False).data.foreach_set("co", k.ravel())
 
-def finish(name, bm, mats, hidden, keys):
-    mesh = bpy.data.meshes.new(name); bm.to_mesh(mesh); bm.free()
-    o = bpy.data.objects.new(name, mesh); scene.collection.objects.link(o)
-    for m in mats: mesh.materials.append(m)
-    open_co = np.array([v.co[:] for v in mesh.vertices], dtype=np.float32)
-    mesh.vertices.foreach_set("co", hidden(open_co).ravel()); mesh.update()
-    o.shape_key_add(name="Basis", from_mix=False)
-    for k, arr in keys(open_co):
-        o.shape_key_add(name=k, from_mix=False).data.foreach_set("co", arr.ravel())
-    return o
-
-# ---- mouth ----
-mc = mouth
-bm = bmesh.new()
-blob(bm, mc, 0.031, 0.004, 0.0195, 0, -0.0012, 22)
-blob(bm, mc, 0.0265, 0.0038, 0.015, 1, -0.0036, 22)
-blob(bm, mc + [0, 0, 0.0096 * S], 0.0215, 0.003, 0.0046, 2, -0.0054, 18, 8)
-blob(bm, mc - [0, 0, 0.0102 * S], 0.0175, 0.0026, 0.0032, 2, -0.0052, 16, 8)
-blob(bm, mc - [0, 0, 0.0068 * S], 0.016, 0.0032, 0.0056, 3, -0.0058, 16, 8)
-def m_hidden(a):
-    a = a.copy(); a[:, 1] += 0.048 * S; a[:, 2] = mc[2] + (a[:, 2] - mc[2]) * 0.06; a[:, 0] = mc[0] + (a[:, 0] - mc[0]) * 0.2; return a
-def m_keys(a):
-    ch = a.copy(); ch[:, 2] = mc[2] + (ch[:, 2] - mc[2]) * 0.55
-    return [("jawOpen", a), ("yell", a), ("chew", ch)]
-mouth_o = finish("FaceKit_Mouth", bm, [m_lip, m_cav, m_tee, m_ton], m_hidden, m_keys)
-
-# ---- eyelids ----
-bm = bmesh.new(); side = []
-for c, sd in ((eyeL, "L"), (eyeR, "R")):
-    n0 = len(bm.verts); blob(bm, c, 0.0225, 0.0036, 0.0155, 0, -0.0018, 18)
-    side += [sd] * (len(bm.verts) - n0)
-    n0 = len(bm.verts)
-    vs = bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=6, radius=1.0)["verts"]
-    for v in vs:
-        t = v.co.x; x = c[0] + t * 0.0205 * S; z = c[2] - 0.004 * S + 0.0034 * S * t * t + v.co.z * 0.002 * S
-        v.co = Vector((x, surf_y(x, z, c[1]) - 0.0046 * S + v.co.y * 0.0018 * S, z))
-    for f in {f for v in vs for f in v.link_faces}: f.material_index = 1; f.smooth = True
-    side += [sd] * (len(bm.verts) - n0)
-def e_hidden(a):
-    a = a.copy(); a[:, 1] += 0.052 * S; a[:, 2] += 0.008 * S; return a
-def e_keys(a):
-    hid = e_hidden(a); l = hid.copy(); r = hid.copy()
-    for i, sd in enumerate(side):
-        (l if sd == "L" else r)[i] = a[i]
-    return [("blink", a), ("blink_L", l), ("blink_R", r)]
-lids_o = finish("FaceKit_Eyelids", bm, [m_skin, m_lash], e_hidden, e_keys)
-
-lm = dict(mouth=mouth.tolist(), eye_L=eyeL.tolist(), eye_R=eyeR.tolist(), scale=S, height=H, head_top=float(head_top))
-for o in (mouth_o, lids_o):
-    o["facekit_landmarks"] = json.dumps(lm)
+lm = dict(mouth=mouth.tolist(), eye_L=eyeL.tolist(), eye_R=eyeR.tolist(), scale=S, height=H, head_top=float(head_top),
+          body_mesh=body.name, jaw_weight_note="FaceKit_Mouth binds to head; body shape keys jawOpen/yell/chew/blink* live on the body")
+mo["facekit_landmarks"] = json.dumps(lm)
 OUT.parent.mkdir(parents=True, exist_ok=True)
-(OUT.with_suffix(".landmarks.json")).write_text(json.dumps(lm, indent=1))
+OUT.with_suffix(".landmarks.json").write_text(json.dumps(lm, indent=1))
 bpy.ops.export_scene.gltf(filepath=str(OUT), export_format='GLB', export_morph=True, export_yup=True)
-print("FACEKIT_EXPORTED", OUT, OUT.stat().st_size // 1024, "KB")
+print("FACEKIT_EXPORTED", OUT, OUT.stat().st_size // 1024, "KB; keys:", [k.name for k in body.data.shape_keys.key_blocks])
 
-# ---- proof renders ----
 if PROOF:
     PROOF.mkdir(parents=True, exist_ok=True)
     w = bpy.data.worlds.new("W"); scene.world = w; w.use_nodes = True
@@ -200,13 +219,14 @@ if PROOF:
         bpy.ops.object.light_add(type='AREA', location=loc); l = bpy.context.active_object
         l.data.size = 2; l.data.energy = en * 70; l.rotation_euler = (ft - loc).to_track_quat('-Z', 'Y').to_euler()
     cd = bpy.data.cameras.new("c"); cam = bpy.data.objects.new("c", cd); scene.collection.objects.link(cam)
-    scene.camera = cam; cd.type = 'ORTHO'; cd.ortho_scale = 0.55
+    scene.camera = cam; cd.type = 'ORTHO'; cd.ortho_scale = 0.40
     scene.render.engine = 'CYCLES'; scene.cycles.samples = 24; scene.cycles.device = 'CPU'; scene.cycles.use_denoising = False
     scene.render.resolution_x = scene.render.resolution_y = 520; scene.view_settings.view_transform = 'Standard'
-    def shot(nm, blink, jaw):
-        for o, k, v in ((lids_o, "blink", blink), (mouth_o, "jawOpen", jaw)):
-            o.data.shape_keys.key_blocks[k].value = v
-        cam.location = ft + Vector((0.15, -1, 0.03)).normalized() * 5
+    def shot(nm, vals, dvec=(0.12, -1, 0.03)):
+        for k in body.data.shape_keys.key_blocks: k.value = vals.get(k.name, 0.0) if k.name != "Basis" else 0
+        for k in mo.data.shape_keys.key_blocks:
+            if k.name != "Basis": k.value = vals.get(k.name, 0.0)
+        cam.location = ft + Vector(dvec).normalized() * 5
         cam.rotation_euler = (ft - cam.location).to_track_quat('-Z', 'Y').to_euler()
         scene.render.filepath = str(PROOF / f"{nm}.png"); bpy.ops.render.render(write_still=True)
-    shot("1_rest", 0, 0); shot("2_blink", 1, 0); shot("3_open", 0, 1)
+    shot("1_rest", {}); shot("2_blink", {"blink": 1}); shot("3_jawOpen", {"jawOpen": 1}); shot("4_yell", {"yell": 1}); shot("5_open_3q", {"jawOpen": 1}, (0.7, -1, 0.1))
