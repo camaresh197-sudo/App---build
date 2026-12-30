@@ -41,7 +41,7 @@ func _run(me: Fighter) -> void:
 	if absf(s.x) < 0.5 or signf(s.x) != me.face:
 		me.act("skid"); me.back_run = absf(s.x) > 0.5; me.L.fx.dust(me.pos, me.face, 4); return
 	me.vel.x = move_toward(me.vel.x, me.face * me.ST.run * me.spd() * clampf(absf(s.x) + 0.05, 0.75, 1.0), 60.0 * me.DT)
-	me.rate = absf(me.vel.x) / 7.2
+	me.rate = absf(me.vel.x) / float(me.ST.get("run_at", 7.2))      # m/s at which the clip plays as it is keyed
 	if int(me.f) % 11 == 0: me.L.fx.dust(me.pos, -me.face, 2)
 	if int(me.cf) % 11 == 1: me.L.sfx("step", me, 0.35)
 func _skid(me: Fighter) -> void:

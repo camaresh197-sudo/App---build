@@ -6,13 +6,34 @@ const A = preload("res://scripts/fight/anim.gd")
 const AttackData = preload("res://scripts/fight/attack_data.gd")
 const Jm = preload("res://scripts/fight/moves_jake.gd")
 static func V(x: float, y: float, z: float) -> Vector3: return Vector3(x, y, z)
-const STATS := {"weight": 102.0, "walk": 2.9, "run": 11.7, "dash": 13.1, "air": 7.1, "air_acc": 43.0, "fric": 47.0, "grav": 43.0, "jump": 18.8, "hop": 12.8, "djump": 18.2, "fall": 13.6, "ffall": 21.2, "stride": 2.6, "power": 0.94, "squat": 3.0, "getup": 24.0, "voice": 1.02, "scale": 0.95, "h": 2.15, "w": 0.46}
+const STATS := {"weight": 102.0, "walk": 2.9, "run": 11.7, "dash": 13.1, "air": 7.1, "air_acc": 43.0, "fric": 47.0, "grav": 43.0, "jump": 18.8, "hop": 12.8, "djump": 18.2, "fall": 13.6, "ffall": 21.2, "stride": 2.6, "run_at": 9.75, "power": 0.94, "squat": 3.0, "getup": 24.0, "voice": 1.02, "scale": 0.95, "h": 2.15, "w": 0.46}
+
+# his walk (user, 2026-12-30, from a clip: "This should be Jeff's default walk"): the runway strut. Tall, each foot set down in front of the
+# other on one line, the hip thrown out over the leg he stands on, shoulders the other way, arms loose with the hand crossing his waist, head still
+static func strut(S: PackedFloat32Array) -> Dictionary:
+	var w0 := {"p": V(0, -.075, 0), "pr": V(-3, -20, 0), "sp": V(-4, 10, 0), "ch": V(-5, 18, 0), "hd": V(-5, -4, 0), "lh": V(.27, -.90, -.26), "rh": V(-.08, -.44, .62), "el": .35, "er": .30, "tl": .3, "tr": .45, "gl": .22, "gr": .25, "lf": V(-.15, 0, .36), "rf": V(-.13, .05, -.36), "al": -12, "ar": 40, "yl": 4, "yr": 6}
+	var w1 := {"p": V(.085, -.070, 0), "pr": V(-3, -12, 13), "sp": V(-4, 6, -6), "ch": V(-5, 11, -9), "lh": V(.26, -.94, -.10), "rh": V(.05, -.70, .46), "lf": V(-.15, 0, .16), "rf": V(-.05, .13, -.26), "al": 0, "ar": 52}
+	var w2 := {"p": V(.105, -.020, 0), "pr": V(-3, 0, 15), "sp": V(-4, 0, -7), "ch": V(-5, 0, -12), "lh": V(.23, -.95, .10), "rh": V(.23, -.95, .06), "lf": V(-.15, 0, 0), "rf": V(-.02, .17, .04), "al": 2, "ar": 26}
+	var w3 := {"p": V(.050, -.030, 0), "pr": V(-3, 12, 6), "sp": V(-4, -6, -3), "ch": V(-5, -11, -4), "lh": V(.05, -.70, .46), "rh": V(.27, -.94, -.12), "lf": V(-.14, 0, -.20), "rf": V(-.10, .10, .28), "al": 16, "ar": -8}
+	var W := Jm.swap
+	return A.clip(S, [[0, w0], [5, w1, "l"], [9, w2, "l"], [14, w3, "l"], [18, W.call(w0), "l"], [23, W.call(w1), "l"], [27, W.call(w2), "l"], [32, W.call(w3), "l"], [36, w0, "l"]], true, 6)
+
+# his run (user, 2026-12-30, from a clip on a treadmill: "This should be his run"): bolt upright on short bouncy steps, heels flicked up behind,
+# hips twisting, both arms out wide with limp wrists; the arm over the kicked heel floats up and out while the other drops in front of him
+static var P0 := {"p": V(.03, -.09, 0), "pr": V(3, -18, 8), "sp": V(-2, 8, -4), "ch": V(-6, 14, -7), "hd": V(-7, -4, 0), "lh": V(.40, -.24, .50), "rh": V(.82, .16, -.26), "el": .55, "er": .40, "tl": .9, "tr": 1.0, "gl": .12, "gr": .06, "lf": V(-.10, .02, .32), "rf": V(.13, .40, -.56), "al": 6, "ar": 72, "yl": 4, "yr": -16}
+static var P1 := {"p": V(.05, -.10, 0), "pr": V(3, -4, 11), "sp": V(-2, 2, -5), "ch": V(-6, 4, -9), "lh": V(.52, -.38, .28), "rh": V(.80, .05, -.14), "lf": V(-.12, 0, -.06), "rf": V(.10, .46, -.44), "al": 8, "ar": 58}
+static var P2 := {"p": V(.01, .04, 0), "pr": V(3, 12, 3), "sp": V(-2, -5, -1), "ch": V(-6, -9, -2), "lh": V(.68, -.10, .10), "rh": V(.58, -.18, .28), "lf": V(.02, .20, -.42), "rf": V(-.06, .22, .24), "al": 60, "ar": 14}
+static func prance(S: PackedFloat32Array) -> Dictionary:
+	return A.clip(S, [[0, P0], [4, P1], [8, P2], [11, Jm.swap(P0)], [15, Jm.swap(P1)], [19, Jm.swap(P2)], [22, P0]], true, 5)
+static func takeoff(S: PackedFloat32Array) -> Dictionary:      # the burst before it: up on his toes, arms thrown out
+	return A.clip(S, [[0, {"p": V(0, -.16, -.05), "pr": V(12, -10, 0), "sp": V(6, 0, 0), "hd": V(-4, -4, 0), "lh": V(.45, -.50, -.20), "rh": V(.45, -.50, -.20), "tl": .9, "tr": .9, "gl": .15, "gr": .15, "lf": V(-.02, .06, .30), "rf": V(0, .05, -.44), "ar": 50, "al": -4}], [5, {"p": V(0, -.04, .05), "pr": V(5, 0, 4), "sp": V(0, 0, 0), "lh": V(.74, .12, .10), "rh": V(.74, .16, .0), "lf": V(-.06, .04, .22), "rf": V(.06, .40, -.30)}, "o"], [11, P0]], false, 2)
 
 static func clips() -> Dictionary:
 	var o: Dictionary = Jm.clips()
 	for k in ["gun", "gunair", "guns2", "rocket", "trap"]: o.erase(k)
 	o.jab3["end"] = 28      # same 28-frame jab finisher as Jake (clip sheet runs longer)
 	var S := Jm.stance()
+	o.walk = strut(S); o.run = prance(S); o.dash = takeoff(S)
 	# ---- snappy up-attacks
 	o.utilt = {"sfx": [[3, "whoosh_m"], [5, "slap"]], "tr": [["RH", 3, 10]],
 		"clip": A.clip(S, [[0, {}], [3, {"p": V(0, -.26, .02), "pr": V(12, -38, 0), "sp": V(12, -10, 0), "rh": V(.22, -.56, .24), "lh": V(.36, -.32, .12)}, "o"], [5, {"p": V(0, .06, .06), "pr": V(-10, 30, 0), "sp": V(-14, 14, 0), "ch": V(-8, 12, 0), "hd": V(-22, 0, 8), "rh": V(-.06, .96, .34), "er": .4, "lh": V(.42, -.34, .06), "sy": 1.07}, "x"], [10, {"rh": V(-.20, .94, .18), "sy": 1.0}], [22, {}]], false, 1)}

@@ -429,6 +429,10 @@ func _char(path: String, who: String, h: float) -> Dictionary:
 				if b == "jaw" or b.begins_with("tongue") or b.begins_with("eye.") or b.begins_with("lidU.") or b.begins_with("lidL.") or b.begins_with("shades"):
 					a.remove_track(ti); cut += 1
 		if cut: print("BOSS %s: %d face-bone tracks dropped" % [who, cut])
+		if who == "jeff" and c.ap.has_animation("walk") and ResourceLoader.exists("res://art/jeff_strut.res"):      # his runway strut, the same walk as in the platform fight (qa.gd: fight strutbake)
+			for ln in c.ap.get_animation_library_list():
+				var lib: AnimationLibrary = c.ap.get_animation_library(ln)
+				if lib.has_animation("walk"): lib = lib.duplicate(); lib.remove_animation("walk"); lib.add_animation("walk", (load("res://art/jeff_strut.res") as Animation).duplicate(true)); c.ap.remove_animation_library(ln); c.ap.add_animation_library(ln, lib)
 		smooth_tracks(c.ap)
 	_ak_bind(c)
 	_spring_setup(c); _blend_setup(c); _arms_setup(c); _jiggle_setup(c); _floor_setup(c)

@@ -53,3 +53,47 @@ static func run(q, L, pics: bool) -> void:
 			for w in [h, b]: w.cmd.stick = Vector2(push * minf(1.0, (i + 1) / (24.0 if push < 1.0 else 1.0)), 0); w.cmd.dash = 0 if push == 1.0 and i == 0 else w.cmd.dash; w.push = Vector2.ZERO; w.step()
 			seen[h.st] = 1; off = maxf(off, absf(h.pos.x - b.pos.x)); step = maxf(step, absf(h.cf - b.cf) if h.clip == b.clip else 99.0)
 		q.ck("stick %.1f: same ground, same step" % push, off < .02 and step < .02 and absf(h.pos.x + 6.0) > 1.0, "%s apart %.3f m, step %.3f, went %.1f m" % [seen.keys(), off, step, h.pos.x + 6.0])
+
+# OUT 0 fight strut [pics]: one fighter's own walk (WHO=jeff, CLIP=walk or run): how far a planted foot slides at STATS.stride, and pictures from three sides
+static func solo(q, L, pics: bool) -> void:
+	var who := OS.get_environment("WHO"); who = "jeff" if who == "" else who
+	var clip := OS.get_environment("CLIP"); clip = "walk" if clip == "" else clip
+	L.cut.done_now(); q._au_seat(L, [{"who": who, "dev": Pad_.ANY, "team": 0, "seat": 0, "skin": 0}, {"who": "hero", "dev": 7, "team": 1, "seat": 1, "skin": 0}])
+	var h = L.fighters[0]; L.fighters[1].rig.visible = false; L.fighters[1].pos.x = 40.0; h.play(clip, 1.0); var n: float = h._cl().n; h.st = "scene"; h.face = 1; h.pos = Vector2.ZERO
+	for i in 40: h.bt = 99.0; h.draw_pose(DT)
+	var sk: Skeleton3D = h.rig.sk; var feet := []; var low := 9.0; var high := -9.0; var line := []
+	var fz: Vector3 = h.rig.global_basis.orthonormalized() * Vector3(0, 0, 1); var fx: Vector3 = h.rig.global_basis.orthonormalized() * Vector3(1, 0, 0)
+	for i in 36:
+		h.cf = i; h.bt = 99.0; h.draw_pose(DT); var p: Vector3 = (sk.global_transform * sk.get_bone_global_pose(h.rig._b("foot_l"))).origin - h.global_position; feet.append(p)
+		if i <= 18: low = minf(low, p.y); high = maxf(high, p.y); line.append(snappedf(p.dot(fx), .001))
+	var per: float = (feet[2].dot(fz) - feet[16].dot(fz)) / 14.0 * 60.0
+	if clip == "walk": print("planted foot goes back %.2f m/s at rate 1 (stride %.2f); height %.3f..%.3f; off his middle line %s..%s" % [per, h.ST.stride, low, high, line.min(), line.max()])
+	if not pics: return
+	var cam := Camera3D.new(); cam.fov = 26.0; L.arena.cam.get_parent().add_child(cam); L.vp.size = Vector2i(720, 900); L.fx.visible = false; L.vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var c := Vector3(0, 1.15, 0)
+	for i in 18:
+		h.cf = i * n / 18.0; h.bt = 99.0; h.draw_pose(DT); h.position.x = 0.0
+		for v in [["front", fz * 6.3], ["side", fx * -6.3 if fx.z < 0 else fx * 6.3], ["back", fz * -5.0 + fx * (3.8 if fx.z > 0 else -3.8)]]:
+			if v[0] == "back" and i % 3 != 0: continue
+			cam.look_at_from_position(c + v[1] + Vector3(0, .15, 0), c, Vector3.UP); cam.current = true
+			await q.m.get_tree().process_frame; await RenderingServer.frame_post_draw; L.vp.get_texture().get_image().save_jpg("%s/%s_%s_%02d.jpg" % [q.out, clip, v[0], i], .93)
+
+# OUT 0 fight strutbake: writes art/jeff_strut.res, the same walk as an animation for the shows (boss.gd puts it in place of his "walk").
+# The body comes from the fight; cape, hair, face and the rest keep the tracks of the walk he had
+static func bake(L) -> void:
+	L.cut.done_now(); var r = load("res://scripts/fight/rig_jeff.gd").new(); L.arena.cam.get_parent().add_child(r); r.build()
+	var A := preload("res://scripts/fight/anim.gd"); var c: Dictionary = preload("res://scripts/fight/moves_jeff.gd").strut(preload("res://scripts/fight/moves_jake.gd").stance())
+	var a: Animation = (r.ap as AnimationPlayer).get_animation("walk").duplicate(true); var sk: Skeleton3D = r.sk; var root := ""; var used := {}
+	for t in a.get_track_count():
+		if a.track_get_type(t) == Animation.TYPE_ROTATION_3D: root = String(a.track_get_path(t).get_concatenated_names()); break
+	for b in r.NM.values():
+		if b != "" and sk.find_bone(b) >= 0 and not (b in ["jaw", "belly"]) and not b.begins_with("eye"): used[b] = sk.find_bone(b)
+	for t in range(a.get_track_count() - 1, -1, -1):
+		if a.track_get_type(t) != Animation.TYPE_BLEND_SHAPE and used.has(String(a.track_get_path(t).get_concatenated_subnames())): a.remove_track(t)
+	var rot := {}; var hips: String = r.NM.pelvis; var pt := a.add_track(Animation.TYPE_POSITION_3D); a.track_set_path(pt, NodePath(root + ":" + hips))
+	for b in used: rot[b] = a.add_track(Animation.TYPE_ROTATION_3D); a.track_set_path(rot[b], NodePath(root + ":" + b))
+	for i in 33:
+		r.apply(A.sample(c, fmod(i * 36.0 / 32.0, 36.0)), DT); var t: float = a.length * i / 32.0
+		a.position_track_insert_key(pt, t, sk.get_bone_pose_position(used[hips]))
+		for b in used: a.rotation_track_insert_key(rot[b], t, sk.get_bone_pose_rotation(used[b]))
+	a.loop_mode = Animation.LOOP_LINEAR; print("strutbake ", a.length, " s, ", used.size(), " bones of ", root, " save ", ResourceSaver.save(a, "res://art/jeff_strut.res", ResourceSaver.FLAG_COMPRESS))

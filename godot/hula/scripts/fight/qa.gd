@@ -8,6 +8,7 @@ extends RefCounted
 #   sim N                    N quick fights without pictures: who wins, how long, what was used
 #   autori                   AUTORI SMASH seated as hero: his move sfx, taunt, hurt/ko, power, win/lose stings (shots for a video)
 #   gait [pics]              WHO=autori walks and runs beside the hero: same speed, same step, same joint angles
+#   strut [pics] / strutbake Jeff's own walk: foot slide and pictures / write art/jeff_strut.res, the same walk for the shows
 const DT := 1.0 / 60.0
 const Roster_ = preload("res://scripts/fight/roster.gd")
 var m
@@ -57,6 +58,8 @@ func run(a: Array, main) -> void:
 		"spec": await _spec(L)
 		"autori": await _autori(L)
 		"gait": await preload("res://scripts/fight/qa_gait.gd").run(self, L, a.size() > 4)
+		"strut": await preload("res://scripts/fight/qa_gait.gd").solo(self, L, a.size() > 4)
+		"strutbake": preload("res://scripts/fight/qa_gait.gd").bake(L)
 		"probe": _probe(L, true)
 		"edge": await _edge(L)
 		"perf": await _perf(L)

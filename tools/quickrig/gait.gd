@@ -11,6 +11,6 @@ static func clips(o: Dictionary) -> void:
 	for k in CLIPS: o[k] = h[k]
 
 static func pace(st: Dictionary) -> Dictionary:
-	var o := st.duplicate()
+	var o := st.duplicate(); o.erase("run_at")      # the template (Jeff) steps slower than the hero
 	for k in PACE: o[k] = Hero.STATS[k]
 	return o
