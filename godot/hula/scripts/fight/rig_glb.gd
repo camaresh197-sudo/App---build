@@ -136,12 +136,12 @@ func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
 		var hv := A.v3(a, q[2]); var guard := 0.0
 		if CLEAR:      # a borrowed guard folds flat across a thick chest: elbows to the ribs, fists up, instead
 			guard = clampf((0.30 - hv.distance_to(Vector3(-.02, .02, .58) if o == 0 else Vector3(-.08, -.02, .46))) / 0.18, 0.0, 1.0)
-			hv += Vector3(0, .16, -.04) * guard
+			hv += Vector3(0, .08, -.04) * guard
 		hv.x *= s
 		var ua: int = _b("upperarm_" + sd); var la: int = _b("lowerarm_" + sd); var ha: int = _b("hand_" + sd)
 		var d0 := H[la] - H[ua]; var d1 := H[ha] - H[la]; var l1 := d0.length(); var l2 := d1.length(); var h0: Vector3 = (G[ua] as Transform3D).origin
 		if grip.has(q[2]): hv = hv.lerp((sk.global_transform.affine_inverse() * (grip[q[2]][0] as Vector3) - h0) / (l1 + l2), grip[q[2]][1])
-		var ep := A.elbow(a[30 + o] - 0.8 * guard, s); var r: Array = A.reach(h0, h0 + hv * (l1 + l2), l1, l2, ep)
+		var ep := A.elbow(a[30 + o] - 0.6 * guard, s); var r: Array = A.reach(h0, h0 + hv * (l1 + l2), l1, l2, ep)
 		if not _torso.is_empty():      # a thick shirt and short arms: the hand stays outside it
 			var cs: int = _b("sp2"); var D: Basis = (G[cs] as Transform3D).basis.orthonormalized() * (RB[cs] as Basis).inverse()
 			var o0: Vector3 = (G[cs] as Transform3D).origin; var hl: float = H[_b("middle_" + sd + "_1")].distance_to(H[ha])

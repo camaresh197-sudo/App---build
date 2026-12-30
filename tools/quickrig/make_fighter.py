@@ -306,6 +306,7 @@ def parse_args():
     p.add_argument("--godot", default=None, help="Godot console executable (else $GODOT or sandbox/godot)")
     p.add_argument("--no-import", action="store_true", help="skip every Godot step (files only)")
     p.add_argument("--no-dye", action="store_true", help="skip the dyed cloth colours/skins")
+    p.add_argument("--heal-seams", action="store_true", help="repaint dark smears on sleeves and shoulders")
     p.add_argument("--no-portrait", action="store_true", help="skip the lobby portrait render")
     p.add_argument("--dye-hue", default=None, metavar="LO,HI",
                    help="cloth hue window in degrees (default: auto from the albedo maps)")
@@ -359,6 +360,8 @@ def main():
         cmd += ["--keep-blend"]
     if args.force:
         cmd += ["--force"]
+    if args.heal_seams:
+        cmd += ["--heal-seams"]
     log("blender quickrig (%s -> %s)" % (key, out_dir))
     with HeavyLock():
         rc = subprocess.run(cmd).returncode

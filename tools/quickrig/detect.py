@@ -218,6 +218,7 @@ def detect_landmarks(parts, overrides=None, opts=None):
     crotch = silhouette_crotch()
 
     def silhouette_arm(side):
+        SH_X, SH_DROP = 0.11, 0.042
         sg = 1.0 if side == "l" else -1.0
         xs = (allv[:, 0] - cx) * sg
         mask = (xs > 0.16 * H) & (allv[:, 2] > ground + 0.35 * H) & (allv[:, 2] < ground + 0.86 * H)
@@ -276,6 +277,7 @@ def detect_landmarks(parts, overrides=None, opts=None):
             arm = [k for k, x in enumerate(bx) if x < hx - 0.04 * H]
             if len(arm) >= 3:
                 bx, bz, by = [bx[k] for k in arm], [bz[k] for k in arm], [by[k] for k in arm]
+        lost = True
         if len(bx) < 2:
             b_ang = 0.0
             y_arm = float(np.median(pts[:, 1])) if len(pts) else cy_bbox
@@ -309,6 +311,26 @@ def detect_landmarks(parts, overrides=None, opts=None):
         el = sh + dirv * (total * 0.42)
         wr = sh + dirv * (total * 0.75)
         he = sh + dirv * total
+        # The sleeve's middle runs under the joint: the shoulder sits a little below the top of the body there
+        # (not the top of a hat brim above it). The elbow and wrist stay on the sleeve.
+        col = np.sort(allv[np.abs(xs - SH_X * H) < 0.012 * H, 2])
+        col = col[col > sh[2] - 0.02 * H]
+        if not lost and len(col) > 3 and col[0] < sh[2] + 0.05 * H:
+            gap = np.nonzero(np.diff(col) > 0.02 * H)[0]
+            top_here = float(col[gap[0]] if len(gap) else col[-1])
+            z = float(np.clip(top_here - SH_DROP * H, sh[2], sh[2] + 0.07 * H))
+            sh = np.array([cx + sg * SH_X * H, y_arm, z])
+            # raising the shoulder must not leave a long upper arm on a stub of a forearm
+            back = el - wr
+            if np.linalg.norm(el - sh) > 1.35 * np.linalg.norm(back):
+                lo, hi = 0.0, 1.0
+                for _ in range(30):
+                    u = 0.5 * (lo + hi)
+                    if np.linalg.norm(el + back * u - sh) > 1.2 * np.linalg.norm(back) * (1.0 + u):
+                        lo = u
+                    else:
+                        hi = u
+                el = el + back * lo
         return sh, el, wr, he
 
     def silhouette_leg(side):
