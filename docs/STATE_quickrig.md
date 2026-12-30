@@ -41,4 +41,7 @@ User wants an engine to quick-rig Blender models. v1 scope chosen by user: human
 - `quickrig.py`: new `--fight-name NAME` passes the roster display name.
 - Trap: override of `rig_glb.gd`'s `func outfit(_skin := 0)` must declare the default too (`func outfit(skin: int = 0) -> void:`) or Godot fails to parse the rig script.
 - Trap: Godot's GLB import extracts embedded textures itself as `art/<key>_albedo.png` etc.; probe the imported scene for the exact names instead of guessing (materials here were `photo_skin` + `photo_skin.001`).
+- `shots.py` (added v27): `python tools/quickrig/shots.py <key> [--out DIR] [--faces a,b]` copies `shots.gd` into the game, runs one windowed gl_compatibility Godot pass (all FACES expressions + idle blink via `dress()` + yell side/three-quarter), deletes the temp script and tiles `<out>_sheet.png`. 13 PNG in ~10 s vs minutes of Blender Cycles face renders.
+- `make_fighter.py --quick` (v27): implies `--no-dye --no-portrait` (one Godot import) for rebuild checks; full run (dye skins + portrait) only for the final build.
+- `tools/bank_lookup.py` (v27): `--limit N`, `--brief`; errors on unknown `--flags` (before, `--limit` was treated as a search term and returned a silent no-match); old records (dated before 2026-12-20) rotated to `docs/archive/FINDINGS_archive.md` and searched automatically.
 - Not committed/pushed yet. Changed paths are `tools/quickrig/**`, `docs/STATE_quickrig.md`, `docs/STATE_autori_smash.md` and S177/S197/S198 in docs/FINDINGS.md; the game-side autori files live uncommitted in the fight_wt worktree.

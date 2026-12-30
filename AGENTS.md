@@ -3,7 +3,7 @@
 Godot 4.6 game (desktop/Android/web). One shared instructions file for every agent (Claude, OpenCode, Codex, Greg). **Every session, follow the start list in `docs/AGENT_PROTOCOL.md` before anything else.**
 
 ## Hard rules (the ones that keep getting skipped)
-1. **Findings bank:** append major findings to the shared `docs/FINDINGS.md` (Wren `W###`, Greg `S###`) BEFORE your next reply. Query with `python3 tools/bank_lookup.py <term>` (`--domain`, `--id`, `--full`), never read it whole.
+1. **Findings bank:** append major findings to the shared `docs/FINDINGS.md` (Wren `W###`, Greg `S###`) BEFORE your next reply. Query with `python3 tools/bank_lookup.py <term>` (`--domain`, `--id`, `--brief`, `--limit N`, `--full`); old records live in `docs/archive/FINDINGS_archive.md` and are searched automatically. Never read the bank whole.
 2. **No claims.** Session-end `HANDOFF.md` Log entries state only what files, commits or your own runs show.
 3. **End of session:** run `python3 tools/session_check.py` (`--agent greg` for Greg) and do every item in `docs/END_OF_SESSION.md`; tick each step in the reply, name any skipped.
 4. **Push finished work to `godot`** (`git push origin <branch>:godot`), never `main`/feature branches, and never without the user's go-ahead. Doc/tool-only paths-ignore pushes are the exception; **read `docs/GIT_CI.md` before any push or code edit**.

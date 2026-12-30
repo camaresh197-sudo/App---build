@@ -30,7 +30,9 @@ Moved from AGENTS.md. Read when running Godot or the tools, or to find the files
 |---|---|
 | A GDScript function or section | `grep -n "func name" godot/hula/scripts/x.gd`, then `docs/CODEMAP.md` line slice |
 | A Python tool function | `docs/CODEMAP_PY.md`, then a line slice |
-| A finding or past fix | `python3 tools/bank_lookup.py <term>` (`--id` for one record) |
+| A finding or past fix | `python3 tools/bank_lookup.py <term>` (`--id` for one record, `--brief --limit N` for a short list; searches `docs/archive/FINDINGS_archive.md` too) |
+| Face / expression visual QA for a fight rig | `python tools/quickrig/shots.py <key>` (one windowed Godot run ~10 s, writes PNGs + `<out>_sheet.png`) |
+| Fast fighter rebuild check | `tools/quickrig/make_fighter.py ... --quick` (skips dye skins + portrait, one Godot import; full run only at the end) |
 | A value in a JSON file | `jq` on the key, not a whole read |
 | Many frames or renders | `python3 tools/sheet.py OUT.png <dir>` |
 | Which file holds a subject | the subject map above, then `godot/hula/FILES.md` |
