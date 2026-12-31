@@ -316,7 +316,7 @@ func knot(front: String) -> Vector3:      # the top of that shoe, where the lace
 
 # the tie, copied from the user's clip (the two-loop knot), in 75 frames: a lace lies out to each side; a hand takes each (13), holds
 # them out wide (20-32), the two loops meet over the knot (46) and pass each other (60), and both pull the bow out (64-70).
-const HANDS := [[7, .23, -.05], [13, .24, -.05], [21, .29, .04], [33, .29, .04], [38, .27, .08], [46, .06, .09], [53, .03, .08], [60, -.035, .09], [63, -.02, .09], [69, .24, .09], [72, .24, .09]]      # [frame, out to his side, up] from the knot
+const HANDS := [[7, .15, -.04], [13, .16, -.04], [21, .18, .03], [33, .18, .03], [38, .17, .06], [46, .05, .08], [53, .025, .07], [60, -.03, .08], [63, -.015, .08], [69, .16, .07], [72, .16, .07]]      # [frame, out to his side, up] from the knot
 
 func _lace_hand(sd: String) -> Vector3:
 	var x: float = HANDS[0][1]; var y: float = HANDS[0][2]
@@ -337,10 +337,10 @@ func _laces() -> void:
 	for x in [1.0, -1.0]:
 		if tie >= 0.0 and tie < 69.0:
 			var f: Vector3 = (G[ix["index_02_" + ("l" if x > 0.0 else "r")]] as Transform3D).origin
-			var mid: Vector3 = k + across * (x * .13) + Vector3(0, -.035, .05); var end: Vector3 = k + across * (x * .34) + Vector3(0, 0, .08); end.y = .012
+			var mid: Vector3 = k + across * (x * .09) + Vector3(0, -.035, .04); var end: Vector3 = k + across * (x * .21) + Vector3(0, 0, .06); end.y = .012
 			if tie < 13.0: lines.append([k, mid, end])      # untied, lying out to the side
 			else:
-				var tail: Vector3 = f + across * (x * .07) + Vector3(0, -.085, 0); tail.y = maxf(tail.y, .012)
+				var tail: Vector3 = f + across * (x * .035) + Vector3(0, -.04, 0); tail.y = maxf(tail.y, .012)
 				var w := .045 * smoothstep(36.0, 46.0, tie)      # the lace doubles into a loop on his fingers
 				if w > .002: lines.append(_loop(k, f, w))
 				else: lines.append([k, f])
