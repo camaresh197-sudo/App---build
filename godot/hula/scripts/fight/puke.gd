@@ -1,7 +1,7 @@
 extends Node3D
 # The hero's special: what comes out of him. Drops fly, hit whoever is not on his side, land and stay as splats; a puddle makes them slip.
 # Everybody's is in here together: two crowds of wet blobs, two draws.
-const MAX := 260
+const MAX := 400
 const DT := 1.0 / 60.0
 const GOO := [Color("7f8f22"), Color("93912a"), Color("6c7f1e"), Color("a39a3c"), Color("768a24")]
 const BITS := [Color("e2741f"), Color("d8401f"), Color("f0d040"), Color("6fae2e"), Color("f3e6c0")]
@@ -47,13 +47,14 @@ func stream(b, ang: float, speed: float, n := 5) -> void:
 	for i in n:
 		var v := d.rotated(Vector3(0, 0, 1), r(-.07, .07)) * speed * r(.93, 1.05) + Vector3(b.vel.x * .5, 0, r(-.5, .5)); drop(from.lerp(m, float(i) / n), v, r(.05, .085), true, b)
 	if rng.randf() < .35: drop(m, d.rotated(Vector3(0, 0, 1), r(-.7, .7)) * speed * r(.3, .6) + Vector3(0, 0, r(-1, 1)), r(.03, .055), false)
-# Jake's up special: a wide, loose jet out of the seat of his trousers
-func runs(b, n: int) -> void:
+# Jake's up special: a wide, loose jet out of the seat of his trousers. load: how fat he was, 0..1
+func runs(b, n: int, load_: float) -> void:
+	var big := lerpf(.75, 1.35, load_); var wide := lerpf(.12, .27, load_)
 	var pe: Vector3 = b.rig.pts.get("PE", Vector3(b.pos.x, b.pos.y + .8, 0)); var m := pe + Vector3(-b.face * .16 + b.vel.x * DT, -.16 + b.vel.y * DT, 0)
 	var w: Array = last.get(b.slot, [m, -1.0]); var from: Vector3 = w[0] if age - w[1] < DT * 1.5 else m; last[b.slot] = [m, age]
 	for i in n:
-		var d := Vector3(-b.face * .16, -1, 0).normalized().rotated(Vector3(0, 0, 1), r(-.20, .20))
-		drop(from.lerp(m, float(i) / n) + Vector3(r(-.05, .05), 0, r(-.05, .05)), d * r(9.0, 14.0) + Vector3(b.vel.x * .3, 0, r(-1.1, 1.1)), r(.05, .10), true, b, true)
+		var d := Vector3(-b.face * .16, -1, 0).normalized().rotated(Vector3(0, 0, 1), r(-wide, wide))
+		drop(from.lerp(m, float(i) / n) + Vector3(r(-.05, .05), 0, r(-.05, .05)), d * r(9.0, 14.0) + Vector3(b.vel.x * .3, 0, r(-1.1, 1.1)), r(.05, .10) * big, true, b, true)
 	if rng.randf() < .7: drop(m, Vector3(r(-3.5, 3.5), r(-4.0, 1.0), r(-1.5, 1.5)), r(.03, .06), false, null, true)
 func glob(b) -> void: globs.append([mouth(b) + Vector3(b.face * .2, 0, 0), Vector3(b.face * 15.5, 4.2 + clampf(b.cmd.stick.y, -.5, .8) * 6.0, 0), 0.0, b])
 func burst(p: Vector3, n: int, v: float) -> void:

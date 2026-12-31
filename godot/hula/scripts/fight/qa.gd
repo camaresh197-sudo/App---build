@@ -326,7 +326,7 @@ func _close_up(L) -> void:
 	# Jake's up special (the rest of his chili dogs: qa_chili.gd)
 	_reset(L); j.pos = Vector2(0.0, 2.0); j.ground = false; j.used = {}; j.vel = Vector2.ZERO; h.pos = Vector2(-4.0, 0.0)
 	j.attack("rise"); _go(L, 8); var vy_launch: float = j.vel.y; var wet: int = L.puke.drops.size(); _go(L, 12)
-	ck("jake's up special pours and launches him skyward", wet > 10 and vy_launch > 15.0 and j.pos.y > 4.0, "drops=%d vy=%.1f y=%.2f" % [wet, vy_launch, j.pos.y])
+	ck("jake's up special pours and launches him skyward", wet > 3 and vy_launch > 15.0 and j.pos.y > 4.0, "drops=%d vy=%.1f y=%.2f" % [wet, vy_launch, j.pos.y])
 	_go(L, 60)
 	L.brain.off = false
 

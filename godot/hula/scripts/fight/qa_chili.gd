@@ -1,6 +1,7 @@
 extends RefCounted
 # OUT 0 fight chili [pics]: Jake's chili dogs. Neutral special: 5% better and a quarter fatter a bite, four bites, one back every 20 s; fat = slower, lower jumps; his up special takes half of a full belly off
 const DT := 1.0 / 60.0
+const WAS_UP := 6.59      # metres, before it depended on his weight
 static func _put(L, j, g: float) -> void:
 	L.puke.clear(); L.brain.off = true
 	for b in L.fighters: b.cmd.buf = {}; b.cmd.held = {}; b.cmd.stick = Vector2.ZERO; b.vel = Vector2.ZERO; b.push = Vector2.ZERO; b.lag = 0; b.used = {}; b.helpless = false; b.plat = 0; b.ground = true; b.rate = 1.0; b.act("idle")
@@ -42,7 +43,13 @@ static func run(q, L, pics: bool) -> void:
 		for i in 60: q._go(L, 1); up = maxf(up, j.pos.y)
 		rows.append([sp, top, fr, up]); print("fat %.0f%%: runs %.1f m/s, jumps %.2f m, forward tilt %d frames, up special %.1f m" % [g * 100, sp, top, fr, up])
 	q.ck("fatter = slower, lower, longer moves", rows[0][0] > rows[1][0] and rows[1][0] > rows[2][0] and rows[0][1] > rows[1][1] and rows[1][1] > rows[2][1] and rows[0][2] < rows[1][2] and rows[1][2] < rows[2][2], str(rows))
-	q.ck("his up special lifts him as high at any weight", absf(rows[0][3] - rows[2][3]) < .3, "%.2f %.2f" % [rows[0][3], rows[2][3]])
+	q.ck("the fatter, the higher his up special: a little lower slim, a fifth higher full", absf(rows[0][3] / WAS_UP - .92) < .03 and absf(rows[2][3] / WAS_UP - 1.2) < .03 and rows[1][3] > rows[0][3], "%.2f %.2f %.2f of what it was" % [rows[0][3] / WAS_UP, rows[1][3] / WAS_UP, rows[2][3] / WAS_UP])
+	var wet := []
+	for g in [0.0, .5, 1.0]:
+		_put(L, j, g); j.attack("rise"); var most := 0
+		for i in 45: q._go(L, 1); most = maxi(most, L.puke.drops.size())
+		wet.append(most); _until(q, L, j, "idle")
+	q.ck("...and the more comes out", wet[0] > 10 and wet[1] > wet[0] * 2 and wet[2] > wet[1] * 1.4, str(wet))
 	var seen := []
 	_put(L, j, 1.0)
 	for i in 2:
@@ -55,7 +62,9 @@ static func run(q, L, pics: bool) -> void:
 	if not pics: return
 	var cam := Camera3D.new(); cam.fov = 26.0; L.arena.cam.get_parent().add_child(cam); L.vp.size = Vector2i(720, 720)
 	if OS.has_environment("CLIP"): await clip(q, L, j, cam); return
-	for z in [["slim", 0.0, "idle", 20], ["half", .5, "idle", 20], ["full", 1.0, "idle", 20], ["eat1", .3, "neutral", 9], ["eat2", .3, "neutral", 16], ["eat3", .3, "neutral", 26], ["run", 1.0, "run", 6], ["run2", 1.0, "run", 14], ["walk", 1.0, "walk", 30], ["crouch", 1.0, "crouch", 14], ["jab", 1.0, "jab1", 5], ["smash", 1.0, "fsmash", 18], ["up1", 1.0, "rise", 5], ["up2", 1.0, "rise", 12], ["up3", 1.0, "rise", 22], ["up4", 1.0, "rise", 40]]:
+	var only := OS.get_environment("ONLY")      # ONLY=up: just the pictures whose name starts with that
+	for z in [["slim", 0.0, "idle", 20], ["half", .5, "idle", 20], ["full", 1.0, "idle", 20], ["eat1", .3, "neutral", 9], ["eat2", .3, "neutral", 16], ["eat3", .3, "neutral", 26], ["run", 1.0, "run", 6], ["run2", 1.0, "run", 14], ["walk", 1.0, "walk", 30], ["crouch", 1.0, "crouch", 14], ["jab", 1.0, "jab1", 5], ["smash", 1.0, "fsmash", 18], ["up0", 0.0, "rise", 16], ["up5", .5, "rise", 16], ["up10", 1.0, "rise", 16]]:
+		if not String(z[0]).begins_with(only): continue
 		_put(L, j, z[1]); h.pos.x = -30.0; j.rig.gut = z[1]; j.face = 1; q._go(L, 30)
 		if z[2] in ["neutral", "rise", "jab1", "fsmash"]:
 			j.attack(z[2]); q._go(L, z[3])
