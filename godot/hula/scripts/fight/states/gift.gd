@@ -11,7 +11,9 @@ func step(me: Fighter) -> void:
 	if me.gift_phase == "run":
 		var tx: float = m.pos.x + m.face * OFFER_X
 		var dx: float = tx - me.pos.x
-		if absf(dx) > 0.05 and me.gift_f < 90.0:
+		if absf(dx) > 0.05:
+			if me.gift_f >= 170.0:      # safety: never outstay the move's hard frame cap (level.mama_cry only pulls reachable foes)
+				me.gift_to = null; me.gift_phase = ""; me.L.end_gift(me); me.act("idle"); return
 			me.face = 1 if dx > 0.0 else -1
 			var sp: float = maxf(float(me.ST.run) * 1.05, 9.0)
 			me.pos.x += signf(dx) * minf(absf(dx), sp * me.DT)
