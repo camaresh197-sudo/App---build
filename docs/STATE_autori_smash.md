@@ -30,6 +30,7 @@
 
 ## Jeff neutral B: Rainbow Wrist Beam (2026-12-30, uncommitted)
 - User ask: "Jeff's neutral b should be him jerking off and cumming a rainbow". Built as a stylized rainbow blast, not explicit: right arm thrust straight out, left hand on hip, 7-colour beam from his right wrist across the stage (13 dmg, hits at frame 9).
+- Visual v2 (user: "beam should come from his wrist like the one handed one and taper off like the blue one"): white orb + 18 rainbow spikes at the wrist (Frieza), ribbon tapering to a thin stream + small far orb (Kamehameha); staged in `_beam_half()`/`_beam_strip()`/`_beam_orb()` in `level.gd`.
 - Files: `godot/hula/scripts/fight/moves_jeff.gd` (o.neutral clip + hit=[]), `states/attack.gd` (calls L.rainbow_beam at frame 8), `level.gd` (var beams, rainbow_beam(), _beams(), sfx key `rainbow_beam`), `qa.gd` (`jeffb` mode), `tools/jake_fight/build_jeff_beam_audio.py` -> `godot/hula/audio/fight/rainbow_beam{,_2}.ogg`.
 - Verified: `qa.gd fight jeffb` 5/5 PASS headless + windowed; `autori` 18/0; `play` 130/0. Frames: `E:\autori_work\jeffb\j03..j35.jpg`, sheet `E:\autori_work\jeffb_sheet2.jpg`.
 

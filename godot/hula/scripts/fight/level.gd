@@ -545,22 +545,70 @@ func diva_flash(b) -> void:      # Jeff Neutral B: Vogue spotlight shockwave tha
 func _clear_beams() -> void:
 	for q in beams: (q.n as Node).queue_free()
 	beams = []
-func rainbow_beam(b) -> void:      # Jeff Neutral B: right arm thrust out, left hand on hip, a rainbow laser out of his right wrist
+func _beam_mat(col: Color, a: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = Color(col.r, col.g, col.b, a)
+	m.emission_enabled = true; m.emission = col; m.emission_energy_multiplier = 2.2; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.set_meta("a0", a)
+	return m
+func _beam_half(x: float) -> float:      # widest at the wrist ball, pinching to a thin stream that flares into the far orb
+	var K := [[0.0, .44], [.55, .42], [1.05, .29], [1.9, .165], [3.1, .095], [6.0, .066], [11.6, .072], [12.5, .10]]
+	for i in range(K.size() - 1):
+		if x <= float(K[i + 1][0]):
+			var t: float = clampf((x - float(K[i][0])) / (float(K[i + 1][0]) - float(K[i][0])), 0.0, 1.0)
+			return lerpf(float(K[i][1]), float(K[i + 1][1]), t * t * (3.0 - 2.0 * t))
+	return float(K[K.size() - 1][1])
+func _beam_strip(reach: float, dir: int, top: Callable, bot: Callable, mat: StandardMaterial3D, z: float, segs: int = 44) -> MeshInstance3D:
+	var im := ImmediateMesh.new(); im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var px: float = 0.0; var pt: float = float(top.call(0.0)); var pb: float = float(bot.call(0.0))
+	for j in range(1, segs + 1):
+		var x: float = reach * float(j) / float(segs)
+		var t: float = float(top.call(x)); var bt: float = float(bot.call(x))
+		var ax: float = float(dir) * px; var bx: float = float(dir) * x
+		im.surface_add_vertex(Vector3(ax, pt, z)); im.surface_add_vertex(Vector3(bx, t, z)); im.surface_add_vertex(Vector3(ax, pb, z))
+		im.surface_add_vertex(Vector3(bx, t, z)); im.surface_add_vertex(Vector3(bx, bt, z)); im.surface_add_vertex(Vector3(ax, pb, z))
+		px = x; pt = t; pb = bt
+	im.surface_end()
+	var h := MeshInstance3D.new(); h.mesh = im; h.material_override = mat; h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return h
+func _beam_orb(radius: float, at: Vector3, col: Color, a: float, energy: float, root: Node3D) -> void:
+	var sp := SphereMesh.new(); sp.radius = radius; sp.height = radius * 2.0; sp.radial_segments = 20; sp.rings = 10
+	var m := _beam_mat(col, a); m.emission_energy_multiplier = energy
+	var h := MeshInstance3D.new(); h.mesh = sp; h.material_override = m; h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; h.position = at; root.add_child(h)
+func rainbow_beam(b) -> void:      # Jeff Neutral B: one-handed wrist blast — a white flare with rainbow spikes at his right wrist, tapering to a thin stream and a far orb
 	var dir: int = 1 if b.face > 0 else -1
 	var p0: Vector3 = b.rig.pts.get(b.nm("RH"), Vector3(b.pos.x + b.face * .9, b.pos.y + 1.25, .2))
 	var start := Vector2(p0.x + dir * .05, p0.y); var reach := 12.5; var endp := Vector2(start.x + dir * reach, start.y)
 	var cols := [Color("ff2e3f"), Color("ff8a1f"), Color("ffe83a"), Color("42e85f"), Color("35b8ff"), Color("5660ff"), Color("b44cff")]
 	var root := Node3D.new(); root.position = Vector3(start.x, start.y, .28); world.add_child(root)
-	var hgt := .115
-	for i in cols.size():
-		var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = cols[i]
-		m.emission_enabled = true; m.emission = cols[i]; m.emission_energy_multiplier = 2.2; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		var h := MeshInstance3D.new(); var bx := BoxMesh.new(); bx.size = Vector3(reach, hgt, .16); h.mesh = bx; h.material_override = m
-		h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; h.position = Vector3(dir * reach * .5, (cols.size() - 1) * .5 * hgt - i * hgt, 0.0); root.add_child(h)
-	var cm := StandardMaterial3D.new(); cm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; cm.albedo_color = Color(1, 1, 1, .95)
-	cm.emission_enabled = true; cm.emission = Color.WHITE; cm.emission_energy_multiplier = 2.6; cm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	var core := MeshInstance3D.new(); var cb := BoxMesh.new(); cb.size = Vector3(reach, .045, .2); core.mesh = cb; core.material_override = cm
-	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; core.position = Vector3(dir * reach * .5, 0.0, .02); root.add_child(core)
+	var nb: int = cols.size(); var band: float = 2.0 / float(nb)
+	for i in nb:
+		var m := _beam_mat(cols[i], 1.0); m.emission_energy_multiplier = 1.35
+		var lo: float = -1.0 + band * float(i) - 0.02; var hi: float = lo + band + 0.04
+		root.add_child(_beam_strip(reach, dir, func(x: float) -> float: return _beam_half(x) * hi, func(x: float) -> float: return _beam_half(x) * lo, m, 0.0))
+	var cm := _beam_mat(Color.WHITE, .95); cm.emission_energy_multiplier = 2.6
+	root.add_child(_beam_strip(reach, dir, func(x: float) -> float: return _beam_half(x) * 0.22, func(x: float) -> float: return -_beam_half(x) * 0.22, cm, 0.03))
+	# muzzle: white ball + halo + ring of rainbow spikes flaring out around the wrist (Frieza-style)
+	var bc := Vector2(float(dir) * .20, 0.0)
+	_beam_orb(.46, Vector3(bc.x, 0, .05), Color.WHITE, .92, 2.8, root)
+	_beam_orb(.64, Vector3(bc.x, 0, .04), Color("fff3a8"), .28, 1.6, root)
+	var sp_im: Array[ImmediateMesh] = []
+	for i in nb:
+		var im := ImmediateMesh.new(); im.surface_begin(Mesh.PRIMITIVE_TRIANGLES); sp_im.append(im)
+	for j in 18:
+		var ang: float = TAU * float(j) / 18.0 + 0.13
+		var dv := Vector2(cos(ang), sin(ang)); var pv := Vector2(-dv.y, dv.x)
+		var r0: float = 0.32 + rng.randf_range(-.03, .05); var r1: float = rng.randf_range(0.80, 1.24)
+		var wv: float = rng.randf_range(0.045, 0.09)
+		var va: Vector2 = bc + dv * r0 + pv * wv * 1.6; var vb: Vector2 = bc + dv * r0 - pv * wv * 1.6; var tip: Vector2 = bc + dv * r1
+		var im: ImmediateMesh = sp_im[j % nb]
+		im.surface_add_vertex(Vector3(va.x, va.y, .06)); im.surface_add_vertex(Vector3(tip.x, tip.y, .06)); im.surface_add_vertex(Vector3(vb.x, vb.y, .06))
+	for i in nb:
+		sp_im[i].surface_end()
+		var sm := MeshInstance3D.new(); sm.mesh = sp_im[i]; sm.material_override = _beam_mat(cols[i], 1.0); (sm.material_override as StandardMaterial3D).emission_energy_multiplier = 2.4
+		sm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(sm)
+	# far end: small white orb with a soft halo (Kamehameha tip)
+	_beam_orb(.30, Vector3(float(dir) * (reach - .08), 0, .04), Color.WHITE, .95, 2.8, root)
+	_beam_orb(.46, Vector3(float(dir) * (reach - .08), 0, .03), Color("dff1ff"), .26, 1.6, root)
 	root.scale = Vector3(.02, .25, .25)
 	beams.append({"n": root, "life": .42, "max": .42, "by": b, "dir": dir, "x": start.x, "y": start.y, "reach": reach, "cols": cols})
 	fx.ring(start, 0.55, Color.WHITE); fx.burst(start, Color.WHITE, 10, 7.0)
@@ -583,9 +631,11 @@ func _beams() -> void:
 		var ext: float = 1.0 - pow(1.0 - clampf(age / 0.07, 0.0, 1.0), 3.0)
 		var th: float = clampf(age / 0.045, 0.0, 1.0) * clampf(q.life / 0.10, 0.0, 1.0) * (0.88 + 0.12 * sin(clock * 58.0 + float(q.y) * 2.0))
 		var n: Node3D = q.n; n.scale = Vector3(maxf(0.02, ext), maxf(0.05, th), maxf(0.05, th))
+		var fade: float = clampf(pow(k, 0.35), 0.0, 1.0)
 		for h in n.get_children():
 			var mm: StandardMaterial3D = (h as MeshInstance3D).material_override as StandardMaterial3D
-			var c := mm.albedo_color; c.a = clampf(pow(k, 0.35), 0.0, 1.0); mm.albedo_color = c
+			if mm == null: continue
+			var c := mm.albedo_color; c.a = float(mm.get_meta("a0", 1.0)) * fade; mm.albedo_color = c
 		if q.life > 0.06 and int(q.life * 60.0) % 2 == 0:
 			var qc: Array = q.cols
 			for _i in 3:
