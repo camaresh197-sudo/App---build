@@ -347,17 +347,14 @@ func _laces() -> void:
 			var mid: Vector3 = k + across * (x * .09) + Vector3(0, -.035, .04); var end: Vector3 = k + across * (x * .21) + Vector3(0, 0, .06); end.y = .012
 			if tie < 13.0: lines.append([k, mid, end])      # untied, lying out to the side
 			else:
-				var spare := smoothstep(36.0, 46.0, tie)      # past the hand at first; once it loops, the spare end comes off the knot
 				var w := .032 * smoothstep(36.0, 46.0, tie)      # the lace doubles into a loop on his fingers
 				if w > .002:      # a small loop; past it the lace runs on to his fist
 					var tip := k + (f - k).limit_length(.095)
 					lines.append(_loop(k, tip, w))
 					if tip.distance_to(f) > .001: lines.append([tip, f])
 				else: lines.append([k, f])
-				var from: Vector3 = f.lerp(k, spare)
-				var hang: Vector3 = f + across * (x * .045) + Vector3(0, -.07, .02); hang.y = maxf(hang.y, .012)
-				var bend: Vector3 = from.lerp(hang, .5).lerp(_tail(k, x)[1], spare)
-				lines.append([from, bend, hang.lerp(_tail(k, x)[2], spare)])
+				var hang: Vector3 = f + across * (x * .04) + Vector3(0, -.06, .02); hang.y = maxf(hang.y, .012)
+				lines.append([f, hang])      # the one spare end on this side: past his fist until he lets go
 		elif bow:
 			lines.append(_loop(k, rest.call(x * .072), .025)); lines.append(_tail(k, x))
 	var n := 0
