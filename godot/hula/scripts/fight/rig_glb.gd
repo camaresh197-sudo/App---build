@@ -182,6 +182,8 @@ func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
 		var f: Vector3 = r[3]; var outw: Vector3 = -hin * s      # palm in, thumb up: the back of the hand looks outward, along the hinge
 		var bh := outw.rotated(f, tw)
 		if grip.has(q[2]): var wq: Quaternion = Grips.wrist(f, sk.global_transform.basis.inverse() * (grip[q[2]][2] as Vector3), grip[q[2]][1]); f = wq * f; bh = wq * bh
+		var wb: float = deg_to_rad(a[43 + o]) if a.size() > 44 else 0.0      # wrist bend: + tips the hand back toward the back-of-hand side (palm pushes forward at 90)
+		if wb != 0.0: f = f.rotated(f.cross(bh).normalized(), wb)
 		var hb := fr(f, bh) * fr(d2, back).transposed()
 		Q[NM["hand_" + sd]] = hb
 		if _ok("ftwist_" + sd):

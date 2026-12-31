@@ -8,8 +8,8 @@ extends RefCounted
 #  lh rh  hand from the shoulder, 1 = arm straight      el er elbow: 0 tucked down, 1 flared out, 2 up     tl tr wrist: 0 thumb up, 1 palm down, -1 palm up
 #  gl gr  fist (0 open, 1 closed)      lf rf foot (out, up, forward, m from its standing spot)   al ar toes down (deg)   yl yr toes out (deg)   sy stretch
 const CH3 := {"p": 0, "pr": 3, "sp": 6, "ch": 9, "hd": 12, "fl": 15, "lh": 18, "rh": 21, "lf": 24, "rf": 27}
-const CH1 := {"el": 30, "er": 31, "tl": 32, "tr": 33, "gl": 34, "gr": 35, "al": 36, "ar": 37, "yl": 38, "yr": 39, "hk": 40, "sy": 41, "dy": 42}
-const N := 43
+const CH1 := {"el": 30, "er": 31, "tl": 32, "tr": 33, "gl": 34, "gr": 35, "al": 36, "ar": 37, "yl": 38, "yr": 39, "hk": 40, "sy": 41, "dy": 42, "wl": 43, "wr": 44}
+const N := 45
 const DEG := [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 36, 37, 38, 39]
 
 static func blank() -> PackedFloat32Array:
@@ -73,7 +73,7 @@ static func mirror(a: PackedFloat32Array) -> PackedFloat32Array:
 	for i in [0, 4, 5, 7, 8, 10, 11, 13, 14, 16, 17]: o[i] = -a[i]
 	for i in 3:
 		o[18 + i] = a[21 + i]; o[21 + i] = a[18 + i]; o[24 + i] = a[27 + i]; o[27 + i] = a[24 + i]
-	for i in [30, 32, 34, 36, 38]: o[i] = a[i + 1]; o[i + 1] = a[i]
+	for i in [30, 32, 34, 36, 38, 43]: o[i] = a[i + 1]; o[i + 1] = a[i]
 	return o
 
 static func v3(a: PackedFloat32Array, i: int) -> Vector3: return Vector3(a[i], a[i + 1], a[i + 2])

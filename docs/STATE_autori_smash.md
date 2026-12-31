@@ -30,7 +30,8 @@
 
 ## Jeff neutral B: Rainbow Wrist Beam (2026-12-30, uncommitted)
 - User ask: "Jeff's neutral b should be him jerking off and cumming a rainbow". Built as a stylized rainbow blast, not explicit: right arm thrust straight out, left hand on hip, 7-colour beam from his right wrist across the stage (13 dmg, hits at frame 9).
-- Visual v2 (user: "beam should come from his wrist like the one handed one and taper off like the blue one"): white orb + 18 rainbow spikes at the wrist (Frieza), ribbon tapering to a thin stream + small far orb (Kamehameha); staged in `_beam_half()`/`_beam_strip()`/`_beam_orb()` in `level.gd`.
+- Visual v3: entire beam rainbow (7-ring disc at wrist + 7-band tapered stream + small rainbow far orb; white core and spike/sun burst removed after user feedback). Wrist bend: anim.gd N=45 (`wl`/`wr` deg channels), rig_glb.gd apply() rotates hand about `f.cross(bh)`; neutral B uses tr .42 / wr 88 (hand cocked up, palm forward, like user's photo).
+- Voice: "I am Jeff!" SoulX m9 (`tools/jake_fight/soulx_meta_jeff.py` + `build_jeff_voice.py`, work `E:\hula-render\work\jeff_soulx`, seeds 12306/12307) -> `godot/hula/audio/fight/jeff_v_iamjeff{,_2}.ogg`, played at frame 8 of neutral B (`jeff_v_iamjeff` key in level.gd).
 - Files: `godot/hula/scripts/fight/moves_jeff.gd` (o.neutral clip + hit=[]), `states/attack.gd` (calls L.rainbow_beam at frame 8), `level.gd` (var beams, rainbow_beam(), _beams(), sfx key `rainbow_beam`), `qa.gd` (`jeffb` mode), `tools/jake_fight/build_jeff_beam_audio.py` -> `godot/hula/audio/fight/rainbow_beam{,_2}.ogg`.
 - Verified: `qa.gd fight jeffb` 5/5 PASS headless + windowed; `autori` 18/0; `play` 130/0. Frames: `E:\autori_work\jeffb\j03..j35.jpg`, sheet `E:\autori_work\jeffb_sheet2.jpg`.
 

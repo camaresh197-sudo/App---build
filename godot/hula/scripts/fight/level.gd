@@ -213,6 +213,7 @@ func _audio() -> void:
 		"jeff_taunt": ["res://audio/pillar/vox_jeff_taunt_4.ogg", "res://audio/pillar/vox_jeff_taunt_6.ogg", "res://audio/pillar/vox_jeff_taunt_8.ogg"],
 		"jeff_smash": ["res://audio/vox/D6.ogg", "res://audio/vox/E3.ogg"],
 		"rainbow_beam": ["res://audio/fight/rainbow_beam.ogg", "res://audio/fight/rainbow_beam_2.ogg"],
+		"jeff_v_iamjeff": ["res://audio/fight/jeff_v_iamjeff.ogg", "res://audio/fight/jeff_v_iamjeff_2.ogg"],
 	}
 	for k in extra:
 		for p in extra[k]:
@@ -570,49 +571,39 @@ func _beam_strip(reach: float, dir: int, top: Callable, bot: Callable, mat: Stan
 	im.surface_end()
 	var h := MeshInstance3D.new(); h.mesh = im; h.material_override = mat; h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return h
-func _beam_orb(radius: float, at: Vector3, col: Color, a: float, energy: float, root: Node3D) -> void:
-	var sp := SphereMesh.new(); sp.radius = radius; sp.height = radius * 2.0; sp.radial_segments = 20; sp.rings = 10
-	var m := _beam_mat(col, a); m.emission_energy_multiplier = energy
-	var h := MeshInstance3D.new(); h.mesh = sp; h.material_override = m; h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; h.position = at; root.add_child(h)
-func rainbow_beam(b) -> void:      # Jeff Neutral B: one-handed wrist blast — a white flare with rainbow spikes at his right wrist, tapering to a thin stream and a far orb
+func _beam_ring_orb(radius: float, at: Vector2, cols: Array, root: Node3D, a: float, z: float) -> void:      # flat 7-ring rainbow disc (opaque)
+	var nb: int = cols.size(); var seg: int = 28
+	for i in nb:
+		var ro: float = radius * (1.0 - float(i) / float(nb)); var ri: float = radius * (1.0 - float(i + 1) / float(nb))
+		var im := ImmediateMesh.new(); im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+		for j in seg:
+			var a0: float = TAU * float(j) / float(seg); var a1: float = TAU * float(j + 1) / float(seg)
+			var d0 := Vector2(cos(a0), sin(a0)); var d1 := Vector2(cos(a1), sin(a1))
+			var ao: Vector2 = at + d0 * ro; var bo: Vector2 = at + d1 * ro; var ai: Vector2 = at + d0 * ri; var bi: Vector2 = at + d1 * ri
+			im.surface_add_vertex(Vector3(ao.x, ao.y, z)); im.surface_add_vertex(Vector3(bo.x, bo.y, z)); im.surface_add_vertex(Vector3(ai.x, ai.y, z))
+			im.surface_add_vertex(Vector3(bo.x, bo.y, z)); im.surface_add_vertex(Vector3(bi.x, bi.y, z)); im.surface_add_vertex(Vector3(ai.x, ai.y, z))
+		im.surface_end()
+		var m := _beam_mat(cols[i], a); m.emission_energy_multiplier = .85
+		var h := MeshInstance3D.new(); h.mesh = im; h.material_override = m; h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(h)
+func rainbow_beam(b) -> void:      # Jeff Neutral B: one-handed wrist blast — 100% rainbow (rings + spikes + tapered stream + far orb), no white core
 	var dir: int = 1 if b.face > 0 else -1
 	var p0: Vector3 = b.rig.pts.get(b.nm("RH"), Vector3(b.pos.x + b.face * .9, b.pos.y + 1.25, .2))
 	var start := Vector2(p0.x + dir * .05, p0.y); var reach := 12.5; var endp := Vector2(start.x + dir * reach, start.y)
-	var cols := [Color("ff2e3f"), Color("ff8a1f"), Color("ffe83a"), Color("42e85f"), Color("35b8ff"), Color("5660ff"), Color("b44cff")]
+	var cols := [Color("ff1f2e"), Color("ff7a00"), Color("ffe600"), Color("1fd83f"), Color("00c8ff"), Color("2a4dff"), Color("a020ff")]
 	var root := Node3D.new(); root.position = Vector3(start.x, start.y, .28); world.add_child(root)
 	var nb: int = cols.size(); var band: float = 2.0 / float(nb)
 	for i in nb:
-		var m := _beam_mat(cols[i], 1.0); m.emission_energy_multiplier = 1.35
+		var m := _beam_mat(cols[i], 1.0); m.emission_energy_multiplier = .72
 		var lo: float = -1.0 + band * float(i) - 0.02; var hi: float = lo + band + 0.04
 		root.add_child(_beam_strip(reach, dir, func(x: float) -> float: return _beam_half(x) * hi, func(x: float) -> float: return _beam_half(x) * lo, m, 0.0))
-	var cm := _beam_mat(Color.WHITE, .95); cm.emission_energy_multiplier = 2.6
-	root.add_child(_beam_strip(reach, dir, func(x: float) -> float: return _beam_half(x) * 0.22, func(x: float) -> float: return -_beam_half(x) * 0.22, cm, 0.03))
-	# muzzle: white ball + halo + ring of rainbow spikes flaring out around the wrist (Frieza-style)
+	# muzzle: rainbow rings at the wrist (no spike burst)
 	var bc := Vector2(float(dir) * .20, 0.0)
-	_beam_orb(.46, Vector3(bc.x, 0, .05), Color.WHITE, .92, 2.8, root)
-	_beam_orb(.64, Vector3(bc.x, 0, .04), Color("fff3a8"), .28, 1.6, root)
-	var sp_im: Array[ImmediateMesh] = []
-	for i in nb:
-		var im := ImmediateMesh.new(); im.surface_begin(Mesh.PRIMITIVE_TRIANGLES); sp_im.append(im)
-	for j in 18:
-		var ang: float = TAU * float(j) / 18.0 + 0.13
-		var dv := Vector2(cos(ang), sin(ang)); var pv := Vector2(-dv.y, dv.x)
-		var r0: float = 0.32 + rng.randf_range(-.03, .05); var r1: float = rng.randf_range(0.80, 1.24)
-		var wv: float = rng.randf_range(0.045, 0.09)
-		var va: Vector2 = bc + dv * r0 + pv * wv * 1.6; var vb: Vector2 = bc + dv * r0 - pv * wv * 1.6; var tip: Vector2 = bc + dv * r1
-		var im: ImmediateMesh = sp_im[j % nb]
-		im.surface_add_vertex(Vector3(va.x, va.y, .06)); im.surface_add_vertex(Vector3(tip.x, tip.y, .06)); im.surface_add_vertex(Vector3(vb.x, vb.y, .06))
-	for i in nb:
-		sp_im[i].surface_end()
-		var sm := MeshInstance3D.new(); sm.mesh = sp_im[i]; sm.material_override = _beam_mat(cols[i], 1.0); (sm.material_override as StandardMaterial3D).emission_energy_multiplier = 2.4
-		sm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(sm)
-	# far end: small white orb with a soft halo (Kamehameha tip)
-	_beam_orb(.30, Vector3(float(dir) * (reach - .08), 0, .04), Color.WHITE, .95, 2.8, root)
-	_beam_orb(.46, Vector3(float(dir) * (reach - .08), 0, .03), Color("dff1ff"), .26, 1.6, root)
+	_beam_ring_orb(.46, bc, cols, root, 1.0, .05)
+	# far end: small rainbow ring orb (Kamehameha tip)
+	_beam_ring_orb(.30, Vector2(float(dir) * (reach - .08), 0.0), cols, root, 1.0, .04)
 	root.scale = Vector3(.02, .25, .25)
 	beams.append({"n": root, "life": .42, "max": .42, "by": b, "dir": dir, "x": start.x, "y": start.y, "reach": reach, "cols": cols})
-	fx.ring(start, 0.55, Color.WHITE); fx.burst(start, Color.WHITE, 10, 7.0)
-	for c in cols: fx.burst(start, c, 3, 6.0)
+	for c in cols: fx.burst(start, c, 2, 5.5)
 	cam_kick(.22); flash = maxf(flash, .28); flash_c = Color("ffe93b")
 	var atk := _proj_atk(13.0, 38.0, 72.0, 24.0, 0.42, "h")
 	for o in foes(b):

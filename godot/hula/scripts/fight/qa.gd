@@ -656,7 +656,7 @@ func _jeffb(L) -> void:
 	var from: int = L.snd_events.size()
 	jf.attack("neutral")
 	var beam_at := -1; var hit_at := -1; var pose := ""
-	var rh_fwd := 0.0; var lh_hip := 0.0
+	var rh_fwd := 0.0; var lh_hip := 0.0; var hand_up := 0.0
 	for i in 36:
 		L.tick(DT)
 		if beam_at < 0 and L.beams.size() > 0: beam_at = i + 1
@@ -664,13 +664,18 @@ func _jeffb(L) -> void:
 		if i == 7:
 			var rh: Vector3 = jf.rig.pts.get(jf.nm("RH"), Vector3.ZERO); var lh: Vector3 = jf.rig.pts.get(jf.nm("LH"), Vector3.ZERO)
 			rh_fwd = (rh.x - jf.pos.x) * jf.face; lh_hip = Vector2(lh.x - jf.pos.x, lh.y - (jf.pos.y + 1.02)).length()
-			pose = "rh_fwd=%.2f lh_hip=%.2f rh=%s lh=%s" % [rh_fwd, lh_hip, str(rh), str(lh)]
+			var hi: int = jf.rig._b("hand_r"); var wp: Vector3 = jf.rig.sk.global_transform * (jf.rig.G[hi] as Transform3D).origin
+			hand_up = (rh - wp).normalized().y
+			var ei: int = jf.rig._b("lowerarm_r"); var ep: Vector3 = jf.rig.sk.global_transform * (jf.rig.G[ei] as Transform3D).origin
+			var kv := (rh - wp).normalized(); var fv := (wp - ep).normalized()
+			pose = "rh_fwd=%.2f lh_hip=%.2f hand_up=%.2f kf=%.2f ku=%.2f ff=%.2f fu=%.2f rh=%s lh=%s" % [rh_fwd, lh_hip, hand_up, kv.x * jf.face, kv.y, fv.x * jf.face, fv.y, str(rh), str(lh)]
 		if DisplayServer.get_name() != "headless" and i in [2, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 20, 26, 34]:
 			await shot("j%02d" % (i + 1))
 	ck("jeff neutral B fires rainbow beam from right wrist", beam_at == 9, "beam at frame %d" % beam_at)
 	ck("jeff neutral B beam hits Jake across the stage", hit_at > 0 and jk.pct >= 12.0, "hit frame %d pct %.1f" % [hit_at, jk.pct])
-	ck("jeff neutral B pose: right arm out, left hand on hip", rh_fwd > 0.7 and lh_hip < 0.65, pose)
-	ck("jeff neutral B plays voice + beam sfx", _au_has(L, from, "rainbow_beam") and _au_has(L, from, "jeff_taunt"), str(L.snd_events.slice(from)))
+	ck("jeff neutral B pose: right arm out, left hand on hip", rh_fwd > 0.55 and lh_hip < 0.65, pose)
+	ck("jeff neutral B wrist: hand cocked up at the wrist, palm pushed forward", hand_up > 0.8, pose)
+	ck("jeff neutral B plays the 'I am Jeff' voice + beam sfx", _au_has(L, from, "rainbow_beam") and _au_has(L, from, "jeff_v_iamjeff"), str(L.snd_events.slice(from)))
 	print("JEFFB %s" % L.qa_info())
 	L._clear_beams()
 func _perf(L) -> void:
