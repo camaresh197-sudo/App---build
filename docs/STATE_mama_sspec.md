@@ -35,4 +35,5 @@ QA (Godot 4.6.3):
   ("each controller moves its own fighter and nobody else": F[2] walking right shoves F[3] 0.11 m, unrelated).
 - `--import` exit 0, headless `--smoke` no SCRIPT ERROR.
 
-Next: commit and push to `godot` (user's go-ahead recorded in this task).
+Next: done — pushed to `origin/godot` (d59c..3e8c..ce17..587fb130): swaddled baby-doll side B replaced by Cry for Ice Cream.
+- CI: `godot-apk` run 52913287052 pending on 587fb130 (import + smoke ran clean locally before push).
