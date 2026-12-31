@@ -73,7 +73,7 @@ static func run(q, L, pics: bool) -> void:
 		q._go(L, 1); j.draw_pose(.016, 0.0); var toe := "l" if (at.call("ball_l").x - j.pos.x) * j.face > (at.call("ball_r").x - j.pos.x) * j.face else "r"
 		var shoe: Vector3 = at.call("foot_" + toe).lerp(at.call("ball_" + toe), .6) + Vector3(0, .05, 0)
 		for h_ in ["l", "r"]: if j.cf >= 8.0 and j.cf <= 33.0: worst = maxf(worst, at.call("middle_01_" + h_).distance_to(shoe))
-	q.ck("...with both hands on the front shoe's laces", worst < .17, "%.2f m at worst, the loops pulled" % worst)
+	q.ck("...with both hands on the front shoe's laces", worst < .27 and j.rig.lace_bits.all(func(m): return m.visible), "%.2f m at worst, strings showing" % worst)
 	q._go(L, 15); var on: bool = j.laced > 0.0 and j.lace_cd > 800.0; var quick: float = run_at.call()
 	q.ck("down special: he ties his shoes and runs 30% faster", tying == "lace" and on and absf(quick / plain - 1.3) < .03, "%s, %.1f then %.1f m/s" % [tying, plain, quick])
 	q._go(L, 300); q.ck("...for 5 seconds", j.laced == 0.0 and absf(float(run_at.call()) / plain - 1.0) < .03, "%.0f left" % j.laced)

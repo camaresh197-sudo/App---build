@@ -918,6 +918,7 @@ func draw_pose(dt: float, frac := 0.0) -> void:
 	# tool-made fighters copy the vaquero joint for joint, except where their own body decides: the duck, and hands on somebody else
 	if rig.get("HYBRID"): rig.gait = move_toward(rig.gait, 0.0 if clip in ["crouch", "cjab"] or not rig.grip.is_empty() or not rig.solid.is_empty() else 1.0, dt * 10.0)
 	if rig.get("laces") != null:
+		rig.bow = laced > 0.0
 		rig.laces = clampf(minf(cf - 2.0, 39.0 - cf) / 5.0, 0.0, 1.0) if clip == "lace" else 0.0
 		rig.pull = .5 - .5 * cos((cf - 8.0) * TAU / 10.0) if clip == "lace" else 0.0
 	rig.apply(a, dt if lag == 0 else 0.0001, Vector3(0, v.y, v.x * face))

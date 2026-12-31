@@ -22,6 +22,8 @@ var bk := {}                       # back of each hand at rest
 var props := {}                    # name -> Node3D (Visor, Console, PadL, PadR, GunL, GunR)
 var laces := 0.0                  # 0..1: both hands go to the front shoe (set by fighter.gd while he ties it)
 var pull := 0.0                   # 0..1: ...drawing the loops apart
+var bow := false                  # the bow stays on for as long as the speed does
+var lace_bits: Array = []         # [string l, string r, loop, loop]
 var straps := {}                   # side -> [loop round the wrist, cord to the controller]
 var hold := {"PadL": "", "PadR": "", "GunL": "", "GunR": "", "Visor": "", "Console": ""}      # where each prop is: "", "hand", "hang", "head", "front", "visor"
 var led: Array = []                # the eyes outside the visor
@@ -87,6 +89,13 @@ func build(L) -> void:
 		for q in [loop, cord]:
 			var mi := MeshInstance3D.new(); mi.mesh = q; mi.material_override = red; mi.visible = false; sk.add_child(mi); two.append(mi)
 		straps[sd] = two
+	var white := StandardMaterial3D.new(); white.albedo_color = Color("f4f1e8"); white.roughness = .7; white.emission_enabled = true; white.emission = Color("f4f1e8"); white.emission_energy_multiplier = .25
+	for i in 4:      # his shoelaces
+		var mi := MeshInstance3D.new(); mi.material_override = white; mi.visible = false; sk.add_child(mi); lace_bits.append(mi)
+		if i < 2:
+			var c := CylinderMesh.new(); c.top_radius = .007; c.bottom_radius = .007; c.height = 1.0; c.radial_segments = 6; c.rings = 0; mi.mesh = c
+		else:
+			var t := TorusMesh.new(); t.inner_radius = .028; t.outer_radius = .042; t.rings = 16; t.ring_segments = 6; mi.mesh = t
 	for q in [[Vector3(.158, .013, .152), Color("a8905e")], [Vector3(.128, .007, .112), Color("120c08")]]:      # rounded: a lid and a dark mouth
 		var bm := CylinderMesh.new(); bm.top_radius = .5; bm.bottom_radius = .5; bm.height = 1.0; bm.radial_segments = 24; bm.rings = 0; var m := StandardMaterial3D.new(); m.albedo_color = q[1]; m.roughness = .85
 		var mi := MeshInstance3D.new(); mi.mesh = bm; mi.material_override = m; sk.add_child(mi)
@@ -168,8 +177,7 @@ func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
 		var d0 := H[la] - H[ua]; var d1 := H[ha] - H[la]; var l1 := d0.length(); var l2 := d1.length(); var h0: Vector3 = (G[ua] as Transform3D).origin
 		if grip.has(q[2]): hv = hv.lerp((sk.global_transform.affine_inverse() * (grip[q[2]][0] as Vector3) - h0) / (l1 + l2), grip[q[2]][1])
 		if laces > 0.0:      # to the laces themselves, whatever his size and however much belly is in the way
-			var front := "l" if (G[ix["ball_l"]] as Transform3D).origin.z > (G[ix["ball_r"]] as Transform3D).origin.z else "r"
-			var shoe: Vector3 = (G[ix["foot_" + front]] as Transform3D).origin.lerp((G[ix["ball_" + front]] as Transform3D).origin, .6) + Vector3(s * (.035 + .08 * pull), .05 + .05 * pull, 0)
+			var shoe := knot(_front()) + Vector3(s * (.04 + .12 * pull), .02 + .09 * pull, 0)
 			var wrist: Vector3 = shoe + (h0 - shoe).normalized() * (H[ix["middle_01_" + sd]] - H[ha]).length()      # the knuckles land on it
 			hv = hv.lerp((wrist - h0) / (l1 + l2), laces)
 		var ep := A.elbow(a[30 + o], s); var r: Array = A.reach(h0, h0 + hv * (l1 + l2), l1, l2, ep)
@@ -300,6 +308,26 @@ func _props(dt: float, vel: Vector3) -> void:
 			if bag < 1.0: t.origin = (at.call(Vector3(.22, .93, .12)) as Vector3).lerp(t.origin, bag); k *= lerpf(.2, 1.0, bag)
 		mi.transform = Transform3D(t.basis * Basis.from_scale(Vector3.ONE * k), t.origin)
 	for sd in ["l", "r"]: _strap(sd)
+	_laces()
+
+func _front() -> String:
+	return "l" if (G[ix["ball_l"]] as Transform3D).origin.z > (G[ix["ball_r"]] as Transform3D).origin.z else "r"
+
+func knot(front: String) -> Vector3:      # the top of that shoe, where the laces are
+	return (G[ix["foot_" + front]] as Transform3D).origin.lerp((G[ix["ball_" + front]] as Transform3D).origin, .6) + Vector3(0, .05, 0)
+
+# the strings run from the knot to his fingers and stretch as he pulls; tied, they are a bow
+func _laces() -> void:
+	var tying := laces > .5; var k := knot(_front())
+	for i in 2:
+		var s: MeshInstance3D = lace_bits[i]; s.visible = tying
+		if tying: _rod(s, k, (G[ix["index_02_" + ("l" if i == 0 else "r")]] as Transform3D).origin)
+		var o: MeshInstance3D = lace_bits[2 + i]; o.visible = tying or bow; var x := 1.0 if i == 0 else -1.0
+		o.transform = Transform3D(Basis(Vector3(0, 0, 1), x * .35) * Basis.from_scale(Vector3(1.0, 1.0, .6)), k + Vector3(x * .036, .012, 0))
+
+func _rod(mi: MeshInstance3D, from: Vector3, to: Vector3) -> void:
+	var d := to - from; var len := maxf(d.length(), .001); var dy := d / len; var dx := dy.cross(Vector3.UP if absf(dy.y) < .9 else Vector3.RIGHT).normalized()
+	mi.transform = Transform3D(Basis(dx, dy * len, dx.cross(dy)), (from + to) * .5)
 
 # a held controller sits inside the curl of the fingers, long side across them, its face to the thumb
 func _grip(sd: String) -> Transform3D:
