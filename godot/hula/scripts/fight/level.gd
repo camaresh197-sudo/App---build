@@ -884,13 +884,6 @@ func _gift_step() -> void:
 		(q.n as Node3D).rotation = Vector3(-.25, 0.0, 0.0)
 		(q.n as Node3D).scale = Vector3.ONE * 1.45
 	gifts = gifts.filter(func(q): return q.by != null and q.by.st == "gift")
-# how long a take of the given sound is (for lines that hold a pose until the voice line finishes)
-func _snd_len(n: String) -> float:
-	var a: Array = snd.get(n, [])
-	if a.is_empty(): return 0.8
-	var t := 0.0
-	for st in a: t += (st as AudioStream).get_length()
-	return t / float(a.size())
 # Mama's side-B sob frame: call out to any foe in range. First one in is drawn in (forced "gift" state).
 func mama_cry(m, n: int) -> void:
 	if m.did.has("yelling"): return
@@ -913,7 +906,6 @@ func mama_cry(m, n: int) -> void:
 			o.vel = Vector2.ZERO; o.push = Vector2.ZERO; o.used = {}; o.charge = -1.0
 			o.act("gift", "run")
 			m.did["ss_wait"] = true; m.did["ss_gift"] = o.slot
-			m.did["ss_until"] = clock + _snd_len("mama_cry")      # she keeps sobbing her demand until the line finishes
 			var cn := _cone(); world.add_child(cn); gifts.append({"n": cn, "by": o})
 			sfx("click", m, 1.15)
 			say_at(m._mid() + Vector2(0, 1.55), "ICE CREAM!", Color("ffd0e8"))

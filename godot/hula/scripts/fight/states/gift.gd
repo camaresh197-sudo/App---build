@@ -3,7 +3,7 @@ extends "res://scripts/fight/states/state.gd"
 # moment she takes it she yells and blasts him away (level.gift_handoff -> level.mama_yell).
 const Fighter = preload("res://scripts/fight/fighter.gd")
 const OFFER_X := 2.0         # how far in front of her he stops to hand it over (keep them clearly apart)
-const OFFER_HOLD := 14.0     # frames the cone is held out before she takes it
+const OFFER_HOLD := 6.0      # frames the cone is held out: as soon as his arms are out she yells and blasts him back
 func step(me: Fighter) -> void:
 	var m = me.gift_to
 	if m == null or m.st != "attack" or m.move != "sspec" or m.hidden or m.did.has("yelling") or me.st != "gift":
@@ -31,5 +31,5 @@ func step(me: Fighter) -> void:
 		me.cf = 4.0      # hold the arms-out offering pose
 		me.rate = 1.0
 		me.gift_f += 1.0
-		if me.gift_f >= OFFER_HOLD and (me.L.clock >= float(m.did.get("ss_until", 0.0)) or me.gift_f >= 300.0):
-			me.L.gift_handoff(me, m)      # waits for her cry/demand line to finish before she grabs the cone
+		if me.gift_f >= OFFER_HOLD:
+			me.L.gift_handoff(me, m)      # the moment he holds the cone out she stops crying, yells and blasts him back

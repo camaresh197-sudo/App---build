@@ -43,17 +43,18 @@ def grab_stills(qa, clocks, events, out):
     # out-of-range cry: a mama_cry with no click/yell around it
     lonely = [c for c in cries if not any(abs(c - y) < 0.9 or abs(c - k) < 0.35 for y in yells for k in clicks)]
     made = []
-    labels = ["cries for ice cream", "holds out the cone", "hands over the cone", "she yells - knocked back", "sent flying"]
+    labels = ["cries for ice cream", "runs over with the cone", "holds out the cone", "she yells - knocked back", "sent flying"]
     # voice: SoulX-Singer mama_cry*.ogg (sobbing demand for ice cream), mama_yell*.ogg ("Wrong flavor, bitch!")
+    # she yells as soon as Jake reaches her and holds the cone out: the cry/run gap is short, the pose only ~0.1 s
     for i in range(len(yells)):
         yt = yells[i]
         ct = max([c for c in clicks if c <= yt], default=yt - 0.6)
         picks = [
-            (ct + 0.45, labels[0]),
-            (ct + min(1.2, (yt - ct) * 0.5), labels[1]),
-            (yt - 0.08, labels[2]),
-            (yt + 0.04, labels[3]),
-            (yt + 0.45, labels[4]),
+            (ct + 0.02, labels[0]),
+            (ct + (yt - ct) * 0.5, labels[1]),
+            (yt - 0.05, labels[2]),
+            (yt + 0.05, labels[3]),
+            (yt + 0.55, labels[4]),
         ]
         for k, (t, label) in enumerate(picks):
             fi = nearest_frame(clocks, t)

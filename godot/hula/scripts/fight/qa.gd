@@ -675,16 +675,16 @@ func _mamass(L) -> void:
 	ck("mama is the hero and Jake is held still", mm.who == "mama" and jk.who == Roster_.BOSS and L.phase == "fight", "%s vs %s %s" % [mm.who, jk.who, L.phase])
 	# [label, mama x, mama face, jake x, ticks to capture, expect gift]
 	var scenes: Array = [
-		["mid range", -2.6, 1, 3.0, 240, true],
-		["close range", -1.2, 1, 2.2, 240, true],
-		["out of range", -4.6, 1, 4.6, 180, false],
-		["mirrored", 2.4, -1, -3.0, 240, true],
+		["mid range", -2.6, 1, 3.0, 110, true],
+		["close range", -1.2, 1, 2.2, 110, true],
+		["out of range", -4.6, 1, 4.6, 90, false],
+		["mirrored", 2.4, -1, -3.0, 110, true],
 	]
 	for sc in scenes:
 		_ma_reset(L, sc[1], sc[2], sc[3], -int(sc[2]))
 		var from: int = L.snd_events.size()
 		var gift_seen := false; var offered := false; var yelled := false; var knocked := false; var moved := false
-		var min_sep := 99.0
+		var min_sep := 99.0; var offer_wait := 0
 		var jx0: float = jk.pos.x
 		mm.attack("sspec")
 		for i in int(sc[4]):
@@ -693,6 +693,7 @@ func _mamass(L) -> void:
 			if jk.st == "gift" and jk.gift_phase == "offer":
 				offered = true
 				min_sep = minf(min_sep, absf(jk.pos.x - mm.pos.x))      # he must stop clear of her, not in her face
+				if not yelled: offer_wait += 1                          # frames he holds the cone out before she yells
 			if mm.clip == "sspec_yell": yelled = true
 			if yelled and jk.st in ["hurt", "tumble"]: knocked = true
 			if absf(jk.pos.x - jx0) > 1.5: moved = true
@@ -702,8 +703,8 @@ func _mamass(L) -> void:
 				_au_clocks.append(L.clock)
 				_au_n += 1
 		if bool(sc[5]):
-			ck("mama side B (%s): cries, Jake stops clear of her and hands over a cone, her yell knocks him back with sound" % sc[0], gift_seen and offered and min_sep >= 1.7 and yelled and knocked and jk.pct >= 10.0 and _au_has(L, from, "mama_cry") and _au_has(L, from, "mama_yell") and _au_has(L, from, "hit_h"),
-				"gift=%s offer=%s sep=%.2f yell=%s knocked=%s jake=%.0f%% moved=%s" % [gift_seen, offered, min_sep, yelled, knocked, jk.pct, moved])
+			ck("mama side B (%s): cries, Jake stops clear of her and holds out a cone, she yells right then and knocks him back with sound" % sc[0], gift_seen and offered and min_sep >= 1.7 and offer_wait >= 1 and offer_wait <= 10 and yelled and knocked and jk.pct >= 10.0 and _au_has(L, from, "mama_cry") and _au_has(L, from, "mama_yell") and _au_has(L, from, "hit_h"),
+				"gift=%s offer=%s sep=%.2f hold=%d yell=%s knocked=%s jake=%.0f%% moved=%s" % [gift_seen, offered, min_sep, offer_wait, yelled, knocked, jk.pct, moved])
 		else:
 			ck("mama side B (%s): nobody in range, she just cries and nobody is knocked back" % sc[0], not gift_seen and not yelled and jk.pct == 0.0 and absf(jk.pos.x - jx0) < 0.2 and _au_has(L, from, "mama_cry") and not _au_has(L, from, "mama_yell"),
 				"gift=%s yell=%s jake=%.0f%% dx=%.2f" % [gift_seen, yelled, jk.pct, jk.pos.x - jx0])

@@ -12,14 +12,15 @@ Confirmed:
   `me.did.has("yelling")` the move waits for the `"yell"` frame count (28) and sspec sfx stop (yell clip has its own).
 - `godot/hula/scripts/fight/level.gd`: `mama_cry(m, n)` tears = `fx.rise_dot` at the head on every 3rd cry frame
   (cry window [2, 170] frames so tears keep falling while she waits); between cry[0] and cry[1] the first grounded
-  foe within `GIFT_RANGE` 6.5 is put in `gift` state with a cone and she records `ss_until = clock + mean length of
-  mama_cry takes` (`_snd_len`); `_gift_step()` pins the cone to his right hand; `gift_handoff()` -> `mama_yell(m)`
+  foe within `GIFT_RANGE` 6.5 is put in `gift` state with a cone; `_gift_step()` pins the cone to his right hand;
+  `gift_handoff()` -> `mama_yell(m)`
   plays `sspec_yell`, sfx `mama_yell` 1.25, cam kick/flash/rings/burst and `strike(..., MAMA_YELL, ...)` on foes
   within 3.6 or still holding a cone. `attacks/mama/yell_blast.tres`: 18 dmg, bkb 58, kbg 92, angle 32, radius 3.2, "h".
   `THROUGH` / `busy()` include gift; endings call `clear_gift()`.
-- `godot/hula/scripts/fight/states/gift.gd`: forced foe state. Runs to `mama.x + face*OFFER_X` (2.0), then holds
-  the arms-out pose (`grab` clip f4) for `OFFER_HOLD` 14 frames minimum and until `clock >= ss_until` (her cry line
-  has finished; hard cap 300 frames); either path ends in `gift_handoff`. No input.
+- `godot/hula/scripts/fight/states/gift.gd`: forced foe state. Runs to `mama.x + face*OFFER_X` (2.0), holds the
+  arms-out pose (`grab` clip f4) for `OFFER_HOLD` 6 frames (0.1 s), then `gift_handoff`: she stops crying the
+  moment he reaches her with the cone out, yells and knocks him back (no waiting for the cry audio to finish; user
+  12-31). No input.
 - `godot/hula/scripts/fight/states/attack.gd`: the generated `frames_*.tres` animations carry a `.:move_over`
   key at `"end"` (f48), which sets `move_over = true` through the AnimationPlayer regardless of the state script.
   While `move == "sspec"` and `did.ss_wait` (and not yet yelling) the state now forces `move_over = false` each
@@ -27,10 +28,11 @@ Confirmed:
   and the gift ended before the offer/yell). Once `did.yelling` is set, `n >= yell` ends the move as before.
 - `godot/hula/scripts/fight/rig_glb.gd`: her facial pose during sspec = "sad" + blink/squint; yell = "yell";
   gift state face = "happy".
-- `godot/hula/audio/fight/mama_cry*.ogg` (3 takes) and `mama_yell*.ogg` (3 takes) from **SoulX-Singer** with the
-  VocalSet female7 `row_straight` reference (CC BY 4.0; `tools/jake_fight/soulx_meta_mama.py`,
-  `tools/jake_fight/build_mama_voice.py`, `tools/scratch/soulx/f7_row_straight_align.json`, takes in
-  `E:\hula-render\work\mama_soulx\out_s12306..12308`). Cry lines: sobbing while demanding ice cream; yell lines:
+- `godot/hula/audio/fight/mama_cry*.ogg` (3 takes, 2.67/2.93/2.68 s) and `mama_yell*.ogg` (2 takes, 1.64/1.80 s) from
+  **SoulX-Singer** with the VocalSet female7 `row_straight` reference (CC BY 4.0;
+  `tools/jake_fight/soulx_meta_mama.py`, `tools/jake_fight/build_mama_voice.py`,
+  `tools/scratch/soulx/f7_row_straight_align.json`, takes in `E:\hula-render\work\mama_soulx\out_s12306..12307`).
+  No speed-up of her voice (user 12-31). Cry lines: sobbing while demanding ice cream; yell lines:
   "Wrong flavor, bitch!". Both registered in `level.gd _audio()`; `mama_` counts as vox there (a new line stops the
   previous one and pitch stays 1.0), so sspec fires a single `mama_cry` at frame 3 and the yell cuts it off.
 - Foe keeps his distance: `states/gift.gd` `OFFER_X` = 2.0 (was 1.12) so he stops clear of her; `qa mamass` checks
@@ -39,11 +41,11 @@ Confirmed:
   Obsolete melee hit resource `attacks/mama/sspec.tres` stays removed; yell hit is `attacks/mama/yell_blast.tres`.
 
 QA (Godot 4.6.3):
-- `qa fight mamass` (new mode `_mamass` in `qa.gd`): 5 PASS / 0 FAIL. Captures 450 frames (30 fps) into
+- `qa fight mamass` (new mode `_mamass` in `qa.gd`): 5 PASS / 0 FAIL. Captures 210 frames (30 fps) into
   `E:\autori_work\qa_mamass_cry\`; scenes: mid range, close range, out of range (nobody comes), mirrored.
   Checks gift + offer + yell + knockback + 18% + sounds (mama_cry, mama_yell, hit_h) or nobody for out of range,
-  and offer separation >= 1.7 m (actual 2.00).
-- `tools/jake_fight/build_mama_qa.py` rebuilt for this move: `E:\autori_work\mama_side_b.mp4` (15.0 s, 450 frames,
+  offer separation >= 1.7 m (actual 2.00) and arms-out hold <= 10 frames (actual 6).
+- `tools/jake_fight/build_mama_qa.py` rebuilt for this move: `E:\autori_work\mama_side_b.mp4` (7.0 s, 210 frames,
   replayed sound mix `mix.wav`, 19/19 events placed), `E:\autori_work\mama_side_b_sheet.jpg`,
   `E:\autori_work\stills\*.jpg` (16 stills).
 - `qa fight mamababy` 18/0; `qa fight cannon` 6/0; `qa fight party` 68 PASS / 1 pre-existing FAIL
