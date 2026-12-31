@@ -445,10 +445,12 @@ func _ground_actions() -> bool:
 		act("charge"); L.sfx("charge", self); return true
 	if cmd.peek("jump") and not cmd.tap_jump and (cmd.peek("attack", 1) or cmd.peek("smash", 1)):
 		cmd.take("jump"); tap_jumped = false; act("squat"); return true      # Jump button + Attack/Smash together: instant short-hop aerial
+	if cmd.take("special") and _special():
+		cmd.take("smash")      # smash stick + special: the special takes the smash stick's way, and the smash press is used up
+		return true
 	if cmd.take("smash"):
 		if cmd.tap_jump: cmd.take("jump")
 		_smash(cmd.aim if cmd.aim.length() > 0.2 else (s if s.length() > 0.2 else Vector2(face, 0) * 0.3)); return true
-	if cmd.take("special") and _special(): return true
 	if cmd.take("gun") and C.has("gun"):
 		if foe: _turn_to(foe.pos.x)
 		attack("guns2" if powered > 0.0 else "gun"); return true
@@ -496,6 +498,7 @@ func _turn_to(x: float) -> void:
 # X: on the spot, to the side, up and down; the same four on the ground and in the air
 func _special() -> bool:
 	var s := cmd.stick
+	if s.length() < 0.35 and cmd.smash.length() >= 0.35: s = cmd.smash      # the smash stick picks the way too (C-stick / gold stick + special)
 	if s.length() < 0.35:
 		if C.has("neutral"):
 			if bites <= 0 and C.neutral.has("eat"): L.sfx("click", self); return false      # none left
@@ -604,8 +607,10 @@ func _air_actions() -> bool:
 	if L.holding(self) and (cmd.peek("attack") or cmd.peek("grab")): cmd.take("attack"); cmd.take("grab"); L.throw_item(self); play("throwf"); return true
 	if cmd.peek("grab") and L.can_take(self, true): cmd.take("grab"); L.take_item(self); return true
 	if cmd.take("grab"): grab(); return true
+	if cmd.take("special") and _special():
+		cmd.take("smash")
+		return true
 	if cmd.take("smash"): _aerial(cmd.aim if cmd.aim.length() > 0.2 else s); return true
-	if cmd.take("special") and _special(): return true
 	if cmd.take("gun") and C.has("gunair"):
 		if foe: _turn_to(foe.pos.x)
 		attack("gunair"); return true

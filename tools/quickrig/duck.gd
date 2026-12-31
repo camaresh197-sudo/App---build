@@ -16,7 +16,7 @@ static func crouch(S: PackedFloat32Array) -> Dictionary:
 # a quick poke from the duck that never stands him up: attack while already crouching
 static func jab(S: PackedFloat32Array) -> Dictionary:
 	var out := {"p": V(0, -.58, .10), "pr": V(14, 6, 0), "sp": V(24, 14, 0), "ch": V(16, 34, 0), "rh": V(-.10, .0, .99), "er": .4, "gr": 1.0}
-	return {"sfx": [[3, "slap"]], "tr": [["RH", 4, 9]],
+	return {"sfx": [[3, "slap"]], "tr": [["RH", 4, 9]], "hb": [[5, 8]], "end": 19,
 		"clip": A.clip(S, [[0, pose()], [2, {"p": V(0, -.58, -.16), "ch": V(14, -12, 0), "rh": V(.10, -.15, .10), "gr": 1.0}], [5, out, "x"], [9, {}], [18, pose()]], false, 2)}
 
 # how high his hurtbox reaches in this pose

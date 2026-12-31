@@ -706,7 +706,7 @@ def install_fighter(game_dir, key, glb_path, meta, force=False, log=None, displa
         fh.write(mv)
     written.append(moves_path)
 
-    # 4. frames_<key>.tres + attacks/<key>/*.tres, the vaquero's
+    # 4. frames_<key>.tres (template fallback; rebuilt from moves_<key>.gd below) + attacks/<key>/*.tres, the vaquero's
     src_frames = os.path.join(fight_dir, "frames_%s.tres" % MOVES_TEMPLATE)
     dst_frames = os.path.join(fight_dir, "frames_%s.tres" % key)
     shutil.copyfile(src_frames, dst_frames)
@@ -725,6 +725,14 @@ def install_fighter(game_dir, key, glb_path, meta, force=False, log=None, displa
     roster_new = patch_roster(roster_txt, key, roster_entry_line(key, meta, display_name), force=force)
     with open(roster_path, "w", encoding="utf-8", newline="") as fh:
         fh.write(roster_new)
+    # 5b. frames_<key>.tres is generated from moves_<key>.gd (timing lives only in the moves file)
+    try:
+        import frames as frames_tool
+        if frames_tool.build(game_dir, [key], verbose=bool(log)) != 0 and log:
+            log("fight install: WARNING frames_%s.tres not rebuilt; run python tools/quickrig/frames.py %s" % (key, key))
+    except Exception as e:
+        if log:
+            log("fight install: WARNING frames_%s.tres left as template (%s); run python tools/quickrig/frames.py %s" % (key, e, key))
     result = {"key": key, "game_dir": game_dir, "files": written, "roster": roster_path}
     # 6. optional clothes colour jobs (tools/jake_fight/dye.py)
     if dye_jobs:

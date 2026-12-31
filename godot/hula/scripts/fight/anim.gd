@@ -41,6 +41,57 @@ static func clip(stance: PackedFloat32Array, keys: Array, loop := false, blend :
 	o.t = ts; o.n = float(keys[-1][0])
 	return o
 
+# Retime one whole move uniformly to `total` frames. A move entry in moves_*.gd sets "len": N and
+# roster.clips() calls this before caching, so the pose clip, "end", hit windows "hb" and every
+# frame-numbered event in the dict stay in step (frames_*.tres is generated from the retimed move).
+const RT_FRAME := ["end", "hold", "iasa", "trap", "quake_at", "rainbow_beam", "pat_charge", "pat_geyser", "baby", "cut_cord", "call_baby", "diva_flash"]
+const RT_RANGE := ["flurry", "puke", "sick", "belly", "inv", "draw", "aim", "disco_jet", "chili_dog", "runs", "eat"]   # every entry is a frame
+const RT_LIST := ["shots"]                                                                                   # [frame, ...]
+static func retime(mv: Dictionary, total: float) -> void:
+	var c: Dictionary = mv.clip
+	var cur := float(mv.get("end", c.n))
+	if cur <= 0.0 or total <= 0.0 or is_equal_approx(cur, total): return
+	var k := total / cur
+	var nt := PackedFloat32Array(); nt.resize(c.t.size())
+	for i in c.t.size(): nt[i] = float(c.t[i]) * k
+	c.t = nt; c.n = float(c.n) * k
+	for key in RT_FRAME:
+		if mv.has(key): mv[key] = roundi(float(mv[key]) * k)
+	for key in RT_RANGE:
+		if mv.has(key):
+			var a: Array = (mv[key] as Array).duplicate()
+			for i in a.size():
+				if a[i] is String: continue
+				a[i] = roundi(float(a[i]) * k)
+			mv[key] = a
+	for key in RT_LIST:
+		if mv.has(key):
+			var l: Array = []
+			for v in mv[key]: l.append(roundi(float(v) * k))
+			mv[key] = l
+	for key in ["lunge", "warp"]:      # [from, to, last value is not a frame]
+		if mv.has(key):
+			var g: Array = (mv[key] as Array).duplicate()
+			g[0] = roundi(float(g[0]) * k); g[1] = roundi(float(g[1]) * k); mv[key] = g
+	if mv.has("proj"):                 # [frame, name]
+		var pj: Array = (mv["proj"] as Array).duplicate()
+		pj[0] = roundi(float(pj[0]) * k); mv.proj = pj
+	if mv.has("hb"):
+		for w in mv.hb:
+			if w is Array and w.size() == 2:
+				var on := maxi(0, roundi(float(w[0]) * k))
+				w[0] = on; w[1] = maxi(on + 1, roundi(float(w[1]) * k))
+	if mv.has("sfx"):
+		for s in mv.sfx:
+			if s is Array and s.size() > 0: s[0] = roundi(float(s[0]) * k)
+	if mv.has("vel"):
+		for v in mv.vel:
+			if v is Array and v.size() > 0: v[0] = roundi(float(v[0]) * k)
+	if mv.has("tr"):
+		for t in mv.tr:
+			if t is Array and t.size() >= 3:
+				t[1] = roundi(float(t[1]) * k); t[2] = roundi(float(t[2]) * k)
+
 static func ease_f(e: String, x: float) -> float:
 	match e:
 		"l": return x

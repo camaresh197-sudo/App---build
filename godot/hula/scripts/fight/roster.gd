@@ -31,7 +31,13 @@ static func next(who: String, d: int, coop := false) -> String:
 static var _clip_cache := {}
 static func moves(who: String): return load("res://scripts/fight/moves_%s.gd" % who)
 static func clips(who: String) -> Dictionary:
-	if not _clip_cache.has(who): _clip_cache[who] = moves(who).clips()
+	if not _clip_cache.has(who):
+		var c: Dictionary = moves(who).clips()
+		var A = preload("res://scripts/fight/anim.gd")
+		for m in c:
+			var mv = c[m]
+			if mv is Dictionary and mv.has("clip") and mv.has("len"): A.retime(mv, float(mv["len"]))
+		_clip_cache[who] = c
 	return (_clip_cache[who] as Dictionary).duplicate()
 static func frames(who: String): return load("res://scripts/fight/frames_%s.tres" % who)
 static func rig(who: String): return load("res://scripts/fight/rig_%s.gd" % who).new()

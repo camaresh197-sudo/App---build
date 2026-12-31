@@ -10,11 +10,19 @@ Give the AI these two files and the one move's own pieces, nothing else:
 
 A move is:
 1. **Stats** `attacks/<who>/<move>.tres`: damage, base knockback, growth, launch angle, radius, bone, id, effect. Edit in the Inspector.
-2. **Timing** the animation `<move>` in `frames_<who>.tres`: `Hitbox/HitN:disabled` false while hit N is on, `.:move_over`
-   true on the last frame. Times are frame/60. Keep the tracks Continuous + Nearest (Discrete is wrong when seeking back).
+2. **Timing** its entry in `moves_<who>.gd` (the one place for it):
+   - the pose clip's last key = full clip length in frames (60/s)
+   - `"end": N` = frame the move releases him, if not the clip's last key (optional)
+   - `"hb": [[on, off], ...]` = one `[on, off)` hit window per hit, in the same order as `attacks/<who>/<move>*.tres`
+   - `"len": N` = retime the whole move uniformly to N frames (pose keys, `end`, `hb`, sounds, trails, shots, movement events)
+   Then run `python tools/quickrig/frames.py [who]` to rebuild `frames_<who>.tres` from every move's `hb`/`end`/clip
+   (`--check` fails while any file is stale; new fighters in `roster.gd` are picked up automatically). Never hand-edit
+   `frames_<who>.tres`: generated tracks are `Hitbox/HitN:disabled` (false while hit N is on) and `.:move_over` (true on
+   the last frame), Continuous + Nearest, times frame/60.
 3. **Look and feel** its entry in `moves_<who>.gd`: pose clip, sounds, trails, movement. No damage numbers, no hit frames.
 
-`states/attack.gd` runs every move; `fighter.gd` picks which move a button gives.
+`states/attack.gd` runs every move; `fighter.gd` picks which move a button gives. `roster.clips()` applies `"len"`
+(through `anim.retime`) once per fighter, so runtime poses and `frames_*.tres` always agree.
 
 The grab is not an attack move: its timing, hold length and throw paths are constants at the top of `states/grab.gd`, its
 poses are `grabs()` in `moves_hero.gd` (both fighters), and only its damage and knockback are in `attacks/<who>/pummel.tres`

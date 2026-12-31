@@ -602,7 +602,7 @@ func rainbow_beam(b) -> void:      # Jeff Neutral B: one-handed wrist blast — 
 	# far end: small rainbow ring orb (Kamehameha tip)
 	_beam_ring_orb(.30, Vector2(float(dir) * (reach - .08), 0.0), cols, root, 1.0, .04)
 	root.scale = Vector3(.02, .25, .25)
-	beams.append({"n": root, "life": .55, "max": .55, "by": b, "dir": dir, "x": start.x, "y": start.y, "reach": reach, "cols": cols})
+	beams.append({"n": root, "life": .66, "max": .66, "by": b, "dir": dir, "x": start.x, "y": start.y, "reach": reach, "cols": cols})
 	for c in cols: fx.burst(start, c, 2, 5.5)
 	cam_kick(.22); flash = maxf(flash, .28); flash_c = Color("ffe93b")
 	var atk := _proj_atk(8.0, 22.0, 30.0, 35.0, 0.42, "h")
