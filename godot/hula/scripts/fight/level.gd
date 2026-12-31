@@ -821,12 +821,12 @@ func on_finish() -> void:
 	if vp: vp.render_target_update_mode = SubViewport.UPDATE_DISABLED      # the last picture stays behind the result
 
 # ---------------------------------------------------------------- picture
-# phones (user, 2026-12-30: "720p for four fighters, 1080p for two"): lines of picture per line of the 360 the game is laid out in, never more than the screen has
-static func render_scale(phone: bool, n: int, screen: int, fh: float) -> float:
+# phones (user: "1080p for two", then "Make four player 1080p"): 1080 lines however many fight, as lines of picture per line of the 360 the game is laid out in, never more than the screen has
+static func render_scale(phone: bool, screen: int, fh: float) -> float:
 	if not phone: return 2.0
-	return clampf(minf(1080.0 if n <= 2 else 720.0, float(screen)) / fh, 1.35, 3.0)
+	return clampf(minf(1080.0, float(screen)) / fh, 1.35, 3.0)
 func draw_bg(R: float) -> void:
-	var sc: float = get_meta("scale", render_scale(mobile, fighters.size(), DisplayServer.window_get_size().y, m.FH)); var s := Vector2i(clampi(int(R * sc), 480, 2560 if mobile else 1544), clampi(int(m.FH * sc), 270, 1080 if mobile else 720)); if vp.size != s and not finished: vp.size = s
+	var sc: float = get_meta("scale", render_scale(mobile, DisplayServer.window_get_size().y, m.FH)); var s := Vector2i(clampi(int(R * sc), 480, 2560 if mobile else 1544), clampi(int(m.FH * sc), 270, 1080 if mobile else 720)); if vp.size != s and not finished: vp.size = s
 	m.draw_texture_rect(vp.get_texture(), Rect2(0, 0, R, m.FH), false)
 func draw_field(_R: float) -> void: pass
 func to_screen(p: Vector2, R: float) -> Vector2:
