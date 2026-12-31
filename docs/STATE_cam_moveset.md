@@ -26,5 +26,7 @@ indoor overhead-slap sparring clip, mustachioed brawler clip, skipping kid clip)
   `python tools/fighters/patch_cam_glb.py`.
 
 ## Open
-- Uncommitted work in `E:\wt_autori_push`; push to `godot` only on user go-ahead.
+- None. Committed and pushed to `godot` as `4fe6fd4b`.
 - Other fighters' untracked `.import`/extracted textures in the worktree were left alone (not mine).
+- Re-run headless (`fight cam` without `pics`): 8/8 PASS (rig_jake prints a headless texture error, harmless).
+- Next step if wanted: record video of his moveset (`qa_video_cam.gd` style) with a display for motion review.
