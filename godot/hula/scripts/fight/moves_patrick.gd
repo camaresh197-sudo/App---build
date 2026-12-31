@@ -1,6 +1,6 @@
 extends RefCounted
 # Patrick's unique moveset (heavy starfish showman from boss.gd):
-#   Neutral X: T-Shirt Cannon   Side X: 115 mph Overhand Turd Lob   Up X: Starfish Sky-Slam   Down X: Heavy Belly Ram
+#   Neutral B: Chargeable Shit Throw   Side B: T-Shirt Cannon   Up B: Mud-Geyser Catapult   Down B: Heavy Belly Ram
 #   Unique smashes (The Groin Punch fsmash, Starfish Clap usmash, Double Booty Spank dsmash), Shoulder Tackle dashatk, Starfish Meteor dair, Pointy Headbutt uair.
 const A = preload("res://scripts/fight/anim.gd")
 const AttackData = preload("res://scripts/fight/attack_data.gd")
