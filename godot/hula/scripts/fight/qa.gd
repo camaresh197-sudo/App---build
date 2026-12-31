@@ -693,19 +693,39 @@ func _jeffb(L) -> void:
 	ck("jeff neutral B lasts 53 frames (+20% over 44)", n_whiff == 53, "attack ticks %d" % n_whiff)
 	print("JEFFB %s" % L.qa_info())
 	L._clear_beams()
-	# the neutral combo: two slaps and then as many as the button asks for
-	_au_reset(L, L.hero, L.jake); L.hero.pos = Vector2(0, 0); L.hero.face = 1; L.jake.pos = Vector2(1.0, 0); L.jake.face = -1; L.jake.pct = 0.0
-	L.hero.attack("jab1"); var said := ["jab1"]; var rounds := 0; var was := 0.0
-	for i in 150:
-		if i % 7 == 0: L.hero.cmd.press("attack")
-		await _au_go(L, 1)
-		if L.hero.move != "" and L.hero.move != said[-1]: said.append(L.hero.move)
-		if L.hero.move == "jab3" and L.hero.cf < was: rounds += 1
-		was = L.hero.cf
-	ck("jeff combo: two slaps, then the flurry keeps going while the button is mashed", said == ["jab1", "jab2", "jab3"] and L.hero.move == "jab3" and rounds >= 4, "%s, %d rounds" % [said, rounds])
+	# the neutral combo: two slaps and then as many as the button asks for, the fifth of them ending it
+	var minds: Array = L.brains; var pad = L.pads[L.jake.slot]; L.brains = []; L.pads[L.jake.slot] = null      # he just stands there: on his own he would run straight back in
+	for at in [0.5, 1.0, 1.3]:
+		for pc in [0.0, 120.0]:
+			_au_reset(L, L.hero, L.jake); L.hero.pos = Vector2(0, 0); L.hero.face = 1; L.jake.pos = Vector2(at, 0); L.jake.face = -1; L.jake.pct = pc
+			L.hero.attack("jab1"); var said := ["jab1"]; var took := 0; var lp: float = pc; var loose := false; var after := 0
+			for i in 200:
+				if i % 7 == 0: L.hero.cmd.press("attack")
+				L.jake.cmd.stick = Vector2.ZERO; L.jake.cmd.buf = {}
+				await _au_go(L, 1)
+				if L.hero.move != "" and L.hero.move != said[-1]: said.append(L.hero.move)
+				if L.jake.pct != lp:
+					if L.hero.move in ["jab3", "jab4"]:
+						took += 1
+						if absf(L.jake.pct - lp - 2.0) > .01: loose = true      # two percent each
+					lp = L.jake.pct
+				if took in range(1, 5) and not L.jake.st in ["hurt", "tumble"]: loose = true
+				if took >= 5: after += 1
+			ck("jeff combo from %.1f m at %d%%: 2 slaps, 5 mashed ones of 2%% that hold, then out of reach" % [at, pc], took == 5 and not loose and said.slice(0, 5) == ["jab1", "jab2", "jab3", "jab4", "jab3"] and after > 60 and L.hero.move in ["jab3", "jab4"], "%d hits, loose %s, %.2f m apart, %s %s" % [took, loose, absf(L.jake.pos.x - L.hero.pos.x), L.jake.st, said.slice(0, 5)])
 	ck("jeff flurry: laughing", L.hero.rig.jaw > .3, "jaw %.2f" % L.hero.rig.jaw)
-	ck("jeff flurry: every slap lands and they stay in reach", L.jake.pct > 17.0 and absf(L.jake.pos.x - L.hero.pos.x) < 2.0, "pct %.1f, %.2f m" % [L.jake.pct, absf(L.jake.pos.x - L.hero.pos.x)])
-	await _au_go(L, 45); ck("jeff flurry: stops when the mashing stops", L.hero.st != "attack", "%s %s" % [L.hero.st, L.hero.move])
+	await _au_go(L, 40); ck("jeff flurry: stops when the mashing stops", L.hero.st != "attack", "%s %s" % [L.hero.st, L.hero.move])
+	_au_reset(L, L.hero, L.jake); L.hero.pos = Vector2(0, 0); L.hero.face = 1; L.jake.pos = Vector2(1.0, 0); L.jake.pct = 0.0; L.hero.attack("jab3"); var first := 0
+	for i in 12:
+		await _au_go(L, 1)
+		if first == 0 and L.jake.pct > 0.0: first = i + 1
+	_au_reset(L, L.hero, L.jake); L.jake.pos.x = 9.0; L.hero.attack("jab3"); var long := 0
+	while L.hero.st == "attack" and long < 60: await _au_go(L, 1); long += 1
+	L.hero.attack("jab3"); var on := []; var lit := false
+	for i in 40:
+		L.hero.cmd.press("attack"); await _au_go(L, 1); var now: bool = not L.hero.hitbox.live().is_empty()
+		if now and not lit: on.append(i)
+		lit = now
+	L.brains = minds; L.pads[L.jake.slot] = pad; ck("jeff flurry: hits on frame 2, 16 in all, 14 a slap when mashed", first == 2 and long - 1 == 16 and on.size() >= 3 and on[1] - on[0] == 14 and on[2] - on[1] == 14, "hit %d, alone %d, hits at %s" % [first, long - 1, on])
 	_au_reset(L, L.hero, L.jake); L.hero.pos = Vector2(0, 0); L.hero.face = 1; L.jake.pos = Vector2(1.2, 0); L.jake.face = -1; L.jake.pct = 0.0
 	L.hero.attack("fsmash"); var back := 0.0; var reach := 0.0
 	for i in 40:

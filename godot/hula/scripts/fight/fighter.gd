@@ -231,6 +231,8 @@ var sdi_n := 0
 var sdi_was := 0
 var string := false              # the hit he is frozen by has more behind it
 var nudge := Vector2.ZERO        # which way he is slipping out of it...
+var slaps := 0                   # how many of a mashed string of slaps he has taken in a row...
+var slaps_t := -9.0              # ...and when the last one was
 var nudge_n := -1                # ...and how far along he is; -1 = not yet
 var hidden := false
 var tap_jumped := false
@@ -688,7 +690,7 @@ func hurt(atk, dir: int, from, kind: String) -> void:      # the damage calculat
 	meteor = METEOR_WINDOW if atk.meteor and not ground else 0
 	sdi_n = 0; sdi_was = dir_was; moon = false; nudge_n = -1; string = false
 	if from and from.st == "attack" and kind in ["", "back"]:
-		string = from.move in ["jab1", "jab2"] or from.mv.has("flurry")
+		string = from.move in ["jab1", "jab2"] or from.mv.has("chain")
 		for q in AttackData.of(from.who, from.move): if q.id > atk.id: string = true
 	var d: float = atk.damage; var ang: float = atk.launch_angle; var base: float = atk.base_knockback; var growth: float = atk.knockback_growth
 	pct = minf(pct + d, 999.0)
@@ -709,6 +711,9 @@ func hurt(atk, dir: int, from, kind: String) -> void:      # the damage calculat
 		if add.x * push.x < 0.0: add.x = signf(add.x) * minf(absf(add.x), absf(push.x) * 0.5)      # slows it, never turns it round
 		if ground: add.y = maxf(add.y, 0.0)      # the floor is in the way
 		push += add
+	if from and from.st == "attack" and from.mv.has("shove"):
+		slaps = slaps + 1 if L.clock - slaps_t < .6 else 1; slaps_t = L.clock
+		if slaps >= int(from.mv.shove[0]): slaps = 0; push = Vector2(dir * float(from.mv.shove[1]), 0.0)      # enough: this one sends him sliding out of reach
 	if from: hit_t = L.clock; from.combo = from.combo + 1 if from.combo_t > 0 and from.combo_on == self else 1; hit_by = from; from.combo_on = self; from.combo_t = int(stun) + 26; from.stats.best = maxi(from.stats.best, from.combo); from.stats.dealt += d; if signf(from.pos.x - pos.x) != 0 and kind != "back": face = int(signf(from.pos.x - pos.x))
 	if st in ["down", "reset"] and d <= 7.0 and kb < 80.0 and resets < 3:      # a lock: a weak hit keeps him on the floor
 		resets += 1; ground = true; push = Vector2(dir * 1.5, 0); st = "reset"; f = 0.0; rate = 1.0; play("down"); return

@@ -45,7 +45,7 @@ static func clip(stance: PackedFloat32Array, keys: Array, loop := false, blend :
 # roster.clips() calls this before caching, so the pose clip, "end", hit windows "hb" and every
 # frame-numbered event in the dict stay in step (frames_*.tres is generated from the retimed move).
 const RT_FRAME := ["end", "hold", "iasa", "trap", "quake_at", "rainbow_beam", "pat_charge", "pat_geyser", "baby", "cut_cord", "call_baby", "diva_flash"]
-const RT_RANGE := ["flurry", "puke", "sick", "belly", "inv", "draw", "aim", "disco_jet", "chili_dog", "runs", "eat"]   # every entry is a frame
+const RT_RANGE := ["puke", "sick", "belly", "inv", "draw", "aim", "disco_jet", "chili_dog", "runs", "eat"]   # every entry is a frame
 const RT_LIST := ["shots"]                                                                                   # [frame, ...]
 static func retime(mv: Dictionary, total: float) -> void:
 	var c: Dictionary = mv.clip

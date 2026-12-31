@@ -35,7 +35,7 @@ static func clips() -> Dictionary:
 	o.walk = strut(S); o.run = prance(S); o.dash = takeoff(S)
 	# neutral combo (user, 2026-12-31, two clips): first two hits like the cartoon (hand raised high and slapped down over the top, the other held out
 	# limp; then the same hand comes back up from behind and flicks across backhand), third the slap fight: both hands, over and over while the button
-	# is mashed. "flurry": [from, to] frames of the loop (states/attack.gd), the pose at both ends is the same
+	# is mashed: jab3 (right hand) and jab4 (left) go into each other. "chain": [next move, frame it may start] (states/attack.gd)
 	o.jab1 = {"hb": [[5, 8]], "sfx": [[2, "whoosh_s"]], "tr": [["RH", 3, 9]], "vel": [[3, 2.6, null]],
 		"clip": A.clip(S, [[0, {}], [3, {"pr": V(-2, -24, 6), "sp": V(-4, -8, -4), "hd": V(-6, 14, 8), "rh": V(.24, .80, .10), "er": .9, "wr": 45, "gr": 0.0, "lh": V(.70, .16, -.20), "el": 1.3, "wl": -70, "gl": .1}, "o"],
 			[5, {"p": V(0, -.10, .12), "pr": V(6, 16, -4), "sp": V(10, 8, 0), "ch": V(6, 10, 0), "hd": V(-8, -6, -6), "rh": V(-.22, .10, 1.10), "er": .4, "wr": 0, "lf": V(.06, 0, .34)}, "i"],
@@ -53,8 +53,16 @@ static func clips() -> Dictionary:
 		"rh": V(-.24, -.16, .96), "wr": -50, "lh": V(-.12, .16, .56), "wl": 45})
 	var left := slap.merged({"p": V(-.015, -.085, .02), "pr": V(-5, -14, 2), "sp": V(-5, -3, 2), "ch": V(-2, -3, 0), "hd": V(-13, -30, 13),
 		"lh": V(-.24, -.16, .96), "wl": -50, "rh": V(-.12, .16, .56), "wr": 45})
-	o.jab3 = {"hb": [[8, 11], [14, 17]], "end": 26, "flurry": [5, 17], "sfx": [[3, "whoosh_s"], [9, "slap"], [15, "slap"]], "tr": [["RH", 5, 20], ["LH", 5, 20]],
-		"clip": A.clip(S, [[0, {}], [5, left], [6, left], [10, right], [12, right], [16, left], [17, left], [18, left], [28, {}]], false, 1)}
+	# user's numbers: out on frame 2, 16 frames in all, 14 a slap when mashed, "Push back seperate you after 5 hits" ("shove": [which hit, m/s], fighter.hurt),
+	# 2% each (the .tres says 2.13: STATS.power takes it down to 2)
+	# Each starts as the hands pass each other; then the slapping hand flops on down while the other one waits, limp, by his face
+	var mid := slap.merged({"p": V(0, -.092, .02), "pr": V(-5, -9, 0), "sp": V(-5, 0, 0), "ch": V(-2, 0, 0), "hd": V(-11, -27, 11),
+		"rh": V(-.18, .06, .82), "wr": 0, "lh": V(-.18, .06, .82), "wl": 0})
+	var right2 := right.merged({"p": V(.02, -.075, .0), "hd": V(-15, -30, 5), "rh": V(-.28, -.26, .90), "wr": -68, "lh": V(-.10, .20, .52), "wl": 66}, true)
+	var left2 := left.merged({"p": V(-.02, -.07, .0), "hd": V(-17, -23, 16), "lh": V(-.28, -.26, .90), "wl": -68, "rh": V(-.10, .20, .52), "wr": 66}, true)
+	for q in [["jab3", "jab4", "RH", right, right2], ["jab4", "jab3", "LH", left, left2]]:
+		o[q[0]] = {"hb": [[2, 5]], "end": 16, "chain": [q[1], 14], "shove": [5, 13.0], "sfx": [[2, "slap"]], "tr": [[q[2], 1, 9]],
+			"clip": A.clip(S, [[0, mid], [2, q[3]], [4, q[3]], [8, q[4]], [11, q[4]], [14, mid], [21, {}]], false, 1)}
 	# ---- snappy up-attacks
 	o.utilt = {"hb": [[4, 10]], "sfx": [[3, "whoosh_m"], [5, "slap"]], "tr": [["RH", 3, 10]],
 		"clip": A.clip(S, [[0, {}], [3, {"p": V(0, -.26, .02), "pr": V(12, -38, 0), "sp": V(12, -10, 0), "rh": V(.22, -.56, .24), "lh": V(.36, -.32, .12)}, "o"], [5, {"p": V(0, .06, .06), "pr": V(-10, 30, 0), "sp": V(-14, 14, 0), "ch": V(-8, 12, 0), "hd": V(-22, 0, 8), "rh": V(-.06, .96, .34), "er": .4, "lh": V(.42, -.34, .06), "sy": 1.07}, "x"], [10, {"rh": V(-.20, .94, .18), "sy": 1.0}], [22, {}]], false, 1)}

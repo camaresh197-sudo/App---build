@@ -340,7 +340,7 @@ func dress(me, L, dt: float) -> void:
 	var want := "angry"
 	if me.st in ["hurt", "tumble", "down", "stun", "held"]: want = "pain"
 	elif me.st in ["power", "charge"] or (me.st == "attack" and me.mv.get("smash", false)): want = "yell"
-	elif me.C.get(me.clip) is Dictionary and me.C[me.clip].has("flurry"): want = "laugh"      # squealing through the slap fight
+	elif me.C.get(me.clip) is Dictionary and me.C[me.clip].has("chain"): want = "laugh"      # squealing through the slap fight
 	elif me.st == "taunt" or me.clip == "win": want = "happy"
 	elif me.st == "float" or me.clip == "lose": want = "sad"
 	face(want)
