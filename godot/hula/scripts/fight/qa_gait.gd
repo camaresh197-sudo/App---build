@@ -24,9 +24,10 @@ static func run(q, L, pics: bool) -> void:
 	L.cut.done_now(); q._au_seat(L, [{"who": "hero", "dev": Pad_.ANY, "team": 0, "seat": 0, "skin": 0}, {"who": who, "dev": 7, "team": 1, "seat": 1, "skin": 0}])
 	var h = L.fighters[0]; var b = L.fighters[1]
 	for k in ["walk", "run", "dash", "stride", "fric"]: q.ck("same " + k, h.ST[k] == b.ST[k], "%s %s" % [h.ST[k], b.ST[k]])
+	if OS.has_environment("NOHAT"): h.rig.h.j.hat.visible = false      # his arms go round the brim; without it they take the pose as written
 	var cam: Camera3D = null
 	if pics: cam = Camera3D.new(); cam.fov = 26.0; L.arena.cam.get_parent().add_child(cam); L.vp.size = Vector2i(1280, 720); L.fx.visible = false
-	for clip in ["walk", "run"]:
+	for clip in (Array(OS.get_environment("CLIPS").split(",")) if OS.has_environment("CLIPS") else ["walk", "run"]):
 		var worst := {}; var total := 0.0; var cnt := 0; var shots := 0
 		for w in [h, b]: w.play(clip, 1.0); w.st = "scene"; w.face = 1; w.bt = 99.0
 		h.pos = Vector2(-1.1, 0); b.pos = Vector2(1.1, 0); b.depth = 0.0

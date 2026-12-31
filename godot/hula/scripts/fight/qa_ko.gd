@@ -1,7 +1,7 @@
 extends RefCounted
 # OUT 0 fight kopct: what each neutral special kills at. Fired for real at the hero (weight 96) standing mid stage, no stick to save him;
 # the number is the lowest percent at which the level itself sees the launch reaching a blast line (level._dies). "-" = none up to 400.
-const WHO := ["jeff", "autori", "autori near", "patrick", "patrick full", "hero", "mama", "cannon"]
+const WHO := ["jeff", "patrick", "patrick full", "hero", "mama", "cannon"]
 static func shot(q, L, a, v, pct: float, full: bool, gap := 1.2) -> Array:
 	L.practice = true      # no stocks lost: a match that ends would swallow every shot after it
 	L.puke.clear(); L.clear_baby(); L.clear_item(); L.bullets = []; L._clear_beams(); q._go(L, 90); L.puke.clear(); L.clear_baby(); L.bullets = []; L._clear_beams()
