@@ -683,7 +683,7 @@ func hurt(atk, dir: int, from, kind: String) -> void:      # the damage calculat
 	meteor = METEOR_WINDOW if atk.meteor and not ground else 0
 	sdi_n = 0; sdi_was = dir_was; moon = false; nudge_n = -1; string = false
 	if from and from.st == "attack" and kind in ["", "back"]:
-		string = from.move in ["jab1", "jab2"]
+		string = from.move in ["jab1", "jab2"] or from.mv.has("flurry")
 		for q in AttackData.of(from.who, from.move): if q.id > atk.id: string = true
 	var d: float = atk.damage; var ang: float = atk.launch_angle; var base: float = atk.base_knockback; var growth: float = atk.knockback_growth
 	pct = minf(pct + d, 999.0)

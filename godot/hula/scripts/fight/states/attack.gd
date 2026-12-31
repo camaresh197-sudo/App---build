@@ -144,6 +144,12 @@ func step(me: Fighter) -> void:
 		var ld: float = me.did.get("load", 0.0)
 		if n >= int(cj[0]) and n <= int(lerpf(cj[1], cj[2], ld)): me.L.puke.runs(me, int(lerpf(3.0, 22.0, ld)), ld)
 	if flying and not (me.move in ["rise", "rocket", "sspec"] and n < 30): me._drift(0.85)
+	# a flurry goes round as long as the button keeps being pressed: each time round, both hands can land again
+	if me.mv.has("flurry"):
+		if me.cmd.take("attack"): me.did["mash"] = me.f
+		if n >= int(me.mv.flurry[1]) and me.f - float(me.did.get("mash", -99.0)) <= 14.0:
+			me.cf = float(me.mv.flurry[0]); me.did = {"mash": me.did.mash}; me.sweep = {}
+			return
 	var s := me.cmd.stick
 	if me.move in ["jab1", "jab2"] and n >= 7:      # jab cancel: shield, duck or turn before the last hit (Melee)
 		if me.cmd.down("dodge") or me.cmd.peek("dodge", 8):      # holding shield (or pressing it early) cancels the moment the hitbox is off

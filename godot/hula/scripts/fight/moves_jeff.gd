@@ -33,14 +33,24 @@ static func clips() -> Dictionary:
 	for k in ["gun", "gunair", "guns2", "rocket", "trap"]: o.erase(k)
 	var S := Jm.stance()
 	o.walk = strut(S); o.run = prance(S); o.dash = takeoff(S)
-	# third jab (user, 2026-12-31: "a gay slap", then, with a clip of their own arm, "Like this. A straight arm slap"): hand on hip, the other arm
-	# locked straight, swung out wide and brought flat across. rh is longer than the arm on purpose: that keeps the elbow straight all the way round
-	o.jab3 = {"end": 28, "sfx": [[5, "whoosh_m"], [10, "slap"]], "tr": [["RH", 7, 16]], "vel": [[8, 4.5, null], [14, 0.0, null]],
-		"clip": A.clip(S, [[0, {}], [6, {"p": V(.03, -.08, -.05), "pr": V(-2, -46, 8), "sp": V(-4, -16, -4), "ch": V(-2, -16, -4), "hd": V(-8, 24, 10), "rh": V(1.45, .02, -.40), "er": .6, "tr": 0, "wr": 8, "gr": 0.0, "lh": V(.34, -.34, .04), "el": 1.8, "gl": .35}, "o"],
-			[9, {"p": V(0, -.08, .06), "pr": V(-2, -14, 0), "sp": V(-4, -2, 0), "ch": V(-2, -2, 0), "hd": V(-8, 8, 4), "rh": V(1.05, .0, 1.05), "lf": V(.04, 0, .34), "rf": V(.08, .06, -.22), "ar": 45}, "l"],
-			[11, {"p": V(-.03, -.08, .13), "pr": V(-2, 16, -8), "ch": V(-2, 14, 4), "hd": V(-8, -6, -6), "rh": V(.10, .0, 1.50), "wr": 0}, "l"],
-			[15, {"pr": V(-2, 36, -10), "ch": V(-2, 22, 6), "hd": V(-10, -18, -10), "rh": V(-.80, -.02, 1.20), "wr": -10}, "l"],
-			[20, {"rh": V(-.86, -.04, 1.08), "wr": -18}, "o"], [28, {}]], false, 1)}
+	# neutral combo (user, 2026-12-31, two clips): first two hits like the cartoon (hand raised high and slapped down over the top, the other held out
+	# limp; then the same hand comes back up from behind and flicks across backhand), third the slap fight: both hands, over and over while the button
+	# is mashed. "flurry": [from, to] frames of the loop (states/attack.gd), the pose at both ends is the same
+	o.jab1 = {"sfx": [[2, "whoosh_s"]], "tr": [["RH", 3, 9]], "vel": [[3, 2.6, null]],
+		"clip": A.clip(S, [[0, {}], [3, {"pr": V(-2, -24, 6), "sp": V(-4, -8, -4), "hd": V(-6, 14, 8), "rh": V(.24, .80, .10), "er": .9, "wr": 45, "gr": 0.0, "lh": V(.70, .16, -.20), "el": 1.3, "wl": -70, "gl": .1}, "o"],
+			[5, {"p": V(0, -.10, .12), "pr": V(6, 16, -4), "sp": V(10, 8, 0), "ch": V(6, 10, 0), "hd": V(-8, -6, -6), "rh": V(-.22, .10, 1.10), "er": .4, "wr": 0, "lf": V(.06, 0, .34)}, "i"],
+			[9, {"p": V(0, -.13, .12), "pr": V(10, 30, -6), "sp": V(18, 12, 0), "rh": V(-.45, -.45, .65), "wr": -40}, "o"], [19, {}]], false, 1)}
+	o.jab2 = {"sfx": [[2, "whoosh_s"]], "tr": [["RH", 3, 9]], "vel": [[3, 2.6, null]],
+		"clip": A.clip(S, [[0, {"p": V(0, -.13, .10), "pr": V(10, 30, -6), "sp": V(18, 12, 0), "rh": V(-.45, -.45, .65), "er": .5, "wr": -40, "gr": 0.0, "lh": V(.60, .10, -.20), "wl": -60}],
+			[3, {"p": V(0, -.12, .08), "pr": V(8, 36, -6), "sp": V(10, 14, 0), "rh": V(-.75, .10, .35), "er": 1.1, "wr": -60}, "o"],
+			[5, {"p": V(0, -.10, .16), "pr": V(2, -8, 4), "sp": V(4, -4, 0), "ch": V(2, -6, 0), "hd": V(-6, 6, 6), "rh": V(.04, .16, 1.20), "er": .4, "wr": 50, "rf": V(.08, .05, -.2), "lf": V(.06, 0, .34), "ar": 40}, "i"],
+			[9, {"rh": V(.35, .18, 1.00), "wr": 65, "pr": V(2, -20, 6)}, "o"], [21, {}]], false, 1)}
+	var slap := {"p": V(0, -.09, .08), "pr": V(-4, -8, 0), "sp": V(6, 0, 0), "ch": V(2, 0, 0), "hd": V(-18, 4, 8), "lf": V(.06, 0, .32), "rf": V(.09, 0, -.24), "gr": 0.0, "gl": 0.0, "er": .8, "el": .8}
+	var up := {"rh": V(.18, .52, .55), "wr": 40, "lh": V(.18, .52, .55), "wl": 40}
+	var right := {"pr": V(-2, 26, -8), "ch": V(2, 18, 0), "hd": V(-16, -16, -10), "rh": V(-.42, -.06, 1.15), "wr": -45, "lh": V(.40, .72, .02), "wl": 50}
+	var left := {"pr": V(-2, -42, 8), "ch": V(2, -18, 0), "hd": V(-16, 26, 14), "lh": V(-.42, -.06, 1.15), "wl": -45, "rh": V(.40, .72, .02), "wr": 50}
+	o.jab3 = {"end": 30, "flurry": [5, 21], "sfx": [[3, "whoosh_s"], [8, "slap"], [16, "slap"]], "tr": [["RH", 5, 24], ["LH", 5, 24]],
+		"clip": A.clip(S, [[0, {}], [5, slap.merged(up)], [8, slap.merged(right), "i"], [10, slap.merged(right)], [13, slap.merged(up)], [16, slap.merged(left), "i"], [18, slap.merged(left)], [21, slap.merged(up)], [32, {}]], false, 1)}
 	# ---- snappy up-attacks
 	o.utilt = {"sfx": [[3, "whoosh_m"], [5, "slap"]], "tr": [["RH", 3, 10]],
 		"clip": A.clip(S, [[0, {}], [3, {"p": V(0, -.26, .02), "pr": V(12, -38, 0), "sp": V(12, -10, 0), "rh": V(.22, -.56, .24), "lh": V(.36, -.32, .12)}, "o"], [5, {"p": V(0, .06, .06), "pr": V(-10, 30, 0), "sp": V(-14, 14, 0), "ch": V(-8, 12, 0), "hd": V(-22, 0, 8), "rh": V(-.06, .96, .34), "er": .4, "lh": V(.42, -.34, .06), "sy": 1.07}, "x"], [10, {"rh": V(-.20, .94, .18), "sy": 1.0}], [22, {}]], false, 1)}

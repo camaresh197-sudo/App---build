@@ -690,17 +690,18 @@ func _jeffb(L) -> void:
 	ck("jeff neutral B lasts 44 frames (+30% over 34)", n_whiff == 44, "attack ticks %d" % n_whiff)
 	print("JEFFB %s" % L.qa_info())
 	L._clear_beams()
-	# the jab finisher is the slap: it connects at jabbing range, on the frames it is seen to swing
+	# the neutral combo: two slaps and then as many as the button asks for
 	_au_reset(L, L.hero, L.jake); L.hero.pos = Vector2(0, 0); L.hero.face = 1; L.jake.pos = Vector2(1.0, 0); L.jake.face = -1; L.jake.pct = 0.0
-	L.hero.attack("jab3"); var bent := 0.0
-	for i in 24:
+	L.hero.attack("jab1"); var said := ["jab1"]; var rounds := 0; var was := 0.0
+	for i in 150:
+		if i % 7 == 0: L.hero.cmd.press("attack")
 		await _au_go(L, 1)
-		if L.hero.cf >= 6.0 and L.hero.cf <= 15.0:      # the elbow while the arm swings
-			var k: Skeleton3D = L.hero.rig.sk; var P := []
-			for n in ["upperarm_r", "lowerarm_r", "hand_r"]: P.append(k.get_bone_global_pose(L.hero.rig._b(n)).origin)
-			bent = maxf(bent, rad_to_deg(((P[1] - P[0]) as Vector3).angle_to(P[2] - P[1])))
-	ck("jeff third jab: the arm stays straight through the swing", bent < 20.0, "%.0f deg" % bent)
-	ck("jeff third jab: the slap lands from the hand", L.jake.pct > 7.0 and L.hero.C.jab3.sfx[1][1] == "slap" and L.hero.C.jab3.hit[0].bone == "RH", "pct %.1f" % L.jake.pct)
+		if L.hero.move != "" and L.hero.move != said[-1]: said.append(L.hero.move)
+		if L.hero.move == "jab3" and L.hero.cf < was: rounds += 1
+		was = L.hero.cf
+	ck("jeff combo: two slaps, then the flurry keeps going while the button is mashed", said == ["jab1", "jab2", "jab3"] and L.hero.move == "jab3" and rounds >= 4, "%s, %d rounds" % [said, rounds])
+	ck("jeff flurry: every slap lands and they stay in reach", L.jake.pct > 17.0 and absf(L.jake.pos.x - L.hero.pos.x) < 2.0, "pct %.1f, %.2f m" % [L.jake.pct, absf(L.jake.pos.x - L.hero.pos.x)])
+	await _au_go(L, 45); ck("jeff flurry: stops when the mashing stops", L.hero.st != "attack", "%s %s" % [L.hero.st, L.hero.move])
 	_au_reset(L, L.hero, L.jake); L.hero.pos = Vector2(0, 0); L.hero.face = 1; L.jake.pos = Vector2(1.2, 0); L.jake.face = -1; L.jake.pct = 0.0
 	L.hero.attack("fsmash"); var back := 0.0; var reach := 0.0
 	for i in 40:

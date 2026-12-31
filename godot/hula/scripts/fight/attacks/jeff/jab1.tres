@@ -10,5 +10,5 @@ knockback_growth = 11.0
 launch_angle = 60.0
 min_stun = 16.0
 radius = 0.38
-bone = "LH"
+bone = "RH"
 effect = "l"
