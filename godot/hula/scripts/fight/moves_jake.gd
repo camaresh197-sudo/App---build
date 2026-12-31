@@ -7,7 +7,7 @@ const Hm = preload("res://scripts/fight/moves_hero.gd")
 static func V(x: float, y: float, z: float) -> Vector3: return Vector3(x, y, z)
 static func swap(d: Dictionary) -> Dictionary: return Hm.swap(d)
 
-const STATS := {"weight": 112.0, "walk": 3.0, "run": 10.6, "dash": 11.7, "air": 6.6, "air_acc": 38.0, "fric": 44.0, "grav": 46.0, "jump": 18.4, "hop": 12.6, "djump": 17.8, "fall": 15.0, "ffall": 22.5, "stride": 2.6, "power": 1.08, "squat": 4.0, "getup": 29.0, "voice": .88, "h": 2.0, "w": 0.42}
+const STATS := {"weight": 112.0, "walk": 3.0, "run": 10.6, "dash": 11.7, "air": 6.6, "air_acc": 38.0, "fric": 44.0, "grav": 46.0, "jump": 18.4, "hop": 12.6, "djump": 17.8, "fall": 15.0, "ffall": 22.5, "stride": 2.6, "run_at": 9.0, "power": 1.08, "squat": 4.0, "getup": 29.0, "voice": .88, "h": 2.0, "w": 0.42}
 
 static func stance() -> PackedFloat32Array:
 	return A.put(A.blank(), {"p": V(0, -.09, 0), "pr": V(2, -30, 0), "sp": V(4, -6, 0), "ch": V(8, -4, 0), "hd": V(6, -14, 0), "lh": V(-.02, .02, .58), "rh": V(-.08, -.02, .46), "el": .45, "er": .5, "tl": .1, "tr": .1, "gl": .85, "gr": .85,
@@ -44,16 +44,37 @@ static func silly(S: PackedFloat32Array) -> Dictionary:
 	keys.append([steps.size() * STEP, keys[0][1], "l"])
 	return A.clip(S, keys, true, 6)
 
-static func clips() -> Dictionary:
-	var S := stance(); var o := {}
-	# he bounces on his heels like somebody waiting for a match to load
-	o.idle = A.clip(S, [[0, {}], [9, {"p": V(.02, -.135, .01), "pr": V(2, -30, 2), "sp": V(6, -6, 0), "lh": V(-.02, -.03, .58), "rh": V(-.08, -.07, .47), "ch": V(10, -4, -1)}], [18, {"p": V(.02, -.075, 0), "pr": V(2, -28, 1), "sp": V(3, -6, 0), "lh": V(-.01, .06, .57), "rh": V(-.09, .01, .46)}], [27, {"p": V(-.02, -.135, .01), "pr": V(2, -32, -2), "sp": V(6, -6, 0), "lh": V(-.03, -.03, .58), "rh": V(-.07, -.07, .47), "ch": V(10, -4, 1)}], [36, {"p": V(0, -.09, 0), "pr": V(2, -30, 0), "sp": V(4, -6, 0), "ch": V(8, -4, 0), "lh": V(-.02, .02, .58), "rh": V(-.08, -.02, .46)}]], true, 7)
-	o.walk = silly(S)
+# the run he had: Patrick and Trashy Mama still run it (their moves start from these)
+static func jog(o: Dictionary, S: PackedFloat32Array) -> void:
 	var r0 := {"p": V(0, -.12, 0), "pr": V(10, 12, 3), "sp": V(6, -8, 0), "ch": V(10, -16, 0), "hd": V(-2, -10, 0), "lh": V(.28, -.30, -.40), "rh": V(-.04, .02, .56), "el": .8, "er": .6, "lf": V(-.0, .03, .38), "rf": V(.0, .32, -.42), "al": -18, "ar": 60, "yl": 8, "yr": 8}
 	var r1 := {"p": V(0, -.08, 0), "pr": V(10, 0, -2), "sp": V(6, 0, 0), "ch": V(10, 0, 0), "lh": V(.2, -.35, .2), "rh": V(.2, -.35, .2), "lf": V(0, 0, -.10), "rf": V(0, .34, .10), "al": 12, "ar": 30}
 	var r2 := {"p": V(0, .02, 0), "lf": V(0, .10, -.42), "rf": V(0, .26, .36), "al": 56, "ar": 4, "pr": V(10, -8, -3), "ch": V(10, 10, 0)}
 	o.run = A.clip(S, [[0, r0], [4, r1], [8, r2], [12, swap(r0)], [16, swap(r1)], [20, swap(r2)], [24, r0]], true, 5)
 	o.dash = A.clip(S, [[0, {"p": V(0, -.16, -.05), "pr": V(18, -10, 0), "sp": V(10, 0, 0), "lh": V(.3, -.45, -.5), "rh": V(.3, -.45, -.5), "lf": V(0, .06, .30), "rf": V(0, .05, -.42), "ar": 50}], [6, {"p": V(0, -.12, .06), "lf": V(0, .02, .20), "rf": V(0, .34, -.2), "rh": V(0, -.1, .55)}, "o"], [12, r0]], false, 2)
+
+# his run (user, 2026-12-31, from an eight-picture loop of a swordsman: "This is Jake's new run animation"): bent low over the front foot with his head up,
+# deep on every landing, then a long leap. The arms do not pump: the right is cocked behind his hip, the left held bent in front of his waist
+const R0 := {"p": Vector3(0, -.15, .02), "pr": Vector3(24, 6, 2), "sp": Vector3(16, -2, 0), "ch": Vector3(8, -4, 0), "hd": Vector3(-4, -4, 0), "lh": Vector3(.06, -.30, .50), "rh": Vector3(.24, -.42, -.46), "el": .30, "er": .95, "tl": .2, "tr": .1, "gl": .95, "gr": .95, "lf": Vector3(-.04, 0, .16), "rf": Vector3(-.02, .44, -.56), "al": -4, "ar": 78, "yl": 6, "yr": 6}
+const R1 := {"p": Vector3(0, -.27, .03), "pr": Vector3(28, 2, 1), "sp": Vector3(18, 0, 0), "ch": Vector3(8, 0, 0), "lh": Vector3(.06, -.36, .48), "rh": Vector3(.24, -.48, -.40), "lf": Vector3(-.04, 0, -.20), "rf": Vector3(-.02, .28, -.26), "al": 6, "ar": 58}
+const R2 := {"p": Vector3(0, -.14, .05), "pr": Vector3(26, -5, -1), "sp": Vector3(15, 2, 0), "ch": Vector3(7, 4, 0), "lh": Vector3(.06, -.30, .52), "rh": Vector3(.25, -.42, -.44), "lf": Vector3(-.04, .04, -.54), "rf": Vector3(-.03, .20, .10), "al": 46, "ar": 24}
+const R3 := {"p": Vector3(0, .03, .04), "pr": Vector3(22, -9, -2), "sp": Vector3(12, 3, 0), "ch": Vector3(6, 6, 0), "lh": Vector3(.06, -.24, .54), "rh": Vector3(.25, -.36, -.48), "lf": Vector3(-.03, .36, -.64), "rf": Vector3(-.04, .15, .44), "al": 82, "ar": -8}
+static func _other(d: Dictionary) -> Dictionary:      # the same key on the other foot, the arms where they were
+	var o := swap(d)
+	for k in ["lh", "rh", "el", "er", "tl", "tr", "gl", "gr"]:
+		if d.has(k): o[k] = d[k]
+		else: o.erase(k)
+	return o
+static func sprint(S: PackedFloat32Array) -> Dictionary:
+	return A.clip(S, [[0, R0], [3, R1], [6, R2, "l"], [9, R3, "l"], [12, _other(R0), "l"], [15, _other(R1)], [18, _other(R2), "l"], [21, _other(R3), "l"], [24, R0, "l"]], true, 5)
+static func burst(S: PackedFloat32Array) -> Dictionary:      # out of a crouch into it
+	return A.clip(S, [[0, {"p": V(0, -.30, -.04), "pr": V(30, 4, 0), "sp": V(18, 0, 0), "ch": V(8, 0, 0), "hd": V(-4, -4, 0), "lh": V(.08, -.44, .40), "rh": V(.24, -.52, -.36), "el": .3, "er": .95, "gl": .95, "gr": .95, "lf": V(-.02, 0, .22), "rf": V(0, .05, -.46), "al": 0, "ar": 52}], [6, {"p": V(0, -.12, .06), "pr": V(26, -6, 0), "lh": V(.06, -.30, .50), "rh": V(.24, -.42, -.46), "lf": V(-.04, .03, -.36), "rf": V(-.03, .20, .20), "al": 34, "ar": 0}, "o"], [12, _other(R0)]], false, 2)
+
+static func clips() -> Dictionary:
+	var S := stance(); var o := {}
+	# he bounces on his heels like somebody waiting for a match to load
+	o.idle = A.clip(S, [[0, {}], [9, {"p": V(.02, -.135, .01), "pr": V(2, -30, 2), "sp": V(6, -6, 0), "lh": V(-.02, -.03, .58), "rh": V(-.08, -.07, .47), "ch": V(10, -4, -1)}], [18, {"p": V(.02, -.075, 0), "pr": V(2, -28, 1), "sp": V(3, -6, 0), "lh": V(-.01, .06, .57), "rh": V(-.09, .01, .46)}], [27, {"p": V(-.02, -.135, .01), "pr": V(2, -32, -2), "sp": V(6, -6, 0), "lh": V(-.03, -.03, .58), "rh": V(-.07, -.07, .47), "ch": V(10, -4, 1)}], [36, {"p": V(0, -.09, 0), "pr": V(2, -30, 0), "sp": V(4, -6, 0), "ch": V(8, -4, 0), "lh": V(-.02, .02, .58), "rh": V(-.08, -.02, .46)}]], true, 7)
+	o.walk = silly(S)
+	o.run = sprint(S); o.dash = burst(S)
 	o.skid = A.clip(S, [[0, {}], [4, {"p": V(0, -.18, -.12), "pr": V(-18, -30, 0), "sp": V(2, -6, 0), "hd": V(4, -14, 0), "lh": V(.5, .1, .55), "rh": V(.8, .1, -.2), "lf": V(.04, 0, .46), "rf": V(.08, 0, -.02), "al": -24, "ar": 10}, "o"], [13, {"p": V(0, -.15, -.06)}]], false, 2)
 	o.turn = A.clip(S, [[0, {}], [5, {"p": V(0, -.16, 0), "pr": V(4, -10, 0), "lh": V(.3, -.3, .35), "rh": V(.3, -.3, .2)}], [10, {}]], false, 2)
 	o.crouch = A.clip(S, [[0, {}], [5, {"p": V(0, -.38, -.04), "pr": V(14, -28, 0), "sp": V(14, -4, 0), "hd": V(0, -14, 0), "lh": V(.0, -.05, .58), "rh": V(-.05, -.08, .48), "lf": V(.16, 0, .20), "rf": V(.16, .04, -.20), "ar": 30, "yl": 20}, "o"], [30, {}]], false, 3)

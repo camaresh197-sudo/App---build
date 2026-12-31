@@ -13,6 +13,7 @@ static func clips() -> Dictionary:
 	for k in ["gun", "gunair", "guns2", "rocket", "trap"]: o.erase(k)
 	o.jab3["end"] = 28      # same 28-frame jab finisher as Jake (clip sheet runs longer)
 	var S := Jm.stance()
+	Jm.jog(o, S)      # not Jake's sprint
 	o.walk = Jm.shuffle(S)      # not Jake's silly walk
 	# ---- snappy up-attacks
 	o.utilt = {"sfx": [[3, "whoosh_m"], [5, "bonk"]], "tr": [["HD", 4, 11]],
