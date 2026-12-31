@@ -700,6 +700,7 @@ func _jeffb(L) -> void:
 		if L.hero.move == "jab3" and L.hero.cf < was: rounds += 1
 		was = L.hero.cf
 	ck("jeff combo: two slaps, then the flurry keeps going while the button is mashed", said == ["jab1", "jab2", "jab3"] and L.hero.move == "jab3" and rounds >= 4, "%s, %d rounds" % [said, rounds])
+	ck("jeff flurry: laughing", L.hero.rig.jaw > .3, "jaw %.2f" % L.hero.rig.jaw)
 	ck("jeff flurry: every slap lands and they stay in reach", L.jake.pct > 17.0 and absf(L.jake.pos.x - L.hero.pos.x) < 2.0, "pct %.1f, %.2f m" % [L.jake.pct, absf(L.jake.pos.x - L.hero.pos.x)])
 	await _au_go(L, 45); ck("jeff flurry: stops when the mashing stops", L.hero.st != "attack", "%s %s" % [L.hero.st, L.hero.move])
 	_au_reset(L, L.hero, L.jake); L.hero.pos = Vector2(0, 0); L.hero.face = 1; L.jake.pos = Vector2(1.2, 0); L.jake.face = -1; L.jake.pct = 0.0

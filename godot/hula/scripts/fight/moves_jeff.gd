@@ -45,19 +45,16 @@ static func clips() -> Dictionary:
 			[3, {"p": V(0, -.12, .08), "pr": V(8, 36, -6), "sp": V(10, 14, 0), "rh": V(-.75, .10, .35), "er": 1.1, "wr": -60}, "o"],
 			[5, {"p": V(0, -.10, .16), "pr": V(2, -8, 4), "sp": V(4, -4, 0), "ch": V(2, -6, 0), "hd": V(-6, 6, 6), "rh": V(.04, .16, 1.20), "er": .4, "wr": 50, "rf": V(.08, .05, -.2), "lf": V(.06, 0, .34), "ar": 40}, "i"],
 			[9, {"rh": V(.35, .18, 1.00), "wr": 65, "pr": V(2, -20, 6)}, "o"], [21, {}]], false, 1)}
-	# (user, same day: "too stiff and static", then "Don't have him move his whole body that much. Just not static. It's hiding the slaps gayness")
-	# both hands out in front at face height, wrists flopping; the body only bobs, sways and tosses its head
-	var slap := {"gr": 0.0, "gl": 0.0, "er": .9, "el": .9, "lf": V(.06, 0, .32), "rf": V(.09, 0, -.24)}
-	var up := {"p": V(0, -.07, .06), "pr": V(-4, -8, 0), "sp": V(0, 0, 0), "ch": V(-2, 0, 0), "hd": V(-20, 4, 8), "sy": 1.02,
-		"rh": V(.14, .34, .70), "wr": 45, "lh": V(.14, .34, .70), "wl": 45}
-	var right := {"p": V(.03, -.11, .10), "pr": V(-2, 4, -4), "sp": V(5, 3, -5), "ch": V(2, 4, -3), "hd": V(-20, -14, -14), "sy": .98,
-		"rh": V(-.30, .12, 1.12), "wr": -60, "lh": V(.24, .40, .48), "wl": 60, "rf": V(.09, .05, -.24)}
-	var left := {"p": V(-.03, -.11, .10), "pr": V(-2, -20, 4), "sp": V(5, -3, 5), "ch": V(2, -4, 3), "hd": V(-20, 20, 16), "sy": .98,
-		"lh": V(-.30, .12, 1.12), "wl": -60, "rh": V(.24, .40, .48), "wr": 60, "lf": V(.06, .05, .32)}
-	var beat := slap.merged(up)
-	o.jab3 = {"end": 30, "flurry": [5, 21], "sfx": [[3, "whoosh_s"], [8, "slap"], [16, "slap"]], "tr": [["RH", 5, 24], ["LH", 5, 24]],
-		"clip": A.clip(S, [[0, {}], [5, beat], [8, slap.merged(right), "i"], [10, slap.merged(right).merged({"p": V(.04, -.12, .11)}, true)],
-			[13, beat], [16, slap.merged(left), "i"], [18, slap.merged(left).merged({"p": V(-.04, -.12, .11)}, true)], [21, beat], [32, {}]], false, 1)}
+	# (user, same day: "too stiff", then "Don't have him move his whole body that much. It's hiding the slaps gayness", then "His arms are too high and
+	# it looks more like he is dancing"). As in the clip: elbows low and out in front, only the forearms paddle, one hand always up while the other is
+	# down, never both up; he leans away from it with his face turned aside. Hands stay between chest and chin
+	var slap := {"gr": 0.0, "gl": 0.0, "er": .15, "el": .15, "lf": V(.06, 0, .32), "rf": V(.09, 0, -.24), "tr": .8, "tl": .8}
+	var right := slap.merged({"p": V(.015, -.10, .02), "pr": V(-5, -4, -2), "sp": V(-5, 3, -2), "ch": V(-2, 3, 0), "hd": V(-10, -24, 9),
+		"rh": V(-.24, -.16, .96), "wr": -50, "lh": V(-.12, .16, .56), "wl": 45})
+	var left := slap.merged({"p": V(-.015, -.085, .02), "pr": V(-5, -14, 2), "sp": V(-5, -3, 2), "ch": V(-2, -3, 0), "hd": V(-13, -30, 13),
+		"lh": V(-.24, -.16, .96), "wl": -50, "rh": V(-.12, .16, .56), "wr": 45})
+	o.jab3 = {"end": 26, "flurry": [5, 17], "sfx": [[3, "whoosh_s"], [9, "slap"], [15, "slap"]], "tr": [["RH", 5, 20], ["LH", 5, 20]],
+		"clip": A.clip(S, [[0, {}], [5, left], [6, left], [10, right], [12, right], [16, left], [17, left], [18, left], [28, {}]], false, 1)}
 	# ---- snappy up-attacks
 	o.utilt = {"sfx": [[3, "whoosh_m"], [5, "slap"]], "tr": [["RH", 3, 10]],
 		"clip": A.clip(S, [[0, {}], [3, {"p": V(0, -.26, .02), "pr": V(12, -38, 0), "sp": V(12, -10, 0), "rh": V(.22, -.56, .24), "lh": V(.36, -.32, .12)}, "o"], [5, {"p": V(0, .06, .06), "pr": V(-10, 30, 0), "sp": V(-14, 14, 0), "ch": V(-8, 12, 0), "hd": V(-22, 0, 8), "rh": V(-.06, .96, .34), "er": .4, "lh": V(.42, -.34, .06), "sy": 1.07}, "x"], [10, {"rh": V(-.20, .94, .18), "sy": 1.0}], [22, {}]], false, 1)}

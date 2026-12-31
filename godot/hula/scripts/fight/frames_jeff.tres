@@ -380,7 +380,7 @@ tracks/0/path = NodePath("Hitbox/Hit0:disabled")
 tracks/0/interp = 0
 tracks/0/loop_wrap = true
 tracks/0/keys = {
-"times": PackedFloat32Array(0, 0.1166667, 0.1833333),
+"times": PackedFloat32Array(0, 0.1333333, 0.1833333),
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 0,
 "values": [true, false, true]
@@ -392,7 +392,7 @@ tracks/1/path = NodePath("Hitbox/Hit1:disabled")
 tracks/1/interp = 0
 tracks/1/loop_wrap = true
 tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.2500000, 0.3166667),
+"times": PackedFloat32Array(0, 0.2333333, 0.2833333),
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 0,
 "values": [true, false, true]
@@ -404,7 +404,7 @@ tracks/2/path = NodePath(".:move_over")
 tracks/2/interp = 0
 tracks/2/loop_wrap = true
 tracks/2/keys = {
-"times": PackedFloat32Array(0, 0.5),
+"times": PackedFloat32Array(0, 0.4333333),
 "transitions": PackedFloat32Array(1, 1),
 "update": 0,
 "values": [false, true]

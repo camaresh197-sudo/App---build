@@ -73,8 +73,10 @@ static func solo(q, L, pics: bool) -> void:
 	if not pics: return
 	var cam := Camera3D.new(); cam.fov = 26.0; L.arena.cam.get_parent().add_child(cam); L.vp.size = Vector2i(720, 900); L.fx.visible = false; L.vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	var c := Vector3(0, 1.15, 0); var N := int(maxf(18.0, n / 2.0 if clip.begins_with("walk") else 18.0))
+	if OS.get_environment("EVERY") != "": N = int(n)      # EVERY=1: a picture of every single frame
 	for i in N:
-		h.cf = i * n / N; h.bt = 99.0; h.draw_pose(DT); h.position.x = 0.0
+		h.cf = i * n / N; h.bt = 99.0; if h.rig.has_method("dress"): h.rig.dress(h, L, DT)
+		h.draw_pose(DT); h.position.x = 0.0
 		for v in [["front", fz * 6.3], ["side", fx * -6.3 if fx.z < 0 else fx * 6.3], ["back", fz * -5.0 + fx * (3.8 if fx.z > 0 else -3.8)]]:
 			if v[0] == "back" and i % 3 != 0: continue
 			cam.look_at_from_position(c + v[1] + Vector3(0, .15, 0), c, Vector3.UP); cam.current = true
