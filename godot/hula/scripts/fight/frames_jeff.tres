@@ -584,7 +584,7 @@ tracks/1/keys = {
 "values": [false, true]
 }
 [sub_resource type="Animation" id="Animation_neutral"]
-length = 0.650000
+length = 0.750000
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
@@ -604,7 +604,7 @@ tracks/1/path = NodePath(".:move_over")
 tracks/1/interp = 0
 tracks/1/loop_wrap = true
 tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.633333),
+"times": PackedFloat32Array(0, 0.733333),
 "transitions": PackedFloat32Array(1, 1),
 "update": 0,
 "values": [false, true]
