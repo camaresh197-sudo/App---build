@@ -5,7 +5,7 @@ const WAS_UP := 6.59      # metres, before it depended on his weight
 static func _put(L, j, g: float) -> void:
 	L.puke.clear(); L.brain.off = true
 	for b in L.fighters: b.cmd.buf = {}; b.cmd.held = {}; b.cmd.stick = Vector2.ZERO; b.vel = Vector2.ZERO; b.push = Vector2.ZERO; b.lag = 0; b.used = {}; b.helpless = false; b.plat = 0; b.ground = true; b.rate = 1.0; b.act("idle")
-	L.hero.pos = Vector2(-7, 0); j.pos = Vector2(0, 0); j.face = -1; j.gut = g; j.gut_to = g; j.jumps = 1; j.bites = 4; j.bite_t = 0.0
+	L.hero.pos = Vector2(-7, 0); j.pos = Vector2(0, 0); j.face = -1; j.gut = g; j.gut_to = g; j.jumps = 1; j.bites = 4; j.bite_t = 0.0; j.laced = 0.0; j.lace_cd = 0.0
 static func _until(q, L, j, st: String, n := 200) -> int:
 	for i in n:
 		q._go(L, 1)
@@ -58,6 +58,24 @@ static func run(q, L, pics: bool) -> void:
 		j.cmd.stick = Vector2.ZERO; _until(q, L, j, "idle"); q._go(L, 10); seen.append(j.gut)
 	q.ck("two up specials: 100% fat back to 0", is_equal_approx(seen[0], .5) and seen[1] == 0.0, str(seen))
 	_put(L, j, .6); h.pos = Vector2(.1, 0); h.pct = 0.0; j.pos = Vector2(0, 2.6); j.ground = false; j.attack("rise"); q._go(L, 40); q.ck("it hits who is under him", h.pct >= 5.0, "%.0f%%" % h.pct); h.pct = 0.0
+	# down special: tying his shoes
+	var run_at := func() -> float:
+		j.pos = Vector2(6.0, 0); j.face = -1; j.st = "idle"; j.move = ""; j.vel = Vector2.ZERO
+		for i in 60:
+			j.cmd.stick = Vector2(-1, 0); if i == 0: j.cmd.dash = 0
+			q._go(L, 1)
+		var v: float = absf(j.vel.x); j.cmd.stick = Vector2.ZERO; q._go(L, 30); return v
+	_put(L, j, 0.0); var plain: float = run_at.call(); _put(L, j, 0.0); j.face = 1; j.cmd.stick = Vector2(0, -1); j.cmd.press("special"); q._go(L, 2); j.cmd.stick = Vector2.ZERO; var tying: String = j.move
+	q._go(L, 6); j.draw_pose(.016, 0.0); var P: Dictionary = j.rig.pts; var shoe: Vector3 = P["RF"] if P["RF"].x > P["LF"].x else P["LF"]; var gap := [(P["LH"] as Vector3).distance_to(shoe), (P["RH"] as Vector3).distance_to(shoe)]; var low: float = minf(P["LH"].y, P["RH"].y) - j.pos.y
+	q.ck("...with both hands on the front shoe", gap.max() < .26 and low > -.02, "%.2f and %.2f m from it, lowest hand %.2f m" % [gap[0], gap[1], low])
+	q._go(L, 39); var on: bool = j.laced > 0.0 and j.lace_cd > 800.0; var quick: float = run_at.call()
+	q.ck("down special: he ties his shoes and runs 30% faster", tying == "lace" and on and absf(quick / plain - 1.3) < .03, "%s, %.1f then %.1f m/s" % [tying, plain, quick])
+	q._go(L, 300); q.ck("...for 5 seconds", j.laced == 0.0 and absf(float(run_at.call()) / plain - 1.0) < .03, "%.0f left" % j.laced)
+	j.pos = Vector2(0, 0); j.cmd.stick = Vector2(0, -1); j.cmd.press("special"); q._go(L, 3); j.cmd.stick = Vector2.ZERO; var no: bool = j.move != "lace"
+	q._go(L, 900); j.st = "idle"; j.cmd.stick = Vector2(0, -1); j.cmd.press("special"); q._go(L, 2); j.cmd.stick = Vector2.ZERO
+	q.ck("...and not again for 15 seconds", no and j.move == "lace", "refused %s, later %s" % [no, j.move])
+	_put(L, j, 0.0); j.cmd.stick = Vector2(0, -1); j.cmd.press("special"); q._go(L, 10); j.cmd.stick = Vector2.ZERO; j.hurt(q._atk(8.0, 30.0, 20.0, 60.0), 1, null, ""); q._go(L, 90)
+	q.ck("knocked out of tying them: nothing gained, no wait", j.laced == 0.0 and j.lace_cd == 0.0, "%.0f %.0f" % [j.laced, j.lace_cd])
 	_put(L, j, .5); L.puke.clear(); q._go(L, 2)
 	if not pics: return
 	var cam := Camera3D.new(); cam.fov = 26.0; L.arena.cam.get_parent().add_child(cam); L.vp.size = Vector2i(720, 720)

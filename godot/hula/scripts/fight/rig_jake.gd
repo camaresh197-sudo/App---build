@@ -355,7 +355,7 @@ func dress(me, L, dt: float) -> void:
 	if me.st == "attack" and me.mv.has("chili_dog"): var cd: Array = me.mv.chili_dog; dog = me.cf >= cd[0] and me.cf < cd[1]
 	if me.st == "attack" and me.mv.has("runs"): var cj: Array = me.mv.runs; jet = me.cf >= cj[0] and me.cf <= cj[1]
 	if not L.cut.on:
-		for s in ["L", "R"]: var k: String = me.nm("Gun" + s).right(1); hold["Gun" + k] = "hand" if s in gn else ""; hold["Pad" + k] = "hang" if s in gn or dog or me.st in ["grab", "hold", "pummel", "throw"] else "hand"      # hands free to grab or chomp a chili dog
+		for s in ["L", "R"]: var k: String = me.nm("Gun" + s).right(1); hold["Gun" + k] = "hand" if s in gn else ""; hold["Pad" + k] = "hang" if s in gn or dog or me.st in ["grab", "hold", "pummel", "throw"] or me.clip == "lace" else "hand"      # hands free to grab or chomp a chili dog
 		hide_bones["prop_chest_pistol"] = 0.0 if gn != "" else 1.0
 		hide_bones["prop_chili_dog"] = 1.0 if dog else 0.0
 		# the eyes on the visor follow how the fight is going for him
@@ -368,7 +368,7 @@ func dress(me, L, dt: float) -> void:
 		elif dog: want = "happy"
 		elif me.st == "held": want = "shock"
 		elif me.st in ["hold", "pummel", "throw"]: want = "smug"
-		elif me.move == "trap": want = "smug"
+		elif me.move == "lace": want = "smug"
 		elif me.st == "taunt" or me.clip == "win": want = "gg" if L.phase == "end" and int(L.clock * 1.4) % 3 < 2 else "happy"
 		elif me.st == "float": want = "sad"
 		elif me.st in ["power", "charge"] or (me.st == "attack" and me.mv.get("smash", false)): want = "yell"

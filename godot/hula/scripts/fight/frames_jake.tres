@@ -414,6 +414,21 @@ tracks/1/keys = {
 "values": [false, true]
 }
 
+[sub_resource type="Animation" id="Animation_lace"]
+length = 0.7
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:move_over")
+tracks/0/interp = 0
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.666667),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [false, true]
+}
+
 [sub_resource type="Animation" id="Animation_nair"]
 length = 0.7
 tracks/0/type = "value"
@@ -514,21 +529,6 @@ tracks/3/interp = 0
 tracks/3/loop_wrap = true
 tracks/3/keys = {
 "times": PackedFloat32Array(0, 0.833333),
-"transitions": PackedFloat32Array(1, 1),
-"update": 0,
-"values": [false, true]
-}
-
-[sub_resource type="Animation" id="Animation_trap"]
-length = 0.7
-tracks/0/type = "value"
-tracks/0/imported = false
-tracks/0/enabled = true
-tracks/0/path = NodePath(".:move_over")
-tracks/0/interp = 0
-tracks/0/loop_wrap = true
-tracks/0/keys = {
-"times": PackedFloat32Array(0, 0.666667),
 "transitions": PackedFloat32Array(1, 1),
 "update": 0,
 "values": [false, true]
@@ -643,10 +643,10 @@ _data = {
 &"jab1": SubResource("Animation_jab1"),
 &"jab2": SubResource("Animation_jab2"),
 &"jab3": SubResource("Animation_jab3"),
+&"lace": SubResource("Animation_lace"),
 &"nair": SubResource("Animation_nair"),
 &"neutral": SubResource("Animation_neutral"),
 &"rise": SubResource("Animation_rise"),
-&"trap": SubResource("Animation_trap"),
 &"uair": SubResource("Animation_uair"),
 &"usmash": SubResource("Animation_usmash"),
 &"utilt": SubResource("Animation_utilt")

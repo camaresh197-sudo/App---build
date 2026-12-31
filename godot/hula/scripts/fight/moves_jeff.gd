@@ -30,7 +30,7 @@ static func takeoff(S: PackedFloat32Array) -> Dictionary:      # the burst befor
 
 static func clips() -> Dictionary:
 	var o: Dictionary = Jm.clips()
-	for k in ["gun", "gunair", "guns2", "rocket", "trap"]: o.erase(k)
+	for k in ["gun", "gunair", "guns2", "rocket", "lace"]: o.erase(k)
 	var S := Jm.stance()
 	o.walk = strut(S); o.run = prance(S); o.dash = takeoff(S)
 	# neutral combo (user, 2026-12-31, two clips): first two hits like the cartoon (hand raised high and slapped down over the top, the other held out

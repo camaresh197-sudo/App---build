@@ -450,7 +450,7 @@ func _ko(b) -> void:
 	if not practice: b.stocks -= 1
 	if baby and baby.mom == b: clear_baby()
 	if by: by.stats.kos += 1
-	b.hit_by = null; b.powered = 0.0; on_power(b, false); b.act("dead", "tumble"); b.hidden = true; b.dead_t = 70.0; b.pct = 0.0; b.push = Vector2.ZERO; b.vel = Vector2.ZERO; b.ground = false; b.meter = minf(b.meter, 60.0); b.combo = 0; bump[b.slot] = 1.0
+	b.hit_by = null; b.powered = 0.0; b.laced = 0.0; b.lace_cd = 0.0; on_power(b, false); b.act("dead", "tumble"); b.hidden = true; b.dead_t = 70.0; b.pct = 0.0; b.push = Vector2.ZERO; b.vel = Vector2.ZERO; b.ground = false; b.meter = minf(b.meter, 60.0); b.combo = 0; bump[b.slot] = 1.0
 	if practice: say_at(Vector2(0, 7.5), "%s: RESPAWN" % name_of(b), pcol(b))
 	elif b.stocks <= 0 and phase == "fight" and standing().size() > 1: say_at(Vector2(0, 7.5), "%s IS OUT!" % name_of(b), pcol(b))
 	elif b.stocks <= 0 and phase == "fight":
@@ -976,6 +976,8 @@ func _panel(b, x: float, H: float, nm: String, z: float) -> void:      # z: how 
 			var q := Vector2(x - w + (-1.0 + i * 10.5) * z, y - 51 if H > 100.0 else y + 17); var e := Vector2(7.0 * z, 0); var u: float = 1.0 if i < b.bites else (b.bite_t / b.BITE_BACK if i == b.bites else 0.0)
 			m.draw_line(q - Vector2(1, 0), q + e + Vector2(1, 0), Color(0, 0, 0, .7), 7.0 * z)
 			if u > 0.0: m.draw_line(q, q + e * u, Color("e0a860") if u >= 1.0 else Color("8a7458"), 5.0 * z); m.draw_line(q, q + e * u, Color("b8321a") if u >= 1.0 else Color("6e4038"), 2.0 * z)
+	if b.C.has("lace") and (b.laced > 0.0 or b.lace_cd > 0.0):      # Jake's shoes: how long they stay tied, then how long until he can again
+		txt(Vector2(x + w - 4, y - 28), "LACED %d" % ceili(b.laced / 60.0) if b.laced > 0.0 else "LACES %d" % ceili(b.lace_cd / 60.0), 12 if z > .85 else 10, Color("7fe8ff") if b.laced > 0.0 else Color(.7, .7, .75), 2, 4)
 	# power
 	var r := Rect2(x - w - 4, y - 1, w * 2.0, 6); m.draw_rect(r, Color(0, 0, 0, .65)); var v: float = b.powered / 600.0 if b.powered > 0.0 else b.meter / 100.0; var full: bool = b.meter >= 100.0 or b.powered > 0.0
 	m.draw_rect(Rect2(r.position, Vector2(r.size.x * v, r.size.y)), Color.WHITE.lerp(c, .5 + .5 * sin(clock * 12.0)) if full else c.darkened(.25))

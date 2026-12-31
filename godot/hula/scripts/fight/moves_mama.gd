@@ -35,7 +35,7 @@ static func sashay(S: PackedFloat32Array) -> Dictionary:
 
 static func clips() -> Dictionary:
 	var o: Dictionary = Jm.clips()
-	for k in ["gun", "gunair", "guns2", "rocket", "trap"]: o.erase(k)
+	for k in ["gun", "gunair", "guns2", "rocket", "lace"]: o.erase(k)
 	o.jab3["end"] = 28      # same 28-frame jab finisher as Jake (clip sheet runs longer)
 	var S := Jm.stance()
 	Jm.jog(o, S)      # not Jake's sprint

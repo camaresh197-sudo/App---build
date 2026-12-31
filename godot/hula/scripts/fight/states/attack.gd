@@ -81,7 +81,8 @@ func step(me: Fighter) -> void:
 	if me.mv.has("inv") and n >= me.mv.inv[0] and n <= me.mv.inv[1]: me.inv = maxi(me.inv, 1)
 	for q in me.mv.get("shots", []):
 		if n == int(q) and int(me.cf - me.rate) < n: me.L.shoot(me, q)
-	if me.mv.has("trap") and n == int(me.mv.trap) and int(me.cf - me.rate) < n: me.L.drop_item(me)
+	if me.mv.has("lace") and n >= int(me.mv.lace) and not me.did.has("laced"):
+		me.did["laced"] = true; me.laced = 300.0; me.lace_cd = 900.0; me.L.fx.ring(me.pos + Vector2(0, .25), 1.2, Color("7fe8ff")); me.L.say_at(me._mid() + Vector2(0, 1.4), "LACED UP!", Color("7fe8ff"))
 	if me.mv.has("baby") and n == int(me.mv.baby) and int(me.cf - me.rate) < n: me.L.birth(me)
 	if me.mv.has("cut_cord") and n == int(me.mv.cut_cord) and int(me.cf - me.rate) < n: me.L.cut_cord(me)
 	if me.mv.has("call_baby") and n == int(me.mv.call_baby) and int(me.cf - me.rate) < n: me.L.call_baby(me)

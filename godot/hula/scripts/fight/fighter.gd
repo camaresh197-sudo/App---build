@@ -84,6 +84,8 @@ var pct := 0.0
 var stocks := 3
 var meter := 0.0
 var powered := 0.0              # frames of power left
+var laced := 0.0                 # Jake: frames his shoes stay tied (30% quicker)...
+var lace_cd := 0.0               # ...and frames until he can tie them again
 var shield := 50.0
 var inv := 0                    # frames he cannot be hit
 var lag := 0                    # hit freeze
@@ -158,7 +160,7 @@ const SLAM_STUN := 34.0      # ...and for how long he can do nothing about it
 const TECH_WINDOW := 20      # tech: the shield pressed this soon before landing...
 const MASK := 8.0             # frames of an air dodge before anything but his body shows which way it goes
 const FEINT := 7              # a smash or a heavy special can still be jumped out of in this many frames; its sound and flash play all the same
-const HEAVY := ["puke", "glob", "puddle", "trap", "rocket", "gun", "guns2", "gunair"]
+const HEAVY := ["puke", "glob", "puddle", "rocket", "gun", "guns2", "gunair"]
 const TECH_KEEP := 0.4       # a tech roll keeps this much of the speed he came down with, when he goes the same way...
 const TECH_KEEP_MAX := 6.0
 const TECH_ROLL_END := 20.0  # ...and it is over sooner: with the stick still held he comes out of it running
@@ -259,7 +261,7 @@ func nm(n: String) -> String:      # facing left the pose is mirrored, so what t
 	if face > 0: return n
 	if n.begins_with("Gun"): return "GunL" if n == "GunR" else "GunR"
 	return ("R" if n[0] == "L" else "L") + n[1] if n in ["LH", "RH", "LF", "RF", "LK", "RK", "LE", "RE"] else n
-func spd() -> float: return (1.16 if powered > 0.0 else 1.0) * (1.0 - .42 * gut)
+func spd() -> float: return (1.16 if powered > 0.0 else 1.0) * (1.3 if laced > 0.0 else 1.0) * (1.0 - .42 * gut)
 func hop() -> float: return 1.0 - .30 * gut      # take-off speed: at 100% fat he gets half as high
 func weight() -> float: return ST.weight * (1.12 if powered > 0.0 else 1.0) * (1.0 + .30 * gut)      # Jake: 112, up to 146 when he is full (Patrick, the heaviest, is 124)
 func mv_full() -> bool: return gut_to >= .999 and ground and C.neutral.has("eat")      # not another bite goes in
@@ -378,6 +380,10 @@ func step() -> void:
 	if meteor > 0: meteor -= 1
 	if inv > 0: inv -= 1
 	if drop > 0: drop -= 1
+	if lace_cd > 0.0: lace_cd -= 1.0
+	if laced > 0.0:
+		laced -= 1.0
+		if ground and absf(vel.x) > 4.0 and int(laced) % 6 == 0: L.fx.dust(pos, -int(signf(vel.x)), 2)
 	if powered > 0.0:
 		powered -= 1.0
 		if powered <= 0.0: L.on_power(self, false)
@@ -513,7 +519,12 @@ func _special() -> bool:
 		attack("puke"); return true
 	if absf(s.y) > absf(s.x) * 0.95:
 		if s.y < 0.0 and L.down_special(self): return true
-		var m := "rise" if s.y > 0.0 else ("dspec" if C.has("dspec") else ("puddle" if C.has("puddle") else ("trap" if C.has("trap") else "dair")))
+		if s.y < 0.0 and C.has("lace"):      # Jake ties his shoes: on the floor only, and not again for a while
+			if not ground: return false
+			if lace_cd > 0.0: L.sfx("click", self); return false
+			if absf(s.x) > 0.25: face = int(signf(s.x))
+			attack("lace"); fast = false; return true
+		var m := "rise" if s.y > 0.0 else ("dspec" if C.has("dspec") else ("puddle" if C.has("puddle") else "dair"))
 		if used.has(m): return false
 		used[m] = 1
 		if absf(s.x) > 0.25: face = int(signf(s.x))
