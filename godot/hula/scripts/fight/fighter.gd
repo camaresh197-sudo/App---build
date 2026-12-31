@@ -236,6 +236,10 @@ var nudge_n := -1                # ...and how far along he is; -1 = not yet
 var hidden := false
 var tap_jumped := false
 var gut := 0.0                  # Jake: how fat the chili dogs have made him, 0..1. Slower on foot, in his moves and lower in his jumps; only his up special takes it off
+const BITES := 4                # chili dogs he has on him; one comes back every BITE_BACK steps (20 s)
+const BITE_BACK := 1200.0
+var bites := BITES
+var bite_t := 0.0               # how far the next one is, in steps
 var pat_charge := 0.0           # Patrick stored shit-throw charge (0..1), persists across roll cancels
 var posed := []                  # what he was doing when he was last drawn
 var front := 0.0                # 1 = turned to the camera
@@ -364,6 +368,9 @@ func step() -> void:
 		if st != "land": slide_f += 1      # only the frames he is free to act in count as the grab window
 	else: slide_f = 0
 	if psc > 0: psc -= 1
+	if bites < BITES:
+		bite_t += 1.0
+		if bite_t >= BITE_BACK: bite_t = 0.0; bites += 1; if C.has("neutral") and C.neutral.has("eat"): L.sfx("draw", self, .6)
 	if meteor > 0: meteor -= 1
 	if inv > 0: inv -= 1
 	if drop > 0: drop -= 1
@@ -489,6 +496,7 @@ func _special() -> bool:
 	var s := cmd.stick
 	if s.length() < 0.35:
 		if C.has("neutral") and not (powered > 0.0 and C.has("guns2")):      # powered up, Jake draws both guns instead of a chili dog
+			if bites <= 0 and C.neutral.has("eat"): L.sfx("click", self); return false      # none left
 			if mv_full(): act("taunt"); vel.x = 0.0; L.sfx("jk_burp", self); return true
 			if foe and not clip_swap.has("neutral"): _turn_to(foe.pos.x)
 			attack(move_name("neutral")); return true

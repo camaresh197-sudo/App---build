@@ -1170,7 +1170,7 @@ func _party(pics: bool) -> void:
 		if pics: await _pic(L, "lobby_jake%d" % (how + 1))
 		_tap(0, JOY_BUTTON_A); _tap(0, JOY_BUTTON_A); ck("...and he goes in, in another coat", L.lobby == null and not L.cut.on and L.hero.who == "jake" and L.jake.who == "jake" and L.hero.skin != L.jake.skin and L.hero.human, L.phase); _go(L, 150); L.brain.off = true
 		if pics: await _pic(L, "jake_jake%d" % (how + 1))
-		L.hero.pct = 20.0; _tap(0, 2); _go(L, 60); ck("...X eats a chili dog", is_equal_approx(L.hero.pct, 15.0) and is_equal_approx(L.hero.gut, .1), "%.1f%% fat %.2f" % [L.hero.pct, L.hero.gut])
+		L.hero.pct = 20.0; _tap(0, 2); _go(L, 110); ck("...X eats a chili dog", is_equal_approx(L.hero.pct, 15.0) and is_equal_approx(L.hero.gut, .25), "%.1f%% fat %.2f" % [L.hero.pct, L.hero.gut])
 		var p0: float = L.jake.pct; L.hero.powered = 5.0; _tap(0, 2); var shots := 0
 		for q in 60: _go(L, 1); shots = maxi(shots, L.bullets.size() + int(L.jake.pct > p0))      # point blank they land at once
 		L.hero.powered = 0.0; ck("...and both guns when he is powered up", shots > 0, "%d" % shots); _go(L, 60); L.hero.pos = Vector2(-.5, 0); L.jake.pos = Vector2(.5, 0); L.hero.face = 1; L.hero.act("idle"); L.jake.act("idle"); L.jake.pct = 0.0; L.jake.inv = 0; _tap(0, 0); _go(L, 20); ck("...and A hits the other one", L.jake.pct > 0.0, "%.0f%%" % L.jake.pct)

@@ -877,6 +877,11 @@ func _panel(b, x: float, H: float, nm: String, z: float) -> void:      # z: how 
 	if practice: txt(Vector2(x - w + 4, y - 10), "∞", 18, c, 0, 4)
 	else:
 		for i in b.lives: var q := Vector2(x - w + 9 * z + i * minf(15.0, 45.0 / b.lives) * z, y - 16); m.draw_circle(q, 5.5 * z, Color(0, 0, 0, .6)); if i < b.stocks: m.draw_circle(q, 4.4 * z, c); m.draw_circle(q + Vector2(-1.2, -1.4) * z, 1.4 * z, Color(1, 1, 1, .8))
+	if b.C.get("neutral", {}).has("eat"):      # Jake's chili dogs: how many bites he has, and how far the next one is
+		for i in b.BITES:
+			var q := Vector2(x - w + (-1.0 + i * 10.5) * z, y - 51 if H > 100.0 else y + 17); var e := Vector2(7.0 * z, 0); var u: float = 1.0 if i < b.bites else (b.bite_t / b.BITE_BACK if i == b.bites else 0.0)
+			m.draw_line(q - Vector2(1, 0), q + e + Vector2(1, 0), Color(0, 0, 0, .7), 7.0 * z)
+			if u > 0.0: m.draw_line(q, q + e * u, Color("e0a860") if u >= 1.0 else Color("8a7458"), 5.0 * z); m.draw_line(q, q + e * u, Color("b8321a") if u >= 1.0 else Color("6e4038"), 2.0 * z)
 	# power
 	var r := Rect2(x - w - 4, y - 1, w * 2.0, 6); m.draw_rect(r, Color(0, 0, 0, .65)); var v: float = b.powered / 600.0 if b.powered > 0.0 else b.meter / 100.0; var full: bool = b.meter >= 100.0 or b.powered > 0.0
 	m.draw_rect(Rect2(r.position, Vector2(r.size.x * v, r.size.y)), Color.WHITE.lerp(c, .5 + .5 * sin(clock * 12.0)) if full else c.darkened(.25))

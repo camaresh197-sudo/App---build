@@ -177,7 +177,7 @@ func step() -> void:
 		me._turn_to(foe.pos.x); c.press("special"); gun_cd = 45; wait = 46; return
 	if me.C.get("neutral", {}).has("eat") and me.powered <= 0.0:      # Jake: eats when he is hurt and left alone, and gets rid of it when he is fat and somebody is near
 		if me.gut >= .5 and ax < 1.6 and _p(.05 + .08 * lv): c.stick = Vector2(0, 1); c.press("special"); wait = 30; return
-		if gun_cd <= 0 and ax > 4.6 and me.pct >= 15.0 and me.gut < .75: c.press("special"); gun_cd = rng.randi_range(110, 200); return
+		if gun_cd <= 0 and ax > 4.6 and me.pct >= 15.0 and me.gut < .75 and me.bites > 0: c.press("special"); gun_cd = rng.randi_range(240, 420); return
 	elif gun_cd <= 0 and ax > 4.6 and absf(d.y) < 1.3 and foe.st != "ledge": me._turn_to(foe.pos.x); c.press("special"); gun_cd = int(lerpf(430.0, 250.0, lv)) + rng.randi_range(0, 120); return
 	if absf(d.y) < 1.2 and ax > 3.0 and ax < 5.6 and _p(0.10): c.stick = Vector2(side, 0); c.press("special"); wait = 30; return
 	if absf(d.y) < 1.2 and (ax < 2.0 if me.C.has("puddle") else ax > 1.8 and ax < 4.5 and me.L.item == null) and _p(0.07): c.stick = Vector2(0, -1); c.press("special"); wait = 30; return

@@ -1,10 +1,10 @@
 extends RefCounted
-# OUT 0 fight chili [pics]: Jake's chili dogs. Neutral special: 5% better and 10% fatter a bite; fat = slower, lower jumps; his up special takes half of a full belly off
+# OUT 0 fight chili [pics]: Jake's chili dogs. Neutral special: 5% better and a quarter fatter a bite, four bites, one back every 20 s; fat = slower, lower jumps; his up special takes half of a full belly off
 const DT := 1.0 / 60.0
 static func _put(L, j, g: float) -> void:
 	L.puke.clear(); L.brain.off = true
 	for b in L.fighters: b.cmd.buf = {}; b.cmd.held = {}; b.cmd.stick = Vector2.ZERO; b.vel = Vector2.ZERO; b.push = Vector2.ZERO; b.lag = 0; b.used = {}; b.helpless = false; b.plat = 0; b.ground = true; b.rate = 1.0; b.act("idle")
-	L.hero.pos = Vector2(-7, 0); j.pos = Vector2(0, 0); j.face = -1; j.gut = g; j.jumps = 1
+	L.hero.pos = Vector2(-7, 0); j.pos = Vector2(0, 0); j.face = -1; j.gut = g; j.jumps = 1; j.bites = 4; j.bite_t = 0.0
 static func _until(q, L, j, st: String, n := 200) -> int:
 	for i in n:
 		q._go(L, 1)
@@ -13,12 +13,15 @@ static func _until(q, L, j, st: String, n := 200) -> int:
 static func run(q, L, pics: bool) -> void:
 	var t0 := Time.get_ticks_msec(); var r = load("res://scripts/fight/rig_jake.gd").new(); L.add_child(r); r.build(L); print("Jake's body takes %d ms to build" % (Time.get_ticks_msec() - t0)); r.free(); t0 = Time.get_ticks_msec(); r = load("res://scripts/fight/rig_jake.gd").new(); L.add_child(r); r.build(L); print("...and %d ms the next time" % (Time.get_ticks_msec() - t0)); r.free()
 	L.cut.done_now(); q._go(L, 150); var j = L.jake; var h = L.hero
-	_put(L, j, 0.0); j.pct = 50.0; j.cmd.press("special"); q._go(L, 6); j.cmd.held = {}; var dog: bool = float(j.rig.hide_bones.get("prop_chili_dog", 0.0)) > .5; var mv: String = j.move; q._go(L, 70)
-	q.ck("X: one chili dog heals 5% and puts 10% on him", mv == "neutral" and dog and is_equal_approx(j.pct, 45.0) and is_equal_approx(j.gut, .1), "%s dog %s pct %.1f fat %.2f" % [mv, dog, j.pct, j.gut])
+	_put(L, j, 0.0); j.pct = 50.0; j.cmd.press("special"); q._go(L, 6); j.cmd.held = {}; var dog: bool = float(j.rig.hide_bones.get("prop_chili_dog", 0.0)) > .5; var mv: String = j.move; var took := 7
+	while j.st == "attack" and took < 300: q._go(L, 1); took += 1
+	q.ck("X: one chili dog heals 5% and puts a quarter on him", mv == "neutral" and dog and is_equal_approx(j.pct, 45.0) and is_equal_approx(j.gut, .25) and j.bites == 3 and took > 90, "%s dog %s pct %.1f fat %.2f bites %d, %d frames" % [mv, dog, j.pct, j.gut, j.bites, took])
 	q.ck("...and he is free again", j.st == "idle", j.st)
 	_put(L, j, 0.0); j.pct = 80.0; j.cmd.press("special"); j.cmd.held["special"] = true; q._go(L, 720); var full := [j.pct, j.gut, j.st]
-	q.ck("X held: he keeps eating until he is full, and no further", is_equal_approx(j.pct, 30.0) and j.gut == 1.0, str(full)); j.cmd.held = {}; q._go(L, 90)
+	q.ck("X held: four bites and he is full", is_equal_approx(j.pct, 60.0) and j.gut == 1.0 and j.bites == 0, str(full)); j.cmd.held = {}; q._go(L, 90)
 	_put(L, j, 1.0); j.pct = 30.0; j.cmd.press("special"); q._go(L, 60); q.ck("X when he is full: a burp, nothing healed", j.pct == 30.0 and j.gut == 1.0, "%s %.0f" % [j.st, j.pct])
+	_put(L, j, 0.0); j.pct = 50.0; j.bites = 0; j.cmd.press("special"); q._go(L, 5); q.ck("no bites left: nothing to eat", j.st != "attack" and j.pct == 50.0, j.st); j.cmd.held = {}
+	_put(L, j, 0.0); j.bites = 1; q._go(L, 1195); var b1: int = j.bites; q._go(L, 10); var b2: int = j.bites; q._go(L, 2400); q.ck("one bite back every 20 seconds, never more than four", b1 == 1 and b2 == 2 and j.bites == 4, "%d %d %d" % [b1, b2, j.bites])
 	# the numbers at 0, 50 and 100%
 	var rows := []
 	for g in [0.0, .5, 1.0]:
@@ -62,13 +65,13 @@ static func clip(q, L, j, cam) -> void:
 	for i in 620:
 		j.cmd.stick = Vector2.ZERO; j.cmd.held = {}
 		if i == 5: j.cmd.press("special")
-		if i < 375: j.cmd.held["special"] = true
+		if i < 340: j.cmd.held["special"] = true
 		elif i >= 410 and i < 450: 
 			j.cmd.stick = Vector2(1, 0)
 			if i == 410: j.cmd.dash = 0
 		elif i == 470: j.cmd.press("jump")
 		elif i == 525 or i == 600: j.cmd.stick = Vector2(0, 1); j.cmd.press("special")
 		q._go(L, 1)
-		if i % 2 or (i > 85 and i < 325): continue      # the middle of the meal is left out
+		if i % 2 or (i > 110 and i < 290): continue      # the middle of the meal is left out
 		cam.fov = 34.0; cam.look_at_from_position(Vector3(j.pos.x + 2.6, 2.0 + j.pos.y * .7, 9.0), Vector3(j.pos.x, 1.2 + j.pos.y * .7, 0), Vector3.UP); cam.current = true; L.vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		await q.m.get_tree().process_frame; await RenderingServer.frame_post_draw; L.vp.get_texture().get_image().save_jpg("%s/clip_%03d.jpg" % [q.out, k], .9); k += 1
