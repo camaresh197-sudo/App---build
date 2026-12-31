@@ -528,14 +528,6 @@ func fire_proj(b, kind: String) -> void:
 			for si in 3:
 				var sp := SphereMesh.new(); sp.radius = .13; sp.height = .26; mk.call(sp, star_c[si], Vector3((si - 1) * .12, (si % 2) * .08, 0), Vector3.ZERO, .75)
 			fx.burst(_2(p), Color("ff5fae"), 12, 7.5)
-		"chili_blast":
-			p = b.rig.pts.get("PE", Vector3(b.pos.x, b.pos.y + .7, 0)) + Vector3(0, -.22, 0)
-			col = Color("d8320e"); v = Vector2(-b.face * 1.4, -13.5); g = 12.0; life = 1.1; hit_sfx = "splat"; burst_r = 1.45
-			atk = _proj_atk(9.0, 42.0, 62.0, 270.0, 0.44, "h", "goo")
-			arena.put(mi, arena.kit.get("GutsSausage", CapsuleMesh.new()), null, Vector3.ZERO, Vector3(0, 0, .5), Vector3.ONE * 1.25, false)
-			if arena.kit.has("GutsBun"): arena.put(mi, arena.kit["GutsBun"], null, Vector3(.08, -.06, .04), Vector3(.4, .2, 0), Vector3.ONE * 1.05, false)
-			var msp := SphereMesh.new(); msp.radius = .11; msp.height = .22; mk.call(msp, Color("ffd224"), Vector3(-.08, .08, .05), Vector3.ZERO, .5)
-			var csp := SphereMesh.new(); csp.radius = .13; csp.height = .26; mk.call(csp, Color("ff4a12"), Vector3(0, .12, -.04), Vector3.ZERO, .65)
 	mi.position = Vector3(p.x, p.y, 0.0)
 	var bcol := Color("76a83a") if kind == "jeff_turd" else col
 	bullets.append({"p": _2(p), "v": v, "g": g, "by": b, "n": mi, "life": life, "atk": atk, "col": col, "bcol": bcol, "sfx": hit_sfx, "burst": burst_r})
@@ -821,12 +813,12 @@ func on_finish() -> void:
 	if vp: vp.render_target_update_mode = SubViewport.UPDATE_DISABLED      # the last picture stays behind the result
 
 # ---------------------------------------------------------------- picture
-# phones (user: "1080p for two", then "Make four player 1080p"): 1080 lines however many fight, as lines of picture per line of the 360 the game is laid out in, never more than the screen has
-static func render_scale(phone: bool, screen: int, fh: float) -> float:
+# phones (user: "1080p for two", "Lower four player to 900p"): 1080 lines for two, 900 for three or four, as lines of picture per line of the 360 the game is laid out in, never more than the screen has
+static func render_scale(phone: bool, screen: int, fh: float, n := 2) -> float:
 	if not phone: return 2.0
-	return clampf(minf(1080.0, float(screen)) / fh, 1.35, 3.0)
+	return clampf(minf(900.0 if n > 2 else 1080.0, float(screen)) / fh, 1.35, 3.0)
 func draw_bg(R: float) -> void:
-	var sc: float = get_meta("scale", render_scale(mobile, DisplayServer.window_get_size().y, m.FH)); var s := Vector2i(clampi(int(R * sc), 480, 2560 if mobile else 1544), clampi(int(m.FH * sc), 270, 1080 if mobile else 720)); if vp.size != s and not finished: vp.size = s
+	var sc: float = get_meta("scale", render_scale(mobile, DisplayServer.window_get_size().y, m.FH, fighters.size())); var s := Vector2i(clampi(int(R * sc), 480, 2560 if mobile else 1544), clampi(int(m.FH * sc), 270, 1080 if mobile else 720)); if vp.size != s and not finished: vp.size = s
 	m.draw_texture_rect(vp.get_texture(), Rect2(0, 0, R, m.FH), false)
 func draw_field(_R: float) -> void: pass
 func to_screen(p: Vector2, R: float) -> Vector2:

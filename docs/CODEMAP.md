@@ -15,7 +15,7 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
 | `scripts/cutscene.gd` | 298 | 2492 |
 | `scripts/cutscene_scene.gd` | 79 | 576 |
 | `scripts/hero3d.gd` | 4222 | 70062 |
-| `scripts/jake_gut.gd` | 415 | 5003 |
+| `scripts/jake_gut.gd` | 416 | 5034 |
 | `scripts/jake_level.gd` | 2078 | 21701 |
 | `scripts/jake_props.gd` | 395 | 4460 |
 | `scripts/legacy.gd` | 10 | 126 |
@@ -1017,10 +1017,10 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
  159  static func _share(bone: String) -> float
  165  static func apply(gut_: Array, gut: float, sag: float, sway := 0.0) -> void
  180  static func _carve(mi: MeshInstance3D, src: ArrayMesh, skel: Skeleton3D, rigid: Dictionary, out: Array) -...
- 241  static func build(model: Node, skel: Skeleton3D) -> Array
- 336  static func _sway(sag: Array, a: Array, relative: bool) -> Array
- 356  static func _relative(shape: Array, a: Array) -> void:      # whole positions -> offsets from the mesh
- 367  static func _shape(a: Array, skin: Skin, skel: Skeleton3D, body: Dictionary, sag: bool) -> Array
+ 242  static func build(model: Node, skel: Skeleton3D) -> Array
+ 337  static func _sway(sag: Array, a: Array, relative: bool) -> Array
+ 357  static func _relative(shape: Array, a: Array) -> void:      # whole positions -> offsets from the mesh
+ 368  static func _shape(a: Array, skin: Skin, skel: Skeleton3D, body: Dictionary, sag: bool) -> Array
 ```
 
 ## `scripts/jake_level.gd`

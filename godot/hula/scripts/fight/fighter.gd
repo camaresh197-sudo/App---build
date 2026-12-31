@@ -235,6 +235,7 @@ var nudge := Vector2.ZERO        # which way he is slipping out of it...
 var nudge_n := -1                # ...and how far along he is; -1 = not yet
 var hidden := false
 var tap_jumped := false
+var gut := 0.0                  # Jake: how fat the chili dogs have made him, 0..1. Slower on foot, in his moves and lower in his jumps; only his up special takes it off
 var pat_charge := 0.0           # Patrick stored shit-throw charge (0..1), persists across roll cancels
 var posed := []                  # what he was doing when he was last drawn
 var front := 0.0                # 1 = turned to the camera
@@ -252,7 +253,9 @@ func nm(n: String) -> String:      # facing left the pose is mirrored, so what t
 	if face > 0: return n
 	if n.begins_with("Gun"): return "GunL" if n == "GunR" else "GunR"
 	return ("R" if n[0] == "L" else "L") + n[1] if n in ["LH", "RH", "LF", "RF", "LK", "RK", "LE", "RE"] else n
-func spd() -> float: return 1.16 if powered > 0.0 else 1.0
+func spd() -> float: return (1.16 if powered > 0.0 else 1.0) * (1.0 - .42 * gut)
+func hop() -> float: return 1.0 - .30 * gut      # take-off speed: at 100% fat he gets half as high
+func mv_full() -> bool: return gut >= .999 and ground and C.neutral.has("eat")      # not another bite goes in
 func move_name(m: String) -> String: return str(clip_swap.get(m, m))
 func set_form(alt: Dictionary, stats) -> void:      # switch to another form's moves and numbers ({} = his normal ones)
 	clip_swap = alt
@@ -275,7 +278,7 @@ func _cl() -> Dictionary:
 	return c.clip if c.has("clip") else c
 
 func attack(m: String) -> void:
-	angle = 0; sweep = {}; tap_guard = false; st = "attack"; f = 0.0; move = m; mv = C[m]; did = {}; charge = 0.0; rate = 1.0; landlag = 0.0; let_go = false
+	angle = 0; sweep = {}; tap_guard = false; st = "attack"; f = 0.0; move = m; mv = C[m]; did = {}; charge = 0.0; rate = 1.0 if m == "rise" else 1.0 - .35 * gut; landlag = 0.0; let_go = false
 	move_connected = false; whiff_paid = false; whiff_extra = 0; whiff_lag = 0; had_active = false; hit_fall = false; parry_open = 0
 	hit_carry = Vector2.ZERO; aerial_follow = false; aerial_cancel_req = false; aerial_cancel_dir = Vector2.ZERO; queued_smash = Vector2.ZERO
 	whiff_end = _last_active(m) if strong() else 0.0
@@ -485,7 +488,8 @@ func _turn_to(x: float) -> void:
 func _special() -> bool:
 	var s := cmd.stick
 	if s.length() < 0.35:
-		if C.has("neutral"):
+		if C.has("neutral") and not (powered > 0.0 and C.has("guns2")):      # powered up, Jake draws both guns instead of a chili dog
+			if mv_full(): act("taunt"); vel.x = 0.0; L.sfx("jk_burp", self); return true
 			if foe and not clip_swap.has("neutral"): _turn_to(foe.pos.x)
 			attack(move_name("neutral")); return true
 		if C.has("gun"):
@@ -598,7 +602,7 @@ func _air_actions() -> bool:
 		else: vel.y = maxf(vel.y, 1.0)
 		L.sfx("dodge", self); return true
 	if cmd.peek("jump") and jumps > 0 and jump_lock == 0:
-		cmd.take("jump"); jumps -= 1; fast = false; vel.y = ST.djump
+		cmd.take("jump"); jumps -= 1; fast = false; vel.y = ST.djump * hop()
 		var dj: float = cmd.stick.x * ST.air * spd()
 		if absf(cmd.stick.x) > 0.2:
 			if signf(vel.x) == signf(dj) and absf(vel.x) > absf(dj): dj = vel.x      # carried speed survives the double jump too

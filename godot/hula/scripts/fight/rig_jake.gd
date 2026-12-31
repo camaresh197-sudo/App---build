@@ -5,6 +5,7 @@ const MID := 1.0
 const K := 1.13                # his size next to the hero's numbers (leg length)
 var model: Node3D
 var ap: AnimationPlayer
+const Gut = preload("res://scripts/jake_gut.gd")
 const Grips = preload("res://scripts/fight/grips.gd")
 var sk: Skeleton3D
 var head: MeshInstance3D
@@ -32,6 +33,10 @@ var _sh := {}
 var _ft := 0.0                      # face clock (chewing)
 var jaw := 0.0
 var fat := 0.0
+var gut := 0.0                      # how fat he is to look at: follows Fighter.gut
+var _lift := 0.0
+static var made: Node3D            # his model with the belly shapes worked out, kept for the next time (0.3 s each)
+var gut_shapes: Array = []         # Chili Run's belly, sag, thighs and face (jake_gut.gd) on this body
 var _sw := {}                      # cloth springs
 var _bv := 0.0
 var _bp := 0.0
@@ -49,7 +54,12 @@ var _swv := Vector2.ZERO
 func build(L) -> void:
 	beam = MeshInstance3D.new(); var bx := BoxMesh.new(); bx.size = Vector3(1, .035, .035); beam.mesh = bx; beam.material_override = L.arena.mat(Color(1, .1, .1), .3, 0, Color("ff2020"), 4.0); beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; beam.visible = false; beam.top_level = true; add_child(beam)
 	tilt = Node3D.new(); tilt.position.y = MID; add_child(tilt)
-	model = (load("res://art/jake_model.glb") as PackedScene).instantiate(); model.position.y = -MID; tilt.add_child(model)
+	if made == null:
+		made = (load("res://art/jake_model.glb") as PackedScene).instantiate(); var list := Gut.build(made, _find(made, "Skeleton3D") as Skeleton3D)
+		for g in list: g[0] = made.get_path_to(g[0])
+		made.set_meta("gut", list)
+	model = made.duplicate(); model.position.y = -MID; tilt.add_child(model)
+	for g in made.get_meta("gut"): var own: Array = g.duplicate(); own[0] = model.get_node(g[0]); gut_shapes.append(own)
 	ap = _find(model, "AnimationPlayer") as AnimationPlayer; if ap: ap.active = false
 	sk = _find(model, "Skeleton3D") as Skeleton3D
 	for n in model.find_children("*", "MeshInstance3D", true, false):
@@ -115,6 +125,12 @@ static func fr(x: Vector3, y: Vector3) -> Basis:      # x along x, y as near as 
 
 const FLIP := Basis(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, -1))      # attached to the console the controllers face the way its screen does
 func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
+	if gut > 0.0:      # there is a belly in the way: he bends and squats less, and his feet and knees go out round it
+		a = a.duplicate(); var less := 1.0 - .6 * gut
+		if a[1] < 0.0: a[1] *= less
+		for i in [3, 6, 9]: if a[i] > 0.0: a[i] *= less
+		a[24] += .08 * gut; a[27] += .08 * gut; a[38] += .45 * gut; a[39] += .45 * gut
+	var push := 0.0      # a raised thigh carries the belly
 	tilt.basis = Basis.from_euler(Vector3(a[15], a[16], a[17]), EULER_ORDER_YXZ)
 	var sy := clampf(a[41], 0.6, 1.5); tilt.scale = Vector3(1.0 / sqrt(sy), sy, 1.0 / sqrt(sy)); tilt.position.y = MID * sy + a[42]
 	var Q := {}      # bone -> turn away from rest (skeleton space); the others ride their parent
@@ -135,12 +151,14 @@ func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
 		var yw: float = (a[38 + o] + 0.18) * s; var pole := Vector3(sin(yw) + s * 0.14, 0.0, cos(yw))
 		var hp: Vector3 = (G[th] as Transform3D).origin
 		var r := A.reach(hp, tgt, H[cf].distance_to(H[th]), H[ft].distance_to(H[cf]), pole); var u := (tgt - hp).normalized(); var pl := (pole - u * pole.dot(u)).normalized(); var b0 := Vector3(s * 0.10, 0, 1)
+		push = maxf(push, (pb.inverse() * (r[2] as Vector3)).z)
 		Q["thigh_" + sd] = fr(r[2], pl) * fr(H[cf] - H[th], b0).transposed(); Q["calf_" + sd] = fr(r[3], pl) * fr(H[ft] - H[cf], b0).transposed()
 		Q["foot_" + sd] = Basis(Vector3.UP, yw - 0.18 * s) * Basis(Vector3.RIGHT, a[36 + o]); Q["ball_" + sd] = (Q["foot_" + sd] as Basis) * Basis(Vector3.RIGHT, -clampf(a[36 + o], 0.0, 0.8) * 0.8 if lf.y < 0.14 else 0.1)
 		# arm
 		var hv := A.v3(a, q[2]); hv.x *= s
 		Q["clavicle_" + sd] = cb * Basis(Vector3(0, 0, 1), s * clampf(hv.y * 0.30 + 0.05, -0.04, 0.4)) * Basis(Vector3.UP, -s * clampf(hv.z * 0.2, -0.2, 0.22))
 	_solve(Q, off, S)
+	_lift = lerpf(_lift, clampf(push * 1.25, 0.0, 1.0), clampf(dt * 14.0, 0.0, 1.0))
 	for q in [[1.0, "l", 18, 0], [-1.0, "r", 21, 1]]:
 		var s: float = q[0]; var sd: String = q[1]; var o: int = q[3]
 		var hv := A.v3(a, q[2]); hv.x *= s
@@ -224,7 +242,7 @@ func _cloth(Q: Dictionary, off: Dictionary, S: Dictionary, dt: float, vel: Vecto
 	_bp = clampf(_bp, -0.16, 0.16)
 	var f := fat
 	S["belly"] = Vector3(1.0 + 1.3 * f - _bp * 0.4, 1.0 + 1.45 * f + _bp * 0.5, 1.0 + 1.2 * f + _bp); off["belly"] = Vector3(0, -0.04 * f + _bp * 0.09, 0.17 * f)
-	for b in ["glute_l", "glute_r", "pec_l", "pec_r"]: S[b] = 1.0 + 0.5 * f + _bp * 0.3
+	for b in ["glute_l", "glute_r", "pec_l", "pec_r"]: S[b] = 1.0 + 0.5 * f + 0.25 * gut + _bp * 0.3 * (1.0 + gut)
 
 func _hand(sd: String) -> Array:      # fist centre, finger direction, back of hand, thumb side
 	var hi: int = ix["hand_" + sd]; var g: Transform3D = G[hi]; var D := g.basis * (RB[hi] as Basis).transposed()
@@ -335,7 +353,7 @@ func dress(me, L, dt: float) -> void:
 	var gn: String = ""; var foe = me.foe; var dog := false; var jet := false
 	if me.st == "attack" and me.mv.has("gun"): var q: Array = me.mv.draw; if me.cf >= q[0] and me.cf < q[1]: gn = me.mv.gun
 	if me.st == "attack" and me.mv.has("chili_dog"): var cd: Array = me.mv.chili_dog; dog = me.cf >= cd[0] and me.cf < cd[1]
-	if me.st == "attack" and me.mv.has("chili_jet"): var cj: Array = me.mv.chili_jet; jet = me.cf >= cj[0] and me.cf <= cj[1]
+	if me.st == "attack" and me.mv.has("runs"): var cj: Array = me.mv.runs; jet = me.cf >= cj[0] and me.cf <= cj[1]
 	if not L.cut.on:
 		for s in ["L", "R"]: var k: String = me.nm("Gun" + s).right(1); hold["Gun" + k] = "hand" if s in gn else ""; hold["Pad" + k] = "hang" if s in gn or dog or me.st in ["grab", "hold", "pummel", "throw"] else "hand"      # hands free to grab or chomp a chili dog
 		hide_bones["prop_chest_pistol"] = 0.0 if gn != "" else 1.0
@@ -366,6 +384,8 @@ func dress(me, L, dt: float) -> void:
 	# belly swells for his belly moves
 	var bl: Array = me.mv.get("belly", []) if me.st == "attack" else []
 	fat = move_toward(fat, .42 if bl and me.cf >= bl[0] and me.cf <= bl[1] else 0.0, dt * 6.0)
+	gut = move_toward(gut, me.gut, dt * (.9 if me.gut > gut else 1.6)); var step := sin(TAU * me.cf / 24.0) if me.st == "run" else (sin(TAU * me.cf / 72.0) if me.st == "walk" else 0.0)
+	Gut.apply(gut_shapes, gut * 1.25 + _bp * .5 * gut, (gut * gut - _bp * 4.0 * gut) * (1.0 - .95 * _lift) - .35 * gut * _lift, step * .8 * gut)      # the bigger, the more it hangs and swings
 	# red line: where the next shot goes
 	beam.visible = false
 	if me.st == "attack" and me.mv.has("aim") and me.cf >= me.mv.aim[0] and me.cf < me.mv.aim[1] and gn != "":

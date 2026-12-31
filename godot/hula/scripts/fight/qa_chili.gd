@@ -1,0 +1,74 @@
+extends RefCounted
+# OUT 0 fight chili [pics]: Jake's chili dogs. Neutral special: 5% better and 10% fatter a bite; fat = slower, lower jumps; his up special takes half of a full belly off
+const DT := 1.0 / 60.0
+static func _put(L, j, g: float) -> void:
+	L.puke.clear(); L.brain.off = true
+	for b in L.fighters: b.cmd.buf = {}; b.cmd.held = {}; b.cmd.stick = Vector2.ZERO; b.vel = Vector2.ZERO; b.push = Vector2.ZERO; b.lag = 0; b.used = {}; b.helpless = false; b.plat = 0; b.ground = true; b.rate = 1.0; b.act("idle")
+	L.hero.pos = Vector2(-7, 0); j.pos = Vector2(0, 0); j.face = -1; j.gut = g; j.jumps = 1
+static func _until(q, L, j, st: String, n := 200) -> int:
+	for i in n:
+		q._go(L, 1)
+		if j.st == st: return i + 1
+	return n
+static func run(q, L, pics: bool) -> void:
+	var t0 := Time.get_ticks_msec(); var r = load("res://scripts/fight/rig_jake.gd").new(); L.add_child(r); r.build(L); print("Jake's body takes %d ms to build" % (Time.get_ticks_msec() - t0)); r.free(); t0 = Time.get_ticks_msec(); r = load("res://scripts/fight/rig_jake.gd").new(); L.add_child(r); r.build(L); print("...and %d ms the next time" % (Time.get_ticks_msec() - t0)); r.free()
+	L.cut.done_now(); q._go(L, 150); var j = L.jake; var h = L.hero
+	_put(L, j, 0.0); j.pct = 50.0; j.cmd.press("special"); q._go(L, 6); j.cmd.held = {}; var dog: bool = float(j.rig.hide_bones.get("prop_chili_dog", 0.0)) > .5; var mv: String = j.move; q._go(L, 70)
+	q.ck("X: one chili dog heals 5% and puts 10% on him", mv == "neutral" and dog and is_equal_approx(j.pct, 45.0) and is_equal_approx(j.gut, .1), "%s dog %s pct %.1f fat %.2f" % [mv, dog, j.pct, j.gut])
+	q.ck("...and he is free again", j.st == "idle", j.st)
+	_put(L, j, 0.0); j.pct = 80.0; j.cmd.press("special"); j.cmd.held["special"] = true; q._go(L, 720); var full := [j.pct, j.gut, j.st]
+	q.ck("X held: he keeps eating until he is full, and no further", is_equal_approx(j.pct, 30.0) and j.gut == 1.0, str(full)); j.cmd.held = {}; q._go(L, 90)
+	_put(L, j, 1.0); j.pct = 30.0; j.cmd.press("special"); q._go(L, 60); q.ck("X when he is full: a burp, nothing healed", j.pct == 30.0 and j.gut == 1.0, "%s %.0f" % [j.st, j.pct])
+	# the numbers at 0, 50 and 100%
+	var rows := []
+	for g in [0.0, .5, 1.0]:
+		_put(L, j, g); j.pos.x = 6.0
+		for i in 60:
+			j.cmd.stick = Vector2(-1, 0); if i == 0: j.cmd.dash = 0
+			q._go(L, 1)
+		var sp: float = absf(j.vel.x); _put(L, j, g); j.cmd.press("jump"); j.cmd.held["jump"] = true; var top := 0.0
+		for i in 60: q._go(L, 1); top = maxf(top, j.pos.y)
+		_put(L, j, g); j.attack("ftilt"); var fr := _until(q, L, j, "idle"); _put(L, j, g); j.pos = Vector2(0, 0); j.cmd.stick = Vector2(0, 1); j.cmd.press("special"); var up := 0.0
+		for i in 60: q._go(L, 1); up = maxf(up, j.pos.y)
+		rows.append([sp, top, fr, up]); print("fat %.0f%%: runs %.1f m/s, jumps %.2f m, forward tilt %d frames, up special %.1f m" % [g * 100, sp, top, fr, up])
+	q.ck("fatter = slower, lower, longer moves", rows[0][0] > rows[1][0] and rows[1][0] > rows[2][0] and rows[0][1] > rows[1][1] and rows[1][1] > rows[2][1] and rows[0][2] < rows[1][2] and rows[1][2] < rows[2][2], str(rows))
+	q.ck("his up special lifts him as high at any weight", absf(rows[0][3] - rows[2][3]) < .3, "%.2f %.2f" % [rows[0][3], rows[2][3]])
+	var seen := []
+	_put(L, j, 1.0)
+	for i in 2:
+		j.cmd.stick = Vector2(0, 1); j.cmd.press("special"); q._go(L, 12)
+		if i == 0: q.ck("the up special is brown and wet", L.puke.drops.size() > 60 and L.puke.drops.all(func(d): return d[7]), str(L.puke.drops.size()))
+		j.cmd.stick = Vector2.ZERO; _until(q, L, j, "idle"); q._go(L, 10); seen.append(j.gut)
+	q.ck("two up specials: 100% fat back to 0", is_equal_approx(seen[0], .5) and seen[1] == 0.0, str(seen))
+	_put(L, j, .6); h.pos = Vector2(.1, 0); h.pct = 0.0; j.pos = Vector2(0, 2.6); j.ground = false; j.attack("rise"); q._go(L, 40); q.ck("it hits who is under him", h.pct >= 5.0, "%.0f%%" % h.pct); h.pct = 0.0
+	_put(L, j, .5); L.puke.clear(); q._go(L, 2)
+	if not pics: return
+	var cam := Camera3D.new(); cam.fov = 26.0; L.arena.cam.get_parent().add_child(cam); L.vp.size = Vector2i(720, 720)
+	if OS.has_environment("CLIP"): await clip(q, L, j, cam); return
+	for z in [["slim", 0.0, "idle", 20], ["half", .5, "idle", 20], ["full", 1.0, "idle", 20], ["eat1", .3, "neutral", 9], ["eat2", .3, "neutral", 16], ["eat3", .3, "neutral", 26], ["run", 1.0, "run", 6], ["run2", 1.0, "run", 14], ["walk", 1.0, "walk", 30], ["crouch", 1.0, "crouch", 14], ["jab", 1.0, "jab1", 5], ["smash", 1.0, "fsmash", 18], ["up1", 1.0, "rise", 5], ["up2", 1.0, "rise", 12], ["up3", 1.0, "rise", 22], ["up4", 1.0, "rise", 40]]:
+		_put(L, j, z[1]); h.pos.x = -30.0; j.rig.gut = z[1]; j.face = 1; q._go(L, 30)
+		if z[2] in ["neutral", "rise", "jab1", "fsmash"]:
+			j.attack(z[2]); q._go(L, z[3])
+		elif z[2] != "idle":
+			j.st = "scene"; j.play(z[2])
+			for i in 6: j.cf = z[3]; j.bt = 99.0; j.draw_pose(DT)
+		var c := Vector3(j.global_position.x, j.pos.y + (1.0 if not z[0].begins_with("up") else .4), 0); var d := 6.0 if not z[0].begins_with("up") else 10.0
+		for v in [["a", Vector3(.0, .1, 1)], ["b", Vector3(.75, .12, .66)]]:
+			cam.look_at_from_position(c + v[1] * d, c, Vector3.UP); cam.current = true; L.vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+			await q.m.get_tree().process_frame; await RenderingServer.frame_post_draw; L.vp.get_texture().get_image().save_jpg("%s/%s_%s.jpg" % [q.out, z[0], v[0]], .93)
+# the same with CLIP=1: he eats himself full, tries to run and jump, and gets rid of it, as pictures
+static func clip(q, L, j, cam) -> void:
+	_put(L, j, 0.0); L.hero.pos.x = 30.0; j.rig.gut = 0.0; j.face = 1; j.pct = 60.0; var k := 0
+	for i in 620:
+		j.cmd.stick = Vector2.ZERO; j.cmd.held = {}
+		if i == 5: j.cmd.press("special")
+		if i < 375: j.cmd.held["special"] = true
+		elif i >= 410 and i < 450: 
+			j.cmd.stick = Vector2(1, 0)
+			if i == 410: j.cmd.dash = 0
+		elif i == 470: j.cmd.press("jump")
+		elif i == 525 or i == 600: j.cmd.stick = Vector2(0, 1); j.cmd.press("special")
+		q._go(L, 1)
+		if i % 2 or (i > 85 and i < 325): continue      # the middle of the meal is left out
+		cam.fov = 34.0; cam.look_at_from_position(Vector3(j.pos.x + 2.6, 2.0 + j.pos.y * .7, 9.0), Vector3(j.pos.x, 1.2 + j.pos.y * .7, 0), Vector3.UP); cam.current = true; L.vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		await q.m.get_tree().process_frame; await RenderingServer.frame_post_draw; L.vp.get_texture().get_image().save_jpg("%s/clip_%03d.jpg" % [q.out, k], .9); k += 1

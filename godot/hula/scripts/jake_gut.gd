@@ -222,7 +222,8 @@ static func _carve(mi: MeshInstance3D, src: ArrayMesh, skel: Skeleton3D, rigid: 
 		var nm: String = key[0]
 		var at_ := BoneAttachment3D.new()
 		at_.bone_name = nm
-		skel.add_child(at_)
+		at_.name = "on_%s_%d" % [nm, key[1]]      # a readable name: a copy of the model is searched for it (rig_jake.gd)
+		skel.add_child(at_, true)
 		var n := MeshInstance3D.new()
 		n.name = "carried_" + nm
 		n.mesh = made[key]

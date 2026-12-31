@@ -1,6 +1,6 @@
 extends RefCounted
 # Jake's clips and attacks (fields as in moves_hero.gd). He boxes with a Pretendo Bitch 2 controller in each fist, belly first; he is playing the
-# fight on the visor, so his thumbs work the sticks and his body does what the pads do. Guns: "gun" = which hand, "shots" = the frames they go off.
+# fight on the visor, so his thumbs work the sticks and his body does what the pads do. Guns (X while powered up): "gun" = which hand, "shots" = the frames they go off.
 const A = preload("res://scripts/fight/anim.gd")
 const AttackData = preload("res://scripts/fight/attack_data.gd")
 const Hm = preload("res://scripts/fight/moves_hero.gd")
@@ -153,8 +153,13 @@ static func clips() -> Dictionary:
 	# belly flop
 	o.dair = {"land": 16, "air": true, "belly": [10, 50], "boom": true, "sfx": [[11, "whoosh_h"], [11, "jk_slosh"]], "vel": [[2, 0.0, 6.5], [13, 1.0, -21.0]],
 		"clip": A.clip(S, [[0, {"fl": V(0, 0, 0)}], [10, {"pr": V(10, 0, 0), "sp": V(20, 0, 0), "lf": V(.05, .5, .2), "rf": V(.05, .5, .15), "lh": V(.3, .2, .6), "rh": V(.3, .2, .6), "fl": V(30, 0, 0)}, "o"], [14, {"pr": V(-14, 0, 0), "sp": V(-14, 0, 0), "ch": V(-8, 0, 0), "hd": V(-60, 0, 0), "hk": 0.0, "lh": V(.9, .2, .1), "rh": V(.9, .2, .1), "el": 1, "er": 1, "lf": V(.24, .1, -.1), "rf": V(.24, .1, -.1), "al": 70, "ar": 70, "fl": V(88, 0, 0)}, "x"], [46, {}], [56, {"fl": V(20, 0, 0)}]], false, 1)}
-	# up special: chili dog rocket — chomps his chili dog, belly swells, and blasts skyward on a spicy chili jet
-	o.rise = {"land": 18, "air": true, "helpless": true, "inv": [1, 5], "belly": [5, 32], "chili_dog": [0, 8], "chili_jet": [6, 28], "proj": [6, "chili_blast"], "sfx": [[2, "jk_munch"], [6, "fart"], [6, "whoosh_h"], [14, "splat"]], "vel": [[6, null, 25.0]],
+	# neutral special: a chili dog. Every bite heals 5% and makes him 10% fatter (Fighter.gut); eat = [the bite, where he goes back to while the button is held, when he does]
+	var hug := {"p": V(0, -.05, 0), "pr": V(4, -10, 0), "sp": V(4, 0, 0), "lh": V(-.10, -.10, .55), "rh": V(-.15, -.08, .55), "el": 1.0, "er": 1.0, "tl": -.6, "hd": V(12, -6, 0)}
+	var bite := {"p": V(0, -.08, .02), "pr": V(6, -8, 0), "sp": V(12, 0, 0), "ch": V(6, 0, 0), "lh": V(-.10, .17, .41), "rh": V(-.15, .20, .40), "el": 1.24, "er": 1.0, "tl": -.75, "hd": V(12, -6, 0)}
+	o.neutral = {"any": true, "land": 8, "eat": [16, 8, 44], "chili_dog": [3, 48], "sfx": [[15, "jk_munch"], [24, "jk_chew"], [36, "jk_gulp"]],
+		"clip": A.clip(S, [[0, {}], [8, hug], [13, bite, "o"], [16, {"hd": V(24, -4, 0), "sp": V(16, 0, 0)}, "x"], [20, {"hd": V(-8, -6, 6), "sp": V(0, 0, 0), "lh": V(-.10, .04, .50), "rh": V(-.15, .06, .50)}, "o"], [27, hug], [32, {"hd": V(2, -10, -4)}], [38, {"hd": V(8, -4, 4)}], [44, hug], [56, {"pr": V(4, -22, 0), "lh": V(.7, .4, .2), "rh": V(.7, .3, 0)}]], false, 3)}
+	# up special: all of those chili dogs come out at once and blast him skyward. It empties half of a full belly
+	o.rise = {"land": 18, "air": true, "helpless": true, "inv": [1, 5], "runs": [6, 28], "sfx": [[1, "jk_belly"], [6, "fart"], [6, "whoosh_h"], [12, "splat"], [20, "splat"]], "vel": [[6, null, 25.0]],
 		"clip": A.clip(S, [[0, {"p": V(0, -.12, 0), "pr": V(8, -12, 0), "lh": V(-.11, .41, .31), "rh": V(-.06, .34, .34), "el": 1.24, "er": 1.0, "tl": -.75, "hd": V(6, -8, 0)}], [4, {"p": V(0, -.28, 0), "pr": V(14, -8, 0), "sp": V(14, 0, 0), "lh": V(-.11, .42, .30), "rh": V(-.06, .35, .32), "el": 1.24, "er": 1.0, "tl": -.75, "hd": V(10, -4, 0), "sy": .90}, "o"], [7, {"p": V(0, .06, .06), "pr": V(-16, 0, 0), "sp": V(-18, 0, 0), "ch": V(-10, 0, 0), "hd": V(-28, 0, 0), "hk": .2, "lh": V(.72, -.25, -.35), "rh": V(.72, -.25, -.35), "el": 1.0, "er": 1.0, "lf": V(.08, .28, .12), "rf": V(.10, .22, -.12), "al": 55, "ar": 55, "sy": 1.10}, "x"], [28, {"p": V(0, .02, .02), "pr": V(-10, 0, 0), "sp": V(-12, 0, 0), "hd": V(-22, 0, 0), "lh": V(.76, -.10, -.22), "rh": V(.76, -.10, -.22), "sy": 1.02}, "o"], [48, {"hk": 1.0, "pr": V(4, -22, 0), "sp": V(4, 0, 0), "ch": V(6, 0, 0), "hd": V(14, -14, 0), "lh": V(.7, .4, .2), "rh": V(.7, .3, 0), "lf": V(.07, .22, .16), "rf": V(.09, .12, -.16), "al": 26, "ar": 40, "sy": 1.0}]], false, 1)}
 	# side special: thrown forward behind his own fist
 	o.rocket = {"end": 46, "land": 12, "air": true, "sfx": [[13, "whoosh_h"]], "tr": [["RH", 13, 32]], "vel": [[1, 0.0, 1.5], [14, 14.5, 3.4], [29, 5.0, null]],
