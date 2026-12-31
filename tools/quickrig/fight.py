@@ -15,7 +15,7 @@ What this module does:
   * compute the rig constants rig_<key>.gd needs: MID = height / 2, K = height / 1.75,
     roster display scale = 1.93 / height
   * optional `install_fighter()`: writes art/<key>.glb, scripts/fight/rig_<key>.gd,
-    moves_<key>.gd (cloned from Jeff's moveset), frames_<key>.tres,
+    moves_<key>.gd and frames_<key>.tres (the vaquero's moveset),
     attacks/<key>/*.tres and appends the roster.gd entry so the fighter shows up
     in the smash test level lobby.
 """
@@ -429,6 +429,7 @@ def verify_fight_glb(path):
 FIGHT_RESERVED = {"hero", "jake", "patrick", "jeff", "mama", "cannon"}
 FIGHT_KEY_RE = re.compile(r"^[a-z][a-z0-9_]{1,15}$")
 FIGHT_TEMPLATE = "jeff"
+MOVES_TEMPLATE = "hero"      # whose moveset, frame data and hits a new fighter gets
 
 
 def valid_key(key):
@@ -697,26 +698,20 @@ def install_fighter(game_dir, key, glb_path, meta, force=False, log=None, displa
         fh.write(rig_script_text(key, meta, dyed=dyed))
     written.append(rig_path)
 
-    # 3. moves_<key>.gd cloned from the template fighter
-    src_moves = os.path.join(fight_dir, "moves_%s.gd" % FIGHT_TEMPLATE)
-    with open(src_moves, "r", encoding="utf-8") as fh:
-        mv = fh.read()
-    mv2 = mv.replace('AttackData.of("%s", m)' % FIGHT_TEMPLATE,
-                     'AttackData.of("%s", m)' % key)
-    if mv2 == mv:
-        raise RuntimeError("moves template %s did not contain AttackData.of" % src_moves)
-    mv2 = mv2.replace("# Jeff's unique moveset", "# %s's moveset (cloned from Jeff by tools/quickrig)" % key.upper(), 1)
+    # 3. moves_<key>.gd: the vaquero's moveset (moves.gd beside this file)
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "moves.gd"), "r", encoding="utf-8") as fh:
+        mv = fh.read().replace("__NAME__", key.upper()).replace("__KEY__", key)
     moves_path = os.path.join(fight_dir, "moves_%s.gd" % key)
     with open(moves_path, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(mv2)
+        fh.write(mv)
     written.append(moves_path)
 
-    # 4. frames_<key>.tres (template fallback; rebuilt from moves_<key>.gd below) + attacks/<key>/*.tres
-    src_frames = os.path.join(fight_dir, "frames_%s.tres" % FIGHT_TEMPLATE)
+    # 4. frames_<key>.tres (template fallback; rebuilt from moves_<key>.gd below) + attacks/<key>/*.tres, the vaquero's
+    src_frames = os.path.join(fight_dir, "frames_%s.tres" % MOVES_TEMPLATE)
     dst_frames = os.path.join(fight_dir, "frames_%s.tres" % key)
     shutil.copyfile(src_frames, dst_frames)
     written.append(dst_frames)
-    src_atk = os.path.join(fight_dir, "attacks", FIGHT_TEMPLATE)
+    src_atk = os.path.join(fight_dir, "attacks", MOVES_TEMPLATE)
     dst_atk = os.path.join(fight_dir, "attacks", key)
     os.makedirs(dst_atk, exist_ok=True)
     for fn in sorted(os.listdir(src_atk)):

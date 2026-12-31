@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_grab")
-damage = 5.4
-base_knockback = 46.2
-knockback_growth = 88
+damage = 6.0
+base_knockback = 42
+knockback_growth = 80
 launch_angle = 76.0

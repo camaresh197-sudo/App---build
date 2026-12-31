@@ -599,20 +599,21 @@ func _autori(L) -> void:
 	_au_clocks = []; _au_n = 0
 	_au_seat(L, [{"who": "autori", "dev": Pad_.ANY, "team": 0, "seat": 0, "skin": 0}])
 	var au = L.hero; var jk = L.jake; var t0: float
+	var hc: Dictionary = preload("res://scripts/fight/moves_hero.gd").clips(); var off := []
+	for k in hc: if not au.C.has(k) or au.C[k].get("hit", []).size() != hc[k].get("hit", []).size() or str(au.C[k].get("vel", [])) != str(hc[k].get("vel", [])) or au.C[k].get("end", 0) != hc[k].get("end", 0): off.append(k)
+	ck("autori has the vaquero's moveset, move for move", off.is_empty() and au.C.size() == hc.size() + 1 and au.ST.run == preload("res://scripts/fight/moves_hero.gd").STATS.run and au.ST.weight == 96.0, "%s %d/%d" % [off, au.C.size(), hc.size()])
 	ck("autori is the hero", au.who == "autori" and jk.who == Roster_.BOSS and L.phase == "fight", "%s vs %s %s" % [au.who, jk.who, L.phase])
 	L.brain.off = true
 	var scenes: Array = [
 		["TAUNT", func(): au.act("taunt"), 54, ["autori_v_taunt"]],
 		["TAUNT 2", func(): au.act("taunt"), 54, ["autori_v_taunt"]],
 		["TAUNT 3", func(): au.act("taunt"), 54, ["autori_v_taunt"]],
-		["NEUTRAL X - DIVA SPOTLIGHT FLASH", func(): au.attack("neutral"), 36, ["autori_flash", "autori_v_ole"]],
-		["SIDE X - BLOWN HEART KISS", func(): au.attack("sspec"), 40, ["autori_kiss", "autori_v_besito"]],
-		["UP X - CONFETTI CANNON VAULT", func(): au.attack("rise"), 46, ["autori_cannon", "autori_v_arriba"]],
-		["DOWN X - TURD DROP", func(): au.attack("dspec"), 44, ["autori_turd", "autori_v_ijole"]],
-		["FSMASH - HIP BUMP", func(): au.attack("fsmash"), 48, ["autori_hip", "autori_v_ole"]],
-		["USMASH - STILETTO HIGH KICK", func(): au.attack("usmash"), 40, ["autori_kick", "autori_v_upa"]],
-		["DSMASH - STILETTO STOMP", func(): au.attack("dsmash"), 42, ["autori_stomp"]],
-		["DASH ATTACK - RUNWAY SLAP", func(): au.attack("dashatk"), 34, ["autori_slap"]],
+		["NEUTRAL X - BRING IT UP", func(): au.attack("puke"), 50, []],
+		["SIDE X - THE GLOB", func(): au.attack("glob"), 40, []],
+		["UP X - ROCKET UP", func(): au.attack("rise"), 46, ["autori_v_arriba"]],
+		["DOWN X - PUDDLE", func(): au.attack("puddle"), 44, ["autori_v_ijole"]],
+		["FSMASH", func(): au.attack("fsmash"), 48, ["autori_v_ole"]],
+		["USMASH", func(): au.attack("usmash"), 40, ["autori_v_upa"]],
 		["POWER UP", func(): au.meter = 100.0; au.act("power"), 40, ["autori_v_aguas"]],
 		["HURT", func(): jk.attack("jab1"), 30, ["autori_v_ay"]],
 	]

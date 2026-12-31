@@ -352,6 +352,7 @@ func _points() -> void:
 	for q in [["LH", "middle_" + "l" + "_1"], ["RH", "middle_" + "r" + "_1"], ["LF", "ball_l"], ["RF", "ball_r"], ["LK", "calf_l"], ["RK", "calf_r"], ["LE", "lowerarm_l"], ["RE", "lowerarm_r"], ["HD", "head"], ["CH", "sp3"], ["PE", "pelvis"]]:
 		pts[q[0]] = T * (G[_b(q[1])] as Transform3D).origin
 	pts["HD"] += T.basis * Vector3(0, 0.09, 0.03); pts["CH"] += T.basis * Vector3(0, 0.15, 0.05)
+	pts["MO"] = pts["HD"] + T.basis * Vector3(0, -0.05, 0.12)      # where it comes up from (puke.gd)
 	if HAS_BELLY and ix.has(NM.belly): pts["BE"] = T * (G[ix[NM.belly]] as Transform3D).origin
 	else: pts["BE"] = pts["PE"]
 	var fwd: Vector3 = T.basis.z.normalized()
