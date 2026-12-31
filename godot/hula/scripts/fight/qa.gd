@@ -1553,7 +1553,9 @@ func _tier(reps: int, part: int, parts: int) -> void:
 				_tap(0, JOY_BUTTON_START)
 				L.cut.done_now(); L.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; L.rng.seed = i; L.puke.rng.seed = i; _all_bots(L, i + 3)
 				var t0 := Time.get_ticks_msec(); var big: float = DT * float(maxi(1, int(OS.get_environment("FAST"))))
-				while L.phase != "end" and L.clock < 240.0: L.tick(big)
+				var k := 0
+				while L.phase != "end" and L.clock < 240.0 and k < 20000: L.tick(big); k += 1
+				if L.phase != "end" and L.clock < 240.0: print("STUCK %s %s phase=%s finished=%s frozen=%s clock=%.1f" % [a, b, L.phase, L.finished, L.frozen, L.clock]); continue
 				print("TOOK %.1f s for %.0f s of fight" % [(Time.get_ticks_msec() - t0) / 1000.0, L.clock])
 				var x = L.fighters[0]; var y = L.fighters[1]
 				print("TIER %s %s %d %d %d %d %d %d" % [x.who, y.who, x.stocks, y.stocks, int(x.stats.dealt), int(y.stats.dealt), int(x.pct), int(y.pct)])
