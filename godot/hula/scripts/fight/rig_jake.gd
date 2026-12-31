@@ -335,6 +335,10 @@ func fist(sd: String) -> Vector3:      # the middle of the closed hand: a string
 	var at := func(n: String) -> Vector3: return (G[ix[n + "_" + sd]] as Transform3D).origin
 	return ((at.call("index_02") as Vector3) + (at.call("thumb_02") as Vector3) + (at.call("middle_01") as Vector3) * 2.0) * .25
 
+func _tail(k: Vector3, x: float) -> Array:      # the spare lace of a tied bow: out from the knot, over the side of the shoe, onto the floor
+	var side: Vector3 = k + across * (x * .1) + Vector3(0, -.025, .075); var end: Vector3 = k + across * (x * .17) + Vector3(0, 0, .11); end.y = .012
+	return [k, side, end]
+
 func _laces() -> void:
 	var k := knot(_front()); var lines: Array = []
 	var rest := func(x: float) -> Vector3: return k + across * x + Vector3(0, .035, 0)
@@ -344,13 +348,16 @@ func _laces() -> void:
 			var mid: Vector3 = k + across * (x * .09) + Vector3(0, -.035, .04); var end: Vector3 = k + across * (x * .21) + Vector3(0, 0, .06); end.y = .012
 			if tie < 13.0: lines.append([k, mid, end])      # untied, lying out to the side
 			else:
-				var tail: Vector3 = f + across * (x * .045) + Vector3(0, -.07, .02); tail.y = maxf(tail.y, .012)
+				var spare := smoothstep(36.0, 46.0, tie)      # past the hand at first; once it loops, the spare end comes off the knot
 				var w := .045 * smoothstep(36.0, 46.0, tie)      # the lace doubles into a loop on his fingers
 				if w > .002: lines.append(_loop(k, f, w))
 				else: lines.append([k, f])
-				lines.append([f, tail])
+				var from: Vector3 = f.lerp(k, spare)
+				var hang: Vector3 = f + across * (x * .045) + Vector3(0, -.07, .02); hang.y = maxf(hang.y, .012)
+				var bend: Vector3 = from.lerp(hang, .5).lerp(_tail(k, x)[1], spare)
+				lines.append([from, bend, hang.lerp(_tail(k, x)[2], spare)])
 		elif bow:
-			lines.append(_loop(k, rest.call(x * .09), .032)); lines.append([k, k + across * (x * .065) + Vector3(0, -.035, 0)])
+			lines.append(_loop(k, rest.call(x * .09), .03)); lines.append(_tail(k, x))
 	var n := 0
 	for line in lines:
 		for i in line.size() - 1:

@@ -75,7 +75,7 @@ static func solo(q, L, pics: bool) -> void:
 	var c := Vector3(0, 1.15, 0); var N := int(maxf(18.0, n / 2.0 if clip.begins_with("walk") else 18.0))
 	if OS.get_environment("EVERY") != "": N = int(n)      # EVERY=1: a picture of every single frame
 	for i in N:
-		h.cf = i * n / N; h.bt = 99.0; if h.rig.has_method("dress"): h.rig.dress(h, L, DT)
+		h.cf = i * n / N; h.bt = 99.0; if h.rig.has_method("dress"): h.rig.dress(h, L, DT); h.laced = 1.0 if OS.get_environment("BOW") != "" else 0.0
 		h.draw_pose(DT); h.position.x = 0.0
 		for v in [["game", Vector3(0, .6, 6.3)], ["front", fz * 6.3], ["side", fx * -6.3 if fx.z < 0 else fx * 6.3], ["back", fz * -5.0 + fx * (3.8 if fx.z > 0 else -3.8)]]:
 			if v[0] == "back" and i % 3 != 0: continue
