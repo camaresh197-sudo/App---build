@@ -348,9 +348,9 @@ func _laces() -> void:
 			if tie < 13.0: lines.append([k, mid, end])      # untied, lying out to the side
 			else:
 				var spare := smoothstep(36.0, 46.0, tie)      # past the hand at first; once it loops, the spare end comes off the knot
-				var w := .022 * smoothstep(36.0, 46.0, tie)      # the lace doubles into a loop on his fingers
+				var w := .032 * smoothstep(36.0, 46.0, tie)      # the lace doubles into a loop on his fingers
 				if w > .002:      # a small loop; past it the lace runs on to his fist
-					var tip := k + (f - k).limit_length(.065)
+					var tip := k + (f - k).limit_length(.095)
 					lines.append(_loop(k, tip, w))
 					if tip.distance_to(f) > .001: lines.append([tip, f])
 				else: lines.append([k, f])
@@ -359,7 +359,7 @@ func _laces() -> void:
 				var bend: Vector3 = from.lerp(hang, .5).lerp(_tail(k, x)[1], spare)
 				lines.append([from, bend, hang.lerp(_tail(k, x)[2], spare)])
 		elif bow:
-			lines.append(_loop(k, rest.call(x * .052), .017)); lines.append(_tail(k, x))
+			lines.append(_loop(k, rest.call(x * .072), .025)); lines.append(_tail(k, x))
 	var n := 0
 	for line in lines:
 		for i in line.size() - 1:
