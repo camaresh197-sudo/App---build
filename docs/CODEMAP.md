@@ -16,7 +16,7 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
 | `scripts/cutscene_scene.gd` | 79 | 576 |
 | `scripts/hero3d.gd` | 4222 | 70062 |
 | `scripts/jake_gut.gd` | 416 | 5034 |
-| `scripts/jake_level.gd` | 2078 | 21701 |
+| `scripts/jake_level.gd` | 2078 | 21711 |
 | `scripts/jake_props.gd` | 395 | 4460 |
 | `scripts/legacy.gd` | 10 | 126 |
 | `scripts/main.gd` | 645 | 7835 |
@@ -37,7 +37,7 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
 | `scripts/robot_shell.gd` | 166 | 1859 |
 | `scripts/save.gd` | 28 | 345 |
 | `scripts/scene_generator.gd` | 135 | 901 |
-| `scripts/shotter.gd` | 1641 | 22116 |
+| `scripts/shotter.gd` | 1649 | 22238 |
 | `scripts/sound.gd` | 763 | 10619 |
 | `scripts/title_card.gd` | 286 | 7448 |
 | `scripts/updater.gd` | 181 | 2091 |
@@ -2108,26 +2108,26 @@ Python tools of 40 KB or more: `docs/CODEMAP_PY.md` (def/class lines).
  833  func _boss_run(a: Array, m) -> void
  922  func _pillar_run(a: Array, m) -> void
 1028  func _jake_run(a: Array, m) -> void
-1210  func _anthem_run(a: Array, m) -> void
-1355  func _aim_at(b, target: Vector3) -> void
-1366  func _boss_bot(m, b, blind := 0.0) -> void
-1398  -- audio QA helpers (used by the "mix" mode) --
-1399  func _db(x: float) -> float
-1404  func _audio_report(tag: String, x: PackedVector2Array, sr: int) -> void
-1425  func _audio_wav(path: String, x: PackedVector2Array, sr: int) -> void
-1439  -- hipgrip: solve a hand-on-hip grip against the posed suit --
-1440  const HG_PALM_ANG
-1441  const HG_PALM_OFF
-1442  const HG_FING_Z
-1443  const HG_THUMB_Z
-1444  const HG_ABIN
-1449  func _hg_measure(hg) -> void
-1489  func _hg_r(y: float, ang_deg: float) -> float:      # torso radius at pelvis-frame height y and an...
-1497  func _hg_inside(p: Vector3, rad: float) -> float:     # how far a sphere at p (pelvis frame) sinks...
-1502  func _hg_set(hg, side: String, d: float, p: Array, curl: float) -> void
-1514  func _hg_cost(hg, side: String, d: float, p: Array, curl: float, part: int, rep: Dictionary) -> float
-1587  func _hg_descend(hg, side: String, d: float, p0: Array, idx: Array, lo: Array, hi: Array, curl: fl...
-1602  func _hg_solve(hg, side: String, d: float, eval_only: bool, vals: String) -> Dictionary
+1218  func _anthem_run(a: Array, m) -> void
+1363  func _aim_at(b, target: Vector3) -> void
+1374  func _boss_bot(m, b, blind := 0.0) -> void
+1406  -- audio QA helpers (used by the "mix" mode) --
+1407  func _db(x: float) -> float
+1412  func _audio_report(tag: String, x: PackedVector2Array, sr: int) -> void
+1433  func _audio_wav(path: String, x: PackedVector2Array, sr: int) -> void
+1447  -- hipgrip: solve a hand-on-hip grip against the posed suit --
+1448  const HG_PALM_ANG
+1449  const HG_PALM_OFF
+1450  const HG_FING_Z
+1451  const HG_THUMB_Z
+1452  const HG_ABIN
+1457  func _hg_measure(hg) -> void
+1497  func _hg_r(y: float, ang_deg: float) -> float:      # torso radius at pelvis-frame height y and an...
+1505  func _hg_inside(p: Vector3, rad: float) -> float:     # how far a sphere at p (pelvis frame) sinks...
+1510  func _hg_set(hg, side: String, d: float, p: Array, curl: float) -> void
+1522  func _hg_cost(hg, side: String, d: float, p: Array, curl: float, part: int, rep: Dictionary) -> float
+1595  func _hg_descend(hg, side: String, d: float, p0: Array, idx: Array, lo: Array, hi: Array, curl: fl...
+1610  func _hg_solve(hg, side: String, d: float, eval_only: bool, vals: String) -> Dictionary
 ```
 
 ## `scripts/sound.gd`

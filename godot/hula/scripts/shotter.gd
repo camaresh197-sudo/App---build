@@ -1067,6 +1067,14 @@ func _jake_run(a: Array, m) -> void:
 		print("jake: replay ok size=%s -> %s" % [str(img.get_size()), b2.qa_info()])
 		return
 
+	if mode == "film":      # 2 s at 30 frames a second from FROM seconds into the song
+		b.set_meta("god", true); m.set_process(false); b.qa_jump(float(OS.get_environment("FROM")) if OS.has_environment("FROM") else 30.0, 0)
+		for i in 84:
+			b.bot_step(); b.tick(1.0 / 60.0); b.tick(1.0 / 60.0)
+			if i < 24: continue
+			await get_tree().process_frame; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("%s/f_%03d.jpg" % [out, i - 24], .92)
+		return
+
 	if mode == "stills":
 		# Capture 9 key visual moments across the entire 119.25s song!
 		b.set_meta("god", true)
