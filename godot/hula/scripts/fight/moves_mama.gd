@@ -23,13 +23,23 @@ static func waddle(S: PackedFloat32Array) -> Dictionary:
 	var w4: Dictionary = Jm.swap(w0)
 	return A.clip(S, [[0, w0], [5, w1, "l"], [9, w2, "l"], [14, w3, "l"], [18, w4, "l"], [23, Jm.swap(w1), "l"], [27, Jm.swap(w2), "l"], [32, Jm.swap(w3), "l"], [36, w0, "l"]], true, 6)
 
+# her walk while her belly is flat (user, 2026-12-31: "Trashy mama should lose her waddle walk when she gives birth"): light on her feet, tall and
+# brisk, long steps, hips swinging over the leg she stands on, arms swinging against the legs. "stride" is the ground it covers at rate 1
+static func sashay(S: PackedFloat32Array) -> Dictionary:
+	var w0 := {"p": V(0, -.070, 0), "pr": V(2, -13, 0), "sp": V(-1, 6, 0), "ch": V(-4, 11, 0), "hd": V(-2, -4, 0), "lh": V(.24, -.84, -.36), "rh": V(.10, -.62, .50), "el": .35, "er": .25, "tl": .2, "tr": .2, "gl": .25, "gr": .25, "lf": V(-.08, 0, .34), "rf": V(-.08, .05, -.34), "al": -14, "ar": 40, "yl": 8, "yr": 8}
+	var w1 := {"p": V(.050, -.060, 0), "pr": V(2, -7, 8), "sp": V(-1, 3, -5), "ch": V(-4, 6, -4), "lh": V(.24, -.90, -.18), "rh": V(.16, -.78, .32), "lf": V(-.08, 0, .15), "rf": V(-.03, .13, -.24), "al": 0, "ar": 48}
+	var w2 := {"p": V(.062, -.022, 0), "pr": V(2, 0, 10), "sp": V(-1, 0, -6), "ch": V(-4, 0, -5), "lh": V(.23, -.93, .06), "rh": V(.23, -.93, .06), "lf": V(-.08, 0, 0), "rf": V(-.02, .14, .04), "al": 2, "ar": 22}
+	var w3 := {"p": V(.030, -.030, 0), "pr": V(2, 8, 4), "sp": V(-1, -4, -2), "ch": V(-4, -7, -2), "lh": V(.16, -.78, .32), "rh": V(.24, -.90, -.18), "lf": V(-.08, 0, -.19), "rf": V(-.06, .08, .27), "al": 16, "ar": -8}
+	var c := A.clip(S, [[0, w0], [5, w1, "l"], [9, w2, "l"], [14, w3, "l"], [18, Jm.swap(w0), "l"], [23, Jm.swap(w1), "l"], [27, Jm.swap(w2), "l"], [32, Jm.swap(w3), "l"], [36, w0, "l"]], true, 6)
+	c.stride = 2.5; return c
+
 static func clips() -> Dictionary:
 	var o: Dictionary = Jm.clips()
 	for k in ["gun", "gunair", "guns2", "rocket", "trap"]: o.erase(k)
 	o.jab3["end"] = 28      # same 28-frame jab finisher as Jake (clip sheet runs longer)
 	var S := Jm.stance()
 	Jm.jog(o, S)      # not Jake's sprint
-	o.walk = waddle(S)
+	o.walk = waddle(S); o.walk_born = sashay(S)
 	# ---- snappy up-attacks
 	o.utilt = {"sfx": [[3, "whoosh_m"], [5, "slap"]], "tr": [["LH", 3, 10]],
 		"clip": A.clip(S, [[0, {}], [3, {"p": V(0, -.26, .02), "pr": V(12, -24, 0), "sp": V(12, 8, 0), "lh": V(.14, -.58, .20), "rh": V(.36, -.44, .12)}, "o"], [5, {"p": V(0, .06, .06), "pr": V(-10, -40, 0), "sp": V(-14, -10, 0), "hd": V(-22, -6, 8), "lh": V(-.04, .95, .36), "rh": V(.36, -.44, .12), "sy": 1.07}, "x"], [10, {"lh": V(-.12, .94, .18), "sy": 1.0}], [23, {}]], false, 1)}

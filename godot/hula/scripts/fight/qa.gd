@@ -1342,6 +1342,8 @@ func _mamababy(_L) -> void:
 	_go(L2, 55)
 	ck("baby born on cord; moveset still pregnant", L2.baby != null and L2.baby.active and L2.baby.stage == 1 and mama.clip_swap.is_empty() and absf(float(mama.ST.power) - 1.08) < 0.001 and mama.rig.belly_flat > 0.5,
 		"stage=%s swap=%s power=%s flat=%s" % [L2.baby.stage if L2.baby else -9, mama.clip_swap, mama.ST.power, mama.rig.belly_flat])
+	_pa(0, 0, -.5); _go(L2, 14); ck("no waddle once the baby is out", mama.st == "walk" and mama.clip == "walk_born", "%s %s" % [mama.st, mama.clip])
+	_pa(0, 0, 0.0); _go(L2, 12); mama.pos.x = -3.0; mama.vel = Vector2.ZERO; mama.face = 1; mama.act("idle")
 	# 2. down X cuts the cord and spawns the crib
 	_pa(0, 1, 1.0); _pb(0, JOY_BUTTON_X, true); _go(L2, 2); _pb(0, JOY_BUTTON_X, false); _pa(0, 1, 0.0)
 	ck("down X on the cord starts cordcut", mama.st == "attack" and mama.move == "cordcut", "%s %s" % [mama.st, mama.move])
@@ -1377,6 +1379,7 @@ func _mamababy(_L) -> void:
 	_go(L2, 100)
 	ck("baby crawls out of crib and back inside: pregnant again", (not L2.baby.active) and mama.clip_swap.is_empty() and absf(float(mama.ST.power) - 1.08) < 0.001 and (L2.crib == null or not L2.crib.is_open()) and mama.rig.belly_flat < 0.5,
 		"baby=%s swap=%s power=%s crib=%s flat=%s" % [L2.baby.active, mama.clip_swap, mama.ST.power, L2.crib != null and L2.crib.is_open(), mama.rig.belly_flat])
+	mama.act("idle"); _pa(0, 0, -.5); _go(L2, 14); ck("she waddles again with the baby back in her", mama.st == "walk" and mama.clip == "walk", "%s %s" % [mama.st, mama.clip]); _pa(0, 0, 0.0); _go(L2, 12)
 	# 7. 2.5 s without picking the baby up: it crawls back inside her
 	mama.pos = Vector2(2.0, 0.0); mama.face = 1; mama.act("idle")
 	_pb(0, JOY_BUTTON_X, true); _go(L2, 2); _pb(0, JOY_BUTTON_X, false); _go(L2, 62)

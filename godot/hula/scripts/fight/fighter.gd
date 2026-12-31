@@ -571,10 +571,12 @@ func _steer() -> void:
 	if cmd.dash < 6 and ax > 0.5: _dash(d); return
 	if d != face: face = d; snap = shown; bt = 0.0; bn = 7.0
 	if run_dir == d and ax > 0.5: act("run"); return
-	if st != "walk": act("walk")
+	var wk := "walk_born" if C.has("walk_born") and float(rig.belly_flat) > .5 else "walk"      # Mama waddles only while the baby is in her
+	if st != "walk": act("walk", wk)
+	elif clip != wk: var at := cf; play(wk); cf = at
 	var tr: float = 2.2 if vel.x * d < 0.0 else 1.0
 	vel.x = move_toward(vel.x, d * lerpf(WALK_MIN, ST.walk * 1.35, clampf((ax - WALK_AT) / (1.0 - WALK_AT), 0.0, 1.0)) * spd(), ST.fric * tr * DT)      # as fast as the stick is held
-	rate = clampf(absf(vel.x) / float(ST.stride), 0.22, 2.2)
+	rate = clampf(absf(vel.x) / float(_cl().get("stride", ST.stride)), 0.22, 2.2)
 func _dash(d: int) -> void:
 	turned = d != face; carry = vel.x if st == "walk" else 0.0; moon = false; mw = 0
 	face = d; run_dir = d; back_run = false; pivot = false; act("dash"); vel.x = d * ST.dash * spd(); L.fx.dust(pos, -d, 6); L.sfx("dash", self)
