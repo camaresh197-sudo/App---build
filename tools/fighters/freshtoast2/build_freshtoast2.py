@@ -946,13 +946,17 @@ class GLBBuilder:
 
     def add_mesh(self, name: str, prims_data) -> int:
         prims = []
-        for (pos, nrm, uv, tan, ix, mat_i) in prims_data:
+        for item in prims_data:
+            (pos, nrm, uv, tan, ix, mat_i) = item[:6]
             attrs = {
                 "POSITION": self.add_accessor(pos.astype(np.float32), 5126, "VEC3", 34962, with_bounds=True),
                 "NORMAL": self.add_accessor(nrm.astype(np.float32), 5126, "VEC3", 34962),
                 "TEXCOORD_0": self.add_accessor(uv.astype(np.float32), 5126, "VEC2", 34962),
                 "TANGENT": self.add_accessor(tan.astype(np.float32), 5126, "VEC4", 34962),
             }
+            if len(item) > 6:
+                attrs["JOINTS_0"] = self.add_accessor(item[6].astype(np.uint8), 5121, "VEC4", 34962)
+                attrs["WEIGHTS_0"] = self.add_accessor(item[7].astype(np.float32), 5126, "VEC4", 34962)
             ind = self.add_accessor(ix.astype(np.uint32), 5125, "SCALAR", 34963)
             prims.append({"attributes": attrs, "indices": ind, "material": mat_i})
         idx = len(self.meshes)
@@ -980,6 +984,7 @@ class GLBBuilder:
             "scene": 0,
             "scenes": [{"name": "FreshToast2", "nodes": [len(self.nodes) - 1]}],
             "nodes": self.nodes,
+            "skins": getattr(self, "skins", []),
             "meshes": self.meshes,
             "materials": self.materials,
             "textures": self.textures,
@@ -1054,50 +1059,115 @@ def main():
 
     # 1. Main Toast Body (Front Face + Clean Back Face + Two-Tone Crust Side Wall)
     front_p, back_p, crust_p = build_toast_body_primitives(contour)
-    mesh_body = g.add_mesh("Body", [(*front_p, m_face), (*back_p, m_back), (*crust_p, m_crust)])
-
     # 2. Expressive Recessed Eyes + Sleek Form-Fitting Angry Eyelids
     eye_rx, eye_ry, eye_rz = 0.118, 0.136, 0.068
     eye_geo = build_eyeball(eye_rx, eye_ry, eye_rz)
-    mesh_eye = g.add_mesh("Eye", [(*eye_geo, m_eye)])
-
     lid_up_geo = build_eyelid(eye_rx, eye_ry, eye_rz, y_lo=0.05, y_hi=1.54, thick=0.012, lon_max=1.26)
-    mesh_lid_up = g.add_mesh("LidUp", [(*lid_up_geo, m_lid)])
-
     lid_lo_geo = build_eyelid(eye_rx, eye_ry, eye_rz, y_lo=-1.52, y_hi=-0.80, thick=0.009, lon_max=1.22)
-    mesh_lid_lo = g.add_mesh("LidLo", [(*lid_lo_geo, m_lid)])
-
-    # 3. Sculpted 3D Symmetric Charcoal Toast Nose
     nose_geo = build_toast_nose()
-    mesh_nose = g.add_mesh("Nose", [(*nose_geo, m_nose)])
-
-    # 4. Crisp Dark Recessed Mouth Slit
     mouth_geo = build_rounded_box(0.37, 0.013, 0.026, bevel=0.003)
-    mesh_mouth = g.add_mesh("MouthSlot", [(*mouth_geo, m_mouth)])
-
-    # 5. Iconic Two Chamfered Ivory-White Buck Teeth
     tooth_l = build_rounded_box(0.060, 0.092, 0.036, bevel=0.007, chamfer_bottom_side=-1)
     tooth_r = build_rounded_box(0.060, 0.092, 0.036, bevel=0.007, chamfer_bottom_side=+1)
     teeth_geo = merge_meshes([
         (*tooth_l, -0.033, -0.046, 0.0),
         (*tooth_r, +0.033, -0.046, 0.0),
     ])
-    mesh_teeth = g.add_mesh("Teeth", [(*teeth_geo, m_tooth)])
-
-    # Assemble Node Hierarchy (recessed snug into half_z=0.168 face, matching concept art Front & Side views!)
     eye_y, eye_z, eye_x = 0.865, 0.148, 0.148
-    n_body = g.add_node("Body", mesh=mesh_body)
-    n_eye_l = g.add_node("EyeL", mesh=mesh_eye, translation=[-eye_x, eye_y, eye_z], rotation=euler_xyz_to_quat(0.02, 0.14, 0.0))
-    n_eye_r = g.add_node("EyeR", mesh=mesh_eye, translation=[+eye_x, eye_y, eye_z], rotation=euler_xyz_to_quat(0.02, -0.14, 0.0))
-    n_lid_ul = g.add_node("LidUpL", mesh=mesh_lid_up, translation=[-eye_x, eye_y, eye_z], rotation=euler_xyz_to_quat(-0.04, 0.04, -0.44))
-    n_lid_ur = g.add_node("LidUpR", mesh=mesh_lid_up, translation=[+eye_x, eye_y, eye_z], rotation=euler_xyz_to_quat(-0.04, -0.04, +0.44))
-    n_lid_ll = g.add_node("LidLoL", mesh=mesh_lid_lo, translation=[-eye_x, eye_y, eye_z])
-    n_lid_lr = g.add_node("LidLoR", mesh=mesh_lid_lo, translation=[+eye_x, eye_y, eye_z])
-    n_nose = g.add_node("Nose", mesh=mesh_nose, translation=[0.0, 0.655, 0.188])
-    n_mouth = g.add_node("MouthSlot", mesh=mesh_mouth, translation=[0.0, 0.515, 0.174])
-    n_teeth = g.add_node("Teeth", mesh=mesh_teeth, translation=[0.0, 0.512, 0.184])
 
-    g.add_node("FreshToast2", children=[n_body, n_eye_l, n_eye_r, n_lid_ul, n_lid_ur, n_lid_ll, n_lid_lr, n_nose, n_mouth, n_teeth])
+    # ---- Skeleton: Base > Mid > Top squash chain; face bones hang off Mid ----
+    # name, parent, world translation, rest quat (x,y,z,w)
+    Q0 = [0.0, 0.0, 0.0, 1.0]
+    BONES = [
+        ("Base", None, (0.0, 0.0, 0.0), Q0),
+        ("Mid", "Base", (0.0, 0.42, 0.0), Q0),
+        ("Top", "Mid", (0.0, 0.84, 0.0), Q0),
+        ("EyeL", "Mid", (-eye_x, eye_y, eye_z), euler_xyz_to_quat(0.02, 0.14, 0.0)),
+        ("EyeR", "Mid", (+eye_x, eye_y, eye_z), euler_xyz_to_quat(0.02, -0.14, 0.0)),
+        ("LidUpL", "Mid", (-eye_x, eye_y, eye_z), euler_xyz_to_quat(-0.04, 0.04, -0.44)),
+        ("LidUpR", "Mid", (+eye_x, eye_y, eye_z), euler_xyz_to_quat(-0.04, -0.04, +0.44)),
+        ("LidLoL", "Mid", (-eye_x, eye_y, eye_z), Q0),
+        ("LidLoR", "Mid", (+eye_x, eye_y, eye_z), Q0),
+        ("Nose", "Mid", (0.0, 0.655, 0.188), Q0),
+        ("Mouth", "Mid", (0.0, 0.515, 0.174), Q0),
+        ("Jaw", "Mid", (0.0, 0.512, 0.184), Q0),
+    ]
+    bidx = {b[0]: i for i, b in enumerate(BONES)}
+
+    def qmat(q):
+        x, y, z, w = q
+        return np.array([
+            [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+            [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+            [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+
+    def bake(geo, bone):
+        # geometry authored around the bone origin -> model space (bone rest rotation + translation)
+        pos, nrm, uv, tan, ix = geo
+        _, _, t, q = BONES[bidx[bone]]
+        R = qmat(q); t = np.array(t)
+        pos2 = pos @ R.T + t
+        nrm2 = nrm @ R.T
+        tan2 = tan.copy(); tan2[:, :3] = tan[:, :3] @ R.T
+        return (pos2, nrm2, uv, tan2, ix)
+
+    def rigid(geo, bone):
+        n = len(geo[0])
+        j = np.zeros((n, 4), np.uint8); j[:, 0] = bidx[bone]
+        w = np.zeros((n, 4), np.float32); w[:, 0] = 1.0
+        return j, w
+
+    def body_w(pos):
+        # smooth hat weights along height: Base(0) -> Mid(.42) -> Top(.84)
+        y = pos[:, 1]
+        wb = np.clip((0.42 - y) / 0.42, 0, 1)
+        wt = np.clip((y - 0.42) / 0.42, 0, 1)
+        wm = 1.0 - wb - wt
+        n = len(y)
+        j = np.zeros((n, 4), np.uint8); w = np.zeros((n, 4), np.float32)
+        j[:, 0] = bidx["Base"]; j[:, 1] = bidx["Mid"]; j[:, 2] = bidx["Top"]
+        w[:, 0] = wb; w[:, 1] = wm; w[:, 2] = wt
+        return j, w
+
+    def skinned(geo, mat, bone):
+        gb = bake(geo, bone)
+        return (*gb, mat, *rigid(gb, bone))
+
+    body_prims = []
+    for geo, mat in ((front_p, m_face), (back_p, m_back), (crust_p, m_crust)):
+        body_prims.append((*geo, mat, *body_w(geo[0])))
+    mesh_body = g.add_mesh("Body", body_prims)
+    mesh_eye_l = g.add_mesh("EyeL", [skinned(eye_geo, m_eye, "EyeL")])
+    mesh_eye_r = g.add_mesh("EyeR", [skinned(eye_geo, m_eye, "EyeR")])
+    mesh_lid_ul = g.add_mesh("LidUpL", [skinned(lid_up_geo, m_lid, "LidUpL")])
+    mesh_lid_ur = g.add_mesh("LidUpR", [skinned(lid_up_geo, m_lid, "LidUpR")])
+    mesh_lid_ll = g.add_mesh("LidLoL", [skinned(lid_lo_geo, m_lid, "LidLoL")])
+    mesh_lid_lr = g.add_mesh("LidLoR", [skinned(lid_lo_geo, m_lid, "LidLoR")])
+    mesh_nose = g.add_mesh("Nose", [skinned(nose_geo, m_nose, "Nose")])
+    mesh_mouth = g.add_mesh("MouthSlot", [skinned(mouth_geo, m_mouth, "Mouth")])
+    mesh_teeth = g.add_mesh("Teeth", [skinned(teeth_geo, m_tooth, "Jaw")])
+
+    # bone nodes (local = world minus parent's world translation; parents carry no rotation except leaves)
+    bnode = {}
+    for name, parent, t, q in BONES:
+        lt = np.array(t) - (np.array(BONES[bidx[parent]][2]) if parent else 0.0)
+        bnode[name] = g.add_node(name, translation=lt, rotation=q)
+    for name, parent, _, _ in BONES:
+        if parent: g.nodes[bnode[parent]].setdefault("children", []).append(bnode[name])
+    ibms = []
+    for name, parent, t, q in BONES:
+        M = np.eye(4); M[:3, :3] = qmat(q); M[:3, 3] = t
+        ibms.append(np.linalg.inv(M).T.reshape(16))
+    ibm_acc = g.add_accessor(np.array(ibms, np.float32), 5126, "MAT4")
+    g.skins = [{"joints": [bnode[b[0]] for b in BONES], "inverseBindMatrices": ibm_acc, "skeleton": bnode["Base"]}]
+
+    mesh_nodes = []
+    for nm, mi in (("Body", mesh_body), ("EyeL", mesh_eye_l), ("EyeR", mesh_eye_r), ("LidUpL", mesh_lid_ul),
+                   ("LidUpR", mesh_lid_ur), ("LidLoL", mesh_lid_ll), ("LidLoR", mesh_lid_lr), ("Nose", mesh_nose),
+                   ("MouthSlot", mesh_mouth), ("Teeth", mesh_teeth)):
+        n = g.add_node("M_" + nm if nm in bnode else nm, mesh=mi)
+        g.nodes[n]["skin"] = 0
+        mesh_nodes.append(n)
+    g.add_node("FreshToast2", children=[bnode["Base"]] + mesh_nodes)
     g.write(OUT_GLB)
     sz = os.path.getsize(OUT_GLB)
     print(f"Wrote {OUT_GLB} ({sz / 1024:.1f} KB, body verts={len(front_p[0]) + len(back_p[0]) + len(crust_p[0])})")

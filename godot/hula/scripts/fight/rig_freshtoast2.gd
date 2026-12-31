@@ -15,21 +15,17 @@ var props := {}
 var hold := {}
 
 var body_mi: MeshInstance3D
-var eye_l: Node3D
-var eye_r: Node3D
-var lid_ul: Node3D
-var lid_ur: Node3D
-var lid_ll: Node3D
-var lid_lr: Node3D
-var nose: Node3D
-var teeth: Node3D
-
-var _lid_ul0 := Vector3.ZERO
-var _lid_ur0 := Vector3.ZERO
-var _eye_l0 := Vector3.ZERO
-var _eye_r0 := Vector3.ZERO
-var _teeth0 := Vector3.ZERO
-var _nose0 := Vector3.ZERO
+var skel: Skeleton3D
+var _bi := {}            # bone name -> index
+var _r0 := {}            # bone name -> rest euler
+var _p0 := {}            # bone name -> rest position
+var _cur := {}           # bone name -> smoothed euler
+var _scl := {}           # bone name -> smoothed scale
+var _jaw := 0.0          # smoothed jaw drop (<= 0)
+var _blk := 0.0          # smoothed blink 0..1
+var _sw := 0.0           # sway spring (top of the toast lagging behind motion)
+var _swv := 0.0
+var _pvz := 0.0
 
 var _expr := "angry"
 var _blink := 0.0
@@ -54,20 +50,15 @@ func build(_level = null) -> void:
 	model = (load("res://art/freshtoast2.glb") as PackedScene).instantiate()
 	squash_node.add_child(model)
 	body_mi = model.find_child("Body", true, false) as MeshInstance3D
-	eye_l = model.find_child("EyeL", true, false) as Node3D
-	eye_r = model.find_child("EyeR", true, false) as Node3D
-	lid_ul = model.find_child("LidUpL", true, false) as Node3D
-	lid_ur = model.find_child("LidUpR", true, false) as Node3D
-	lid_ll = model.find_child("LidLoL", true, false) as Node3D
-	lid_lr = model.find_child("LidLoR", true, false) as Node3D
-	nose = model.find_child("Nose", true, false) as Node3D
-	teeth = model.find_child("Teeth", true, false) as Node3D
-	if lid_ul: _lid_ul0 = lid_ul.rotation
-	if lid_ur: _lid_ur0 = lid_ur.rotation
-	if eye_l: _eye_l0 = eye_l.rotation
-	if eye_r: _eye_r0 = eye_r.rotation
-	if teeth: _teeth0 = teeth.position
-	if nose: _nose0 = nose.position
+	skel = model.find_child("Skeleton3D", true, false) as Skeleton3D
+	if skel:
+		for i in skel.get_bone_count():
+			var bn: String = skel.get_bone_name(i)
+			_bi[bn] = i
+			var rp: Transform3D = skel.get_bone_rest(i)
+			_r0[bn] = rp.basis.get_euler(); _p0[bn] = rp.origin
+			_cur[bn] = _r0[bn]; _scl[bn] = Vector3.ONE
+
 	# Duplicate toast body & lid materials so each player slot can dye & glow independently
 	for mi in meshes():
 		if mi.mesh == null: continue
@@ -151,46 +142,70 @@ func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
 	squash_node.scale = Vector3(sxz, sy, sxz)
 	squash_node.position = Vector3(0.0, -MID * sy, 0.0)
 
+	_squash_bones(sy, vel, dt)
 	_animate_face(dt)
 	_points(a)
 
+func _rot(bn: String, e: Vector3, k: float) -> void:
+	if not _bi.has(bn): return
+	_cur[bn] = (_cur[bn] as Vector3).lerp(e, k)
+	skel.set_bone_pose_rotation(_bi[bn], Basis.from_euler(_cur[bn]).get_rotation_quaternion())
+
+func _scale(bn: String, sc: Vector3, k: float) -> void:
+	if not _bi.has(bn): return
+	_scl[bn] = (_scl[bn] as Vector3).lerp(sc, k)
+	skel.set_bone_pose_scale(_bi[bn], _scl[bn])
+
 func _animate_face(dt: float) -> void:
+	if skel == null: return
 	var k := 1.0 - exp(-dt * 18.0)
-	var ul_r := _lid_ul0; var ur_r := _lid_ur0
+	var ul := Vector3.ZERO; var ur := Vector3.ZERO
 	var eye_s := Vector3.ONE
-	var teeth_y := _teeth0.y
+	var jaw := 0.0
 	var nose_s := Vector3.ONE
 	match _expr:
-		"angry":
-			pass
 		"yell":
-			ul_r = _lid_ul0 + Vector3(-0.18, 0.0, -0.16)
-			ur_r = _lid_ur0 + Vector3(-0.18, 0.0, +0.16)
-			eye_s = Vector3(1.06, 1.08, 1.06)
-			teeth_y = _teeth0.y - 0.024
-			nose_s = Vector3(1.08, 1.08, 1.12)
+			ul = Vector3(-0.18, 0.0, -0.16); ur = Vector3(-0.18, 0.0, +0.16)
+			eye_s = Vector3(1.06, 1.08, 1.06); jaw = -0.034; nose_s = Vector3(1.08, 1.08, 1.12)
 		"hurt":
-			ul_r = _lid_ul0 + Vector3(0.45, 0.0, +0.25)
-			ur_r = _lid_ur0 + Vector3(0.45, 0.0, -0.25)
-			eye_s = Vector3(0.92, 0.78, 0.92)
-			teeth_y = _teeth0.y - 0.014
+			ul = Vector3(0.45, 0.0, +0.25); ur = Vector3(0.45, 0.0, -0.25)
+			eye_s = Vector3(0.92, 0.78, 0.92); jaw = -0.014
 		"shock":
-			ul_r = _lid_ul0 + Vector3(-0.52, 0.0, +0.35)
-			ur_r = _lid_ur0 + Vector3(-0.52, 0.0, -0.35)
-			eye_s = Vector3(1.12, 1.14, 1.10)
-			teeth_y = _teeth0.y - 0.020
+			ul = Vector3(-0.52, 0.0, +0.35); ur = Vector3(-0.52, 0.0, -0.35)
+			eye_s = Vector3(1.12, 1.14, 1.10); jaw = -0.020
 		"grin":
-			ul_r = _lid_ul0 + Vector3(-0.12, 0.0, +0.22)
-			ur_r = _lid_ur0 + Vector3(-0.12, 0.0, -0.22)
-			teeth_y = _teeth0.y - 0.010
-	if _blink > 0.5:
-		ul_r.x += 0.65; ur_r.x += 0.65
-	if lid_ul: lid_ul.rotation = lid_ul.rotation.lerp(ul_r, k)
-	if lid_ur: lid_ur.rotation = lid_ur.rotation.lerp(ur_r, k)
-	if eye_l: eye_l.scale = eye_l.scale.lerp(eye_s, k)
-	if eye_r: eye_r.scale = eye_r.scale.lerp(eye_s, k)
-	if teeth: teeth.position.y = lerpf(teeth.position.y, teeth_y, k)
-	if nose: nose.scale = nose.scale.lerp(nose_s, k)
+			ul = Vector3(-0.12, 0.0, +0.22); ur = Vector3(-0.12, 0.0, -0.22); jaw = -0.010
+	# blink: eased closed/open (upper lids drop, lower lids rise)
+	_blk = move_toward(_blk, _blink, dt * 16.0)
+	var bl: float = _blk * _blk * (3.0 - 2.0 * _blk)
+	var dkx: float = 1.0 * bl
+	var lo := Vector3(-0.62 * bl, 0.0, 0.0)
+	_rot("LidUpL", (_r0["LidUpL"] as Vector3) + ul + Vector3(dkx, 0, 0), k)
+	_rot("LidUpR", (_r0["LidUpR"] as Vector3) + ur + Vector3(dkx, 0, 0), k)
+	_rot("LidLoL", (_r0["LidLoL"] as Vector3) + lo, k)
+	_rot("LidLoR", (_r0["LidLoR"] as Vector3) + lo, k)
+	_scale("EyeL", eye_s * Vector3(1.0, 1.0 - 0.18 * bl, 1.0), k)
+	_scale("EyeR", eye_s * Vector3(1.0, 1.0 - 0.18 * bl, 1.0), k)
+	_scale("Nose", nose_s, k)
+	# mouth: jaw drops (teeth follow), slot widens vertically
+	_jaw = lerpf(_jaw, jaw, k)
+	if _bi.has("Jaw"): skel.set_bone_pose_position(_bi["Jaw"], (_p0["Jaw"] as Vector3) + Vector3(0, _jaw, 0))
+	if _bi.has("Mouth"):
+		skel.set_bone_pose_scale(_bi["Mouth"], Vector3(1.0 + _jaw * -1.2, 1.0 + _jaw * -70.0, 1.0))
+		skel.set_bone_pose_position(_bi["Mouth"], (_p0["Mouth"] as Vector3) + Vector3(0, _jaw * 0.35, 0))
+
+func _squash_bones(sy: float, vel: Vector3, dt: float) -> void:
+	if skel == null: return
+	var d: float = sy - 1.0
+	# base squashes harder than the top and bulges sideways; the top lags behind motion like jelly
+	var acc: float = (vel.z - _pvz); _pvz = vel.z
+	_swv += (-90.0 * _sw - 9.0 * _swv) * dt - clampf(acc * 0.5, -0.5, 0.5)
+	_sw = clampf(_sw + _swv * dt, -0.35, 0.35)
+	var bxz: float = 1.0 - 0.16 * d; var txz: float = 1.0 + 0.10 * d
+	if _bi.has("Base"): skel.set_bone_pose_scale(_bi["Base"], Vector3(bxz, 1.0 + 0.30 * d, bxz))
+	if _bi.has("Top"): skel.set_bone_pose_scale(_bi["Top"], Vector3(txz, 1.0 - 0.25 * d, txz))
+	if _bi.has("Mid"): skel.set_bone_pose_rotation(_bi["Mid"], Basis.from_euler(Vector3(_sw * 0.5, 0, 0)).get_rotation_quaternion())
+	if _bi.has("Top"): skel.set_bone_pose_rotation(_bi["Top"], Basis.from_euler(Vector3(_sw * 0.7, 0, 0)).get_rotation_quaternion())
 
 func _points(a: PackedFloat32Array) -> void:
 	var T := squash_node.global_transform
