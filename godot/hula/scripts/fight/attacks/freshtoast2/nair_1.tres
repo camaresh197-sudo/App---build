@@ -1,0 +1,15 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/fight/attack_data.gd" id="1_sv605"]
+
+[resource]
+script = ExtResource("1_sv605")
+damage = 11.4
+base_knockback = 31.8
+knockback_growth = 80.56
+launch_angle = 42.0
+radius = 0.74
+bone = "BE"
+id = 1
+either_side = true
+sweet = true
