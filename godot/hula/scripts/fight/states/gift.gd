@@ -2,8 +2,8 @@ extends "res://scripts/fight/states/state.gd"
 # Drawn in by Trashy Mama's side-B sob: he has no say in it. He runs to her, holds out an ice cream cone, and the
 # moment she takes it she yells and blasts him away (level.gift_handoff -> level.mama_yell).
 const Fighter = preload("res://scripts/fight/fighter.gd")
-const OFFER_X := 1.12        # how far in front of her he stops to hand it over
-const OFFER_HOLD := 14.0     # frames the cone is held out before she takes it
+const OFFER_X := 2.0         # how far in front of her he stops to hand it over (keep them clearly apart)
+const OFFER_HOLD := 6.0      # frames the cone is held out: as soon as his arms are out she yells and blasts him back
 func step(me: Fighter) -> void:
 	var m = me.gift_to
 	if m == null or m.st != "attack" or m.move != "sspec" or m.hidden or m.did.has("yelling") or me.st != "gift":
@@ -11,7 +11,9 @@ func step(me: Fighter) -> void:
 	if me.gift_phase == "run":
 		var tx: float = m.pos.x + m.face * OFFER_X
 		var dx: float = tx - me.pos.x
-		if absf(dx) > 0.05 and me.gift_f < 90.0:
+		if absf(dx) > 0.05:
+			if me.gift_f >= 170.0:      # safety: never outstay the move's hard frame cap (level.mama_cry only pulls reachable foes)
+				me.gift_to = null; me.gift_phase = ""; me.L.end_gift(me); me.act("idle"); return
 			me.face = 1 if dx > 0.0 else -1
 			var sp: float = maxf(float(me.ST.run) * 1.05, 9.0)
 			me.pos.x += signf(dx) * minf(absf(dx), sp * me.DT)
@@ -32,4 +34,4 @@ func step(me: Fighter) -> void:
 		me.rate = 1.0
 		me.gift_f += 1.0
 		if me.gift_f >= OFFER_HOLD:
-			me.L.gift_handoff(me, m)
+			me.L.gift_handoff(me, m)      # the moment he holds the cone out she stops crying, yells and blasts him back

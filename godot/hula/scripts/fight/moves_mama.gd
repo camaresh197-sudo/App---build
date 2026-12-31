@@ -84,8 +84,9 @@ static func clips() -> Dictionary:
 			[66, {"p": V(0, -.09, 0), "pr": V(2, -30, 0), "sp": V(4, -6, 0), "ch": V(8, -4, 0), "hd": V(6, -14, 0), "hk": 1.0, "lh": V(-.02, .02, .58), "rh": V(-.08, -.02, .46), "el": .45, "er": .5, "tl": .1, "tr": .1, "gl": .85, "gr": .85, "lf": V(.08, 0, .22), "rf": V(.10, 0, -.22), "ar": 4, "yl": 10, "yr": 40, "sy": 1.0}, "s"]], false, 1.1)}
 	# Side X: Cry for Ice Cream — she sobs into her hands. Any foe in range is drawn to rush over and hand her an ice
 	# cream; the moment she takes it she yells at them and the yell blasts them back. cry: [first, last] frames the sob
-	# reaches out; yell: frames her yell clip runs (sspec_yell) before she recovers.
-	o.sspec = {"end": 48, "any": true, "land": 10, "cry": [2, 36], "yell": 28, "sfx": [[3, "mama_cry"], [18, "mama_cry"]],
+	# reaches out; yell: frames her yell clip runs (sspec_yell) before she recovers; max: whole move (cry/wait + yell)
+	# is capped at 175 frames, hit or miss, and she gets control back then.
+	o.sspec = {"end": 48, "max": 175, "any": true, "land": 10, "cry": [2, 147], "yell": 28, "sfx": [[3, "mama_cry"]],
 		"clip": A.clip(S, [[0, {}],
 			[6, {"p": V(0, -.16, .02), "pr": V(16, -4, 0), "sp": V(14, 0, 0), "ch": V(10, 4, 0), "hd": V(20, -6, 4), "lh": V(.02, .40, .18), "rh": V(.02, .38, .16), "el": 1.15, "er": 1.15, "gl": .15, "gr": .15, "hk": .3, "sy": .97}, "o"],
 			[11, {"p": V(0, -.21, .03), "sp": V(17, 0, 2), "ch": V(13, -3, 0), "hd": V(24, 6, -4), "el": 1.22, "er": 1.2, "sy": .94}, "o"],

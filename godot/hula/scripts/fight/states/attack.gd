@@ -193,7 +193,11 @@ func step(me: Fighter) -> void:
 				me.act("idle"); me._steer(); return
 	if me.move == "sspec" and me.did.has("yelling"):
 		if n >= int(me.mv.get("yell", 28)): me.move_over = true      # yell clip ran its course
-	elif me.mv.has("end") and n >= int(me.mv.end) and not (me.move == "sspec" and me.did.get("ss_wait", false)): me.move_over = true      # shorter follow-through than the full clip (Melee-parity lockouts)
+	elif me.move == "sspec" and me.did.get("ss_wait", false) and me.mv.has("max") and n >= int(me.mv.max) - int(me.mv.get("yell", 28)):
+		me.move_over = true      # hard cap: wait + yell never runs past the move's max frames (175), hit or miss
+	elif me.move == "sspec" and me.did.get("ss_wait", false):
+		me.move_over = false      # the clip's own end marker (frames track) must not release her while she still waits on the cone
+	elif me.mv.has("end") and n >= int(me.mv.end): me.move_over = true      # shorter follow-through than the full clip (Melee-parity lockouts)
 	if me.move_over:
 		if me.whiff_paid and me.whiff_extra > 0 and me.whiff_lag == 0:
 			me.whiff_lag = me.whiff_extra; me.whiff_extra = 0

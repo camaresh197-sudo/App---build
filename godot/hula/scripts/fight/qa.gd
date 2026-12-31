@@ -675,35 +675,62 @@ func _mamass(L) -> void:
 	ck("mama is the hero and Jake is held still", mm.who == "mama" and jk.who == Roster_.BOSS and L.phase == "fight", "%s vs %s %s" % [mm.who, jk.who, L.phase])
 	# [label, mama x, mama face, jake x, ticks to capture, expect gift]
 	var scenes: Array = [
-		["mid range", -2.6, 1, 3.0, 96, true],
-		["close range", -1.2, 1, 2.2, 96, true],
-		["out of range", -4.6, 1, 4.6, 64, false],
-		["mirrored", 2.4, -1, -3.0, 96, true],
+		["mid range", -2.6, 1, 3.0, 110, true],
+		["close range", -1.2, 1, 2.2, 110, true],
+		["out of range", -4.6, 1, 4.6, 90, false],
+		["mirrored", 2.4, -1, -3.0, 110, true],
+		["max range", -3.0, 1, 3.5, 110, true],
 	]
 	for sc in scenes:
 		_ma_reset(L, sc[1], sc[2], sc[3], -int(sc[2]))
 		var from: int = L.snd_events.size()
 		var gift_seen := false; var offered := false; var yelled := false; var knocked := false; var moved := false
+		var min_sep := 99.0; var offer_wait := 0; var move_frames := 0; var blast := 0.0; var hit_x := 0.0
 		var jx0: float = jk.pos.x
 		mm.attack("sspec")
 		for i in int(sc[4]):
 			L.tick(DT)
+			if mm.st == "attack" and mm.move == "sspec": move_frames += 1
 			if jk.st == "gift": gift_seen = true
-			if jk.st == "gift" and jk.gift_phase == "offer": offered = true
+			if jk.st == "gift" and jk.gift_phase == "offer":
+				offered = true
+				min_sep = minf(min_sep, absf(jk.pos.x - mm.pos.x))      # he must stop clear of her, not in her face
+				if not yelled: offer_wait += 1                          # frames he holds the cone out before she yells
 			if mm.clip == "sspec_yell": yelled = true
-			if yelled and jk.st in ["hurt", "tumble"]: knocked = true
+			if yelled and jk.st in ["hurt", "tumble"]:
+				knocked = true
+				if hit_x == 0.0: hit_x = jk.pos.x
 			if absf(jk.pos.x - jx0) > 1.5: moved = true
+			if hit_x != 0.0: blast = maxf(blast, absf(jk.pos.x - hit_x))      # how far the yell pushed him from where he stood
 			if (i % 2) == 1 and DisplayServer.get_name() != "headless":
 				var nm := "a%05d" % _au_n
 				await shot(nm)
 				_au_clocks.append(L.clock)
 				_au_n += 1
+		var ctrl: bool = not (mm.st == "attack" and mm.move == "sspec")      # control back within the 175 frames, hit or miss
 		if bool(sc[5]):
-			ck("mama side B (%s): cries, Jake is forced to rush over and hand her a cone, her yell knocks him back with sound" % sc[0], gift_seen and offered and yelled and knocked and jk.pct >= 10.0 and _au_has(L, from, "mama_cry") and _au_has(L, from, "mama_yell") and _au_has(L, from, "hit_h"),
-				"gift=%s offer=%s yell=%s knocked=%s jake=%.0f%% moved=%s" % [gift_seen, offered, yelled, knocked, jk.pct, moved])
+			ck("mama side B (%s): cries, Jake stops clear of her and holds out a cone, she yells right then and knocks him back with sound (whole move <= 175 frames, then control back)" % sc[0], gift_seen and offered and min_sep >= 1.7 and offer_wait >= 1 and offer_wait <= 10 and yelled and knocked and jk.pct >= 10.0 and move_frames > 0 and move_frames <= 175 and ctrl and blast <= 3.2 and _au_has(L, from, "mama_cry") and _au_has(L, from, "mama_yell") and _au_has(L, from, "hit_h"),
+				"gift=%s offer=%s sep=%.2f hold=%d frames=%d ctrl=%s yell=%s knocked=%s blast=%.2fm jake=%.0f%% moved=%s" % [gift_seen, offered, min_sep, offer_wait, move_frames, ctrl, yelled, knocked, blast, jk.pct, moved])
 		else:
-			ck("mama side B (%s): nobody in range, she just cries and nobody is knocked back" % sc[0], not gift_seen and not yelled and jk.pct == 0.0 and absf(jk.pos.x - jx0) < 0.2 and _au_has(L, from, "mama_cry") and not _au_has(L, from, "mama_yell"),
-				"gift=%s yell=%s jake=%.0f%% dx=%.2f" % [gift_seen, yelled, jk.pct, jk.pos.x - jx0])
+			ck("mama side B (%s): nobody in range, she just cries and nobody is knocked back" % sc[0], not gift_seen and not yelled and jk.pct == 0.0 and absf(jk.pos.x - jx0) < 0.2 and ctrl and move_frames <= 175 and _au_has(L, from, "mama_cry") and not _au_has(L, from, "mama_yell"),
+				"gift=%s ctrl=%s frames=%d yell=%s jake=%.0f%% dx=%.2f" % [gift_seen, ctrl, move_frames, yelled, jk.pct, jk.pos.x - jx0])
+	# a pulled foe hit on the way to her: fine if the move ends early - no yell, no stuck cone, control comes back
+	_ma_reset(L, -2.6, 1, 3.0, -1)
+	var from2: int = L.snd_events.size()
+	mm.attack("sspec")
+	for i in 30:
+		L.tick(DT)
+		if jk.st == "gift" and jk.gift_phase == "run" and jk.gift_f >= 2.0: break
+	var in_run: bool = jk.st == "gift" and jk.gift_phase == "run"
+	var run_frames := 0; var yl2 := false
+	for i in 90:
+		if i == 0: L.strike(mm, jk, _atk(8, 20, 10, 20), 1, jk._mid())
+		L.tick(DT)
+		if mm.st == "attack" and mm.move == "sspec": run_frames += 1
+		if mm.clip == "sspec_yell": yl2 = true
+	var ctrl2: bool = not (mm.st == "attack" and mm.move == "sspec")
+	ck("mama side B: a foe hit while running to her ends the move early - no yell, no stuck cone, control back", in_run and not yl2 and ctrl2 and run_frames <= 175 and not _au_has(L, from2, "mama_yell") and L.gifts.is_empty() and jk.gift_to == null,
+		"run=%s yell=%s ctrl=%s frames=%d gifts=%d gift_to=%s" % [in_run, yl2, ctrl2, run_frames, L.gifts.size(), str(jk.gift_to)])
 	L.clear_gift()
 	if _au_clocks.size() > 0:
 		var js := {"fps": 30, "frames": _au_clocks.size(), "clocks": _au_clocks, "events": L.snd_events}
@@ -1419,7 +1446,7 @@ func _party(pics: bool) -> void:
 	_pa(2, 0, 1.0); _pb(2, 2); _go(L, 2); _pb(2, 2, false); _pa(2, 0, 0.0); _go(L, 1)
 	var msm: String = mama.st + "/" + mama.move
 	var gs := false; var off := false; var yl := false; var kn := false; var jx0: float = jk.pos.x
-	for i in 90:
+	for i in 240:
 		_go(L, 1)
 		if jk.st == "gift": gs = true
 		if jk.st == "gift" and jk.gift_phase == "offer": off = true
@@ -1631,7 +1658,7 @@ func _mamababy(_L) -> void:
 	_pa(0, 0, 1.0); _pb(0, JOY_BUTTON_X, true); _go(L2, 2); _pb(0, JOY_BUTTON_X, false); _pa(0, 0, 0.0)
 	_go(L2, 1); var msm: String = mama.st + "/" + mama.move
 	var gs := false; var off := false; var yl := false; var kn := false
-	for i in 90:
+	for i in 240:
 		_go(L2, 1)
 		if jk.st == "gift": gs = true
 		if jk.st == "gift" and jk.gift_phase == "offer": off = true

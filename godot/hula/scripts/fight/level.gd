@@ -11,6 +11,7 @@ const QUAKE = preload("res://scripts/fight/attacks/hero/bellyflop_quake.tres")
 const POWER_BURST = preload("res://scripts/fight/attacks/shared/power_up_burst.tres")
 const MAMA_YELL = preload("res://scripts/fight/attacks/mama/yell_blast.tres")      # her side-B yell blowback
 const MamaMoves = preload("res://scripts/fight/moves_mama.gd")
+const Gift = preload("res://scripts/fight/states/gift.gd")      # gift state constants (OFFER_X / OFFER_HOLD)
 const CribScript = preload("res://scripts/fight/crib.gd")
 
 # ---- the contracts the fight hangs on (player_index: his place in `fighters`)
@@ -225,9 +226,9 @@ const OWN := {"jake": {"step": "jk_step", "land_h": "jk_land"}}      # fighters 
 func sfx(n: String, b = null, vol := 1.0) -> void:
 	if b and OWN.has(b.who) and snd.has(OWN[b.who].get(n, "")): n = OWN[b.who][n]
 	if not snd.has(n): return
-	var is_vox: bool = n.begins_with("jeff_") or n.begins_with("pat_") or n.begins_with("autori_v_")
+	var is_vox: bool = n.begins_with("jeff_") or n.begins_with("pat_") or n.begins_with("autori_v_") or n.begins_with("mama_")
 	if is_vox:
-		var pref := "jeff_" if n.begins_with("jeff_") else ("pat_" if n.begins_with("pat_") else "autori_v_")
+		var pref := "mama_" if n.begins_with("mama_") else ("jeff_" if n.begins_with("jeff_") else ("pat_" if n.begins_with("pat_") else "autori_v_"))
 		for c in chans:
 			if c.playing and str(c.get_meta("n", "")).begins_with(pref): c.stop()
 	var pick: AudioStreamPlayer = chans[0]
@@ -853,7 +854,7 @@ func _reset_mama(m) -> void:
 	if m.moves_script == MamaMoves: m.set_form({}, MamaMoves.STATS)
 	if m.rig != null: m.rig.set("belly_flat", 0.0)
 # ---- Trashy Mama side-B (Cry for Ice Cream): she sobs; a foe in range is forced to rush to her and hand her a cone.
-const GIFT_RANGE := 6.5         # how far the sob reaches for a foe (same floor, either side)
+const GIFT_RANGE := 6.5         # how far the sob reaches for a foe (same floor, either side); mama_cry also needs time to run over
 const GIFT_SPEED := 1.05        # how fast the drawn-in foe runs to her (x his own run speed)
 func _cone() -> Node3D:      # a little ice cream: waffle cone, two scoops, a cherry
 	var n := Node3D.new()
@@ -886,6 +887,7 @@ func _gift_step() -> void:
 	gifts = gifts.filter(func(q): return q.by != null and q.by.st == "gift")
 # Mama's side-B sob frame: call out to any foe in range. First one in is drawn in (forced "gift" state).
 func mama_cry(m, n: int) -> void:
+	if m.did.has("yelling"): return
 	var cr: Array = m.mv.get("cry", [])
 	if cr.size() >= 2 and n <= int(cr[1]) and int(n) % 3 == 0:      # tears falling
 		var eye: Vector3 = m.rig.pts.get("HD", Vector3(m.pos.x, m.pos.y + 1.45, 0.2))
@@ -896,18 +898,24 @@ func mama_cry(m, n: int) -> void:
 		for o in foes(m):
 			if o.slot == int(m.did.get("ss_gift", -1)): g = o
 		if g != null and g.st == "gift" and g.gift_to == m: return
+		if g != null and g.gift_to == m: g.gift_to = null; g.gift_phase = ""      # knocked out of his run: move ends early
 		m.did.erase("ss_wait"); m.did.erase("ss_gift")
-	if cr.size() >= 2 and n >= int(cr[0]) and n <= int(cr[1]):
+	if not m.did.has("ss_done") and cr.size() >= 2 and n >= int(cr[0]) and n <= int(cr[1]):      # one pull per move: a hit foe isn't grabbed again
+		var left: float = float(int(m.mv.get("max", 175)) - int(m.mv.get("yell", 28)) - n) - Gift.OFFER_HOLD
+		var tx: float = m.pos.x + m.face * Gift.OFFER_X
 		for o in foes(m):
 			if gone(o) or o.st in ["ledge", "ledgeup", "float"] or o.inv > 0 or not o.ground: continue
 			if absf(o.pos.x - m.pos.x) > GIFT_RANGE or absf(o.pos.y - m.pos.y) > 2.5: continue
+			# max pull range: only call someone who can actually reach the offer spot before the move's frame cap ends it
+			var sp: float = maxf(float(o.ST.run) * 1.05, 9.0)
+			if left <= 0.0 or absf(tx - o.pos.x) > sp * left * DT: continue
 			o.gift_to = m; o.gift_f = 0.0; o.gift_phase = "run"
 			o.vel = Vector2.ZERO; o.push = Vector2.ZERO; o.used = {}; o.charge = -1.0
 			o.act("gift", "run")
-			m.did["ss_wait"] = true; m.did["ss_gift"] = o.slot
+			m.did["ss_wait"] = true; m.did["ss_gift"] = o.slot; m.did["ss_done"] = true
 			var cn := _cone(); world.add_child(cn); gifts.append({"n": cn, "by": o})
 			sfx("click", m, 1.15)
-			say_at(o._mid() + Vector2(0, 1.5), "ICE CREAM!", Color("ffd0e8"))
+			say_at(m._mid() + Vector2(0, 1.55), "ICE CREAM!", Color("ffd0e8"))
 			fx.star(Vector2(m.pos.x, m.pos.y + 1.7), .9, Color("ffb0d8"))
 			break
 # the foe reaches her and holds the cone out: she takes it, then yells at them and blows them away
