@@ -6,7 +6,7 @@
 script = ExtResource("1_0wpil")
 damage = 13.0
 base_knockback = 28.0
-knockback_growth = 88.0
+knockback_growth = 43.36
 launch_angle = 34.0
 radius = 0.56
 bone = "RH"

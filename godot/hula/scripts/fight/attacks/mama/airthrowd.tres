@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_grab")
 damage = 4.32
-base_knockback = 30.0
-knockback_growth = 88.2
+base_knockback = 4.0
+knockback_growth = 106.34
 launch_angle = -80.0
 meteor = true

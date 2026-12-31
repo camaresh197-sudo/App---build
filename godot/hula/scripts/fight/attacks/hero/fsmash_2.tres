@@ -6,7 +6,7 @@
 script = ExtResource("1_wsg2k")
 damage = 11.0
 base_knockback = 28.0
-knockback_growth = 86.0
+knockback_growth = 56.05
 launch_angle = 42.0
 radius = 0.46
 bone = "RH"

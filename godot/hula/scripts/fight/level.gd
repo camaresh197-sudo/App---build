@@ -10,6 +10,20 @@ const BALL_ITEM = preload("res://scripts/fight/attacks/jake/ball_item.tres")
 const QUAKE = preload("res://scripts/fight/attacks/hero/bellyflop_quake.tres")
 const POWER_BURST = preload("res://scripts/fight/attacks/shared/power_up_burst.tres")
 const MAMA_YELL = preload("res://scripts/fight/attacks/mama/yell_blast.tres")      # her side-B yell blowback
+# projectile strikes: data in attacks/<who>/<name>.tres (see _proj_atk / fire_proj notes below)
+const PROJ_DEFAULT = preload("res://scripts/fight/attacks/shared/proj_default.tres")
+const PROJ_KISS = preload("res://scripts/fight/attacks/jeff/kiss.tres")                  # Jeff side B
+const PROJ_JEFF_TURD = preload("res://scripts/fight/attacks/jeff/jeff_turd.tres")        # Jeff down B
+const PROJ_JEFF_CONFETTI = preload("res://scripts/fight/attacks/jeff/jeff_confetti.tres")  # Jeff up B
+const PROJ_RAINBOW_BEAM = preload("res://scripts/fight/attacks/jeff/rainbow_beam.tres")  # Jeff neutral B
+const PROJ_DIVA_FLASH = preload("res://scripts/fight/attacks/jeff/diva_flash.tres")
+const PROJ_TSHIRT = preload("res://scripts/fight/attacks/patrick/tshirt.tres")           # Patrick side B
+const PROJ_PAT_TURD = preload("res://scripts/fight/attacks/patrick/pat_turd.tres")       # Patrick neutral B, no charge
+const PROJ_PAT_TURD_FULL = preload("res://scripts/fight/attacks/patrick/pat_turd_full.tres")  # Patrick neutral B, full charge
+const PROJ_PAT_GEYSER = preload("res://scripts/fight/attacks/patrick/pat_geyser.tres")   # Patrick up B
+const PROJ_SWADDLE = preload("res://scripts/fight/attacks/mama/swaddle.tres")
+const PROJ_WARP_POP = preload("res://scripts/fight/attacks/mama/warp_pop.tres")          # Mama up B arrival
+const PROJ_TOAST_CRUMB = preload("res://scripts/fight/attacks/freshtoast2/toast_crumb.tres")  # freshtoast2 neutral B
 const MamaMoves = preload("res://scripts/fight/moves_mama.gd")
 const Gift = preload("res://scripts/fight/states/gift.gd")      # gift state constants (OFFER_X / OFFER_HOLD)
 const CribScript = preload("res://scripts/fight/crib.gd")
@@ -477,14 +491,15 @@ func shoot(b, n: int) -> void:
 	elif b.mv.get("gun", "R") == "LR": d = Vector2(b.face, rng.randf_range(-.03, .10)).normalized()
 	var mi: MeshInstance3D = arena.put(world, arena.kit.get("GutsSausage", SphereMesh.new()), null, p, Vector3(0, 0, 0), Vector3.ONE * 1.1, false)
 	bullets.append({"p": _2(p), "v": d * 17.0, "by": b, "n": mi, "life": 1.8, "atk": GUN_SHOT.duplicate()}); fx.shot(p, d); sfx("gun", b); cam_kick(.10); b.vel.x -= b.face * 1.3
-func _proj_atk(dmg: float, bkb: float, kbg: float, ang: float, rad: float, eff := "m", how := "") -> Resource:
-	var a := preload("res://scripts/fight/attack_data.gd").new()
-	a.damage = dmg; a.base_knockback = bkb; a.knockback_growth = kbg; a.launch_angle = ang; a.radius = rad; a.effect = eff; a.how = how
-	return a
+func _blend_atk(a: Resource, b: Resource, c: float) -> Resource:      # charged projectile: its numbers slide from a (no charge) to b (full)
+	var x: Resource = a.duplicate()
+	x.damage = lerpf(a.damage, b.damage, c); x.base_knockback = lerpf(a.base_knockback, b.base_knockback, c); x.knockback_growth = lerpf(a.knockback_growth, b.knockback_growth, c)
+	x.launch_angle = lerpf(a.launch_angle, b.launch_angle, c); x.radius = lerpf(a.radius, b.radius, c); x.effect = b.effect if c > 0.4 else a.effect
+	return x
 func fire_proj(b, kind: String) -> void:
 	var col := Color("ff5fae"); var v := Vector2(b.face * 14.0, 0.0); var g := 0.0; var life := 1.6; var hit_sfx := "hit_m"; var burst_r := 0.0; var upright := false; var vscale := 1.0; var bounces := 0
 	var p: Vector3 = b.rig.pts.get(b.nm("RH"), Vector3(b.pos.x + b.face * .5, b.pos.y + 1.3, 0))
-	var atk := _proj_atk(9.0, 38.0, 62.0, 48.0, 0.34, "m")
+	var atk: Resource = PROJ_DEFAULT.duplicate()
 	var mi := Node3D.new(); world.add_child(mi)
 	var mk := func(mesh: Mesh, c: Color, pos3 := Vector3.ZERO, rot3 := Vector3.ZERO, glow := 0.25, sc := Vector3.ONE) -> void:
 		var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = .35
@@ -494,7 +509,7 @@ func fire_proj(b, kind: String) -> void:
 		"kiss":
 			p = b.rig.pts.get("HD", Vector3(b.pos.x, b.pos.y + 1.6, 0)) + Vector3(b.face * .35, -.04, 0)
 			col = Color("ff4fa8"); v = Vector2(b.face * 13.8, 0.4); g = 0.0; life = 1.7; hit_sfx = "slap"
-			atk = _proj_atk(9.0, 36.0, 64.0, 56.0, 0.36, "m")
+			atk = PROJ_KISS.duplicate()
 			for sd in [-1.0, 1.0]:
 				var s := SphereMesh.new(); s.radius = .15; s.height = .30; mk.call(s, col, Vector3(sd * .09, .05, 0), Vector3.ZERO, .55)
 			var tip := CylinderMesh.new(); tip.top_radius = .17; tip.bottom_radius = .01; tip.height = .24; mk.call(tip, col, Vector3(0, -.09, 0), Vector3.ZERO, .55)
@@ -502,7 +517,7 @@ func fire_proj(b, kind: String) -> void:
 		"jeff_turd":
 			p = b.rig.pts.get("PE", Vector3(b.pos.x, b.pos.y + .95, 0)) + Vector3(-b.face * .28, -.10, 0)
 			col = Color("6b4226"); v = Vector2(-b.face * 3.4, 3.8); g = 24.0; life = 1.6; hit_sfx = "splat"; burst_r = 1.45
-			atk = _proj_atk(11.0, 44.0, 68.0, 68.0, 0.38, "h", "goo")
+			atk = PROJ_JEFF_TURD.duplicate()
 			var cap := CapsuleMesh.new(); cap.radius = .11; cap.height = .34; mk.call(cap, col, Vector3.ZERO, Vector3(0, 0, .5), 0.0)
 			var nub := SphereMesh.new(); nub.radius = .10; nub.height = .20; mk.call(nub, Color("4a2c18"), Vector3(.08, -.05, 0), Vector3.ZERO, 0.0)
 			fx.burst(_2(p), Color("6ea842"), 8, 4.5); sfx("fart", b, .95); sfx("plop", b, .85)
@@ -510,7 +525,7 @@ func fire_proj(b, kind: String) -> void:
 			p = b.rig.pts.get(b.nm("RH"), Vector3(b.pos.x + b.face * .55, b.pos.y + 1.25, 0)) + Vector3(b.face * .25, 0, 0)
 			var cols := [Color("ffe234"), Color("39d0ff"), Color("ff5fae"), Color("7dff6a"), Color("ff8c3a")]
 			col = cols[rng.randi() % cols.size()]; v = Vector2(b.face * 18.5, 1.2); g = 3.5; life = 1.5; hit_sfx = "bonk"
-			atk = _proj_atk(10.0, 42.0, 66.0, 36.0, 0.35, "h")
+			atk = PROJ_TSHIRT.duplicate()
 			var roll := CylinderMesh.new(); roll.top_radius = .11; roll.bottom_radius = .11; roll.height = .42; mk.call(roll, col, Vector3.ZERO, Vector3(0, 0, PI * .5), .3)
 			var band := CylinderMesh.new(); band.top_radius = .118; band.bottom_radius = .118; band.height = .05; mk.call(band, Color.WHITE, Vector3.ZERO, Vector3(0, 0, PI * .5), .2)
 			fx.shot(p, v.normalized()); fx.burst(_2(p), col, 10, 7.0); sfx("cannon", b, 1.0); cam_kick(.18); b.vel.x -= b.face * 2.2
@@ -520,7 +535,7 @@ func fire_proj(b, kind: String) -> void:
 			col = Color("5a3418").lerp(Color("76a83a"), c * .45)
 			v = Vector2(b.face * lerpf(11.5, 25.0, c), lerpf(4.8, 1.8, c)); g = lerpf(20.0, 4.0, c); life = 1.6; hit_sfx = "splat"
 			burst_r = lerpf(0.0, 1.5, c) if c > 0.5 else 0.0
-			atk = _proj_atk(lerpf(5.0, 20.0, c), lerpf(18.0, 31.0, c), lerpf(25.0, 48.0, c), lerpf(48.0, 34.0, c), lerpf(0.28, 0.56, c), "h" if c > 0.4 else "m", "goo")
+			atk = _blend_atk(PROJ_PAT_TURD, PROJ_PAT_TURD_FULL, c)
 			var sc := lerpf(0.85, 1.9, c)
 			var capc := CapsuleMesh.new(); capc.radius = .10 * sc; capc.height = .32 * sc; mk.call(capc, col, Vector3.ZERO, Vector3(0, 0, .4), c * .5)
 			if c > 0.5:
@@ -533,7 +548,7 @@ func fire_proj(b, kind: String) -> void:
 			var m3: Vector3 = b.rig.pts.get("MO", Vector3(b.pos.x, b.pos.y + 1.5, 0))
 			p = m3 + Vector3(b.face * .22, 0, 0)
 			col = Color("8ecbff"); v = Vector2(b.face * 14.0, 2.0); g = 13.0; life = 1.7; hit_sfx = "bonk"; upright = true; vscale = 1.55
-			atk = _proj_atk(10.0, 40.0, 62.0, 42.0, 0.36, "m")
+			atk = PROJ_SWADDLE.duplicate()
 			var skin := Color("f7cfae")
 			var body := SphereMesh.new(); body.radius = .16; body.height = .32
 			mk.call(body, Color("6fb8ff"), Vector3(-.08, 0, 0), Vector3.ZERO, .03, Vector3(1.25, 1.08, .95))
@@ -565,7 +580,7 @@ func fire_proj(b, kind: String) -> void:
 		"jeff_confetti":
 			p = b.rig.pts.get("PE", Vector3(b.pos.x, b.pos.y + .7, 0)) + Vector3(0, -.22, 0)
 			col = Color("ff5fae"); v = Vector2(-b.face * 1.8, -14.0); g = 10.0; life = 1.0; hit_sfx = "bonk"; burst_r = 1.55
-			atk = _proj_atk(8.0, 40.0, 60.0, 270.0, 0.42, "h")
+			atk = PROJ_JEFF_CONFETTI.duplicate()
 			var star_c := [Color("ff5fae"), Color("39d0ff"), Color("ffe234")]
 			for si in 3:
 				var sp := SphereMesh.new(); sp.radius = .13; sp.height = .26; mk.call(sp, star_c[si], Vector3((si - 1) * .12, (si % 2) * .08, 0), Vector3.ZERO, .75)
@@ -573,7 +588,7 @@ func fire_proj(b, kind: String) -> void:
 		"toast_crumb":
 			p = b.rig.pts.get("MO", Vector3(b.pos.x + b.face * .35, b.pos.y + .72, 0))
 			col = Color("e89238"); v = Vector2(b.face * 13.5, 4.2); g = 22.0; life = 2.0; hit_sfx = "bonk"; bounces = 2
-			atk = _proj_atk(8.0, 36.0, 58.0, 52.0, 0.34, "m")
+			atk = PROJ_TOAST_CRUMB.duplicate()
 			var core := BoxMesh.new(); core.size = Vector3(.26, .24, .22); mk.call(core, Color("e8b25a"), Vector3.ZERO, Vector3(.2, .3, 0), .2)
 			var crust := BoxMesh.new(); crust.size = Vector3(.28, .08, .24); mk.call(crust, Color("6c3917"), Vector3(0, .11, 0), Vector3(.2, .3, 0), 0.0)
 			var pat := BoxMesh.new(); pat.size = Vector3(.12, .05, .12); mk.call(pat, Color("ffe234"), Vector3(0, -.09, .06), Vector3.ZERO, .45)
@@ -586,7 +601,7 @@ func diva_flash(b) -> void:      # Jeff Neutral B: Vogue spotlight shockwave tha
 	for q in bullets:
 		if q.by != b and (q.p as Vector2).distance_to(c) < 2.2:
 			_return_shot(q, b)
-	var atk := _proj_atk(6.0, 35.0, 30.0, 72.0, 1.9, "m")
+	var atk: Resource = PROJ_DIVA_FLASH.duplicate()
 	for o in foes(b):
 		if o.st in ["dead", "scene", "float"] or o.inv > 0: continue
 		if o._mid().distance_to(c) < 2.1: strike(b, o, atk, 1 if o.pos.x >= b.pos.x else -1, o._mid(), "", false)
@@ -652,7 +667,7 @@ func rainbow_beam(b) -> void:      # Jeff Neutral B: one-handed wrist blast — 
 	beams.append({"n": root, "life": .66, "max": .66, "by": b, "dir": dir, "x": start.x, "y": start.y, "reach": reach, "cols": cols})
 	for c in cols: fx.burst(start, c, 2, 5.5)
 	cam_kick(.22); flash = maxf(flash, .28); flash_c = Color("ffe93b")
-	var atk := _proj_atk(8.0, 22.0, 30.0, 35.0, 0.42, "h")
+	var atk: Resource = PROJ_RAINBOW_BEAM.duplicate()
 	for o in foes(b):
 		if o.st in ["dead", "scene", "float"]: continue
 		o.hurtbox.refresh(o.rig.pts)
@@ -683,7 +698,7 @@ func _beams() -> void:
 	beams = beams.filter(func(q): return q.life > 0.0)
 func pat_geyser(b) -> void:      # Patrick Up B: pressurized mud-geyser bomb underneath + dual arcing turd globs
 	var c: Vector2 = b.pos + Vector2(0, .2); fx.ring(c, 2.4, Color("6b4226"), true); fx.ring(c, 1.7, Color("76a83a"), true); fx.burst(c, Color("6b4226"), 16, 8.5); cam_kick(.32)
-	var atk := _proj_atk(9.0, 46.0, 66.0, 62.0, 0.36, "h", "goo")
+	var atk: Resource = PROJ_PAT_GEYSER.duplicate()
 	for sd in [-1.0, 1.0]:
 		var mi := Node3D.new(); world.add_child(mi)
 		var m := StandardMaterial3D.new(); m.albedo_color = Color("5a3418"); m.roughness = .4
@@ -692,7 +707,7 @@ func pat_geyser(b) -> void:      # Patrick Up B: pressurized mud-geyser bomb und
 		bullets.append({"p": Vector2(c.x + sd * .3, c.y), "v": Vector2(sd * 7.2, 5.2), "g": 24.0, "by": b, "n": mi, "life": 1.2, "atk": atk.duplicate(), "col": Color("5a3418"), "bcol": Color("76a83a"), "sfx": "splat", "burst": 1.15})
 func mama_warp_pop(b) -> void:      # Mama Up B: pink heart shockwave on teleport arrival
 	var c: Vector2 = b._mid(); fx.ring(c, 2.2, Color("ff4fa8")); fx.ring(c, 1.3, Color("ffe234")); fx.burst(c, Color("ff5fae"), 16, 8.5); cam_kick(.24)
-	var atk := _proj_atk(10.0, 50.0, 74.0, 64.0, 1.85, "h")
+	var atk: Resource = PROJ_WARP_POP.duplicate()
 	for o in foes(b):
 		if o.st in ["dead", "scene", "float"] or o.inv > 0: continue
 		if o._mid().distance_to(c) < 2.0: strike(b, o, atk, 1 if o.pos.x >= b.pos.x else -1, o._mid(), "", false)

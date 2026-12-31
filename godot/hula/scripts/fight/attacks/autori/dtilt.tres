@@ -6,7 +6,7 @@
 script = ExtResource("1_f2up1")
 damage = 7.0
 base_knockback = 26.0
-knockback_growth = 52.0
+knockback_growth = 56.46
 launch_angle = 74.0
 radius = 0.42
 bone = "RF"

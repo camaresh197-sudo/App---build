@@ -6,7 +6,7 @@
 script = ExtResource("1_garah")
 damage = 9.5
 base_knockback = 24.0
-knockback_growth = 84.0
+knockback_growth = 78.58
 launch_angle = 78.0
 radius = 0.52
 bone = "RF"

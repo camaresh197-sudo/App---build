@@ -6,7 +6,7 @@
 script = ExtResource("1_bx45k")
 damage = 6.0
 base_knockback = 70.0
-knockback_growth = 40.0
+knockback_growth = 44.69
 launch_angle = 48.0
 radius = 3.4
 effect = "h"

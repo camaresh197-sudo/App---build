@@ -6,7 +6,7 @@
 script = ExtResource("1_holcq")
 damage = 10.0
 base_knockback = 40.0
-knockback_growth = 66.0
+knockback_growth = 55.89
 launch_angle = 46.0
 radius = 0.52
 bone = "RK"

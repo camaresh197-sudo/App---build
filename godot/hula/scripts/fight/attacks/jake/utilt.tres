@@ -6,7 +6,7 @@
 script = ExtResource("1_gkymd")
 damage = 9.0
 base_knockback = 32.0
-knockback_growth = 78.0
+knockback_growth = 54.02
 launch_angle = 88.0
 radius = 0.5
 bone = "LH"

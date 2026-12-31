@@ -6,7 +6,7 @@
 script = ExtResource("1_dlcqj")
 damage = 10.8
 base_knockback = 26.4
-knockback_growth = 92.4
+knockback_growth = 58.26
 launch_angle = 36.0
 radius = 0.5
 bone = "RH"

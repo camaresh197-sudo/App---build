@@ -62,6 +62,7 @@ func run(a: Array, main) -> void:
 		"gait": await preload("res://scripts/fight/qa_gait.gd").run(self, L, a.size() > 4)
 		"strut": await preload("res://scripts/fight/qa_gait.gd").solo(self, L, a.size() > 4)
 		"kopct": preload("res://scripts/fight/qa_ko.gd").run(self, L)
+		"nonsmash": preload("res://scripts/fight/qa_ko.gd").nonsmash(self, L)
 		"chili": await preload("res://scripts/fight/qa_chili.gd").run(self, L, a.size() > 4)
 		"strutbake": preload("res://scripts/fight/qa_gait.gd").bake(L)
 		"probe": _probe(L, true)
@@ -1066,7 +1067,7 @@ func _air_rules(L) -> void:
 		_air_up(L); h.pos = Vector2(8.6, 2.0); j.pos = Vector2(9.6, 2.0); j.pct = p; h.cmd.press("grab"); _go(L, 8); G.start(h, "f"); for i in 25: if j.st == "held": _go(L, 1)
 		if L._dies(j): ko.append(p); break
 		L.pad.down = {}; h.pos = Vector2.ZERO; j.pos = Vector2(4, 0); h.ground = true; j.ground = true; h.act("idle"); j.act("idle"); h.push = Vector2.ZERO; j.push = Vector2.ZERO
-	ck("a forward air throw off the edge finishes at high percent, not low", ko.size() == 1 and ko[0] >= 70 and ko[0] <= 170, str(ko))
+	ck("a forward air throw off the edge finishes at high percent, not low", ko.size() == 1 and ko[0] >= 70 and ko[0] <= 200, str(ko))
 	L.hero.stocks = 3; L.jake.stocks = 3
 
 # the attacker's speed goes into the launch

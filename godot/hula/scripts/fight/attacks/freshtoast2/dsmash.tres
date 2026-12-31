@@ -6,7 +6,7 @@
 script = ExtResource("1_ad")
 damage = 13.5
 base_knockback = 40.0
-knockback_growth = 82.0
+knockback_growth = 57.29
 launch_angle = 32.0
 radius = 0.95
 bone = "CH"

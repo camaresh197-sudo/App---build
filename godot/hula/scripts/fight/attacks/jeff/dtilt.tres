@@ -6,7 +6,7 @@
 script = ExtResource("1_uamly")
 damage = 7.56
 base_knockback = 28.6
-knockback_growth = 59.4
+knockback_growth = 55.72
 launch_angle = 70.0
 radius = 0.46
 bone = "RH"

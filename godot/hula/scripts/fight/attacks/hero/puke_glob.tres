@@ -6,6 +6,6 @@
 script = ExtResource("1_bggfk")
 damage = 9.0
 base_knockback = 32.0
-knockback_growth = 66.0
+knockback_growth = 48.56
 launch_angle = 44.0
 radius = 0.36

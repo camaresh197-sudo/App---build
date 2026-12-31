@@ -6,7 +6,7 @@
 script = ExtResource("1_kvnva")
 damage = 12.96
 base_knockback = 22.0
-knockback_growth = 72.6
+knockback_growth = 57.98
 launch_angle = -66.0
 radius = 0.5
 bone = "RH"

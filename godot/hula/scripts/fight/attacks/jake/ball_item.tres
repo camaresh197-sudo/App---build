@@ -6,6 +6,6 @@
 script = ExtResource("1_moiwi")
 damage = 9.0
 base_knockback = 46.0
-knockback_growth = 50.0
+knockback_growth = 51.34
 launch_angle = 84.0
 radius = 0.55
