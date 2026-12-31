@@ -9,5 +9,5 @@ base_knockback = 34.0
 knockback_growth = 92.0
 launch_angle = 38.0
 radius = 0.6
-bone = "LH"
+bone = "RH"
 effect = "h"

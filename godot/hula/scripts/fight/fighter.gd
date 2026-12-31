@@ -896,7 +896,4 @@ func draw_pose(dt: float, frac := 0.0) -> void:
 	rig.grip = Grab.grips(self); rig.solid = Grab.body(foe) if st in ["hold", "pummel", "throw", "held"] else []
 	# tool-made fighters copy the vaquero joint for joint, except where their own body decides: the duck, and hands on somebody else
 	if rig.get("HYBRID"): rig.gait = move_toward(rig.gait, 0.0 if clip in ["crouch", "cjab"] or not rig.grip.is_empty() or not rig.solid.is_empty() else 1.0, dt * 10.0)
-	if rig.get("clasp") != null:
-		var cm = C.get(clip, {}); var cl: Array = cm.get("clasp", []) if cm is Dictionary else []
-		rig.clasp = clampf(minf(cf - float(cl[0]), float(cl[1]) - cf) / 3.0, 0.0, 1.0) if cl else 0.0
 	rig.apply(a, dt if lag == 0 else 0.0001, Vector3(0, v.y, v.x * face))

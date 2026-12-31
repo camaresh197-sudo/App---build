@@ -702,12 +702,14 @@ func _jeffb(L) -> void:
 	ck("jeff third jab: the arm stays straight through the swing", bent < 20.0, "%.0f deg" % bent)
 	ck("jeff third jab: the slap lands from the hand", L.jake.pct > 7.0 and L.hero.C.jab3.sfx[1][1] == "slap" and L.hero.C.jab3.hit[0].bone == "RH", "pct %.1f" % L.jake.pct)
 	_au_reset(L, L.hero, L.jake); L.hero.pos = Vector2(0, 0); L.hero.face = 1; L.jake.pos = Vector2(1.2, 0); L.jake.face = -1; L.jake.pct = 0.0
-	L.hero.attack("fsmash"); var apart := 0.0
+	L.hero.attack("fsmash"); var back := 0.0; var reach := 0.0
 	for i in 40:
 		await _au_go(L, 1)
-		if L.hero.cf >= 6.0 and L.hero.cf <= 14.0 and L.hero.lag == 0: apart = maxf(apart, (L.hero.rig.pts["LH"] as Vector3).distance_to(L.hero.rig.pts["RH"]))
-	ck("jeff side smash: hands clasped through the swing", apart < .28, "%.2f m apart" % apart)
-	ck("jeff side smash: the two-handed swat lands", L.jake.pct >= 14.0, "pct %.1f" % L.jake.pct)
+		var x: float = (L.hero.rig.pts["RH"] as Vector3).x - L.hero.pos.x      # hand ahead (+) or behind (-) of him
+		if L.hero.cf >= 9.0 and L.hero.cf <= 11.0: back = minf(back, x)
+		if L.hero.cf >= 13.0 and L.hero.cf <= 16.0: reach = maxf(reach, x)
+	ck("jeff side smash: arm wound far back, then thrown far forward", back < -.45 and reach > .6, "back %.2f, out %.2f m" % [back, reach])
+	ck("jeff side smash: the lunging slap lands", L.jake.pct >= 14.0, "pct %.1f" % L.jake.pct)
 
 
 func _perf(L) -> void:
