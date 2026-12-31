@@ -690,6 +690,11 @@ func _jeffb(L) -> void:
 	ck("jeff neutral B lasts 44 frames (+30% over 34)", n_whiff == 44, "attack ticks %d" % n_whiff)
 	print("JEFFB %s" % L.qa_info())
 	L._clear_beams()
+	# the jab finisher is the slap: it connects at jabbing range, on the frames it is seen to swing
+	_au_reset(L, L.hero, L.jake); L.hero.pos = Vector2(0, 0); L.hero.face = 1; L.jake.pos = Vector2(1.0, 0); L.jake.face = -1; L.jake.pct = 0.0
+	L.hero.attack("jab3"); await _au_go(L, 24); ck("jeff third jab: the slap lands from the hand", L.jake.pct > 7.0 and L.hero.C.jab3.sfx[1][1] == "slap" and L.hero.C.jab3.hit[0].bone == "RH", "pct %.1f" % L.jake.pct)
+
+
 func _perf(L) -> void:
 	L.cut.done_now(); _bot(L, 3); _go(L, 200); var ti := 0; var tr := 0; var k := 0
 	for i in 40:

@@ -31,9 +31,14 @@ static func takeoff(S: PackedFloat32Array) -> Dictionary:      # the burst befor
 static func clips() -> Dictionary:
 	var o: Dictionary = Jm.clips()
 	for k in ["gun", "gunair", "guns2", "rocket", "trap"]: o.erase(k)
-	o.jab3["end"] = 28      # same 28-frame jab finisher as Jake (clip sheet runs longer)
 	var S := Jm.stance()
 	o.walk = strut(S); o.run = prance(S); o.dash = takeoff(S)
+	# third jab (user, 2026-12-31: "a gay slap"): hand on hip, the other wound up over the far shoulder, one big limp-wristed swat across, wrist flicked after it
+	o.jab3 = {"end": 28, "sfx": [[5, "whoosh_m"], [9, "slap"]], "tr": [["RH", 6, 15]], "vel": [[8, 4.5, null], [14, 0.0, null]],
+		"clip": A.clip(S, [[0, {}], [5, {"p": V(.05, -.10, -.06), "pr": V(-4, -52, 12), "sp": V(-6, -20, -8), "ch": V(-4, -18, -6), "hd": V(-12, 26, 14), "rh": V(-.66, .50, .30), "er": 1.1, "tr": .7, "wr": -70, "gr": .05, "lh": V(.34, -.34, .04), "el": 1.8, "gl": .35, "sy": 1.02}, "o"],
+			[9, {"p": V(-.04, -.08, .14), "pr": V(-4, 14, -12), "sp": V(-6, 12, 8), "ch": V(-6, 14, 6), "hd": V(-10, -6, -10), "rh": V(-.12, .26, .95), "er": .5, "tr": .9, "wr": -25, "lf": V(.04, 0, .34), "rf": V(.08, .06, -.22), "ar": 45}, "x"],
+			[13, {"pr": V(-4, 46, -14), "ch": V(-6, 24, 8), "hd": V(-14, -22, -14), "rh": V(.74, .30, .50), "wr": 55}],
+			[19, {"p": V(-.06, -.07, .10), "pr": V(-4, 18, -16), "ch": V(-4, 8, 6), "hd": V(-14, -16, -16), "rh": V(.34, .42, .34), "er": 1.3, "wr": -80, "gr": 0.0}, "o"], [28, {}]], false, 1)}
 	# ---- snappy up-attacks
 	o.utilt = {"sfx": [[3, "whoosh_m"], [5, "slap"]], "tr": [["RH", 3, 10]],
 		"clip": A.clip(S, [[0, {}], [3, {"p": V(0, -.26, .02), "pr": V(12, -38, 0), "sp": V(12, -10, 0), "rh": V(.22, -.56, .24), "lh": V(.36, -.32, .12)}, "o"], [5, {"p": V(0, .06, .06), "pr": V(-10, 30, 0), "sp": V(-14, 14, 0), "ch": V(-8, 12, 0), "hd": V(-22, 0, 8), "rh": V(-.06, .96, .34), "er": .4, "lh": V(.42, -.34, .06), "sy": 1.07}, "x"], [10, {"rh": V(-.20, .94, .18), "sy": 1.0}], [22, {}]], false, 1)}
