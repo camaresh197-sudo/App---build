@@ -77,8 +77,9 @@ static func solo(q, L, pics: bool) -> void:
 	for i in N:
 		h.cf = i * n / N; h.bt = 99.0; if h.rig.has_method("dress"): h.rig.dress(h, L, DT)
 		h.draw_pose(DT); h.position.x = 0.0
-		for v in [["front", fz * 6.3], ["side", fx * -6.3 if fx.z < 0 else fx * 6.3], ["back", fz * -5.0 + fx * (3.8 if fx.z > 0 else -3.8)]]:
+		for v in [["game", Vector3(0, .6, 6.3)], ["front", fz * 6.3], ["side", fx * -6.3 if fx.z < 0 else fx * 6.3], ["back", fz * -5.0 + fx * (3.8 if fx.z > 0 else -3.8)]]:
 			if v[0] == "back" and i % 3 != 0: continue
+			if OS.get_environment("VIEW") != "" and v[0] != OS.get_environment("VIEW"): continue
 			cam.look_at_from_position(c + v[1] + Vector3(0, .15, 0), c, Vector3.UP); cam.current = true
 			await q.m.get_tree().process_frame; await RenderingServer.frame_post_draw; L.vp.get_texture().get_image().save_jpg("%s/%s_%s_%02d.jpg" % [q.out, clip, v[0], i], .93)
 
