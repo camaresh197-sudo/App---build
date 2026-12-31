@@ -45,6 +45,18 @@ def walk(t, stride=1.07, duty=.60):
     w = np.sin(4 * np.pi * (t + .08)); return build(legs, -.017 + .003 * w, 1.0 * np.sin(4 * np.pi * t), 2, sc, (14, 42, 50, 48, 34, -20), 16 + 2 * w, 2, .010) + [("cat_pelvis", "z", 3.0 * np.sin(2 * np.pi * (t + .2))), ("cat_chest", "z", -4.0 * np.sin(2 * np.pi * (t + .2))), ("cat_neck_1", "z", 1.5 * np.sin(2 * np.pi * (t + .2)))]
 
 
+def trot(t, stride=1.41, duty=.46):
+    """beside his brisk walk: the legs go in diagonal pairs, with a short float after each pair"""
+    legs, sc = {}, {}
+    for n, td, F, B, up in (("hl", 0, .112, .134, .040), ("fr", 0, .126, .106, .050), ("hr", .5, .112, .134, .040), ("fl", .5, .126, .106, .050)):
+        g = .246 / (F + B); F, B = F * stride * g, B * stride * g; p = (t - td) % 1; hind = n[0] == "h"
+        if p < duty: k = p / duty; fw = F - (F + B) * k; lift = 0.; foot = np.interp(k, [0, .25, .60, 1], [-4, 0, 14, 60] if hind else [-24, -4, 10, 56]); toe = np.interp(k, [0, .12, 1], [-10, 0, 0] if hind else [-14, 0, 0])
+        else: k = (p - duty) / (1 - duty); fw = -B + (F + B) * ease(k); lift = up * np.sin(np.pi * k) ** .8; foot = np.interp(k, [0, .30, .75, 1], [60, 74, 16, -4] if hind else [56, 84, 6, -24]); toe = np.interp(k, [0, .30, .75, 1], [0, 80, 20, -10] if hind else [0, 90, 6, -14])
+        lift += .0085 * max(np.sin(np.radians(max(foot, 0))), 0) if p < duty else .0074 * (1 - k); legs[n] = (fw, lift + .003, foot, toe)
+        if not hind: sc[n[1]] = -22 * np.interp(fw, [-B, F], [-1, 1])
+    w = np.sin(4 * np.pi * (t - .10)); return build(legs, -.030 - .009 * w, .8 * np.sin(4 * np.pi * t), 1, sc, (16, 34, 62, 74, 70, 40), 14 + 2 * w, 2, .014) + [("cat_pelvis", "z", 3.5 * np.sin(2 * np.pi * (t + .25))), ("cat_chest", "z", -5.0 * np.sin(2 * np.pi * (t + .25))), ("cat_neck_1", "z", 2.0 * np.sin(2 * np.pi * (t + .25)))]
+
+
 # the six gallop drawings: near and far hind, near and far front as (forward, height) in leg lengths, foot turns, height of hip and shoulder, roundness of the back, tail
 RUN = [dict(h=((.06, 0), (.34, 0)), f=((-.18, .15), (.56, .26)), ft=(20, 4, 80, 34), hip=.80, sho=.87, arch=22, tail=(10, 50, 95, 100, 60), neck=8, ext=-.010),
        dict(h=((-.50, 0), (-.22, 0)), f=((.46, .24), (.94, .26)), ft=(46, 30, 20, -28), hip=.76, sho=.86, arch=0, tail=(0, 12, 50, 95, 90), neck=10, ext=.008),
@@ -66,9 +78,9 @@ def run(t):
     return build(legs, z, pitch, K(lambda k: k["arch"]), sc, [K(lambda k: k["tail"][i]) for i in range(5)], K(lambda k: k["neck"]), 2, K(lambda k: k["ext"]))
 
 
-def pose(name): g, t = name.split(":"); return dict(walk=walk, run=run)[g](float(t))
+def pose(name): g, t = name.split(":"); return dict(walk=walk, trot=trot, run=run)[g](float(t))
 
 
 if __name__ == "__main__":
-    for g, n in ((walk, 24), (run, 24)):
+    for g, n in ((walk, 24), (trot, 24), (run, 24)):
         REACH.clear(); [g(i / n) for i in range(n)]; r = np.array(REACH); print(g.__name__, "leg reach: longest %.3f of full length, over reach in %d of %d legs" % (r.max(), (r > .997).sum(), len(r)))

@@ -21,7 +21,7 @@ def take(name):
     elif name.split(":")[0] in ("idle", "jump", "fall"):
         pair_moves.pose(name)
         if name[0] == "j": turn("Root", "loc", (0, 0, pair_moves.lift(float(name[5:]))))
-    elif name != "rest": g, t = name.split(":"); man_gait.pose(name); [turn(*p) for p in cat_gait.pose("%s:%.5f" % (g, float(t) * man_gait.HERS[g] % 1))]
+    elif name != "rest": g, t = name.split(":"); man_gait.pose(name); [turn(*p) for p in cat_gait.pose("%s:%.5f" % (man_gait.HER[g], float(t) * man_gait.HERS[g] % 1))]
     up_()
 
 
