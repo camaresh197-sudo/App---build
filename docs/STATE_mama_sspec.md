@@ -17,7 +17,9 @@ Confirmed:
   also requires the foe to reach the offer spot within the frames left before the 175 cap: `dist <= max(ST.run*1.05, 9) * left * DT`);
   `_gift_step()` pins the cone to his right hand; `gift_handoff()` -> `mama_yell(m)`
   plays `sspec_yell`, sfx `mama_yell` 1.25, cam kick/flash/rings/burst and `strike(..., MAMA_YELL, ...)` on foes
-  within 3.6 or still holding a cone. `attacks/mama/yell_blast.tres`: 18 dmg, bkb 58, kbg 92, angle 32, radius 3.2, "h".
+  within 3.6 or still holding a cone. `attacks/mama/yell_blast.tres`: 18 dmg, bkb 32, kbg 42, angle 32, radius 3.2, "h"
+  (user 12-31: old 58/92 was way too much knockback; QA measures the blast shove at 1.58 m and Jake stays in `hurt`,
+  not `tumble`; QA caps blast <= 3.2 m).
   `THROUGH` / `busy()` include gift; endings call `clear_gift()`.
 - `godot/hula/scripts/fight/states/gift.gd`: forced foe state. Runs to `mama.x + face*OFFER_X` (2.0), holds the
   arms-out pose (`grab` clip f4) for `OFFER_HOLD` 6 frames (0.1 s), then `gift_handoff`: she stops crying the
