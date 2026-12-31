@@ -69,13 +69,22 @@ static func run(q, L, pics: bool) -> void:
 
 	if pics and DisplayServer.get_name() != "headless":
 		L.set_viewports_frozen(false); L.camera.track(1.0, true)
-		var shots := [["cam_idle", "", 24], ["cam_jab", "jab1", 5], ["cam_fsmash", "fsmash", 14],
+		var shots := [["cam_idle", "", 24], ["cam_walk", "walk", 10], ["cam_run", "run", 15],
+			["cam_jab1", "jab1", 5], ["cam_jab2", "jab2", 5], ["cam_jab3", "jab3", 9], ["cam_ftilt", "ftilt", 9], ["cam_utilt", "utilt", 6], ["cam_dtilt", "dtilt", 8], ["cam_dashatk", "dashatk", 9],
+			["cam_fsmash", "fsmash", 18], ["cam_usmash", "usmash", 15], ["cam_dsmash", "dsmash", 16],
+			["cam_nair", "nair", 9], ["cam_fair", "fair", 13], ["cam_bair", "bair", 9], ["cam_uair", "uair", 7], ["cam_dair", "dair", 14],
 			["cam_neutral", "neutral", 17], ["cam_sspec", "sspec", 10], ["cam_rise", "rise", 12], ["cam_dspec", "dspec", 15]]
 		for s in shots:
 			_clean(L); q._au_reset(L, c, j); _still(L); c.pos = Vector2(-1.8, 0.0); j.pos = Vector2(3.6, 0.0); j.act("idle"); q._go(L, 4)
 			if s[0] == "cam_rise": c.pos = Vector2(-1.8, 1.2); c.ground = false
-			if s[1] != "": c.attack(s[1])
-			q._go(L, int(s[2])); L.camera.track(1.0, true); q._go(L, 1)
+			if s[0] in ["cam_nair", "cam_fair", "cam_bair", "cam_uair", "cam_dair"]: c.pos = Vector2(-1.8, 1.6); c.ground = false; c.act("air", "fall"); q._go(L, 1)
+			if s[0] in ["cam_walk", "cam_run"]:      # his own baked walk / run, posed at the clip frame s[2]
+				c.act(s[1]); c.cf = float(s[2]); c.vel.x = c.face * (1.9 if s[1] == "walk" else 12.4)
+				for i in 16: c.draw_pose(q.DT); L._dress(q.DT)
+				L.camera.track(1.0, true)
+			else:
+				if s[1] != "": c.attack(s[1])
+				q._go(L, int(s[2])); L.camera.track(1.0, true); q._go(L, 1)
 			print("SHOT ", s[0], " st=", c.st, " move=", c.move, " cf=", c.cf, " pos=", c.pos, " j=", j.pos)
 			await q.shot(s[0])
 			q._go(L, 2)

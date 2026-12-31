@@ -48,6 +48,7 @@ func face(n: String) -> void:
 	shapes = m; jaw = 0.0
 
 # ---- the cat, animated on top of rig_glb's pose (she is all cat_* bones under Root)
+const CAT_SIZE := 1.3             # the cat's size against her rig (user, 2026-12-31: 30% bigger than original)
 var _cat_idx: Array = []
 var _cat_G: Dictionary = {}       # bone index -> posed global transform (also feeds rig_glb._points / G)
 var _root_i := 0
@@ -57,16 +58,72 @@ var _cspeed := 0.0                # smoothed ground speed
 var _calert := 0.0                # hurt/hiss timer (react)
 var _chop := 0.0                  # smoothed vertical velocity
 
+# ---- the man's own walk and run, baked from Cam.blend (tools/fighters/export_cam_gait.py + bake_cam_gait.gd):
+# art/cam_walk.res (42 frames, the referee walk) and cam_run.res (48 frames, the skipping run). While he is in one of
+# those states rig_cam poses every bone (the cat's trot is baked into them too) instead of rig_glb's shared clips.
+const GAIT := {"walk": "res://art/cam_walk.res", "run": "res://art/cam_run.res"}
+var _gait := {}                   # clip name -> gait_data resource
+var _me = null                    # the fighter this rig belongs to (set by dress, read next frame in apply)
+var _gclip := ""                  # gait playing now ("" = rig_glb's pose)
+var _gfrom: Array = []            # bone local transforms shown before this gait started (blend in)
+var _shown: Array = []            # bone local transforms drawn last frame
+var _gt := 0.0                    # seconds into the blend in
+
 func build(level = null) -> void:
 	super.build(level)
 	_root_i = ix.get("Root", 0)
 	_cat_idx.clear()
 	for i in sk.get_bone_count():
 		if sk.get_bone_name(i).begins_with("cat_"): _cat_idx.append(i)
+	_shown.resize(sk.get_bone_count())
+	for i in sk.get_bone_count(): _shown[i] = sk.get_bone_pose(i)
+	for k in GAIT:
+		var d = load(GAIT[k])
+		if d != null and int(d.n_frames) > 0: _gait[k] = d
+
+func dress(me, L, dt: float) -> void:
+	_me = me
+	super.dress(me, L, dt)
 
 func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
+	var g := ""
+	if _me != null and _gait.has(_me.clip) and _me.st in ["walk", "run"] and _me.lag == 0: g = _me.clip
+	if g != "":
+		_pose_gait(g, dt)
+		return
+	_gclip = ""
 	super.apply(a, dt, vel)
 	_cat(dt, vel)
+	for i in _shown.size(): _shown[i] = sk.get_bone_pose(i)
+
+func _pose_gait(gname: String, dt: float) -> void:
+	var d = _gait[gname]
+	var nf: int = int(d.n_frames); var nb: int = int(d.n_bones)
+	var fr: PackedFloat32Array = d.frames
+	if gname != _gclip:
+		_gclip = gname; _gt = 0.0; _gfrom = _shown.duplicate()
+	_gt += dt
+	var alpha := clampf(_gt / 0.14, 0.0, 1.0)
+	tilt.basis = Basis.IDENTITY; tilt.scale = Vector3.ONE; tilt.position.y = MID
+	var ff: float = fposmod(float(_me.cf), float(nf))
+	var f0: int = int(floorf(ff)) % nf; var f1: int = (f0 + 1) % nf; var u: float = ff - floorf(ff)
+	var n: int = sk.get_bone_count()
+	if G.size() != n: G.resize(n)
+	for i in n:
+		var o0 := (f0 * nb + i) * 7; var o1 := (f1 * nb + i) * 7
+		var p0 := Vector3(fr[o0], fr[o0 + 1], fr[o0 + 2]); var p1 := Vector3(fr[o1], fr[o1 + 1], fr[o1 + 2])
+		var q0 := Quaternion(fr[o0 + 3], fr[o0 + 4], fr[o0 + 5], fr[o0 + 6]); var q1 := Quaternion(fr[o1 + 3], fr[o1 + 4], fr[o1 + 5], fr[o1 + 6])
+		var p := p0.lerp(p1, u); var q := q0.slerp(q1, u)
+		if alpha < 1.0 and _gfrom.size() == n:
+			var fp: Transform3D = _gfrom[i]
+			p = fp.origin.lerp(p, alpha); q = fp.basis.get_rotation_quaternion().slerp(q, alpha)
+		var lt := Transform3D(Basis(q), p)
+		sk.set_bone_pose(i, lt)
+		var pi: int = par[i]
+		G[i] = lt if pi < 0 else (G[pi] as Transform3D) * lt
+		_shown[i] = lt
+	for i in _cat_idx: _cat_G[i] = G[i]
+	_points()
 
 func react(n: String, _s: float) -> void:
 	if n == "pain": _calert = 0.65
@@ -117,14 +174,18 @@ func _cat(dt: float, vel: Vector3) -> void:
 	# solve just the cat subtree, under Root at its rest global pose
 	var DD := {_root_i: Basis.IDENTITY}
 	var GG := {_root_i: Transform3D(RB[_root_i], H[_root_i])}
-	var off := Vector3(0.0, bob, stride)
+	var off := Vector3(0.0, bob, stride) * CAT_SIZE
+	var CS := {}                      # bone index -> size factor inherited from cat_root
 	for i in _cat_idx:
 		var n := sk.get_bone_name(i); var p := par[i]
 		var d: Basis = D.get(n, Basis.IDENTITY)
 		var pd: Basis = DD.get(p, Basis.IDENTITY)
 		var base: Transform3D = GG.get(p, GG[_root_i])
-		var x: Vector3 = base.origin + pd * (H[i] - H[p] + (off if n == "cat_root" else Vector3.ZERO))
-		var g := Transform3D(d * (RB[i] as Basis), x)
+		var ps: float = 1.0 if p == _root_i else float(CS.get(p, 1.0))
+		var x: Vector3 = base.origin + pd * ((H[i] - H[p]) * ps + (off if n == "cat_root" else Vector3.ZERO))
+		var cs: float = ps * (CAT_SIZE if n == "cat_root" else 1.0)
+		var g := Transform3D((d * (RB[i] as Basis)) * Basis.from_scale(Vector3.ONE * cs), x)
+		CS[i] = cs
 		DD[i] = d; GG[i] = g; _cat_G[i] = g
 		sk.set_bone_pose(i, base.affine_inverse() * g)
 		G[i] = g       # rig_glb._points reads G
