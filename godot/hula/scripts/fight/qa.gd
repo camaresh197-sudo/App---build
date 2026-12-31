@@ -1552,7 +1552,9 @@ func _tier(reps: int, part: int, parts: int) -> void:
 				L.lobby.pick(0, a); L.lobby.pick(1, b); for d in 2: _tap(d, JOY_BUTTON_A)
 				_tap(0, JOY_BUTTON_START)
 				L.cut.done_now(); L.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; L.rng.seed = i; L.puke.rng.seed = i; _all_bots(L, i + 3)
-				while L.phase != "end" and L.clock < 240.0: L.tick(DT)
+				var t0 := Time.get_ticks_msec(); var big: float = DT * float(maxi(1, int(OS.get_environment("FAST"))))
+				while L.phase != "end" and L.clock < 240.0: L.tick(big)
+				print("TOOK %.1f s for %.0f s of fight" % [(Time.get_ticks_msec() - t0) / 1000.0, L.clock])
 				var x = L.fighters[0]; var y = L.fighters[1]
 				print("TIER %s %s %d %d %d %d %d %d" % [x.who, y.who, x.stocks, y.stocks, int(x.stats.dealt), int(y.stats.dealt), int(x.pct), int(y.pct)])
 
