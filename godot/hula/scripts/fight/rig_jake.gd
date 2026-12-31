@@ -335,9 +335,8 @@ func fist(sd: String) -> Vector3:      # the middle of the closed hand: a string
 	var at := func(n: String) -> Vector3: return (G[ix[n + "_" + sd]] as Transform3D).origin
 	return ((at.call("index_02") as Vector3) + (at.call("thumb_02") as Vector3) + (at.call("middle_01") as Vector3) * 2.0) * .25
 
-func _tail(k: Vector3, x: float) -> Array:      # the spare lace of a tied bow: out from the knot, over the side of the shoe, onto the floor
-	var side: Vector3 = k + across * (x * .1) + Vector3(0, -.025, .075); var end: Vector3 = k + across * (x * .17) + Vector3(0, 0, .11); end.y = .012
-	return [k, side, end]
+func _tail(k: Vector3, x: float) -> Array:      # the spare lace of a tied bow: out from the knot and just over the side of the shoe
+	return [k, k + across * (x * .055) + Vector3(0, -.008, .045), k + across * (x * .085) + Vector3(0, -.045, .065)]
 
 func _laces() -> void:
 	var k := knot(_front()); var lines: Array = []
