@@ -33,12 +33,14 @@ static func clips() -> Dictionary:
 	for k in ["gun", "gunair", "guns2", "rocket", "trap"]: o.erase(k)
 	var S := Jm.stance()
 	o.walk = strut(S); o.run = prance(S); o.dash = takeoff(S)
-	# third jab (user, 2026-12-31: "a gay slap"): hand on hip, the other wound up over the far shoulder, one big limp-wristed swat across, wrist flicked after it
-	o.jab3 = {"end": 28, "sfx": [[5, "whoosh_m"], [9, "slap"]], "tr": [["RH", 6, 15]], "vel": [[8, 4.5, null], [14, 0.0, null]],
-		"clip": A.clip(S, [[0, {}], [5, {"p": V(.05, -.10, -.06), "pr": V(-4, -52, 12), "sp": V(-6, -20, -8), "ch": V(-4, -18, -6), "hd": V(-12, 26, 14), "rh": V(-.66, .50, .30), "er": 1.1, "tr": .7, "wr": -70, "gr": .05, "lh": V(.34, -.34, .04), "el": 1.8, "gl": .35, "sy": 1.02}, "o"],
-			[9, {"p": V(-.04, -.08, .14), "pr": V(-4, 14, -12), "sp": V(-6, 12, 8), "ch": V(-6, 14, 6), "hd": V(-10, -6, -10), "rh": V(-.12, .26, .95), "er": .5, "tr": .9, "wr": -25, "lf": V(.04, 0, .34), "rf": V(.08, .06, -.22), "ar": 45}, "x"],
-			[13, {"pr": V(-4, 46, -14), "ch": V(-6, 24, 8), "hd": V(-14, -22, -14), "rh": V(.74, .30, .50), "wr": 55}],
-			[19, {"p": V(-.06, -.07, .10), "pr": V(-4, 18, -16), "ch": V(-4, 8, 6), "hd": V(-14, -16, -16), "rh": V(.34, .42, .34), "er": 1.3, "wr": -80, "gr": 0.0}, "o"], [28, {}]], false, 1)}
+	# third jab (user, 2026-12-31: "a gay slap", then, with a clip of their own arm, "Like this. A straight arm slap"): hand on hip, the other arm
+	# locked straight, swung out wide and brought flat across. rh is longer than the arm on purpose: that keeps the elbow straight all the way round
+	o.jab3 = {"end": 28, "sfx": [[5, "whoosh_m"], [10, "slap"]], "tr": [["RH", 7, 16]], "vel": [[8, 4.5, null], [14, 0.0, null]],
+		"clip": A.clip(S, [[0, {}], [6, {"p": V(.03, -.08, -.05), "pr": V(-2, -46, 8), "sp": V(-4, -16, -4), "ch": V(-2, -16, -4), "hd": V(-8, 24, 10), "rh": V(1.45, .02, -.40), "er": .6, "tr": 0, "wr": 8, "gr": 0.0, "lh": V(.34, -.34, .04), "el": 1.8, "gl": .35}, "o"],
+			[9, {"p": V(0, -.08, .06), "pr": V(-2, -14, 0), "sp": V(-4, -2, 0), "ch": V(-2, -2, 0), "hd": V(-8, 8, 4), "rh": V(1.05, .0, 1.05), "lf": V(.04, 0, .34), "rf": V(.08, .06, -.22), "ar": 45}, "l"],
+			[11, {"p": V(-.03, -.08, .13), "pr": V(-2, 16, -8), "ch": V(-2, 14, 4), "hd": V(-8, -6, -6), "rh": V(.10, .0, 1.50), "wr": 0}, "l"],
+			[15, {"pr": V(-2, 36, -10), "ch": V(-2, 22, 6), "hd": V(-10, -18, -10), "rh": V(-.80, -.02, 1.20), "wr": -10}, "l"],
+			[20, {"rh": V(-.86, -.04, 1.08), "wr": -18}, "o"], [28, {}]], false, 1)}
 	# ---- snappy up-attacks
 	o.utilt = {"sfx": [[3, "whoosh_m"], [5, "slap"]], "tr": [["RH", 3, 10]],
 		"clip": A.clip(S, [[0, {}], [3, {"p": V(0, -.26, .02), "pr": V(12, -38, 0), "sp": V(12, -10, 0), "rh": V(.22, -.56, .24), "lh": V(.36, -.32, .12)}, "o"], [5, {"p": V(0, .06, .06), "pr": V(-10, 30, 0), "sp": V(-14, 14, 0), "ch": V(-8, 12, 0), "hd": V(-22, 0, 8), "rh": V(-.06, .96, .34), "er": .4, "lh": V(.42, -.34, .06), "sy": 1.07}, "x"], [10, {"rh": V(-.20, .94, .18), "sy": 1.0}], [22, {}]], false, 1)}
@@ -51,9 +53,16 @@ static func clips() -> Dictionary:
 	o.dair = {"land": 14, "air": true, "sfx": [[7, "whoosh_h"], [11, "slap"]], "tr": [["RF", 8, 22]], "vel": [[2, 0.0, 5.2], [10, 1.5, -18.0]],
 		"clip": A.clip(S, [[0, {}], [7, {"p": V(0, .06, 0), "pr": V(-14, -20, 0), "sp": V(-10, 0, 0), "rf": V(.04, .56, .24), "lf": V(.05, .44, -.10), "lh": V(.55, .48, .10), "rh": V(.55, .48, -.10)}, "o"], [10, {"p": V(0, .0, .04), "pr": V(18, 12, 0), "sp": V(16, 0, 0), "hd": V(24, 0, 0), "rf": V(-.02, -.16, .24), "ar": -50, "lf": V(.08, .48, -.22), "lh": V(.62, .56, -.10), "rh": V(.62, .56, -.15), "sy": 1.08}, "x"], [22, {"rf": V(-.02, -.14, .20)}], [36, {"sy": 1.0}]], false, 1)}
 	# ---- unique smashes (planted in place)
-	# fsmash: Dramatic Hip Bump & Disco Flourish
-	o.fsmash = {"hold": 11, "smash": true, "iasa": 32, "sfx": [[12, "whoosh_h"], [13, "slap"], [12, "jeff_smash"]], "tr": [["PE", 12, 22], ["RH", 12, 22]],
-		"clip": A.clip(S, [[0, {}], [6, {"p": V(0, -.14, -.14), "pr": V(6, -80, -14), "sp": V(4, -20, 0), "hd": V(0, 40, 0), "lh": V(.36, -.34, .18), "rh": V(.52, .34, -.26)}, "o"], [11, {"p": V(0, -.18, -.20), "pr": V(8, -90, -18), "rh": V(.56, .42, -.30)}], [14, {"p": V(0, -.08, .30), "pr": V(-14, 70, 24), "sp": V(-16, 20, -12), "ch": V(-10, 22, 0), "hd": V(-10, -24, 10), "rh": V(-.16, .74, .68), "lh": V(.42, -.40, -.12), "lf": V(.08, 0, .44), "rf": V(.06, .08, -.32), "sy": 1.06}, "x"], [22, {"p": V(0, -.10, .32), "rh": V(-.24, .78, .62), "sy": 1.0}], [38, {}]], false, 2)}
+	# fsmash (user, 2026-12-31, from a clip of a two-handed swat and a twirl: "this should be his new left/right smash attack"): hands clasped by his
+	# back shoulder, clubbed across through the face, and the swing takes him all the way round, arms out. "clasp" [from,to]: the left hand holds the right
+	o.fsmash = {"hold": 11, "smash": true, "iasa": 32, "clasp": [2, 17], "sfx": [[12, "whoosh_h"], [14, "slap"], [12, "jeff_smash"]], "tr": [["RH", 12, 24], ["LH", 12, 24]],
+		"clip": A.clip(S, [[0, {}], [6, {"p": V(0, -.10, -.08), "pr": V(-4, -40, -8), "sp": V(-4, -16, -6), "ch": V(-4, -14, -4), "hd": V(-6, 34, 14), "rh": V(-.10, .06, .42), "lh": V(-.55, .06, .50), "er": .7, "el": .5, "tr": 0, "tl": 0, "gr": 0.0, "gl": .2, "wr": 0, "lf": V(.06, 0, .22), "rf": V(.10, 0, -.30)}, "o"],
+			[11, {"p": V(0, -.14, -.12), "pr": V(-4, -56, -10), "hd": V(-4, 46, 16), "rh": V(.02, .08, .26)}],
+			[14, {"p": V(0, -.10, .22), "pr": V(-4, -8, 4), "sp": V(-6, 0, 0), "ch": V(-4, 0, 0), "hd": V(-8, 6, -6), "rh": V(-.46, .0, .84), "er": .3, "lf": V(.06, 0, .46), "rf": V(.08, .06, -.28), "ar": 45}, "i"],
+			[18, {"fl": V(0, 70, 0), "pr": V(-2, 40, 8), "rh": V(-.62, -.02, .70), "hd": V(-10, -14, -10)}, "l"],
+			[24, {"fl": V(0, 230, 0), "p": V(0, -.06, .18), "pr": V(-4, 10, 0), "sp": V(-8, 0, 0), "ch": V(-6, 0, 0), "hd": V(-16, 20, 8), "rh": V(.92, -.38, -.20), "lh": V(.92, -.38, -.20), "er": .5, "el": .5, "tr": 1, "tl": 1, "wr": 60, "wl": 60, "lf": V(.02, .04, .12), "rf": V(.02, .10, -.10)}, "l"],
+			[31, {"fl": V(0, 360, 0), "pr": V(-4, -10, 0), "hd": V(-12, -20, 10)}, "o"],
+			[42, {"fl": V(0, 360, 0), "p": V(0, -.075, 0), "pr": V(2, -30, 0), "sp": V(4, -6, 0), "ch": V(4, -4, 0), "hd": V(0, -12, 0), "lh": V(.10, -.20, .40), "rh": V(.0, -.20, .40), "wr": 0, "wl": 0}]], false, 2)}
 	# usmash: Stiletto Overhead High Kick
 	o.usmash = {"hold": 9, "smash": true, "iasa": 29, "sfx": [[10, "whoosh_h"], [11, "slap"]], "tr": [["RF", 10, 20]],
 		"clip": A.clip(S, [[0, {}], [9, {"p": V(0, -.36, .0), "pr": V(18, -28, 0), "sp": V(18, 0, 0), "lh": V(.30, -.46, .20), "rh": V(.30, -.46, -.20), "sy": .92}, "o"], [12, {"dy": .22, "p": V(0, .06, .06), "pr": V(-38, 22, 0), "sp": V(-22, 10, 0), "hd": V(-26, 0, 0), "rf": V(-.04, 1.05, .44), "ar": -56, "lf": V(.06, 0, .08), "lh": V(.58, .34, -.12), "rh": V(.58, .34, -.18), "sy": 1.10}, "x"], [19, {"dy": .12, "rf": V(-.08, 1.00, .14), "sy": 1.0}], [28, {"dy": 0.0, "p": V(0, -.14, 0), "rf": V(.06, .18, .12)}], [42, {}]], false, 2)}

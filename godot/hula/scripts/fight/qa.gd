@@ -692,7 +692,22 @@ func _jeffb(L) -> void:
 	L._clear_beams()
 	# the jab finisher is the slap: it connects at jabbing range, on the frames it is seen to swing
 	_au_reset(L, L.hero, L.jake); L.hero.pos = Vector2(0, 0); L.hero.face = 1; L.jake.pos = Vector2(1.0, 0); L.jake.face = -1; L.jake.pct = 0.0
-	L.hero.attack("jab3"); await _au_go(L, 24); ck("jeff third jab: the slap lands from the hand", L.jake.pct > 7.0 and L.hero.C.jab3.sfx[1][1] == "slap" and L.hero.C.jab3.hit[0].bone == "RH", "pct %.1f" % L.jake.pct)
+	L.hero.attack("jab3"); var bent := 0.0
+	for i in 24:
+		await _au_go(L, 1)
+		if L.hero.cf >= 6.0 and L.hero.cf <= 15.0:      # the elbow while the arm swings
+			var k: Skeleton3D = L.hero.rig.sk; var P := []
+			for n in ["upperarm_r", "lowerarm_r", "hand_r"]: P.append(k.get_bone_global_pose(L.hero.rig._b(n)).origin)
+			bent = maxf(bent, rad_to_deg(((P[1] - P[0]) as Vector3).angle_to(P[2] - P[1])))
+	ck("jeff third jab: the arm stays straight through the swing", bent < 20.0, "%.0f deg" % bent)
+	ck("jeff third jab: the slap lands from the hand", L.jake.pct > 7.0 and L.hero.C.jab3.sfx[1][1] == "slap" and L.hero.C.jab3.hit[0].bone == "RH", "pct %.1f" % L.jake.pct)
+	_au_reset(L, L.hero, L.jake); L.hero.pos = Vector2(0, 0); L.hero.face = 1; L.jake.pos = Vector2(1.2, 0); L.jake.face = -1; L.jake.pct = 0.0
+	L.hero.attack("fsmash"); var apart := 0.0
+	for i in 40:
+		await _au_go(L, 1)
+		if L.hero.cf >= 6.0 and L.hero.cf <= 14.0 and L.hero.lag == 0: apart = maxf(apart, (L.hero.rig.pts["LH"] as Vector3).distance_to(L.hero.rig.pts["RH"]))
+	ck("jeff side smash: hands clasped through the swing", apart < .28, "%.2f m apart" % apart)
+	ck("jeff side smash: the two-handed swat lands", L.jake.pct >= 14.0, "pct %.1f" % L.jake.pct)
 
 
 func _perf(L) -> void:

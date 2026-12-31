@@ -26,6 +26,7 @@ var par := PackedInt32Array()
 var CLEAR := false          # tool-rigged fighters: keep the hands out of his own chest
 var HYBRID := false         # tool-rigged fighters: the layered rig's helper bones (hybrid.gd)
 var _hy := {}
+var clasp := 0.0            # 0..1: the left hand comes over and holds the right one (a move's "clasp", set by fighter.gd)
 var gait := 0.0            # tool-rigged fighters: 1 = walking or running, set by fighter.gd; the hero's stride is copied joint for joint
 var _torso: Array = []      # [bottom, top, half width, middle z, to the front, to the back], at rest
 static var _torsos := {}
@@ -148,6 +149,9 @@ func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
 		var ua: int = _b("upperarm_" + sd); var la: int = _b("lowerarm_" + sd); var ha: int = _b("hand_" + sd)
 		var d0 := H[la] - H[ua]; var d1 := H[ha] - H[la]; var l1 := d0.length(); var l2 := d1.length(); var h0: Vector3 = (G[ua] as Transform3D).origin
 		if grip.has(q[2]): hv = hv.lerp((sk.global_transform.affine_inverse() * (grip[q[2]][0] as Vector3) - h0) / (l1 + l2), grip[q[2]][1])
+		if clasp > 0.0 and o == 0:
+			var rs: int = _b("upperarm_r"); var rh := A.v3(a, 21) * Vector3(-1, 1, 1); var rl: float = H[_b("lowerarm_r")].distance_to(H[rs]) + H[_b("hand_r")].distance_to(H[_b("lowerarm_r")])
+			hv = hv.lerp(((G[rs] as Transform3D).origin + rh * rl + Vector3(.05, .03, 0) - h0) / (l1 + l2), clasp)
 		var ep := A.elbow(a[30 + o] - 0.6 * guard, s); var r: Array = A.reach(h0, h0 + hv * (l1 + l2), l1, l2, ep)
 		if gait > 0.0:      # both halves of the hero's arm are the same length: bend this one as his bends, not to where his hand is
 			var hr: Array = A.reach(Vector3.ZERO, A.v3(a, q[2]) * Vector3(s, 1, 1) * .6, .3, .3, A.elbow(a[30 + o], s))
