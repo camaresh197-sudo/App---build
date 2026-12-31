@@ -96,6 +96,7 @@ func dress(me, L, dt: float) -> void:
 	elif me.st in ["power", "charge"] or (me.st == "attack" and (me.mv.get("smash", false) or me.mv.has("toast_heat"))): want = "yell"
 	elif me.st == "taunt" or me.clip == "win": want = "grin"
 	elif me.st == "float": want = "shock"
+	elif me.st == "glide": want = "grin"
 	elif me.foe and me.foe.st in ["hurt", "tumble", "dead"]: want = "grin"
 	face(want)
 	_blink = 1.0 if want in ["angry", "grin"] and fmod(L.clock + me.slot * .7, 3.3) < .11 else 0.0

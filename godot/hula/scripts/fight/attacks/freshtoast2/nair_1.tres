@@ -1,15 +1,15 @@
 [gd_resource type="Resource" format=3]
 
-[ext_resource type="Script" path="res://scripts/fight/attack_data.gd" id="1_sv605"]
+[ext_resource type="Script" path="res://scripts/fight/attack_data.gd" id="1_ad"]
 
 [resource]
-script = ExtResource("1_sv605")
-damage = 11.4
-base_knockback = 31.8
-knockback_growth = 80.56
+script = ExtResource("1_ad")
+damage = 4.0
+base_knockback = 20.0
+knockback_growth = 10.0
 launch_angle = 42.0
-radius = 0.74
-bone = "BE"
-id = 1
+radius = 0.8
+bone = "CH"
+id = 0.0
+effect = "l"
 either_side = true
-sweet = true

@@ -210,4 +210,5 @@ func step(me: Fighter) -> void:
 			var jabbed: bool = me.move == "cjab"
 			me.act("crouch" if me.move in ["dtilt", "cjab"] and me.cmd.stick.y < -0.6 else "idle")
 			if jabbed and me.st == "crouch": me.cf = 6.0      # already down: not up and into the duck again
+		elif me.mv.has("glide"): me._start_glide(me.mv.glide if me.mv.glide is Dictionary else {})
 		else: me._air("fall")

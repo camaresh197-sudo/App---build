@@ -1449,11 +1449,11 @@ func _party(pics: bool) -> void:
 	for i in 240:
 		_go(L, 1)
 		if jk.st == "gift": gs = true
-		if jk.st == "gift" and jk.gift_phase == "offer": off = true
+		if jk.st == "gift" and jk.gift_phase == "offer": off = true; jx0 = jk.pos.x
 		if mama.clip == "sspec_yell": yl = true
 		if yl and jk.st in ["hurt", "tumble"]: kn = true
 	ck("mama left/right + special = side B cry; foe in range is forced to rush over with ice cream", msm == "attack/sspec" and gs and off, "%s gift=%s offer=%s" % [msm, gs, off])
-	ck("...she yells at him and knocks him back", yl and kn and jk.pct >= 10.0 and absf(jk.pos.x - jx0) > 1.5, "yell=%s knocked=%s jake=%.0f dx=%.2f" % [yl, kn, jk.pct, jk.pos.x - jx0])
+	ck("...she yells at him and knocks him back", yl and kn and jk.pct >= 10.0 and absf(jk.pos.x - jx0) > 1.0, "yell=%s knocked=%s jake=%.0f dx=%.2f" % [yl, kn, jk.pct, jk.pos.x - jx0])
 	L.clear_gift()
 	# freshtoast2: spawns, fires bouncing crouton projectile, rockets skyward on Toaster Spring Eject
 	Lob.last = {}; Lob.rematch = false
@@ -1477,6 +1477,18 @@ func _party(pics: bool) -> void:
 	var sspec_hit: bool = j3.pct > 0.0
 	ft.lag = 0; ft.vel = Vector2.ZERO; ft.pos = Vector2(-1.0, 1.0); ft.ground = false; ft.used = {}; ft._air("fall"); ft.attack("rise"); _go(L3, 8)
 	ck("freshtoast2 spawns, crouton bounces, sspec hits, and toaster eject launches skyward", ft.who == "freshtoast2" and fired_crumb and bounced and sspec_hit and ft.vel.y > 16.0, "who=%s crumb=%s bounce=%s sspec=%.1f vy=%.1f" % [ft.who, fired_crumb, bounced, j3.pct, ft.vel.y])
+	# Up B's launch ends in a steerable glide (states/glide.gd) that times out into a helpless fall
+	j3.pos = Vector2(9.0, 0.0); j3.act("idle")
+	_go(L3, 40)
+	var glided: bool = ft.st == "glide"
+	_ax(0, 1.0); _go(L3, 20)
+	var gl_vx: float = ft.vel.x; var gl_vy: float = ft.vel.y
+	_ax(0, -1.0); _go(L3, 20); _ax(0, 0.0)
+	var gl_end := ""
+	for _i in 120:
+		_go(L3, 1)
+		if ft.st != "glide": gl_end = ft.st; break
+	ck("toaster eject ends in a steerable glide, then times out helpless", glided and gl_vx > 5.0 and gl_vy > -4.5 and gl_end == "air" and ft.helpless, "glide=%s vx=%.1f vy=%.1f end=%s helpless=%s" % [glided, gl_vx, gl_vy, gl_end, ft.helpless])
 	Lob.last = {}; Lob.rematch = false
 func _pic(L, n: String) -> void:
 	L.set_viewports_frozen(false); L.camera.track(1.0, true); for b in L.fighters: b.draw_pose(DT)

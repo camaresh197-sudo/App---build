@@ -252,6 +252,8 @@ var vox_t := -9.0               # L.clock of the last hurt voice line (keeps rap
 var gift_to = null              # Mama side-B cry: she drew him in (states/gift.gd)
 var gift_phase := ""            # "run" to her, then "offer" the cone
 var gift_f := 0.0
+var glide_t := 0.0              # frames left of a glide after an up special that carries "glide" (states/glide.gd)
+var glide_cfg: Dictionary = {}  # its numbers: len, fall, speed, acc, min
 
 func setup(level, n: String, r, moves) -> void:      # call once he is in the tree
 	L = level; who = n; name = n.capitalize(); rig = r; C = preload("res://scripts/fight/roster.gd").clips(n); ST = moves.STATS.duplicate(); moves_script = moves
@@ -277,6 +279,7 @@ func act(s: String, c := "", r := 1.0) -> void:
 	if not (s in ["hold", "throw"]): airgrab = false
 	slam = false; techroll = false; roll = 0.0; hit_carry = Vector2.ZERO; aerial_follow = false; aerial_cancel_req = false; aerial_cancel_dir = Vector2.ZERO; slide_grab = false; queued_smash = Vector2.ZERO
 	hitbox.clear(); move_over = false; tap_guard = false; sidestep = false; spin = 0.0; depth = 0.0; st = s; f = 0.0; move = ""; mv = {}; rate = r; charge = 0.0
+	glide_t = 0.0; glide_cfg = {}
 	whiff_paid = false; whiff_extra = 0; whiff_lag = 0; had_active = false; hit_fall = false; parry_open = 0
 	play(c if c != "" else s)
 func play(c: String, r := -1.0) -> void:
@@ -604,6 +607,12 @@ func _air(c: String) -> void:
 	hitbox.clear(); st = "air"; f = 0.0; move = ""; mv = {}; rate = 1.0; play(c)
 	whiff_paid = false; whiff_extra = 0; whiff_lag = 0; had_active = false; hit_fall = false
 	hit_carry = Vector2.ZERO; aerial_follow = false; aerial_cancel_req = false; aerial_cancel_dir = Vector2.ZERO; queued_smash = Vector2.ZERO
+	glide_t = 0.0; glide_cfg = {}
+func _start_glide(cfg: Dictionary) -> void:      # an up special that carries "glide": sail through the air instead of just falling
+	_air("glide")
+	st = "glide"
+	glide_cfg = cfg; glide_t = float(cfg.get("len", 75))
+	L.fx.ring(pos, 1.2, Color("ffe234"), true); L.fx.burst(pos + Vector2(0, 0.5), Color("e8b25a"), 8, 4.8); L.sfx("whoosh_m", self)
 # fast-fall queued during the hitlag of a landed aerial: starts the moment the freeze ends
 func _hit_fall() -> void:
 	hit_fall = false
@@ -643,7 +652,9 @@ func _air_actions() -> bool:
 			if signf(vel.x) == signf(dj) and absf(vel.x) > absf(dj): dj = vel.x      # carried speed survives the double jump too
 		else: dj = vel.x * 0.8
 		vel.x = dj; push *= 0.4
-		_air("djump"); L.fx.ring(pos, 1.0, Color("7fe8ff"), true); L.sfx("djump", self); return true
+		_air("djump"); L.fx.ring(pos, 1.0, Color("7fe8ff"), true); L.sfx("djump", self)
+		if who == "freshtoast2": L.fx.burst(pos + Vector2(0, 0.5), Color("e8b25a"), 8, 5.0); L.fx.burst(pos + Vector2(0, 0.5), Color("ffe234"), 4, 3.4)      # Butter Flip crumb burst
+		return true
 	return false
 func _aerial(s: Vector2, follow := false) -> void:
 	if s.length() < 0.3: attack("nair")
@@ -785,11 +796,13 @@ func _move() -> void:
 	if airgrab and foe.st == "held" and st in ["hold", "throw"]: vel = Vector2.ZERO; push = Vector2.ZERO; return      # they hang there for that moment
 	if not ground:
 		var hv := heavy(); var g: float = ST.grav * hv
-		if st == "airdodge": g *= 0.25
+		if st == "glide": g *= 0.26      # glide: floats out gentle and slow
+		elif st == "airdodge": g *= 0.25
 		elif st == "attack" and move == "rocket" and cf < 28: g *= 0.25
 		elif st == "attack" and move in ["puke", "puddle"] and cf < 44: g *= 0.45
 		elif st == "attack" and move == "dair" and cf < 12: g *= 0.4
-		vel.y = maxf(vel.y - g * DT, -(ST.ffall if fast else ST.fall) * hv if not (st == "attack" and move == "dair") else -24.0)
+		var cap: float = -24.0 if st == "attack" and move == "dair" else (-(float(glide_cfg.get("fall", 3.2))) if st == "glide" else -((ST.ffall if fast else ST.fall) * hv))
+		vel.y = maxf(vel.y - g * DT, cap)
 	if push != Vector2.ZERO:
 		var n := maxf(push.length() - 27.0 * DT, 0.0); push = push.normalized() * n
 		if ground: push.x = move_toward(push.x, 0.0, 26.0 * DT)
@@ -820,7 +833,7 @@ func _move() -> void:
 		if v.y <= 0.0: _try_land(from, v)
 		if not ground: _walls(from)
 	var rising := st == "attack" and move == "rise"      # the up special catches the edge on its way up
-	if not ground and (v.y < 3.0 or rising) and ledge_cd == 0 and st in ["air", "attack", "airdodge", "tumble"] and not (st == "tumble" and f < stun) and not (st == "attack" and not (move in ["rise", "rocket"]) and cf < 20): _try_ledge()
+	if not ground and (v.y < 3.0 or rising) and ledge_cd == 0 and st in ["air", "glide", "attack", "airdodge", "tumble"] and not (st == "tumble" and f < stun) and not (st == "attack" and not (move in ["rise", "rocket"]) and cf < 20): _try_ledge()
 
 func _try_land(from: Vector2, v: Vector2) -> void:
 	for i in L.PLATS.size():
@@ -855,6 +868,7 @@ func _try_land(from: Vector2, v: Vector2) -> void:
 		elif st == "airdodge":
 			ll = WAVE_LAG
 			if absf(vel.x) > 1.5: slide = SLIDE; slide_f = 0; L.fx.dust(pos, -int(signf(vel.x)), 6); L.sfx("slide", self, 0.5)
+		elif st == "glide": ll = 6.0      # a glide sets down softly
 		elif st == "grab": ll = 18.0      # an air grab that found nobody
 		elif helpless: ll = 20.0
 		elif hard: ll = 4.0      # Melee parity: a hard landing is the same 4 frames as any normal landing
@@ -896,7 +910,7 @@ func draw_pose(dt: float, frac := 0.0) -> void:
 	if hidden: rig.visible = false; return
 	rig.visible = true
 	if L.fighters.size() > 2 and dt < DT * .6 and posed == [clip, cf, st, face, pos]:      # a crowd: he has just been posed for the hits of this step; only slide him along
-		var q := pos + ((vel + push) * DT * frac if lag == 0 and st in ["air", "tumble", "airdodge"] and not ground else Vector2.ZERO); position = Vector3(q.x, q.y, depth); return
+		var q := pos + ((vel + push) * DT * frac if lag == 0 and st in ["air", "glide", "tumble", "airdodge"] and not ground else Vector2.ZERO); position = Vector3(q.x, q.y, depth); return
 	posed = [clip, cf, st, face, pos]
 	var a := A.sample(_cl(), cf)
 	a = A.mirror(a) if face < 0 else a.duplicate()      # a copy: what follows must not get into the clip itself
