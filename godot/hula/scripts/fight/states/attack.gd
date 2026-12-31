@@ -87,6 +87,7 @@ func step(me: Fighter) -> void:
 	if me.mv.has("proj") and n == int(me.mv.proj[0]) and int(me.cf - me.rate) < n: me.L.fire_proj(me, str(me.mv.proj[1]))
 	if me.mv.has("quake_at") and n == int(me.mv.quake_at) and int(me.cf - me.rate) < n: me.L.quake(me)
 	if me.mv.has("diva_flash") and n == int(me.mv.diva_flash) and int(me.cf - me.rate) < n: me.L.diva_flash(me)
+	if me.mv.has("rainbow_beam") and n == int(me.mv.rainbow_beam) and int(me.cf - me.rate) < n: me.L.rainbow_beam(me)
 	if me.mv.has("pat_geyser") and n == int(me.mv.pat_geyser) and int(me.cf - me.rate) < n:
 		me.vel.x = me.cmd.stick.x * 6.5; me.L.pat_geyser(me)
 	if me.mv.has("disco_jet"):

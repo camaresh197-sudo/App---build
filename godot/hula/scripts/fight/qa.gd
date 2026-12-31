@@ -57,6 +57,7 @@ func run(a: Array, main) -> void:
 		"cannon": await _cannon(L)
 		"spec": await _spec(L)
 		"autori": await _autori(L)
+		"jeffb": await _jeffb(L)
 		"gait": await preload("res://scripts/fight/qa_gait.gd").run(self, L, a.size() > 4)
 		"strut": await preload("res://scripts/fight/qa_gait.gd").solo(self, L, a.size() > 4)
 		"chili": await preload("res://scripts/fight/qa_chili.gd").run(self, L, a.size() > 4)
@@ -562,7 +563,7 @@ func _spec(L) -> void:
 		_btn(2, false); _go(L, 100); L.puke.clear()
 func _au_reset(L, au, jk) -> void:
 	for q in L.bullets: (q.n as Node).queue_free()
-	L.bullets = []; L.puke.clear(); L.clear_item()
+	L.bullets = []; L._clear_beams(); L.puke.clear(); L.clear_item()
 	for b in L.fighters:
 		b.st = "idle"; b.f = 0.0; b.rate = 1.0; b.move = ""; b.mv = {}; b.vel = Vector2.ZERO; b.push = Vector2.ZERO; b.ground = true; b.plat = 0; b.inv = 0; b.hidden = false; b.pct = 0.0; b.stocks = 3; b.charge = -1.0; b.used = {}; b.stun = 0.0; b.hit_by = null; b.powered = 0.0; b.act("idle")
 	au.pos = Vector2(-2.4, 0); au.face = 1; au.jumps = 1
@@ -645,6 +646,33 @@ func _autori(L) -> void:
 		var fh := FileAccess.open(out + "/audio_events.json", FileAccess.WRITE)
 		if fh: fh.store_string(JSON.stringify(js)); fh.close()
 		print("autori frames ", _au_clocks.size(), " events ", L.snd_events.size())
+func _jeffb(L) -> void:
+	_au_clocks = []; _au_n = 0
+	_au_seat(L, [{"who": "jeff", "dev": Pad_.ANY, "team": 0, "seat": 0, "skin": 0}])
+	var jf = L.hero; var jk = L.jake; L.brain.off = true
+	ck("jeff is the hero", jf.who == "jeff" and L.phase == "fight", "%s vs %s %s" % [jf.who, jk.who, L.phase])
+	_au_reset(L, jf, jk)
+	L.words = []
+	var from: int = L.snd_events.size()
+	jf.attack("neutral")
+	var beam_at := -1; var hit_at := -1; var pose := ""
+	var rh_fwd := 0.0; var lh_hip := 0.0
+	for i in 36:
+		L.tick(DT)
+		if beam_at < 0 and L.beams.size() > 0: beam_at = i + 1
+		if hit_at < 0 and jk.pct > 0.0: hit_at = i + 1
+		if i == 7:
+			var rh: Vector3 = jf.rig.pts.get(jf.nm("RH"), Vector3.ZERO); var lh: Vector3 = jf.rig.pts.get(jf.nm("LH"), Vector3.ZERO)
+			rh_fwd = (rh.x - jf.pos.x) * jf.face; lh_hip = Vector2(lh.x - jf.pos.x, lh.y - (jf.pos.y + 1.02)).length()
+			pose = "rh_fwd=%.2f lh_hip=%.2f rh=%s lh=%s" % [rh_fwd, lh_hip, str(rh), str(lh)]
+		if DisplayServer.get_name() != "headless" and i in [2, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 20, 26, 34]:
+			await shot("j%02d" % (i + 1))
+	ck("jeff neutral B fires rainbow beam from right wrist", beam_at == 9, "beam at frame %d" % beam_at)
+	ck("jeff neutral B beam hits Jake across the stage", hit_at > 0 and jk.pct >= 12.0, "hit frame %d pct %.1f" % [hit_at, jk.pct])
+	ck("jeff neutral B pose: right arm out, left hand on hip", rh_fwd > 0.7 and lh_hip < 0.65, pose)
+	ck("jeff neutral B plays voice + beam sfx", _au_has(L, from, "rainbow_beam") and _au_has(L, from, "jeff_taunt"), str(L.snd_events.slice(from)))
+	print("JEFFB %s" % L.qa_info())
+	L._clear_beams()
 func _perf(L) -> void:
 	L.cut.done_now(); _bot(L, 3); _go(L, 200); var ti := 0; var tr := 0; var k := 0
 	for i in 40:

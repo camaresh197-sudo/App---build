@@ -56,9 +56,9 @@ static func clips() -> Dictionary:
 	o.dsmash = {"hold": 8, "smash": true, "iasa": 33, "quake_at": 13, "sfx": [[9, "whoosh_h"], [13, "thud"], [12, "jeff_slap"]], "tr": [["RF", 10, 22], ["LF", 10, 22]],
 		"clip": A.clip(S, [[0, {}], [8, {"p": V(0, -.10, 0), "pr": V(-10, -24, 0), "sp": V(-8, 0, 0), "rf": V(.10, .62, .22), "lh": V(.50, .44, .12), "rh": V(.50, .44, -.12), "sy": 1.06}, "o"], [12, {"p": V(0, -.48, .02), "pr": V(14, 0, 0), "sp": V(12, 0, 0), "hd": V(-6, 0, 0), "lf": V(.42, 0, .38), "rf": V(.42, 0, -.38), "lh": V(.64, .16, .20), "rh": V(.64, .16, -.20), "sy": .88}, "x"], [22, {"p": V(0, -.46, .02), "sy": .94}], [32, {"p": V(0, -.18, 0), "sy": 1.0}], [44, {}]], false, 2)}
 	# ---- specials (B/X): 100% Jeff
-	# Neutral B: Diva Spotlight Flash (Vogue pose shockwave that reflects projectiles & pops close foes!)
-	o.neutral = {"any": true, "land": 8, "diva_flash": 8, "sfx": [[4, "whoosh_s"], [8, "slap"], [6, "jeff_taunt"]], "tr": [["RH", 7, 16], ["LH", 7, 16]],
-		"clip": A.clip(S, [[0, {}], [6, {"p": V(0, -.14, 0), "pr": V(8, -42, -10), "sp": V(6, -14, 0), "lh": V(.22, .44, .32), "rh": V(.22, .44, .28), "sy": .92}, "o"], [9, {"p": V(0, .06, 0), "pr": V(-12, 18, 12), "sp": V(-12, 12, 0), "hd": V(-10, -14, 12), "rh": V(.78, .76, .22), "lh": V(.78, -.28, -.18), "sy": 1.12}, "x"], [18, {"rh": V(.72, .72, .18), "sy": 1.0}], [30, {}]], false, 1.2)}
+	# Neutral B: Rainbow Wrist Beam — right arm thrust straight out, left hand planted on his hip, a rainbow laser blasts from his right wrist!
+	o.neutral = {"any": true, "land": 8, "end": 34, "rainbow_beam": 8, "sfx": [[3, "whoosh_s"], [6, "jeff_taunt"], [8, "rainbow_beam"]], "tr": [["RH", 5, 10]],
+		"clip": A.clip(S, [[0, {}], [5, {"p": V(0, -.13, -.03), "pr": V(4, -42, -6), "sp": V(2, -12, -4), "ch": V(4, -12, -4), "hd": V(0, -8, 6), "rh": V(-.16, .14, -.28), "er": .95, "tr": .2, "gr": .3, "lh": V(.34, -.34, .04), "el": 1.35, "gl": .35, "sy": .95}, "o"], [8, {"p": V(0, -.03, .07), "pr": V(-4, 18, 6), "sp": V(-6, 6, 2), "ch": V(-6, 8, 4), "hd": V(-4, -6, 8), "rh": V(-.02, .04, .99), "er": .45, "tr": .3, "gr": .05, "lh": V(.34, -.36, .01), "el": 1.8, "tl": .15, "gl": .35, "sy": 1.04}, "x"], [22, {"p": V(0, -.04, .07), "rh": V(-.02, .06, .99), "lh": V(.34, -.36, .01), "hd": V(-4, -6, 8), "sy": 1.0}, "l"], [34, {}]], false, 1.2)}
 	# Side B: Blown Heart Kiss projectile
 	o.sspec = {"any": true, "land": 8, "proj": [12, "kiss"], "sfx": [[4, "whoosh_s"], [8, "jeff_taunt"]],
 		"clip": A.clip(S, [[0, {}], [7, {"p": V(0, -.06, .02), "pr": V(-6, -24, 0), "sp": V(-8, 6, 0), "hd": V(-6, -12, 8), "rh": V(-.04, .46, .28), "er": 1.2, "tr": -.5, "lh": V(.38, -.42, .08)}, "o"], [12, {"p": V(0, -.04, .12), "pr": V(-8, 8, 0), "sp": V(-6, 12, 0), "hd": V(-10, -4, 6), "rh": V(-.06, .34, .92), "er": .2, "tr": .6, "lh": V(.40, -.44, -.04), "sy": 1.04}, "x"], [20, {"rh": V(-.04, .30, .86), "sy": 1.0}], [32, {}]], false, 1)}
@@ -73,4 +73,5 @@ static func clips() -> Dictionary:
 	o.win = A.clip(S, [[0, {}], [10, {"p": V(0, -.04, .04), "pr": V(-10, -20, 8), "sp": V(-10, 10, 0), "hd": V(-6, -18, 10), "lh": V(.38, -.44, .12), "rh": V(.16, .46, .32)}, "b"], [24, {"pr": V(-8, 18, -8), "rh": V(-.04, .36, .84), "hd": V(-4, 16, -8)}], [42, {"pr": V(-10, -20, 8), "rh": V(.18, .44, .34)}], [56, {}]], false, 4)
 	for m in o:
 		if o[m] is Dictionary and o[m].has("clip"): o[m]["hit"] = AttackData.of("jeff", m)
+	o.neutral["hit"] = []      # the rainbow beam is the hit; the wrist has no melee hitbox of its own
 	return o

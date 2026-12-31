@@ -52,6 +52,7 @@ var jake                        # the last one: in the story, Jake
 var winners: Array = []
 var lost := {}                  # slot -> true: his controller has gone
 var bullets: Array = []
+var beams: Array = []           # Jeff's rainbow wrist beams (visual + lifetime; the hit itself lands when it fires)
 var phase := "intro"            # lobby | intro | ready | fight | end
 var pt := 0.0                   # seconds in this phase
 var acc := 0.0
@@ -211,6 +212,7 @@ func _audio() -> void:
 		"jeff_shit": ["res://audio/pillar/vox_jeff_shit_call.ogg"],
 		"jeff_taunt": ["res://audio/pillar/vox_jeff_taunt_4.ogg", "res://audio/pillar/vox_jeff_taunt_6.ogg", "res://audio/pillar/vox_jeff_taunt_8.ogg"],
 		"jeff_smash": ["res://audio/vox/D6.ogg", "res://audio/vox/E3.ogg"],
+		"rainbow_beam": ["res://audio/fight/rainbow_beam.ogg", "res://audio/fight/rainbow_beam_2.ogg"],
 	}
 	for k in extra:
 		for p in extra[k]:
@@ -276,7 +278,7 @@ func _ending_vs(_dt: float) -> void:
 	for b in fighters:
 		if b.who == "autori": sfx("autori_win" if winners.has(b) else "autori_lose", b, .95)      # AUTORI's own mariachi win / sad-trumpet lose stings
 	for q in bullets: (q.n as Node).queue_free()
-	bullets = []; puke.clear(); clear_item(); clear_baby()
+	bullets = []; _clear_beams(); puke.clear(); clear_item(); clear_baby()
 	for b in fighters:
 		var i := winners.find(b); b.hidden = i < 0
 		if i < 0: b.st = "dead"; continue
@@ -295,7 +297,7 @@ func _ending(dt: float) -> void:
 		if w == hero: for i in range(1, fighters.size() - 1): _bow(fighters[i], Vector2([-2.2, 2.9, -3.9][i - 1], 0))      # the others beside him
 		else: for b in fighters: if b != jake: b.hidden = true; b.st = "dead"
 		for q in bullets: (q.n as Node).queue_free()
-		bullets = []; puke.clear(); clear_item(); clear_baby(); camera.track(1.0, true)
+		bullets = []; _clear_beams(); puke.clear(); clear_item(); clear_baby(); camera.track(1.0, true)
 		if w == hero:      # what is left of the console comes back down
 			drop = Node3D.new(); world.add_child(drop); drop.position = Vector3(1.25, 9.0, .5); drop_v = Vector3(0, -4.0, 0); jake.rig.screen("low")
 			for q in [["Visor", Vector3.ZERO], ["Console", Vector3(0, 0, .066)], ["PadL", Vector3(.15, -.02, .05)], ["PadR", Vector3(-.128, 0, .066)]]:
@@ -330,7 +332,7 @@ func _step() -> void:
 	if not (fighters.all(func(b): return b.active().is_empty()) and bullets.is_empty() and puke.drops.is_empty() and puke.globs.is_empty()):
 		for b in _held_first(): b.draw_pose(minf(owed, DT), 0.0)
 		owed = maxf(0.0, owed - DT)
-	_hits(); _bullets(); puke.step()
+	_hits(); _bullets(); _beams(); puke.step()
 	if baby: baby.step()
 	if crib: crib.tick(DT, clock)
 	_item_step()
@@ -540,6 +542,57 @@ func diva_flash(b) -> void:      # Jeff Neutral B: Vogue spotlight shockwave tha
 	for o in foes(b):
 		if o.st in ["dead", "scene", "float"] or o.inv > 0: continue
 		if o._mid().distance_to(c) < 2.1: strike(b, o, atk, 1 if o.pos.x >= b.pos.x else -1, o._mid(), "", false)
+func _clear_beams() -> void:
+	for q in beams: (q.n as Node).queue_free()
+	beams = []
+func rainbow_beam(b) -> void:      # Jeff Neutral B: right arm thrust out, left hand on hip, a rainbow laser out of his right wrist
+	var dir: int = 1 if b.face > 0 else -1
+	var p0: Vector3 = b.rig.pts.get(b.nm("RH"), Vector3(b.pos.x + b.face * .9, b.pos.y + 1.25, .2))
+	var start := Vector2(p0.x + dir * .05, p0.y); var reach := 12.5; var endp := Vector2(start.x + dir * reach, start.y)
+	var cols := [Color("ff2e3f"), Color("ff8a1f"), Color("ffe83a"), Color("42e85f"), Color("35b8ff"), Color("5660ff"), Color("b44cff")]
+	var root := Node3D.new(); root.position = Vector3(start.x, start.y, .28); world.add_child(root)
+	var hgt := .115
+	for i in cols.size():
+		var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = cols[i]
+		m.emission_enabled = true; m.emission = cols[i]; m.emission_energy_multiplier = 2.2; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		var h := MeshInstance3D.new(); var bx := BoxMesh.new(); bx.size = Vector3(reach, hgt, .16); h.mesh = bx; h.material_override = m
+		h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; h.position = Vector3(dir * reach * .5, (cols.size() - 1) * .5 * hgt - i * hgt, 0.0); root.add_child(h)
+	var cm := StandardMaterial3D.new(); cm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; cm.albedo_color = Color(1, 1, 1, .95)
+	cm.emission_enabled = true; cm.emission = Color.WHITE; cm.emission_energy_multiplier = 2.6; cm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var core := MeshInstance3D.new(); var cb := BoxMesh.new(); cb.size = Vector3(reach, .045, .2); core.mesh = cb; core.material_override = cm
+	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; core.position = Vector3(dir * reach * .5, 0.0, .02); root.add_child(core)
+	root.scale = Vector3(.02, .25, .25)
+	beams.append({"n": root, "life": .42, "max": .42, "by": b, "dir": dir, "x": start.x, "y": start.y, "reach": reach, "cols": cols})
+	fx.ring(start, 0.55, Color.WHITE); fx.burst(start, Color.WHITE, 10, 7.0)
+	for c in cols: fx.burst(start, c, 3, 6.0)
+	cam_kick(.22); flash = maxf(flash, .28); flash_c = Color("ffe93b")
+	var atk := _proj_atk(13.0, 38.0, 72.0, 24.0, 0.42, "h")
+	for o in foes(b):
+		if o.st in ["dead", "scene", "float"]: continue
+		o.hurtbox.refresh(o.rig.pts)
+		var where = o.hurtbox.touch(start, endp, 0.42)
+		if where == null and o.st in ["guard", "gdrop"] and Geometry2D.get_closest_point_to_segment(o._mid(), start, endp).distance_to(o._mid()) < _bubble(o) + .42: where = o._mid()
+		if where == null: continue
+		if o.inv > 0: o.dodged(); continue
+		strike(b, o, atk, dir, where, "", true)
+func _beams() -> void:
+	if beams.is_empty(): return
+	for q in beams:
+		q.life -= DT
+		var age: float = float(q.max) - float(q.life); var k: float = clampf(float(q.life) / float(q.max), 0.0, 1.0)
+		var ext: float = 1.0 - pow(1.0 - clampf(age / 0.07, 0.0, 1.0), 3.0)
+		var th: float = clampf(age / 0.045, 0.0, 1.0) * clampf(q.life / 0.10, 0.0, 1.0) * (0.88 + 0.12 * sin(clock * 58.0 + float(q.y) * 2.0))
+		var n: Node3D = q.n; n.scale = Vector3(maxf(0.02, ext), maxf(0.05, th), maxf(0.05, th))
+		for h in n.get_children():
+			var mm: StandardMaterial3D = (h as MeshInstance3D).material_override as StandardMaterial3D
+			var c := mm.albedo_color; c.a = clampf(pow(k, 0.35), 0.0, 1.0); mm.albedo_color = c
+		if q.life > 0.06 and int(q.life * 60.0) % 2 == 0:
+			var qc: Array = q.cols
+			for _i in 3:
+				var dx: float = float(q.dir) * rng.randf_range(0.25, float(q.reach))
+				fx.add(fx.G, Vector3(float(q.x) + dx, float(q.y) + rng.randf_range(-.36, .36), .34), Vector3(float(q.dir) * rng.randf_range(4.0, 10.0), rng.randf_range(-1.6, 1.6), 0), .20, .10, 0.0, qc[rng.randi() % qc.size()], 1, 0.0, 1.5, 0.0, 5.0)
+	for q in beams: if q.life <= 0.0: (q.n as Node).queue_free()
+	beams = beams.filter(func(q): return q.life > 0.0)
 func pat_geyser(b) -> void:      # Patrick Up B: pressurized mud-geyser bomb underneath + dual arcing turd globs
 	var c: Vector2 = b.pos + Vector2(0, .2); fx.ring(c, 2.4, Color("6b4226"), true); fx.ring(c, 1.7, Color("76a83a"), true); fx.burst(c, Color("6b4226"), 16, 8.5); cam_kick(.32)
 	var atk := _proj_atk(9.0, 46.0, 66.0, 62.0, 0.36, "h", "goo")
