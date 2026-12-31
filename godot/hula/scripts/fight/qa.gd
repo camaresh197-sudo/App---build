@@ -1353,6 +1353,20 @@ func _party(pics: bool) -> void:
 	var mid_warp: bool = mama.hidden and mama.pos.y > 5.0
 	_go(L, 10); var popped: bool = not mama.hidden and mama.pos.y > 5.0
 	ck("mama up B heart-kiss teleports (vanishes, warps up, reappears)", mid_warp and popped, "mid=%s pop=%s y=%.2f" % [mid_warp, popped, mama.pos.y])
+	# Side B: Trashy Mama heaves and coughs up a swaddled baby-doll bundle that flies forward as a projectile
+	mama.hidden = false; mama.act("idle"); mama.pos = Vector2(-5.0, 0.0); mama.vel = Vector2.ZERO; mama.ground = true; mama.face = 1; mama.used = {}; mama.cmd.buf = {}; mama.cmd.held = {}; mama.pct = 0.0
+	jk.act("idle"); jk.pos = Vector2(1.5, 0.0); jk.vel = Vector2.ZERO; jk.ground = true; jk.pct = 0.0
+	_go(L, 2)
+	var nbm: int = L.bullets.size()
+	_pa(2, 0, 1.0); _pb(2, 2); _go(L, 2); _pb(2, 2, false); _pa(2, 0, 0.0); _go(L, 1)
+	var msm: String = mama.st + "/" + mama.move
+	_go(L, 14)
+	var fired: bool = L.bullets.size() == nbm + 1
+	ck("mama left/right + special = side B, coughs up a swaddled doll projectile", msm == "attack/sspec" and fired, "%s fired=%s bullets=%d" % [msm, fired, L.bullets.size() - nbm])
+	_go(L, 30)
+	ck("...and the swaddled doll flies forward and hits the foe", jk.pct > 0.0, "jk pct=%.1f" % jk.pct)
+	for q in L.bullets: (q.n as Node).queue_free()
+	L.bullets.clear()
 	Lob.last = {}; Lob.rematch = false
 func _pic(L, n: String) -> void:
 	L.set_viewports_frozen(false); L.camera.track(1.0, true); for b in L.fighters: b.draw_pose(DT)
@@ -1525,6 +1539,19 @@ func _mamababy(_L) -> void:
 	var born_ok: bool = not mama.clip_swap.is_empty()
 	L2._ko(mama); _go(L2, 5)
 	ck("KO after the birth resets her to the pregnant moveset", born_ok and mama.clip_swap.is_empty() and (L2.crib == null or not L2.crib.is_open()), "born=%s swap=%s" % [born_ok, mama.clip_swap])
+	# 10. side B: left/right + special coughs up a swaddled baby-doll bundle projectile
+	mama.act("idle"); mama.pos = Vector2(-4.0, 0.0); mama.face = 1; mama.vel = Vector2.ZERO; mama.ground = true; mama.used = {}; mama.cmd.buf = {}; mama.cmd.held = {}
+	jk.act("idle"); jk.pos = Vector2(2.0, 0.0); jk.face = -1; jk.vel = Vector2.ZERO; jk.ground = true; jk.pct = 0.0; jk.inv = 0
+	_go(L2, 4)
+	var nbm: int = L2.bullets.size()
+	_pa(0, 0, 1.0); _pb(0, JOY_BUTTON_X, true); _go(L2, 2); _pb(0, JOY_BUTTON_X, false); _pa(0, 0, 0.0)
+	_go(L2, 1); var msm: String = mama.st + "/" + mama.move
+	_go(L2, 14); var fired: bool = L2.bullets.size() == nbm + 1
+	ck("mama left/right + special = side B, coughs up a swaddled doll projectile", msm == "attack/sspec" and fired, "%s fired=%s bullets=%d" % [msm, fired, L2.bullets.size() - nbm])
+	_go(L2, 34)
+	ck("...and the swaddled doll flies forward and hits the foe", jk.pct > 0.0, "jk pct=%.1f" % jk.pct)
+	for q in L2.bullets: (q.n as Node).queue_free()
+	L2.bullets.clear()
 	Lob.last = {}; Lob.rematch = false
 
 # Cannon Mama: palette clone of Trashy Mama, neutral X fires the baby like a cannonball that explodes on solids or fighters

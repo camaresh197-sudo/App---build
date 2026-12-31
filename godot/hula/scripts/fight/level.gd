@@ -523,6 +523,21 @@ func fire_proj(b, kind: String) -> void:
 				var gl := SphereMesh.new(); gl.radius = .11 * sc; gl.height = .22 * sc; mk.call(gl, Color("ffd224"), Vector3(0, .06 * sc, 0), Vector3.ZERO, .7)
 				fx.ring(_2(p), 1.0 + c * 0.9, Color("ffd224")); cam_kick(.15 + c * .25)
 			sfx("whoosh_h" if c > 0.4 else "whoosh_m", b, 1.0); fx.burst(_2(p), col, 5 + int(c * 10), 4.0 + c * 5.0)
+		"swaddle":
+			# Trashy Mama side B: a swaddled baby-doll bundle coughed up from her mouth, non-anatomical and cartoonish
+			var m3: Vector3 = b.rig.pts.get("MO", Vector3(b.pos.x, b.pos.y + 1.5, 0))
+			p = m3 + Vector3(b.face * .22, 0, 0)
+			col = Color("ffd0e4"); v = Vector2(b.face * 14.5, 3.4); g = 16.0; life = 1.6; hit_sfx = "bonk"
+			atk = _proj_atk(10.0, 40.0, 62.0, 42.0, 0.36, "m")
+			var wrap := CapsuleMesh.new(); wrap.radius = .155; wrap.height = .34
+			mk.call(wrap, Color("ffd0e4"), Vector3.ZERO, Vector3(0, 0, PI * .5), 0.12)
+			var band := CylinderMesh.new(); band.top_radius = .162; band.bottom_radius = .162; band.height = .055
+			mk.call(band, Color("fff6ec"), Vector3.ZERO, Vector3(0, 0, PI * .5), 0.08)
+			var headm := SphereMesh.new(); headm.radius = .105; headm.height = .21
+			mk.call(headm, Color("f4c9a4"), Vector3(.19, 0.0, 0), Vector3.ZERO, 0.05)
+			var capm := SphereMesh.new(); capm.radius = .108; capm.height = .15
+			mk.call(capm, Color("9fd8ff"), Vector3(.175, .045, 0), Vector3(0, 0, .35), 0.08)
+			fx.burst(_2(p), Color("ffd0e4"), 8, 5.0)
 		"jeff_confetti":
 			p = b.rig.pts.get("PE", Vector3(b.pos.x, b.pos.y + .7, 0)) + Vector3(0, -.22, 0)
 			col = Color("ff5fae"); v = Vector2(-b.face * 1.8, -14.0); g = 10.0; life = 1.0; hit_sfx = "bonk"; burst_r = 1.55
