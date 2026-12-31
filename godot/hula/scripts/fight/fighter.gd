@@ -236,6 +236,7 @@ var nudge_n := -1                # ...and how far along he is; -1 = not yet
 var hidden := false
 var tap_jumped := false
 var gut := 0.0                  # Jake: how fat the chili dogs have made him, 0..1. Slower on foot, in his moves and lower in his jumps; only his up special takes it off
+var gut_to := 0.0               # ...and where that is heading: it goes on over a second and a half a bite, not at once
 const BITES := 4                # chili dogs he has on him; one comes back every BITE_BACK steps (20 s)
 const BITE_BACK := 1200.0
 var bites := BITES
@@ -259,7 +260,8 @@ func nm(n: String) -> String:      # facing left the pose is mirrored, so what t
 	return ("R" if n[0] == "L" else "L") + n[1] if n in ["LH", "RH", "LF", "RF", "LK", "RK", "LE", "RE"] else n
 func spd() -> float: return (1.16 if powered > 0.0 else 1.0) * (1.0 - .42 * gut)
 func hop() -> float: return 1.0 - .30 * gut      # take-off speed: at 100% fat he gets half as high
-func mv_full() -> bool: return gut >= .999 and ground and C.neutral.has("eat")      # not another bite goes in
+func weight() -> float: return ST.weight * (1.12 if powered > 0.0 else 1.0) * (1.0 + .30 * gut)      # Jake: 112, up to 146 when he is full (Patrick, the heaviest, is 124)
+func mv_full() -> bool: return gut_to >= .999 and ground and C.neutral.has("eat")      # not another bite goes in
 func move_name(m: String) -> String: return str(clip_swap.get(m, m))
 func set_form(alt: Dictionary, stats) -> void:      # switch to another form's moves and numbers ({} = his normal ones)
 	clip_swap = alt
@@ -368,6 +370,7 @@ func step() -> void:
 		if st != "land": slide_f += 1      # only the frames he is free to act in count as the grab window
 	else: slide_f = 0
 	if psc > 0: psc -= 1
+	if gut != gut_to: gut = move_toward(gut, gut_to, DT * (.17 if gut_to > gut else 1.5))
 	if bites < BITES:
 		bite_t += 1.0
 		if bite_t >= BITE_BACK: bite_t = 0.0; bites += 1; if C.has("neutral") and C.neutral.has("eat"): L.sfx("draw", self, .6)
@@ -495,7 +498,7 @@ func _turn_to(x: float) -> void:
 func _special() -> bool:
 	var s := cmd.stick
 	if s.length() < 0.35:
-		if C.has("neutral") and not (powered > 0.0 and C.has("guns2")):      # powered up, Jake draws both guns instead of a chili dog
+		if C.has("neutral"):
 			if bites <= 0 and C.neutral.has("eat"): L.sfx("click", self); return false      # none left
 			if mv_full(): act("taunt"); vel.x = 0.0; L.sfx("jk_burp", self); return true
 			if foe and not clip_swap.has("neutral"): _turn_to(foe.pos.x)
@@ -512,6 +515,8 @@ func _special() -> bool:
 		if absf(s.x) > 0.25: face = int(signf(s.x))
 		attack(move_name(m)); fast = false; if m == "rise": push *= 0.3
 		return true
+	if C.has("gun") and cmd.snap < 9 and s.length() > SMASH_AT and (ground or (pos.y > 0.0 and absf(pos.x) < L.HALF)):      # a flick and B: his gun, both when he is powered up. Off the stage it stays the lunge that brings him back
+		face = int(signf(s.x)); attack("gunair" if not ground else ("guns2" if powered > 0.0 else "gun")); return true
 	var sm := "sspec" if C.has("sspec") else ("glob" if C.has("glob") else "rocket")
 	if used.has("rocket"): return false
 	used["rocket"] = 1; face = int(signf(s.x)); attack(move_name(sm)); fast = false; push *= 0.3
@@ -681,7 +686,7 @@ func hurt(atk, dir: int, from, kind: String) -> void:      # the damage calculat
 		for q in AttackData.of(from.who, from.move): if q.id > atk.id: string = true
 	var d: float = atk.damage; var ang: float = atk.launch_angle; var base: float = atk.base_knockback; var growth: float = atk.knockback_growth
 	pct = minf(pct + d, 999.0)
-	var w: float = 100.0 if from != null and from.st == "throw" else ST.weight * (1.12 if powered > 0.0 else 1.0)      # Melee: every throw treats the victim as weight 100
+	var w: float = 100.0 if from != null and from.st == "throw" else weight()      # Melee: every throw treats the victim as weight 100
 	var kb := base + growth * 0.01 * ((pct * 0.1 + pct * d * 0.05) * (200.0 / (w + 100.0)) * 1.4 + 18.0) / tough
 	if st == "charge": kb *= 1.2; L.stop_sfx("charge")
 	if st == "attack" and mv.get("smash", false) and charge >= 0.0: L.stop_sfx("smash_charge")

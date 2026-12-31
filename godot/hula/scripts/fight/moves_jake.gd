@@ -1,6 +1,6 @@
 extends RefCounted
 # Jake's clips and attacks (fields as in moves_hero.gd). He boxes with a Pretendo Bitch 2 controller in each fist, belly first; he is playing the
-# fight on the visor, so his thumbs work the sticks and his body does what the pads do. Guns (X while powered up): "gun" = which hand, "shots" = the frames they go off.
+# fight on the visor, so his thumbs work the sticks and his body does what the pads do. Guns (a sideways flick and X): "gun" = which hand, "shots" = the frames they go off.
 const A = preload("res://scripts/fight/anim.gd")
 const AttackData = preload("res://scripts/fight/attack_data.gd")
 const Hm = preload("res://scripts/fight/moves_hero.gd")

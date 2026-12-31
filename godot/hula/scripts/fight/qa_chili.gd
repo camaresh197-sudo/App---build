@@ -4,7 +4,7 @@ const DT := 1.0 / 60.0
 static func _put(L, j, g: float) -> void:
 	L.puke.clear(); L.brain.off = true
 	for b in L.fighters: b.cmd.buf = {}; b.cmd.held = {}; b.cmd.stick = Vector2.ZERO; b.vel = Vector2.ZERO; b.push = Vector2.ZERO; b.lag = 0; b.used = {}; b.helpless = false; b.plat = 0; b.ground = true; b.rate = 1.0; b.act("idle")
-	L.hero.pos = Vector2(-7, 0); j.pos = Vector2(0, 0); j.face = -1; j.gut = g; j.jumps = 1; j.bites = 4; j.bite_t = 0.0
+	L.hero.pos = Vector2(-7, 0); j.pos = Vector2(0, 0); j.face = -1; j.gut = g; j.gut_to = g; j.jumps = 1; j.bites = 4; j.bite_t = 0.0
 static func _until(q, L, j, st: String, n := 200) -> int:
 	for i in n:
 		q._go(L, 1)
@@ -13,8 +13,9 @@ static func _until(q, L, j, st: String, n := 200) -> int:
 static func run(q, L, pics: bool) -> void:
 	var t0 := Time.get_ticks_msec(); var r = load("res://scripts/fight/rig_jake.gd").new(); L.add_child(r); r.build(L); print("Jake's body takes %d ms to build" % (Time.get_ticks_msec() - t0)); r.free(); t0 = Time.get_ticks_msec(); r = load("res://scripts/fight/rig_jake.gd").new(); L.add_child(r); r.build(L); print("...and %d ms the next time" % (Time.get_ticks_msec() - t0)); r.free()
 	L.cut.done_now(); q._go(L, 150); var j = L.jake; var h = L.hero
-	_put(L, j, 0.0); j.pct = 50.0; j.cmd.press("special"); q._go(L, 6); j.cmd.held = {}; var dog: bool = float(j.rig.hide_bones.get("prop_chili_dog", 0.0)) > .5; var mv: String = j.move; var took := 7
+	_put(L, j, 0.0); j.pct = 50.0; j.cmd.press("special"); q._go(L, 6); j.cmd.held = {}; var dog: bool = float(j.rig.hide_bones.get("prop_chili_dog", 0.0)) > .5; var mv: String = j.move; var took := 7; q._go(L, 10); var early: float = j.gut; took += 10
 	while j.st == "attack" and took < 300: q._go(L, 1); took += 1
+	q._go(L, 60); q.ck("he fattens gradually", early < .05 and is_equal_approx(j.gut, .25), "%.2f just after the start, %.2f at the end" % [early, j.gut])
 	q.ck("X: one chili dog heals 5% and puts a quarter on him", mv == "neutral" and dog and is_equal_approx(j.pct, 45.0) and is_equal_approx(j.gut, .25) and j.bites == 3 and took > 90, "%s dog %s pct %.1f fat %.2f bites %d, %d frames" % [mv, dog, j.pct, j.gut, j.bites, took])
 	q.ck("...and he is free again", j.st == "idle", j.st)
 	_put(L, j, 0.0); j.pct = 80.0; j.cmd.press("special"); j.cmd.held["special"] = true; q._go(L, 720); var full := [j.pct, j.gut, j.st]
@@ -22,6 +23,12 @@ static func run(q, L, pics: bool) -> void:
 	_put(L, j, 1.0); j.pct = 30.0; j.cmd.press("special"); q._go(L, 60); q.ck("X when he is full: a burp, nothing healed", j.pct == 30.0 and j.gut == 1.0, "%s %.0f" % [j.st, j.pct])
 	_put(L, j, 0.0); j.pct = 50.0; j.bites = 0; j.cmd.press("special"); q._go(L, 5); q.ck("no bites left: nothing to eat", j.st != "attack" and j.pct == 50.0, j.st); j.cmd.held = {}
 	_put(L, j, 0.0); j.bites = 1; q._go(L, 1195); var b1: int = j.bites; q._go(L, 10); var b2: int = j.bites; q._go(L, 2400); q.ck("one bite back every 20 seconds, never more than four", b1 == 1 and b2 == 2 and j.bites == 4, "%d %d %d" % [b1, b2, j.bites])
+	# the guns: a sideways flick and B, both when he is powered up; a held stick is still the lunge
+	for w in [["flick", 0, 0.0, "gun"], ["flick, powered", 0, 300.0, "guns2"], ["held", 40, 0.0, "rocket"]]:
+		_put(L, j, 0.0); j.powered = w[2]; j.cmd.stick = Vector2(-1, 0); j.cmd.snap = w[1]; j.cmd.press("special"); q._go(L, 2); q.ck("side B, %s: %s" % [w[0], w[3]], j.move == w[3], j.move); j.powered = 0.0; q._go(L, 80)
+	var kb := []
+	for g in [0.0, .5, 1.0]: _put(L, j, g); j.pct = 80.0; j.hurt(q._atk(12.0, 45.0, 30.0, 90.0), 1, null, ""); kb.append(j.push.length() + j.vel.length()); q._go(L, 120)
+	q.ck("the fatter, the less he flies", kb[0] > kb[1] and kb[1] > kb[2], "%s weight now %.0f" % [kb, j.weight()]); j.pct = 0.0
 	# the numbers at 0, 50 and 100%
 	var rows := []
 	for g in [0.0, .5, 1.0]:

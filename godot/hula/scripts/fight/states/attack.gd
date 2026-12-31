@@ -127,17 +127,17 @@ func step(me: Fighter) -> void:
 		if me.move == "rise" and n == 3 and int(me.cf - me.rate) < n: me.vel.x = me.cmd.stick.x * 6.5
 	if me.mv.has("eat"):      # a bite: 5% better, a quarter fatter. Held down, he takes the next one
 		var e: Array = me.mv.eat
-		if n == int(e[0]) and int(me.cf - me.rate) < n and me.gut < .999 and me.bites > 0:
-			me.bites -= 1; me.pct = maxf(me.pct - 5.0, 0.0); me.gut = minf(me.gut + .25, 1.0); if me.gut > .995: me.gut = 1.0
+		if n == int(e[0]) and int(me.cf - me.rate) < n and me.gut_to < .999 and me.bites > 0:
+			me.bites -= 1; me.pct = maxf(me.pct - 5.0, 0.0); me.gut_to = minf(me.gut_to + .25, 1.0)
 			var mp: Vector3 = me.rig.pts.get("HD", Vector3(me.pos.x, me.pos.y + 1.5, 0.2))
 			for _i in 9: me.L.fx.add(me.L.fx.H, mp + Vector3(me.face * .14, -.08, .15), Vector3(randf_range(-.8, .8) + me.face * .9, randf_range(.3, 1.5), randf_range(-.2, .5)), .45, .045, 0.0, [Color("73290e"), Color("d9a25a"), Color("a8431a")][_i % 3], 0, 0.0, .6, -7.5)
 			for _i in 4: me.L.fx.rise_dot(me.pos + Vector2(randf_range(-.4, .4), randf_range(.4, 1.4)), Color("7dff8a"))
-		if n == int(e[2]) and int(me.cf - me.rate) < n and me.cmd.down("special") and me.gut < .999 and me.bites > 0: me.cf = float(e[1])
+		if n == int(e[2]) and int(me.cf - me.rate) < n and me.cmd.down("special") and me.gut_to < .999 and me.bites > 0: me.cf = float(e[1])
 	if me.mv.has("runs"):      # everything he ate, straight down: it carries him up and takes half of a full belly with it
 		var cj: Array = me.mv.runs
 		if n == int(cj[0]) and int(me.cf - me.rate) < n:
 			me.vel.x = me.cmd.stick.x * 6.5; me.L.cam_kick(.22 + .2 * me.gut); me.did["load"] = me.gut
-			me.gut = maxf(me.gut - .5, 0.0); if me.gut < .005: me.gut = 0.0
+			me.gut_to = maxf(me.gut_to - .5, 0.0)
 			me.L.fx.ring(me.pos + Vector2(0, .25), 1.6, Color("7a4a20"), true)
 		if n >= int(cj[0]) and n <= int(cj[1]): me.L.puke.runs(me, 6 + int(10.0 * float(me.did.get("load", 0.0))))
 	if flying and not (me.move in ["rise", "rocket", "sspec"] and n < 30): me._drift(0.85)
