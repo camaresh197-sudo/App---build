@@ -44,7 +44,6 @@ func step() -> void:
 				if me.pos.y < 0.4 and me.vel.y < 0.0:
 					if me.jumps > 0: c.press("jump"); c.held["jump"] = true
 					elif me.pos.y < -1.6 and not me.used.has("rise") and absf(me.pos.x) < Wd + 16.0: c.stick = Vector2(home_d * 0.5, 0.86); c.press("special")
-					elif me.C.has("rocket") and absf(me.pos.x) > Wd + 3.0 and not me.used.has("rocket"): c.stick = Vector2(home_d, 0.0); c.press("special")
 					elif me.pos.y < -2.2 and not me.used.has("rise"): c.stick = Vector2(home_d * 0.5, 0.86); c.press("special")
 		return
 	see.append([foe.pos, Vector2.ZERO if foe.masked() else foe.vel, foe.st, foe.move, foe.cf, foe.ground])
@@ -115,7 +114,6 @@ func step() -> void:
 			if me.pos.y < 0.4 and me.vel.y < 0.0:
 				if me.jumps > 0: c.press("jump"); c.held["jump"] = true
 				elif me.pos.y < -1.6 and not me.used.has("rise") and absf(me.pos.x) < W + 16.0: c.stick = Vector2(home * 0.5, 0.86); c.press("special")
-				elif me.C.has("rocket") and absf(me.pos.x) > W + 3.0 and not me.used.has("rocket"): c.stick = Vector2(home, 0.0); c.press("special")
 				elif me.pos.y < -2.2 and not me.used.has("rise"): c.stick = Vector2(home * 0.5, 0.86); c.press("special")
 		return
 	# a swing is coming: get out of the way or cover up
@@ -161,7 +159,7 @@ func step() -> void:
 	if not me.ground:
 		c.stick.x = clampf(d.x * 0.5, -1.0, 1.0)
 		if wait <= 0 and ax < 1.9 and absf(d.y) < 2.4: _air_hit(d, side); wait = 16
-		elif gun_cd <= 0 and ax > 5.0 and me.pos.y > 1.6 and _p(0.02): c.stick = Vector2(side, 0) if me.C.has("gunair") else Vector2.ZERO; c.snap = 0; c.press("special"); gun_cd = 360
+		elif gun_cd <= 0 and ax > 5.0 and me.pos.y > 1.6 and _p(0.02): c.stick = Vector2(side, 0) if me.C.has("gunair") else Vector2.ZERO; c.press("special"); gun_cd = 360
 		return
 	# pick something new
 	var out: bool = foe.st in ["dead", "float"] or foe.inv > 40
@@ -178,9 +176,9 @@ func step() -> void:
 	if me.C.get("neutral", {}).has("eat"):      # Jake: eats when he is hurt and left alone, and gets rid of it when he is fat and somebody is near
 		if me.gut >= .5 and ax < 1.6 and _p(.05 + .08 * lv): c.stick = Vector2(0, 1); c.press("special"); wait = 30; return
 		if gun_cd <= 0 and ax > 4.6 and me.pct >= 15.0 and me.gut_to < .75 and me.bites > 0 and _p(.5): c.press("special"); gun_cd = rng.randi_range(240, 420); return
-		if gun_cd <= 0 and ax > 4.6 and absf(d.y) < 1.3 and foe.st != "ledge": c.stick = Vector2(side, 0); c.snap = 0; c.press("special"); gun_cd = int(lerpf(430.0, 250.0, lv)) + rng.randi_range(0, 120); return
+		if gun_cd <= 0 and ax > 4.6 and absf(d.y) < 1.3 and foe.st != "ledge": c.stick = Vector2(side, 0); c.press("special"); gun_cd = int(lerpf(430.0, 250.0, lv)) + rng.randi_range(0, 120); return
 	elif gun_cd <= 0 and ax > 4.6 and absf(d.y) < 1.3 and foe.st != "ledge": me._turn_to(foe.pos.x); c.press("special"); gun_cd = int(lerpf(430.0, 250.0, lv)) + rng.randi_range(0, 120); return
-	if absf(d.y) < 1.2 and ax > 3.0 and ax < 5.6 and _p(0.10): c.stick = Vector2(side, 0); c.press("special"); wait = 30; return
+	if absf(d.y) < 1.2 and ax > 3.0 and ax < 5.6 and _p(0.10) and not me.C.has("gun"): c.stick = Vector2(side, 0); c.press("special"); wait = 30; return
 	if absf(d.y) < 1.2 and (ax < 2.0 if me.C.has("puddle") else ax > 1.8 and ax < 4.5 and me.L.item == null) and _p(0.07): c.stick = Vector2(0, -1); c.press("special"); wait = 30; return
 	if d.y > 2.0:
 		plan = "up"; t = 48

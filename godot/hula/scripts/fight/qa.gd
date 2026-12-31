@@ -197,7 +197,7 @@ func _play(L) -> void:
 	_reset(L); h.pct = 0.0; h.hurt(_atk(8.0, 45.0, 30.0, 50.0), 1, null, ""); var weak: float = h.stun; _reset(L); h.pct = 90.0; h.hurt(_atk(8.0, 45.0, 30.0, 50.0), 1, null, ""); ck("harder hit = longer stun", h.stun > weak + 4.0, "%.0f then %.0f frames" % [weak, h.stun])
 	_reset(L); h.pct = 0.0; _btn(3, true); _go(L, 12); _btn(3, false); _ax(1, -1.0); _btn(2, true); _go(L, 3); var up1: String = h.move; _btn(2, false); _ax(1, 0.0); _go(L, 40); h.hurt(_atk(3.0, 80.0, 40.0, 10.0), 1, null, ""); _go(L, int(h.stun) + 3); h.cmd.buf = {}; _ax(1, -1.0); _btn(2, true); _go(L, 3); ck("a hit in the air gives the up special back", up1 == "rise" and h.move == "rise", "%s then %s %s" % [up1, h.st, h.move]); _go(L, 120); L.puke.clear()
 	_reset(L); h.stocks = 3; h.pos = Vector2(30, 3); h.act("scene", "fall"); _go(L, 40); ck("alive well off the screen", h.st == "scene" and h.pos.x - L.camera.view.end.x >= 12.0, "%.0f m past it" % (h.pos.x - L.camera.view.end.x))
-	var jk = L.jake; var acts := func(C: Dictionary): return C.keys().filter(func(k): return C[k] is Dictionary and C[k].has("hit") and not k in ["gun", "gunair", "guns2"])
+	var jk = L.jake; var acts := func(C: Dictionary): return C.keys().filter(func(k): return C[k] is Dictionary and C[k].has("hit") and not k in ["gunair", "guns2"])
 	var mine: int = acts.call(h.C).size(); var his: int = acts.call(jk.C).size(); ck("Jake has as many actions as the hero", mine == his and h.C.has("grab") and jk.C.has("grab"), "%d and %d" % [mine, his])
 	_reset(L); h.pct = 0.0; L.clear_item(); L.brain.t = 9999; jk.act("idle"); jk.pos = Vector2(h.pos.x + 3.0, 0); jk.face = -1; jk.cmd.buf = {}; jk.cmd.stick = Vector2(0, -1); jk._special(); _go(L, 40); var lies: bool = L.item != null; jk.cmd.stick = Vector2.ZERO; jk.pos.x = 8.0; h.pos = Vector2(L.item.x, 0) if lies else h.pos; _go(L, 30); ck("his dropped item goes off under the hero", lies and h.pct > 0.0 and L.item == null, "%s %.0f%%" % [lies, h.pct])
 	await _close_up(L)
@@ -1174,7 +1174,7 @@ func _party(pics: bool) -> void:
 		L.hero.pct = 20.0; _tap(0, 2); _go(L, 160); ck("...X eats a chili dog", is_equal_approx(L.hero.pct, 15.0) and is_equal_approx(L.hero.gut, .25), "%.1f%% fat %.2f" % [L.hero.pct, L.hero.gut])
 		var p0: float = L.jake.pct; _ax(0, 1.0); _tap(0, 2); var shots := 0
 		for q in 60: _go(L, 1); shots = maxi(shots, L.bullets.size() + int(L.jake.pct > p0))      # point blank they land at once
-		_ax(0, 0.0); ck("...a flick and X fires his gun", shots > 0, "%d" % shots); _go(L, 60); L.hero.pos = Vector2(-.5, 0); L.jake.pos = Vector2(.5, 0); L.hero.face = 1; L.hero.act("idle"); L.jake.act("idle"); L.jake.pct = 0.0; L.jake.inv = 0; _tap(0, 0); _go(L, 20); ck("...and A hits the other one", L.jake.pct > 0.0, "%.0f%%" % L.jake.pct)
+		_ax(0, 0.0); ck("...side X fires his gun", shots > 0, "%d" % shots); _go(L, 60); L.hero.pos = Vector2(-.5, 0); L.jake.pos = Vector2(.5, 0); L.hero.face = 1; L.hero.act("idle"); L.jake.act("idle"); L.jake.pct = 0.0; L.jake.inv = 0; _tap(0, 0); _go(L, 20); ck("...and A hits the other one", L.jake.pct > 0.0, "%.0f%%" % L.jake.pct)
 		if how == 0: L.jake.stocks = 1; L.jake.pos = Vector2(40, 0); L.jake.ground = false; _go(L, 220); ck("...and he can win", L.phase == "end" and L.winners == [L.hero], L.phase); if pics: await _pic(L, "jake_wins")
 	# four controllers
 	L = _lobby([3, 0, 5, 1], 1); var lb = L.lobby

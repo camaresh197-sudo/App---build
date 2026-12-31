@@ -23,8 +23,8 @@ static func run(q, L, pics: bool) -> void:
 	_put(L, j, 1.0); j.pct = 30.0; j.cmd.press("special"); q._go(L, 60); q.ck("X when he is full: a burp, nothing healed", j.pct == 30.0 and j.gut == 1.0, "%s %.0f" % [j.st, j.pct])
 	_put(L, j, 0.0); j.pct = 50.0; j.bites = 0; j.cmd.press("special"); q._go(L, 5); q.ck("no bites left: nothing to eat", j.st != "attack" and j.pct == 50.0, j.st); j.cmd.held = {}
 	_put(L, j, 0.0); j.bites = 1; q._go(L, 1195); var b1: int = j.bites; q._go(L, 10); var b2: int = j.bites; q._go(L, 2400); q.ck("one bite back every 20 seconds, never more than four", b1 == 1 and b2 == 2 and j.bites == 4, "%d %d %d" % [b1, b2, j.bites])
-	# the guns: a sideways flick and B, both when he is powered up; a held stick is still the lunge
-	for w in [["flick", 0, 0.0, "gun"], ["flick, powered", 0, 300.0, "guns2"], ["held", 40, 0.0, "rocket"]]:
+	# the guns: side B, flicked or held, both when he is powered up
+	for w in [["flick", 0, 0.0, "gun"], ["flick, powered", 0, 300.0, "guns2"], ["held", 40, 0.0, "gun"]]:
 		_put(L, j, 0.0); j.powered = w[2]; j.cmd.stick = Vector2(-1, 0); j.cmd.snap = w[1]; j.cmd.press("special"); q._go(L, 2); q.ck("side B, %s: %s" % [w[0], w[3]], j.move == w[3], j.move); j.powered = 0.0; q._go(L, 80)
 	var kb := []
 	for g in [0.0, .5, 1.0]: _put(L, j, g); j.pct = 80.0; j.hurt(q._atk(12.0, 45.0, 30.0, 90.0), 1, null, ""); kb.append(j.push.length() + j.vel.length()); q._go(L, 120)

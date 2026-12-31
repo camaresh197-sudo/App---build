@@ -515,7 +515,7 @@ func _special() -> bool:
 		if absf(s.x) > 0.25: face = int(signf(s.x))
 		attack(move_name(m)); fast = false; if m == "rise": push *= 0.3
 		return true
-	if C.has("gun") and cmd.snap < 9 and s.length() > SMASH_AT and (ground or (pos.y > 0.0 and absf(pos.x) < L.HALF)):      # a flick and B: his gun, both when he is powered up. Off the stage it stays the lunge that brings him back
+	if C.has("gun"):      # Jake: his gun, both when he is powered up
 		face = int(signf(s.x)); attack("gunair" if not ground else ("guns2" if powered > 0.0 else "gun")); return true
 	var sm := "sspec" if C.has("sspec") else ("glob" if C.has("glob") else "rocket")
 	if used.has("rocket"): return false
