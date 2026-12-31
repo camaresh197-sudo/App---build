@@ -61,18 +61,18 @@ static func solo(q, L, pics: bool) -> void:
 	L.cut.done_now(); q._au_seat(L, [{"who": who, "dev": Pad_.ANY, "team": 0, "seat": 0, "skin": 0}, {"who": "hero", "dev": 7, "team": 1, "seat": 1, "skin": 0}])
 	var h = L.fighters[0]; L.fighters[1].rig.visible = false; L.fighters[1].pos.x = 40.0; h.play(clip, 1.0); var n: float = h._cl().n; h.st = "scene"; h.face = 1; h.pos = Vector2.ZERO
 	for i in 40: h.bt = 99.0; h.draw_pose(DT)
-	var sk: Skeleton3D = h.rig.sk; var feet := []; var low := 9.0; var high := -9.0; var line := []
+	var sk: Skeleton3D = h.rig.get("sk"); var feet := []; var low := 9.0; var high := -9.0; var line := []
 	var fz: Vector3 = h.rig.global_basis.orthonormalized() * Vector3(0, 0, 1); var fx: Vector3 = h.rig.global_basis.orthonormalized() * Vector3(1, 0, 0)
 	for i in 36:
-		h.cf = i; h.bt = 99.0; h.draw_pose(DT); var p: Vector3 = (sk.global_transform * sk.get_bone_global_pose(h.rig._b("foot_l"))).origin - h.global_position; feet.append(p)
+		h.cf = i; h.bt = 99.0; h.draw_pose(DT); var p: Vector3 = ((sk.global_transform * sk.get_bone_global_pose(h.rig._b("foot_l"))).origin if h.rig.has_method("_b") else h.rig.pts["LF"] as Vector3) - h.global_position; feet.append(p)
 		if i <= 18: low = minf(low, p.y); high = maxf(high, p.y); line.append(snappedf(p.dot(fx), .001))
 	var per: float = (feet[2].dot(fz) - feet[16].dot(fz)) / 14.0 * 60.0
 	if clip == "walk": print("planted foot goes back %.2f m/s at rate 1 (stride %.2f); height %.3f..%.3f; off his middle line %s..%s" % [per, h.ST.stride, low, high, line.min(), line.max()])
 	if not pics: return
 	var cam := Camera3D.new(); cam.fov = 26.0; L.arena.cam.get_parent().add_child(cam); L.vp.size = Vector2i(720, 900); L.fx.visible = false; L.vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	var c := Vector3(0, 1.15, 0)
-	for i in 18:
-		h.cf = i * n / 18.0; h.bt = 99.0; h.draw_pose(DT); h.position.x = 0.0
+	var c := Vector3(0, 1.15, 0); var N := int(maxf(18.0, n / 2.0 if clip == "walk" else 18.0))
+	for i in N:
+		h.cf = i * n / N; h.bt = 99.0; h.draw_pose(DT); h.position.x = 0.0
 		for v in [["front", fz * 6.3], ["side", fx * -6.3 if fx.z < 0 else fx * 6.3], ["back", fz * -5.0 + fx * (3.8 if fx.z > 0 else -3.8)]]:
 			if v[0] == "back" and i % 3 != 0: continue
 			cam.look_at_from_position(c + v[1] + Vector3(0, .15, 0), c, Vector3.UP); cam.current = true

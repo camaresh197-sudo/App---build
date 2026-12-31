@@ -7,22 +7,48 @@ const Hm = preload("res://scripts/fight/moves_hero.gd")
 static func V(x: float, y: float, z: float) -> Vector3: return Vector3(x, y, z)
 static func swap(d: Dictionary) -> Dictionary: return Hm.swap(d)
 
-const STATS := {"weight": 112.0, "walk": 3.0, "run": 10.6, "dash": 11.7, "air": 6.6, "air_acc": 38.0, "fric": 44.0, "grav": 46.0, "jump": 18.4, "hop": 12.6, "djump": 17.8, "fall": 15.0, "ffall": 22.5, "stride": 1.9, "power": 1.08, "squat": 4.0, "getup": 29.0, "voice": .88, "h": 2.0, "w": 0.42}
+const STATS := {"weight": 112.0, "walk": 3.0, "run": 10.6, "dash": 11.7, "air": 6.6, "air_acc": 38.0, "fric": 44.0, "grav": 46.0, "jump": 18.4, "hop": 12.6, "djump": 17.8, "fall": 15.0, "ffall": 22.5, "stride": 2.6, "power": 1.08, "squat": 4.0, "getup": 29.0, "voice": .88, "h": 2.0, "w": 0.42}
 
 static func stance() -> PackedFloat32Array:
 	return A.put(A.blank(), {"p": V(0, -.09, 0), "pr": V(2, -30, 0), "sp": V(4, -6, 0), "ch": V(8, -4, 0), "hd": V(6, -14, 0), "lh": V(-.02, .02, .58), "rh": V(-.08, -.02, .46), "el": .45, "er": .5, "tl": .1, "tr": .1, "gl": .85, "gr": .85,
 		"lf": V(.08, 0, .22), "rf": V(.10, .0, -.22), "al": 0, "ar": 4, "yl": 10, "yr": 40})
 
-static func clips() -> Dictionary:
-	var S := stance(); var o := {}
-	# he bounces on his heels like somebody waiting for a match to load
-	o.idle = A.clip(S, [[0, {}], [9, {"p": V(.02, -.135, .01), "pr": V(2, -30, 2), "sp": V(6, -6, 0), "lh": V(-.02, -.03, .58), "rh": V(-.08, -.07, .47), "ch": V(10, -4, -1)}], [18, {"p": V(.02, -.075, 0), "pr": V(2, -28, 1), "sp": V(3, -6, 0), "lh": V(-.01, .06, .57), "rh": V(-.09, .01, .46)}], [27, {"p": V(-.02, -.135, .01), "pr": V(2, -32, -2), "sp": V(6, -6, 0), "lh": V(-.03, -.03, .58), "rh": V(-.07, -.07, .47), "ch": V(10, -4, 1)}], [36, {"p": V(0, -.09, 0), "pr": V(2, -30, 0), "sp": V(4, -6, 0), "ch": V(8, -4, 0), "lh": V(-.02, .02, .58), "rh": V(-.08, -.02, .46)}]], true, 7)
+# the walk he had: Patrick still walks it (his moves start from these)
+static func shuffle(S: PackedFloat32Array) -> Dictionary:
 	# the walk is a gamer's shuffle, nothing like the run: hunched over both controllers, nose in the screen, little flat steps
 	var w0 := {"p": V(0, -.075, 0), "pr": V(5, -8, 0), "sp": V(17, 2, 0), "ch": V(13, 3, 0), "hd": V(20, -10, 0), "lh": V(-.20, -.42, .50), "rh": V(-.17, -.38, .53), "el": .15, "er": .15, "gl": .85, "gr": .85, "lf": V(.06, 0, .21), "rf": V(.06, 0, -.21), "al": -6, "ar": 8, "yl": 22, "yr": 22}
 	var w1 := {"p": V(.035, -.095, 0), "ch": V(13, 2, -5), "hd": V(23, -10, 3), "lh": V(-.20, -.45, .49), "lf": V(.06, 0, .09), "rf": V(.07, .035, -.17), "al": 0, "ar": 14}
 	var w2 := {"p": V(.050, -.060, 0), "pr": V(5, 0, 3), "ch": V(12, 0, -7), "hd": V(18, -10, 4), "rh": V(-.17, -.35, .54), "lf": V(.06, 0, -.01), "rf": V(.08, .050, -.01)}
 	var w3 := {"p": V(.025, -.065, 0), "pr": V(5, 5, 1), "ch": V(13, -2, -3), "lh": V(-.20, -.40, .51), "lf": V(.06, 0, -.12), "rf": V(.07, .030, .13), "al": 6, "ar": 0}
-	o.walk = A.clip(S, [[0, w0], [5, w1, "l"], [9, w2, "l"], [14, w3, "l"], [18, swap(w0), "l"], [23, swap(w1), "l"], [27, swap(w2), "l"], [32, swap(w3), "l"], [36, w0, "l"]], true, 6)
+	return A.clip(S, [[0, w0], [5, w1, "l"], [9, w2, "l"], [14, w3, "l"], [18, swap(w0), "l"], [23, swap(w1), "l"], [27, swap(w2), "l"], [32, swap(w3), "l"], [36, w0, "l"]], true, 6)
+
+# his walk (user, 2026-12-31, from a sheet of twelve silhouettes: "Jake should walk like this"): the silly walk. Four steps, none like the last: a kick over
+# his own head, a flick behind into a hunched low kick, a high knee down into a kneel, a hunched kick into a long lunge. Arms stiff, face straight.
+# A key: [frame, how low, hips (x y z), spine, chest, head, swinging foot (out, up, forward), its toes]. The other foot stays on the floor and goes back evenly
+const STEP := 36.0
+const REACH := .50
+static func silly(S: PackedFloat32Array) -> Dictionary:
+	var steps := [
+		[[0, -.27, V(12, -14, 0), 8, 4, -4, V(0, .05, -.56), 42], [9, -.04, V(0, -4, 4), 0, 0, 0, V(0, .28, .0), 18], [17, -.02, V(-4, 0, 5), 4, 2, 0, V(0, .66, .26), 0], [23, -.02, V(-18, 8, 5), -10, -4, 4, V(0, 1.10, .72), -20], [27, -.03, V(-18, 9, 5), -10, -4, 4, V(0, 1.06, .74), -22], [32, -.12, V(-4, 11, 2), 0, 0, 0, V(0, .32, .70), -16]],
+		[[0, -.20, V(8, -12, 0), 4, 2, 0, V(0, .05, -.50), 44], [7, -.03, V(24, -4, 3), 10, 4, -8, V(.02, .66, -.62), 74], [12, -.03, V(22, -2, 4), 10, 4, -8, V(.02, .62, -.58), 74], [18, -.08, V(4, 2, 4), 20, 10, 6, V(0, .36, .10), 20], [24, -.15, V(-6, 8, 4), 34, 18, 10, V(0, .44, .70), -20], [30, -.16, V(-4, 10, 2), 32, 16, 8, V(0, .36, .70), -20]],
+		[[0, -.20, V(4, -12, 0), 12, 6, 2, V(0, .05, -.50), 44], [8, -.02, V(-2, -2, 4), -4, -4, -2, V(0, .56, .18), 26], [19, -.01, V(-3, 2, 5), -5, -5, -4, V(0, .60, .26), 24], [25, -.03, V(-2, 6, 4), -2, -2, -2, V(0, .44, .56), -10], [31, -.20, V(2, 10, 2), 2, 0, 0, V(0, .14, .60), -12]],
+		[[0, -.43, V(6, -10, 0), 6, 4, 2, V(0, .07, -.46), 66], [9, -.10, V(12, -5, 3), 4, 2, -4, V(.01, .42, -.52), 70], [15, -.03, V(4, 0, 4), 10, 6, 2, V(0, .44, .06), 24], [22, -.06, V(-10, 7, 4), 32, 16, 10, V(0, .92, .66), -14], [27, -.07, V(-10, 8, 4), 32, 16, 10, V(0, .90, .68), -16], [32, -.16, V(4, 12, 2), 14, 8, 2, V(0, .28, .70), -14]]]
+	var keys := []
+	for k in steps.size():
+		for q in steps[k]:
+			var u: float = float(q[0]) / STEP
+			var d := {"p": V(.035 * sin(u * PI), q[1], 0), "pr": q[2], "sp": V(q[3], 0, -(q[2] as Vector3).z * .5), "ch": V(q[4], -(q[2] as Vector3).y * .8, 0), "hd": V(q[5], -6, 0),
+				"lh": V(.24, -.92, .10 - .14 * u), "rh": V(.24, -.92, -.04 + .14 * u), "el": .30, "er": .30, "tl": 0, "tr": 0, "gl": .9, "gr": .9,
+				"lf": V(-.07, .05 * maxf(0.0, u - .75) * 4.0 * .5, REACH - 2.0 * REACH * u), "al": -10.0 * maxf(0.0, 1.0 - u * 6.0) + 40.0 * maxf(0.0, u - .75) * 2.0, "rf": (q[6] as Vector3) + V(-.05, 0, 0), "ar": q[7], "yl": 10, "yr": 8}
+			keys.append([k * STEP + float(q[0]), swap(d) if k % 2 else d, "l"])
+	keys.append([steps.size() * STEP, keys[0][1], "l"])
+	return A.clip(S, keys, true, 6)
+
+static func clips() -> Dictionary:
+	var S := stance(); var o := {}
+	# he bounces on his heels like somebody waiting for a match to load
+	o.idle = A.clip(S, [[0, {}], [9, {"p": V(.02, -.135, .01), "pr": V(2, -30, 2), "sp": V(6, -6, 0), "lh": V(-.02, -.03, .58), "rh": V(-.08, -.07, .47), "ch": V(10, -4, -1)}], [18, {"p": V(.02, -.075, 0), "pr": V(2, -28, 1), "sp": V(3, -6, 0), "lh": V(-.01, .06, .57), "rh": V(-.09, .01, .46)}], [27, {"p": V(-.02, -.135, .01), "pr": V(2, -32, -2), "sp": V(6, -6, 0), "lh": V(-.03, -.03, .58), "rh": V(-.07, -.07, .47), "ch": V(10, -4, 1)}], [36, {"p": V(0, -.09, 0), "pr": V(2, -30, 0), "sp": V(4, -6, 0), "ch": V(8, -4, 0), "lh": V(-.02, .02, .58), "rh": V(-.08, -.02, .46)}]], true, 7)
+	o.walk = silly(S)
 	var r0 := {"p": V(0, -.12, 0), "pr": V(10, 12, 3), "sp": V(6, -8, 0), "ch": V(10, -16, 0), "hd": V(-2, -10, 0), "lh": V(.28, -.30, -.40), "rh": V(-.04, .02, .56), "el": .8, "er": .6, "lf": V(-.0, .03, .38), "rf": V(.0, .32, -.42), "al": -18, "ar": 60, "yl": 8, "yr": 8}
 	var r1 := {"p": V(0, -.08, 0), "pr": V(10, 0, -2), "sp": V(6, 0, 0), "ch": V(10, 0, 0), "lh": V(.2, -.35, .2), "rh": V(.2, -.35, .2), "lf": V(0, 0, -.10), "rf": V(0, .34, .10), "al": 12, "ar": 30}
 	var r2 := {"p": V(0, .02, 0), "lf": V(0, .10, -.42), "rf": V(0, .26, .36), "al": 56, "ar": 4, "pr": V(10, -8, -3), "ch": V(10, 10, 0)}
