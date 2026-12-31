@@ -19,9 +19,10 @@ var _au_n := 0
 func shot(n: String) -> void:
 	m.queue_redraw(); await m.get_tree().process_frame; await RenderingServer.frame_post_draw; m.get_viewport().get_texture().get_image().save_jpg("%s/%s.jpg" % [out, n], .93)
 func run(a: Array, main) -> void:
-	m = main; out = a[0]; var mode: String = a[3]; Lobby_.quick = not mode in ["party", "brawl", "cost", "crowd", "portraits", "mamababy", "cannon"]; DirAccess.make_dir_recursive_absolute(out); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); m.set_process(false); AudioServer.set_bus_mute(0, true)
+	m = main; out = a[0]; var mode: String = a[3]; Lobby_.quick = not mode in ["party", "brawl", "cost", "crowd", "portraits", "mamababy", "cannon", "tier"]; DirAccess.make_dir_recursive_absolute(out); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); m.set_process(false); AudioServer.set_bus_mute(0, true)
 	if mode == "ui": await _ui(); return
 	if mode == "sim": await _sim(int(a[4])); return
+	if mode == "tier": _tier(int(a[4]), int(a[5]), int(a[6])); return
 	if mode == "party": await _party(a.size() > 4); return
 	if mode == "portraits": await _portraits(a); return
 	if mode == "crowd": await _crowd(); return
@@ -1492,6 +1493,14 @@ func _party(pics: bool) -> void:
 		_go(L3, 1)
 		if ft.st != "glide": gl_end = ft.st; break
 	ck("toaster eject ends in a steerable glide, then times out helpless", glided and gl_vx > 5.0 and gl_vy > -4.5 and gl_end == "air" and ft.helpless, "glide=%s vx=%.1f vy=%.1f end=%s helpless=%s" % [glided, gl_vx, gl_vy, gl_end, ft.helpless])
+	# down B is the butter bounce-slam, on the floor and in the air (not Jake's shoe tying)
+	var downs := []
+	for on_floor in [true, false]:
+		ft.lag = 0; ft.helpless = false; ft.used = {}; ft.vel = Vector2.ZERO; ft.push = Vector2.ZERO; ft.pos = Vector2(-4.0, 0.0 if on_floor else 3.0); ft.ground = on_floor
+		if on_floor: ft.act("idle")
+		else: ft._air("fall")
+		ft.cmd.buf = {}; ft.cmd.stick = Vector2(0, -1); ft.cmd.press("special"); _go(L3, 3); ft.cmd.stick = Vector2.ZERO; downs.append(ft.move); _go(L3, 60)
+	ck("freshtoast2 down B butter-slams on the floor and in the air", downs == ["dspec", "dspec"], str(downs))
 	Lob.last = {}; Lob.rematch = false
 func _pic(L, n: String) -> void:
 	L.set_viewports_frozen(false); L.camera.track(1.0, true); for b in L.fighters: b.draw_pose(DT)
@@ -1529,6 +1538,23 @@ func _brawl(n: int) -> void:
 		L.cut.done_now(); L.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; L.rng.seed = i; L.puke.rng.seed = i; _all_bots(L, i + 3); var t0 := Time.get_ticks_msec(); var worst := 0
 		while L.phase != "end" and L.clock < 400.0: var u := Time.get_ticks_usec(); var was: Array = L.fighters.map(func(b): return b.st + ":" + b.move); L.tick(DT); u = Time.get_ticks_usec() - u; worst = maxi(worst, u); if u > 60000: print("spike %.0f ms at %.2f %s -> %s" % [u / 1000.0, L.clock, was, L.fighters.map(func(b): return b.st + ":" + b.move)])
 		print("%s brawl %s %d: %s after %.0f s, lives %s, dealt %s, kos %s; %.2f ms a step, worst %.1f" % ["PASS" if L.phase == "end" else "FAIL", L.mode, i, L.winners.map(func(b): return L.name_of(b)), L.clock, L.fighters.map(func(b): return b.stocks), L.fighters.map(func(b): return int(b.stats.dealt)), L.fighters.map(func(b): return b.stats.kos), (Time.get_ticks_msec() - t0) / (L.clock * 60.0), worst / 1000.0])
+
+# every fighter against every other, computer against computer, from both sides: "tier <reps> <part> <parts>" (tools run the parts side by side)
+func _tier(reps: int, part: int, parts: int) -> void:
+	var who: Array = preload("res://scripts/fight/roster.gd").names(); var i := -1
+	for r in reps:
+		for a in who:
+			for b in who:
+				if a == b: continue
+				i += 1
+				if i % parts != part: continue
+				seed(i + 1); Lobby_.last = {}; Lobby_.rematch = false; var L = _lobby([0, 1], 1)
+				L.lobby.pick(0, a); L.lobby.pick(1, b); for d in 2: _tap(d, JOY_BUTTON_A)
+				_tap(0, JOY_BUTTON_START)
+				L.cut.done_now(); L.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; L.rng.seed = i; L.puke.rng.seed = i; _all_bots(L, i + 3)
+				while L.phase != "end" and L.clock < 240.0: L.tick(DT)
+				var x = L.fighters[0]; var y = L.fighters[1]
+				print("TIER %s %s %d %d %d %d %d %d" % [x.who, y.who, x.stocks, y.stocks, int(x.stats.dealt), int(y.stats.dealt), int(x.pct), int(y.pct)])
 
 # where a step's time goes with everybody in it: "cost"
 func _cost() -> void:
