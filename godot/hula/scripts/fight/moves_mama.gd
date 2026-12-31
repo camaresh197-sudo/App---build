@@ -1,7 +1,7 @@
 extends RefCounted
 # Trashy Mama's unique moveset (sassy pregnant brawler from pillar_mama.gd / baby.gd):
 #   Neutral X: Give Birth (baby on fixed-length umbilical cord, real push/pop audio — no vomit!)
-#   Side X: Sassy Hip-Check & Backhand   Up X: Jazz-Hands Shimmy Launch   Down X: Tantrum Heel Stomp Quake
+#   Side X: Cry for Ice Cream (sob; a nearby foe is forced to hand her a cone; her yell blasts them back)   Up X: Jazz-Hands Shimmy Launch   Down X: Tantrum Heel Stomp Quake
 #   Unique smashes (Sassy Shove, Jazz-Hands Uppercut, Low Spin Sweep), High-Knee dashatk, Axe-Kick dair, Hair-Flip uair.
 const A = preload("res://scripts/fight/anim.gd")
 const AttackData = preload("res://scripts/fight/attack_data.gd")
@@ -82,9 +82,26 @@ static func clips() -> Dictionary:
 			[52, {"p": V(0, -.07, .03), "pr": V(-4, -26, 0), "sp": V(-4, 6, 0), "ch": V(-2, 8, 0), "hd": V(24, -16, 4), "hk": .3, "lh": V(.30, -.42, .12), "el": 1.1, "tl": .7, "gl": .7, "rh": V(.26, -.36, .26), "er": .55, "tr": .2, "gr": .3, "lf": V(.10, 0, .22), "rf": V(.12, 0, -.22), "yl": 12, "yr": 36, "sy": 1.0}, "b"],
 			[58, {"hd": V(20, -22, 6), "rh": V(.30, -.40, .24), "er": .8, "tr": -.4}, "s"],
 			[66, {"p": V(0, -.09, 0), "pr": V(2, -30, 0), "sp": V(4, -6, 0), "ch": V(8, -4, 0), "hd": V(6, -14, 0), "hk": 1.0, "lh": V(-.02, .02, .58), "rh": V(-.08, -.02, .46), "el": .45, "er": .5, "tl": .1, "tr": .1, "gl": .85, "gr": .85, "lf": V(.08, 0, .22), "rf": V(.10, 0, -.22), "ar": 4, "yl": 10, "yr": 40, "sy": 1.0}, "s"]], false, 1.1)}
-	# Side X: Sassy Hip-Check & Backhand Dash
-	o.sspec = {"hb": [[9, 19]], "any": true, "land": 10, "sfx": [[4, "whoosh_h"], [9, "slap"]], "tr": [["PE", 7, 19], ["RH", 7, 19]], "vel": [[7, 12.2, 1.2], [20, 2.0, null]],
-		"clip": A.clip(S, [[0, {}], [6, {"p": V(0, -.12, -.08), "pr": V(4, -76, -12), "sp": V(4, -22, 0), "rh": V(.64, .22, -.34), "lh": V(.38, -.40, .14)}, "o"], [10, {"p": V(0, -.04, .26), "pr": V(-10, 62, 18), "sp": V(-10, 24, 0), "hd": V(-6, -24, 8), "rh": V(-.30, .16, .92), "lh": V(.46, -.36, -.16), "lf": V(.08, .08, .38), "rf": V(.08, .12, -.28), "sy": 1.06}, "x"], [20, {"rh": V(-.48, .10, .78), "sy": 1.0}], [34, {}]], false, 1)}
+	# Side X: Cry for Ice Cream — she sobs into her hands. Any foe in range is drawn to rush over and hand her an ice
+	# cream; the moment she takes it she yells at them and the yell blasts them back. cry: [first, last] frames the sob
+	# reaches out; yell: frames her yell clip runs (sspec_yell) before she recovers.
+	o.sspec = {"end": 48, "any": true, "land": 10, "cry": [2, 36], "yell": 28, "sfx": [[3, "mama_cry"], [18, "mama_cry"]],
+		"clip": A.clip(S, [[0, {}],
+			[6, {"p": V(0, -.16, .02), "pr": V(16, -4, 0), "sp": V(14, 0, 0), "ch": V(10, 4, 0), "hd": V(20, -6, 4), "lh": V(.02, .40, .18), "rh": V(.02, .38, .16), "el": 1.15, "er": 1.15, "gl": .15, "gr": .15, "hk": .3, "sy": .97}, "o"],
+			[11, {"p": V(0, -.21, .03), "sp": V(17, 0, 2), "ch": V(13, -3, 0), "hd": V(24, 6, -4), "el": 1.22, "er": 1.2, "sy": .94}, "o"],
+			[16, {"p": V(0, -.15, .01), "sp": V(13, 0, -2), "ch": V(9, 2, 0), "hd": V(17, -8, 3), "lh": V(.03, .43, .20), "rh": V(.01, .40, .17), "el": 1.1, "er": 1.14, "sy": .98}, "o"],
+			[21, {"p": V(0, -.20, .03), "pr": V(18, 4, 0), "sp": V(17, 0, 2), "ch": V(12, 3, 0), "hd": V(25, 7, -3), "el": 1.24, "er": 1.22, "sy": .94}, "o"],
+			[27, {"p": V(0, -.15, .01), "pr": V(15, -4, 0), "sp": V(13, 0, -2), "ch": V(9, -3, 0), "hd": V(18, -6, 3), "lh": V(.02, .42, .18), "rh": V(.02, .40, .16), "el": 1.1, "er": 1.12, "sy": .98}, "o"],
+			[33, {"p": V(0, -.20, .03), "sp": V(17, 0, 2), "ch": V(12, 0, 0), "hd": V(24, 2, 0), "el": 1.22, "er": 1.2, "sy": .94}, "o"],
+			[40, {"p": V(0, -.15, .01), "sp": V(12, 0, 0), "ch": V(8, 0, 0), "hd": V(16, 0, 0), "el": 1.08, "er": 1.1}, "o"],
+			[48, {"p": V(0, -.19, .02), "sp": V(16, 0, 1), "ch": V(11, 0, 0), "hd": V(23, 2, 0), "el": 1.2, "er": 1.18, "sy": .95}, "o"]], false, 3)}
+	# her yell when the offered cone is handed over: pulls back, then leans in and blasts them away
+	o.sspec_yell = A.clip(S, [[0, {}],
+		[4, {"p": V(0, -.10, -.04), "pr": V(12, 0, 0), "sp": V(12, 0, 0), "ch": V(8, 0, 0), "hd": V(-14, 0, 0), "lh": V(.12, .10, .44), "rh": V(.12, .10, .40), "el": 1.3, "er": 1.3, "gl": .6, "gr": .6, "sy": .96}, "o"],
+		[8, {"p": V(0, -.02, .10), "pr": V(-16, 0, 0), "sp": V(-18, 0, 0), "ch": V(-12, 0, 0), "hd": V(20, 0, 0), "lh": V(.52, -.06, .52), "rh": V(.52, -.06, .48), "el": .55, "er": .55, "gl": .1, "gr": .1, "hk": .8, "sy": 1.05}, "x"],
+		[16, {"p": V(0, 0.0, .12), "pr": V(-18, 0, 0), "sp": V(-20, 0, 0), "ch": V(-14, 0, 0), "hd": V(24, 4, 2), "lh": V(.58, -.10, .48), "rh": V(.58, -.10, .44), "el": .45, "er": .45, "gl": .1, "gr": .1}, "o"],
+		[22, {"p": V(0, -.03, .08), "pr": V(-10, 0, 0), "sp": V(-12, 0, 0), "ch": V(-8, 0, 0), "hd": V(14, 0, 0), "lh": V(.50, -.18, .30), "rh": V(.50, -.18, .26), "el": .7, "er": .7}],
+		[30, {}]], false, 2)
 	# Up B: Heart-Kiss Teleport — blows a kiss, vanishes in pink hearts, blinks in aimed direction, and pops out with a shockwave!
 	o.rise = {"hb": [[6, 23], [6, 23]], "end": 42, "land": 18, "air": true, "helpless": true, "inv": [1, 18], "warp": [8, 16, 5.8], "sfx": [[2, "moan"], [8, "whoosh_h"], [16, "slap"]], "tr": [["LH", 16, 26], ["RH", 16, 26]],
 		"clip": A.clip(S, [[0, {}], [5, {"p": V(0, -.06, .02), "pr": V(-6, -18, 0), "hd": V(-6, -12, 8), "rh": V(-.02, .46, .26), "er": 1.2, "lh": V(.38, -.42, .08), "sy": .94}, "o"], [16, {"p": V(0, .10, 0), "pr": V(-14, 0, 0), "sp": V(-14, 0, 0), "hd": V(-18, 0, 8), "lh": V(.84, .64, .18), "rh": V(.84, .64, -.18), "gl": .0, "gr": .0, "sy": 1.12}, "x"], [26, {"lh": V(.68, .50, .12), "rh": V(.68, .50, -.12), "sy": 1.0}, "o"], [38, {}]], false, 1)}

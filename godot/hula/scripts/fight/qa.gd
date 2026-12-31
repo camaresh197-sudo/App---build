@@ -57,6 +57,7 @@ func run(a: Array, main) -> void:
 		"cannon": await _cannon(L)
 		"spec": await _spec(L)
 		"autori": await _autori(L)
+		"mamass": await _mamass(L)
 		"jeffb": await _jeffb(L)
 		"gait": await preload("res://scripts/fight/qa_gait.gd").run(self, L, a.size() > 4)
 		"strut": await preload("res://scripts/fight/qa_gait.gd").solo(self, L, a.size() > 4)
@@ -651,6 +652,64 @@ func _autori(L) -> void:
 		var fh := FileAccess.open(out + "/audio_events.json", FileAccess.WRITE)
 		if fh: fh.store_string(JSON.stringify(js)); fh.close()
 		print("autori frames ", _au_clocks.size(), " events ", L.snd_events.size())
+func _ma_reset(L, mx: float, mface: int, jx: float, jface: int) -> void:
+	L.brain.off = true
+	for q in L.bullets: (q.n as Node).queue_free()
+	L.bullets = []
+	for b in L.fighters:
+		b.st = "idle"; b.f = 0.0; b.rate = 1.0; b.move = ""; b.mv = {}; b.vel = Vector2.ZERO; b.push = Vector2.ZERO; b.ground = true; b.plat = 0; b.inv = 0; b.hidden = false; b.pct = 0.0; b.stocks = 3; b.charge = -1.0; b.used = {}; b.stun = 0.0; b.hit_by = null; b.powered = 0.0; b.gift_to = null; b.gift_phase = ""; b.gift_f = 0.0; b.did = {}; b.cmd = b.Cmd.new(); b.act("idle")
+	L.clear_gift()
+	var mm = L.hero; var jk = L.jake
+	mm.pos = Vector2(mx, 0.0); mm.face = mface; mm.jumps = 1
+	jk.pos = Vector2(jx, 0.0); jk.face = jface; jk.jumps = 1
+	L.phase = "fight"; L.slow = 1.0; L.slow_t = 0.0; L.words = []
+	_go(L, 4)
+	L.camera.track(1.0, true)
+# Trashy Mama side B (Cry for Ice Cream): she sobs; a foe in range is forced to rush over and hand her a cone; she
+# takes it, yells at him and the yell blasts him back. Out of range nobody comes and she just cries it out.
+# The AI brain is off (the forced gift state is what moves Jake). Frames go to OUT/a%05d.jpg + audio_events.json.
+func _mamass(L) -> void:
+	_au_clocks = []; _au_n = 0
+	_au_seat(L, [{"who": "mama", "dev": Pad_.ANY, "team": 0, "seat": 0, "skin": 0}])
+	var mm = L.hero; var jk = L.jake; L.brain.off = true
+	ck("mama is the hero and Jake is held still", mm.who == "mama" and jk.who == Roster_.BOSS and L.phase == "fight", "%s vs %s %s" % [mm.who, jk.who, L.phase])
+	# [label, mama x, mama face, jake x, ticks to capture, expect gift]
+	var scenes: Array = [
+		["mid range", -2.6, 1, 3.0, 96, true],
+		["close range", -1.2, 1, 2.2, 96, true],
+		["out of range", -4.6, 1, 4.6, 64, false],
+		["mirrored", 2.4, -1, -3.0, 96, true],
+	]
+	for sc in scenes:
+		_ma_reset(L, sc[1], sc[2], sc[3], -int(sc[2]))
+		var from: int = L.snd_events.size()
+		var gift_seen := false; var offered := false; var yelled := false; var knocked := false; var moved := false
+		var jx0: float = jk.pos.x
+		mm.attack("sspec")
+		for i in int(sc[4]):
+			L.tick(DT)
+			if jk.st == "gift": gift_seen = true
+			if jk.st == "gift" and jk.gift_phase == "offer": offered = true
+			if mm.clip == "sspec_yell": yelled = true
+			if yelled and jk.st in ["hurt", "tumble"]: knocked = true
+			if absf(jk.pos.x - jx0) > 1.5: moved = true
+			if (i % 2) == 1 and DisplayServer.get_name() != "headless":
+				var nm := "a%05d" % _au_n
+				await shot(nm)
+				_au_clocks.append(L.clock)
+				_au_n += 1
+		if bool(sc[5]):
+			ck("mama side B (%s): cries, Jake is forced to rush over and hand her a cone, her yell knocks him back with sound" % sc[0], gift_seen and offered and yelled and knocked and jk.pct >= 10.0 and _au_has(L, from, "mama_cry") and _au_has(L, from, "mama_yell") and _au_has(L, from, "hit_h"),
+				"gift=%s offer=%s yell=%s knocked=%s jake=%.0f%% moved=%s" % [gift_seen, offered, yelled, knocked, jk.pct, moved])
+		else:
+			ck("mama side B (%s): nobody in range, she just cries and nobody is knocked back" % sc[0], not gift_seen and not yelled and jk.pct == 0.0 and absf(jk.pos.x - jx0) < 0.2 and _au_has(L, from, "mama_cry") and not _au_has(L, from, "mama_yell"),
+				"gift=%s yell=%s jake=%.0f%% dx=%.2f" % [gift_seen, yelled, jk.pct, jk.pos.x - jx0])
+	L.clear_gift()
+	if _au_clocks.size() > 0:
+		var js := {"fps": 30, "frames": _au_clocks.size(), "clocks": _au_clocks, "events": L.snd_events}
+		var fh := FileAccess.open(out + "/audio_events.json", FileAccess.WRITE)
+		if fh: fh.store_string(JSON.stringify(js)); fh.close()
+		print("mamass frames ", _au_clocks.size(), " events ", L.snd_events.size())
 func _jeffb(L) -> void:
 	_au_clocks = []; _au_n = 0
 	_au_seat(L, [{"who": "jeff", "dev": Pad_.ANY, "team": 0, "seat": 0, "skin": 0}])
@@ -1353,6 +1412,22 @@ func _party(pics: bool) -> void:
 	var mid_warp: bool = mama.hidden and mama.pos.y > 5.0
 	_go(L, 10); var popped: bool = not mama.hidden and mama.pos.y > 5.0
 	ck("mama up B heart-kiss teleports (vanishes, warps up, reappears)", mid_warp and popped, "mid=%s pop=%s y=%.2f" % [mid_warp, popped, mama.pos.y])
+	# Side B: Trashy Mama cries; Jake, close enough to hear, is forced to rush over and hand her an ice cream; she yells and knocks him back
+	mama.hidden = false; mama.act("idle"); mama.pos = Vector2(-5.0, 0.0); mama.vel = Vector2.ZERO; mama.ground = true; mama.face = 1; mama.used = {}; mama.cmd.buf = {}; mama.cmd.held = {}; mama.pct = 0.0
+	jk.act("idle"); jk.pos = Vector2(0.0, 0.0); jk.vel = Vector2.ZERO; jk.ground = true; jk.pct = 0.0; jk.inv = 0; jk.gift_to = null; jk.gift_phase = ""; jk.did = {}
+	L.clear_gift(); _go(L, 2)
+	_pa(2, 0, 1.0); _pb(2, 2); _go(L, 2); _pb(2, 2, false); _pa(2, 0, 0.0); _go(L, 1)
+	var msm: String = mama.st + "/" + mama.move
+	var gs := false; var off := false; var yl := false; var kn := false; var jx0: float = jk.pos.x
+	for i in 90:
+		_go(L, 1)
+		if jk.st == "gift": gs = true
+		if jk.st == "gift" and jk.gift_phase == "offer": off = true
+		if mama.clip == "sspec_yell": yl = true
+		if yl and jk.st in ["hurt", "tumble"]: kn = true
+	ck("mama left/right + special = side B cry; foe in range is forced to rush over with ice cream", msm == "attack/sspec" and gs and off, "%s gift=%s offer=%s" % [msm, gs, off])
+	ck("...she yells at him and knocks him back", yl and kn and jk.pct >= 10.0 and absf(jk.pos.x - jx0) > 1.5, "yell=%s knocked=%s jake=%.0f dx=%.2f" % [yl, kn, jk.pct, jk.pos.x - jx0])
+	L.clear_gift()
 	Lob.last = {}; Lob.rematch = false
 func _pic(L, n: String) -> void:
 	L.set_viewports_frozen(false); L.camera.track(1.0, true); for b in L.fighters: b.draw_pose(DT)
@@ -1525,6 +1600,23 @@ func _mamababy(_L) -> void:
 	var born_ok: bool = not mama.clip_swap.is_empty()
 	L2._ko(mama); _go(L2, 5)
 	ck("KO after the birth resets her to the pregnant moveset", born_ok and mama.clip_swap.is_empty() and (L2.crib == null or not L2.crib.is_open()), "born=%s swap=%s" % [born_ok, mama.clip_swap])
+	# 10. side B: left/right + special cries; a foe in range rushes over with ice cream, she yells and knocks him back
+	mama.act("idle"); mama.pos = Vector2(-4.0, 0.0); mama.face = 1; mama.vel = Vector2.ZERO; mama.ground = true; mama.used = {}; mama.cmd.buf = {}; mama.cmd.held = {}
+	jk.act("idle"); jk.pos = Vector2(1.6, 0.0); jk.face = -1; jk.vel = Vector2.ZERO; jk.ground = true; jk.pct = 0.0; jk.inv = 0; jk.gift_to = null; jk.gift_phase = ""; jk.did = {}
+	L2.clear_gift(); _go(L2, 4)
+	var jx0: float = jk.pos.x
+	_pa(0, 0, 1.0); _pb(0, JOY_BUTTON_X, true); _go(L2, 2); _pb(0, JOY_BUTTON_X, false); _pa(0, 0, 0.0)
+	_go(L2, 1); var msm: String = mama.st + "/" + mama.move
+	var gs := false; var off := false; var yl := false; var kn := false
+	for i in 90:
+		_go(L2, 1)
+		if jk.st == "gift": gs = true
+		if jk.st == "gift" and jk.gift_phase == "offer": off = true
+		if mama.clip == "sspec_yell": yl = true
+		if yl and jk.st in ["hurt", "tumble"]: kn = true
+	ck("mama left/right + special = side B cry; foe in range is forced to rush over with ice cream", msm == "attack/sspec" and gs and off, "%s gift=%s offer=%s" % [msm, gs, off])
+	ck("...she yells at him and knocks him back", yl and kn and jk.pct >= 10.0 and absf(jk.pos.x - jx0) > 1.5, "yell=%s knocked=%s jake=%.0f dx=%.2f" % [yl, kn, jk.pct, jk.pos.x - jx0])
+	L2.clear_gift()
 	Lob.last = {}; Lob.rematch = false
 
 # Cannon Mama: palette clone of Trashy Mama, neutral X fires the baby like a cannonball that explodes on solids or fighters
