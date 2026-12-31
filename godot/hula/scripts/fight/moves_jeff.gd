@@ -45,18 +45,19 @@ static func clips() -> Dictionary:
 			[3, {"p": V(0, -.12, .08), "pr": V(8, 36, -6), "sp": V(10, 14, 0), "rh": V(-.75, .10, .35), "er": 1.1, "wr": -60}, "o"],
 			[5, {"p": V(0, -.10, .16), "pr": V(2, -8, 4), "sp": V(4, -4, 0), "ch": V(2, -6, 0), "hd": V(-6, 6, 6), "rh": V(.04, .16, 1.20), "er": .4, "wr": 50, "rf": V(.08, .05, -.2), "lf": V(.06, 0, .34), "ar": 40}, "i"],
 			[9, {"rh": V(.35, .18, 1.00), "wr": 65, "pr": V(2, -20, 6)}, "o"], [21, {}]], false, 1)}
-	# the whole of him slaps: rocks back and up between the hits, then drives the hips and shoulders into each one, stamping the other foot
-	var slap := {"gr": 0.0, "gl": 0.0, "er": .8, "el": .8, "lf": V(.06, 0, .32), "rf": V(.09, 0, -.24)}
-	var up := {"p": V(0, -.02, -.02), "pr": V(-10, -8, 0), "sp": V(-14, 0, 0), "ch": V(-10, 0, 0), "hd": V(-26, 4, 6), "sy": 1.07,
-		"rh": V(.18, .56, .52), "wr": 40, "lh": V(.18, .56, .52), "wl": 40}
-	var right := {"p": V(.11, -.20, .20), "pr": V(6, 18, -12), "sp": V(16, 10, -9), "ch": V(8, 12, -6), "hd": V(-6, -14, -18), "sy": .93,
-		"rh": V(-.42, -.10, 1.15), "wr": -45, "lh": V(.42, .74, -.02), "wl": 50, "lf": V(.10, 0, .42), "rf": V(.10, .14, -.26)}
-	var left := {"p": V(-.11, -.20, .20), "pr": V(6, -34, 12), "sp": V(16, -12, 9), "ch": V(8, -14, 6), "hd": V(-6, 22, 20), "sy": .93,
-		"lh": V(-.42, -.10, 1.15), "wl": -45, "rh": V(.42, .74, -.02), "wr": 50, "lf": V(.10, .14, .30), "rf": V(.12, 0, -.30)}
+	# (user, same day: "too stiff and static", then "Don't have him move his whole body that much. Just not static. It's hiding the slaps gayness")
+	# both hands out in front at face height, wrists flopping; the body only bobs, sways and tosses its head
+	var slap := {"gr": 0.0, "gl": 0.0, "er": .9, "el": .9, "lf": V(.06, 0, .32), "rf": V(.09, 0, -.24)}
+	var up := {"p": V(0, -.07, .06), "pr": V(-4, -8, 0), "sp": V(0, 0, 0), "ch": V(-2, 0, 0), "hd": V(-20, 4, 8), "sy": 1.02,
+		"rh": V(.14, .34, .70), "wr": 45, "lh": V(.14, .34, .70), "wl": 45}
+	var right := {"p": V(.03, -.11, .10), "pr": V(-2, 4, -4), "sp": V(5, 3, -5), "ch": V(2, 4, -3), "hd": V(-20, -14, -14), "sy": .98,
+		"rh": V(-.30, .12, 1.12), "wr": -60, "lh": V(.24, .40, .48), "wl": 60, "rf": V(.09, .05, -.24)}
+	var left := {"p": V(-.03, -.11, .10), "pr": V(-2, -20, 4), "sp": V(5, -3, 5), "ch": V(2, -4, 3), "hd": V(-20, 20, 16), "sy": .98,
+		"lh": V(-.30, .12, 1.12), "wl": -60, "rh": V(.24, .40, .48), "wr": 60, "lf": V(.06, .05, .32)}
 	var beat := slap.merged(up)
 	o.jab3 = {"end": 30, "flurry": [5, 21], "sfx": [[3, "whoosh_s"], [8, "slap"], [16, "slap"]], "tr": [["RH", 5, 24], ["LH", 5, 24]],
-		"clip": A.clip(S, [[0, {}], [5, beat], [8, slap.merged(right), "i"], [10, slap.merged(right).merged({"p": V(.12, -.22, .22), "sy": .91}, true)],
-			[13, beat], [16, slap.merged(left), "i"], [18, slap.merged(left).merged({"p": V(-.12, -.22, .22), "sy": .91}, true)], [21, beat], [32, {}]], false, 1)}
+		"clip": A.clip(S, [[0, {}], [5, beat], [8, slap.merged(right), "i"], [10, slap.merged(right).merged({"p": V(.04, -.12, .11)}, true)],
+			[13, beat], [16, slap.merged(left), "i"], [18, slap.merged(left).merged({"p": V(-.04, -.12, .11)}, true)], [21, beat], [32, {}]], false, 1)}
 	# ---- snappy up-attacks
 	o.utilt = {"sfx": [[3, "whoosh_m"], [5, "slap"]], "tr": [["RH", 3, 10]],
 		"clip": A.clip(S, [[0, {}], [3, {"p": V(0, -.26, .02), "pr": V(12, -38, 0), "sp": V(12, -10, 0), "rh": V(.22, -.56, .24), "lh": V(.36, -.32, .12)}, "o"], [5, {"p": V(0, .06, .06), "pr": V(-10, 30, 0), "sp": V(-14, 14, 0), "ch": V(-8, 12, 0), "hd": V(-22, 0, 8), "rh": V(-.06, .96, .34), "er": .4, "lh": V(.42, -.34, .06), "sy": 1.07}, "x"], [10, {"rh": V(-.20, .94, .18), "sy": 1.0}], [22, {}]], false, 1)}
