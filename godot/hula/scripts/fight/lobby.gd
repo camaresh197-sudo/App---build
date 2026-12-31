@@ -6,7 +6,7 @@ extends RefCounted
 const Pad = preload("res://scripts/fight/pad.gd")
 const Roster = preload("res://scripts/fight/roster.gd")
 const MODES := [["practice", "PRACTICE"], ["coop", "ALL VS JAKE"], ["ffa", "FREE-FOR-ALL"], ["teams", "TEAMS"]]
-const TILE_COL := {"hero": Color("ffcf3a"), "jake": Color("ff4a5e"), "patrick": Color("b96bff"), "jeff": Color("ff6fb5"), "mama": Color("5fe06a"), "cannon": Color("a035f2")}
+const TILE_COL := {"hero": Color("ffcf3a"), "jake": Color("ff4a5e"), "patrick": Color("b96bff"), "jeff": Color("ff6fb5"), "mama": Color("5fe06a"), "cannon": Color("a035f2"), "cam": Color("39d0ff")}
 const N := Roster.MAX_PLAYERS
 const COL_X := [-4.65, -1.55, 1.55, 4.65]
 const CURSOR_SPD := 420.0           # px/s for analog stick / held key cursor glide

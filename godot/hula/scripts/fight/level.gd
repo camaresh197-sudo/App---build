@@ -24,6 +24,7 @@ const PROJ_PAT_GEYSER = preload("res://scripts/fight/attacks/patrick/pat_geyser.
 const PROJ_SWADDLE = preload("res://scripts/fight/attacks/mama/swaddle.tres")
 const PROJ_WARP_POP = preload("res://scripts/fight/attacks/mama/warp_pop.tres")          # Mama up B arrival
 const PROJ_TOAST_CRUMB = preload("res://scripts/fight/attacks/freshtoast2/toast_crumb.tres")  # freshtoast2 neutral B
+const PROJ_HAIRBALL = preload("res://scripts/fight/attacks/cam/hairball.tres")                  # Cam neutral B (cat hairball)
 const MamaMoves = preload("res://scripts/fight/moves_mama.gd")
 const Gift = preload("res://scripts/fight/states/gift.gd")      # gift state constants (OFFER_X / OFFER_HOLD)
 const CribScript = preload("res://scripts/fight/crib.gd")
@@ -593,6 +594,15 @@ func fire_proj(b, kind: String) -> void:
 			var crust := BoxMesh.new(); crust.size = Vector3(.28, .08, .24); mk.call(crust, Color("6c3917"), Vector3(0, .11, 0), Vector3(.2, .3, 0), 0.0)
 			var pat := BoxMesh.new(); pat.size = Vector3(.12, .05, .12); mk.call(pat, Color("ffe234"), Vector3(0, -.09, .06), Vector3.ZERO, .45)
 			fx.burst(_2(p), Color("e8b25a"), 7, 4.8)
+		"cam_hairball":
+			# Cam neutral B: the cat on his left coughs up a furball; it falls out of her mouth and bounces along the floor
+			if b.rig.pts.has("CT"): p = b.rig.pts["CT"] + Vector3(b.face * .32, .02, 0)
+			col = Color("d9a441"); v = Vector2(b.face * 13.5, 3.8); g = 21.0; life = 1.8; hit_sfx = "bonk"; bounces = 1
+			atk = PROJ_HAIRBALL.duplicate()
+			var fur := SphereMesh.new(); fur.radius = .13; fur.height = .26; mk.call(fur, Color("c79a5c"), Vector3.ZERO, Vector3(.2, .3, 0), .10, Vector3(1.05, .92, 1.08))
+			var fur2 := SphereMesh.new(); fur2.radius = .08; fur2.height = .16; mk.call(fur2, Color("7a726a"), Vector3(.05, .02, 0), Vector3.ZERO, .05)
+			var fur3 := SphereMesh.new(); fur3.radius = .055; fur3.height = .11; mk.call(fur3, Color("f4ead8"), Vector3(-.04, -.04, .07), Vector3.ZERO, .12)
+			fx.burst(_2(p), Color("d9a441"), 6, 4.4)
 	mi.position = Vector3(p.x, p.y, 0.0)
 	var bcol := Color("76a83a") if kind == "jeff_turd" else col
 	bullets.append({"p": _2(p), "v": v, "g": g, "by": b, "n": mi, "life": life, "atk": atk, "col": col, "bcol": bcol, "sfx": hit_sfx, "burst": burst_r, "upright": upright, "bounces": bounces, "vscale": vscale})

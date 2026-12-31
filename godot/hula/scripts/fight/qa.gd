@@ -5,6 +5,7 @@ extends RefCounted
 #   play                     scripted pad presses, checks what they do
 #   party [pics]            the lobby, four controllers, free-for-all, teams, everybody against Jake
 #   portraits               render every roster fighter's select-screen portrait to art/fight/portraits/KEY.png (needs a display)
+#   cam [pics]              Cam (5'7", weight 100): portrait, full move set and his four specials in the ring
 #   sim N                    N quick fights without pictures: who wins, how long, what was used
 #   autori                   AUTORI SMASH seated as hero: his move sfx, taunt, hurt/ko, power, win/lose stings (shots for a video)
 #   gait [pics]              WHO=autori walks and runs beside the hero: same speed, same step, same joint angles
@@ -64,6 +65,7 @@ func run(a: Array, main) -> void:
 		"kopct": preload("res://scripts/fight/qa_ko.gd").run(self, L)
 		"nonsmash": preload("res://scripts/fight/qa_ko.gd").nonsmash(self, L)
 		"chili": await preload("res://scripts/fight/qa_chili.gd").run(self, L, a.size() > 4)
+		"cam": await preload("res://scripts/fight/qa_cam.gd").run(self, L, a.size() > 4)
 		"strutbake": preload("res://scripts/fight/qa_gait.gd").bake(L)
 		"probe": _probe(L, true)
 		"edge": await _edge(L)
@@ -1502,7 +1504,7 @@ func _portraits(a: Array = []) -> void:
 	Lobby_.last = {}; Lobby_.rematch = false; m.start_run("a2_0", 0); var L = m.boss; var lb = L.lobby
 	L.set_viewports_frozen(false); lb.mode = "ffa"; lb.live_models = true; L.fx.visible = false
 	# who: [how far the camera stands, how far above (+) or below (-) his head the middle of the picture is]
-	var framing := {"hero": [1.95, 0.05], "jake": [1.62, -0.05], "patrick": [1.66, -0.06], "jeff": [1.85, 0.02], "mama": [1.58, -0.06], "cannon": [1.58, -0.06], "freshtoast2": [3.85, -0.38]}
+	var framing := {"hero": [1.95, 0.05], "jake": [1.62, -0.05], "patrick": [1.66, -0.06], "jeff": [1.85, 0.02], "mama": [1.58, -0.06], "cannon": [1.58, -0.06], "freshtoast2": [3.85, -0.38], "cam": [1.62, -0.04]}
 	var cam := Camera3D.new(); cam.fov = 26.0; cam.near = .05; cam.far = 200.0; L.world.add_child(cam)
 	for who in Roster_.LIST:
 		if only != "" and who != only: continue

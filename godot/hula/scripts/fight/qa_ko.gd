@@ -25,7 +25,7 @@ static func shot(q, L, a, v, pct: float, full: bool, gap := 1.2) -> Array:
 	return got
 const LEDGE_X := 8.3
 const ATTACKS := "res://scripts/fight/attacks/"
-const NONS_DIRS := ["hero", "autori", "jake", "patrick", "mama", "cannon", "jeff", "freshtoast2", "shared"]
+const NONS_DIRS := ["hero", "autori", "jake", "patrick", "mama", "cannon", "jeff", "freshtoast2", "cam", "shared"]
 # tier -> [hero-victim KO floors: centre, ledge]; tier 4 = smash attack, 1 = strong finisher, 2 = medium, 3 = weak/jab finisher
 const TIER_C := {1: 170.0, 2: 240.0, 3: 330.0, 4: 115.0}
 const TIER_L := {1: 110.0, 2: 140.0, 3: 230.0, 4: 75.0}
@@ -33,6 +33,7 @@ const TIER_NAME := {1: "strong", 2: "medium", 3: "weak", 4: "smash"}
 # attack name -> tier for each attacker folder (kept in step with tools/retune_ko targets; tiny/linking hits omitted)
 const TIERS := {
 	"autori": "airthrowb:1 airthrowd:3 airthrowf:2 airthrowu:2 bair_1:1 bair_2:3 ball_item:2 dair_1:2 dair_2:2 dashatk_1:1 dashatk_2:3 dsmash_1:4 dsmash_2:4 dtilt:3 fair_1:1 fair_2:2 fair_3:2 fsmash_1:4 fsmash_2:1 ftilt:1 jab3:3 nair_1:2 nair_2:3 puke_glob:2 rise_4:1 throwb:1 throwd:3 throwf:2 throwu:2 uair:1 usmash_1:4 usmash_2:4 utilt:2",
+	"cam": "airthrowb:1 airthrowd:3 airthrowf:2 airthrowu:2 bair_1:1 bair_2:3 dair_1:2 dair_2:2 dashatk_1:1 dashatk_2:3 dsmash_1:4 dsmash_2:4 dtilt:3 fair_1:1 fair_2:2 fsmash_1:4 fsmash_2:1 ftilt:1 hairball:2 jab3:3 nair_1:2 nair_2:3 rise_1:1 sspec_1:1 dspec_1:1 throwb:1 throwd:3 throwf:2 throwu:2 uair:1 usmash_1:4 usmash_2:4 utilt:2",
 	"freshtoast2": "airthrowb:1 airthrowd:3 airthrowf:2 airthrowu:2 bair:1 ball_item:2 dair:2 dashatk:1 dsmash:4 dspec:1 dtilt:3 fair:1 fsmash:4 ftilt:1 jab3:3 nair_2:2 rise:1 sspec:1 throwb:1 throwd:3 throwf:2 throwu:2 toast_crumb:2 uair:1 usmash:4 utilt:2",
 	"hero": "airthrowb:1 airthrowd:3 airthrowf:2 airthrowu:2 bair_1:1 bair_2:3 dair_1:2 dair_2:2 dashatk_1:1 dashatk_2:3 dsmash_1:4 dsmash_2:4 dtilt:3 fair_1:1 fair_2:2 fsmash_1:4 fsmash_2:1 ftilt:1 jab3:3 nair_1:2 nair_2:3 puke_glob:2 rise_4:1 throwb:1 throwd:3 throwf:2 throwu:2 uair:1 usmash_1:4 usmash_2:4 utilt:2",
 	"jake": "airthrowb:1 airthrowd:3 airthrowf:2 airthrowu:2 bair_1:1 bair_2:1 ball_item:2 dair:2 dashatk_1:1 dashatk_2:3 dsmash_1:4 dsmash_2:4 dtilt:3 fair_1:1 fair_2:1 fair_3:2 fsmash_1:4 fsmash_2:1 ftilt:1 jab3:3 nair_1:2 nair_2:3 rise_3:1 throwb:1 throwd:3 throwf:2 throwu:2 uair:1 usmash_1:4 usmash_2:4 utilt:2",
@@ -44,7 +45,7 @@ const TIERS := {
 # struck without weigh() in level.gd/states (raw damage, no ST.power); throws also treat the victim as weight 100
 const RAW_NAMES := ["ball_item", "gun_shot", "runs", "baby_blast", "baby_cry", "bellyflop_quake", "puke_glob", "puke_drip", "puke_slip",
 	"power_up_burst", "yell_blast", "pummel", "proj_default", "kiss", "jeff_turd", "jeff_confetti", "rainbow_beam", "diva_flash",
-	"pat_turd", "pat_turd_full", "tshirt", "pat_geyser", "swaddle", "warp_pop", "toast_crumb"]
+	"pat_turd", "pat_turd_full", "tshirt", "pat_geyser", "swaddle", "warp_pop", "toast_crumb", "hairball"]
 static func _raw(fn: String) -> bool:
 	var b := fn.get_basename()
 	return b in RAW_NAMES or b.begins_with("throw") or b.begins_with("airthrow")

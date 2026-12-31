@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/fight/attack_data.gd" id="1_sspec"]
+
+[resource]
+script = ExtResource("1_sspec")
+damage = 11.0
+base_knockback = 38.0
+knockback_growth = 55.48
+launch_angle = 46.0
+radius = 0.6
+bone = "RH"
+effect = "m"

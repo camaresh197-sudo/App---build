@@ -14,7 +14,9 @@ JOBS = [("hero", "suit", "art/hero_outfit_albedo.png", (342, 9), .50, 1.0),
         # Jake: jacket, shirt and jeans are one sheet; keep/jake_coat.png (from tools/jake_model/build.py) leaves only the jacket to dye
         ("jake", "coat", "art/jake_model_cloth_albedo.jpg", (12, 64), .04, 1.10),
         ("autori", "photo_skin", "art/autori_albedo.png", (350, 14), 0.5, 1.0),
-        ("autori", "photo_skin_001", "art/autori_albedo_4.png", (350, 14), 0.5, 1.0)]
+        ("autori", "photo_skin_001", "art/autori_albedo_4.png", (350, 14), 0.5, 1.0),
+        # Cam: shirt + jeans share one cloth sheet (art/cam_cloth_albedo.png, extracted from cam.glb); dye the whole cloth
+        ("cam", "duo_cloth", "art/cam_cloth_albedo.png", (340, 45), .10, 1.0)]
 
 def hsv(a):
     mx = a.max(-1); mn = a.min(-1); d = mx - mn; q = np.where(d > 0, d, 1); r, g, b = a[..., 0], a[..., 1], a[..., 2]

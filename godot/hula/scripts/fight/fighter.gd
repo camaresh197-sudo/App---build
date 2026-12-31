@@ -857,7 +857,7 @@ func _try_land(from: Vector2, v: Vector2) -> void:
 			push *= 0.4; vel.x += push.x; push = Vector2.ZERO; act("down"); return
 		if st == "hurt": push.y = 0.0; return
 		L.fx.dust(pos, 0, 8 if hard else 4); L.sfx("land_h" if hard else "land", self, 0.7)
-		if st == "attack" and move == "dair" and mv.get("boom", false): L.quake(self)
+		if st == "attack" and ((move == "dair" and mv.get("boom", false)) or mv.get("quake_land", false)): L.quake(self)
 		var ll := 4.0
 		if st == "attack":
 			ll = float(mv.get("land", 6)) if cf > 4 else 5.0

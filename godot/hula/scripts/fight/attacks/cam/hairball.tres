@@ -1,0 +1,12 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/fight/attack_data.gd" id="1_hair"]
+
+[resource]
+script = ExtResource("1_hair")
+damage = 8.0
+base_knockback = 36.0
+knockback_growth = 55.17
+launch_angle = 52.0
+radius = 0.34
+effect = "m"
