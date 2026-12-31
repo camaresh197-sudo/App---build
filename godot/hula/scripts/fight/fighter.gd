@@ -247,6 +247,9 @@ var posed := []                  # what he was doing when he was last drawn
 var front := 0.0                # 1 = turned to the camera
 var stats := {"dealt": 0.0, "best": 0, "kos": 0, "smash": 0, "dodges": 0}
 var vox_t := -9.0               # L.clock of the last hurt voice line (keeps rapid hits from spamming it)
+var gift_to = null              # Mama side-B cry: she drew him in (states/gift.gd)
+var gift_phase := ""            # "run" to her, then "offer" the cone
+var gift_f := 0.0
 
 func setup(level, n: String, r, moves) -> void:      # call once he is in the tree
 	L = level; who = n; name = n.capitalize(); rig = r; C = preload("res://scripts/fight/roster.gd").clips(n); ST = moves.STATS.duplicate(); moves_script = moves
@@ -321,7 +324,7 @@ func _feint() -> bool:
 	if ground: cmd.take("jump"); act("squat"); return true
 	_air("fall"); return _air_actions()
 func _key() -> void: frames.seek((int(cf) + 0.5) / 60.0, true)      # the hitboxes follow the pose's frame, held smashes and all
-func busy() -> bool: return st in ["pdash", "gdrop", "reset", "toss", "grab", "hold", "pummel", "throw", "held", "attack", "hurt", "tumble", "down", "getup", "dodge", "roll", "airdodge", "guardhit", "stun", "ledge", "ledgeup", "power", "dead", "scene", "squat", "land"]
+func busy() -> bool: return st in ["pdash", "gdrop", "reset", "toss", "grab", "hold", "pummel", "throw", "held", "attack", "hurt", "tumble", "down", "getup", "dodge", "roll", "airdodge", "guardhit", "stun", "ledge", "ledgeup", "power", "dead", "scene", "squat", "gift", "land"]
 
 func step() -> void:
 	cmd.age(); tech += 1

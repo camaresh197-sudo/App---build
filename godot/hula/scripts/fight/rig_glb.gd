@@ -331,6 +331,14 @@ func dress(me, L, dt: float) -> void:
 	if L.cut.on: return
 	# Trashy Mama while she gives birth: eyes shut and mouth wide in pain as she pushes, shock as it comes out,
 	# then a pleased grin (gasps between the pushes: eyes pop open while she catches her breath)
+	# Trashy Mama side-B: sobbing face until she takes the cone, then a full yell as she blasts them back
+	if me.st == "attack" and me.move == "sspec":
+		if me.did.has("yelling"):
+			face("yell"); return
+		if me.clip == "sspec":
+			face("sad"); shapes = shapes.duplicate(); shapes["blink_L"] = .55; shapes["blink_R"] = .55; shapes["eyeSquintLeft"] = .35; shapes["eyeSquintRight"] = .35; return
+	if me.st == "gift":
+		face("happy"); return
 	if me.st == "attack" and me.mv.has("baby"):
 		var cf: float = me.cf
 		if cf < 24.0: face("shock" if ((cf >= 11.0 and cf < 14.0) or (cf >= 18.5 and cf < 21.3)) else "pain")

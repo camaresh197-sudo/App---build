@@ -9,6 +9,7 @@ const GUN_SHOT = preload("res://scripts/fight/attacks/jake/gun_shot.tres")
 const BALL_ITEM = preload("res://scripts/fight/attacks/jake/ball_item.tres")
 const QUAKE = preload("res://scripts/fight/attacks/hero/bellyflop_quake.tres")
 const POWER_BURST = preload("res://scripts/fight/attacks/shared/power_up_burst.tres")
+const MAMA_YELL = preload("res://scripts/fight/attacks/mama/yell_blast.tres")      # her side-B yell blowback
 const MamaMoves = preload("res://scripts/fight/moves_mama.gd")
 const CribScript = preload("res://scripts/fight/crib.gd")
 
@@ -84,6 +85,7 @@ var aura := {}
 var puke                        # everything the heroes bring up (puke.gd)
 var baby = null                 # Trashy Mama's special (baby.gd)
 var crib = null                 # the crib that pops up when she cuts the cord (crib.gd)
+var gifts: Array = []            # ice cream cones carried by a foe Mama's side-B cry drew in (side_b) 
 var final_ko := false
 var result := ""
 var danger_t := 0.0
@@ -189,7 +191,7 @@ func pcol(b) -> Color: return Roster.TEAM[b.team] if mode == "teams" else Roster
 
 # ---------------------------------------------------------------- sound
 func _audio() -> void:
-	var list := ["whoosh_s", "whoosh_m", "whoosh_h", "hit_l", "hit_m", "hit_h", "ko", "jump", "djump", "land", "land_h", "thud", "dash", "step", "dodge", "roll", "tech", "perfect", "guard", "shield_break", "smash_charge", "smash_go", "charge", "power_up", "power_end", "hoop", "slide", "quake", "draw", "gun", "bullet_hit", "reflect", "ledge", "respawn", "count", "go", "game", "boot", "click", "strap", "bite", "pocket", "reform", "fall_out", "heave", "puke", "splat", "slip", "neck", "grip", "baby_cry", "birth_push", "birth_pop"]
+	var list := ["whoosh_s", "whoosh_m", "whoosh_h", "hit_l", "hit_m", "hit_h", "ko", "jump", "djump", "land", "land_h", "thud", "dash", "step", "dodge", "roll", "tech", "perfect", "guard", "shield_break", "smash_charge", "smash_go", "charge", "power_up", "power_end", "hoop", "slide", "quake", "draw", "gun", "bullet_hit", "reflect", "ledge", "respawn", "count", "go", "game", "boot", "click", "strap", "bite", "pocket", "reform", "fall_out", "heave", "puke", "splat", "slip", "neck", "grip", "baby_cry", "birth_push", "birth_pop", "mama_cry", "mama_yell"]
 	# AUTORI SMASH: charro/diva move sfx + vaquero voice (tools/jake_fight/build_autori_audio.py)
 	list.append_array(["autori_flash", "autori_kiss", "autori_cannon", "autori_turd", "autori_hip", "autori_stomp", "autori_kick", "autori_slap", "autori_win", "autori_lose", "autori_v_taunt", "autori_v_ole", "autori_v_besito", "autori_v_arriba", "autori_v_ijole", "autori_v_upa", "autori_v_aguas", "autori_v_ay", "autori_v_ko"])
 	for f in list:
@@ -279,7 +281,7 @@ func _ending_vs(_dt: float) -> void:
 	for b in fighters:
 		if b.who == "autori": sfx("autori_win" if winners.has(b) else "autori_lose", b, .95)      # AUTORI's own mariachi win / sad-trumpet lose stings
 	for q in bullets: (q.n as Node).queue_free()
-	bullets = []; _clear_beams(); puke.clear(); clear_item(); clear_baby()
+	bullets = []; _clear_beams(); puke.clear(); clear_item(); clear_gift(); clear_baby()
 	for b in fighters:
 		var i := winners.find(b); b.hidden = i < 0
 		if i < 0: b.st = "dead"; continue
@@ -298,7 +300,7 @@ func _ending(dt: float) -> void:
 		if w == hero: for i in range(1, fighters.size() - 1): _bow(fighters[i], Vector2([-2.2, 2.9, -3.9][i - 1], 0))      # the others beside him
 		else: for b in fighters: if b != jake: b.hidden = true; b.st = "dead"
 		for q in bullets: (q.n as Node).queue_free()
-		bullets = []; _clear_beams(); puke.clear(); clear_item(); clear_baby(); camera.track(1.0, true)
+		bullets = []; _clear_beams(); puke.clear(); clear_item(); clear_gift(); clear_baby(); camera.track(1.0, true)
 		if w == hero:      # what is left of the console comes back down
 			drop = Node3D.new(); world.add_child(drop); drop.position = Vector3(1.25, 9.0, .5); drop_v = Vector3(0, -4.0, 0); jake.rig.screen("low")
 			for q in [["Visor", Vector3.ZERO], ["Console", Vector3(0, 0, .066)], ["PadL", Vector3(.15, -.02, .05)], ["PadR", Vector3(-.128, 0, .066)]]:
@@ -337,6 +339,7 @@ func _step() -> void:
 	if baby: baby.step()
 	if crib: crib.tick(DT, clock)
 	_item_step()
+	_gift_step()
 	for b in fighters:
 		if phase == "end" or b.st in ["dead", "scene", "float"]: continue      # it is over: the winner cannot lose a life any more
 		if not BLAST.has_point(b.pos + Vector2(0, 1)): fighter_ko.emit(b.slot)
@@ -349,7 +352,7 @@ func _step() -> void:
 # how wide a body is, how much of its height counts, and what passes through another one
 const BODY_W := .72
 const BODY_H := 1.3
-const THROUGH := ["roll", "pdash", "dodge", "airdodge", "ledge", "ledgeup", "hold", "pummel", "throw", "held", "dead", "scene", "float"]
+const THROUGH := ["roll", "pdash", "dodge", "airdodge", "ledge", "ledgeup", "hold", "pummel", "throw", "held", "gift", "dead", "scene", "float"]
 func _nudge(b, x: float) -> void:
 	b.pos.x += x
 	if b.ground: b.pos.x = clampf(b.pos.x, PLATS[b.plat][0], PLATS[b.plat][1])
@@ -834,6 +837,84 @@ func _reset_mama(m) -> void:
 	if m == null: return
 	if m.moves_script == MamaMoves: m.set_form({}, MamaMoves.STATS)
 	if m.rig != null: m.rig.set("belly_flat", 0.0)
+# ---- Trashy Mama side-B (Cry for Ice Cream): she sobs; a foe in range is forced to rush to her and hand her a cone.
+const GIFT_RANGE := 6.5         # how far the sob reaches for a foe (same floor, either side)
+const GIFT_SPEED := 1.05        # how fast the drawn-in foe runs to her (x his own run speed)
+func _cone() -> Node3D:      # a little ice cream: waffle cone, two scoops, a cherry
+	var n := Node3D.new()
+	var cone := CylinderMesh.new(); cone.top_radius = .075; cone.bottom_radius = .012; cone.height = .20; cone.radial_segments = 12
+	var cm := StandardMaterial3D.new(); cm.albedo_color = Color("d9a05b"); cm.roughness = .8
+	var ch := MeshInstance3D.new(); ch.mesh = cone; ch.material_override = cm; ch.rotation.x = PI; n.add_child(ch)
+	for q in [[.10, Color("fff1e0"), .085], [.185, Color("ff8fb8"), .078]]:
+		var sm := SphereMesh.new(); sm.radius = q[2]; sm.height = q[2] * 2.0; sm.radial_segments = 16; sm.rings = 8
+		var mm := StandardMaterial3D.new(); mm.albedo_color = q[1]; mm.roughness = .45; mm.emission_enabled = true; mm.emission = q[1]; mm.emission_energy_multiplier = .18
+		var sh := MeshInstance3D.new(); sh.mesh = sm; sh.material_override = mm; sh.position.y = q[0]; n.add_child(sh)
+	var cherry := SphereMesh.new(); cherry.radius = .026; cherry.height = .052
+	var rm := StandardMaterial3D.new(); rm.albedo_color = Color("e8203a"); rm.roughness = .3
+	var rh := MeshInstance3D.new(); rh.mesh = cherry; rh.material_override = rm; rh.position.y = .272; n.add_child(rh)
+	return n
+func clear_gift() -> void:
+	for q in gifts: (q.n as Node).queue_free()
+	gifts = []
+func end_gift(b) -> void:      # free his cone (called when the gift state stops)
+	for q in gifts:
+		if q.by == b: (q.n as Node).queue_free()
+	gifts = gifts.filter(func(q): return q.by != b)
+func _gift_step() -> void:
+	for q in gifts:
+		var b = q.by
+		if b == null or b.st != "gift": (q.n as Node).queue_free(); continue
+		var h: Vector3 = b.rig.pts.get(b.nm("RH"), Vector3(b.pos.x + b.face * .5, b.pos.y + 1.2, 0.3))
+		(q.n as Node3D).position = Vector3(h.x + b.face * .14, h.y + .04, h.z + .34)
+		(q.n as Node3D).rotation = Vector3(-.25, 0.0, 0.0)
+		(q.n as Node3D).scale = Vector3.ONE * 1.45
+	gifts = gifts.filter(func(q): return q.by != null and q.by.st == "gift")
+# Mama's side-B sob frame: call out to any foe in range. First one in is drawn in (forced "gift" state).
+func mama_cry(m, n: int) -> void:
+	var cr: Array = m.mv.get("cry", [])
+	if cr.size() >= 2 and n <= int(cr[1]) and int(n) % 3 == 0:      # tears falling
+		var eye: Vector3 = m.rig.pts.get("HD", Vector3(m.pos.x, m.pos.y + 1.45, 0.2))
+		fx.rise_dot(Vector2(eye.x + m.face * .16 + rng.randf_range(-.06, .06), eye.y - .02), Color("8fd8ff"))
+		fx.rise_dot(Vector2(eye.x - m.face * .10, eye.y - .05), Color("bfe9ff"))
+	if m.did.get("ss_wait", false):      # still waiting on the foe she called: drop the wait if he was knocked out of it
+		var g = null
+		for o in foes(m):
+			if o.slot == int(m.did.get("ss_gift", -1)): g = o
+		if g != null and g.st == "gift" and g.gift_to == m: return
+		m.did.erase("ss_wait"); m.did.erase("ss_gift")
+	if cr.size() >= 2 and n >= int(cr[0]) and n <= int(cr[1]):
+		for o in foes(m):
+			if gone(o) or o.st in ["ledge", "ledgeup", "float"] or o.inv > 0 or not o.ground: continue
+			if absf(o.pos.x - m.pos.x) > GIFT_RANGE or absf(o.pos.y - m.pos.y) > 2.5: continue
+			o.gift_to = m; o.gift_f = 0.0; o.gift_phase = "run"
+			o.vel = Vector2.ZERO; o.push = Vector2.ZERO; o.used = {}; o.charge = -1.0
+			o.act("gift", "run")
+			m.did["ss_wait"] = true; m.did["ss_gift"] = o.slot
+			var cn := _cone(); world.add_child(cn); gifts.append({"n": cn, "by": o})
+			sfx("click", m, 1.15)
+			say_at(o._mid() + Vector2(0, 1.5), "ICE CREAM!", Color("ffd0e8"))
+			fx.star(Vector2(m.pos.x, m.pos.y + 1.7), .9, Color("ffb0d8"))
+			break
+# the foe reaches her and holds the cone out: she takes it, then yells at them and blows them away
+func gift_handoff(giver, mama) -> void:
+	if mama == null or mama.st != "attack" or mama.move != "sspec" or mama.did.has("yelling"): return
+	giver.gift_to = null; giver.gift_phase = ""
+	giver.act("idle")
+	end_gift(giver)
+	fx.burst(Vector2(mama.pos.x + mama.face * .45, mama.pos.y + 1.25), Color("ffd0e8"), 10, 5.0)
+	mama_yell(mama)
+func mama_yell(m) -> void:
+	m.did["yelling"] = true; m.did.erase("ss_wait"); m.did.erase("ss_gift")
+	m.play("sspec_yell")
+	m.clip = "sspec_yell"
+	sfx("mama_yell", m, 1.25); cam_kick(.32); flash = maxf(flash, .3); flash_c = Color("ffd8ee")
+	fx.ring(m._mid(), 2.8, Color("ffb0d8"), true); fx.ring(m._mid(), 1.7, Color("fff1a8"), true)
+	fx.burst(m._mid() + Vector2(m.face * .3, .2), Color("ffd0e6"), 22, 9.5)
+	for o in foes(m):
+		if gone(o) or o.inv > 0: continue
+		if o._mid().distance_to(m._mid()) <= 3.6 or o.gift_phase != "":
+			o.gift_to = null; o.gift_phase = ""
+			strike(m, o, MAMA_YELL, 1 if o.pos.x >= m.pos.x else -1, o._mid(), "", true)
 func _item_step() -> void:
 	if not item: return
 	item.t -= DT; var n: Node3D = item.n; n.rotation.z = sin(clock * (22.0 if item.t < 2.0 else 6.0)) * .2

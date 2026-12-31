@@ -1,17 +1,38 @@
-# STATE mama side B (Upchuck Bundle)
+# STATE mama side B (Cry for Ice Cream)
 
-Task: Trashy Mama's left/right special (side B, `sspec`) is the non-graphic swaddled baby-doll projectile (user picked this alternative to the declined fetus requests).
+Task: Trashy Mama's left/right special (side B, `sspec`) is "Cry for Ice Cream": she sobs and tears fall; a foe in
+range is drawn in and forced to rush over and hold out an ice cream cone; when she takes it she yells at them and
+the yell blasts them back.
 
 Confirmed:
-- `godot/hula/scripts/fight/moves_mama.gd` `o.sspec`: end 40, any/land 10, `"proj": [14, "swaddle"]`, heave keys f7/f11, mouth-open release f15 ("x"), settle f23/f32, sfx birth_push f5 / whoosh_h f13 / birth_pop f14.
-- `godot/hula/scripts/fight/level.gd` `fire_proj` kind `"swaddle"`: spawn at rig point `MO` (fallback HD) + face*.22; a cartoon swaddled baby DOLL: blue blanket bundle (SphereMesh scaled), two white swaddle bands, white collar (TorusMesh), skin head with hair tuft, pink bow, big dark eyes + glints, rosy cheeks, yellow pacifier + ring. v=(face*14, 2.0), g=13, life 1.7, `_proj_atk(10, 40, 62, 42, .36, "m")`, hit_sfx bonk. Bullet is `upright` + `vscale` 1.55: `_bullets` keeps rotation 0 and mirrors X to lead the flight (no fast X-spin), so the face always faces the camera.
-- Video: `E:\autori_work\mama_side_b.mp4` (3.6 s, 1544x720, 3 throws with sound; staged with both fighters' cmd zeroed because setting only `brain.off` left a stale stick input on Jake).
-- Obsolete melee hit resource `godot/hula/scripts/fight/attacks/mama/sspec.tres` removed (frames.py rejects hits with no `hb` window).
-- Cannon Mama (`moves_cannon.gd`) inherits `M.clips()`, so she shares the same side B; `frames_mama.tres` and `frames_cannon.tres` rebuilt with `tools/quickrig/frames.py`.
+- `godot/hula/scripts/fight/moves_mama.gd` `o.sspec`: end 48, any/land 10, `"cry": [2, 36]`, `"yell": 28`,
+  sfx mama_cry f3 / f18; sob pose keys f6..f48. New `o.sspec_yell` clip (30 frames) plays when the cone is taken.
+- `godot/hula/scripts/fight/anim.gd`: `"yell"` added to RT_FRAME, `"cry"` added to RT_RANGE so `"len"` retimes them.
+- `godot/hula/scripts/fight/states/attack.gd`: while `move == "sspec"` calls `L.mama_cry(me, n)` every frame; while
+  `me.did.has("yelling")` the move waits for the `"yell"` frame count (28) and sspec sfx stop (yell clip has its own).
+- `godot/hula/scripts/fight/level.gd`: `mama_cry(m, n)` tears = `fx.rise_dot` at the head on every 3rd cry frame;
+  between cry[0] and cry[1] the first grounded foe within `GIFT_RANGE` 6.5 is put in `gift` state with a cone;
+  `_gift_step()` pins the cone to his right hand; `gift_handoff()` -> `mama_yell(m)` plays `sspec_yell`, sfx
+  `mama_yell` 1.25, cam kick/flash/rings/burst and `strike(..., MAMA_YELL, ...)` on foes within 3.6 or still
+  holding a cone. `attacks/mama/yell_blast.tres`: 18 dmg, bkb 58, kbg 92, angle 32, radius 3.2, "h".
+  `THROUGH` / `busy()` include gift; endings call `clear_gift()`.
+- `godot/hula/scripts/fight/states/gift.gd`: forced foe state. Runs to `mama.x + face*OFFER_X` (1.12), then holds
+  the arms-out pose (`grab` clip f4) for `OFFER_HOLD` 14 frames; either path ends in `gift_handoff`. No input.
+- `godot/hula/scripts/fight/rig_glb.gd`: her facial pose during sspec = "sad" + blink/squint; yell = "yell";
+  gift state face = "happy".
+- `godot/hula/audio/fight/mama_cry*.ogg` (3 takes) and `mama_yell*.ogg` (3 takes) from Piper TTS + ffmpeg
+  libvorbis; both registered in `level.gd _audio()`.
+- `frames_mama.tres` / `frames_cannon.tres` rebuilt with `tools/quickrig/frames.py` (`--check` clean).
+  Obsolete melee hit resource `attacks/mama/sspec.tres` stays removed; yell hit is `attacks/mama/yell_blast.tres`.
 
-QA (headless Godot 4.6.3):
-- `--import` exit 0, `--smoke` exit 0, 0 SCRIPT ERROR.
-- `qa fight mamababy` 18 PASS / 0 FAIL (adds side-B input + hit checks: `attack/sspec`, 1 bullet, target pct 10.0).
-- `qa fight cannon` 6/0; `tech` 140/0; `play` 133/0.
+QA (Godot 4.6.3):
+- `qa fight mamass` (new mode `_mamass` in `qa.gd`): 5 PASS / 0 FAIL. Captures 176 frames (30 fps) into
+  `E:\autori_work\qa_mamass_cry\`; scenes: mid range, close range, out of range (nobody comes), mirrored.
+  Checks gift + offer + yell + knockback + 18% + sounds (mama_cry, mama_yell, hit_h) or nobody for out of range.
+- `tools/jake_fight/build_mama_qa.py` rebuilt for this move: `E:\autori_work\mama_side_b.mp4` (5.87 s, 176 frames,
+  replayed sound mix `mix.wav`), `E:\autori_work\mama_side_b_sheet.jpg`, `E:\autori_work\stills\*.jpg` (16 stills).
+- `qa fight mamababy` 15/0; `qa fight cannon` 6/0; `qa fight party` 68 PASS / 1 pre-existing FAIL
+  ("each controller moves its own fighter and nobody else": F[2] walking right shoves F[3] 0.11 m, unrelated).
+- `--import` exit 0, headless `--smoke` no SCRIPT ERROR.
 
-Next: commit; pushing to `godot` waits for the user's go-ahead.
+Next: commit and push to `godot` (user's go-ahead recorded in this task).

@@ -34,7 +34,10 @@ func step(me: Fighter) -> void:
 			me.shake = 0.004 + me.charge * 0.0001; me.vel.x = move_toward(me.vel.x, 0.0, me.ST.fric * me.DT)
 			return
 		me.charge = -maxf(me.charge, 0.001); me.cf = float(me.mv.hold); me.L.stop_sfx("smash_charge"); me.L.sfx("smash_go", me)
+	if me.move == "sspec":
+		me.L.mama_cry(me, n)
 	for s in me.mv.get("sfx", []):
+		if me.move == "sspec" and me.did.has("yelling"): break      # her yell clip runs its own sound
 		if n == int(s[0]) and int(me.cf - me.rate) < n: me.L.sfx(s[1], me)
 	for v in me.mv.get("vel", []):
 		if n == int(v[0]) and int(me.cf - me.rate) < n:
@@ -168,7 +171,9 @@ func step(me: Fighter) -> void:
 			if me._ground_actions(): return
 			if absf(s.x) > 0.35 or (s.y < -0.62 and absf(s.x) < 0.6):
 				me.act("idle"); me._steer(); return
-	if me.mv.has("end") and n >= int(me.mv.end): me.move_over = true      # shorter follow-through than the full clip (Melee-parity lockouts)
+	if me.move == "sspec" and me.did.has("yelling"):
+		if n >= int(me.mv.get("yell", 28)): me.move_over = true      # yell clip ran its course
+	elif me.mv.has("end") and n >= int(me.mv.end) and not (me.move == "sspec" and me.did.get("ss_wait", false)): me.move_over = true      # shorter follow-through than the full clip (Melee-parity lockouts)
 	if me.move_over:
 		if me.whiff_paid and me.whiff_extra > 0 and me.whiff_lag == 0:
 			me.whiff_lag = me.whiff_extra; me.whiff_extra = 0
