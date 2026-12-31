@@ -16,35 +16,35 @@ static func clips() -> Dictionary:
 	o.jab3["end"] = 28      # same 28-frame jab finisher as Jake (clip sheet runs longer)
 	var S := Jm.stance()
 	# ---- snappy up-attacks
-	o.utilt = {"sfx": [[3, "whoosh_m"], [5, "autori_slap"]], "tr": [["RH", 3, 10]],
+	o.utilt = {"hb": [[4, 10]], "sfx": [[3, "whoosh_m"], [5, "autori_slap"]], "tr": [["RH", 3, 10]],
 		"clip": A.clip(S, [[0, {}], [3, {"p": V(0, -.26, .02), "pr": V(12, -38, 0), "sp": V(12, -10, 0), "rh": V(.22, -.56, .24), "lh": V(.36, -.32, .12)}, "o"], [5, {"p": V(0, .06, .06), "pr": V(-10, 30, 0), "sp": V(-14, 14, 0), "ch": V(-8, 12, 0), "hd": V(-22, 0, 8), "rh": V(-.06, .96, .34), "er": .4, "lh": V(.42, -.34, .06), "sy": 1.07}, "x"], [10, {"rh": V(-.20, .94, .18), "sy": 1.0}], [22, {}]], false, 1)}
-	o.uair = {"land": 5, "air": true, "sfx": [[3, "whoosh_m"]], "tr": [["RF", 3, 12]],
+	o.uair = {"hb": [[5, 11]], "land": 5, "air": true, "sfx": [[3, "whoosh_m"]], "tr": [["RF", 3, 12]],
 		"clip": A.clip(S, [[0, {}], [3, {"pr": V(8, -20, 0), "sp": V(12, 0, 0), "rf": V(.05, .36, -.10), "lf": V(.04, .34, .16), "lh": V(.45, .35, .1), "rh": V(.45, .35, -.1)}, "o"], [5, {"pr": V(-34, 24, 0), "sp": V(-20, 8, 0), "hd": V(-20, 0, 0), "rf": V(-.04, .98, .58), "ar": -45, "lf": V(.04, .16, -.18), "lh": V(.60, .42, .05), "rh": V(.58, .38, -.05), "sy": 1.06}, "x"], [11, {"rf": V(-.10, .94, .22), "pr": V(-38, 36, 0), "sy": 1.0}], [25, {"pr": V(4, -22, 0), "sp": V(4, 0, 0), "lh": V(.7, .4, .2), "rh": V(.7, .3, 0)}]], false, 1)}
 	# ---- runway catwalk strut slap (replaces Jake's belly slide)
-	o.dashatk = {"sfx": [[4, "whoosh_m"], [7, "autori_slap"]], "tr": [["RH", 5, 16]], "vel": [[4, 11.2, null], [17, 2.5, null]],
+	o.dashatk = {"hb": [[7, 16]], "sfx": [[4, "whoosh_m"], [7, "autori_slap"]], "tr": [["RH", 5, 16]], "vel": [[4, 11.2, null], [17, 2.5, null]],
 		"clip": A.clip(S, [[0, {}], [4, {"p": V(0, -.06, .04), "pr": V(-6, -54, 8), "sp": V(-6, -18, 0), "rh": V(.66, .28, -.28), "lh": V(.38, -.36, .10), "lf": V(.06, .10, .34)}, "o"], [8, {"p": V(0, -.02, .18), "pr": V(4, 34, -10), "sp": V(4, 22, 0), "ch": V(2, 26, 0), "hd": V(-6, -10, 6), "rh": V(-.28, .22, .94), "er": .35, "tr": .9, "lh": V(.48, -.24, -.22), "lf": V(.06, 0, .46), "rf": V(.08, .08, -.28)}, "x"], [16, {"rh": V(-.54, .14, .78), "pr": V(6, 44, -6)}], [30, {}]], false, 1)}
 	# ---- stiletto heel dive spike (replaces Jake's belly flop)
-	o.dair = {"land": 14, "air": true, "sfx": [[7, "whoosh_h"], [11, "autori_kick"]], "tr": [["RF", 8, 22]], "vel": [[2, 0.0, 5.2], [10, 1.5, -18.0]],
+	o.dair = {"hb": [[9, 21]], "land": 14, "air": true, "sfx": [[7, "whoosh_h"], [11, "autori_kick"]], "tr": [["RF", 8, 22]], "vel": [[2, 0.0, 5.2], [10, 1.5, -18.0]],
 		"clip": A.clip(S, [[0, {}], [7, {"p": V(0, .06, 0), "pr": V(-14, -20, 0), "sp": V(-10, 0, 0), "rf": V(.04, .56, .24), "lf": V(.05, .44, -.10), "lh": V(.55, .48, .10), "rh": V(.55, .48, -.10)}, "o"], [10, {"p": V(0, .0, .04), "pr": V(18, 12, 0), "sp": V(16, 0, 0), "hd": V(24, 0, 0), "rf": V(-.02, -.16, .24), "ar": -50, "lf": V(.08, .48, -.22), "lh": V(.62, .56, -.10), "rh": V(.62, .56, -.15), "sy": 1.08}, "x"], [22, {"rf": V(-.02, -.14, .20)}], [36, {"sy": 1.0}]], false, 1)}
 	# ---- unique smashes (planted in place)
 	# fsmash: Dramatic Hip Bump & Disco Flourish
-	o.fsmash = {"hold": 11, "smash": true, "iasa": 32, "sfx": [[12, "whoosh_h"], [13, "autori_hip"], [12, "autori_v_ole"]], "tr": [["PE", 12, 22], ["RH", 12, 22]],
+	o.fsmash = {"hb": [[13, 22], [13, 22]], "hold": 11, "smash": true, "iasa": 32, "sfx": [[12, "whoosh_h"], [13, "autori_hip"], [12, "autori_v_ole"]], "tr": [["PE", 12, 22], ["RH", 12, 22]],
 		"clip": A.clip(S, [[0, {}], [6, {"p": V(0, -.14, -.14), "pr": V(6, -80, -14), "sp": V(4, -20, 0), "hd": V(0, 40, 0), "lh": V(.36, -.34, .18), "rh": V(.52, .34, -.26)}, "o"], [11, {"p": V(0, -.18, -.20), "pr": V(8, -90, -18), "rh": V(.56, .42, -.30)}], [14, {"p": V(0, -.08, .30), "pr": V(-14, 70, 24), "sp": V(-16, 20, -12), "ch": V(-10, 22, 0), "hd": V(-10, -24, 10), "rh": V(-.16, .74, .68), "lh": V(.42, -.40, -.12), "lf": V(.08, 0, .44), "rf": V(.06, .08, -.32), "sy": 1.06}, "x"], [22, {"p": V(0, -.10, .32), "rh": V(-.24, .78, .62), "sy": 1.0}], [38, {}]], false, 2)}
 	# usmash: Stiletto Overhead High Kick
-	o.usmash = {"hold": 9, "smash": true, "iasa": 29, "sfx": [[10, "whoosh_h"], [11, "autori_kick"], [11, "autori_v_upa"]], "tr": [["RF", 10, 20]],
+	o.usmash = {"hb": [[11, 19]], "hold": 9, "smash": true, "iasa": 29, "sfx": [[10, "whoosh_h"], [11, "autori_kick"], [11, "autori_v_upa"]], "tr": [["RF", 10, 20]],
 		"clip": A.clip(S, [[0, {}], [9, {"p": V(0, -.36, .0), "pr": V(18, -28, 0), "sp": V(18, 0, 0), "lh": V(.30, -.46, .20), "rh": V(.30, -.46, -.20), "sy": .92}, "o"], [12, {"dy": .22, "p": V(0, .06, .06), "pr": V(-38, 22, 0), "sp": V(-22, 10, 0), "hd": V(-26, 0, 0), "rf": V(-.04, 1.05, .44), "ar": -56, "lf": V(.06, 0, .08), "lh": V(.58, .34, -.12), "rh": V(.58, .34, -.18), "sy": 1.10}, "x"], [19, {"dy": .12, "rf": V(-.08, 1.00, .14), "sy": 1.0}], [28, {"dy": 0.0, "p": V(0, -.14, 0), "rf": V(.06, .18, .12)}], [42, {}]], false, 2)}
 	# dsmash: Stiletto Stomp Split
-	o.dsmash = {"hold": 8, "smash": true, "iasa": 33, "quake_at": 13, "sfx": [[9, "whoosh_h"], [13, "thud"], [12, "autori_stomp"]], "tr": [["RF", 10, 22], ["LF", 10, 22]],
+	o.dsmash = {"hb": [[11, 22], [11, 22]], "hold": 8, "smash": true, "iasa": 33, "quake_at": 13, "sfx": [[9, "whoosh_h"], [13, "thud"], [12, "autori_stomp"]], "tr": [["RF", 10, 22], ["LF", 10, 22]],
 		"clip": A.clip(S, [[0, {}], [8, {"p": V(0, -.10, 0), "pr": V(-10, -24, 0), "sp": V(-8, 0, 0), "rf": V(.10, .62, .22), "lh": V(.50, .44, .12), "rh": V(.50, .44, -.12), "sy": 1.06}, "o"], [12, {"p": V(0, -.48, .02), "pr": V(14, 0, 0), "sp": V(12, 0, 0), "hd": V(-6, 0, 0), "lf": V(.42, 0, .38), "rf": V(.42, 0, -.38), "lh": V(.64, .16, .20), "rh": V(.64, .16, -.20), "sy": .88}, "x"], [22, {"p": V(0, -.46, .02), "sy": .94}], [32, {"p": V(0, -.18, 0), "sy": 1.0}], [44, {}]], false, 2)}
 	# ---- specials (B/X): 100% Jeff
 	# Neutral B: Diva Spotlight Flash (Vogue pose shockwave that reflects projectiles & pops close foes!)
-	o.neutral = {"any": true, "land": 8, "diva_flash": 8, "sfx": [[4, "whoosh_s"], [8, "autori_flash"], [7, "autori_v_ole"]], "tr": [["RH", 7, 16], ["LH", 7, 16]],
+	o.neutral = {"hb": [[10, 16]], "end": 38, "any": true, "land": 8, "diva_flash": 8, "sfx": [[4, "whoosh_s"], [8, "autori_flash"], [7, "autori_v_ole"]], "tr": [["RH", 7, 16], ["LH", 7, 16]],
 		"clip": A.clip(S, [[0, {}], [6, {"p": V(0, -.14, 0), "pr": V(8, -42, -10), "sp": V(6, -14, 0), "lh": V(.22, .44, .32), "rh": V(.22, .44, .28), "sy": .92}, "o"], [9, {"p": V(0, .06, 0), "pr": V(-12, 18, 12), "sp": V(-12, 12, 0), "hd": V(-10, -14, 12), "rh": V(.78, .76, .22), "lh": V(.78, -.28, -.18), "sy": 1.12}, "x"], [18, {"rh": V(.72, .72, .18), "sy": 1.0}], [30, {}]], false, 1.2)}
 	# Side B: Blown Heart Kiss projectile
 	o.sspec = {"any": true, "land": 8, "proj": [12, "kiss"], "sfx": [[4, "whoosh_s"], [8, "autori_kiss"], [9, "autori_v_besito"]],
 		"clip": A.clip(S, [[0, {}], [7, {"p": V(0, -.06, .02), "pr": V(-6, -24, 0), "sp": V(-8, 6, 0), "hd": V(-6, -12, 8), "rh": V(-.04, .46, .28), "er": 1.2, "tr": -.5, "lh": V(.38, -.42, .08)}, "o"], [12, {"p": V(0, -.04, .12), "pr": V(-8, 8, 0), "sp": V(-6, 12, 0), "hd": V(-10, -4, 6), "rh": V(-.06, .34, .92), "er": .2, "tr": .6, "lh": V(.40, -.44, -.04), "sy": 1.04}, "x"], [20, {"rh": V(-.04, .30, .86), "sy": 1.0}], [32, {}]], false, 1)}
 	# Up B: Disco Confetti Cannon-Vault — fires a downward rainbow confetti cannonball & backflips skyward in a disco star trail!
-	o.rise = {"land": 18, "air": true, "helpless": true, "inv": [1, 5], "disco_jet": [5, 26], "proj": [5, "jeff_confetti"], "sfx": [[2, "whoosh_h"], [5, "autori_cannon"], [7, "autori_v_arriba"]], "tr": [["RF", 5, 26], ["LF", 5, 26]], "vel": [[5, null, 25.0]],
+	o.rise = {"hb": [[7, 23]], "land": 18, "air": true, "helpless": true, "inv": [1, 5], "disco_jet": [5, 26], "proj": [5, "jeff_confetti"], "sfx": [[2, "whoosh_h"], [5, "autori_cannon"], [7, "autori_v_arriba"]], "tr": [["RF", 5, 26], ["LF", 5, 26]], "vel": [[5, null, 25.0]],
 		"clip": A.clip(S, [[0, {}], [4, {"p": V(0, -.36, 0), "pr": V(24, -12, 0), "sp": V(22, 0, 0), "lh": V(.34, -.46, -.28), "rh": V(.34, -.46, -.28), "sy": .9}, "o"], [8, {"p": V(0, .08, 0), "pr": V(-16, 0, 0), "sp": V(-16, 0, 0), "hk": .3, "fl": V(-80, 0, 0), "rf": V(-.02, .80, .54), "lf": V(.04, .48, -.20), "lh": V(.62, .48, .05), "rh": V(.62, .48, -.05), "sy": 1.08}, "x"], [18, {"fl": V(-220, 0, 0), "rf": V(-.02, .84, .42)}, "l"], [28, {"fl": V(-360, 0, 0), "hk": 1.0, "sy": 1.0}, "o"], [42, {"fl": V(-360, 0, 0)}]], false, 1)}
 	# Down X: Jeff's Infamous Turd Drop & Stink Cloud (from boss.gd E1!)
 	o.dspec = {"any": true, "land": 10, "proj": [14, "jeff_turd"], "sfx": [[4, "autori_v_ijole"], [14, "autori_turd"]],

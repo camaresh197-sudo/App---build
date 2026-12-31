@@ -689,7 +689,7 @@ func _jeffb(L) -> void:
 	for i in 60:
 		L.tick(DT)
 		if jf.st == "attack": n_whiff = i + 1
-	ck("jeff neutral B lasts 44 frames (+30% over 34)", n_whiff == 44, "attack ticks %d" % n_whiff)
+	ck("jeff neutral B lasts 53 frames (+20% over 44)", n_whiff == 53, "attack ticks %d" % n_whiff)
 	print("JEFFB %s" % L.qa_info())
 	L._clear_beams()
 func _perf(L) -> void:

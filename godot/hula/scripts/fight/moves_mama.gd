@@ -41,25 +41,25 @@ static func clips() -> Dictionary:
 	Jm.jog(o, S)      # not Jake's sprint
 	o.walk = waddle(S); o.walk_born = sashay(S)
 	# ---- snappy up-attacks
-	o.utilt = {"sfx": [[3, "whoosh_m"], [5, "slap"]], "tr": [["LH", 3, 10]],
+	o.utilt = {"hb": [[4, 10]], "sfx": [[3, "whoosh_m"], [5, "slap"]], "tr": [["LH", 3, 10]],
 		"clip": A.clip(S, [[0, {}], [3, {"p": V(0, -.26, .02), "pr": V(12, -24, 0), "sp": V(12, 8, 0), "lh": V(.14, -.58, .20), "rh": V(.36, -.44, .12)}, "o"], [5, {"p": V(0, .06, .06), "pr": V(-10, -40, 0), "sp": V(-14, -10, 0), "hd": V(-22, -6, 8), "lh": V(-.04, .95, .36), "rh": V(.36, -.44, .12), "sy": 1.07}, "x"], [10, {"lh": V(-.12, .94, .18), "sy": 1.0}], [23, {}]], false, 1)}
-	o.uair = {"land": 5, "air": true, "sfx": [[3, "whoosh_m"], [5, "slap"]], "tr": [["RH", 3, 12], ["LH", 3, 12]],
+	o.uair = {"hb": [[5, 11]], "land": 5, "air": true, "sfx": [[3, "whoosh_m"], [5, "slap"]], "tr": [["RH", 3, 12], ["LH", 3, 12]],
 		"clip": A.clip(S, [[0, {}], [3, {"p": V(0, -.04, 0), "pr": V(12, -30, 0), "sp": V(12, 0, 0), "rh": V(.34, -.30, .24), "lh": V(.34, -.30, .24)}, "o"], [5, {"p": V(0, .08, .04), "pr": V(-14, 24, 0), "sp": V(-16, 12, 0), "hd": V(-32, 0, 8), "rh": V(-.06, .96, .28), "lh": V(.18, .92, .12), "sy": 1.08}, "x"], [11, {"rh": V(-.16, .92, .06), "sy": 1.0}], [25, {}]], false, 1)}
 	# ---- running high-knee / hip ram (replaces Jake's belly slide)
-	o.dashatk = {"sfx": [[4, "whoosh_m"], [7, "slap"]], "tr": [["RK", 5, 16]], "vel": [[4, 11.4, null], [17, 2.2, null]],
+	o.dashatk = {"hb": [[7, 16]], "sfx": [[4, "whoosh_m"], [7, "slap"]], "tr": [["RK", 5, 16]], "vel": [[4, 11.4, null], [17, 2.2, null]],
 		"clip": A.clip(S, [[0, {}], [4, {"p": V(0, -.12, 0), "pr": V(14, -22, 0), "rf": V(.04, .34, -.14), "lh": V(.34, -.36, .16), "rh": V(.42, .10, -.20)}, "o"], [8, {"p": V(0, .06, .20), "pr": V(-16, 26, 0), "sp": V(-8, 10, 0), "rf": V(-.02, .68, .54), "ar": 52, "lf": V(.04, .12, -.34), "rh": V(-.04, .30, .74), "lh": V(.46, -.28, -.16), "sy": 1.05}, "x"], [16, {"rf": V(-.04, .60, .48), "sy": 1.0}], [30, {}]], false, 1)}
 	# ---- double-stomp axe kick (replaces Jake's belly flop)
-	o.dair = {"land": 14, "air": true, "sfx": [[7, "whoosh_h"], [11, "thud"]], "tr": [["RF", 8, 22], ["LF", 8, 22]], "vel": [[2, 0.0, 5.4], [10, 0.5, -18.5]],
+	o.dair = {"hb": [[9, 21]], "land": 14, "air": true, "sfx": [[7, "whoosh_h"], [11, "thud"]], "tr": [["RF", 8, 22], ["LF", 8, 22]], "vel": [[2, 0.0, 5.4], [10, 0.5, -18.5]],
 		"clip": A.clip(S, [[0, {}], [7, {"p": V(0, .08, 0), "pr": V(-18, 0, 0), "rf": V(.08, .60, .24), "lf": V(.08, .56, .20), "lh": V(.52, .48, .12), "rh": V(.52, .48, -.12)}, "o"], [10, {"p": V(0, -.04, .04), "pr": V(22, 0, 0), "sp": V(18, 0, 0), "hd": V(26, 0, 0), "rf": V(.04, -.16, .20), "lf": V(.04, -.16, .12), "lh": V(.58, .54, -.16), "rh": V(.58, .54, -.16), "sy": 1.08}, "x"], [22, {}], [36, {"sy": 1.0}]], false, 1)}
 	# ---- unique smashes (planted in place)
 	# fsmash: Double-Handed Sassy Shove & Hair-Flip Slap
-	o.fsmash = {"hold": 11, "smash": true, "iasa": 32, "sfx": [[12, "whoosh_h"], [14, "slap"]], "tr": [["RH", 12, 22], ["LH", 12, 22]],
+	o.fsmash = {"hb": [[13, 22], [13, 22]], "hold": 11, "smash": true, "iasa": 32, "sfx": [[12, "whoosh_h"], [14, "slap"]], "tr": [["RH", 12, 22], ["LH", 12, 22]],
 		"clip": A.clip(S, [[0, {}], [6, {"p": V(0, -.12, -.12), "pr": V(6, -64, 0), "sp": V(6, -24, 0), "lh": V(.42, .18, -.32), "rh": V(.48, .24, -.44), "hd": V(0, 16, 8)}, "o"], [11, {"p": V(0, -.18, -.18), "pr": V(8, -72, 0), "rh": V(.52, .26, -.52)}], [14, {"p": V(0, -.14, .26), "pr": V(14, 42, 0), "sp": V(12, 20, 0), "hd": V(-10, -24, -10), "rh": V(-.06, .16, .98), "lh": V(.08, .14, .92), "er": .7, "el": .7, "lf": V(.08, 0, .48), "rf": V(.08, .08, -.28), "sy": 1.06}, "x"], [22, {"rh": V(-.20, .10, .92), "sy": 1.0}], [38, {}]], false, 2)}
 	# usmash: Overhead Jazz-Hands Pop
-	o.usmash = {"hold": 9, "smash": true, "iasa": 29, "sfx": [[10, "whoosh_h"], [12, "slap"]], "tr": [["LH", 10, 20], ["RH", 10, 20]],
+	o.usmash = {"hb": [[11, 19], [11, 19]], "hold": 9, "smash": true, "iasa": 29, "sfx": [[10, "whoosh_h"], [12, "slap"]], "tr": [["LH", 10, 20], ["RH", 10, 20]],
 		"clip": A.clip(S, [[0, {}], [9, {"p": V(0, -.36, 0), "pr": V(16, -16, 0), "sp": V(16, 0, 0), "lh": V(.44, -.44, .18), "rh": V(.44, -.44, .14), "sy": .92}, "o"], [12, {"p": V(0, .08, .04), "pr": V(-14, 0, 0), "sp": V(-16, 0, 0), "hd": V(-30, 0, 0), "lh": V(.32, .96, .20), "rh": V(.32, .96, .20), "gl": .0, "gr": .0, "sy": 1.12}, "x"], [19, {"lh": V(.42, .92, .12), "rh": V(.42, .92, .12), "sy": 1.0}], [30, {"p": V(0, -.16, 0)}], [42, {}]], false, 2)}
 	# dsmash: Low Sassy Spin Sweep
-	o.dsmash = {"hold": 9, "smash": true, "iasa": 34, "sfx": [[10, "whoosh_h"], [17, "whoosh_m"]], "tr": [["RF", 10, 24], ["LF", 10, 24]],
+	o.dsmash = {"hb": [[11, 24]], "hold": 9, "smash": true, "iasa": 34, "sfx": [[10, "whoosh_h"], [17, "whoosh_m"]], "tr": [["RF", 10, 24], ["LF", 10, 24]],
 		"clip": A.clip(S, [[0, {}], [9, {"p": V(0, -.40, 0), "pr": V(16, -50, 0), "sp": V(16, -14, 0), "lh": V(.36, -.44, .16), "rh": V(.36, -.44, -.16), "sy": .92}, "o"], [12, {"p": V(0, -.44, .02), "pr": V(10, 20, 0), "rf": V(.04, .08, .92), "ar": -10, "lf": V(.12, 0, -.12), "fl": V(0, 60, 0)}, "x"], [24, {"fl": V(0, 360, 0), "rf": V(.04, .08, .88)}, "l"], [32, {"fl": V(0, 360, 0), "p": V(0, -.20, 0), "sy": 1.0}, "o"], [44, {"fl": V(0, 360, 0)}]], false, 2)}
 	# ---- specials (X): 100% Trashy Mama
 	# Neutral X: Give Birth (authentic strain & arrival pop — ZERO throw-up sound!)
@@ -83,13 +83,13 @@ static func clips() -> Dictionary:
 			[58, {"hd": V(20, -22, 6), "rh": V(.30, -.40, .24), "er": .8, "tr": -.4}, "s"],
 			[66, {"p": V(0, -.09, 0), "pr": V(2, -30, 0), "sp": V(4, -6, 0), "ch": V(8, -4, 0), "hd": V(6, -14, 0), "hk": 1.0, "lh": V(-.02, .02, .58), "rh": V(-.08, -.02, .46), "el": .45, "er": .5, "tl": .1, "tr": .1, "gl": .85, "gr": .85, "lf": V(.08, 0, .22), "rf": V(.10, 0, -.22), "ar": 4, "yl": 10, "yr": 40, "sy": 1.0}, "s"]], false, 1.1)}
 	# Side X: Sassy Hip-Check & Backhand Dash
-	o.sspec = {"any": true, "land": 10, "sfx": [[4, "whoosh_h"], [9, "slap"]], "tr": [["PE", 7, 19], ["RH", 7, 19]], "vel": [[7, 12.2, 1.2], [20, 2.0, null]],
+	o.sspec = {"hb": [[9, 19]], "any": true, "land": 10, "sfx": [[4, "whoosh_h"], [9, "slap"]], "tr": [["PE", 7, 19], ["RH", 7, 19]], "vel": [[7, 12.2, 1.2], [20, 2.0, null]],
 		"clip": A.clip(S, [[0, {}], [6, {"p": V(0, -.12, -.08), "pr": V(4, -76, -12), "sp": V(4, -22, 0), "rh": V(.64, .22, -.34), "lh": V(.38, -.40, .14)}, "o"], [10, {"p": V(0, -.04, .26), "pr": V(-10, 62, 18), "sp": V(-10, 24, 0), "hd": V(-6, -24, 8), "rh": V(-.30, .16, .92), "lh": V(.46, -.36, -.16), "lf": V(.08, .08, .38), "rf": V(.08, .12, -.28), "sy": 1.06}, "x"], [20, {"rh": V(-.48, .10, .78), "sy": 1.0}], [34, {}]], false, 1)}
 	# Up B: Heart-Kiss Teleport — blows a kiss, vanishes in pink hearts, blinks in aimed direction, and pops out with a shockwave!
-	o.rise = {"land": 18, "air": true, "helpless": true, "inv": [1, 18], "warp": [8, 16, 5.8], "sfx": [[2, "moan"], [8, "whoosh_h"], [16, "slap"]], "tr": [["LH", 16, 26], ["RH", 16, 26]],
+	o.rise = {"hb": [[6, 23], [6, 23]], "end": 42, "land": 18, "air": true, "helpless": true, "inv": [1, 18], "warp": [8, 16, 5.8], "sfx": [[2, "moan"], [8, "whoosh_h"], [16, "slap"]], "tr": [["LH", 16, 26], ["RH", 16, 26]],
 		"clip": A.clip(S, [[0, {}], [5, {"p": V(0, -.06, .02), "pr": V(-6, -18, 0), "hd": V(-6, -12, 8), "rh": V(-.02, .46, .26), "er": 1.2, "lh": V(.38, -.42, .08), "sy": .94}, "o"], [16, {"p": V(0, .10, 0), "pr": V(-14, 0, 0), "sp": V(-14, 0, 0), "hd": V(-18, 0, 8), "lh": V(.84, .64, .18), "rh": V(.84, .64, -.18), "gl": .0, "gr": .0, "sy": 1.12}, "x"], [26, {"lh": V(.68, .50, .12), "rh": V(.68, .50, -.12), "sy": 1.0}, "o"], [38, {}]], false, 1)}
 	# Down X: Tantrum Heel Stomp Quake
-	o.dspec = {"land": 10, "quake_at": 13, "sfx": [[5, "whoosh_m"], [13, "quake"], [13, "thud"]], "tr": [["RF", 8, 18]],
+	o.dspec = {"hb": [[12, 18]], "land": 10, "quake_at": 13, "sfx": [[5, "whoosh_m"], [13, "quake"], [13, "thud"]], "tr": [["RF", 8, 18]],
 		"clip": A.clip(S, [[0, {}], [7, {"p": V(0, -.04, 0), "pr": V(-10, -16, 0), "lh": V(.36, -.44, .16), "rh": V(.36, -.44, .12), "rf": V(.10, .58, .22), "sy": 1.06}, "o"], [13, {"p": V(0, -.36, .04), "pr": V(14, -14, 0), "sp": V(14, 0, 0), "hd": V(14, -10, 0), "lh": V(.42, -.42, .18), "rh": V(.42, -.42, .14), "rf": V(.12, 0, .26), "lf": V(.12, 0, -.20), "sy": .88}, "x"], [22, {"p": V(0, -.20, .02), "sy": .98}], [34, {}]], false, 1)}
 	# Down X while the baby is out on the cord: snip the umbilical cord (level.cut_cord spawns the crib)
 	o.cordcut = {"end": 25, "cut_cord": 8, "sfx": [[4, "whoosh_s"], [8, "click"], [10, "whoosh_s"]],
@@ -110,7 +110,7 @@ static func clips() -> Dictionary:
 			[34, {"p": V(0, -.04, 0), "pr": V(2, -4, 0), "sp": V(0, 0, 0), "ch": V(2, 0, 0), "hd": V(14, -14, 4), "lh": V(.18, -.10, .34), "rh": V(.18, -.10, .34), "el": .7, "er": .7, "gl": .2, "gr": .2, "hk": .6}],
 			[42, {}]], false, 2.0)}
 	# Born Down X: Twerk (four bouncing hip pops, hits on both sides)
-	o.twerk = {"end": 47, "sfx": [[7, "whoosh_s"], [9, "slap"], [16, "whoosh_s"], [23, "whoosh_s"], [30, "slap"]],
+	o.twerk = {"hb": [[9, 12], [16, 19], [23, 26], [30, 34]], "end": 47, "sfx": [[7, "whoosh_s"], [9, "slap"], [16, "whoosh_s"], [23, "whoosh_s"], [30, "slap"]],
 		"clip": A.clip(S, [[0, {}],
 			[5, {"p": V(0, -.16, -.02), "pr": V(30, -8, 0), "sp": V(10, 2, 0), "ch": V(8, 4, 0), "hd": V(4, 10, 4), "hk": .8, "lh": V(.26, -.42, .26), "rh": V(.26, -.42, .26), "el": .7, "er": .7, "lf": V(.14, 0, .12), "rf": V(.14, 0, -.12), "yl": 24, "yr": 34}, "o"],
 			[9, {"p": V(0, -.14, -.10), "pr": V(34, -16, 0), "sp": V(8, 8, 0), "ch": V(4, 10, 0), "hd": V(0, 14, 6), "sy": 1.08, "hk": .7}, "x"],
