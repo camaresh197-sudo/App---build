@@ -516,7 +516,7 @@ func fire_proj(b, kind: String) -> void:
 			col = Color("5a3418").lerp(Color("76a83a"), c * .45)
 			v = Vector2(b.face * lerpf(11.5, 25.0, c), lerpf(4.8, 1.8, c)); g = lerpf(20.0, 4.0, c); life = 1.6; hit_sfx = "splat"
 			burst_r = lerpf(0.0, 1.5, c) if c > 0.5 else 0.0
-			atk = _proj_atk(lerpf(7.0, 22.0, c), lerpf(34.0, 62.0, c), lerpf(50.0, 96.0, c), lerpf(48.0, 34.0, c), lerpf(0.28, 0.56, c), "h" if c > 0.4 else "m", "goo")
+			atk = _proj_atk(lerpf(5.0, 18.0, c), lerpf(18.0, 30.0, c), lerpf(25.0, 46.0, c), lerpf(48.0, 34.0, c), lerpf(0.28, 0.56, c), "h" if c > 0.4 else "m", "goo")
 			var sc := lerpf(0.85, 1.9, c)
 			var capc := CapsuleMesh.new(); capc.radius = .10 * sc; capc.height = .32 * sc; mk.call(capc, col, Vector3.ZERO, Vector3(0, 0, .4), c * .5)
 			if c > 0.5:
@@ -539,7 +539,7 @@ func diva_flash(b) -> void:      # Jeff Neutral B: Vogue spotlight shockwave tha
 	for q in bullets:
 		if q.by != b and (q.p as Vector2).distance_to(c) < 2.2:
 			_return_shot(q, b)
-	var atk := _proj_atk(8.0, 44.0, 64.0, 72.0, 1.9, "m")
+	var atk := _proj_atk(6.0, 35.0, 30.0, 72.0, 1.9, "m")
 	for o in foes(b):
 		if o.st in ["dead", "scene", "float"] or o.inv > 0: continue
 		if o._mid().distance_to(c) < 2.1: strike(b, o, atk, 1 if o.pos.x >= b.pos.x else -1, o._mid(), "", false)
@@ -605,7 +605,7 @@ func rainbow_beam(b) -> void:      # Jeff Neutral B: one-handed wrist blast — 
 	beams.append({"n": root, "life": .42, "max": .42, "by": b, "dir": dir, "x": start.x, "y": start.y, "reach": reach, "cols": cols})
 	for c in cols: fx.burst(start, c, 2, 5.5)
 	cam_kick(.22); flash = maxf(flash, .28); flash_c = Color("ffe93b")
-	var atk := _proj_atk(13.0, 38.0, 72.0, 24.0, 0.42, "h")
+	var atk := _proj_atk(8.0, 22.0, 30.0, 35.0, 0.42, "h")
 	for o in foes(b):
 		if o.st in ["dead", "scene", "float"]: continue
 		o.hurtbox.refresh(o.rig.pts)
