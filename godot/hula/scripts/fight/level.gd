@@ -478,14 +478,14 @@ func _proj_atk(dmg: float, bkb: float, kbg: float, ang: float, rad: float, eff :
 	a.damage = dmg; a.base_knockback = bkb; a.knockback_growth = kbg; a.launch_angle = ang; a.radius = rad; a.effect = eff; a.how = how
 	return a
 func fire_proj(b, kind: String) -> void:
-	var col := Color("ff5fae"); var v := Vector2(b.face * 14.0, 0.0); var g := 0.0; var life := 1.6; var hit_sfx := "hit_m"; var burst_r := 0.0
+	var col := Color("ff5fae"); var v := Vector2(b.face * 14.0, 0.0); var g := 0.0; var life := 1.6; var hit_sfx := "hit_m"; var burst_r := 0.0; var upright := false; var vscale := 1.0
 	var p: Vector3 = b.rig.pts.get(b.nm("RH"), Vector3(b.pos.x + b.face * .5, b.pos.y + 1.3, 0))
 	var atk := _proj_atk(9.0, 38.0, 62.0, 48.0, 0.34, "m")
 	var mi := Node3D.new(); world.add_child(mi)
-	var mk := func(mesh: Mesh, c: Color, pos3 := Vector3.ZERO, rot3 := Vector3.ZERO, glow := 0.25) -> void:
+	var mk := func(mesh: Mesh, c: Color, pos3 := Vector3.ZERO, rot3 := Vector3.ZERO, glow := 0.25, sc := Vector3.ONE) -> void:
 		var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = .35
 		if glow > 0.0: m.emission_enabled = true; m.emission = c; m.emission_energy_multiplier = glow
-		var h := MeshInstance3D.new(); h.mesh = mesh; h.material_override = m; h.position = pos3; h.rotation = rot3; h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.add_child(h)
+		var h := MeshInstance3D.new(); h.mesh = mesh; h.material_override = m; h.position = pos3; h.rotation = rot3; h.scale = sc; h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.add_child(h)
 	match kind:
 		"kiss":
 			p = b.rig.pts.get("HD", Vector3(b.pos.x, b.pos.y + 1.6, 0)) + Vector3(b.face * .35, -.04, 0)
@@ -524,19 +524,39 @@ func fire_proj(b, kind: String) -> void:
 				fx.ring(_2(p), 1.0 + c * 0.9, Color("ffd224")); cam_kick(.15 + c * .25)
 			sfx("whoosh_h" if c > 0.4 else "whoosh_m", b, 1.0); fx.burst(_2(p), col, 5 + int(c * 10), 4.0 + c * 5.0)
 		"swaddle":
-			# Trashy Mama side B: a swaddled baby-doll bundle coughed up from her mouth, non-anatomical and cartoonish
+			# Trashy Mama side B: a swaddled baby DOLL coughed up from her mouth (non-anatomical, cartoon): blue blanket bundle,
+			# white swaddle bands and collar, big skin head with hair tuft, pink bow, eyes, rosy cheeks and a pacifier. Stays upright facing the camera.
 			var m3: Vector3 = b.rig.pts.get("MO", Vector3(b.pos.x, b.pos.y + 1.5, 0))
 			p = m3 + Vector3(b.face * .22, 0, 0)
-			col = Color("ffd0e4"); v = Vector2(b.face * 14.5, 3.4); g = 16.0; life = 1.6; hit_sfx = "bonk"
+			col = Color("8ecbff"); v = Vector2(b.face * 14.0, 2.0); g = 13.0; life = 1.7; hit_sfx = "bonk"; upright = true; vscale = 1.55
 			atk = _proj_atk(10.0, 40.0, 62.0, 42.0, 0.36, "m")
-			var wrap := CapsuleMesh.new(); wrap.radius = .155; wrap.height = .34
-			mk.call(wrap, Color("ffd0e4"), Vector3.ZERO, Vector3(0, 0, PI * .5), 0.12)
-			var band := CylinderMesh.new(); band.top_radius = .162; band.bottom_radius = .162; band.height = .055
-			mk.call(band, Color("fff6ec"), Vector3.ZERO, Vector3(0, 0, PI * .5), 0.08)
-			var headm := SphereMesh.new(); headm.radius = .105; headm.height = .21
-			mk.call(headm, Color("f4c9a4"), Vector3(.19, 0.0, 0), Vector3.ZERO, 0.05)
-			var capm := SphereMesh.new(); capm.radius = .108; capm.height = .15
-			mk.call(capm, Color("9fd8ff"), Vector3(.175, .045, 0), Vector3(0, 0, .35), 0.08)
+			var skin := Color("f7cfae")
+			var body := SphereMesh.new(); body.radius = .16; body.height = .32
+			mk.call(body, Color("6fb8ff"), Vector3(-.08, 0, 0), Vector3.ZERO, .03, Vector3(1.25, 1.08, .95))
+			for bx in [-.19, -.08]:
+				var wrapb := CylinderMesh.new(); wrapb.top_radius = .18; wrapb.bottom_radius = .18; wrapb.height = .045
+				mk.call(wrapb, Color("fff1df"), Vector3(bx, 0, 0), Vector3(0, 0, PI * .5), .03)
+			var neck := TorusMesh.new(); neck.inner_radius = .105; neck.outer_radius = .16
+			mk.call(neck, Color("fff1df"), Vector3(.075, .02, 0), Vector3(0, 0, PI * .5), .03)
+			var hdball := SphereMesh.new(); hdball.radius = .125; hdball.height = .25
+			mk.call(hdball, skin, Vector3(.18, .055, 0), Vector3.ZERO, .02)
+			var hair := SphereMesh.new(); hair.radius = .06; hair.height = .10
+			mk.call(hair, Color("6b4226"), Vector3(.18, .165, 0), Vector3(0, 0, -.25), 0.0, Vector3(1.25, 1.0, 1.05))
+			for sd in [-1.0, 1.0]:
+				var bow := SphereMesh.new(); bow.radius = .04; bow.height = .08
+				mk.call(bow, Color("ff4f9c"), Vector3(.18 + sd * .045, .19, 0), Vector3(0, 0, sd * .5), .06, Vector3(1.0, .65, .75))
+				var eye := SphereMesh.new(); eye.radius = .025; eye.height = .05
+				mk.call(eye, Color("2a1c22"), Vector3(.18 + sd * .047, .075, .11), Vector3.ZERO, 0.0)
+				var glint := SphereMesh.new(); glint.radius = .007; glint.height = .014
+				mk.call(glint, Color.WHITE, Vector3(.18 + sd * .047 + .007, .085, .132), Vector3.ZERO, .4)
+				var cheek := SphereMesh.new(); cheek.radius = .03; cheek.height = .06
+				mk.call(cheek, Color("ff7f9e"), Vector3(.18 + sd * .08, .026, .085), Vector3.ZERO, .06, Vector3(1.0, .75, .55))
+			var knot := SphereMesh.new(); knot.radius = .02; knot.height = .04
+			mk.call(knot, Color("ff2f86"), Vector3(.18, .19, 0), Vector3.ZERO, .08)
+			var pac := SphereMesh.new(); pac.radius = .036; pac.height = .072
+			mk.call(pac, Color("ffc21a"), Vector3(.18, .003, .116), Vector3.ZERO, .06, Vector3(1.0, 1.0, .55))
+			var ring := TorusMesh.new(); ring.inner_radius = .017; ring.outer_radius = .034
+			mk.call(ring, Color("fff1df"), Vector3(.18, .0, .15), Vector3(PI * .5, 0, 0), .1)
 			fx.burst(_2(p), Color("ffd0e4"), 8, 5.0)
 		"jeff_confetti":
 			p = b.rig.pts.get("PE", Vector3(b.pos.x, b.pos.y + .7, 0)) + Vector3(0, -.22, 0)
@@ -548,7 +568,7 @@ func fire_proj(b, kind: String) -> void:
 			fx.burst(_2(p), Color("ff5fae"), 12, 7.5)
 	mi.position = Vector3(p.x, p.y, 0.0)
 	var bcol := Color("76a83a") if kind == "jeff_turd" else col
-	bullets.append({"p": _2(p), "v": v, "g": g, "by": b, "n": mi, "life": life, "atk": atk, "col": col, "bcol": bcol, "sfx": hit_sfx, "burst": burst_r})
+	bullets.append({"p": _2(p), "v": v, "g": g, "by": b, "n": mi, "life": life, "atk": atk, "col": col, "bcol": bcol, "sfx": hit_sfx, "burst": burst_r, "upright": upright, "vscale": vscale})
 func diva_flash(b) -> void:      # Jeff Neutral B: Vogue spotlight shockwave that reflects projectiles & pops nearby foes
 	var c: Vector2 = b._mid(); fx.ring(c, 2.3, Color("ff5fae")); fx.ring(c, 1.5, Color("ffe234")); fx.burst(c, Color("ff80c8"), 14, 8.0); cam_kick(.18)
 	for q in bullets:
@@ -668,7 +688,11 @@ func _bullets() -> void:
 	for q in bullets:
 		var g: float = float(q.get("g", 0.0))
 		if g != 0.0: q.v.y -= g * DT
-		q.life -= DT; q.p += q.v * DT; (q.n as Node3D).position = Vector3(q.p.x, q.p.y, 0); (q.n as Node3D).rotation = Vector3(clock * 20.0, 0, (q.v as Vector2).angle())
+		q.life -= DT; q.p += q.v * DT; (q.n as Node3D).position = Vector3(q.p.x, q.p.y, 0)
+		if q.get("upright", false):      # swaddled baby doll: face the camera, mirror to lead the way it flies
+			var usc: float = float(q.get("vscale", 1.0))
+			(q.n as Node3D).rotation = Vector3.ZERO; (q.n as Node3D).scale = Vector3(usc if (q.v as Vector2).x >= 0.0 else -usc, usc, usc)
+		else: (q.n as Node3D).rotation = Vector3(clock * 20.0, 0, (q.v as Vector2).angle())
 		var col: Color = q.get("col", Color("ffa040"))
 		if int(q.life * 60.0) % 2 == 0: fx.add(fx.G, Vector3(q.p.x, q.p.y, 0), Vector3.ZERO, .16, .16, -.5, col, 0)
 		for o in foes(q.by):
