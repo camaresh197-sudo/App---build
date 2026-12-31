@@ -225,9 +225,9 @@ const OWN := {"jake": {"step": "jk_step", "land_h": "jk_land"}}      # fighters 
 func sfx(n: String, b = null, vol := 1.0) -> void:
 	if b and OWN.has(b.who) and snd.has(OWN[b.who].get(n, "")): n = OWN[b.who][n]
 	if not snd.has(n): return
-	var is_vox: bool = n.begins_with("jeff_") or n.begins_with("pat_") or n.begins_with("autori_v_")
+	var is_vox: bool = n.begins_with("jeff_") or n.begins_with("pat_") or n.begins_with("autori_v_") or n.begins_with("mama_")
 	if is_vox:
-		var pref := "jeff_" if n.begins_with("jeff_") else ("pat_" if n.begins_with("pat_") else "autori_v_")
+		var pref := "mama_" if n.begins_with("mama_") else ("jeff_" if n.begins_with("jeff_") else ("pat_" if n.begins_with("pat_") else "autori_v_"))
 		for c in chans:
 			if c.playing and str(c.get_meta("n", "")).begins_with(pref): c.stop()
 	var pick: AudioStreamPlayer = chans[0]
@@ -884,8 +884,16 @@ func _gift_step() -> void:
 		(q.n as Node3D).rotation = Vector3(-.25, 0.0, 0.0)
 		(q.n as Node3D).scale = Vector3.ONE * 1.45
 	gifts = gifts.filter(func(q): return q.by != null and q.by.st == "gift")
+# how long a take of the given sound is (for lines that hold a pose until the voice line finishes)
+func _snd_len(n: String) -> float:
+	var a: Array = snd.get(n, [])
+	if a.is_empty(): return 0.8
+	var t := 0.0
+	for st in a: t += (st as AudioStream).get_length()
+	return t / float(a.size())
 # Mama's side-B sob frame: call out to any foe in range. First one in is drawn in (forced "gift" state).
 func mama_cry(m, n: int) -> void:
+	if m.did.has("yelling"): return
 	var cr: Array = m.mv.get("cry", [])
 	if cr.size() >= 2 and n <= int(cr[1]) and int(n) % 3 == 0:      # tears falling
 		var eye: Vector3 = m.rig.pts.get("HD", Vector3(m.pos.x, m.pos.y + 1.45, 0.2))
@@ -905,9 +913,10 @@ func mama_cry(m, n: int) -> void:
 			o.vel = Vector2.ZERO; o.push = Vector2.ZERO; o.used = {}; o.charge = -1.0
 			o.act("gift", "run")
 			m.did["ss_wait"] = true; m.did["ss_gift"] = o.slot
+			m.did["ss_until"] = clock + _snd_len("mama_cry")      # she keeps sobbing her demand until the line finishes
 			var cn := _cone(); world.add_child(cn); gifts.append({"n": cn, "by": o})
 			sfx("click", m, 1.15)
-			say_at(o._mid() + Vector2(0, 1.5), "ICE CREAM!", Color("ffd0e8"))
+			say_at(m._mid() + Vector2(0, 1.55), "ICE CREAM!", Color("ffd0e8"))
 			fx.star(Vector2(m.pos.x, m.pos.y + 1.7), .9, Color("ffb0d8"))
 			break
 # the foe reaches her and holds the cone out: she takes it, then yells at them and blows them away
