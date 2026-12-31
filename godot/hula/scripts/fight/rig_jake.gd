@@ -20,6 +20,8 @@ var G: Array = []                  # current global transforms, skeleton space
 var ix := {}
 var bk := {}                       # back of each hand at rest
 var props := {}                    # name -> Node3D (Visor, Console, PadL, PadR, GunL, GunR)
+var laces := 0.0                  # 0..1: both hands go to the front shoe (set by fighter.gd while he ties it)
+var pull := 0.0                   # 0..1: ...drawing the loops apart
 var straps := {}                   # side -> [loop round the wrist, cord to the controller]
 var hold := {"PadL": "", "PadR": "", "GunL": "", "GunR": "", "Visor": "", "Console": ""}      # where each prop is: "", "hand", "hang", "head", "front", "visor"
 var led: Array = []                # the eyes outside the visor
@@ -165,6 +167,11 @@ func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
 		var ua: int = ix["upperarm_" + sd]; var la: int = ix["lowerarm_" + sd]; var ha: int = ix["hand_" + sd]
 		var d0 := H[la] - H[ua]; var d1 := H[ha] - H[la]; var l1 := d0.length(); var l2 := d1.length(); var h0: Vector3 = (G[ua] as Transform3D).origin
 		if grip.has(q[2]): hv = hv.lerp((sk.global_transform.affine_inverse() * (grip[q[2]][0] as Vector3) - h0) / (l1 + l2), grip[q[2]][1])
+		if laces > 0.0:      # to the laces themselves, whatever his size and however much belly is in the way
+			var front := "l" if (G[ix["ball_l"]] as Transform3D).origin.z > (G[ix["ball_r"]] as Transform3D).origin.z else "r"
+			var shoe: Vector3 = (G[ix["foot_" + front]] as Transform3D).origin.lerp((G[ix["ball_" + front]] as Transform3D).origin, .6) + Vector3(s * (.035 + .08 * pull), .05 + .05 * pull, 0)
+			var wrist: Vector3 = shoe + (h0 - shoe).normalized() * (H[ix["middle_01_" + sd]] - H[ha]).length()      # the knuckles land on it
+			hv = hv.lerp((wrist - h0) / (l1 + l2), laces)
 		var ep := A.elbow(a[30 + o], s); var r: Array = A.reach(h0, h0 + hv * (l1 + l2), l1, l2, ep)
 		if not solid.is_empty():      # the arm goes round the other one's body
 			var g0 := sk.global_transform; var gb := g0.basis.inverse(); var len: float = (H[ix["middle_01_" + sd]] - H[ha]).length()
@@ -355,7 +362,7 @@ func dress(me, L, dt: float) -> void:
 	if me.st == "attack" and me.mv.has("chili_dog"): var cd: Array = me.mv.chili_dog; dog = me.cf >= cd[0] and me.cf < cd[1]
 	if me.st == "attack" and me.mv.has("runs"): var cj: Array = me.mv.runs; jet = me.cf >= cj[0] and me.cf <= cj[1]
 	if not L.cut.on:
-		for s in ["L", "R"]: var k: String = me.nm("Gun" + s).right(1); hold["Gun" + k] = "hand" if s in gn else ""; hold["Pad" + k] = "hang" if s in gn or dog or me.st in ["grab", "hold", "pummel", "throw"] or me.clip == "lace" else "hand"      # hands free to grab or chomp a chili dog
+		for s in ["L", "R"]: var k: String = me.nm("Gun" + s).right(1); hold["Gun" + k] = "hand" if s in gn else ""; hold["Pad" + k] = "" if me.clip == "lace" else ("hang" if s in gn or dog or me.st in ["grab", "hold", "pummel", "throw"] else "hand")      # hands free to grab or chomp a chili dog
 		hide_bones["prop_chest_pistol"] = 0.0 if gn != "" else 1.0
 		hide_bones["prop_chili_dog"] = 1.0 if dog else 0.0
 		# the eyes on the visor follow how the fight is going for him

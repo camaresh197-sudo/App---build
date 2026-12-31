@@ -66,9 +66,15 @@ static func run(q, L, pics: bool) -> void:
 			q._go(L, 1)
 		var v: float = absf(j.vel.x); j.cmd.stick = Vector2.ZERO; q._go(L, 30); return v
 	_put(L, j, 0.0); var plain: float = run_at.call(); _put(L, j, 0.0); j.face = 1; j.cmd.stick = Vector2(0, -1); j.cmd.press("special"); q._go(L, 2); j.cmd.stick = Vector2.ZERO; var tying: String = j.move
-	q._go(L, 6); j.draw_pose(.016, 0.0); var P: Dictionary = j.rig.pts; var shoe: Vector3 = P["RF"] if P["RF"].x > P["LF"].x else P["LF"]; var gap := [(P["LH"] as Vector3).distance_to(shoe), (P["RH"] as Vector3).distance_to(shoe)]; var low: float = minf(P["LH"].y, P["RH"].y) - j.pos.y
-	q.ck("...with both hands on the front shoe", gap.max() < .26 and low > -.02, "%.2f and %.2f m from it, lowest hand %.2f m" % [gap[0], gap[1], low])
-	q._go(L, 39); var on: bool = j.laced > 0.0 and j.lace_cd > 800.0; var quick: float = run_at.call()
+	var worst := 0.0; var sk: Skeleton3D = j.rig.sk
+	var at := func(n: String) -> Vector3: return (sk.global_transform * sk.get_bone_global_pose(j.rig.ix[n])).origin
+	q._go(L, 6)
+	for k in 24:      # every frame of the tying, both ways round
+		q._go(L, 1); j.draw_pose(.016, 0.0); var toe := "l" if (at.call("ball_l").x - j.pos.x) * j.face > (at.call("ball_r").x - j.pos.x) * j.face else "r"
+		var shoe: Vector3 = at.call("foot_" + toe).lerp(at.call("ball_" + toe), .6) + Vector3(0, .05, 0)
+		for h_ in ["l", "r"]: if j.cf >= 8.0 and j.cf <= 33.0: worst = maxf(worst, at.call("middle_01_" + h_).distance_to(shoe))
+	q.ck("...with both hands on the front shoe's laces", worst < .17, "%.2f m at worst, the loops pulled" % worst)
+	q._go(L, 15); var on: bool = j.laced > 0.0 and j.lace_cd > 800.0; var quick: float = run_at.call()
 	q.ck("down special: he ties his shoes and runs 30% faster", tying == "lace" and on and absf(quick / plain - 1.3) < .03, "%s, %.1f then %.1f m/s" % [tying, plain, quick])
 	q._go(L, 300); q.ck("...for 5 seconds", j.laced == 0.0 and absf(float(run_at.call()) / plain - 1.0) < .03, "%.0f left" % j.laced)
 	j.pos = Vector2(0, 0); j.cmd.stick = Vector2(0, -1); j.cmd.press("special"); q._go(L, 3); j.cmd.stick = Vector2.ZERO; var no: bool = j.move != "lace"
