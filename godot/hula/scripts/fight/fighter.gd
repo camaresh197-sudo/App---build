@@ -919,6 +919,9 @@ func draw_pose(dt: float, frac := 0.0) -> void:
 	if rig.get("HYBRID"): rig.gait = move_toward(rig.gait, 0.0 if clip in ["crouch", "cjab"] or not rig.grip.is_empty() or not rig.solid.is_empty() else 1.0, dt * 10.0)
 	if rig.get("laces") != null:
 		rig.bow = laced > 0.0
-		rig.laces = clampf(minf(cf - 2.0, 39.0 - cf) / 5.0, 0.0, 1.0) if clip == "lace" else 0.0
-		rig.pull = .5 - .5 * cos((cf - 8.0) * TAU / 10.0) if clip == "lace" else 0.0
+		var t := cf if clip == "lace" else 0.0      # tight (14-28), round (36-50), bow (50-64)
+		rig.laces = clampf(minf(t - 3.0, 74.0 - t) / 7.0, 0.0, 1.0)
+		rig.pull = smoothstep(14.0, 23.0, t) - smoothstep(29.0, 36.0, t) + smoothstep(52.0, 63.0, t)
+		var turn := clampf((t - 36.0) / 14.0, 0.0, 1.0) * TAU; rig.wrap = Vector3(sin(turn) * .09, (1.0 - cos(turn)) * .06, 0.0)
+		rig.loops = t >= 47.0
 	rig.apply(a, dt if lag == 0 else 0.0001, Vector3(0, v.y, v.x * face))

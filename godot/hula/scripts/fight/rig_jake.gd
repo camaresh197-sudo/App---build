@@ -22,6 +22,8 @@ var bk := {}                       # back of each hand at rest
 var props := {}                    # name -> Node3D (Visor, Console, PadL, PadR, GunL, GunR)
 var laces := 0.0                  # 0..1: both hands go to the front shoe (set by fighter.gd while he ties it)
 var pull := 0.0                   # 0..1: ...drawing the loops apart
+var wrap := Vector3.ZERO           # his right hand going round the left, making the loop
+var loops := false                 # the loops of the bow have been made
 var bow := false                  # the bow stays on for as long as the speed does
 var lace_bits: Array = []         # [string l, string r, loop, loop]
 var straps := {}                   # side -> [loop round the wrist, cord to the controller]
@@ -177,7 +179,7 @@ func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
 		var d0 := H[la] - H[ua]; var d1 := H[ha] - H[la]; var l1 := d0.length(); var l2 := d1.length(); var h0: Vector3 = (G[ua] as Transform3D).origin
 		if grip.has(q[2]): hv = hv.lerp((sk.global_transform.affine_inverse() * (grip[q[2]][0] as Vector3) - h0) / (l1 + l2), grip[q[2]][1])
 		if laces > 0.0:      # to the laces themselves, whatever his size and however much belly is in the way
-			var shoe := knot(_front()) + Vector3(s * (.04 + .12 * pull), .02 + .09 * pull, 0)
+			var shoe := knot(_front()) + Vector3(s * (.04 + .12 * pull), .02 + .09 * pull, 0) + (wrap if s < 0.0 else Vector3.ZERO)
 			var wrist: Vector3 = shoe + (h0 - shoe).normalized() * (H[ix["middle_01_" + sd]] - H[ha]).length()      # the knuckles land on it
 			hv = hv.lerp((wrist - h0) / (l1 + l2), laces)
 		var ep := A.elbow(a[30 + o], s); var r: Array = A.reach(h0, h0 + hv * (l1 + l2), l1, l2, ep)
@@ -322,7 +324,7 @@ func _laces() -> void:
 	for i in 2:
 		var s: MeshInstance3D = lace_bits[i]; s.visible = tying
 		if tying: _rod(s, k, (G[ix["index_02_" + ("l" if i == 0 else "r")]] as Transform3D).origin)
-		var o: MeshInstance3D = lace_bits[2 + i]; o.visible = tying or bow; var x := 1.0 if i == 0 else -1.0
+		var o: MeshInstance3D = lace_bits[2 + i]; o.visible = loops or bow; var x := 1.0 if i == 0 else -1.0
 		o.transform = Transform3D(Basis(Vector3(0, 0, 1), x * .35) * Basis.from_scale(Vector3(1.0, 1.0, .6)), k + Vector3(x * .036, .012, 0))
 
 func _rod(mi: MeshInstance3D, from: Vector3, to: Vector3) -> void:

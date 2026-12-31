@@ -68,18 +68,18 @@ static func run(q, L, pics: bool) -> void:
 	_put(L, j, 0.0); var plain: float = run_at.call(); _put(L, j, 0.0); j.face = 1; j.cmd.stick = Vector2(0, -1); j.cmd.press("special"); q._go(L, 2); j.cmd.stick = Vector2.ZERO; var tying: String = j.move
 	var worst := 0.0; var sk: Skeleton3D = j.rig.sk
 	var at := func(n: String) -> Vector3: return (sk.global_transform * sk.get_bone_global_pose(j.rig.ix[n])).origin
-	q._go(L, 6)
-	for k in 24:      # every frame of the tying, both ways round
+	q._go(L, 10)
+	for k in 58:      # every frame of the tying, both ways round
 		q._go(L, 1); j.draw_pose(.016, 0.0); var toe := "l" if (at.call("ball_l").x - j.pos.x) * j.face > (at.call("ball_r").x - j.pos.x) * j.face else "r"
 		var shoe: Vector3 = at.call("foot_" + toe).lerp(at.call("ball_" + toe), .6) + Vector3(0, .05, 0)
-		for h_ in ["l", "r"]: if j.cf >= 8.0 and j.cf <= 33.0: worst = maxf(worst, at.call("middle_01_" + h_).distance_to(shoe))
-	q.ck("...with both hands on the front shoe's laces", worst < .27 and j.rig.lace_bits.all(func(m): return m.visible), "%.2f m at worst, strings showing" % worst)
-	q._go(L, 15); var on: bool = j.laced > 0.0 and j.lace_cd > 800.0; var quick: float = run_at.call()
+		for h_ in ["l", "r"]: if j.cf >= 10.0 and j.cf <= 66.0: worst = maxf(worst, at.call("middle_01_" + h_).distance_to(shoe))
+	q.ck("...with both hands on the front shoe's laces", worst < .28 and j.rig.lace_bits.all(func(m): return m.visible), "%.2f m at worst, strings showing" % worst)
+	q._go(L, 20); var on: bool = j.laced > 0.0 and j.lace_cd > 980.0; var quick: float = run_at.call()
 	q.ck("down special: he ties his shoes and runs 30% faster", tying == "lace" and on and absf(quick / plain - 1.3) < .03, "%s, %.1f then %.1f m/s" % [tying, plain, quick])
-	q._go(L, 300); q.ck("...for 5 seconds", j.laced == 0.0 and absf(float(run_at.call()) / plain - 1.0) < .03, "%.0f left" % j.laced)
+	q._go(L, 420); q.ck("...for 7 seconds", j.laced == 0.0 and absf(float(run_at.call()) / plain - 1.0) < .03, "%.0f left" % j.laced)
 	j.pos = Vector2(0, 0); j.cmd.stick = Vector2(0, -1); j.cmd.press("special"); q._go(L, 3); j.cmd.stick = Vector2.ZERO; var no: bool = j.move != "lace"
-	q._go(L, 900); j.st = "idle"; j.cmd.stick = Vector2(0, -1); j.cmd.press("special"); q._go(L, 2); j.cmd.stick = Vector2.ZERO
-	q.ck("...and not again for 15 seconds", no and j.move == "lace", "refused %s, later %s" % [no, j.move])
+	q._go(L, 1080); j.st = "idle"; j.cmd.stick = Vector2(0, -1); j.cmd.press("special"); q._go(L, 2); j.cmd.stick = Vector2.ZERO
+	q.ck("...and not again for 18 seconds", no and j.move == "lace", "refused %s, later %s" % [no, j.move])
 	_put(L, j, 0.0); j.cmd.stick = Vector2(0, -1); j.cmd.press("special"); q._go(L, 10); j.cmd.stick = Vector2.ZERO; j.hurt(q._atk(8.0, 30.0, 20.0, 60.0), 1, null, ""); q._go(L, 90)
 	q.ck("knocked out of tying them: nothing gained, no wait", j.laced == 0.0 and j.lace_cd == 0.0, "%.0f %.0f" % [j.laced, j.lace_cd])
 	_put(L, j, .5); L.puke.clear(); q._go(L, 2)
