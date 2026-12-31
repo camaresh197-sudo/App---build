@@ -69,17 +69,17 @@ static func run(q, L, pics: bool) -> void:
 	var worst := 0.0; var off := 0.0; var sk: Skeleton3D = j.rig.sk
 	var at := func(n: String) -> Vector3: return (sk.global_transform * sk.get_bone_global_pose(j.rig.ix[n])).origin
 	q._go(L, 10)
-	for k in 56:      # every frame of the tying
+	for k in 64:      # every frame of the tying
 		q._go(L, 1); j.draw_pose(.016, 0.0); var shoe: Vector3 = sk.global_transform * (j.rig.knot(j.rig._front()) as Vector3)
-		if j.cf >= 14.0 and j.cf <= 63.0:
+		if j.move == "lace" and j.cf >= 14.0:
 			var ends: Array = j.rig.lace_bits.filter(func(m): return m.visible).map(func(m): return [m.global_transform * Vector3(0, -.5, 0), m.global_transform * Vector3(0, .5, 0)])
 			for h_ in ["l", "r"]:
-				var f: Vector3 = at.call("index_02_" + h_); worst = maxf(worst, f.distance_to(shoe))
+				var f: Vector3 = sk.global_transform * (j.rig.fist(h_) as Vector3); worst = maxf(worst, f.distance_to(shoe))
 				var near := 9.0
 				for e in ends: near = minf(near, minf(f.distance_to(e[0]), f.distance_to(e[1])))
 				off = maxf(off, near)
 	q.ck("...with a lace in each hand all the way through", off < .02 and worst < .42, "%.3f m from the string at worst, hands %.2f m from the knot at most" % [off, worst])
-	q._go(L, 20); var on: bool = j.laced > 0.0 and j.lace_cd > 980.0; var quick: float = run_at.call()
+	q._go(L, 14); var on: bool = j.laced > 0.0 and j.lace_cd > 980.0; var quick: float = run_at.call()
 	q.ck("down special: he ties his shoes and runs 30% faster", tying == "lace" and on and absf(quick / plain - 1.3) < .03, "%s, %.1f then %.1f m/s" % [tying, plain, quick])
 	q._go(L, 420); q.ck("...for 7 seconds", j.laced == 0.0 and absf(float(run_at.call()) / plain - 1.0) < .03, "%.0f left" % j.laced)
 	j.pos = Vector2(0, 0); j.cmd.stick = Vector2(0, -1); j.cmd.press("special"); q._go(L, 3); j.cmd.stick = Vector2.ZERO; var no: bool = j.move != "lace"

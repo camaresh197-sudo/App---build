@@ -331,24 +331,26 @@ func _loop(k: Vector3, tip: Vector3, w: float) -> Array:
 	var d := tip - k; var side := d.cross(across.cross(Vector3.UP)).normalized() * w
 	return [k, k + d * .35 + side * .8, k + d * .75 + side, tip, k + d * .75 - side, k + d * .35 - side * .8, k]
 
+func fist(sd: String) -> Vector3:      # the middle of the closed hand: a string that ends here is held, not just touching
+	var at := func(n: String) -> Vector3: return (G[ix[n + "_" + sd]] as Transform3D).origin
+	return ((at.call("index_02") as Vector3) + (at.call("thumb_02") as Vector3) + (at.call("middle_01") as Vector3) * 2.0) * .25
+
 func _laces() -> void:
 	var k := knot(_front()); var lines: Array = []
 	var rest := func(x: float) -> Vector3: return k + across * x + Vector3(0, .035, 0)
 	for x in [1.0, -1.0]:
-		if tie >= 0.0 and tie < 69.0:
-			var f: Vector3 = (G[ix["index_02_" + ("l" if x > 0.0 else "r")]] as Transform3D).origin
+		if tie >= 0.0:      # he holds them till he is done
+			var f: Vector3 = fist("l" if x > 0.0 else "r")
 			var mid: Vector3 = k + across * (x * .09) + Vector3(0, -.035, .04); var end: Vector3 = k + across * (x * .21) + Vector3(0, 0, .06); end.y = .012
 			if tie < 13.0: lines.append([k, mid, end])      # untied, lying out to the side
 			else:
-				var tail: Vector3 = f + across * (x * .035) + Vector3(0, -.04, 0); tail.y = maxf(tail.y, .012)
+				var tail: Vector3 = f + across * (x * .045) + Vector3(0, -.07, .02); tail.y = maxf(tail.y, .012)
 				var w := .045 * smoothstep(36.0, 46.0, tie)      # the lace doubles into a loop on his fingers
 				if w > .002: lines.append(_loop(k, f, w))
 				else: lines.append([k, f])
 				lines.append([f, tail])
-		elif bow or tie >= 69.0:
-			var tip: Vector3 = rest.call(x * .09)
-			if tie >= 69.0 and tie < 73.0: tip = (G[ix["index_02_" + ("l" if x > 0.0 else "r")]] as Transform3D).origin.lerp(tip, smoothstep(69.0, 73.0, tie))
-			lines.append(_loop(k, tip, .032)); lines.append([k, k + across * (x * .065) + Vector3(0, -.035, 0)])
+		elif bow:
+			lines.append(_loop(k, rest.call(x * .09), .032)); lines.append([k, k + across * (x * .065) + Vector3(0, -.035, 0)])
 	var n := 0
 	for line in lines:
 		for i in line.size() - 1:

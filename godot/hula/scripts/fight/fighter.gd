@@ -921,5 +921,5 @@ func draw_pose(dt: float, frac := 0.0) -> void:
 	if rig.get("laces") != null:
 		rig.bow = laced > 0.0
 		rig.tie = cf if clip == "lace" else -1.0; rig.across = Vector3(.97, 0, .24 * face)
-		rig.laces = clampf(minf((cf - 1.0) / 9.0, (74.0 - cf) / 7.0), 0.0, 1.0) if clip == "lace" else 0.0
+		rig.laces = clampf((cf - 1.0) / 9.0, 0.0, 1.0) if clip == "lace" else 0.0
 	rig.apply(a, dt if lag == 0 else 0.0001, Vector3(0, v.y, v.x * face))
