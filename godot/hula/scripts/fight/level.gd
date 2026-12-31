@@ -420,7 +420,7 @@ func strike(b, o, atk, dir: int, p: Vector2, how := "", freeze := true) -> void:
 	if o.st in ["guard", "gdrop"] and o.ps > 0: powershield(b, o, p, freeze); return
 	# a worn shield no longer covers all of him: a hit outside it goes in
 	if o.st in ["guard", "guardhit"] and not (how == "" and p.distance_to(o._mid()) > _bubble(o) + .12):
-		o.guard_hit(d, dir); (guard_m[o.slot].material_override as ShaderMaterial).set_shader_parameter("hit", 1.0); sfx("guard", o); fx.star(p, .6, Color("9fe8ff")); fx.burst(p, Color("9fe8ff"), 8, 6.0)
+		o.guard_hit(d, dir, atk.shield_stun); (guard_m[o.slot].material_override as ShaderMaterial).set_shader_parameter("hit", 1.0); sfx("guard", o); fx.star(p, .6, Color("9fe8ff")); fx.burst(p, Color("9fe8ff"), 8, 6.0)
 		if freeze: b.lag = maxi(b.lag, l); o.lag = maxi(o.lag, l)
 		o.meter = minf(100.0, o.meter + d * .3); return
 	var ducked: bool = o.st == "crouch"
