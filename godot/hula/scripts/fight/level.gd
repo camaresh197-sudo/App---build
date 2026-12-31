@@ -516,7 +516,7 @@ func fire_proj(b, kind: String) -> void:
 			col = Color("5a3418").lerp(Color("76a83a"), c * .45)
 			v = Vector2(b.face * lerpf(11.5, 25.0, c), lerpf(4.8, 1.8, c)); g = lerpf(20.0, 4.0, c); life = 1.6; hit_sfx = "splat"
 			burst_r = lerpf(0.0, 1.5, c) if c > 0.5 else 0.0
-			atk = _proj_atk(lerpf(5.0, 18.0, c), lerpf(18.0, 30.0, c), lerpf(25.0, 46.0, c), lerpf(48.0, 34.0, c), lerpf(0.28, 0.56, c), "h" if c > 0.4 else "m", "goo")
+			atk = _proj_atk(lerpf(5.0, 20.0, c), lerpf(18.0, 31.0, c), lerpf(25.0, 48.0, c), lerpf(48.0, 34.0, c), lerpf(0.28, 0.56, c), "h" if c > 0.4 else "m", "goo")
 			var sc := lerpf(0.85, 1.9, c)
 			var capc := CapsuleMesh.new(); capc.radius = .10 * sc; capc.height = .32 * sc; mk.call(capc, col, Vector3.ZERO, Vector3(0, 0, .4), c * .5)
 			if c > 0.5:
