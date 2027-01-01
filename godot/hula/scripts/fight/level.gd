@@ -194,12 +194,12 @@ func _aim() -> void:
 		b.foe = best
 
 func _props() -> void:
-	var bgt := Gradient.new(); bgt.offsets = PackedFloat32Array([0.0, 0.5, 1.0]); bgt.colors = PackedColorArray([Color(0, 0, 0, .42), Color(0, 0, 0, .24), Color(0, 0, 0, 0.0)])
+	var bgt := Gradient.new(); bgt.offsets = PackedFloat32Array([0.0, 0.5, 1.0]); bgt.colors = PackedColorArray([Color(0, 0, 0, .30), Color(0, 0, 0, .17), Color(0, 0, 0, 0.0)])
 	var btex := GradientTexture2D.new(); btex.gradient = bgt; btex.width = 128; btex.height = 128; btex.fill = GradientTexture2D.FILL_RADIAL; btex.fill_from = Vector2(.5, .5); btex.fill_to = Vector2(1.0, .5)
 	for b in fighters:
 		var col := pcol(b); trails[b.slot] = {}
 		for j in ["LH", "RH", "LF", "RF", "RK"]: trails[b.slot][j] = fx.ribbon(col)
-		var gb := MeshInstance3D.new(); var bpm := PlaneMesh.new(); bpm.size = Vector2(1.2, .85); gb.mesh = bpm; gb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; gb.visible = false
+		var gb := MeshInstance3D.new(); var bpm := PlaneMesh.new(); bpm.size = Vector2(1.1, .8); gb.mesh = bpm; gb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; gb.visible = false
 		var bm := StandardMaterial3D.new(); bm.albedo_color = Color(1, 1, 1, 1); bm.albedo_texture = btex; bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; bm.cull_mode = BaseMaterial3D.CULL_DISABLED; bm.disable_receive_shadows = true; bm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 		gb.material_override = bm; world.add_child(gb); ground_m[b.slot] = gb
 		var g := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 1.0; sm.height = 2.0; sm.radial_segments = 32; sm.rings = 16; g.mesh = sm; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.visible = false

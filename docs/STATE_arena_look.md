@@ -1,35 +1,42 @@
 # STATE arena look (fight test smash level)
 
-Task (user 2027-01-01): "Add in hdri shadows to the test smash level". Clarified choice: keep the procedural neon sky; use it as ambient/reflection light (sky radiance), enable SSAO/SSIL contact shadows and softer directional shadow filtering.
+Task (user 2027-01-01): "Add in hdri shadows to the test smash level". After two "too aggressive / still a little bit too much" rounds, the final look keeps the ORIGINAL palette/lighting and adds only: light SSAO, a softer key shadow (same direction as old), and a subtle contact shadow under each fighter.
 
 ## Status: DONE (verified 2027-01-01, not pushed)
 
 ## Confirmed
-- Worktree `E:\wt_autori_push`, branch `greg-autori-smash`, base `47fe2162`; Godot exe `C:\Users\Camden\Documents\Default Project\sandbox\godot\Godot_v4.6.3-stable_win64_console.exe`.
-- Project renderer is `gl_compatibility` (`project.godot`). In 4.6 Compatibility: directional shadows work inside the fight `SubViewport` (own_world_3d), MultiMesh floors receive them, `AMBIENT_SOURCE_SKY` works (sky lit vs off pixel 0.2 vs 0.0), SSAO works (minimal capsule test: 766 px change) — verified with `%TEMP%\opencode\shadow_test`.
-- Why the old arena showed no character shadows: sun `rotation_degrees = Vector3(-46, 24, 0)` casts shadows mostly along -Z (behind the fighters, hidden by them from the front camera) and the floor's busy emissive neon pattern masked the small remaining delta. Test yaw 74 (with elevation 48) put BOTH fighters inside the hover-platform shadows (whole stage dimmed). Yaw 55 clears both: platform shadows land behind/left, characters sunlit.
+- Worktree `E:\wt_autori_push`, branch `greg-autori-smash`; Godot exe `C:\Users\Camden\Documents\Default Project\sandbox\godot\Godot_v4.6.3-stable_win64_console.exe`.
+- Project renderer is `gl_compatibility` (`project.godot`).
 - Render QA path (windowed, under `%TEMP%\opencode\heavy.lock`):
-  - `Godot_v4.6.3-stable_win64_console.exe --path godot/hula --resolution 1280x720 -- <out> 0 fight clip 1.2 1.3 1` -> 3 jpgs, f00002 = standoff with both fighters (note `a[6]=1` = bots, skips intro cut).
-  - `... -- <out> 0 fight set` -> 25 staged shots s01..s22 (attacks, jumps, KO, comeback).
-  - `... -- <out> 0 fight cut "1.0,3.0,5.0,7.5,10.0"` -> intro cut stills c01.00.. (uses cut, not bots).
-  - `... -- <out> 0 fight cutvid` -> 556 intro frames at 30 fps (~1.5 min).
-  - `--rendering-method forward_plus` fails in this shell (VK errors); compatibility is the review path.
+  - `... --path godot/hula --resolution 1280x720 -- <out> 0 fight clip 1.2 1.3 1` -> 3 jpgs, f00002 = standoff with both fighters (`a[6]=1` = bots, skips intro cut).
+  - `... -- <out> 0 fight set` -> 25 staged shots s01..s22.
+  - `... -- <out> 0 fight cut "1.0,3.0,5.0,7.5,10.0"` -> intro cut stills.
+- Compatibility gotcha: `AMBIENT_SOURCE_SKY` with `ambient_light_energy` 1.8 vs 3.0 changed nothing measurable in a fresh fight render (mean abs diff 0.17 between the two frames) and made the floor ~9.5/255 darker than the old COLOR ambient; restoring `AMBIENT_SOURCE_COLOR` (`8f7cc4`, .85) brought brightness back (base vs final: mean 79.5 vs 80.6, mean abs diff 1.75).
 
-## Changes (in tree, committed locally)
+## Final changes (this pass)
 - `godot/hula/scripts/fight/arena.gd` `_sky()`:
-  - `sky.radiance_size = Sky.RADIANCE_SIZE_128`; `env.ambient_light_source = AMBIENT_SOURCE_SKY`, `ambient_light_sky_contribution = 1.0`, `ambient_light_energy = 1.5`; `env.reflected_light_source = REFLECTION_SOURCE_SKY`.
-  - `env.ssao_enabled = true` (radius .8, intensity 1.2, power 1.4, detail .5, light_affect .15); `env.ssil_enabled = true` (radius 4.0, intensity .35, sharpness .98, normal_rejection 1.0).
-  - Sun: energy 2.0, color ffe6cf, `rotation_degrees = Vector3(-46, 38, 0)`, `SHADOW_PARALLEL_4_SPLITS`, max_distance 44, bias .035, normal_bias 1.0, blur 3.0, opacity .62, specular .35. Fills .5 (cyan) / .3 (pink). (First pass was too aggressive — 3.4 key, ambient .4, blob .85 — user: "That's way too aggressive"; values tuned down to these.)
-- `godot/hula/scripts/fight/arena.gd` `build()`: DiscoTileA/B dimmed to albedo .62, emission .26 (was .55, .38; reduced so cast shadows read without flattening the neon look). Other kit dims unchanged.
-- `godot/hula/scripts/fight/level.gd`: `ground_m` soft contact blobs (dark radial-gradient PlaneMesh 1.2x.85, dark .42->0 alpha, unshaded, cast_shadow off, depth_draw_never) created in `_props()`; `_floor_under(x, y)` returns stage (0) or PLATS top below; `_dress()` places blob at `(b.pos.x, fy + .045, 0)`, scales with `Roster.of(b.who).scale`, fades with height `1 - d/4.2` (hidden when invisible/offstage/dead/float).
+  - Ambient back to `AMBIENT_SOURCE_COLOR`, `Color("8f7cc4")`, energy `.85` (original) — no sky ambient, no sky reflection source, no SSIL.
+  - `sky.radiance_size = Sky.RADIANCE_SIZE_64` (was 128 in pass 1/2; original 32).
+  - `env.ssao_enabled = true`: radius .6, intensity .5, power 1.2, detail .5, light_affect .08 (light).
+  - Sun: energy 1.6, color ffe6cf, `rotation_degrees = Vector3(-46, 24, 0)` (original direction), `SHADOW_ORTHOGONAL`, max_distance 52, bias .04, normal_bias 1.2, blur 2.0, opacity .6. Fills restored to .75 (cyan) / .45 (pink).
+- `godot/hula/scripts/fight/arena.gd` `build()`: DiscoTileA/B restored to original albedo .55, emission .38. No other kit dimming changes.
+- `godot/hula/scripts/fight/level.gd`: `ground_m` contact blobs now radial alpha `.30 -> .17 -> 0` (was .42) and PlaneMesh 1.1x0.8 (was 1.2x0.85); everything else same (stage/PLATS placement via `_floor_under`, scale by roster, fades with height, hidden offstage/dead/float).
+
+## Frame rate (measured, vsync off, real game loop + bots, 360 frames/config, fresh process each, default 1544x720 window)
+Method: temporary `fight fps <cfg>` QA mode (since reverted along with a temp env gate in level.gd) toggling env/sun at runtime; `await RenderingServer.frame_post_draw` loop timed with `Time.get_ticks_usec`.
+- old look (original ambient/sun/ortho, AO off): 3.97 / 4.03 / 3.98 ms -> ~250 fps
+- final look (with light SSAO): 4.22 / 4.23 / 4.22 ms -> ~237 fps  (~0.24 ms/frame, ~5.5% fps)
+- final with SSAO off: 3.98 / 4.05 ms -> ~249 fps (indistinguishable from old; SSAO is essentially the whole cost)
+- Earlier aggressive pass at 1280x720 for comparison: old 4.13 ms (242 fps) vs pass-2 5.63 ms (177 fps); the cost there was 4-split PSSM shadow (~1.24 ms) + SSAO/SSIL (~0.28 ms); SSIL and contact blobs measured ~0.
+- Conclusion: the final pass costs ~5% GPU frame time on this machine (~0.24 ms), only SSAO; at 60 fps display budgets that is negligible. Dropping SSAO makes it free.
 
 ## Verification
-- Renders read: `%TEMP%\opencode\arena_soft\f00002.jpg` (tuned-down standoff; mean abs diff vs old look 5.86 vs 8.53 for the aggressive pass); `%TEMP%\opencode\arena_final_set` grid (s04/s05/s10/s13/s14/s16/s18/s20; blobs track platforms/air, no stray blob in s14_fly); `%TEMP%\opencode\arena_final_cut\c03.00.jpg` (intro cut look intact); before/after sheets in `E:\autori_work\arena_look\arena_before_after_soft.jpg` and `arena_before_after_soft_feet.jpg`.
-- Compare with `%TEMP%\opencode\arena_before` / `arena_base` (old look) and `arena_dbg4_ns` (shadows off).
+- `%TEMP%\opencode\arena_light4\f00002.jpg` (final standoff): base vs final mean abs diff 1.75, brightness 79.5 vs 80.6 (before/after sheets in `E:\autori_work\arena_look\arena_four_way.jpg`, `arena_before_after_final.jpg`, `arena_before_after_final_feet.jpg`).
 - `--headless --path godot/hula -- <tmp> 0 fight jakejab`: 11 PASS / 0 FAIL.
 - `--headless --path godot/hula -- <tmp> 0 fight play`: 133 PASS / 0 FAIL.
 - `--path godot/hula --resolution 800x600 main.tscn --quit-after 180 -- --smoke`: exit 0.
-- No new assets/imports (fresh .import churn in `godot/hula/art/fight/` left untracked, not committed).
+- Temp bench edits reverted (`qa.gd` clean, `level.gd` no env gate).
 
 ## Next
 1. Push branch to `godot` only when the user gives the go-ahead.
+2. If user wants it lighter still: drop SSAO (fps identical to old) and/or lower blob alpha .30 -> .22.
