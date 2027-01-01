@@ -1,0 +1,365 @@
+name,move,reach_x_front,reach_x_back,reach_up,reach_down,max_radius,disjoint,source
+Fox,jab1,18.86,0,12.45,0,3.33,no,libmelee framedata.csv action 44; disjoint hand-labelled
+Fox,ftilt,19.52,1.34,11.93,0,3.12,no,libmelee framedata.csv action 53; disjoint hand-labelled
+Fox,dtilt,20.82,0,5.87,2.89,3.12,no,libmelee framedata.csv action 57; disjoint hand-labelled
+Fox,utilt,9.76,10.79,21.37,0.33,5.08,no,libmelee framedata.csv action 56; front/back orientation unverified; disjoint hand-labelled
+Fox,dash_attack,13.66,0,11.4,0,3.83,no,libmelee framedata.csv action 50; disjoint hand-labelled
+Fox,nair,9.23,4.46,10.1,0,3.5,no,libmelee framedata.csv action 65; front/back orientation unverified; disjoint hand-labelled
+Fox,fair,13.78,3.94,15.85,0,5.16,no,libmelee framedata.csv action 66; disjoint hand-labelled
+Fox,bair,6.33,13.06,14.58,0,4.99,no,libmelee framedata.csv action 67; disjoint hand-labelled
+Fox,uair,6.37,9.34,22.3,0,4.88,no,libmelee framedata.csv action 68; front/back orientation unverified; disjoint hand-labelled
+Fox,dair,8.93,4.58,11.32,2.52,5.99,no,libmelee framedata.csv action 69; front/back orientation unverified; disjoint hand-labelled
+Fox,fsmash,17.07,0.96,17.42,0.62,3.52,no,libmelee framedata.csv action 60; disjoint hand-labelled
+Fox,usmash,13.98,10.78,25.06,0,4.66,no,libmelee framedata.csv action 63; front/back orientation unverified; disjoint hand-labelled
+Fox,dsmash,13.79,13.33,6.52,3.41,4.69,no,libmelee framedata.csv action 64; front/back orientation unverified; disjoint hand-labelled
+Fox,grab,12.16,0,10.66,0,3.91,no,libmelee framedata.csv action 212; disjoint hand-labelled
+Marth,jab1,26.43,0,24.31,2.02,3.91,yes,libmelee framedata.csv action 44; disjoint hand-labelled
+Marth,ftilt,27.39,0,26.02,2.44,3.91,yes,libmelee framedata.csv action 53; disjoint hand-labelled
+Marth,dtilt,27.63,0,10.9,3.03,3.91,yes,libmelee framedata.csv action 57; disjoint hand-labelled
+Marth,utilt,20.77,9.21,31.6,0,3.91,yes,libmelee framedata.csv action 56; front/back orientation unverified; disjoint hand-labelled
+Marth,dash_attack,25.17,0,17.39,2.85,3.91,yes,libmelee framedata.csv action 50; disjoint hand-labelled
+Marth,nair,18.54,16.76,23.35,0,3.91,yes,libmelee framedata.csv action 65; front/back orientation unverified; disjoint hand-labelled
+Marth,fair,20.44,3.02,25.32,6.09,3.91,yes,libmelee framedata.csv action 66; disjoint hand-labelled
+Marth,bair,1.89,22.42,26.18,2.16,3.91,yes,libmelee framedata.csv action 67; disjoint hand-labelled
+Marth,uair,16.04,14.9,30.65,0,3.91,yes,libmelee framedata.csv action 68; front/back orientation unverified; disjoint hand-labelled
+Marth,dair,13.64,16.5,14.06,8.15,3.52,yes,libmelee framedata.csv action 69; front/back orientation unverified; disjoint hand-labelled
+Marth,fsmash,32.01,0,28.79,3.72,3.91,yes,libmelee framedata.csv action 60; disjoint hand-labelled
+Marth,usmash,10.59,10.59,30.35,0,4.69,yes,libmelee framedata.csv action 63; front/back orientation unverified; disjoint hand-labelled
+Marth,dsmash,27.99,21.82,11.6,1.9,4.3,yes,libmelee framedata.csv action 64; front/back orientation unverified; disjoint hand-labelled
+Marth,grab,18.73,0,13.34,0,3.91,no,libmelee framedata.csv action 212; disjoint hand-labelled
+Jigglypuff,jab1,15.15,0,8.36,0,3.52,no,libmelee framedata.csv action 44; disjoint hand-labelled
+Jigglypuff,ftilt,14.25,0,7.8,0,3.12,no,libmelee framedata.csv action 53; disjoint hand-labelled
+Jigglypuff,dtilt,19.52,0,8.24,0.24,3.91,no,libmelee framedata.csv action 57; disjoint hand-labelled
+Jigglypuff,utilt,5.35,11.74,19.71,3.76,4.3,no,libmelee framedata.csv action 56; front/back orientation unverified; disjoint hand-labelled
+Jigglypuff,dash_attack,,,,,,no,missing: not recorded in libmelee framedata.csv
+Jigglypuff,nair,12.54,4.58,9.11,2.15,5.08,no,libmelee framedata.csv action 65; front/back orientation unverified; disjoint hand-labelled
+Jigglypuff,fair,12.92,2.85,7.44,2.85,4.69,no,libmelee framedata.csv action 66; disjoint hand-labelled
+Jigglypuff,bair,0.82,18.49,8.09,1.07,4.3,no,libmelee framedata.csv action 67; disjoint hand-labelled
+Jigglypuff,uair,8.13,9.36,18.54,0,5.47,no,libmelee framedata.csv action 68; front/back orientation unverified; disjoint hand-labelled
+Jigglypuff,dair,8.21,2.42,4.3,7.28,5.08,no,libmelee framedata.csv action 69; front/back orientation unverified; disjoint hand-labelled
+Jigglypuff,fsmash,12.19,0.96,10.98,0,4.3,no,libmelee framedata.csv action 60; disjoint hand-labelled
+Jigglypuff,usmash,9.88,11.8,20.78,0,5.86,no,libmelee framedata.csv action 63; front/back orientation unverified; disjoint hand-labelled
+Jigglypuff,dsmash,13.42,13.14,6.35,3.41,4.69,no,libmelee framedata.csv action 64; front/back orientation unverified; disjoint hand-labelled
+Jigglypuff,grab,14.19,0,8.68,0,3.91,no,libmelee framedata.csv action 212; disjoint hand-labelled
+Falco,jab1,21.31,0,13.97,0,3.52,no,libmelee framedata.csv action 44; disjoint hand-labelled
+Falco,ftilt,21.97,1.13,13.24,0,3.12,no,libmelee framedata.csv action 53; disjoint hand-labelled
+Falco,dtilt,16.63,0.32,6.46,0.37,3.12,no,libmelee framedata.csv action 57; disjoint hand-labelled
+Falco,utilt,10.73,12.02,24.09,0.05,5.47,no,libmelee framedata.csv action 56; front/back orientation unverified; disjoint hand-labelled
+Falco,dash_attack,10.45,0,12.97,0,4.3,no,libmelee framedata.csv action 50; disjoint hand-labelled
+Falco,nair,10.06,4.6,11.06,0,3.5,no,libmelee framedata.csv action 65; front/back orientation unverified; disjoint hand-labelled
+Falco,fair,15.04,3.84,17.41,0,5.16,no,libmelee framedata.csv action 66; disjoint hand-labelled
+Falco,bair,6.77,14.24,15.98,0,4.99,no,libmelee framedata.csv action 67; disjoint hand-labelled
+Falco,uair,7.95,6.67,23.42,0,5.47,no,libmelee framedata.csv action 68; front/back orientation unverified; disjoint hand-labelled
+Falco,dair,9.35,4.46,12.2,2.0,5.99,no,libmelee framedata.csv action 69; front/back orientation unverified; disjoint hand-labelled
+Falco,fsmash,19.08,0,19.45,0,3.52,no,libmelee framedata.csv action 60; disjoint hand-labelled
+Falco,usmash,15.22,11.3,28.53,0,4.66,no,libmelee framedata.csv action 63; front/back orientation unverified; disjoint hand-labelled
+Falco,dsmash,15.12,14.6,6.79,3.22,4.69,no,libmelee framedata.csv action 64; front/back orientation unverified; disjoint hand-labelled
+Falco,grab,13.36,0,11.64,0,3.91,no,libmelee framedata.csv action 212; disjoint hand-labelled
+Sheik,jab1,18.77,0,13.67,0,3.91,no,libmelee framedata.csv action 44; disjoint hand-labelled
+Sheik,ftilt,20.52,0,24.31,0,3.91,no,libmelee framedata.csv action 53; disjoint hand-labelled
+Sheik,dtilt,18.75,0,10.69,0.79,4.69,no,libmelee framedata.csv action 57; disjoint hand-labelled
+Sheik,utilt,17.71,5.94,26.59,0,5.47,no,libmelee framedata.csv action 56; front/back orientation unverified; disjoint hand-labelled
+Sheik,dash_attack,7.19,5.86,11.56,0,3.91,no,libmelee framedata.csv action 50; disjoint hand-labelled
+Sheik,nair,11.91,4.53,12.41,0,3.5,no,libmelee framedata.csv action 65; front/back orientation unverified; disjoint hand-labelled
+Sheik,fair,17.56,1.91,20.62,2.05,5.47,no,libmelee framedata.csv action 66; disjoint hand-labelled
+Sheik,bair,5.13,19.35,16.75,2.36,4.99,no,libmelee framedata.csv action 67; disjoint hand-labelled
+Sheik,uair,8.49,2.77,21.47,0,4.16,no,libmelee framedata.csv action 68; front/back orientation unverified; disjoint hand-labelled
+Sheik,dair,6.11,6.12,12.25,4.16,5.99,no,libmelee framedata.csv action 69; front/back orientation unverified; disjoint hand-labelled
+Sheik,fsmash,17.58,7.1,14.61,0,5.47,no,libmelee framedata.csv action 60; disjoint hand-labelled
+Sheik,usmash,13.31,14.25,25.01,0,3.91,no,libmelee framedata.csv action 63; front/back orientation unverified; disjoint hand-labelled
+Sheik,dsmash,15.24,13.97,11.66,2.23,4.32,no,libmelee framedata.csv action 64; front/back orientation unverified; disjoint hand-labelled
+Sheik,grab,14.45,0,12.26,0,3.52,no,libmelee framedata.csv action 212; disjoint hand-labelled
+Captain Falcon,jab1,14.12,0.45,15.64,0,3.52,no,libmelee framedata.csv action 44; disjoint hand-labelled
+Captain Falcon,ftilt,20.97,0,16.91,0,4.3,no,libmelee framedata.csv action 53; disjoint hand-labelled
+Captain Falcon,dtilt,22.89,0,11.83,1.42,3.91,no,libmelee framedata.csv action 57; disjoint hand-labelled
+Captain Falcon,utilt,20.4,1.31,29.06,3.59,4.69,no,libmelee framedata.csv action 56; front/back orientation unverified; disjoint hand-labelled
+Captain Falcon,dash_attack,8.11,3.87,11.9,0,5.86,no,libmelee framedata.csv action 50; disjoint hand-labelled
+Captain Falcon,nair,16.61,3.45,16.87,0,5.47,no,libmelee framedata.csv action 65; front/back orientation unverified; disjoint hand-labelled
+Captain Falcon,fair,11.85,1.01,13.1,0,5.08,no,libmelee framedata.csv action 66; disjoint hand-labelled
+Captain Falcon,bair,0,16.9,14.17,0,4.69,no,libmelee framedata.csv action 67; disjoint hand-labelled
+Captain Falcon,uair,16.99,17.15,27.09,0,4.69,no,libmelee framedata.csv action 68; front/back orientation unverified; disjoint hand-labelled
+Captain Falcon,dair,5.98,7.97,14.21,12.69,6.64,no,libmelee framedata.csv action 69; front/back orientation unverified; disjoint hand-labelled
+Captain Falcon,fsmash,10.54,3.81,13.84,0,3.52,no,libmelee framedata.csv action 60; disjoint hand-labelled
+Captain Falcon,usmash,13.4,2.73,31.08,0,5.47,no,libmelee framedata.csv action 63; front/back orientation unverified; disjoint hand-labelled
+Captain Falcon,dsmash,21.53,18.86,17.14,0,3.91,no,libmelee framedata.csv action 64; front/back orientation unverified; disjoint hand-labelled
+Captain Falcon,grab,10.73,1.63,13.76,0,3.91,no,libmelee framedata.csv action 212; disjoint hand-labelled
+Peach,jab1,16.56,0,14.55,0,3.91,no,libmelee framedata.csv action 44; disjoint hand-labelled
+Peach,ftilt,15.88,1.73,21.57,1.98,3.52,no,libmelee framedata.csv action 53; disjoint hand-labelled
+Peach,dtilt,16.84,0,10.56,3.54,4.3,no,libmelee framedata.csv action 57; disjoint hand-labelled
+Peach,utilt,9.79,9.4,25.93,0,5.47,partial,libmelee framedata.csv action 56; front/back orientation unverified; disjoint hand-labelled
+Peach,dash_attack,13.67,0,13.98,0,4.69,no,libmelee framedata.csv action 50; disjoint hand-labelled
+Peach,nair,11.62,5.24,16.22,0,3.52,no,libmelee framedata.csv action 65; front/back orientation unverified; disjoint hand-labelled
+Peach,fair,13.81,3.39,16.91,3.29,3.91,no,libmelee framedata.csv action 66; disjoint hand-labelled
+Peach,bair,2.62,9.74,10.26,0,5.08,no,libmelee framedata.csv action 67; disjoint hand-labelled
+Peach,uair,7.41,2.88,17.2,0,4.16,no,libmelee framedata.csv action 68; front/back orientation unverified; disjoint hand-labelled
+Peach,dair,9.38,2.92,6.92,8.55,5.08,no,libmelee framedata.csv action 69; front/back orientation unverified; disjoint hand-labelled
+Peach,fsmash,18.75,7.77,27.58,1.63,4.49,yes,libmelee framedata.csv action 349+350+351; disjoint hand-labelled
+Peach,usmash,8.18,8.18,25.87,0,4.69,partial,libmelee framedata.csv action 63; front/back orientation unverified; disjoint hand-labelled
+Peach,dsmash,12.5,12.5,5.76,1.72,3.52,no,libmelee framedata.csv action 64; front/back orientation unverified; disjoint hand-labelled
+Peach,grab,11.99,1.33,14.69,0,3.91,no,libmelee framedata.csv action 212; disjoint hand-labelled
+Ice Climbers,jab1,16.58,4.35,10.08,1.15,3.91,partial,libmelee framedata.csv action 44; disjoint hand-labelled
+Ice Climbers,ftilt,17.42,0,10.94,0,3.91,yes,libmelee framedata.csv action 53; disjoint hand-labelled
+Ice Climbers,dtilt,19.55,0,7.42,1.99,4.69,partial,libmelee framedata.csv action 57; disjoint hand-labelled
+Ice Climbers,utilt,5.42,5.52,21.91,0,5.47,partial,libmelee framedata.csv action 56; front/back orientation unverified; disjoint hand-labelled
+Ice Climbers,dash_attack,12.86,0.6,20.44,0,3.91,partial,libmelee framedata.csv action 50; disjoint hand-labelled
+Ice Climbers,nair,9.84,10.75,13.63,2.7,3.52,no,libmelee framedata.csv action 65; front/back orientation unverified; disjoint hand-labelled
+Ice Climbers,fair,14.16,5.0,22.08,8.89,5.86,yes,libmelee framedata.csv action 66; disjoint hand-labelled
+Ice Climbers,bair,10.43,14.34,8.77,0.0,3.52,partial,libmelee framedata.csv action 67; disjoint hand-labelled
+Ice Climbers,uair,3.86,4.69,20.77,0,3.91,partial,libmelee framedata.csv action 68; front/back orientation unverified; disjoint hand-labelled
+Ice Climbers,dair,5.18,5.84,8.28,3.8,5.47,no,libmelee framedata.csv action 69; front/back orientation unverified; disjoint hand-labelled
+Ice Climbers,fsmash,20.08,2.74,23.12,2.35,5.47,yes,libmelee framedata.csv action 60; disjoint hand-labelled
+Ice Climbers,usmash,10.43,13.6,26.15,0,4.69,partial,libmelee framedata.csv action 63; front/back orientation unverified; disjoint hand-labelled
+Ice Climbers,dsmash,14.28,13.71,10.03,1.41,4.69,partial,libmelee framedata.csv action 64; front/back orientation unverified; disjoint hand-labelled
+Ice Climbers,grab,11.15,1.1,12.24,0,4.49,no,libmelee framedata.csv action 212; disjoint hand-labelled
+Pikachu,jab1,14.65,0,7.2,2.8,4.32,no,libmelee framedata.csv action 44; disjoint hand-labelled
+Pikachu,ftilt,15.79,0,11.82,0.16,4.66,no,libmelee framedata.csv action 53; disjoint hand-labelled
+Pikachu,dtilt,18.0,0,8.37,0.78,3.91,no,libmelee framedata.csv action 57; disjoint hand-labelled
+Pikachu,utilt,12.96,10.15,16.72,0.75,3.52,no,libmelee framedata.csv action 56; front/back orientation unverified; disjoint hand-labelled
+Pikachu,dash_attack,9.15,3.21,11.9,0.19,4.49,no,libmelee framedata.csv action 50; disjoint hand-labelled
+Pikachu,nair,5.91,7.5,11.48,2.22,4.32,no,libmelee framedata.csv action 65; front/back orientation unverified; disjoint hand-labelled
+Pikachu,fair,12.65,6.56,12.08,3.12,6.49,no,libmelee framedata.csv action 66; disjoint hand-labelled
+Pikachu,bair,0.66,13.63,10.66,2.38,3.52,no,libmelee framedata.csv action 67; disjoint hand-labelled
+Pikachu,uair,13.42,14.87,24.26,1.98,4.69,no,libmelee framedata.csv action 68; front/back orientation unverified; disjoint hand-labelled
+Pikachu,dair,6.32,6.57,10.63,8.71,5.49,no,libmelee framedata.csv action 69; front/back orientation unverified; disjoint hand-labelled
+Pikachu,fsmash,24.66,0,8.49,2.16,5.32,partial,libmelee framedata.csv action 60; disjoint hand-labelled
+Pikachu,usmash,12.7,15.03,24.85,0,4.69,no,libmelee framedata.csv action 63; front/back orientation unverified; disjoint hand-labelled
+Pikachu,dsmash,11.72,11.72,15.39,4.14,9.76,no,libmelee framedata.csv action 64; front/back orientation unverified; disjoint hand-labelled
+Pikachu,grab,9.84,0.31,9.49,0,3.52,no,libmelee framedata.csv action 212; disjoint hand-labelled
+Yoshi,jab1,17.02,0,13.23,0,5.47,no,libmelee framedata.csv action 44; disjoint hand-labelled
+Yoshi,ftilt,14.63,0,12.99,0,4.69,no,libmelee framedata.csv action 53; disjoint hand-labelled
+Yoshi,dtilt,15.27,2.98,9.93,3.47,4.3,no,libmelee framedata.csv action 57; disjoint hand-labelled
+Yoshi,utilt,9.11,5.16,24.29,0.59,5.08,no,libmelee framedata.csv action 56; front/back orientation unverified; disjoint hand-labelled
+Yoshi,dash_attack,,,,,,no,missing: not recorded in libmelee framedata.csv
+Yoshi,nair,5.53,8.56,7.97,0.94,3.91,no,libmelee framedata.csv action 65; front/back orientation unverified; disjoint hand-labelled
+Yoshi,fair,15.32,0.26,16.77,7.22,7.03,no,libmelee framedata.csv action 66; disjoint hand-labelled
+Yoshi,bair,0,15.88,14.13,5.66,4.88,no,libmelee framedata.csv action 67; disjoint hand-labelled
+Yoshi,uair,8.41,8.31,24.11,0,7.81,no,libmelee framedata.csv action 68; front/back orientation unverified; disjoint hand-labelled
+Yoshi,dair,10.43,8.48,13.56,5.48,7.03,no,libmelee framedata.csv action 69; front/back orientation unverified; disjoint hand-labelled
+Yoshi,fsmash,21.33,0,11.9,0,4.69,no,libmelee framedata.csv action 60; disjoint hand-labelled
+Yoshi,usmash,13.54,12.44,27.98,0,5.08,no,libmelee framedata.csv action 63; front/back orientation unverified; disjoint hand-labelled
+Yoshi,dsmash,16.55,16.46,12.52,2.24,4.99,no,libmelee framedata.csv action 64; front/back orientation unverified; disjoint hand-labelled
+Yoshi,grab,20.62,0,7.84,0.26,3.91,no,libmelee framedata.csv action 212; disjoint hand-labelled
+Samus,jab1,16.58,0,14.51,0,3.52,no,libmelee framedata.csv action 44; disjoint hand-labelled
+Samus,ftilt,24.35,0,15.47,0,3.91,no,libmelee framedata.csv action 53; disjoint hand-labelled
+Samus,dtilt,22.36,0,7.76,4.48,5.86,no,libmelee framedata.csv action 57; disjoint hand-labelled
+Samus,utilt,22.91,2.04,28.24,3.3,5.08,no,libmelee framedata.csv action 56; front/back orientation unverified; disjoint hand-labelled
+Samus,dash_attack,10.26,3.72,15.49,0,5.08,no,libmelee framedata.csv action 50; disjoint hand-labelled
+Samus,nair,10.71,4.32,12.02,0,4.66,no,libmelee framedata.csv action 65; front/back orientation unverified; disjoint hand-labelled
+Samus,fair,16.33,4.21,20.69,6.07,5.82,no,libmelee framedata.csv action 66; disjoint hand-labelled
+Samus,bair,0,16.33,13.99,0,3.91,no,libmelee framedata.csv action 67; disjoint hand-labelled
+Samus,uair,9.8,5.79,23.39,0,6.25,no,libmelee framedata.csv action 68; front/back orientation unverified; disjoint hand-labelled
+Samus,dair,14.48,13.02,9.84,8.99,4.16,no,libmelee framedata.csv action 69; front/back orientation unverified; disjoint hand-labelled
+Samus,fsmash,22.75,0,13.64,0,4.3,no,libmelee framedata.csv action 60; disjoint hand-labelled
+Samus,usmash,17.91,15.8,30.07,0,7.03,no,libmelee framedata.csv action 63; front/back orientation unverified; disjoint hand-labelled
+Samus,dsmash,19.28,18.5,8.41,4.17,4.69,no,libmelee framedata.csv action 64; front/back orientation unverified; disjoint hand-labelled
+Samus,grab,43.42,0.56,12.96,0,4.69,yes,libmelee framedata.csv action 212; disjoint hand-labelled
+Luigi,jab1,18.95,0,10.52,0,3.52,no,libmelee framedata.csv action 44; disjoint hand-labelled
+Luigi,ftilt,23.16,0,11.59,0,3.91,no,libmelee framedata.csv action 53; disjoint hand-labelled
+Luigi,dtilt,14.58,0,6.68,1.78,3.91,no,libmelee framedata.csv action 57; disjoint hand-labelled
+Luigi,utilt,9.71,9.65,21.37,0.07,3.91,no,libmelee framedata.csv action 56; front/back orientation unverified; disjoint hand-labelled
+Luigi,dash_attack,,,,,,no,missing: not recorded in libmelee framedata.csv
+Luigi,nair,10.19,4.7,10.62,0.29,4.3,no,libmelee framedata.csv action 65; front/back orientation unverified; disjoint hand-labelled
+Luigi,fair,15.0,1.57,21.86,0.19,3.91,no,libmelee framedata.csv action 66; disjoint hand-labelled
+Luigi,bair,2.01,17.51,12.76,0,4.69,no,libmelee framedata.csv action 67; disjoint hand-labelled
+Luigi,uair,12.38,7.44,24.46,0,4.69,no,libmelee framedata.csv action 68; front/back orientation unverified; disjoint hand-labelled
+Luigi,dair,10.99,2.32,9.92,6.06,4.69,no,libmelee framedata.csv action 69; front/back orientation unverified; disjoint hand-labelled
+Luigi,fsmash,20.95,0,10.6,0,3.52,no,libmelee framedata.csv action 60; disjoint hand-labelled
+Luigi,usmash,16.5,8.63,20.05,0,3.91,no,libmelee framedata.csv action 63; front/back orientation unverified; disjoint hand-labelled
+Luigi,dsmash,18.55,17.09,8.3,0,3.91,no,libmelee framedata.csv action 64; front/back orientation unverified; disjoint hand-labelled
+Luigi,grab,12.99,0,10.79,0,2.73,no,libmelee framedata.csv action 212; disjoint hand-labelled
+Dr. Mario,jab1,16.45,0,9.64,0,3.52,no,libmelee framedata.csv action 44; disjoint hand-labelled
+Dr. Mario,ftilt,20.85,0,10.63,0,3.91,no,libmelee framedata.csv action 53; disjoint hand-labelled
+Dr. Mario,dtilt,15.48,0,6.45,1.87,3.91,no,libmelee framedata.csv action 57; disjoint hand-labelled
+Dr. Mario,utilt,12.56,0,21.48,0,4.69,no,libmelee framedata.csv action 56; front/back orientation unverified; disjoint hand-labelled
+Dr. Mario,dash_attack,7.38,0.94,5.66,1.37,3.52,no,libmelee framedata.csv action 50; disjoint hand-labelled
+Dr. Mario,nair,8.15,3.53,10.25,0,3.12,no,libmelee framedata.csv action 65; front/back orientation unverified; disjoint hand-labelled
+Dr. Mario,fair,15.04,0.26,15.86,2.75,4.49,no,libmelee framedata.csv action 66; disjoint hand-labelled
+Dr. Mario,bair,0.47,16.94,11.83,0,4.69,no,libmelee framedata.csv action 67; disjoint hand-labelled
+Dr. Mario,uair,13.31,11.51,21.66,0,4.69,no,libmelee framedata.csv action 68; front/back orientation unverified; disjoint hand-labelled
+Dr. Mario,dair,11.07,5.53,11.07,6.26,5.47,no,libmelee framedata.csv action 69; front/back orientation unverified; disjoint hand-labelled
+Dr. Mario,fsmash,13.83,0,11.68,0,3.52,no,libmelee framedata.csv action 60; disjoint hand-labelled
+Dr. Mario,usmash,14.59,7.67,17.72,0,3.52,no,libmelee framedata.csv action 63; front/back orientation unverified; disjoint hand-labelled
+Dr. Mario,dsmash,14.65,14.65,7.77,0.04,3.91,no,libmelee framedata.csv action 64; front/back orientation unverified; disjoint hand-labelled
+Dr. Mario,grab,10.02,0,10.02,0,2.93,no,libmelee framedata.csv action 212; disjoint hand-labelled
+Ganondorf,jab1,16.14,0,17.01,0,3.91,no,libmelee framedata.csv action 44; disjoint hand-labelled
+Ganondorf,ftilt,23.56,0,19.03,0,5.08,no,libmelee framedata.csv action 53; disjoint hand-labelled
+Ganondorf,dtilt,25.03,0,10.65,1.14,3.91,no,libmelee framedata.csv action 57; disjoint hand-labelled
+Ganondorf,utilt,20.08,0,12.35,5.75,7.03,no,libmelee framedata.csv action 56; front/back orientation unverified; disjoint hand-labelled
+Ganondorf,dash_attack,11.76,0.05,15.03,0,5.86,no,libmelee framedata.csv action 50; disjoint hand-labelled
+Ganondorf,nair,17.23,0,15.69,0,5.08,no,libmelee framedata.csv action 65; front/back orientation unverified; disjoint hand-labelled
+Ganondorf,fair,13.0,1.57,23.95,0.92,5.08,no,libmelee framedata.csv action 66; disjoint hand-labelled
+Ganondorf,bair,0,21.01,14.25,0.36,5.47,no,libmelee framedata.csv action 67; disjoint hand-labelled
+Ganondorf,uair,18.28,19.0,29.63,2.28,4.69,no,libmelee framedata.csv action 68; front/back orientation unverified; disjoint hand-labelled
+Ganondorf,dair,6.03,8.28,15.2,13.35,6.64,no,libmelee framedata.csv action 69; front/back orientation unverified; disjoint hand-labelled
+Ganondorf,fsmash,10.79,3.13,15.68,0,3.52,no,libmelee framedata.csv action 60; disjoint hand-labelled
+Ganondorf,usmash,12.72,4.85,36.13,0,5.86,no,libmelee framedata.csv action 63; front/back orientation unverified; disjoint hand-labelled
+Ganondorf,dsmash,24.15,14.53,17.71,0,4.3,no,libmelee framedata.csv action 64; front/back orientation unverified; disjoint hand-labelled
+Ganondorf,grab,11.5,1.37,15.72,0,3.91,no,libmelee framedata.csv action 212; disjoint hand-labelled
+Mario,jab1,16.44,0,9.63,0,3.52,no,libmelee framedata.csv action 44; disjoint hand-labelled
+Mario,ftilt,20.84,0,10.64,0,3.91,no,libmelee framedata.csv action 53; disjoint hand-labelled
+Mario,dtilt,15.48,0,6.45,1.87,3.91,no,libmelee framedata.csv action 57; disjoint hand-labelled
+Mario,utilt,12.79,0,21.65,0,4.69,no,libmelee framedata.csv action 56; front/back orientation unverified; disjoint hand-labelled
+Mario,dash_attack,,,,,,no,missing: not recorded in libmelee framedata.csv
+Mario,nair,7.75,3.14,8.51,0,2.73,no,libmelee framedata.csv action 65; front/back orientation unverified; disjoint hand-labelled
+Mario,fair,14.45,0.26,15.27,2.16,3.91,no,libmelee framedata.csv action 66; disjoint hand-labelled
+Mario,bair,0.51,13.88,11.84,0,4.69,no,libmelee framedata.csv action 67; disjoint hand-labelled
+Mario,uair,13.31,11.51,21.66,0,4.69,no,libmelee framedata.csv action 68; front/back orientation unverified; disjoint hand-labelled
+Mario,dair,11.07,5.82,11.46,6.62,5.86,no,libmelee framedata.csv action 69; front/back orientation unverified; disjoint hand-labelled
+Mario,fsmash,19.59,0,12.28,0,3.91,no,libmelee framedata.csv action 60; disjoint hand-labelled
+Mario,usmash,13.75,6.93,16.89,0,3.12,no,libmelee framedata.csv action 63; front/back orientation unverified; disjoint hand-labelled
+Mario,dsmash,16.8,15.51,7.77,0.04,3.91,no,libmelee framedata.csv action 64; front/back orientation unverified; disjoint hand-labelled
+Mario,grab,10.02,0,10.02,0,2.93,no,libmelee framedata.csv action 212; disjoint hand-labelled
+Donkey Kong,jab1,21.87,0,13.77,1.33,4.69,no,libmelee framedata.csv action 44; disjoint hand-labelled
+Donkey Kong,ftilt,27.23,1.51,17.72,0,4.3,no,libmelee framedata.csv action 53; disjoint hand-labelled
+Donkey Kong,dtilt,26.39,0,7.87,2.07,4.3,no,libmelee framedata.csv action 57; disjoint hand-labelled
+Donkey Kong,utilt,10.66,20.33,29.44,0,3.91,no,libmelee framedata.csv action 56; front/back orientation unverified; disjoint hand-labelled
+Donkey Kong,dash_attack,,,,,,no,missing: not recorded in libmelee framedata.csv
+Donkey Kong,nair,17.59,13.41,19.21,0.2,4.66,no,libmelee framedata.csv action 65; front/back orientation unverified; disjoint hand-labelled
+Donkey Kong,fair,20.78,0.15,29.24,5.89,7.03,no,libmelee framedata.csv action 66; disjoint hand-labelled
+Donkey Kong,bair,0,22.26,12.51,0,5.86,no,libmelee framedata.csv action 67; disjoint hand-labelled
+Donkey Kong,uair,14.78,16.99,28.1,0,7.81,no,libmelee framedata.csv action 68; front/back orientation unverified; disjoint hand-labelled
+Donkey Kong,dair,10.16,9.16,12.49,11.53,7.03,no,libmelee framedata.csv action 69; front/back orientation unverified; disjoint hand-labelled
+Donkey Kong,fsmash,29.69,0,11.72,0,5.47,no,libmelee framedata.csv action 60; disjoint hand-labelled
+Donkey Kong,usmash,7.34,7.9,29.49,0,6.84,no,libmelee framedata.csv action 63; front/back orientation unverified; disjoint hand-labelled
+Donkey Kong,dsmash,22.61,14.26,23.68,2.94,4.69,no,libmelee framedata.csv action 64; front/back orientation unverified; disjoint hand-labelled
+Donkey Kong,grab,17.58,0,10.55,0,5.08,no,libmelee framedata.csv action 212; disjoint hand-labelled
+Young Link,jab1,19.12,0,12.28,2.89,4.69,yes,libmelee framedata.csv action 44; disjoint hand-labelled
+Young Link,ftilt,20.42,3.34,21.74,2.58,4.69,yes,libmelee framedata.csv action 53; disjoint hand-labelled
+Young Link,dtilt,20.05,0,7.04,4.68,4.69,yes,libmelee framedata.csv action 57; disjoint hand-labelled
+Young Link,utilt,11.1,13.8,21.78,0.08,4.1,yes,libmelee framedata.csv action 56; front/back orientation unverified; disjoint hand-labelled
+Young Link,dash_attack,20.78,6.72,16.38,3.58,4.69,yes,libmelee framedata.csv action 50; disjoint hand-labelled
+Young Link,nair,11.11,5.91,13.04,0,4.32,no,libmelee framedata.csv action 65; front/back orientation unverified; disjoint hand-labelled
+Young Link,fair,18.23,12.02,17.76,0.27,4.69,yes,libmelee framedata.csv action 66; disjoint hand-labelled
+Young Link,bair,1.94,11.52,13.73,0,5.16,no,libmelee framedata.csv action 67; disjoint hand-labelled
+Young Link,uair,8.16,4.06,25.37,0,4.69,yes,libmelee framedata.csv action 68; front/back orientation unverified; disjoint hand-labelled
+Young Link,dair,6.95,3.2,13.67,0,5.08,yes,libmelee framedata.csv action 69; front/back orientation unverified; disjoint hand-labelled
+Young Link,fsmash,22.55,0,13.65,2.02,4.69,yes,libmelee framedata.csv action 60; disjoint hand-labelled
+Young Link,usmash,11.98,15.31,25.11,0,6.44,yes,libmelee framedata.csv action 63; front/back orientation unverified; disjoint hand-labelled
+Young Link,dsmash,20.38,21.11,10.14,4.81,4.69,yes,libmelee framedata.csv action 64; front/back orientation unverified; disjoint hand-labelled
+Young Link,grab,25.31,0,10.51,0,3.91,yes,libmelee framedata.csv action 212; disjoint hand-labelled
+Link,jab1,23.04,0,16.86,0,4.3,yes,libmelee framedata.csv action 44; disjoint hand-labelled
+Link,ftilt,23.0,9.56,23.02,2.58,4.69,yes,libmelee framedata.csv action 53; disjoint hand-labelled
+Link,dtilt,23.8,0,7.68,3.35,4.69,yes,libmelee framedata.csv action 57; disjoint hand-labelled
+Link,utilt,13.46,16.99,27.23,0,4.1,yes,libmelee framedata.csv action 56; front/back orientation unverified; disjoint hand-labelled
+Link,dash_attack,27.79,8.17,25.29,1.68,4.3,yes,libmelee framedata.csv action 50; disjoint hand-labelled
+Link,nair,13.06,6.84,15.51,0,4.32,no,libmelee framedata.csv action 65; front/back orientation unverified; disjoint hand-labelled
+Link,fair,21.07,2.28,21.54,0,4.69,yes,libmelee framedata.csv action 66; disjoint hand-labelled
+Link,bair,0.82,13.19,15.83,0,5.16,no,libmelee framedata.csv action 67; disjoint hand-labelled
+Link,uair,8.76,3.53,28.49,0,4.3,yes,libmelee framedata.csv action 68; front/back orientation unverified; disjoint hand-labelled
+Link,dair,7.07,2.3,14.26,0,4.69,yes,libmelee framedata.csv action 69; front/back orientation unverified; disjoint hand-labelled
+Link,fsmash,27.83,2.35,16.07,1.85,4.88,yes,libmelee framedata.csv action 60; disjoint hand-labelled
+Link,usmash,13.9,17.08,30.57,0,3.52,yes,libmelee framedata.csv action 63; front/back orientation unverified; disjoint hand-labelled
+Link,dsmash,23.8,24.59,11.35,3.99,4.69,yes,libmelee framedata.csv action 64; front/back orientation unverified; disjoint hand-labelled
+Link,grab,35.34,0,12.27,0,3.91,yes,libmelee framedata.csv action 212; disjoint hand-labelled
+Mr. Game & Watch,jab1,17.37,0,10.41,0,4.69,yes,libmelee framedata.csv action 341; disjoint hand-labelled
+Mr. Game & Watch,ftilt,19.48,0,10.94,0.06,3.91,yes,libmelee framedata.csv action 53; disjoint hand-labelled
+Mr. Game & Watch,dtilt,18.73,0,8.53,3.97,6.25,yes,libmelee framedata.csv action 345; disjoint hand-labelled
+Mr. Game & Watch,utilt,12.03,11.34,22.82,0,5.08,yes,libmelee framedata.csv action 56; front/back orientation unverified; disjoint hand-labelled
+Mr. Game & Watch,dash_attack,9.06,1.09,7.07,3.09,5.08,yes,libmelee framedata.csv action 50; disjoint hand-labelled
+Mr. Game & Watch,nair,11.72,11.72,24.07,0,11.72,yes,libmelee framedata.csv action 347; front/back orientation unverified; disjoint hand-labelled
+Mr. Game & Watch,fair,19.0,0,10.63,1.87,6.25,yes,libmelee framedata.csv action 66; disjoint hand-labelled
+Mr. Game & Watch,bair,0,19.84,7.08,2.3,4.69,yes,libmelee framedata.csv action 348; disjoint hand-labelled
+Mr. Game & Watch,uair,5.48,4.68,21.01,0,5.08,yes,libmelee framedata.csv action 349; front/back orientation unverified; disjoint hand-labelled
+Mr. Game & Watch,dair,5.87,4.28,3.52,9.46,5.08,no,libmelee framedata.csv action 69; front/back orientation unverified; disjoint hand-labelled
+Mr. Game & Watch,fsmash,20.62,0,11.86,0,4.69,yes,libmelee framedata.csv action 346; disjoint hand-labelled
+Mr. Game & Watch,usmash,12.02,11.27,14.77,0,5.08,yes,libmelee framedata.csv action 63; front/back orientation unverified; disjoint hand-labelled
+Mr. Game & Watch,dsmash,16.23,8.69,9.05,1.88,5.47,yes,libmelee framedata.csv action 64; front/back orientation unverified; disjoint hand-labelled
+Mr. Game & Watch,grab,13.05,0.14,11.65,0,5.08,no,libmelee framedata.csv action 212; disjoint hand-labelled
+Mewtwo,jab1,16.8,0,15.43,0,5.08,no,libmelee framedata.csv action 44; disjoint hand-labelled
+Mewtwo,ftilt,17.56,0,12.33,0,4.3,no,libmelee framedata.csv action 53; disjoint hand-labelled
+Mewtwo,dtilt,17.19,0,9.89,1.66,4.3,partial,libmelee framedata.csv action 57; disjoint hand-labelled
+Mewtwo,utilt,18.02,17.31,34.87,0,4.3,no,libmelee framedata.csv action 56; front/back orientation unverified; disjoint hand-labelled
+Mewtwo,dash_attack,15.33,0,12.48,0,4.49,no,libmelee framedata.csv action 50; disjoint hand-labelled
+Mewtwo,nair,8.98,12.89,17.97,3.91,10.94,partial,libmelee framedata.csv action 65; front/back orientation unverified; disjoint hand-labelled
+Mewtwo,fair,11.52,0.8,11.15,4.31,5.47,no,libmelee framedata.csv action 66; disjoint hand-labelled
+Mewtwo,bair,0,24.1,21.94,5.57,5.08,no,libmelee framedata.csv action 67; disjoint hand-labelled
+Mewtwo,uair,6.47,12.16,28.45,0,4.69,partial,libmelee framedata.csv action 68; front/back orientation unverified; disjoint hand-labelled
+Mewtwo,dair,4.49,4.9,7.24,10.44,3.91,no,libmelee framedata.csv action 69; front/back orientation unverified; disjoint hand-labelled
+Mewtwo,fsmash,25.58,0,12.69,0,4.88,partial,libmelee framedata.csv action 60; disjoint hand-labelled
+Mewtwo,usmash,0,13.48,28.51,0,6.84,partial,libmelee framedata.csv action 63; front/back orientation unverified; disjoint hand-labelled
+Mewtwo,dsmash,22.26,0,11.33,5.86,8.59,no,libmelee framedata.csv action 64; front/back orientation unverified; disjoint hand-labelled
+Mewtwo,grab,14.45,0.78,15.23,0,4.3,partial,libmelee framedata.csv action 212; disjoint hand-labelled
+Roy,jab1,25.19,2.23,17.65,0.58,4.3,yes,libmelee framedata.csv action 44; disjoint hand-labelled
+Roy,ftilt,26.07,0,27.93,0.09,4.3,yes,libmelee framedata.csv action 53; disjoint hand-labelled
+Roy,dtilt,26.4,0,10.4,2.39,4.3,yes,libmelee framedata.csv action 57; disjoint hand-labelled
+Roy,utilt,20.47,8.39,30.12,0,3.52,yes,libmelee framedata.csv action 56; front/back orientation unverified; disjoint hand-labelled
+Roy,dash_attack,,,,,,yes,missing: not recorded in libmelee framedata.csv
+Roy,nair,19.11,17.11,22.95,2.61,4.3,yes,libmelee framedata.csv action 65; front/back orientation unverified; disjoint hand-labelled
+Roy,fair,19.3,0,25.42,1.96,4.3,yes,libmelee framedata.csv action 66; disjoint hand-labelled
+Roy,bair,0,21.63,22.61,0.94,4.3,yes,libmelee framedata.csv action 67; disjoint hand-labelled
+Roy,uair,14.91,16.18,29.09,0,4.3,yes,libmelee framedata.csv action 68; front/back orientation unverified; disjoint hand-labelled
+Roy,dair,,,,,,yes,missing: not recorded in libmelee framedata.csv
+Roy,fsmash,30.61,0,26.5,3.26,4.3,yes,libmelee framedata.csv action 60; disjoint hand-labelled
+Roy,usmash,5.5,3.15,30.49,0,5.86,yes,libmelee framedata.csv action 63; front/back orientation unverified; disjoint hand-labelled
+Roy,dsmash,26.65,20.97,14.81,1.75,4.3,yes,libmelee framedata.csv action 64; front/back orientation unverified; disjoint hand-labelled
+Roy,grab,17.83,0,12.76,0,3.91,no,libmelee framedata.csv action 212; disjoint hand-labelled
+Pichu,jab1,11.67,0.48,6.98,2.89,4.32,no,libmelee framedata.csv action 44; disjoint hand-labelled
+Pichu,ftilt,9.05,1.46,8.48,2.07,4.66,no,libmelee framedata.csv action 53; disjoint hand-labelled
+Pichu,dtilt,10.54,1.35,6.67,3.77,3.91,no,libmelee framedata.csv action 57; disjoint hand-labelled
+Pichu,utilt,7.24,5.28,20.3,0.82,3.52,no,libmelee framedata.csv action 56; front/back orientation unverified; disjoint hand-labelled
+Pichu,dash_attack,8.81,3.12,8.83,1.69,4.49,no,libmelee framedata.csv action 50; disjoint hand-labelled
+Pichu,nair,4.56,5.56,9.38,3.57,4.69,no,libmelee framedata.csv action 65; front/back orientation unverified; disjoint hand-labelled
+Pichu,fair,10.29,6.16,10.47,5.4,6.49,no,libmelee framedata.csv action 66; disjoint hand-labelled
+Pichu,bair,2.12,9.69,11.98,2.75,3.52,no,libmelee framedata.csv action 67; disjoint hand-labelled
+Pichu,uair,6.31,6.27,18.01,0,3.91,no,libmelee framedata.csv action 68; front/back orientation unverified; disjoint hand-labelled
+Pichu,dair,6.56,6.59,7.97,7.48,5.49,no,libmelee framedata.csv action 69; front/back orientation unverified; disjoint hand-labelled
+Pichu,fsmash,12.33,0,7.67,2.98,5.32,partial,libmelee framedata.csv action 60; disjoint hand-labelled
+Pichu,usmash,8.04,10.2,16.64,0,5.47,no,libmelee framedata.csv action 63; front/back orientation unverified; disjoint hand-labelled
+Pichu,dsmash,9.96,0,5.86,1.37,3.52,no,libmelee framedata.csv action 64; front/back orientation unverified; disjoint hand-labelled
+Pichu,grab,10.35,1.56,9.96,0,4.69,no,libmelee framedata.csv action 212; disjoint hand-labelled
+Ness,jab1,14.48,0,7.1,0,3.52,no,libmelee framedata.csv action 44; disjoint hand-labelled
+Ness,ftilt,14.87,0,9.67,0.76,3.91,no,libmelee framedata.csv action 53; disjoint hand-labelled
+Ness,dtilt,14.12,0,5.11,2.71,3.52,no,libmelee framedata.csv action 57; disjoint hand-labelled
+Ness,utilt,6.71,6.52,18.97,0,5.86,no,libmelee framedata.csv action 56; front/back orientation unverified; disjoint hand-labelled
+Ness,dash_attack,28.12,0,9.37,0,4.69,no,libmelee framedata.csv action 50; disjoint hand-labelled
+Ness,nair,8.17,6.0,11.67,5.41,4.3,no,libmelee framedata.csv action 65; front/back orientation unverified; disjoint hand-labelled
+Ness,fair,16.01,0,11.3,1.98,6.64,no,libmelee framedata.csv action 66; disjoint hand-labelled
+Ness,bair,3.34,11.29,7.87,2.07,4.82,no,libmelee framedata.csv action 67; disjoint hand-labelled
+Ness,uair,11.85,7.35,16.77,0,5.82,no,libmelee framedata.csv action 68; front/back orientation unverified; disjoint hand-labelled
+Ness,dair,4.84,6.86,5.28,9.39,5.32,no,libmelee framedata.csv action 69; front/back orientation unverified; disjoint hand-labelled
+Ness,fsmash,22.97,0,9.34,0.99,3.32,yes,libmelee framedata.csv action 341; disjoint hand-labelled
+Ness,usmash,16.14,16.08,22.09,0.43,2.34,yes,libmelee framedata.csv action 342; front/back orientation unverified; disjoint hand-labelled
+Ness,dsmash,21.62,16.96,4.52,0.42,2.34,yes,libmelee framedata.csv action 345; front/back orientation unverified; disjoint hand-labelled
+Ness,grab,9.96,0,8.4,0,3.32,no,libmelee framedata.csv action 212; disjoint hand-labelled
+Zelda,jab1,19.74,2.68,17.88,0,5.47,no,libmelee framedata.csv action 44; disjoint hand-labelled
+Zelda,ftilt,18.06,0,14.24,0,3.52,no,libmelee framedata.csv action 53; disjoint hand-labelled
+Zelda,dtilt,15.2,0,6.87,4.66,3.91,no,libmelee framedata.csv action 57; disjoint hand-labelled
+Zelda,utilt,11.37,12.18,23.93,0,3.91,no,libmelee framedata.csv action 56; front/back orientation unverified; disjoint hand-labelled
+Zelda,dash_attack,17.48,0,16.49,0,5.66,no,libmelee framedata.csv action 50; disjoint hand-labelled
+Zelda,nair,9.73,6.77,14.43,0,3.91,partial,libmelee framedata.csv action 65; front/back orientation unverified; disjoint hand-labelled
+Zelda,fair,16.75,2.74,9.19,1.11,5.08,no,libmelee framedata.csv action 66; disjoint hand-labelled
+Zelda,bair,3.64,15.84,10.39,0.08,5.08,no,libmelee framedata.csv action 67; disjoint hand-labelled
+Zelda,uair,7.93,3.01,28.11,0,5.47,no,libmelee framedata.csv action 68; front/back orientation unverified; disjoint hand-labelled
+Zelda,dair,5.58,4.55,5.05,9.57,4.69,no,libmelee framedata.csv action 69; front/back orientation unverified; disjoint hand-labelled
+Zelda,fsmash,20.73,0.76,14.33,0,5.47,partial,libmelee framedata.csv action 60; disjoint hand-labelled
+Zelda,usmash,9.71,9.71,22.61,0,5.86,partial,libmelee framedata.csv action 63; front/back orientation unverified; disjoint hand-labelled
+Zelda,dsmash,14.65,14.17,12.12,0,4.69,no,libmelee framedata.csv action 64; front/back orientation unverified; disjoint hand-labelled
+Zelda,grab,12.76,1.16,15.72,0,3.91,no,libmelee framedata.csv action 212; disjoint hand-labelled
+Kirby,jab1,15.44,0,8.2,0,3.12,no,libmelee framedata.csv action 44; disjoint hand-labelled
+Kirby,ftilt,18.19,0,10.4,0,3.91,no,libmelee framedata.csv action 53; disjoint hand-labelled
+Kirby,dtilt,20.9,0,6.23,3.4,4.69,no,libmelee framedata.csv action 57; disjoint hand-labelled
+Kirby,utilt,7.06,12.77,22.27,0,5.47,no,libmelee framedata.csv action 56; front/back orientation unverified; disjoint hand-labelled
+Kirby,dash_attack,,,,,,no,missing: not recorded in libmelee framedata.csv
+Kirby,nair,6.75,6.8,11.41,2.18,5.08,no,libmelee framedata.csv action 65; front/back orientation unverified; disjoint hand-labelled
+Kirby,fair,14.39,0,8.46,0.91,4.69,no,libmelee framedata.csv action 66; disjoint hand-labelled
+Kirby,bair,2.93,13.67,10.91,1.73,6.32,no,libmelee framedata.csv action 67; disjoint hand-labelled
+Kirby,uair,9.88,7.62,17.16,0,4.32,no,libmelee framedata.csv action 68; front/back orientation unverified; disjoint hand-labelled
+Kirby,dair,9.12,2.99,4.69,9.73,6.05,no,libmelee framedata.csv action 69; front/back orientation unverified; disjoint hand-labelled
+Kirby,fsmash,9.33,2.29,10.21,0,4.69,no,libmelee framedata.csv action 60; disjoint hand-labelled
+Kirby,usmash,10.0,9.64,25.4,1.37,4.3,no,libmelee framedata.csv action 63; front/back orientation unverified; disjoint hand-labelled
+Kirby,dsmash,13.97,14.0,6.95,3.17,4.3,no,libmelee framedata.csv action 64; front/back orientation unverified; disjoint hand-labelled
+Kirby,grab,15.2,0,10.65,0,3.52,no,libmelee framedata.csv action 212; disjoint hand-labelled
+Bowser,jab1,19.46,0.01,20.56,0,3.91,no,libmelee framedata.csv action 44; disjoint hand-labelled
+Bowser,ftilt,27.74,0,14.82,0,5.86,no,libmelee framedata.csv action 53; disjoint hand-labelled
+Bowser,dtilt,27.17,0,7.75,4.94,5.47,no,libmelee framedata.csv action 57; disjoint hand-labelled
+Bowser,utilt,20.22,18.85,32.45,0,6.64,no,libmelee framedata.csv action 56; front/back orientation unverified; disjoint hand-labelled
+Bowser,dash_attack,,,,,,no,missing: not recorded in libmelee framedata.csv
+Bowser,nair,10.7,15.68,21.36,0.93,9.76,no,libmelee framedata.csv action 65; front/back orientation unverified; disjoint hand-labelled
+Bowser,fair,23.28,9.05,30.22,4.67,6.25,no,libmelee framedata.csv action 66; disjoint hand-labelled
+Bowser,bair,3.07,18.91,16.91,0.71,8.59,no,libmelee framedata.csv action 67; disjoint hand-labelled
+Bowser,uair,16.26,14.14,36.62,0,8.59,no,libmelee framedata.csv action 68; front/back orientation unverified; disjoint hand-labelled
+Bowser,dair,10.45,12.13,15.67,3.94,9.37,no,libmelee framedata.csv action 69; front/back orientation unverified; disjoint hand-labelled
+Bowser,fsmash,17.75,1.44,18.89,2.45,7.81,no,libmelee framedata.csv action 60; disjoint hand-labelled
+Bowser,usmash,7.38,7.38,30.64,0,8.2,no,libmelee framedata.csv action 63; front/back orientation unverified; disjoint hand-labelled
+Bowser,dsmash,16.25,16.25,20.58,4.41,12.5,no,libmelee framedata.csv action 64; front/back orientation unverified; disjoint hand-labelled
+Bowser,grab,19.24,0,11.43,0,4.69,no,libmelee framedata.csv action 212; disjoint hand-labelled

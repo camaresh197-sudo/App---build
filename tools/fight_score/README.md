@@ -9,3 +9,10 @@ Score = 50 + 15 per standard deviation of Melee's cast; each factor is a z-score
 - By hand in `ours.py`: REACH (measured once in the game, metres), PROJ (0-10, a judgement), CPU (win % of the tier run)
 - Not covered: special moves beyond a projectile, recovery, hurtbox size, crouching and grabs. Melee tier order: rank correlation 0.75 (0.70 held out); Ultimate only about 0.2
 - Data: SmashWiki, FightCore, ikneedata, ultimateframedata (Melee list of March 2021). `melee_judged.csv`, `experts.md`, `methods.md`: research notes with sources
+
+## What makes each type of move good (`moves/`)
+`data/move_weights.csv`: weight of speed (startup), recovery (end and landing lag), range, power (damage, KO percent), follow-up (frames ahead after a hit at 40%) and coverage (active frames, hitbox size) for 14 move types. `python3 moves/wt.py` refits it.
+- Target: average of two rankings of each move among Melee's 26: how SmashWiki rates it (`move_ratings.csv`, 305 moves) and how often players use it (`usage.csv`, 4,434 tournament replays). The two agree at about 0.66.
+- Start: expert weights (`qualities.csv`), pulled toward the data. Held-out rank correlation 0.49 on average; up air 0.14 and forward tilt 0.28 are weak.
+- `moves/qualities.md`: purpose, examples and reasons per type, also specials (expert judgement only, not tested on data)
+- `reach.csv` from libmelee's frame data. Long grabs are the slow tether ones, so the data do not confirm range for grabs
