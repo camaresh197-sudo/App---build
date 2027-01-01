@@ -1491,10 +1491,6 @@ func _tick_jake(dt: float, beat_pulse: float) -> void:
 		if splat_decal and splat_decal.visible:
 			var sp_s := lerpf(0.2, 1.65, clampf(explode_t * 2.4, 0.0, 1.0))
 			splat_decal.scale = Vector3(sp_s, 1.0, sp_s)
-			var sp_mat := splat_decal.material_override as StandardMaterial3D      # the splat dries up right after the burst
-			var fade_k := 1.0 - clampf((explode_t - 1.65) / 0.55, 0.0, 1.0)
-			if sp_mat: sp_mat.albedo_color.a = fade_k
-			if fade_k <= 0.0: splat_decal.visible = false
 		return
 
 	if t >= EXPLODE_T:
@@ -1782,23 +1778,9 @@ func _tick_entities(dt: float, beat_pulse: float) -> void:
 			keep_bul.append(bul)
 	bullets = keep_bul
 
-	var keep_guts: Array = []
 	for g in guts:
+		if bool(g["landed"]): continue
 		var nd: Node3D = g["node"]
-		if bool(g["landed"]):
-			# they sit for a beat after hitting the floor, then pop away so the stage is clear
-			var rest: float = float(g.get("rest", 0.0)) + dt
-			g["rest"] = rest
-			if rest > 0.55:
-				var k: float = clampf(1.0 - (rest - 0.55) / 0.40, 0.0, 1.0)
-				nd.scale = (g["base"] as Vector3) * (k * k)
-				if k > 0.0:
-					keep_guts.append(g)
-				else:
-					nd.queue_free()
-			else:
-				keep_guts.append(g)
-			continue
 		var vel: Vector3 = g["vel"]
 		var rv: Vector3 = g["rot_vel"]
 		var r: float = float(g["radius"])
@@ -1813,12 +1795,8 @@ func _tick_entities(dt: float, beat_pulse: float) -> void:
 				vel.z *= 0.62
 			else:
 				g["landed"] = true
-				g["rest"] = 0.0
 				nd.scale = Vector3(nd.scale.x * 1.48, nd.scale.y * 0.34, nd.scale.z * 1.48)
-				g["base"] = nd.scale
 		g["vel"] = vel
-		keep_guts.append(g)
-	guts = keep_guts
 
 	var keep_sp: Array = []
 	for sp in sparks:
@@ -2001,9 +1979,6 @@ func set_viewports_frozen(on: bool) -> void:
 func on_finish() -> void:
 	if song_p: song_p.stop()
 	if jake_ap: jake_ap.active = false
-	for g in guts: (g["node"] as Node3D).queue_free()
-	guts.clear()
-	if splat_decal: splat_decal.visible = false
 	if sun: sun.shadow_enabled = false
 	if vp:
 		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -2040,17 +2015,6 @@ func qa_jump(sec: float, step_override: int = -1) -> void:
 	boosters.clear()
 	for bul in bullets: (bul["node"] as Node3D).queue_free()
 	bullets.clear()
-	for g in guts: (g["node"] as Node3D).queue_free()
-	guts.clear()
-	if splat_decal:
-		splat_decal.visible = false
-		var spm := splat_decal.material_override as StandardMaterial3D
-		if spm: spm.albedo_color.a = 1.0
-	if jake_exploded:      # re-arm the explosion for a clean QA still
-		jake_exploded = false; explode_t = 0.0
-		if jake_model: jake_model.visible = true
-		if jake_shadow: jake_shadow.visible = true
-		if exp_flash_sph: exp_flash_sph.visible = false
 	_course_i = 0
 	while _course_i < course.size() and float(course[_course_i]["x"]) < world_x + 3.0:
 		_course_i += 1
@@ -2108,8 +2072,7 @@ func bot_step() -> void:
 
 func qa_info() -> String:
 	var clips := jake_ap.get_animation_list() if jake_ap else PackedStringArray()
-	return "t=%.2f x=%.1f lane=%d gap=%d fat=%.2f jake_clip=%s bones=%d fat_bs=%d obs=%d boosts=%d hits=%d shots=%d clips=%d guts=%d splat=%s" % [
+	return "t=%.2f x=%.1f lane=%d gap=%d fat=%.2f jake_clip=%s bones=%d fat_bs=%d obs=%d boosts=%d hits=%d shots=%d clips=%d" % [
 		t, world_x, lane, gap_step, jake_fat, jake_clip, jake_bones.size(), jake_fat_bs,
-		obstacles.size(), boosts_got, hits_taken, shots_taken, clips.size(), guts.size(),
-		str(splat_decal != null and splat_decal.visible)
+		obstacles.size(), boosts_got, hits_taken, shots_taken, clips.size()
 	]

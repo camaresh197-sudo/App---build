@@ -122,7 +122,7 @@ func build(mobile: bool) -> void:
 		_jet(n, Vector3(0, -.55, 0), cyan if i < 3 else pink); tiles.append([n, p[2], i * 1.7])
 	for i in 5:      # where a fighter comes back
 		var n := Node3D.new(); add_child(n); n.visible = false; put(n, block(1.7, .14, 1.5, .05), dark, Vector3(0, -.08, 0)); var tr := TorusMesh.new(); tr.inner_radius = .62; tr.outer_radius = .70; put(n, tr, cyan if i == 0 else pink, Vector3(0, .0, 0), Vector3.ZERO, Vector3(1.1, .5, 1), false); _jet(n, Vector3(0, -.2, 0), cyan if i == 0 else pink); hover.append(n)
-	_vines(D); _far(gold, mobile); _mess(); _bake(self)
+	_vines(D); _far(gold, mobile); _bake(self)
 	for q in tiles: _bake(q[0])
 
 # everything that never moves on its own becomes one mesh per material: 200 draws less
@@ -192,20 +192,6 @@ func _far(gold: Material, mobile: bool) -> void:
 		many(kit.GlowMushroomA, a)
 	if kit.has("DiscoBall"):
 		ball = Node3D.new(); add_child(ball); ball.position = Vector3(0, 10.4, -10.0); put(ball, kit.DiscoBall, null, Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 2.1, false); var c := CylinderMesh.new(); c.top_radius = .05; c.bottom_radius = .05; c.height = 30.0; put(self, c, gold, Vector3(0, 27.0, -10.0), Vector3.ZERO, Vector3.ONE, false)
-
-# bits of him are still lying about
-func _mess() -> void:
-	var red := mat(Color("e65470"), .16, .05, Color("5a1020"), .2); var must := mat(Color("ffd000"), .2, 0, Color("a87000"), .4)
-	var L := [["GutsSausage", null], ["GutsCoil", red], ["GutsChunk", null], ["GutsBun", null], ["GutsChunk", must], ["GutsSausage", null]]
-	for i in 20:
-		var q: Array = L[i % 6]; if not kit.has(q[0]): continue
-		var z := rng.randf_range(-2.3, -.9) if i % 3 else rng.randf_range(1.2, 2.2); put(self, kit[q[0]], q[1], Vector3(rng.randf_range(-7.8, 7.8), .09, z), Vector3(rng.randf() * 20, rng.randf() * 360, rng.randf() * 20), Vector3.ONE * rng.randf_range(.8, 1.3))
-	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	for y in 64:
-		for x in 64:
-			var v := Vector2(x - 31.5, y - 31.5) / 32.0; var an := v.angle(); var lobe := .62 + .2 * sin(an * 5.0 + .7) + .13 * cos(an * 9.0 - 1.2); img.set_pixel(x, y, Color(.42, .09, .05, clampf((lobe - v.length()) * 7.0, 0, 1) * .85))
-	img.generate_mipmaps(); var sm := mat(Color.WHITE, .12); sm.albedo_texture = ImageTexture.create_from_image(img); sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; var pm := PlaneMesh.new(); pm.size = Vector2(1, 1)
-	for i in 9: put(self, pm, sm, Vector3(rng.randf_range(-7.4, 7.4), .032 + i * .0006, rng.randf_range(-1.8, 1.8)), Vector3(0, rng.randf() * 360, 0), Vector3.ONE * rng.randf_range(.8, 2.6), false)
 
 func _sky(mobile: bool) -> void:
 	env = Environment.new(); env.background_mode = Environment.BG_SKY; var sky := Sky.new(); var sh := Shader.new()
