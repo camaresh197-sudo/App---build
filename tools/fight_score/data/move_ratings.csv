@@ -1,0 +1,306 @@
+character,move,rating,basis,quote_or_reason,source_url
+Bowser,jab1,5,inferred,"Third most powerful jab, noticeable KO potential at high percent",https://www.ssbwiki.com/Bowser_(SSBM)
+Bowser,ftilt,8,sourced,A staple in Bowser's kit; among his least committal moves,https://www.ssbwiki.com/Bowser_(SSBM)/Forward_tilt
+Bowser,utilt,6.5,sourced,"Great consistency, strong, disjointed; but among his most punishable normals if whiffed",https://www.ssbwiki.com/Bowser_(SSBM)/Up_tilt
+Bowser,dtilt,5,inferred,"One of the stronger down tilts, though hits cannot link",https://www.ssbwiki.com/Bowser_(SSBM)
+Bowser,dash_attack,2.5,sourced,Very punishable due to startup and ending lag,https://www.ssbwiki.com/Bowser_(SSBM)/Dash_attack
+Bowser,nair,3.5,inferred,Low knockback; only niche combo extensions,https://www.ssbwiki.com/Bowser_(SSBM)/Neutral_aerial
+Bowser,fair,7.5,sourced,"One of his better moves; viable zoning, edgeguarding and KO option",https://www.ssbwiki.com/Bowser_(SSBM)
+Bowser,bair,6,sourced,A viable edgeguarding option due to being a semi-spike,https://www.ssbwiki.com/Bowser_(SSBM)
+Bowser,uair,6.5,sourced,Extremely slow but KOs very early; effective hard punish,https://www.ssbwiki.com/Bowser_(SSBM)/Up_aerial
+Bowser,dair,2,sourced,Hits don't reliably connect and can cause self-destruct offstage,https://www.ssbwiki.com/Bowser_(SSBM)/Down_aerial
+Bowser,fsmash,5,sourced,"Incredibly high knockback, but suffers from a lot of lag",https://www.ssbwiki.com/Bowser_(SSBM)
+Bowser,usmash,5.5,inferred,"Strong, though the extra hitbox rarely connects",https://www.ssbwiki.com/Bowser_(SSBM)
+Bowser,dsmash,4.5,sourced,"Subpar range, can be DI'd out of, noticeable ending lag, still powerful",https://www.ssbwiki.com/Bowser_(SSBM)
+Bowser,grab,6,sourced,Unique grab release advantage allows pseudo-chaingrab; punishable if missed,https://www.ssbwiki.com/Bowser_(SSBM)/Grab
+Captain Falcon,jab1,7,sourced,"Fast jabs, good for disrupting an enemy's approach",https://www.ssbwiki.com/Captain_Falcon_(SSBM)
+Captain Falcon,ftilt,4,sourced,Not many combo options; wind-down lag,https://www.ssbwiki.com/Captain_Falcon_(SSBM)
+Captain Falcon,utilt,3.5,sourced,Difficult to combo from,https://www.ssbwiki.com/Captain_Falcon_(SSBM)
+Captain Falcon,dtilt,4.5,sourced,Great vertical launcher but relatively high ending lag,https://www.ssbwiki.com/Captain_Falcon_(SSBM)
+Captain Falcon,dash_attack,6,sourced,"Fairly fast, good for knocking foes off ledge to edgeguard",https://www.ssbwiki.com/Captain_Falcon_(SSBM)
+Captain Falcon,nair,9,sourced,A good two-hit combo starter; particularly useful when spaced well,https://www.ssbwiki.com/Captain_Falcon_(SSBM)
+Captain Falcon,fair,8.5,sourced,KOs as low as 60% off stage; very weak if mistimed,https://www.ssbwiki.com/Captain_Falcon_(SSBM)/Forward_aerial
+Captain Falcon,bair,7,sourced,"Common spacing option, relatively safe on shield, sets up edgeguards",https://www.ssbwiki.com/Captain_Falcon_(SSBM)/Back_aerial
+Captain Falcon,uair,9.5,sourced,Good for juggling and KO setups; one of his better moves,https://www.ssbwiki.com/Captain_Falcon_(SSBM)
+Captain Falcon,dair,7.5,sourced,"Powerful spike and meteor, but nipple spike notoriously difficult to land",https://www.ssbwiki.com/Captain_Falcon_(SSBM)
+Captain Falcon,fsmash,7,sourced,"Excellent knockback, somewhat fast, punishes effectively when spaced",https://www.ssbwiki.com/Captain_Falcon_(SSBM)
+Captain Falcon,usmash,5,inferred,Fast and powerful but short ranged; second hit can miss,https://www.ssbwiki.com/Captain_Falcon_(SSBM)
+Captain Falcon,dsmash,6,sourced,Good speed and knockback; good when pressuring in the corner,https://www.ssbwiki.com/Captain_Falcon_(SSBM)
+Donkey Kong,ftilt,6.5,sourced,"Probably DK's best grounded poke, despite being quite slow",https://www.ssbwiki.com/Donkey_Kong_(SSBM)/Forward_tilt
+Donkey Kong,utilt,5,sourced,"A decent juggling move, some ending lag",https://www.ssbwiki.com/Donkey_Kong_(SSBM)
+Donkey Kong,dtilt,5.5,sourced,"Low risk, medium reward option in neutral",https://www.ssbwiki.com/Donkey_Kong_(SSBM)/Down_tilt
+Donkey Kong,dash_attack,0.5,sourced,"Considered his worst move, and one of the worst moves in all of Melee",https://www.ssbwiki.com/Donkey_Kong_(SSBM)/Dash_attack
+Donkey Kong,nair,3,sourced,One of DK's less useful aerials; very poor in neutral,https://www.ssbwiki.com/Donkey_Kong_(SSBM)/Neutral_aerial
+Donkey Kong,fair,6,inferred,Early hit has incredibly high KO knockback,https://www.ssbwiki.com/Donkey_Kong_(SSBM)/Forward_aerial
+Donkey Kong,bair,9,sourced,"One of DK's best moves: good range, low landing lag, generous autocancel",https://www.ssbwiki.com/Donkey_Kong_(SSBM)/Back_aerial
+Donkey Kong,uair,9,sourced,Primary combo move and reliable kill option,https://www.ssbwiki.com/Donkey_Kong_(SSBM)/Up_aerial
+Donkey Kong,dair,3,sourced,A pretty mediocre meteor smash; punishable even on hit,https://www.ssbwiki.com/Donkey_Kong_(SSBM)/Down_aerial
+Donkey Kong,fsmash,6,inferred,"Strongest smash, kills Fox at 100% with sweet spot",https://www.ssbwiki.com/Donkey_Kong_(SSBM)/Forward_smash
+Donkey Kong,usmash,6,sourced,"Easily combos from up throw, giving potent kill confirms",https://www.ssbwiki.com/Donkey_Kong_(SSBM)/Up_smash
+Donkey Kong,dsmash,6,inferred,Very fast with great vertical knockback,https://www.ssbwiki.com/Donkey_Kong_(SSBM)
+Dr. Mario,fsmash,6,sourced,"Reliably KOs just under 100%, but short range limits it",https://www.ssbwiki.com/Dr._Mario_(SSBM)/Forward_smash
+Dr. Mario,usmash,6.5,sourced,A good combo starter on grounded opponents,https://www.ssbwiki.com/Dr._Mario_(SSBM)/Up_smash
+Dr. Mario,dsmash,7.5,sourced,Considered one of his best KO moves,https://www.ssbwiki.com/Dr._Mario_(SSBM)
+Dr. Mario,nair,7,inferred,One of the most powerful neutral aerials,https://www.ssbwiki.com/Dr._Mario_(SSBM)
+Dr. Mario,fair,7,inferred,"Most powerful forward aerial knockback, KOs 80-100%",https://www.ssbwiki.com/Dr._Mario_(SSBM)
+Dr. Mario,bair,8.5,sourced,Optimal edgeguarding move with little lag and fast startup; fairly useful for combos,https://www.ssbwiki.com/Dr._Mario_(SSBM)/Back_aerial
+Dr. Mario,uair,6.5,sourced,A good move for juggling fast-fallers,https://www.ssbwiki.com/Dr._Mario_(SSBM)
+Falco,jab1,7,inferred,Quick jabs that easily jab cancel into other moves,https://www.ssbwiki.com/Falco_(SSBM)
+Falco,ftilt,5,sourced,Decent for keeping opponents at bay; punishable if overused,https://www.ssbwiki.com/Falco_(SSBM)/Forward_tilt
+Falco,utilt,9,sourced,Considered one of the best up tilts due to combo ability,https://www.ssbwiki.com/Falco_(SSBM)
+Falco,dtilt,6,sourced,Surprise KO move; moderately high ending lag,https://www.ssbwiki.com/Falco_(SSBM)/Down_tilt
+Falco,dash_attack,6,sourced,A good combo move at mid to high percentages,https://www.ssbwiki.com/Falco_(SSBM)/Dash_attack
+Falco,nair,8,sourced,"Comes out quickly, some edgeguard utility; a great move",https://www.ssbwiki.com/Falco_(SSBM)
+Falco,fair,3.5,sourced,"Very punishable if whiffed, hard to connect, but racks damage on floaties",https://www.ssbwiki.com/Falco_(SSBM)/Forward_aerial
+Falco,bair,9,sourced,Great for edgeguarding; one of the best back aerials; a staple,https://www.ssbwiki.com/Falco_(SSBM)
+Falco,uair,6,sourced,Less core to his playstyle but powerful KO and combo tool,https://www.ssbwiki.com/Falco_(SSBM)/Up_aerial
+Falco,dair,10,sourced,Considered the best spike and best non-special move in the game,https://www.ssbwiki.com/Falco_(SSBM)/Down_aerial
+Falco,fsmash,8.5,sourced,"Considered one of the best forward smashes, after Marth",https://www.ssbwiki.com/Falco_(SSBM)
+Falco,usmash,4,sourced,Not a reliable finisher; rarely used,https://www.ssbwiki.com/Falco_(SSBM)/Up_smash
+Falco,dsmash,7,sourced,"High KO power, semi-spike, excellent edgeguarder with serviceable range",https://www.ssbwiki.com/Falco_(SSBM)
+Fox,jab1,10,sourced,Combo ability makes it the best jab in the game,https://www.ssbwiki.com/Fox_(SSBM)
+Fox,ftilt,3,sourced,Rarely used because up tilt and down tilt give better reward,https://www.ssbwiki.com/Fox_(SSBM)/Forward_tilt
+Fox,utilt,8.5,sourced,"Speed, power, and hitbox make it great for close-up spacing",https://www.ssbwiki.com/Fox_(SSBM)
+Fox,dtilt,6.5,sourced,All-round good move with a lot of utility,https://www.ssbwiki.com/Fox_(SSBM)/Down_tilt
+Fox,dash_attack,8,sourced,"Excellent whiff punisher and kill confirm, but unsafe at low percents",https://www.ssbwiki.com/Fox_(SSBM)/Dash_attack
+Fox,nair,9.5,sourced,One of the best neutral airs due to combo ability and shine setups,https://www.ssbwiki.com/Fox_(SSBM)
+Fox,fair,2,sourced,"Hard to connect, high landing lag, often leads to self-destruct",https://www.ssbwiki.com/Fox_(SSBM)/Forward_aerial
+Fox,bair,8.5,sourced,One of Fox's best edgeguarding and KO moves,https://www.ssbwiki.com/Fox_(SSBM)
+Fox,uair,10,sourced,"Considered one of the best up airs; juggling, speed, power",https://www.ssbwiki.com/Fox_(SSBM)
+Fox,dair,9,sourced,One of Fox's best moves in neutral,https://www.ssbwiki.com/Fox_(SSBM)/Down_aerial
+Fox,fsmash,4.5,sourced,Generally used less than his other smashes; useful edgeguard option,https://www.ssbwiki.com/Fox_(SSBM)/Forward_smash
+Fox,usmash,10,sourced,Considered easily one of the best up smashes in the game,https://www.ssbwiki.com/Fox_(SSBM)
+Fox,dsmash,6.5,sourced,"Fast common edgeguarding option, though reasonably easy to tech",https://www.ssbwiki.com/Fox_(SSBM)/Down_smash
+Ganondorf,jab1,7.5,sourced,Strong contender for best jab in Melee,https://www.ssbwiki.com/Ganondorf_(SSBM)/Neutral_attack
+Ganondorf,ftilt,7.5,sourced,Consistent anti-air and fastest grounded kill move; little risk spaced,https://www.ssbwiki.com/Ganondorf_(SSBM)
+Ganondorf,utilt,1.5,sourced,Abhorrent startup and poor reach limit it to niche punishes,https://www.ssbwiki.com/Ganondorf_(SSBM)
+Ganondorf,dtilt,7.5,sourced,"Long reach, rewarding on hit, combos into aerials for KO",https://www.ssbwiki.com/Ganondorf_(SSBM)
+Ganondorf,dash_attack,6,sourced,Poor combo potential but a great burst option,https://www.ssbwiki.com/Ganondorf_(SSBM)
+Ganondorf,nair,7,sourced,High knockback and damage; useful to deter reckless approaches,https://www.ssbwiki.com/Ganondorf_(SSBM)
+Ganondorf,fair,9,sourced,One of his best moves,https://www.ssbwiki.com/Ganondorf_(SSBM)
+Ganondorf,bair,9.5,sourced,Among his best moves and one of the best back aerials in game,https://www.ssbwiki.com/Ganondorf_(SSBM)/Back_aerial
+Ganondorf,uair,7.5,sourced,Great for edgeguarding with semi-spike sourspot,https://www.ssbwiki.com/Ganondorf_(SSBM)
+Ganondorf,dair,9.5,sourced,"Extremely powerful meteor, excellent SHFFL option; one of his best moves",https://www.ssbwiki.com/Ganondorf_(SSBM)
+Ganondorf,fsmash,4,sourced,Great reach but unsafe on block and easy to punish,https://www.ssbwiki.com/Ganondorf_(SSBM)
+Ganondorf,usmash,6,inferred,Very strong; low IASA allows combos,https://www.ssbwiki.com/Ganondorf_(SSBM)/Up_smash
+Ganondorf,dsmash,7,sourced,One of his best launchers and fastest smash; kill confirm on fastfallers,https://www.ssbwiki.com/Ganondorf_(SSBM)
+Ice Climbers,ftilt,5,inferred,Side swing with good reach,https://www.ssbwiki.com/Ice_Climbers_(SSBM)
+Ice Climbers,utilt,5,inferred,Short-ranged but highly damaging,https://www.ssbwiki.com/Ice_Climbers_(SSBM)
+Ice Climbers,dtilt,3,inferred,One of their less damaging moves,https://www.ssbwiki.com/Ice_Climbers_(SSBM)
+Ice Climbers,dash_attack,6.5,sourced,"Impressive damage and very good combo potential, some ending lag",https://www.ssbwiki.com/Ice_Climbers_(SSBM)
+Ice Climbers,nair,6,sourced,Short ranged but good for aerial spacing,https://www.ssbwiki.com/Ice_Climbers_(SSBM)
+Ice Climbers,bair,6.5,sourced,"Good for zoning, spacing, KOs at high percent",https://www.ssbwiki.com/Ice_Climbers_(SSBM)
+Ice Climbers,uair,5,inferred,Can sometimes lead into another aerial,https://www.ssbwiki.com/Ice_Climbers_(SSBM)
+Ice Climbers,dair,3.5,inferred,"Long duration, landing lag, cannot KO grounded opponents",https://www.ssbwiki.com/Ice_Climbers_(SSBM)
+Ice Climbers,fsmash,7,inferred,Great damage and knockback if both connect,https://www.ssbwiki.com/Ice_Climbers_(SSBM)
+Ice Climbers,usmash,7.5,sourced,Excellent for getting KOs at higher percentages,https://www.ssbwiki.com/Ice_Climbers_(SSBM)
+Ice Climbers,dsmash,8,sourced,"Fast, powerful, good out of wavedash; slightly short ranged",https://www.ssbwiki.com/Ice_Climbers_(SSBM)
+Ice Climbers,grab,10,sourced,Deadliest characters off a grab; easily among their best moves,https://www.ssbwiki.com/Ice_Climbers_(SSBM)
+Jigglypuff,jab1,5,sourced,Rather poor range; first hit good for jab resets,https://www.ssbwiki.com/Jigglypuff_(SSBM)
+Jigglypuff,ftilt,4,inferred,Short range,https://www.ssbwiki.com/Jigglypuff_(SSBM)
+Jigglypuff,utilt,7.5,sourced,Considered one of Jigglypuff's best grounded moves; excellent combo starter,https://www.ssbwiki.com/Jigglypuff_(SSBM)/Up_tilt
+Jigglypuff,dash_attack,3.5,sourced,Predictable with moderate ending lag,https://www.ssbwiki.com/Jigglypuff_(SSBM)
+Jigglypuff,nair,6,inferred,Can be good for edgeguarding,https://www.ssbwiki.com/Jigglypuff_(SSBM)
+Jigglypuff,fair,8.5,sourced,Very potent edgeguard tool and very important to aerial game,https://www.ssbwiki.com/Jigglypuff_(SSBM)/Forward_aerial
+Jigglypuff,bair,10,sourced,Key edgeguarding and spacing tool; one of the best moves overall,https://www.ssbwiki.com/Jigglypuff_(SSBM)
+Jigglypuff,uair,7,sourced,"Decent vertical KO power, excellent for juggling",https://www.ssbwiki.com/Jigglypuff_(SSBM)/Up_aerial
+Jigglypuff,dair,5.5,inferred,Can set up grab or up smash,https://www.ssbwiki.com/Jigglypuff_(SSBM)
+Jigglypuff,fsmash,6.5,sourced,"Second most common KO option; decently fast, good damage",https://www.ssbwiki.com/Jigglypuff_(SSBM)/Forward_smash
+Jigglypuff,usmash,5,sourced,"Due to ending lag, not too reliable",https://www.ssbwiki.com/Jigglypuff_(SSBM)
+Jigglypuff,dsmash,4,sourced,Good edgeguarder but her aerials are usually safer and more reliable,https://www.ssbwiki.com/Jigglypuff_(SSBM)
+Kirby,ftilt,6,sourced,"Very quick and powerful, good against offstage opponents",https://www.ssbwiki.com/Kirby_(SSBM)
+Kirby,utilt,7,sourced,Now considered one of his better moves,https://www.ssbwiki.com/Kirby_(SSBM)
+Kirby,dtilt,6,sourced,Very useful since Kirby can crouch under most attacks,https://www.ssbwiki.com/Kirby_(SSBM)
+Kirby,dash_attack,2.5,sourced,High ending lag and punishable if missed,https://www.ssbwiki.com/Kirby_(SSBM)
+Kirby,nair,2.5,sourced,Not very useful; typically better off using a different aerial,https://www.ssbwiki.com/Kirby_(SSBM)/Neutral_aerial
+Kirby,fair,5.5,sourced,Good off the edge and a decent approach,https://www.ssbwiki.com/Kirby_(SSBM)
+Kirby,bair,8,sourced,One of Kirby's best moves; very useful for edgeguarding,https://www.ssbwiki.com/Kirby_(SSBM)/Back_aerial
+Kirby,uair,7,sourced,Possibly Kirby's best KO move,https://www.ssbwiki.com/Kirby_(SSBM)
+Kirby,dair,5.5,sourced,Good move to stop recoveries,https://www.ssbwiki.com/Kirby_(SSBM)
+Kirby,fsmash,3,inferred,Weak knockback for a forward smash,https://www.ssbwiki.com/Kirby_(SSBM)
+Kirby,usmash,6,inferred,Sweetspot has great knockback and KO power,https://www.ssbwiki.com/Kirby_(SSBM)
+Kirby,dsmash,6,sourced,Great move to use with crouch canceling,https://www.ssbwiki.com/Kirby_(SSBM)
+Link,ftilt,5,inferred,Relatively high knockback for a forward tilt,https://www.ssbwiki.com/Link_(SSBM)
+Link,utilt,8,sourced,"Among Link's most flexible ground moves; good combo potential, minimal lag",https://www.ssbwiki.com/Link_(SSBM)
+Link,dtilt,3.5,inferred,Meteor use is highly situational,https://www.ssbwiki.com/Link_(SSBM)
+Link,dash_attack,7.5,sourced,"Excellent whiff punisher, one of Link's best moves, but punishable",https://www.ssbwiki.com/Link_(SSBM)/Dash_attack
+Link,nair,8.5,sourced,"Fast, low landing lag, one of his best edgeguarding tools",https://www.ssbwiki.com/Link_(SSBM)
+Link,fair,7,sourced,Altogether a strong move: neutral option or KO move,https://www.ssbwiki.com/Link_(SSBM)/Forward_aerial
+Link,bair,4,sourced,Not always viable: awkward hitboxes and relatively low knockback,https://www.ssbwiki.com/Link_(SSBM)
+Link,uair,7,sourced,Good for juggling and a reliable vertical finisher; very laggy,https://www.ssbwiki.com/Link_(SSBM)
+Link,dair,6,sourced,Effective kill option hampered by extreme landing lag,https://www.ssbwiki.com/Link_(SSBM)/Down_aerial
+Link,fsmash,6.5,inferred,"Strong, with a much more powerful second slash",https://www.ssbwiki.com/Link_(SSBM)
+Link,usmash,6,sourced,Good for damage and air combo setups; weak knockback,https://www.ssbwiki.com/Link_(SSBM)
+Link,dsmash,5.5,sourced,"Decent range, good for spacing, some KO power",https://www.ssbwiki.com/Link_(SSBM)
+Luigi,jab1,5,sourced,Useful as a low-damage opener,https://www.ssbwiki.com/Luigi_(SSBM)
+Luigi,ftilt,4.5,inferred,Often used to poke or push opponent away,https://www.ssbwiki.com/Luigi_(SSBM)
+Luigi,utilt,7,sourced,"Well suited for juggling, especially fast-fallers",https://www.ssbwiki.com/Luigi_(SSBM)
+Luigi,dtilt,3,sourced,"Laggy, of limited usefulness",https://www.ssbwiki.com/Luigi_(SSBM)/Down_tilt
+Luigi,dash_attack,0,sourced,No practical uses in neutral or punish,https://www.ssbwiki.com/Luigi_(SSBM)/Dash_attack
+Luigi,nair,8.5,sourced,Popular juggling and combo tool; fast startup beats combos,https://www.ssbwiki.com/Luigi_(SSBM)/Neutral_aerial
+Luigi,fair,6.5,sourced,One of Luigi's primary KO aerials,https://www.ssbwiki.com/Luigi_(SSBM)
+Luigi,bair,6.5,sourced,"Good for damage racking, edgeguarding, zoning",https://www.ssbwiki.com/Luigi_(SSBM)
+Luigi,uair,6,inferred,Also useful as an edgeguard,https://www.ssbwiki.com/Luigi_(SSBM)
+Luigi,dair,6,inferred,Can meteor smash; lower hitbox has strong knockback,https://www.ssbwiki.com/Luigi_(SSBM)
+Luigi,fsmash,6,inferred,"Very high knockback scaling, KOs under 130%",https://www.ssbwiki.com/Luigi_(SSBM)
+Luigi,usmash,6.5,sourced,Ideal for KOs off the top or on floaties,https://www.ssbwiki.com/Luigi_(SSBM)
+Luigi,dsmash,9,sourced,"Signature move, likely his most used attack for good reason",https://www.ssbwiki.com/Luigi_(SSBM)/Down_smash
+Mario,ftilt,5,sourced,"Fast and useful for spacing, but low knockback",https://www.ssbwiki.com/Mario_(SSBM)
+Mario,utilt,7.5,sourced,Effective juggler and combo starter,https://www.ssbwiki.com/Mario_(SSBM)
+Mario,dtilt,3,sourced,Very low knockback; only useful at high percent,https://www.ssbwiki.com/Mario_(SSBM)
+Mario,nair,5.5,inferred,Standard sex kick,https://www.ssbwiki.com/Mario_(SSBM)
+Mario,fair,3.5,sourced,"Predictable, easy to punish; only situational gimps",https://www.ssbwiki.com/Mario_(SSBM)/Forward_aerial
+Mario,bair,7,sourced,"Low startup, good for spacing and edgeguarding",https://www.ssbwiki.com/Mario_(SSBM)
+Mario,uair,7.5,sourced,Good move for juggling and comboing,https://www.ssbwiki.com/Mario_(SSBM)
+Mario,dair,5,inferred,Multi-hit with weak landing hitbox,https://www.ssbwiki.com/Mario_(SSBM)
+Mario,fsmash,6,sourced,Average strength; range somewhat subpar,https://www.ssbwiki.com/Mario_(SSBM)/Forward_smash
+Mario,usmash,7,sourced,"A fast, strong move",https://www.ssbwiki.com/Mario_(SSBM)
+Mario,dsmash,7,sourced,"Extremely fast, one of Mario's stronger moves",https://www.ssbwiki.com/Mario_(SSBM)
+Marth,jab1,8,sourced,Useful for offensive and defensive spacing; non-committal,https://www.ssbwiki.com/Marth_(SSBM)
+Marth,ftilt,6,sourced,"Useful spacing tool, but down tilt generally preferred",https://www.ssbwiki.com/Marth_(SSBM)/Forward_tilt
+Marth,utilt,7.5,sourced,Extremely versatile; primary KO move on floaties,https://www.ssbwiki.com/Marth_(SSBM)/Up_tilt
+Marth,dtilt,9.5,sourced,Safest tool to close in; staple in neutral; among his best,https://www.ssbwiki.com/Marth_(SSBM)/Down_tilt
+Marth,dash_attack,5,sourced,Generally considered a risky move,https://www.ssbwiki.com/Marth_(SSBM)/Dash_attack
+Marth,nair,6,sourced,Decent edgeguarder with some combo use,https://www.ssbwiki.com/Marth_(SSBM)/Neutral_aerial
+Marth,fair,10,sourced,Best aerial of his and among best forward airs; very safe,https://www.ssbwiki.com/Marth_(SSBM)/Forward_aerial
+Marth,bair,4.5,sourced,Forward aerial preferred in most situations,https://www.ssbwiki.com/Marth_(SSBM)/Back_aerial
+Marth,uair,5,sourced,"One of his weaker moves, though safe and long-ranged",https://www.ssbwiki.com/Marth_(SSBM)/Up_aerial
+Marth,dair,8.5,sourced,Second best spike; staple go-to combo finisher,https://www.ssbwiki.com/Marth_(SSBM)/Down_aerial
+Marth,fsmash,10,sourced,One of the best forward smashes in Melee,https://www.ssbwiki.com/Marth_(SSBM)/Forward_smash
+Marth,usmash,2.5,sourced,"Very situational, rarely used, easily punishable",https://www.ssbwiki.com/Marth_(SSBM)/Up_smash
+Marth,dsmash,7.5,sourced,Strongest down smash; one of his best KO options,https://www.ssbwiki.com/Marth_(SSBM)/Down_smash
+Marth,grab,10,sourced,"Staple with most potent combos; disjointed grab range, among best moves",https://www.ssbwiki.com/Marth_(SSBM)/Grab
+Mewtwo,ftilt,7,sourced,Low startup and disjointed range; good spacing tool,https://www.ssbwiki.com/Mewtwo_(SSBM)
+Mewtwo,utilt,7,sourced,"Good combo tool, great for juggling",https://www.ssbwiki.com/Mewtwo_(SSBM)
+Mewtwo,dtilt,9,sourced,One of Mewtwo's best moves and best down tilts in Melee,https://www.ssbwiki.com/Mewtwo_(SSBM)/Down_tilt
+Mewtwo,dash_attack,4,inferred,Rather long ending lag,https://www.ssbwiki.com/Mewtwo_(SSBM)
+Mewtwo,nair,7,sourced,"Good punisher, great out of shield, combo extender",https://www.ssbwiki.com/Mewtwo_(SSBM)
+Mewtwo,fair,7.5,sourced,"Very useful for combos, juggling and KOs, mediocre range",https://www.ssbwiki.com/Mewtwo_(SSBM)
+Mewtwo,bair,6,sourced,Decent range and wall of pain technique,https://www.ssbwiki.com/Mewtwo_(SSBM)
+Mewtwo,uair,7,sourced,A good juggling and combo move,https://www.ssbwiki.com/Mewtwo_(SSBM)
+Mewtwo,dair,5.5,sourced,Weak meteor but low-risk offstage,https://www.ssbwiki.com/Mewtwo_(SSBM)
+Mewtwo,fsmash,4.5,inferred,Good range and damage but rather low knockback,https://www.ssbwiki.com/Mewtwo_(SSBM)
+Mewtwo,usmash,4.5,inferred,Can KO but last hit difficult to land,https://www.ssbwiki.com/Mewtwo_(SSBM)
+Mewtwo,dsmash,5,sourced,"Good knockback and edgeguard finisher, slowest down smash startup",https://www.ssbwiki.com/Mewtwo_(SSBM)
+Mr. Game & Watch,ftilt,2.5,sourced,Heavily outclassed by forward smash in neutral and advantage,https://www.ssbwiki.com/Mr._Game_%26_Watch_(SSBM)/Forward_tilt
+Mr. Game & Watch,utilt,6,sourced,A good move for juggling,https://www.ssbwiki.com/Mr._Game_%26_Watch_(SSBM)
+Mr. Game & Watch,dtilt,8.5,sourced,"Good combo tool, reliably leads into aerials",https://www.ssbwiki.com/Mr._Game_%26_Watch_(SSBM)/Down_tilt
+Mr. Game & Watch,dash_attack,5,inferred,Good for racking up damage,https://www.ssbwiki.com/Mr._Game_%26_Watch_(SSBM)
+Mr. Game & Watch,nair,9,sourced,"Sees frequent use; strong lingering hitbox, decently safe on shield",https://www.ssbwiki.com/Mr._Game_%26_Watch_(SSBM)/Neutral_aerial
+Mr. Game & Watch,fair,6.5,sourced,Very strong sweetspot finisher; sourspot combo starter,https://www.ssbwiki.com/Mr._Game_%26_Watch_(SSBM)/Forward_aerial
+Mr. Game & Watch,bair,4.5,sourced,"Unsafe on shield and few follow-ups, but still pretty useful",https://www.ssbwiki.com/Mr._Game_%26_Watch_(SSBM)/Back_aerial
+Mr. Game & Watch,fsmash,7,sourced,His most reliable smash attack,https://www.ssbwiki.com/Mr._Game_%26_Watch_(SSBM)
+Mr. Game & Watch,usmash,4.5,inferred,High startup but low ending lag for baiting,https://www.ssbwiki.com/Mr._Game_%26_Watch_(SSBM)/Up_smash
+Mr. Game & Watch,dsmash,5.5,inferred,"Slow startup, surprisingly low endlag",https://www.ssbwiki.com/Mr._Game_%26_Watch_(SSBM)/Down_smash
+Ness,dash_attack,6.5,inferred,"Good disjointed range, powerful semi-spike and vertical hits",https://www.ssbwiki.com/Ness_(SSBM)
+Ness,nair,7,inferred,"Very fast with high combo potential, poor range",https://www.ssbwiki.com/Ness_(SSBM)
+Ness,fair,8,sourced,Fast multi-hit with good range and KO knockback offstage,https://www.ssbwiki.com/Ness_(SSBM)
+Ness,bair,7,inferred,"Fast with very high knockback, poor range",https://www.ssbwiki.com/Ness_(SSBM)
+Ness,uair,8,sourced,Amazing juggling potential and good KO move with low lag,https://www.ssbwiki.com/Ness_(SSBM)
+Ness,dair,4.5,sourced,Can be a risky move to use; laggy,https://www.ssbwiki.com/Ness_(SSBM)/Down_aerial
+Ness,fsmash,5.5,inferred,"High tipped knockback, weak untipped, startup lag",https://www.ssbwiki.com/Ness_(SSBM)/Forward_smash
+Ness,usmash,3,inferred,Good range and speed but low power,https://www.ssbwiki.com/Ness_(SSBM)
+Ness,dsmash,3,inferred,"Extremely weak knockback, cannot KO until very high percent",https://www.ssbwiki.com/Ness_(SSBM)
+Peach,utilt,2.5,sourced,An underwhelming tilt known to be incredibly situational,https://www.ssbwiki.com/Peach_(SSBM)/Up_tilt
+Peach,dtilt,6,inferred,Meteor KOs but difficult to land on aerial opponents,https://www.ssbwiki.com/Peach_(SSBM)
+Peach,dash_attack,9,sourced,In contention for best dash attack in the game,https://www.ssbwiki.com/Peach_(SSBM)/Dash_attack
+Peach,nair,8,sourced,Very useful out of shield option; very good combo tool,https://www.ssbwiki.com/Peach_(SSBM)/Neutral_aerial
+Peach,fair,8.5,sourced,Best aerial for KOing; combo finisher and powerful edgeguard,https://www.ssbwiki.com/Peach_(SSBM)/Forward_aerial
+Peach,bair,7,sourced,Good edgeguarding tool and out of shield option,https://www.ssbwiki.com/Peach_(SSBM)
+Peach,uair,7,sourced,"Very useful combo tool, juggles fast-fallers",https://www.ssbwiki.com/Peach_(SSBM)/Up_aerial
+Peach,dair,9,sourced,Good combo starter that easily sets up KO aerials,https://www.ssbwiki.com/Peach_(SSBM)
+Peach,fsmash,6,inferred,Good for edgeguarding; KO power varies by random weapon,https://www.ssbwiki.com/Peach_(SSBM)
+Peach,usmash,5,inferred,"Strong when sweetspotted, weak sourspots",https://www.ssbwiki.com/Peach_(SSBM)
+Peach,dsmash,8,sourced,Can act as deadly move against fast-fallers,https://www.ssbwiki.com/Peach_(SSBM)/Down_smash
+Pichu,utilt,7,sourced,One of Pichu's best attack options in neutral,https://www.ssbwiki.com/Pichu_(SSBM)/Up_tilt
+Pichu,ftilt,4,sourced,Unsafe on shield,https://www.ssbwiki.com/Pichu_(SSBM)/Forward_tilt
+Pichu,dtilt,5,inferred,Short ranged but good for spacing,https://www.ssbwiki.com/Pichu_(SSBM)
+Pichu,dash_attack,1.5,sourced,Overall underwhelming; can be punishable even on hit,https://www.ssbwiki.com/Pichu_(SSBM)/Dash_attack
+Pichu,nair,9.5,sourced,Among the best neutral aerials in the game; cornerstone,https://www.ssbwiki.com/Pichu_(SSBM)/Neutral_aerial
+Pichu,fair,0.5,sourced,"Contends for Pichu's worst move, minimal competitive use",https://www.ssbwiki.com/Pichu_(SSBM)/Forward_aerial
+Pichu,bair,4.5,inferred,Value is long duration and launching backwards,https://www.ssbwiki.com/Pichu_(SSBM)/Back_aerial
+Pichu,uair,7.5,sourced,Sets up many combos,https://www.ssbwiki.com/Pichu_(SSBM)
+Pichu,dair,3.5,sourced,Outclassed by neutral aerial in many cases,https://www.ssbwiki.com/Pichu_(SSBM)/Down_aerial
+Pichu,fsmash,6,sourced,Powerful finisher but difficulty landing it,https://www.ssbwiki.com/Pichu_(SSBM)/Forward_smash
+Pichu,usmash,8.5,sourced,"One of Pichu's best finishers, strongest up smashes",https://www.ssbwiki.com/Pichu_(SSBM)
+Pichu,dsmash,5,sourced,Sometimes a good choice for gimping,https://www.ssbwiki.com/Pichu_(SSBM)/Down_smash
+Pikachu,ftilt,6,sourced,Best used as counter to SHFFLing characters,https://www.ssbwiki.com/Pikachu_(SSBM)
+Pikachu,utilt,6.5,sourced,Knockback works well for juggling and combos; hard to set up,https://www.ssbwiki.com/Pikachu_(SSBM)
+Pikachu,dtilt,4,inferred,"Decent range but low knockback, damage, active frames",https://www.ssbwiki.com/Pikachu_(SSBM)
+Pikachu,dash_attack,3,sourced,"Rather laggy, leaves Pikachu vulnerable",https://www.ssbwiki.com/Pikachu_(SSBM)
+Pikachu,nair,7,sourced,A versatile aerial that comes out very quickly,https://www.ssbwiki.com/Pikachu_(SSBM)
+Pikachu,fair,5,inferred,"Most horizontal range of his aerials, minimal damage",https://www.ssbwiki.com/Pikachu_(SSBM)
+Pikachu,bair,4.5,sourced,Lags noticeably if missed,https://www.ssbwiki.com/Pikachu_(SSBM)
+Pikachu,uair,9,sourced,Excellent for juggling and spacing; edgeguards reliably,https://www.ssbwiki.com/Pikachu_(SSBM)/Up_aerial
+Pikachu,dair,4.5,inferred,"Lags more than neutral aerial, noticeable startup lag",https://www.ssbwiki.com/Pikachu_(SSBM)
+Pikachu,usmash,10,sourced,"Strongest up smash, extremely quick and extremely versatile",https://www.ssbwiki.com/Pikachu_(SSBM)
+Pikachu,dsmash,7,sourced,Very effective against large hurtboxes; comes out quickly,https://www.ssbwiki.com/Pikachu_(SSBM)/Down_smash
+Pikachu,grab,3.5,sourced,Shortest grab range in the game,https://www.ssbwiki.com/Pikachu_(SSBM)
+Roy,utilt,4,inferred,"Less powerful, slower, less combo potential than Marth's",https://www.ssbwiki.com/Roy_(SSBM)
+Roy,dtilt,8.5,sourced,Longer hitstun and favorable angle make it a potent combo move,https://www.ssbwiki.com/Roy_(SSBM)
+Roy,dash_attack,3,sourced,Never throw out randomly; punished severely,https://www.ssbwiki.com/Roy_(SSBM)/Dash_attack
+Roy,nair,6,inferred,"Decent damage, better knockback if both hits connect",https://www.ssbwiki.com/Roy_(SSBM)
+Roy,fair,7.5,sourced,Surprising range; tends to be primary combo tool,https://www.ssbwiki.com/Roy_(SSBM)
+Roy,bair,5.5,inferred,Similar to forward aerial in usage,https://www.ssbwiki.com/Roy_(SSBM)
+Roy,uair,3.5,sourced,Juggle tool but often subpar,https://www.ssbwiki.com/Roy_(SSBM)
+Roy,dair,4.5,sourced,"Rather weak, hard to recover offstage; some situational utility",https://www.ssbwiki.com/Roy_(SSBM)
+Roy,fsmash,7.5,sourced,"Rather fast, and Roy's primary KO move",https://www.ssbwiki.com/Roy_(SSBM)
+Roy,usmash,5.5,sourced,"Good for catching opponents, but lackluster KO ability",https://www.ssbwiki.com/Roy_(SSBM)/Up_smash
+Roy,dsmash,6,sourced,"A decent finisher when sweetspotted, high ending lag",https://www.ssbwiki.com/Roy_(SSBM)
+Roy,grab,8.5,sourced,Grab range deemed next best after Marth's,https://www.ssbwiki.com/Roy_(SSBM)/Grab
+Samus,jab1,3,sourced,Second hit easily shielded or shield grabbed,https://www.ssbwiki.com/Samus_(SSBM)
+Samus,ftilt,8,sourced,"One of Samus's most useful grounded moves, low risk",https://www.ssbwiki.com/Samus_(SSBM)/Forward_tilt
+Samus,utilt,7,sourced,"One of her most versatile grounded moves, though slow",https://www.ssbwiki.com/Samus_(SSBM)/Up_tilt
+Samus,dtilt,7.5,sourced,"Powerful, excellent option out of crouch cancel",https://www.ssbwiki.com/Samus_(SSBM)
+Samus,dash_attack,7,inferred,Most powerful dash attack in Melee,https://www.ssbwiki.com/Samus_(SSBM)
+Samus,nair,8,sourced,"Great reach, usable for spacing and combos",https://www.ssbwiki.com/Samus_(SSBM)/Neutral_aerial
+Samus,fair,4,sourced,Niche uses at high percent; other aerials perform better,https://www.ssbwiki.com/Samus_(SSBM)/Forward_aerial
+Samus,bair,6.5,sourced,A useful move for edgeguarding,https://www.ssbwiki.com/Samus_(SSBM)
+Samus,uair,6,sourced,Multi-hit air-to-air; opponents often fall out,https://www.ssbwiki.com/Samus_(SSBM)/Up_aerial
+Samus,dair,7.5,sourced,"Commonly used: strong, easy to land, low risk",https://www.ssbwiki.com/Samus_(SSBM)
+Samus,fsmash,8,sourced,One of her most reliable KO options,https://www.ssbwiki.com/Samus_(SSBM)/Forward_smash
+Samus,usmash,2,sourced,Can't KO reliably and easy to punish,https://www.ssbwiki.com/Samus_(SSBM)/Up_smash
+Samus,dsmash,9.5,sourced,One of the most feared smash attacks in Melee,https://www.ssbwiki.com/Samus_(SSBM)/Down_smash
+Samus,grab,3,inferred,"Longest grab in game, a slow tether; range only stated",https://www.ssbwiki.com/Samus_(SSBM)
+Sheik,jab1,7,sourced,Two fast swipes with good jab cancel potential,https://www.ssbwiki.com/Sheik_(SSBM)
+Sheik,ftilt,9.5,sourced,"Staple combo move, minimal startup and ending lag",https://www.ssbwiki.com/Sheik_(SSBM)/Forward_tilt
+Sheik,utilt,8.5,sourced,Very versatile; safest grounded move on shield,https://www.ssbwiki.com/Sheik_(SSBM)/Up_tilt
+Sheik,dtilt,6,sourced,Limited utility at most percents but extends combos,https://www.ssbwiki.com/Sheik_(SSBM)
+Sheik,dash_attack,9,sourced,"Excellent for setting up juggling, little ending lag",https://www.ssbwiki.com/Sheik_(SSBM)
+Sheik,nair,8.5,sourced,"Go-to out of shield option, strong lingering edgeguard, very safe",https://www.ssbwiki.com/Sheik_(SSBM)/Neutral_aerial
+Sheik,fair,10,sourced,Among Sheik's most useful finishers; one of her best moves,https://www.ssbwiki.com/Sheik_(SSBM)/Forward_aerial
+Sheik,bair,8,sourced,"Excellent walling option, very effective air-to-air",https://www.ssbwiki.com/Sheik_(SSBM)/Back_aerial
+Sheik,uair,7,sourced,Reliable vertical KO move and combo tool,https://www.ssbwiki.com/Sheik_(SSBM)/Up_aerial
+Sheik,dair,5.5,sourced,Useful for tech-chasing despite high ending lag,https://www.ssbwiki.com/Sheik_(SSBM)/Down_aerial
+Sheik,fsmash,2.5,sourced,Rather laggy,https://www.ssbwiki.com/Sheik_(SSBM)
+Sheik,usmash,7,sourced,Incredibly powerful sweetspotted; reliable KO after down throw,https://www.ssbwiki.com/Sheik_(SSBM)/Up_smash
+Sheik,dsmash,6,sourced,Decent escape and edgeguard option; low KO power,https://www.ssbwiki.com/Sheik_(SSBM)/Down_smash
+Yoshi,ftilt,6.5,inferred,"More range and knockback than jab, can combo into aerial",https://www.ssbwiki.com/Yoshi_(SSBM)
+Yoshi,dtilt,10,sourced,Widely considered the best down tilt in the entire game,https://www.ssbwiki.com/Yoshi_(SSBM)/Down_tilt
+Yoshi,fair,6.5,sourced,Good edgeguarding move,https://www.ssbwiki.com/Yoshi_(SSBM)
+Yoshi,bair,6.5,sourced,Great for racking up damage,https://www.ssbwiki.com/Yoshi_(SSBM)
+Yoshi,uair,7,sourced,Can be used to juggle,https://www.ssbwiki.com/Yoshi_(SSBM)
+Yoshi,dair,7.5,inferred,Yoshi's back air is said to be not as great as down aerial,https://www.ssbwiki.com/Yoshi_(SSBM)
+Yoshi,fsmash,6,sourced,Somewhat predictable but good KO potential,https://www.ssbwiki.com/Yoshi_(SSBM)
+Yoshi,dsmash,8.5,sourced,Very useful edgeguarder; considered his best KO move,https://www.ssbwiki.com/Yoshi_(SSBM)
+Yoshi,usmash,6,inferred,Head intangible during hitboxes,https://www.ssbwiki.com/Yoshi_(SSBM)
+Yoshi,nair,6,inferred,A sex kick with decent knockback,https://www.ssbwiki.com/Yoshi_(SSBM)
+Young Link,utilt,7,sourced,"Above average KO power, KOs faster than up smash",https://www.ssbwiki.com/Young_Link_(SSBM)
+Young Link,dtilt,6,inferred,Meteor considerably more useful than Link's for edgeguarding,https://www.ssbwiki.com/Young_Link_(SSBM)
+Young Link,dash_attack,8,sourced,One of Young Link's most used finishers,https://www.ssbwiki.com/Young_Link_(SSBM)
+Young Link,nair,7.5,inferred,"Standard sex kick, slightly more knockback and damage than Link's",https://www.ssbwiki.com/Young_Link_(SSBM)
+Young Link,uair,6.5,sourced,Effective juggling and combo tool,https://www.ssbwiki.com/Young_Link_(SSBM)
+Young Link,dair,6,sourced,"Massive damage and KO, with massive ending lag",https://www.ssbwiki.com/Young_Link_(SSBM)
+Young Link,fsmash,7,sourced,Very strong finisher,https://www.ssbwiki.com/Young_Link_(SSBM)
+Young Link,usmash,4,sourced,DI makes it an unreliable finisher,https://www.ssbwiki.com/Young_Link_(SSBM)
+Young Link,dsmash,6.5,sourced,A relatively fast KO move,https://www.ssbwiki.com/Young_Link_(SSBM)
+Zelda,utilt,8,sourced,"Long-lasting hitbox, excellent anti-air",https://www.ssbwiki.com/Zelda_(SSBM)
+Zelda,ftilt,6.5,inferred,Second strongest forward tilt in Melee,https://www.ssbwiki.com/Zelda_(SSBM)
+Zelda,dash_attack,4.5,sourced,Some situational usefulness,https://www.ssbwiki.com/Zelda_(SSBM)
+Zelda,nair,6,sourced,"Many hitboxes, good for spacing",https://www.ssbwiki.com/Zelda_(SSBM)
+Zelda,fair,8.5,sourced,Forward aerial is among her best moves,https://www.ssbwiki.com/Zelda_(SSBM)
+Zelda,bair,9,sourced,Her best move overall,https://www.ssbwiki.com/Zelda_(SSBM)
+Zelda,uair,5.5,inferred,Very high power,https://www.ssbwiki.com/Zelda_(SSBM)
+Zelda,dair,3,sourced,"A very weak meteor smash, though not useless",https://www.ssbwiki.com/Zelda_(SSBM)
+Zelda,usmash,5.5,sourced,Good out of shield option but can be SDI'd out of,https://www.ssbwiki.com/Zelda_(SSBM)
+Zelda,dsmash,6,sourced,"Very good get off me tool due to speed, but poor power",https://www.ssbwiki.com/Zelda_(SSBM)
