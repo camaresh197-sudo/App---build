@@ -4,7 +4,7 @@ User, 2027-01-01: "Let's come up with a game plan for all the characters. I'm ma
 The user decides the attacks. Roles and ideas below are suggestions until they say yes. This replaces the earlier wish that Autori match the Vaquero, once his turn comes.
 
 ## What is shared today (pose clips compared, 2027-01-01)
-13 regular attacks each: jab, 3 tilts, dash attack, 3 smashes, 5 aerials. The grab and its four throws are the same moves for all nine, on each one's own stance (the Vaquero now has his own, not pushed).
+13 regular attacks each: jab, 3 tilts, dash attack, 3 smashes, 5 aerials. The grab and its four throws are the same moves for all nine, on each one's own stance (the Vaquero now has his own).
 | # | Fighter | Own attacks | Still shared | Score now | CPU wins |
 |---|---|---|---|---|---|
 | 1 | Vaquero | 13, but Autori copies them all | - | 29 | 48% |
@@ -42,7 +42,7 @@ Before changing Jake's shared five, freeze the old clips for the fighters still 
 ## Status
 | Fighter | Sheet | Ground | Smashes | Air | Specials, throws | Numbers | Pushed |
 |---|---|---|---|---|---|---|---|
-| Vaquero | `STATE_vaquero_moveset.md` | built, not pushed | built, not pushed | built, not pushed | built, not pushed | | |
+| Vaquero | `STATE_vaquero_moveset.md` | pushed | pushed | pushed | pushed | | |
 | Jake | | jab done | | | | | |
 | Patrick | | | | | | | |
 | Jeff | | jab done | forward smash done | | | | |
