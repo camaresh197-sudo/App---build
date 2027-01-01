@@ -1,0 +1,3 @@
+Tinos (c) The Tinos Project Authors (https://github.com/googlefonts/tinos)
+Licensed under the Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+Only Tinos-Bold.ttf is used, for the black serif letters on the DUNCE cap.

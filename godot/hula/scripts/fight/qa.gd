@@ -1623,7 +1623,7 @@ func _party(pics: bool) -> void:
 	_tap(0, JOY_BUTTON_START); ck("battle starts with the victim still on the thief's pick", L.lobby == null and L.hero.who == "hero" and L.fighters[1].who == "patrick", L.phase)
 	var cf = L.fighters[0]; _go(L, 2)
 	ck("the thief's first life: half speed", cf.cheater and is_equal_approx(cf.spd(), 0.5) and L.fighters[1].cheater == false and L.fighters[2].cheater == false, "cheat %s spd %.2f" % [str(cf.cheater), cf.spd()])
-	ck("...and a big CHEATER dunce cap over his head for that first life", cf.dunce != null and cf.dunce.visible and cf.dunce.get_child_count() >= 3, "dunce %s vis %s kids %d st %s hid %s stocks %d lives %d phase %s" % [str(cf.dunce), str(cf.dunce.visible) if cf.dunce else "none", cf.dunce.get_child_count() if cf.dunce else 0, cf.st, str(cf.hidden), cf.stocks, cf.lives, L.phase])
+	ck("...and a white DUNCE paper cap over his head for that first life", cf.dunce != null and cf.dunce.visible and cf.dunce.get_child_count() >= 2 and String((cf.dunce.get_child(1) as Label3D).text).replace("\n", "") == "DUNCE", "dunce %s vis %s kids %d st %s hid %s stocks %d lives %d phase %s" % [str(cf.dunce), str(cf.dunce.visible) if cf.dunce else "none", cf.dunce.get_child_count() if cf.dunce else 0, cf.st, str(cf.hidden), cf.stocks, cf.lives, L.phase])
 	if pics: _go(L, 20); await _pic(L, "cheater_hat")
 	cf.stocks = cf.lives - 1; _go(L, 1)
 	ck("his second stock: speed and cap both gone (only one stock punished)", is_equal_approx(cf.spd(), 1.0) and not cf.dunce.visible, "spd %.2f vis %s" % [cf.spd(), str(cf.dunce.visible)])
