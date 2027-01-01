@@ -1,0 +1,27 @@
+character,pgstats_avg_placement,combo,combo_basis,recovery,recovery_basis,edgeguard,edgeguard_basis,disadvantage,disadvantage_basis,oos,oos_basis,projectile,projectile_basis,range,range_basis,kill_confirm,kill_confirm_basis,gimmick,gimmick_basis,note
+Fox,1.68,9,sourced,7,sourced,9,sourced,3,sourced,9,sourced,7,sourced,4,sourced,9,sourced,6,own,"shine is OoS option, combo starter and gimp; recovery long but interceptable; nearly everyone can combo him"
+Marth,2.36,9,sourced,3,sourced,9,sourced,4,sourced,3,sourced,0,sourced,10,sourced,6,sourced,3,own,"longest safe reach; Ken combo and dair kills but hard to close high-percent stocks; M2K: no good OoS, recovery easy to cover"
+Jigglypuff,3.18,8,sourced,10,sourced,10,sourced,9,sourced,4,own,0,sourced,6,sourced,10,sourced,8,sourced,hardest to combo; rest; best recovery; M2K: ledge camping and crouch under grabs
+Falco,3.56,10,sourced,3,sourced,8,sourced,3,sourced,8,own,10,sourced,5,sourced,9,sourced,4,own,lasers lock down; shine-dair combos hard to escape; recovery among the worst
+Sheik,4.66,9,sourced,3,sourced,10,sourced,4,sourced,7,sourced,8,sourced,4,sourced,8,sourced,3,own,needles and fair edge-guards; down-throw punish; no disjoint; poor Vanish
+Captain Falcon,5.82,9,sourced,3,sourced,7,sourced,3,sourced,6,sourced,0,sourced,6,sourced,8,sourced,2,own,throw to uair to knee; recovery cannot pass edgehoggers; big hurtbox and fast fall
+Peach,6.84,7,sourced,9,sourced,7,sourced,6,own,8,sourced,8,sourced,5,own,5,own,6,sourced,float-cancel aerials; turnips; fast nair and bair OoS; random item pulls
+Ice Climbers,8.74,8,sourced,5,sourced,4,sourced,4,sourced,5,own,6,sourced,6,sourced,9,sourced,10,sourced,"wobbling, hand-offs, desyncs; collapses when Nana dies"
+Pikachu,9.62,7,sourced,9,sourced,9,sourced,3,sourced,5,own,7,sourced,2,sourced,8,sourced,3,own,"gimps and recovery excellent; shortest grab, poor range"
+Yoshi,9.69,8,sourced,4,sourced,7,sourced,4,sourced,4,sourced,7,sourced,6,sourced,6,sourced,6,sourced,"cannot jump OoS but can parry; armoured double jump, no third jump; easy to combo"
+Samus,10.11,5,sourced,9,sourced,7,sourced,7,sourced,8,sourced,8,sourced,8,sourced,4,own,5,sourced,"floaty heavyweight; crouch cancel, nair and up-B break pressure; trouble comboing fast-fallers"
+Luigi,12.23,8,sourced,3,sourced,6,sourced,4,sourced,7,own,3,sourced,5,sourced,7,sourced,3,own,frame 3 nair starts and breaks combos; linear recovery; poor fireballs; juggled
+Dr. Mario,12.61,8,sourced,2,sourced,8,sourced,5,own,6,own,7,sourced,2,sourced,7,sourced,3,own,"pills, bair, cape edge-guards; recovery one of the worst; short reach"
+Ganondorf,14.83,7,sourced,2,sourced,9,sourced,2,sourced,3,sourced,0,sourced,8,sourced,6,own,3,own,superb edge-guards; highly comboed; no projectile; very poor shield-grab reach
+Mario,15.53,7,sourced,4,sourced,7,sourced,5,own,5,own,6,sourced,3,sourced,3,sourced,4,sourced,cape gimps; lacks reliable finishers; short reach
+Donkey Kong,16.42,8,sourced,3,sourced,6,sourced,2,sourced,4,own,0,sourced,7,sourced,6,own,6,sourced,"cargo throw to uair; large hurtbox, small shield; no projectile"
+Young Link,17.31,6,sourced,7,sourced,6,sourced,4,own,4,own,9,sourced,7,sourced,4,sourced,4,own,projectile volume with hitstun; finishers hard to land
+Link,17.66,6,sourced,7,sourced,7,sourced,1,sourced,1,sourced,8,sourced,9,sourced,6,sourced,4,own,among the worst OoS; arguably easiest shine and chaingrab target; down-throw to up-B
+Mr. Game & Watch,17.95,6,sourced,5,sourced,4,sourced,3,sourced,4,sourced,3,sourced,7,sourced,5,sourced,6,sourced,"smallest shield; sources split on OoS (M2K praises up-B, wiki calls it poor)"
+Mewtwo,20.22,5,sourced,9,sourced,6,sourced,2,sourced,4,own,7,sourced,7,sourced,4,sourced,3,own,huge light body; few reliable kills; very long recovery
+Roy,21.63,4,sourced,2,sourced,3,sourced,1,sourced,3,own,0,sourced,5,sourced,4,sourced,3,own,hilt sweetspot; M2K: very bad combo weight
+Pichu,22.07,6,sourced,9,sourced,5,sourced,2,sourced,6,own,4,own,1,sourced,6,sourced,3,own,nair strings; self-damage; minimal reach
+Ness,22.78,7,sourced,1,sourced,5,sourced,4,own,3,own,3,sourced,1,sourced,3,sourced,6,sourced,arguably worst recovery; second-shortest grab; yo-yo glitch
+Zelda,23.49,5,sourced,7,sourced,4,own,4,own,3,sourced,1,sourced,5,sourced,6,sourced,3,own,up-smash OoS fast but unreliable; Din's Fire near useless; lightning kicks need sweetspot
+Kirby,24.26,3,sourced,3,sourced,6,sourced,4,own,4,own,1,sourced,2,sourced,2,sourced,5,sourced,M2K: easiest recovery to edge-guard; no approach; few finishers; kirbycide
+Bowser,25.74,2,sourced,2,sourced,6,sourced,1,sourced,8,sourced,1,sourced,4,sourced,2,sourced,5,sourced,up-B OoS is the one great tool; comboed by most of the cast; shallow combos
