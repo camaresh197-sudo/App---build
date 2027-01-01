@@ -231,10 +231,4 @@ static func _own(S: PackedFloat32Array, o: Dictionary) -> void:
 	o.throwd["grip"] = [["lh", "waist", 0, 12], ["rh", "chest", 15, 16]]
 	o.throwd["chili_dog"] = [3, 16]
 	o.throwd["dog_size"] = 1.9
-	# smash special (user: "a strap whip that beings them in towards you"): flung long, then yanked back. "pull" (level.gd) drags them to him
-	var whip := [[0, {}], [9, {"p": V(0, -.08, -.14), "pr": V(-2, -62, 0), "sp": V(-6, -22, 0), "ch": V(-2, -14, 0), "rh": V(.58, .36, -.40), "er": 1.2, "gr": 0, "lh": V(-.04, .14, .54), "lf": V(.06, 0, .24), "rf": V(.08, 0, -.24)}, "o"], [15, {"p": V(0, -.16, .18), "pr": V(12, 12, 0), "sp": V(12, 14, 0), "ch": V(6, 14, 0), "rh": V(.14, .14, .98), "er": .7, "lh": V(.46, -.18, -.18), "lf": V(.06, 0, .44)}, "x"], [22, {"rh": V(.14, .12, .98)}], [28, {"p": V(0, -.18, -.18), "pr": V(-8, -56, 0), "sp": V(-14, -16, 0), "rh": V(.46, .02, -.06), "gr": 1, "lh": V(-.02, .06, .60)}, "o"], [44, {}]]
-	o.gun = {"hb": [[13, 22], [13, 22], [13, 22]], "end": 42, "whip": [10, 16, 32, 2.2], "pull": true, "sfx": [[9, "whoosh_m"], [27, "whoosh_s"]], "tr": [["RH", 9, 18]], "clip": A.clip(S, whip, false, 1)}
-	o.gunair = {"hb": [[13, 22], [13, 22], [13, 22]], "end": 42, "land": 8, "air": true, "whip": [10, 16, 32, 2.2], "pull": true, "sfx": [[9, "whoosh_m"], [27, "whoosh_s"]], "tr": [["RH", 9, 18]], "clip": A.clip(S, whip, false, 1)}
-	o.guns2 = o.gun.duplicate(); o.guns2["whip"] = [10, 16, 32, 3.0]      # powered up: longer
-	for m in ["gun", "gunair", "guns2"]: o[m]["hit"] = AttackData.of("jake", m)
 	for m in ["ftilt", "dtilt", "fsmash", "nair", "fair", "bair"]: o[m]["hit"] = AttackData.of("jake", m)

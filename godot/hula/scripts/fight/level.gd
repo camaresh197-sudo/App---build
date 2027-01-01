@@ -459,7 +459,6 @@ func strike(b, o, atk, dir: int, p: Vector2, how := "", freeze := true) -> void:
 	if b and freeze and not b.ground and b.st == "attack" and atk.sweet and b.mv.get("air", false) and b.move in b.AERIALS:
 		b.hit_carry = (b.vel + b.push) * b.HIT_CARRY      # a sweetspotted aerial drifts him on through the hitlag
 	o.hurt(atk, dir, b, how); hit_landed.emit(b, o, atk)
-	if b and b.st == "attack" and b.mv.get("pull", false) and o.st in ["hurt", "tumble"]: _pull(b, o)
 	if how == "goo": puke.burst(Vector3(p.x, p.y, .25), 4 if kind == "l" else 10, 3.5)
 	else: fx.hit(p, kind, v, pcol(b).lerp(Color("ffb030"), .4))
 	if b and freeze and b.who == "jake" and b.st == "attack" and b.mv.has("belly"): sfx("jk_belly", b)
@@ -480,13 +479,6 @@ func powershield(b, o, p: Vector2, freeze := true) -> void:
 		o.lag = 2
 	sfx("reflect", o); fx.ring(p, 1.2, Color.WHITE); fx.star(p, .9, Color.WHITE); say_at(o._mid() + Vector2(0, 1.4), "PARRY!", Color("ffe066"))
 # the meters, the numbers that pop off him, the controller shaking
-# Jake's strap whip: whatever the percent, they come to a stop just in front of him, still dazed
-func _pull(b, o) -> void:
-	var gap: float = (o.pos.x - b.pos.x) * b.face - .8
-	if gap <= 0.0: o.push = Vector2.ZERO; return
-	var t: float = sqrt(2.0 * gap / 27.0)      # 27: what slows a push in the air (fighter.gd); they hop, so the floor does not stop them short
-	o.push = Vector2(-b.face * 27.0 * t, 0.0); o.vel = Vector2(0.0, o.ST.grav * o.heavy() * t * .55); o.ground = false; o.pos.y += .05
-	o.stun = maxf(o.stun, t * 60.0 + 10.0)
 func _on_hit_landed(b, o, atk) -> void:
 	var d: float = atk.damage
 	b.meter = minf(100.0, b.meter + d * (1.35 if b.human else 1.0) * (0.0 if b.powered > 0.0 else 1.0)); o.meter = minf(100.0, o.meter + d * .55 * (0.0 if o.powered > 0.0 else 1.0))
