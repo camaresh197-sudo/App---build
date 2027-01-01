@@ -1549,6 +1549,7 @@ func _tier(reps: int, part: int, parts: int) -> void:
 				i += 1
 				if i % parts != part: continue
 				if i < int(OS.get_environment("FROM")): continue
+				if OS.get_environment("ONLY") != "" and not OS.get_environment("ONLY") in [a, b]: continue
 				if int(OS.get_environment("MAX")) > 0 and n >= int(OS.get_environment("MAX")): return      # memory piles up with every match: run in batches
 				n += 1
 				seed(i + 1); Lobby_.last = {}; Lobby_.rematch = false; var L = _lobby([0, 1], 1)

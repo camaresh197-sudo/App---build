@@ -172,6 +172,7 @@ const DROP_LAG := 15.0       # letting go of the shield
 const AUTO_END := 8          # an aerial landing this close to its end lands like nothing
 const MASH := 4              # frames each input takes off a grab or a dizzy
 const AERIALS := ["nair", "fair", "bair", "uair", "dair"]
+const QUICKENED := ["jab1", "jab2", "jab3", "ftilt", "utilt", "dtilt", "dashatk", "fsmash", "usmash", "dsmash", "nair", "fair", "bair", "uair", "dair"]
 const HIT_CARRY := 0.25      # a sweetspotted aerial lets this much of the attacker's velocity drift him through the hitlag
 const SLIDE_GRAB := 8        # first frames of a wavedash slide: a grab takes the whole slide with it, without friction
 const SLIDE_LOCK := 25       # a missed sliding grab locks the shield and spot dodge this long
@@ -298,6 +299,7 @@ func attack(m: String) -> void:
 	hit_carry = Vector2.ZERO; aerial_follow = false; aerial_cancel_req = false; aerial_cancel_dir = Vector2.ZERO; queued_smash = Vector2.ZERO
 	whiff_end = _last_active(m) if strong() else 0.0
 	play(m)
+	if m in QUICKENED: cf = float(ST.get("quick", 0.0))      # a fighter with "quick" skips that much of every wind-up
 	hitbox.arm(mv.get("hit", [])); move_over = false; frames.play(m); _key()
 	if mv.get("smash", false): stats.smash += 1
 	if big():
