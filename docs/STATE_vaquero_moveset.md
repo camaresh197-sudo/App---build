@@ -18,6 +18,8 @@ Plan: `docs/FIGHT_PLAN.md`. Frames are written (startup/faf). FAF = first action
 > Specials:same
 > Throws: headbutt when holding, hard hump (forward), heavy spin (up, flips scale with damage), face slam twice (down)
 
+Later: "Up smash should be one handed up punch"
+
 ## How it is read
 | Move | Build | Frames |
 |---|---|---|
@@ -27,7 +29,7 @@ Plan: `docs/FIGHT_PLAN.md`. Frames are written (startup/faf). FAF = first action
 | Down tilt | Spur Hook: low ankle hook that pops them up (draft) | 6 |
 | Dash attack | face-first spin dive | 13 (13-15), faf 43 |
 | Forward smash | two-handed clap | draft 15 |
-| Up smash | not named: keeping draft Hoop Halo unless told | draft 12 |
+| Up smash | one-handed up punch | 12 |
 | Down smash | spinning dance | draft 9 |
 | Neutral air | hip check (a bump, not a pelvic thrust) | draft 5 |
 | Forward air | not named: keeping draft Sombrero Slam unless told | draft 9 |
@@ -41,6 +43,7 @@ Plan: `docs/FIGHT_PLAN.md`. Frames are written (startup/faf). FAF = first action
 ## Build
 - Ground batch BUILT (2027-01-01), frames match the user's (`fight vaq`: 7/7 PASS; nonsmash 0 below tier; play 133 PASS). Not pushed: builds the APK.
 - Dash attack hits on 13 (user, 2027-01-01: "Yes, make it 13, make it a hip check"): 13-15. Forward throw = hip check (throws batch).
-- Smashes BUILT: two-handed clap (hit 15), hoop halo (12), spinning dance (9). Not pushed.
+- Up smash = one-handed up punch (user). Air BUILT: hip check (hit 5), sombrero slam (9), inside-foot back kick (7), hat throw (5), hat dance (11, three stomps + spike). Not pushed.
+- Smashes BUILT: two-handed clap (hit 15), up punch (12), spinning dance (9). Not pushed.
 1. Ground (jab, tilts, dash). 2. Smashes. 3. Air. 4. Throws.
 Autori uses `moves_hero.clips(false)` and its own attacks/autori numbers: unchanged until its turn.
