@@ -17,3 +17,4 @@ User (2027-01-01, verbatim): "Lives should be a selectable amount. From 1 to inf
 
 ## Not done / notes
 - Selector lives in the 2-1 test lobby only; the story fight (`a2_4b`) still starts at 3 as before.
+- Pushed to godot: d5886b57 (rebased onto 5033ee2f; combined-tree rerun: import+smoke rc0, party 113 pass / 1 pre-existing fail, play 133/0, nonsmash 9/0).
