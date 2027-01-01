@@ -6,9 +6,10 @@ extends RefCounted
 const M = preload("res://scripts/fight/moves_mama.gd")
 const A = preload("res://scripts/fight/anim.gd")
 const Jm = preload("res://scripts/fight/moves_jake.gd")
-const STATS = M.STATS
-const STATS_BORN = M.STATS_BORN
-const ALT_BORN = M.ALT_BORN
+# Artillery: same moves as Mama, her own numbers (heavier, slower, jumps lower, hits harder)
+const STATS := {"weight": 118.0, "walk": 2.4, "run": 10.2, "dash": 11.3, "air": 6.0, "air_acc": 34.0, "fric": 43.0, "grav": 46.0, "jump": 16.6, "hop": 11.3, "djump": 15.8, "fall": 14.8, "ffall": 22.2, "stride": 1.7, "power": 1.14, "squat": 4.0, "getup": 29.0, "voice": 1.05, "scale": 1.04, "h": 2.0, "w": 0.42}
+const STATS_BORN := {"weight": 112.0, "walk": 3.0, "run": 13.0, "dash": 14.2, "air": 7.2, "air_acc": 40.0, "fric": 43.0, "grav": 46.0, "jump": 18.4, "hop": 12.4, "djump": 17.6, "fall": 15.6, "ffall": 24.0, "stride": 1.7, "power": 0.86, "squat": 3.0, "getup": 24.0, "voice": 1.1, "scale": 1.04, "h": 2.0, "w": 0.42}
+const ALT_BORN := M.ALT_BORN
 
 static func V(x: float, y: float, z: float) -> Vector3: return Vector3(x, y, z)
 

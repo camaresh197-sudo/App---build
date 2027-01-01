@@ -108,6 +108,7 @@ func _catch(me: Fighter, o: Fighter) -> void:
 	me.act("hold", "airhold" if air else "hold"); if air: o.play("airheld")
 	me.vel = Vector2.ZERO; me.push = Vector2.ZERO; me.held_t = 0; me.hold_max = clampf(HOLD_MIN + o.pct * HOLD_PCT, HOLD_MIN, HOLD_MAX)
 	me.pull = off; me.L.sfx("grip", me); me.L.fx.star(o._mid(), 0.7, Color.WHITE)
+	if not air and me.who == "cam": me.L.cat_pounce(me, o, me.L.rng.randi_range(8, 22))      # landing a grab: the cat pounces on the held foe
 
 func _carry(me: Fighter, x: float, y: float) -> void:
 	var o: Fighter = me.foe; o.pos = me.pos + Vector2(x * me.face, y); o.vel = Vector2.ZERO; o.push = Vector2.ZERO
@@ -179,7 +180,7 @@ func _throw(me: Fighter) -> void:
 		if me.tdir == "f" and me.f == KNEE and not me.airgrab and not q.has("no_knee"):
 			var k: Vector3 = Grips.place(me, o, "knee", "rh")[0]; me.L.sfx("hit_l", me, .8); me.L.fx.hit(Vector2(k.x, k.y), "l", Vector2(me.face, 0), me.L.pcol(me)); o.rig.react("pain", .4)
 		if q.has("hit") and me.f == float(q.hit[0]) and not me.airgrab:      # a blow on the way (the first of two face slams)
-			var hd: Vector3 = o.rig.pts.HD; var a = AttackData.of(me.who, "throwd")[0].duplicate(); a.damage = float(q.hit[1]) * (1.22 if me.powered > 0.0 else 1.0); a.at = Vector2(hd.x, hd.y)
+			var hd: Vector3 = o.rig.pts.HD; var a = AttackData.of(me.who, "throwd")[0].duplicate(); a.damage = float(q.hit[1]) * (1.22 if me.powered > 0.0 else 1.0) * throw_mul(me); a.at = Vector2(hd.x, hd.y)
 			o.pct = minf(o.pct + a.damage, 999.0); me.stats.dealt += a.damage; me.lag = 4; o.lag = 4; o.rig.react("pain", .4); me.L.hit_landed.emit(me, o, a)      # its own damage number
 			me.L.sfx("thud", o, 1.0); me.L.fx.dust(Vector2(hd.x, me.pos.y), 0, 8); me.L.fx.hit(Vector2(hd.x, hd.y), "m", Vector2(me.face, 0), me.L.pcol(me)); me.L.cam_kick(.2)
 		if me.f == float(q.rel):
@@ -224,8 +225,10 @@ func _swing(me: Fighter, o: Fighter) -> void:
 	var a := PI * smoothstep(0.0, 1.0, clampf((me.f - SWING[0]) / (SWING[1] - SWING[0]), 0.0, 1.0)); var r: float = lerpf(me.pull.x, maxf(Roster.of(me.who).out + 0.06, 0.94), smoothstep(0.0, 9.0, me.f))
 	_carry(me, r * cos(a), 0.3 * sin(a)); o.depth = -r * sin(a); me.spin = a * me.face; o.spin = me.spin
 
+static func throw_mul(me: Fighter) -> float: return 1.45 if me.who == "mama" and me.clip_swap.has("dspec") else 1.0      # born form: "throw" x1.45
 func _release(me: Fighter, o: Fighter) -> void:
 	var a = AttackData.of(me.who, ("airthrow" if me.airgrab else "throw") + me.tdir)[0].duplicate(); a.damage *= 1.22 if me.powered > 0.0 else 1.0
+	a.damage *= throw_mul(me)      # Mama's born form throws 45% harder
 	var dir: int = me.face * (-1 if me.tdir == "b" else 1)
 	o.ground = false; o.grab_cd = 45
 	if me.tdir == "b" and not me.airgrab and not me.C.get(me.clip, {}).get("throw", {}).has("path"):      # he ends up facing where they went

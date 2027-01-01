@@ -246,6 +246,14 @@ const BITES := 4                # chili dogs he has on him; one comes back every
 const BITE_BACK := 1200.0
 var bites := BITES
 var bite_t := 0.0               # how far the next one is, in steps
+var tar := 0.0                  # 0..1 how stuck / coated he is (chili, stink, mud): spd() runs slower, fades by itself
+var spot := 0.0                 # 1.0 while he stands in his own spotlight (Jeff): a little faster and stronger in it
+var hair := 0                   # Cam: furballs stuck to him, 0..3; the third brings the cat
+var hair_t := 0.0               # steps of fur left before it falls off
+var shirts := 3                 # Patrick: T-shirts loaded in the cannon
+var shirt_t := 0.0              # steps until the next shirt is loaded
+const SHIRTS := 3
+const SHIRT_RELOAD := 150.0
 var pat_charge := 0.0           # Patrick stored shit-throw charge (0..1), persists across roll cancels
 var posed := []                  # what he was doing when he was last drawn
 var front := 0.0                # 1 = turned to the camera
@@ -270,7 +278,13 @@ func nm(n: String) -> String:      # facing left the pose is mirrored, so what t
 	if face > 0: return n
 	if n.begins_with("Gun"): return "GunL" if n == "GunR" else "GunR"
 	return ("R" if n[0] == "L" else "L") + n[1] if n in ["LH", "RH", "LF", "RF", "LK", "RK", "LE", "RE"] else n
-func spd() -> float: return (1.16 if powered > 0.0 else 1.0) * (1.3 if laced > 0.0 else 1.0) * (1.0 - .42 * gut) * (0.5 if cheater and stocks == lives else 1.0)
+func spd() -> float: return (1.16 if powered > 0.0 else 1.0) * (1.3 if laced > 0.0 else 1.0) * (1.0 - .42 * gut) * (1.0 - .40 * tar) * (1.15 if spot > 0.0 else 1.0) * (0.5 if cheater and stocks == lives else 1.0)
+func gut_stage() -> int: return mini(3, int(floor(gut * 4.0 + 0.01)))      # Jake: 0..3 full chili dogs in him
+func armor_kb() -> float:      # knockback his current move shrugs off without flinching (Mama's belly stomp, Jake's gulped-down smashes)
+	if st != "attack": return 0.0
+	if mv.has("armor"): return float(mv.armor)
+	if who == "jake" and mv.get("smash", false) and gut_stage() >= 2: return 25.0 + 15.0 * gut_stage()
+	return 0.0
 func hop() -> float: return 1.0 - .30 * gut      # take-off speed: at 100% fat he gets half as high
 func _hasted(m: String) -> bool: return not (m.begins_with("jab") or m == "nair")      # user: "don't touch his nair"
 func weight() -> float: return ST.weight * (1.12 if powered > 0.0 else 1.0) * (1.0 + .30 * gut)      # Jake: 97, up to 126 when he is full (Patrick, the heaviest, is 124)
@@ -313,7 +327,7 @@ func masked() -> bool: return st == "airdodge" and f < MASK
 func big() -> bool: return mv.get("smash", false) or move in HEAVY
 # strong attacks tracked for whiff recovery: smashes, the five aerials and dash attack
 func strong() -> bool: return mv.get("smash", false) or move in ["nair", "fair", "bair", "uair", "dair", "dashatk"]
-func whiff_frames() -> int: return WHIFF_LAG      # Melee parity: an attack that misses pays no extra frames
+func whiff_frames() -> int: return 7 if who == "jake" and mv.get("smash", false) else WHIFF_LAG      # Melee parity: an attack that misses pays no extra frames; Jake's smashes are a poker all-in: 7 extra frames if they whiff
 # last frame any of the move's hitbox shapes is switched on (FrameData keeps this in the animation tracks)
 func _last_active(m: String) -> float:
 	if not frames.has_animation(m): return 0.0
@@ -354,6 +368,13 @@ func step() -> void:
 		combo_t -= 1
 		if combo_t == 0: combo = 0
 	if perfect > 0: perfect -= 1
+	if tar > 0.0: tar = maxf(0.0, tar - DT * 0.5)
+	if hair_t > 0.0:
+		hair_t -= 1.0
+		if hair_t <= 0.0: hair = 0
+	if who == "patrick" and shirts < SHIRTS:
+		shirt_t += 1.0
+		if shirt_t >= SHIRT_RELOAD: shirt_t = 0.0; shirts += 1
 	if lag > 0:
 		lag -= 1; shake = 0.05 if lag > 0 else 0.0
 		if hit_carry != Vector2.ZERO: _shift(hit_carry * DT)
@@ -551,6 +572,8 @@ func _special() -> bool:
 	if C.has("gun"):      # Jake: his gun, both when he is powered up
 		face = int(signf(s.x)); attack("gunair" if not ground else ("guns2" if powered > 0.0 else "gun")); return true
 	var sm := "sspec" if C.has("sspec") else ("glob" if C.has("glob") else "rocket")
+	if who == "patrick" and sm == "sspec" and shirts <= 0:      # walking armory: the shirt cannon is empty; wait for the reload
+		L.sfx("click", self); L.say_at(_mid() + Vector2(0, 1.5), "NO SHIRTS!", Color("ffe234")); return false
 	if used.has("rocket"): return false
 	used["rocket"] = 1; face = int(signf(s.x)); attack(move_name(sm)); fast = false; push *= 0.3
 	return true
@@ -692,7 +715,11 @@ func weigh(by, atk) -> Dictionary:      # worked out before anything lands: bein
 	var x = atk.duplicate()
 	x.damage = atk.damage * (1.0 + 0.05 * by.angle) * (1.0 + .42 * ch) * near * (1.22 if by.powered > 0.0 else 1.0) * float(by.ST.power)
 	x.knockback_growth = atk.knockback_growth * (1.0 + .12 * ch)
-	return {"x": x, "dir": dir, "how": "back" if by.mv.get("back", false) else "", "drive": by.momentum()}
+	# Jake the poker: a smash that catches somebody already open (endlag, hitstun, landing, getup) is a read: +25% damage, +20% growth
+	var read: bool = by.who == "jake" and by.mv.get("smash", false) and (st in ["hurt", "tumble", "land", "down", "getup", "dodge", "roll", "guardhit", "stun"] or stun > 0.0)
+	if read: x.damage *= 1.25; x.knockback_growth *= 1.2
+	if by.spot > 0.0: x.damage *= 1.1      # Jeff on his own runway
+	return {"x": x, "dir": dir, "how": "back" if by.mv.get("back", false) else "", "drive": by.momentum(), "read": read}
 func take_hit(by, w: Dictionary, where: Vector2) -> void:
 	if inv > 0: dodged(); return
 	by.drive = w.drive; L.strike(by, self, w.x, w.dir, where, w.how); by.drive = Vector2.ZERO
@@ -737,6 +764,10 @@ func hurt(atk, dir: int, from, kind: String) -> void:      # the damage calculat
 	if st == "attack" and mv.get("smash", false) and charge >= 0.0: L.stop_sfx("smash_charge")
 	if st == "crouch": kb *= 0.67      # crouch cancel
 	if not ground and st in ["air", "airdodge"] and int(cmd.last.get("dodge", 99)) <= 3 and cmd.gap >= TECH_LOCK: kb *= 0.95      # V-cancel
+	if armor_kb() > 0.0 and kb <= armor_kb() and kind in ["", "back"]:
+		lag = 4; L.sfx("bonk", self, .6); L.fx.ring(_mid(), 0.9, Color("ffd166")); L.say_at(_mid() + Vector2(0, 1.35), "ARMOR!", Color("ffd166"))
+		if from: from.stats.dealt += d
+		return      # armoured: the hit lands, the damage goes on, but he is not moved out of his move
 	var a := deg_to_rad(ang)
 	# the victim's own stick bends the angle a little
 	var v := Vector2(cos(a) * dir, sin(a)); var s := cmd.stick

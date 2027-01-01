@@ -15,6 +15,9 @@ func step(me: Fighter) -> void:
 		me.vel.x = move_toward(me.vel.x, signf(me.vel.x) * keep, acc * 0.4 * me.DT)
 	else:
 		me.vel.x = move_toward(me.vel.x, 0.0, acc * 0.4 * me.DT)
+	# buttered pinball: attack or smash out of the glide straight into an aerial
+	if me.cmd.take("smash"): me._aerial(me.cmd.aim if me.cmd.aim.length() > 0.2 else me.cmd.stick); return
+	if me.cmd.take("attack"): me._aerial(me.cmd.stick); return
 	me.glide_t -= 1.0
 	if int(me.glide_t) % 5 == 0: me.L.fx.sparkle(Vector3(me.pos.x - signf(me.vel.x) * 0.45, me.pos.y + 0.75, 0.2), Color("ffe234"))
 	if me.cmd.take("jump") or s.y < -0.72 or me.glide_t <= 0.0:

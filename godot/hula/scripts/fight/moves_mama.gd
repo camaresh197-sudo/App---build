@@ -7,7 +7,7 @@ const A = preload("res://scripts/fight/anim.gd")
 const AttackData = preload("res://scripts/fight/attack_data.gd")
 const Jm = preload("res://scripts/fight/moves_jake.gd")
 static func V(x: float, y: float, z: float) -> Vector3: return Vector3(x, y, z)
-const STATS := {"weight": 114.0, "walk": 2.6, "run": 11.0, "dash": 12.1, "air": 6.5, "air_acc": 37.0, "fric": 43.0, "grav": 46.0, "jump": 17.9, "hop": 12.2, "djump": 17.1, "fall": 14.8, "ffall": 22.2, "stride": 1.7, "power": 1.08, "squat": 4.0, "getup": 29.0, "voice": 1.05, "scale": 1.04, "h": 2.0, "w": 0.42}
+const STATS := {"weight": 114.0, "walk": 2.6, "run": 11.0, "dash": 12.1, "air": 6.5, "air_acc": 37.0, "fric": 43.0, "grav": 46.0, "jump": 17.2, "hop": 11.8, "djump": 16.5, "fall": 14.8, "ffall": 22.2, "stride": 1.7, "power": 1.08, "squat": 4.0, "getup": 29.0, "voice": 1.05, "scale": 1.04, "h": 2.0, "w": 0.42}
 # After the baby is in the crib: faster on her feet, but her hits are weaker (power scales damage in fighter.weigh)
 const STATS_BORN := {"weight": 108.0, "walk": 3.3, "run": 14.0, "dash": 15.4, "air": 7.8, "air_acc": 44.0, "fric": 43.0, "grav": 46.0, "jump": 20.0, "hop": 13.4, "djump": 19.2, "fall": 15.6, "ffall": 24.0, "stride": 1.7, "power": 0.82, "squat": 3.0, "getup": 24.0, "voice": 1.1, "scale": 1.04, "h": 2.0, "w": 0.42}
 # Born moveset: B calls the baby back out of the crib, down-B becomes the twerk
@@ -107,7 +107,7 @@ static func clips() -> Dictionary:
 	o.rise = {"hb": [[6, 23], [6, 23]], "end": 42, "land": 18, "air": true, "helpless": true, "inv": [1, 18], "warp": [8, 16, 5.8], "sfx": [[2, "moan"], [8, "whoosh_h"], [16, "slap"]], "tr": [["LH", 16, 26], ["RH", 16, 26]],
 		"clip": A.clip(S, [[0, {}], [5, {"p": V(0, -.06, .02), "pr": V(-6, -18, 0), "hd": V(-6, -12, 8), "rh": V(-.02, .46, .26), "er": 1.2, "lh": V(.38, -.42, .08), "sy": .94}, "o"], [16, {"p": V(0, .10, 0), "pr": V(-14, 0, 0), "sp": V(-14, 0, 0), "hd": V(-18, 0, 8), "lh": V(.84, .64, .18), "rh": V(.84, .64, -.18), "gl": .0, "gr": .0, "sy": 1.12}, "x"], [26, {"lh": V(.68, .50, .12), "rh": V(.68, .50, -.12), "sy": 1.0}, "o"], [38, {}]], false, 1)}
 	# Down X: Tantrum Heel Stomp Quake
-	o.dspec = {"hb": [[12, 18]], "land": 10, "quake_at": 13, "sfx": [[5, "whoosh_m"], [13, "quake"], [13, "thud"]], "tr": [["RF", 8, 18]],
+	o.dspec = {"hb": [[12, 18]], "armor": 45, "land": 10, "quake_at": 13, "sfx": [[5, "whoosh_m"], [13, "quake"], [13, "thud"]], "tr": [["RF", 8, 18]],      # pregnant down-B: belly armor (born form loses it: twerk has none)
 		"clip": A.clip(S, [[0, {}], [7, {"p": V(0, -.04, 0), "pr": V(-10, -16, 0), "lh": V(.36, -.44, .16), "rh": V(.36, -.44, .12), "rf": V(.10, .58, .22), "sy": 1.06}, "o"], [13, {"p": V(0, -.36, .04), "pr": V(14, -14, 0), "sp": V(14, 0, 0), "hd": V(14, -10, 0), "lh": V(.42, -.42, .18), "rh": V(.42, -.42, .14), "rf": V(.12, 0, .26), "lf": V(.12, 0, -.20), "sy": .88}, "x"], [22, {"p": V(0, -.20, .02), "sy": .98}], [34, {}]], false, 1)}
 	# Down X while the baby is out on the cord: snip the umbilical cord (level.cut_cord spawns the crib)
 	o.cordcut = {"end": 25, "cut_cord": 8, "sfx": [[4, "whoosh_s"], [8, "click"], [10, "whoosh_s"]],

@@ -19,7 +19,7 @@ var _au_n := 0
 func shot(n: String) -> void:
 	m.queue_redraw(); await m.get_tree().process_frame; await RenderingServer.frame_post_draw; m.get_viewport().get_texture().get_image().save_jpg("%s/%s.jpg" % [out, n], .93)
 func run(a: Array, main) -> void:
-	m = main; out = a[0]; var mode: String = a[3]; Lobby_.quick = not mode in ["party", "brawl", "cost", "crowd", "portraits", "mamababy", "cannon", "tier", "reach", "shipview"]; DirAccess.make_dir_recursive_absolute(out); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); m.set_process(false); AudioServer.set_bus_mute(0, true)
+	m = main; out = a[0]; var mode: String = a[3]; Lobby_.quick = not mode in ["party", "brawl", "cost", "crowd", "portraits", "mamababy", "cannon", "identity", "tier", "reach", "shipview"]; DirAccess.make_dir_recursive_absolute(out); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); m.set_process(false); AudioServer.set_bus_mute(0, true)
 	if mode == "ui": await _ui(); return
 	if mode == "sim": await _sim(int(a[4])); return
 	if mode == "tier": _tier(int(a[4]), int(a[5]), int(a[6])); return
@@ -71,6 +71,7 @@ func run(a: Array, main) -> void:
 		"nonsmash": preload("res://scripts/fight/qa_ko.gd").nonsmash(self, L)
 		"chili": await preload("res://scripts/fight/qa_chili.gd").run(self, L, a.size() > 4)
 		"cam": await preload("res://scripts/fight/qa_cam.gd").run(self, L, a.size() > 4)
+		"identity": await _identity(L)
 		"strutbake": preload("res://scripts/fight/qa_gait.gd").bake(L)
 		"probe": _probe(L, true)
 		"edge": await _edge(L)
@@ -212,7 +213,7 @@ func _play(L) -> void:
 	_reset(L); h.stocks = 3; h.pos = Vector2(30, 3); h.act("scene", "fall"); _go(L, 40); ck("alive well off the screen", h.st == "scene" and h.pos.x - L.camera.view.end.x >= 12.0, "%.0f m past it" % (h.pos.x - L.camera.view.end.x))
 	var jk = L.jake; var acts := func(C: Dictionary): return C.keys().filter(func(k): return C[k] is Dictionary and C[k].has("hit") and not k in ["gunair", "guns2"])
 	var mine: int = acts.call(h.C).size(); var his: int = acts.call(jk.C).size(); ck("Jake has as many actions as the hero", mine == his and h.C.has("grab") and jk.C.has("grab"), "%d and %d" % [mine, his])
-	_reset(L); L.clear_item(); L.brain.t = 9999; jk.act("idle"); jk.pos = Vector2(h.pos.x + 3.0, 0); jk.face = -1; jk.lace_cd = 0.0; jk.cmd.buf = {}; jk.cmd.stick = Vector2(0, -1); jk._special(); _go(L, 90); ck("Jake's down special ties his shoes", jk.laced > 0.0 and L.item == null, "%.0f left" % jk.laced); jk.laced = 0.0; jk.lace_cd = 0.0; jk.cmd.stick = Vector2.ZERO
+	_reset(L); L.clear_item(); L.brain.t = 9999; jk.act("idle"); jk.pos = Vector2(h.pos.x + 3.0, 0); jk.ground = true; jk.plat = 0; jk.vel = Vector2.ZERO; jk.push = Vector2.ZERO; jk.stun = 0.0; jk.face = -1; jk.lace_cd = 0.0; jk.cmd.buf = {}; jk.cmd.stick = Vector2(0, -1); jk._special(); _go(L, 90); ck("Jake's down special ties his shoes", jk.laced > 0.0 and L.item == null, "%.0f left" % jk.laced); jk.laced = 0.0; jk.lace_cd = 0.0; jk.cmd.stick = Vector2.ZERO
 	await _close_up(L)
 	var near := _probe(L); var holes: Array = near.keys().filter(func(k): return (k.begins_with("jab1") or k.begins_with("ftilt") or k.begins_with("fsmash") or k.begins_with("dashatk")) and near[k].substr(0, 3) != "xxx")
 	ck("no attack passes through him up close", holes.is_empty(), str(holes.map(func(k): return "%s %s" % [k, near[k]])))
@@ -1711,6 +1712,7 @@ func _party(pics: bool) -> void:
 	_tap(0, JOY_BUTTON_A); _tap(1, JOY_BUTTON_A); _tap(0, JOY_BUTTON_START); _tap(0, JOY_BUTTON_START)
 	ck("coop two players at two lives: Jake has three", L.lobby == null and L.hero.lives == 2 and L.fighters[1].lives == 2 and L.jake.lives == 3, "%d %d" % [L.fighters[1].lives, L.jake.lives])
 	Lob.lives_sel = 2; Lob.last = {}; Lob.rematch = false
+	await _identity(L)
 # pictures of the rocket ship stage itself, from the fight camera and from outside: "shipview"
 func _shipview() -> void:
 	Lobby_.last = {}; Lobby_.rematch = false; var L = _lobby([0], 0)
@@ -2019,6 +2021,164 @@ func _cannon(_L) -> void:
 	ck("with nobody in the way the cannonball lands on the stage floor and explodes", spawned2 and solid_blast and int(L2.baby.blasts) == 1 and last_p.x > 2.0 and last_p.y < 1.2 and absf(jk.pct - jk_before) < 0.01 and cm.rig.belly_flat < 0.1,
 		"spawn=%s blast=%s at=%s blasts=%s jk=%.1f->%.1f flat=%.2f" % [spawned2, solid_blast, last_p, L2.baby.blasts, jk_before, jk.pct, cm.rig.belly_flat])
 	Lob.last = {}; Lob.rematch = false
+
+# ---- per-fighter identity: each one's unique mechanic does what its name says (MOVE_UNIQUENESS item 5)
+func _ident_start(a: String, b: String) -> Array:
+	var Lob = Lobby_
+	Lob.last = {}; Lob.rematch = false
+	var L = _lobby([0, 1], 1)
+	L.lobby.pick(0, a); L.lobby.pick(1, b)
+	_tap(0, JOY_BUTTON_A); _tap(1, JOY_BUTTON_A)
+	_tap(0, JOY_BUTTON_START); _tap(0, JOY_BUTTON_START)
+	_go(L, 60); L.cut.done_now(); _go(L, 140)
+	for c in L.brains: c.off = true
+	return [L, L.fighters[0], L.fighters[1]]
+
+func _ident_reset(L, x, y) -> void:
+	for q in L.bullets: (q.n as Node).queue_free()
+	L.bullets = []; L._clear_beams(); L.clear_zones(); L.puke.clear(); L.clear_item()
+	if L.baby != null and L.baby.active: L.clear_baby()
+	for b in L.fighters:
+		b.set_form({}, b.moves_script.STATS)
+		b.st = "idle"; b.f = 0.0; b.rate = 1.0; b.move = ""; b.mv = {}; b.vel = Vector2.ZERO; b.push = Vector2.ZERO; b.ground = true; b.plat = 0; b.inv = 0; b.hidden = false
+		b.pct = 0.0; b.stocks = 3; b.charge = -1.0; b.used = {}; b.stun = 0.0; b.hit_by = null; b.powered = 0.0; b.gut = 0.0; b.gut_to = 0.0
+		b.tar = 0.0; b.spot = 0.0; b.hair = 0; b.hair_t = 0.0; b.shirts = 3; b.shirt_t = 0.0; b.drop = 0; b.grab_cd = 0; b.lag = 0; b.ledge = 0; b.ledge_cd = 0; b.jumps = 1; b.fast = false; b.helpless = false; b.did = {}
+		b.cmd.buf = {}; b.cmd.stick = Vector2.ZERO; b.cmd.aim = Vector2.ZERO
+		b.act("idle")
+	x.foe = y; y.foe = x
+	x.pos = Vector2(-3.0, 0.0); x.face = 1; x.vel = Vector2.ZERO; x.push = Vector2.ZERO
+	y.pos = Vector2(3.0, 0.0); y.face = -1; y.vel = Vector2.ZERO; y.push = Vector2.ZERO
+	L.phase = "fight"; L.slow = 1.0; L.slow_t = 0.0
+	_go(L, 4)
+
+func _identity(_L) -> void:
+	var AD = preload("res://scripts/fight/attack_data.gd")
+	var Grab = preload("res://scripts/fight/states/grab.gd")
+	var MamaMoves = preload("res://scripts/fight/moves_mama.gd")
+	var weak = AD.of("hero", "jab1")[0].duplicate(); weak.damage = 3.0; weak.base_knockback = 5.0; weak.knockback_growth = 60.0; weak.min_stun = 0.0; weak.effect = "l"
+	var strong = weak.duplicate(); strong.base_knockback = 300.0
+	# --- Vaquero: puddle zone, 2 slips, 9 s, coats the foe
+	var q := _ident_start("hero", "jake"); var L = q[0]; var h = q[1]; var o = q[2]
+	_ident_reset(L, h, o)
+	L.puke.make_puddle(h, 0.0, 0.0)
+	var pd = L.puke.puddle
+	ck("identity vaquero: puddle holds 2 slips for 9 s", pd != null and int(pd.get("uses", 0)) == 2 and absf(float(pd.t) - 9.0) < 0.01, str(pd))
+	o.pos = Vector2(0.0, 0.0); o.ground = true; o.act("idle"); o.tar = 0.0; _go(L, 1)
+	ck("identity vaquero: a slip coats the foe (tar ~1, slower) and the puddle is still there", o.st == "tumble" and o.tar > 0.9 and L.puke.puddle != null and int(L.puke.puddle.get("uses", 0)) == 1 and o.spd() < 0.7, "st=%s tar=%.2f puddle=%s spd=%.2f" % [o.st, o.tar, str(L.puke.puddle), o.spd()])
+	_go(L, 20); o.act("idle"); o.pos = Vector2(0.0, 0.0); o.vel = Vector2.ZERO; o.push = Vector2.ZERO; o.ground = true; o.inv = 0; _go(L, 1)
+	ck("identity vaquero: the second slip uses the puddle up", L.puke.puddle == null, str(L.puke.puddle))
+	# --- Jake: gut stages, smash armor at 2+, 7-frame whiff, READ bonus
+	q = _ident_start("jake", "hero"); L = q[0]; var jk = q[1]; var hh = q[2]
+	_ident_reset(L, jk, hh)
+	jk.gut = 0.0; var s0: int = jk.gut_stage(); jk.gut = 0.36; var s1: int = jk.gut_stage(); jk.gut = 0.87; var s3: int = jk.gut_stage()
+	ck("identity jake: gut is 4 stages (0..3); full gut slows him and lowers his hop", s0 == 0 and s1 == 1 and s3 == 3 and jk.spd() < 0.70 and jk.hop() < 0.80, "%d %d %d spd=%.2f hop=%.2f" % [s0, s1, s3, jk.spd(), jk.hop()])
+	jk.attack("fsmash"); var ak: float = jk.armor_kb()
+	L.strike(hh, jk, weak, 1, jk._mid(), "", false)
+	ck("identity jake: full gut armours smashes (kb <= 25+15*stage): weak hit lands, no stun", s3 == 3 and is_equal_approx(ak, 70.0) and jk.st == "attack" and jk.pct > 0.0, "armor=%.1f st=%s pct=%.1f" % [ak, jk.st, jk.pct])
+	L.strike(hh, jk, strong, 1, jk._mid(), "", false)
+	ck("identity jake: a strong hit breaks through the armor", jk.st != "attack", jk.st)
+	_ident_reset(L, jk, hh)
+	jk.attack("fsmash"); var wf: int = jk.whiff_frames(); jk.act("idle"); hh.attack("fsmash"); var wf0: int = hh.whiff_frames(); hh.act("idle")
+	ck("identity jake: a whiffed smash owes 7 extra frames (other fighters 0)", wf == 7 and wf0 == 0, "%d %d" % [wf, wf0])
+	jk.attack("fsmash"); jk.gut = 0.0; jk.spot = 0.0
+	hh.st = "idle"; hh.did = {}; var wi: Dictionary = hh.weigh(jk, weak)
+	hh.st = "land"; hh.did = {}; var wo: Dictionary = hh.weigh(jk, weak)
+	var wid = wi.x; var wod = wo.x
+	ck("identity jake: a smash on an open foe (endlag) is a READ: x1.25 damage, x1.2 growth", bool(wo.get("read", false)) and not bool(wi.get("read", false)) and absf(wod.damage / maxf(wid.damage, 0.001) - 1.25) < 0.02 and absf(wod.knockback_growth / maxf(wid.knockback_growth, 0.001) - 1.2) < 0.02, "dmg %.2f->%.2f read %s/%s" % [wid.damage, wod.damage, str(wi.get("read", false)), str(wo.get("read", false))])
+	jk.act("idle"); hh.act("idle"); hh.did = {}
+	# --- Jeff: ranged glass cannon, stink zone, runway spotlight
+	q = _ident_start("jeff", "hero"); L = q[0]; var jf = q[1]; var h2 = q[2]
+	_ident_reset(L, jf, h2)
+	ck("identity jeff: ranged glass cannon stats (light 84, power .84, fast run >= 12.8, jump >= 19.4)", is_equal_approx(jf.weight(), 84.0) and is_equal_approx(float(jf.ST.power), 0.84) and float(jf.ST.run) >= 12.8 and float(jf.ST.jump) >= 19.4, "w=%.0f p=%.2f run=%.1f jump=%.1f" % [jf.weight(), jf.ST.power, jf.ST.run, jf.ST.jump])
+	L.zone("stink", 1.5, 0.0, jf); h2.pos = Vector2(1.5, 0.0); h2.ground = true; h2.act("idle"); h2.tar = 0.0; _go(L, 2)
+	ck("identity jeff: a foe standing in stink is slowed (tar, spd < .85)", h2.tar > 0.5 and h2.spd() < 0.85 and L.zones.any(func(z): return z.kind == "stink" and z.by == jf), "tar=%.2f spd=%.2f" % [h2.tar, h2.spd()])
+	_ident_reset(L, jf, h2); jf.pos = Vector2(-2.0, 0.0); jf.face = 1; L.fire_proj(jf, "jeff_turd"); _go(L, 80)
+	ck("identity jeff: down-B turd leaves a stink zone where it lands", L.zones.any(func(z): return z.kind == "stink" and z.by == jf), str(L.zones.map(func(z): return z.kind)))
+	_ident_reset(L, jf, h2); jf.pos = Vector2(-3.0, 0.0); jf.face = 1; jf.attack("dashatk"); _go(L, 12)
+	var sp_ok: bool = L.zones.any(func(z): return z.kind == "spot" and z.by == jf)
+	ck("identity jeff: dash attack (runway strut) leaves his spotlight; inside it he is faster (x1.15)", sp_ok and jf.spot > 0.5 and is_equal_approx(jf.spd(), 1.15), "zone=%s spot=%.1f spd=%.2f" % [str(sp_ok), jf.spot, jf.spd()])
+	# --- Cam: fur stacks -> cat pounce, grab also calls the cat
+	q = _ident_start("cam", "hero"); L = q[0]; var cm = q[1]; var h3 = q[2]
+	_ident_reset(L, cm, h3)
+	ck("identity cam: erratic stats (power .94, airborne 7.9, run 11.8, weight 100)", is_equal_approx(cm.weight(), 100.0) and is_equal_approx(float(cm.ST.power), 0.94) and float(cm.ST.air) >= 7.9 and float(cm.ST.run) <= 11.8, "w=%.0f p=%.2f air=%.1f run=%.1f" % [cm.weight(), cm.ST.power, cm.ST.air, cm.ST.run])
+	L.hairball_hit(cm, h3); L.hairball_hit(cm, h3)
+	ck("identity cam: furballs stick in stacks up to 3 (2 so far, no cat yet, 5 s timer)", h3.hair == 2 and h3.hair_t > 290.0 and L.cats.is_empty(), "hair=%d t=%.0f cats=%d" % [h3.hair, h3.hair_t, L.cats.size()])
+	L.hairball_hit(cm, h3)
+	var c0: Dictionary = L.cats[0] if not L.cats.is_empty() else {}
+	ck("identity cam: the 3rd furball brings the cat after a random 4..18 frame beat", h3.hair == 0 and L.cats.size() == 1 and int(c0.get("t", -1)) >= 4 and int(c0.get("t", 99)) <= 18, "cats=%d t=%d" % [L.cats.size(), int(c0.get("t", -1))])
+	cm.pos = Vector2(-3.0, 0.0); cm.face = 1; cm.act("idle"); h3.pos = Vector2(1.0, 0.0); h3.ground = true; h3.pct = 0.0; h3.inv = 0; h3.act("idle")
+	_go(L, int(c0.get("t", 1)))
+	var spawned: bool = L.bullets.any(func(b): return b.get("home", false) and b.by == cm)
+	_go(L, 40)
+	ck("identity cam: the cat pounces as a homing shot and bites", spawned and h3.pct > 0.0 and not L.bullets.any(func(b): return b.get("home", false)), "spawn=%s pct=%.1f" % [str(spawned), h3.pct])
+	_ident_reset(L, cm, h3)
+	cm.pos = Vector2(-2.0, 0.0); cm.face = 1; cm.act("idle"); h3.pos = Vector2(-0.9, 0.0); h3.ground = true; h3.act("idle")
+	cm.grab(); for i in 14:
+		_go(L, 1)
+		if cm.st == "hold": break
+	ck("identity cam: landing a grab schedules a cat pounce (8..22 frames)", cm.st == "hold" and L.cats.size() == 1 and int(L.cats[0].t) >= 7 and int(L.cats[0].t) <= 21, "%s cats=%d t=%d" % [cm.st, L.cats.size(), int(L.cats[0].t) if L.cats else -1])
+	# --- Mama: pregnant down-B armor, born form twerk + throws x1.45, reset
+	q = _ident_start("mama", "hero"); L = q[0]; var mm = q[1]; var h4 = q[2]
+	_ident_reset(L, mm, h4)
+	mm.attack("dspec"); var am: float = mm.armor_kb()
+	L.strike(h4, mm, weak, 1, mm._mid(), "", false)
+	ck("identity mama: pregnant down-B belly armour (45) shrugs off a weak hit", is_equal_approx(am, 45.0) and mm.st == "attack" and mm.pct > 0.0, "armor=%.1f st=%s pct=%.1f" % [am, mm.st, mm.pct])
+	mm.act("idle"); mm.pct = 0.0
+	mm.set_form(mm.moves_script.ALT_BORN, mm.moves_script.STATS_BORN)
+	mm.attack(mm.move_name("dspec")); var am0: float = mm.armor_kb(); var tm: float = Grab.throw_mul(mm)
+	ck("identity mama: born form loses the armor (down-B twerk) and throws x1.45, faster", am0 == 0.0 and mm.move == "twerk" and is_equal_approx(tm, 1.45) and float(mm.ST.run) > 13.0, "move=%s armor=%.1f mul=%.2f run=%.1f" % [mm.move, am0, tm, mm.ST.run])
+	mm.act("idle"); L._reset_mama(mm)
+	ck("identity mama: back to pregnant stats (jump 17.2, power 1.08, throws x1.0)", mm.clip_swap.is_empty() and is_equal_approx(float(mm.ST.jump), 17.2) and is_equal_approx(float(mm.ST.power), 1.08) and is_equal_approx(Grab.throw_mul(mm), 1.0), "jump=%.1f power=%.2f mul=%.2f" % [mm.ST.jump, mm.ST.power, Grab.throw_mul(mm)])
+	# --- Cannon: own artillery stats, recoil both ways, own form reset
+	q = _ident_start("cannon", "hero"); L = q[0]; var cn = q[1]; var h5 = q[2]
+	_ident_reset(L, cn, h5)
+	ck("identity cannon: her own artillery stats (heavier 118, jump 16.6, power 1.14, not Mama's run)", is_equal_approx(cn.weight(), 118.0) and is_equal_approx(float(cn.ST.jump), 16.6) and is_equal_approx(float(cn.ST.power), 1.14) and not is_equal_approx(float(cn.ST.run), float(MamaMoves.STATS.run)), "w=%.0f jump=%.1f power=%.2f run=%.1f" % [cn.weight(), cn.ST.jump, cn.ST.power, cn.ST.run])
+	cn.pos = Vector2(0.0, 0.0); cn.face = 1; cn.ground = true; cn.vel = Vector2.ZERO; cn.act("idle"); L.birth(cn)
+	ck("identity cannon: firing on the ground kicks her back (recoil)", cn.vel.x <= -6.5, "vel=%s" % str(cn.vel))
+	L.clear_baby(); _go(L, 6)
+	cn.pos = Vector2(0.0, 4.0); cn.ground = false; cn.face = 1; cn.vel = Vector2(0.0, -2.0); cn.act("air", "fall"); L.birth(cn)
+	ck("identity cannon: firing in the air kicks her up (recoil recovery)", cn.vel.y >= 5.0, "vel.y=%.1f" % cn.vel.y)
+	L.clear_baby()
+	cn.set_form(cn.moves_script.ALT_BORN, cn.moves_script.STATS_BORN); var born_c: float = float(cn.ST.power)
+	L._reset_mama(cn)
+	ck("identity cannon: reset returns Cannon to her own numbers, not Mama's", born_c < 0.9 and absf(float(cn.ST.power) - 1.14) < 0.001 and absf(float(cn.ST.jump) - 16.6) < 0.001, "born power=%.2f reset power=%.2f jump=%.1f" % [born_c, cn.ST.power, cn.ST.jump])
+	# --- FreshToast2: butter slick, glide cancel into aerials, glass pinball stats
+	q = _ident_start("freshtoast2", "hero"); L = q[0]; var ft = q[1]; var h6 = q[2]
+	_ident_reset(L, ft, h6)
+	ck("identity freshtoast2: pinball stats (lightest 62, run 14.2, air 9.0, power .88, jump 20.2)", is_equal_approx(ft.weight(), 62.0) and is_equal_approx(float(ft.ST.run), 14.2) and is_equal_approx(float(ft.ST.air), 9.0) and is_equal_approx(float(ft.ST.power), 0.88) and is_equal_approx(float(ft.ST.jump), 20.2), "w=%.0f run=%.1f air=%.1f power=%.2f jump=%.1f" % [ft.weight(), ft.ST.run, ft.ST.air, ft.ST.power, ft.ST.jump])
+	ft.pos = Vector2(0.0, 0.0); ft.ground = true; ft.act("idle"); L.butter_slam(ft)
+	ck("identity freshtoast2: down-B butter slam leaves a butter slick on the floor", L.zones.any(func(z): return z.kind == "butter" and z.by == ft), str(L.zones.map(func(z): return z.kind)))
+	h6.pos = Vector2(0.0, 0.0); h6.face = 1; h6.ground = true; h6.vel = Vector2(4.0, 0.0); h6.st = "run"; h6.clip = "run"; h6.inv = 0
+	L._zone_step()
+	ck("identity freshtoast2: a foe running over the butter slips", h6.st == "tumble", h6.st)
+	_ident_reset(L, ft, h6)
+	var gcfg: Dictionary = ft.C["rise"].get("glide", {})
+	ft.pos = Vector2(-2.0, 5.0); ft.ground = false; ft.used = {}; ft.vel = Vector2(2.0, -1.0); ft._start_glide(gcfg)
+	ft.cmd.stick = Vector2.ZERO; ft.cmd.aim = Vector2.ZERO; ft.cmd.buf = {}; ft.cmd.press("attack"); _go(L, 1)
+	var ga: bool = ft.st == "attack" and ft.move == "nair"
+	ft.pos = Vector2(-2.0, 5.0); ft.ground = false; ft._air("fall"); ft._start_glide(gcfg)
+	ft.cmd.stick = Vector2.ZERO; ft.cmd.aim = Vector2(0.0, 1.0); ft.cmd.buf = {}; ft.cmd.press("smash"); _go(L, 1)
+	ck("identity freshtoast2: glide cancels straight into an aerial on attack / smash (nair, uair)", ga and ft.st == "attack" and ft.move == "uair", "nair=%s next=%s %s" % [str(ga), ft.move, ft.st])
+	ft.cmd.aim = Vector2.ZERO
+	# --- Patrick: 3 shirts, reload, empty click, mud zone
+	q = _ident_start("patrick", "hero"); L = q[0]; var pt = q[1]; var h7 = q[2]
+	_ident_reset(L, pt, h7)
+	ck("identity patrick: walking armory stats (heaviest 134, slow 9.4, low jump 16.8, power 1.12 kept so his tiers hold)", is_equal_approx(pt.weight(), 134.0) and is_equal_approx(float(pt.ST.run), 9.4) and is_equal_approx(float(pt.ST.jump), 16.8) and is_equal_approx(float(pt.ST.power), 1.12), "w=%.0f run=%.1f jump=%.1f power=%.2f" % [pt.weight(), pt.ST.run, pt.ST.jump, pt.ST.power])
+	L.fire_proj(pt, "tshirt")
+	ck("identity patrick: side-B spends one of his 3 shirts", pt.shirts == 2, "shirts=%d" % pt.shirts)
+	pt.shirts = 0; pt.used = {}; pt.ground = true; pt.cmd.stick = Vector2(1.0, 0.0); var empty_ok: bool = pt._special(); pt.cmd.stick = Vector2.ZERO
+	ck("identity patrick: an empty shirt cannon just clicks (no side-B comes out)", not empty_ok and pt.st != "attack", "ok=%s st=%s" % [str(empty_ok), pt.st])
+	pt.act("idle"); pt.shirts = 0; pt.shirt_t = 0.0; _go(L, 151)
+	ck("identity patrick: one shirt reloads after 150 steps", pt.shirts == 1, "shirts=%d" % pt.shirts)
+	_ident_reset(L, pt, h7); pt.pos = Vector2(0.0, 0.0); pt.ground = true; pt.act("idle"); L.zone("mud", 0.0, 0.0, pt)
+	h7.pos = Vector2(0.0, 0.0); h7.ground = true; h7.act("idle"); h7.tar = 0.0; _go(L, 2)
+	ck("identity patrick: mud zone slows a foe standing in it", h7.tar > 0.5 and h7.spd() < 0.85 and L.zones.any(func(z): return z.kind == "mud" and z.by == pt), "tar=%.2f spd=%.2f" % [h7.tar, h7.spd()])
+	_ident_reset(L, pt, h7); pt.pos = Vector2(0.0, 0.0); pt.ground = true; pt.act("idle"); L.pat_geyser(pt)
+	ck("identity patrick: up-B mud geyser leaves a mud pile where it erupts", L.zones.any(func(z): return z.kind == "mud" and z.by == pt), str(L.zones.map(func(z): return z.kind)))
+	_ident_reset(L, pt, h7); pt.pos = Vector2(-2.0, 0.0); pt.face = 1; pt.ground = true; pt.act("idle"); h7.pos = Vector2(1.0, 0.0); h7.ground = true; h7.act("idle"); pt.pat_charge = 1.0
+	L.fire_proj(pt, "pat_turd_charged"); _go(L, 60)
+	ck("identity patrick: a fully charged turd splats a foe and leaves mud at the impact", L.zones.any(func(z): return z.kind == "mud" and z.by == pt) and h7.pct > 0.0, "zones=%s pct=%.1f" % [str(L.zones.map(func(z): return z.kind)), h7.pct])
+	L.clear_zones(); L.clear_item()
 
 # how far every attack gets, in metres from where he stands: "reach" (tools/fight_score reads the lines)
 func _reach() -> void:

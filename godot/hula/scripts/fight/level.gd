@@ -27,6 +27,8 @@ const PROJ_SWADDLE = preload("res://scripts/fight/attacks/mama/swaddle.tres")
 const PROJ_WARP_POP = preload("res://scripts/fight/attacks/mama/warp_pop.tres")          # Mama up B arrival
 const PROJ_TOAST_CRUMB = preload("res://scripts/fight/attacks/freshtoast2/toast_crumb.tres")  # freshtoast2 neutral B
 const PROJ_HAIRBALL = preload("res://scripts/fight/attacks/cam/hairball.tres")                  # Cam neutral B (cat hairball)
+const PROJ_CAT = preload("res://scripts/fight/attacks/cam/cat_pounce.tres")                      # Cam: the cat's pounce (3 furballs or a grab)
+const PROJ_SLIP = preload("res://scripts/fight/attacks/hero/puke_slip.tres")                      # butter slick slip (reuses the puddle's)
 const MamaMoves = preload("res://scripts/fight/moves_mama.gd")
 const Gift = preload("res://scripts/fight/states/gift.gd")      # gift state constants (OFFER_X / OFFER_HOLD)
 const CribScript = preload("res://scripts/fight/crib.gd")
@@ -121,6 +123,8 @@ var guard_m := {}
 var aura := {}
 var ground_m := {}      # soft contact shadows under the fighters (grounding on the busy disco floor)
 var puke                        # everything the heroes bring up (puke.gd)
+var zones: Array = []           # lasting stage zones the specials leave: stink (Jeff), mud (Patrick), butter (FreshToast2), spot (Jeff's runway)
+var cats: Array = []            # Cam's cat waiting to pounce: [{by, tg, t}]
 var baby = null                 # Trashy Mama's special (baby.gd)
 var crib = null                 # the crib that pops up when she cuts the cord (crib.gd)
 var gifts: Array = []            # ice cream cones carried by a foe Mama's side-B cry drew in (side_b) 
@@ -155,6 +159,7 @@ func enlist(q: Dictionary, i: int) -> Object:
 
 # seats: what the lobby hands over, in order [{who, dev, team, seat, skin}]. ready: their fighters if they are standing there already
 func begin(how: String, seats: Array, ready := [], stage := "temple", lives := 3) -> void:
+	clear_zones()
 	practice = how == "practice"; mode = "coop" if practice else how; lobby = null; _use_stage(stage); lives_set = lives if lives > 0 else -1; var them := seats.duplicate(); ready = ready.duplicate()
 	if mode == "coop":
 		for q in them: q["team"] = 0
@@ -409,7 +414,7 @@ func _step() -> void:
 	if not (fighters.all(func(b): return b.active().is_empty()) and bullets.is_empty() and puke.drops.is_empty() and puke.globs.is_empty()):
 		for b in _held_first(): b.draw_pose(minf(owed, DT), 0.0)
 		owed = maxf(0.0, owed - DT)
-	_hits(); _bullets(); _beams(); puke.step()
+	_hits(); _bullets(); _beams(); puke.step(); _zone_step(); _cat_step()
 	if baby: baby.step()
 	if crib: crib.tick(DT, clock)
 	_item_step()
@@ -442,7 +447,7 @@ func _hits() -> void:
 		for q in live:
 			var h = q[1]; var at: String = b.nm(h.bone)
 			if not b.rig.pts.has(at): continue
-			var p := _2(b.rig.pts[at]); var r: float = h.radius * (1.12 if b.powered > 0.0 else 1.0)
+			var p := _2(b.rig.pts[at]); var r: float = h.radius * (1.12 if b.powered > 0.0 else 1.0) * (1.0 + .08 * b.gut_stage())
 			if b.mv.get("smash", false) and b.sdir.x == 0.0: r *= lerpf(.85, 1.25, b.reach)
 			# the whole end of the limb strikes, and the path it took since the last step: nothing slips through him
 			var core: String = "PE" if at.ends_with("F") or at.ends_with("K") or at == "PE" else "CH"
@@ -561,6 +566,7 @@ func _blend_atk(a: Resource, b: Resource, c: float) -> Resource:      # charged 
 	return x
 func fire_proj(b, kind: String) -> void:
 	var col := Color("ff5fae"); var v := Vector2(b.face * 14.0, 0.0); var g := 0.0; var life := 1.6; var hit_sfx := "hit_m"; var burst_r := 0.0; var upright := false; var vscale := 1.0; var bounces := 0
+	var zn := ""; var is_fur := false      # zn: the stage zone it leaves where it lands; is_fur: a Cam hairball (puts a fur stack on whoever it hits)
 	var p: Vector3 = b.rig.pts.get(b.nm("RH"), Vector3(b.pos.x + b.face * .5, b.pos.y + 1.3, 0))
 	var atk: Resource = PROJ_DEFAULT.duplicate()
 	var mi := Node3D.new(); world.add_child(mi)
@@ -579,7 +585,7 @@ func fire_proj(b, kind: String) -> void:
 			fx.ring(_2(p), 0.7, col); sfx("moan", b, .85)
 		"jeff_turd":
 			p = b.rig.pts.get("PE", Vector3(b.pos.x, b.pos.y + .95, 0)) + Vector3(-b.face * .28, -.10, 0)
-			col = Color("6b4226"); v = Vector2(-b.face * 3.4, 3.8); g = 24.0; life = 1.6; hit_sfx = "splat"; burst_r = 1.45
+			col = Color("6b4226"); v = Vector2(-b.face * 3.4, 3.8); g = 24.0; life = 1.6; hit_sfx = "splat"; burst_r = 1.45; zn = "stink"
 			atk = PROJ_JEFF_TURD.duplicate()
 			var cap := CapsuleMesh.new(); cap.radius = .11; cap.height = .34; mk.call(cap, col, Vector3.ZERO, Vector3(0, 0, .5), 0.0)
 			var nub := SphereMesh.new(); nub.radius = .10; nub.height = .20; mk.call(nub, Color("4a2c18"), Vector3(.08, -.05, 0), Vector3.ZERO, 0.0)
@@ -588,6 +594,7 @@ func fire_proj(b, kind: String) -> void:
 			p = b.rig.pts.get(b.nm("RH"), Vector3(b.pos.x + b.face * .55, b.pos.y + 1.25, 0)) + Vector3(b.face * .25, 0, 0)
 			var cols := [Color("ffe234"), Color("39d0ff"), Color("ff5fae"), Color("7dff6a"), Color("ff8c3a")]
 			col = cols[rng.randi() % cols.size()]; v = Vector2(b.face * 18.5, 1.2); g = 3.5; life = 1.5; hit_sfx = "bonk"
+			if b.who == "patrick": b.shirts = maxi(0, b.shirts - 1); b.shirt_t = 0.0      # one shirt gone from the cannon
 			atk = PROJ_TSHIRT.duplicate()
 			var roll := CylinderMesh.new(); roll.top_radius = .11; roll.bottom_radius = .11; roll.height = .42; mk.call(roll, col, Vector3.ZERO, Vector3(0, 0, PI * .5), .3)
 			var band := CylinderMesh.new(); band.top_radius = .118; band.bottom_radius = .118; band.height = .05; mk.call(band, Color.WHITE, Vector3.ZERO, Vector3(0, 0, PI * .5), .2)
@@ -598,6 +605,7 @@ func fire_proj(b, kind: String) -> void:
 			col = Color("5a3418").lerp(Color("76a83a"), c * .45)
 			v = Vector2(b.face * lerpf(11.5, 25.0, c), lerpf(4.8, 1.8, c)); g = lerpf(20.0, 4.0, c); life = 1.6; hit_sfx = "splat"
 			burst_r = lerpf(0.0, 1.5, c) if c > 0.5 else 0.0
+			if c > 0.5: zn = "mud"      # a fully charged throw leaves a mud pile where it lands
 			atk = _blend_atk(PROJ_PAT_TURD, PROJ_PAT_TURD_FULL, c)
 			var sc := lerpf(0.85, 1.9, c)
 			var capc := CapsuleMesh.new(); capc.radius = .10 * sc; capc.height = .32 * sc; mk.call(capc, col, Vector3.ZERO, Vector3(0, 0, .4), c * .5)
@@ -659,7 +667,7 @@ func fire_proj(b, kind: String) -> void:
 		"cam_hairball":
 			# Cam neutral B: the cat on his left coughs up a furball; it falls out of her mouth and bounces along the floor
 			if b.rig.pts.has("CT"): p = b.rig.pts["CT"] + Vector3(b.face * .32, .02, 0)
-			col = Color("d9a441"); v = Vector2(b.face * 13.5, 3.8); g = 21.0; life = 1.8; hit_sfx = "bonk"; bounces = 1
+			col = Color("d9a441"); v = Vector2(b.face * 13.5, 3.8); g = 21.0; life = 1.8; hit_sfx = "bonk"; bounces = 1; is_fur = true
 			atk = PROJ_HAIRBALL.duplicate()
 			var fur := SphereMesh.new(); fur.radius = .13; fur.height = .26; mk.call(fur, Color("c79a5c"), Vector3.ZERO, Vector3(.2, .3, 0), .10, Vector3(1.05, .92, 1.08))
 			var fur2 := SphereMesh.new(); fur2.radius = .08; fur2.height = .16; mk.call(fur2, Color("7a726a"), Vector3(.05, .02, 0), Vector3.ZERO, .05)
@@ -667,7 +675,7 @@ func fire_proj(b, kind: String) -> void:
 			fx.burst(_2(p), Color("d9a441"), 6, 4.4)
 	mi.position = Vector3(p.x, p.y, 0.0)
 	var bcol := Color("76a83a") if kind == "jeff_turd" else col
-	bullets.append({"p": _2(p), "v": v, "g": g, "by": b, "n": mi, "life": life, "atk": atk, "col": col, "bcol": bcol, "sfx": hit_sfx, "burst": burst_r, "upright": upright, "bounces": bounces, "vscale": vscale})
+	bullets.append({"p": _2(p), "v": v, "g": g, "by": b, "n": mi, "life": life, "atk": atk, "col": col, "bcol": bcol, "sfx": hit_sfx, "burst": burst_r, "upright": upright, "bounces": bounces, "vscale": vscale, "zone": zn, "hair": is_fur})
 func diva_flash(b) -> void:      # Jeff Neutral B: Vogue spotlight shockwave that reflects projectiles & pops nearby foes
 	var c: Vector2 = b._mid(); fx.ring(c, 2.3, Color("ff5fae")); fx.ring(c, 1.5, Color("ffe234")); fx.burst(c, Color("ff80c8"), 14, 8.0); cam_kick(.18)
 	for q in bullets:
@@ -779,6 +787,7 @@ func pat_geyser(b) -> void:      # Patrick Up B: pressurized mud-geyser bomb und
 		var h := MeshInstance3D.new(); var cap := CapsuleMesh.new(); cap.radius = .11; cap.height = .32; h.mesh = cap; h.material_override = m; h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.add_child(h)
 		mi.position = Vector3(c.x + sd * .3, c.y, 0.0)
 		bullets.append({"p": Vector2(c.x + sd * .3, c.y), "v": Vector2(sd * 7.2, 5.2), "g": 24.0, "by": b, "n": mi, "life": 1.2, "atk": atk.duplicate(), "col": Color("5a3418"), "bcol": Color("76a83a"), "sfx": "splat", "burst": 1.15})
+	zone("mud", c.x, c.y, b)      # the geyser leaves a mud pile where it erupts: slow for whoever stands in it
 func mama_warp_pop(b) -> void:      # Mama Up B: pink heart shockwave on teleport arrival
 	var c: Vector2 = b._mid(); fx.ring(c, 2.2, Color("ff4fa8")); fx.ring(c, 1.3, Color("ffe234")); fx.burst(c, Color("ff5fae"), 16, 8.5); cam_kick(.24)
 	var atk: Resource = PROJ_WARP_POP.duplicate()
@@ -788,11 +797,142 @@ func mama_warp_pop(b) -> void:      # Mama Up B: pink heart shockwave on telepor
 func butter_slam(b) -> void:      # freshtoast2 Down B: melted butter bounce-slam splash
 	var c: Vector2 = b.pos + Vector2(0, .15); fx.ring(c, 2.4, Color("ffe234"), true); fx.ring(c, 1.5, Color("ffcf3a"), true)
 	fx.burst(c, Color("ffe234"), 16, 7.8); fx.burst(c, Color("e89238"), 8, 5.2); cam_kick(.28)
+	zone("butter", b.pos.x, b.pos.y, b, 1.35, 5.0)      # a butter slick: whoever runs or dashes across it slips
+
+func clear_zones() -> void:
+	for z in zones: if z.has("n") and is_instance_valid(z.n): (z.n as Node).queue_free()
+	zones = []; cats = []
+	for b in fighters: b.spot = 0.0
+# ---- lasting stage zones: stink (Jeff's turd), mud (Patrick), butter (FreshToast2), spot (Jeff's runway)
+const ZONE_R := {"stink": 1.5, "mud": 1.5, "butter": 1.35, "spot": 2.8}
+const ZONE_T := {"stink": 4.0, "mud": 5.0, "butter": 5.0, "spot": 5.0}
+func zone(kind: String, x: float, y: float, by, r := -1.0, t := -1.0) -> void:
+	if r < 0.0: r = float(ZONE_R.get(kind, 1.5))
+	if t < 0.0: t = float(ZONE_T.get(kind, 4.0))
+	var fy: float = _floor_under(x, y)
+	if fy < -50.0: return
+	var col := Color("76a83a")
+	if kind == "mud": col = Color("6b4226")
+	elif kind == "butter": col = Color("ffe234")
+	elif kind == "spot": col = Color("ff5fae")
+	var n := Node3D.new(); world.add_child(n); n.position = Vector3(x, fy + 0.035, 0.0)
+	var m := StandardMaterial3D.new(); m.albedo_color = Color(col.r, col.g, col.b, .55); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.emission_enabled = true; m.emission = col; m.emission_energy_multiplier = .8
+	var disc := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 1.0; cm.bottom_radius = 1.0; cm.height = .04; cm.radial_segments = 24; disc.mesh = cm
+	disc.material_override = m; disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if kind == "spot": disc.scale = Vector3(r * 1.0, 1.0, r * .42)
+	elif kind == "butter": disc.scale = Vector3(r, 1.0, r * .5)
+	else: disc.scale = Vector3(r, 1.0, r * .55)
+	n.add_child(disc)
+	zones.append({"kind": kind, "x": x, "y": fy, "r": r, "t": t, "by": by, "cd": 0, "n": n})
+	if zones.size() > 16:
+		var old: Dictionary = zones.pop_front()
+		if is_instance_valid(old.n): (old.n as Node).queue_free()
+	fx.ring(Vector2(x, fy + .05), r, col, true)
+func _zone_step() -> void:
+	for b in fighters: b.spot = 0.0
+	var keep: Array = []
+	for z in zones:
+		z.t -= DT
+		if z.t <= 0.0:
+			if is_instance_valid(z.n): (z.n as Node).queue_free()
+			continue
+		keep.append(z)
+		if int(clock * 60.0) % 4 == 0 and z.by != null:
+			var col := Color("76a83a")
+			if z.kind == "mud": col = Color("6b4226")
+			elif z.kind == "butter": col = Color("ffe234")
+			elif z.kind == "spot": col = Color("ff5fae")
+			fx.rise_dot(Vector2(z.x + rng.randf_range(-z.r * .7, z.r * .7), z.y + .05), col)
+		match str(z.kind):
+			"spot":
+				var b = z.by
+				if b != null and not gone(b) and absf(b.pos.x - float(z.x)) < float(z.r) and absf(b.pos.y - float(z.y)) < .9: b.spot = 1.0
+			"stink", "mud":
+				for o in foes(z.by):
+					if gone(o) or not o.ground: continue
+					if absf(o.pos.y - float(z.y)) < .5 and absf(o.pos.x - float(z.x)) < float(z.r): o.tar = maxf(o.tar, 0.75 if str(z.kind) == "stink" else 0.9)
+			"butter":
+				z.cd = maxi(0, int(z.cd) - 1)
+				if int(z.cd) <= 0:
+					for o in foes(z.by):
+						if gone(o) or o.inv > 0 or not o.ground: continue
+						if absf(o.pos.y - float(z.y)) < .12 and absf(o.pos.x - float(z.x)) < float(z.r) and o.st in ["run", "dash", "skid"]:
+							var dir: int = o.face if absf(o.vel.x) < .5 else int(signf(o.vel.x))
+							z.cd = 30; z.t = minf(float(z.t), 1.0)
+							fx.burst(o.pos + Vector2(0, .1), Color("ffe234"), 16, 5.5); sfx("slip", o)
+							say_at(o._mid() + Vector2(0, 1.4), "BUTTERED!", Color("ffe234"))
+							strike(z.by, o, PROJ_SLIP, dir, o.pos + Vector2(0, .3), "slip", false); o.slip(dir)
+							break
+	zones = keep
+
+# ---- Cam's cat: after 3 furballs stuck to somebody (or a landed grab) it pounces after a random beat
+func cat_pounce(by, tg, delay: int) -> void:
+	if by == null: return
+	cats.append({"by": by, "tg": tg, "t": maxi(1, delay), "p": tg.pos if tg != null else by.pos})
+	if by.rig != null and by.rig.pts.has("CT"):
+		var cp: Vector3 = by.rig.pts["CT"]; fx.ring(Vector2(cp.x, cp.y), .55, Color("ffd9a0")); fx.sparkle(cp + Vector3(0, .05, .1), Color("ffe8a0"))
+func _cat_step() -> void:
+	var keep: Array = []
+	for c in cats:
+		c.t = int(c.t) - 1
+		if int(c.t) <= 0:
+			var by = c.by
+			if by == null or gone(by): continue
+			var tg = c.tg
+			if tg == null or gone(tg):
+				tg = null
+				for o in foes(by):
+					if gone(o): continue
+					if tg == null or o.pos.distance_to(c.p) < tg.pos.distance_to(c.p): tg = o
+			if tg != null: _pounce(by, tg)
+			continue
+		if int(c.t) % 3 == 0:
+			var cp: Vector3 = c.by.rig.pts.get("CT", Vector3(c.by.pos.x, c.by.pos.y + 1.2, 0)) if c.by != null and c.by.rig != null else Vector3(c.p.x, c.p.y + 1.0, 0)
+			fx.sparkle(cp + Vector3(0, .05, .1), Color("ffe8a0"))
+		keep.append(c)
+	cats = keep
+func _pounce(by, tg) -> void:
+	var p: Vector2 = by._mid()
+	if by.rig != null and by.rig.pts.has("CT"): p = _2(by.rig.pts["CT"])
+	var dir: Vector2 = tg._mid() - p
+	if dir.length() < .05: dir = Vector2(by.face, 0)
+	dir = dir.normalized()
+	var mi := Node3D.new(); world.add_child(mi)
+	var m := StandardMaterial3D.new(); m.albedo_color = Color("d9a441"); m.roughness = .7
+	var body := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = .15; sm.height = .30; body.mesh = sm; body.material_override = m; mi.add_child(body)
+	var head := MeshInstance3D.new(); var hm := SphereMesh.new(); hm.radius = .11; hm.height = .22; head.mesh = hm; head.material_override = m; head.position = Vector3(.14, .05, 0); mi.add_child(head)
+	for s in [-1.0, 1.0]:
+		var ear := MeshInstance3D.new(); var em := PrismMesh.new(); em.size = Vector3(.07, .09, .04); ear.mesh = em; ear.material_override = m; ear.position = Vector3(.15, .16, 0); ear.rotation = Vector3(0, 0, float(s) * .25); mi.add_child(ear)
+	mi.scale = Vector3(1.0 if dir.x >= 0 else -1.0, 1.0, 1.0)
+	mi.position = Vector3(p.x, p.y, 0.0)
+	sfx("whoosh_s", by, 1.1); fx.burst(p, Color("ffd9a0"), 8, 5.0); say_at(p + Vector2(0, .6), "GOTCHA!", Color("ffd9a0"))
+	bullets.append({"p": p, "v": dir * 13.0, "g": 0.0, "by": by, "n": mi, "life": 1.5, "atk": PROJ_CAT.duplicate(), "col": Color("e0b06a"), "bcol": Color("ffd9a0"), "sfx": "bonk", "burst": 0.0, "home": true, "tg": tg, "hspd": 17.0, "vscale": 1.0})
+func hairball_hit(by, o) -> void:
+	if o == null or gone(o): return
+	o.hair = mini(3, int(o.hair) + 1); o.hair_t = 300.0
+	if int(o.hair) >= 3:
+		o.hair = 0; o.hair_t = 0.0
+		say_at(o._mid() + Vector2(0, 1.5), "FURBALL!", Color("e0b06a"))
+		cat_pounce(by, o, rng.randi_range(4, 18))
+	else:
+		say_at(o._mid() + Vector2(0, 1.5), "FUR %d/3" % int(o.hair), Color("e0b06a"))
 func _bullets() -> void:
 	for q in bullets:
 		var g: float = float(q.get("g", 0.0))
 		if g != 0.0: q.v.y -= g * DT
 		q.life -= DT; q.p += q.v * DT; (q.n as Node3D).position = Vector3(q.p.x, q.p.y, 0)
+		if q.get("home", false):      # Cam's cat homes in on its target (or the nearest foe if the target is gone)
+			var tg = q.get("tg")
+			if tg == null or gone(tg):
+				tg = null
+				for o in foes(q.by):
+					if gone(o): continue
+					if tg == null or o.pos.distance_to(q.p) < tg.pos.distance_to(q.p): tg = o
+				q.tg = tg
+			if tg != null:
+				var want: Vector2 = (tg._mid() - q.p).normalized() * float(q.get("hspd", 17.0))
+				q.v = (q.v as Vector2).move_toward(want, 48.0 * DT)
 		if q.get("upright", false):      # swaddled baby doll: face the camera, mirror to lead the way it flies
 			var usc: float = float(q.get("vscale", 1.0))
 			(q.n as Node3D).rotation = Vector3.ZERO; (q.n as Node3D).scale = Vector3(usc if (q.v as Vector2).x >= 0.0 else -usc, usc, usc)
@@ -808,13 +948,18 @@ func _bullets() -> void:
 					if o.inv > 0:
 						o.dodged()
 						continue
-					strike(q.by, o, q.atk, int(signf(q.v.x)), q.p, "", false); sfx(str(q.get("sfx", "bullet_hit")), o); fx.burst(q.p, col, 10, 6.5); q.life = -1.0; break
+					strike(q.by, o, q.atk, int(signf(q.v.x)), q.p, "", false); sfx(str(q.get("sfx", "bullet_hit")), o); fx.burst(q.p, col, 10, 6.5)
+					if q.get("hair", false): hairball_hit(q.by, o)      # Cam's furball sticks to whoever it hits
+					if str(q.get("zone", "")) != "": zone(str(q.zone), q.p.x, q.p.y, q.by)      # a full turd leaves its mud where it smacks
+					q.life = -1.0; break
 		if q.p.y < .05 and absf(q.p.x) < HALF:
 			if int(q.get("bounces", 0)) > 0:
 				q.bounces = int(q.bounces) - 1; q.p.y = 0.08; q.v.y = maxf(absf(q.v.y) * 0.72, 4.5)
 				fx.burst(q.p, col, 5, 3.8); sfx("bonk", q.by, .55)
 				continue
 			q.life = -1.0; fx.burst(q.p, col, 8, 5.5)
+			var zn: String = str(q.get("zone", ""))
+			if zn != "": zone(zn, q.p.x, q.p.y, q.by)      # where it lands it leaves its zone (stink, mud)
 			var br: float = float(q.get("burst", 0.0))
 			if br > 0.0:
 				sfx("splat", q.by, .9); fx.ring(Vector2(q.p.x, .12), br, q.get("bcol", col), true)
@@ -919,7 +1064,7 @@ func throw_baby(b) -> void:
 func baby_entered_crib(m, cr) -> void:
 	if cr != null: cr.settle()
 	if m != null:
-		m.set_form(MamaMoves.ALT_BORN, MamaMoves.STATS_BORN)
+		m.set_form(m.moves_script.ALT_BORN, m.moves_script.STATS_BORN)      # each mother's own born form (Mama and Cannon have their own numbers)
 		if m.rig != null: m.rig.set("belly_flat", 1.0)
 	var c := Vector2(cr.x, cr.y) if cr != null else Vector2.ZERO
 	sfx("birth_pop", m, .9); fx.ring(c + Vector2(0, .7), 1.9, Color("ffb0d8"), true); fx.burst(c + Vector2(0, .6), Color("ffd0e8"), 18, 7.0)
@@ -940,7 +1085,7 @@ func baby_returned(m) -> void:
 func baby_lost(m) -> void: baby_returned(m)
 func _reset_mama(m) -> void:
 	if m == null: return
-	if m.moves_script == MamaMoves: m.set_form({}, MamaMoves.STATS)
+	m.set_form({}, m.moves_script.STATS)      # back to her own (pregnant) numbers: Cannon resets to Cannon's, not Mama's
 	if m.rig != null: m.rig.set("belly_flat", 0.0)
 # ---- Trashy Mama side-B (Cry for Ice Cream): she sobs; a foe in range is forced to rush to her and hand her a cone.
 const GIFT_RANGE := 6.5         # how far the sob reaches for a foe (same floor, either side); mama_cry also needs time to run over

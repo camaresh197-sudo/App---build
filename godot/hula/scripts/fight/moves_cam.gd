@@ -15,8 +15,8 @@ const Hero = preload("res://scripts/fight/moves_hero.gd")
 static func V(x: float, y: float, z: float) -> Vector3: return Vector3(x, y, z)
 
 # balanced all-rounder: middle weight (100), quick on his feet, average jump/fall, neutral power
-const STATS := {"weight": 100.0, "walk": 2.7, "run": 12.4, "dash": 13.6, "air": 7.3, "air_acc": 45.0, "fric": 47.0, "grav": 44.5,
-	"jump": 18.5, "hop": 12.6, "djump": 17.8, "fall": 13.6, "ffall": 21.2, "stride": 2.143, "run_at": 3.334, "power": 1.0, "squat": 3.0, "getup": 25.0,
+const STATS := {"weight": 100.0, "walk": 2.7, "run": 11.8, "dash": 13.6, "air": 7.9, "air_acc": 45.0, "fric": 47.0, "grav": 44.5,
+	"jump": 18.5, "hop": 12.6, "djump": 17.8, "fall": 13.6, "ffall": 21.2, "stride": 2.143, "run_at": 3.334, "power": 0.94, "squat": 3.0, "getup": 25.0,
 	"voice": 1.0, "h": 1.70, "w": 0.33}
 # walk/run timings: the baked referee walk covers 1.5 m in 0.70 s (42 frames), the skipping run 2.667 m in 0.80 s (48 frames);
 # rig_cam.gd poses him from art/cam_walk.res / cam_run.res; these clips only carry the frame counters and the speeds they are keyed at
