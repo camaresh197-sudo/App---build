@@ -37,8 +37,8 @@ LINES = {
         ("I", .20, 66, "AY1"), ("am", .12, 65, "AE1-M"), ("jeff", .46, 66, "JH-EH1-F"),
     ]),
     # the back air (user's words): a sing-song "oops", then the confession
-    "jeff_v_oops": ("Oops, I shit myself", [
-        ("oops", .46, 69, "UW1-P-S"), ("", .18, 0, ""), ("I", .24, 65, "AY1"), ("shit", .36, 67, "SH-IH1-T"), ("my", .26, 65, "M-AY1"), ("self", .52, 63, "S-EH1-L-F"),
+    "jeff_v_oops": ("Oops, I shit", [
+        ("oops", .46, 69, "UW1-P-S"), ("", .18, 0, ""), ("I", .24, 65, "AY1"), ("shit", .50, 66, "SH-IH1-T"),
     ]),
     # neutral B at full charge (user's words)
     "jeff_v_max": ("Gayness to the max", [
