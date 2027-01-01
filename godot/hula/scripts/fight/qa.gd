@@ -1434,7 +1434,11 @@ func _party(pics: bool) -> void:
 	var f := InputEventScreenTouch.new(); f.pressed = true; f.index = 0; var at := Vector2(L.to_screen(Vector2(-4.65, 0), R).x, m.FH - 21.0); L.handle_touch(f, at)
 	m.queue_redraw(); await m.get_tree().process_frame; await m.get_tree().process_frame
 	L.handle_touch(f, Vector2(R * .5, L.lobby._tile_y + L.lobby._tile_h + 30.0)); ck("SELECT then TAP TO FIGHT on the screen opens the stage select", L.lobby != null and L.lobby.stage_page, "%s at %s" % [L.phase, at]); m.queue_redraw(); await m.get_tree().process_frame; await m.get_tree().process_frame
-	L.handle_touch(f, (L.lobby.stage_cards[0] as Rect2).get_center()); ck("...and tapping a stage card on the touch screen starts it too", L.lobby == null and L.pads[0].only == Pad_.ANY and L.stage_id == "temple", "%s at %s" % [L.phase, str(L.lobby)]); L.cut.done_now(); _go(L, 150)
+	var ship_c: Vector2 = (L.lobby.stage_cards[1] as Rect2).get_center()
+	var fu := InputEventScreenTouch.new(); fu.pressed = false; fu.index = 0
+	L.handle_touch(f, ship_c); ck("tapping the other stage card picks it instead of starting the first stage", L.lobby != null and L.lobby.stage_page and L.lobby.stage_sel == 1 and L.phase == "lobby", "%s sel %d" % [L.phase, L.lobby.stage_sel if L.lobby else -1]); L.handle_touch(fu, ship_c)
+	ck("...letting go does not start it either", L.lobby != null and L.lobby.stage_page and L.lobby.stage_sel == 1, "")
+	L.handle_touch(f, ship_c); ck("tapping the picked stage again starts that stage (not the first one)", L.lobby == null and L.pads[0].only == Pad_.ANY and L.stage_id == "ship", "%s %s" % [L.phase, L.stage_id]); L.cut.done_now(); _go(L, 150)
 	var px: float = L.hero.pos.x; _pa(4, 0, 1.0); _go(L, 20); _pa(4, 0, 0.0); ck("alone he can still pick up any controller", L.hero.pos.x > px + .5, "")
 	Lob.last = {}; L = _lobby([0], 1); L.lobby.leave(1); L.lobby.join(Pad_.LOCAL); ck("the screen can sit down beside a controller", L.lobby.humans().size() == 2 and L.lobby.seats[1].dev == Pad_.LOCAL, ""); _tap(0, JOY_BUTTON_A); L.lobby._finger(1); _tap(0, JOY_BUTTON_START); _tap(0, JOY_BUTTON_START); ck("...and they fight, one pad each", L.lobby == null and L.pads[0].only == 0 and L.pads[1].only == Pad_.LOCAL and L.pad == L.pads[1], ""); _go(L, 150)
 	px = L.fighters[1].pos.x; _pa(0, 0, 1.0); _go(L, 20); _pa(0, 0, 0.0); ck("...the controller does not move the one on the screen", absf(L.fighters[1].pos.x - px) < .01, "")
@@ -1676,7 +1680,37 @@ func _party(pics: bool) -> void:
 	ck("victim changing their own pick clears the tamper", lobc.seats[1].who == "mama" and lobc.tampered_by.is_empty() and lobc.seats[1].ready, "%s %s" % [lobc.seats[1].who, str(lobc.tampered_by)])
 	_tap(0, JOY_BUTTON_START); _tap(0, JOY_BUTTON_START); _go(L, 2)
 	ck("so the thief is NOT punished: full speed, no dunce cap", L.fighters[0].cheater == false and not is_equal_approx(L.fighters[0].spd(), 0.5) and L.fighters[0].dunce == null, "cheat %s spd %.2f" % [str(L.fighters[0].cheater), L.fighters[0].spd()])
-	Lob.last = {}; Lob.rematch = false
+	# lives selector: 1..10 and infinite, chosen in the lobby and kept for the fight
+	Lob.last = {}; Lob.rematch = false; Lob.lives_sel = 2; L = _lobby([0], 0); var lbl = L.lobby
+	ck("lives selector starts at 3", lbl.lives() == 3 and lbl.lives_text() == "3", lbl.lives_text())
+	_pa(0, 5, 1.0); ck("RT steps lives up once", lbl.lives() == 4, lbl.lives_text())
+	for i in 3: _pa(0, 5, 1.0)
+	ck("...holding the trigger does not repeat", lbl.lives() == 4, lbl.lives_text())
+	_pa(0, 5, 0.0); _pa(0, 4, 1.0); ck("LT steps it back down", lbl.lives() == 3, lbl.lives_text()); _pa(0, 4, 0.0)
+	lbl.step_lives(-1); lbl.step_lives(-1); ck("down to one life", lbl.lives() == 1 and lbl.lives_text() == "1", lbl.lives_text())
+	lbl.step_lives(-1); ck("one more: infinite", lbl.lives() == -1 and lbl.lives_text() == "∞", lbl.lives_text())
+	lbl.step_lives(1); ck("and round again to one", lbl.lives() == 1, lbl.lives_text())
+	m.queue_redraw(); await m.get_tree().process_frame; await m.get_tree().process_frame
+	if pics: await _pic(L, "lives_one")
+	_tap(0, JOY_BUTTON_A); _tap(0, JOY_BUTTON_START)
+	ck("one-life pick opens the stage page", L.lobby != null and lbl.stage_page, "")
+	_tap(0, JOY_BUTTON_START)
+	ck("one life each in the fight", L.lobby == null and L.lives_set == 1 and L.hero.lives == 1 and L.jake.lives == 1 and L.hero.stocks == 1 and L.jake.stocks == 1, "%d/%d" % [L.hero.lives, L.jake.lives])
+	L.cut.done_now(); _go(L, 150); L.hero.pos = Vector2(40.0, 0.0); L.hero.ground = false; _go(L, 3)
+	ck("with one life a single fall ends it", L.phase == "end" and L.result == "lose", L.phase)
+	Lob.last = {}; Lob.rematch = false; Lob.lives_sel = 2; L = _lobby([0], 0); lbl = L.lobby
+	lbl.step_lives(-3); ck("steps wrap round to infinite", lbl.lives() == -1 and lbl.lives_text() == "∞", lbl.lives_text())
+	m.queue_redraw(); await m.get_tree().process_frame; await m.get_tree().process_frame
+	if pics: await _pic(L, "lives_inf")
+	_tap(0, JOY_BUTTON_A); _tap(0, JOY_BUTTON_START); _tap(0, JOY_BUTTON_START)
+	ck("infinite lives in the fight", L.lobby == null and L.lives_set == -1 and L.hero.lives == L.ENDLESS and L.jake.lives == L.ENDLESS and L.hero.stocks == L.ENDLESS, "%d %d" % [L.hero.lives, L.jake.lives])
+	L.cut.done_now(); _go(L, 150); L.hero.pos = Vector2(40.0, 0.0); L.hero.ground = false; _go(L, 3)
+	ck("infinite lives: a fall costs one of a million and the fight goes on", L.phase == "fight" and L.hero.stocks == L.ENDLESS - 1 and L.jake.stocks == L.ENDLESS, "%s %d" % [L.phase, L.hero.stocks])
+	# coop: Jake still gets one extra life per extra player on top of the chosen amount
+	Lob.last = {}; Lob.rematch = false; Lob.lives_sel = 2; L = _lobby([0, 1], 0); lbl = L.lobby; lbl.step_lives(-1)
+	_tap(0, JOY_BUTTON_A); _tap(1, JOY_BUTTON_A); _tap(0, JOY_BUTTON_START); _tap(0, JOY_BUTTON_START)
+	ck("coop two players at two lives: Jake has three", L.lobby == null and L.hero.lives == 2 and L.fighters[1].lives == 2 and L.jake.lives == 3, "%d %d" % [L.fighters[1].lives, L.jake.lives])
+	Lob.lives_sel = 2; Lob.last = {}; Lob.rematch = false
 # pictures of the rocket ship stage itself, from the fight camera and from outside: "shipview"
 func _shipview() -> void:
 	Lobby_.last = {}; Lobby_.rematch = false; var L = _lobby([0], 0)
