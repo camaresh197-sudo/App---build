@@ -196,6 +196,9 @@ static func clips(rapid := true, custom := true) -> Dictionary:      # custom: h
 # He is QUICKENED: hb is the wanted startup + 2, the last key is the wanted free frame.
 static func _own(S: PackedFloat32Array, o: Dictionary) -> void:
 	var air_rest := {"pr": V(4, -22, 0), "sp": V(4, 0, 0), "ch": V(6, 0, 0), "lh": V(.7, .4, .2), "rh": V(.7, .3, 0), "lf": V(.07, .22, .16), "rf": V(.09, .12, -.16)}
+	# forward tilt (user: the proposed one, 8/30): one controller flung out on its strap, the tip ("WH") hits hardest
+	o.ftilt = {"hb": [[10, 17], [10, 17]], "whip": [7, 11, 22, .85], "sfx": [[7, "whoosh_m"]], "tr": [["RH", 7, 14]],
+		"clip": A.clip(S, [[0, {}], [7, {"p": V(0, -.10, -.10), "pr": V(2, -62, 0), "sp": V(0, -18, 0), "ch": V(2, -12, 0), "rh": V(.52, .22, -.30), "er": 1.1, "gr": 0, "lh": V(-.04, .10, .52), "lf": V(.06, 0, .22), "rf": V(.08, 0, -.24)}, "o"], [10, {"p": V(0, -.14, .14), "pr": V(10, 6, 0), "sp": V(10, 10, 0), "ch": V(6, 12, 0), "rh": V(.14, .12, .96), "er": .7, "lh": V(.42, -.18, -.14), "lf": V(.06, 0, .38)}, "x"], [17, {"rh": V(.14, .08, .98)}], [22, {"rh": V(.24, -.06, .70), "pr": V(6, -10, 0)}, "o"], [30, {}]], false, 1)}
 	o.dtilt = {"hb": [[8, 18], [8, 18]], "sfx": [[6, "whoosh_m"], [11, "whoosh_m"]], "tr": [["RF", 7, 19], ["LF", 7, 19]],
 		"clip": A.clip(S, [[0, {"p": V(0, -.38, 0)}], [5, {"p": V(0, -.66, -.06), "pr": V(-14, -20, 0), "sp": V(-6, 0, 0), "lh": V(.55, -.35, -.15), "rh": V(.55, -.35, -.15), "lf": V(.14, .30, .45), "rf": V(.14, .30, .45), "fl": V(0, 0, 0)}, "o"], [8, {"p": V(0, -.70, -.08), "pr": V(-24, 0, 0), "sp": V(-10, 0, 0), "hd": V(14, 0, 0), "lh": V(.75, .05, 0), "rh": V(.75, .05, 0), "lf": V(.34, .20, .80), "rf": V(.08, .28, .94), "al": 20, "ar": 20, "fl": V(0, 40, 0)}, "x"], [18, {"fl": V(0, 400, 0)}, "l"], [26, {"p": V(0, -.36, 0), "pr": V(6, -30, 0), "sp": V(8, 0, 0), "fl": V(0, 360, 0)}]], false, 1)}
 	# forward smash (user, 10/47): a chili dog, straight into them
@@ -228,4 +231,4 @@ static func _own(S: PackedFloat32Array, o: Dictionary) -> void:
 	o.throwd["grip"] = [["lh", "waist", 0, 12], ["rh", "chest", 15, 16]]
 	o.throwd["chili_dog"] = [3, 16]
 	o.throwd["dog_size"] = 1.9
-	for m in ["dtilt", "fsmash", "nair", "fair", "bair"]: o[m]["hit"] = AttackData.of("jake", m)
+	for m in ["ftilt", "dtilt", "fsmash", "nair", "fair", "bair"]: o[m]["hit"] = AttackData.of("jake", m)

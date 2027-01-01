@@ -26,6 +26,9 @@ var bow := false                  # the bow stays on for as long as the speed do
 var across := Vector3(.6, 0, .8)  # "sideways" on the shoe as it reads on screen
 var lace_bits: Array = []         # the pieces of string
 var straps := {}                   # side -> [loop round the wrist, cord to the controller]
+var whip := 0.0                    # m of strap a controller is flung out on (moves with "whip"), which side, and which way
+var whip_side := "R"
+var whip_dir := 1.0
 var hold := {"PadL": "", "PadR": "", "GunL": "", "GunR": "", "Visor": "", "Console": ""}      # where each prop is: "", "hand", "hang", "head", "front", "visor"
 var led: Array = []                # the eyes outside the visor
 var lit: Array = []                # the game on the sides that face him
@@ -289,6 +292,9 @@ func _props(dt: float, vel: Vector3) -> void:
 				elif String(n).begins_with("Gun"): t = Transform3D(Basis((hh[3] as Vector3).cross(hh[1]).normalized(), hh[3], hh[1]), hh[0])
 				else: t = front
 			"hang": t = Transform3D(Basis(Vector3.RIGHT, _swing.x) * Basis(Vector3(0, 0, 1), PI + _swing.y), (hh[0] as Vector3) - (hh[1] as Vector3) * 0.10); t.origin += t.basis.y * 0.20
+			"whip":      # flung straight out ahead on its strap, heel towards his wrist
+				var WB := sk.global_transform.basis; var ahead := (WB.orthonormalized().inverse() * Vector3(whip_dir, 0.0, 0.0)).normalized(); var across := ahead.cross(Vector3.UP if absf(ahead.y) < .9 else Vector3.RIGHT).normalized()
+				t = Transform3D(Basis(across, ahead, across.cross(ahead)), (G[ix["hand_" + ("l" if String(n).ends_with("L") else "r")]] as Transform3D).origin + ahead * ((whip + .1) / WB.get_scale().x)); k *= 1.35
 			"behind": t = Transform3D(Basis(Vector3(0, 0, 1), PI * .75), (hh[0] as Vector3) + HD * Vector3(-.07, -.03, -.16))      # that hand is on top of his head: its pad hangs round the back
 			"head": t = face_t * Transform3D(Basis.IDENTITY, Vector3(0, .002, .066)) if n == "Console" else face_t
 			"headL": t = face_t * Transform3D(FLIP, Vector3(0.128, 0.002, 0.066))
@@ -378,7 +384,7 @@ func _grip(sd: String) -> Transform3D:
 	return Transform3D(Basis(y.cross(z), y, z), mid + reach * .22)
 
 func _strap(sd: String) -> void:
-	var n := "PadL" if sd == "l" else "PadR"; var on: bool = hold[n] in ["hand", "hang", "behind"]; var loop: MeshInstance3D = straps[sd][0]; var cord: MeshInstance3D = straps[sd][1]
+	var n := "PadL" if sd == "l" else "PadR"; var on: bool = hold[n] in ["hand", "hang", "behind", "whip"]; var loop: MeshInstance3D = straps[sd][0]; var cord: MeshInstance3D = straps[sd][1]
 	loop.visible = on; cord.visible = on
 	if not on: return
 	var w: Vector3 = (G[ix["hand_" + sd]] as Transform3D).origin; var u: Vector3 = (w - (G[ix["lowerarm_" + sd]] as Transform3D).origin).normalized()
@@ -412,6 +418,7 @@ func _points() -> void:
 	for q in [["LH", "middle_01_l"], ["RH", "middle_01_r"], ["LF", "ball_l"], ["RF", "ball_r"], ["LK", "calf_l"], ["RK", "calf_r"], ["LE", "lowerarm_l"], ["RE", "lowerarm_r"], ["HD", "head"], ["CH", "spine_03"], ["PE", "pelvis"], ["BE", "belly"]]: pts[q[0]] = T * (G[ix[q[1]]] as Transform3D).origin
 	pts["HD"] += (T.basis * Vector3(0, 0.09, 0.03)); pts["CH"] += T.basis * Vector3(0, 0.15, 0.05)
 	for n in ["GunL", "GunR"]: pts[n] = (props[n] as Node3D).global_transform * Vector3(0, 0.06, 0.2)
+	pts["WH"] = (props["Pad" + whip_side] as Node3D).global_transform.origin if whip > 0.0 else pts["RH"]      # the whipped controller
 func meshes() -> Array: return model.find_children("*", "MeshInstance3D", true, false)
 
 # as he comes to the fight: everything of his in its place, and his coat in this colour
@@ -428,9 +435,14 @@ func dress(me, L, dt: float) -> void:
 	if me.st == "attack" and me.mv.has("chili_dog"): var cd: Array = me.mv.chili_dog; dog = me.cf >= cd[0] and me.cf < cd[1]
 	var thr: Dictionary = me.C.get(me.clip, {}) if me.st in ["pummel", "throw"] else {}      # a throw of his own may use a chili dog or a controller
 	if thr.has("chili_dog"): var td: Array = thr.chili_dog; dog = me.cf >= td[0] and me.cf < td[1]
+	whip = 0.0      # "whip": [out from, fully out, back by, metres]
+	if me.st == "attack" and me.mv.has("whip"):
+		var wq: Array = me.mv.whip
+		if me.cf > wq[0] and me.cf < wq[2]: whip = float(wq[3]) * (smoothstep(wq[0], wq[1], me.cf) - smoothstep(lerpf(wq[1], wq[2], .5), wq[2], me.cf)); whip_side = me.nm("GunR").right(1); whip_dir = float(me.face)
 	if me.st == "attack" and me.mv.has("runs"): var cj: Array = me.mv.runs; jet = me.cf >= cj[0] and me.cf <= cj[1]
 	if not L.cut.on:
-		for s in ["L", "R"]: var k: String = me.nm("Gun" + s).right(1); hold["Gun" + k] = "hand" if s in gn else ""; hold["Pad" + k] = "" if me.clip == "lace" else ("hang" if s in gn or dog or (me.st in ["grab", "hold", "pummel", "throw"] and k != (me.nm("Gun" + str(thr.pad)).right(1) if thr.has("pad") else "")) else "hand")      # hands free to grab or chomp a chili dog
+		for s in ["L", "R"]: var k: String = me.nm("Gun" + s).right(1); hold["Gun" + k] = "hand" if s in gn else ""; hold["Pad" + k] = "" if me.clip == "lace" else ("hang" if s in gn or dog or (me.st in ["grab", "hold", "pummel", "throw"] and k != (me.nm("Gun" + str(thr.pad)).right(1) if thr.has("pad") else "")) else "hand")
+		if whip > 0.01: hold["Pad" + whip_side] = "whip"      # hands free to grab or chomp a chili dog
 		hide_bones["prop_chest_pistol"] = 0.0 if gn != "" else 1.0
 		hide_bones["prop_chili_dog"] = float(me.mv.get("dog_size", thr.get("dog_size", 1.0))) if dog else 0.0      # bigger when he hits with it
 		# the eyes on the visor follow how the fight is going for him
