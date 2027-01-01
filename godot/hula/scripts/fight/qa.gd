@@ -1422,7 +1422,11 @@ func _party(pics: bool) -> void:
 	var f := InputEventScreenTouch.new(); f.pressed = true; f.index = 0; var at := Vector2(L.to_screen(Vector2(-4.65, 0), R).x, m.FH - 21.0); L.handle_touch(f, at)
 	m.queue_redraw(); await m.get_tree().process_frame; await m.get_tree().process_frame
 	L.handle_touch(f, Vector2(R * .5, L.lobby._tile_y + L.lobby._tile_h + 30.0)); ck("SELECT then TAP TO FIGHT on the screen opens the stage select", L.lobby != null and L.lobby.stage_page, "%s at %s" % [L.phase, at]); m.queue_redraw(); await m.get_tree().process_frame; await m.get_tree().process_frame
-	L.handle_touch(f, (L.lobby.stage_cards[0] as Rect2).get_center()); ck("...and tapping a stage card on the touch screen starts it too", L.lobby == null and L.pads[0].only == Pad_.ANY and L.stage_id == "temple", "%s at %s" % [L.phase, str(L.lobby)]); L.cut.done_now(); _go(L, 150)
+	var ship_c: Vector2 = (L.lobby.stage_cards[1] as Rect2).get_center()
+	var fu := InputEventScreenTouch.new(); fu.pressed = false; fu.index = 0
+	L.handle_touch(f, ship_c); ck("tapping the other stage card picks it instead of starting the first stage", L.lobby != null and L.lobby.stage_page and L.lobby.stage_sel == 1 and L.phase == "lobby", "%s sel %d" % [L.phase, L.lobby.stage_sel if L.lobby else -1]); L.handle_touch(fu, ship_c)
+	ck("...letting go does not start it either", L.lobby != null and L.lobby.stage_page and L.lobby.stage_sel == 1, "")
+	L.handle_touch(f, ship_c); ck("tapping the picked stage again starts that stage (not the first one)", L.lobby == null and L.pads[0].only == Pad_.ANY and L.stage_id == "ship", "%s %s" % [L.phase, L.stage_id]); L.cut.done_now(); _go(L, 150)
 	var px: float = L.hero.pos.x; _pa(4, 0, 1.0); _go(L, 20); _pa(4, 0, 0.0); ck("alone he can still pick up any controller", L.hero.pos.x > px + .5, "")
 	Lob.last = {}; L = _lobby([0], 1); L.lobby.leave(1); L.lobby.join(Pad_.LOCAL); ck("the screen can sit down beside a controller", L.lobby.humans().size() == 2 and L.lobby.seats[1].dev == Pad_.LOCAL, ""); _tap(0, JOY_BUTTON_A); L.lobby._finger(1); _tap(0, JOY_BUTTON_START); _tap(0, JOY_BUTTON_START); ck("...and they fight, one pad each", L.lobby == null and L.pads[0].only == 0 and L.pads[1].only == Pad_.LOCAL and L.pad == L.pads[1], ""); _go(L, 150)
 	px = L.fighters[1].pos.x; _pa(0, 0, 1.0); _go(L, 20); _pa(0, 0, 0.0); ck("...the controller does not move the one on the screen", absf(L.fighters[1].pos.x - px) < .01, "")

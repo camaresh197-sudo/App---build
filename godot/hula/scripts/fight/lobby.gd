@@ -529,14 +529,16 @@ func touch(e: InputEvent, pos: Vector2) -> void:
 	if stage_page:
 		if e is InputEventScreenTouch:
 			if e.pressed:
-				drag_id = e.index; drag_seat = touch_seat()
-				if _stage_at(pos) >= 0:
-					stage_sel = _stage_at(pos); _confirm_stage(drag_seat); drag_id = -1; drag_seat = -1; return
+				drag_id = e.index; drag_seat = touch_seat(); var ck := _stage_at(pos)
+				if ck >= 0 and drag_seat >= 0:
+					var was: int = stage_sel
+					_move_cursor_to(drag_seat, pos); hand_pop[drag_seat] = maxf(hand_pop[drag_seat], .5)
+					if ck == was:      # tapping the stage already picked starts it; tapping another one only picks it (no accidental start)
+						stage_sel = ck; _confirm_stage(drag_seat); drag_id = -1; drag_seat = -1
+					return
 				tap(pos)
 				if stage_page and drag_seat >= 0: _move_cursor_to(drag_seat, pos)
 			elif e.index == drag_id:
-				if stage_page and drag_seat >= 0 and _stage_at(pos) >= 0:
-					stage_sel = _stage_at(pos); _confirm_stage(drag_seat)
 				drag_id = -1; drag_seat = -1
 		elif e is InputEventScreenDrag and e.index == drag_id and drag_seat >= 0: _move_cursor_to(drag_seat, pos)
 		return

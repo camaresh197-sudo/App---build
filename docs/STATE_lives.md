@@ -15,6 +15,11 @@ User (2027-01-01, verbatim): "Lives should be a selectable amount. From 1 to inf
 - `fight play` 133 pass / 0 fail; `fight nonsmash` 9 pass / 0 fail; `fight kopct` no errors.
 - Visual: `%TEMP%\opencode\qa_lives\lives_one.jpg`, `lives_inf.jpg` — box sits left of the mode description, no overlap, ∞ renders in the brush font.
 
+## Follow-up fix: stage card tap (user: "It's not possible to select the stage. Clicking on the other stage instantly takes you to the ballfield one")
+- Cause: on the stage page `lobby.touch()` confirmed on the first press of any card, and `_confirm_stage()` read `hand_pos` (still on card 0 on a touch screen, no hover) so tapping Starship started Temple Roof at once.
+- Fix (`lobby.gd` touch stage branch): pressing a card moves the hand there and only selects it; pressing the already-selected card starts it (mouse hover selects, so one click on the hovered card still starts); releasing/dragging never starts. `FIGHT!` button / A / START still confirm the selected card.
+- QA (`qa.gd` _party, touch flow): tapping the other card selects Starship and stays in the lobby, release stays, second tap starts `ship` (not `temple`); party 115 pass / 1 pre-existing fail; smoke rc0.
+
 ## Not done / notes
 - Selector lives in the 2-1 test lobby only; the story fight (`a2_4b`) still starts at 3 as before.
 - Pushed to godot: d5886b57 (rebased onto 5033ee2f; combined-tree rerun: import+smoke rc0, party 113 pass / 1 pre-existing fail, play 133/0, nonsmash 9/0).
