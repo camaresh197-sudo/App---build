@@ -127,8 +127,10 @@ var final_ko := false
 var result := ""
 var danger_t := 0.0
 var end_t := 0.0
+const ENDLESS := 1000000           # the stock count an infinite-lives match starts with: nobody can lose that many
+var lives_set := 3               # lives per fighter this match, from the lobby (-1 = infinite)
 var test := false               # the test level (2-1): the lobby, and back to it after every fight; the real one is one player against Jake
-var practice := false           # 2-1 test level: infinite lives for both, stationary dummy Jake who only recovers
+var practice := false           # 2-1 test level: dummy Jake who only recovers, no intro
 
 func _ready() -> void:
 	mobile = OS.has_feature("mobile") or OS.has_feature("android"); font = load(FONT); rng.randomize()
@@ -151,8 +153,8 @@ func enlist(q: Dictionary, i: int) -> Object:
 	b.slot = i; b.seat = int(q.get("seat", i)); b.human = q.dev != Pad.CPU; b.team = int(q.get("team", i)); b.skin = int(q.get("skin", 0)); b.cheater = bool(q.get("cheater", false)); rg.outfit(b.skin); Toon.apply(rg, "default"); return b
 
 # seats: what the lobby hands over, in order [{who, dev, team, seat, skin}]. ready: their fighters if they are standing there already
-func begin(how: String, seats: Array, ready := [], stage := "temple") -> void:
-	practice = how == "practice"; mode = "coop" if practice else how; lobby = null; _use_stage(stage); var them := seats.duplicate(); ready = ready.duplicate()
+func begin(how: String, seats: Array, ready := [], stage := "temple", lives := 3) -> void:
+	practice = how == "practice"; mode = "coop" if practice else how; lobby = null; _use_stage(stage); lives_set = lives if lives > 0 else -1; var them := seats.duplicate(); ready = ready.duplicate()
 	if mode == "coop":
 		for q in them: q["team"] = 0
 		them.append({"who": Roster.BOSS, "dev": Pad.CPU, "team": 1, "seat": Roster.MAX_PLAYERS, "skin": 0})
@@ -173,8 +175,12 @@ func begin(how: String, seats: Array, ready := [], stage := "temple") -> void:
 		var c = Brain.new(); c.setup(self, b, b.foe, sd + brains.size() * 31); c.dummy = practice; c.lv = .7; brains.append(c)
 	brain = brains[0] if brains else null
 	if mode == "coop":      # the more of them, the harder he is to be rid of
-		var more: int = them.size() - 2; jake.lives = 3 + more; jake.tough = 1.0 + .10 * more
-	for b in fighters: b.stocks = b.lives
+		var more: int = them.size() - 2; jake.tough = 1.0 + .10 * more
+		if lives_set > 0: jake.lives = lives_set + more
+	for b in fighters:
+		if lives_set < 0: b.lives = ENDLESS
+		elif b != jake or mode != "coop": b.lives = lives_set
+		b.stocks = b.lives
 	vp.mesh_lod_threshold = 1.0      # (a crowd may have been here before)
 	if fighters.size() > 2: _crowd()
 	_props(); place(); cut.setup(self)
@@ -516,17 +522,21 @@ func _ko(b) -> void:
 	var p: Vector2 = b.pos + Vector2(0, 1); var c := p.clamp(camera.view.position + Vector2(.6, .6), camera.view.end - Vector2(.6, .6)); var to := Vector2(0, 2.5) - c
 	var by = b.foe if fighters.size() == 2 else (b.hit_by if b.hit_by and clock - b.hit_t < 8.0 else null)      # nobody's, if he jumped
 	fx.blast(c, to.normalized(), pcol(by if by else b)); sfx("ko", b); sfx("fall_out", b, .8); if b.ST.has("vox_ko"): sfx(b.ST.vox_ko, b, .9); cam_kick(1.0); flash = .7; flash_c = pcol(by if by else b); flash = .7 if fighters.size() == 2 else .35; for x in fighters: rum(x, 1.0, 1.0, .45 if x == b else .25)
-	if not practice: b.stocks -= 1
+	b.stocks -= 1
 	if baby and baby.mom == b: clear_baby()
 	if by: by.stats.kos += 1
 	b.hit_by = null; b.powered = 0.0; b.laced = 0.0; b.lace_cd = 0.0; on_power(b, false); b.act("dead", "tumble"); b.hidden = true; b.dead_t = 70.0; b.pct = 0.0; b.push = Vector2.ZERO; b.vel = Vector2.ZERO; b.ground = false; b.meter = minf(b.meter, 60.0); b.combo = 0; bump[b.slot] = 1.0
-	if practice: say_at(Vector2(0, 7.5), "%s: RESPAWN" % name_of(b), pcol(b))
+	if lives_set < 0: say_at(Vector2(0, 7.5), ("%s: RESPAWN" if practice else "%s: ∞ LEFT") % name_of(b), pcol(b))
 	elif b.stocks <= 0 and phase == "fight" and standing().size() > 1: say_at(Vector2(0, 7.5), "%s IS OUT!" % name_of(b), pcol(b))
 	elif b.stocks <= 0 and phase == "fight":
 		var t: Array = standing(); winners = fighters.filter(func(x): return x.team == (t[0] if t else b.team)); for x in winners: x.inv = 9999
 		phase = "end"; pt = 0.0; end_t = 0.0; result = "win" if hero in winners else "lose"; slow = .3; slow_t = .9; say("GAME!", Color("ffe066"), 1.8, 88); sfx("game")
 	elif b.stocks > 0: say_at(Vector2(0, 7.5), "%s: %d LEFT" % [name_of(b), b.stocks], pcol(b))
 func tile_off(b) -> void: arena.hover[b.slot].visible = false
+# QA helpers: a match where nobody can run out of stocks (infinite lives)
+func make_endless() -> void:
+	lives_set = -1
+	for b in fighters: b.lives = ENDLESS; b.stocks = ENDLESS
 func ledge_taken(s: int, b) -> bool: return fighters.any(func(o): return o != b and o.ledge == s and o.st in ["ledge", "ledgeup"])
 
 # ---------------------------------------------------------------- shots sent back
@@ -1210,14 +1220,16 @@ func draw_hud(R: float) -> void:
 	if m.state == m.S.PLAY and not m.paused: m._pause_btn(R)
 
 func _panel(b, x: float, H: float, nm: String, z: float) -> void:      # z: how large
-	var c := pcol(b); var k: float = bump[b.slot]; var y := H - 16.0; var j := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * k * 5.0; var out: bool = b.stocks <= 0 and not practice
+	var c := pcol(b); var k: float = bump[b.slot]; var y := H - 16.0; var j := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * k * 5.0; var out: bool = b.stocks <= 0
 	var w := 86.0 * z; m.draw_colored_polygon(PackedVector2Array([Vector2(x - w, y - 44), Vector2(x + w + 10 * z, y - 44), Vector2(x + w, y + 8), Vector2(x - w - 10 * z, y + 8)]), Color(.05, .02, .10, .35 if out else .62)); m.draw_line(Vector2(x - w - 10 * z, y + 8), Vector2(x + w, y + 8), Color(c, .3 if out else 1.0), 2.5)
 	txt(Vector2(x - w + 2, y - 28), nm, 13 if z > .85 else 11, Color(c, .45 if out else 1.0), 0, 4)
 	if out: txt(Vector2(x + 48 * z, y - 6), "OUT", int(30 * z), Color(c, .5), 2, 6, .10); return
 	txt(Vector2(x + 48 * z, y - 6) + j, "%d" % int(b.pct), int((44 + 12 * k) * z), pcol_pct(b.pct), 2, 9, .10); txt(Vector2(x + 52 * z, y - 6) + j * .6, "%", int(22 * z), pcol_pct(b.pct), 0, 7, .10)
-	if practice: txt(Vector2(x - w + 4, y - 10), "∞", 18, c, 0, 4)
+	if b.lives >= ENDLESS: txt(Vector2(x - w + 4, y - 10), "∞", 18, c, 0, 4)
 	else:
-		for i in b.lives: var q := Vector2(x - w + 9 * z + i * minf(15.0, 45.0 / b.lives) * z, y - 16); m.draw_circle(q, 5.5 * z, Color(0, 0, 0, .6)); if i < b.stocks: m.draw_circle(q, 4.4 * z, c); m.draw_circle(q + Vector2(-1.2, -1.4) * z, 1.4 * z, Color(1, 1, 1, .8))
+		var sp: float = minf(15.0, 45.0 / float(maxi(1, b.lives))) * z; var dr: float = minf(4.4 * z, sp * .46)
+		for i in b.lives:
+			var q := Vector2(x - w + 9.0 * z + i * sp, y - 16.0); m.draw_circle(q, dr + 1.1 * z, Color(0, 0, 0, .6)); if i < b.stocks: m.draw_circle(q, dr, c); m.draw_circle(q + Vector2(-dr * .27, -dr * .32), maxf(1.0, dr * .32), Color(1, 1, 1, .8))
 	if b.C.get("neutral", {}).has("eat"):      # Jake's chili dogs: how many bites he has, and how far the next one is
 		for i in b.BITES:
 			var q := Vector2(x - w + (-1.0 + i * 10.5) * z, y - 51 if H > 100.0 else y + 17); var e := Vector2(7.0 * z, 0); var u: float = 1.0 if i < b.bites else (b.bite_t / b.BITE_BACK if i == b.bites else 0.0)

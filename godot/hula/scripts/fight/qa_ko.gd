@@ -7,7 +7,7 @@ extends RefCounted
 # the number is the lowest percent at which the level itself sees the launch reaching a blast line (level._dies). "-" = none up to 400.
 const WHO := ["jeff", "patrick", "patrick full", "hero", "mama", "cannon"]
 static func shot(q, L, a, v, pct: float, full: bool, gap := 1.2) -> Array:
-	L.practice = true      # no stocks lost: a match that ends would swallow every shot after it
+	L.make_endless()      # no stocks lost: a match that ends would swallow every shot after it
 	L.puke.clear(); L.clear_baby(); L.clear_item(); L.bullets = []; L._clear_beams(); q._go(L, 90); L.puke.clear(); L.clear_baby(); L.bullets = []; L._clear_beams()
 	for b in [a, v]: b.hidden = false; b.dead_t = 0.0; b.stun = 0.0; b.powered = 0.0
 	for b in [a, v]: b.cmd.buf = {}; b.cmd.held = {}; b.cmd.stick = Vector2.ZERO; b.vel = Vector2.ZERO; b.push = Vector2.ZERO; b.lag = 0; b.used = {}; b.helpless = false; b.plat = 0; b.ground = true; b.rate = 1.0; b.inv = 0; b.shield = 100.0; b.act("idle")
@@ -73,7 +73,7 @@ static func _ko_pct(L, a, v, atk: Resource, raw: bool, thr: bool, x: float) -> f
 		else: lo = mid + 1.0
 	return hi
 static func nonsmash(q, L) -> void:
-	L.practice = true
+	L.make_endless()
 	if L.brain: L.brain.off = true
 	var bad := 0; var total := 0
 	for who in NONS_DIRS:

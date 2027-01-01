@@ -13,6 +13,7 @@ const STAGES := [
 	{"id": "temple", "name": "TEMPLE ROOF", "sub": "DISCO TEMPLE ROOF - THE ORIGINAL STAGE", "tint": Color("b96bff")},
 	{"id": "ship", "name": "STARSHIP", "sub": "DEEP SPACE - A BIGGER ROCKET SHIP LEVEL", "tint": Color("39c8ff")},
 ]
+const LIVES_OPTS := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, -1]     # selectable lives per fighter (-1 = infinite)
 const TILE_COL := {"hero": Color("ffcf3a"), "jake": Color("ff4a5e"), "patrick": Color("b96bff"), "jeff": Color("ff6fb5"), "mama": Color("5fe06a"), "cannon": Color("a035f2"), "cam": Color("39d0ff")}
 const N := Roster.MAX_PLAYERS
 const COL_X := [-4.65, -1.55, 1.55, 4.65]
@@ -26,6 +27,8 @@ const CHEAT_SPEED := 0.5            # speed multiplier for a cheater's first sto
 static var quick := false           # the tests go straight in: one player against Jake
 static var rematch := false         # they have just fought
 static var last := {}               # {mode, seats}: how they sat then
+static var lives_sel := 2           # chosen LIVES_OPTS index (default 3 lives); kept for the session
+var trig_down := {}                 # seat source + axis -> trigger held, so LT / RT step lives once a press
 static func seat(who: String, dev: int, team := 0) -> Dictionary: return {"who": who, "dev": dev, "team": team, "ready": false}
 var L
 var mode := "practice"
@@ -64,6 +67,7 @@ func open(level) -> void:
 	L = level; L.phase = "lobby"
 	carrying = [-1, -1, -1, -1]; tampered_by = {}; tamper_who = {}
 	stage_page = false; stage_sel = 0; stage_cards = []
+	trig_down = {}
 	if last and rematch: mode = last.mode; for i in N: seats[i] = last.seats[i]; if seats[i]: seats[i].ready = false; seats[i].erase("cheater")
 	if humans().is_empty(): seats[0] = seat("hero", Pad.ANY)
 	stick_vec = {}; keys_held = {}
@@ -298,6 +302,13 @@ func _turn_mode(d: int) -> void:
 	var i := 0
 	for k in MODES.size(): if MODES[k][0] == mode: i = k
 	set_mode(MODES[posmod(i + d, MODES.size())][0])
+# lives per fighter: 1..10, then infinite (-1); the arrows / LT / RT (or - and + keys) step through them
+func lives() -> int: return int(LIVES_OPTS[clampi(lives_sel, 0, LIVES_OPTS.size() - 1)])
+func lives_text() -> String:
+	var v := lives()
+	return "∞" if v < 0 else str(v)
+func step_lives(d: int) -> void:
+	lives_sel = posmod(lives_sel + d, LIVES_OPTS.size()); L.sfx("click", null, .6)
 func _return_coin(i: int) -> void:      # put the coin in hand back on its owner's portrait, selection unchanged
 	if seats[i] == null or carrying[i] < 0: return
 	var owner: int = carrying[i]; carrying[i] = -1
@@ -413,7 +424,7 @@ func go(stage := "") -> void:
 	for i in N: if seats[i]: them.append(seats[i]); ready_.append(models[i])
 	var h := humans()
 	if h.size() == 1: h[0].dev = Pad.ANY      # alone he may pick up whatever he likes
-	L.sfx("go"); L.begin(mode, them, ready_, stage_id)
+	L.sfx("go"); L.begin(mode, them, ready_, stage_id, lives())
 
 # ---------------------------------------------------------------- input
 func input(e: InputEvent) -> void:
@@ -432,6 +443,11 @@ func input(e: InputEvent) -> void:
 			var free := _find(Pad.ANY)
 			if free >= 0: seats[free].dev = src
 		return
+	elif e is InputEventJoypadMotion and e.axis >= 4:      # LT / RT: lives down / up, one step a press
+		var tk: String = "%d:%d" % [src, int(e.axis)]; var down: bool = e.axis_value > 0.5
+		if down and not bool(trig_down.get(tk, false)): act(src, "lives+" if int(e.axis) == 5 else "lives-")
+		trig_down[tk] = down
+		return
 	elif e is InputEventKey and not e.echo:
 		if e.keycode in [KEY_A, KEY_LEFT, KEY_D, KEY_RIGHT, KEY_W, KEY_UP, KEY_S, KEY_DOWN]:
 			keys_held[e.keycode] = e.pressed
@@ -440,7 +456,7 @@ func input(e: InputEvent) -> void:
 				if free >= 0: seats[free].dev = src
 			return
 		if e.pressed:
-			do = {KEY_ENTER: "ok", KEY_SPACE: "ok", KEY_J: "ok", KEY_BACKSPACE: "back", KEY_ESCAPE: "back", KEY_C: "cpu", KEY_X: "swapcpu", KEY_Q: "mode-", KEY_E: "mode+"}.get(e.keycode, "")
+			do = {KEY_ENTER: "ok", KEY_SPACE: "ok", KEY_J: "ok", KEY_BACKSPACE: "back", KEY_ESCAPE: "back", KEY_C: "cpu", KEY_X: "swapcpu", KEY_Q: "mode-", KEY_E: "mode+", KEY_MINUS: "lives-", KEY_KP_SUBTRACT: "lives-", KEY_EQUAL: "lives+", KEY_KP_ADD: "lives+"}.get(e.keycode, "")
 	if do: act(src, do)
 func act(src: int, do: String) -> void:
 	if stage_page:
@@ -477,6 +493,8 @@ func act(src: int, do: String) -> void:
 		"swapcpu": for k in range(N - 1, -1, -1): if seats[k] and seats[k].dev == Pad.CPU: swap(k, 1); return
 		"mode-": _turn_mode(-1)
 		"mode+": _turn_mode(1)
+		"lives-": step_lives(-1)
+		"lives+": step_lives(1)
 func hover_mouse(pos: Vector2) -> void:
 	var i := touch_seat()
 	if i >= 0: _move_cursor_to(i, pos)
@@ -547,6 +565,15 @@ func _box(r: Rect2, c: Color, edge := Color.TRANSPARENT) -> void:
 	var k := 7.0; var m = L.m; m.draw_colored_polygon(PackedVector2Array([r.position + Vector2(k, 0), Vector2(r.end.x, r.position.y), r.end - Vector2(k, 0), Vector2(r.position.x, r.end.y)]), c)
 	if edge.a > 0.0: m.draw_line(Vector2(r.position.x, r.end.y), r.end - Vector2(k, 0), edge, 2.5)
 func _press(r: Rect2, f: Callable) -> void: tapped.append([r.grow(5.0), f])
+# lives selector (top left): - and + arrows step between 1, 2, ... 10 and infinite; LT / RT and the - / + keys do the same
+func _lives_box() -> void:
+	var m = L.m; var lr := Rect2(12.0, 40.0, 150.0, 24.0)
+	_box(lr, Color(.18, .10, .30, .9), Color(1, 1, 1, .25))
+	var ml := Rect2(lr.position.x, lr.position.y, 24.0, lr.size.y); var pl := Rect2(lr.end.x - 24.0, lr.position.y, 24.0, lr.size.y)
+	_box(ml, Color(.30, .16, .40, .95)); L.txt(ml.get_center() + Vector2(0, 6), "-", 18, Color.WHITE, 1, 0); _press(ml, step_lives.bind(-1))
+	_box(pl, Color(.30, .16, .40, .95)); L.txt(pl.get_center() + Vector2(0, 6), "+", 18, Color.WHITE, 1, 0); _press(pl, step_lives.bind(1))
+	L.txt(Vector2(lr.position.x + 38.0, lr.position.y + 17.0), "LIVES", 11, Color(1, 1, 1, .75), 0, 3)
+	L.txt(Vector2(lr.end.x - 52.0, lr.position.y + 19.0), lives_text(), 18, Color("ffcf3a"), 1, 0)
 func _layout(R: float) -> void:
 	_rw = R
 	var n := Roster.LIST.size(); var gap := 10.0
@@ -796,7 +823,8 @@ func draw(R: float, H: float) -> void:
 		var r := Rect2(x0 + i * (w + 8.0), 8, w, 28); var on: bool = MODES[i][0] == mode; var k: String = MODES[i][0]
 		_box(r, Color("ffcf3a") if on else Color(.18, .10, .30, .9)); L.txt(r.get_center() + Vector2(0, 7), MODES[i][1], 18, Color(.10, .03, .14) if on else Color(1, 1, 1, .8), 1, 0); _press(r, set_mode.bind(k))
 	L.txt(Vector2(x0 - 22, 28), "LB", 13, Color(1, 1, 1, .7), 1, 3); L.txt(Vector2(R - x0 + 22, 28), "RB", 13, Color(1, 1, 1, .7), 1, 3)
-	var what: String = {"practice": "ENDLESS LIVES, AND A JAKE WHO ONLY STANDS THERE", "coop": "EVERYBODY AGAINST JAKE. HE GETS TOUGHER WITH EACH EXTRA PLAYER", "ffa": "EVERYBODY AGAINST EVERYBODY. LAST ONE STANDING WINS", "teams": "RED AGAINST BLUE. PUSH UP OR DOWN TO CHANGE SIDES"}[mode]
+	_lives_box()
+	var what: String = {"practice": "A JAKE WHO ONLY STANDS THERE", "coop": "EVERYBODY AGAINST JAKE. HE GETS TOUGHER WITH EACH EXTRA PLAYER", "ffa": "EVERYBODY AGAINST EVERYBODY. LAST ONE STANDING WINS", "teams": "RED AGAINST BLUE. PUSH UP OR DOWN TO CHANGE SIDES"}[mode]
 	L.txt(Vector2(R * .5, 54), note if note_t > 0.0 else what, 13, Color("ff8a6a") if note_t > 0.0 else Color(1, .9, .6), 1, 4)
 	# the portrait tiles
 	var keys: Array = Roster.LIST.keys()
@@ -839,4 +867,4 @@ func draw(R: float, H: float) -> void:
 				_box(br, Color(side, pulse)); L.txt(br.get_center() + Vector2(0, 6), "SELECT" if touch else "A: SELECT", 14, Color(.06, .03, .10), 1, 0)
 				if mine: _press(br, _finger.bind(i))
 	_coins(); _hands()
-	if not touch: L.txt(Vector2(R * .5, H - 3), "STICK / MOUSE: MOVE HAND     A: DROP COIN ON FIGHTER / PICK UP COIN     B: TAKE BACK COIN     START: FIGHT     LB / RB: MODE     Y: +CPU", 10, Color(1, 1, 1, .6), 1, 2)
+	if not touch: L.txt(Vector2(R * .5, H - 3), "STICK / MOUSE: MOVE HAND     A: DROP / PICK UP COIN     B: TAKE BACK COIN     START: FIGHT     LB / RB: MODE     LT / RT OR - +: LIVES     Y: +CPU", 10, Color(1, 1, 1, .6), 1, 2)
