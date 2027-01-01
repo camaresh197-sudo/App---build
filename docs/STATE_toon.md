@@ -17,6 +17,10 @@ Task (user 2027-01-01): "You should add in Toon Shading with Custom Shadow Ramps
 - `rig_freshtoast2.gd`: `Toon.sync()` after skin tint and after heat-glow emission changes (same hook is there for any code that mutates a wrapped material).
 - `arena.gd`: cyan/pink fill lights lowered `.75/.45` -> `.45/.28` so the secondary lights do not wash out the cel bands; sun, ambient, SSAO, soft shadow and contact blobs unchanged from `1ac0feb4`.
 
+## Brightness pass (user: "Game is too bright now")
+- First toon pass (`AMBIENT_GAIN 1.0`, `LIGHT_GAIN 0.42`) had the same whole-frame mean as before (67.4 vs 67.4) but lifted highlights (hover saucer region +20, Jake +6) and read brighter in play.
+- Dimmed in `toon.gd`: `AMBIENT_GAIN 1.0 -> 0.80`, `LIGHT_GAIN 0.42 -> 0.30`. Same 5.0 s frame now mean 62.9 (-6.7% vs before, -6.7% vs first toon): Jake region 94.0 vs base 96.6, plants -7.0, floor -10.3, hover saucer still +10 (stylised purple object, kept). Compare `toon_v3_cmp5.jpg` / `toon_v3_jake_cmp.jpg`; video + sheet re-rendered with the dimmer values.
+
 ## Verification
 - `--import` rc 0, no parse errors; all 5 ramp PNGs load as `CompressedTexture2D` (`ResourceLoader.exists` true).
 - Headless: `fight jakejab` 11 PASS / 0 FAIL; `fight play` 133 / 0; `fight cam` 8 / 0; `fight party` 71 / 0; `--smoke` exit 0, 0 SCRIPT ERROR.
@@ -25,4 +29,4 @@ Task (user 2027-01-01): "You should add in Toon Shading with Custom Shadow Ramps
 
 ## Next
 1. Commit locally; push to `godot` only on user go-ahead.
-2. Tuning knobs if asked: `AMBIENT_GAIN` / `LIGHT_GAIN` in `toon.gd` (1.0 / 0.42) and band colours/edges in `make_toon_ramps.py` (+ `FALLBACK` in toon.gd). A material can be skipped by making it `SHADING_MODE_UNSHADED` or a custom ShaderMaterial.
+2. Tuning knobs if asked: `AMBIENT_GAIN` / `LIGHT_GAIN` in `toon.gd` (0.80 / 0.30) and band colours/edges in `make_toon_ramps.py` (+ `FALLBACK` in toon.gd). A material can be skipped by making it `SHADING_MODE_UNSHADED` or a custom ShaderMaterial.

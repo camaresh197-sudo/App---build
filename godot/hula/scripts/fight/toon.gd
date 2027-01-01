@@ -17,8 +17,8 @@ const FALLBACK := {
 	"metal": [[0.24, "3c3858"], [0.46, "6d6990"], [0.68, "aaa5c8"], [0.86, "ebe4d4"], [1.0, "ffffff"]],
 	"env": [[0.32, "544682"], [0.64, "9889c8"], [1.0, "ffefd8"]],
 }
-const AMBIENT_GAIN := 1.0
-const LIGHT_GAIN := 0.42
+const AMBIENT_GAIN := 0.80
+const LIGHT_GAIN := 0.30
 
 const SHADER := """shader_type spatial;
 render_mode __MODE__;
