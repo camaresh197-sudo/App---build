@@ -42,7 +42,7 @@ Before changing Jake's shared five, freeze the old clips for the fighters still 
 ## Status
 | Fighter | Sheet | Ground | Smashes | Air | Specials, throws | Numbers | Pushed |
 |---|---|---|---|---|---|---|---|
-| Vaquero | drafted, `STATE_vaquero_moveset.md` | | | | | | |
+| Vaquero | `STATE_vaquero_moveset.md` | built, not pushed | | | | | |
 | Jake | | jab done | | | | | |
 | Patrick | | | | | | | |
 | Jeff | | jab done | forward smash done | | | | |

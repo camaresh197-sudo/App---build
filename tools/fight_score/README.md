@@ -16,3 +16,4 @@ Score = 50 + 15 per standard deviation of Melee's cast; each factor is a z-score
 - Start: expert weights (`qualities.csv`), pulled toward the data. Held-out rank correlation 0.49 on average; up air 0.14 and forward tilt 0.28 are weak.
 - `moves/qualities.md`: purpose, examples and reasons per type, also specials (expert judgement only, not tested on data)
 - `reach.csv` from libmelee's frame data. Long grabs are the slow tether ones, so the data do not confirm range for grabs
+- `python3 moves/score_ours.py` scores our fighters' attacks as a percentile of the same move on Melee's 26. Inputs: `ours_moves.csv` (export.gd) and `ours_reach.txt` (`godot --headless --path godot/hula -- OUT 1 fight reach`, the REACH lines). Our KO power is lower than Melee's on purpose, and grabs are the same for everybody, so they are left out
