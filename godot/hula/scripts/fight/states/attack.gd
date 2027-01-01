@@ -41,7 +41,7 @@ func step(me: Fighter) -> void:
 		if n == int(s[0]) and int(me.cf - me.rate) < n: me.L.sfx(s[1], me)
 	if me.mv.has("spark") and n == int(me.mv.spark) and int(me.cf - me.rate) < n:      # the clap: it goes off between his hands
 		var sp: Vector3 = me.rig.pts.get(me.nm("RH"), me.rig.pts.PE)
-		me.L.fx.star(Vector2(sp.x, sp.y), 1.3, Color("fff3a0")); me.L.fx.ring(Vector2(sp.x, sp.y), 1.1, Color.WHITE)
+		me.L.fx.star(Vector2(sp.x, sp.y), 0.45, Color("fff3a0")); me.L.fx.ring(Vector2(sp.x, sp.y), 0.55, Color.WHITE)
 	for v in me.mv.get("vel", []):
 		if n == int(v[0]) and int(me.cf - me.rate) < n:
 			if v[1] != null: me.vel.x = float(v[1]) * me.face * me.spd()
