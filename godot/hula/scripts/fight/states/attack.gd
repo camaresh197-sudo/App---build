@@ -75,9 +75,9 @@ func step(me: Fighter) -> void:
 				me.shake = 0.003 + me.pat_charge * 0.006
 				var hp: Vector3 = me.rig.pts.get(me.nm("RH"), Vector3(me.pos.x, me.pos.y + 1.3, 0))
 				if int(me.bt) % 3 == 0:
-					me.L.fx.sparkle(hp, Color("ffd224") if me.pat_charge >= 0.99 else (Color("76a83a") if int(me.bt) % 6 == 0 else Color("6b4226")))
+					me.L.fx.sparkle(hp, Color.from_hsv(fmod(me.bt * .047, 1.0), .8, 1.0) if me.who == "jeff" else (Color("ffd224") if me.pat_charge >= 0.99 else (Color("76a83a") if int(me.bt) % 6 == 0 else Color("6b4226"))))
 				if not was_full and me.pat_charge >= 0.99:
-					me.L.sfx("click", me, 1.1); me.L.fx.ring(Vector2(hp.x, hp.y), 1.3, Color("ffd224"))
+					me.L.sfx("jeff_v_max" if me.who == "jeff" else "click", me, 1.1); me.L.fx.ring(Vector2(hp.x, hp.y), 1.3, Color("ffd224"))
 				return
 	if me.mv.has("lunge"):
 		var g: Array = me.mv.lunge

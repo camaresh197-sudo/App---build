@@ -40,6 +40,10 @@ LINES = {
     "jeff_v_oops": ("Oops, I shit myself", [
         ("oops", .46, 69, "UW1-P-S"), ("", .18, 0, ""), ("I", .24, 65, "AY1"), ("shit", .36, 67, "SH-IH1-T"), ("my", .26, 65, "M-AY1"), ("self", .52, 63, "S-EH1-L-F"),
     ]),
+    # neutral B at full charge (user's words)
+    "jeff_v_max": ("Gayness to the max", [
+        ("gay", .34, 67, "G-EY1"), ("ness", .24, 65, "N-AH0-S"), ("to", .18, 64, "T-UW1"), ("the", .16, 64, "DH-AH0"), ("max", .66, 70, "M-AE1-K-S"),
+    ]),
 }
 ORDER = list(LINES)
 

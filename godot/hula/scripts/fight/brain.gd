@@ -128,6 +128,8 @@ func step() -> void:
 	if foe.st in ["guard", "guardhit"] and ax < 1.35 and absf(d.y) < 0.6 and me.ground and me.st in ["idle", "walk", "run", "crouch", "skid"] and _p(0.02 + 0.1 * lv): me.face = int(side); c.press("grab"); return
 	# a held smash must be let go
 	# only a feint, and mostly when it has drawn a shield or a dodge out of him: then down on top of him
+	# a held charge (Patrick's and Jeff's neutral B): let it go when full, or early if they walk into range
+	if me.st == "attack" and me.mv.has("pat_charge") and me.cf <= float(me.mv.pat_charge) and (me.pat_charge >= 0.99 or (ax < 4.0 and _p(0.06 * lv))): c.press("special"); return
 	if me.st == "attack" and me.mv.get("smash", false) and me.ground and me.cf >= 3.0 and me.cf < 6.0 and ax < 3.5 and _p((.30 if foe.st in ["guard", "dodge", "roll"] else .02) * lv): c.press("jump"); c.stick.x = side; plan = "jumpin"; t = 30; return
 	if me.st == "attack" and me.mv.get("smash", false):
 		if hold > 0: hold -= 1; c.held["smash"] = true

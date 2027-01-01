@@ -17,6 +17,7 @@ const PROJ_KISS = preload("res://scripts/fight/attacks/jeff/kiss.tres")         
 const PROJ_JEFF_TURD = preload("res://scripts/fight/attacks/jeff/jeff_turd.tres")        # Jeff down B
 const PROJ_JEFF_CONFETTI = preload("res://scripts/fight/attacks/jeff/jeff_confetti.tres")  # Jeff up B
 const PROJ_RAINBOW_BEAM = preload("res://scripts/fight/attacks/jeff/rainbow_beam.tres")  # Jeff neutral B
+const PROJ_RAINBOW_BEAM_FULL = preload("res://scripts/fight/attacks/jeff/rainbow_beam_full.tres")  # ... fully charged
 const PROJ_DIVA_FLASH = preload("res://scripts/fight/attacks/jeff/diva_flash.tres")
 const PROJ_TSHIRT = preload("res://scripts/fight/attacks/patrick/tshirt.tres")           # Patrick side B
 const PROJ_PAT_TURD = preload("res://scripts/fight/attacks/patrick/pat_turd.tres")       # Patrick neutral B, no charge
@@ -281,6 +282,7 @@ func _audio() -> void:
 		"jeff_smash": ["res://audio/vox/D6.ogg", "res://audio/vox/E3.ogg"],
 		"rainbow_beam": ["res://audio/fight/rainbow_beam.ogg", "res://audio/fight/rainbow_beam_2.ogg"],
 		"jeff_v_oops": ["res://audio/fight/jeff_v_oops.ogg", "res://audio/fight/jeff_v_oops_2.ogg"],
+		"jeff_v_max": ["res://audio/fight/jeff_v_max.ogg"],
 		"jeff_v_iamjeff": ["res://audio/fight/jeff_v_iamjeff.ogg", "res://audio/fight/jeff_v_iamjeff_2.ogg"],
 	}
 	for k in extra:
@@ -710,29 +712,31 @@ func _beam_ring_orb(radius: float, at: Vector2, cols: Array, root: Node3D, a: fl
 func rainbow_beam(b) -> void:      # Jeff Neutral B: one-handed wrist blast — 100% rainbow (rings + spikes + tapered stream + far orb), no white core
 	var dir: int = 1 if b.face > 0 else -1
 	var p0: Vector3 = b.rig.pts.get(b.nm("RH"), Vector3(b.pos.x + b.face * .9, b.pos.y + 1.25, .2))
-	var start := Vector2(p0.x + dir * .05, p0.y); var reach := 12.5; var endp := Vector2(start.x + dir * reach, start.y)
+	var start := Vector2(p0.x + dir * .05, p0.y); var reach := 12.5
+	var chg: float = clampf(float(b.pat_charge), 0.0, 1.0); b.pat_charge = 0.0; var big := 1.0 + chg * 1.8      # the charge: thicker, harder
+	var endp := Vector2(start.x + dir * reach, start.y)
 	var cols := [Color("ff1f2e"), Color("ff7a00"), Color("ffe600"), Color("1fd83f"), Color("00c8ff"), Color("2a4dff"), Color("a020ff")]
 	var root := Node3D.new(); root.position = Vector3(start.x, start.y, .28); world.add_child(root)
 	var nb: int = cols.size(); var band: float = 2.0 / float(nb)
 	for i in nb:
 		var m := _beam_mat(cols[i], 1.0); m.emission_energy_multiplier = .72
 		var lo: float = -1.0 + band * float(i) - 0.02; var hi: float = lo + band + 0.04
-		root.add_child(_beam_strip(reach, dir, func(x: float) -> float: return _beam_half(x) * hi, func(x: float) -> float: return _beam_half(x) * lo, m, 0.0))
+		root.add_child(_beam_strip(reach, dir, func(x: float) -> float: return _beam_half(x) * hi * big, func(x: float) -> float: return _beam_half(x) * lo * big, m, 0.0))
 	# muzzle: rainbow rings at the wrist (no spike burst)
 	var bc := Vector2(float(dir) * .20, 0.0)
-	_beam_ring_orb(.46, bc, cols, root, 1.0, .05)
+	_beam_ring_orb(.46 * big, bc, cols, root, 1.0, .05)
 	# far end: small rainbow ring orb (Kamehameha tip)
-	_beam_ring_orb(.30, Vector2(float(dir) * (reach - .08), 0.0), cols, root, 1.0, .04)
+	_beam_ring_orb(.30 * big, Vector2(float(dir) * (reach - .08), 0.0), cols, root, 1.0, .04)
 	root.scale = Vector3(.02, .25, .25)
 	beams.append({"n": root, "life": .66, "max": .66, "by": b, "dir": dir, "x": start.x, "y": start.y, "reach": reach, "cols": cols})
 	for c in cols: fx.burst(start, c, 2, 5.5)
-	cam_kick(.22); flash = maxf(flash, .28); flash_c = Color("ffe93b")
-	var atk: Resource = PROJ_RAINBOW_BEAM.duplicate()
+	cam_kick(.22 + .35 * chg); flash = maxf(flash, .28 + .3 * chg); flash_c = Color("ffe93b")
+	var atk: Resource = _blend_atk(PROJ_RAINBOW_BEAM, PROJ_RAINBOW_BEAM_FULL, chg)
 	for o in foes(b):
 		if o.st in ["dead", "scene", "float"]: continue
 		o.hurtbox.refresh(o.rig.pts)
-		var where = o.hurtbox.touch(start, endp, 0.42)
-		if where == null and o.st in ["guard", "gdrop"] and Geometry2D.get_closest_point_to_segment(o._mid(), start, endp).distance_to(o._mid()) < _bubble(o) + .42: where = o._mid()
+		var where = o.hurtbox.touch(start, endp, atk.radius)
+		if where == null and o.st in ["guard", "gdrop"] and Geometry2D.get_closest_point_to_segment(o._mid(), start, endp).distance_to(o._mid()) < _bubble(o) + atk.radius: where = o._mid()
 		if where == null: continue
 		if o.inv > 0: o.dodged(); continue
 		strike(b, o, atk, dir, where, "", true)

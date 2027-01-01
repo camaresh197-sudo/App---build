@@ -407,7 +407,7 @@ func step() -> void:
 	if st == "dead": pat_charge = 0.0
 	if hidden and st != "dead" and st != "scene" and not (st == "attack" and mv.has("warp")): hidden = false
 	if pat_charge > 0.15 and st != "dead" and int(bt) % (4 if pat_charge >= 0.99 else 8) == 0:
-		L.fx.sparkle(rig.pts.get(nm("RH"), Vector3(pos.x, pos.y + 1.2, 0)), Color("ffd224") if pat_charge >= 0.99 else Color("76a83a"))
+		L.fx.sparkle(rig.pts.get(nm("RH"), Vector3(pos.x, pos.y + 1.2, 0)), Color.from_hsv(fmod(bt * .047, 1.0), .8, 1.0) if who == "jeff" else (Color("ffd224") if pat_charge >= 0.99 else Color("76a83a")))
 	machine.step(self)
 	_move()
 	cf += rate      # a held smash is put back on its frame by _s_attack

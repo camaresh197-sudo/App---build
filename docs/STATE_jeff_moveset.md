@@ -13,3 +13,8 @@ Frames are startup/FAF.
 
 ## Keep as they are
 Jab, forward smash, up tilt, dash attack, up smash, down smash, up air, down air, all four specials.
+
+## Later the same day (user)
+- "The oops I shit myself should be 3 times as fast": sped with ffmpeg atempo=3 (the speech checker can't make the words out at this speed).
+- "Jeff's neutral b should be chargeable..." ("gayness to the max" at full; Samus-like KO): B starts, B/A fires, left/right rolls and keeps it. about 8->28%, full kills a 96 weight at about 122% centre / 88% ledge.
+- "The start of jeffs spamable slap has knockback": jab3 growth 139 -> 9 (set by the KO tier retune e3d43f69); jab1/jab2 growth 0.

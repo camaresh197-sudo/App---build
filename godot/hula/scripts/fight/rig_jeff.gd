@@ -8,6 +8,7 @@ func _init() -> void:
 
 # props for his own moves (moves_jeff.gd): the thong in his hand for the forward tilt ("thong") and what drops out on the back air ("oops")
 var thong: Node3D
+var orb: Node3D
 var mess: Node3D
 func dress(me, L, dt: float) -> void:
 	super.dress(me, L, dt)
@@ -15,6 +16,16 @@ func dress(me, L, dt: float) -> void:
 	var t: bool = on.call("thong"); var m: bool = on.call("oops")
 	if t and thong == null: thong = _make_thong()
 	if m and mess == null: mess = _make_mess()
+	# neutral B charging: the rainbow ball at his wrist grows with it
+	var ch: bool = me.st == "attack" and me.mv.has("pat_charge") and me.pat_charge > 0.02 and me.cf <= float(me.mv.pat_charge)
+	if ch and orb == null: orb = _make_orb()
+	if orb:
+		orb.visible = ch
+		if ch:
+			var full: bool = me.pat_charge >= 0.99
+			var r: float = .10 + .34 * me.pat_charge + (.04 * sin(me.bt * .9) if full else 0.0)
+			orb.transform = Transform3D(Basis(Vector3(.3, 1, 0).normalized(), me.bt * .35).scaled(Vector3.ONE * r), (G[_b("hand_r")] as Transform3D).origin)
+			(orb.get_child(0) as MeshInstance3D).material_override.albedo_color = Color.from_hsv(fmod(me.bt * .03, 1.0), .55, 1.0, .85)
 	if thong:
 		thong.visible = t
 		if t:
@@ -34,6 +45,19 @@ func dress(me, L, dt: float) -> void:
 
 func _mat(c: String, rough: float) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = Color(c); m.roughness = rough; return m
+
+# the charge ball: a glowing core inside turning rainbow rings
+func _make_orb() -> Node3D:
+	var n := Node3D.new(); sk.add_child(n)
+	var core := SphereMesh.new(); core.radius = .7; core.height = 1.4
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var a := MeshInstance3D.new(); a.mesh = core; a.material_override = m; n.add_child(a)
+	var i := 0
+	for c in ["ff1f2e", "ff7a00", "ffe600", "1fd83f", "00c8ff", "a020ff"]:
+		var t := TorusMesh.new(); t.inner_radius = .86; t.outer_radius = 1.0
+		var q := StandardMaterial3D.new(); q.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; q.albedo_color = Color(c)
+		var r := MeshInstance3D.new(); r.mesh = t; r.material_override = q; r.rotation = Vector3(i * .52, i * 1.05, i * .3); n.add_child(r); i += 1
+	return n
 
 # a hot pink thong held by the waistband: the band stretched wide, the little triangle hanging under it
 func _make_thong() -> Node3D:

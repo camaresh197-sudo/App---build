@@ -757,6 +757,7 @@ func _jeffb(L) -> void:
 	var beam_at := -1; var hit_at := -1; var pose := ""
 	var rh_fwd := 0.0; var lh_hip := 0.0; var hand_up := 0.0
 	for i in 36:
+		if i == 2: jf.cmd.press("special")      # tapped again: fires the charge shot at once
 		L.tick(DT)
 		if beam_at < 0 and L.beams.size() > 0: beam_at = i + 1
 		if hit_at < 0 and jk.pct > 0.0: hit_at = i + 1
@@ -770,7 +771,7 @@ func _jeffb(L) -> void:
 			pose = "rh_fwd=%.2f lh_hip=%.2f hand_up=%.2f kf=%.2f ku=%.2f ff=%.2f fu=%.2f rh=%s lh=%s" % [rh_fwd, lh_hip, hand_up, kv.x * jf.face, kv.y, fv.x * jf.face, fv.y, str(rh), str(lh)]
 		if DisplayServer.get_name() != "headless" and i in [2, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 20, 26, 32, 40]:
 			await shot("j%02d" % (i + 1))
-	ck("jeff neutral B fires rainbow beam from right wrist", beam_at == 9, "beam at frame %d" % beam_at)
+	ck("jeff neutral B fires rainbow beam from right wrist", beam_at == 8, "beam at frame %d" % beam_at)
 	ck("jeff neutral B beam hits Jake across the stage", hit_at > 0 and jk.pct >= 8.0, "hit frame %d pct %.1f" % [hit_at, jk.pct])
 	ck("jeff neutral B pose: right arm out, left hand on hip", rh_fwd > 0.55 and lh_hip < 0.65, pose)
 	ck("jeff neutral B wrist: hand cocked up at the wrist, palm pushed forward", hand_up > 0.8, pose)
@@ -782,9 +783,20 @@ func _jeffb(L) -> void:
 	jf.attack("neutral")
 	var n_whiff := 0
 	for i in 60:
+		if i == 2: jf.cmd.press("special")
 		L.tick(DT)
 		if jf.st == "attack": n_whiff = i + 1
-	ck("jeff neutral B lasts 53 frames (+20% over 44)", n_whiff == 53, "attack ticks %d" % n_whiff)
+	ck("jeff neutral B tapped twice lasts 52 frames", n_whiff == 52, "attack ticks %d" % n_whiff)
+	# held: it charges to full, says so, and the big shot hits far harder
+	L._clear_beams(); _au_reset(L, jf, jk); jk.pos = Vector2(3.0, 0.0); jk.pct = 0.0
+	for i in 4: L.tick(DT)
+	var from2: int = L.snd_events.size()
+	jf.attack("neutral")
+	for i in 130: L.tick(DT)
+	ck("jeff neutral B held charges to full and waits", jf.st == "attack" and jf.pat_charge >= 0.99 and L.beams.is_empty() and _au_has(L, from2, "jeff_v_max"), "%s charge %.2f %s" % [jf.st, jf.pat_charge, str(L.snd_events.slice(from2))])
+	jf.cmd.press("special")
+	for i in 20: L.tick(DT)
+	ck("jeff neutral B full shot does 28% and uses up the charge", jk.pct >= 27.0 and jk.pct <= 29.0 and jf.pat_charge < 0.01, "pct %.1f charge %.2f" % [jk.pct, jf.pat_charge])
 	print("JEFFB %s" % L.qa_info())
 	L._clear_beams()
 	# the neutral combo: two slaps and then as many as the button asks for, the fifth of them ending it

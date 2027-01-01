@@ -6,7 +6,7 @@
 script = ExtResource("1_7ma7g")
 damage = 4.32
 base_knockback = 13.2
-knockback_growth = 13.2
+knockback_growth = 0.0
 launch_angle = 60.0
 min_stun = 16.0
 radius = 0.4
