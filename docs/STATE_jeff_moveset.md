@@ -1,19 +1,15 @@
-# Jeff move sheet (draft, waiting for the user; nothing built)
-Frames are startup/FAF. The user changes or approves before anything is built.
+# Jeff move sheet (built 2027-01-01; code not pushed)
+Frames are startup/FAF.
 
-## New (shared today)
-| Move | Proposal | Frames |
-|---|---|---|
-| Forward tilt | a Z-snap that swipes across their face | 7/30 |
-| Down tilt | drop into the splits, heel sweep | 7/28 |
-| Neutral air | pirouette, arms out | 7/36 |
-| Forward air | two cat scratches | 11/40 |
-| Back air | heel flick straight back | 8/32 |
-| Holding | holds the collar, slaps back and forth | |
-| Forward throw | both hands shove, "get away" | |
-| Back throw | dance spin and let fly | |
-| Up throw | toss up, blow a kiss | |
-| Down throw | ballroom dip, then drop them | |
+## User's list (verbatim)
+"Forward tilt: thong slap (8/33) / Down tilt: your idea (7/23) / Neutral air: gay slap like the sex kick (6/49) / Back air: spreading his butt cheeks with his hands and shitting. Saying oops I shit myself in his soulx voice (7/30 landing lag 10 frames) / Holding: holds their collar, slaps their ass / Throws: keep yours"
+
+## As built
+- Thong slap: a pink thong in his hand (rig_jeff.gd). Down tilt: splits, heel sweep. Neutral air: lingering limp-wrist slap.
+- Forward air (not in their list): the draft's two cat scratches, 11/40.
+- Back air: fully clothed, cartoon droppings; voice jeff_v_oops(.._2).ogg (tools/jake_fight/build_jeff_voice.py --line jeff_v_oops --steps 32; slow note lengths were needed to be understood).
+- Throws: get-away shove, dance spin, toss and blown kiss, ballroom dip and drop.
+- Weights (user): Jeff 90, Jake 97.
 
 ## Keep as they are
-Jab and forward smash (already done by the user), up tilt, dash attack, up smash, down smash, up air, down air, all four specials.
+Jab, forward smash, up tilt, dash attack, up smash, down smash, up air, down air, all four specials.

@@ -4,12 +4,11 @@
 
 [resource]
 script = ExtResource("1_0wpil")
-damage = 14.04
-base_knockback = 30.8
-knockback_growth = 44.53
-launch_angle = 34.0
+damage = 5.32
+base_knockback = 18.0
+knockback_growth = 20.0
+launch_angle = 70.0
 radius = 0.56
 bone = "RH"
 id = 1
 effect = "h"
-sweet = true

@@ -109,7 +109,61 @@ static func clips() -> Dictionary:
 	# ---- taunt & win: Vogue & blow kiss
 	o.taunt = A.clip(S, [[0, {}], [8, {"p": V(0, -.04, .02), "pr": V(-6, -24, 0), "hd": V(-4, -14, 8), "lh": V(.20, .42, .34), "rh": V(.20, .42, .30), "el": 1.1, "er": 1.1}, "o"], [20, {"rh": V(-.06, .34, .88), "lh": V(.38, -.44, .08), "hd": V(-8, 10, -6)}], [38, {}]], false, 3)
 	o.win = A.clip(S, [[0, {}], [10, {"p": V(0, -.04, .04), "pr": V(-10, -20, 8), "sp": V(-10, 10, 0), "hd": V(-6, -18, 10), "lh": V(.38, -.44, .12), "rh": V(.16, .46, .32)}, "b"], [24, {"pr": V(-8, 18, -8), "rh": V(-.04, .36, .84), "hd": V(-4, 16, -8)}], [42, {"pr": V(-10, -20, 8), "rh": V(.18, .44, .34)}], [56, {}]], false, 4)
+	_own(S, o)
 	for m in o:
 		if o[m] is Dictionary and o[m].has("clip"): o[m]["hit"] = AttackData.of("jeff", m)
 	o.neutral["hit"] = []      # the rainbow beam is the hit; the wrist has no melee hitbox of its own
 	return o
+
+# ---- Jeff's own moves (user's list, 2027-01-01: docs/STATE_jeff_moveset.md); they replace the ones shared with Jake
+static func _own(S: PackedFloat32Array, o: Dictionary) -> void:
+	# forward tilt 8/33: the thong slap. Whipped out from his hip, wound up over his shoulder and cracked across them ("thong": frames it is in his hand)
+	o.ftilt = {"hb": [[8, 13]], "end": 31, "thong": [3, 22], "sfx": [[5, "whoosh_m"], [8, "slap"]], "tr": [["RH", 5, 13]], "vel": [[5, 2.4, null]],
+		"clip": A.clip(S, [[0, {}], [3, {"pr": V(4, -20, 0), "rh": V(.30, -.62, .10), "lh": V(.40, -.30, .10), "gr": .8}, "o"], [5, {"p": V(0, -.08, -.12), "pr": V(-10, -48, 0), "sp": V(-10, -16, 0), "hd": V(-8, 40, 6), "rh": V(.55, .62, -.55), "er": .8, "gr": .9, "lh": V(-.10, -.05, .70)}, "o"],
+			[8, {"p": V(0, -.14, .20), "pr": V(10, 22, 0), "sp": V(14, 14, 0), "ch": V(6, 8, 0), "hd": V(-14, -12, -6), "rh": V(-.14, .02, 1.22), "er": .2, "wr": 30, "lf": V(.06, 0, .44), "rf": V(.09, 0, -.28)}, "i"],
+			[13, {"pr": V(14, 40, 0), "rh": V(-.75, -.35, .70), "wr": -30}, "o"], [22, {"pr": V(6, 10, 0), "rh": V(-.20, -.40, .40)}], [31, {}]], false, 1)}
+	# down tilt 7/23: down into the splits, the front heel sweeping round from the side
+	var split := {"p": V(0, -.62, 0), "pr": V(2, -10, 0), "sp": V(-4, 0, 0), "hd": V(-6, -6, 6), "lh": V(.62, -.20, -.10), "rh": V(.62, .10, -.10), "wl": -60, "wr": -60, "lf": V(.10, .02, .98), "rf": V(.08, .04, -1.05), "ar": 45}
+	o.dtilt = {"hb": [[7, 12]], "end": 21, "sfx": [[4, "whoosh_m"]], "tr": [["LF", 4, 12]],
+		"clip": A.clip(S, [[0, {}], [4, split.merged({"pr": V(4, -42, 0), "lf": V(.98, .10, .30)}, true), "o"], [7, split.merged({"pr": V(0, 4, 0), "lf": V(.18, .12, 1.24), "al": -24}, true), "i"],
+			[12, split.merged({"pr": V(0, 26, 0), "lf": V(-.42, .10, 1.05)}, true), "o"], [16, split], [21, {}]], false, 1)}
+	# neutral air 6/49: the gay slap, thrown out on a limp wrist and left there (strong early, weak late)
+	var out := {"p": V(0, .02, .10), "pr": V(6, 14, -8), "sp": V(8, 10, -6), "hd": V(-14, -30, 14), "rh": V(-.04, .10, 1.24), "er": .15, "wr": -62, "gr": 0.0, "lh": V(.30, .06, .24), "el": 1.4, "wl": -70, "gl": .05, "lf": V(.06, .30, .10), "rf": V(.08, .46, -.46), "al": 25, "ar": 55}
+	o.nair = {"hb": [[6, 12], [12, 32]], "end": 47, "land": 12, "air": true, "sfx": [[3, "whoosh_m"], [6, "slap"]], "tr": [["RH", 3, 14]],
+		"clip": A.clip(S, [[0, {}], [3, {"pr": V(-6, -44, 6), "sp": V(-6, -14, 0), "rh": V(.62, .46, -.20), "er": 1.1, "wr": 40, "gr": 0.0, "lh": V(.20, .10, .55)}, "o"], [6, out, "i"],
+			[12, out.merged({"wr": -75, "hd": V(-16, -34, 18)}, true)], [22, out.merged({"wr": -52}, true)], [32, out.merged({"wr": -70, "rh": V(-.06, .04, 1.18)}, true)], [40, {"rh": V(.20, -.30, .60)}], [47, {}]], false, 2)}
+	# forward air 11/40: two cat scratches, right then left
+	o.fair = {"hb": [[11, 14], [18, 21]], "end": 38, "land": 14, "air": true, "sfx": [[9, "whoosh_s"], [11, "slap"], [16, "whoosh_s"], [18, "slap"]], "tr": [["RH", 8, 15], ["LH", 15, 22]],
+		"clip": A.clip(S, [[0, {}], [8, {"pr": V(-8, -30, 0), "sp": V(-10, -10, 0), "hd": V(-10, 10, 0), "rh": V(.46, .72, .30), "er": 1.2, "wr": 55, "gr": .35, "lh": V(.30, .10, .50), "lf": V(.06, .34, .10), "rf": V(.06, .28, -.24)}, "o"],
+			[11, {"pr": V(12, 20, 0), "sp": V(14, 12, 0), "rh": V(-.28, -.14, 1.18), "wr": -45}, "i"], [15, {"rh": V(-.50, -.50, .60), "lh": V(.46, .72, .30), "el": 1.2, "wl": 55, "gl": .35, "pr": V(-2, 30, 0)}, "o"],
+			[18, {"pr": V(12, -28, 0), "sp": V(14, -12, 0), "lh": V(-.28, -.14, 1.18), "wl": -45, "rh": V(.24, -.30, .40)}, "i"], [23, {"lh": V(-.50, -.52, .58)}, "o"], [38, {}]], false, 2)}
+	# back air 7/30 (10 on landing): turns his back on them, hands spread his cheeks (through the shorts), and it all comes out ("oops": the gag's frames)
+	var bent := {"p": V(0, .0, -.40), "pr": V(50, 62, 0), "sp": V(20, -4, 0), "hd": V(-52, -112, 8), "lh": V(.26, -.20, -.62), "rh": V(.26, -.20, -.62), "el": .9, "er": .9, "gl": 0.0, "gr": 0.0, "lf": V(.14, .18, .06), "rf": V(.14, .12, -.12), "al": 30, "ar": 30}
+	o.bair = {"hb": [[7, 13]], "end": 28, "land": 10, "air": true, "back": true, "oops": [7, 22], "sfx": [[5, "jeff_shit"], [9, "jeff_v_oops"]], "tr": [],
+		"clip": A.clip(S, [[0, {}], [4, {"p": V(0, 0, .14), "pr": V(-6, -14, 0), "lh": V(.40, -.30, -.30), "rh": V(.40, -.30, -.30)}, "o"], [7, bent, "x"],
+			[10, bent.merged({"lh": V(.50, -.22, -.56), "rh": V(.50, -.22, -.56)}, true)], [18, bent.merged({"lh": V(.50, -.22, -.56), "rh": V(.50, -.22, -.56), "hd": V(-56, -122, 14)}, true)], [28, {}]], false, 1)}
+	# ---- holds and throws
+	var hold := {"p": V(0, -.08, .02), "pr": V(-2, -8, 0), "sp": V(0, 0, 0), "hd": V(-8, -10, 8), "lh": V(-.06, -.04, .80), "rh": V(.30, -.34, .20), "el": .9, "er": 1.2, "gl": .9, "gr": 0.0, "wr": -55, "lf": V(.14, 0, .16), "rf": V(.14, .02, -.24)}
+	# holding: one hand in their collar, the other reaching round to slap their backside
+	o.pummel = A.clip(S, [[0, hold], [5, {"pr": V(-4, -34, 0), "sp": V(-4, -14, 0), "rh": V(.70, -.10, -.20), "er": .6, "wr": 20}, "o"], [8, {"p": V(0, -.18, .10), "pr": V(14, 30, 0), "sp": V(16, 22, 0), "ch": V(6, 12, 0), "rh": V(-.34, -.66, 1.02), "er": .2, "wr": -20}, "i"], [12, {}], [18, hold]], false, 2)
+	# forward: both hands, "get away"
+	o.throwf = A.clip(S, [[0, hold], [7, {"pr": V(-8, -10, 0), "sp": V(-12, 0, 0), "hd": V(-16, -20, 10), "lh": V(.16, .02, .40), "rh": V(.16, .02, .40), "el": 1.4, "er": 1.4, "wl": -60, "wr": -60, "gl": 0.0}, "o"],
+		[12, {"p": V(0, -.12, .24), "pr": V(14, 0, 0), "sp": V(14, 0, 0), "hd": V(-20, 34, -8), "lh": V(.10, .04, 1.24), "rh": V(.10, .04, 1.24), "el": .2, "er": .2, "wl": 75, "wr": 75}, "x"], [24, {}], [34, {}]], false, 2)
+	o.throwf["throw"] = {"rel": 13, "end": 32, "no_knee": true, "path": [[0, 0.0, 0.0], [7, -.08, 0.0], [12, .36, .04]]}
+	o.throwf["grip"] = [["lh", "waist", 0, 11], ["rh", "waist", 0, 11]]
+	# back: a dance spin, and lets them fly behind him
+	var swing := {"lh": V(.06, -.02, 1.10), "rh": V(.06, -.02, 1.10), "el": .3, "er": .3, "gl": .9, "gr": .9, "wr": 0, "lf": V(.04, .12, .05), "rf": V(0, 0, 0), "al": 50}
+	o.throwb = A.clip(S, [[0, hold], [5, swing.merged({"p": V(0, -.14, 0), "fl": V(0, 0, 0)}, true), "o"], [10, swing.merged({"p": V(0, 0, 0), "fl": V(0, 150, 0)}, true), "l"], [17, swing.merged({"fl": V(0, 360, 0)}, true), "l"],
+		[22, {"fl": V(0, 540, 0), "lh": V(.80, .20, .30), "rh": V(.20, .40, .90), "wr": -60, "hd": V(-14, -20, 12)}, "o"], [38, {"fl": V(0, 720, 0)}]], false, 2)
+	o.throwb["throw"] = {"rel": 20, "end": 38, "path": [[0, 0.0, 0.0], [5, .10, .12], [9, -.30, .34], [13, -1.10, .44], [16, -.20, .52], [18, .30, .56], [20, -1.20, .60]]}
+	o.throwb["grip"] = [["lh", "waist", 0, 18], ["rh", "waist", 0, 18]]
+	# up: tossed up, and he blows them a kiss
+	o.throwu = A.clip(S, [[0, hold], [7, {"p": V(0, -.42, .02), "pr": V(14, 0, 0), "sp": V(14, 0, 0), "lh": V(.10, -.50, .66), "rh": V(.10, -.50, .66)}, "o"], [13, {"p": V(0, .10, .06), "pr": V(-14, 0, 0), "sp": V(-16, 0, 0), "hd": V(-30, 0, 0), "lh": V(.24, .95, .36), "rh": V(.24, .95, .36), "el": .3, "er": .3, "gl": 0.0}, "x"],
+		[20, {"hd": V(-26, -10, 8), "sp": V(-10, 6, 0), "lh": V(.40, -.42, .10), "rh": V(-.18, .44, .30), "er": 1.4, "wr": -20}], [26, {"hd": V(-30, 8, -6), "rh": V(-.04, .62, .90), "er": .4, "wr": 55}, "o"], [40, {}]], false, 2)
+	o.throwu["throw"] = {"rel": 14, "end": 38, "path": [[0, 0.0, 0.0], [7, .04, .20], [11, -.10, .80], [14, -.22, 1.50]]}
+	o.throwu["grip"] = [["lh", "waist", 0, 11], ["rh", "waist", 0, 11]]
+	# down: a ballroom dip, then drops them
+	var dip := {"p": V(0, -.40, .14), "pr": V(28, 8, 0), "sp": V(30, 6, 0), "ch": V(10, 0, 0), "hd": V(6, -16, 14), "lh": V(-.10, -.50, .86), "rh": V(.58, .66, -.30), "er": .4, "wr": 60, "gr": 0.0, "lf": V(.10, 0, .52), "rf": V(.12, 0, -.40), "ar": 50}
+	o.throwd = A.clip(S, [[0, hold], [9, dip, "o"], [17, dip.merged({"hd": V(-4, -34, 10)}, true)], [21, {"p": V(0, -.05, 0), "pr": V(-8, -10, 0), "sp": V(-10, 0, 0), "hd": V(-14, -24, 10), "lh": V(.74, .20, .34), "rh": V(.74, .20, .34), "wl": -60, "wr": -60, "gl": 0.0}, "x"], [40, {}]], false, 2)
+	o.throwd["throw"] = {"rel": 21, "end": 40, "victim": "down", "path": [[0, 0.0, 0.0], [9, -.10, 0.0], [17, -.10, 0.0], [21, .02, -.02]]}
+	o.throwd["grip"] = [["lh", "waist", 0, 18]]

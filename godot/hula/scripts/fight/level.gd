@@ -263,6 +263,7 @@ func _audio() -> void:
 		"jeff_taunt": ["res://audio/pillar/vox_jeff_taunt_4.ogg", "res://audio/pillar/vox_jeff_taunt_6.ogg", "res://audio/pillar/vox_jeff_taunt_8.ogg"],
 		"jeff_smash": ["res://audio/vox/D6.ogg", "res://audio/vox/E3.ogg"],
 		"rainbow_beam": ["res://audio/fight/rainbow_beam.ogg", "res://audio/fight/rainbow_beam_2.ogg"],
+		"jeff_v_oops": ["res://audio/fight/jeff_v_oops.ogg", "res://audio/fight/jeff_v_oops_2.ogg"],
 		"jeff_v_iamjeff": ["res://audio/fight/jeff_v_iamjeff.ogg", "res://audio/fight/jeff_v_iamjeff_2.ogg"],
 	}
 	for k in extra:

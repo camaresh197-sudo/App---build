@@ -147,7 +147,7 @@ func _pummel(me: Fighter) -> void:
 	if me.f == 8.0:
 		var a = AttackData.of(me.who, "pummel")[0].duplicate(); a.damage *= 1.22 if me.powered > 0.0 else 1.0; a.at = o._mid() + Vector2(0, 0.25)
 		o.pct = minf(o.pct + a.damage, 999.0); o.lag = 3; o.rig.react("pain", 0.3); me.stats.dealt += a.damage; me.L.hit_landed.emit(me, o, a)
-		me.L.sfx("hit_l", me, 0.7); me.L.fx.hit(a.at, "l", Vector2(me.face, 0), me.L.pcol(me))
+		me.L.sfx("slap" if me.who == "jeff" else "hit_l", me, 0.7); me.L.fx.hit(a.at, "l", Vector2(me.face, 0), me.L.pcol(me))
 	if me.f > 8.0 and _toss(me): return
 	if me.f >= PUMMEL: me.st = "hold"; me.f = 0.0; me.play("hold")
 

@@ -23,7 +23,7 @@ WORK = r"E:\hula-render\work\jeff_soulx"
 LINE = "jeff_v_iamjeff"
 
 
-def render(work, steps=16, cfg=3.0, seed=12306):
+def render(work, steps=16, cfg=3.0, seed=12306, line=LINE):
     os.makedirs(work, exist_ok=True)
     if not os.path.isfile(os.path.join(work, "prompt.json")) or not os.path.isdir(os.path.join(work, "targets")):
         subprocess.run([sys.executable, os.path.join(HERE, "soulx_meta_jeff.py"), work], check=True)
@@ -35,7 +35,7 @@ def render(work, steps=16, cfg=3.0, seed=12306):
     cmd = [py, os.path.join(REPO, "tools", "pillar_audio", "soulx_run.py"),
            "--prompt_wav", os.path.join(work, "prompt.wav"), "--prompt_meta", os.path.join(work, "prompt.json"),
            "--targets", os.path.join(work, "index.json"), "--target_dir", os.path.join(work, "targets"),
-           "--out_dir", out, "--n_steps", str(steps), "--cfg", str(cfg), "--seed", str(seed), "--only", LINE]
+           "--out_dir", out, "--n_steps", str(steps), "--cfg", str(cfg), "--seed", str(seed), "--only", line]
     subprocess.run(cmd, check=True, env=env)
     return out
 
@@ -47,12 +47,13 @@ def main():
     ap.add_argument("--steps", type=int, default=16)
     ap.add_argument("--seeds", default="12306,12307")
     ap.add_argument("--skip-render", action="store_true")
+    ap.add_argument("--line", default=LINE)
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     seeds = [int(s) for s in a.seeds.split(",") if s.strip()]
     for i, seed in enumerate(seeds):
-        d = os.path.join(a.work, "out_s%d" % seed) if a.skip_render else render(a.work, a.steps, 3.0, seed)
-        src = os.path.join(d, LINE + ".wav")
+        d = os.path.join(a.work, "out_s%d" % seed) if a.skip_render else render(a.work, a.steps, 3.0, seed, a.line)
+        src = os.path.join(d, a.line + ".wav")
         x, sr = sf.read(src, dtype="float64")
         if x.ndim > 1:
             x = x.mean(axis=1)
@@ -61,7 +62,7 @@ def main():
         lim = 10 ** (-0.8 / 20)
         if pk > lim:
             y = y * (lim / pk)
-        name = LINE if i == 0 else "%s_%d" % (LINE, i + 1)
+        name = a.line if i == 0 else "%s_%d" % (a.line, i + 1)
         p = os.path.join(a.out, name + ".ogg")
         sf.write(p, y.astype(np.float32), SR, format="OGG", subtype="VORBIS")
         rms = 20 * np.log10(np.sqrt(np.mean(y ** 2)) + 1e-12)
