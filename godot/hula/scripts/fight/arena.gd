@@ -81,7 +81,7 @@ func build(mobile: bool) -> void:
 		for n in inst.find_children("*", "MeshInstance3D", true, false): kit[String(n.name)] = (n as MeshInstance3D).mesh
 		inst.free()
 	# the kit is lit for a level you run through; here it is the backdrop, so it steps back from the fighters
-	for q in [["DiscoTileA", 1.0, .05], ["DiscoTileB", 1.0, .05], ["TropicalBush", .42, .3], ["PalmTree", .5, .4], ["BgTempleRidge", .45, .22], ["GlowMushroomA", .6, .6]]:
+	for q in [["DiscoTileA", .62, .26], ["DiscoTileB", .62, .26], ["TropicalBush", .42, .3], ["PalmTree", .5, .4], ["BgTempleRidge", .45, .22], ["GlowMushroomA", .6, .6]]:
 		if kit.has(q[0]): kit[q[0]] = _dim(kit[q[0]], q[1], q[2])
 	_sky(mobile)
 	# carved stone: noise colour and noise bumps wrapped on from three sides
@@ -223,16 +223,16 @@ void sky(){
 }"
 	var sm := ShaderMaterial.new(); sm.shader = sh; sky.sky_material = sm; sky.radiance_size = Sky.RADIANCE_SIZE_128; env.sky = sky
 	# sky light: the neon night sky is the ambient and reflection source; SSAO/SSIL and a soft key give contact shadows
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.ambient_light_sky_contribution = 1.0; env.ambient_light_energy = .4
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.ambient_light_sky_contribution = 1.0; env.ambient_light_energy = 1.5
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.ssao_enabled = true; env.ssao_radius = 1.0; env.ssao_intensity = 3.0; env.ssao_power = 1.8; env.ssao_detail = 0.5; env.ssao_light_affect = 0.3
-	env.ssil_enabled = true; env.ssil_radius = 4.0; env.ssil_intensity = 0.8; env.ssil_sharpness = 0.98; env.ssil_normal_rejection = 1.0
+	env.ssao_enabled = true; env.ssao_radius = .8; env.ssao_intensity = 1.2; env.ssao_power = 1.4; env.ssao_detail = 0.5; env.ssao_light_affect = 0.15
+	env.ssil_enabled = true; env.ssil_radius = 4.0; env.ssil_intensity = 0.35; env.ssil_sharpness = 0.98; env.ssil_normal_rejection = 1.0
 	env.fog_enabled = true; env.fog_light_color = Color("3a1650"); env.fog_light_energy = .7; env.fog_density = .014; env.fog_sky_affect = 0.0; env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true; env.glow_hdr_threshold = 1.15; env.glow_intensity = .45; env.glow_bloom = .12
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
-	sun = DirectionalLight3D.new(); sun.light_energy = 3.4; sun.light_color = Color("ffe6cf"); sun.rotation_degrees = Vector3(-45, 55, 0); sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS; sun.directional_shadow_max_distance = 40.0; sun.shadow_bias = .03; sun.shadow_normal_bias = .8; sun.shadow_blur = 2.0; sun.shadow_opacity = .9; sun.light_specular = .35; add_child(sun)
-	var f := DirectionalLight3D.new(); f.light_energy = .12; f.light_color = Color("4fd0ff"); f.rotation_degrees = Vector3(-12, 160, 0); f.light_specular = .12; add_child(f)
-	var g := DirectionalLight3D.new(); g.light_energy = .07; g.light_color = Color("ff5fb4"); g.rotation_degrees = Vector3(-18, -120, 0); g.light_specular = .12; add_child(g)
+	sun = DirectionalLight3D.new(); sun.light_energy = 2.0; sun.light_color = Color("ffe6cf"); sun.rotation_degrees = Vector3(-46, 38, 0); sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS; sun.directional_shadow_max_distance = 44.0; sun.shadow_bias = .035; sun.shadow_normal_bias = 1.0; sun.shadow_blur = 3.0; sun.shadow_opacity = .62; sun.light_specular = .35; add_child(sun)
+	var f := DirectionalLight3D.new(); f.light_energy = .5; f.light_color = Color("4fd0ff"); f.rotation_degrees = Vector3(-12, 160, 0); f.light_specular = .12; add_child(f)
+	var g := DirectionalLight3D.new(); g.light_energy = .3; g.light_color = Color("ff5fb4"); g.rotation_degrees = Vector3(-18, -120, 0); g.light_specular = .12; add_child(g)
 	if not mobile: spot = SpotLight3D.new(); spot.light_energy = 5.0; spot.light_color = Color("ff44cc"); spot.spot_range = 26.0; spot.spot_angle = 30.0; spot.position = Vector3(0, 13, 6); add_child(spot)
 	cam = Camera3D.new(); cam.fov = 30.0; cam.near = .5; cam.far = 190.0; add_child(cam)
 
