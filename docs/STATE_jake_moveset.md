@@ -30,3 +30,10 @@ On the neutral air: "Foot looks broken. Why isn't he kicking out with the other 
 Forward tilt = the proposed strap whip, 8/30 (user: "I meant keep the forward tilt as the one you proposed"). Unmentioned forward/back throws built as drafted (gut bounce, strap swing).
 Down tilt 6/26, forward smash 10/47 (chili dog), neutral air 7/24 (front leg out, own hands), forward air 12/40 (palm), back air 8/34 (elbow), bonk, flip kick, chili slam.
 `WHO=jake ... fight vaq` 10/10, nonsmash 0 below tier, play 133, hands 12 (with the whip: 11/11), smoke 0. Other fighters unchanged (`Jm.clips(x, false)`).
+
+## Changes after the first push (2027-01-01; code not pushed)
+- User: "Replace his smash special with a strap whip that beings them in towards you. Replace his forward tilt with a shark overhand chomp action", "Overhand not overhead", then a clip of the stadium chomp: "Like that but with a forward lean".
+- Forward tilt = the chomp (8/30): one arm straight up, slammed down to meet the other out front, leaning in. The strap whip tilt is gone.
+- Smash special = strap whip pull (13/44), ground and air, longer when powered up; replaces the pistols. Drags them to just in front of him at any percent (`level.gd _pull`). CPU uses it at 1.6-3.2 m.
+- Move score 54 and CPU wins 33% were measured before these two changes.
+
