@@ -2,6 +2,7 @@ extends Node3D
 # Drives freshtoast2 (Toast Squirrel): legless bouncing slice of angry toast with volume-preserving
 # squash-and-stretch, rhythmic hops, live 3D eyelid/eye/teeth expressions, and toaster-heat glow.
 const A = preload("res://scripts/fight/anim.gd")
+const Toon = preload("res://scripts/fight/toon.gd")
 const MID := 0.625
 const SHADOW := ["Body"]
 
@@ -79,6 +80,7 @@ func outfit(skin: int) -> void:
 		var m := _skin_mats[i] as BaseMaterial3D
 		var b: Color = _base_colors[i]
 		m.albedo_color = Color(b.r * t.r, b.g * t.g, b.b * t.b, b.a)
+		Toon.sync(m)
 	face("angry")
 
 func face(kind: String) -> void:
@@ -119,6 +121,7 @@ func dress(me, L, dt: float) -> void:
 			bm.emission_energy_multiplier = _heat * 1.15
 		else:
 			bm.emission_enabled = false
+		Toon.sync(bm)
 
 func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
 	# Spring wobble on hits/landings

@@ -47,6 +47,7 @@ static func rig(who: String): return load("res://scripts/fight/rig_%s.gd" % who)
 # the outfit in another colour: every material named in textures[KEY] wears the dyed copy art/fight/skins/WHO_KEY_SKIN.webp (tools/jake_fight/dye.py),
 # and whatever is named in `tint` (white things) simply takes the player's colour
 static func dye(who: String, skin: int, meshes: Array, textures: Dictionary, tint: Array = []) -> void:
+	var TV = preload("res://scripts/fight/toon.gd")
 	var by := {}
 	for key in textures:
 		var p := "res://art/fight/skins/%s_%s_%d.webp" % [who, key, skin]
@@ -55,11 +56,23 @@ static func dye(who: String, skin: int, meshes: Array, textures: Dictionary, tin
 	for mi in meshes:
 		if mi.mesh == null: continue
 		for s in mi.mesh.get_surface_count():
-			var mt = mi.get_surface_override_material(s) if mi.get_surface_override_material(s) else mi.mesh.surface_get_material(s)
-			if mt and mt.has_meta("was"): mt = mt.get_meta("was"); mi.set_surface_override_material(s, mt)      # out of the last colour first
-			if skin <= 0 or not (mt is BaseMaterial3D) or not (by.has(mt.resource_name) or mt.resource_name in tint): continue
+			var ov = mi.get_surface_override_material(s)
+			var toon := false; var kind := "default"
+			if ov is ShaderMaterial and ov.has_meta("toon") and ov.has_meta("was"):
+				toon = true; kind = String(ov.get_meta("ramp_kind", "default")); ov = ov.get_meta("was")
+			if ov and ov.has_meta("was"): ov = ov.get_meta("was")      # out of the last colour first
+			var mt = ov if ov else mi.mesh.surface_get_material(s)
+			if not (mt is BaseMaterial3D):
+				if ov != null and not toon: mi.set_surface_override_material(s, mt)
+				continue
+			if skin <= 0 or not (by.has(mt.resource_name) or mt.resource_name in tint):
+				if toon: mi.set_surface_override_material(s, TV.wrap_mat(mt, kind))      # keep the toon look on the original colour
+				elif ov != null: mi.set_surface_override_material(s, mt)
+				continue
 			if not done.has(mt):
 				var c: BaseMaterial3D = mt.duplicate(); c.set_meta("was", mt); done[mt] = c
 				if by.has(mt.resource_name): c.albedo_texture = by[mt.resource_name]
 				else: c.albedo_color = COL[mini(skin, COL.size() - 1)].lerp(Color.WHITE, .25)
-			mi.set_surface_override_material(s, done[mt])
+			var out: Material = done[mt]
+			if toon: out = TV.wrap_mat(done[mt], kind)
+			mi.set_surface_override_material(s, out)

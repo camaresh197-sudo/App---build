@@ -3,6 +3,7 @@ extends Node
 # controller (lobby.gd): all of them against Jake, everybody for himself, or two teams. Who can fight is in roster.gd. Same interface to main.gd as the
 # other boss levels. fighter.tscn is a fighter (states/ is what he does in each state), camera_rig.gd the camera, moves_*.gd is what they can do, brain.gd plays Jake, pad.gd reads the player.
 const A = preload("res://scripts/fight/anim.gd")
+const Toon = preload("res://scripts/fight/toon.gd")
 const FighterScene = preload("res://scripts/fight/fighter.tscn")
 # the strikes that are not a move's own hitbox
 const GUN_SHOT = preload("res://scripts/fight/attacks/jake/gun_shot.tres")
@@ -114,7 +115,7 @@ func _ready() -> void:
 	mobile = OS.has_feature("mobile") or OS.has_feature("android"); font = load(FONT); rng.randomize()
 	vp = SubViewport.new(); vp.own_world_3d = true; vp.msaa_3d = Viewport.MSAA_DISABLED if mobile else Viewport.MSAA_2X; vp.size = Vector2i(1280, 600) if mobile else Vector2i(1544, 720); vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; add_child(vp)
 	world = Node3D.new(); vp.add_child(world)
-	arena = Arena.new(); world.add_child(arena); arena.build(mobile)
+	arena = Arena.new(); world.add_child(arena); arena.build(mobile); Toon.apply(arena, "env")
 	fx = preload("res://scripts/fight/fx.gd").new(); world.add_child(fx); fx.cam = arena.cam
 	camera = preload("res://scripts/fight/camera_rig.gd").new(); world.add_child(camera); camera.setup(self, arena.cam)
 	hit_landed.connect(_on_hit_landed); fighter_ko.connect(_on_fighter_ko); Input.joy_connection_changed.connect(_on_joy)
@@ -128,7 +129,7 @@ func _ready() -> void:
 func enlist(q: Dictionary, i: int) -> Object:
 	var rg = Roster.rig(q.who); world.add_child(rg); rg.build(self); rg.scale = Vector3.ONE * float(Roster.of(q.who).scale)
 	var b = FighterScene.instantiate(); world.add_child(b); b.setup(self, q.who, rg, Roster.moves(q.who))
-	b.slot = i; b.seat = int(q.get("seat", i)); b.human = q.dev != Pad.CPU; b.team = int(q.get("team", i)); b.skin = int(q.get("skin", 0)); rg.outfit(b.skin); return b
+	b.slot = i; b.seat = int(q.get("seat", i)); b.human = q.dev != Pad.CPU; b.team = int(q.get("team", i)); b.skin = int(q.get("skin", 0)); rg.outfit(b.skin); Toon.apply(rg, "default"); return b
 
 # seats: what the lobby hands over, in order [{who, dev, team, seat, skin}]. ready: their fighters if they are standing there already
 func begin(how: String, seats: Array, ready := []) -> void:

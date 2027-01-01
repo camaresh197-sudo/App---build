@@ -229,8 +229,8 @@ void sky(){
 	env.glow_enabled = true; env.glow_hdr_threshold = 1.15; env.glow_intensity = .45; env.glow_bloom = .12
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
 	sun = DirectionalLight3D.new(); sun.light_energy = 1.6; sun.light_color = Color("ffe6cf"); sun.rotation_degrees = Vector3(-46, 24, 0); sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; sun.directional_shadow_max_distance = 52.0; sun.shadow_bias = .04; sun.shadow_normal_bias = 1.2; sun.shadow_blur = 2.0; sun.shadow_opacity = .6; sun.light_specular = .35; add_child(sun)
-	var f := DirectionalLight3D.new(); f.light_energy = .75; f.light_color = Color("4fd0ff"); f.rotation_degrees = Vector3(-12, 160, 0); f.light_specular = .12; add_child(f)
-	var g := DirectionalLight3D.new(); g.light_energy = .45; g.light_color = Color("ff5fb4"); g.rotation_degrees = Vector3(-18, -120, 0); g.light_specular = .12; add_child(g)
+	var f := DirectionalLight3D.new(); f.light_energy = .45; f.light_color = Color("4fd0ff"); f.rotation_degrees = Vector3(-12, 160, 0); f.light_specular = .12; add_child(f)
+	var g := DirectionalLight3D.new(); g.light_energy = .28; g.light_color = Color("ff5fb4"); g.rotation_degrees = Vector3(-18, -120, 0); g.light_specular = .12; add_child(g)
 	if not mobile: spot = SpotLight3D.new(); spot.light_energy = 5.0; spot.light_color = Color("ff44cc"); spot.spot_range = 26.0; spot.spot_angle = 30.0; spot.position = Vector3(0, 13, 6); add_child(spot)
 	cam = Camera3D.new(); cam.fov = 30.0; cam.near = .5; cam.far = 190.0; add_child(cam)
 
