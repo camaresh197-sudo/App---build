@@ -1,5 +1,5 @@
-# Jake moveset (DRAFT, 2027-01-01: nothing built until the user approves)
-Format (user): startup / FAF. "Now" = current game (`tools/fight_score/data/ours_moves.csv`: startup = first, FAF = end+2).
+# Jake moveset (2027-01-01)
+Format (user): startup / FAF. Table below was the draft; what was built is at the end. "Now" = current game (`tools/fight_score/data/ours_moves.csv`: startup = first, FAF = end+2).
 Theme: gamer boxing with a Pretendo Bitch 2 controller in each fist (straps round the wrists), belly first, visor, chili.
 
 ## New (shared with other fighters today)
@@ -21,4 +21,12 @@ Before building these, freeze Jake's old clips for Patrick, Jeff, Mama, Cannon (
 Rapid jab (user's numbers: 2, flurry every 3, finisher 3/35), up tilt (3/24), belly slide dash attack (6/38), up smash (13), lariat down smash (12), up air (4/26), belly flop down air (12/56). Specials unchanged.
 Suggested change: forward smash (startup 20, scores 4) to "rage quit", both controllers slammed down in front, startup 16.
 
-## User's list
+Verbatim (user, 2027-01-01):
+"Keep the forward tilt / Down tilt: spin on butt / Neutral air: 7/24 \"sex kick\" / Forward air: palm smack / Back air: back elbow thrust / Holding: keep yours / Up throw: kick flip up / Down throw: smash a chili dog on them while slamming them with your palm"
+"Forward smash: thrust a chili dog into them. 10/47"
+On the neutral air: "Foot looks broken. Why isn't he kicking out with the other leg? He's crossing his body and I don't want that", a Mario neutral air GIF "Like that", "His hands shouldnt copy exact. Just the feet"
+
+## Built (2027-01-01; code not pushed)
+Read "Keep the forward tilt" as keep the CURRENT one (unchanged). Unmentioned forward/back throws built as drafted (gut bounce, strap swing).
+Down tilt 6/26, forward smash 10/47 (chili dog), neutral air 7/24 (front leg out, own hands), forward air 12/40 (palm), back air 8/34 (elbow), bonk, flip kick, chili slam.
+`WHO=jake ... fight vaq` 10/10, nonsmash 0 below tier, play 133, hands 12, smoke 0. Other fighters unchanged (`Jm.clips(x, false)`).
