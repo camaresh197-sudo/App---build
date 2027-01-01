@@ -98,6 +98,7 @@ var trails := {}
 var puffs := 0      # marks left along an air dodge (the tests count them)
 var guard_m := {}
 var aura := {}
+var ground_m := {}      # soft contact shadows under the fighters (grounding on the busy disco floor)
 var puke                        # everything the heroes bring up (puke.gd)
 var baby = null                 # Trashy Mama's special (baby.gd)
 var crib = null                 # the crib that pops up when she cuts the cord (crib.gd)
@@ -193,9 +194,14 @@ func _aim() -> void:
 		b.foe = best
 
 func _props() -> void:
+	var bgt := Gradient.new(); bgt.offsets = PackedFloat32Array([0.0, 0.5, 1.0]); bgt.colors = PackedColorArray([Color(0, 0, 0, .85), Color(0, 0, 0, .55), Color(0, 0, 0, 0.0)])
+	var btex := GradientTexture2D.new(); btex.gradient = bgt; btex.width = 128; btex.height = 128; btex.fill = GradientTexture2D.FILL_RADIAL; btex.fill_from = Vector2(.5, .5); btex.fill_to = Vector2(1.0, .5)
 	for b in fighters:
 		var col := pcol(b); trails[b.slot] = {}
 		for j in ["LH", "RH", "LF", "RF", "RK"]: trails[b.slot][j] = fx.ribbon(col)
+		var gb := MeshInstance3D.new(); var bpm := PlaneMesh.new(); bpm.size = Vector2(1.35, .95); gb.mesh = bpm; gb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; gb.visible = false
+		var bm := StandardMaterial3D.new(); bm.albedo_color = Color(1, 1, 1, 1); bm.albedo_texture = btex; bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; bm.cull_mode = BaseMaterial3D.CULL_DISABLED; bm.disable_receive_shadows = true; bm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		gb.material_override = bm; world.add_child(gb); ground_m[b.slot] = gb
 		var g := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 1.0; sm.height = 2.0; sm.radial_segments = 32; sm.rings = 16; g.mesh = sm; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.visible = false
 		var s := Shader.new(); s.code = "shader_type spatial;\nrender_mode unshaded, blend_add, depth_draw_never, shadows_disabled;\nuniform vec3 col = vec3(0.3, 0.8, 1.0);\nuniform float hp = 1.0;\nuniform float hit = 0.0;\nvoid fragment(){ float f = pow(1.0 - abs(dot(NORMAL, VIEW)), 1.6); vec2 h = UV * vec2(26.0, 15.0); h.x += step(1.0, mod(h.y, 2.0)) * 0.5; vec2 c = abs(fract(h) - 0.5); float hex = smoothstep(0.40, 0.48, max(c.x, c.y)); vec3 k = mix(vec3(1.0, 0.2, 0.15), col, hp); ALBEDO = k * (0.6 + f * 1.5 + hit); ALPHA = clamp(0.10 + f * 0.75 + hex * 0.16 + hit * 0.4, 0.0, 0.9); }"
 		var mt := ShaderMaterial.new(); mt.shader = s; mt.set_shader_parameter("col", Vector3(col.r, col.g, col.b)); g.material_override = mt; world.add_child(g); guard_m[b.slot] = g
@@ -204,6 +210,12 @@ func _props() -> void:
 		var m2 := ShaderMaterial.new(); m2.shader = s2; m2.set_shader_parameter("col", Vector3(col.r, col.g, col.b)); a.material_override = m2; world.add_child(a); aura[b.slot] = a
 
 func pcol(b) -> Color: return Roster.TEAM[b.team] if mode == "teams" else Roster.COL[b.seat]
+func _floor_under(x: float, y: float) -> float:      # top surface below a point over the roof (stage or a hover tile), -99 if none
+	var fy := 0.0 if absf(x) <= HALF + .2 else -99.0
+	for i in range(1, PLATS.size()):
+		var p: Array = PLATS[i]
+		if x >= float(p[0]) - .1 and x <= float(p[1]) + .1 and float(p[2]) <= y + .12 and float(p[2]) > fy: fy = float(p[2])
+	return fy
 
 # ---------------------------------------------------------------- sound
 func _audio() -> void:
@@ -1008,6 +1020,16 @@ func _dress(dt: float) -> void:
 			g.position = Vector3(b.pos.x, b.pos.y + b.body_h() * .5, 0); g.scale = Vector3(1, 1.08, 1) * _bubble(b); var sm := g.material_override as ShaderMaterial; sm.set_shader_parameter("hp", clampf(b.shield / 40.0, 0, 1)); sm.set_shader_parameter("hit", maxf(0.0, float(sm.get_shader_parameter("hit") if sm.get_shader_parameter("hit") != null else 0.0) - dt * 6.0))
 		var au: MeshInstance3D = aura[b.slot]
 		if au.visible: au.position = Vector3(b.pos.x, b.pos.y + 1.15, -.1); if int(clock * 30.0) % 3 == 0: fx.rise_dot(b.pos + Vector2(randf_range(-.6, .6), randf_range(0, 1.2)), pcol(b))
+		var gm: MeshInstance3D = ground_m[b.slot]
+		var fy := _floor_under(b.pos.x, b.pos.y)
+		var gvis: bool = fy > -50.0 and not b.hidden and not (b.st in ["dead", "scene", "float"])
+		gm.visible = false
+		if gvis:
+			var gd := maxf(0.0, b.pos.y - fy); var gfade := clampf(1.0 - gd / 4.2, 0.0, 1.0)
+			if gfade > .02:
+				var gsz: float = float(Roster.of(b.who).scale)
+				gm.visible = true; gm.position = Vector3(b.pos.x, fy + .045, 0.0); gm.scale = Vector3.ONE * (gsz * (1.0 + .45 * (1.0 - gfade)))
+				(gm.material_override as StandardMaterial3D).albedo_color = Color(1, 1, 1, gfade * gfade)
 		if b.st == "airdodge":      # first one round flash that says only "he dodged"; the line he took is drawn after that
 			if b.f <= 1.0 and not b.mask_lit: b.mask_lit = true; var go := Vector3(b.vel.x, b.vel.y, 0) * .85; var at := Vector3(b._mid().x, b._mid().y, .3); fx.add(fx.G, at, go, .13, .4, 2.6, Color(pcol(b), .7), 2); fx.add(fx.G, at, go, .13, .9, 1.4, Color(pcol(b), .8), 3)      # it goes with him: left behind, it would point the way
 			elif not b.masked() and b.f < 20.0 and b.vel.length() > 2.0 and int(b.f) % 3 == 0: puffs += 1; fx.add(fx.G, Vector3(b.pos.x, b.pos.y + 1.0, -.2), Vector3.ZERO, .22, .7, .2, Color(pcol(b), .28), 0)
