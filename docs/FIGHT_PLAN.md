@@ -44,7 +44,7 @@ Before changing Jake's shared five, freeze the old clips for the fighters still 
 |---|---|---|---|---|---|---|---|
 | Vaquero | `STATE_vaquero_moveset.md` | pushed | pushed | pushed | pushed | | |
 | Jake | `STATE_jake_moveset.md` | pushed | pushed | pushed | pushed | | |
-| Patrick | | | | | | | |
+| Patrick | `STATE_patrick_moveset.md` (draft) | | | | | | |
 | Jeff | | jab done | forward smash done | | | | |
 | Mama | | | | | | | |
 | Cannon | | | | | | | |
