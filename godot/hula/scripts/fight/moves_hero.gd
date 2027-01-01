@@ -244,5 +244,5 @@ static func _throws(S: PackedFloat32Array, o: Dictionary) -> void:
 	o.throwu["hat_back"] = [19, 31, .6]
 	var down := {"p": V(0, -.52, .04), "pr": V(22, 0, 0), "sp": V(28, 0, 0), "ch": V(8, 0, 0), "hd": V(-20, 0, 0), "lh": V(.04, -.70, .66), "rh": V(.04, -.70, .66), "lf": V(.14, 0, .28), "rf": V(.16, 0, -.24)}
 	o.throwd = A.clip(S, [[0, hold], [5, {"p": V(0, -.08, .04), "sp": V(6, 0, 0), "lh": V(.02, .22, .82), "rh": V(.02, .22, .82)}, "o"], [12, down, "x"], [18, {"p": V(0, -.14, .02), "pr": V(6, 0, 0), "sp": V(2, 0, 0), "ch": V(0, 0, 0), "lh": V(.04, .10, .84), "rh": V(.04, .10, .84)}], [24, down, "x"], [32, {}], [46, stand]], false, 2)
-	o.throwd["throw"] = {"rel": 26, "end": 46, "victim": "flungd2", "hit": [12, 2.0], "path": [[0, 0.0, 0.0], [5, .10, 0.0], [12, .34, 0.0], [26, .34, 0.0]]}
+	o.throwd["throw"] = {"rel": 26, "end": 46, "victim": "flungd2", "hit": [12, 2.5], "path": [[0, 0.0, 0.0], [5, .10, 0.0], [12, .34, 0.0], [26, .34, 0.0]]}
 	o.throwd["grip"] = [["rh", "waist", 0, 1], ["lh", "waist", 0, 1], ["rh", "skull", 5, 25], ["lh", "skull", 5, 25]]

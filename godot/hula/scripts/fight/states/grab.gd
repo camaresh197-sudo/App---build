@@ -178,7 +178,8 @@ func _throw(me: Fighter) -> void:
 		if me.tdir == "f" and me.f == KNEE and not me.airgrab and not q.has("no_knee"):
 			var k: Vector3 = Grips.place(me, o, "knee", "rh")[0]; me.L.sfx("hit_l", me, .8); me.L.fx.hit(Vector2(k.x, k.y), "l", Vector2(me.face, 0), me.L.pcol(me)); o.rig.react("pain", .4)
 		if q.has("hit") and me.f == float(q.hit[0]) and not me.airgrab:      # a blow on the way (the first of two face slams)
-			var hd: Vector3 = o.rig.pts.HD; o.pct = minf(o.pct + float(q.hit[1]), 999.0); me.stats.dealt += float(q.hit[1]); me.lag = 4; o.lag = 4; o.rig.react("pain", .4)
+			var hd: Vector3 = o.rig.pts.HD; var a = AttackData.of(me.who, "throwd")[0].duplicate(); a.damage = float(q.hit[1]) * (1.22 if me.powered > 0.0 else 1.0); a.at = Vector2(hd.x, hd.y)
+			o.pct = minf(o.pct + a.damage, 999.0); me.stats.dealt += a.damage; me.lag = 4; o.lag = 4; o.rig.react("pain", .4); me.L.hit_landed.emit(me, o, a)      # its own damage number
 			me.L.sfx("thud", o, 1.0); me.L.fx.dust(Vector2(hd.x, me.pos.y), 0, 8); me.L.fx.hit(Vector2(hd.x, hd.y), "m", Vector2(me.face, 0), me.L.pcol(me)); me.L.cam_kick(.2)
 		if me.f == float(q.rel):
 			if q.has("whirl"): me.spin = 0.0; o.spin = 0.0; o.depth = 0.0
