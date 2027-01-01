@@ -13,6 +13,7 @@ var _hs := Vector4.ZERO    # hair and hat springs: hair back, hair side, hat nod
 var _hv := Vector4.ZERO
 var hoop: Node3D
 var hat_held := ""      # "LH"/"RH": the sombrero is off his head and in that hand (moves with "hat")
+var hat_fly := 0.0     # m the thrown sombrero is above his head (moves with "toss")
 var hat_back := false   # sombrero shoved back off his brow, out of the punching arm's way (moves with "hat_back")
 var corkscrew := 0.0   # rad round his own long axis (moves with "spin")
 var glow: Array = []
@@ -92,10 +93,13 @@ func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
 			hv += gi * out / (ARM * 2.0)
 		h._hand_web(sd)
 	if hat_held != "": _hat_in_hand()
+	elif hat_fly > 0.0:      # thrown: straight up off his head, spinning flat
+		var hat: Node3D = h.j.hat; var sc := hat.global_basis.get_scale()
+		hat.global_transform = Transform3D(Basis(Vector3.UP, hat_fly * 11.0).scaled_local(sc), hat.global_position + Vector3(0, hat_fly, 0))
 	h.face_update(); h._rig_sync(); h._neck_skin_sync()
-	if hat_held != "" and h.fit_top: h.fit_top.visible = true; h.fit_top.layers = 1      # his hair shows while the hat is off
+	if (hat_held != "" or hat_fly > 0.15) and h.fit_top: h.fit_top.visible = true; h.fit_top.layers = 1      # his hair shows while the hat is off
 	_points()
-	if hat_held != "": pts["HT"] = (h.j.hat as Node3D).global_position
+	if hat_held != "" or hat_fly > 0.0: pts["HT"] = (h.j.hat as Node3D).global_position
 	else: pts.erase("HT")
 
 func _solve(sd: String, s: float, hv: Vector3, out: float) -> void:
@@ -111,7 +115,7 @@ func _solve(sd: String, s: float, hv: Vector3, out: float) -> void:
 func _arm(sd: String, s: float, hv: Vector3, out: float) -> void:
 	_solve(sd, s, hv, out)
 	var hat: Node3D = h.j.hat
-	if not hat.visible or hat_held != "" or hat_back: return
+	if not hat.visible or hat_held != "" or hat_back or hat_fly > 0.0: return
 	var bs := hat.global_basis.get_scale(); var sc := minf(bs.x, minf(bs.y, bs.z))
 	var keep := BRIM_GAP / sc
 	if h._arm_gap(sd, hat, sc) >= keep: return

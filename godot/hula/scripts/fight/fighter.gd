@@ -945,5 +945,7 @@ func draw_pose(dt: float, frac := 0.0) -> void:
 		var held: Array = mv.get("hat", []) if st == "attack" else []; var sp: Array = mv.get("spin", []) if st == "attack" else []
 		rig.hat_held = nm("LH") if held and cf >= held[0] and cf < held[1] else ""
 		var hb: Array = mv.get("hat_back", []) if st == "attack" else []; rig.hat_back = not hb.is_empty() and cf >= hb[0] and cf < hb[1]
+		var ts: Array = mv.get("toss", []) if st == "attack" else []
+		rig.hat_fly = float(ts[2]) * sin(PI * (cf - ts[0]) / float(ts[1] - ts[0])) if ts and cf > ts[0] and cf < ts[1] else 0.0
 		rig.corkscrew = TAU * sp[2] * face * clampf((cf + frac - sp[0]) / float(sp[1] - sp[0]), 0.0, 1.0) if sp and cf < sp[1] else 0.0
 	rig.apply(a, dt if lag == 0 else 0.0001, Vector3(0, v.y, v.x * face))

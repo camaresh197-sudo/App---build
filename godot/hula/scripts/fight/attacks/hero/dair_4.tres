@@ -1,0 +1,15 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/fight/attack_data.gd" id="1_vaq"]
+
+[resource]
+script = ExtResource("1_vaq")
+damage = 7.0
+base_knockback = 28.0
+knockback_growth = 68.0
+launch_angle = -84.0
+radius = 0.6
+bone = "RF"
+id = 4
+effect = "h"
+sweet = true
