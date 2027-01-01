@@ -9,4 +9,5 @@ base_knockback = 27.56
 knockback_growth = 47.1
 launch_angle = 70.0
 radius = 0.46
-bone = "RH"
+bone = "LF"
+either_side = true

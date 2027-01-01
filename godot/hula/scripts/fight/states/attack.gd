@@ -196,7 +196,7 @@ func step(me: Fighter) -> void:
 		var v: float = me.vel.x; me.grab(); me.dashgrab = true; me.vel.x = v; return
 	# jab string
 	if me.move == "jab1" and n >= 8 and me.cmd.take("attack"): me.attack("jab2"); return
-	if me.move == "jab2" and n >= 9 and me.cmd.take("attack"): me.attack("jab3"); return
+	if me.move == "jab2" and n >= 9 and me.C.has("jab3") and me.cmd.take("attack"): me.attack("jab3"); return
 	# jab3 IASA: barely any delay after the 3rd hit before you can act or move again ("iasa": 0 = none, stays committed to the end)
 	var ji: int = int(me.mv.get("iasa", 14 if me.who == "hero" else 16))
 	if me.ground and me.move == "jab3" and ji > 0 and n >= ji:

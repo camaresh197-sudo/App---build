@@ -339,6 +339,8 @@ func dress(me, L, dt: float) -> void:
 			face("sad"); shapes = shapes.duplicate(); shapes["blink_L"] = .55; shapes["blink_R"] = .55; shapes["eyeSquintLeft"] = .35; shapes["eyeSquintRight"] = .35; return
 	if me.st == "gift":
 		face("happy"); return
+	if me.st == "attack" and me.mv.has("wink") and me.cf >= float(me.mv.wink[0]) and me.cf <= float(me.mv.wink[1]):
+		face("grin"); shapes = shapes.duplicate(); shapes["blink_L"] = 1.0; shapes["eyeBlinkLeft"] = 1.0; return
 	if me.st == "attack" and me.mv.has("baby"):
 		var cf: float = me.cf
 		if cf < 24.0: face("shock" if ((cf >= 11.0 and cf < 14.0) or (cf >= 18.5 and cf < 21.3)) else "pain")

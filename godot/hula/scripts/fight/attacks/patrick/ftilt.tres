@@ -9,4 +9,4 @@ base_knockback = 25.44
 knockback_growth = 48.62
 launch_angle = 36.0
 radius = 0.5
-bone = "RH"
+bone = "HD"

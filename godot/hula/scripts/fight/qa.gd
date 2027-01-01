@@ -840,7 +840,7 @@ func _jab_clear(L, jf, jk, gap := 9.0) -> void:
 	for b in [jf, jk]:
 		b.cmd.buf = {}; b.cmd.held = {}; b.cmd.stick = Vector2.ZERO; b.lag = 0; b.stun = 0.0; b.shield = 50.0; b.pct = 0.0; b.inv = 0; b.vel = Vector2.ZERO; b.push = Vector2.ZERO; b.act("idle")
 	jf.pos = Vector2(0.0, 0.0); jf.face = 1; jk.pos = Vector2(gap, 0.0); jk.face = -1
-	L.brain.off = true
+	if L.brain: L.brain.off = true
 func _jakejab(L) -> void:
 	_au_clocks = []; _au_n = 0
 	_au_seat(L, [{"who": "jake", "dev": Pad_.ANY, "team": 0, "seat": 0, "skin": 0}])
@@ -1920,11 +1920,15 @@ func _reach() -> void:
 # the vaquero's own attacks: first hit frame and first actionable frame as the user gave them; "OUT 0 fight vaq 2" also takes a picture every 2nd frame
 func _vaq(L, every: int) -> void:
 	_au_clocks = []; _au_n = 0
-	_au_seat(L, [{"who": "hero", "dev": Pad_.ANY, "team": 0, "seat": 0, "skin": 0}])
-	var jk := OS.get_environment("WHO") == "jake"; var nm := "jake" if jk else "vaquero"; var h = L.jake if jk else L.hero; var o = L.hero if jk else L.jake; L.brain.off = true; if L.cut.on: L.cut.done_now()
+	var pk := OS.get_environment("WHO") == "patrick"
+	_au_seat(L, [{"who": "patrick" if pk else "hero", "dev": Pad_.ANY, "team": 0, "seat": 0, "skin": 0}] + ([{"who": "hero", "dev": 7, "team": 1, "seat": 1, "skin": 0}] if pk else []))
+	var jk := OS.get_environment("WHO") == "jake"; var nm := "jake" if jk else "vaquero"; var h = L.jake if jk else L.hero; var o = L.hero if jk else L.jake
+	if pk: nm = "patrick"; h = L.fighters[0]; o = L.fighters[1]
+	if L.brain: L.brain.off = true; if L.cut.on: L.cut.done_now()
 	Pad_.reset("pad"); Pad_.reset("opt"); if L.pad: L.pad.reload()
 	var want := {"jab1": [3, 17], "jab2": [3, 19], "jab3": [8, 33], "ftilt": [5, 26], "utilt": [6, 33], "dtilt": [6, 24], "dashatk": [13, 43], "fsmash": [15, -1], "usmash": [12, -1], "dsmash": [9, -1], "nair": [5, -1], "fair": [9, -1], "bair": [7, -1], "uair": [5, -1], "dair": [11, -1]}
 	if jk: want = {"ftilt": [7, 27], "dtilt": [5, 24], "fsmash": [9, 43], "nair": [7, 24], "fair": [11, 36], "bair": [7, 31]}      # the move list's frames, 10% faster (the nair as listed)
+	if pk: want = {"jab1": [5, 24], "jab2": [4, 28], "ftilt": [7, 34], "dtilt": [7, 28], "nair": [9, 39], "fair": [16, 50], "bair": [7, 30]}
 	for mv in want:
 		if OS.get_environment("ONLY") != "" and not mv in OS.get_environment("ONLY").split(","): continue
 		_jab_clear(L, h, o); o.pos.x = 9.0; h.pos = Vector2(-2.0, 0.0); h.vel = Vector2.ZERO; h.face = 1; h.act("idle"); _go(L, 20)
@@ -1936,7 +1940,7 @@ func _vaq(L, every: int) -> void:
 			if first < 0 and h.move == mv and not h.hitbox.live().is_empty():
 				first = i + 1
 				if OS.get_environment("WHERE") != "": for p in ["RF", "LF", "RE", "RH", "WH"]: if h.rig.pts.has(p): print("WHERE ", mv, " ", p, " ", h.rig.pts[p] - h.rig.pts.PE)
-			if every > 0 and i % every == 0: L.camera.track(1.0, true); await shot("v_%s_%02d" % [mv, i + 1])
+			if every > 0 and i % every == 0: L.camera.track(1.0, true); var sn: String = "v_%s_%02d" % [mv, i + 1]; await shot(sn); var c3: Camera3D = L.vp.get_camera_3d(); if c3: var pp: Vector2 = c3.unproject_position(h.rig.pts.PE) / Vector2(L.vp.size); print("AT %s %.4f %.4f" % [sn, pp.x, pp.y])
 			if h.st != "attack" or h.move != mv: faf = i + 2; 
 			if h.st != "attack" or h.move != mv: break
 		ck("%s %s hits on frame %d, free on %d" % [nm, mv, want[mv][0], want[mv][1]], first == want[mv][0] and (want[mv][1] < 0 or faf == want[mv][1]), "hit %d, free %d" % [first, faf])
@@ -1953,9 +1957,9 @@ func _vaq(L, every: int) -> void:
 		var i := 0
 		while i < 80 and h.st in ["pummel", "throw"]:
 			L.tick(DT)
-			if every > 0 and i % every == 0: L.camera.track(1.0, true); await shot("v_t%s_%02d" % [t, i + 1])
+			if every > 0 and i % every == 0: L.camera.track(1.0, true); var sn: String = "v_t%s_%02d" % [t, i + 1]; await shot(sn); var c3: Camera3D = L.vp.get_camera_3d(); if c3: var pp: Vector2 = c3.unproject_position(h.rig.pts.PE) / Vector2(L.vp.size); print("AT %s %.4f %.4f" % [sn, pp.x, pp.y])
 			i += 1
 		for j in 24:
 			L.tick(DT)
-			if every > 0 and j % every == 0: L.camera.track(1.0, true); await shot("v_t%s_%02d" % [t, i + j + 1])
+			if every > 0 and j % every == 0: L.camera.track(1.0, true); var sn: String = "v_t%s_%02d" % [t, i + j + 1]; await shot(sn); var c3: Camera3D = L.vp.get_camera_3d(); if c3: var pp: Vector2 = c3.unproject_position(h.rig.pts.PE) / Vector2(L.vp.size); print("AT %s %.4f %.4f" % [sn, pp.x, pp.y])
 		ck("%s %s does its damage" % [nm, "pummel" if t == "pummel" else "throw " + t], o.pct > was, "%.1f -> %.1f, thrower free after %d" % [was, o.pct, i])

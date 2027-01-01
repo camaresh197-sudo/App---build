@@ -167,7 +167,7 @@ func _throw(me: Fighter) -> void:
 		if o.st != "held" or o.foe != me: me.act("idle"); return
 		if me.airgrab and _broken(me): return
 		if me.airgrab: _round(me, o)
-		elif me.tdir == "b": _swing(me, o)
+		elif me.tdir == "b" and not q.has("path"): _swing(me, o)
 		elif q.has("whirl"): _whirl(me, o, q)
 		else:
 			var path: Array = q.path; var i := 1
@@ -175,6 +175,7 @@ func _throw(me: Fighter) -> void:
 			var out: float = Roster.of(me.who).head if q.has("head") else Roster.of(me.who).out; var a: Array = path[i - 1]; var b: Array = path[i]; var k := clampf((me.f - a[0]) / float(b[0] - a[0]), 0.0, 1.0)
 			var from := me.pull if i == 1 else Vector2(out + a[1], a[2])
 			var at := from.lerp(Vector2(out + b[1], b[2]), smoothstep(0.0, 1.0, k) if i == 1 else k); _carry(me, at.x, at.y)
+		if q.has("over") and not me.airgrab: o.roll = -PI * smoothstep(float(q.over[0]), float(q.over[1]), me.f)      # a suplex: they go over upside down
 		if me.tdir == "f" and me.f == KNEE and not me.airgrab and not q.has("no_knee"):
 			var k: Vector3 = Grips.place(me, o, "knee", "rh")[0]; me.L.sfx("hit_l", me, .8); me.L.fx.hit(Vector2(k.x, k.y), "l", Vector2(me.face, 0), me.L.pcol(me)); o.rig.react("pain", .4)
 		if q.has("hit") and me.f == float(q.hit[0]) and not me.airgrab:      # a blow on the way (the first of two face slams)
@@ -227,7 +228,7 @@ func _release(me: Fighter, o: Fighter) -> void:
 	var a = AttackData.of(me.who, ("airthrow" if me.airgrab else "throw") + me.tdir)[0].duplicate(); a.damage *= 1.22 if me.powered > 0.0 else 1.0
 	var dir: int = me.face * (-1 if me.tdir == "b" else 1)
 	o.ground = false; o.grab_cd = 45
-	if me.tdir == "b" and not me.airgrab:      # he ends up facing where they went
+	if me.tdir == "b" and not me.airgrab and not me.C.get(me.clip, {}).get("throw", {}).has("path"):      # he ends up facing where they went
 		for w in [me, o]: w.yaw = wrapf(w.yaw + w.spin, -PI, PI); w.spin = 0.0; w.depth = 0.0
 		me.face = -me.face; me.snap = me.shown; me.bt = 0.0; me.bn = 5.0
 	var air: bool = me.airgrab
