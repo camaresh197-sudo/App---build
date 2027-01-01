@@ -1833,6 +1833,7 @@ func _cannon(_L) -> void:
 		if m.mesh == null: continue
 		for s in m.mesh.get_surface_count():
 			var mt = m.get_surface_override_material(s) if m.get_surface_override_material(s) else m.mesh.surface_get_material(s)
+			if mt is ShaderMaterial and mt.has_meta("was"): mt = mt.get_meta("was")      # the toon wrapper keeps the base material
 			if mt is BaseMaterial3D and String(mt.resource_name) in ["mama_body", "mama_head", "mama_acc"]:
 				var tx: Texture2D = (mt as BaseMaterial3D).albedo_texture
 				tex[String(mt.resource_name)] = tx.resource_path if tx != null else ""

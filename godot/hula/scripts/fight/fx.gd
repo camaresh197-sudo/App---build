@@ -128,26 +128,34 @@ func gibs(p: Vector2, dirx: float, gy := -999.0) -> void:
 	var flesh := [Color("d9a07a"), Color("c87f58"), Color("e8b98a"), Color("f0b8c0"), Color("f8f6ff"), Color("ef2a8b"), Color("5f2e14")]
 	var on_ground := gy > -50.0
 	var gp := Vector2(p.x, (gy + .02) if on_ground else p.y)
-	# the puddle and spatter it leaves behind
-	add(H, _3(gp + Vector2(r(-.25, .25), 0), -.25), Vector3.ZERO, 4.2, r(1.35, 1.85), .18, Color("7a0a12", .95), 7, r(0, TAU), 0.0, 0.0, .30)
-	for i in 4: add(H, _3(gp + Vector2(r(-1.0, 1.0), r(-.1, .25)), -.24), Vector3.ZERO, r(2.4, 3.4), r(.30, .58), .12, Color("9a0c16", .92), 7, r(0, TAU), 0.0, 0.0, .34)
+	# a quick puddle and spatter that dries up right after the burst
+	add(H, _3(gp + Vector2(r(-.25, .25), 0), -.25), Vector3.ZERO, 1.1, r(1.35, 1.85), .18, Color("7a0a12", .95), 7, r(0, TAU), 0.0, 0.0, .30)
+	for i in 4: add(H, _3(gp + Vector2(r(-1.0, 1.0), r(-.1, .25)), -.24), Vector3.ZERO, r(.7, 1.0), r(.30, .58), .12, Color("9a0c16", .92), 7, r(0, TAU), 0.0, 0.0, .34)
 	# the red mist
 	for i in 22:
-		add(H, _3(p + Vector2(r(-.25, .25), r(-.25, .25)), r(-.1, .5)), Vector3(r(-3.2, 3.2), r(-.8, 4.2), 0), r(.5, 1.05), r(.24, .52), 1.7, Color(reds[randi() % 4], r(.5, .88)), 0, 0.0, 2.2, -1.5)
+		add(H, _3(p + Vector2(r(-.25, .25), r(-.25, .25)), r(-.1, .5)), Vector3(r(-3.2, 3.2), r(-.8, 4.2), 0), r(.45, .8), r(.24, .52), 1.7, Color(reds[randi() % 4], r(.5, .88)), 0, 0.0, 2.2, -1.5)
 	# spray of droplets
 	for i in 34:
 		var a := (r(-1.1, 1.4) * PI * .5) if i % 3 else r(0, TAU)
 		add(H, _3(p, r(.1, .6)), Vector3(cos(a) * r(2.5, 10.5), sin(a) * r(3.0, 11.5) + 2.5, r(-.3, .3)), r(.4, .9), r(.04, .09), 0.0, reds[randi() % 4], 0, 0.0, 1.5, -24.0)
-	# lumps of meat, bone and cloth
+	# lumps of meat, bone and cloth: they burst out and are gone once they fall back on the stage
 	for i in 30:
 		var a := r(-.35, 1.35) * PI
 		var v := Vector3(cos(a) * r(3.5, 13.5) + dirx * r(.5, 2.5), sin(a) * r(4.5, 15.0) + 2.0, r(-.5, .5))
-		add(H, _3(p, r(0, .7)), v, r(.9, 1.9), r(.12, .34), 0.0, flesh[randi() % flesh.size()].lerp(reds[randi() % 4], r(.05, .65)), 5, r(0, TAU), 1.0, -18.0)
+		add(H, _3(p, r(0, .7)), v, r(.55, 1.0), r(.12, .34), 0.0, flesh[randi() % flesh.size()].lerp(reds[randi() % 4], r(.05, .65)), 5, r(0, TAU), 1.0, -18.0)
 	# ropes of gut trailing everywhere
 	for i in 16:
 		var a := r(-.25, 1.25) * PI
 		var v := Vector3(cos(a) * r(2.5, 9.5) + dirx * r(.5, 2.5), sin(a) * r(3.5, 11.0) + 1.5, r(-.3, .3))
-		add(H, _3(p, r(.1, .6)), v, r(1.0, 1.9), r(.55, .95), .16, reds[randi() % 4].lerp(Color("f06a8a"), r(0.0, .6)), 6, r(-1.2, 1.2), .9, -10.0, r(.32, .55))
+		add(H, _3(p, r(.1, .6)), v, r(.6, 1.05), r(.55, .95), .16, reds[randi() % 4].lerp(Color("f06a8a"), r(0.0, .6)), 6, r(-1.2, 1.2), .9, -10.0, r(.32, .55))
+func clear() -> void:      # wipe every spark, smear, puddle and goo blob at once (stage reset for the win pose)
+	G.clear(); H.clear()
+	if glow: glow.visible_instance_count = 0
+	if haze: haze.visible_instance_count = 0
+	for g in goos:
+		if g != null and is_instance_valid(g): g.queue_free()
+	goos.clear()
+	for rb in ribbons: rb.pts.clear()
 func shot(p: Vector3, d: Vector2) -> void:
 	add(G, p, Vector3.ZERO, .08, .5, 2.0, Color("ffd060"), 3, d.angle()); for i in 5: add(G, p, Vector3(d.x, d.y, 0).rotated(Vector3(0, 0, 1), r(-.4, .4)) * r(4, 10), .15, .06, 0.0, Color("ffb040"), 1, 0.0, 3.0, 0.0, 4.0)
 	add(H, p, Vector3(d.x * 1.5, 1.0, 0), .5, .14, .9, Color(.9, .88, .85, .6), 4)

@@ -29,6 +29,8 @@ const PROJ_HAIRBALL = preload("res://scripts/fight/attacks/cam/hairball.tres")  
 const MamaMoves = preload("res://scripts/fight/moves_mama.gd")
 const Gift = preload("res://scripts/fight/states/gift.gd")      # gift state constants (OFFER_X / OFFER_HOLD)
 const CribScript = preload("res://scripts/fight/crib.gd")
+const BLOB_COL := Color(0.11, 0.08, 0.20)   # toon contact blob: crisp dark-violet ellipse under each grounded fighter
+const BLOB_ALPHA := 0.62
 
 # ---- the contracts the fight hangs on (player_index: his place in `fighters`)
 signal hit_landed(attacker, defender, attack_data)     # a hit got through; attack_data is the AttackData as it hit, charge and all
@@ -194,14 +196,31 @@ func _aim() -> void:
 			if d < bd: bd = d; best = o
 		b.foe = best
 
+static var _blob_cache: ImageTexture
+
+# cel contact-shadow disc: solid inside, a thin anti-aliased rim (no soft gradient), tinted by the material's albedo_color
+static func _blob_tex() -> ImageTexture:
+	if _blob_cache != null:
+		return _blob_cache
+	var n := 128
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var d := Vector2((x + .5) / n - .5, (y + .5) / n - .5).length() * 2.0      # 0 centre .. 1 rim of the unit disc
+			var a := clampf((0.93 - d) / 0.05, 0.0, 1.0)
+			a = a * a * (3.0 - 2.0 * a)
+			img.set_pixel(x, y, Color(1, 1, 1, a))
+	img.generate_mipmaps()
+	_blob_cache = ImageTexture.create_from_image(img)
+	return _blob_cache
+
 func _props() -> void:
-	var bgt := Gradient.new(); bgt.offsets = PackedFloat32Array([0.0, 0.5, 1.0]); bgt.colors = PackedColorArray([Color(0, 0, 0, .30), Color(0, 0, 0, .17), Color(0, 0, 0, 0.0)])
-	var btex := GradientTexture2D.new(); btex.gradient = bgt; btex.width = 128; btex.height = 128; btex.fill = GradientTexture2D.FILL_RADIAL; btex.fill_from = Vector2(.5, .5); btex.fill_to = Vector2(1.0, .5)
+	var btex := _blob_tex()
 	for b in fighters:
 		var col := pcol(b); trails[b.slot] = {}
 		for j in ["LH", "RH", "LF", "RF", "RK"]: trails[b.slot][j] = fx.ribbon(col)
 		var gb := MeshInstance3D.new(); var bpm := PlaneMesh.new(); bpm.size = Vector2(1.1, .8); gb.mesh = bpm; gb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; gb.visible = false
-		var bm := StandardMaterial3D.new(); bm.albedo_color = Color(1, 1, 1, 1); bm.albedo_texture = btex; bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; bm.cull_mode = BaseMaterial3D.CULL_DISABLED; bm.disable_receive_shadows = true; bm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		var bm := StandardMaterial3D.new(); bm.albedo_color = Color(BLOB_COL.r, BLOB_COL.g, BLOB_COL.b, BLOB_ALPHA); bm.albedo_texture = btex; bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; bm.cull_mode = BaseMaterial3D.CULL_DISABLED; bm.disable_receive_shadows = true; bm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 		gb.material_override = bm; world.add_child(gb); ground_m[b.slot] = gb
 		var g := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 1.0; sm.height = 2.0; sm.radial_segments = 32; sm.rings = 16; g.mesh = sm; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.visible = false
 		var s := Shader.new(); s.code = "shader_type spatial;\nrender_mode unshaded, blend_add, depth_draw_never, shadows_disabled;\nuniform vec3 col = vec3(0.3, 0.8, 1.0);\nuniform float hp = 1.0;\nuniform float hit = 0.0;\nvoid fragment(){ float f = pow(1.0 - abs(dot(NORMAL, VIEW)), 1.6); vec2 h = UV * vec2(26.0, 15.0); h.x += step(1.0, mod(h.y, 2.0)) * 0.5; vec2 c = abs(fract(h) - 0.5); float hex = smoothstep(0.40, 0.48, max(c.x, c.y)); vec3 k = mix(vec3(1.0, 0.2, 0.15), col, hp); ALBEDO = k * (0.6 + f * 1.5 + hit); ALPHA = clamp(0.10 + f * 0.75 + hex * 0.16 + hit * 0.4, 0.0, 0.9); }"
@@ -310,7 +329,7 @@ func _ending_vs(_dt: float) -> void:
 	for b in fighters:
 		if b.who == "autori": sfx("autori_win" if winners.has(b) else "autori_lose", b, .95)      # AUTORI's own mariachi win / sad-trumpet lose stings
 	for q in bullets: (q.n as Node).queue_free()
-	bullets = []; _clear_beams(); puke.clear(); clear_item(); clear_gift(); clear_baby()
+	bullets = []; _clear_beams(); puke.clear(); clear_item(); clear_gift(); clear_baby(); fx.clear()
 	for b in fighters:
 		var i := winners.find(b); b.hidden = i < 0
 		if i < 0: b.st = "dead"; continue
@@ -329,7 +348,7 @@ func _ending(dt: float) -> void:
 		if w == hero: for i in range(1, fighters.size() - 1): _bow(fighters[i], Vector2([-2.2, 2.9, -3.9][i - 1], 0))      # the others beside him
 		else: for b in fighters: if b != jake: b.hidden = true; b.st = "dead"
 		for q in bullets: (q.n as Node).queue_free()
-		bullets = []; _clear_beams(); puke.clear(); clear_item(); clear_gift(); clear_baby(); camera.track(1.0, true)
+		bullets = []; _clear_beams(); puke.clear(); clear_item(); clear_gift(); clear_baby(); fx.clear(); camera.track(1.0, true)
 		if w == hero:      # what is left of the console comes back down
 			drop = Node3D.new(); world.add_child(drop); drop.position = Vector3(1.25, 9.0, .5); drop_v = Vector3(0, -4.0, 0); jake.rig.screen("low")
 			for q in [["Visor", Vector3.ZERO], ["Console", Vector3(0, 0, .066)], ["PadL", Vector3(.15, -.02, .05)], ["PadR", Vector3(-.128, 0, .066)]]:
@@ -1030,7 +1049,7 @@ func _dress(dt: float) -> void:
 			if gfade > .02:
 				var gsz: float = float(Roster.of(b.who).scale)
 				gm.visible = true; gm.position = Vector3(b.pos.x, fy + .045, 0.0); gm.scale = Vector3.ONE * (gsz * (1.0 + .45 * (1.0 - gfade)))
-				(gm.material_override as StandardMaterial3D).albedo_color = Color(1, 1, 1, gfade * gfade)
+				(gm.material_override as StandardMaterial3D).albedo_color = Color(BLOB_COL.r, BLOB_COL.g, BLOB_COL.b, BLOB_ALPHA * gfade * gfade)
 		if b.st == "airdodge":      # first one round flash that says only "he dodged"; the line he took is drawn after that
 			if b.f <= 1.0 and not b.mask_lit: b.mask_lit = true; var go := Vector3(b.vel.x, b.vel.y, 0) * .85; var at := Vector3(b._mid().x, b._mid().y, .3); fx.add(fx.G, at, go, .13, .4, 2.6, Color(pcol(b), .7), 2); fx.add(fx.G, at, go, .13, .9, 1.4, Color(pcol(b), .8), 3)      # it goes with him: left behind, it would point the way
 			elif not b.masked() and b.f < 20.0 and b.vel.length() > 2.0 and int(b.f) % 3 == 0: puffs += 1; fx.add(fx.G, Vector3(b.pos.x, b.pos.y + 1.0, -.2), Vector3.ZERO, .22, .7, .2, Color(pcol(b), .28), 0)
