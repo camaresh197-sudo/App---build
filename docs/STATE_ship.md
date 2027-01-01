@@ -16,4 +16,4 @@ User (2027-01-01, verbatim): "I new state select before the fight. This is the n
 
 ## Not done / notes
 - The shop itself does not exist yet in the game; the hatch doorway between the circles is the entrance (visual) on both the stage and the stage-select card.
-- Not pushed yet.
+- Pushed to godot: 327929f2 (rebased onto 65cbadf5; full suite re-run on combined tree: same numbers).
