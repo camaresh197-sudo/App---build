@@ -26,7 +26,7 @@ Verbatim (user, 2027-01-01):
 "Forward smash: thrust a chili dog into them. 10/47"
 On the neutral air: "Foot looks broken. Why isn't he kicking out with the other leg? He's crossing his body and I don't want that", a Mario neutral air GIF "Like that", "His hands shouldnt copy exact. Just the feet"
 
-## Built (2027-01-01; code not pushed)
+## Built and pushed (2027-01-01, user: "push it and test to see if he scores higher")
 Forward tilt = the proposed strap whip, 8/30 (user: "I meant keep the forward tilt as the one you proposed"). Unmentioned forward/back throws built as drafted (gut bounce, strap swing).
 Down tilt 6/26, forward smash 10/47 (chili dog), neutral air 7/24 (front leg out, own hands), forward air 12/40 (palm), back air 8/34 (elbow), bonk, flip kick, chili slam.
 `WHO=jake ... fight vaq` 10/10, nonsmash 0 below tier, play 133, hands 12 (with the whip: 11/11), smoke 0. Other fighters unchanged (`Jm.clips(x, false)`).
