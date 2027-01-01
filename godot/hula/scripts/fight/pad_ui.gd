@@ -23,7 +23,7 @@ var sel_r := Rect2()
 var nav := false
 var ax := Vector2.ZERO
 
-func _init(main) -> void: m = main; font = load("res://fonts/anton.ttf")
+func _init(main) -> void: m = main; font = load("res://fonts/game_font.tres")
 func open(tb := -1) -> void:
 	on = true; wait = []; live = Pad.new(); tab = tb if tb >= 0 else (0 if not Input.get_connected_joypads().is_empty() or not DisplayServer.is_touchscreen_available() else 2); sel = -1
 func close() -> void:

@@ -1,8 +1,11 @@
 extends RefCounted
 # Before the fight: who plays, with what, as whom, and against whom. The mode is a row of tabs at the top; under it the fighters are a row of
-# portrait tiles. Every human player has a real 2D moving hand cursor (analog stick, WASD/arrows, D-pad, mouse, or touch): hovering a portrait
-# previews that fighter; pressing Select (A / Enter / click) locks the cursor on that character; pressing Back (B / Backspace / Esc / right-click)
-# deselects and unlocks the cursor so you can pick another one; pressing Start / A again (or tapping FIGHT!) when all humans are locked launches.
+# portrait tiles. Every seat has a coin: a human cursor always moves freely (analog stick, WASD/arrows, D-pad, mouse, or touch) and starts holding
+# its own coin. Press A on a portrait to drop the coin there: it selects that fighter for the coin's owner. Press A on any resting coin (empty-handed)
+# to pick it up, then press A on another portrait to drop it: that changes the coin owner's fighter. CPU coins can be moved the same way, free of charge.
+# Picking up another human's coin and changing their fighter is secret cheating: if they don't change it back themselves before the fight starts, the
+# thief's fighter is slowed to half speed for its first stock and wears a big CHEATER dunce cap for that first life. Back (B / right-click) takes
+# your own coin back into your hand. Start (or FIGHT! / A when all humans have placed their coins and the cursor is not over a coin) launches.
 const Pad = preload("res://scripts/fight/pad.gd")
 const Roster = preload("res://scripts/fight/roster.gd")
 const MODES := [["practice", "PRACTICE"], ["coop", "ALL VS JAKE"], ["ffa", "FREE-FOR-ALL"], ["teams", "TEAMS"]]
@@ -11,6 +14,11 @@ const N := Roster.MAX_PLAYERS
 const COL_X := [-4.65, -1.55, 1.55, 4.65]
 const CURSOR_SPD := 420.0           # px/s for analog stick / held key cursor glide
 const DEAD := 0.18
+const COIN_R := 11.5                # drawn coin radius (px)
+const COIN_HIT := 19.0              # how close the cursor / finger must be to press A on a resting coin
+const COIN_GAP := 25.0              # spacing between coins resting on the same portrait
+const CHEAT_SPEED := 0.5            # speed multiplier for a cheater's first stock
+
 static var quick := false           # the tests go straight in: one player against Jake
 static var rematch := false         # they have just fought
 static var last := {}               # {mode, seats}: how they sat then
@@ -41,14 +49,23 @@ var _rh := 360.0
 var drag_id := -1
 var drag_seat := -1
 var live_models := false              # only true when qa _portraits() needs 3D rigs in the lobby; normal tile select skips heavy GLB reloads
+var carrying := [-1, -1, -1, -1]      # human cursor i -> seat whose coin it holds (-1 = empty hand)
+var tampered_by := {}                 # victim human seat -> thief human seat (cleared when the victim changes their own fighter)
+var tamper_who := {}                  # victim human seat -> fighter the thief picked for them
 
 func open(level) -> void:
 	L = level; L.phase = "lobby"
-	if last and rematch: mode = last.mode; for i in N: seats[i] = last.seats[i]; if seats[i]: seats[i].ready = false
+	carrying = [-1, -1, -1, -1]; tampered_by = {}; tamper_who = {}
+	if last and rematch: mode = last.mode; for i in N: seats[i] = last.seats[i]; if seats[i]: seats[i].ready = false; seats[i].erase("cheater")
 	if humans().is_empty(): seats[0] = seat("hero", Pad.ANY)
 	stick_vec = {}; keys_held = {}
 	hand_pos = [Vector2(-999, -999), Vector2(-999, -999), Vector2(-999, -999), Vector2(-999, -999)]
 	hand_x = [NAN, NAN, NAN, NAN]; hand_tile = [-1, -1, -1, -1]; hand_pop = [0.0, 0.0, 0.0, 0.0]
+	# every human starts holding their own coin; CPU coins rest on their fighter's portrait
+	for i in N:
+		if seats[i] == null: continue
+		seats[i].ready = false; seats[i].erase("cheater")
+		carrying[i] = i if seats[i].dev != Pad.CPU else -1
 	for who in Roster.LIST: _portrait(who)      # warm 2D portrait textures once so hovering never hitches
 	_layout(L.m._right())
 	for i in N:
@@ -75,7 +92,7 @@ func _key_vec() -> Vector2:
 	return v.normalized() if v.length() > 1.0 else v
 
 func _move_cursor_to(i: int, p: Vector2) -> void:
-	if seats[i] == null or seats[i].dev == Pad.CPU or seats[i].ready: return
+	if seats[i] == null or seats[i].dev == Pad.CPU: return
 	hand_pos[i] = Vector2(clampf(p.x, 14.0, _rw - 14.0), clampf(p.y, 14.0, _rh - 14.0))
 	hand_x[i] = hand_pos[i].x
 	_sync_hover(i)
@@ -88,9 +105,6 @@ func _sync_hover(i: int) -> void:
 	if ti != hand_tile[i]:
 		if ti >= 0 and hand_tile[i] >= 0: hand_pop[i] = maxf(hand_pop[i], 0.55)
 		hand_tile[i] = ti
-	if not seats[i].ready and who != "" and who != seats[i].who:
-		if not (jakes() and not Roster.of(who).coop):
-			seats[i].who = who; hand_pop[i] = maxf(hand_pop[i], 0.7); L.sfx("click", null, .55); _stand(i)
 
 func tick(dt: float) -> void:
 	t += dt; note_t -= dt
@@ -103,15 +117,7 @@ func tick(dt: float) -> void:
 			hand_tile[i] = -1; hand_x[i] = NAN; continue
 		if is_nan(hand_x[i]) or hand_pos[i].x < -100.0:
 			_place_hand_on_who(i)
-		if seats[i].ready:
-			# locked onto the chosen portrait: smoothly settle on its tile and ignore movement
-			var ti: int = keys.find(seats[i].who)
-			if ti >= 0:
-				hand_tile[i] = ti
-				var target := Vector2(float(_tile_cx[ti]), _tile_y + _tile_h * .55)
-				hand_pos[i] = hand_pos[i].lerp(target, 1.0 - exp(-dt * 18.0))
-				hand_x[i] = hand_pos[i].x
-			continue
+		# the cursor is never locked: it always glides with the stick / keys, carrying whatever coin it holds
 		var v := Vector2.ZERO
 		var dev: int = seats[i].dev
 		if dev >= 0:
@@ -152,28 +158,104 @@ func _dress() -> void:
 		var sk := _skin(i); seats[i]["skin"] = sk
 		if models[i] and models[i].skin != sk: models[i].skin = sk; models[i].rig.outfit(sk)
 
+# ---------------------------------------------------------------- coins
+func _coin_holder(owner: int) -> int:      # which human cursor carries this seat's coin (-1 = resting on its portrait)
+	for i in N:
+		if seats[i] and seats[i].dev != Pad.CPU and carrying[i] == owner: return i
+	return -1
+
+func _rest_coin_pos(owner: int) -> Vector2:
+	if seats[owner] == null or _tile_cx.is_empty(): return Vector2(-999, -999)
+	var keys: Array = Roster.LIST.keys()
+	var ti: int = keys.find(seats[owner].who)
+	if ti < 0 or ti >= _tile_cx.size(): return Vector2(-999, -999)
+	var same: Array = []
+	for k in N:
+		if seats[k] and _coin_holder(k) < 0 and seats[k].who == seats[owner].who: same.append(k)
+	var j: int = same.find(owner); var n: int = same.size()
+	return Vector2(float(_tile_cx[ti]) + (float(j) - float(n - 1) * .5) * COIN_GAP, _tile_y + _tile_h - 38.0)
+
+func _coin_at(p: Vector2) -> int:          # nearest resting coin under p, -1 if none
+	var best := -1; var bd := COIN_HIT
+	for k in N:
+		if seats[k] == null or _coin_holder(k) >= 0: continue
+		var d: float = _rest_coin_pos(k).distance_to(p)
+		if d <= bd: bd = d; best = k
+	return best
+
+func _pick_coin(picker: int, owner: int) -> bool:
+	if seats[picker] == null or seats[picker].dev == Pad.CPU: return false
+	if seats[owner] == null or carrying[picker] != -1 or _coin_holder(owner) >= 0: return false
+	carrying[picker] = owner
+	if seats[owner].dev != Pad.CPU: seats[owner].ready = false
+	hand_pop[picker] = maxf(hand_pop[picker], .9); L.sfx("click", null, .8)
+	return true
+
+func _drop_coin(picker: int, who: String) -> bool:
+	var owner: int = carrying[picker]
+	if owner < 0 or seats[owner] == null: carrying[picker] = -1; return false
+	if jakes() and not Roster.of(who).coop:
+		_say("JAKE IS WHO YOU FIGHT HERE"); L.sfx("fall_out", null, .5); return false
+	var old_who: String = seats[owner].who
+	carrying[picker] = -1
+	seats[owner].who = who
+	var is_cpu: bool = seats[owner].dev == Pad.CPU
+	if not is_cpu: seats[owner].ready = true
+	if owner == picker:
+		# the owner moving their own coin: a real change from what a thief picked clears the cheat
+		if tampered_by.has(picker) and who != String(tamper_who.get(picker, who)):
+			tampered_by.erase(picker); tamper_who.erase(picker)
+	elif not is_cpu:
+		# someone else dropped a human's coin on a different fighter: secret tampering until battle starts
+		if old_who != who:
+			tampered_by[owner] = picker; tamper_who[owner] = who
+	if old_who != who: _stand(owner)
+	hand_pop[picker] = maxf(hand_pop[picker], .7); L.sfx("click")
+	return true
+
 # ---------------------------------------------------------------- what they can do
 func join(src: int) -> void:
 	var i := seats.find(null)
 	if i < 0:      # a computer gives up its place
 		for k in N: if seats[k].dev == Pad.CPU: i = k
 	if i < 0: _say("FOUR PLAYERS IS FULL"); return
+	if seats[i] != null: leave(i)
 	hand_x[i] = NAN; hand_tile[i] = -1; hand_pos[i] = Vector2(-999, -999)
-	seats[i] = seat("hero" if jakes() else Roster.names()[i % Roster.names().size()], src, i % 2); L.sfx("respawn"); _stand(i); _place_hand_on_who(i)
-func leave(i: int) -> void: seats[i] = null; hand_x[i] = NAN; hand_tile[i] = -1; hand_pos[i] = Vector2(-999, -999); L.sfx("fall_out", null, .6); _stand(i)
+	seats[i] = seat("hero" if jakes() else Roster.names()[i % Roster.names().size()], src, i % 2)
+	carrying[i] = i; seats[i].ready = false
+	L.sfx("respawn"); _stand(i); _place_hand_on_who(i)
+func leave(i: int) -> void:
+	if seats[i] == null: return
+	# a coin they are holding goes back to its owner's portrait (and re-arms that owner's selection)
+	var held: int = carrying[i]
+	carrying[i] = -1
+	if held >= 0 and held != i and seats[held] and seats[held].dev != Pad.CPU and _coin_holder(held) < 0:
+		seats[held].ready = true
+	# a coin of theirs that somebody else is holding leaves with them
+	for c in N:
+		if carrying[c] == i: carrying[c] = -1
+	if tampered_by.has(i): tampered_by.erase(i); tamper_who.erase(i)
+	for v in tampered_by.keys():
+		if tampered_by[v] == i: tampered_by.erase(v); tamper_who.erase(v)
+	seats[i] = null; hand_x[i] = NAN; hand_tile[i] = -1; hand_pos[i] = Vector2(-999, -999); L.sfx("fall_out", null, .6); _stand(i)
 func add_cpu() -> void:
 	if jakes(): _say("JAKE IS THE COMPUTER'S FIGHTER HERE"); return
 	var i := seats.find(null)
 	if i < 0: for k in N: if seats[k].dev == Pad.CPU: leave(k)
 	if i < 0: return
-	seats[i] = seat("jake" if i % 2 else "hero", Pad.CPU, i % 2); L.sfx("respawn"); _stand(i)
+	seats[i] = seat("jake" if i % 2 else "hero", Pad.CPU, i % 2); carrying[i] = -1; L.sfx("respawn"); _stand(i)
 func swap(i: int, d: int) -> void:
 	if seats[i] == null or seats[i].ready: return
+	var human: bool = seats[i].dev != Pad.CPU
+	if human and carrying[i] != i: return      # left/right only cycles your own fighter while your own coin is in hand
 	var to := Roster.next(seats[i].who, d, jakes())
 	if to == seats[i].who: _say("ONLY ONE FIGHTER TO CHOOSE HERE SO FAR"); return
-	seats[i].who = to; L.sfx("click"); _stand(i)
-	if seats[i].dev != Pad.CPU: _place_hand_on_who(i); hand_pop[i] = 1.0
-# move cursor onto a tile and preview that fighter (does not lock yet; call select() or click-lock to lock)
+	seats[i].who = to
+	if human and tampered_by.has(i) and to != String(tamper_who.get(i, to)):
+		tampered_by.erase(i); tamper_who.erase(i)
+	L.sfx("click"); _stand(i)
+	if human: _place_hand_on_who(i); hand_pop[i] = 1.0
+# move cursor onto a tile and preview that fighter (does not place a coin; call select_at_cursor() / release a touch to place it)
 func pick(i: int, who: String) -> void:
 	if seats[i] == null or seats[i].ready: return
 	if jakes() and not Roster.of(who).coop: _say("JAKE IS WHO YOU FIGHT HERE"); L.sfx("fall_out", null, .5); return
@@ -183,67 +265,98 @@ func pick(i: int, who: String) -> void:
 		hand_pos[i] = Vector2(float(_tile_cx[ti]), _tile_y + _tile_h * .55)
 		hand_x[i] = hand_pos[i].x; hand_tile[i] = ti
 	if who == seats[i].who: hand_pop[i] = 1.0; return
-	seats[i].who = who; hand_pop[i] = 1.0; L.sfx("click"); _stand(i)
+	seats[i].who = who; hand_pop[i] = 1.0
+	if tampered_by.has(i) and who != String(tamper_who.get(i, who)):
+		tampered_by.erase(i); tamper_who.erase(i)
+	L.sfx("click"); _stand(i)
 func team(i: int) -> void:
 	if mode == "teams" and not seats[i].ready: seats[i].team = 1 - int(seats[i].team); L.sfx("click"); _dress()
 func set_mode(k: String) -> void:
 	if k == mode: return
-	mode = k; L.sfx("click"); for q in seats: if q: q.ready = false
+	mode = k; L.sfx("click")
+	for i in N:
+		if seats[i]:
+			seats[i].ready = false; seats[i].erase("cheater")
+			carrying[i] = i if seats[i].dev != Pad.CPU else -1
+	tampered_by = {}; tamper_who = {}
 	if jakes(): for i in N: if seats[i] and seats[i].dev == Pad.CPU: leave(i)
 	for i in N:
-		if seats[i] and jakes() and not Roster.of(seats[i].who).coop: _stand(i); _place_hand_on_who(i)
+		if seats[i] and jakes() and not Roster.of(seats[i].who).coop:
+			_stand(i); _place_hand_on_who(i)
 	_dress()
 	if not jakes() and humans().size() == 1 and cpus().is_empty(): add_cpu()
 func _turn_mode(d: int) -> void:
 	var i := 0
 	for k in MODES.size(): if MODES[k][0] == mode: i = k
 	set_mode(MODES[posmod(i + d, MODES.size())][0])
+func _return_coin(i: int) -> void:      # put the coin in hand back on its owner's portrait, selection unchanged
+	if seats[i] == null or carrying[i] < 0: return
+	var owner: int = carrying[i]; carrying[i] = -1
+	if seats[owner] and seats[owner].dev != Pad.CPU and _coin_holder(owner) < 0: seats[owner].ready = true
+	hand_pop[i] = maxf(hand_pop[i], .8); L.sfx("click")
 func _finger(i: int) -> void:      # his READY / FIGHT / DESELECT button, pressed on the screen
 	if seats[i] == null: return
 	if seats[i].dev == Pad.ANY and humans().size() > 1: seats[i].dev = Pad.LOCAL
-	if seats[i].ready:
-		if all_locked(): try_start()
-		else: deselect(i)
-	else:
-		lock_seat(i)
-func lock_seat(i: int) -> void:
-	if seats[i] == null or seats[i].ready: return
-	seats[i].ready = true; hand_pop[i] = 1.0; _place_hand_on_who(i); L.sfx("count")
-func deselect(i: int) -> void:
-	if seats[i] == null or not seats[i].ready: return
-	seats[i].ready = false; hand_pop[i] = 0.8; L.sfx("click")
-func select_at_cursor(i: int) -> void:
-	if seats[i] == null: return
-	if seats[i].ready:
-		if all_locked(): try_start()
-		return
-	var mk := _mode_at(hand_pos[i])
-	if mk != "": set_mode(mk); return
-	var who := _tile_who(hand_pos[i])
-	if who != "":
-		if jakes() and not Roster.of(who).coop: _say("JAKE IS WHO YOU FIGHT HERE"); L.sfx("fall_out", null, .5); return
-		if seats[i].who != who: seats[i].who = who; _stand(i)
-		lock_seat(i)
-		return
-	# if cursor is over a bottom button, activate it
-	for q in tapped:
-		if (q[0] as Rect2).has_point(hand_pos[i]): (q[1] as Callable).call(); return
-	_say("MOVE THE HAND OVER A FIGHTER TO SELECT"); L.sfx("fall_out", null, .4)
-func ready(i: int) -> void:
-	if seats[i] == null: return
-	if seats[i].ready:
+	if seats[i].ready and carrying[i] < 0:
 		if all_locked(): try_start()
 		else: deselect(i)
 	else:
 		select_at_cursor(i)
+func lock_seat(i: int) -> void:      # place the coin in hand on the portrait under the cursor
+	if seats[i] == null or seats[i].ready or carrying[i] < 0: return
+	var who := _tile_who(hand_pos[i])
+	if who != "": _drop_coin(i, who)
+func deselect(i: int) -> void:
+	if seats[i] == null or seats[i].dev == Pad.CPU: return
+	if carrying[i] >= 0: _return_coin(i); return
+	if not seats[i].ready: return
+	# take your own coin back into your hand (the cursor stays free)
+	if _coin_holder(i) < 0:
+		carrying[i] = i; seats[i].ready = false; hand_pop[i] = 0.8; L.sfx("click")
+func select_at_cursor(i: int) -> void:
+	if seats[i] == null: return
+	var p: Vector2 = hand_pos[i]
+	var mk := _mode_at(p)
+	if mk != "": set_mode(mk); return
+	var who := _tile_who(p)
+	if carrying[i] >= 0:
+		if who != "": _drop_coin(i, who); return
+		_say("DROP THE COIN ON A FIGHTER"); L.sfx("fall_out", null, .4); return
+	# empty hand: A on a resting coin picks it up
+	var ci := _coin_at(p)
+	if ci >= 0: _pick_coin(i, ci); return
+	if who != "":
+		if all_locked(): try_start(); return
+		_say("PRESS A ON A COIN TO PICK IT UP"); L.sfx("fall_out", null, .4); return
+	# if cursor is over a bottom button, activate it
+	for q in tapped:
+		if (q[0] as Rect2).has_point(p): (q[1] as Callable).call(); return
+	_say("PLACE YOUR COIN ON A FIGHTER"); L.sfx("fall_out", null, .4)
+func ready(i: int) -> void:
+	if seats[i] == null: return
+	select_at_cursor(i)
 func try_start() -> void:
 	if humans().any(func(q): return not q.ready): return
 	var why := ""; var all := seats.filter(func(q): return q != null)
 	if not jakes() and all.size() < 2: why = "NOBODY TO FIGHT: ADD A COMPUTER OR ANOTHER PLAYER"
 	elif mode == "teams" and all.all(func(q): return q.team == all[0].team): why = "BOTH TEAMS NEED SOMEBODY"
-	if why: _say(why); for q in humans(): q.ready = false
+	if why:
+		_say(why)
+		for i in N:
+			if seats[i] and seats[i].dev != Pad.CPU:
+				if carrying[i] >= 0: _return_coin(i)
+				if seats[i].ready: deselect(i)
 	else: go()
 func go() -> void:
+	for i in N:
+		if seats[i]: seats[i].erase("cheater")
+	# secret penalty: the thief who moved another human's coin walks out with it if that human never changed it back themselves
+	for victim in tampered_by.keys():
+		var thief: int = int(tampered_by[victim])
+		if seats[victim] == null or seats[thief] == null: continue
+		if thief == victim or seats[thief].dev == Pad.CPU or seats[victim].dev == Pad.CPU: continue
+		if seats[victim].who == String(tamper_who.get(victim, "")):
+			seats[thief]["cheater"] = true
 	last = {"mode": mode, "seats": seats.duplicate()}; var them := []; var ready_ := []
 	for i in N: if seats[i]: them.append(seats[i]); ready_.append(models[i])
 	var h := humans()
@@ -310,11 +423,11 @@ func right_click() -> void:
 				deselect(i); return
 func tap(p: Vector2) -> void:
 	for q in tapped: if (q[0] as Rect2).has_point(p): (q[1] as Callable).call(); return
-# the hand on the touch screen / mouse: the screen's own player (or the first pad-less one) still choosing
+# the hand on the touch screen / mouse: the screen's own player (or the first pad-less one); the cursor is never locked
 func touch_seat() -> int:
 	for dev in [Pad.LOCAL, Pad.ANY]:
 		for i in N:
-			if seats[i] and seats[i].dev == dev and not seats[i].ready: return i
+			if seats[i] and seats[i].dev == dev: return i
 	return -1
 func _fit(s: String, size: int, room: float) -> int:      # a long name is set smaller, not spilled over the next tile
 	var w: float = L.font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
@@ -327,20 +440,24 @@ func _mode_at(p: Vector2) -> String:
 	for q in mode_hit:
 		if (q[0] as Rect2).has_point(p): return q[1]
 	return ""
-# a finger / click: press on a button taps it, press / drag on portraits moves the cursor & previews, releasing on a portrait locks it!
+# a finger / click: press on a button taps it; press / drag on portraits moves the free cursor (an empty hand grips a resting coin right away),
+# and releasing over a portrait drops whatever coin the cursor holds there (selecting that fighter for the coin's owner)
 func touch(e: InputEvent, pos: Vector2) -> void:
 	if e is InputEventScreenTouch:
 		if e.pressed:
 			drag_id = e.index; drag_seat = touch_seat(); var who := _tile_who(pos)
 			if who != "":
-				if drag_seat >= 0: _move_cursor_to(drag_seat, pos); hand_pop[drag_seat] = 1.0
+				if drag_seat >= 0:
+					_move_cursor_to(drag_seat, pos); hand_pop[drag_seat] = maxf(hand_pop[drag_seat], .5)
+					if carrying[drag_seat] == -1:
+						var ci := _coin_at(pos)
+						if ci >= 0: _pick_coin(drag_seat, ci)
 				return
 			drag_seat = -1; tap(pos)
 		elif e.index == drag_id:
-			if drag_seat >= 0 and seats[drag_seat] and not seats[drag_seat].ready:
+			if drag_seat >= 0 and seats[drag_seat] and carrying[drag_seat] >= 0:
 				var who := _tile_who(hand_pos[drag_seat])
-				if who != "" and not (jakes() and not Roster.of(who).coop):
-					lock_seat(drag_seat)
+				if who != "": _drop_coin(drag_seat, who)
 			drag_id = -1; drag_seat = -1
 	elif e is InputEventScreenDrag and e.index == drag_id and drag_seat >= 0:
 		_move_cursor_to(drag_seat, pos)
@@ -406,14 +523,57 @@ func _hand(p: Vector2, col: Color, s := 1.0, pop := 0.0, locked := false, tag :=
 		m.draw_line(p + Vector2(8.3, 17.6) * s, p + Vector2(8.0, 23.2) * s, Color(.60, .55, .60, .8), 1.2 * s, true)
 	if tag != "":
 		L.txt(p + Vector2(2.0, 26.5 if locked else 35.0) * s, tag, 9, Color(.06, .02, .10), 1, 0)
+# a coin: silver milled-edge coin with a beaded rim and a plain face, each player/CPU slightly tinted
+func _coin_tint(owner: int) -> Color:
+	var q: Dictionary = seats[owner]
+	var base := Color("c9cdd4")
+	var col: Color = Color(.52, .56, .66) if q.dev == Pad.CPU else (Roster.TEAM[q.team] if mode == "teams" else Roster.COL[owner])
+	return base.lerp(col, .26 if q.dev == Pad.CPU else .22)
+func _coin_icon(p: Vector2, owner: int, s := 1.0, glow := false) -> void:
+	var m = L.m
+	var q: Dictionary = seats[owner]
+	var cpu: bool = q.dev == Pad.CPU
+	var col := _coin_tint(owner)
+	var lit := col.lightened(.45); var dim := col.darkened(.48)
+	if glow: m.draw_circle(p + Vector2(0, 1.5) * s, (COIN_R + 4.5) * s, Color(.04, .02, .08, .35))
+	m.draw_circle(p + Vector2(1.2, 2.2) * s, (COIN_R + 1.2) * s, Color(0, 0, 0, .45))
+	# milled edge: alternating light/dark ridges around the rim
+	m.draw_circle(p, (COIN_R + 0.4) * s, dim)
+	var n := 32
+	for i in n:
+		var a := TAU * float(i) / float(n)
+		var c := cos(a); var sn := sin(a)
+		m.draw_line(p + Vector2(c, sn) * (COIN_R - 1.3) * s, p + Vector2(c, sn) * (COIN_R + 0.1) * s, lit if i % 2 == 0 else dim, 1.15 * s, true)
+	# raised rim band and inner face
+	m.draw_circle(p, (COIN_R - 1.4) * s, col.darkened(.12))
+	m.draw_arc(p, (COIN_R - 2.3) * s, PI * 1.05, PI * 1.82, 12, lit, 1.1 * s, true)
+	m.draw_circle(p, (COIN_R - 3.0) * s, col.lightened(.16))
+	# beaded ring just inside the rim
+	var beads := 16
+	for i in beads:
+		var a := TAU * float(i) / float(beads) + PI / float(beads)
+		var bp := p + Vector2(cos(a), sin(a)) * (COIN_R - 4.1) * s
+		m.draw_circle(bp, 1.15 * s, dim)
+		m.draw_circle(bp, 0.8 * s, lit)
+	# plain face with a soft highlight arc
+	m.draw_circle(p, (COIN_R - 5.4) * s, col.lightened(.24))
+	m.draw_arc(p, (COIN_R - 7.0) * s, PI * 1.08, PI * 1.72, 10, Color(1, 1, 1, .55), 1.1 * s, true)
+	var tag: String = "CPU" if cpu else "P%d" % (owner + 1)
+	L.txt(p + Vector2(0, 2.8 * s), tag, 7 if cpu else 8, dim.darkened(.30), 1, 0)
+# coins resting on their owners' portraits (carried coins are drawn in the cursor hand)
+func _coins() -> void:
+	for k in N:
+		if seats[k] == null: continue
+		if _coin_holder(k) < 0: _coin_icon(_rest_coin_pos(k), k, 1.0, true)
 func _hands() -> void:
 	for s in N:
 		if seats[s] == null or seats[s].dev == Pad.CPU: continue
 		if is_nan(hand_x[s]) or hand_pos[s].x < -100.0: _place_hand_on_who(s)
 		var col: Color = Roster.TEAM[seats[s].team] if mode == "teams" else Roster.COL[s]
-		var locked: bool = bool(seats[s].ready)
-		var bob := 0.0 if locked else sin(t * 3.8 + s * 1.7) * 1.5
-		_hand(hand_pos[s] + Vector2(0.0, bob), col, 0.94, hand_pop[s], locked, "P%d" % (s + 1))
+		var bob := sin(t * 3.8 + s * 1.7) * 1.5
+		var hp: Vector2 = hand_pos[s] + Vector2(0.0, bob)
+		_hand(hp, col, 0.94, hand_pop[s], false, "P%d" % (s + 1))
+		if carrying[s] >= 0: _coin_icon(hp + Vector2(-14.0, 17.0) * 0.94, carrying[s], 1.05, true)
 # one portrait tile: tinted body, the face, the nameplate, the badges of who stands on it; dimmed with a padlock if the mode does not allow him
 func _tile(k: int, who: String, r: Rect2) -> void:
 	var m = L.m; var accent: Color = TILE_COL.get(who, Color(String(Roster.of(who).get("col", "ffcf3a"))))
@@ -514,5 +674,5 @@ func draw(R: float, H: float) -> void:
 				var pulse := .75 + .25 * sin(t * 6.0)
 				_box(br, Color(side, pulse)); L.txt(br.get_center() + Vector2(0, 6), "SELECT" if touch else "A: SELECT", 14, Color(.06, .03, .10), 1, 0)
 				if mine: _press(br, _finger.bind(i))
-	_hands()
-	if not touch: L.txt(Vector2(R * .5, H - 3), "STICK / MOUSE: MOVE HAND     A / CLICK: LOCK FIGHTER     B / BACKSPACE: DESELECT     START: FIGHT     LB / RB: MODE     Y: +CPU", 10, Color(1, 1, 1, .6), 1, 2)
+	_coins(); _hands()
+	if not touch: L.txt(Vector2(R * .5, H - 3), "STICK / MOUSE: MOVE HAND     A: DROP COIN ON FIGHTER / PICK UP COIN     B: TAKE BACK COIN     START: FIGHT     LB / RB: MODE     Y: +CPU", 10, Color(1, 1, 1, .6), 1, 2)

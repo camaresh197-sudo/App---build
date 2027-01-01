@@ -256,6 +256,8 @@ var gift_phase := ""            # "run" to her, then "offer" the cone
 var gift_f := 0.0
 var glide_t := 0.0              # frames left of a glide after an up special that carries "glide" (states/glide.gd)
 var glide_cfg: Dictionary = {}  # its numbers: len, fall, speed, acc, min
+var cheater := false            # secret lobby penalty: stole another human's coin and they never changed it back
+var dunce: Node3D = null        # the big CHEATER dunce hat that hangs over his head on his first life
 
 func setup(level, n: String, r, moves) -> void:      # call once he is in the tree
 	L = level; who = n; name = n.capitalize(); rig = r; C = preload("res://scripts/fight/roster.gd").clips(n); ST = moves.STATS.duplicate(); moves_script = moves
@@ -268,7 +270,7 @@ func nm(n: String) -> String:      # facing left the pose is mirrored, so what t
 	if face > 0: return n
 	if n.begins_with("Gun"): return "GunL" if n == "GunR" else "GunR"
 	return ("R" if n[0] == "L" else "L") + n[1] if n in ["LH", "RH", "LF", "RF", "LK", "RK", "LE", "RE"] else n
-func spd() -> float: return (1.16 if powered > 0.0 else 1.0) * (1.3 if laced > 0.0 else 1.0) * (1.0 - .42 * gut)
+func spd() -> float: return (1.16 if powered > 0.0 else 1.0) * (1.3 if laced > 0.0 else 1.0) * (1.0 - .42 * gut) * (0.5 if cheater and stocks == lives else 1.0)
 func hop() -> float: return 1.0 - .30 * gut      # take-off speed: at 100% fat he gets half as high
 func _hasted(m: String) -> bool: return not (m.begins_with("jab") or m == "nair")      # user: "don't touch his nair"
 func weight() -> float: return ST.weight * (1.12 if powered > 0.0 else 1.0) * (1.0 + .30 * gut)      # Jake: 90, up to 117 when he is full (Patrick, the heaviest, is 124)

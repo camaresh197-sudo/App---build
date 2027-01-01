@@ -52,7 +52,7 @@ const BLAST := Rect2(-19.56, -13.68, 39.12, 38.83)      # Melee Battlefield blas
 var rng := RandomNumberGenerator.new()      # the fight's own dice: the faces roll the engine's on the clock
 var camera                              # camera_rig.gd
 var owed := 0.0                           # fight time not yet posed
-const FONT := "res://fonts/anton.ttf"
+const FONT := "res://fonts/game_font.tres"
 var m
 var first_person := true
 var vp: SubViewport
@@ -131,7 +131,7 @@ func _ready() -> void:
 func enlist(q: Dictionary, i: int) -> Object:
 	var rg = Roster.rig(q.who); world.add_child(rg); rg.build(self); rg.scale = Vector3.ONE * float(Roster.of(q.who).scale)
 	var b = FighterScene.instantiate(); world.add_child(b); b.setup(self, q.who, rg, Roster.moves(q.who))
-	b.slot = i; b.seat = int(q.get("seat", i)); b.human = q.dev != Pad.CPU; b.team = int(q.get("team", i)); b.skin = int(q.get("skin", 0)); rg.outfit(b.skin); Toon.apply(rg, "default"); return b
+	b.slot = i; b.seat = int(q.get("seat", i)); b.human = q.dev != Pad.CPU; b.team = int(q.get("team", i)); b.skin = int(q.get("skin", 0)); b.cheater = bool(q.get("cheater", false)); rg.outfit(b.skin); Toon.apply(rg, "default"); return b
 
 # seats: what the lobby hands over, in order [{who, dev, team, seat, skin}]. ready: their fighters if they are standing there already
 func begin(how: String, seats: Array, ready := []) -> void:
@@ -143,7 +143,7 @@ func begin(how: String, seats: Array, ready := []) -> void:
 	fighters = []; pads = []; brains = []; pad = null; solo = them.size() == 2 and mode == "coop"
 	for i in them.size():
 		var q: Dictionary = them[i]; var b = ready[i] if i < ready.size() and ready[i] != null else enlist(q, i)
-		b.slot = i; b.seat = int(q.get("seat", i)); b.team = int(q.team); fighters.append(b); bump[i] = 0.0
+		b.slot = i; b.seat = int(q.get("seat", i)); b.team = int(q.team); b.cheater = bool(q.get("cheater", false)); fighters.append(b); bump[i] = 0.0
 		var pd = null
 		if b.human: pd = Pad.new(int(q.dev)); if pad == null or pd.only == Pad.LOCAL: pad = pd
 		pads.append(pd)
@@ -1057,7 +1057,26 @@ func _dress(dt: float) -> void:
 		if b.st in ["dodge", "roll"] and b.inv > 0 and int(clock * 60.0) % 4 == 0: fx.add(fx.G, Vector3(b.pos.x, b.pos.y + 1.0, -.2), Vector3.ZERO, .2, .75, .2, Color(pcol(b), .28), 0)
 		b.rig.tilt.visible = not (b.inv > 0 and b.st in ["air", "idle", "walk", "run", "dash"] and phase == "fight" and int(clock * 20.0) % 2 == 0)
 		b.rig.dress(b, self, dt)
+		# the secret lobby cheat mark: a big dunce cap only on his very first stock / first life
+		if b.cheater:
+			var hn := _dunce_hat(b)
+			var on: bool = b.stocks == b.lives and b.stocks > 0 and not b.hidden and b.st != "dead"
+			hn.visible = on
+			if on:
+				var hd: Vector3 = b.rig.pts.get("HD", Vector3(b.pos.x, b.pos.y + 1.5, 0.0))
+				var sc: float = float(Roster.of(b.who).scale)
+				hn.position = hd + Vector3(0.0, 0.30 * sc, 0.02)
+				hn.rotation = Vector3(0.10 * sin(clock * 2.2 + b.slot), 0.0, 0.12 * sin(clock * 1.8 + b.slot))
 	puke.show_all()
+
+func _dunce_hat(b) -> Node3D:
+	if b.dunce != null: return b.dunce
+	var n := Node3D.new(); world.add_child(n)
+	var mat := StandardMaterial3D.new(); mat.albedo_color = Color("ffb52e"); mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var cone := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.02; cm.bottom_radius = 0.34; cm.height = 0.66; cm.radial_segments = 18; cm.rings = 2; cone.mesh = cm; cone.material_override = mat; cone.position = Vector3(0.0, 0.34, 0.0); n.add_child(cone)
+	var brim := MeshInstance3D.new(); var bm := CylinderMesh.new(); bm.top_radius = 0.46; bm.bottom_radius = 0.46; bm.height = 0.055; bm.radial_segments = 20; brim.mesh = bm; brim.material_override = mat; brim.position = Vector3(0.0, 0.02, 0.0); n.add_child(brim)
+	var lab := Label3D.new(); lab.text = "CHEATER"; lab.font_size = 72; lab.pixel_size = 0.0055; lab.outline_size = 16; lab.modulate = Color("d0152b"); lab.outline_modulate = Color.WHITE; lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; lab.no_depth_test = true; lab.position = Vector3(0.0, 0.36, 0.0); n.add_child(lab)
+	b.dunce = n; return n
 
 # ---------------------------------------------------------------- input
 func _input(e: InputEvent) -> void:
