@@ -1065,17 +1065,17 @@ func _dress(dt: float) -> void:
 			if on:
 				var hd: Vector3 = b.rig.pts.get("HD", Vector3(b.pos.x, b.pos.y + 1.5, 0.0))
 				var sc: float = float(Roster.of(b.who).scale)
-				hn.position = hd + Vector3(0.0, 0.30 * sc, 0.02)
+				hn.position = hd + Vector3(0.0, 0.40 * sc, 0.30)
 				hn.rotation = Vector3(0.10 * sin(clock * 2.2 + b.slot), 0.0, 0.12 * sin(clock * 1.8 + b.slot))
 	puke.show_all()
 
 func _dunce_hat(b) -> Node3D:
 	if b.dunce != null: return b.dunce
 	var n := Node3D.new(); world.add_child(n)
-	var mat := StandardMaterial3D.new(); mat.albedo_color = Color("ffb52e"); mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var cone := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.02; cm.bottom_radius = 0.34; cm.height = 0.66; cm.radial_segments = 18; cm.rings = 2; cone.mesh = cm; cone.material_override = mat; cone.position = Vector3(0.0, 0.34, 0.0); n.add_child(cone)
-	var brim := MeshInstance3D.new(); var bm := CylinderMesh.new(); bm.top_radius = 0.46; bm.bottom_radius = 0.46; bm.height = 0.055; bm.radial_segments = 20; brim.mesh = bm; brim.material_override = mat; brim.position = Vector3(0.0, 0.02, 0.0); n.add_child(brim)
-	var lab := Label3D.new(); lab.text = "CHEATER"; lab.font_size = 72; lab.pixel_size = 0.0055; lab.outline_size = 16; lab.modulate = Color("d0152b"); lab.outline_modulate = Color.WHITE; lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; lab.no_depth_test = true; lab.position = Vector3(0.0, 0.36, 0.0); n.add_child(lab)
+	# a proper white paper dunce cap: tall plain cone with DUNCE stacked down the front in black serif letters
+	var mat := StandardMaterial3D.new(); mat.albedo_color = Color("ece9e2"); mat.roughness = 0.95; mat.cull_mode = BaseMaterial3D.CULL_DISABLED; mat.no_depth_test = true
+	var cone := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.012; cm.bottom_radius = 0.42; cm.height = 1.15; cm.radial_segments = 24; cm.rings = 4; cone.mesh = cm; cone.material_override = mat; cone.position = Vector3(0.0, 0.575, 0.0); n.add_child(cone)
+	var lab := Label3D.new(); lab.text = "D\nU\nN\nC\nE"; lab.font = load("res://fonts/tinos_bold.ttf"); lab.font_size = 80; lab.line_spacing = -14.0; lab.pixel_size = 0.00245; lab.outline_size = 0; lab.modulate = Color("131313"); lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED; lab.no_depth_test = true; lab.position = Vector3(0.0, 0.58, 0.10); n.add_child(lab)
 	b.dunce = n; return n
 
 # ---------------------------------------------------------------- input
