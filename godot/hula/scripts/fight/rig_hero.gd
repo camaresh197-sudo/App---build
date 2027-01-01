@@ -12,6 +12,8 @@ var pts := {}              # joint -> world position, filled by apply()
 var _hs := Vector4.ZERO    # hair and hat springs: hair back, hair side, hat nod, hat lean
 var _hv := Vector4.ZERO
 var hoop: Node3D
+var hat_held := ""      # "LH"/"RH": the sombrero is off his head and in that hand (moves with "hat")
+var corkscrew := 0.0   # rad round his own long axis (moves with "spin")
 var glow: Array = []
 var solid: Array = []      # the other one's body while they are in a grab (grips.gd): his arms stay out of it
 var grip := {}             # channel of a hand (18, 21) -> [world place it holds, how firmly 0..1]
@@ -36,7 +38,7 @@ func _rel(nd: Node3D) -> Transform3D:      # the node in the root's frame
 
 func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
 	var j: Dictionary = h.j; var root: Node3D = h.root
-	tilt.basis = Basis.from_euler(Vector3(a[15], a[16], a[17]), EULER_ORDER_YXZ)
+	tilt.basis = Basis.from_euler(Vector3(a[15], a[16], a[17]), EULER_ORDER_YXZ) * Basis(Vector3.UP, corkscrew)
 	var sy := clampf(a[41], 0.6, 1.5); tilt.scale = Vector3(1.0 / sqrt(sy), sy, 1.0 / sqrt(sy)); tilt.position.y = MID * sy + a[42]
 	root.rotation = Vector3.ZERO; root.position = Vector3(0, -MID, 0)
 	var pel: Node3D = j.pelvis
@@ -88,8 +90,12 @@ func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
 			if out.length() < .003: break
 			hv += gi * out / (ARM * 2.0)
 		h._hand_web(sd)
+	if hat_held != "": _hat_in_hand()
 	h.face_update(); h._rig_sync(); h._neck_skin_sync()
+	if hat_held != "" and h.fit_top: h.fit_top.visible = true; h.fit_top.layers = 1      # his hair shows while the hat is off
 	_points()
+	if hat_held != "": pts["HT"] = (h.j.hat as Node3D).global_position
+	else: pts.erase("HT")
 
 func _solve(sd: String, s: float, hv: Vector3, out: float) -> void:
 	var j: Dictionary = h.j; var cl: Node3D = j["clav_" + sd]; var ct := _rel(cl); var sh: Node3D = j["shoulder_" + sd]; var sp0 := ct * sh.position
@@ -104,7 +110,7 @@ func _solve(sd: String, s: float, hv: Vector3, out: float) -> void:
 func _arm(sd: String, s: float, hv: Vector3, out: float) -> void:
 	_solve(sd, s, hv, out)
 	var hat: Node3D = h.j.hat
-	if not hat.visible: return
+	if not hat.visible or hat_held != "": return
 	var bs := hat.global_basis.get_scale(); var sc := minf(bs.x, minf(bs.y, bs.z))
 	var keep := BRIM_GAP / sc
 	if h._arm_gap(sd, hat, sc) >= keep: return
@@ -116,6 +122,12 @@ func _arm(sd: String, s: float, hv: Vector3, out: float) -> void:
 		if h._arm_gap(sd, hat, sc) >= keep: hi = k
 		else: lo = k
 	_solve(sd, s, hv.lerp(wide, hi * 2.0) if hi < 0.5 else wide.lerp(low, hi * 2.0 - 1.0), out)
+
+# the sombrero held by the brim, crown forward, just past the knuckles
+func _hat_in_hand() -> void:
+	var hat: Node3D = h.j.hat; var k: Node3D = h.j["fh1_" + ("r" if hat_held == "LH" else "l")]
+	var sc := hat.global_basis.get_scale(); var rb: Basis = h.root.global_basis.orthonormalized()
+	hat.global_transform = Transform3D((rb * Basis(Vector3.RIGHT, 1.25)).scaled_local(sc), k.global_position + rb * Vector3(0, .02, .20))
 
 # the hair and the hat are thrown about by how fast he moves
 func _hair(dt: float, vel: Vector3, cb: Basis) -> void:

@@ -9,8 +9,9 @@ static var STATS: Dictionary = Hero.STATS.merged({"voice": 1.02, "h": 2.15, "w":
 		"vox_taunt": "autori_v_taunt", "vox_hurt": "autori_v_ay", "vox_ko": "autori_v_ko", "vox_power": "autori_v_aguas"}, true)
 
 static func clips() -> Dictionary:
-	var o: Dictionary = Hero.clips()
+	var o: Dictionary = Hero.clips(false)      # the moves from before the vaquero got his own (2027-01-01); Autori's own come when it is their turn
 	var S := Hero.stance()
+	for m in ["jab1", "jab2", "jab3", "ftilt", "utilt", "dtilt", "dashatk"]: o[m]["hit"] = AttackData.of("autori", m)      # their own numbers, which are the old ones
 	o.crouch = preload("res://scripts/fight/duck.gd").crouch(S)
 	o.cjab = preload("res://scripts/fight/duck.gd").jab(S)
 	o.cjab["hit"] = AttackData.of("autori", "cjab")

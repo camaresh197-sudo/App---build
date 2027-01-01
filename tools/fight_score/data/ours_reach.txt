@@ -1,8 +1,8 @@
-REACH hero jab1 1.354 0.000 1.691 0.340 4
-REACH hero ftilt 1.312 0.000 1.356 0.460 8
-REACH hero utilt 0.794 0.212 2.768 0.460 4
-REACH hero dtilt 1.206 0.000 0.622 0.420 6
-REACH hero dashatk 0.966 0.077 1.407 0.520 7
+REACH hero jab1 1.291 0.000 1.040 0.380 3
+REACH hero ftilt 1.820 0.000 1.854 0.520 5
+REACH hero utilt 1.305 0.498 2.706 0.500 6
+REACH hero dtilt 1.337 0.000 0.967 0.480 6
+REACH hero dashatk 1.402 0.000 1.763 0.580 12
 REACH hero fsmash 2.020 0.000 1.582 0.580 17
 REACH hero usmash 1.489 0.879 3.071 0.600 13
 REACH hero dsmash 1.388 1.394 2.399 0.520 12

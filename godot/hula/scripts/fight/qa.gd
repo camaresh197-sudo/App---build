@@ -63,6 +63,7 @@ func run(a: Array, main) -> void:
 		"mamass": await _mamass(L)
 		"jeffb": await _jeffb(L)
 		"jakejab": await _jakejab(L)
+		"vaq": await _vaq(L, int(a[4]) if a.size() > 4 else 0)
 		"gait": await preload("res://scripts/fight/qa_gait.gd").run(self, L, a.size() > 4)
 		"strut": await preload("res://scripts/fight/qa_gait.gd").solo(self, L, a.size() > 4)
 		"kopct": preload("res://scripts/fight/qa_ko.gd").run(self, L)
@@ -1914,3 +1915,20 @@ func _reach() -> void:
 					var x: float = (b.rig.pts[at].x - b.pos.x) * b.face; var r: float = q[1].radius
 					front = maxf(front, x + r); back = maxf(back, r - x); up = maxf(up, b.rig.pts[at].y - b.pos.y + r); big = maxf(big, r)
 			print("REACH %s %s %.3f %.3f %.3f %.3f %d" % [w, mv, front, back, up, big, first])
+
+# the vaquero's own attacks: first hit frame and first actionable frame as the user gave them; "OUT 0 fight vaq 2" also takes a picture every 2nd frame
+func _vaq(L, every: int) -> void:
+	_au_clocks = []; _au_n = 0
+	_au_seat(L, [{"who": "hero", "dev": Pad_.ANY, "team": 0, "seat": 0, "skin": 0}])
+	var h = L.hero; var o = L.jake; L.brain.off = true; if L.cut.on: L.cut.done_now()
+	Pad_.reset("pad"); Pad_.reset("opt"); if L.pad: L.pad.reload()
+	var want := {"jab1": [3, 17], "jab2": [3, 19], "jab3": [8, 33], "ftilt": [5, 26], "utilt": [6, 33], "dtilt": [6, 24], "dashatk": [12, 43]}
+	for mv in want:
+		_jab_clear(L, h, o); o.pos.x = 9.0; h.pos = Vector2(-2.0, 0.0); h.vel = Vector2.ZERO; h.face = 1; h.act("idle"); _go(L, 20)
+		h.attack(mv); var first := -1; var faf := -1
+		for i in 70:
+			L.tick(DT)
+			if first < 0 and h.move == mv and not h.hitbox.live().is_empty(): first = i + 1
+			if every > 0 and i % every == 0: L.camera.track(1.0, true); await shot("v_%s_%02d" % [mv, i + 1])
+			if h.st != "attack" or h.move != mv: faf = i + 2; break
+		ck("vaquero %s hits on frame %d, free on %d" % [mv, want[mv][0], want[mv][1]], first == want[mv][0] and faf == want[mv][1], "hit %d, free %d" % [first, faf])

@@ -1,12 +1,12 @@
 [gd_resource type="Resource" format=3]
 
-[ext_resource type="Script" path="res://scripts/fight/attack_data.gd" id="1_e4mbr"]
+[ext_resource type="Script" path="res://scripts/fight/attack_data.gd" id="1_vaq"]
 
 [resource]
-script = ExtResource("1_e4mbr")
+script = ExtResource("1_vaq")
 damage = 6.0
 base_knockback = 34.0
-knockback_growth = 46.52
+knockback_growth = 46.5
 launch_angle = 38.0
-radius = 0.44
-bone = "RF"
+radius = 0.55
+bone = "PE"
