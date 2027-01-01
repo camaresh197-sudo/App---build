@@ -8,7 +8,7 @@ The user decides the attacks. Roles and ideas below are suggestions until they s
 | # | Fighter | Own attacks | Still shared | Score now | CPU wins |
 |---|---|---|---|---|---|
 | 1 | Vaquero | 13, but Autori copies them all | - | 29 | 48% |
-| 2 | Jake | 8 | forward tilt, down tilt, neutral/forward/back air (the base four others use) | 46 | 29% |
+| 2 | Jake | 8 | forward tilt, down tilt, neutral/forward/back air (the base four others use) | 54 | 33% |
 | 3 | Patrick | 7 | Jake's five, jab with Mama | 38 | 68% |
 | 4 | Jeff | 8 | Jake's five | 37 | 50% |
 | 5 | Mama | 7, but Cannon copies them | Jake's five, jab with Patrick | 36 | 49% |

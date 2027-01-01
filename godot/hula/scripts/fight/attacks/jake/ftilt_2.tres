@@ -4,10 +4,11 @@
 
 [resource]
 script = ExtResource("1_dlcqj")
-damage = 7.0
-base_knockback = 22.0
-knockback_growth = 45.0
+damage = 10.0
+base_knockback = 24.0
+knockback_growth = 56.66
 launch_angle = 36.0
-radius = 0.34
-bone = "RH"
+radius = 0.42
+bone = "LH"
 id = 1
+sweet = true

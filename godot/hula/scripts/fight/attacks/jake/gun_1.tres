@@ -1,0 +1,15 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/fight/attack_data.gd" id="1_dlcqj"]
+
+[resource]
+script = ExtResource("1_dlcqj")
+damage = 6.0
+base_knockback = 20.0
+knockback_growth = 0.0
+launch_angle = 70.0
+radius = 0.4
+bone = "WH"
+id = 1
+min_stun = 24.0
+effect = "l"

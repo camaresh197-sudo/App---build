@@ -196,9 +196,9 @@ static func clips(rapid := true, custom := true) -> Dictionary:      # custom: h
 # He is QUICKENED: hb is the wanted startup + 2, the last key is the wanted free frame.
 static func _own(S: PackedFloat32Array, o: Dictionary) -> void:
 	var air_rest := {"pr": V(4, -22, 0), "sp": V(4, 0, 0), "ch": V(6, 0, 0), "lh": V(.7, .4, .2), "rh": V(.7, .3, 0), "lf": V(.07, .22, .16), "rf": V(.09, .12, -.16)}
-	# forward tilt (user: the proposed one, 8/30): one controller flung out on its strap, the tip ("WH") hits hardest
-	o.ftilt = {"hb": [[10, 17], [10, 17]], "whip": [7, 11, 22, .85], "sfx": [[7, "whoosh_m"]], "tr": [["RH", 7, 14]],
-		"clip": A.clip(S, [[0, {}], [7, {"p": V(0, -.10, -.10), "pr": V(2, -62, 0), "sp": V(0, -18, 0), "ch": V(2, -12, 0), "rh": V(.52, .22, -.30), "er": 1.1, "gr": 0, "lh": V(-.04, .10, .52), "lf": V(.06, 0, .22), "rf": V(.08, 0, -.24)}, "o"], [10, {"p": V(0, -.14, .14), "pr": V(10, 6, 0), "sp": V(10, 10, 0), "ch": V(6, 12, 0), "rh": V(.14, .12, .96), "er": .7, "lh": V(.42, -.18, -.14), "lf": V(.06, 0, .38)}, "x"], [17, {"rh": V(.14, .08, .98)}], [22, {"rh": V(.24, -.06, .70), "pr": V(6, -10, 0)}, "o"], [30, {}]], false, 1)}
+	# forward tilt (user: "a shark overhand chomp action", a reference clip of the stadium chomp, "with a forward lean"): one arm straight up, slammed down to meet the other
+	o.ftilt = {"hb": [[10, 16], [10, 16]], "free": true, "sfx": [[7, "whoosh_m"]], "tr": [["RH", 6, 13]],
+		"clip": A.clip(S, [[0, {}], [6, {"p": V(0, -.14, .14), "pr": V(24, -28, 0), "sp": V(26, -8, 0), "ch": V(10, -6, 0), "hd": V(-26, 0, 0), "rh": V(.20, 1.35, .18), "er": 0.2, "gr": 0, "lh": V(-.02, -.46, .64), "el": 0.4, "gl": 0, "lf": V(.06, 0, .34), "rf": V(.08, 0, -.24)}, "o"], [8, {"p": V(0, -.14, .10), "pr": V(18, -14, 0), "sp": V(20, -2, 0), "rh": V(.08, .74, .70), "lh": V(-.02, -.40, .76), "lf": V(.06, .06, .42)}], [10, {"p": V(0, -.22, .22), "pr": V(24, 6, 0), "sp": V(24, 6, 0), "ch": V(12, 6, 0), "hd": V(-16, -4, 0), "rh": V(.03, .12, .96), "gr": .5, "lh": V(.03, -.04, .94), "gl": .5, "lf": V(.06, 0, .50)}, "x"], [17, {"rh": V(.03, .08, .96), "lh": V(.03, 0, .94)}], [30, {}]], false, 1)}
 	o.dtilt = {"hb": [[8, 18], [8, 18]], "sfx": [[6, "whoosh_m"], [11, "whoosh_m"]], "tr": [["RF", 7, 19], ["LF", 7, 19]],
 		"clip": A.clip(S, [[0, {"p": V(0, -.38, 0)}], [5, {"p": V(0, -.66, -.06), "pr": V(-14, -20, 0), "sp": V(-6, 0, 0), "lh": V(.55, -.35, -.15), "rh": V(.55, -.35, -.15), "lf": V(.14, .30, .45), "rf": V(.14, .30, .45), "fl": V(0, 0, 0)}, "o"], [8, {"p": V(0, -.70, -.08), "pr": V(-24, 0, 0), "sp": V(-10, 0, 0), "hd": V(14, 0, 0), "lh": V(.75, .05, 0), "rh": V(.75, .05, 0), "lf": V(.34, .20, .80), "rf": V(.08, .28, .94), "al": 20, "ar": 20, "fl": V(0, 40, 0)}, "x"], [18, {"fl": V(0, 400, 0)}, "l"], [26, {"p": V(0, -.36, 0), "pr": V(6, -30, 0), "sp": V(8, 0, 0), "fl": V(0, 360, 0)}]], false, 1)}
 	# forward smash (user, 10/47): a chili dog, straight into them
@@ -231,4 +231,10 @@ static func _own(S: PackedFloat32Array, o: Dictionary) -> void:
 	o.throwd["grip"] = [["lh", "waist", 0, 12], ["rh", "chest", 15, 16]]
 	o.throwd["chili_dog"] = [3, 16]
 	o.throwd["dog_size"] = 1.9
+	# smash special (user: "a strap whip that beings them in towards you"): flung long, then yanked back. "pull" (level.gd) drags them to him
+	var whip := [[0, {}], [9, {"p": V(0, -.08, -.14), "pr": V(-2, -62, 0), "sp": V(-6, -22, 0), "ch": V(-2, -14, 0), "rh": V(.58, .36, -.40), "er": 1.2, "gr": 0, "lh": V(-.04, .14, .54), "lf": V(.06, 0, .24), "rf": V(.08, 0, -.24)}, "o"], [15, {"p": V(0, -.16, .18), "pr": V(12, 12, 0), "sp": V(12, 14, 0), "ch": V(6, 14, 0), "rh": V(.14, .14, .98), "er": .7, "lh": V(.46, -.18, -.18), "lf": V(.06, 0, .44)}, "x"], [22, {"rh": V(.14, .12, .98)}], [28, {"p": V(0, -.18, -.18), "pr": V(-8, -56, 0), "sp": V(-14, -16, 0), "rh": V(.46, .02, -.06), "gr": 1, "lh": V(-.02, .06, .60)}, "o"], [44, {}]]
+	o.gun = {"hb": [[13, 22], [13, 22], [13, 22]], "end": 42, "whip": [10, 16, 32, 2.2], "pull": true, "sfx": [[9, "whoosh_m"], [27, "whoosh_s"]], "tr": [["RH", 9, 18]], "clip": A.clip(S, whip, false, 1)}
+	o.gunair = {"hb": [[13, 22], [13, 22], [13, 22]], "end": 42, "land": 8, "air": true, "whip": [10, 16, 32, 2.2], "pull": true, "sfx": [[9, "whoosh_m"], [27, "whoosh_s"]], "tr": [["RH", 9, 18]], "clip": A.clip(S, whip, false, 1)}
+	o.guns2 = o.gun.duplicate(); o.guns2["whip"] = [10, 16, 32, 3.0]      # powered up: longer
+	for m in ["gun", "gunair", "guns2"]: o[m]["hit"] = AttackData.of("jake", m)
 	for m in ["ftilt", "dtilt", "fsmash", "nair", "fair", "bair"]: o[m]["hit"] = AttackData.of("jake", m)

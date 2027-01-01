@@ -419,6 +419,7 @@ func _points() -> void:
 	pts["HD"] += (T.basis * Vector3(0, 0.09, 0.03)); pts["CH"] += T.basis * Vector3(0, 0.15, 0.05)
 	for n in ["GunL", "GunR"]: pts[n] = (props[n] as Node3D).global_transform * Vector3(0, 0.06, 0.2)
 	pts["WH"] = (props["Pad" + whip_side] as Node3D).global_transform.origin if whip > 0.0 else pts["RH"]      # the whipped controller
+	pts["WM"] = (pts["WH"] + pts["RH"]) * .5      # ...and half way down its strap
 func meshes() -> Array: return model.find_children("*", "MeshInstance3D", true, false)
 
 # as he comes to the fight: everything of his in its place, and his coat in this colour
@@ -441,7 +442,7 @@ func dress(me, L, dt: float) -> void:
 		if me.cf > wq[0] and me.cf < wq[2]: whip = float(wq[3]) * (smoothstep(wq[0], wq[1], me.cf) - smoothstep(lerpf(wq[1], wq[2], .5), wq[2], me.cf)); whip_side = me.nm("GunR").right(1); whip_dir = float(me.face)
 	if me.st == "attack" and me.mv.has("runs"): var cj: Array = me.mv.runs; jet = me.cf >= cj[0] and me.cf <= cj[1]
 	if not L.cut.on:
-		for s in ["L", "R"]: var k: String = me.nm("Gun" + s).right(1); hold["Gun" + k] = "hand" if s in gn else ""; hold["Pad" + k] = "" if me.clip == "lace" else ("hang" if s in gn or dog or (me.st in ["grab", "hold", "pummel", "throw"] and k != (me.nm("Gun" + str(thr.pad)).right(1) if thr.has("pad") else "")) else "hand")
+		for s in ["L", "R"]: var k: String = me.nm("Gun" + s).right(1); hold["Gun" + k] = "hand" if s in gn else ""; hold["Pad" + k] = "" if me.clip == "lace" else ("hang" if s in gn or dog or (me.st == "attack" and me.mv.get("free", false)) or (me.st in ["grab", "hold", "pummel", "throw"] and k != (me.nm("Gun" + str(thr.pad)).right(1) if thr.has("pad") else "")) else "hand")
 		if whip > 0.01: hold["Pad" + whip_side] = "whip"      # hands free to grab or chomp a chili dog
 		hide_bones["prop_chest_pistol"] = 0.0 if gn != "" else 1.0
 		hide_bones["prop_chili_dog"] = float(me.mv.get("dog_size", thr.get("dog_size", 1.0))) if dog else 0.0      # bigger when he hits with it

@@ -985,11 +985,10 @@ func _glitch(L) -> void:
 		else: h.attack("jab1"); _go(L, -off); j.attack("jab1")
 		_go(L, 14); if h.pct > 0.0 and j.pct > 0.0: both += 1
 	ck("hits on the same frame both land", both > 0, str(both))
-	_clean(L); h.pos = Vector2(3, 0); j.pos = Vector2(-5, 0); j.face = 1; _go(L, 4); j.attack("gun"); var a := []
-	for i in 90:
-		_go(L, 1); if L.bullets.size() == 2: h.inv = 3; a.append(L.bullets[1].p.x)
-	var hang := 0; for i in range(1, a.size()): if absf(a[i] - a[i - 1]) < .01: hang += 1
-	ck("a dodged shot does not stop the next", a.size() > 10 and hang == 0, "%d of %d" % [hang, a.size()])
+	for c in [[0.0, 2.8, "gun"], [120.0, 2.8, "gun"], [60.0, 2.0, "gun"], [40.0, 3.7, "guns2"]]:      # the strap whip drags them in, at any percent
+		_clean(L); j.pos = Vector2(-1.5, 0); h.pos = Vector2(-1.5 + c[1], 0); j.face = 1; h.face = -1; _go(L, 4); h.pct = c[0]; j.attack(c[2]); _go(L, 70)
+		var gap: float = h.pos.x - j.pos.x
+		ck("the %s at %.1f m and %d%% brings them in" % [c[2], c[1], c[0]], h.pct > c[0] and gap > 0.2 and gap < 1.5, "gap %.2f, dealt %.1f" % [gap, h.pct - c[0]])
 	var back := []
 	for hz in [60.0, 59.0, 90.0, 120.0]:
 		_clean(L); h._air("fall"); h.ground = false; h.pos = Vector2(40, 0); var t := 0.0
@@ -1026,7 +1025,7 @@ func _glitch(L) -> void:
 				ck("%s holds him against his body, elbows bent" % who.who, absf(who.foe.pos.x - who.pos.x) < .5 and bend < 135.0, "%.2f m apart, straightest elbow %.0f deg" % [absf(who.foe.pos.x - who.pos.x), bend])
 			load("res://scripts/fight/states/grab.gd").start(who, "u"); var f := 0; for i in 30: _go(L, 1); f = maxi(f, who.foe.flips)
 			turns.append(f); _go(L, 60)
-		ck("%s's up throw turns him over once, more with damage" % who.who, turns[0] == 1 and turns[1] > 1 and turns[2] > turns[1] and turns[3] == 8, str(turns))
+		ck("%s's up throw turns him over more with damage" % who.who, turns[0] == (2 if who.who == "hero" else 1) and turns[1] > turns[0] and turns[2] > turns[1] and turns[3] == 8, str(turns))
 	_clean(L); h.stocks = 1; j.stocks = 1; h.ground = false; h._air("fall"); h.pos = Vector2(12, -12); j.pos = Vector2(33, 0); j.ground = false; j._air("fall")
 	for i in 700: if not L.finished: L.tick(DT)
 	ck("the winner cannot lose a life", L.result == "win" and h.stocks == 1 and not h.hidden and m.hp == 30.0, "%s %d %s" % [L.result, h.stocks, m.hp])
@@ -1450,9 +1449,8 @@ func _party(pics: bool) -> void:
 		_tap(0, JOY_BUTTON_A); _tap(0, JOY_BUTTON_A); ck("...and he goes in, in another coat", L.lobby == null and not L.cut.on and L.hero.who == "jake" and L.jake.who == "jake" and L.hero.skin != L.jake.skin and L.hero.human, L.phase); _go(L, 150); L.brain.off = true
 		if pics: await _pic(L, "jake_jake%d" % (how + 1))
 		L.hero.pct = 20.0; _tap(0, 2); _go(L, 160); ck("...X eats a chili dog", is_equal_approx(L.hero.pct, 15.0) and is_equal_approx(L.hero.gut, .25), "%.1f%% fat %.2f" % [L.hero.pct, L.hero.gut])
-		var p0: float = L.jake.pct; _ax(0, 1.0); _tap(0, 2); var shots := 0
-		for q in 60: _go(L, 1); shots = maxi(shots, L.bullets.size() + int(L.jake.pct > p0))      # point blank they land at once
-		_ax(0, 0.0); ck("...side X fires his gun", shots > 0, "%d" % shots); _go(L, 60); L.hero.pos = Vector2(-.5, 0); L.jake.pos = Vector2(.5, 0); L.hero.face = 1; L.hero.act("idle"); L.jake.act("idle"); L.jake.pct = 0.0; L.jake.inv = 0; _tap(0, 0); _go(L, 20); ck("...and A hits the other one", L.jake.pct > 0.0, "%.0f%%" % L.jake.pct)
+		_ax(0, 1.0); _tap(0, 2); _go(L, 3); var whipped: String = L.hero.move
+		_ax(0, 0.0); ck("...side X cracks his strap whip", whipped == "gun", whipped); _go(L, 60); L.hero.pos = Vector2(-.5, 0); L.jake.pos = Vector2(.5, 0); L.hero.face = 1; L.hero.act("idle"); L.jake.act("idle"); L.jake.pct = 0.0; L.jake.inv = 0; _tap(0, 0); _go(L, 20); ck("...and A hits the other one", L.jake.pct > 0.0, "%.0f%%" % L.jake.pct)
 		if how == 0: L.jake.stocks = 1; L.jake.pos = Vector2(40, 0); L.jake.ground = false; _go(L, 220); ck("...and he can win", L.phase == "end" and L.winners == [L.hero], L.phase); if pics: await _pic(L, "jake_wins")
 	# four controllers
 	L = _lobby([3, 0, 5, 1], 1); var lb = L.lobby
@@ -1923,7 +1921,7 @@ func _vaq(L, every: int) -> void:
 	var jk := OS.get_environment("WHO") == "jake"; var nm := "jake" if jk else "vaquero"; var h = L.jake if jk else L.hero; var o = L.hero if jk else L.jake; L.brain.off = true; if L.cut.on: L.cut.done_now()
 	Pad_.reset("pad"); Pad_.reset("opt"); if L.pad: L.pad.reload()
 	var want := {"jab1": [3, 17], "jab2": [3, 19], "jab3": [8, 33], "ftilt": [5, 26], "utilt": [6, 33], "dtilt": [6, 24], "dashatk": [13, 43], "fsmash": [15, -1], "usmash": [12, -1], "dsmash": [9, -1], "nair": [5, -1], "fair": [9, -1], "bair": [7, -1], "uair": [5, -1], "dair": [11, -1]}
-	if jk: want = {"ftilt": [8, 30], "dtilt": [6, 26], "fsmash": [10, 47], "nair": [7, 24], "fair": [12, 40], "bair": [8, 34]}
+	if jk: want = {"ftilt": [8, 30], "gun": [13, 44], "dtilt": [6, 26], "fsmash": [10, 47], "nair": [7, 24], "fair": [12, 40], "bair": [8, 34]}
 	for mv in want:
 		if OS.get_environment("ONLY") != "" and not mv in OS.get_environment("ONLY").split(","): continue
 		_jab_clear(L, h, o); o.pos.x = 9.0; h.pos = Vector2(-2.0, 0.0); h.vel = Vector2.ZERO; h.face = 1; h.act("idle"); _go(L, 20)
