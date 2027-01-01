@@ -19,10 +19,11 @@ var _au_n := 0
 func shot(n: String) -> void:
 	m.queue_redraw(); await m.get_tree().process_frame; await RenderingServer.frame_post_draw; m.get_viewport().get_texture().get_image().save_jpg("%s/%s.jpg" % [out, n], .93)
 func run(a: Array, main) -> void:
-	m = main; out = a[0]; var mode: String = a[3]; Lobby_.quick = not mode in ["party", "brawl", "cost", "crowd", "portraits", "mamababy", "cannon", "tier"]; DirAccess.make_dir_recursive_absolute(out); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); m.set_process(false); AudioServer.set_bus_mute(0, true)
+	m = main; out = a[0]; var mode: String = a[3]; Lobby_.quick = not mode in ["party", "brawl", "cost", "crowd", "portraits", "mamababy", "cannon", "tier", "reach"]; DirAccess.make_dir_recursive_absolute(out); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); m.set_process(false); AudioServer.set_bus_mute(0, true)
 	if mode == "ui": await _ui(); return
 	if mode == "sim": await _sim(int(a[4])); return
 	if mode == "tier": _tier(int(a[4]), int(a[5]), int(a[6])); return
+	if mode == "reach": _reach(); return
 	if mode == "party": await _party(a.size() > 4); return
 	if mode == "portraits": await _portraits(a); return
 	if mode == "crowd": await _crowd(); return
@@ -1889,3 +1890,27 @@ func _cannon(_L) -> void:
 	ck("with nobody in the way the cannonball lands on the stage floor and explodes", spawned2 and solid_blast and int(L2.baby.blasts) == 1 and last_p.x > 2.0 and last_p.y < 1.2 and absf(jk.pct - jk_before) < 0.01 and cm.rig.belly_flat < 0.1,
 		"spawn=%s blast=%s at=%s blasts=%s jk=%.1f->%.1f flat=%.2f" % [spawned2, solid_blast, last_p, L2.baby.blasts, jk_before, jk.pct, cm.rig.belly_flat])
 	Lob.last = {}; Lob.rematch = false
+
+# how far every attack gets, in metres from where he stands: "reach" (tools/fight_score reads the lines)
+func _reach() -> void:
+	for w in preload("res://scripts/fight/roster.gd").names():
+		Lobby_.last = {}; Lobby_.rematch = false; var L = _lobby([0, 1], 1)
+		L.lobby.pick(0, w); L.lobby.pick(1, "hero"); for d in 2: _tap(d, JOY_BUTTON_A)
+		_tap(0, JOY_BUTTON_START); L.cut.done_now(); _go(L, 150)
+		var b = L.fighters[0]; var o = L.fighters[1]
+		for mv in ["jab1", "ftilt", "utilt", "dtilt", "dashatk", "fsmash", "usmash", "dsmash", "nair", "fair", "bair", "uair", "dair"]:
+			var air: bool = mv.ends_with("air")
+			o.pos = Vector2(8.0, 0.0); o.inv = 9999; b.pos = Vector2(-2.0, 3.0 if air else 0.0); b.face = 1; b.vel = Vector2.ZERO; b.push = Vector2.ZERO; b.lag = 0; b.used = {}; b.ground = not air
+			if air: b._air("fall")
+			else: b.act("idle")
+			b.attack(mv); b.reach = 1.0; b.charge = -1.0; var front := 0.0; var back := 0.0; var up := 0.0; var big := 0.0; var first := -1
+			for i in 90:
+				_go(L, 1)
+				if b.st != "attack" or b.move != mv: break
+				for q in b.active():
+					var at: String = b.nm(q[1].bone)
+					if not b.rig.pts.has(at): continue
+					if first < 0: first = i + 1
+					var x: float = (b.rig.pts[at].x - b.pos.x) * b.face; var r: float = q[1].radius
+					front = maxf(front, x + r); back = maxf(back, r - x); up = maxf(up, b.rig.pts[at].y - b.pos.y + r); big = maxf(big, r)
+			print("REACH %s %s %.3f %.3f %.3f %.3f %d" % [w, mv, front, back, up, big, first])
