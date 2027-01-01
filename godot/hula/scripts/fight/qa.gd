@@ -61,6 +61,7 @@ func run(a: Array, main) -> void:
 		"autori": await _autori(L)
 		"mamass": await _mamass(L)
 		"jeffb": await _jeffb(L)
+		"jakejab": await _jakejab(L)
 		"gait": await preload("res://scripts/fight/qa_gait.gd").run(self, L, a.size() > 4)
 		"strut": await preload("res://scripts/fight/qa_gait.gd").solo(self, L, a.size() > 4)
 		"kopct": preload("res://scripts/fight/qa_ko.gd").run(self, L)
@@ -826,6 +827,99 @@ func _jeffb(L) -> void:
 	ck("jeff side smash: arm wound far back, then thrown far forward", back < -.45 and reach > .6, "back %.2f, out %.2f m" % [back, reach])
 	ck("jeff side smash: the lunging slap lands", L.jake.pct >= 14.0, "pct %.1f" % L.jake.pct)
 
+
+# ---------- Jake's rapid jab (user numbers): jab 1 hits on frame 2; holding or tapping attack carries it into the
+# flurry, a hit every 3 frames; stop and the belly-bump finisher comes out, hitting on frame 3, 35 frames in all,
+# -22 on shield. Everything is measured in ticks from the move's first frame (frame 1 = the tick it starts).
+func _jab_clear(L, jf, jk, gap := 9.0) -> void:
+	_btn(0, false); _ax(5, 0.0)
+	_au_reset(L, jf, jk)
+	if L.pad: L.pad.clear(); L.pad.reload()
+	for b in [jf, jk]:
+		b.cmd.buf = {}; b.cmd.held = {}; b.cmd.stick = Vector2.ZERO; b.lag = 0; b.stun = 0.0; b.shield = 50.0; b.pct = 0.0; b.inv = 0; b.vel = Vector2.ZERO; b.push = Vector2.ZERO; b.act("idle")
+	jf.pos = Vector2(0.0, 0.0); jf.face = 1; jk.pos = Vector2(gap, 0.0); jk.face = -1
+	L.brain.off = true
+func _jakejab(L) -> void:
+	_au_clocks = []; _au_n = 0
+	_au_seat(L, [{"who": "jake", "dev": Pad_.ANY, "team": 0, "seat": 0, "skin": 0}])
+	var jf = L.hero; var jk = L.jake; L.brain.off = true
+	Pad_.reset("pad"); Pad_.reset("opt"); if L.pad: L.pad.reload()
+	ck("jake is the hero", jf.who == "jake" and L.phase == "fight", "%s vs %s %s" % [jf.who, jk.who, L.phase])
+	var pics: bool = DisplayServer.get_name() != "headless"
+	# --- frame data alone, nobody in reach: no hitlag on the attack's frame clock
+	_jab_clear(L, jf, jk)
+	jf.attack("jab1"); var h1 := -1
+	for i in 8:
+		L.tick(DT)
+		if h1 < 0 and jf.move == "jab1" and not jf.hitbox.live().is_empty(): h1 = i + 1
+	ck("jake jab 1 hits on frame 2", h1 == 2, "hit frame %d" % h1)
+	# a single tap is just the poke: no flurry, no finisher
+	_jab_clear(L, jf, jk); _btn(0, true); L.tick(DT); _btn(0, false)
+	var seen_tap := []
+	for i in 30:
+		L.tick(DT)
+		if jf.move != "" and (seen_tap.is_empty() or seen_tap[-1] != jf.move): seen_tap.append(jf.move)
+	ck("jake jab 1 tapped once stays a single poke", seen_tap == ["jab1"] and jf.st == "idle", str(seen_tap))
+	# the flurry: hold attack and it loops, hits every 3 move frames
+	_jab_clear(L, jf, jk)
+	jf.attack("jab2"); _btn(0, true)
+	var on := []; var lit := false
+	for i in 30:
+		L.tick(DT)
+		var now: bool = not jf.hitbox.live().is_empty()
+		if now and not lit: on.append(i + 1)
+		lit = now
+	var gaps := []
+	for i in range(1, on.size()): gaps.append(on[i] - on[i - 1])
+	ck("jake flurry hits every 3 frames while attack is held", jf.move == "jab2" and on.size() >= 8 and gaps.all(func(g): return g == 3), "hits at %s" % [on])
+	# let go: the finisher comes out right away
+	_btn(0, false); var fin := -1
+	for i in 20:
+		L.tick(DT)
+		if fin < 0 and jf.move == "jab3": fin = i + 1
+	ck("...let go and the finisher comes out", fin > 0 and fin <= 8, "after %d ticks" % fin)
+	# finisher alone: hit on frame 3, 35 frames in all
+	_jab_clear(L, jf, jk)
+	jf.attack("jab3"); var f3 := -1; var long3 := 0
+	while jf.st == "attack" and long3 < 80:
+		L.tick(DT); long3 += 1
+		if f3 < 0 and jf.move == "jab3" and not jf.hitbox.live().is_empty(): f3 = long3
+	ck("jake finisher hits on frame 3 and runs 35 frames in all", f3 == 3 and long3 - 1 == 35, "hit frame %d, %d frames" % [f3, long3 - 1])
+	# finisher on shield: the defender's shieldstun runs out 22 frames before Jake can act again
+	_jab_clear(L, jf, jk, 1.0)
+	jk.act("guard"); jk.cmd.held["dodge"] = true; jk.cmd.buf = {}; jk.shield = 50.0; jk.stun = 0.0
+	jf.attack("jab3")
+	var hit_i := -1; var atk_out := -1; var def_out := -1
+	for i in 100:
+		L.tick(DT)
+		if hit_i < 0 and jk.st == "guardhit": hit_i = i
+		if hit_i >= 0:
+			if atk_out < 0 and jf.st != "attack": atk_out = i
+			if def_out < 0 and jk.st != "guardhit": def_out = i
+	ck("jake finisher lands on the shield", hit_i >= 0, "guardhit at tick %d" % hit_i)
+	ck("jake finisher on shield is -22", atk_out >= 0 and def_out >= 0 and def_out - atk_out == -22, "defender free %d, attacker free %d: %+d frames" % [def_out, atk_out, def_out - atk_out])
+	# the whole string on a standing victim, real pad: hold attack -> jab 1, flurry (victim held throughout), release -> finisher
+	_jab_clear(L, jf, jk, 1.0)
+	var moves := []; var hits := []; var prev := 0.0; var loose := false
+	_btn(0, true)
+	for i in 60:
+		L.tick(DT)
+		if jf.move != "" and (moves.is_empty() or moves[-1] != jf.move): moves.append(jf.move)
+		if jk.pct != prev: hits.append([i, jf.move, snappedf(jk.pct - prev, .01)]); prev = jk.pct
+		if jk.pct > 0.0 and not jk.st in ["hurt", "tumble"]: loose = true
+		if pics: await shot("j%02d" % i)
+	_btn(0, false)
+	for i in 45:
+		L.tick(DT)
+		if jf.move != "" and (moves.is_empty() or moves[-1] != jf.move): moves.append(jf.move)
+		if jk.pct != prev: hits.append([60 + i, jf.move, snappedf(jk.pct - prev, .01)]); prev = jk.pct
+		if pics: await shot("j%02d" % (60 + i))
+	var fl := hits.filter(func(q): return q[1] == "jab2"); var fg := []
+	for i in range(1, fl.size()): fg.append(fl[i][0] - fl[i - 1][0])
+	ck("jake rapid jab: jab 1 into the flurry, the victim held the whole time", moves == ["jab1", "jab2", "jab3"] and not loose and fl.size() >= 5 and hits[-1][1] == "jab3", "moves %s, %d hits, held %s" % [moves, hits.size(), not loose])
+	ck("...the flurry lands every 3 frames plus its 4 hitlag", fg.size() >= 4 and fg.all(func(g): return g == 7), "flurry hit gaps %s (ticks), hits %s" % [fg, str(hits)])
+	ck("...the finisher lands for 8%+ at the end", absf(float(hits[-1][2]) - 8.64) < .05, "finisher dealt %.2f" % float(hits[-1][2]))
+	print("JAKEJAB %s" % L.qa_info())
 
 func _perf(L) -> void:
 	L.cut.done_now(); _bot(L, 3); _go(L, 200); var ti := 0; var tr := 0; var k := 0

@@ -10,3 +10,4 @@ knockback_growth = 32.35
 launch_angle = 40.0
 radius = 0.62
 bone = "BE"
+shield_stun = 11.0

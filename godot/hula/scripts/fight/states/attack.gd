@@ -166,6 +166,21 @@ func step(me: Fighter) -> void:
 	if me.mv.has("chain"):
 		if me.cmd.take("attack"): me.did["mash"] = true
 		if n >= int(me.mv.chain[1]) and me.did.has("mash"): me.attack(me.mv.chain[0]); return
+	# a quick starter: holding or tapping attack again carries it straight into the next move (rapid jab)
+	if me.mv.has("rapid") and n >= int(me.mv.rapid[1]) and (me.cmd.down("attack") or me.cmd.take("attack")):
+		me.attack(str(me.mv.rapid[0])); return
+	# a flurry: loops its frames while attack is held or tapped, each time round the hits can land again;
+	# let go for flurry_gap frames and the finisher comes out (mid-loop if the loop has a "finish")
+	if me.mv.has("flurry"):
+		if not me.did.has("mash"): me.did["mash"] = me.f      # just came out: it may run one loop before stopping
+		if me.cmd.down("attack") or me.cmd.take("attack"): me.did["mash"] = me.f
+		var idle_f: float = me.f - float(me.did.mash)
+		var fg: float = float(me.mv.get("flurry_gap", 4))
+		if n >= int(me.mv.flurry[1]):
+			if idle_f <= fg:
+				me.cf = float(me.mv.flurry[0]); me.did = {"mash": me.did.mash}; me.sweep = {}; return      # start the loop over: its hits and hitlag play again
+			elif me.mv.has("finish"): me.attack(str(me.mv.finish)); return
+		elif me.mv.has("finish") and idle_f > fg: me.attack(str(me.mv.finish)); return
 	var s := me.cmd.stick
 	if me.move in ["jab1", "jab2"] and n >= 7:      # jab cancel: shield, duck or turn before the last hit (Melee)
 		if me.cmd.down("dodge") or me.cmd.peek("dodge", 8):      # holding shield (or pressing it early) cancels the moment the hitbox is off
@@ -177,8 +192,9 @@ func step(me: Fighter) -> void:
 	# jab string
 	if me.move == "jab1" and n >= 8 and me.cmd.take("attack"): me.attack("jab2"); return
 	if me.move == "jab2" and n >= 9 and me.cmd.take("attack"): me.attack("jab3"); return
-	# jab3 IASA: barely any delay after the 3rd hit before you can act or move again
-	if me.ground and me.move == "jab3" and n >= (14 if me.who == "hero" else 16):
+	# jab3 IASA: barely any delay after the 3rd hit before you can act or move again ("iasa": 0 = none, stays committed to the end)
+	var ji: int = int(me.mv.get("iasa", 14 if me.who == "hero" else 16))
+	if me.ground and me.move == "jab3" and ji > 0 and n >= ji:
 		if me._ground_actions(): return
 		if absf(s.x) > 0.15 or (s.y < -0.55 and absf(s.x) < 0.6):
 			me.act("idle"); me._steer(); return

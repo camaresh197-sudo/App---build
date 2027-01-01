@@ -12,6 +12,7 @@ extends Resource
 @export var meteor := false                               # a downward smash the victim can jump out of; without it a downward hit is a spike
 @export var min_stun := 0.0                                 # never less stun than this: the jabs hold him until the next one
 @export var sweet := false                                  # the clean early hit of an aerial (not its late/sour hit): lets an airborne attacker drift through during hitlag
+@export var shield_stun := 0.0                              # frames the victim is stuck on their shield: 0 = the Melee formula from the damage dealt
 
 var at := Vector2.ZERO                                      # where it met him, filled in as it lands
 var how := ""                                               # and how: "back", "goo", "slip"

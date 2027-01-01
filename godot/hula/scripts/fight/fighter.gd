@@ -751,10 +751,10 @@ func hurt(atk, dir: int, from, kind: String) -> void:      # the damage calculat
 		st = "hurt"; f = 0.0; rate = 1.0; play("hurt_up" if ang > 65.0 else ("hurt_h" if d >= 6.0 else "hurt_l"))
 	if L.clock - vox_t > 0.45: vox_t = L.clock; vox("vox_hurt", .85)
 	jumps = maxi(jumps, 1); used.erase("rise"); used.erase("rocket"); used.erase("puddle"); used.erase("trap"); used.erase("dair"); used.erase("dodge")
-func guard_hit(d: float, dir: int) -> void:
+func guard_hit(d: float, dir: int, own := 0.0) -> void:
 	shield -= d * 1.15
 	if shield <= 0.0: _break(); return
-	tap_guard = false; st = "guardhit"; f = 0.0; rate = 1.0; stun = maxf(1.0, floorf((d + 4.45) / 2.235)); vel.x = dir * (2.0 + d * 0.45); play("guardhit")      # Melee shieldstun
+	tap_guard = false; st = "guardhit"; f = 0.0; rate = 1.0; stun = own if own > 0.0 else maxf(1.0, floorf((d + 4.45) / 2.235)); vel.x = dir * (2.0 + d * 0.45); play("guardhit")      # Melee shieldstun, or the move's own shield_stun frames
 func slip(dir: int) -> void:      # both feet go: up, over and onto his back
 	ground = false; face = dir; st = "tumble"; f = 0.0; play("tumble"); rate = 1.5; stun = 14.0; vel = Vector2(dir * 3.0, 0); push = Vector2(dir * 1.5, 8.5); tech = 99
 func _off_ledge(o: Vector2) -> void: pos += o; ledge = 0; ledge_cd = 34; jumps = 1; used = {}

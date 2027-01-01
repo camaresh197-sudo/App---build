@@ -9,7 +9,7 @@ static func V(x: float, y: float, z: float) -> Vector3: return Vector3(x, y, z)
 const STATS := {"weight": 124.0, "walk": 2.8, "run": 10.0, "dash": 11.4, "air": 6.1, "air_acc": 34.0, "fric": 42.0, "grav": 47.0, "jump": 17.6, "hop": 12.0, "djump": 17.0, "fall": 14.6, "ffall": 22.0, "stride": 2.2, "power": 1.12, "squat": 4.0, "getup": 30.0, "voice": .92, "scale": 1.05, "h": 2.0, "w": 0.44}
 
 static func clips() -> Dictionary:
-	var o: Dictionary = Jm.clips()
+	var o: Dictionary = Jm.clips(false)      # Jake's old jabs: his rapid jab is his alone
 	for k in ["gun", "gunair", "guns2", "rocket", "lace"]: o.erase(k)
 	o.jab3["end"] = 28      # same 28-frame jab finisher as Jake (clip sheet runs longer)
 	var S := Jm.stance()
