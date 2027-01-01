@@ -36,4 +36,4 @@ Down tilt 6/26, forward smash 10/47 (chili dog), neutral air 7/24 (front leg out
 - Forward tilt = the chomp (8/30): one arm straight up, slammed down to meet the other out front, leaning in. The strap whip tilt is gone.
 - Smash special = strap whip pull (13/44), ground and air, longer when powered up; replaces the pistols. Drags them to just in front of him at any percent (`level.gd _pull`). CPU uses it at 1.6-3.2 m.
 - Move score 54 and CPU wins 33% were measured before these two changes.
-
+- User: "Change Jake's weight to 90. Make all his moves minus his jab 10% faster", "Skip throws in the speed up", "Also don't touch his nair". Done (STATS weight 90, "haste" 1.1): grab and pummel are sped up; jab, nair and throws are not. Table frames above are before the speed-up (now: chomp 7/27, whip 12/40, dtilt 5/24, fsmash 9/43, fair 11/36, bair 7/31). Code not pushed.

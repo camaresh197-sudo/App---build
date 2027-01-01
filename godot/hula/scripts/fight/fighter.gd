@@ -77,6 +77,7 @@ var f := 0.0                    # frames in this state
 var clip := "idle"
 var cf := 0.0                   # frame of the clip
 var rate := 1.0
+var haste_acc := 0.5              # part of an extra move frame earned so far (STATS "haste", see step)
 var move := ""                  # the attack in progress
 var mv: Dictionary = {}
 var did := {}                   # hit ids already landed
@@ -269,7 +270,8 @@ func nm(n: String) -> String:      # facing left the pose is mirrored, so what t
 	return ("R" if n[0] == "L" else "L") + n[1] if n in ["LH", "RH", "LF", "RF", "LK", "RK", "LE", "RE"] else n
 func spd() -> float: return (1.16 if powered > 0.0 else 1.0) * (1.3 if laced > 0.0 else 1.0) * (1.0 - .42 * gut)
 func hop() -> float: return 1.0 - .30 * gut      # take-off speed: at 100% fat he gets half as high
-func weight() -> float: return ST.weight * (1.12 if powered > 0.0 else 1.0) * (1.0 + .30 * gut)      # Jake: 112, up to 146 when he is full (Patrick, the heaviest, is 124)
+func _hasted(m: String) -> bool: return not (m.begins_with("jab") or m == "nair")      # user: "don't touch his nair"
+func weight() -> float: return ST.weight * (1.12 if powered > 0.0 else 1.0) * (1.0 + .30 * gut)      # Jake: 90, up to 117 when he is full (Patrick, the heaviest, is 124)
 func mv_full() -> bool: return gut_to >= .999 and ground and C.neutral.has("eat")      # not another bite goes in
 func move_name(m: String) -> String: return str(clip_swap.get(m, m))
 func set_form(alt: Dictionary, stats) -> void:      # switch to another form's moves and numbers ({} = his normal ones)
@@ -279,7 +281,7 @@ func body_h() -> float: return float(ST.h)
 func act(s: String, c := "", r := 1.0) -> void:
 	if not (s in ["hold", "throw"]): airgrab = false
 	slam = false; techroll = false; roll = 0.0; hit_carry = Vector2.ZERO; aerial_follow = false; aerial_cancel_req = false; aerial_cancel_dir = Vector2.ZERO; slide_grab = false; queued_smash = Vector2.ZERO
-	hitbox.clear(); move_over = false; tap_guard = false; sidestep = false; spin = 0.0; depth = 0.0; st = s; f = 0.0; move = ""; mv = {}; rate = r; charge = 0.0
+	hitbox.clear(); move_over = false; haste_acc = 0.5; tap_guard = false; sidestep = false; spin = 0.0; depth = 0.0; st = s; f = 0.0; move = ""; mv = {}; rate = r; charge = 0.0
 	glide_t = 0.0; glide_cfg = {}
 	whiff_paid = false; whiff_extra = 0; whiff_lag = 0; had_active = false; hit_fall = false; parry_open = 0
 	play(c if c != "" else s)
@@ -294,7 +296,7 @@ func _cl() -> Dictionary:
 	return c.clip if c.has("clip") else c
 
 func attack(m: String) -> void:
-	angle = 0; sweep = {}; tap_guard = false; st = "attack"; f = 0.0; move = m; mv = C[m]; did = {}; charge = 0.0; rate = 1.0 if m == "rise" else 1.0 - .35 * gut; landlag = 0.0; let_go = false
+	angle = 0; sweep = {}; haste_acc = 0.5; tap_guard = false; st = "attack"; f = 0.0; move = m; mv = C[m]; did = {}; charge = 0.0; rate = 1.0 if m == "rise" else 1.0 - .35 * gut; landlag = 0.0; let_go = false
 	move_connected = false; whiff_paid = false; whiff_extra = 0; whiff_lag = 0; had_active = false; hit_fall = false; parry_open = 0
 	hit_carry = Vector2.ZERO; aerial_follow = false; aerial_cancel_req = false; aerial_cancel_dir = Vector2.ZERO; queued_smash = Vector2.ZERO
 	whiff_end = _last_active(m) if strong() else 0.0
@@ -408,6 +410,12 @@ func step() -> void:
 	_move()
 	cf += rate      # a held smash is put back on its frame by _s_attack
 	if st == "attack": _key()
+	# "haste": moves that much faster (not the jab, the neutral air or the throws), as a whole extra frame now and then, so nothing timed on a frame is skipped
+	if float(ST.get("haste", 1.0)) > 1.0 and st in ["attack", "grab", "pummel"] and not (st == "attack" and (not _hasted(move) or charge > 0.0)):
+		haste_acc += float(ST.haste) - 1.0
+		if haste_acc >= 0.999:
+			haste_acc -= 1.0; f += rate; machine.step(self); cf += rate
+			if st == "attack": _key()
 	if ground and st != "attack": used = {}
 
 # smash DI: each new direction tapped during the freeze shifts him; what is still held when it ends shifts him once more
@@ -867,6 +875,7 @@ func _try_land(from: Vector2, v: Vector2) -> void:
 			if whiff_paid: ll += float(whiff_lag if whiff_lag > 0 else whiff_extra)      # a whiffed strong aerial pays its recovery on landing
 			if mv.get("air", false) and cf > 4 and (cmd.peek("dodge", LCANCEL) or cmd.peek("grab", LCANCEL)):
 				cmd.take("dodge"); cmd.take("grab"); ll = ceilf(ll * 0.5); lcancels += 1; L.sfx("click", self); L.fx.ring(pos + Vector2(0, 0.1), 0.8, Color("9fe8ff"), true)
+			if _hasted(move): ll /= float(ST.get("haste", 1.0))
 		elif st == "airdodge":
 			ll = WAVE_LAG
 			if absf(vel.x) > 1.5: slide = SLIDE; slide_f = 0; L.fx.dust(pos, -int(signf(vel.x)), 6); L.sfx("slide", self, 0.5)

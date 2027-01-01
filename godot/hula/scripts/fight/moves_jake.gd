@@ -7,7 +7,7 @@ const Hm = preload("res://scripts/fight/moves_hero.gd")
 static func V(x: float, y: float, z: float) -> Vector3: return Vector3(x, y, z)
 static func swap(d: Dictionary) -> Dictionary: return Hm.swap(d)
 
-const STATS := {"quick": 2.0, "weight": 112.0, "walk": 3.0, "run": 10.6, "dash": 11.7, "air": 6.6, "air_acc": 38.0, "fric": 44.0, "grav": 46.0, "jump": 18.4, "hop": 12.6, "djump": 17.8, "fall": 15.0, "ffall": 22.5, "stride": 2.6, "run_at": 9.0, "power": 1.08, "squat": 4.0, "getup": 29.0, "voice": .88, "h": 2.0, "w": 0.42}
+const STATS := {"quick": 2.0, "haste": 1.1, "weight": 90.0, "walk": 3.0, "run": 10.6, "dash": 11.7, "air": 6.6, "air_acc": 38.0, "fric": 44.0, "grav": 46.0, "jump": 18.4, "hop": 12.6, "djump": 17.8, "fall": 15.0, "ffall": 22.5, "stride": 2.6, "run_at": 9.0, "power": 1.08, "squat": 4.0, "getup": 29.0, "voice": .88, "h": 2.0, "w": 0.42}
 
 static func stance() -> PackedFloat32Array:
 	return A.put(A.blank(), {"p": V(0, -.09, 0), "pr": V(2, -30, 0), "sp": V(4, -6, 0), "ch": V(8, -4, 0), "hd": V(6, -14, 0), "lh": V(-.02, .02, .58), "rh": V(-.08, -.02, .46), "el": .45, "er": .5, "tl": .1, "tr": .1, "gl": .85, "gr": .85,

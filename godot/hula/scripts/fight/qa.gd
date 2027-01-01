@@ -1921,7 +1921,7 @@ func _vaq(L, every: int) -> void:
 	var jk := OS.get_environment("WHO") == "jake"; var nm := "jake" if jk else "vaquero"; var h = L.jake if jk else L.hero; var o = L.hero if jk else L.jake; L.brain.off = true; if L.cut.on: L.cut.done_now()
 	Pad_.reset("pad"); Pad_.reset("opt"); if L.pad: L.pad.reload()
 	var want := {"jab1": [3, 17], "jab2": [3, 19], "jab3": [8, 33], "ftilt": [5, 26], "utilt": [6, 33], "dtilt": [6, 24], "dashatk": [13, 43], "fsmash": [15, -1], "usmash": [12, -1], "dsmash": [9, -1], "nair": [5, -1], "fair": [9, -1], "bair": [7, -1], "uair": [5, -1], "dair": [11, -1]}
-	if jk: want = {"ftilt": [8, 30], "gun": [13, 44], "dtilt": [6, 26], "fsmash": [10, 47], "nair": [7, 24], "fair": [12, 40], "bair": [8, 34]}
+	if jk: want = {"ftilt": [7, 27], "gun": [12, 40], "dtilt": [5, 24], "fsmash": [9, 43], "nair": [7, 24], "fair": [11, 36], "bair": [7, 31]}      # the move list's frames, 10% faster (the nair as listed)
 	for mv in want:
 		if OS.get_environment("ONLY") != "" and not mv in OS.get_environment("ONLY").split(","): continue
 		_jab_clear(L, h, o); o.pos.x = 9.0; h.pos = Vector2(-2.0, 0.0); h.vel = Vector2.ZERO; h.face = 1; h.act("idle"); _go(L, 20)
