@@ -1,4 +1,4 @@
-# Jeff move sheet (built 2027-01-01; code not pushed)
+# Jeff move sheet (built and pushed 2027-01-01)
 Frames are startup/FAF.
 
 ## User's list (verbatim)
