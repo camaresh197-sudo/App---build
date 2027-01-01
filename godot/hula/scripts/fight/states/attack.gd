@@ -36,6 +36,8 @@ func step(me: Fighter) -> void:
 		me.charge = -maxf(me.charge, 0.001); me.cf = float(me.mv.hold); me.L.stop_sfx("smash_charge"); me.L.sfx("smash_go", me)
 	if me.move == "sspec":
 		me.L.mama_cry(me, n)
+	if me.mv.has("splat") and me.move_connected and not me.did.has("splat"):      # what he hit them with goes everywhere
+		me.did["splat"] = true; var sp: Vector3 = me.rig.pts[me.nm("RH")]; me.L.fx.burst(Vector2(sp.x, sp.y), Color(me.mv.splat), 30, 8.0); me.L.sfx("jk_slosh", me, 1.2)
 	for s in me.mv.get("sfx", []):
 		if me.move == "sspec" and me.did.has("yelling"): break      # her yell clip runs its own sound
 		if n == int(s[0]) and int(me.cf - me.rate) < n: me.L.sfx(s[1], me)

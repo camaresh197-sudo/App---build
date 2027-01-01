@@ -426,11 +426,13 @@ func dress(me, L, dt: float) -> void:
 	var gn: String = ""; var foe = me.foe; var dog := false; var jet := false
 	if me.st == "attack" and me.mv.has("gun"): var q: Array = me.mv.draw; if me.cf >= q[0] and me.cf < q[1]: gn = me.mv.gun
 	if me.st == "attack" and me.mv.has("chili_dog"): var cd: Array = me.mv.chili_dog; dog = me.cf >= cd[0] and me.cf < cd[1]
+	var thr: Dictionary = me.C.get(me.clip, {}) if me.st in ["pummel", "throw"] else {}      # a throw of his own may use a chili dog or a controller
+	if thr.has("chili_dog"): var td: Array = thr.chili_dog; dog = me.cf >= td[0] and me.cf < td[1]
 	if me.st == "attack" and me.mv.has("runs"): var cj: Array = me.mv.runs; jet = me.cf >= cj[0] and me.cf <= cj[1]
 	if not L.cut.on:
-		for s in ["L", "R"]: var k: String = me.nm("Gun" + s).right(1); hold["Gun" + k] = "hand" if s in gn else ""; hold["Pad" + k] = "" if me.clip == "lace" else ("hang" if s in gn or dog or me.st in ["grab", "hold", "pummel", "throw"] else "hand")      # hands free to grab or chomp a chili dog
+		for s in ["L", "R"]: var k: String = me.nm("Gun" + s).right(1); hold["Gun" + k] = "hand" if s in gn else ""; hold["Pad" + k] = "" if me.clip == "lace" else ("hang" if s in gn or dog or (me.st in ["grab", "hold", "pummel", "throw"] and k != (me.nm("Gun" + str(thr.pad)).right(1) if thr.has("pad") else "")) else "hand")      # hands free to grab or chomp a chili dog
 		hide_bones["prop_chest_pistol"] = 0.0 if gn != "" else 1.0
-		hide_bones["prop_chili_dog"] = 1.0 if dog else 0.0
+		hide_bones["prop_chili_dog"] = float(me.mv.get("dog_size", thr.get("dog_size", 1.0))) if dog else 0.0      # bigger when he hits with it
 		# the eyes on the visor follow how the fight is going for him
 		var want := "calm"; var near: float = absf(foe.pos.x - me.pos.x)
 		if me.st == "hurt": want = "hurt"

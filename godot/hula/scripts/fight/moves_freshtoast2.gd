@@ -18,7 +18,7 @@ const STATS := {
 }
 
 static func clips() -> Dictionary:
-	var o: Dictionary = Jm.clips()
+	var o: Dictionary = Jm.clips(true, false)
 	for k in ["gun", "gunair", "guns2", "rocket", "trap", "lace"]: o.erase(k)
 	var S := Jm.stance()
 

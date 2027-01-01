@@ -184,6 +184,8 @@ func _throw(me: Fighter) -> void:
 		if me.f == float(q.rel):
 			if q.has("whirl"): me.spin = 0.0; o.spin = 0.0; o.depth = 0.0
 			_release(me, o)
+			if q.has("splat"):      # what he slammed them with goes everywhere
+				var sp: Vector3 = o.rig.pts.HD; me.L.fx.burst(Vector2(sp.x, maxf(sp.y, me.pos.y + .1)), Color(q.splat), 28, 7.0); me.L.sfx("jk_slosh", o, 1.2)
 		return
 	if not me.ground: me._drift(0.6)
 	if me.airgrab or me.roll != 0.0:      # he rolls on, all the way round or back, until he is upright

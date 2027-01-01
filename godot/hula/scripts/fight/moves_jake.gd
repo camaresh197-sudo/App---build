@@ -63,7 +63,7 @@ static func sprint(S: PackedFloat32Array) -> Dictionary:
 static func burst(S: PackedFloat32Array) -> Dictionary:      # out of a crouch into it
 	return A.clip(S, [[0, {"p": V(0, -.30, -.04), "pr": V(30, 4, 0), "sp": V(18, 0, 0), "ch": V(8, 0, 0), "hd": V(-4, -4, 0), "lh": V(.22, -.44, -.34), "rh": V(.10, -.36, .40), "el": .2, "er": .2, "gl": .95, "gr": .95, "lf": V(-.02, 0, .22), "rf": V(0, .05, -.46), "al": 0, "ar": 52}], [6, {"p": V(0, -.12, .06), "pr": V(26, -6, 0), "lh": V(.04, -.14, .50), "rh": V(.24, -.38, -.44), "lf": V(-.04, .03, -.36), "rf": V(-.03, .20, .20), "al": 34, "ar": 0}, "o"], [12, swap(R0)]], false, 2)
 
-static func clips(rapid := true) -> Dictionary:
+static func clips(rapid := true, custom := true) -> Dictionary:      # custom: his own attacks; false: the ones before them (Patrick, Jeff, Mama, FreshToast2 start from those)
 	var S := stance(); var o := {}
 	# he bounces on his heels like somebody waiting for a match to load
 	o.idle = A.clip(S, [[0, {}], [9, {"p": V(.02, -.135, .01), "pr": V(2, -30, 2), "sp": V(6, -6, 0), "lh": V(-.02, -.03, .58), "rh": V(-.08, -.07, .47), "ch": V(10, -4, -1)}], [18, {"p": V(.02, -.075, 0), "pr": V(2, -28, 1), "sp": V(3, -6, 0), "lh": V(-.01, .06, .57), "rh": V(-.09, .01, .46)}], [27, {"p": V(-.02, -.135, .01), "pr": V(2, -32, -2), "sp": V(6, -6, 0), "lh": V(-.03, -.03, .58), "rh": V(-.07, -.07, .47), "ch": V(10, -4, 1)}], [36, {"p": V(0, -.09, 0), "pr": V(2, -30, 0), "sp": V(4, -6, 0), "ch": V(8, -4, 0), "lh": V(-.02, .02, .58), "rh": V(-.08, -.02, .46)}]], true, 7)
@@ -184,8 +184,48 @@ static func clips(rapid := true) -> Dictionary:
 	o.guns2 = {"gun": "LR", "end": 48, "draw": [8, 48], "aim": [12, 16], "shots": [14, 20, 26, 32, 38], "sfx": [[8, "draw"]],
 		"clip": A.clip(S, [[0, {}], [8, {"rh": V(-.42, -.02, .30), "lh": V(-.42, -.02, .30), "pr": V(2, -10, 0)}], [15, {"p": V(0, -.16, 0), "pr": V(-2, -8, 0), "sp": V(-4, 0, 0), "ch": V(2, 0, 0), "hd": V(2, -4, 0), "rh": V(-.08, .12, .98), "lh": V(-.02, .20, .98), "er": .7, "el": .7, "tr": .6, "tl": .6, "lf": V(.12, 0, .26), "rf": V(.14, 0, -.26)}, "b"], [33, {}], [35, {"rh": V(-.06, .30, .88)}, "x"], [41, {"rh": V(-.08, .12, .98)}], [42, {"lh": V(0, .36, .88)}, "x"], [48, {"lh": V(-.02, .20, .98)}], [49, {"rh": V(-.06, .30, .88)}, "x"], [55, {"rh": V(-.08, .12, .98)}], [56, {"lh": V(0, .36, .88)}, "x"], [62, {"lh": V(-.02, .20, .98)}], [63, {"rh": V(-.06, .34, .86), "lh": V(0, .36, .86), "sp": V(-10, 0, 0)}, "x"], [74, {"rh": V(-.08, .12, .9), "lh": V(-.02, .2, .9)}], [86, {"rh": V(-.42, -.02, .30), "lh": V(-.42, -.02, .30)}], [96, {}]], false, 2)}
 	Hm.grabs(S, o)
+	if custom: _own(S, o)
 	# what each move does to him is in attacks/jake/; its hit windows (hb) and release frame (end) are in this file:
 	# run python tools/quickrig/frames.py jake to rebuild frames_jake.tres from them (never hand-edit it)
 	for m in o:
 		if o[m] is Dictionary and o[m].has("clip"): o[m]["hit"] = AttackData.of("jake", m)
 	return o
+
+# his own (user's list, 2027-01-01): spin on his butt (down tilt), sex kick (neutral air), palm smack (forward air), back elbow (back air), a controller bonk
+# while holding, the flip kick (up throw), the chili dog slam (down throw), the chili dog thrust (forward smash, 10/47). The gut bounce and the strap swing were Wren's ideas.
+# He is QUICKENED: hb is the wanted startup + 2, the last key is the wanted free frame.
+static func _own(S: PackedFloat32Array, o: Dictionary) -> void:
+	var air_rest := {"pr": V(4, -22, 0), "sp": V(4, 0, 0), "ch": V(6, 0, 0), "lh": V(.7, .4, .2), "rh": V(.7, .3, 0), "lf": V(.07, .22, .16), "rf": V(.09, .12, -.16)}
+	o.dtilt = {"hb": [[8, 18], [8, 18]], "sfx": [[6, "whoosh_m"], [11, "whoosh_m"]], "tr": [["RF", 7, 19], ["LF", 7, 19]],
+		"clip": A.clip(S, [[0, {"p": V(0, -.38, 0)}], [5, {"p": V(0, -.66, -.06), "pr": V(-14, -20, 0), "sp": V(-6, 0, 0), "lh": V(.55, -.35, -.15), "rh": V(.55, -.35, -.15), "lf": V(.14, .30, .45), "rf": V(.14, .30, .45), "fl": V(0, 0, 0)}, "o"], [8, {"p": V(0, -.70, -.08), "pr": V(-24, 0, 0), "sp": V(-10, 0, 0), "hd": V(14, 0, 0), "lh": V(.75, .05, 0), "rh": V(.75, .05, 0), "lf": V(.34, .20, .80), "rf": V(.08, .28, .94), "al": 20, "ar": 20, "fl": V(0, 40, 0)}, "x"], [18, {"fl": V(0, 400, 0)}, "l"], [26, {"p": V(0, -.36, 0), "pr": V(6, -30, 0), "sp": V(8, 0, 0), "fl": V(0, 360, 0)}]], false, 1)}
+	# forward smash (user, 10/47): a chili dog, straight into them
+	o.fsmash = {"hb": [[12, 17], [12, 17]], "hold": 8, "smash": true, "iasa": 47, "chili_dog": [1, 32], "dog_size": 1.9, "splat": "b5451c", "sfx": [[9, "whoosh_h"]], "tr": [["RH", 9, 18]],
+		"clip": A.clip(S, [[0, {}], [4, {"p": V(0, -.08, -.08), "pr": V(2, -54, 0), "sp": V(0, -20, 0), "ch": V(2, -16, 0), "rh": V(.40, -.05, -.10), "er": 1.2, "lh": V(-.05, .12, .80), "lf": V(.06, .14, .24), "al": 10, "rf": V(.10, 0, -.24)}, "o"], [8, {"p": V(0, -.14, -.16), "pr": V(0, -70, 0), "sp": V(-4, -28, 0), "ch": V(0, -22, 0), "hd": V(0, -2, 0), "rh": V(.44, -.02, -.42), "lf": V(.06, .20, .32)}], [12, {"p": V(0, -.24, .28), "pr": V(20, 40, 0), "sp": V(18, 22, 0), "ch": V(10, 22, 0), "hd": V(-2, -6, 0), "rh": V(.08, .10, 1.06), "er": .6, "lh": V(.55, -.2, -.35), "lf": V(.06, 0, .54), "rf": V(.04, .08, -.28), "al": 0, "ar": 50}, "x"], [19, {"p": V(0, -.26, .30), "rh": V(.08, .08, 1.04)}], [32, {"p": V(0, -.16, .08), "pr": V(8, -10, 0), "sp": V(8, 0, 0), "ch": V(4, 0, 0), "rh": V(.20, -.20, .55), "lh": V(.30, -.10, .30), "lf": V(.08, 0, .30)}, "o"], [47, {}]], false, 2)}
+	# the front leg straight out on its own side, toes up, the other tucked under, his controllers held in his own guard
+	# (user: no kicking across his body; "Like that" with Mario's neutral air, then "Just the feet"). The pose is held while the kick lasts.
+	o.nair = {"hb": [[9, 12], [12, 22]], "land": 8, "air": true, "sfx": [[6, "whoosh_m"]], "tr": [["LF", 7, 12]],
+		"clip": A.clip(S, [[0, {}], [6, {"p": V(0, 0, -.02), "pr": V(4, -30, 0), "lf": V(.06, .52, .24), "rf": V(.08, .30, -.06), "al": 0, "lh": V(.06, .04, .48), "rh": V(.14, -.06, .38)}, "o"], [9, {"p": V(0, .02, -.06), "pr": V(-12, -34, 0), "sp": V(0, 8, 0), "ch": V(0, 4, 0), "hd": V(8, 16, 0), "lf": V(.06, .64, 1.08), "al": -32, "yl": 0, "rf": V(.06, .46, -.22), "ar": 34, "lh": V(.08, .02, .52), "gl": 1, "rh": V(.16, -.08, .40), "gr": 1}, "x"], [20, {"lf": V(.06, .62, 1.06)}], [24, air_rest]], false, 1)}
+	o.fair = {"hb": [[14, 19]], "land": 12, "air": true, "sfx": [[11, "whoosh_h"]], "tr": [["RH", 11, 21]],
+		"clip": A.clip(S, [[0, {}], [10, {"p": V(0, 0, -.06), "pr": V(-8, -62, 0), "sp": V(-12, -24, 0), "ch": V(-8, -18, 0), "rh": V(.70, .55, -.45), "er": 1.3, "gr": 0, "tr": 0, "lh": V(-.05, .20, .80), "lf": V(.06, .30, .10), "rf": V(.08, .16, -.24)}, "o"], [14, {"p": V(0, 0, .12), "pr": V(14, 10, 0), "sp": V(16, 10, 0), "ch": V(10, 10, 0), "hd": V(4, -10, 0), "rh": V(.10, .22, 1.02), "er": .9, "lh": V(.5, -.1, -.2), "lf": V(.06, .24, .24), "rf": V(.08, .30, -.22)}, "x"], [20, {"rh": V(.08, -.16, .90), "pr": V(18, 28, 0)}, "o"], [30, {}], [40, air_rest]], false, 1)}
+	o.bair = {"hb": [[10, 15]], "land": 10, "air": true, "back": true, "sfx": [[7, "whoosh_m"]], "tr": [["RE", 7, 16]],
+		"clip": A.clip(S, [[0, {}], [7, {"pr": V(6, 10, 0), "sp": V(10, 24, 0), "ch": V(6, 20, 0), "rh": V(-.30, .10, .72), "er": .8, "lh": V(.2, .1, .4)}, "o"], [10, {"p": V(0, 0, -.30), "pr": V(20, -36, 0), "sp": V(18, -24, 0), "ch": V(10, -22, 0), "hd": V(-10, -80, 0), "rh": V(.14, -.34, -.06), "er": .6, "gr": 1, "tr": 1, "lh": V(-.1, .1, .75), "lf": V(.06, .24, .28), "rf": V(.08, .20, -.22)}, "x"], [18, {}], [34, air_rest]], false, 1)}
+	var hold := {"p": V(0, -.10, -.03), "pr": V(0, -4, 0), "sp": V(-2, 0, 0), "ch": V(0, 0, 0), "hd": V(-2, -4, 0), "lh": V(.20, -.42, .42), "rh": V(.20, -.42, .42), "el": .75, "er": .75, "gl": .4, "gr": .4, "tl": 0, "tr": 0, "lf": V(.14, 0, .14), "rf": V(.14, .02, -.30), "fl": V(0, 0, 0)}
+	var stand := {"p": V(0, -.07, 0), "pr": V(8, -34, 0), "sp": V(10, -8, 0), "ch": V(4, -4, 0), "hd": V(4, -16, 0), "fl": V(0, 0, 0), "lh": V(-.06, .10, .60), "rh": V(-.16, .10, .42), "gl": 1, "gr": 1, "lf": V(.05, 0, .24), "rf": V(.07, .02, -.24)}
+	o.pummel = A.clip(S, [[0, hold], [5, {"rh": V(.16, .74, .06), "er": 1.2, "gr": 1, "sp": V(-8, -10, 0), "ch": V(-4, -8, 0)}, "o"], [8, {"rh": V(-.04, .34, .70), "er": .8, "sp": V(12, 10, 0), "ch": V(6, 8, 0), "hd": V(8, 0, 0)}, "x"], [11, {}], [18, hold]], false, 2)
+	o.pummel["pad"] = "R"      # that controller is in his hand, not hanging
+	o.throwf = A.clip(S, [[0, hold], [7, {"p": V(0, -.18, -.18), "pr": V(6, -6, 0), "sp": V(16, 0, 0), "lh": V(.24, -.30, .34), "rh": V(.24, -.30, .34)}, "o"], [10, {}], [14, {"p": V(0, -.04, .26), "pr": V(-28, 0, 0), "sp": V(-24, 0, 0), "ch": V(-12, 0, 0), "hd": V(16, 0, 0), "lh": V(.80, .10, -.10), "rh": V(.80, .10, -.10), "gl": 0, "gr": 0, "lf": V(.14, 0, .26), "rf": V(.14, 0, -.28)}, "x"], [22, {}], [34, stand]], false, 2)
+	o.throwf["throw"] = {"rel": 14, "end": 34, "no_knee": true, "path": [[0, 0.0, 0.0], [7, -.06, 0.0], [10, -.08, 0.0], [14, .22, .08]]}
+	o.throwf["grip"] = [["rh", "waist", 0, 11], ["lh", "waist", 0, 11]]
+	o.throwb = A.clip(S, [[0, hold], [5, {"p": V(0, -.22, 0), "sp": V(8, -30, 0), "lh": V(.5, -.1, .2), "rh": V(.08, -.10, .88)}, "o"], [15, {"sp": V(4, 30, 0), "ch": V(0, 16, 0), "rh": V(.80, .20, .30)}], [18, {"p": V(0, -.08, 0), "sp": V(0, 10, 0), "rh": V(.20, .30, .90), "er": 1.2, "gr": 0, "lh": V(.7, .2, -.2)}, "x"], [36, stand]], false, 2)
+	o.throwb["grip"] = [["rh", "waist", 0, 18]]
+	# a flip kick: over backwards, his feet catching them on the way up
+	o.throwu = A.clip(S, [[0, hold], [6, {"p": V(0, -.40, 0), "pr": V(16, 0, 0), "sp": V(16, 0, 0), "lh": V(.10, -.52, .56), "rh": V(.10, -.52, .56), "lf": V(.14, 0, .18), "rf": V(.14, 0, -.20)}, "o"], [11, {"p": V(0, -.08, -.08), "pr": V(-6, 0, 0), "sp": V(-8, 0, 0), "lh": V(.12, .40, .70), "rh": V(.12, .40, .70)}], [14, {"p": V(0, .12, -.16), "lh": V(.7, .3, .1), "rh": V(.7, .3, .1), "rf": V(.04, .45, .70), "lf": V(.10, .10, .10), "fl": V(-36, 0, 0)}, "l"], [17, {"p": V(0, .40, -.22), "sp": V(-14, 0, 0), "rf": V(.02, .62, .86), "lf": V(.10, .36, .30), "fl": V(-118, 0, 0)}, "l"], [25, {"p": V(0, .42, -.18), "rf": V(.08, .40, .30), "lf": V(.10, .40, .20), "fl": V(-268, 0, 0)}, "l"], [31, {"p": V(0, -.30, -.10), "sp": V(10, 0, 0), "lf": V(.14, 0, .18), "rf": V(.14, 0, -.20), "fl": V(-360, 0, 0)}, "o"], [42, stand.merged({"fl": V(-360, 0, 0)}, true)]], false, 2)
+	o.throwu["throw"] = {"rel": 16, "end": 42, "path": [[0, 0.0, 0.0], [6, .03, 0.0], [11, .08, .34], [16, .12, .66]]}
+	o.throwu["grip"] = [["rh", "waist", 0, 11], ["lh", "waist", 0, 11]]
+	# a chili dog out of the pouch, and the palm that carries it drives them into the floor
+	o.throwd = A.clip(S, [[0, hold], [6, {"p": V(0, -.06, 0), "sp": V(-12, -10, 0), "hd": V(-12, 0, 0), "lh": V(.10, .08, .76), "rh": V(.30, .84, -.06), "er": 1.2, "gr": 0}, "o"], [11, {"sp": V(-18, -14, 0), "rh": V(.30, .94, -.16)}], [16, {"p": V(0, -.46, .14), "pr": V(24, 10, 0), "sp": V(30, 10, 0), "ch": V(12, 0, 0), "hd": V(-16, 0, 0), "rh": V(-.02, -.62, .74), "er": .9, "lh": V(.22, -.62, .50), "lf": V(.14, 0, .28), "rf": V(.16, 0, -.24)}, "x"], [25, {}], [40, stand]], false, 2)
+	o.throwd["throw"] = {"rel": 16, "end": 40, "splat": "b5451c", "path": [[0, 0.0, 0.0], [6, .06, .04], [11, .10, .08], [16, .20, 0.0]]}
+	o.throwd["grip"] = [["lh", "waist", 0, 12], ["rh", "chest", 15, 16]]
+	o.throwd["chili_dog"] = [3, 16]
+	o.throwd["dog_size"] = 1.9
+	for m in ["dtilt", "fsmash", "nair", "fair", "bair"]: o[m]["hit"] = AttackData.of("jake", m)

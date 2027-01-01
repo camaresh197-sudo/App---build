@@ -29,7 +29,7 @@ static func takeoff(S: PackedFloat32Array) -> Dictionary:      # the burst befor
 	return A.clip(S, [[0, {"p": V(0, -.16, -.05), "pr": V(12, -10, 0), "sp": V(6, 0, 0), "hd": V(-4, -4, 0), "lh": V(.45, -.50, -.20), "rh": V(.45, -.50, -.20), "tl": .9, "tr": .9, "gl": .15, "gr": .15, "lf": V(-.02, .06, .30), "rf": V(0, .05, -.44), "ar": 50, "al": -4}], [5, {"p": V(0, -.04, .05), "pr": V(5, 0, 4), "sp": V(0, 0, 0), "lh": V(.74, .12, .10), "rh": V(.74, .16, .0), "lf": V(-.06, .04, .22), "rf": V(.06, .40, -.30)}, "o"], [11, P0]], false, 2)
 
 static func clips() -> Dictionary:
-	var o: Dictionary = Jm.clips()
+	var o: Dictionary = Jm.clips(true, false)
 	for k in ["gun", "gunair", "guns2", "rocket", "lace"]: o.erase(k)
 	var S := Jm.stance()
 	o.walk = strut(S); o.run = prance(S); o.dash = takeoff(S)

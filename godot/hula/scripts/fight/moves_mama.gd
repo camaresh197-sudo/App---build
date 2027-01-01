@@ -34,7 +34,7 @@ static func sashay(S: PackedFloat32Array) -> Dictionary:
 	c.stride = 2.5; return c
 
 static func clips() -> Dictionary:
-	var o: Dictionary = Jm.clips(false)      # Jake's old jabs: his rapid jab is his alone
+	var o: Dictionary = Jm.clips(false, false)      # Jake's old jabs: his rapid jab is his alone
 	for k in ["gun", "gunair", "guns2", "rocket", "lace"]: o.erase(k)
 	o.jab3["end"] = 28      # same 28-frame jab finisher as Jake (clip sheet runs longer)
 	var S := Jm.stance()
