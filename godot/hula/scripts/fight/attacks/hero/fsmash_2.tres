@@ -8,6 +8,6 @@ damage = 11.0
 base_knockback = 28.0
 knockback_growth = 56.05
 launch_angle = 42.0
-radius = 0.46
+radius = 0.52
 bone = "RH"
 id = 1

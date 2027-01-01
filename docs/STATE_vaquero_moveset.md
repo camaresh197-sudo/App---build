@@ -25,7 +25,7 @@ Plan: `docs/FIGHT_PLAN.md`. Frames are written (startup/faf). FAF = first action
 | Forward tilt | Hat Swat | 5/26 |
 | Up tilt | two-handed karate chop | 6/33 |
 | Down tilt | Spur Hook: low ankle hook that pops them up (draft) | 6 |
-| Dash attack | face-first spin dive | active 12-14, faf 43. Said "startup 13" too: ASK |
+| Dash attack | face-first spin dive | 13 (13-15), faf 43 |
 | Forward smash | two-handed clap | draft 15 |
 | Up smash | not named: keeping draft Hoop Halo unless told | draft 12 |
 | Down smash | spinning dance | draft 9 |
@@ -36,10 +36,11 @@ Plan: `docs/FIGHT_PLAN.md`. Frames are written (startup/faf). FAF = first action
 | Down air | Hat Dance heel stomps (draft) | draft 11 |
 | Specials | unchanged (puke) | |
 | Pummel, up throw, down throw | headbutt; heavy spin, flips scale with damage; face slammed twice | |
-| Forward throw | NOT the "hard hump": it is sexual, will not be built. Proposed: a hip check that launches | ASK |
+| Forward throw | a hip check that launches (the user agreed; the "hard hump" is not built) | |
 
 ## Build
 - Ground batch BUILT (2027-01-01), frames match the user's (`fight vaq`: 7/7 PASS; nonsmash 0 below tier; play 133 PASS). Not pushed: builds the APK.
-- Dash attack reads "startup 13" as active 12-14; asked the user.
+- Dash attack hits on 13 (user, 2027-01-01: "Yes, make it 13, make it a hip check"): 13-15. Forward throw = hip check (throws batch).
+- Smashes BUILT: two-handed clap (hit 15), hoop halo (12), spinning dance (9). Not pushed.
 1. Ground (jab, tilts, dash). 2. Smashes. 3. Air. 4. Throws.
 Autori uses `moves_hero.clips(false)` and its own attacks/autori numbers: unchanged until its turn.

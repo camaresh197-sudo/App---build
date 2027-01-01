@@ -13,6 +13,7 @@ var _hs := Vector4.ZERO    # hair and hat springs: hair back, hair side, hat nod
 var _hv := Vector4.ZERO
 var hoop: Node3D
 var hat_held := ""      # "LH"/"RH": the sombrero is off his head and in that hand (moves with "hat")
+var hoop_up := false  # his hoop is in his hands (moves with "hoop")
 var corkscrew := 0.0   # rad round his own long axis (moves with "spin")
 var glow: Array = []
 var solid: Array = []      # the other one's body while they are in a grab (grips.gd): his arms stay out of it
@@ -96,6 +97,8 @@ func apply(a: PackedFloat32Array, dt: float, vel := Vector3.ZERO) -> void:
 	_points()
 	if hat_held != "": pts["HT"] = (h.j.hat as Node3D).global_position
 	else: pts.erase("HT")
+	if hoop_up: pts["HO"] = (pts.LH + pts.RH) * .5 + Vector3(0, .14, 0)
+	else: pts.erase("HO")
 
 func _solve(sd: String, s: float, hv: Vector3, out: float) -> void:
 	var j: Dictionary = h.j; var cl: Node3D = j["clav_" + sd]; var ct := _rel(cl); var sh: Node3D = j["shoulder_" + sd]; var sp0 := ct * sh.position
@@ -156,8 +159,10 @@ const DYED := {"suit": ["outfit", "hat_trim"]}
 func outfit(skin: int) -> void: preload("res://scripts/fight/roster.gd").dye("hero", skin, meshes(), DYED, ["hat_felt"])
 # what hangs off him this frame, and what his face makes of it
 func dress(me, L, _dt: float) -> void:
-	hoop.visible = me.powered > 0.0 and not me.hidden
-	if hoop.visible:
+	hoop.visible = (me.powered > 0.0 or hoop_up) and not me.hidden
+	if hoop.visible and hoop_up and pts.has("HO"):
+		hoop.global_transform = Transform3D(Basis.from_euler(Vector3(sin(L.clock * 14.0) * .14, L.clock * 20.0, cos(L.clock * 14.0) * .14)).scaled(Vector3.ONE * .82), pts.HO)
+	elif hoop.visible:
 		var k: float = L.clock * 16.0; var c: Vector3 = pts.get("PE", Vector3.ZERO)
 		hoop.global_transform = Transform3D(Basis.from_euler(Vector3(sin(k) * .18, L.clock * 9.0, cos(k) * .18)).scaled(Vector3.ONE * .72), c + Vector3(cos(k) * .10, .05, sin(k) * .10))
 	if L.cut.on: return
