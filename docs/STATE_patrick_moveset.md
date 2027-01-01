@@ -1,4 +1,4 @@
-# Patrick move sheet (built 2027-01-01; code not pushed)
+# Patrick move sheet (built and pushed 2027-01-01)
 Frames are startup/FAF. The user changes or approves before anything is built.
 
 ## New (shared today)
