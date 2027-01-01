@@ -1541,13 +1541,16 @@ func _brawl(n: int) -> void:
 
 # every fighter against every other, computer against computer, from both sides: "tier <reps> <part> <parts>" (tools run the parts side by side)
 func _tier(reps: int, part: int, parts: int) -> void:
-	var who: Array = preload("res://scripts/fight/roster.gd").names(); var i := -1
+	var who: Array = preload("res://scripts/fight/roster.gd").names(); var i := -1; var n := 0
 	for r in reps:
 		for a in who:
 			for b in who:
 				if a == b: continue
 				i += 1
 				if i % parts != part: continue
+				if i < int(OS.get_environment("FROM")): continue
+				if int(OS.get_environment("MAX")) > 0 and n >= int(OS.get_environment("MAX")): return      # memory piles up with every match: run in batches
+				n += 1
 				seed(i + 1); Lobby_.last = {}; Lobby_.rematch = false; var L = _lobby([0, 1], 1)
 				L.lobby.pick(0, a); L.lobby.pick(1, b); for d in 2: _tap(d, JOY_BUTTON_A)
 				_tap(0, JOY_BUTTON_START)
