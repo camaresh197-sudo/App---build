@@ -44,6 +44,7 @@ Later: "Up smash should be one handed up punch"
 - Ground batch BUILT (2027-01-01), frames match the user's (`fight vaq`: 7/7 PASS; nonsmash 0 below tier; play 133 PASS). Not pushed: builds the APK.
 - Dash attack hits on 13 (user, 2027-01-01: "Yes, make it 13, make it a hip check"): 13-15. Forward throw = hip check (throws batch).
 - Up smash = one-handed up punch (user). Air BUILT: hip check (hit 5), sombrero slam (9), inside-foot back kick (7), hat throw (5), hat dance (11, three stomps + spike). Not pushed.
+- Throws BUILT: headbutt, hip check (forward), two-turn heavy spin (up; flips 2, +1 per 20%), face slam twice (down, 2% + 5%). BACK THROW = ole and boot, Wren's choice (the user named none). Air grab throws are still the shared ones. Not pushed.
 - Smashes BUILT: two-handed clap (hit 15), up punch (12), spinning dance (9). Not pushed.
 1. Ground (jab, tilts, dash). 2. Smashes. 3. Air. 4. Throws.
 Autori uses `moves_hero.clips(false)` and its own attacks/autori numbers: unchanged until its turn.

@@ -14,7 +14,7 @@ var _hv := Vector4.ZERO
 var hoop: Node3D
 var hat_held := ""      # "LH"/"RH": the sombrero is off his head and in that hand (moves with "hat")
 var hat_fly := 0.0     # m the thrown sombrero is above his head (moves with "toss")
-var hat_back := false   # sombrero shoved back off his brow, out of the punching arm's way (moves with "hat_back")
+var hat_back := 0.0     # 0..1: sombrero shoved back off his brow, out of the punching arm's way (moves with "hat_back")
 var corkscrew := 0.0   # rad round his own long axis (moves with "spin")
 var glow: Array = []
 var solid: Array = []      # the other one's body while they are in a grab (grips.gd): his arms stay out of it
@@ -115,7 +115,7 @@ func _solve(sd: String, s: float, hv: Vector3, out: float) -> void:
 func _arm(sd: String, s: float, hv: Vector3, out: float) -> void:
 	_solve(sd, s, hv, out)
 	var hat: Node3D = h.j.hat
-	if not hat.visible or hat_held != "" or hat_back or hat_fly > 0.0: return
+	if not hat.visible or hat_held != "" or hat_back > 0.0 or hat_fly > 0.0: return
 	var bs := hat.global_basis.get_scale(); var sc := minf(bs.x, minf(bs.y, bs.z))
 	var keep := BRIM_GAP / sc
 	if h._arm_gap(sd, hat, sc) >= keep: return
@@ -144,7 +144,7 @@ func _hair(dt: float, vel: Vector3, cb: Basis) -> void:
 	for q in [["hair_l", 1.0], ["hair_r", -1.0]]: (h.j[q[0]] as Node3D).rotation = Vector3(_hs.x, 0, _hs.y + 0.07 * float(q[1]))
 	var hat: Node3D = h.j.hat
 	hat.rotation = Vector3(_hs.z, 0, _hs.w); hat.position = Vector3(0, 0.07 + h.HAT_LIFT, h.HAT_BACK); hat.scale = h.HAT_FIT
-	if hat_back: hat.rotation.x -= 1.15; hat.position += Vector3(0, -.05, -.13)
+	if hat_back > 0.0: hat.rotation.x -= 1.15 * hat_back; hat.position += Vector3(0, -.05, -.13) * hat_back
 
 func _points() -> void:
 	var j: Dictionary = h.j

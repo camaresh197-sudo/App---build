@@ -137,7 +137,7 @@ func _toss(me: Fighter) -> bool:      # a direction pressed: throw them that way
 	start(me, t)
 	return true
 static func start(me: Fighter, t: String) -> void:
-	me.pull = Vector2((me.foe.pos.x - me.pos.x) * me.face, me.foe.pos.y - me.pos.y); var air := "air" if me.airgrab else ""; me.act("throw", air + "throw" + t); me.tdir = t; me.L.sfx("whoosh_m", me); me.foe.play(air + "flung" + t)
+	me.pull = Vector2((me.foe.pos.x - me.pos.x) * me.face, me.foe.pos.y - me.pos.y); var air := "air" if me.airgrab else ""; me.act("throw", air + "throw" + t); me.tdir = t; me.L.sfx("whoosh_m", me); var vc: String = me.C.get("throw" + t, {}).get("throw", {}).get("victim", "") if air == "" else ""; me.foe.play(vc if me.foe.C.has(vc) else air + "flung" + t)
 
 func _pummel(me: Fighter) -> void:
 	me.vel.x = 0.0
@@ -162,21 +162,27 @@ func _break(me: Fighter) -> void:
 
 func _throw(me: Fighter) -> void:
 	me.vel.x = 0.0
-	var q: Dictionary = THROWS[me.tdir]; var o: Fighter = me.foe
+	var q: Dictionary = THROWS[me.tdir].merged(me.C.get(me.clip, {}).get("throw", {}), true); var o: Fighter = me.foe      # a fighter's own throw may change it
 	if me.f <= float(q.rel):
 		if o.st != "held" or o.foe != me: me.act("idle"); return
 		if me.airgrab and _broken(me): return
 		if me.airgrab: _round(me, o)
 		elif me.tdir == "b": _swing(me, o)
+		elif q.has("whirl"): _whirl(me, o, q)
 		else:
 			var path: Array = q.path; var i := 1
 			while i < path.size() - 1 and me.f > float(path[i][0]): i += 1
 			var out: float = Roster.of(me.who).head if q.has("head") else Roster.of(me.who).out; var a: Array = path[i - 1]; var b: Array = path[i]; var k := clampf((me.f - a[0]) / float(b[0] - a[0]), 0.0, 1.0)
 			var from := me.pull if i == 1 else Vector2(out + a[1], a[2])
 			var at := from.lerp(Vector2(out + b[1], b[2]), smoothstep(0.0, 1.0, k) if i == 1 else k); _carry(me, at.x, at.y)
-		if me.tdir == "f" and me.f == KNEE and not me.airgrab:
+		if me.tdir == "f" and me.f == KNEE and not me.airgrab and not q.has("no_knee"):
 			var k: Vector3 = Grips.place(me, o, "knee", "rh")[0]; me.L.sfx("hit_l", me, .8); me.L.fx.hit(Vector2(k.x, k.y), "l", Vector2(me.face, 0), me.L.pcol(me)); o.rig.react("pain", .4)
-		if me.f == float(q.rel): _release(me, o)
+		if q.has("hit") and me.f == float(q.hit[0]) and not me.airgrab:      # a blow on the way (the first of two face slams)
+			var hd: Vector3 = o.rig.pts.HD; o.pct = minf(o.pct + float(q.hit[1]), 999.0); me.stats.dealt += float(q.hit[1]); me.lag = 4; o.lag = 4; o.rig.react("pain", .4)
+			me.L.sfx("thud", o, 1.0); me.L.fx.dust(Vector2(hd.x, me.pos.y), 0, 8); me.L.fx.hit(Vector2(hd.x, hd.y), "m", Vector2(me.face, 0), me.L.pcol(me)); me.L.cam_kick(.2)
+		if me.f == float(q.rel):
+			if q.has("whirl"): me.spin = 0.0; o.spin = 0.0; o.depth = 0.0
+			_release(me, o)
 		return
 	if not me.ground: me._drift(0.6)
 	if me.airgrab or me.roll != 0.0:      # he rolls on, all the way round or back, until he is upright
@@ -202,6 +208,12 @@ func _round(me: Fighter, o: Fighter) -> void:
 	for p in me.L.PLATS:      # room for him underneath, laid flat: they rise together
 		if me.pos.x > p[0] and me.pos.x < p[1] and me.pos.y >= p[2] - .05 and me.pos.y + v.y < p[2] + .02 - lie: me.pos.y = p[2] + .02 - lie - v.y
 	_carry(me, v.x, v.y)
+
+# the heavy spin: wheeled round and round him, higher each turn, before they are heaved up. "whirl": [from, to, turns, how high]
+func _whirl(me: Fighter, o: Fighter, q: Dictionary) -> void:
+	var w: Array = q.whirl; var k := clampf((me.f - w[0]) / float(w[1] - w[0]), 0.0, 1.0); var a: float = TAU * w[2] * smoothstep(0.0, 1.0, k)
+	var r: float = lerpf(me.pull.x, maxf(Roster.of(me.who).out + 0.06, 0.94), smoothstep(0.0, 6.0, me.f))
+	_carry(me, r * cos(a), float(w[3]) * k * k + 0.2 * sin(a) * k); o.depth = -r * sin(a); me.spin = a * me.face; o.spin = me.spin
 
 # both turn about the thrower, the held one on the far side
 func _swing(me: Fighter, o: Fighter) -> void:
@@ -235,7 +247,7 @@ func _release(me: Fighter, o: Fighter) -> void:
 		o.st = "tumble"; o.f = 0.0; o.stun = maxf(o.stun, 40.0); o.push = Vector2(o.push.x + me.face * 1.5, -SLAM_V); o.meteor = 0
 		o.play("airslam" if air else "slammed", 1.0); o.bt = 99.0; o.flip_n = 40.0; o.slam = true; return
 	o.flip_from = deg_to_rad(float(AIR.u[-1][1]) - 360.0) if air else deg_to_rad(-62.0)
-	if me.tdir == "u": o.play("flipped", 1.0); o.bt = 99.0; o.flips = mini(1 + int(was / FLIP_PCT), FLIP_MAX); o.flip_n = maxf(o.stun - 1.0, 12.0)
+	if me.tdir == "u": o.play("flipped", 1.0); o.bt = 99.0; var uq: Dictionary = me.C.get(me.clip, {}).get("throw", {}); o.flips = mini(int(uq.get("flips_min", 1)) + int(was / float(uq.get("flip_pct", FLIP_PCT))), FLIP_MAX); o.flip_n = maxf(o.stun - 1.0, 12.0)
 	elif me.tdir == "f": o.play("shoved", 1.0); o.bt = 99.0; o.flip_n = maxf(o.stun - 1.0, 12.0)
 	elif me.tdir == "d" and not air: o.play("slammed", 1.0); o.bt = 99.0; o.flip_n = maxf(o.stun - 1.0, 12.0)
 

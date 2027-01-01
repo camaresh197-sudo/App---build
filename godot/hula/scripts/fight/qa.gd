@@ -1936,3 +1936,22 @@ func _vaq(L, every: int) -> void:
 			if h.st != "attack" or h.move != mv: faf = i + 2; 
 			if h.st != "attack" or h.move != mv: break
 		ck("vaquero %s hits on frame %d, free on %d" % [mv, want[mv][0], want[mv][1]], first == want[mv][0] and (want[mv][1] < 0 or faf == want[mv][1]), "hit %d, free %d" % [first, faf])
+	for t in ["pummel", "f", "b", "u", "d"]:
+		if OS.get_environment("ONLY") != "" and not ("t" + t) in OS.get_environment("ONLY").split(","): continue
+		_jab_clear(L, h, o, 9.0); h.pos = Vector2(-1.5, 0.0); h.vel = Vector2.ZERO; h.face = 1; h.act("idle"); o.pos = Vector2(-0.6, 0.0); o.pct = 40.0; _go(L, 20); o.pos = Vector2(-0.8, 0.0); o.face = -1
+		h.grab(); var n := 0
+		while h.st != "hold" and n < 30: L.tick(DT); n += 1
+		if h.st != "hold": ck("vaquero grab for " + t, false, h.st); continue
+		_go(L, 10)
+		var was: float = o.pct
+		if t == "pummel": h.act("pummel")
+		else: preload("res://scripts/fight/states/grab.gd").start(h, t)
+		var i := 0
+		while i < 80 and h.st in ["pummel", "throw"]:
+			L.tick(DT)
+			if every > 0 and i % every == 0: L.camera.track(1.0, true); await shot("v_t%s_%02d" % [t, i + 1])
+			i += 1
+		for j in 24:
+			L.tick(DT)
+			if every > 0 and j % every == 0: L.camera.track(1.0, true); await shot("v_t%s_%02d" % [t, i + j + 1])
+		ck("vaquero %s does its damage" % ("pummel" if t == "pummel" else "throw " + t), o.pct > was, "%.1f -> %.1f, thrower free after %d" % [was, o.pct, i])

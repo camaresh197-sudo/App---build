@@ -942,10 +942,11 @@ func draw_pose(dt: float, frac := 0.0) -> void:
 		rig.tie = cf if clip == "lace" else -1.0; rig.across = Vector3(.97, 0, .24 * face)
 		rig.laces = clampf((cf - 1.0) / 9.0, 0.0, 1.0) if clip == "lace" else 0.0
 	if rig.get("hat_held") != null:      # what the move does with the sombrero, and a corkscrew round his own axis
-		var held: Array = mv.get("hat", []) if st == "attack" else []; var sp: Array = mv.get("spin", []) if st == "attack" else []
+		var src: Dictionary = mv if st == "attack" else (C.get(clip, {}) if st in ["throw", "pummel"] else {})
+		var held: Array = src.get("hat", []); var sp: Array = src.get("spin", [])
 		rig.hat_held = nm("LH") if held and cf >= held[0] and cf < held[1] else ""
-		var hb: Array = mv.get("hat_back", []) if st == "attack" else []; rig.hat_back = not hb.is_empty() and cf >= hb[0] and cf < hb[1]
-		var ts: Array = mv.get("toss", []) if st == "attack" else []
+		var hb: Array = src.get("hat_back", []); rig.hat_back = float(hb[2] if hb.size() > 2 else 1.0) if not hb.is_empty() and cf >= hb[0] and cf < hb[1] else 0.0
+		var ts: Array = src.get("toss", [])
 		rig.hat_fly = float(ts[2]) * sin(PI * (cf - ts[0]) / float(ts[1] - ts[0])) if ts and cf > ts[0] and cf < ts[1] else 0.0
 		rig.corkscrew = TAU * sp[2] * face * clampf((cf + frac - sp[0]) / float(sp[1] - sp[0]), 0.0, 1.0) if sp and cf < sp[1] else 0.0
 	rig.apply(a, dt if lag == 0 else 0.0001, Vector3(0, v.y, v.x * face))

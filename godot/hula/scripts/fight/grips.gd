@@ -23,7 +23,7 @@ static func grips(me) -> Dictionary:
 	var o = me.foe; var out := {}
 	for hand in ["rh", "lh"]:
 		var sum := Vector3.ZERO; var dir := Vector3.ZERO; var w := 0.0; var both := 1.0; var n := 0; var key: String = me.clip + hand
-		for q in ON.get(me.clip, []):
+		for q in me.C.get(me.clip, {}).get("grip", ON.get(me.clip, [])):      # a fighter's own throw says where its hands go
 			if q[0] != hand: continue
 			var k := minf(clampf((me.f - q[2]) / EASE + 1.0, 0.0, 1.0), clampf((q[3] - me.f) / EASE + 1.0, 0.0, 1.0))
 			if me.st == "hold" and me.held_t < 3: k *= me.held_t / 3.0
