@@ -1,8 +1,8 @@
 from fit import *
 U=17.2/136.8; V=U*60     # metres per Melee unit, m/s per unit/frame
 S=json.load(open(D+'ours_stats.json')); M=collections.defaultdict(dict)
-REACH=dict(jeff=1.55,jake=1.47,hero=1.38,patrick=1.36,mama=1.30,cannon=1.30,autori=1.27,cam=1.26,freshtoast2=1.06)
-PROJ=dict(hero=6,autori=6,jake=5,patrick=6,jeff=7,mama=2,cannon=7,freshtoast2=6,cam=5)      # judged by hand, 0-10
+REACH=dict(jeff=1.55,jake=1.59,hero=1.38,patrick=1.36,mama=1.30,cannon=1.30,autori=1.27,cam=1.26,freshtoast2=1.06)
+PROJ=dict(hero=6,autori=6,jake=0,patrick=6,jeff=7,mama=2,cannon=7,freshtoast2=6,cam=5)      # judged by hand, 0-10
 CPU=dict(cannon=70,patrick=68,freshtoast2=65,jeff=50,mama=49,hero=48,cam=40,autori=38,jake=29)
 for x in csv.DictReader(open(D+'ours_moves.csv')):
     k={'dashatk':'dash_attack'}.get(x['move'],x['move']); tot=f(x['end']); ia=f(x['iasa']); ll=f(x['land'])

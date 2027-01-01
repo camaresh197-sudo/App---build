@@ -28,5 +28,7 @@ func _init():
 			var dm := 0.0
 			for k in ids: dm += ids[k]
 			var q: float = S.get("quick", 0.0) if m in load("res://scripts/fight/fighter.gd").QUICKENED else 0.0
-			f.store_line("%s,%s,%.1f,%.1f,%.1f,%s,%s,%.2f,%.1f,%.1f,%.0f,%.2f,%s" % [w, m, (first - q) if first < 900 else -1.0, last - q, minf(over, float(mv.get("end", 999))) - q, mv.get("iasa", ""), mv.get("land", ""), (best.damage if best else 0.0) * float(S.power), best.base_knockback if best else 0.0, best.knockback_growth if best else 0.0, best.launch_angle if best else 0.0, best.radius if best else 0.0, 1 if mv.has("proj") or mv.has("shots") or mv.has("rainbow_beam") or mv.has("baby") else 0])
+			var hs := 1.0      # "haste" plays a move that much faster (fighter.gd _hasted: not the jab or the neutral air)
+			if S.has("haste") and not (m.begins_with("jab") or m == "nair"): hs = float(S.haste)
+			f.store_line("%s,%s,%.1f,%.1f,%.1f,%s,%s,%.2f,%.1f,%.1f,%.0f,%.2f,%s" % [w, m, (first - q) / hs if first < 900 else -1.0, (last - q) / hs, (minf(over, float(mv.get("end", 999))) - q) / hs, ("%.1f" % (float(mv.iasa) / hs)) if mv.has("iasa") else "", ("%.1f" % (float(mv.land) / hs)) if mv.has("land") else "", (best.damage if best else 0.0) * float(S.power), best.base_knockback if best else 0.0, best.knockback_growth if best else 0.0, best.launch_angle if best else 0.0, best.radius if best else 0.0, 1 if mv.has("proj") or mv.has("shots") or mv.has("rainbow_beam") or mv.has("baby") else 0])
 	g.store_string(JSON.stringify(all)); f.close(); g.close(); quit()
