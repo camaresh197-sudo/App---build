@@ -52,7 +52,7 @@ const BLAST := Rect2(-19.56, -13.68, 39.12, 38.83)      # Melee Battlefield blas
 var rng := RandomNumberGenerator.new()      # the fight's own dice: the faces roll the engine's on the clock
 var camera                              # camera_rig.gd
 var owed := 0.0                           # fight time not yet posed
-const FONT := "res://fonts/anton.ttf"
+const FONT := "res://fonts/game_font.tres"
 var m
 var first_person := true
 var vp: SubViewport

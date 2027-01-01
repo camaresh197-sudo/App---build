@@ -523,19 +523,43 @@ func _hand(p: Vector2, col: Color, s := 1.0, pop := 0.0, locked := false, tag :=
 		m.draw_line(p + Vector2(8.3, 17.6) * s, p + Vector2(8.0, 23.2) * s, Color(.60, .55, .60, .8), 1.2 * s, true)
 	if tag != "":
 		L.txt(p + Vector2(2.0, 26.5 if locked else 35.0) * s, tag, 9, Color(.06, .02, .10), 1, 0)
-# a coin: gold disc rimmed in its owner's colour with the owner tag (P1..P4 or CPU)
+# a coin: silver milled-edge coin with a beaded rim and a plain face, each player/CPU slightly tinted
+func _coin_tint(owner: int) -> Color:
+	var q: Dictionary = seats[owner]
+	var base := Color("c9cdd4")
+	var col: Color = Color(.52, .56, .66) if q.dev == Pad.CPU else (Roster.TEAM[q.team] if mode == "teams" else Roster.COL[owner])
+	return base.lerp(col, .26 if q.dev == Pad.CPU else .22)
 func _coin_icon(p: Vector2, owner: int, s := 1.0, glow := false) -> void:
 	var m = L.m
 	var q: Dictionary = seats[owner]
 	var cpu: bool = q.dev == Pad.CPU
-	var col: Color = Color(.52, .56, .66) if cpu else (Roster.TEAM[q.team] if mode == "teams" else Roster.COL[owner])
+	var col := _coin_tint(owner)
+	var lit := col.lightened(.45); var dim := col.darkened(.48)
 	if glow: m.draw_circle(p + Vector2(0, 1.5) * s, (COIN_R + 4.5) * s, Color(.04, .02, .08, .35))
 	m.draw_circle(p + Vector2(1.2, 2.2) * s, (COIN_R + 1.2) * s, Color(0, 0, 0, .45))
-	m.draw_circle(p, (COIN_R + 0.4) * s, col.darkened(.38))
-	m.draw_circle(p, (COIN_R - 2.3) * s, Color("ffd23f"))
-	m.draw_arc(p, (COIN_R - 4.0) * s, PI * 1.05, PI * 1.75, 10, Color("fff3b0"), 1.5 * s, true)
+	# milled edge: alternating light/dark ridges around the rim
+	m.draw_circle(p, (COIN_R + 0.4) * s, dim)
+	var n := 32
+	for i in n:
+		var a := TAU * float(i) / float(n)
+		var c := cos(a); var sn := sin(a)
+		m.draw_line(p + Vector2(c, sn) * (COIN_R - 1.3) * s, p + Vector2(c, sn) * (COIN_R + 0.1) * s, lit if i % 2 == 0 else dim, 1.15 * s, true)
+	# raised rim band and inner face
+	m.draw_circle(p, (COIN_R - 1.4) * s, col.darkened(.12))
+	m.draw_arc(p, (COIN_R - 2.3) * s, PI * 1.05, PI * 1.82, 12, lit, 1.1 * s, true)
+	m.draw_circle(p, (COIN_R - 3.0) * s, col.lightened(.16))
+	# beaded ring just inside the rim
+	var beads := 16
+	for i in beads:
+		var a := TAU * float(i) / float(beads) + PI / float(beads)
+		var bp := p + Vector2(cos(a), sin(a)) * (COIN_R - 4.1) * s
+		m.draw_circle(bp, 1.15 * s, dim)
+		m.draw_circle(bp, 0.8 * s, lit)
+	# plain face with a soft highlight arc
+	m.draw_circle(p, (COIN_R - 5.4) * s, col.lightened(.24))
+	m.draw_arc(p, (COIN_R - 7.0) * s, PI * 1.08, PI * 1.72, 10, Color(1, 1, 1, .55), 1.1 * s, true)
 	var tag: String = "CPU" if cpu else "P%d" % (owner + 1)
-	L.txt(p + Vector2(0, 3.0 * s), tag, 8 if cpu else 9, Color(.24, .12, .02), 1, 0)
+	L.txt(p + Vector2(0, 2.8 * s), tag, 7 if cpu else 8, dim.darkened(.30), 1, 0)
 # coins resting on their owners' portraits (carried coins are drawn in the cursor hand)
 func _coins() -> void:
 	for k in N:

@@ -627,8 +627,8 @@ func _build_materials() -> void:
 
 	var glow_tex := _make_soft_glow_tex()
 	_shadow_tex = glow_tex
-	if ResourceLoader.exists("res://fonts/anton.ttf"):
-		_hud_font = load("res://fonts/anton.ttf")
+	if ResourceLoader.exists("res://fonts/game_font.tres"):
+		_hud_font = load("res://fonts/game_font.tres")
 	_mat_dot_a = _std_mat(Color(0.0, 0.95, 1.0, 0.42), 0.1, 0.0, Color("00f5ff"), 1.65, true)
 	_mat_dot_a.albedo_texture = glow_tex
 	_mat_dot_a.blend_mode = BaseMaterial3D.BLEND_MODE_ADD

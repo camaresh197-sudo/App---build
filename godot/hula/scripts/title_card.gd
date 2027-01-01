@@ -68,7 +68,7 @@ func _init(main: Node2D) -> void:
 
 func _sh(code: String) -> ShaderMaterial: var s := Shader.new(); s.code = code; var m := ShaderMaterial.new(); m.shader = s; return m
 func _ready() -> void:
-	FT = load("res://fonts/special_elite.ttf"); FA = load("res://fonts/anton.ttf")
+	FT = load("res://fonts/game_font.tres"); FA = load("res://fonts/game_font.tres")
 	for n in ["town", "town_fire", "grandma", "chuck", "truck", "xmas", "xmas2", "cake", "judge", "pool", "dog", "mamahome", "teeth", "grave", "church", "saloon", "jail", "title", "rating", "stamp", "ride", "options", "stains", "puke", "hole"]: tx[n] = load("res://art/title/%s.webp" % n)
 	bm = _sh(TOWN); bm.set_shader_parameter("tex", tx.town); bm.set_shader_parameter("fire", tx.town_fire); bg = ColorRect.new(); bg.material = bm; bg.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(bg)
 	back = Node2D.new(); add_child(back); back.draw.connect(_draw_back)
