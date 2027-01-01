@@ -944,6 +944,6 @@ func draw_pose(dt: float, frac := 0.0) -> void:
 	if rig.get("hat_held") != null:      # what the move does with the sombrero, and a corkscrew round his own axis
 		var held: Array = mv.get("hat", []) if st == "attack" else []; var sp: Array = mv.get("spin", []) if st == "attack" else []
 		rig.hat_held = nm("LH") if held and cf >= held[0] and cf < held[1] else ""
-		var hp: Array = mv.get("hoop", []) if st == "attack" else []; rig.hoop_up = not hp.is_empty() and cf >= hp[0] and cf < hp[1]
+		var hb: Array = mv.get("hat_back", []) if st == "attack" else []; rig.hat_back = not hb.is_empty() and cf >= hb[0] and cf < hb[1]
 		rig.corkscrew = TAU * sp[2] * face * clampf((cf + frac - sp[0]) / float(sp[1] - sp[0]), 0.0, 1.0) if sp and cf < sp[1] else 0.0
 	rig.apply(a, dt if lag == 0 else 0.0001, Vector3(0, v.y, v.x * face))
