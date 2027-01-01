@@ -6,7 +6,7 @@ const A = preload("res://scripts/fight/anim.gd")
 const AttackData = preload("res://scripts/fight/attack_data.gd")
 const Jm = preload("res://scripts/fight/moves_jake.gd")
 static func V(x: float, y: float, z: float) -> Vector3: return Vector3(x, y, z)
-const STATS := {"weight": 102.0, "walk": 2.9, "run": 11.7, "dash": 13.1, "air": 7.1, "air_acc": 43.0, "fric": 47.0, "grav": 43.0, "jump": 18.8, "hop": 12.8, "djump": 18.2, "fall": 13.6, "ffall": 21.2, "stride": 2.6, "run_at": 9.75, "power": 0.94, "squat": 3.0, "getup": 24.0, "voice": 1.02, "scale": 0.95, "h": 2.15, "w": 0.46}
+const STATS := {"weight": 90.0, "walk": 2.9, "run": 11.7, "dash": 13.1, "air": 7.1, "air_acc": 43.0, "fric": 47.0, "grav": 43.0, "jump": 18.8, "hop": 12.8, "djump": 18.2, "fall": 13.6, "ffall": 21.2, "stride": 2.6, "run_at": 9.75, "power": 0.94, "squat": 3.0, "getup": 24.0, "voice": 1.02, "scale": 0.95, "h": 2.15, "w": 0.46}
 
 # his walk (user, 2026-12-30, from a clip: "This should be Jeff's default walk"): the runway strut. Tall, each foot set down in front of the
 # other on one line, the hip thrown out over the leg he stands on, shoulders the other way, arms loose with the hand crossing his waist, head still

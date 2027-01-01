@@ -273,7 +273,7 @@ func nm(n: String) -> String:      # facing left the pose is mirrored, so what t
 func spd() -> float: return (1.16 if powered > 0.0 else 1.0) * (1.3 if laced > 0.0 else 1.0) * (1.0 - .42 * gut) * (0.5 if cheater and stocks == lives else 1.0)
 func hop() -> float: return 1.0 - .30 * gut      # take-off speed: at 100% fat he gets half as high
 func _hasted(m: String) -> bool: return not (m.begins_with("jab") or m == "nair")      # user: "don't touch his nair"
-func weight() -> float: return ST.weight * (1.12 if powered > 0.0 else 1.0) * (1.0 + .30 * gut)      # Jake: 90, up to 117 when he is full (Patrick, the heaviest, is 124)
+func weight() -> float: return ST.weight * (1.12 if powered > 0.0 else 1.0) * (1.0 + .30 * gut)      # Jake: 97, up to 126 when he is full (Patrick, the heaviest, is 124)
 func mv_full() -> bool: return gut_to >= .999 and ground and C.neutral.has("eat")      # not another bite goes in
 func move_name(m: String) -> String: return str(clip_swap.get(m, m))
 func set_form(alt: Dictionary, stats) -> void:      # switch to another form's moves and numbers ({} = his normal ones)
