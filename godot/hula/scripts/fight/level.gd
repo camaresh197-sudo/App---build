@@ -40,15 +40,32 @@ const Roster = preload("res://scripts/fight/roster.gd")
 const Lobby = preload("res://scripts/fight/lobby.gd")
 const Brain = preload("res://scripts/fight/brain.gd")
 const Arena = preload("res://scripts/fight/arena.gd")
+const ArenaShip = preload("res://scripts/fight/arena_ship.gd")
 const Save = preload("res://scripts/save.gd")
 const TouchArt = preload("res://scripts/fight/touch_art.gd")
-const HALF := 8.6
-const DEPTH := 1.7
-const PLATS := Arena.PLATS
-const ROUND := Arena.ROUND
-func edge_x(y: float) -> float: return Arena.edge_x(y)
+const TEMPLE_BLAST := Rect2(-19.56, -13.68, 39.12, 38.83)      # Melee Battlefield blast lines (side 155.6, top 200, bottom 108.8 units) scaled to our stage width 17.2 / 136.8
+var HALF := 8.6
+var DEPTH := 1.7
+var PLATS: Array = Arena.PLATS
+var ROUND := 1.5
+var BLAST: Rect2 = TEMPLE_BLAST
+var cam_lo := Vector2(-11.0, -3.5)
+var cam_hi := Vector2(11.0, 9.0)
+var stage_id := ""
+func edge_x(y: float) -> float: return arena.edge_x(y) if arena != null else Arena.edge_x(y)
 const DT := 1.0 / 60.0
-const BLAST := Rect2(-19.56, -13.68, 39.12, 38.83)      # Melee Battlefield blast lines (side 155.6, top 200, bottom 108.8 units) scaled to our stage width 17.2 / 136.8
+# switch the fight stage (built before the fighters): "temple" = the old disco roof, "ship" = the bigger space rocket ship
+func _use_stage(id: String) -> void:
+	if id == "" or (id == stage_id and arena != null): return
+	stage_id = id
+	if arena != null: world.remove_child(arena); arena.queue_free(); arena = null
+	if id == "ship":
+		arena = ArenaShip.new(); HALF = ArenaShip.HALF; DEPTH = ArenaShip.DEPTH; ROUND = ArenaShip.ROUND; PLATS = ArenaShip.PLATS.duplicate(true); BLAST = ArenaShip.BLAST; cam_lo = ArenaShip.CAM_LO; cam_hi = ArenaShip.CAM_HI
+	else:
+		arena = Arena.new(); HALF = 8.6; DEPTH = 1.7; ROUND = Arena.ROUND; PLATS = Arena.PLATS.duplicate(true); BLAST = TEMPLE_BLAST; cam_lo = Vector2(-11.0, -3.5); cam_hi = Vector2(11.0, 9.0)
+	world.add_child(arena); arena.build(mobile); Toon.apply(arena, "env")
+	if fx != null: fx.cam = arena.cam
+	if camera != null: camera.setup(self, arena.cam)
 var rng := RandomNumberGenerator.new()      # the fight's own dice: the faces roll the engine's on the clock
 var camera                              # camera_rig.gd
 var owed := 0.0                           # fight time not yet posed
@@ -117,7 +134,7 @@ func _ready() -> void:
 	mobile = OS.has_feature("mobile") or OS.has_feature("android"); font = load(FONT); rng.randomize()
 	vp = SubViewport.new(); vp.own_world_3d = true; vp.msaa_3d = Viewport.MSAA_DISABLED if mobile else Viewport.MSAA_2X; vp.size = Vector2i(1280, 600) if mobile else Vector2i(1544, 720); vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; add_child(vp)
 	world = Node3D.new(); vp.add_child(world)
-	arena = Arena.new(); world.add_child(arena); arena.build(mobile); Toon.apply(arena, "env")
+	_use_stage("temple")
 	fx = preload("res://scripts/fight/fx.gd").new(); world.add_child(fx); fx.cam = arena.cam
 	camera = preload("res://scripts/fight/camera_rig.gd").new(); world.add_child(camera); camera.setup(self, arena.cam)
 	hit_landed.connect(_on_hit_landed); fighter_ko.connect(_on_fighter_ko); Input.joy_connection_changed.connect(_on_joy)
@@ -134,8 +151,8 @@ func enlist(q: Dictionary, i: int) -> Object:
 	b.slot = i; b.seat = int(q.get("seat", i)); b.human = q.dev != Pad.CPU; b.team = int(q.get("team", i)); b.skin = int(q.get("skin", 0)); b.cheater = bool(q.get("cheater", false)); rg.outfit(b.skin); Toon.apply(rg, "default"); return b
 
 # seats: what the lobby hands over, in order [{who, dev, team, seat, skin}]. ready: their fighters if they are standing there already
-func begin(how: String, seats: Array, ready := []) -> void:
-	practice = how == "practice"; mode = "coop" if practice else how; lobby = null; var them := seats.duplicate(); ready = ready.duplicate()
+func begin(how: String, seats: Array, ready := [], stage := "temple") -> void:
+	practice = how == "practice"; mode = "coop" if practice else how; lobby = null; _use_stage(stage); var them := seats.duplicate(); ready = ready.duplicate()
 	if mode == "coop":
 		for q in them: q["team"] = 0
 		them.append({"who": Roster.BOSS, "dev": Pad.CPU, "team": 1, "seat": Roster.MAX_PLAYERS, "skin": 0})

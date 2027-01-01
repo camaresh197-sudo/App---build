@@ -24,7 +24,8 @@ func track(dt: float, now := false) -> void:
 		if a.is_empty(): a = [Vector2(0, 2)]
 		var lo: Vector2 = a[0]; var hi: Vector2 = a[0]
 		for q in a: lo = lo.min(q); hi = hi.max(q)
-		lo = lo.clamp(LO, HI); hi = hi.clamp(LO, HI)
+		var clo: Vector2 = L.cam_lo if L != null else LO; var chi: Vector2 = L.cam_hi if L != null else HI
+		lo = lo.clamp(clo, chi); hi = hi.clamp(clo, chi)
 		var asp := maxf(float(L.vp.size.x) / L.vp.size.y, 1.2); var need := maxf((hi.x - lo.x + 6.2) / asp, hi.y - lo.y + 5.0); need = clampf(need, 5.3, MAX_HEIGHT)
 		if L.final_ko and L.slow < .5: need = 4.6
 		var mid := (lo + hi) * .5; mid.y = lo.y - 1.0 + need * .5 - 1.0 - need * .10 if hi.y - lo.y < 3.0 else maxf(mid.y - need * .06, lo.y + need * .5 - 2.4 - need * .06); mid.x *= .97
