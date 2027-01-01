@@ -9,6 +9,10 @@ extends RefCounted
 const Pad = preload("res://scripts/fight/pad.gd")
 const Roster = preload("res://scripts/fight/roster.gd")
 const MODES := [["practice", "PRACTICE"], ["coop", "ALL VS JAKE"], ["ffa", "FREE-FOR-ALL"], ["teams", "TEAMS"]]
+const STAGES := [
+	{"id": "temple", "name": "TEMPLE ROOF", "sub": "DISCO TEMPLE ROOF - THE ORIGINAL STAGE", "tint": Color("b96bff")},
+	{"id": "ship", "name": "STARSHIP", "sub": "DEEP SPACE - A BIGGER ROCKET SHIP LEVEL", "tint": Color("39c8ff")},
+]
 const TILE_COL := {"hero": Color("ffcf3a"), "jake": Color("ff4a5e"), "patrick": Color("b96bff"), "jeff": Color("ff6fb5"), "mama": Color("5fe06a"), "cannon": Color("a035f2"), "cam": Color("39d0ff")}
 const N := Roster.MAX_PLAYERS
 const COL_X := [-4.65, -1.55, 1.55, 4.65]
@@ -52,10 +56,14 @@ var live_models := false              # only true when qa _portraits() needs 3D 
 var carrying := [-1, -1, -1, -1]      # human cursor i -> seat whose coin it holds (-1 = empty hand)
 var tampered_by := {}                 # victim human seat -> thief human seat (cleared when the victim changes their own fighter)
 var tamper_who := {}                  # victim human seat -> fighter the thief picked for them
+var stage_page := false               # second step after character select: choose the stage before the fight
+var stage_sel := 0                    # card the cursor hand is hovering (STAGES index)
+var stage_cards: Array = []           # [Rect2] of the stage cards, rebuilt each draw / layout
 
 func open(level) -> void:
 	L = level; L.phase = "lobby"
 	carrying = [-1, -1, -1, -1]; tampered_by = {}; tamper_who = {}
+	stage_page = false; stage_sel = 0; stage_cards = []
 	if last and rematch: mode = last.mode; for i in N: seats[i] = last.seats[i]; if seats[i]: seats[i].ready = false; seats[i].erase("cheater")
 	if humans().is_empty(): seats[0] = seat("hero", Pad.ANY)
 	stick_vec = {}; keys_held = {}
@@ -95,7 +103,8 @@ func _move_cursor_to(i: int, p: Vector2) -> void:
 	if seats[i] == null or seats[i].dev == Pad.CPU: return
 	hand_pos[i] = Vector2(clampf(p.x, 14.0, _rw - 14.0), clampf(p.y, 14.0, _rh - 14.0))
 	hand_x[i] = hand_pos[i].x
-	_sync_hover(i)
+	if not stage_page: _sync_hover(i)
+	else: _sync_stage(i)
 
 func _sync_hover(i: int) -> void:
 	if seats[i] == null or seats[i].dev == Pad.CPU: return
@@ -346,8 +355,51 @@ func try_start() -> void:
 			if seats[i] and seats[i].dev != Pad.CPU:
 				if carrying[i] >= 0: _return_coin(i)
 				if seats[i].ready: deselect(i)
-	else: go()
-func go() -> void:
+	else: _open_stage_page()
+# ---------------------------------------------------------------- stage select (after the fighters are locked, before the fight)
+func _stage_layout(R: float, H: float) -> Array:
+	var n := STAGES.size(); var gap := 28.0
+	var cw: float = minf(330.0, (R - 90.0 - gap * float(n - 1)) / float(n)); var ch: float = minf(H - 148.0, 360.0)
+	var tot: float = cw * n + gap * float(n - 1); var x0: float = R * .5 - tot * .5; var y0: float = 76.0
+	var out: Array = []
+	for i in n: out.append(Rect2(x0 + i * (cw + gap), y0, cw, ch))
+	return out
+func _stage_card_center(k: int) -> Vector2:
+	if stage_cards.is_empty(): stage_cards = _stage_layout(_rw, _rh)
+	return (stage_cards[clampi(k, 0, stage_cards.size() - 1)] as Rect2).get_center()
+func _stage_at(p: Vector2) -> int:
+	for i in stage_cards.size():
+		if (stage_cards[i] as Rect2).has_point(p): return i
+	return -1
+func _sync_stage(i: int) -> void:
+	if seats[i] == null or seats[i].dev == Pad.CPU: return
+	var k := _stage_at(hand_pos[i])
+	if k >= 0 and k != stage_sel:
+		stage_sel = k; hand_pop[i] = maxf(hand_pop[i], .55); L.sfx("click", null, .6)
+func _open_stage_page() -> void:
+	stage_page = true; stage_sel = 0; stage_cards = _stage_layout(_rw, _rh)
+	var j := 0
+	for i in N:
+		if seats[i] and seats[i].dev != Pad.CPU:
+			carrying[i] = i      # each human takes their coin back in hand to drop it on a stage
+			hand_pos[i] = _stage_card_center(0) + Vector2(j * 22.0 - 10.0, j * 14.0 - 6.0); hand_x[i] = hand_pos[i].x; hand_tile[i] = -1; hand_pop[i] = 0.9; j += 1
+	L.sfx("click")
+func _close_stage_page() -> void:
+	stage_page = false
+	for i in N:
+		if seats[i] and seats[i].dev != Pad.CPU:
+			carrying[i] = -1; _place_hand_on_who(i)
+	L.sfx("fall_out", null, .5)
+func _confirm_stage(owner: int) -> void:
+	var k := _stage_at(hand_pos[owner]) if owner >= 0 else -1
+	if k < 0: k = stage_sel
+	stage_sel = k
+	go(String(STAGES[k].id))
+func go(stage := "") -> void:
+	if stage != "":
+		for k in STAGES.size():
+			if String(STAGES[k].id) == stage: stage_sel = k
+	var stage_id: String = String(STAGES[clampi(stage_sel, 0, STAGES.size() - 1)].id)
 	for i in N:
 		if seats[i]: seats[i].erase("cheater")
 	# secret penalty: the thief who moved another human's coin walks out with it if that human never changed it back themselves
@@ -361,7 +413,7 @@ func go() -> void:
 	for i in N: if seats[i]: them.append(seats[i]); ready_.append(models[i])
 	var h := humans()
 	if h.size() == 1: h[0].dev = Pad.ANY      # alone he may pick up whatever he likes
-	L.sfx("go"); L.begin(mode, them, ready_)
+	L.sfx("go"); L.begin(mode, them, ready_, stage_id)
 
 # ---------------------------------------------------------------- input
 func input(e: InputEvent) -> void:
@@ -391,6 +443,18 @@ func input(e: InputEvent) -> void:
 			do = {KEY_ENTER: "ok", KEY_SPACE: "ok", KEY_J: "ok", KEY_BACKSPACE: "back", KEY_ESCAPE: "back", KEY_C: "cpu", KEY_X: "swapcpu", KEY_Q: "mode-", KEY_E: "mode+"}.get(e.keycode, "")
 	if do: act(src, do)
 func act(src: int, do: String) -> void:
+	if stage_page:
+		var hi := _find(src)
+		if hi < 0:
+			for k in N:
+				if seats[k] and seats[k].dev != Pad.CPU: hi = k; break
+		if hi < 0: return
+		match do:
+			"ok", "start": _confirm_stage(hi)
+			"back": _close_stage_page()
+			"left", "mode-": hand_pos[hi] = _stage_card_center(posmod(stage_sel - 1, STAGES.size())) + Vector2(hi * 8.0, 0); hand_x[hi] = hand_pos[hi].x; stage_sel = posmod(stage_sel - 1, STAGES.size()); hand_pop[hi] = 0.8; L.sfx("click", null, .6)
+			"right", "mode+": hand_pos[hi] = _stage_card_center(posmod(stage_sel + 1, STAGES.size())) + Vector2(hi * 8.0, 0); hand_x[hi] = hand_pos[hi].x; stage_sel = posmod(stage_sel + 1, STAGES.size()); hand_pop[hi] = 0.8; L.sfx("click", null, .6)
+		return
 	var i := _find(src)
 	if i < 0:
 		var free := _find(Pad.ANY)      # the first to press anything is player 1
@@ -417,6 +481,7 @@ func hover_mouse(pos: Vector2) -> void:
 	var i := touch_seat()
 	if i >= 0: _move_cursor_to(i, pos)
 func right_click() -> void:
+	if stage_page: _close_stage_page(); return
 	for dev in [Pad.LOCAL, Pad.ANY]:
 		for i in N:
 			if seats[i] and seats[i].dev == dev and seats[i].ready:
@@ -443,6 +508,20 @@ func _mode_at(p: Vector2) -> String:
 # a finger / click: press on a button taps it; press / drag on portraits moves the free cursor (an empty hand grips a resting coin right away),
 # and releasing over a portrait drops whatever coin the cursor holds there (selecting that fighter for the coin's owner)
 func touch(e: InputEvent, pos: Vector2) -> void:
+	if stage_page:
+		if e is InputEventScreenTouch:
+			if e.pressed:
+				drag_id = e.index; drag_seat = touch_seat()
+				if _stage_at(pos) >= 0:
+					stage_sel = _stage_at(pos); _confirm_stage(drag_seat); drag_id = -1; drag_seat = -1; return
+				tap(pos)
+				if stage_page and drag_seat >= 0: _move_cursor_to(drag_seat, pos)
+			elif e.index == drag_id:
+				if stage_page and drag_seat >= 0 and _stage_at(pos) >= 0:
+					stage_sel = _stage_at(pos); _confirm_stage(drag_seat)
+				drag_id = -1; drag_seat = -1
+		elif e is InputEventScreenDrag and e.index == drag_id and drag_seat >= 0: _move_cursor_to(drag_seat, pos)
+		return
 	if e is InputEventScreenTouch:
 		if e.pressed:
 			drag_id = e.index; drag_seat = touch_seat(); var who := _tile_who(pos)
@@ -618,10 +697,95 @@ func _tile(k: int, who: String, r: Rect2) -> void:
 		m.draw_rect(Rect2(bx - 1.0, by - 1.0, bw + 2.0, 14.0), Color(.04, .02, .08, .85))
 		m.draw_rect(Rect2(bx + 1.0, by, bw - 2.0, 12.0), Color("5fe06a") if q.ready else col)
 		L.txt(Vector2(bx + bw * .5, by + 9.5), label, 10, Color(.07, .03, .12), 1, 0)
+# ---------------------------------------------------------------- stage select page
+func _draw_stage_page(R: float, H: float, touch: bool) -> void:
+	var m = L.m
+	m.draw_rect(Rect2(0, 0, R, H), Color(.025, .012, .07, .97))
+	for i in 60: m.draw_circle(Vector2(fposmod(i * 197.3 + 31.0, R), fposmod(i * 83.7 + 11.0, H * .8)), 1.0 + (i % 3) * .5, Color(1, 1, 1, .12 + .10 * (0.5 + 0.5 * sin(t * 2.0 + i * 1.7))))
+	L.txt(Vector2(R * .5, 38), "CHOOSE YOUR STAGE", 28, Color("ffcf3a"), 1, 0)
+	L.txt(Vector2(R * .5, 60), "DROP YOUR COIN ON A STAGE     A / START: FIGHT     B: BACK", 12, Color(1, .9, .6), 1, 3)
+	for i in STAGES.size(): _stage_card(i, stage_cards[i], i == stage_sel)
+	var bw := 150.0; var by := H - 76.0
+	var back_r := Rect2(R * .5 - bw - 10.0, by, bw, 30.0); _box(back_r, Color(.26, .14, .34, .95), Color(.8, .7, .9, .6)); L.txt(back_r.get_center() + Vector2(0, 7), "BACK", 16, Color.WHITE, 1, 0)
+	_press(back_r, _close_stage_page)
+	var go_r := Rect2(R * .5 + 10.0, by, bw, 30.0); _box(go_r, Color("5fe06a"), Color.WHITE); L.txt(go_r.get_center() + Vector2(0, 7), "FIGHT!", 17, Color(.05, .02, .10), 1, 0)
+	_press(go_r, func(): _confirm_stage(touch_seat()))
+	_hands()
+	if not touch: L.txt(Vector2(R * .5, H - 16), "STICK / MOUSE: MOVE HAND     A: DROP COIN ON STAGE     B: BACK     START: FIGHT", 10, Color(1, 1, 1, .6), 1, 2)
+func _stage_card(k: int, r: Rect2, active: bool) -> void:
+	var m = L.m; var q: Dictionary = STAGES[k]; var acc: Color = q.tint
+	if active:
+		m.draw_colored_polygon(_slant(r.grow(7.0), 10.0), Color(acc.r, acc.g, acc.b, .30 + .10 * sin(t * 5.0)))
+	m.draw_colored_polygon(_slant(Rect2(r.position + Vector2(3.0, 5.0), r.size), 10.0), Color(0, 0, 0, .45))
+	m.draw_colored_polygon(_slant(r, 10.0), Color(.07, .035, .15, .98))
+	var art := Rect2(r.position.x + 8.0, r.position.y + 8.0, r.size.x - 16.0, r.size.y - 90.0)
+	m.draw_rect(art, Color(.02, .01, .06, 1.0))
+	if String(q.id) == "ship": _card_ship(art)
+	else: _card_temple(art)
+	m.draw_rect(art, Color(acc, .55), false, 2.0)
+	var ny := art.end.y + 24.0
+	L.txt(Vector2(r.get_center().x, ny), q.name, 26, Color.WHITE if active else Color(1, 1, 1, .8), 1, 0)
+	L.txt(Vector2(r.get_center().x, ny + 20.0), q.sub, 10, Color(acc, .95), 1, 2)
+
+	var pts := _slant(r, 10.0); pts.append(pts[0]); m.draw_polyline(pts, acc if active else Color(acc, .45), 4.0 if active else 2.0, true)
+	if active: L.txt(Vector2(r.get_center().x, r.end.y - 8.0), "SELECTED", 13, Color(acc), 1, 4)
+func _card_temple(a: Rect2) -> void:
+	var m = L.m
+	for i in 6: m.draw_rect(Rect2(a.position.x, a.position.y + a.size.y * i / 6.0, a.size.x, a.size.y / 6.0 + 1.0), Color(.16 + .02 * i, .05 + .01 * i, .26 + .02 * i, 1.0))
+	var cx := a.get_center().x; var sy := a.position.y + a.size.y * .68
+	m.draw_circle(Vector2(a.position.x + a.size.x * .75, a.position.y + a.size.y * .26), a.size.y * .13, Color("f6d48a"))
+	m.draw_rect(Rect2(a.position.x + 12.0, sy, a.size.x - 24.0, 30.0), Color("6a5c86"))
+	m.draw_rect(Rect2(a.position.x + 12.0, sy + 30.0, a.size.x - 24.0, 14.0), Color("41365c"))
+	m.draw_line(Vector2(a.position.x + 16.0, sy + 30.0), Vector2(a.end.x - 16.0, sy + 30.0), Color("ff3fa8"), 3.0)
+	for i in 9: m.draw_circle(Vector2(a.position.x + 28.0 + i * (a.size.x - 56.0) / 8.0, sy + 11.0), 3.0, Color("e8b040"))
+	for q in [[.30, 128.0, 20.0, Color("35e8ff")], [.70, 236.0, 20.0, Color("35e8ff")], [.50, 180.0, 58.0, Color("ff3fa8")]]:
+		var px: float = a.position.x + q[1]; var py: float = sy - q[2]
+		m.draw_rect(Rect2(px - 22.0, py, 44.0, 8.0), Color("41365c")); m.draw_line(Vector2(px - 20.0, py + 8.0), Vector2(px + 20.0, py + 8.0), q[3], 2.0)
+func _card_ship(a: Rect2) -> void:
+	var m = L.m
+	m.draw_rect(a, Color(.03, .025, .10, 1.0))
+	for i in 26: m.draw_circle(Vector2(a.position.x + fposmod(i * 53.7, a.size.x), a.position.y + fposmod(i * 37.3, a.size.y * .8)), 1.1, Color(1, 1, 1, .45))
+	var cx := a.get_center().x; var cy := a.position.y + a.size.y * .52
+	# ringed planet top right
+	var pc := Vector2(a.end.x - 42.0, a.position.y + 32.0)
+	m.draw_circle(pc, 13.0, Color("e88c4a")); m.draw_arc(pc, 21.0, PI * .1, PI * .9, 16, Color("e8d8c8"), 2.0, true); m.draw_arc(pc, 21.0, PI * 1.1, PI * 1.9, 16, Color("e8d8c8", .5), 2.0, true)
+	# motion lines behind the ship (left)
+	for q in [[a.position.x + 8.0, a.position.y + a.size.y * .18, 34.0], [a.position.x + 14.0, a.position.y + a.size.y * .30, 22.0], [a.position.x + 6.0, a.position.y + a.size.y * .86, 30.0]]:
+		m.draw_line(Vector2(q[0], q[1]), Vector2(q[0] + q[2], q[1] - 3.0), Color("4c6bff"), 2.5, true)
+	# rocket hull: long capsule pointing right
+	var hx0 := a.position.x + a.size.x * .40; var hx1 := a.end.x - 22.0; var hh := a.size.y * .30
+	var body := PackedVector2Array()
+	for i in 25:
+		var u := float(i) / 24.0; var ang := PI * .5 + PI * u
+		body.append(Vector2((hx0 + hx1) * .5 + cos(ang) * ((hx1 - hx0) * .5), cy + sin(ang) * hh))
+	var hull_rect := Rect2(hx0, cy - hh, hx1 - hx0 - hh, hh * 2.0)
+	m.draw_rect(hull_rect, Color("d8d8ea"))
+	m.draw_circle(Vector2(hx1 - hh, cy), hh, Color("d8d8ea"))
+	m.draw_circle(Vector2(hx0 + hh, cy), hh, Color("d8d8ea"))
+	# nose cone red
+	var nose := PackedVector2Array([Vector2(hx1 - 4.0, cy - hh * .72), Vector2(hx1 + 22.0, cy), Vector2(hx1 - 4.0, cy + hh * .72)])
+	m.draw_colored_polygon(nose, Color("f04a58"))
+	# fins
+	m.draw_colored_polygon(PackedVector2Array([Vector2(hx0 + 6.0, cy - hh), Vector2(hx0 - 16.0, cy - hh - 20.0), Vector2(hx0 + 20.0, cy - hh)]), Color("f04a58"))
+	m.draw_colored_polygon(PackedVector2Array([Vector2(hx0 + 6.0, cy + hh), Vector2(hx0 - 16.0, cy + hh + 20.0), Vector2(hx0 + 20.0, cy + hh)]), Color("f04a58"))
+	for i in 4: m.draw_circle(Vector2(hx0 + 44.0 + i * 30.0, cy - 2.0), 5.0, Color("35e8ff") if i % 2 == 0 else Color("ff3fa8"))
+	m.draw_line(Vector2(hx0 + 26.0, cy + hh * .55), Vector2(hx1 - 10.0, cy + hh * .55), Color("f04a58"), 2.5)
+	# the two circles left of the ship with the doorway between them (the way inside the ship)
+	var cx1 := a.position.x + a.size.x * .27; var rr := a.size.y * .20
+	var up := Vector2(cx1, cy - rr * 1.05); var dn := Vector2(cx1, cy + rr * 1.25)
+	for q in [[up, Color("35e8ff")], [dn, Color("ff3fa8")]]:
+		m.draw_circle(q[0], rr, Color("22204a")); m.draw_arc(q[0], rr, 0.0, TAU, 32, Color("e8b040"), 3.5, true)
+		m.draw_arc(q[0], rr * .72, 0.0, TAU, 28, q[1], 2.0, true); m.draw_circle(q[0], rr * .2, q[1])
+	# glowing doorway in the gap between the two circles
+	var dr := Rect2(cx1 - 8.0, cy - 9.0, 16.0, 16.0)
+	m.draw_rect(dr.grow(2.0), Color("e8b040")); m.draw_rect(dr, Color("ffb347"))
+	m.draw_arc(Vector2(cx1, cy - 9.0), 8.0, PI, TAU, 10, Color("e8b040"), 2.0, true)
 func draw(R: float, H: float) -> void:
-	tapped = []; _rw = R; _rh = H; _layout(R)
+	tapped = []; _rw = R; _rh = H; _layout(R); stage_cards = _stage_layout(R, H)
 	var m = L.m
 	var touch: bool = DisplayServer.is_touchscreen_available() and Input.get_connected_joypads().is_empty()
+	if stage_page:
+		_draw_stage_page(R, H, touch); return
 	# the select screen: a dark hall behind the mode tabs, a purple band of light for the tiles
 	m.draw_rect(Rect2(0, 62, R, H - 62), Color(.045, .015, .105, .93))
 	m.draw_rect(Rect2(0, 0, R, 62), Color(.04, .01, .09, .72))

@@ -19,7 +19,7 @@ var _au_n := 0
 func shot(n: String) -> void:
 	m.queue_redraw(); await m.get_tree().process_frame; await RenderingServer.frame_post_draw; m.get_viewport().get_texture().get_image().save_jpg("%s/%s.jpg" % [out, n], .93)
 func run(a: Array, main) -> void:
-	m = main; out = a[0]; var mode: String = a[3]; Lobby_.quick = not mode in ["party", "brawl", "cost", "crowd", "portraits", "mamababy", "cannon", "tier", "reach"]; DirAccess.make_dir_recursive_absolute(out); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); m.set_process(false); AudioServer.set_bus_mute(0, true)
+	m = main; out = a[0]; var mode: String = a[3]; Lobby_.quick = not mode in ["party", "brawl", "cost", "crowd", "portraits", "mamababy", "cannon", "tier", "reach", "shipview"]; DirAccess.make_dir_recursive_absolute(out); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); m.set_process(false); AudioServer.set_bus_mute(0, true)
 	if mode == "ui": await _ui(); return
 	if mode == "sim": await _sim(int(a[4])); return
 	if mode == "tier": _tier(int(a[4]), int(a[5]), int(a[6])); return
@@ -29,6 +29,7 @@ func run(a: Array, main) -> void:
 	if mode == "crowd": await _crowd(); return
 	if mode == "cost": _cost(); return
 	if mode == "brawl": _brawl(int(a[4])); return
+	if mode == "shipview": await _shipview(); return
 	m.start_run("a2_4b", 0); var L = m.boss; await m.get_tree().process_frame
 	print("fight: ", L.qa_info(), " meshes ok, build ms ", Time.get_ticks_msec())
 	match mode:
@@ -1414,14 +1415,16 @@ func _party(pics: bool) -> void:
 	_pa(0, 0, 0.0); ck("free cursor moves with stick and does not select on hover", L.lobby.hand_pos[0].x > moved_x + 40.0 and L.lobby.seats[0].who == "hero", "x %.1f -> %.1f who %s" % [moved_x, L.lobby.hand_pos[0].x, L.lobby.seats[0].who])
 	var tile2: Vector2 = (L.lobby.tiles_hit[2][0] as Rect2).get_center(); L.lobby._move_cursor_to(0, tile2); L.tick(DT)
 	_tap(0, JOY_BUTTON_A); ck("A drops the held coin on the portrait under the cursor", L.lobby.seats[0].ready and L.lobby.seats[0].who == "patrick" and L.lobby.carrying[0] == -1, "%s ready %s" % [L.lobby.seats[0].who, str(L.lobby.seats[0].ready)])
-	_tap(0, JOY_BUTTON_A); ck("A again (all confirmed, cursor not on a coin) starts practice with Jake", L.lobby == null and L.solo and L.practice and L.brain.dummy and not L.cut.on and L.fighters.size() == 2 and L.pads[0].only == Pad_.ANY and L.hero.who == "patrick" and L.name_of(L.hero) == "YOU", "%s %s" % [L.phase, L.hero.who])
+	_tap(0, JOY_BUTTON_A); ck("A again (all confirmed) opens the stage select page", L.lobby != null and L.lobby.stage_page and L.lobby.stage_sel == 0, "%s" % L.phase)
+	_tap(0, JOY_BUTTON_START); ck("start on the stage page starts practice with Jake on the temple roof", L.lobby == null and L.solo and L.practice and L.brain.dummy and not L.cut.on and L.fighters.size() == 2 and L.pads[0].only == Pad_.ANY and L.hero.who == "patrick" and L.name_of(L.hero) == "YOU" and L.stage_id == "temple", "%s %s %s" % [L.phase, L.hero.who, L.stage_id])
 	# a finger: SELECT then FIGHT on the screen, then the same player picks up a controller
 	Lob.last = {}; L = _lobby([], 0); m.queue_redraw(); await m.get_tree().process_frame; await m.get_tree().process_frame; var R: float = m._right()
 	var f := InputEventScreenTouch.new(); f.pressed = true; f.index = 0; var at := Vector2(L.to_screen(Vector2(-4.65, 0), R).x, m.FH - 21.0); L.handle_touch(f, at)
 	m.queue_redraw(); await m.get_tree().process_frame; await m.get_tree().process_frame
-	L.handle_touch(f, Vector2(R * .5, L.lobby._tile_y + L.lobby._tile_h + 30.0)); ck("SELECT then FIGHT on the screen starts it too", L.lobby == null and L.pads[0].only == Pad_.ANY, "%s at %s" % [L.phase, at]); L.cut.done_now(); _go(L, 150)
+	L.handle_touch(f, Vector2(R * .5, L.lobby._tile_y + L.lobby._tile_h + 30.0)); ck("SELECT then TAP TO FIGHT on the screen opens the stage select", L.lobby != null and L.lobby.stage_page, "%s at %s" % [L.phase, at]); m.queue_redraw(); await m.get_tree().process_frame; await m.get_tree().process_frame
+	L.handle_touch(f, (L.lobby.stage_cards[0] as Rect2).get_center()); ck("...and tapping a stage card on the touch screen starts it too", L.lobby == null and L.pads[0].only == Pad_.ANY and L.stage_id == "temple", "%s at %s" % [L.phase, str(L.lobby)]); L.cut.done_now(); _go(L, 150)
 	var px: float = L.hero.pos.x; _pa(4, 0, 1.0); _go(L, 20); _pa(4, 0, 0.0); ck("alone he can still pick up any controller", L.hero.pos.x > px + .5, "")
-	Lob.last = {}; L = _lobby([0], 1); L.lobby.leave(1); L.lobby.join(Pad_.LOCAL); ck("the screen can sit down beside a controller", L.lobby.humans().size() == 2 and L.lobby.seats[1].dev == Pad_.LOCAL, ""); _tap(0, JOY_BUTTON_A); L.lobby._finger(1); _tap(0, JOY_BUTTON_START); ck("...and they fight, one pad each", L.lobby == null and L.pads[0].only == 0 and L.pads[1].only == Pad_.LOCAL and L.pad == L.pads[1], ""); _go(L, 150)
+	Lob.last = {}; L = _lobby([0], 1); L.lobby.leave(1); L.lobby.join(Pad_.LOCAL); ck("the screen can sit down beside a controller", L.lobby.humans().size() == 2 and L.lobby.seats[1].dev == Pad_.LOCAL, ""); _tap(0, JOY_BUTTON_A); L.lobby._finger(1); _tap(0, JOY_BUTTON_START); _tap(0, JOY_BUTTON_START); ck("...and they fight, one pad each", L.lobby == null and L.pads[0].only == 0 and L.pads[1].only == Pad_.LOCAL and L.pad == L.pads[1], ""); _go(L, 150)
 	px = L.fighters[1].pos.x; _pa(0, 0, 1.0); _go(L, 20); _pa(0, 0, 0.0); ck("...the controller does not move the one on the screen", absf(L.fighters[1].pos.x - px) < .01, "")
 	# the tile select screen: the cursor holds its coin; press / drag under the hand, release drops the coin on that portrait and confirms it;
 	# the cursor stays free afterwards, the tabs at the top switch the mode
@@ -1455,7 +1458,7 @@ func _party(pics: bool) -> void:
 	for how in [-1, 0]:
 		Lob.last = {}; Lob.rematch = false; L = _lobby([0], how); _tap(0, JOY_BUTTON_DPAD_RIGHT); ck("Jake can be chosen in %s" % L.lobby.mode, L.lobby.seats[0].who == "jake" and int(L.lobby.seats[0].skin) == 5, str(L.lobby.seats[0]))
 		if pics: await _pic(L, "lobby_jake%d" % (how + 1))
-		_tap(0, JOY_BUTTON_A); _tap(0, JOY_BUTTON_A); ck("...and he goes in, in another coat", L.lobby == null and not L.cut.on and L.hero.who == "jake" and L.jake.who == "jake" and L.hero.skin != L.jake.skin and L.hero.human, L.phase); _go(L, 150); L.brain.off = true
+		_tap(0, JOY_BUTTON_A); _tap(0, JOY_BUTTON_A); _tap(0, JOY_BUTTON_START); ck("...and he goes in, in another coat", L.lobby == null and not L.cut.on and L.hero.who == "jake" and L.jake.who == "jake" and L.hero.skin != L.jake.skin and L.hero.human, L.phase); _go(L, 150); L.brain.off = true
 		if pics: await _pic(L, "jake_jake%d" % (how + 1))
 		L.hero.pct = 20.0; _tap(0, 2); _go(L, 160); ck("...X eats a chili dog", is_equal_approx(L.hero.pct, 15.0) and is_equal_approx(L.hero.gut, .25), "%.1f%% fat %.2f" % [L.hero.pct, L.hero.gut])
 		var p0: float = L.jake.pct; _ax(0, 1.0); _tap(0, 2); var shots := 0
@@ -1469,7 +1472,8 @@ func _party(pics: bool) -> void:
 	if pics: await _pic(L, "lobby4")
 	_tap(5, JOY_BUTTON_B); ck("B leaves", lb.seats[2] == null and lb.humans().size() == 3, ""); _tap(5, JOY_BUTTON_A); ck("...and A is back in", lb.seats[2] != null and lb.seats[2].dev == 5, "")
 	for d in [3, 0, 5]: _tap(d, JOY_BUTTON_A)
-	ck("it waits for the last one", L.lobby != null, ""); _tap(1, JOY_BUTTON_A); _tap(1, JOY_BUTTON_START); ck("everybody locked + start: free-for-all, no cutscene", L.lobby == null and L.mode == "ffa" and L.phase == "ready" and L.fighters.size() == 4 and L.brains.is_empty(), L.phase); _go(L, 150)
+	ck("it waits for the last one", L.lobby != null, ""); _tap(1, JOY_BUTTON_A); _tap(1, JOY_BUTTON_START); ck("everybody locked + start opens the stage select page", L.lobby != null and lb.stage_page and lb.carrying[0] == 0 and lb.stage_sel == 0, "page %s carry %d sel %d" % [str(lb.stage_page), lb.carrying[0], lb.stage_sel]); if pics: await _pic(L, "stage_select")
+	_tap(1, JOY_BUTTON_START); ck("...and picking a stage: free-for-all, no cutscene", L.lobby == null and L.mode == "ffa" and L.phase == "ready" and L.fighters.size() == 4 and L.brains.is_empty() and L.stage_id == "temple", L.phase); _go(L, 150)
 	var F: Array = L.fighters; ck("four sides, each his own", L.foes(F[0]).size() == 3 and L.standing().size() == 4, "")
 	var x0: Array = F.map(func(b): return b.pos.x); _pa(5, 0, 1.0); _go(L, 12); _pa(5, 0, 0.0); ck("each controller moves its own fighter and nobody else", F[2].pos.x > x0[2] + .5 and absf(F[0].pos.x - x0[0]) < .01 and absf(F[1].pos.x - x0[1]) < .01 and absf(F[3].pos.x - x0[3]) < .01, str(F.map(func(b): return b.pos.x)))
 	_pb(3, 3); _go(L, 12); _pb(3, 3, false); ck("...and jumps its own", not F[0].ground and F[1].ground and F[2].ground and F[3].ground, ""); _go(L, 90)
@@ -1491,7 +1495,7 @@ func _party(pics: bool) -> void:
 	# teams
 	Lob.last = {}; L = _lobby([0, 1], 2); lb = L.lobby; ck("teams: two against each other", lb.mode == "teams" and lb.seats[0].team != lb.seats[1].team, ""); _tap(1, JOY_BUTTON_DPAD_UP); _tap(0, JOY_BUTTON_A); _tap(1, JOY_BUTTON_A); _tap(0, JOY_BUTTON_START); ck("not all on one side", L.lobby != null and lb.note != "", lb.note)
 	_tap(0, JOY_BUTTON_Y); _tap(0, JOY_BUTTON_Y); ck("Y adds computers", lb.cpus().size() == 2, ""); lb.seats[2].team = 1; lb.seats[3].team = 1; if pics: await _pic(L, "lobby_teams")
-	_tap(0, JOY_BUTTON_A); _tap(1, JOY_BUTTON_A); _tap(0, JOY_BUTTON_START); _go(L, 150); F = L.fighters; for c in L.brains: c.off = true
+	_tap(0, JOY_BUTTON_A); _tap(1, JOY_BUTTON_A); _tap(0, JOY_BUTTON_START); _tap(0, JOY_BUTTON_START); _go(L, 150); F = L.fighters; for c in L.brains: c.off = true
 	ck("two on two", L.mode == "teams" and L.foes(F[0]) == [F[2], F[3]] and L.brains.size() == 2, str(F.map(func(b): return b.team)))
 	for b in F: b.act("idle"); b.pct = 0.0; b.inv = 0
 	F[0].pos = Vector2(0, 0); F[0].face = 1; F[1].pos = Vector2(1.0, 0); F[2].pos = Vector2(1.25, 0); F[3].pos = Vector2(-6, 0); _pa(0, 0, 1.0); _pb(0, 0); _go(L, 2); _pb(0, 0, false); _go(L, 40); _pa(0, 0, 0.0)
@@ -1502,6 +1506,7 @@ func _party(pics: bool) -> void:
 	Lob.last = {}; Lob.rematch = false; L = _lobby([0, 1, 2, 3], 0); if pics: await _pic(L, "lobby_coop")
 	for d in 4: _tap(d, JOY_BUTTON_A)
 	_tap(0, JOY_BUTTON_START)
+	_tap(0, JOY_BUTTON_START)
 	ck("four against Jake: the intro plays", L.mode == "coop" and L.cut.on and L.fighters.size() == 5 and L.jake.who == "jake" and L.jake.lives == 6 and not L.jake.human, "%d" % L.jake.lives); L.cut.done_now(); if pics: _go(L, 8); await _pic(L, "coop_ready")
 	_go(L, 150); F = L.fighters; ck("everybody is there when it is over", F.all(func(b): return not b.hidden), "")
 	# a controller goes
@@ -1510,11 +1515,31 @@ func _party(pics: bool) -> void:
 	L.jake.stocks = 1; L.jake.pos = Vector2(40, 0); L.jake.ground = false; _go(L, 2); ck("Jake down: all of them win", L.phase == "end" and L.result == "win" and L.winners.size() == 4, L.result); _go(L, 215); if pics: await _pic(L, "coop_win")
 	_tap(1, 0); for i in 3: await m.get_tree().process_frame
 	ck("...and back to the lobby", m.boss.lobby != null and m.boss.lobby.mode == "coop" and m.boss.lobby.humans().size() == 4, ""); Lob.last = {}; Lob.rematch = false
+	# stage select: the new bigger space rocket ship stage
+	Lob.last = {}; Lob.rematch = false; L = _lobby([0], 0); var lbs = L.lobby
+	_tap(0, JOY_BUTTON_A); _tap(0, JOY_BUTTON_START)
+	ck("start opens the stage select page with the coin back in hand", L.lobby != null and lbs.stage_page and lbs.stage_sel == 0 and lbs.carrying[0] == 0, "page=%s sel=%d carry=%d" % [str(lbs.stage_page), lbs.stage_sel, lbs.carrying[0]])
+	_tap(0, JOY_BUTTON_B)
+	ck("B backs out of the stage select to the fighters", L.lobby != null and not lbs.stage_page and lbs.carrying[0] == -1, "")
+	_tap(0, JOY_BUTTON_START); _tap(0, JOY_BUTTON_DPAD_RIGHT)
+	ck("right moves the hand and picks the starship card", lbs.stage_sel == 1, "sel %d" % lbs.stage_sel)
+	if pics: await _pic(L, "stage_ship")
+	_tap(0, JOY_BUTTON_START); _go(L, 30)
+	ck("picking the ship starts the bigger space stage", L.lobby == null and L.stage_id == "ship" and L.arena != null and L.arena.get_script().resource_path == "res://scripts/fight/arena_ship.gd" and is_equal_approx(L.HALF, 13.0) and L.PLATS.size() == 5 and L.BLAST.size.x > 40.0, "stage=%s half %.1f plats %d blast %s" % [L.stage_id, L.HALF, L.PLATS.size(), str(L.BLAST)])
+	ck("the ship hull is a walkable floor", L.hero.ground and absf(L.hero.pos.y) < 0.05 and absf(L.hero.pos.x) <= L.HALF, "pos %s ground %s" % [str(L.hero.pos), str(L.hero.ground)])
+	if pics: await _pic(L, "ship_fight")
+	L.hero.pos = Vector2(0.0, 4.3); L.hero.ground = false; L.hero.vel = Vector2.ZERO; L.hero.push = Vector2.ZERO; L.hero._air("fall"); _go(L, 40)
+	ck("a ship hover platform catches a falling fighter", L.hero.ground and absf(L.hero.pos.y - 3.3) < 0.08, "pos %s ground %s" % [str(L.hero.pos), str(L.hero.ground)])
+	L.cut.done_now(); L.jake.pos = Vector2(12.0, 0.0); L.hero.pos = Vector2(-12.0, 0.0); L.jake.act("idle"); L.hero.act("idle"); _go(L, 2)
+	if pics: await _pic(L, "ship_wide")
+	L.hero.pos = Vector2(-8.2, 0.0); L.jake.pos = Vector2(-5.0, 0.0); _go(L, 2)
+	if pics: await _pic(L, "ship_circles")
+	Lob.last = {}; Lob.rematch = false
 	# Unique specials & up-specials: Patrick charge-throw + roll-cancel store, mud geyser, Jeff confetti vault, Mama teleport
 	L = _lobby([0, 1, 2, 3], 1); var lb2 = L.lobby
 	lb2.pick(0, "patrick"); lb2.pick(1, "jeff"); lb2.pick(2, "mama"); lb2.pick(3, "jake")
 	for d in 4: _tap(d, JOY_BUTTON_A)
-	_tap(0, JOY_BUTTON_START); _go(L, 150)
+	_tap(0, JOY_BUTTON_START); _tap(0, JOY_BUTTON_START); _go(L, 150)
 	var pat = L.fighters[0]; var jeff = L.fighters[1]; var mama = L.fighters[2]; var jk = L.fighters[3]
 	pat.pos = Vector2(-5.0, 0.0); pat.ground = true; pat.act("idle"); pat.face = 1
 	jeff.pos = Vector2(5.5, 0.0); mama.pos = Vector2(7.0, 0.0); jk.pos = Vector2(-7.5, 0.0)
@@ -1568,7 +1593,7 @@ func _party(pics: bool) -> void:
 	var L3 = _lobby([0, 1], 1); var lb3 = L3.lobby
 	lb3.pick(0, "freshtoast2"); lb3.pick(1, "jake")
 	for d in 2: _tap(d, JOY_BUTTON_A)
-	_tap(0, JOY_BUTTON_START); _go(L3, 150)
+	_tap(0, JOY_BUTTON_START); _tap(0, JOY_BUTTON_START); _go(L3, 150)
 	var ft = L3.fighters[0]; var j3 = L3.fighters[1]
 	ft.pos = Vector2(-4.0, 0.0); ft.face = 1; ft.ground = true; ft.act("idle"); j3.pos = Vector2(7.0, 0.0); j3.act("idle")
 	var nb_ft: int = L3.bullets.size(); ft.attack("neutral"); _go(L3, 12)
@@ -1620,7 +1645,7 @@ func _party(pics: bool) -> void:
 	ck("picking up another human's coin takes it out of their locked state", lobc.carrying[0] == 1 and not lobc.seats[1].ready and lobc._coin_holder(1) == 0, "carry %d ready %s" % [lobc.carrying[0], str(lobc.seats[1].ready)])
 	lobc._move_cursor_to(0, Vector2(lobc._tile_cx[2], lobc._tile_y + lobc._tile_h * .55)); L.tick(DT); _tap(0, JOY_BUTTON_A)
 	ck("dropping it elsewhere changes their fighter and records the secret tamper", lobc.seats[1].who == "patrick" and lobc.seats[1].ready and lobc.carrying[0] == -1 and lobc.tampered_by.get(1, -1) == 0 and lobc.tamper_who.get(1, "") == "patrick", "%s tamper %s" % [lobc.seats[1].who, str(lobc.tampered_by)])
-	_tap(0, JOY_BUTTON_START); ck("battle starts with the victim still on the thief's pick", L.lobby == null and L.hero.who == "hero" and L.fighters[1].who == "patrick", L.phase)
+	_tap(0, JOY_BUTTON_START); _tap(0, JOY_BUTTON_START); ck("battle starts with the victim still on the thief's pick", L.lobby == null and L.hero.who == "hero" and L.fighters[1].who == "patrick", L.phase)
 	var cf = L.fighters[0]; _go(L, 2)
 	ck("the thief's first life: half speed", cf.cheater and is_equal_approx(cf.spd(), 0.5) and L.fighters[1].cheater == false and L.fighters[2].cheater == false, "cheat %s spd %.2f" % [str(cf.cheater), cf.spd()])
 	ck("...and a white DUNCE paper cap over his head for that first life", cf.dunce != null and cf.dunce.visible and cf.dunce.get_child_count() >= 2 and String((cf.dunce.get_child(1) as Label3D).text).replace("\n", "") == "DUNCE", "dunce %s vis %s kids %d st %s hid %s stocks %d lives %d phase %s" % [str(cf.dunce), str(cf.dunce.visible) if cf.dunce else "none", cf.dunce.get_child_count() if cf.dunce else 0, cf.st, str(cf.hidden), cf.stocks, cf.lives, L.phase])
@@ -1637,9 +1662,23 @@ func _party(pics: bool) -> void:
 	ck("the victim picks their own coin back up", lobc.carrying[1] == 1 and not lobc.seats[1].ready, "carry %d" % lobc.carrying[1])
 	lobc._move_cursor_to(1, Vector2(lobc._tile_cx[4], lobc._tile_y + lobc._tile_h * .55)); L.tick(DT); _tap(5, JOY_BUTTON_A)
 	ck("victim changing their own pick clears the tamper", lobc.seats[1].who == "mama" and lobc.tampered_by.is_empty() and lobc.seats[1].ready, "%s %s" % [lobc.seats[1].who, str(lobc.tampered_by)])
-	_tap(0, JOY_BUTTON_START); _go(L, 2)
+	_tap(0, JOY_BUTTON_START); _tap(0, JOY_BUTTON_START); _go(L, 2)
 	ck("so the thief is NOT punished: full speed, no dunce cap", L.fighters[0].cheater == false and not is_equal_approx(L.fighters[0].spd(), 0.5) and L.fighters[0].dunce == null, "cheat %s spd %.2f" % [str(L.fighters[0].cheater), L.fighters[0].spd()])
 	Lob.last = {}; Lob.rematch = false
+# pictures of the rocket ship stage itself, from the fight camera and from outside: "shipview"
+func _shipview() -> void:
+	Lobby_.last = {}; Lobby_.rematch = false; var L = _lobby([0], 0)
+	_tap(0, JOY_BUTTON_A); _tap(0, JOY_BUTTON_START); _tap(0, JOY_BUTTON_DPAD_RIGHT); _tap(0, JOY_BUTTON_START); _go(L, 5)
+	L.set_viewports_frozen(false); L.cut.done_now(); L.jake.pos = Vector2(4.0, 0.0); L.hero.pos = Vector2(-4.0, 0.0); _go(L, 20)
+	await _pic(L, "ship_start")
+	L.hero.pos = Vector2(12.0, 0.0); L.jake.pos = Vector2(-12.0, 0.0); _go(L, 2)
+	await _pic(L, "ship_full")
+	var cam := Camera3D.new(); cam.fov = 30.0; cam.far = 300.0; L.world.add_child(cam)
+	var k := 0
+	for q in [[Vector3(0, 1.5, 34.0), Vector3(0, 1.0, 0)], [Vector3(-8.0, 1.5, 15.0), Vector3(-8.0, 0.3, 0)], [Vector3(4.0, 3.0, 26.0), Vector3(4.0, 1.0, 0)]]:
+		cam.look_at_from_position(q[0], q[1]); cam.current = true
+		for i in 2: await m.get_tree().process_frame
+		await shot("ship_cam%d" % k); k += 1
 func _pic(L, n: String) -> void:
 	L.set_viewports_frozen(false); L.camera.track(1.0, true); for b in L.fighters: b.draw_pose(DT)
 	await shot(n)
@@ -1672,7 +1711,7 @@ func _portraits(a: Array = []) -> void:
 func _brawl(n: int) -> void:
 	for i in n:
 		seed(i + 1); Lobby_.last = {}; var how: int = int(OS.get_environment("HOW")); var L = _lobby([0, 1, 2, 3], how); for d in 4: _tap(d, JOY_BUTTON_A)
-		_tap(0, JOY_BUTTON_START)
+		_tap(0, JOY_BUTTON_START); _tap(0, JOY_BUTTON_START)
 		L.cut.done_now(); L.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; L.rng.seed = i; L.puke.rng.seed = i; _all_bots(L, i + 3); var t0 := Time.get_ticks_msec(); var worst := 0
 		while L.phase != "end" and L.clock < 400.0: var u := Time.get_ticks_usec(); var was: Array = L.fighters.map(func(b): return b.st + ":" + b.move); L.tick(DT); u = Time.get_ticks_usec() - u; worst = maxi(worst, u); if u > 60000: print("spike %.0f ms at %.2f %s -> %s" % [u / 1000.0, L.clock, was, L.fighters.map(func(b): return b.st + ":" + b.move)])
 		print("%s brawl %s %d: %s after %.0f s, lives %s, dealt %s, kos %s; %.2f ms a step, worst %.1f" % ["PASS" if L.phase == "end" else "FAIL", L.mode, i, L.winners.map(func(b): return L.name_of(b)), L.clock, L.fighters.map(func(b): return b.stocks), L.fighters.map(func(b): return int(b.stats.dealt)), L.fighters.map(func(b): return b.stats.kos), (Time.get_ticks_msec() - t0) / (L.clock * 60.0), worst / 1000.0])
@@ -1692,7 +1731,7 @@ func _tier(reps: int, part: int, parts: int) -> void:
 				n += 1
 				seed(i + 1); Lobby_.last = {}; Lobby_.rematch = false; var L = _lobby([0, 1], 1)
 				L.lobby.pick(0, a); L.lobby.pick(1, b); for d in 2: _tap(d, JOY_BUTTON_A)
-				_tap(0, JOY_BUTTON_START)
+				_tap(0, JOY_BUTTON_START); _tap(0, JOY_BUTTON_START)
 				L.cut.done_now(); L.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; L.rng.seed = i; L.puke.rng.seed = i; _all_bots(L, i + 3)
 				var t0 := Time.get_ticks_msec(); var big: float = DT * float(maxi(1, int(OS.get_environment("FAST"))))
 				var k := 0
@@ -1707,7 +1746,7 @@ func _cost() -> void:
 	for how in [["two", 1], ["five", 4]]:
 		seed(3); Lobby_.quick = how[1] == 1; Lobby_.last = {}; Lobby_.rematch = false; var L
 		if how[1] == 1: m.start_run("a2_4b", 0); L = m.boss
-		else: L = _lobby([0, 1, 2, 3], 0); for d in 4: _tap(d, JOY_BUTTON_A); _tap(0, JOY_BUTTON_START)
+		else: L = _lobby([0, 1, 2, 3], 0); for d in 4: _tap(d, JOY_BUTTON_A); _tap(0, JOY_BUTTON_START); _tap(0, JOY_BUTTON_START)
 		L.cut.done_now(); L.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; _all_bots(L, 5); _go(L, 160); var spikes := []; var t0 := Time.get_ticks_usec()
 		for i in 1200:
 			var u := Time.get_ticks_usec(); L.tick(DT); u = Time.get_ticks_usec() - u
@@ -1740,7 +1779,7 @@ func _mamababy(_L) -> void:
 	var L2 = _lobby([0, 1, 2, 3], 1); var lb = L2.lobby
 	lb.pick(0, "mama"); lb.pick(1, "jake"); lb.pick(2, "hero"); lb.pick(3, "patrick")
 	for d in 4: _tap(d, JOY_BUTTON_A)
-	_tap(0, JOY_BUTTON_START); _go(L2, 60)
+	_tap(0, JOY_BUTTON_START); _tap(0, JOY_BUTTON_START); _go(L2, 60)
 	L2.cut.done_now(); _go(L2, 140)
 	var mama = L2.fighters[0]; var jk = L2.fighters[1]
 	L2.fighters[2].pos = Vector2(-7.5, 0.0); L2.fighters[3].pos = Vector2(7.5, 0.0)
@@ -1864,7 +1903,7 @@ func _cannon(_L) -> void:
 	var L2 = _lobby([0, 1, 2, 3], 1); var lb = L2.lobby
 	lb.pick(0, "cannon"); lb.pick(1, "jake"); lb.pick(2, "hero"); lb.pick(3, "patrick")
 	for d in 4: _tap(d, JOY_BUTTON_A)
-	_tap(0, JOY_BUTTON_START); _go(L2, 60)
+	_tap(0, JOY_BUTTON_START); _tap(0, JOY_BUTTON_START); _go(L2, 60)
 	L2.cut.done_now(); _go(L2, 140)
 	var cm = L2.fighters[0]; var jk = L2.fighters[1]
 	ck("cannon is a roster fighter and can be picked", cm.who == "cannon" and Roster_.LIST.has("cannon") and lb.tiles_hit.size() == Roster_.LIST.size(), "who=%s tiles=%d" % [cm.who, lb.tiles_hit.size()])
@@ -1940,7 +1979,7 @@ func _reach() -> void:
 	for w in preload("res://scripts/fight/roster.gd").names():
 		Lobby_.last = {}; Lobby_.rematch = false; var L = _lobby([0, 1], 1)
 		L.lobby.pick(0, w); L.lobby.pick(1, "hero"); for d in 2: _tap(d, JOY_BUTTON_A)
-		_tap(0, JOY_BUTTON_START); L.cut.done_now(); _go(L, 150)
+		_tap(0, JOY_BUTTON_START); _tap(0, JOY_BUTTON_START); L.cut.done_now(); _go(L, 150)
 		var b = L.fighters[0]; var o = L.fighters[1]
 		for mv in ["jab1", "ftilt", "utilt", "dtilt", "dashatk", "fsmash", "usmash", "dsmash", "nair", "fair", "bair", "uair", "dair"]:
 			var air: bool = mv.ends_with("air")

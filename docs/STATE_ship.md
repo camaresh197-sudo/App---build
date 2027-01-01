@@ -1,0 +1,19 @@
+# Stage select + Starship (bigger space rocket-ship stage) — 2027-01-01
+
+User (2027-01-01, verbatim): "I new state select before the fight. This is the new level. It's bigger than the other one. It's in space. That's the rocket ship you are on. Between the circles is a way to get into the shop" + sketch (two stacked circles left, big rocket/oval pointing right, motion lines behind) then "Ship".
+
+## What was built
+- `godot/hula/scripts/fight/lobby.gd`: `STAGES` = TEMPLE ROOF (`temple`) and STARSHIP (`ship`); `stage_page` second step (after everybody is locked / START or A on the select screen): two big stage cards drawn in the same brush font, selection frame, BACK / FIGHT! buttons, coin-in-hand drawn over the page. Stick/keys move the hand between cards (`left`/`right`/`mode-`/`mode+`), A/START confirms the card under the hand (`_confirm_stage`), B/right-click goes back to the character select, touch tap/drag drops the coin on a card, `_open_stage_page` puts every human's coin back in hand, `_close_stage_page` restores the hand on their fighter. `_card_ship` draws the sketch: motion lines, two stacked gold-ringed circles with the glowing doorway between them, silver capsule hull, red nose + fins, cyan/pink portholes, ringed planet. `go(stage)` passes the chosen stage id to `L.begin(...)`.
+- `godot/hula/scripts/fight/arena_ship.gd` (new): `HALF 13.0` (temple 8.6), `DEPTH 3.2`, `ROUND 2.0`, 5 `PLATS` (main hull `-13..13 @ 0`, two side platforms at 4.6/3.2, mid at 3.3, top at 6.2), `BLAST` wider, `CAM_LO/CAM_HI` wider. Space sky (planet, stars, sun/spot), hull slab with red stripe + gold pinstripe + deck lip, red nose cone + gold tip, tail fins, 3 engines with flickering cyan/pink flame jets, rivets, portholes, two big circle pods at `(-8.6, 2.35)` and `(-8.6, -3.55)` and the glowing hatch doorway (`_hatch`, warm doorway + gold frame + lamp + steps) between them at `(-8.6, -0.6)` — the way into the shop inside the ship. Hover platforms animate like the temple ones.
+- `godot/hula/scripts/fight/level.gd`: `HALF/DEPTH/ROUND/PLATS/BLAST` are now vars; `stage_id`, `cam_lo`, `cam_hi`, `_use_stage(id)` swaps the arena per fight (`temple` → old `arena.gd`, `ship` → `arena_ship.gd`), `begin(..., stage := "temple")`. `edge_x()` follows `arena.edge_x()`.
+- `godot/hula/scripts/fight/camera_rig.gd`: uses `L.cam_lo`/`L.cam_hi` when the level exposes them.
+- `godot/hula/scripts/fight/qa.gd`: all lobby flows now press START twice (character select → stage select → fight); new assertions: stage page opens with coin in hand, B backs out, right picks the starship card, START on the card starts `ship` with `arena_ship.gd`, HALF 13, 5 plats, wider blast, hull floor walkable, hover platform catches a falling fighter; `_shipview` mode renders the stage from the fight camera and 3 free cameras.
+
+## Verification
+- `--import` rc 0 (created `arena_ship.gd.uid`); `--smoke` rc 0, 0 SCRIPT ERROR/Parse Error.
+- headless QA (final code): party 99 pass / 1 fail (pre-existing unrelated `freshtoast2 down B` butter-slam, also fails on clean HEAD), 0 script errors; play 133/0; jakejab 11/0; mamababy 18/0; cannon 6/0; cam 8/0. New stage-select/ship assertions in `_party`: page opens with coin in hand, B backs out, right picks ship card, START starts `ship` (`arena_ship.gd`, HALF 13, 5 plats, wider blast), hull floor walkable, hover platform catches a falling fighter; touch tests confirm card tap starts the stage.
+- Pictures: `%TEMP%\opencode\qa_ship3\stage_select.jpg` (both stage cards, ship card matches the sketch), `%TEMP%\opencode\qa_shipview2\ship_start.jpg`, `ship_full.jpg`, `ship_cam0..2.jpg`, `%TEMP%\opencode\qa_shipfin_party\` (`ship_fight.jpg`, `ship_wide.jpg`, `ship_circles.jpg`, `stage_ship.jpg`, `stage_select.jpg`).
+
+## Not done / notes
+- The shop itself does not exist yet in the game; the hatch doorway between the circles is the entrance (visual) on both the stage and the stage-select card.
+- Not pushed yet.
