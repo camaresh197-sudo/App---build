@@ -1,0 +1,391 @@
+character,list,date,rank,tier,score,better_is
+Sheik,1,2002-10-08,1,,4.9,higher
+Falco,1,2002-10-08,2-3,,4.8,higher
+Fox,1,2002-10-08,2-3,,4.8,higher
+Marth,1,2002-10-08,4,,4.4,higher
+Mario,1,2002-10-08,5,,4.1,higher
+Zelda,1,2002-10-08,6-8,,4.0,higher
+Samus,1,2002-10-08,6-8,,4.0,higher
+Luigi,1,2002-10-08,6-8,,4.0,higher
+Peach,1,2002-10-08,9,,3.9,higher
+Dr. Mario,1,2002-10-08,10,,3.8,higher
+Ice Climbers,1,2002-10-08,11-12,,3.5,higher
+Ganondorf,1,2002-10-08,11-12,,3.5,higher
+Pikachu,1,2002-10-08,13-14,,3.4,higher
+Link,1,2002-10-08,13-14,,3.4,higher
+Captain Falcon,1,2002-10-08,15-16,,3.2,higher
+Young Link,1,2002-10-08,15-16,,3.2,higher
+Jigglypuff,1,2002-10-08,17-18,,3.1,higher
+Ness,1,2002-10-08,17-18,,3.1,higher
+Yoshi,1,2002-10-08,19-20,,2.9,higher
+Donkey Kong,1,2002-10-08,19-20,,2.9,higher
+Roy,1,2002-10-08,21,,2.8,higher
+Kirby,1,2002-10-08,22,,2.1,higher
+Mr. Game & Watch,1,2002-10-08,23,,1.8,higher
+Pichu,1,2002-10-08,24-25,,1.6,higher
+Bowser,1,2002-10-08,24-25,,1.6,higher
+Mewtwo,1,2002-10-08,26,,1.3,higher
+Sheik,2,2002-12-19,1,,2.2,lower
+Fox,2,2002-12-19,2,,2.3,lower
+Falco,2,2002-12-19,3,,3.9,lower
+Peach,2,2002-12-19,4,,4.4,lower
+Marth,2,2002-12-19,5,,4.7,lower
+Mario,2,2002-12-19,6,,8.5,lower
+Dr. Mario,2,2002-12-19,7,,8.8,lower
+Samus,2,2002-12-19,8,,9.6,lower
+Luigi,2,2002-12-19,9,,10.0,lower
+Ganondorf,2,2002-12-19,10-11,,11.0,lower
+Jigglypuff,2,2002-12-19,10-11,,11.0,lower
+Captain Falcon,2,2002-12-19,12-13,,13.0,lower
+Ice Climbers,2,2002-12-19,12-13,,13.0,lower
+Zelda,2,2002-12-19,14-16,,15.0,lower
+Ness,2,2002-12-19,14-16,,15.0,lower
+Link,2,2002-12-19,14-16,,15.0,lower
+Pikachu,2,2002-12-19,17,,16.0,lower
+Yoshi,2,2002-12-19,18-19,,17.0,lower
+Young Link,2,2002-12-19,18-19,,17.0,lower
+Roy,2,2002-12-19,20-21,,20.0,lower
+Donkey Kong,2,2002-12-19,20-21,,20.0,lower
+Mr. Game & Watch,2,2002-12-19,22-24,,21.0,lower
+Kirby,2,2002-12-19,22-24,,21.0,lower
+Bowser,2,2002-12-19,22-24,,21.0,lower
+Mewtwo,2,2002-12-19,25,,23.0,lower
+Pichu,2,2002-12-19,26,,24.0,lower
+Sheik,2Mode,2002-12-19,1,,,
+Fox,2Mode,2002-12-19,2,,,
+Falco,2Mode,2002-12-19,3,,,
+Peach,2Mode,2002-12-19,4,,,
+Marth,2Mode,2002-12-19,5-6,,,
+Zelda,2Mode,2002-12-19,5-6,,,
+Samus,2Mode,2002-12-19,7,,,
+Ganondorf,2Mode,2002-12-19,8,,,
+Dr. Mario,2Mode,2002-12-19,9,,,
+Jigglypuff,2Mode,2002-12-19,10-11,,,
+Mario,2Mode,2002-12-19,10-11,,,
+Captain Falcon,2Mode,2002-12-19,12,,,
+Luigi,2Mode,2002-12-19,13,,,
+Ice Climbers,2Mode,2002-12-19,14,,,
+Link,2Mode,2002-12-19,15,,,
+Young Link,2Mode,2002-12-19,16,,,
+Ness,2Mode,2002-12-19,17,,,
+Yoshi,2Mode,2002-12-19,18,,,
+Pikachu,2Mode,2002-12-19,19,,,
+Bowser,2Mode,2002-12-19,20,,,
+Donkey Kong,2Mode,2002-12-19,21-22,,,
+Roy,2Mode,2002-12-19,21-22,,,
+Kirby,2Mode,2002-12-19,23-24,,,
+Mewtwo,2Mode,2002-12-19,23-24,,,
+Pichu,2Mode,2002-12-19,25,,,
+Mr. Game & Watch,2Mode,2002-12-19,26,,,
+Sheik,3,2003-06-23,1,Top,,
+Fox,3,2003-06-23,2,Top,,
+Falco,3,2003-06-23,3,Top,,
+Marth,3,2003-06-23,4,Top,,
+Peach,3,2003-06-23,5,Top,,
+Mario,3,2003-06-23,6,Upper,,
+Dr. Mario,3,2003-06-23,7,Upper,,
+Luigi,3,2003-06-23,8,Upper,,
+Samus,3,2003-06-23,9,Upper,,
+Jigglypuff,3,2003-06-23,10,Upper,,
+Captain Falcon,3,2003-06-23,11,Upper,,
+Ganondorf,3,2003-06-23,12,Upper,,
+Ice Climbers,3,2003-06-23,13,Middle,,
+Yoshi,3,2003-06-23,14,Middle,,
+Ness,3,2003-06-23,15,Middle,,
+Pikachu,3,2003-06-23,16,Middle,,
+Roy,3,2003-06-23,17,Middle,,
+Link,3,2003-06-23,18,Middle,,
+Young Link,3,2003-06-23,19,Middle,,
+Zelda,3,2003-06-23,20,Middle,,
+Donkey Kong,3,2003-06-23,21,Middle,,
+Mr. Game & Watch,3,2003-06-23,22,Bottom,,
+Kirby,3,2003-06-23,23,Bottom,,
+Mewtwo,3,2003-06-23,24,Bottom,,
+Pichu,3,2003-06-23,25,Bottom,,
+Bowser,3,2003-06-23,26,Bottom,,
+Sheik,4,2003-07-01,1,Top,,
+Fox,4,2003-07-01,2,Top,,
+Marth,4,2003-07-01,3,Top,,
+Peach,4,2003-07-01,4,Top,,
+Falco,4,2003-07-01,5,Upper,,
+Samus,4,2003-07-01,6,Upper,,
+Mario,4,2003-07-01,7,Upper,,
+Dr. Mario,4,2003-07-01,8,Upper,,
+Jigglypuff,4,2003-07-01,9,Upper,,
+Ganondorf,4,2003-07-01,10,Upper,,
+Captain Falcon,4,2003-07-01,11,Upper,,
+Luigi,4,2003-07-01,12,Upper,,
+Pikachu,4,2003-07-01,13,Middle,,
+Yoshi,4,2003-07-01,14,Middle,,
+Ice Climbers,4,2003-07-01,15,Middle,,
+Zelda,4,2003-07-01,16,Middle,,
+Ness,4,2003-07-01,17,Middle,,
+Link,4,2003-07-01,18,Middle,,
+Young Link,4,2003-07-01,19,Middle,,
+Roy,4,2003-07-01,20,Middle,,
+Donkey Kong,4,2003-07-01,21,Low,,
+Mr. Game & Watch,4,2003-07-01,22,Low,,
+Kirby,4,2003-07-01,23,Low,,
+Mewtwo,4,2003-07-01,24,Bottom,,
+Pichu,4,2003-07-01,25,Bottom,,
+Bowser,4,2003-07-01,26,Bottom,,
+Sheik,5,2003-09-29,1,Top,,
+Marth,5,2003-09-29,2,Top,,
+Fox,5,2003-09-29,3,Upper,,
+Peach,5,2003-09-29,4,Upper,,
+Falco,5,2003-09-29,5,Upper,,
+Samus,5,2003-09-29,6,High,,
+Captain Falcon,5,2003-09-29,7,High,,
+Ganondorf,5,2003-09-29,8,High,,
+Mario,5,2003-09-29,9,High,,
+Dr. Mario,5,2003-09-29,10,High,,
+Jigglypuff,5,2003-09-29,11,High,,
+Luigi,5,2003-09-29,12,High,,
+Yoshi,5,2003-09-29,13,Middle,,
+Link,5,2003-09-29,14,Middle,,
+Roy,5,2003-09-29,15,Middle,,
+Pikachu,5,2003-09-29,16,Middle,,
+Young Link,5,2003-09-29,17,Middle,,
+Ice Climbers,5,2003-09-29,18,Middle,,
+Zelda,5,2003-09-29,19,Middle,,
+Ness,5,2003-09-29,20,Low,,
+Kirby,5,2003-09-29,21,Low,,
+Donkey Kong,5,2003-09-29,22,Low,,
+Mewtwo,5,2003-09-29,23,Low,,
+Mr. Game & Watch,5,2003-09-29,24,Bottom,,
+Pichu,5,2003-09-29,25,Bottom,,
+Bowser,5,2003-09-29,26,Bottom,,
+Sheik,6,2004-04-02,1,Top,,
+Fox,6,2004-04-02,2,Top,,
+Marth,6,2004-04-02,3,Top,,
+Falco,6,2004-04-02,4,Upper,,
+Peach,6,2004-04-02,5,Upper,,
+Captain Falcon,6,2004-04-02,6,Upper,,
+Samus,6,2004-04-02,7,Upper,,
+Jigglypuff,6,2004-04-02,8,Upper,,
+Ganondorf,6,2004-04-02,9,High,,
+Mario,6,2004-04-02,10,High,,
+Dr. Mario,6,2004-04-02,11,High,,
+Luigi,6,2004-04-02,12,High,,
+Link,6,2004-04-02,13,Middle,,
+Pikachu,6,2004-04-02,14,Middle,,
+Ice Climbers,6,2004-04-02,15,Middle,,
+Roy,6,2004-04-02,16,Middle,,
+Zelda,6,2004-04-02,17,Middle,,
+Young Link,6,2004-04-02,18,Middle,,
+Yoshi,6,2004-04-02,19,Middle,,
+Ness,6,2004-04-02,20,Low,,
+Donkey Kong,6,2004-04-02,21,Low,,
+Kirby,6,2004-04-02,22,Low,,
+Mr. Game & Watch,6,2004-04-02,23,Low,,
+Mewtwo,6,2004-04-02,24,Low,,
+Bowser,6,2004-04-02,25,Bottom,,
+Pichu,6,2004-04-02,26,Bottom,,
+Sheik,7,2005-03-19,1,Top,,
+Fox,7,2005-03-19,2,Top,,
+Marth,7,2005-03-19,3,Top,,
+Peach,7,2005-03-19,4,Upper,,
+Falco,7,2005-03-19,5,Upper,,
+Captain Falcon,7,2005-03-19,6,Upper,,
+Samus,7,2005-03-19,7,Upper,,
+Jigglypuff,7,2005-03-19,8,High,,
+Dr. Mario,7,2005-03-19,9,High,,
+Ganondorf,7,2005-03-19,10,High,,
+Mario,7,2005-03-19,11,High,,
+Ice Climbers,7,2005-03-19,12,High,,
+Luigi,7,2005-03-19,13,Middle,,
+Link,7,2005-03-19,14,Middle,,
+Roy,7,2005-03-19,15,Middle,,
+Donkey Kong,7,2005-03-19,16,Middle,,
+Pikachu,7,2005-03-19,17,Middle,,
+Zelda,7,2005-03-19,18,Middle,,
+Ness,7,2005-03-19,19,Low,,
+Young Link,7,2005-03-19,20,Low,,
+Yoshi,7,2005-03-19,21,Low,,
+Kirby,7,2005-03-19,22,Low,,
+Mr. Game & Watch,7,2005-03-19,23,Low,,
+Bowser,7,2005-03-19,24,Low,,
+Mewtwo,7,2005-03-19,25,Bottom,,
+Pichu,7,2005-03-19,26,Bottom,,
+Fox,8,2006-07-08,1,Top,,
+Falco,8,2006-07-08,2,Top,,
+Sheik,8,2006-07-08,3,High,,
+Marth,8,2006-07-08,4,High,,
+Peach,8,2006-07-08,5,High,,
+Captain Falcon,8,2006-07-08,6,Middle,,
+Ice Climbers,8,2006-07-08,7,Middle,,
+Samus,8,2006-07-08,8,Middle,,
+Dr. Mario,8,2006-07-08,9,Middle,,
+Jigglypuff,8,2006-07-08,10,Middle,,
+Mario,8,2006-07-08,11,Middle,,
+Ganondorf,8,2006-07-08,12,Middle,,
+Link,8,2006-07-08,13,Low,,
+Luigi,8,2006-07-08,14,Low,,
+Donkey Kong,8,2006-07-08,15,Low,,
+Roy,8,2006-07-08,16,Low,,
+Young Link,8,2006-07-08,17,Low,,
+Pikachu,8,2006-07-08,18,Low,,
+Yoshi,8,2006-07-08,19,Bottom,,
+Zelda,8,2006-07-08,20,Bottom,,
+Mr. Game & Watch,8,2006-07-08,21,Bottom,,
+Ness,8,2006-07-08,22,Bottom,,
+Bowser,8,2006-07-08,23,Bottom,,
+Kirby,8,2006-07-08,24,Bottom,,
+Pichu,8,2006-07-08,25,Bottom,,
+Mewtwo,8,2006-07-08,26,Bottom,,
+Fox,9,2008-10-14,1,Top,9.88,higher
+Marth,9,2008-10-14,2,Top,9.85,higher
+Sheik,9,2008-10-14,3,Top,9.69,higher
+Falco,9,2008-10-14,4,Top,9.15,higher
+Peach,9,2008-10-14,5,High,8.35,higher
+Captain Falcon,9,2008-10-14,6-7,High,8.00,higher
+Jigglypuff,9,2008-10-14,6-7,High,8.00,higher
+Ice Climbers,9,2008-10-14,8,High,7.88,higher
+Samus,9,2008-10-14,9,Middle,6.77,higher
+Dr. Mario,9,2008-10-14,10,Middle,6.23,higher
+Ganondorf,9,2008-10-14,11,Middle,6.04,higher
+Luigi,9,2008-10-14,12,Middle,5.81,higher
+Donkey Kong,9,2008-10-14,13,Middle,5.38,higher
+Mario,9,2008-10-14,14,Middle,5.34,higher
+Link,9,2008-10-14,15,Low,4.69,higher
+Pikachu,9,2008-10-14,16,Low,4.31,higher
+Young Link,9,2008-10-14,17,Low,4.15,higher
+Roy,9,2008-10-14,18,Low,3.60,higher
+Zelda,9,2008-10-14,19,Low,3.04,higher
+Mr. Game & Watch,9,2008-10-14,20,Low,3.00,higher
+Ness,9,2008-10-14,21,Bottom,2.50,higher
+Yoshi,9,2008-10-14,22,Bottom,2.46,higher
+Bowser,9,2008-10-14,23,Bottom,2.17,higher
+Mewtwo,9,2008-10-14,24,Bottom,1.77,higher
+Kirby,9,2008-10-14,25,Bottom,1.50,higher
+Pichu,9,2008-10-14,26,Bottom,1.15,higher
+Fox,10Beta,2010-09-14,1-3,Top,,
+Falco,10Beta,2010-09-14,1-3,Top,,
+Jigglypuff,10Beta,2010-09-14,1-3,Top,,
+Sheik,10Beta,2010-09-14,4,High,,
+Marth,10Beta,2010-09-14,5,High,,
+Peach,10Beta,2010-09-14,6,Upper,,
+Captain Falcon,10Beta,2010-09-14,7,Upper,,
+Ice Climbers,10Beta,2010-09-14,8,Middle,,
+Samus,10Beta,2010-09-14,9-10,Middle,,
+Ganondorf,10Beta,2010-09-14,9-10,Middle,,
+Dr. Mario,10Beta,2010-09-14,11,Middle,,
+Mario,10Beta,2010-09-14,12-13,Low,,
+Pikachu,10Beta,2010-09-14,12-13,Low,,
+Luigi,10Beta,2010-09-14,14-15,Low,,
+Donkey Kong,10Beta,2010-09-14,14-15,Low,,
+Link,10Beta,2010-09-14,16,Low,,
+Zelda,10Beta,2010-09-14,17,Bottom,,
+Mewtwo,10Beta,2010-09-14,18,Bottom,,
+Roy,10Beta,2010-09-14,19-20,Bottom,,
+Young Link,10Beta,2010-09-14,19-20,Bottom,,
+Mr. Game & Watch,10Beta,2010-09-14,21,Bottom,,
+Yoshi,10Beta,2010-09-14,22-26,Negligible,,
+Pichu,10Beta,2010-09-14,22-26,Negligible,,
+Bowser,10Beta,2010-09-14,22-26,Negligible,,
+Ness,10Beta,2010-09-14,22-26,Negligible,,
+Kirby,10Beta,2010-09-14,22-26,Negligible,,
+Fox,10,2010-12-31,1,S,1.47,lower
+Falco,10,2010-12-31,2,S,2.50,lower
+Jigglypuff,10,2010-12-31,3,S,3.03,lower
+Sheik,10,2010-12-31,4,S,3.47,lower
+Marth,10,2010-12-31,5,A,4.86,lower
+Peach,10,2010-12-31,6,A,5.92,lower
+Captain Falcon,10,2010-12-31,7,A,6.77,lower
+Ice Climbers,10,2010-12-31,8,B,8.12,lower
+Dr. Mario,10,2010-12-31,9,C,9.65,lower
+Ganondorf,10,2010-12-31,10,C,9.96,lower
+Samus,10,2010-12-31,11,C,10.57,lower
+Pikachu,10,2010-12-31,12,D,12.94,lower
+Mario,10,2010-12-31,13,D,13.00,lower
+Luigi,10,2010-12-31,14,D,13.25,lower
+Donkey Kong,10,2010-12-31,15,D,14.81,lower
+Link,10,2010-12-31,16,E,16.03,lower
+Young Link,10,2010-12-31,17,E,17.45,lower
+Zelda,10,2010-12-31,18,F,19.42,lower
+Roy,10,2010-12-31,19,F,19.76,lower
+Mewtwo,10,2010-12-31,20,F,19.85,lower
+Yoshi,10,2010-12-31,21,F,20.59,lower
+Mr. Game & Watch,10,2010-12-31,22,F,20.73,lower
+Ness,10,2010-12-31,23,G,22.94,lower
+Bowser,10,2010-12-31,24,G,23.67,lower
+Kirby,10,2010-12-31,25-26,G,25.02,lower
+Pichu,10,2010-12-31,25-26,G,25.02,lower
+Fox,11,2013-07-26,1,S,1.39,lower
+Falco,11,2013-07-26,2,S,1.68,lower
+Sheik,11,2013-07-26,3,S,3.43,lower
+Marth,11,2013-07-26,4,S,4.68,lower
+Jigglypuff,11,2013-07-26,5,S,4.79,lower
+Peach,11,2013-07-26,6,S,5.11,lower
+Captain Falcon,11,2013-07-26,7,S,7.00,lower
+Ice Climbers,11,2013-07-26,8,S,8.14,lower
+Dr. Mario,11,2013-07-26,9,A,9.21,lower
+Pikachu,11,2013-07-26,10,A,10.79,lower
+Samus,11,2013-07-26,11,A,11.07,lower
+Ganondorf,11,2013-07-26,12,A,11.25,lower
+Luigi,11,2013-07-26,13,A,13.18,lower
+Mario,11,2013-07-26,14,A,13.68,lower
+Young Link,11,2013-07-26,15,B,16.11,lower
+Link,11,2013-07-26,16,B,16.50,lower
+Donkey Kong,11,2013-07-26,17,B,16.86,lower
+Yoshi,11,2013-07-26,18,B,17.82,lower
+Zelda,11,2013-07-26,19,B,19.93,lower
+Roy,11,2013-07-26,20,B,20.39,lower
+Mewtwo,11,2013-07-26,21,B,20.75,lower
+Mr. Game & Watch,11,2013-07-26,22,B,21.00,lower
+Ness,11,2013-07-26,23,F,22.61,lower
+Bowser,11,2013-07-26,24,F,23.54,lower
+Pichu,11,2013-07-26,25,F,24.96,lower
+Kirby,11,2013-07-26,26,F,25.14,lower
+Fox,12,2015-12-10,1,SS,1.13,lower
+Falco,12,2015-12-10,2,S,2.38,lower
+Marth,12,2015-12-10,3,S,3.04,lower
+Sheik,12,2015-12-10,4,S,3.92,lower
+Jigglypuff,12,2015-12-10,5,A,5.42,lower
+Peach,12,2015-12-10,6,A,5.83,lower
+Ice Climbers,12,2015-12-10,7,B,7.33,lower
+Captain Falcon,12,2015-12-10,8,B,7.54,lower
+Pikachu,12,2015-12-10,9,C,9.33,lower
+Samus,12,2015-12-10,10,C,10.04,lower
+Dr. Mario,12,2015-12-10,11,D,11.88,lower
+Yoshi,12,2015-12-10,12,D,11.96,lower
+Luigi,12,2015-12-10,13,D,12.08,lower
+Ganondorf,12,2015-12-10,14,E,13.88,lower
+Mario,12,2015-12-10,15,E,15.00,lower
+Young Link,12,2015-12-10,16,E,16.08,lower
+Donkey Kong,12,2015-12-10,17,E,17.17,lower
+Link,12,2015-12-10,18,E,17.83,lower
+Mr. Game & Watch,12,2015-12-10,19,F,20.33,lower
+Roy,12,2015-12-10,20,F,20.88,lower
+Mewtwo,12,2015-12-10,21,F,21.04,lower
+Zelda,12,2015-12-10,22,F,21.75,lower
+Ness,12,2015-12-10,23,F,22.17,lower
+Pichu,12,2015-12-10,24,G,23.88,lower
+Bowser,12,2015-12-10,25,G,23.96,lower
+Kirby,12,2015-12-10,26,G,25.17,lower
+Fox,13,2021-03-29,1,S,1.68,lower
+Marth,13,2021-03-29,2,S,2.36,lower
+Jigglypuff,13,2021-03-29,3,S,3.18,lower
+Falco,13,2021-03-29,4,S,3.56,lower
+Sheik,13,2021-03-29,5,A,4.66,lower
+Captain Falcon,13,2021-03-29,6,A,5.82,lower
+Peach,13,2021-03-29,7,A,6.84,lower
+Ice Climbers,13,2021-03-29,8,B+,8.74,lower
+Pikachu,13,2021-03-29,9,B+,9.62,lower
+Yoshi,13,2021-03-29,10,B+,9.69,lower
+Samus,13,2021-03-29,11,B+,10.11,lower
+Luigi,13,2021-03-29,12,B-,12.23,lower
+Dr. Mario,13,2021-03-29,13,B-,12.61,lower
+Ganondorf,13,2021-03-29,14,C+,14.83,lower
+Mario,13,2021-03-29,15,C+,15.53,lower
+Donkey Kong,13,2021-03-29,16,C-,16.42,lower
+Young Link,13,2021-03-29,17,C-,17.31,lower
+Link,13,2021-03-29,18,C-,17.66,lower
+Mr. Game & Watch,13,2021-03-29,19,C-,17.95,lower
+Mewtwo,13,2021-03-29,20,D,20.22,lower
+Roy,13,2021-03-29,21,D,21.63,lower
+Pichu,13,2021-03-29,22,D,22.07,lower
+Ness,13,2021-03-29,23,D,22.78,lower
+Zelda,13,2021-03-29,24,D,23.49,lower
+Kirby,13,2021-03-29,25,F,24.26,lower
+Bowser,13,2021-03-29,26,F,25.74,lower
