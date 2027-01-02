@@ -66,9 +66,10 @@ func floor_at(x: float, y: float) -> float:      # the first floor under this po
 func make_puddle(b, x: float, y: float) -> void:
 	var f := floor_at(x, y)
 	if f < -50.0: return
-	puddles = puddles.filter(func(q): return q.by != b); puddles.append({"x": x, "y": f, "t": 7.0, "by": b})
-	for i in 13: spots.append([Vector3(x + r(-.62, .62), f + .015, r(-.35, .55)), r(.22, .46), r(.14, .26), GOO[rng.randi() % 5], 7.0])
-	for i in 6: spots.append([Vector3(x + r(-.7, .7), f + .03, r(-.2, .5)), r(.04, .07), .05, BITS[rng.randi() % 5], 7.0])
+	# a puddle patch lasts 9 s and takes TWO slips before it is used up: it is a zone the vaquero holds, not a one-shot trap
+	puddles = puddles.filter(func(q): return q.by != b); puddles.append({"x": x, "y": f, "t": 9.0, "uses": 2, "by": b})
+	for i in 13: spots.append([Vector3(x + r(-.62, .62), f + .015, r(-.35, .55)), r(.22, .46), r(.14, .26), GOO[rng.randi() % 5], 9.0])
+	for i in 6: spots.append([Vector3(x + r(-.7, .7), f + .03, r(-.2, .5)), r(.04, .07), .05, BITS[rng.randi() % 5], 9.0])
 
 func _open(o) -> bool: return not (o.st in ["dead", "scene", "float"])
 func _shielded(o, p: Vector2, more := 0.0) -> bool: return o.st in ["guard", "guardhit"] and p.distance_to(o._mid()) < L._bubble(o) + more
@@ -119,8 +120,12 @@ func step() -> void:
 		if u.t <= 0.0: continue
 		for j in them[u.by]:
 			if not (j.ground and j.inv == 0 and absf(j.pos.y - u.y) < .1 and absf(j.pos.x - u.x) < SLIP.radius and j.st in ["idle", "walk", "run", "dash", "skid", "land", "crouch", "attack", "charge"]): continue
-			var dir: int = j.face if absf(j.vel.x) < .5 else int(signf(j.vel.x)); u.t = 0.0; burst(Vector3(j.pos.x, j.pos.y + .1, .2), 18, 5.0); L.sfx("slip", j); L.say_at(j._mid() + Vector2(0, 1.4), "SLIPPED!", Color("d6e04a")); drip[j.slot] = 200
-			L.stop_sfx("charge"); L.strike(u.by, j, SLIP, dir, j.pos + Vector2(0, .3), "slip", false); j.slip(dir)
+			var dir: int = j.face if absf(j.vel.x) < .5 else int(signf(j.vel.x))
+			u.uses = int(u.get("uses", 1)) - 1
+			if u.uses <= 0: u.t = 0.0
+			else: u.t = minf(u.t, 3.0)      # one slip used up: what is left dries out sooner
+			burst(Vector3(j.pos.x, j.pos.y + .1, .2), 18, 5.0); L.sfx("slip", j); L.say_at(j._mid() + Vector2(0, 1.4), "SLIPPED!", Color("d6e04a")); drip[j.slot] = 200
+			L.stop_sfx("charge"); L.strike(u.by, j, SLIP, dir, j.pos + Vector2(0, .3), "slip", false); j.slip(dir); j.tar = 1.0      # coated: slower when he gets up
 			for s in spots: if s[4] > 1.0 and absf(s[0].x - j.pos.x) < 1.5: s[4] = r(.4, 1.0)
 			break
 	puddles = puddles.filter(func(u): return u.t > 0.0)

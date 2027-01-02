@@ -242,7 +242,9 @@ func spawn(b) -> void:
 		L.fx.ring(p, 1.9, Color("a035f2"), true); L.fx.ring(p, 1.25, Color("30d8f2"), true)
 		L.fx.burst(p + Vector2(b.face * .2, .25), Color("30d8f2"), 14, 7.5)
 		L.cam_kick(.22)
-		b.vel.x -= b.face * 2.0
+		if b.ground: b.vel.x -= b.face * 7.0      # artillery recoil pushes her back on the ground
+		else: b.vel.y = maxf(b.vel.y, 0.0) + 5.5; b.fast = false      # ...and kicks her up in the air: recoil recovery
+		L.fx.dust(b.pos, -b.face, 7)
 		return
 	cord.visible = true; clip.visible = true
 	root.scale = Vector3.ONE * (SC * .15)

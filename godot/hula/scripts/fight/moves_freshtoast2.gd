@@ -11,9 +11,9 @@ const Jm = preload("res://scripts/fight/moves_jake.gd")
 static func V(x: float, y: float, z: float) -> Vector3: return Vector3(x, y, z)
 
 const STATS := {
-	"weight": 68.0, "walk": 3.8, "run": 13.0, "dash": 14.2, "air": 8.4, "air_acc": 52.0,
-	"fric": 40.0, "grav": 39.0, "jump": 19.6, "hop": 13.4, "djump": 19.2,
-	"fall": 12.0, "ffall": 21.0, "stride": 2.1, "power": 0.94, "squat": 2.0,
+	"weight": 62.0, "walk": 3.8, "run": 14.2, "dash": 15.2, "air": 9.0, "air_acc": 52.0,
+	"fric": 40.0, "grav": 39.0, "jump": 20.2, "hop": 13.8, "djump": 19.6,
+	"fall": 12.0, "ffall": 21.0, "stride": 2.1, "power": 0.88, "squat": 2.0,
 	"getup": 20.0, "voice": 1.18, "scale": 1.25, "h": 1.48, "w": 0.56,
 }
 

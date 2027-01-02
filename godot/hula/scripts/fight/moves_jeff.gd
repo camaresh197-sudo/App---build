@@ -6,7 +6,7 @@ const A = preload("res://scripts/fight/anim.gd")
 const AttackData = preload("res://scripts/fight/attack_data.gd")
 const Jm = preload("res://scripts/fight/moves_jake.gd")
 static func V(x: float, y: float, z: float) -> Vector3: return Vector3(x, y, z)
-const STATS := {"weight": 90.0, "walk": 2.9, "run": 11.7, "dash": 13.1, "air": 7.1, "air_acc": 43.0, "fric": 47.0, "grav": 43.0, "jump": 18.8, "hop": 12.8, "djump": 18.2, "fall": 13.6, "ffall": 21.2, "stride": 2.6, "run_at": 9.75, "power": 0.94, "squat": 3.0, "getup": 24.0, "voice": 1.02, "scale": 0.95, "h": 2.15, "w": 0.46}
+const STATS := {"weight": 84.0, "walk": 2.9, "run": 12.8, "dash": 14.2, "air": 7.7, "air_acc": 43.0, "fric": 47.0, "grav": 43.0, "jump": 19.4, "hop": 13.2, "djump": 18.8, "fall": 13.6, "ffall": 21.2, "stride": 2.6, "run_at": 9.75, "power": 0.84, "squat": 3.0, "getup": 24.0, "voice": 1.02, "scale": 0.95, "h": 2.15, "w": 0.46}      # rangely diva: fastest, lightest-but-one, low kill power
 
 # his walk (user, 2026-12-30, from a clip: "This should be Jeff's default walk"): the runway strut. Tall, each foot set down in front of the
 # other on one line, the hip thrown out over the leg he stands on, shoulders the other way, arms loose with the hand crossing his waist, head still
@@ -69,7 +69,7 @@ static func clips() -> Dictionary:
 	o.uair = {"hb": [[5, 11]], "land": 5, "air": true, "sfx": [[3, "whoosh_m"]], "tr": [["RF", 3, 12]],
 		"clip": A.clip(S, [[0, {}], [3, {"pr": V(8, -20, 0), "sp": V(12, 0, 0), "rf": V(.05, .36, -.10), "lf": V(.04, .34, .16), "lh": V(.45, .35, .1), "rh": V(.45, .35, -.1)}, "o"], [5, {"pr": V(-34, 24, 0), "sp": V(-20, 8, 0), "hd": V(-20, 0, 0), "rf": V(-.04, .98, .58), "ar": -45, "lf": V(.04, .16, -.18), "lh": V(.60, .42, .05), "rh": V(.58, .38, -.05), "sy": 1.06}, "x"], [11, {"rf": V(-.10, .94, .22), "pr": V(-38, 36, 0), "sy": 1.0}], [25, {"pr": V(4, -22, 0), "sp": V(4, 0, 0), "lh": V(.7, .4, .2), "rh": V(.7, .3, 0)}]], false, 1)}
 	# ---- runway catwalk strut slap (replaces Jake's belly slide)
-	o.dashatk = {"hb": [[7, 16]], "sfx": [[4, "whoosh_m"], [7, "slap"]], "tr": [["RH", 5, 16]], "vel": [[4, 11.2, null], [17, 2.5, null]],
+	o.dashatk = {"hb": [[7, 16]], "spot_zone": 7, "sfx": [[4, "whoosh_m"], [7, "slap"]], "tr": [["RH", 5, 16]], "vel": [[4, 11.2, null], [17, 2.5, null]],      # the runway strut leaves his spotlight on the stage
 		"clip": A.clip(S, [[0, {}], [4, {"p": V(0, -.06, .04), "pr": V(-6, -54, 8), "sp": V(-6, -18, 0), "rh": V(.66, .28, -.28), "lh": V(.38, -.36, .10), "lf": V(.06, .10, .34)}, "o"], [8, {"p": V(0, -.02, .18), "pr": V(4, 34, -10), "sp": V(4, 22, 0), "ch": V(2, 26, 0), "hd": V(-6, -10, 6), "rh": V(-.28, .22, .94), "er": .35, "tr": .9, "lh": V(.48, -.24, -.22), "lf": V(.06, 0, .46), "rf": V(.08, .08, -.28)}, "x"], [16, {"rh": V(-.54, .14, .78), "pr": V(6, 44, -6)}], [30, {}]], false, 1)}
 	# ---- stiletto heel dive spike (replaces Jake's belly flop)
 	o.dair = {"hb": [[9, 21]], "land": 14, "air": true, "sfx": [[7, "whoosh_h"], [11, "slap"]], "tr": [["RF", 8, 22]], "vel": [[2, 0.0, 5.2], [10, 1.5, -18.0]],

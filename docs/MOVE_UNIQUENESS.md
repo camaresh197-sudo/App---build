@@ -67,6 +67,10 @@ Status: proposal only, nothing built.
 4. **Give everyone one hole** in STATS (kill power / weight / recovery) and widen the speed/weight spread once the identities are set.
 5. **QA**: add a per-fighter identity block in `qa.gd _party` (the unique mechanic does what its name says), plus `tier`/`play` runs after each pass.
 
+## 6. Status (implemented 2027-01-01)
+
+Items 2–5 done with the user's archetypes (Vaquero all-rounder, Jake the poker high-risk/high-reward, Jeff quick ranged diva with lower KO power, Cam the erratic one, others keep their proposal); item 1 (Autori lasso/sombrero, Cannon blast dash) still open. Details, exact numbers and test proof: `docs/STATE_uniqueness.md`. Identity checks live in `qa.gd` mode `identity` (also run at the end of `party`).
+
 ## Sources
 - GMTK, "How a Smash Bros. Fighter is Designed" (gmtk.substack.com/p/how-a-smash-bros-fighter-is-designed)
 - Game Developer, "A Super Smash Bros.-inspired design, designed backwards" (Rivals of Aether, Fornace)
