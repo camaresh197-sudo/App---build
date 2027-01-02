@@ -208,9 +208,9 @@ void sky(){
 	COLOR = c;
 }"
 	var sm := ShaderMaterial.new(); sm.shader = sh; sky.sky_material = sm; sky.radiance_size = Sky.RADIANCE_SIZE_64; env.sky = sky
-	# original flat ambient kept (closest to the old look); a light SSAO pass and a softer key shadow add contact without changing the palette
+	# original flat ambient kept (closest to the old look); a softer key shadow and (not on phones: it costs frames and barely shows) a light SSAO pass add contact
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color("8f7cc4"); env.ambient_light_energy = .85
-	env.ssao_enabled = true; env.ssao_radius = .6; env.ssao_intensity = .5; env.ssao_power = 1.2; env.ssao_detail = 0.5; env.ssao_light_affect = 0.08
+	env.ssao_enabled = not mobile; env.ssao_radius = .6; env.ssao_intensity = .5; env.ssao_power = 1.2; env.ssao_detail = 0.5; env.ssao_light_affect = 0.08
 	env.fog_enabled = true; env.fog_light_color = Color("3a1650"); env.fog_light_energy = .7; env.fog_density = .014; env.fog_sky_affect = 0.0; env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true; env.glow_hdr_threshold = 1.15; env.glow_intensity = .45; env.glow_bloom = .12
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)

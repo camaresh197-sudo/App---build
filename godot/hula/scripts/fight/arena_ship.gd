@@ -234,7 +234,7 @@ void sky(){
 }"
 	var sm := ShaderMaterial.new(); sm.shader = sh; sky.sky_material = sm; sky.radiance_size = Sky.RADIANCE_SIZE_64; env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color("7c86cf"); env.ambient_light_energy = .85
-	env.ssao_enabled = true; env.ssao_radius = .6; env.ssao_intensity = .5; env.ssao_power = 1.2; env.ssao_detail = .5; env.ssao_light_affect = .08
+	env.ssao_enabled = not mobile; env.ssao_radius = .6; env.ssao_intensity = .5; env.ssao_power = 1.2; env.ssao_detail = .5; env.ssao_light_affect = .08
 	env.fog_enabled = true; env.fog_light_color = Color("161238"); env.fog_light_energy = .6; env.fog_density = .009; env.fog_sky_affect = 0.0; env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true; env.glow_hdr_threshold = 1.15; env.glow_intensity = .45; env.glow_bloom = .12
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
