@@ -445,6 +445,10 @@ func _fps(R: float) -> void:
 	var col := Color("2ecc71") if fps_s >= 50.0 else (Color("f1c40f") if fps_s >= 30.0 else Color("e74c3c"))
 	draw_rect(Rect2(R / 2 - 34, 3, 68, 16), Color(0, 0, 0, 0.55))
 	draw_string(f, Vector2(R / 2 - 28, 15), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, col)
+	if boss and state == S.PLAY and boss.has_method("perf_lines"):      # in a fight: where the frame's time goes
+		var ls: Array = boss.perf_lines(fps_s)
+		draw_rect(Rect2(R / 2 - 150, 20, 300, 27), Color(0, 0, 0, 0.6))
+		for i in ls.size(): draw_string(f, Vector2(R / 2 - 150, 30 + i * 12), ls[i], HORIZONTAL_ALIGNMENT_CENTER, 300, 10, Color.WHITE)
 
 func _draw() -> void:
 	buttons.clear()

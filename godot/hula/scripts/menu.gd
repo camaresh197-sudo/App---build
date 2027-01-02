@@ -184,7 +184,7 @@ func settings(ox: float) -> void:
 	var defs := [
 		["music", "Music volume", "How loud the music is", "vol"], ["sfx", "Sound effects volume", "Shots, pops, pickups", "vol"],
 		["particles", "Particles", "Sparks, confetti and cosmetic trails", "q"], ["shake", "Screen shake", "Shake on hits and booms", "bool"],
-		["fps", "FPS counter", "Shows the frame rate in a corner", "bool"], ["vibe", "Vibration", "Buzz on hits", "bool"]]
+		["fps", "FPS counter", "Frame rate; in fights, what holds it back", "bool"], ["vibe", "Vibration", "Buzz on hits", "bool"]]
 	for i in defs.size():
 		var d: Array = defs[i]
 		var r := Rect2(ox + 14 + (i / 3) * 310.0, 70 + (i % 3) * 62.0, 302, 56)

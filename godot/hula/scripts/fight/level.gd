@@ -320,7 +320,30 @@ func stop_sfx(n: String) -> void:
 	for c in chans: if c.playing and c.get_meta("n", "") == n: c.stop()
 
 # ---------------------------------------------------------------- main loop
+# ---- the readout under the FPS counter (Options > FPS counter): milliseconds a frame, smoothed, so a phone can say what holds it back
+var pose_us := 0            # posing the fighters, this frame
+var perf_logic := 0.0; var perf_pose := 0.0; var perf_draw := 0.0; var perf_gpu := 0.0; var _perf_on := false
+func _pose(dt: float, frac: float) -> void:
+	var t0 := Time.get_ticks_usec()
+	for b in _held_first(): b.draw_pose(dt, frac)
+	pose_us += Time.get_ticks_usec() - t0
+func _perf(us: int) -> void:
+	var rids := [vp.get_viewport_rid(), m.get_viewport().get_viewport_rid()]
+	if not _perf_on: _perf_on = true; for r in rids: RenderingServer.viewport_set_measure_render_time(r, true)
+	var draw := RenderingServer.get_frame_setup_time_cpu(); var gpu := 0.0
+	for r in rids: draw += RenderingServer.viewport_get_measured_render_time_cpu(r); gpu += RenderingServer.viewport_get_measured_render_time_gpu(r)
+	perf_logic = lerpf(perf_logic, maxf(0.0, (us - pose_us) / 1000.0), .05); perf_pose = lerpf(perf_pose, pose_us / 1000.0, .05)
+	perf_draw = lerpf(perf_draw, draw, .05); perf_gpu = lerpf(perf_gpu, gpu, .05)
+func perf_lines(fps: float) -> Array:
+	var cpu := perf_logic + perf_pose + perf_draw; var verdict := "smooth"
+	if fps < 55.0: verdict = "held back by: " + ("PROCESSOR" if cpu > 750.0 / maxf(fps, 1.0) else "GRAPHICS")
+	return ["processor %.1f ms  (game %.1f, poses %.1f, drawing %.1f)" % [cpu, perf_logic, perf_pose, perf_draw],
+		("graphics %.1f ms" % perf_gpu if perf_gpu > 0.05 else "graphics: not reported by this device") + "   " + verdict]
 func tick(dt: float) -> void:
+	var t0 := Time.get_ticks_usec(); pose_us = 0
+	_tick(dt)
+	if Save.data.opt.fps and not (frozen or finished): _perf(Time.get_ticks_usec() - t0)
+func _tick(dt: float) -> void:
 	if frozen or finished: return
 	if lobby: clock += dt; beat = clock / BEAT; for b in fighters: b.cf += dt * 60.0; if b.cf >= float(b._cl().n): b.cf = 0.0
 	if lobby: lobby.tick(dt); for b in fighters: b.draw_pose(dt)
@@ -332,7 +355,7 @@ func tick(dt: float) -> void:
 	owed += dt * slow
 	while acc >= DT: acc -= DT; _step()
 	if cut.on: cut.tick(dt)
-	for b in _held_first(): b.draw_pose(owed, acc / DT)
+	_pose(owed, acc / DT)
 	owed = 0.0
 	_dress(dt); fx.tick(dt * slow); arena.tick(dt, beat); camera.track(dt)
 	for w in words: w[2] -= dt
@@ -412,7 +435,7 @@ func _step() -> void:
 	if phase == "intro": return
 	# anything that can hit is tested against them as they are this step, not as they were last drawn
 	if not (fighters.all(func(b): return b.active().is_empty()) and bullets.is_empty() and puke.drops.is_empty() and puke.globs.is_empty()):
-		for b in _held_first(): b.draw_pose(minf(owed, DT), 0.0)
+		_pose(minf(owed, DT), 0.0)
 		owed = maxf(0.0, owed - DT)
 	_hits(); _bullets(); _beams(); puke.step(); _zone_step(); _cat_step()
 	if baby: baby.step()
