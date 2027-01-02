@@ -69,7 +69,7 @@ func _nearest(me: Fighter):      # of everybody he could catch now
 func _can(me: Fighter, o: Fighter) -> bool:
 	if me.airgrab:      # only somebody who is off the ground too; one who is tumbling will do
 		if me.ground or o.ground or o.used.has("caught") or (o.st == "tumble" and o.f < 6.0): return false
-	if o.grab_cd > 0 or o.st in ["dead", "scene", "float", "ledge", "ledgeup", "down", "getup", "reset", "held"] + HELD_BY or (o.st == "tumble" and not me.airgrab): return false
+	if o.grab_cd > 0 or o.st in ["dead", "scene", "float", "ledge", "ledgeup", "ledgeroll", "down", "getup", "reset", "held"] + HELD_BY or (o.st == "tumble" and not me.airgrab): return false
 	var d: float = (o.pos.x - me.pos.x) * me.face
 	if d < -0.3 or d > REACH or absf(o.pos.y - me.pos.y) > 0.9: return false
 	if o.inv > 0 and not (me.airgrab and o.st == "airdodge" and o.inv <= o.DODGE_INV): o.dodged(); return false      # an air grab goes through an air dodge

@@ -23,5 +23,6 @@ static func of(who: String, move: String) -> Array:
 	if ResourceLoader.exists(dir + ".tres"): return [load(dir + ".tres")]
 	var out := []
 	while ResourceLoader.exists("%s_%d.tres" % [dir, out.size() + 1]): out.append(load("%s_%d.tres" % [dir, out.size() + 1]))
+	if out.is_empty() and who != "shared" and move in ["getupatk", "ledgeatk"]: return of("shared", move)
 	if out.is_empty() and who == "cannon": return of("mama", move)      # her body and moves: only the baby blast is its own
 	return out

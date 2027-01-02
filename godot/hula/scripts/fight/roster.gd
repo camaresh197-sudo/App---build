@@ -39,6 +39,7 @@ static func clips(who: String) -> Dictionary:
 		for m in c:
 			var mv = c[m]
 			if mv is Dictionary and mv.has("clip") and mv.has("len"): A.retime(mv, float(mv["len"]))
+		load("res://scripts/fight/moves_shared.gd").add(who, c)
 		_clip_cache[who] = c
 	return (_clip_cache[who] as Dictionary).duplicate()
 static func frames(who: String): return load("res://scripts/fight/frames_%s.tres" % who)

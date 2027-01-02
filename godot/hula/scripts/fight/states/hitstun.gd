@@ -38,7 +38,8 @@ func _down(me: Fighter) -> void:
 	if me.f == 1.0: me.inv = 10
 	if me.f > 20.0 and (me.cmd.stick.length() > 0.5 or me.cmd.peek("jump") or me.cmd.peek("attack") or me.cmd.peek("dodge")) or me.f > 50.0:
 		var s := me.cmd.stick
-		if absf(s.x) > 0.5 and absf(s.x) >= absf(s.y): me._getup_roll(int(signf(s.x))); me.inv = 20
+		if me.cmd.take("attack") or me.cmd.take("smash"): me.attack("getupatk"); me.inv = 18
+		elif absf(s.x) > 0.5 and absf(s.x) >= absf(s.y): me._getup_roll(int(signf(s.x))); me.inv = 20
 		else: me.act("getup"); me.inv = 24
 func _reset(me: Fighter) -> void:      # forced to stand, with nothing safe about it
 	me.vel.x = 0.0

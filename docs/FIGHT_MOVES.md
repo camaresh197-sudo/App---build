@@ -56,7 +56,7 @@ Then run the qa modes `fit`, `hands`, `airhands`, `party`, and `brawl 1` with `H
 | Wall jump | by the stage wall, flick away from it | 3 per airtime, each weaker |
 | Tech, wall/ceiling tech | dodge just before hitting | no bounce; the stick rolls him 1.5 to 3.4 m (how far it is pushed + the speed he came down with), held = out of it running, through the other one; off a wall he goes where it points, up = jump |
 | Meteor cancel | jump or up special within 16 frames of a meteor | recovers. Jake's down air is a meteor, the hero's a spike |
-| Powershield | shield within 4 frames of the hit | no damage or push; shots go back |
+| Powershield | shield within 6 frames of the hit | no damage or push; shots go back |
 | Parry dash | powershield, then the stick towards them within 16 frames | dashes through them, safe, any move out of it already facing them |
 | Hitstop nudge | flick the stick in the freeze of a multi-hit move (up special, jab 1-2) | slips .9 m out of the string; the attacker stays on him by holding the same way |
 | Heavy juggle | (6th hit in a row and on) | falls faster with every hit, up to 2.6 times |
@@ -75,6 +75,9 @@ Then run the qa modes `fit`, `hands`, `airhands`, `party`, and `brawl 1` with `H
 | Auto-cancel | land in the last 8 frames of an aerial | 4 frames of lag |
 | Angled tilt / smash | diagonal with a forward attack | aimed up (+5%) or down (-5%) |
 | Jab cancel | shield, crouch or turn during jab 1-2 | |
+| Ledge attack | attack (or smash) while hanging | climbs and sweeps with a kick (8%) |
+| Ledge roll | shield while hanging | climbs and rolls on into the stage, safe |
+| Get-up attack | attack (or smash) while down | a kick to each side on the way up (6%) |
 | Boost grab | grab in the first frames of a dash attack | the grab slides further |
 | Moonwalk | in a dash, ease the stick back, then push it | slides backwards facing forward |
 | Turn, PC walk | flick back and let go | turns; keeps a walk's speed |

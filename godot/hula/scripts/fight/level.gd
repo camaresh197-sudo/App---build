@@ -426,7 +426,7 @@ func _step() -> void:
 # how wide a body is, how much of its height counts, and what passes through another one
 const BODY_W := .72
 const BODY_H := 1.3
-const THROUGH := ["roll", "pdash", "dodge", "airdodge", "ledge", "ledgeup", "hold", "pummel", "throw", "held", "gift", "dead", "scene", "float"]
+const THROUGH := ["roll", "pdash", "dodge", "airdodge", "ledge", "ledgeup", "ledgeroll", "hold", "pummel", "throw", "held", "gift", "dead", "scene", "float"]
 func _nudge(b, x: float) -> void:
 	b.pos.x += x
 	if b.ground: b.pos.x = clampf(b.pos.x, PLATS[b.plat][0], PLATS[b.plat][1])
@@ -539,7 +539,7 @@ func tile_off(b) -> void: arena.hover[b.slot].visible = false
 func make_endless() -> void:
 	lives_set = -1
 	for b in fighters: b.lives = ENDLESS; b.stocks = ENDLESS
-func ledge_taken(s: int, b) -> bool: return fighters.any(func(o): return o != b and o.ledge == s and o.st in ["ledge", "ledgeup"])
+func ledge_taken(s: int, b) -> bool: return fighters.any(func(o): return o != b and o.ledge == s and o.st in ["ledge", "ledgeup", "ledgeroll"])
 
 # ---------------------------------------------------------------- shots sent back
 func _return_shot(q: Dictionary, b) -> void:
@@ -993,7 +993,7 @@ func mama_cry(m, n: int) -> void:
 		var left: float = float(int(m.mv.get("max", 175)) - int(m.mv.get("yell", 28)) - n) - Gift.OFFER_HOLD
 		var tx: float = m.pos.x + m.face * Gift.OFFER_X
 		for o in foes(m):
-			if gone(o) or o.st in ["ledge", "ledgeup", "float"] or o.inv > 0 or not o.ground: continue
+			if gone(o) or o.st in ["ledge", "ledgeup", "ledgeroll", "float"] or o.inv > 0 or not o.ground: continue
 			if absf(o.pos.x - m.pos.x) > GIFT_RANGE or absf(o.pos.y - m.pos.y) > 2.5: continue
 			# max pull range: only call someone who can actually reach the offer spot before the move's frame cap ends it
 			var sp: float = maxf(float(o.ST.run) * 1.05, 9.0)

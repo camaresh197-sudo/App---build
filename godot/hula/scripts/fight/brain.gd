@@ -32,7 +32,9 @@ func step() -> void:
 			if me.f > 40.0: c.stick.y = -1.0
 			return
 		if me.st == "down":
-			if me.f > 18.0: c.press("jump")
+			if me.f > 18.0:
+				if _p(0.08 * lv): c.press("attack")
+				elif _p(0.5): c.press("jump")
 			return
 		if me.st == "ledge":
 			if me.f > 16.0: c.stick.y = 1.0
@@ -103,7 +105,9 @@ func step() -> void:
 		if me.f < me.stun: return
 	if me.st == "ledge":
 		if me.f > 20.0 + 30.0 * (1.0 - lv):
-			if _p(0.25): c.press("jump")
+			if _p(0.18): c.press("jump")
+			elif _p(0.16): c.press("attack")
+			elif _p(0.12): c.press("dodge")
 			elif _p(0.3): c.stick.y = 1.0
 		return
 	# off the stage: get back

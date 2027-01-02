@@ -490,7 +490,17 @@ func _tech(L) -> void:
 		_go(L, 1)
 		if L.holding(j): break
 	ck("pressing attack as it arrives catches it", L.holding(j) and j.pct == 0.0, "%s %.0f%%" % [j.st, j.pct])
-	L.clear_item(); _tech2(L)
+	L.clear_item(); _go(L, 40)
+	# ledge attack, ledge roll, get-up attack
+	var hang := func() -> void: _ready_(L); h.pos = Vector2(9.5, 1.2); h.ground = false; h._air("fall"); _go(L, 40)
+	hang.call(); _jake(L, 7.4); _btn(0, true); _go(L, 2); _btn(0, false); _go(L, 60)
+	ck("ledge attack: climbs and kicks", j.pct > 0.0 and h.ground and h.ledge == 0, "%.0f%% %s %s" % [j.pct, h.st, h.pos])
+	hang.call(); _jake(L, 7.0); h.cmd.press("dodge"); _go(L, 30); var mid: String = h.st; _go(L, 30)
+	ck("ledge roll: up and on into the stage, unhurt", mid == "ledgeroll" and h.st == "idle" and h.ground and h.pos.x < 6.2, "%s then %s %s" % [mid, h.st, h.pos])
+	for side in [1.0, -1.0]:
+		_ready_(L); _jake(L, h.pos.x + side * 1.0); h.act("down"); h.ground = true; _go(L, 24); _btn(0, true); _go(L, 2); _btn(0, false); _go(L, 40)
+		ck("get-up attack hits him %s" % ("in front" if side > 0.0 else "behind"), j.pct > 0.0 and h.st == "idle", "%.0f%% %s" % [j.pct, h.st])
+	_tech2(L)
 func _tap_shield(L) -> void: _ax(5, 1.0); _go(L, 1)
 func _tech2(L) -> void:
 	var h = L.hero; var j = L.jake

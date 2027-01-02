@@ -99,6 +99,7 @@ var fast := false
 var drop := 0                   # frames he falls through platforms
 var ledge := 0                  # -1 left, 1 right while hanging
 var ledge_cd := 0
+var ledge_atk := false          # this climb ends in the ledge attack
 var charge := 0.0
 var reach := 0.5
 var sdir := Vector2.RIGHT       # which way the charged smash goes
@@ -282,7 +283,7 @@ func set_form(alt: Dictionary, stats) -> void:      # switch to another form's m
 func body_h() -> float: return float(ST.h)
 func act(s: String, c := "", r := 1.0) -> void:
 	if not (s in ["hold", "throw"]): airgrab = false
-	slam = false; techroll = false; roll = 0.0; hit_carry = Vector2.ZERO; aerial_follow = false; aerial_cancel_req = false; aerial_cancel_dir = Vector2.ZERO; slide_grab = false; queued_smash = Vector2.ZERO
+	ledge_atk = false; slam = false; techroll = false; roll = 0.0; hit_carry = Vector2.ZERO; aerial_follow = false; aerial_cancel_req = false; aerial_cancel_dir = Vector2.ZERO; slide_grab = false; queued_smash = Vector2.ZERO
 	hitbox.clear(); move_over = false; haste_acc = 0.5; tap_guard = false; sidestep = false; spin = 0.0; depth = 0.0; st = s; f = 0.0; move = ""; mv = {}; rate = r; charge = 0.0
 	glide_t = 0.0; glide_cfg = {}
 	whiff_paid = false; whiff_extra = 0; whiff_lag = 0; had_active = false; hit_fall = false; parry_open = 0
@@ -335,7 +336,7 @@ func _feint() -> bool:
 	if ground: cmd.take("jump"); act("squat"); return true
 	_air("fall"); return _air_actions()
 func _key() -> void: frames.seek((int(cf) + 0.5) / 60.0, true)      # the hitboxes follow the pose's frame, held smashes and all
-func busy() -> bool: return st in ["pdash", "gdrop", "reset", "toss", "grab", "hold", "pummel", "throw", "held", "attack", "hurt", "tumble", "down", "getup", "dodge", "roll", "airdodge", "guardhit", "stun", "ledge", "ledgeup", "power", "dead", "scene", "squat", "gift", "land"]
+func busy() -> bool: return st in ["ledgeroll", "pdash", "gdrop", "reset", "toss", "grab", "hold", "pummel", "throw", "held", "attack", "hurt", "tumble", "down", "getup", "dodge", "roll", "airdodge", "guardhit", "stun", "ledge", "ledgeup", "power", "dead", "scene", "squat", "gift", "land"]
 
 func step() -> void:
 	cmd.age(); tech += 1
@@ -804,7 +805,7 @@ func _wall_tech(s: int) -> void:      # s: the side to face away to, 0 = the und
 
 # ---------- movement and the stage
 func _move() -> void:
-	if st in ["ledge", "ledgeup", "dead", "scene", "float", "held"]: return
+	if st in ["ledge", "ledgeup", "ledgeroll", "dead", "scene", "float", "held"]: return
 	if airgrab and foe.st == "held" and st in ["hold", "throw"]: vel = Vector2.ZERO; push = Vector2.ZERO; return      # they hang there for that moment
 	if not ground:
 		var hv := heavy(); var g: float = ST.grav * hv
@@ -942,7 +943,7 @@ func draw_pose(dt: float, frac := 0.0) -> void:
 	if clip == "lace": want = deg_to_rad(14.0) * face      # turned to us, or his own back hides the laces
 	yaw = lerp_angle(yaw, want, 1.0 - exp(-dt * 20.0))
 	var v := vel + push; var p := pos
-	if lag == 0 and not (st in ["ledge", "ledgeup", "dead", "scene", "float"]) and not ground: p += v * DT * frac
+	if lag == 0 and not (st in ["ledge", "ledgeup", "ledgeroll", "dead", "scene", "float"]) and not ground: p += v * DT * frac
 	position = Vector3(p.x, p.y, depth); rig.position = Vector3(randf_range(-1, 1) * shake if shake > 0.0 else 0.0, 0.0, 0.0)
 	rig.rotation.y = yaw + spin
 	rig.grip = Grab.grips(self); rig.solid = Grab.body(foe) if st in ["hold", "pummel", "throw", "held"] else []
