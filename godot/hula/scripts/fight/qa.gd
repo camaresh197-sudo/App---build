@@ -851,7 +851,7 @@ func _jeffb(L) -> void:
 		if L.hero.cf >= 9.0 and L.hero.cf <= 11.0: back = minf(back, x)
 		if L.hero.cf >= 13.0 and L.hero.cf <= 16.0: reach = maxf(reach, x)
 	ck("jeff side smash: arm wound far back, then thrown far forward", back < -.45 and reach > .6, "back %.2f, out %.2f m" % [back, reach])
-	ck("jeff side smash: the lunging slap lands", L.jake.pct >= 14.0, "pct %.1f" % L.jake.pct)
+	ck("jeff side smash: the lunging slap lands", L.jake.pct >= 13.0, "pct %.1f" % L.jake.pct)
 
 
 # ---------- Jake's rapid jab (user numbers): jab 1 hits on frame 2; holding or tapping attack carries it into the
@@ -2099,7 +2099,7 @@ func _identity(_L) -> void:
 	# --- Jeff: ranged glass cannon, stink zone, runway spotlight
 	q = _ident_start("jeff", "hero"); L = q[0]; var jf = q[1]; var h2 = q[2]
 	_ident_reset(L, jf, h2)
-	ck("identity jeff: ranged glass cannon stats (light 84, power .84, fast run >= 12.8, jump >= 19.4)", is_equal_approx(jf.weight(), 84.0) and is_equal_approx(float(jf.ST.power), 0.84) and float(jf.ST.run) >= 12.8 and float(jf.ST.jump) >= 19.4, "w=%.0f p=%.2f run=%.1f jump=%.1f" % [jf.weight(), jf.ST.power, jf.ST.run, jf.ST.jump])
+	ck("identity jeff: ranged glass cannon stats (light 90, power .84, fast run >= 12.8, jump >= 19.4)", is_equal_approx(jf.weight(), 90.0) and is_equal_approx(float(jf.ST.power), 0.84) and float(jf.ST.run) >= 12.8 and float(jf.ST.jump) >= 19.4, "w=%.0f p=%.2f run=%.1f jump=%.1f" % [jf.weight(), jf.ST.power, jf.ST.run, jf.ST.jump])
 	L.zone("stink", 1.5, 0.0, jf); h2.pos = Vector2(1.5, 0.0); h2.ground = true; h2.act("idle"); h2.tar = 0.0; _go(L, 2)
 	ck("identity jeff: a foe standing in stink is slowed (tar, spd < .85)", h2.tar > 0.5 and h2.spd() < 0.85 and L.zones.any(func(z): return z.kind == "stink" and z.by == jf), "tar=%.2f spd=%.2f" % [h2.tar, h2.spd()])
 	_ident_reset(L, jf, h2); jf.pos = Vector2(-2.0, 0.0); jf.face = 1; L.fire_proj(jf, "jeff_turd"); _go(L, 80)

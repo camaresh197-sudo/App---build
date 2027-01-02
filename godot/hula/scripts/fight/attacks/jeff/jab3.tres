@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_6y2xt")
-damage = 2.1277
+damage = 2.381
 base_knockback = 7.0
 knockback_growth = 9.0
 launch_angle = 65.0
